@@ -84,7 +84,7 @@ describe('EntityEmailParticipants', () => {
     expect(container.textContent).toBe('Cal.com, Nathan');
   });
 
-  it('falls back to the Macro display name when the message carries no From name', () => {
+  it('falls back to the Rox display name when the message carries no From name', () => {
     const { container } = render(() => (
       <EntityEmailParticipants
         entity={emailEntity([{ email: 'wolf@rox.one' }])}
@@ -116,7 +116,7 @@ describe('EntityEmailParticipants', () => {
     expect(container.textContent).toBe('Nathan Flurry');
   });
 
-  it("treats the row's inbox address, not the Macro login, as me", () => {
+  it("treats the row's inbox address, not the Rox login, as me", () => {
     const { container } = render(() => (
       <EntityEmailParticipants
         entity={emailEntity(

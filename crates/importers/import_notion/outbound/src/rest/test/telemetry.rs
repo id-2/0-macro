@@ -325,7 +325,7 @@ async fn an_unauthorized_answer_is_final_after_one_attempt() {
             Some("notion.request"),
             fields(&[(
                 "error",
-                "Notion no longer accepts Macro's connection (it was revoked or expired); reconnect Notion"
+                "Notion no longer accepts Rox's connection (it was revoked or expired); reconnect Notion"
             )])
         )]
     );

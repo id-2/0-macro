@@ -320,7 +320,7 @@ it('discards discovery when the signed-in account changes', async () => {
 it.each([
   {
     code: 'address_unverified',
-    guidance: 'Connect a verified address associated with your Macro account.',
+    guidance: 'Connect a verified address associated with your Rox account.',
   },
   {
     code: 'person_required',

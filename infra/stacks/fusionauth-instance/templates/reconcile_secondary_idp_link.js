@@ -25,7 +25,7 @@ function reconcile(user, registration, jwt, id_token, tokens) {
 
   if (!jwtEmail || !userEmail || jwtEmail !== userEmail) {
     throw new Error(
-      'This Google account is linked as a secondary inbox to another Macro account. Sign in with your primary email or contact support.'
+      'This Google account is linked as a secondary inbox to another Rox account. Sign in with your primary email or contact support.'
     );
   }
 
@@ -39,7 +39,7 @@ function reconcile(user, registration, jwt, id_token, tokens) {
   }
 
   /* Only fill what's missing: this runs on every login, and the user may have
-     since changed their name in Macro. */
+     since changed their name in Rox. */
   if (!user.firstName) {
     user.firstName = claim('given_name');
   }

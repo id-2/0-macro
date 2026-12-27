@@ -412,7 +412,7 @@ async fn unsigned_mcp_history_names_the_declared_tool() {
     request.chat_history = rig_core::OneOrMany::many(messages).unwrap();
     request.tools = vec![ToolDefinition {
         name: DECLARED.into(),
-        description: "Run a program against the Macro SDK.".into(),
+        description: "Run a program against the Rox SDK.".into(),
         parameters: json!({"type": "object", "properties": {"source": {"type": "string"}}}),
     }];
     request.additional_params = None;

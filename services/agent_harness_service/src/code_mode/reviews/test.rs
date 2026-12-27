@@ -19,7 +19,7 @@ fn a_review_on_a_failed_plan_is_refused_with_its_kind_not_the_raw_error() {
     assert_eq!(
         message,
         format!(
-            "Review {review} was not presented: the import plan failed (Notion no longer accepts Macro's connection (it was revoked or expired), so the user needs to reconnect Notion); nothing can be reviewed until it is planned again. Tell the user why instead of presenting it again."
+            "Review {review} was not presented: the import plan failed (Notion no longer accepts Rox's connection (it was revoked or expired), so the user needs to reconnect Notion); nothing can be reviewed until it is planned again. Tell the user why instead of presenting it again."
         )
     );
 }
@@ -76,7 +76,7 @@ fn only_a_start_that_changed_nothing_is_approvable_again() {
     };
     assert_eq!(
         message,
-        "The import did not start: something went wrong on Macro's side. Approve it again once that is fixed."
+        "The import did not start: something went wrong on Rox's side. Approve it again once that is fixed."
     );
 
     // After the write was held, its outcome is unknown.

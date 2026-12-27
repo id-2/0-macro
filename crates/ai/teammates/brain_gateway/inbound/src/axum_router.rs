@@ -123,7 +123,7 @@ async fn unsupported_google() -> Response {
         Provider::Google,
         Rejection::new(
             RejectionKind::UnsupportedEndpoint,
-            "Macro's Gemini gateway serves only POST /v1beta/models/{model}:generateContent and :streamGenerateContent",
+            "Rox's Gemini gateway serves only POST /v1beta/models/{model}:generateContent and :streamGenerateContent",
         ),
     )
 }
@@ -148,7 +148,7 @@ async fn unsupported_openai() -> Response {
         Provider::Openai,
         Rejection::new(
             RejectionKind::UnsupportedEndpoint,
-            "Macro's OpenAI gateway serves only POST /v1/responses",
+            "Rox's OpenAI gateway serves only POST /v1/responses",
         ),
     )
 }

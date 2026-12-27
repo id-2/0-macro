@@ -184,7 +184,7 @@ const makeCalls = (
     sounds: async (question) => {
       if (model.provider !== 'google')
         throw new Error(
-          `the listen role's model is ${modelName(model)}: only Google's models hear audio through Macro`
+          `the listen role's model is ${modelName(model)}: only Google's models hear audio through Rox`
         );
       return base.trace(`chat ${modelName(model)}`, async (span) => {
         span.set('gen_ai.operation.name', 'chat');

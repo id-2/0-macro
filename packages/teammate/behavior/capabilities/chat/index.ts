@@ -423,7 +423,7 @@ const viewAttributes = {
 export const chatModule = module({
   name: 'chat',
   summary:
-    'Talking in Macro as yourself: post, reply, react, DM, and read conversations.',
+    'Talking in Rox as yourself: post, reply, react, DM, and read conversations.',
   file: import.meta.path,
   functions: {
     listChannels,

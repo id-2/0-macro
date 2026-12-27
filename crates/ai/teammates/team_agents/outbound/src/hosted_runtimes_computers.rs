@@ -43,7 +43,7 @@ impl<Repo, Plan, Time, Attachment, Agents>
 fn purchase_error(error: ComputerError) -> TeamAgentError {
     match error {
         ComputerError::FleetUnavailable(_) => TeamAgentError::ComputerUnavailable(
-            "Macro computers are unavailable right now".to_owned(),
+            "Rox computers are unavailable right now".to_owned(),
         ),
         ComputerError::RolloutDisabled => TeamAgentError::NotEnabled,
         ComputerError::SoldOut => TeamAgentError::NoRoom,

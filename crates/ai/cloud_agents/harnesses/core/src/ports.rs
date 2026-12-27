@@ -552,7 +552,7 @@ pub enum HarnessError {
     /// only releasing the computer deletes it, and it is never shared with
     /// another team.
     #[error(
-        "This machine is a Macro computer, which belongs to its team. Manage it from Macro computers instead."
+        "This machine is a Rox computer, which belongs to its team. Manage it from Rox computers instead."
     )]
     ComputerHarness,
     /// Repository error.

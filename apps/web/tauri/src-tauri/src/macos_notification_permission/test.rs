@@ -61,7 +61,7 @@ fn native_authorization_errors_reach_the_frontend_with_their_details() {
 fn immediate_notifications_preserve_the_title_and_optional_body() {
     let request = notification_request(
         &notification_content(
-            "Macro — new message",
+            "Rox — new message",
             None,
             Some("Hello 👋\nSecond line"),
             None,
@@ -69,7 +69,7 @@ fn immediate_notifications_preserve_the_title_and_optional_body() {
         ),
         None,
     );
-    assert_eq!(request.content().title().to_string(), "Macro — new message");
+    assert_eq!(request.content().title().to_string(), "Rox — new message");
     assert_eq!(
         request.content().body().to_string(),
         "Hello 👋\nSecond line"

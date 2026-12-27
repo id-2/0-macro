@@ -237,7 +237,7 @@ test('forgotten events of the same act and instant keep apart ids', () => {
   expect(new Set(ids).size).toBe(2);
 });
 
-test('an interaction count past what Macro reads shows as the most it reads', () => {
+test('an interaction count past what Rox reads shows as the most it reads', () => {
   expect(
     view(person({ seen: { first: ago(2), last: ago(1), count: 2 ** 40 } }), now)
       .interactionCount

@@ -11,7 +11,7 @@
 #[cfg(test)]
 mod test;
 
-static TITLE: &str = "More Macro Tools";
+static TITLE: &str = "More Rox Tools";
 
 /// The most of a description a summary keeps when it has no sentence break.
 const MAX_SUMMARY_CHARS: usize = 200;

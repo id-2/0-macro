@@ -483,7 +483,7 @@
           "url": "https://app-eu1.hubspot.com/contacts/7/record/0-3/33",
           "plan": {
             "decision": "skip",
-            "reason": "It has no company, and Macro pipelines track companies.",
+            "reason": "It has no company, and Rox pipelines track companies.",
             "path": [],
             "shared": true,
             "shareable": false
@@ -931,7 +931,7 @@
           "url": "https://app-eu1.hubspot.com/contacts/7/record/0-3/33",
           "plan": {
             "decision": "skip",
-            "reason": "It has no company, and Macro pipelines track companies.",
+            "reason": "It has no company, and Rox pipelines track companies.",
             "path": [],
             "shared": true,
             "shareable": false

@@ -103,14 +103,14 @@ pub fn appearance(
     match &appearance.icon {
         Some(AppearanceIcon::Emoji { .. }) => {
             problems.push(
-                "`appearance.icon` is a Macro icon, `{ kind: 'macro', name }`, never an emoji"
+                "`appearance.icon` is a Rox icon, `{ kind: 'macro', name }`, never an emoji"
                     .to_owned(),
             );
             None
         }
         Some(AppearanceIcon::Macro { name }) if appearance.validate().is_err() => {
             problems.push(format!(
-                "`appearance.icon` {name:?} is not a Macro icon; use one of: {}",
+                "`appearance.icon` {name:?} is not a Rox icon; use one of: {}",
                 entity_kind::rox_icon_names().join(", ")
             ));
             None

@@ -207,7 +207,7 @@ const fakeGreeter = ({
       events.push('dm opened');
       if (dmFailing > 0) {
         dmFailing -= 1;
-        throw new Error('Macro is unreachable');
+        throw new Error('Rox is unreachable');
       }
       return 'dm-1';
     },
@@ -424,9 +424,9 @@ test('a model call that fails was asked, so may have been charged: counted as pa
   expect(fake.span()['agent.greeting.outcome']).toBe('failed');
 });
 
-test('Macro that stays unreachable fails the start after its waits, counted as unpaid', async () => {
+test('Rox that stays unreachable fails the start after its waits, counted as unpaid', async () => {
   const fake = fakeGreeter({ answers: [hello], dmFailures: 3 });
-  await expect(greet(fake.greeter)).rejects.toThrow('Macro is unreachable');
+  await expect(greet(fake.greeter)).rejects.toThrow('Rox is unreachable');
   expect(fake.asked).toEqual([]);
   expect(fake.slept).toEqual([1_000, 5_000]);
   expect(fake.failed()).toEqual({ paid: 0, unpaid: 1 });
@@ -600,11 +600,11 @@ test('a DM check that fails after the words were written fails the start paid, u
     ...fake.flat,
     hasMessages: async () => {
       checks += 1;
-      if (checks > 1) throw new Error('Macro is unreachable');
+      if (checks > 1) throw new Error('Rox is unreachable');
       return false;
     },
   });
-  await expect(greet(greeter)).rejects.toThrow('Macro is unreachable');
+  await expect(greet(greeter)).rejects.toThrow('Rox is unreachable');
   expect(fake.sent).toEqual([]);
   expect(fake.slept).toEqual([]);
   expect(fake.failed()).toEqual({ paid: 1, unpaid: 0 });
@@ -730,7 +730,7 @@ test('a failure count that can not be written does not hide why the start failed
       throw new Error('the disk is full');
     },
   });
-  await expect(greet(greeter)).rejects.toThrow('Macro is unreachable');
+  await expect(greet(greeter)).rejects.toThrow('Rox is unreachable');
   expect(fake.span()['agent.greeting.failure_not_recorded']).toBe(true);
 });
 
