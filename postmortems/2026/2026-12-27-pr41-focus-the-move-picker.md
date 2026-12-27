@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 41
 title: "fix(markdown): put the cursor in the document search when moving a block"
 date: 2026-12-27
 area: "markdown"
@@ -14,7 +14,7 @@ source: written
 
 # fix(markdown): put the cursor in the document search when moving a block
 
-[#0](https://github.com/macro-inc/macro/pull/0).
+[#41](https://github.com/rox-one/rox/pull/41).
 
 ## Symptom
 
