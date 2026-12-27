@@ -1,9 +1,9 @@
 import { SlackImport } from '@app/features/slack-import/slack-import';
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { ConnectorIcon } from '@core/connectors/ConnectorIcon';
 import { createConnectAction } from '@core/connectors/connect-action';
 import { ENABLE_EMAIL } from '@core/constant/featureFlags';
-import { useEmailLinks } from '@core/email-link';
 import { BetaBadge } from '@core/email-link/BetaBadge';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { openExternalUrl } from '@core/util/url';
@@ -20,10 +20,10 @@ import {
   GITHUB_CONNECTOR_KEY,
   useRemoveConnectorMutation,
 } from '@queries/connectors';
+import { useEmailLinksQuery } from '@queries/email/link';
 import { useUserTeamsQuery } from '@queries/team/teams';
 import type { Team as TeamSummary } from '@service-auth/generated/schemas/team';
 import type { Link as EmailLink } from '@service-email/generated/schemas/link';
-import { SyncStatus } from '@service-email/generated/schemas/syncStatus';
 import { type Accessor, createSignal, Match, Show, Switch } from 'solid-js';
 import { match } from 'ts-pattern';
 import {
@@ -35,13 +35,22 @@ import { useConnectInbox } from '../Email';
 import { GITHUB_APP_INSTALL_URL, useGithubAccountLink } from '../GitHub';
 import { ConnectAction } from '../integration-ui';
 import { useTeamViewer } from '../Team';
+import { connectionFacts } from './connection-facts';
 import { ConnectionRowActions } from './connection-more';
 import {
   type DisconnectConfirm,
   DisconnectConfirmDialog,
 } from './disconnect-confirm';
+import {
+  type EmailConnectionState,
+  emailConnectionState,
+} from './email-connection-state';
 import { ImportAction } from './import-action';
-import type { IntegrationItem, IntegrationStatus } from './integrations-list';
+import type {
+  IntegrationItem,
+  IntegrationRowHandle,
+  IntegrationStatus,
+} from './integrations-list';
 import {
   type CapabilityStatus,
   type ConnectionsModel,
@@ -68,10 +77,13 @@ function integrationStatus(status: CapabilityStatus): IntegrationStatus {
     .exhaustive();
 }
 
+/** `known` is false when the connector records could not be read. */
 function agentToolStatus(
   model: Accessor<ConnectionsModel>,
-  provider: CuratedAiProvider
+  provider: CuratedAiProvider,
+  known: Accessor<boolean>
 ): IntegrationStatus {
+  if (!known()) return 'unknown';
   return integrationStatus(
     capabilityFor(model(), provider)?.status ?? 'not-connected'
   );
@@ -79,68 +91,128 @@ function agentToolStatus(
 
 type ExternalEmailProvider = Exclude<EmailLink['provider'], 'ROX'>;
 
-const CONNECT_LABELS: Record<ExternalEmailProvider, string> = {
-  GMAIL: 'Connect a Google Workspace account',
-  OUTLOOK: 'Connect an Outlook account',
-  IMAP: 'Connect an IMAP inbox',
-};
+function connectInboxLabel(provider: ExternalEmailProvider): string {
+  return match(provider)
+    .with('GMAIL', () => t('settingsIntegrations.connectGmailNamed'))
+    .with('OUTLOOK', () => t('settingsIntegrations.connectOutlookNamed'))
+    .with('IMAP', () => t('settingsIntegrations.connectImapNamed'))
+    .exhaustive();
+}
 
-function emailItem(
-  provider: ExternalEmailProvider,
-  links: Accessor<EmailLink[]>,
-  actions: IntegrationItem['Actions']
-): IntegrationItem {
-  const details = {
-    GMAIL: {
-      id: 'gmail',
+function emailStatus(state: EmailConnectionState): IntegrationStatus {
+  return match(state)
+    .with('checking', () => 'checking' as const)
+    .with('unknown', () => 'unknown' as const)
+    .with('not-connected', () => 'available' as const)
+    .with(
+      'reconnect',
+      'mailbox-unavailable',
+      'sync-error',
+      () => 'attention' as const
+    )
+    .with('syncing', 'connected', () => 'connected' as const)
+    .with('sync-off', 'removing', () => 'disconnected' as const)
+    .exhaustive();
+}
+
+function emailStatusLabel(
+  state: EmailConnectionState,
+  count: number
+): string | undefined {
+  return match(state)
+    .with('reconnect', () => t('settingsIntegrations.statusReconnectRequired'))
+    .with('mailbox-unavailable', () =>
+      t('settingsIntegrations.statusMailboxUnavailable')
+    )
+    .with('sync-error', () => t('settingsIntegrations.statusSyncError'))
+    .with('syncing', () => t('settingsIntegrations.statusSyncing'))
+    .with('sync-off', () => t('settingsIntegrations.statusSyncOff'))
+    .with('removing', () => t('settingsIntegrations.statusRemoving'))
+    .with('connected', () =>
+      count > 1 ? t('settingsIntegrations.accountCount', { count }) : undefined
+    )
+    .with('checking', 'unknown', 'not-connected', () => undefined)
+    .exhaustive();
+}
+
+function emailDetails(provider: ExternalEmailProvider) {
+  return match(provider)
+    .with('GMAIL', () => ({
+      id: 'gmail' as const,
       name: 'Gmail',
-      icon: <GmailIcon />,
-      description:
-        'Sync Gmail or Google Workspace inboxes into Email and Calendar.',
-    },
-    OUTLOOK: {
-      id: 'outlook',
+      icon: () => <GmailIcon />,
+      description: () => t('settingsIntegrations.gmailDescription'),
+    }))
+    .with('OUTLOOK', () => ({
+      id: 'outlook' as const,
       name: 'Outlook',
-      icon: <OutlookIcon />,
-      description:
-        'Sync Outlook.com or Microsoft 365 inboxes into Email and Calendar.',
-    },
-    IMAP: {
-      id: 'imap',
+      icon: () => <OutlookIcon />,
+      description: () => t('settingsIntegrations.outlookDescription'),
+    }))
+    .with('IMAP', () => ({
+      id: 'imap' as const,
       name: 'IMAP / SMTP',
-      icon: <EnvelopeIcon />,
-      description: 'Read and send email through your existing mail server.',
-    },
-  }[provider];
+      icon: () => <EnvelopeIcon />,
+      description: () => t('settingsIntegrations.imapDescription'),
+    }))
+    .exhaustive();
+}
+
+function emailItem(options: {
+  provider: ExternalEmailProvider;
+  /** The provider's inboxes, those being removed included. */
+  links: Accessor<EmailLink[]>;
+  state: Accessor<EmailConnectionState>;
+  /** Connects another inbox; absent while that isn't offered. */
+  connect: Accessor<(() => void) | undefined>;
+  Actions: IntegrationItem['Actions'];
+}): IntegrationItem {
+  const { provider, links, state } = options;
+  const details = emailDetails(provider);
+  const active = () => links().filter((link) => !link.removing);
+  const addresses = (own: boolean) =>
+    active()
+      .filter((link) => link.is_own === own)
+      .map((link) => link.email_address);
   return {
     id: details.id,
     name: details.name,
     badge: provider === 'GMAIL' ? undefined : <BetaBadge />,
     kind: 'native',
     icon: details.icon,
-    get description() {
-      if (links().length > 0)
-        return links()
+    get accounts() {
+      return (
+        links()
           .map((link) => link.email_address)
-          .join(', ');
-      return details.description;
+          .join(', ') || undefined
+      );
     },
-    categories: provider === 'IMAP' ? ['Email'] : ['Email', 'Calendar'],
+    get description() {
+      return details.description();
+    },
+    get categories() {
+      const email = t('settingsIntegrations.categoryEmail');
+      return provider === 'IMAP'
+        ? [email]
+        : [email, t('settingsIntegrations.categoryCalendar')];
+    },
+    get facts() {
+      return connectionFacts({
+        kind: details.id,
+        own: addresses(true),
+        shared: addresses(false),
+      });
+    },
     get status() {
-      if (
-        links().some(
-          (link) =>
-            link.needs_reauth ||
-            link.sync_status === SyncStatus.MAILBOX_UNAVAILABLE
-        )
-      )
-        return 'attention';
-      return links().length > 0 ? 'connected' : 'available';
+      return emailStatus(state());
     },
     get statusLabel() {
-      return links().length > 1 ? `${links().length} accounts` : undefined;
+      return emailStatusLabel(state(), active().length);
     },
-    Actions: actions,
+    get onConnect() {
+      return state() === 'not-connected' ? options.connect() : undefined;
+    },
+    Actions: options.Actions,
   };
 }
 
@@ -152,49 +224,71 @@ function emailItem(
 export function useEmailItems(
   hosts: IntegrationItemHosts
 ): Accessor<IntegrationItem[]> {
-  const { query } = useEmailLinks();
+  // Inboxes being removed stay listed until their data is gone.
+  const query = useEmailLinksQuery(undefined, { includeRemoving: true });
   const connectInbox = useConnectInbox();
   const outlookOffered = useOutlookAvailable();
   const imapOffered = useImapAvailable();
   const links = () => (query.isSuccess ? query.data.links : []);
   const linksFor = (provider: ExternalEmailProvider) =>
     links().filter((link) => link.provider === provider);
-  const actionsFor = (provider: ExternalEmailProvider) => () => (
-    <>
-      <Show
-        when={
-          provider === 'GMAIL' ||
-          (provider === 'OUTLOOK' && outlookOffered()) ||
-          (provider === 'IMAP' && imapOffered())
-        }
-      >
-        <ConnectAction
-          label={linksFor(provider).length > 0 ? 'Add account' : 'Connect'}
-          ariaLabel={CONNECT_LABELS[provider]}
-          onClick={() => connectInbox(provider)}
-        />
-      </Show>
-      <Show when={linksFor(provider).length > 0}>
-        <ConnectAction
-          label="Manage"
-          variant="neutral"
-          onClick={hosts.onOpenEmailSettings}
-        />
-      </Show>
-    </>
-  );
+  const offered = (provider: ExternalEmailProvider) =>
+    match(provider)
+      .with('GMAIL', () => true)
+      .with('OUTLOOK', () => outlookOffered())
+      .with('IMAP', () => imapOffered())
+      .exhaustive();
+
+  const itemFor = (provider: ExternalEmailProvider) => {
+    const state = () =>
+      emailConnectionState({
+        pending: query.isPending,
+        failed: query.isError && !query.isSuccess,
+        links: linksFor(provider),
+      });
+    const known = () => state() !== 'checking' && state() !== 'unknown';
+    const connect = () =>
+      offered(provider) ? () => connectInbox(provider) : undefined;
+    return emailItem({
+      provider,
+      links: () => linksFor(provider),
+      state,
+      connect,
+      Actions: (row) => (
+        <Show when={known()}>
+          <Show when={connect()}>
+            {(start) => (
+              <ConnectAction
+                label={
+                  linksFor(provider).length > 0
+                    ? t('settingsIntegrations.addAccount')
+                    : t('settingsIntegrations.connect')
+                }
+                ariaLabel={connectInboxLabel(provider)}
+                onClick={() =>
+                  state() === 'not-connected' ? row.openDetails() : start()()
+                }
+              />
+            )}
+          </Show>
+          <Show when={linksFor(provider).length > 0}>
+            <ConnectAction
+              label={t('settingsIntegrations.manage')}
+              ariaLabel={t('settingsIntegrations.manageNamed', {
+                name: emailDetails(provider).name,
+              })}
+              variant="neutral"
+              onClick={hosts.onOpenEmailSettings}
+            />
+          </Show>
+        </Show>
+      ),
+    });
+  };
   if (!ENABLE_EMAIL) return () => [];
-  const gmail = emailItem(
-    'GMAIL',
-    () => linksFor('GMAIL'),
-    actionsFor('GMAIL')
-  );
-  const outlook = emailItem(
-    'OUTLOOK',
-    () => linksFor('OUTLOOK'),
-    actionsFor('OUTLOOK')
-  );
-  const imap = emailItem('IMAP', () => linksFor('IMAP'), actionsFor('IMAP'));
+  const gmail = itemFor('GMAIL');
+  const outlook = itemFor('OUTLOOK');
+  const imap = itemFor('IMAP');
   return () => {
     const items = [gmail];
     if (outlookOffered() || linksFor('OUTLOOK').length) items.push(outlook);
@@ -210,13 +304,14 @@ export function useEmailItems(
  * username and the GitHub App setup.
  */
 export function useGithubItem(
-  model: Accessor<ConnectionsModel>
+  model: Accessor<ConnectionsModel>,
+  known: Accessor<boolean>
 ): IntegrationItem {
   const link = useGithubAccountLink();
   const view = useConnectionsView();
   const remove = useRemoveConnectorMutation();
   const capability = () => capabilityFor(model(), 'github');
-  const status = () => agentToolStatus(model, 'github');
+  const status = () => agentToolStatus(model, 'github', known);
   const { connect, busy } = createConnectAction({
     key: () => GITHUB_CONNECTOR_KEY,
     name: () => 'GitHub',
@@ -225,28 +320,37 @@ export function useGithubItem(
   const disconnect = () =>
     remove.mutate(
       { key: GITHUB_CONNECTOR_KEY },
-      { onError: () => toast.failure('Failed to disconnect GitHub') }
+      {
+        onError: () =>
+          toast.failure(
+            t('settingsIntegrations.disconnectNamedFailed', { name: 'GitHub' })
+          ),
+      }
     );
 
-  function Actions() {
+  function Actions(row: IntegrationRowHandle) {
     const [confirmDisconnect, setConfirmDisconnect] =
       createSignal<DisconnectConfirm | null>(null);
     const requestDisconnect = () =>
       setConfirmDisconnect({
-        title: 'Disconnect GitHub',
-        body: 'Rox stops syncing pull requests and repository access for agents until you reconnect.',
+        title: t('settingsIntegrations.disconnectNamed', { app: 'GitHub' }),
+        body: t('settingsIntegrations.githubDisconnect'),
         onConfirm: disconnect,
       });
     return (
       <>
         <Switch
           fallback={
-            <ConnectAction
-              label="Connect"
-              ariaLabel="Connect GitHub"
-              onClick={startConnect}
-              loading={busy()}
-            />
+            <Show when={status() === 'available'}>
+              <ConnectAction
+                label={t('settingsIntegrations.connect')}
+                ariaLabel={t('settingsIntegrations.connectNamed', {
+                  name: 'GitHub',
+                })}
+                onClick={row.openDetails}
+                loading={busy()}
+              />
+            </Show>
           }
         >
           <Match
@@ -260,19 +364,19 @@ export function useGithubItem(
                 ...(link.linked()
                   ? [
                       {
-                        label: 'Configure GitHub App',
+                        label: t('settingsIntegrations.configureGithubApp'),
                         icon: 'external' as const,
                         onSelect: () => openExternalUrl(GITHUB_APP_INSTALL_URL),
                       },
                     ]
                   : []),
                 {
-                  label: 'Agent tools',
+                  label: t('settingsIntegrations.agentTools'),
                   icon: 'settings',
                   onSelect: () => view.openProvider('github'),
                 },
                 {
-                  label: 'Disconnect',
+                  label: t('settingsIntegrations.disconnectConfirm'),
                   icon: 'disconnect',
                   danger: true,
                   disabled: remove.isPending,
@@ -287,15 +391,17 @@ export function useGithubItem(
             <ConnectionRowActions
               primary={
                 <ConnectAction
-                  label="Reconnect"
-                  ariaLabel="Reconnect GitHub"
+                  label={t('settingsIntegrations.reconnect')}
+                  ariaLabel={t('settingsIntegrations.reconnectNamed', {
+                    app: 'GitHub',
+                  })}
                   onClick={startConnect}
                   loading={busy()}
                 />
               }
               items={[
                 {
-                  label: 'Disconnect',
+                  label: t('settingsIntegrations.disconnectConfirm'),
                   icon: 'disconnect',
                   danger: true,
                   disabled: remove.isPending,
@@ -317,20 +423,32 @@ export function useGithubItem(
     id: 'github',
     name: 'GitHub',
     kind: 'native',
-    icon: providerIcon('github'),
-    get description() {
-      const summary =
-        'Pull request reviews and status in Rox, and repository access for agents.';
+    icon: () => providerIcon('github'),
+    get accounts() {
       const username = link.username();
-      return username ? `@${username} · ${summary}` : summary;
+      return username ? `@${username}` : undefined;
     },
-    categories: ['Code', 'Agent tools'],
+    get description() {
+      return t('settingsIntegrations.githubDescription');
+    },
+    get categories() {
+      return [
+        t('settingsIntegrations.categoryCode'),
+        t('settingsIntegrations.categoryAgentTools'),
+      ];
+    },
+    get facts() {
+      return connectionFacts({ kind: 'github', username: link.username() });
+    },
+    get onConnect() {
+      return status() === 'available' ? startConnect : undefined;
+    },
     get status() {
       return status();
     },
     get statusLabel() {
       return capability()?.status === 'action-required'
-        ? 'Reconnect required'
+        ? t('settingsIntegrations.statusReconnectRequired')
         : undefined;
     },
     Actions,
@@ -375,9 +493,11 @@ function TeamSlackImport(props: { team: TeamSummary; offered: boolean }) {
         isAdmin
         trigger={(onOpen) => (
           <ConnectAction
-            label="Import"
+            label={t('settingsIntegrations.importAction')}
             variant="neutral"
-            ariaLabel="Import from Slack"
+            ariaLabel={t('settingsIntegrations.importNamed', {
+              name: 'Slack',
+            })}
             onClick={() => {
               const active = document.activeElement;
               if (active instanceof HTMLButtonElement) onOpen(active);
@@ -389,21 +509,26 @@ function TeamSlackImport(props: { team: TeamSummary; offered: boolean }) {
   );
 }
 
-const AGENT_PROVIDER_CATEGORIES: Record<CuratedAiProvider, string[]> = {
-  github: ['Code', 'Agent tools'],
-  linear: ['Tasks', 'Agent tools'],
-  notion: ['Docs', 'Agent tools'],
-  slack: ['Chat', 'Agent tools'],
-};
+function agentProviderCategories(
+  provider: Exclude<CuratedAiProvider, 'github'>
+): string[] {
+  const subject = match(provider)
+    .with('linear', () => t('settingsIntegrations.categoryTasks'))
+    .with('notion', () => t('settingsIntegrations.categoryDocs'))
+    .with('slack', () => t('settingsIntegrations.categoryChat'))
+    .exhaustive();
+  return [subject, t('settingsIntegrations.categoryAgentTools')];
+}
 
 /** Slack, Linear and Notion: agent tools with Macro's importer beside them. */
 export function useAgentProviderItem(
   model: Accessor<ConnectionsModel>,
-  provider: Exclude<CuratedAiProvider, 'github'>
+  provider: Exclude<CuratedAiProvider, 'github'>,
+  known: Accessor<boolean>
 ): IntegrationItem {
   const view = useConnectionsView();
   const name = CURATED_AI[provider].title;
-  const status = () => agentToolStatus(model, provider);
+  const status = () => agentToolStatus(model, provider, known);
   // Before connecting, Import connects first; after, the connection must
   // provide what the import reads.
   const importOffered = () =>
@@ -412,7 +537,7 @@ export function useAgentProviderItem(
 
   function Actions() {
     return (
-      <>
+      <Show when={known()}>
         <Show
           when={provider === 'slack'}
           fallback={
@@ -424,12 +549,20 @@ export function useAgentProviderItem(
           <SlackImportAction offered={importOffered()} />
         </Show>
         <ConnectAction
-          label={status() === 'available' ? 'Connect' : 'Manage'}
+          label={
+            status() === 'available'
+              ? t('settingsIntegrations.connect')
+              : t('settingsIntegrations.manage')
+          }
           variant={status() === 'available' ? 'connect' : 'neutral'}
-          ariaLabel={`${status() === 'available' ? 'Connect' : 'Manage'} ${name}`}
+          ariaLabel={
+            status() === 'available'
+              ? t('settingsIntegrations.connectNamed', { name })
+              : t('settingsIntegrations.manageNamed', { name })
+          }
           onClick={() => view.openProvider(provider)}
         />
-      </>
+      </Show>
     );
   }
 
@@ -437,9 +570,16 @@ export function useAgentProviderItem(
     id: provider,
     name,
     kind: 'mcp',
-    icon: providerIcon(provider),
-    description: CURATED_AI[provider].outcome,
-    categories: AGENT_PROVIDER_CATEGORIES[provider],
+    icon: () => providerIcon(provider),
+    get description() {
+      return CURATED_AI[provider].outcome;
+    },
+    get categories() {
+      return agentProviderCategories(provider);
+    },
+    get facts() {
+      return connectionFacts({ kind: 'app', name });
+    },
     get status() {
       return status();
     },
@@ -449,8 +589,10 @@ export function useAgentProviderItem(
 
 export function useGranolaItem(): IntegrationItem {
   const granola = createGranolaConnection();
+  const startConnect = () =>
+    fireAndForget(granola.connect(), 'granola-settings');
 
-  function Actions() {
+  function Actions(row: IntegrationRowHandle) {
     const [confirmDisconnect, setConfirmDisconnect] =
       createSignal<DisconnectConfirm | null>(null);
     return (
@@ -458,12 +600,17 @@ export function useGranolaItem(): IntegrationItem {
         <Switch>
           <Match when={granola.status() === 'connected'}>
             <ConnectAction
-              label="Disconnect"
+              label={t('settingsIntegrations.disconnectConfirm')}
+              ariaLabel={t('settingsIntegrations.disconnectNamed', {
+                app: 'Granola',
+              })}
               variant="danger"
               onClick={() =>
                 setConfirmDisconnect({
-                  title: 'Disconnect Granola',
-                  body: 'New Granola meeting transcripts will stop importing into Rox. Existing calls remain.',
+                  title: t('settingsIntegrations.disconnectNamed', {
+                    app: 'Granola',
+                  }),
+                  body: t('settingsIntegrations.granolaDisconnect'),
                   onConfirm: () =>
                     fireAndForget(granola.disconnect(), 'granola-settings'),
                 })
@@ -473,25 +620,28 @@ export function useGranolaItem(): IntegrationItem {
           </Match>
           <Match when={granola.status() === 'disabled'}>
             <ConnectAction
-              label="Resume"
-              onClick={() =>
-                fireAndForget(granola.connect(), 'granola-settings')
-              }
+              label={t('settingsIntegrations.resume')}
+              onClick={startConnect}
               loading={granola.connecting()}
             />
           </Match>
-          <Match
-            when={
-              granola.status() === 'available' ||
-              granola.status() === 'needs-reauth'
-            }
-          >
+          <Match when={granola.status() === 'needs-reauth'}>
             <ConnectAction
-              label="Connect"
-              ariaLabel="Connect Granola"
-              onClick={() =>
-                fireAndForget(granola.connect(), 'granola-settings')
-              }
+              label={t('settingsIntegrations.reconnect')}
+              ariaLabel={t('settingsIntegrations.reconnectNamed', {
+                app: 'Granola',
+              })}
+              onClick={startConnect}
+              loading={granola.connecting()}
+            />
+          </Match>
+          <Match when={granola.status() === 'available'}>
+            <ConnectAction
+              label={t('settingsIntegrations.connect')}
+              ariaLabel={t('settingsIntegrations.connectNamed', {
+                name: 'Granola',
+              })}
+              onClick={row.openDetails}
               loading={granola.connecting()}
             />
           </Match>
@@ -508,29 +658,44 @@ export function useGranolaItem(): IntegrationItem {
     id: 'granola',
     name: 'Granola',
     kind: 'native',
-    icon: (
+    icon: () => (
       <ConnectorIcon
         appSlug={GRANOLA_APP_SLUG}
         iconUrl={GRANOLA_ICON_URL}
         class="size-5"
       />
     ),
-    description:
-      'Import Granola meetings into Calls to make transcripts available to agents and team-level memory.',
-    categories: ['Meetings'],
+    get description() {
+      return t('settingsIntegrations.granolaDescription');
+    },
+    get categories() {
+      return [t('settingsIntegrations.categoryMeetings')];
+    },
+    get facts() {
+      return connectionFacts({ kind: 'granola' });
+    },
+    get onConnect() {
+      return granola.status() === 'available' ? startConnect : undefined;
+    },
     get status(): IntegrationStatus {
-      const status = granola.status();
-      if (status === 'connected') return 'connected';
-      if (status === 'disabled') return 'disconnected';
-      if (status === 'needs-reauth') return 'attention';
-      return 'available';
+      return match(granola.status())
+        .with('connected', () => 'connected' as const)
+        .with('disabled', () => 'disconnected' as const)
+        .with('needs-reauth', () => 'attention' as const)
+        .with('available', () => 'available' as const)
+        .with(undefined, () => 'unknown' as const)
+        .exhaustive();
     },
     get statusLabel() {
       return match(granola.status())
-        .with('disabled', () => 'Paused')
-        .with('needs-reauth', () => 'Reconnect required')
+        .with('disabled', () => t('settingsIntegrations.statusPaused'))
+        .with('needs-reauth', () =>
+          t('settingsIntegrations.statusReconnectRequired')
+        )
         .with('connected', () =>
-          granola.syncs() ? undefined : "Connected · Meetings don't sync"
+          granola.syncs()
+            ? undefined
+            : t('settingsIntegrations.statusMeetingsDontSync')
         )
         .otherwise(() => undefined);
     },
@@ -543,18 +708,27 @@ export function aiAppItems(hosts: IntegrationItemHosts): IntegrationItem[] {
   const items: IntegrationItem[] = [
     {
       id: 'macro-mcp',
-      name: 'Claude Code, Codex, and ChatGPT',
+      get name() {
+        return t('settingsIntegrations.macroMcpName');
+      },
+      target: 'Claude Code, Codex, and ChatGPT',
       kind: 'mcp',
-      icon: <ClaudeIcon />,
-      description:
-        'Use your Rox workspace from Claude Code, Codex, ChatGPT, Claude.ai, and IDEs through the Rox MCP server.',
-      categories: ['AI apps'],
-      status: 'available',
+      icon: () => <ClaudeIcon />,
+      get description() {
+        return t('settingsIntegrations.macroMcpDescription');
+      },
+      get categories() {
+        return [t('settingsIntegrations.categoryAiApps')];
+      },
+      get facts() {
+        return connectionFacts({ kind: 'rox-mcp' });
+      },
+      status: 'setup',
       Actions: () => (
         <ConnectAction
-          label="Set up"
+          label={t('settingsIntegrations.setUp')}
           variant="neutral"
-          ariaLabel="Set up Rox in AI apps"
+          ariaLabel={t('settingsIntegrations.macroMcpSetUpNamed')}
           onClick={hosts.onOpenMacroMcp}
         />
       ),
@@ -564,18 +738,27 @@ export function aiAppItems(hosts: IntegrationItemHosts): IntegrationItem[] {
   if (openLocal) {
     items.push({
       id: 'local-agents',
-      name: 'Coding agents on your computer',
+      get name() {
+        return t('settingsIntegrations.localAgentsName');
+      },
+      target: 'Coding agents on your computer',
       kind: 'native',
-      icon: <DesktopIcon />,
-      description:
-        'Pair your computer so Rox agents run on Claude Code, Codex, OpenCode, OpenClaw, or Hermes there, with each session streamed into Rox.',
-      categories: ['AI apps'],
-      status: 'available',
+      icon: () => <DesktopIcon />,
+      get description() {
+        return t('settingsIntegrations.localAgentsDescription');
+      },
+      get categories() {
+        return [t('settingsIntegrations.categoryAiApps')];
+      },
+      get facts() {
+        return connectionFacts({ kind: 'local-agents' });
+      },
+      status: 'setup',
       Actions: () => (
         <ConnectAction
-          label="Set up"
+          label={t('settingsIntegrations.setUp')}
           variant="neutral"
-          ariaLabel="Set up local agents"
+          ariaLabel={t('settingsIntegrations.localAgentsSetUpNamed')}
           onClick={openLocal}
         />
       ),
