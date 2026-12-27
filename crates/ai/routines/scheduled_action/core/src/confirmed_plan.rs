@@ -4,7 +4,8 @@
 //! reads. The owner is shown it with its version and a fresh confirmation id,
 //! and confirms both. The run is the routine's ordinary run by hand, so its
 //! payer, admission, steps and history are the same; only what it is recorded
-//! under differs ([`crate::run_lifecycle::RunKey::Confirmed`]).
+//! under differs ([`crate::run_lifecycle::RunKey::Confirmed`]). Code that no
+//! longer checks is refused instead of rewritten for the run.
 
 use anyhow::Result;
 use routine_program::{RoutineProgram, Step};
