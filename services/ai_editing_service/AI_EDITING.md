@@ -51,6 +51,31 @@ edit session. At a high level, it:
 3. Wires a `WALSyncer` so local commits get pushed back to the server, and
    flushes it before disconnecting. It's memory backed (not IDB).
 
+## Several edits at once
+
+People and other edit sessions change the document while a model thinks. Two
+rules keep an edit from damaging what they wrote:
+
+- **Writes take turns.** Two sessions that change the same text before either
+  has seen the other's change both succeed, and Loro interleaves their
+  characters. So each `runCode` call runs in the document's turn
+  (`src/session-turn.ts`), held by one `DocumentTurn` Durable Object per
+  document. The session takes in everything the server holds, writes, waits for
+  the server to store it, and passes the turn on. Models think outside the
+  turn, and the coders of one session share it. While another session waits,
+  typing runs without pauses. A session that waits two minutes fails with a
+  message to try again; a holder that disappears loses the turn after 15 s.
+- **Nothing unread is discarded.** `SeenDocument`
+  (`src/ai-editing/seen-document.ts`) remembers the document as the models last
+  read it. When an op would throw away a change they have not read (`setText`,
+  `setCell`, removing a block), the whole `runCode` call is refused with the
+  current text, and the model does it again on that. A coder is held to the
+  version its supervisor wrote the instruction for. Ops that find their text or
+  only add to it are not checked.
+
+A person typing in the block an agent is typing in is still merged character by
+character. With `propagate: false` nothing is written, so no turn is taken.
+
 ## The agents
 
 We're using three agents to carry out our edits:

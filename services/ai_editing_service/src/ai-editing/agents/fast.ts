@@ -5,6 +5,7 @@ import type { DocumentOp } from '../editor';
 import { FAST_SYSTEM } from '../prompts';
 import type { DocumentOpQueueParams } from '../queue';
 import type { CodeRunner } from '../runtime';
+import { SeenDocument } from '../seen-document';
 import { TokenTracker } from '../token-tracker';
 import {
   type CoderRunCode,
@@ -12,6 +13,7 @@ import {
   createReadDocumentTool,
   createRunCodeTool,
   type DispatchEditTrace,
+  type InTurn,
   type SnippetPair,
   snippetsToRecord,
   type Writer,
@@ -33,6 +35,7 @@ export type FastEditorOptions = {
   maxSteps?: number;
   params?: DocumentOpQueueParams;
   typingAnimations?: boolean;
+  inTurn?: InTurn;
   sleep?: (ms: number) => Promise<void>;
   signal?: AbortSignal;
   onOps?: (ops: DocumentOp[]) => void;
@@ -105,6 +108,7 @@ export async function fastEditor(
   const writer = await opts.borrowWriter();
   try {
     const document = numberLines(serializeWithXml(session));
+    const seen = SeenDocument.of(session);
     span.setAttr('document.chars', document.length);
     span.setAttr(
       'gen_ai.request.model',
@@ -127,6 +131,8 @@ export async function fastEditor(
           awarenessSource: writer.awarenessSource,
           params: opts.params,
           typingAnimations: opts.typingAnimations,
+          inTurn: opts.inTurn,
+          seen,
           sleep: opts.sleep,
           runner: opts.runner,
           onOps: opts.onOps,
@@ -134,7 +140,7 @@ export async function fastEditor(
           onRunCodeResult: (reply) => trace.runCodeResults.push(reply),
           span,
         }),
-        readDocument: createReadDocumentTool({ session }),
+        readDocument: createReadDocumentTool({ session, seen }),
         reportBlocked: createImBlockedTool(
           'Call this when the request cannot be carried out, or needs information only the user can supply.',
           true

@@ -4,10 +4,7 @@ import {
   createNoopLiveSyncSource,
   type LiveSyncSource,
 } from '@rox-one/collaboration/collab/source';
-import {
-  InMemoryWALStore,
-  WALSyncer,
-} from '@rox-one/collaboration/collab/wal';
+import { InMemoryWALStore, WALSyncer } from '@rox-one/collaboration/collab/wal';
 import type { SyncServiceSource } from '@rox-one/collaboration/sync-service/source';
 import { MARKDOWN_LORO_SCHEMA } from '@rox-one/lexical-core/markdown-loro-schema';
 import { Telemetry } from '@rox-one/observability';
@@ -21,7 +18,9 @@ import type { UsageEntry } from './ai-editing/token-tracker';
 import type { CoderRunCode, DispatchEditTrace } from './ai-editing/tools';
 import { serializeWithXml } from './ai-editing/utils';
 import { EditingWorkspace } from './editing-workspace';
+import { SessionTurn } from './session-turn';
 import { buildTraceSession, type TraceSession } from './trace-log';
+import type { DocumentTurnHolder } from './turn-queue';
 
 export type Provider = 'anthropic' | 'cerebras' | 'openai' | 'google';
 
@@ -80,6 +79,9 @@ export type RunEditArgs = {
   /** Snippet runner — QuickJS sandbox in prod, `new Function` in local dev. */
   runner?: CodeRunner;
   typingAnimations?: boolean;
+  /** The document's turn, so that edit sessions do not write at the same time.
+   *  Only used when edits are propagated. */
+  turn?: DocumentTurnHolder;
   /** Scales every animation pause; injected so unwatched edits can play faster. */
   sleep?: (ms: number) => Promise<void>;
   signal?: AbortSignal;
@@ -172,6 +174,22 @@ export async function runEditSession(
     }
   );
 
+  const store = async () => {
+    await workspace.flush();
+    await wal.flush();
+  };
+  const turn =
+    shouldPropagate && args.turn
+      ? new SessionTurn({
+          turn: args.turn,
+          begin: () => workspace.catchUp(),
+          // The end of the session reports updates the server did not take.
+          end: store,
+        })
+      : undefined;
+  const pause =
+    args.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+
   const allOps: DocumentOp[] = [];
   const coderCodeBlocks: CoderRunCode[][][] = [];
   const dispatchEditTraces: DispatchEditTrace[][] = [];
@@ -181,7 +199,8 @@ export async function runEditSession(
     const shared = {
       borrowWriter: () => workspace.borrowWriter(),
       typingAnimations,
-      sleep: args.sleep,
+      inTurn: turn?.run,
+      sleep: (ms: number) => (turn?.wanted ? Promise.resolve() : pause(ms)),
       signal: args.signal,
       runner: args.runner,
       onOps: (ops: DocumentOp[]) => allOps.push(...ops),
@@ -195,7 +214,12 @@ export async function runEditSession(
       intent,
       interpretDurationMs,
       clarification,
-    } = await (args.mode === 'fast' ? runFast() : runSupervised());
+    } = await (args.mode === 'fast' ? runFast() : runSupervised()).catch(
+      (e) => {
+        throw turn?.failure ?? e;
+      }
+    );
+    if (turn?.failure) throw turn.failure;
 
     async function runSupervised() {
       const models = args.models.supervised;
@@ -223,8 +247,7 @@ export async function runEditSession(
     // commit reached the server before we disconnect. No-op sink when not
     // propagating, so this is harmless either way.
     await Telemetry.span('edit.flush', async (span) => {
-      await workspace.flush();
-      await wal.flush();
+      await store();
       // The socket closes on abort, so anything still unsent was dropped.
       args.signal?.throwIfAborted();
       const { dirty } = await wal.summary();

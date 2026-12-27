@@ -97,6 +97,11 @@ export class EditingWorkspace {
     return { doc, awarenessSource, release };
   }
 
+  /** Take in everything the server holds. */
+  catchUp(): Promise<void> {
+    return this.engine.pull();
+  }
+
   /** Perform one final catch-all sync and wait for all queued propagation to finish. */
   flush(): Promise<void> {
     this.propagate(nextAiPeerId());

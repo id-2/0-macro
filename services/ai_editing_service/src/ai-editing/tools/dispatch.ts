@@ -6,9 +6,11 @@ import type { LexicalSession } from '../ai-toolkit';
 import type { AwarenessSource } from '../awareness';
 import type { Doc } from '../doc';
 import type { DocumentOpQueueParams } from '../queue';
+import type { SeenDocument } from '../seen-document';
 import type { TokenTracker } from '../token-tracker';
 import { numberLines, serializeWithXml } from '../utils';
 import {
+  type InTurn,
   type RunCodeToolOptions,
   type SnippetPair,
   snippetsToRecord,
@@ -246,6 +248,9 @@ export type DispatchToolOptions = {
   runner: RunCodeToolOptions['runner'];
   params?: DocumentOpQueueParams;
   typingAnimations?: boolean;
+  inTurn?: InTurn;
+  /** What the supervisor has read. */
+  seen?: SeenDocument;
   sleep?: (ms: number) => Promise<void>;
   signal?: AbortSignal;
   makeWriter: () => Promise<Writer>;
@@ -284,6 +289,8 @@ export function createDispatchTool(opts: DispatchToolOptions) {
     request,
     params,
     typingAnimations,
+    inTurn,
+    seen,
     sleep,
     signal,
     makeWriter,
@@ -334,6 +341,7 @@ export function createDispatchTool(opts: DispatchToolOptions) {
     childModel: LanguageModel,
     span: Span
   ): Promise<CoderRun> {
+    const coderSeen = seen?.forWriter();
     // Hold off until nothing conflicting is running, THEN serialize the
     // document — so this coder's window reflects the conflicting edit rather
     // than a snapshot taken before it landed.
@@ -363,6 +371,8 @@ export function createDispatchTool(opts: DispatchToolOptions) {
             request,
             params,
             typingAnimations,
+            inTurn,
+            seen: coderSeen,
             sleep,
             signal,
             runner,
@@ -479,6 +489,7 @@ export function createDispatchTool(opts: DispatchToolOptions) {
             });
           onCoderResult(codes);
         }
+        seen?.refresh();
         return `${summary}\n\n<document>\n${serialize(session)}\n</document>`;
       },
     }),

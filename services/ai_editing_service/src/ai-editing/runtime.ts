@@ -13,6 +13,7 @@ import {
   runQueue,
   summarize,
 } from './queue';
+import type { SeenDocument } from './seen-document';
 import { serializeWithXml } from './utils';
 
 /** Every durable id currently in the document (what the model is allowed to reference). */
@@ -62,6 +63,9 @@ export type RunEditorCodeArgs = {
   typingAnimations?: boolean;
   /** Once aborted, no further op or animation step is applied. */
   signal?: AbortSignal;
+  /** What the writer has read. Ops that would discard a change it has not read
+   *  are refused together, with the current text. */
+  seen?: SeenDocument;
   /** Called with the raw ops before they are queued/applied -- use to collect them. */
   onOps?: (ops: DocumentOp[]) => void;
   /** Annotated (never created/ended here) with sandbox timing, op counts, and
@@ -103,6 +107,11 @@ export async function runEditorCode(args: RunEditorCodeArgs): Promise<string> {
     if (!(e instanceof Error)) throw new Error(String(e));
     return `error: ${e.message}`;
   }
+  const unread = args.seen?.unread(ops);
+  if (unread) {
+    span?.setAttr('error.kind', 'unread_change');
+    return `error: ${unread}`;
+  }
   args.onOps?.(ops);
   span?.setAttr('ops.count', ops.length);
   span?.setAttr('animated', args.typingAnimations !== false);
@@ -141,5 +150,6 @@ export async function runEditorCode(args: RunEditorCodeArgs): Promise<string> {
   span?.setAttr('ops.failed', failed);
   if (failed > 0) span?.setAttr('error.kind', 'apply');
   const after = snapshotNodes(serializeWithXml(args.session));
+  args.seen?.wrote(before, after);
   return describeEffect(summarize(results), diffNodes(before, after));
 }
