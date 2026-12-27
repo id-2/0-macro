@@ -1,9 +1,9 @@
-import type { MagicChipDecoratorProps } from '@rox-one/lexical-core';
 import {
   handleAgentSessionUpdated,
   invalidateAgentSessionMetadata,
 } from '@queries/agent-session/session-metadata-sync';
 import { queryClient } from '@queries/client';
+import type { MagicChipDecoratorProps } from '@rox-one/lexical-core';
 import type {
   FoldedMessage,
   FoldedStreamEvent,

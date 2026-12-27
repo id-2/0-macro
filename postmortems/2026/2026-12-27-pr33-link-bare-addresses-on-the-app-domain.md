@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 33
 title: "fix(markdown): link bare addresses on the app domain"
 date: 2026-12-27
 area: "markdown"
