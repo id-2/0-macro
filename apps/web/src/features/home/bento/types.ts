@@ -4,15 +4,12 @@ export type HomeWidgetId =
   | 'recent-sessions'
   | 'shortcuts'
   | 'video-lessons'
-  | 'team-announcements'
   | 'drive-pinned'
   | 'team-chats'
   | 'my-tasks'
   | 'agents-mail'
   | 'pinned-bases'
-  | 'pr-reviews'
   | 'crm-pipeline'
-  | 'passwords-quick'
   | 'today-calendar';
 
 export type HomeWidgetSpan = '1/3' | '1/2' | '2/3' | 'full';

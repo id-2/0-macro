@@ -1,28 +1,44 @@
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createRoot } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HomeBentoView } from './HomeBentoView';
+import { HomeBentoView, type HomeBentoViewProps } from './HomeBentoView';
 import {
   createDefaultHomeLayout,
   HOME_BENTO_PREFS_KEY,
+  normalizeHomeLayout,
   reorderWidgetList,
   useHomeLayout,
 } from './use-home-layout';
 import {
-  ASK_ROX_MENTION_CHIPS,
   AskRoxWidget,
-  DEFAULT_ASK_ROX_MODEL,
-  DEFAULT_TOP_SESSIONS_LIMIT,
+  RECENT_SESSIONS_LIMIT,
   RecentSessionsWidget,
 } from './widgets/AskRoxAndSessionsRow';
-import {
-  buildAnnouncementIcs,
-  TEAM_ANNOUNCEMENTS,
-} from './widgets/LearningAndShortcutsRow';
 
 beforeEach(() => {
   localStorage.clear();
 });
+
+/** Home before anything has been created in the workspace. */
+function emptyHome(
+  overrides: Partial<HomeBentoViewProps> = {}
+): HomeBentoViewProps {
+  return {
+    renderNewsDock: () => <div data-testid="news-slot">News</div>,
+    renderActivityDock: () => <div data-testid="activity-slot">Activity</div>,
+    statusMetrics: { workingAgents: 0, syncLabel: 'Синхронизировано' },
+    recentSessions: [],
+    driveItems: [],
+    chatItems: [],
+    taskItems: [],
+    agentsMailItems: [],
+    pinnedBaseItems: [],
+    crmItems: [],
+    calendarItems: [],
+    onAskRoxSubmit: vi.fn(),
+    ...overrides,
+  };
+}
 
 afterEach(() => {
   cleanup();
@@ -71,107 +87,98 @@ describe('useHomeLayout', () => {
     const askRox = reordered.find((w) => w.id === 'ask-rox');
     expect(myTasks!.order).toBeLessThan(askRox!.order);
   });
+
+  it('drops a saved widget that no longer exists', () => {
+    const saved = JSON.parse(
+      '{"version":1,"widgets":[{"id":"passwords-quick","enabled":true,"order":0,"span":"1/3"}]}'
+    );
+    expect(normalizeHomeLayout(saved).widgets.map((w) => w.id)).toEqual(
+      createDefaultHomeLayout().widgets.map((w) => w.id)
+    );
+  });
 });
 
 describe('AskRoxWidget & RecentSessionsWidget', () => {
-  it('defaults to Rox R1 Max, supports mode switching, mention chips, and submit', () => {
+  it('submits the trimmed prompt and offers no choice it would ignore', () => {
     const onSubmit = vi.fn();
     render(() => <AskRoxWidget onSubmit={onSubmit} />);
 
-    const modelSelect = screen.getByLabelText(
-      'Модель Rox'
-    ) as HTMLSelectElement;
-    expect(modelSelect.value).toBe(DEFAULT_ASK_ROX_MODEL);
-    expect(DEFAULT_ASK_ROX_MODEL).toBe('Rox R1 Max');
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Агент' }));
-    for (const chip of ASK_ROX_MENTION_CHIPS) {
-      expect(screen.getByRole('button', { name: chip })).toBeTruthy();
-    }
-
-    fireEvent.click(screen.getByRole('button', { name: '@Диск' }));
-    const textarea = screen.getByLabelText(
-      'Запрос к Rox'
-    ) as HTMLTextAreaElement;
-    fireEvent.input(textarea, {
-      target: { value: `${textarea.value}Подготовь сводку` },
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('tab')).toBeNull();
+    fireEvent.input(screen.getByLabelText('Запрос к Rox'), {
+      target: { value: ' Подготовь сводку ' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
 
-    expect(onSubmit).toHaveBeenCalledWith({
-      prompt: '@Диск Подготовь сводку',
-      mode: 'Агент',
-      model: 'Rox R1 Max',
-    });
+    expect(onSubmit).toHaveBeenCalledWith('Подготовь сводку');
   });
 
-  it('renders Top 7 recent sessions by default', () => {
-    render(() => <RecentSessionsWidget />);
-    expect(DEFAULT_TOP_SESSIONS_LIMIT).toBe(7);
-    expect(screen.getByText('Последние сессии · Топ 7')).toBeTruthy();
-    expect(screen.getAllByTestId('recent-session-row')).toHaveLength(7);
-  });
-});
-
-describe('buildAnnouncementIcs', () => {
-  it('generates a valid RFC 5545 calendar invite for team announcements', () => {
-    const announcement = TEAM_ANNOUNCEMENTS[0]!;
-    const ics = buildAnnouncementIcs(announcement);
-
-    expect(ics).toContain('BEGIN:VCALENDAR');
-    expect(ics).toContain('VERSION:2.0');
-    expect(ics).toContain('BEGIN:VEVENT');
-    expect(ics).toContain(`UID:${announcement.id}@rox.one`);
-    expect(ics).toContain(`SUMMARY:${announcement.title}`);
-    expect(ics).toContain(`LOCATION:${announcement.location}`);
-    expect(ics).toContain('END:VEVENT');
-    expect(ics).toContain('END:VCALENDAR');
+  it('lists the newest sessions up to the limit', () => {
+    const sessions = Array.from({ length: 9 }, (_, index) => ({
+      id: `session-${index}`,
+      name: `Сессия ${index}`,
+    }));
+    render(() => (
+      <RecentSessionsWidget sessions={sessions} emptyLabel="Нет сессий" />
+    ));
+    expect(screen.getAllByTestId('recent-session-row')).toHaveLength(
+      RECENT_SESSIONS_LIMIT
+    );
   });
 });
 
 describe('HomeBentoView', () => {
-  it('toggles news and activity dock panels with built-in fallbacks and custom slots', () => {
-    const { unmount } = render(() => <HomeBentoView />);
+  it('shows an empty workspace as empty', () => {
+    render(() => <HomeBentoView {...emptyHome()} />);
 
-    expect(screen.getByTestId('mac-status-strip')).toBeTruthy();
+    expect(screen.getByTestId('mac-status-strip').textContent).toBe(
+      'Агентов в работе: 0Синхронизировано'
+    );
+    expect(screen.queryAllByTestId('recent-session-row')).toHaveLength(0);
+    for (const label of [
+      'Нет сессий',
+      'Нет документов',
+      'Нет чатов',
+      'Нет задач',
+      'Нет сессий и писем',
+    ]) {
+      expect(screen.getByText(label)).toBeTruthy();
+    }
+  });
+
+  it('does not call a list empty before it has loaded', () => {
+    render(() => (
+      <HomeBentoView {...emptyHome({ pendingLabel: 'Загрузка…' })} />
+    ));
+    expect(screen.getAllByText('Загрузка…')).toHaveLength(5);
+    expect(screen.queryByText('Нет документов')).toBeNull();
+  });
+
+  it('toggles the news and activity dock panels', () => {
+    render(() => <HomeBentoView {...emptyHome()} />);
     expect(screen.queryByTestId('home-dock-panel-desktop')).toBeNull();
 
-    const newsBtn = screen.getByRole('button', { name: 'Новостная лента' });
-    fireEvent.click(newsBtn);
+    fireEvent.click(screen.getByRole('button', { name: 'Новостная лента' }));
     expect(screen.getByTestId('home-dock-panel-desktop')).toBeTruthy();
-    expect(screen.getAllByTestId('default-news-dock').length).toBeGreaterThan(
-      0
-    );
+    expect(screen.getAllByTestId('news-slot').length).toBeGreaterThan(0);
 
     const activityBtn = screen.getByRole('button', { name: 'Активити' });
     fireEvent.click(activityBtn);
-    expect(
-      screen.getAllByTestId('default-activity-dock').length
-    ).toBeGreaterThan(0);
+    expect(screen.getAllByTestId('activity-slot').length).toBeGreaterThan(0);
 
     fireEvent.click(activityBtn);
     expect(screen.queryByTestId('home-dock-panel-desktop')).toBeNull();
-
-    unmount();
-
-    render(() => (
-      <HomeBentoView
-        renderNewsDock={() => <div data-testid="custom-news-slot">News</div>}
-      />
-    ));
-    fireEvent.click(screen.getByRole('button', { name: 'Новостная лента' }));
-    expect(screen.getAllByTestId('custom-news-slot').length).toBeGreaterThan(0);
   });
 
   it('supports widget catalog toggle and span resize in customize mode', () => {
-    render(() => <HomeBentoView />);
+    render(() => <HomeBentoView {...emptyHome()} />);
 
     expect(screen.queryByTestId('bento-slot-pinned-bases')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '+ Виджет' }));
     expect(screen.getByTestId('widget-catalog-drawer')).toBeTruthy();
 
     const checkbox = screen
-      .getByText('Закреплённые базы')
+      .getByText('Базы · недавние')
       .closest('label')!
       .querySelector('input[type="checkbox"]') as HTMLInputElement;
     fireEvent.click(checkbox);
@@ -190,27 +197,24 @@ describe('HomeBentoView', () => {
     ).toBe('full');
   });
 
-  it('supports interactive shortcuts, video lesson modal, and operational widget open callbacks', () => {
-    const onRunShortcut = vi.fn();
+  it('opens the section behind a widget', () => {
     const onOpenSection = vi.fn();
-    render(() => (
-      <HomeBentoView
-        onRunShortcut={onRunShortcut}
-        onOpenSection={onOpenSection}
-      />
-    ));
-
-    fireEvent.click(screen.getByText('Палитра команд'));
-    expect(onRunShortcut).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByText('Командная палитра и быстрый поиск'));
-    expect(screen.getByTestId('video-lesson-modal')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
-    expect(screen.queryByTestId('video-lesson-modal')).toBeNull();
+    render(() => <HomeBentoView {...emptyHome({ onOpenSection })} />);
 
     const openButtons = screen.getAllByRole('button', { name: 'Открыть →' });
-    expect(openButtons.length).toBeGreaterThanOrEqual(4);
+    expect(openButtons).toHaveLength(4);
     fireEvent.click(openButtons[0]!);
     expect(onOpenSection).toHaveBeenCalledWith('documents');
+  });
+
+  it('offers three different lessons', () => {
+    render(() => <HomeBentoView {...emptyHome()} />);
+
+    const posters = Array.from(
+      screen.getByTestId('video-lessons-widget').querySelectorAll('img'),
+      (poster) => poster.getAttribute('src')
+    );
+    expect(posters).toHaveLength(3);
+    expect(new Set(posters).size).toBe(3);
   });
 });

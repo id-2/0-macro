@@ -49,6 +49,7 @@ import {
 import { Skeleton } from '@ui';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { createMemo, For, onMount, Show, Suspense } from 'solid-js';
+import { conversationState } from '../agents-view/core/conversation-state';
 import { HomeBentoView } from './bento/HomeBentoView';
 import type { RecentSessionItem } from './bento/widgets/AskRoxAndSessionsRow';
 import type { DenseWidgetItem } from './bento/widgets/OperationalWidgets';
@@ -492,19 +493,30 @@ function HomeBentoConnected() {
       .slice(0, 8)
   );
 
-  const activeAgentsCount = createMemo(
+  const workingAgents = createMemo(
     () =>
-      liveEntities().filter((e) => e.type === 'agent_session').length ||
-      roster.roster().length
+      liveEntities().filter(
+        (entity) =>
+          entity.type === 'agent_session' &&
+          conversationState(entity.status, entity.turnState) === 'working'
+      ).length
   );
+  const syncLabel = () => {
+    if (recentSoup.isError) return 'Не удалось обновить';
+    return recentSoup.isFetching ? 'Обновление…' : 'Синхронизировано';
+  };
+  const pendingLabel = () => {
+    if (recentSoup.isError) return 'Не удалось загрузить';
+    return recentSoup.isSuccess ? undefined : 'Загрузка…';
+  };
 
   return (
     <HomeBentoView
       statusMetrics={{
-        roxdOnline: true,
-        activeAgents: activeAgentsCount(),
-        syncLabel: recentSoup.isFetching ? 'Обновление…' : 'Синхронизировано',
+        workingAgents: workingAgents(),
+        syncLabel: syncLabel(),
       }}
+      pendingLabel={pendingLabel()}
       recentSessions={recentSessions()}
       driveItems={driveItems()}
       chatItems={chatItems()}
@@ -514,38 +526,16 @@ function HomeBentoConnected() {
       crmItems={crmItems()}
       calendarItems={calendarItems()}
       onOpenSection={openSection}
-      onRunShortcut={(item) => {
-        const combo = item.keys.join('');
-        if (combo === '⌘J') {
-          const el = document.querySelector<HTMLTextAreaElement>(
-            '[data-testid="ask-rox-input"]'
-          );
-          el?.focus();
-          return;
-        }
-        if (combo === '⌘1') openSection('home');
-        else if (combo === '⌘2') openSection('documents');
-        else if (combo === '⌘3') openSection('channels');
-        else if (combo === 'GT') openSection('tasks');
-        else if (combo === '⌘K') {
-          window.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'k', metaKey: true })
-          );
-        }
-      }}
       onOpenSession={(session) => {
         const entity = sessionEntities().find(({ id }) => id === session.id);
         if (entity) openEntity(entity);
       }}
-      onAskRoxSubmit={(payload) => {
-        const fullPrompt = payload.prompt.trim();
-        if (!fullPrompt) return;
-
+      onAskRoxSubmit={(prompt) => {
         const firstAgent = roster.roster()[0];
         if (firstAgent) {
           const id = startPendingSession({
             botId: firstAgent.botId,
-            prompt: fullPrompt,
+            prompt,
             userId: userId(),
             submitSurface: 'home',
           });
@@ -558,7 +548,7 @@ function HomeBentoConnected() {
 
         // Preserve user's prompt in the shared Home composer draft when no
         // agent runtime is ready yet instead of discarding it.
-        setDraft(fullPrompt);
+        setDraft(prompt);
         openSection('agents');
       }}
       renderActivityDock={() => (
