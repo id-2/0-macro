@@ -2,8 +2,9 @@
 
 `MailImportService` captures historical RFC 5322 mail into the existing email
 read model. Its only capabilities are the import repository, MIME parser and
-object storage. It has no provider commands, invitation extraction, CRM,
-notification, agent, document auto-import or search-index effect ports.
+object storage, and a port that reports messages a rollback deleted. It has no
+provider commands, invitation extraction, CRM, notification, agent or document
+auto-import ports, and an upload has no search-index effect.
 
 ## Contract and limits
 
@@ -62,6 +63,20 @@ uploads through parsing, object storage and commit; excess requests receive a
 retryable `busy` response. The worker owns its permit and bytes, so cancelling
 the HTTP request does not admit more work while that parser is still running.
 Terminal retries also verify their supplied bytes on the bounded worker.
+
+## Catch-up and rollback
+
+[Design](../../../../../../docs/design/mail-import-sources.md). A manifest may
+name its `source`: opaque identity and per-folder cursors a later catch-up
+starts from. For such a job, creating, starting and uploading first adopt
+occurrences an earlier job already delivered to the inbox (`already_present`).
+Jobs without a `source`, such as the browser's EML imports, keep every
+occurrence separate.
+
+`rollback.rs` decides which messages are unchanged; the repository reads the
+facts, applies the decision in batches of 100 and records it per item
+(`removed` or `kept`). Only the item that created a message may remove it, and
+a check constraint rejects an outcome on any other item.
 
 ## Authorization and ownership
 
@@ -141,7 +156,8 @@ neutral parser. They cover the exact 1024/1025 boundary-line threshold, mixed
 header/body line endings, date fallbacks and unchanged IMAP part handling.
 Core tests cover bounded manifests, terminal transitions and bounded blocking
 parsing whose permit survives request cancellation. API tests cover the personal
-session guard and bounded JSON rejection responses.
+session guard and bounded JSON rejection responses. Catch-up and rollback
+regressions are in `test/all_mail/historical_import/catch_up.rs`.
 
 A complete production rollout additionally requires the service's ordinary
 build/database gates and infrastructure configuration. This module adds no

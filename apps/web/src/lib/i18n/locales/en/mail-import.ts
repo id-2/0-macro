@@ -34,6 +34,9 @@ export default {
     'Imported message was later deleted; retries will not recreate it.',
   itemFailed:
     'This message could not be imported. Check the EML file before starting a new import.',
+  itemAlreadyPresent: 'Already here from an earlier import',
+  itemRolledBack: 'Removed by the rollback',
+  itemKept: 'Changed or used after the import, so the rollback kept it',
   openMessage: 'Open message',
   destinationUnavailable: 'Destination inbox is no longer available',
   progress: { other: '{{count}} of {{total}} processed' },
@@ -68,6 +71,40 @@ export default {
   refresh: 'Refresh',
   closeDetails: 'Back to imports',
   retryPlan: 'Retry this plan',
+  alreadyPresent: {
+    one: '{{count}} message was already here from an earlier import and was not copied again.',
+    other:
+      '{{count}} messages were already here from an earlier import and were not copied again.',
+  },
+  catchUp: 'Catch up',
+  catchUpTitle: 'Import what arrived since',
+  catchUpDescription:
+    'Choose the same provider, address and server as before. Messages from earlier imports are skipped, also the ones you deleted here. Messages removed by a rollback are imported again.',
+  catchUpResult:
+    'The new messages appear as a separate import in the history below. “nothing_new” means the old mailbox has nothing more to import. “source_not_imported_before” means that the provider, address or server differs from the earlier import.',
+  rollBack: 'Roll back',
+  rollbackTitle: 'Remove the messages of this import?',
+  rollbackRemovable: {
+    one: '{{count}} message copied by this import will be deleted from Rox. The old mailbox is not touched.',
+    other:
+      '{{count}} messages copied by this import will be deleted from Rox. The old mailbox is not touched.',
+  },
+  rollbackAlreadyPresent: {
+    one: '{{count}} message from an earlier import stays.',
+    other: '{{count}} messages from earlier imports stay.',
+  },
+  rollbackKept: {
+    one: '{{count}} message was moved, changed or answered after the import and stays:',
+    other:
+      '{{count}} messages were moved, changed or answered after the import and stay:',
+  },
+  rollbackConfirm: {
+    one: 'Delete {{count}} message',
+    other: 'Delete {{count}} messages',
+  },
+  rollbackDismiss: 'Keep messages',
+  rollbackResult:
+    'Rolled back: {{removed}} removed · {{kept}} kept because they were changed or used',
   history: 'Import history',
   loadingHistory: 'Loading imports',
   noHistory: 'No imports yet.',

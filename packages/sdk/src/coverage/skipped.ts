@@ -304,6 +304,8 @@ export const emailExcluded = [
   'getMailImport',
   'getMailImportItem',
   'listMailImports',
+  'previewMailImportRollback',
+  'rollbackMailImport',
   'uploadMailImportItem',
   'cancelBackfillGmail',
   'deleteLink',

@@ -6,6 +6,8 @@
  */
 import type { ImportCounts } from './importCounts';
 import type { ImportItem } from './importItem';
+import type { ImportJobRolledBackAt } from './importJobRolledBackAt';
+import type { ImportJobSource } from './importJobSource';
 import type { ImportState } from './importState';
 
 export interface ImportJob {
@@ -18,6 +20,9 @@ export interface ImportJob {
   entries: ImportItem[];
   fallback_received_at: string;
   id: string;
+  /** Set once a rollback has decided every message this job created. */
+  rolled_back_at?: ImportJobRolledBackAt;
+  source?: ImportJobSource;
   state: ImportState;
   target_link_id: string;
   updated_at: string;

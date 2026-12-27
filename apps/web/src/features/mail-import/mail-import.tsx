@@ -71,6 +71,8 @@ function MailImportForAccount(props: { account: QueryAccount }) {
       operation.span.setAttr('email.import.imported', progress.imported);
       operation.span.setAttr('email.import.failed', progress.failed);
       operation.span.setAttr('email.import.pending', progress.pending);
+      operation.span.setAttr('email.import.removed', progress.removed);
+      operation.span.setAttr('email.import.kept', progress.kept);
     }
     if (state.t === 'failed' || (state.t === 'job' && state.failure)) {
       operation.finish('error');
@@ -88,7 +90,9 @@ function MailImportForAccount(props: { account: QueryAccount }) {
       | 'cancel'
       | 'reset'
       | 'retry_plan'
-      | 'open',
+      | 'open'
+      | 'preview_rollback'
+      | 'rollback',
     work: () => void
   ) {
     operation?.cancel();
@@ -145,6 +149,13 @@ function MailImportForAccount(props: { account: QueryAccount }) {
         act('retry_plan', () => flow.dispatch({ t: 'retry-plan' }))
       }
       onOpenJob={(id) => act('open', () => flow.dispatch({ t: 'open', id }))}
+      onPreviewRollback={() =>
+        act('preview_rollback', () => flow.dispatch({ t: 'preview-rollback' }))
+      }
+      onDismissRollback={() => flow.dispatch({ t: 'dismiss-rollback' })}
+      onConfirmRollback={() =>
+        act('rollback', () => flow.dispatch({ t: 'confirm-rollback' }))
+      }
       onRefreshHistory={history.refresh}
       onLoadMoreHistory={history.loadMore}
       onOpenThread={(id) => {

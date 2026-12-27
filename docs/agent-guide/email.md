@@ -253,6 +253,20 @@ Permanent content failures are recorded as failed. A completed job can contain
 both imported and failed items; failed bytes require a new corrected import,
 not resume of the terminal manifest.
 
+**Catch up** on a completed import that came from an IMAP or Gmail snapshot
+shows the commands that copy only what the old mailbox received since. An
+occurrence an earlier import delivered is listed as **Already here from an
+earlier import** and is not copied again. Imports of EML files have no source
+to return to and no **Catch up**.
+
+**Roll back** on a completed or cancelled import first asks the server what it
+would do, then shows the number of messages to delete and lists those that stay
+because they were moved, starred, answered or otherwise used. Nothing is
+deleted before **Delete N messages**. The old mailbox is not touched. A second
+rollback changes nothing, and a rolled-back import offers no **Roll back**.
+Verify that an opened but otherwise unchanged message is removed, and that a
+moved, starred or answered one stays with **Open message**.
+
 Closing the tab or leaving the view disposes file handles and stops dispatching
 new uploads. Import history loads from the service in pages of 20, not from
 local storage. **Load older imports** continues beyond the first page so an old

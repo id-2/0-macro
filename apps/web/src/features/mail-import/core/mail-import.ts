@@ -21,7 +21,23 @@ export type MailImportItem = MailFileDigest & {
   state: 'pending' | 'imported' | 'failed' | 'unavailable';
   threadId?: string;
   deleted: boolean;
+  /** An earlier import created the message; this one only found it there. */
+  alreadyPresent: boolean;
+  /** What a rollback decided for a message this import created. */
+  rollback?: 'removed' | 'kept' | 'unavailable';
   error?: string;
+};
+
+/** Where a job's messages came from, when the owner can catch up from it. */
+export type MailImportOrigin = 'gmail' | 'imap';
+
+/** Counts before a rollback; kept messages were changed or used since. */
+export type MailImportRollback = {
+  jobId: string;
+  removable: number;
+  alreadyDeleted: number;
+  alreadyPresent: number;
+  kept: readonly { key: string; filename: string }[];
 };
 
 /** Only the fields the import screen consumes, projected by its API adapter. */
@@ -32,6 +48,8 @@ export type MailImportJob = {
   items: readonly MailImportItem[];
   fallbackReceivedAt: string;
   createdAt: string;
+  origin?: MailImportOrigin;
+  rolledBackAt?: string;
 };
 
 /** The server outcome of one occurrence; it carries no whole-job counts. */
@@ -78,6 +96,28 @@ export function applyMailImportReceipt(
     state: TERMINAL_JOB_STATES.includes(job.state) ? job.state : receipt.state,
     items: job.items.map((entry) => (entry === known ? merged : entry)),
   };
+}
+
+/** Whether a finished import still has messages of its own to take back. */
+export function canRollBackMailImport(job: MailImportJob): boolean {
+  return (
+    TERMINAL_JOB_STATES.includes(job.state) &&
+    !job.rolledBackAt &&
+    job.items.some(
+      (item) =>
+        item.state === 'imported' &&
+        !item.alreadyPresent &&
+        !item.deleted &&
+        !item.rollback
+    )
+  );
+}
+
+/** Only a finished import from another mailbox has a position to go on from. */
+export function mailImportCatchUpOrigin(
+  job: MailImportJob
+): MailImportOrigin | undefined {
+  return job.state === 'completed' ? job.origin : undefined;
 }
 
 export type MailImportPlan = {
@@ -150,6 +190,20 @@ export function mailImportProgress(job: MailImportJob) {
   const imported = job.items.filter((item) => item.state === 'imported').length;
   const failed = job.items.filter((item) => item.state === 'failed').length;
   const pending = job.items.filter((item) => item.state === 'pending').length;
+  const alreadyPresent = job.items.filter((item) => item.alreadyPresent).length;
+  const removed = job.items.filter(
+    (item) => item.rollback === 'removed'
+  ).length;
+  const kept = job.items.filter((item) => item.rollback === 'kept').length;
   const bytes = job.items.reduce((sum, item) => sum + item.size, 0);
-  return { imported, failed, pending, total: job.items.length, bytes };
+  return {
+    imported,
+    failed,
+    pending,
+    alreadyPresent,
+    removed,
+    kept,
+    total: job.items.length,
+    bytes,
+  };
 }
