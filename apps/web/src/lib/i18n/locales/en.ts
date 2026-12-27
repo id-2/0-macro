@@ -204,6 +204,8 @@ import settingsNativeApp from './en/settings-native-app';
 import settingsNav from './en/settings-nav';
 import settingsNavigation from './en/settings-navigation';
 import settingsNotifications from './en/settings-notifications';
+import settingsPaywall from './en/settings-paywall';
+import settingsPlans from './en/settings-plans';
 import settingsRelay from './en/settings-relay';
 import settingsRoxMailbox from './en/settings-rox-mailbox';
 import settingsSearch from './en/settings-search';
@@ -212,6 +214,7 @@ import settingsSignature from './en/settings-signature';
 import settingsTags from './en/settings-tags';
 import settingsTasks from './en/settings-tasks';
 import settingsTeam from './en/settings-team';
+import settingsUsage from './en/settings-usage';
 import skills from './en/skills';
 import splitMenu from './en/split-menu';
 import subRoutines from './en/sub-routines';
@@ -367,6 +370,8 @@ export default {
   settingsMail,
   settingsNavigation,
   settingsNotifications,
+  settingsPaywall,
+  settingsPlans,
   settingsRelay,
   settingsRoxMailbox,
   settingsSearch,
@@ -374,6 +379,7 @@ export default {
   settingsSignature,
   settingsTags,
   settingsTeam,
+  settingsUsage,
   syncedBlock,
   notificationsInbox,
   passwords,
