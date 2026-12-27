@@ -1,5 +1,8 @@
 export type ChannelsTab = 'browse' | 'recents' | 'threads';
 
+/** What Chat's list pane shows. */
+export type ChannelsList = 'chats' | 'contacts';
+
 /** The All tab's conversation lists, each its own paginated query. */
 export type ChannelsGroup = 'team_channels' | 'channels' | 'direct_messages';
 
@@ -25,6 +28,7 @@ export type ChannelsQueryScope = ChannelsGroup | 'recents';
 
 export type ChannelsViewState = {
   tab: ChannelsTab;
+  list: ChannelsList;
   expandedGroups: Record<ChannelsRailSection, boolean>;
   /**
    * Channel labels this user has collapsed. Labels themselves are team data;

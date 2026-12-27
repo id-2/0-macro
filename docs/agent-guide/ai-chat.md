@@ -188,7 +188,7 @@ words, never the prompt's hidden context. The sent prompt is fully opaque from
 the first paint, and its `Context` chip is already in place, so nothing shifts
 when the server confirms it.
 
-A session started by mentioning the agent in a thread (for example `@macro` in a
+A session started by mentioning the agent in a thread (for example `@rox` in a
 channel) gets no opener. Its thread reply is one message that updates only as
 each passage finishes, so the line would arrive with the text after it. The
 reply starts with the chosen model's answer.

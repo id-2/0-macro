@@ -248,7 +248,7 @@ async fn taken_handles_and_the_limit_are_told_apart(pool: PgPool) {
     insert_owner(&pool).await;
     let installer = installer(&pool, NoRoutines);
     installer.create(&owner(), &new_bot("inbox")).await.unwrap();
-    for taken in ["inbox", bot_id::ROX_AI_HANDLE] {
+    for taken in ["inbox", bot_id::ROX_AI_HANDLE, bot_id::ROX_AI_LEGACY_HANDLE] {
         let refused = installer.create(&owner(), &new_bot(taken)).await;
         assert!(
             matches!(refused, Err(CreateBotError::HandleTaken)),
