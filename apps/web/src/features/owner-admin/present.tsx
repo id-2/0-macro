@@ -188,6 +188,22 @@ const FIELD_LABELS: Record<string, string> = {
   priority: 'Приоритет',
   members: 'Участники',
   paused: 'На паузе',
+  show_in_all: 'В общей ленте',
+  show_in_own: 'В своей вкладке',
+  rank: 'Вес в порядке',
+  category_slug: 'Категория',
+  source_id: 'Источник',
+  changed: 'Изменённые поля',
+  hidden: 'Скрыт',
+  active: 'Доступен',
+  position: 'Место',
+  group: 'Группа',
+  label_ru: 'Название по-русски',
+  label_en: 'Название по-английски',
+  views: 'Просмотры',
+  votes: 'Голоса',
+  reactions: 'Реакции',
+  scope: 'Охват',
 };
 
 function fieldLabel(path: string): string {

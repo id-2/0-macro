@@ -10,7 +10,7 @@ import {
 import { StaticMarkdownContext } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { createElementSize } from '@solid-primitives/resize-observer';
-import { Skeleton } from '@ui';
+import { Button, Skeleton } from '@ui';
 import {
   createEffect,
   createMemo,
@@ -38,6 +38,7 @@ import {
   useActivityContext,
 } from '../context/activity-context';
 import { entryHead, type FeedEntry } from '../core/collapse-runs';
+import { entityTypeLabel } from '../core/entity-type-label';
 import type { ActivityScope, ActivityTopEntity } from '../core/event';
 import {
   type FeedRow,
@@ -66,11 +67,32 @@ function OverviewInset(props: { children: JSX.Element }) {
   );
 }
 
-function FeedStatus(props: { children: JSX.Element }) {
+/** Why the feed has no rows: what is missing, what to expect, and a retry. */
+function FeedStatus(props: {
+  title: string;
+  hint: string;
+  onRetry?: () => void;
+}) {
   return (
-    <p class="mx-1 w-[calc(100%-0.5rem)] px-2 py-2 text-ink-muted text-sm">
-      {props.children}
-    </p>
+    <div
+      class="mx-1 flex w-[calc(100%-0.5rem)] flex-col items-center gap-1 px-4 py-10 text-center"
+      role={props.onRetry ? 'alert' : 'status'}
+    >
+      <p class="text-ink text-sm">{props.title}</p>
+      <p class="max-w-[52ch] text-ink-muted text-sm">{props.hint}</p>
+      <Show when={props.onRetry}>
+        {(retry) => (
+          <Button
+            variant="secondary"
+            size="sm"
+            class="mt-2"
+            onClick={() => retry()()}
+          >
+            {t('activity.retry')}
+          </Button>
+        )}
+      </Show>
+    </div>
   );
 }
 
@@ -265,19 +287,28 @@ function FeedRowView(props: {
       />
     ))
     .with({ kind: 'status', status: 'loading' }, () => (
-      <ActivityFeedSkeleton label="Loading activity" count={6} />
+      <ActivityFeedSkeleton label={t('activity.loading')} count={6} />
     ))
     .with({ kind: 'status', status: 'error' }, () => (
-      <FeedStatus>
-        Activity is unavailable right now. Try again in a moment.
-      </FeedStatus>
+      <FeedStatus
+        title={t('activity.feedError')}
+        hint={t('activity.feedErrorHint')}
+        onRetry={props.state.retryFeed}
+      />
     ))
     .with({ kind: 'status', status: 'empty' }, () => (
-      <FeedStatus>
-        {props.scope === 'team'
-          ? 'No activity from your team yet.'
-          : 'No activity yet.'}
-      </FeedStatus>
+      <FeedStatus
+        title={
+          props.scope === 'team'
+            ? t('activity.emptyTeam')
+            : t('activity.emptyMine')
+        }
+        hint={
+          props.scope === 'team'
+            ? t('activity.emptyTeamHint')
+            : t('activity.emptyMineHint')
+        }
+      />
     ))
     .with({ kind: 'tail' }, () => <FeedTail state={props.state} />)
     .exhaustive();
@@ -295,16 +326,16 @@ function FeedTail(props: { state: MyActivityState }) {
       data-activity-feed-tail
     >
       <Show when={ready()?.loadingMore}>
-        <ActivityFeedSkeleton label="Loading more activity" count={1} />
+        <ActivityFeedSkeleton label={t('activity.loadingMore')} count={1} />
       </Show>
       <Show when={!ready()?.loadingMore && ready()?.moreFailed}>
-        <span>Couldn't load more.</span>
+        <span>{t('activity.loadMoreFailed')}</span>
         <button
           type="button"
           class="text-ink underline-offset-2 hover:underline"
           onClick={() => props.state.retryMore()}
         >
-          Retry
+          {t('activity.retry')}
         </button>
       </Show>
     </div>
@@ -333,9 +364,19 @@ function OverviewRow(props: {
               />
             }
           >
-            <p class="px-2 py-1 text-ink-extra-muted text-xs">
-              Activity overview is unavailable right now.
-            </p>
+            <div
+              class="flex flex-wrap items-center gap-2 px-2 py-1 text-ink-muted text-xs"
+              role="alert"
+            >
+              <span>{t('activity.overviewError')}</span>
+              <Button
+                variant="secondary"
+                size="xs"
+                onClick={() => props.state.retryOverview()}
+              >
+                {t('activity.retry')}
+              </Button>
+            </div>
           </Show>
         </OverviewInset>
       }
@@ -380,6 +421,7 @@ function NamedActivityRow(props: {
           entry={props.entry}
           actorName={name()}
           rail={props.rail}
+          typeLabel={entityTypeLabel(entryHead(props.entry).entityType)}
         />
       }
     >
@@ -401,7 +443,7 @@ function OpenableTopEntityChip(props: {
   return (
     <Suspense
       fallback={
-        <Skeleton.Root label="Loading most active item" class="inline-flex">
+        <Skeleton.Root label={t('activity.loadingItem')} class="inline-flex">
           <Skeleton.Box radius="full" class="h-[26px] w-28" />
         </Skeleton.Root>
       }
@@ -422,11 +464,19 @@ function ResolvedTopEntityChip(props: {
     () => props.entity.entityType,
     props.onOpen
   );
+  const handlers = () => {
+    const current = opener();
+    const target =
+      current?.display.blockOrFileType() ||
+      current?.display.nativeProjectId?.();
+    return target ? current?.handlers : undefined;
+  };
   return (
     <TopEntityChip
       entity={props.entity}
       display={opener()?.display}
-      rowProps={opener()?.handlers}
+      onMouseDown={handlers()?.onMouseDown}
+      onOpen={handlers()?.onClick}
     />
   );
 }
