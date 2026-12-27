@@ -15,8 +15,8 @@ use crate::{
         SkillSessionAction, SkillSessionJournalEntry, ToggleRegisteredSkillResponse,
     },
     ports::{
-        NewSkillRecord, SkillUpdatePlan, SkillsRegistryRepository, StoredBoundSkill,
-        StoredRuntimeSkill, StoredSessionJournalRow,
+        NewRevisionBody, NewSkillRecord, SkillUpdatePlan, SkillsRegistryRepository,
+        StoredBoundSkill, StoredRuntimeSkill, StoredSessionJournalRow,
     },
     starter_catalog::StarterSkillSeed,
 };
@@ -473,14 +473,29 @@ impl SkillsRegistryRepository for InMemorySkillsRepo {
         let now = Utc::now();
 
         let new_rev_id = if let Some(rev) = &plan.new_revision {
+            let (markdown_body, content_sha256) = match &rev.body {
+                NewRevisionBody::Replaced {
+                    markdown_body,
+                    content_sha256,
+                } => (markdown_body.clone(), content_sha256.clone()),
+                NewRevisionBody::Latest => {
+                    let latest_id = state
+                        .skills
+                        .get(&skill_id)
+                        .ok_or(SkillRegistryError::NotFound)?
+                        .latest_revision_id;
+                    let latest = &state.revisions[&latest_id];
+                    (latest.markdown_body.clone(), latest.content_sha256.clone())
+                }
+            };
             state.revisions.insert(
                 rev.revision_id,
                 SkillRevisionRecord {
                     id: rev.revision_id,
                     skill_id,
                     revision_number: current_max_rev + 1,
-                    content_sha256: rev.content_sha256.clone(),
-                    markdown_body: rev.markdown_body.clone(),
+                    content_sha256,
+                    markdown_body,
                     frontmatter_json: rev.frontmatter_json.clone(),
                     created_by: rev.created_by.clone(),
                     created_at: now,

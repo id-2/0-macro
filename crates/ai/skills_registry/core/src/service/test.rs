@@ -567,3 +567,36 @@ async fn an_unreadable_skill_set_gives_a_bot_no_skills() {
             .is_empty()
     );
 }
+
+#[tokio::test]
+async fn a_frontmatter_update_appends_a_revision_with_the_same_body() {
+    let svc = SkillsRegistryServiceImpl::new(InMemorySkillsRepo::default(), FakeSkillSets::empty());
+    let created = svc
+        .create_skill(
+            "user-a",
+            CreateRegisteredSkillCommand {
+                title: Some("Incident Review".to_string()),
+                markdown_body: Some("# Incident Review".to_string()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create skill");
+
+    let updated = svc
+        .update_skill(
+            "user-a",
+            created.id,
+            UpdateRegisteredSkillCommand {
+                frontmatter_json: Some(serde_json::json!({ "owner": "ops" })),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("update frontmatter");
+
+    assert_eq!(updated.latest_revision_number, 2);
+    assert_eq!(updated.latest_markdown_body, created.latest_markdown_body);
+    assert_eq!(updated.latest_content_sha256, created.latest_content_sha256);
+    assert_eq!(updated.latest_frontmatter_json["owner"], "ops");
+}

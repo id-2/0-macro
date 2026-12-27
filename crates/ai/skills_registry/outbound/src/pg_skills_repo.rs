@@ -21,8 +21,8 @@ use skills_registry_core::{
         SkillSessionAction, SkillSessionJournalEntry, ToggleRegisteredSkillResponse,
     },
     ports::{
-        NewSkillRecord, SkillUpdatePlan, SkillsRegistryRepository, StoredBoundSkill,
-        StoredRuntimeSkill, StoredSessionJournalRow,
+        NewRevisionBody, NewSkillRecord, SkillUpdatePlan, SkillsRegistryRepository,
+        StoredBoundSkill, StoredRuntimeSkill, StoredSessionJournalRow,
     },
     starter_catalog::StarterSkillSeed,
 };
@@ -557,8 +557,13 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
             .ok_or(SkillRegistryError::NotFound)?;
 
         let new_revision_id = if let Some(rev) = &plan.new_revision {
-            sqlx::query!(
-                r#"
+            match &rev.body {
+                NewRevisionBody::Replaced {
+                    markdown_body,
+                    content_sha256,
+                } => {
+                    sqlx::query!(
+                        r#"
                 INSERT INTO skill_revisions (
                     id, skill_id, revision_number, content_sha256, markdown_body,
                     frontmatter_json, created_by, created_at
@@ -567,16 +572,43 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
                 FROM skill_revisions
                 WHERE skill_id = $2
                 "#,
-                rev.revision_id,
-                skill_id,
-                rev.content_sha256,
-                rev.markdown_body,
-                rev.frontmatter_json,
-                rev.created_by,
-                now,
-            )
-            .execute(&mut *tx)
-            .await
+                        rev.revision_id,
+                        skill_id,
+                        content_sha256,
+                        markdown_body,
+                        rev.frontmatter_json,
+                        rev.created_by,
+                        now,
+                    )
+                    .execute(&mut *tx)
+                    .await
+                }
+                // A separate statement after the lock, so it sees an edit that
+                // committed while this one waited.
+                NewRevisionBody::Latest => {
+                    sqlx::query!(
+                        r#"
+                        INSERT INTO skill_revisions (
+                            id, skill_id, revision_number, content_sha256, markdown_body,
+                            frontmatter_json, created_by, created_at
+                        )
+                        SELECT $1, latest.skill_id, latest.revision_number + 1,
+                               latest.content_sha256, latest.markdown_body, $3, $4, $5
+                        FROM skill_revisions latest
+                        WHERE latest.skill_id = $2
+                        ORDER BY latest.revision_number DESC
+                        LIMIT 1
+                        "#,
+                        rev.revision_id,
+                        skill_id,
+                        rev.frontmatter_json,
+                        rev.created_by,
+                        now,
+                    )
+                    .execute(&mut *tx)
+                    .await
+                }
+            }
             .map_err(map_db_error)?;
             Some(rev.revision_id)
         } else {

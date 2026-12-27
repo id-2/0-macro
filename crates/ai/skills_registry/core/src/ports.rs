@@ -67,15 +67,28 @@ pub struct SkillUpdatePlan {
     pub new_revision: Option<NewRevisionPayload>,
 }
 
+/// Markdown of an appended revision.
+#[derive(Debug, Clone)]
+pub enum NewRevisionBody {
+    /// New text from the caller.
+    Replaced {
+        /// Full markdown body.
+        markdown_body: String,
+        /// Verified 64-character hex SHA-256 digest.
+        content_sha256: String,
+    },
+    /// The body the skill has when the revision is appended. The repository
+    /// reads it under its lock, so an edit saved meanwhile is kept.
+    Latest,
+}
+
 /// Immutable revision payload appended during a skill content update.
 #[derive(Debug, Clone)]
 pub struct NewRevisionPayload {
     /// Fresh revision UUID.
     pub revision_id: Uuid,
-    /// Verified 64-character hex SHA-256 digest.
-    pub content_sha256: String,
-    /// Full markdown body.
-    pub markdown_body: String,
+    /// Markdown the revision holds.
+    pub body: NewRevisionBody,
     /// Frontmatter JSON object.
     pub frontmatter_json: serde_json::Value,
     /// Actor user ID.
