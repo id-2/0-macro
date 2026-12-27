@@ -25,15 +25,15 @@ const typesIn = (html: string) =>
 
 // Intentional copy updates; retain the captured migration baseline unchanged.
 const updatedTitles: Record<string, string> = {
-  '/email': 'Macro Mail — Brilliantly fast email',
-  '/crm': 'Macro CRM — Hands-free CRM',
-  '/github': 'GitHub in Macro | Pull Requests, Code Changes, and Tasks',
-  '/agents': 'Macro Agents — Bring your favorite agents',
-  '/calls': 'Macro Calls — Team-level memory',
-  '/channels': 'Macro Chat — Focused team chat',
-  '/documents': 'Macro Docs | Write With Your Team and Your Agents',
-  '/download': 'Download Macro Alpha',
-  '/tasks': 'Macro Tasks — Task management for people and agents',
+  '/email': 'Rox Mail — Brilliantly fast email',
+  '/crm': 'Rox CRM — Hands-free CRM',
+  '/github': 'GitHub in Rox | Pull Requests, Code Changes, and Tasks',
+  '/agents': 'Rox Agents — Bring your favorite agents',
+  '/calls': 'Rox Calls — Team-level memory',
+  '/channels': 'Rox Chat — Focused team chat',
+  '/documents': 'Rox Docs | Write With Your Team and Your Agents',
+  '/download': 'Download Rox Alpha',
+  '/tasks': 'Rox Tasks — Task management for people and agents',
 };
 
 const linksByRoute = new Map<string, string[]>();
@@ -84,7 +84,9 @@ for (const previous of indexedRoutes) {
     `${previous.path}: empty HTML shell`
   );
   if (previous.path !== '/') {
-    const expectedTitle = updatedTitles[previous.path] ?? previous.title;
+    const expectedTitle =
+      updatedTitles[previous.path] ??
+      previous.title.replace(/\bMacro\b/g, 'Rox');
     assert.equal(doc.title, expectedTitle, `${previous.path}: title changed`);
   }
   for (const type of previous.schemaTypes)
