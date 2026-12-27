@@ -1,6 +1,7 @@
 import type { GanttCreation } from '@app/components/gantt/create-gantt-creation';
 import { Gantt } from '@app/components/gantt/gantt';
 import { deriveGanttRange } from '@app/components/gantt/gantt-date';
+import { useContentScale } from '@app/components/view-shell';
 import type { SoupLoadMoreRow } from '@app/features/soup';
 import { t } from '@app/lib/i18n';
 import { useInfiniteScrollSentinel } from '@app/lib/primitives/infinite-scroll-sentinel';
@@ -107,6 +108,7 @@ export function TaskGanttView(props: {
   ) => JSX.Element;
   ref?: (element: HTMLDivElement) => void;
 }) {
+  const { scaled } = useContentScale();
   const dates = createMemo(() =>
     (props.source.boardRows ?? props.source.items)().flatMap((row) =>
       row.kind === 'entity'
@@ -168,7 +170,12 @@ export function TaskGanttView(props: {
               {t('tasksView.timelineStale')}
             </p>
           </Show>
-          <Gantt.Root range={range()} labelWidth={0} hours={props.startDates}>
+          <Gantt.Root
+            range={range()}
+            labelWidth={0}
+            rowHeight={scaled(40)}
+            hours={props.startDates}
+          >
             <Gantt.SidebarToggle />
             <Gantt.Controls>
               <Gantt.TodayButton />

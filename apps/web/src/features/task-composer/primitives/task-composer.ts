@@ -243,7 +243,7 @@ export function createTaskComposer(
   const sharesWithTeam = () => (team() ? shareWithTeam() : false);
   const sharingHint = () =>
     shareWithTeam()
-      ? t('tasksView.visibleToTeam')
+      ? t('tasksProjects.taskSharedWithTeam')
       : t('tasksView.visibleToSharedOnly');
   const [taskCreating, setIsCreating] = createSignal(false);
   const isCreating = () => taskCreating() || isSavingTemplate();

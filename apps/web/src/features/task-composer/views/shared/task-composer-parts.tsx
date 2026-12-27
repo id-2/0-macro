@@ -28,7 +28,7 @@ import {
 } from '@property/utils/start-due';
 import { propertyDisplayName } from '@property/utils/system-labels';
 import { Key } from '@solid-primitives/keyed';
-import { Button, EntityComposer, Scroll, ToggleSwitch, Tooltip } from '@ui';
+import { Button, EntityComposer, Scroll, ToggleSwitch } from '@ui';
 import {
   type Component,
   createContext,
@@ -487,7 +487,7 @@ function ShareToggle() {
   return (
     <Show when={composer.team()}>
       {(team) => (
-        <Tooltip class="min-w-0 max-w-full" label={composer.sharingHint()}>
+        <div class="flex min-w-0 max-w-full flex-col gap-1">
           <ToggleSwitch
             class="min-w-0 max-w-full"
             checked={composer.shareWithTeam()}
@@ -496,9 +496,12 @@ function ShareToggle() {
             label={t('create.taskTemplateShareWithTeam', {
               name: team().name,
             })}
-            labelClass="min-w-0 truncate text-xs text-ink-muted font-normal"
+            labelClass="min-w-0 truncate text-xs text-ink font-normal"
           />
-        </Tooltip>
+          <p role="status" class="text-xs text-ink-muted">
+            {composer.sharingHint()}
+          </p>
+        </div>
       )}
     </Show>
   );

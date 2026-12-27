@@ -149,14 +149,21 @@ export function CreateProject(props: {
     );
   onMount(() => props.templateEditor?.onReady?.(readTemplateContents));
   const SharingToggle = () => (
-    <ToggleSwitch
-      class="min-w-0 max-w-full"
-      checked={composer.shareWithTeam()}
-      disabled={fieldsDisabled()}
-      onChange={composer.setShareWithTeam}
-      label={t('tasksView.shareWithMyTeam')}
-      labelClass="min-w-0 truncate text-xs text-ink-muted font-normal"
-    />
+    <div class="flex min-w-0 max-w-md flex-1 basis-60 flex-col gap-1">
+      <ToggleSwitch
+        class="min-w-0 max-w-full"
+        checked={composer.shareWithTeam()}
+        disabled={fieldsDisabled()}
+        onChange={composer.setShareWithTeam}
+        label={t('tasksView.shareWithMyTeam')}
+        labelClass="min-w-0 truncate text-xs text-ink font-normal"
+      />
+      <p role="status" class="text-xs text-ink-muted">
+        {composer.shareWithTeam()
+          ? t('tasksProjects.projectSharedWithTeam')
+          : t('tasksProjects.projectNotShared')}
+      </p>
+    </div>
   );
   const submit = () => {
     if (props.templateEditor) {

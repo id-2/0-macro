@@ -4,6 +4,7 @@ import {
   PriorityCollapseOverflowSensor,
 } from '@app/components/priority-collapse/PriorityCollapseOverflowSensor';
 import { useMaybeSoupView } from '@app/features/next-soup/soup-view/soup-view-context';
+import { t } from '@app/lib/i18n';
 import {
   Entity,
   type EntityData,
@@ -233,7 +234,10 @@ export function TaskGridLayout(props: LayoutProps) {
           class="hidden @min-[1221px]/u-list:flex min-w-0 overflow-hidden ph-no-capture"
         >
           <Badge variant="ghost" size="sm" class="max-w-full gap-1.5">
-            <OwnerLabel ownerId={props.entity.ownerId} viewerLabel="Me" />
+            <OwnerLabel
+              ownerId={props.entity.ownerId}
+              viewerLabel={t('viewMenus.me')}
+            />
           </Badge>
         </Entity.Slot>
 

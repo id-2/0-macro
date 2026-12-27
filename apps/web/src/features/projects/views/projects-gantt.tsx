@@ -1,6 +1,7 @@
 import type { GanttCreation } from '@app/components/gantt/create-gantt-creation';
 import { Gantt } from '@app/components/gantt/gantt';
 import { deriveGanttRange } from '@app/components/gantt/gantt-date';
+import { useContentScale } from '@app/components/view-shell';
 import { STATUS_GROUP_HEADER_TINTS } from '@app/features/tasks-view/components/task-list/TaskGroupHeader';
 import { GanttSkeleton } from '@app/features/tasks-view/tasks-skeleton';
 import { t } from '@app/lib/i18n';
@@ -52,6 +53,7 @@ export function ProjectsGantt(props: {
   ) => JSX.Element;
   ref?: (element: HTMLDivElement) => void;
 }) {
+  const { scaled } = useContentScale();
   const collection = props.collection;
   const range = createMemo(() => {
     const state = collection.state();
@@ -107,7 +109,12 @@ export function ProjectsGantt(props: {
               {t('tasksView.projectsTimelineRefreshFailed')}
             </p>
           </Show>
-          <Gantt.Root range={range()} labelWidth={0} hours={props.startDates}>
+          <Gantt.Root
+            range={range()}
+            labelWidth={0}
+            rowHeight={scaled(40)}
+            hours={props.startDates}
+          >
             <Gantt.SidebarToggle />
             <Gantt.Controls>
               <Gantt.TodayButton />

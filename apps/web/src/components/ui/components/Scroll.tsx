@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   createEffect,
   createSignal,
@@ -307,7 +308,9 @@ export function Scroll(props: ScrollProps) {
                 ref={gutter}
                 role="scrollbar"
                 aria-label={
-                  horizontal ? 'Scroll horizontally' : 'Scroll vertically'
+                  horizontal
+                    ? t('tasksProjects.scrollHorizontally')
+                    : t('tasksProjects.scrollVertically')
                 }
                 aria-orientation={axis}
                 aria-valuemin={0}
