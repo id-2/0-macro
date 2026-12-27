@@ -30,7 +30,12 @@ const OUTBOX_POLL_BATCH_LIMIT: i64 = 32;
 const MAX_WORKER_ROUNDS_PER_TICK: usize = 16;
 
 /// Default worker lease duration while an operation is in `processing`.
-pub const DEFAULT_LEASE_DURATION_SECS: i64 = 60;
+///
+/// Longer than one round over every resource kind takes, provider timeouts
+/// included, so a lease that runs out means its worker is gone.
+pub const DEFAULT_LEASE_DURATION_SECS: i64 = 5 * 60;
+/// Error code of an operation whose worker stopped before recording a result.
+const WORKER_LOST_ERROR: &str = "worker_lost";
 /// Base exponential backoff delay for `retryable` operations.
 pub const DEFAULT_BASE_BACKOFF_SECS: i64 = 5;
 /// Maximum exponential backoff delay cap for `retryable` operations.
@@ -420,8 +425,15 @@ pub trait ProvisioningStore: Send + Sync {
         now: DateTime<Utc>,
     ) -> Result<Option<ProvisioningOperation>, ProvisioningError>;
 
-    /// Applies a guarded state transition, refusing to resurrect `revoked` rows or
-    /// mark operations `ready` for a closed owner.
+    /// Returns operations whose worker stopped before recording a result to
+    /// `retryable`, and how many there were.
+    ///
+    /// Every provisioner is safe to repeat for the same operation, so the next
+    /// attempt picks up whatever the lost one already created.
+    async fn release_lost_operations(&self, now: DateTime<Utc>) -> Result<u64, ProvisioningError>;
+
+    /// Applies a guarded state transition, refusing to resurrect `revoked` rows,
+    /// mark operations `ready` for a closed owner, or let a late worker undo `ready`.
     async fn finalize_operation(
         &self,
         id: Uuid,
@@ -1124,6 +1136,12 @@ pub async fn enqueue_operation_in_tx(
     decode_operation_row(&row)
 }
 
+/// Whether a worker that outlived its lease would undo the result of the
+/// worker that replaced it.
+fn undoes_ready(existing: &ProvisioningOperation, transition: &OperationTransition) -> bool {
+    existing.state == ProvisioningState::Ready && transition.state != ProvisioningState::Ready
+}
+
 async fn is_owner_closed_in_tx(
     conn: &mut PgConnection,
     owner_kind: OwnerKind,
@@ -1352,6 +1370,34 @@ impl ProvisioningStore for PgProvisioningStore {
         row.as_ref().map(decode_operation_row).transpose()
     }
 
+    async fn release_lost_operations(&self, now: DateTime<Utc>) -> Result<u64, ProvisioningError> {
+        let released = sqlx::query(
+            r#"
+            UPDATE provisioning_operations
+            SET state = 'retryable',
+                lease_until = NULL,
+                next_retry_at = $1,
+                error_code = $2,
+                updated_at = $1
+            WHERE id IN (
+                SELECT id
+                FROM provisioning_operations
+                WHERE state = 'processing'
+                  AND lease_until <= $1
+                  AND ($3::UUID IS NULL OR owner_id = $3)
+                FOR UPDATE SKIP LOCKED
+            )
+            "#,
+        )
+        .bind(now)
+        .bind(WORKER_LOST_ERROR)
+        .bind(self.owner_filter)
+        .execute(&self.db)
+        .await
+        .map_err(|e| ProvisioningError::Storage(e.to_string()))?;
+        Ok(released.rows_affected())
+    }
+
     async fn finalize_operation(
         &self,
         id: Uuid,
@@ -1392,6 +1438,9 @@ impl ProvisioningStore for PgProvisioningStore {
 
         let owner_closed =
             is_owner_closed_in_tx(&mut tx, existing.owner_kind, existing.owner_id).await?;
+        if !owner_closed && undoes_ready(&existing, &transition) {
+            return Ok(PersistOutcome::Updated(existing));
+        }
         if owner_closed {
             let blocked_row = sqlx::query(
                 r#"
@@ -4662,9 +4711,20 @@ async fn run_provisioning_worker_tick_scoped_with_deps(
     engine.register_provisioner(deps.starter_content.clone());
     engine.register_provisioner(deps.starter_channel.clone());
 
+    let lost = engine.store().release_lost_operations(now).await?;
+    if lost > 0 {
+        tracing::warn!(
+            lost,
+            "retrying provisioning operations whose worker stopped"
+        );
+    }
+
+    let started = std::time::Instant::now();
     let mut operations_processed = 0usize;
     for _ in 0..MAX_WORKER_ROUNDS_PER_TICK {
-        let outcomes = engine.run_all_due_once(now).await?;
+        // Leases count from the round's own start, not from the tick's.
+        let round = now + Duration::from_std(started.elapsed()).unwrap_or_default();
+        let outcomes = engine.run_all_due_once(round).await?;
         if outcomes.is_empty() {
             break;
         }
@@ -4938,6 +4998,24 @@ impl ProvisioningStore for InMemoryProvisioningStore {
         Ok(Some(op.clone()))
     }
 
+    async fn release_lost_operations(&self, now: DateTime<Utc>) -> Result<u64, ProvisioningError> {
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut released = 0;
+        for op in guard.by_id.values_mut() {
+            if op.state == ProvisioningState::Processing
+                && op.lease_until.is_some_and(|lease| lease <= now)
+            {
+                op.state = ProvisioningState::Retryable;
+                op.lease_until = None;
+                op.next_retry_at = Some(now);
+                op.error_code = Some(WORKER_LOST_ERROR.to_owned());
+                op.updated_at = now;
+                released += 1;
+            }
+        }
+        Ok(released)
+    }
+
     async fn finalize_operation(
         &self,
         id: Uuid,
@@ -4967,6 +5045,10 @@ impl ProvisioningStore for InMemoryProvisioningStore {
             op.error_code = Some("owner_closed".to_owned());
             op.updated_at = transition.updated_at;
             return Ok(PersistOutcome::BlockedOwnerClosed(op.clone()));
+        }
+
+        if undoes_ready(op, &transition) {
+            return Ok(PersistOutcome::Updated(op.clone()));
         }
 
         op.state = transition.state;
@@ -7589,5 +7671,71 @@ mod tests {
         assert_eq!(drive_backend.team_calls.lock().unwrap().len(), 1);
         assert_eq!(channel_backend.team_calls.lock().unwrap().len(), 1);
         assert_eq!(receipts.entries().len(), 3);
+    }
+
+    /// A worker claims a folder and stops; another finishes it, then the first
+    /// one comes back with a failure.
+    async fn assert_lost_operation_is_retried(store: impl ProvisioningStore) {
+        let t0 = base_time();
+        let lease = Duration::seconds(DEFAULT_LEASE_DURATION_SECS);
+        let op = store
+            .enqueue_operation(
+                OwnerKind::Team,
+                Uuid::now_v7(),
+                ResourceKind::DriveFolder,
+                "team_shared",
+                t0,
+            )
+            .await
+            .unwrap();
+        let claim = async |now| {
+            store
+                .claim_due_operation(ResourceKind::DriveFolder, lease, now)
+                .await
+                .unwrap()
+        };
+        let start = t0 + Duration::days(3650);
+        assert_eq!(claim(start).await.map(|claimed| claimed.id), Some(op.id));
+
+        let before = start + lease - Duration::seconds(1);
+        assert_eq!(store.release_lost_operations(before).await.unwrap(), 0);
+        assert_eq!(claim(before).await, None);
+
+        let after = start + lease;
+        assert_eq!(store.release_lost_operations(after).await.unwrap(), 1);
+        let released = store.get_operation_by_id(op.id).await.unwrap().unwrap();
+        assert_eq!(released.state, ProvisioningState::Retryable);
+        assert_eq!(released.error_code.as_deref(), Some("worker_lost"));
+        let retried = claim(after).await.expect("the operation is due again");
+        assert_eq!(retried.operation_id, op.operation_id);
+
+        let finish = |state, external_id: Option<&str>| OperationTransition {
+            state,
+            external_id: external_id.map(str::to_owned),
+            next_retry_at: None,
+            error_code: None,
+            updated_at: after,
+        };
+        store
+            .finalize_operation(op.id, finish(ProvisioningState::Ready, Some("folder")))
+            .await
+            .unwrap();
+        store
+            .finalize_operation(op.id, finish(ProvisioningState::Blocked, None))
+            .await
+            .unwrap();
+        let done = store.get_operation_by_id(op.id).await.unwrap().unwrap();
+        assert_eq!(done.state, ProvisioningState::Ready);
+        assert_eq!(done.external_id.as_deref(), Some("folder"));
+    }
+
+    #[tokio::test]
+    async fn a_lost_operation_is_retried_in_memory() {
+        assert_lost_operation_is_retried(InMemoryProvisioningStore::new()).await;
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn a_lost_operation_is_retried_in_postgres(pool: PgPool) {
+        assert_lost_operation_is_retried(PgProvisioningStore::new(pool)).await;
     }
 }
