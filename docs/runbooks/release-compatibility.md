@@ -34,7 +34,7 @@ and its next edit deletes the block and the text edits that came with it. It
 also deletes a whiteboard element that arrived while the tab was open.
 Raising `MARKDOWN_VERSION_COUNTER` would not help: every edit stamps the
 version, so after a rollback the old build would refuse each document edited in
-the new one.
+the new one. The upstream release raises it, see [below](#with-the-upstream-release).
 
 Build the web app with `VITE_ENABLE_NEW_DOCUMENT_BLOCKS=true` once both hold:
 
@@ -132,3 +132,76 @@ COMMIT;
 
 An overdue routine runs soon after. A routine its owner switched off or
 finished during the rollback comes back on, so compare the list first.
+
+## With the upstream release
+
+Measured for upstream `2d86135ba2` in Rox names on top of `34ad94474` and
+`2ba6fe718`: 167 and 146 migrations, applied to empty databases and to ones with
+synthetic rows. The merged code did not exist yet, so repeat the web part on it.
+
+The database still stays on a rollback. Every query of both old versions
+prepares on the merged schema (5858 and 6048). Upstream servers do need the
+migrations first: 364 of their queries fail without them.
+
+### Before the merged web app is published
+
+- **Documents become read-only after a rollback.** Upstream raises
+  `MARKDOWN_VERSION_COUNTER` from 11 to 13 and stamps it on every edit. The old
+  web app opens such a document with "Refresh the page to edit this document",
+  also when only plain text changed. The version is in the document itself, so
+  SQL cannot undo it. While `ENABLE_NEW_DOCUMENT_BLOCKS` is off, stamp 11 and
+  keep 13 as the highest version the editor opens.
+- **Put callouts, toggles, image alignment and image crop behind the same
+  flag.** An open old tab deletes a callout or a toggle with everything in it on
+  its next edit, and drops the alignment and crop. Callouts and toggles can also
+  come from pasted or generated Markdown.
+- **Keep `PUT /documents/{id}/presentation/file`** for one release. Upstream
+  removed it, and an open old tab saves presentations through it.
+
+### Migrations
+
+`20261211213102_backfill_task_status_facts.sql` can stop with "cannot get array
+length of a scalar" when `entity_properties` is small. It failed on 9 and 59
+rows and passed on 300 to 50,000. Everything before it stays applied. Run the
+migrations again with `PGOPTIONS='-c enable_seqscan=off'`.
+
+Rows deleted for good, so only a backup has them: CRM pipeline entries whose
+company or person no longer exists, with their cells and notes, and a second app
+pin that means the same app. Count them before the release.
+
+After the last old server stops, run
+`20261214154251_resync_task_status_facts.sql` again with psql. Old servers write
+a task status without its group, so statuses changed while they ran are stale.
+Do the same when going forward again after a rollback.
+
+### What the old servers ignore after a rollback
+
+Count it before step 5:
+
+<!-- rollback-count-upstream -->
+```sql
+SELECT
+  (SELECT count(*) FROM "UserApiKey"
+    WHERE expires_at IS NOT NULL) AS expiring_api_keys,
+  (SELECT count(*) FROM account_manager_grants
+    WHERE access_expires_at <= now()) AS expired_manager_access,
+  (SELECT count(*) FROM property_options
+    WHERE owner_team_id IS NOT NULL OR owner_user_id IS NOT NULL) AS owned_statuses,
+  (SELECT count(*) FROM crm_record_removals
+    WHERE kind = 'deletion' AND restored_at IS NULL) AS crm_deletions,
+  (SELECT count(*) FROM comms_message_threads
+    WHERE anchor ->> 'type' = 'markdown_block') AS block_comments;
+```
+
+| Count | Under the old servers |
+| --- | --- |
+| `expiring_api_keys` | A key keeps working after its end date. |
+| `expired_manager_access` | Access that ended works again. Narrowed scopes are ignored too. |
+| `owned_statuses` | Every team sees the status names of the others. |
+| `crm_deletions` | The CRM trash list should fail on these rows (read in the code). |
+| `block_comments` | Discussions with these anchors should fail to load (read in the code). |
+
+The first three are about access. If one is not zero, decide on it before the
+old servers start. Also, agent permission policies are ignored, completing a
+blocked task is not refused, and connecting an app that is missing from the
+integration catalog fails.
