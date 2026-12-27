@@ -244,6 +244,7 @@ export const ListNav = (props: ListNavProps) => {
               : {
                   width: `${Math.max(leftSpec().itemSize, leftSpec().width - 10)}px`,
                   'min-height': `${leftSpec().itemSize}px`,
+                  gap: `${leftSpec().labelGap}px`,
                 }
             : undefined
         }
@@ -257,7 +258,7 @@ export const ListNav = (props: ListNavProps) => {
                   ? topSpec().layout === 'stack'
                     ? 'flex-col w-auto py-1'
                     : 'flex-row w-auto'
-                  : 'flex-col w-full py-1 px-0.5',
+                  : 'flex-col w-full p-0.5',
                 isActive()
                   ? 'bg-[var(--color-rail-active)] text-[var(--color-rail-active-ink)]'
                   : 'text-[var(--color-rail-ink-muted)] hover:bg-[var(--color-rail-hover)] hover:text-[var(--color-rail-ink)]',
@@ -324,7 +325,8 @@ export const ListNav = (props: ListNavProps) => {
           <span
             aria-hidden="true"
             class={cn(
-              'pointer-events-none truncate leading-none font-medium',
+              // The label clips its overflow, so it must keep a whole line.
+              'pointer-events-none shrink-0 truncate leading-tight font-medium',
               isTop() && topSpec().layout === 'inline'
                 ? 'max-w-[7rem]'
                 : 'max-w-full text-center'
