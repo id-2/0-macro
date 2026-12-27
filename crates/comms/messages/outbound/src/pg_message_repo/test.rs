@@ -10,6 +10,7 @@ const USER: &str = "macro|message-test@example.com";
 
 mod initiative;
 mod schema_drop;
+mod thread_moves;
 
 async fn setup(pool: &PgPool) {
     let user_id = rox_uuid::generate_uuid_v7();

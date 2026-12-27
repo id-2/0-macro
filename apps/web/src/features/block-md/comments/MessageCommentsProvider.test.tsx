@@ -18,6 +18,7 @@ import { createNoopLiveSyncSource } from '@rox-one/collaboration/collab/source';
 import {
   $createCommentNode,
   $getId,
+  $setId,
   $updateAllNodeIds,
   COLLABORATION_TAG,
   CommentNode,
@@ -40,6 +41,7 @@ import {
 } from 'lexical';
 import { batch, createSignal, onCleanup, onMount } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BLOCK_MOVE_COMMAND } from '../component/block-move-command';
 import { createMarkdownDocumentState } from '../context/markdown-document-state';
 import { MessageCommentsProvider } from './MessageCommentsProvider';
 import { useCreateMessageComment } from './messageCommentOperations';
@@ -54,6 +56,7 @@ const mocks = vi.hoisted(() => ({
   post: vi.fn(),
   postBlock: vi.fn(),
   patchThread: vi.fn(),
+  threadUpdated: (_parent: object, _state: object): void => {},
   canEdit: (): boolean => false,
   newMessageId: (): string => 'block-root',
   publish: vi.fn().mockResolvedValue(true),
@@ -118,7 +121,10 @@ vi.mock('@queries/messages/mutations', () => ({
   usePatchThreadMutation: () => ({ mutate: mocks.patchThread }),
 }));
 vi.mock('@queries/messages/sync', () => ({
-  onThreadStateUpdated: () => () => {},
+  onThreadStateUpdated: (listener: typeof mocks.threadUpdated) => {
+    mocks.threadUpdated = listener;
+    return () => {};
+  },
 }));
 
 const thread: MessageListItem = {
@@ -625,6 +631,52 @@ describe('inline comment link navigation', () => {
   });
 });
 
+describe('text comments in a block that moves away', () => {
+  async function setupMoving() {
+    mocks.canEdit = () => true;
+    const f = setup();
+    f.loadMarks();
+    await f.synchronize();
+    f.loadComments();
+    f.editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'started');
+    f.editor.update(() => $getRoot().getFirstChildOrThrow().remove(), {
+      discrete: true,
+    });
+    expect(mocks.patchThread).not.toHaveBeenCalled();
+    return f;
+  }
+
+  it('detaches from the text only once the move left it behind', async () => {
+    const f = await setupMoving();
+    f.editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'settled');
+    expect(mocks.patchThread).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        rootId: 'root',
+        patch: { detach_anchor: true },
+      })
+    );
+  });
+
+  it('is not detached when it moved with the text', async () => {
+    const f = await setupMoving();
+    // The comment list may still hold it when the move settles.
+    mocks.threadUpdated(thread.parent, {
+      ...thread.state,
+      deleted_at: '2026-09-30T00:00:00Z',
+    });
+    f.editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'settled');
+    expect(mocks.patchThread).not.toHaveBeenCalled();
+  });
+
+  it('stays on the text when the block comes back', async () => {
+    const f = await setupMoving();
+    f.loadMarks();
+    f.editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'settled');
+    expect(mocks.patchThread).not.toHaveBeenCalled();
+    expect(f.state.comments.marks.mark?.existsOnServer).toBe(true);
+  });
+});
+
 describe('whole-block comments', () => {
   async function setupBlock() {
     const f = setup();
@@ -757,6 +809,66 @@ describe('whole-block comments', () => {
       })
     );
     expect(f.state.comments.marks[markId]).toBeUndefined();
+  });
+
+  it('resolves only the discussions a move left behind, once it settled', async () => {
+    mocks.canEdit = () => true;
+    const f = await setupBlock();
+    const moved = blockThread(f.blockId, 'moved-root');
+    f.setThreads([blockThread(f.blockId), moved]);
+
+    f.editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'started');
+    f.editor.update(() => $getRoot().getFirstChildOrThrow().remove(), {
+      discrete: true,
+    });
+    expect(mocks.patchThread).not.toHaveBeenCalled();
+
+    // The comment list may still hold it when the move settles.
+    mocks.threadUpdated(moved.parent, {
+      ...moved.state,
+      deleted_at: '2026-09-30T00:00:00Z',
+    });
+    f.editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'settled');
+    expect(mocks.patchThread).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        rootId: 'block-root',
+        patch: { resolved: true },
+      })
+    );
+  });
+
+  it('keeps the discussion and the unsent draft of a block whose move failed', async () => {
+    mocks.canEdit = () => true;
+    const f = await setupBlock();
+    f.setThreads([blockThread(f.blockId, 'posted')]);
+    draftOn(f, f.key);
+    const draft = f.state.comments.threads[DRAFT_THREAD_ID]?.anchorId;
+    if (!draft) throw new Error('no draft');
+
+    f.editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'started');
+    f.editor.update(() => $getRoot().getFirstChildOrThrow().remove(), {
+      discrete: true,
+    });
+    f.editor.update(
+      () => {
+        const block = $createParagraphNode().append($createTextNode('Back'));
+        $getRoot().append(block);
+        $setId(block, f.blockId);
+      },
+      { discrete: true }
+    );
+    await f.synchronize();
+    f.editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'settled');
+
+    expect(mocks.patchThread).not.toHaveBeenCalled();
+    expect(f.state.comments.marks[draft]).toMatchObject({ isDraft: true });
+    expect(f.state.comments.marks[draft]?.markNodes.block).toBe(
+      f.editor.getElementByKey(
+        f.editor
+          .getEditorState()
+          .read(() => $getRoot().getLastChildOrThrow().getKey())
+      )
+    );
   });
 
   async function setupTwoBlocks() {

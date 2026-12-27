@@ -10,6 +10,7 @@ mod event_posts;
 mod guest_chat;
 mod initiative;
 mod media_sizes;
+mod thread_moves;
 
 #[derive(Clone)]
 struct Repo {
@@ -264,6 +265,18 @@ impl MessageRepository for Repo {
             state.anchor = None;
         }
         Ok(state)
+    }
+    async fn move_thread(
+        &self,
+        _: &MessageParent,
+        _: &MessageParent,
+        _: Uuid,
+        anchor: ThreadAnchor,
+    ) -> Result<ThreadState, MessageError> {
+        Ok(ThreadState {
+            anchor: Some(anchor),
+            ..self.state.clone()
+        })
     }
     async fn delete_thread(
         &self,
@@ -1526,6 +1539,15 @@ impl MessageRepository for StrictRepo {
         patch: ThreadPatch,
     ) -> Result<ThreadState, MessageError> {
         self.inner.patch_thread(parent, root, patch).await
+    }
+    async fn move_thread(
+        &self,
+        from: &MessageParent,
+        to: &MessageParent,
+        root: Uuid,
+        anchor: ThreadAnchor,
+    ) -> Result<ThreadState, MessageError> {
+        self.inner.move_thread(from, to, root, anchor).await
     }
     async fn delete_thread(
         &self,

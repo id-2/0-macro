@@ -438,6 +438,9 @@ export const staticFilesBacklog =
   [] as const satisfies readonly (keyof StaticFilesSdk)[];
 
 export const storageExcluded = [
+  // A discussion follows its text or block when the editor moves it; moved on
+  // its own it would leave them behind.
+  'entityMessageMoveThread',
   // Agent permission settings are the person's: the web app edits them, and
   // agents reach their own permissions only through the code-mode gate.
   'chooseAgentPermissionPolicy',

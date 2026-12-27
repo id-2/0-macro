@@ -371,6 +371,16 @@ impl MessageCommands for FakeMessages {
             .push((access, root_id, patch));
         Ok(state)
     }
+    async fn move_thread(
+        &self,
+        _: EntityAccessReceipt<MessageWrite>,
+        _: EntityAccessReceipt<MessageWrite>,
+        _: Uuid,
+        _: messages_core::models::ThreadMove,
+    ) -> Result<ThreadState, MessageError> {
+        panic!("unexpected move_thread call")
+    }
+
     async fn delete_thread(
         &self,
         _access: EntityAccessReceipt<MessageWrite>,
