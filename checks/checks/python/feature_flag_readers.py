@@ -107,7 +107,6 @@ UNREAD = frozenset(
         "enable-slack-archive-import",
         "enable-slack-connector",
         "enable-snippets",
-        "enable-soup-filter-persistence",
         "enable-soup-group-by",
         "enable-spreadsheets",
         "enable-supported-soup-foreign-entities",

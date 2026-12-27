@@ -1,6 +1,6 @@
 import { analytics } from '@app/lib/analytics';
 import { SERVER_HOSTS } from '@core/constant/servers';
-import { declaredDevValue, type FlagKey } from './declared';
+import { declaredDevValue, type ReadKey } from './declared';
 import { createFlagPigFlagSource } from './flagpig-source';
 import { createPostHogFlagSource } from './posthog-source';
 
@@ -13,21 +13,23 @@ import { createPostHogFlagSource } from './posthog-source';
  * changes, so a flip shows without a reload.
  *
  * Every source, the PostHog and flagPig adapters included, takes only
- * declared keys (`FlagKey`), so a read of an undeclared key fails to compile.
+ * declared keys and their `-v2` read keys (`ReadKey`), so a read of an
+ * undeclared key fails to compile.
  */
 export type FeatureFlagSource = {
   /** The flag's value, or `undefined` while the source has no answer for it. */
-  read(key: FlagKey): boolean | undefined;
+  read(key: ReadKey): boolean | undefined;
   /**
    * `read` for a look that is not a use (devtools listing flags): PostHog
    * counts no exposure, so the user is not counted in the flag's experiment.
    */
-  peek(key: FlagKey): boolean | undefined;
+  peek(key: ReadKey): boolean | undefined;
   /** The flag's PostHog payload; flagPig has none (on/off only). */
-  payload(key: FlagKey): unknown;
+  payload(key: ReadKey): unknown;
   /**
    * Whether the source has answered, or given up (an unreachable source
-   * counts as answered, every flag off). Until then a flag is loading, not off.
+   * counts as answered, with no value for any flag). Until then a flag is
+   * loading, not off.
    */
   loaded(): boolean;
   /** Whether the last fetch got no answer at all (blocked, offline, down). */
@@ -57,7 +59,7 @@ export function featureFlagSourceKind(
  */
 export function withDeclaredDevValues(
   source: FeatureFlagSource,
-  devValue: (key: FlagKey) => boolean | undefined = declaredDevValue
+  devValue: (key: ReadKey) => boolean | undefined = declaredDevValue
 ): FeatureFlagSource {
   return {
     ...source,

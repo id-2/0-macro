@@ -100,6 +100,8 @@ export default function install(): () => void {
       source === 'flagpig' && host ? flagPigOverridesClient(host) : undefined,
     entries: listFlags,
     peek: (entry) =>
-      entry.key === undefined ? undefined : featureFlagSource().peek(entry.key),
+      entry.readKey === undefined
+        ? undefined
+        : featureFlagSource().peek(entry.readKey),
   });
 }

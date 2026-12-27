@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// The flag source answers "on" for `enable-gantt` only and has no answer for
-// `enable-slides`, so a test can tell the source's answer from anything else.
+// The flag source answers "on" for `enable-gantt` and "off" for every other key
+// but `enable-slides` and the `-v2` keys, which it has no answer for, so a test
+// can tell the source's answer from anything else.
 vi.mock('@app/lib/feature-flags/source', () => ({
   featureFlagSource: () => ({
     read: (key: string) =>
-      key === 'enable-slides' ? undefined : key === 'enable-gantt',
+      key === 'enable-slides' || key === 'enable-slides-v2'
+        ? undefined
+        : key === 'enable-gantt',
     peek: () => true,
   }),
 }));
@@ -31,32 +34,49 @@ describe('remote flags', () => {
     );
     const flags = await loadFlags();
 
-    const on = flags.defineFlag({ key: 'enable-gantt' });
-    const off = flags.defineFlag({ key: 'enable-fig-viewer' });
-    const unanswered = flags.defineFlag({ key: 'enable-slides' });
+    const on = flags.defineFlag({ key: 'enable-gantt', kind: 'variant' });
+    const off = flags.defineFlag({
+      key: 'enable-fig-viewer',
+    });
+    const unanswered = flags.defineFlag({
+      key: 'enable-slides',
+      kind: 'variant',
+    });
+    const capability = flags.defineFlag({ key: 'enable-slides' });
 
     expect(flags.isFeatureEnabled(on)).toBe(true);
     expect(flags.isFeatureEnabled(off)).toBe(false);
     expect(flags.isFeatureEnabled(unanswered)).toBe(false);
     expect(flags.featureFlagAnswer(unanswered)).toBeUndefined();
+    expect(capability).toEqual({
+      key: 'enable-slides-v2',
+      legacyKey: 'enable-slides',
+      fallback: true,
+    });
+    expect(flags.isFeatureEnabled(capability)).toBe(true);
     // The page load deleted the retired browser-only overrides.
     expect(localStorage.getItem(RETIRED_KEY)).toBeNull();
   });
 });
 
 describe('env-only flags', () => {
-  it('read their env value, then their default', async () => {
+  it('read their env value, then their default, then their class', async () => {
     vi.stubEnv('VITE_TEST_ENV', 'false');
     const flags = await loadFlags();
 
     const byEnv = flags.defineFlag({ env: 'TEST_ENV', default: true });
     const byDefault = flags.defineFlag({ env: 'TEST_DEFAULT', default: true });
     const unset = flags.defineFlag({ env: 'TEST_UNSET' });
+    const unsetSwitch = flags.defineFlag({
+      env: 'TEST_UNSET_SWITCH',
+      kind: 'variant',
+    });
 
     expect(byEnv.enabled).toBe(false);
     expect(byDefault.enabled).toBe(true);
-    expect(flags.isFeatureEnabled(unset)).toBe(false);
-    expect(flags.listFlags().at(-3)).toEqual({
+    expect(flags.isFeatureEnabled(unset)).toBe(true);
+    expect(flags.isFeatureEnabled(unsetSwitch)).toBe(false);
+    expect(flags.listFlags().at(-4)).toEqual({
       id: 'TEST_ENV',
       kind: 'env',
       env: 'TEST_ENV',

@@ -6,7 +6,7 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import { ResultAsync } from 'neverthrow';
 import { createSignal, startTransition } from 'solid-js';
 import { z } from 'zod';
-import type { FlagKey } from './declared';
+import type { ReadKey } from './declared';
 import type { FeatureFlagSource } from './source';
 
 /** How often the app asks flagPig again while open, besides on focus. */
@@ -68,9 +68,10 @@ function watchWindow(refresh: () => void): void {
  * Flags from the local stack's flagPig (`tooling/flagpig`). It asks
  * `GET /api/flags` at once, on window focus and every few seconds, so a flip
  * in flagPig's dashboard shows without a reload. flagPig lists every flag
- * declared in `feature-flags.json`; a key it doesn't list reads off. An
- * unreachable (or hung: each ask times out) flagPig keeps the last answer;
- * with none yet, every flag reads off.
+ * declared in `feature-flags.json`. A key it doesn't list, such as the `-v2`
+ * key of a product capability, has no answer, so its flag keeps its fallback.
+ * An unreachable (or hung: each ask times out) flagPig keeps the last answer;
+ * with none yet, no flag has one.
  *
  * Like PostHog's cached flags, it starts from the last answer it saw, so
  * code that decides once at boot (the browser cache) sees the flags of the
@@ -143,10 +144,10 @@ export function createFlagPigFlagSource(
   ask();
   (options.watch ?? watchWindow)(ask);
 
-  const read = (key: FlagKey) => {
+  const read = (key: ReadKey) => {
     const current = answer();
     if (!current) return undefined;
-    return Object.hasOwn(current.flags, key) ? current.flags[key] : false;
+    return Object.hasOwn(current.flags, key) ? current.flags[key] : undefined;
   };
 
   return {

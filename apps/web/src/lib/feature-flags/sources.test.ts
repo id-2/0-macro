@@ -2,7 +2,7 @@ import type { PersistenceStorage } from '@app/lib/persistence';
 import type { PostHog } from 'posthog-js';
 import { createMemo, createRoot } from 'solid-js';
 import { describe, expect, it } from 'vitest';
-import { declaredDevValue, type FlagKey } from './declared';
+import { declaredDevValue, type ReadKey } from './declared';
 import { createFlagPigFlagSource } from './flagpig-source';
 import { createPostHogFlagSource } from './posthog-source';
 import {
@@ -202,12 +202,14 @@ describe('flagPig flag source', () => {
     dispose();
   });
 
-  it('reads a key flagPig does not list off, without asking flagPig about it', async () => {
+  it('has no answer for a key flagPig does not list, without asking flagPig about it', async () => {
     const server = fakeFlagPig({});
     const { source } = startFlagPig(server);
     await nextAnswer(source);
 
-    expect(source.read('enable-forms')).toBe(false);
+    expect(source.read('enable-forms')).toBeUndefined();
+    // A product capability's read key: its flag keeps its fallback, on.
+    expect(source.read('enable-forms-v2')).toBeUndefined();
     expect(
       server.requests.filter((url) => url.includes('/api/flags/'))
     ).toHaveLength(0);
@@ -255,7 +257,7 @@ describe('flagPig flag source', () => {
 describe('declared dev values', () => {
   it('answer before PostHog for the flags that declare one', () => {
     const { posthog, answer } = fakePostHog();
-    const dev = (key: FlagKey) => (key === 'enable-slides' ? true : undefined);
+    const dev = (key: ReadKey) => (key === 'enable-slides' ? true : undefined);
     const source = withDeclaredDevValues(createPostHogFlagSource(posthog), dev);
 
     expect(source.read('enable-slides')).toBe(true);
