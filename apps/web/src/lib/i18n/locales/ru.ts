@@ -98,6 +98,7 @@ import settingsDownloads from './ru/settings-downloads';
 import settingsEmail from './ru/settings-email';
 import settingsIntegrations from './ru/settings-integrations';
 import settingsLanguage from './ru/settings-language';
+import settingsMachines from './ru/settings-machines';
 import settingsMail from './ru/settings-mail';
 import settingsNativeApp from './ru/settings-native-app';
 import settingsNav from './ru/settings-nav';
@@ -210,6 +211,7 @@ export default {
   settingsAccount,
   settingsApiKeys,
   settingsAppearance,
+  settingsMachines,
   settingsMail,
   settingsNavigation,
   settingsNotifications,

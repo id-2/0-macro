@@ -199,6 +199,7 @@ import settingsDownloads from './en/settings-downloads';
 import settingsEmail from './en/settings-email';
 import settingsIntegrations from './en/settings-integrations';
 import settingsLanguage from './en/settings-language';
+import settingsMachines from './en/settings-machines';
 import settingsMail from './en/settings-mail';
 import settingsNativeApp from './en/settings-native-app';
 import settingsNav from './en/settings-nav';
@@ -367,6 +368,7 @@ export default {
   settingsAccount,
   settingsApiKeys,
   settingsAppearance,
+  settingsMachines,
   settingsMail,
   settingsNavigation,
   settingsNotifications,
