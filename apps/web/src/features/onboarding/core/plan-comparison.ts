@@ -30,7 +30,7 @@ export const PLAN_COMPARISON = [
   {
     feature: 'AI models',
     values: {
-      free: 'Gemini 4 Hydrogen',
+      free: 'Rox R1 Max',
       premium: 'All models',
       business: 'All models',
       max: 'All models',

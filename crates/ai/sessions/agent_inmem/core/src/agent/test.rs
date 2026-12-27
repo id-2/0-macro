@@ -671,7 +671,11 @@ async fn new_session_advertises_the_engine_supported_models() {
         vec![
             ("anthropic/claude-sonnet-5-5", "anthropic/claude-sonnet-5-5"),
             ("other-model", "other-model"),
-            (ai_chat_core::models::FREE_MODEL, "Gemini 4 Hydrogen")
+            // Chat catalog models keep their frontend names.
+            (
+                ai_chat_core::models::FREE_MODEL,
+                ai_chat_core::models::FREE_MODEL
+            )
         ]
     );
 
@@ -1996,7 +2000,7 @@ async fn a_conversation_longer_than_one_summary_call_reads_is_summarized_in_part
         // Gemini's window: a summary starts at 629,145 tokens, and covers
         // the three messages before the fourth, past the 400,000 one summary
         // call reads.
-        use_model(&state, ai_chat_core::models::FREE_MODEL);
+        use_model(&state, "google/gemini-4-hydrogen");
         for _ in 0..4 {
             prompt(&connection, &session, &big(610_000)).await;
         }
@@ -3581,7 +3585,7 @@ async fn gemini_4_turns_require_the_paid_catalog_and_fail_open_on_history() {
                     prompt(&connection, &session, "explicitly changed").await;
                     let changed = &engine.0.requests()[3];
                     assert_eq!(changed.model, ai_chat_core::models::FREE_MODEL);
-                    // The free model is Gemini too, so it gets replay history.
+                    // Only a Gemini model gets replay history.
                     assert_eq!(
                         changed.gemini,
                         agent_loop::is_gemini_model(ai_chat_core::models::FREE_MODEL)
@@ -3601,7 +3605,7 @@ async fn gemini_4_turns_require_the_paid_catalog_and_fail_open_on_history() {
 }
 
 #[tokio::test]
-async fn free_session_defaults_to_gemini_and_rejects_paid_model_changes() {
+async fn free_session_defaults_to_the_free_model_and_rejects_paid_model_changes() {
     use crate::model_access::ModelAccess;
     use ai_chat_core::models::FREE_MODEL;
     let engine = Arc::new(ScriptedEngine::new(vec![StreamPart::Content("ok".into())]));
