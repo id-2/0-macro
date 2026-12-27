@@ -83,7 +83,7 @@ describe('buildAgentRoster', () => {
             owner: { type: 'team', team_id: 't1' },
           },
         }),
-        persisted({ harness: 'macrod', harness_id: 'h1' }),
+        persisted({ harness: 'roxd', harness_id: 'h1' }),
         persisted({ harness: 'macrod', harness_id: 'gone' }),
       ],
     });
