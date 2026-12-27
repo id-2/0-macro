@@ -4067,6 +4067,7 @@ async fn a_scoped_session_cant_share_a_document_through_creation_or_a_folder(poo
         );
         assert_refused(
             repo.edit_document(EditDocumentRepoArgs {
+                actor_id: TEST_DOCUMENT_OWNER_ID.to_string(),
                 document_id: TEST_DOCUMENT_ID.to_string(),
                 document_name: None,
                 project_id: Some(SHARED_PROJECT_ID.to_string()),
@@ -4108,6 +4109,7 @@ const UNREGISTERED_DOCUMENT_ID: &str = "unregistered-document";
 
 fn move_args(document_id: &str, project_id: &str) -> EditDocumentRepoArgs {
     EditDocumentRepoArgs {
+        actor_id: TEST_DOCUMENT_OWNER_ID.to_string(),
         document_id: document_id.to_string(),
         document_name: Some("renamed".to_string()),
         project_id: Some(project_id.to_string()),

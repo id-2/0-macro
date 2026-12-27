@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@macro-inc/captcha-vision-lab",
+      "name": "@rox-one/captcha-vision-lab",
       "dependencies": {
         "playwright": "1.62.0",
         "zod": "4.6.6",

@@ -4,9 +4,19 @@ import { match } from 'ts-pattern';
 import type { HistoryRecord, HistoryResource } from './history';
 import { type RunOutcome, runOutcome } from './step-history';
 
+/**
+ * What the server says of a run it started. A plan starts with code, before
+ * its agent has a session, so `resource` is usually known only from history.
+ */
+export type StartedRun = {
+  /** The id of its history record. */
+  readonly runId?: string;
+  readonly resource?: HistoryResource;
+};
+
 /** How the server answered a confirmation. */
 export type ConfirmAnswer =
-  | { kind: 'started'; resource?: HistoryResource }
+  | ({ kind: 'started' } & StartedRun)
   /**
    * Nothing started: the routine changed or was switched on, it is running,
    * or this confirmation started a run before.
@@ -56,7 +66,7 @@ export type PlanConfirmationState =
       readonly unsettled?: boolean;
     }
   | { readonly t: 'starting'; readonly shown: ShownPlan }
-  | { readonly t: 'started'; readonly resource?: HistoryResource };
+  | ({ readonly t: 'started' } & StartedRun);
 
 export type PlanConfirmationEvent =
   | { readonly t: 'review'; readonly configurationKey: string }
@@ -118,8 +128,8 @@ export const PLAN_CONFIRMATION_MACHINE: MachineDef<
       event.t === 'answered'
         ? match(event.answer)
             .returnType<Result>()
-            .with({ kind: 'started' }, ({ resource }) => ({
-              state: { t: 'started', resource },
+            .with({ kind: 'started' }, ({ runId, resource }) => ({
+              state: { t: 'started', runId, resource },
             }))
             .with({ kind: 'conflict' }, () => ({
               state: { t: 'closed', notice: 'conflict' },
@@ -143,12 +153,14 @@ export const PLAN_CONFIRMATION_MACHINE: MachineDef<
  */
 export function confirmedRun(
   history: readonly HistoryRecord[],
-  resource: HistoryResource | undefined
+  { runId, resource }: StartedRun
 ): { outcome: RunOutcome; record?: HistoryRecord } | undefined {
-  if (!resource) return undefined;
-  const record = history.find(
-    (item) =>
-      item.resource?.id === resource.id && item.resource.type === resource.type
+  if (!runId && !resource) return undefined;
+  const record = history.find((item) =>
+    runId
+      ? item.id === runId
+      : item.resource?.id === resource?.id &&
+        item.resource?.type === resource?.type
   );
   return { outcome: record ? runOutcome(record) : 'running', record };
 }

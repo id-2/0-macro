@@ -241,7 +241,7 @@ type CopyLinkHandler = () => void | boolean | Promise<void | boolean>;
  * header copy button's tooltip on desktop (the button confirms in place).
  */
 const SHARE_LINK_SUBTEXT =
-  'Sending this link in a Macro message will automatically update permissions to include recipients.';
+  'Sending this link in a Rox message will automatically update permissions to include recipients.';
 
 type ChannelPermissionSetter = (
   channelId: string,

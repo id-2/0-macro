@@ -42,7 +42,7 @@ async fn send(address: &str, target: &str) -> u16 {
 /// the one it has.
 #[tokio::test]
 async fn a_run_reaches_only_the_services_it_was_given() {
-    let gateway = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let gateway = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", gateway.local_addr().unwrap());
     let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
     let log = Arc::clone(&seen);
@@ -53,13 +53,14 @@ async fn a_run_reaches_only_the_services_it_was_given() {
     let server = tokio::spawn(async move { axum::serve(gateway, app).await });
 
     let hosts = BTreeMap::from([("storage".to_owned(), format!("{base}/dss"))]);
-    let run = RunEgress::start(reqwest::Client::new(), &hosts, &BTreeMap::new())
-        .await
-        .unwrap();
-    let address = run.hosts["storage"]
-        .trim_start_matches("http://")
-        .trim_end_matches("/storage")
-        .to_owned();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    let run = RunEgress::start(
+        EgressListener::Tcp(listener),
+        reqwest::Client::new(),
+        &hosts,
+        run_context(),
+    );
 
     assert_eq!(send(&address, "/storage/documents/1?a=b%2F..").await, 200);
     for outside in [

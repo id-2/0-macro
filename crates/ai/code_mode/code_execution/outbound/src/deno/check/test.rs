@@ -341,11 +341,15 @@ async fn a_program_that_spends_ai_allowance_fails_only_without_the_paid_methods(
     {
         let source =
             format!("export async function main({{ macro }}: StepContext) {{ await {call}; }}\n");
-        let checked = async |imports| {
+        let checked = async |imports: &[&str]| {
             let found = checker.check(&source, CONTEXT, imports).await.unwrap();
             found.is_empty()
         };
-        assert!(checked(ProgramImports::Sdk).await, "{call}");
-        assert_eq!(checked(ProgramImports::FreeSdk).await, !is_paid, "{call}");
+        assert!(checked(&code_execution_core::SDK_IMPORTS).await, "{call}");
+        assert_eq!(
+            checked(&code_execution_core::FREE_SDK_IMPORTS).await,
+            !is_paid,
+            "{call}"
+        );
     }
 }

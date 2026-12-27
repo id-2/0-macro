@@ -146,7 +146,7 @@ describe('office-image-drop-core', () => {
     expect(hasDraggedFiles(null)).toBe(false);
   });
 
-  it('extracts only image documents from in-app Macro Drive entity drags', () => {
+  it('extracts only image documents from in-app Rox Drive entity drags', () => {
     const singleImage = imageDragEntity('img-1', 'diagram.png', 'png');
     expect(extractDraggedImageEntities(singleImage)).toEqual([
       { id: 'img-1', name: 'diagram.png', fileType: 'png' },

@@ -1,19 +1,17 @@
 import { expect, test } from '@playwright/test';
 
-test('lists a Macro tab, attaches, hears it live and attaches again after its reload', async ({
+test('lists a Rox tab, attaches, hears it live and attaches again after its reload', async ({
   context,
 }) => {
   const devtools = await context.newPage();
   await devtools.goto('/devtools.html');
-  await expect(
-    devtools.getByText('No Macro tab has devtools on.')
-  ).toBeVisible();
+  await expect(devtools.getByText('No Rox tab has devtools on.')).toBeVisible();
 
   const app = await context.newPage();
   await app.goto('/tests/ui/devtools/remote/app.html');
   const tabId = await app.evaluate(() => window.devtoolsRemoteApp.tabId);
 
-  await devtools.getByRole('button', { name: 'Macro tab fixture' }).click();
+  await devtools.getByRole('button', { name: 'Rox tab fixture' }).click();
   await devtools.getByRole('tab', { name: 'Remote fixture' }).click();
   const panel = devtools.getByRole('tabpanel');
   await expect(panel).toContainText('"loads": 1');
@@ -39,7 +37,7 @@ test('lists a Macro tab, attaches, hears it live and attaches again after its re
 
   await app.close({ runBeforeUnload: true });
   await expect(devtools.getByRole('status')).toContainText(
-    'The Macro tab closed or is reloading.'
+    'The Rox tab closed or is reloading.'
   );
 });
 
@@ -59,6 +57,6 @@ test('pops out to the devtools page for this tab and minimizes the window', asyn
   await expect(page.getByTestId('floating-window-pill')).toBeVisible();
   // The fixture page runs no bridge, so nothing answers for its id.
   await expect(
-    popup.getByText('Waiting for the Macro tab to answer.')
+    popup.getByText('Waiting for the Rox tab to answer.')
   ).toBeVisible();
 });

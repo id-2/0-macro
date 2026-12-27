@@ -76,7 +76,7 @@ export function gateGetUserMedia(
       const access = await parent.run(() => requestAccess(device));
       if (access === 'denied' || access === 'restricted')
         throw new DOMException(
-          `macOS privacy settings don't allow Macro to use the ${device}`,
+          `macOS privacy settings don't allow Rox to use the ${device}`,
           'NotAllowedError'
         );
     }

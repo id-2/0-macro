@@ -373,7 +373,7 @@ for (const provider of PROVIDERS) {
 
       const { html } = await sentCopy(mailbox, 'Free plan');
       expect(html).toContain('See you there');
-      expect(html).not.toContain('Sent with Macro');
+      expect(html).not.toContain('Sent with Rox');
     });
   });
 }

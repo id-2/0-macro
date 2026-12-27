@@ -68,7 +68,7 @@ describe('eventDateValidationError', () => {
 });
 
 describe('new event conferencing', () => {
-  it('starts new events without selecting a call even when Macro calls are available', () => {
+  it('starts new events without selecting a call even when Rox calls are available', () => {
     expect(defaultEditorInitialValues(NOW, true).conference).toBe('none');
     expect(
       calendarSelectionToEditorInitialValues(

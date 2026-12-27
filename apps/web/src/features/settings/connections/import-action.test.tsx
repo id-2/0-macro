@@ -1,8 +1,16 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 /** @vitest-environment jsdom */
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createRoot, createSignal, Show } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { connectorDescription, ImportAction } from './import-action';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const access = vi.hoisted(() => ({ allowed: true }));
 vi.mock('@service-storage/crm-access-authority', () => ({
@@ -55,7 +63,7 @@ it('names the provider in the importer as its row does', async () => {
   expect(dialog.textContent).toBe('Notion API');
 });
 
-it('offers no import for apps Macro cannot import from', () => {
+it('offers no import for apps Rox cannot import from', () => {
   render(() => <ImportAction appSlug="zoom" name="Zoom" />);
   expect(screen.queryByRole('button', { name: 'Import from Zoom' })).toBeNull();
 });

@@ -136,6 +136,17 @@ impl SearchAdapters for TestAdapters {
             .await
     }
 
+    async fn withheld_from_agent(
+        &self,
+        viewer: &RoxUserId<Lowercase<'_>>,
+        documents: &[Uuid],
+        email_threads: &[Uuid],
+    ) -> anyhow::Result<std::collections::HashSet<Uuid>> {
+        self.base
+            .withheld_from_agent(viewer, documents, email_threads)
+            .await
+    }
+
     fn emails(&self) -> Self::Emails {
         self.base.emails()
     }

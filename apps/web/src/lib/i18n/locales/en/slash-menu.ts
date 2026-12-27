@@ -5,7 +5,7 @@ export default {
   sectionText: 'Text',
   sectionLists: 'Lists',
   sectionMedia: 'Media',
-  sectionMacro: 'Macro',
+  sectionMacro: 'Rox',
   sectionData: 'Data',
   // The single heading over the matches while a filter is typed.
   results: 'Results',

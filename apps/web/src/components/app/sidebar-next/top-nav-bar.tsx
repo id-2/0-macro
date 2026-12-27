@@ -113,13 +113,14 @@ export const TopNavBar = () => {
         />
       </div>
 
-      {/* Center: Primary navigation items (overflows cleanly) */}
+      {/* Center: Primary navigation items. They scroll when they don't fit;
+          the More menu stays outside the scroller so it is always in reach. */}
       <nav
         aria-label={t('nav.home')}
         data-tauri-drag-region
         class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        <ul class="flex min-w-0 items-center gap-1">
+        <ul class="flex shrink-0 items-center gap-1">
           <For each={visibleNavItems(gates())}>
             {(item) => (
               <li class="flex shrink-0">
@@ -192,10 +193,10 @@ export const TopNavBar = () => {
             )}
           </For>
         </ul>
-        <div class="shrink-0">
-          <MoreMenu gates={gates()} overflowItems={[]} />
-        </div>
       </nav>
+      <div class="shrink-0">
+        <MoreMenu gates={gates()} overflowItems={[]} />
+      </div>
 
       {/* Right: Return-to-call, Settings & Profile */}
       <div class="flex shrink-0 items-center gap-1.5">

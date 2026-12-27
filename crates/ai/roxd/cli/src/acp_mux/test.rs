@@ -35,6 +35,12 @@ fn test_manager(dir: &std::path::Path) -> Arc<AdoptedSessionManager> {
     AdoptedSessionManager::new(FsAdoptedStore(dir.to_path_buf()), None)
 }
 
+fn executor() -> Arc<std::sync::Mutex<roxd::executor::ExecutorEngine>> {
+    Arc::new(std::sync::Mutex::new(
+        roxd::executor::ExecutorEngine::with_defaults("boot-test"),
+    ))
+}
+
 fn req(id: i64, method: &str, params: Value) -> RawJsonRpcMessage {
     serde_json::from_value(json!({
         "jsonrpc": "2.0",
@@ -279,6 +285,8 @@ async fn bridge_mcp_only_mode_serves_adopted_sessions_without_primary_subprocess
 
     let bridge_fut = bridge(
         None,
+        "harness-test",
+        "conn-1",
         root.path(),
         &guard,
         runtime,
@@ -288,6 +296,7 @@ async fn bridge_mcp_only_mode_serves_adopted_sessions_without_primary_subprocess
         &mut handoffs,
         None,
         &agents_changed,
+        executor(),
         Arc::clone(&adopted),
     );
 
@@ -298,6 +307,9 @@ async fn bridge_mcp_only_mode_serves_adopted_sessions_without_primary_subprocess
     };
 
     let conversation = async {
+        // The lease inventory is pushed on every connect, before anything else.
+        let inventory = from_bridge.recv().await.unwrap();
+        assert!(matches!(inventory, ToServerMessage::ExecutorEvent(_)));
         let ready = from_bridge.recv().await.unwrap();
         assert!(matches!(
             ready,
@@ -319,7 +331,7 @@ async fn bridge_mcp_only_mode_serves_adopted_sessions_without_primary_subprocess
         let mut next_acp = async || loop {
             match from_bridge.recv().await.unwrap() {
                 ToServerMessage::Acp(AcpMessage(frame)) => break to_value(frame),
-                ToServerMessage::Event { .. } => {}
+                ToServerMessage::Event { .. } | ToServerMessage::ExecutorEvent(_) => {}
                 other => panic!("unexpected message {other:?}"),
             }
         };
@@ -484,6 +496,8 @@ for line in sys.stdin:
 
     let bridge_fut = bridge(
         Some(&primary),
+        "harness-test",
+        "conn-1",
         root.path(),
         &guard,
         runtime,
@@ -493,6 +507,7 @@ for line in sys.stdin:
         &mut handoffs,
         None,
         &agents_changed,
+        executor(),
         Arc::clone(&adopted),
     );
 
@@ -506,7 +521,7 @@ for line in sys.stdin:
         let mut next_acp = async || loop {
             match from_bridge.recv().await.unwrap() {
                 ToServerMessage::Acp(AcpMessage(frame)) => break to_value(frame),
-                ToServerMessage::Event { .. } => {}
+                ToServerMessage::Event { .. } | ToServerMessage::ExecutorEvent(_) => {}
                 other => panic!("unexpected message {other:?}"),
             }
         };

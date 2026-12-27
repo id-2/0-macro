@@ -67,7 +67,7 @@ its message or reply, its comment, or an agent's turn. A channel invite and an
 email have no message of their own, so they open the channel or the thread.
 A stack stays open as new notifications land. The first line ends with the time. With a pointer, hovering a row hides its time and shows Mark done in its place, as on an unfolded notification, so nothing moves. Touch has no Mark done button. The author is
 the row's actor: a Macro user by first name, an agent by its bot name, or
-**Macro**; a row from outside Macro names its email sender, and GitHub rows
+**Rox**; a row from outside Rox names its email sender, and GitHub rows
 keep the GitHub login. A row type, author kind, or button this build doesn't
 know yet shows as a plain row with no author and no button.
 Date dividers split the list into Home's sections (**Last hour**, **This

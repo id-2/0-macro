@@ -6,9 +6,12 @@ function agent(botId: string, harness: string, harnessId?: string) {
 }
 
 describe('offlineAgentBotIds', () => {
-  it('marks macrod agents whose runtime is disconnected', () => {
+  it.each([
+    'roxd',
+    'macrod',
+  ])('marks %s agents whose runtime is disconnected', (harness) => {
     const offline = offlineAgentBotIds(
-      [agent('away', 'macrod', 'h1'), agent('here', 'macrod', 'h2')],
+      [agent('away', harness, 'h1'), agent('here', harness, 'h2')],
       [
         { id: 'h1', connected: false },
         { id: 'h2', connected: true },

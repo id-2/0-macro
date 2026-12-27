@@ -322,7 +322,7 @@ const guarded = 'export const allow = false;';
 /** The guard file as the workspace would load it. */
 const guardSeen = async (workspace: string): Promise<string> =>
   readFile(
-    join(workspace, 'node_modules', '@macro-inc', 'teammate', guard),
+    join(workspace, 'node_modules', '@rox-one', 'teammate', guard),
     'utf8'
   );
 

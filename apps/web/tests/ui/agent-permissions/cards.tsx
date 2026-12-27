@@ -84,7 +84,7 @@ function outcome(status: ToolApprovalStatus, remembered = false) {
     kind: 'tool_approval',
     approvalId: `approval-${status}`,
     serverSlug: 'macro-sdk',
-    serverName: 'Macro',
+    serverName: 'Rox',
     toolName: 'ExecuteCode',
     arguments: status === 'denied' ? SEND_HOLD : HOLD,
     requestedBy: 'macro|eric@example.com',

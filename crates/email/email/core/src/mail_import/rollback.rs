@@ -22,7 +22,8 @@ pub struct ImportedMessageFacts {
     pub labels: Vec<String>,
     pub is_starred: bool,
     /// Something was built on the message: a reply, a draft, a forward, a
-    /// filed project, a saved attachment, a share, a reminder or a mention.
+    /// filed project, a saved attachment, a share, a reminder or a mention, or a
+    /// later import that adopted it.
     pub in_use: bool,
 }
 

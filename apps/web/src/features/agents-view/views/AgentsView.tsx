@@ -119,6 +119,7 @@ import { agentsTour } from '../tour';
 import { AgentDmPane } from './agent-dm-pane';
 import { DesktopAgentsSidebar } from './agents-sidebar/agents-sidebar';
 import { RoxMatesHint } from './agents-sidebar/macro-mates-hint';
+import { MyBotsSection } from './agents-sidebar/my-bots-section';
 import { ArchivedConversations } from './archived-conversations/archived-conversations';
 import {
   ImportedArchiveDetail,
@@ -621,7 +622,14 @@ function AgentsWorkspace(props: AgentsViewProps) {
       // The teammates moved to Chat's Macro mates section; this points there.
       // Its + opens the agent creator beside the sidebar, as the list's did.
       teammates={
-        <RoxMatesHint onInvite={() => teammateDm.show(openAgentDraftId())} />
+        <>
+          <MyBotsSection
+            search={search()}
+            activeChannelId={props.dmChannelId}
+            onOpenChannel={teammateDm.show}
+          />
+          <RoxMatesHint onInvite={() => teammateDm.show(openAgentDraftId())} />
+        </>
       }
       onCreateRoutine={() =>
         layout.popoverSplit({ type: 'component', id: 'routine-compose' })
@@ -1046,14 +1054,25 @@ function AgentsWorkspace(props: AgentsViewProps) {
                   rosterLoading={rosterSource.loading()}
                   // A phone opens the agent creator on its own page.
                   teammates={
-                    <RoxMatesHint
-                      onInvite={() =>
-                        layout.openWithSplit(
-                          { type: 'channel', id: openAgentDraftId() },
-                          { referredFrom: 'agents' }
-                        )
-                      }
-                    />
+                    <>
+                      <MyBotsSection
+                        search={search()}
+                        onOpenChannel={(id) =>
+                          layout.openWithSplit(
+                            { type: 'channel', id },
+                            { referredFrom: 'agents' }
+                          )
+                        }
+                      />
+                      <RoxMatesHint
+                        onInvite={() =>
+                          layout.openWithSplit(
+                            { type: 'channel', id: openAgentDraftId() },
+                            { referredFrom: 'agents' }
+                          )
+                        }
+                      />
+                    </>
                   }
                   search={page() === 'archived' ? archivedSearch() : search()}
                   onSearchChange={

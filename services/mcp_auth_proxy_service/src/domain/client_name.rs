@@ -18,9 +18,9 @@ pub(crate) const MAX_CLIENT_NAME_CHARS: usize = 64;
 /// Mention and markup characters (`<>@#[]` and friends) are left out.
 const ALLOWED_PUNCTUATION: &[char] = &['-', '_', '.', ',', ':', '(', ')', '&', '+', '\'', '/', '!'];
 
-/// Names that would read as Macro itself: its own personas and the
-/// first-party Macro bots. Matched as a whole name, ignoring case, spaces and
-/// punctuation, so a client may still mention Macro ("Claude Code (macro)").
+/// Names that would read as Rox itself: its own personas and the
+/// first-party Rox bots. Matched as a whole name, ignoring case, spaces and
+/// punctuation, so a client may still mention Rox ("Claude Code (rox)").
 /// Cursor and Codex are first-party bots too, but are also the real names of
 /// MCP clients, so they are not reserved.
 const RESERVED_NAMES: &[&str] = &[
@@ -32,16 +32,18 @@ const RESERVED_NAMES: &[&str] = &[
     ROX_SYSTEM_HANDLE,
     "Rox AI",
     "Rox Agent",
+    "Rox Coding Agent",
     "Rox Team",
     "Rox Support",
     "Rox Security",
-    // The product's former name still reads as the product.
+    // The product's older name, which people may still take for it.
     "Macro",
     "Macro AI",
     "Macro Coder",
     "Macro System",
     "macro-new",
     "Macro Agent",
+    "Macro Coding Agent",
     "Macro Team",
     "Macro Support",
     "Macro Security",
@@ -51,7 +53,7 @@ const RESERVED_NAMES: &[&str] = &[
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClientName(String);
 
-/// The name claims to be Macro itself.
+/// The name claims to be Rox itself.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 #[error("client_name is reserved")]
 pub struct ReservedClientName;

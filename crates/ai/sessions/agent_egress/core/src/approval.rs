@@ -70,7 +70,7 @@ pub const ROX_SERVER_SLUG: &str = "macro";
 pub const SDK_PERMISSION_SLUG: &str = "macro-sdk";
 
 /// What a person calls the server of a permission hold.
-const SDK_PERMISSION_SERVER_NAME: &str = "Macro";
+const SDK_PERMISSION_SERVER_NAME: &str = "Rox";
 
 /// The tool a permission hold holds.
 const SDK_PERMISSION_TOOL: &str = "ExecuteCode";

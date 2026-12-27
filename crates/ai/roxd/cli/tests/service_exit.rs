@@ -14,7 +14,7 @@ async fn fatal_service_error_exits_with_stdin_held_open() {
     // runs make a lingering process all but certain to show.
     for _ in 0..6 {
         let home = tempfile::tempdir().expect("temporary home");
-        let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_macrod"))
+        let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_roxd"))
             .arg("service")
             .arg("--config")
             .arg(home.path().join("missing.toml"))

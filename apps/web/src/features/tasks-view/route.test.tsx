@@ -387,6 +387,11 @@ describe.each([
           actions['filter-overdue']?.();
           expect(view.state.dueDate).toEqual({ type: 'overdue' });
           expect(view.savedViews?.capture()?.isOk()).toBe(true);
+          view.setState('layout', 'list');
+          actions['view-board']?.();
+          expect(view.state.layout).toBe('board');
+          expect(view.state.groupBy).toBe('status');
+          expect(view.state.dueDate).toEqual({ type: 'overdue' });
           dirtyStates.length = 0;
           actions['filter-today']?.();
         } else view.setTab(tab);

@@ -172,7 +172,7 @@ export const SCENARIOS = [
     group: 'Teams',
     title: 'Agent account on a team',
     description:
-      'An agent account on a paying team: a free seat with no Macro AI. Usage and the limit dialog say so, with no plan, credit, or reload offers.',
+      'An agent account on a paying team: a free seat with no Rox AI. Usage and the limit dialog say so, with no plan, credit, or reload offers.',
   },
   {
     id: 'unlimited',

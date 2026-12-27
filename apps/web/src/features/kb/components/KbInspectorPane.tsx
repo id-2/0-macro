@@ -187,7 +187,7 @@ export function KbInspectorPane() {
         <Switch>
           <Match when={kb.detailQuery.isPending && !kb.detailQuery.data}>
             <div class="flex h-full min-h-0 flex-col">
-              <div class="flex items-center border-b border-edge-subtle px-3 py-2 lg:hidden">
+              <div class="flex items-center border-b border-edge-muted px-3 py-2 lg:hidden">
                 <Button
                   size="icon-sm"
                   variant="ghost"
@@ -211,7 +211,7 @@ export function KbInspectorPane() {
 
           <Match when={kb.detailQuery.isError && !kb.detailQuery.data}>
             <div class="flex h-full min-h-0 flex-col">
-              <div class="flex items-center border-b border-edge-subtle px-3 py-2 lg:hidden">
+              <div class="flex items-center border-b border-edge-muted px-3 py-2 lg:hidden">
                 <Button
                   size="icon-sm"
                   variant="ghost"
@@ -252,7 +252,7 @@ export function KbInspectorPane() {
               return (
                 <div class="flex h-full min-h-0 flex-col">
                   {/* Top Bar */}
-                  <div class="flex items-center justify-between gap-2 border-b border-edge-subtle px-3 py-2">
+                  <div class="flex items-center justify-between gap-2 border-b border-edge-muted px-3 py-2">
                     <div class="flex min-w-0 items-center gap-2">
                       <Button
                         size="icon-sm"
@@ -303,7 +303,7 @@ export function KbInspectorPane() {
                   </div>
 
                   {/* Inspector Tabs */}
-                  <div class="border-b border-edge-subtle px-3 py-2">
+                  <div class="border-b border-edge-muted px-3 py-2">
                     <Tabs
                       aria-label={t('kb.inspectorTabsLabel')}
                       options={tabs()}
@@ -406,7 +406,7 @@ export function KbInspectorPane() {
                             </dd>
                           </dl>
 
-                          <div class="flex flex-col gap-1.5 border-t border-edge-subtle pt-3">
+                          <div class="flex flex-col gap-1.5 border-t border-edge-muted pt-3">
                             <label class="text-[11px] font-medium text-ink-muted">
                               {t('kb.actionFileToGroup')}
                             </label>
@@ -538,7 +538,7 @@ export function KbInspectorPane() {
                           class="flex flex-col gap-4"
                           data-testid="kb-links-content"
                         >
-                          <div class="rounded-md border border-edge-subtle p-2.5">
+                          <div class="rounded-md border border-edge-muted p-2.5">
                             <div class="mb-1 text-[11px] font-medium text-ink-muted">
                               {t('kb.inspectorItemLinkLabel')}
                             </div>
@@ -654,7 +654,7 @@ export function KbInspectorPane() {
                                   type="button"
                                   data-testid={`kb-seealso-item-${item.id}`}
                                   onClick={() => kb.selectRecord(item.id)}
-                                  class="flex items-center justify-between gap-2 rounded-md border border-edge-subtle px-2.5 py-2 text-left hover:bg-surface-hover"
+                                  class="flex items-center justify-between gap-2 rounded-md border border-edge-muted px-2.5 py-2 text-left hover:bg-surface-hover"
                                 >
                                   <span class="flex min-w-0 items-center gap-2">
                                     <SparkleIcon class="size-3.5 shrink-0 text-accent" />

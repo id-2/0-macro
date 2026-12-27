@@ -51,7 +51,7 @@ function mediaErrorMessage(device: 'microphone' | 'camera', error: unknown) {
       return {
         permission: true,
         text: isMacDesktopPlatform()
-          ? `${label} access is blocked. Allow Macro to use it in your system privacy settings, ${retry}`
+          ? `${label} access is blocked. Allow Rox to use it in your system privacy settings, ${retry}`
           : `${label} access is blocked. Allow it in your browser (and system) settings, ${retry}`,
       };
     case 'NotReadableError':

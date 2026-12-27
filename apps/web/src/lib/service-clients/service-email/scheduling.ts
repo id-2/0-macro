@@ -35,9 +35,10 @@ async function settingsError(response: Response) {
     return;
   // Older servers included the account address in this message. Fetch errors
   // can reach telemetry, so never pass that address through.
-  const video = body.message.endsWith(
-    "can't add video meetings. Choose a Macro call or a custom location."
-  );
+  const video =
+    /can't add video meetings\. Choose a \w+ call or a custom location\.$/.test(
+      body.message
+    );
   let rule =
     'rule' in body && typeof body.rule === 'string' ? body.rule : undefined;
   if (!rule && body.message === 'Connect a calendar to create a booking link')
@@ -48,7 +49,7 @@ async function settingsError(response: Response) {
     status: response.status,
     arg: rule,
     message: video
-      ? "This account can't add video meetings. Choose a Macro call or a custom location."
+      ? "This account can't add video meetings. Choose a Rox call or a custom location."
       : body.message,
   };
 }

@@ -1,6 +1,6 @@
 ---
 source: crates/ai/code_mode/agent_language/tests/productions/program.rs
-expression: "reject_programs(&[\"\",\n\"console.log(1);\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"if (true) {}\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"async(1);\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"import Handlebars from 'handlebars';\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"import type { Task } from '@macro-inc/sdk';\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"type Item = { id: string };\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"interface Item { id: string }\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"enum Color { Red }\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"declare const x: number;\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"namespace N {}\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"class A {}\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"var x = 1;\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"@decorate\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"export async function main({ macro }: CodeContext) {}\\n}\\n\",])"
+expression: "reject_programs(&[\"\",\n\"console.log(1);\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"if (true) {}\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"async(1);\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"import Handlebars from 'handlebars';\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"import type { Task } from '@rox-one/sdk';\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"type Item = { id: string };\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"interface Item { id: string }\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"enum Color { Red }\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"declare const x: number;\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"namespace N {}\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"class A {}\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"var x = 1;\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"@decorate\\nexport async function main({ macro }: CodeContext) {}\\n\",\n\"export async function main({ macro }: CodeContext) {}\\n}\\n\",])"
 ---
 === 
 error[E-CONTEXT] 1:1
@@ -42,9 +42,9 @@ found: an import
 why:   an SDK program can reach only `macro`, `session`, `execution` and `module`
 write: put code that needs a library in the `module` argument and call it as `await module.render(data)`; SDK class names such as `Task` are already available as types
 
-=== import type { Task } from '@macro-inc/sdk';⏎export async function main({ macro }: CodeContext) {}
+=== import type { Task } from '@rox-one/sdk';⏎export async function main({ macro }: CodeContext) {}
 error[E-IMPORT] 1:1
-    import type { Task } from '@macro-inc/sdk';
+    import type { Task } from '@rox-one/sdk';
     ^^^^^^
 found: an import
 why:   an SDK program can reach only `macro`, `session`, `execution` and `module`

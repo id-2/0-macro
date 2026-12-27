@@ -280,10 +280,32 @@ async fn ensure_default_pipeline_seeds_once_when_empty_and_skips_non_empty_or_de
             &self,
             _: Uuid,
             _: Uuid,
+            _: Option<NamedRecords<'_>>,
         ) -> Result<ImportWriteLock<()>, Self::Error> {
             unimplemented!()
         }
-        async fn lock_write(&self, _: Uuid) -> Result<PipelineLock<()>, Self::Error> {
+        async fn lock_write(
+            &self,
+            _: Uuid,
+            _: Option<NamedRecords<'_>>,
+        ) -> Result<PipelineLock<()>, Self::Error> {
+            unimplemented!()
+        }
+        async fn table_version(&self, _: TableId) -> Result<Option<TableVersion>, Self::Error> {
+            unimplemented!()
+        }
+        async fn table_versions(
+            &self,
+            _: &[TableId],
+        ) -> Result<HashMap<TableId, TableVersion>, Self::Error> {
+            unimplemented!()
+        }
+        async fn record_sort_ranks(
+            &self,
+            _: PipelineRecordType,
+            _: &str,
+            _: &[Uuid],
+        ) -> Result<HashMap<Uuid, u64>, Self::Error> {
             unimplemented!()
         }
         async fn set_activity_column(

@@ -52,7 +52,7 @@ export function buildRuntimeSetupPrompt(
   if (method === 'nix') {
     const osLabel = options.os === 'linux' ? 'Linux' : 'macOS';
     lines.push(
-      `Set up macrod on this ${osLabel} machine using Nix and connect this live session to Macro:`,
+      `Set up macrod on this ${osLabel} machine using Nix and connect this live session to Rox:`,
       ''
     );
 
@@ -71,7 +71,7 @@ export function buildRuntimeSetupPrompt(
     );
   } else if (options.os === 'windows') {
     lines.push(
-      'Set up macrod on this Windows machine and connect this live session to Macro:',
+      'Set up macrod on this Windows machine and connect this live session to Rox:',
       '',
       '1. Install macrod in PowerShell by running:',
       `   irm ${MACROD_INSTALL_PS1_URL} | iex`,
@@ -85,7 +85,7 @@ export function buildRuntimeSetupPrompt(
         ? 'Linux systemd user background service'
         : 'macOS LaunchAgent background service';
     lines.push(
-      `Set up macrod on this ${osLabel} machine and connect this live session to Macro:`,
+      `Set up macrod on this ${osLabel} machine and connect this live session to Rox:`,
       '',
       '1. Install macrod by running:',
       `   curl -fsSL ${MACROD_INSTALL_SH_URL} | sh`,
@@ -95,11 +95,11 @@ export function buildRuntimeSetupPrompt(
   }
 
   lines.push(
-    '3. Pair this machine with Macro and auto-configure MCP + /macro-rc for installed coding agents:',
+    '3. Pair this machine with Rox and auto-configure MCP + /macro-rc for installed coding agents:',
     '   macrod pair',
     '   macrod setup-mcp',
     '   (If pairing prints a code or approval URL, show it to me and wait until I approve it.)',
-    '4. Connect this live session to Macro by running /macro-rc or calling the `rox_remote_connect` MCP tool, then reply with the clickable Macro session link.'
+    '4. Connect this live session to Rox by running /macro-rc or calling the `rox_remote_connect` MCP tool, then reply with the clickable Rox session link.'
   );
 
   if (custom) {

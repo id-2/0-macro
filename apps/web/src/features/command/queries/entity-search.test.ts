@@ -57,7 +57,7 @@ describe('pendingServiceItems', () => {
   });
 
   it('keeps an earlier answer only where each typed word runs unbroken', () => {
-    const scattered = channel('1', 'Macro campus events');
+    const scattered = channel('1', 'Rox campus events');
     const whole = channel('2', 'Acme launch');
     const answered = [scattered, whole];
 

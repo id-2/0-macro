@@ -36,7 +36,8 @@ export default {
     'This message could not be imported. Check the EML file before starting a new import.',
   itemAlreadyPresent: 'Already here from an earlier import',
   itemRolledBack: 'Removed by the rollback',
-  itemKept: 'Changed or used after the import, so the rollback kept it',
+  itemKept:
+    'Changed or used after the import, or part of a later import, so the rollback kept it',
   openMessage: 'Open message',
   destinationUnavailable: 'Destination inbox is no longer available',
   progress: { other: '{{count}} of {{total}} processed' },
@@ -94,9 +95,9 @@ export default {
     other: '{{count}} messages from earlier imports stay.',
   },
   rollbackKept: {
-    one: '{{count}} message was moved, changed or answered after the import and stays:',
+    one: '{{count}} message was changed or used after the import, or belongs to a later import, and stays:',
     other:
-      '{{count}} messages were moved, changed or answered after the import and stay:',
+      '{{count}} messages were changed or used after the import, or belong to a later import, and stay:',
   },
   rollbackConfirm: {
     one: 'Delete {{count}} message',
@@ -104,7 +105,7 @@ export default {
   },
   rollbackDismiss: 'Keep messages',
   rollbackResult:
-    'Rolled back: {{removed}} removed · {{kept}} kept because they were changed or used',
+    'Rolled back: {{removed}} removed · {{kept}} kept because they were changed, used or belong to a later import',
   history: 'Import history',
   loadingHistory: 'Loading imports',
   noHistory: 'No imports yet.',

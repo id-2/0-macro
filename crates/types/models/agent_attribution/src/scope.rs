@@ -137,6 +137,7 @@ const SENDS: &[(&str, &str)] = &[
     ("POST", "/agent-sessions/{id}/queue/{id}/steer"),
     ("POST", "/agent-sessions/{id}/tool-approvals/{id}"),
     ("POST", "/agent-sessions/{id}/reviews/{id}"),
+    ("POST", "/agent-sessions/{id}/evidence/review"),
     ("PATCH", "/agent-sessions/{id}/permissions"),
     ("PUT", "/agent-permissions/agents/{id}/policy"),
     ("PUT", "/agent-permissions/policies/{id}/entries"),
@@ -284,8 +285,6 @@ const SENDS: &[(&str, &str)] = &[
     ("POST", "/scheduled-actions/{id}/plan/execute"),
     // Runs nothing, but spends the person's AI allowance on a plan to run.
     ("POST", "/scheduled-actions/task-plans/preview"),
-    // The person's verdict on what a session delivered.
-    ("POST", "/agent-sessions/{id}/evidence/review"),
     ("PUT", "/scheduled-actions/{id}/template"),
     ("POST", "/scheduled-actions/{id}/template/activate"),
     ("POST", "/call/record/{id}/decline"),
@@ -323,7 +322,8 @@ const SENDS: &[(&str, &str)] = &[
 /// deleting what a person keeps that has no trash to restore it from (files,
 /// initiatives, call records, collaborative surfaces, agent sessions,
 /// routines, a bot's memory, passwords and their one-time codes, property definitions, saved
-/// views, task and project templates, time entries and planned sessions,
+/// views, workspace layouts, task and project templates, time entries and
+/// planned sessions, the mail an import brought in,
 /// drafts, messages, external chats,
 /// connected inboxes, stored API keys and Codex sign-ins, the team's CRM
 /// stages, the account, the team and its agents), removing a mailbox's CRM

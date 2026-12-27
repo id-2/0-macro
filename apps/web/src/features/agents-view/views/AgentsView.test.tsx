@@ -351,6 +351,7 @@ vi.mock('../components/AgentSessionPane', () => ({
 vi.mock('../components/AgentsSidebar', () => ({
   AgentsSidebar: (props: DesktopAgentsSidebarProps) => (
     <>
+      {props.teammates}
       <button onClick={() => props.onOpenPage('new')}>Conversations</button>
       <button onClick={() => props.onOpenPage('agents')}>Roster</button>
       <button onClick={() => props.onOpenPage('routines')}>Routines</button>
@@ -382,6 +383,9 @@ vi.mock('../components/AgentsSidebar', () => ({
       </For>
     </>
   ),
+}));
+vi.mock('./agents-sidebar/my-bots-section', () => ({
+  MyBotsSection: () => <div data-testid="my-bots" />,
 }));
 // The pointer to Chat's Macro mates reads the team.
 vi.mock('./agents-sidebar/macro-mates-hint', () => ({
@@ -664,6 +668,11 @@ it('renders the phone archive heading in its collection without a hidden compose
   ).toHaveLength(0);
 });
 
+it("lists the viewer's own bots in the sidebar", () => {
+  render(() => <AgentsView />);
+  expect(screen.getByTestId('my-bots')).not.toBeNull();
+});
+
 it('renders Archived without a second workspace header above its content', () => {
   state.contentId.current = 'agents-archive';
   render(() => <AgentsView />);
@@ -727,7 +736,7 @@ it.each(['restored', 'selected'])(
   }
 );
 
-it('does not restore a sent Ask Macro draft when Back mounts the composer again', () => {
+it('does not restore a sent Ask Rox draft when Back mounts the composer again', () => {
   const asked = composerEntry('request-1', '@message ');
   state.entry.current = () => asked;
   render(() => <AgentsView />);
@@ -742,7 +751,7 @@ it('does not restore a sent Ask Macro draft when Back mounts the composer again'
   expect(composer().value).toBe('');
 });
 
-it('does not restore a sent Ask Macro draft when Back returns to the mounted composer', () => {
+it('does not restore a sent Ask Rox draft when Back returns to the mounted composer', () => {
   const asked = composerEntry('request-1', '@message ');
   const session: FakeEntry = {
     content: {
@@ -766,7 +775,7 @@ it('does not restore a sent Ask Macro draft when Back returns to the mounted com
   expect(composer().value).toBe('');
 });
 
-it('seeds a new Ask Macro draft but not an earlier one reached by Back', () => {
+it('seeds a new Ask Rox draft but not an earlier one reached by Back', () => {
   const first = composerEntry('request-1', '@first ');
   const [current, setCurrent] = createSignal(first);
   state.entry.current = current;
@@ -792,7 +801,7 @@ it('seeds a new Ask Macro draft but not an earlier one reached by Back', () => {
   expect(composer().value).toBe('');
 });
 
-it('does not restore a sent Ask Macro draft when a stacked pane remounts without leaving its entry', () => {
+it('does not restore a sent Ask Rox draft when a stacked pane remounts without leaving its entry', () => {
   const asked = composerEntry('request-1', '@message ');
   state.entry.current = () => asked;
   render(() => <AgentsView />);

@@ -169,6 +169,11 @@ export const extensionToolHandlers = {
       status: applied && outcome(applied.application),
     })
   ),
+  DraftExtension: row('DraftExtension', PuzzlePiece, (_, draft) => ({
+    label: t('aiToolRows.draftExtension'),
+    subject: draft?.packageId,
+    status: draft && t('aiToolRows.created'),
+  })),
   RevokeExtensionPermissions: row(
     'RevokeExtensionPermissions',
     PuzzlePiece,

@@ -11,7 +11,7 @@
     <meta name="color-scheme" content="light" />
     <meta name="supported-color-schemes" content="light" />
     {% if is_direct_message %}
-    <title>{{ sender_display() }} sent you a message on Macro</title>
+    <title>{{ sender_display() }} sent you a message on Rox</title>
     {% else %}
     <title>You're invited to join #{{ channel_name }}</title>
     {% endif %}
@@ -58,9 +58,9 @@
       "
     >
       {% if is_direct_message %}
-      {{ sender_display() }} sent you a message on Macro.
+      {{ sender_display() }} sent you a message on Rox.
       {% else %}
-      An invitation to join a channel on Macro.
+      An invitation to join a channel on Rox.
       {% endif %}
     </div>
     <table
@@ -169,10 +169,10 @@
                   "
                 >
                   {% if is_direct_message %}
-                  {{ sender_display() }} sent you a message on Macro.
+                  {{ sender_display() }} sent you a message on Rox.
                   {% else %}
                   {{ sender_display() }} has invited you to join
-                  <strong>#{{ channel_name }}</strong> on Macro.
+                  <strong>#{{ channel_name }}</strong> on Rox.
                   {% endif %}
                 </p>
                 {% if let Some(content) = self.message_text() %}

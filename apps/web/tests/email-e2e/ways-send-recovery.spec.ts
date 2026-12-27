@@ -41,23 +41,23 @@ async function conflicted(page: Page, mailbox: Mailbox, subject: string) {
   return notice;
 }
 
-test.describe('a draft changed in the mailbox while Macro saved it, in an Outlook inbox', () => {
+test.describe('a draft changed in the mailbox while Rox saved it, in an Outlook inbox', () => {
   test.use({ provider: 'OUTLOOK' });
   test.beforeEach(({ page }) => loadAppSteadily(page));
 
   // When this fails, confirming Keep Macro version leaves the mailbox's copy
   // at the provider (or the conflict notice on screen) instead of writing
   // Macro's copy over it.
-  test('Keep Macro version, confirmed, writes Macro’s copy to the mailbox', async ({
+  test('Keep Rox version, confirmed, writes Rox’s copy to the mailbox', async ({
     page,
     mailbox,
   }) => {
     const notice = await conflicted(page, mailbox, 'Offsite plan');
     await notice
-      .getByRole('button', { name: 'Keep Macro version', exact: true })
+      .getByRole('button', { name: 'Keep Rox version', exact: true })
       .click();
     await expect(notice).toContainText(
-      'Replace the mailbox draft with the saved Macro version?'
+      'Replace the mailbox draft with the saved Rox version?'
     );
     await notice.getByRole('button', { name: 'Confirm', exact: true }).click();
     did('AL-190', 'F-120');
@@ -82,7 +82,7 @@ test.describe('a draft changed in the mailbox while Macro saved it, in an Outloo
       .getByRole('button', { name: 'Use mailbox version', exact: true })
       .click();
     await expect(notice).toContainText(
-      'Replace the saved Macro draft with the mailbox version?'
+      'Replace the saved Rox draft with the mailbox version?'
     );
     await notice.getByRole('button', { name: 'Confirm', exact: true }).click();
     did('AL-190', 'F-120');

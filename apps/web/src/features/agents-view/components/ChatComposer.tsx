@@ -730,7 +730,7 @@ export function ChatComposer(props: {
                       {/* On a phone's one-line row the controls keep their
                           content width (the model name first) and the draft
                           takes what is left, never less than the whole phone
-                          hint ("Message Macro AI", 8.5rem). */}
+                          hint ("Message Rox AI", 8.5rem). */}
                       <div
                         data-composer-controls
                         class="order-2 ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 touch:max-sm:group-data-[composer-compact=true]/composer:flex-initial"

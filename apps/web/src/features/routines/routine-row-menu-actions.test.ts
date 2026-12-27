@@ -1,5 +1,18 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import { createMemo, createRoot, getOwner, type Owner } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type {
   RoutineListSource,
   RoutineRowOperations,
@@ -7,6 +20,9 @@ import type {
 import type { RoutineSnapshot } from './core/routine';
 import type { RoutineRow } from './core/types';
 import { useRoutineRowMenuActions } from './routine-row-menu-actions';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const mocks = vi.hoisted(() => ({
   openDelete: vi.fn(),
@@ -157,7 +173,7 @@ describe('routine row Delete', () => {
   });
 });
 
-describe('routine row Ask Macro', () => {
+describe('routine row Ask Rox', () => {
   it('opens an agent conversation with the routine attached', () => {
     createRoot((dispose) => {
       const actions = useRoutineRowMenuActions(source, {

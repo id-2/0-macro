@@ -10,9 +10,9 @@ RUN bun -e 'for (const dir of require("./package.json").workspaces.packages) { \
 RUN bun install --frozen-lockfile --filter lexical-service
 
 WORKDIR /app/services/lexical_service
-RUN mkdir -p node_modules/@macro-inc \
-  && ln -sfn /app/packages/lexical-core node_modules/@macro-inc/lexical-core \
-  && ln -sfn /app/packages/email-renderer node_modules/@macro-inc/email-renderer
+RUN mkdir -p node_modules/@rox-one \
+  && ln -sfn /app/packages/lexical-core node_modules/@rox-one/lexical-core \
+  && ln -sfn /app/packages/email-renderer node_modules/@rox-one/email-renderer
 
 # Bundling resolves the circular Lexical imports. Keep the WASM and
 # relative data files in the installed packages for runtime loading.

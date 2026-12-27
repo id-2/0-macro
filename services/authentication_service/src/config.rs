@@ -244,9 +244,8 @@ pub struct Config {
     /// Loops API key (optional). When set, Rox sign-ups are added to our
     /// Loops audience.
     pub loops_api_key: LoopsApiKey,
-    /// JSON array of exact non-Rox email addresses allowed to sign up in Develop.
-    ///
-    /// All `@rox.one` email addresses are allowed by the Develop policy automatically.
+    /// JSON array of the exact email addresses allowed to sign up in Develop.
+    /// An issued `@rox.one` address is no exception: it must be listed too.
     pub development_signup_allowlist_json: DevelopmentSignupAllowlistJson,
     /// Whether Develop allows every public signup without reading
     /// `DEVELOPMENT_SIGNUP_ALLOWLIST_JSON`. Production and Local ignore it.

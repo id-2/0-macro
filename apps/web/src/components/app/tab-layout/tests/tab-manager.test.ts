@@ -216,6 +216,37 @@ describe('desktop tab manager', () => {
     expect(routeIds(router)).toEqual([['mail', 'mail-thread']]);
   });
 
+  it('keeps every tab when a pane in the background refuses to close', async () => {
+    const { router, tabManager } = track(setup('/mail/t1'));
+    const [draft] = router.panes();
+    const guard = vi.fn(() => false);
+    router.registerGuard(draft!, PANE_LEVEL, guard);
+    tabManager.newTab();
+    await flush(router);
+    const before = tabManager.tabs();
+    const drive = {
+      active: 0,
+      tabs: [
+        {
+          title: 'Drive',
+          paneCount: 1,
+          layout: { href: '/drive', sizes: [] },
+        },
+      ],
+    };
+
+    expect(await tabManager.replaceTabs(drive)).toBe(false);
+    expect(guard).toHaveBeenCalledOnce();
+    expect(tabManager.tabs()).toBe(before);
+    expect(router.retainedPanes()).toContain(draft);
+    expect(routeIds(router)).toEqual([['home']]);
+
+    guard.mockReturnValue(true);
+    expect(await tabManager.replaceTabs(drive)).toBe(true);
+    expect(router.retainedPanes()).toHaveLength(1);
+    expect(routeIds(router)).toEqual([['drive']]);
+  });
+
   it('Cmd+W closes the active tab and keeps the window while another tab is open', async () => {
     const { router, tabManager } = track(setup('/mail/t1'));
     const [first] = tabManager.tabs();

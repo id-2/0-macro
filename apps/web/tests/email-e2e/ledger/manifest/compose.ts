@@ -1228,7 +1228,7 @@ export const compose = {
       id: 'STC-005',
       surface: 'SC-06',
       fn: ['F-097'],
-      state: 'Macro users or email addresses',
+      state: 'Rox users or email addresses',
       trigger: 'empty recipient input placeholder (desktop; touch has none)',
       source: ['src/features/email-compose/views/compose-recipients.tsx'],
       viewports: ['desktop'],
@@ -1415,7 +1415,7 @@ export const compose = {
       surface: 'SC-14',
       fn: ['F-125'],
       state:
-        'dialog Attachments exceed N MB: "<name>" won\'t fit as an attachment. Upload it to Macro and share a view-only link instead? (Share link / Share links)',
+        'dialog Attachments exceed N MB: "<name>" won\'t fit as an attachment. Upload it to Rox and share a view-only link instead? (Share link / Share links)',
       trigger:
         'added files push the total over the limit (18 MB, Outlook 25 MB)',
       source: [

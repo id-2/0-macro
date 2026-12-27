@@ -2226,7 +2226,7 @@ describe('Agents', () => {
     ).toBeTruthy();
   });
 
-  it('shows and saves a Macro agent on a retired model as its replacement', async () => {
+  it('shows and saves a Rox agent on a retired model as its replacement', async () => {
     agentMocks.query.data = [
       {
         bot: {

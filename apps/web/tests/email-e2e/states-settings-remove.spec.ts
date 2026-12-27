@@ -63,7 +63,7 @@ for (const provider of PROVIDERS) {
         await openSettled(page, mailbox);
         await page.getByRole('button', { name: `Remove ${TEAM}` }).click();
         await expect(dialog).toContainText(
-          `Remove ${TEAM}? No one else has access to it, so this clears all of its email data from Macro and cannot be undone.`
+          `Remove ${TEAM}? No one else has access to it, so this clears all of its email data from Rox and cannot be undone.`
         );
         saw('STX-204');
         await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -79,7 +79,7 @@ for (const provider of PROVIDERS) {
       const remove = page.getByRole('button', { name: `Remove ${own}` });
       await remove.click();
       await expect(dialog).toContainText(
-        `Remove ${own}? This clears all of its email data from Macro and cannot be undone.`
+        `Remove ${own}? This clears all of its email data from Rox and cannot be undone.`
       );
       saw('STX-204');
       await dialog.getByRole('button', { name: 'Remove', exact: true }).click();

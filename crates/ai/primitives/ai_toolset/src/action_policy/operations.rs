@@ -84,6 +84,7 @@ const READ: Operations = &[
     ("POST", "/github_pull_requests/merge_options"),
     ("POST", "/github_pull_requests/merge_status"),
     ("POST", "/kb/v1/search"),
+    // Splits a task into steps and saves nothing.
     ("POST", "/scheduling/insights"),
     ("POST", "/universal_input/classify"),
     ("POST", "/universal_input/extract"),
@@ -95,7 +96,6 @@ const READ: Operations = &[
 /// The session's own working parts: a review card, a view, a screen, and
 /// routes that decide for themselves what a program may change.
 const SESSION: Operations = &[
-    ("POST", "/agent-sessions/{session_id}/evidence/review"),
     ("POST", "/agent-sessions/{session_id}/reviews"),
     ("POST", "/agent-sessions/{session_id}/ui-commands"),
     ("POST", "/agent-sessions/{session_id}/views"),
@@ -416,8 +416,6 @@ const EDIT_WORKSPACE: Operations = &[
     ("POST", "/unsubscribe/items"),
     ("DELETE", "/unsubscribe/mute"),
     ("POST", "/unsubscribe/mute"),
-    ("POST", "/user/workspace-layouts"),
-    ("PATCH", "/user/workspace-layouts/{id}"),
     ("DELETE", "/user_document_view_location/{document_id}"),
     ("POST", "/user_document_view_location/{document_id}"),
     ("DELETE", "/v1/user_notifications/bulk"),
@@ -665,7 +663,6 @@ const START_WORK: Operations = &[
     ("POST", "/scheduled-actions/{id}/dry-run"),
     ("PUT", "/scheduled-actions/{id}/enabled"),
     ("POST", "/scheduled-actions/{id}/execute"),
-    ("POST", "/scheduled-actions/{id}/plan/execute"),
     ("PUT", "/scheduled-actions/{id}/preferences"),
     ("POST", "/scheduled-actions/{id}/template/activate"),
     ("POST", "/slack/imports"),
@@ -811,6 +808,7 @@ const ALWAYS_ASK: Operations = &[
     ("POST", "/skills/v1/sessions/{session_id}/load"),
     ("POST", "/skills/v1/sessions/{session_id}/unload"),
     ("PATCH", "/skills/v1/skills/{skill_id}"),
+    // An agent's address never works again.
     ("POST", "/team_agents/{agent_user_id}/mailbox/revoke"),
 ];
 
@@ -911,7 +909,6 @@ const IRREVERSIBLE_DELETION: Operations = &[
     ("DELETE", "/cursor-api-key"),
     ("DELETE", "/documents/{document_id}/permanent"),
     ("DELETE", "/email/drafts/{id}"),
-    ("POST", "/email/imports/{id}/rollback"),
     ("DELETE", "/email/links/{link_id}"),
     ("DELETE", "/external-chats/{chat_id}"),
     ("DELETE", "/harnesses/me"),
@@ -939,7 +936,6 @@ const IRREVERSIBLE_DELETION: Operations = &[
     ("DELETE", "/time/entries/{entry_id}"),
     ("DELETE", "/time/planned/{session_id}"),
     ("DELETE", "/user/me"),
-    ("DELETE", "/user/workspace-layouts/{id}"),
 ];
 
 /// Sign-ins, credentials, answers only the owner may give, and bringing work in
@@ -960,6 +956,7 @@ const OWNER_ONLY: Operations = &[
     ("POST", "/agent-requests/approvals/{request}/decline"),
     ("POST", "/agent-sessions/archives/{archive_id}/continue"),
     ("POST", "/agent-sessions/import"),
+    ("POST", "/agent-sessions/{session_id}/evidence/review"),
     ("POST", "/agent-sessions/{session_id}/reviews/{review_id}"),
     (
         "POST",
@@ -996,6 +993,7 @@ const OWNER_ONLY: Operations = &[
     ("POST", "/connectors/{kind}/{id}/complete"),
     ("PUT", "/cursor-api-key"),
     ("POST", "/email/generate/link"),
+    ("POST", "/email/imports/{id}/rollback"),
     ("POST", "/email/init"),
     ("POST", "/email/links/imap"),
     ("POST", "/email/links/imap/discover"),
@@ -1034,6 +1032,7 @@ const OWNER_ONLY: Operations = &[
     ("POST", "/registration/complete"),
     ("POST", "/registration/handles"),
     ("PUT", "/scheduled-actions/bot-limit/bots/{bot_id}"),
+    ("POST", "/scheduled-actions/{id}/plan/execute"),
     ("POST", "/scheduled-actions/{id}/sponsorship/confirm"),
     ("POST", "/scheduled-actions/{id}/sponsorship/revoke"),
     ("POST", "/session"),
@@ -1051,4 +1050,8 @@ const OWNER_ONLY: Operations = &[
     ("PUT", "/user/handle"),
     ("POST", "/whatsapp/connect"),
     ("POST", "/whatsapp/pairing/{id}/passkey"),
+    // Layouts refuse every scoped credential, which is all a program has.
+    ("POST", "/user/workspace-layouts"),
+    ("PATCH", "/user/workspace-layouts/{id}"),
+    ("DELETE", "/user/workspace-layouts/{id}"),
 ];

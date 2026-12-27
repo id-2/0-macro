@@ -5,6 +5,7 @@ import type {
   EntityData,
   WithNotification,
 } from '@entity';
+import { isPairedRuntime } from '@queries/agents/paired-runtime';
 import { isSessionArchived } from '@service-agent-harness/session-archive';
 import { type AgentKind, kindForHarness, modeForKind } from './agent-kind';
 import {
@@ -97,7 +98,7 @@ export function sessionKind(
   botKind: AgentKind | undefined
 ): AgentKind {
   if (!harness) return botKind ?? 'agent';
-  if (harness === 'macrod' && botKind === 'agent') return 'agent';
+  if (isPairedRuntime(harness) && botKind === 'agent') return 'agent';
   return kindForHarness(harness);
 }
 

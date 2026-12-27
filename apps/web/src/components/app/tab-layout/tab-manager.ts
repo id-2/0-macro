@@ -382,7 +382,7 @@ export function createTabManager(options: TabManagerOptions) {
 
   /**
    * Closes every tab and opens `next` instead. Only its active tab mounts now.
-   * False when a leave guard of the active tab refused, or a switch is running.
+   * False when a leave guard of any mounted tab refused, or a switch is running.
    */
   async function replaceTabs(next: PortableTabs): Promise<boolean> {
     const opened = next.tabs.map(
@@ -403,15 +403,18 @@ export function createTabManager(options: TabManagerOptions) {
       span.setAttr('tabs.count', opened.length);
       span.setAttr('tabs.target_pane_count', target.paneCount);
       const closing = untrack(router.panes);
-      const shown = await show(target, { closeOpen: true });
+      // Background tabs stay mounted with their drafts, so they are asked too.
+      const parked = untrack(tabs).flatMap(parkedPanes);
+      const shown = await show(target, {
+        closeOpen: true,
+        closeParked: parked,
+      });
       span.setAttr('tabs.outcome', shown ? 'committed' : 'cancelled');
       if (!shown) return false;
 
-      const parked = untrack(tabs).flatMap(parkedPanes);
       batch(() => {
         setTabs(opened);
         setActiveTabId(target.id);
-        router.discardPanes(parked);
         dropOwners([...closing, ...parked]);
       });
       lastUsed.clear();

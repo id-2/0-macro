@@ -1,5 +1,6 @@
 import { formatDuration } from '@app/components/date-time-range/time-options';
 import { interfaceLanguageReady, setInterfaceLanguage } from '@app/lib/i18n';
+import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
 import {
   afterAll,
   afterEach,
@@ -33,6 +34,14 @@ import {
   timelineDates,
   withStartDateBeforeDue,
 } from './start-due';
+
+// These tests read the English texts.
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const NOW = new Date(2026, 10, 20);
 

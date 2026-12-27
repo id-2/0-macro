@@ -75,7 +75,8 @@ input AddFeedCommentInput {
 	"""
 	itemId: ID!
 	"""
-	Author display name.
+	Ignored: the server signs with the caller's profile name. Kept because
+	deployed clients send it.
 	"""
 	authorName: String!
 	"""
@@ -1231,7 +1232,8 @@ input CreateFeedPostInput {
 	"""
 	sourceType: String!
 	"""
-	Display source label.
+	Display source label. Ignored for a `user` post, which is labelled with
+	the author's profile name.
 	"""
 	sourceName: String!
 	"""
@@ -1259,7 +1261,8 @@ input CreateFeedPostInput {
 	"""
 	mediaUrl: String
 	"""
-	Author display name.
+	Ignored: the server signs with the caller's profile name. Kept because
+	deployed clients send it.
 	"""
 	authorName: String!
 }

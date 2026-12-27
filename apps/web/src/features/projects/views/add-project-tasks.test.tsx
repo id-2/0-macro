@@ -1,8 +1,26 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { type Accessor, createSignal, type ParentProps } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { AddProjectTasks } from '../add-project-tasks';
 import type { ProjectDetail } from '../core/project';
+
+// These tests read the English texts.
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const mock = vi.hoisted(() => ({ assignTasks: vi.fn(), touch: false }));
 vi.mock('@ui', async () => ({

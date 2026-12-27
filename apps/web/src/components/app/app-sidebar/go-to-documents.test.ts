@@ -45,15 +45,15 @@ function goToDocuments(manager: ReturnType<typeof setup>['manager']): void {
   });
 }
 
-/** Runs the g then p link the way its hotkey does. */
+/** Runs the g then j link the way its hotkey does. */
 function goToProjects(
   manager: ReturnType<typeof setup>['manager'],
   shiftKey = false
 ): void {
   const link = buildSidebarLinks(false, false, false, false, true).find(
-    (item) => [item.hotkey].flat().includes('p')
+    (item) => [item.hotkey].flat().includes('j')
   );
-  if (!link) throw new Error('No go-to link on p');
+  if (!link) throw new Error('No go-to link on j');
   navigateToSidebarView({
     viewId: link.id,
     params: link.params,
@@ -82,7 +82,7 @@ describe('g then d', () => {
   );
 });
 
-describe('g then p', () => {
+describe('g then j', () => {
   it.each([
     '/home',
     '/tasks',

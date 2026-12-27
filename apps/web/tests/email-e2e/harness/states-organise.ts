@@ -99,7 +99,7 @@ export async function deliverWithoutSubject(
         id = items.find((item) => !item.name)?.id ?? '';
         return id;
       },
-      { message: 'Macro never listed the thread without a subject' }
+      { message: 'Rox never listed the thread without a subject' }
     )
     .not.toBe('');
   return id;

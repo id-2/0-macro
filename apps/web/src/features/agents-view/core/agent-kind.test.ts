@@ -5,6 +5,7 @@ it.each([
   ['a person’s agent on Rox’s own runtime', 'macro-inmem', true, true],
   ['the same by the slug agents store', 'in-memory', true, true],
   ['a person’s agent on another runtime', 'macrod', true, false],
+  ['a person’s agent on a paired computer', 'roxd', true, false],
   ['a team’s agent', 'macro-inmem', false, false],
   ['one whose owner is not known yet', 'macro-inmem', undefined, false],
 ])(

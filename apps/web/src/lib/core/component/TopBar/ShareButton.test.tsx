@@ -348,7 +348,7 @@ vi.mock('@queries/call/call', () => ({
 vi.mock('@queries/team/teams', () => ({
   useCurrentTeamQuery: () => ({
     isSuccess: mocks.hasTeam,
-    data: mocks.hasTeam ? { team: { id: 'team-1', name: 'Macro' } } : undefined,
+    data: mocks.hasTeam ? { team: { id: 'team-1', name: 'Rox' } } : undefined,
   }),
 }));
 vi.mock('@solidjs/router', () => ({ useNavigate: () => vi.fn() }));
@@ -1723,7 +1723,7 @@ describe('native project sharing', () => {
       <ShareTrigger onClick={vi.fn()} id="task-1" blockType="task" />
     ));
     expect(tooltip()).toContain(
-      'Sending this link in a Macro message will automatically update permissions'
+      'Sending this link in a Rox message will automatically update permissions'
     );
     view.unmount();
 

@@ -397,7 +397,7 @@ describe('routines list', () => {
       expect(onStop).toHaveBeenCalledWith(running);
     });
 
-    it('asks Macro about a routine from its card’s menu', async () => {
+    it('asks Rox about a routine from its card’s menu', async () => {
       const onAskMacro = vi.fn();
       setup({ rows: [rows[0]!], menu: menuActions({ onAskMacro }) });
       const trigger = screen.getByRole('button', {
@@ -406,7 +406,7 @@ describe('routines list', () => {
       trigger.focus();
       fireEvent.keyDown(trigger, { key: 'Enter' });
       const item = await waitFor(() =>
-        screen.getByRole('menuitem', { name: 'Ask Macro' })
+        screen.getByRole('menuitem', { name: 'Ask Rox' })
       );
       fireEvent.keyDown(item, { key: 'Enter' });
       expect(onAskMacro).toHaveBeenCalledExactlyOnceWith(rows[0]);

@@ -3,6 +3,7 @@
 name: Export Datadog observability definitions
 on:
   workflow_dispatch: {}
+
 permissions:
   contents: read
 jobs:

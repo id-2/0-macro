@@ -8,7 +8,7 @@ const TITLES: Record<AiDenyCode, string> = {
   ai_free_allowance_exhausted: "You've used this month's free AI",
   ai_overage_limit_reached: "You've hit your AI spending limit",
   ai_overage_payment_failed: 'Your last AI usage charge failed',
-  ai_agent_account_not_included: 'Macro AI isn’t included',
+  ai_agent_account_not_included: 'Rox AI isn’t included',
 };
 
 export type PurchaseMode = 'credits' | 'auto-reload';
@@ -83,7 +83,7 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
   const shownOffer = () => (agentAccount() ? undefined : props.offer);
   const description = () => {
     if (agentAccount())
-      return 'Agent accounts don’t include Macro AI. Use your own model key.';
+      return 'Agent accounts don’t include Rox AI. Use your own model key.';
     const reset = resetLabel(props.resetsAt);
     if (props.freePlan) return 'Subscribe to a paid plan to keep going.';
     const keepGoing = shownOffer()

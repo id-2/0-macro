@@ -42,6 +42,7 @@ import CodeIcon from '@icon/system/regular/code.svg';
 import AutoIcon from '@icon/system/regular/sparkle.svg';
 import { useAgentCapabilitiesQuery } from '@queries/agents/capabilities';
 import { chooseAgentMode } from '@queries/agents/mode-choice';
+import { isPairedRuntime } from '@queries/agents/paired-runtime';
 import { useAiBillingSummaryQuery } from '@queries/auth/ai-billing';
 import type { PromptAttachment } from '@service-agent-harness/generated/schemas';
 import { Tabs } from '@ui';
@@ -534,7 +535,7 @@ export function NewChatPage(props: {
   const coding = () => mode() === 'code';
   // Auto holds the send while the backend picks Chat or Code.
   const [choosingMode, setChoosingMode] = createSignal(false);
-  const localRuntime = () => selected()?.harness === 'macrod';
+  const localRuntime = () => isPairedRuntime(selected()?.harness);
   // A resident (a chat agent on a machine) takes no repository.
   const canSelectRepository = () =>
     selected()?.kind === 'coder' &&
@@ -621,7 +622,7 @@ export function NewChatPage(props: {
     }
     // Both land on Settings → Runtimes: Cursor to save an API key, macrod to
     // restart the local runtime (one click on desktop) or re-pair it.
-    if (agent.harness === 'cursor' || agent.harness === 'macrod') {
+    if (agent.harness === 'cursor' || isPairedRuntime(agent.harness)) {
       openSettings('Harness');
     }
   };

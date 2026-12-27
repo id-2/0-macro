@@ -1,3 +1,8 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 /**
  * @vitest-environment jsdom
  */
@@ -5,7 +10,16 @@
 import type { Connector, PreviousApp } from '@queries/connectors';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   ConnectorsOutageBanner as Banner,
   connectionsOutage,
@@ -13,6 +27,9 @@ import {
   previousAppsToReconnect,
 } from './outage-banner';
 import type { PromptDismissals } from './previous-apps-dismissal';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const openSettings = vi.fn<OpenSettings>();
 

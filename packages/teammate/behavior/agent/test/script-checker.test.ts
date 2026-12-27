@@ -462,7 +462,7 @@ process.exit(0);
     const repoRoot = join(import.meta.dir, '..', '..', '..', '..', '..');
     const starterRoot = join(repoRoot, 'packages', 'starter-agent');
     const installed = join(repoRoot, 'node_modules');
-    if (!existsSync(join(installed, '@macro-inc', 'teammate'))) return;
+    if (!existsSync(join(installed, '@rox-one', 'teammate'))) return;
 
     const realKey = 'mak_secret_never_in_worker';
     const macro = Bun.serve({

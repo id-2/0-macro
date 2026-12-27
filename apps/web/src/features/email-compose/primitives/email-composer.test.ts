@@ -549,13 +549,13 @@ describe('standalone compose controller', () => {
 
   // Send Later saved the free plan's "Sent with Macro" line into the draft,
   // where the editor cannot delete it; no plan sends it any more.
-  it('sends a draft saved with the old "Sent with Macro" line without it', async () => {
+  it('sends a draft saved with the old "Sent with Rox" line without it', async () => {
     const context = createComposeContext();
     const root = mountEmailComposer(context, undefined, {
       draft: message('scheduled-draft', {
         is_draft: true,
         body_html_sanitized:
-          '<p>See you there</p><span data-watermark="true" data-content="-- Sent with Macro" class="macro-watermark-node">-- Sent with Macro</span>',
+          '<p>See you there</p><span data-watermark="true" data-content="-- Sent with Rox" class="macro-watermark-node">-- Sent with Rox</span>',
       }),
     });
     try {
@@ -577,7 +577,7 @@ describe('standalone compose controller', () => {
         sent.body_text ?? '',
         JSON.stringify(sent.body_rox ?? ''),
       ]) {
-        expect(body).not.toContain('Sent with Macro');
+        expect(body).not.toContain('Sent with Rox');
       }
     } finally {
       root.dispose();

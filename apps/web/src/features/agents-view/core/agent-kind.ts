@@ -2,6 +2,7 @@ import { CURSOR_BOT_ID } from '@core/constant/cursorAgent';
 import { ROX_AGENT_BOT_ID } from '@core/constant/macroAgent';
 import { ROX_CODER_BOT_ID } from '@core/constant/macroCoder';
 import { ROX_NEW_BOT_ID } from '@core/constant/macroNew';
+import { isPairedRuntime } from '@queries/agents/paired-runtime';
 import type { AgentsMode, ComposerMode } from './mode';
 
 /**
@@ -50,7 +51,7 @@ export function kindForAgent(
   harness: string | null | undefined,
   isCoding: boolean | null | undefined
 ): AgentKind {
-  return harness === 'macrod' && isCoding === false
+  return isPairedRuntime(harness) && isCoding === false
     ? 'agent'
     : kindForHarness(harness);
 }

@@ -181,7 +181,7 @@ async fn herdr_core_viewers_report_their_own_state() {
     assert!(
         calls
             .lines()
-            .any(|call| call.starts_with("run ") && call.ends_with("-- macrod herdr-pane"))
+            .any(|call| call.starts_with("run ") && call.ends_with("-- roxd herdr-pane"))
     );
     assert!(!calls.contains("report"));
 }

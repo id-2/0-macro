@@ -1,3 +1,5 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
 import type { EntityData, EntityDragData } from '@entity';
 import { cleanup, render, screen } from '@solidjs/testing-library';
 import {
@@ -6,7 +8,15 @@ import {
   useDragDropContext,
 } from '@thisbeyond/solid-dnd';
 import { For, type JSX } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   moveEntities: vi.fn(),
@@ -45,6 +55,14 @@ import {
   createFolderRowDropTarget,
   FolderDropZone,
 } from './folder-drop-zone';
+
+// These tests read the English texts.
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const doc = (id: string, ownerId = 'macro|me'): EntityData => ({
   id,

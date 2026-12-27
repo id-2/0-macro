@@ -19,7 +19,7 @@ export default {
     other: '{{count}} earlier image loads have no detailed history.',
   },
   receiptsUnknownReader: 'Unknown reader',
-  receiptsMacroReader: 'Macro reader',
+  receiptsMacroReader: 'Rox reader',
   receiptsShared: 'Visible to people this thread is shared with.',
   receiptsProxy: 'Unknown reader',
   receiptsComputer: 'Computer',
@@ -36,7 +36,7 @@ export default {
   nextEmail: 'Next email',
   markDone: 'Mark done',
   markNotDone: 'Mark as not done',
-  // Draft reply: Macro writes a reply to the latest message as a saved draft.
+  // Draft reply: Rox writes a reply to the latest message as a saved draft.
   draftReply: 'Draft reply',
   draftInstruction: 'Tell Rox what to say, or press Enter to let it decide',
   rewriteInstruction: 'How should Rox change it?',

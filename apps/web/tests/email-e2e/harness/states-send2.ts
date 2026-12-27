@@ -565,7 +565,7 @@ export async function removeUnreadableSendRecord(page: Page): Promise<void> {
 /** Graph access to the Outlook mailbox at the emulator, as its own client. */
 async function outlookMailbox(mailbox: Mailbox) {
   if (mailbox.inbox.provider !== 'OUTLOOK')
-    throw new Error('only an Outlook mailbox holds Macro’s drafts');
+    throw new Error('only an Outlook mailbox holds Rox’s drafts');
   const base = mailbox.stack.info.outlookUrl;
   const email = encodeURIComponent(mailbox.inbox.email);
   const response = await fetch(

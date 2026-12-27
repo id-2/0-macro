@@ -41,6 +41,6 @@ fn tool_use_prompt_appends_tool_sections_to_base_and_no_area_guidance() {
     assert!(rendered.starts_with(&BASE_PROMPT.to_string()));
     // How each area of Macro works is the SDK's `@agent` guidance, which
     // `agent_tools` composes; none of it lives in this crate.
-    assert!(!rendered.contains("How Macro databases work"));
+    assert!(!rendered.contains("databases work"));
     assert!(!rendered.contains("Labels are per inbox"));
 }

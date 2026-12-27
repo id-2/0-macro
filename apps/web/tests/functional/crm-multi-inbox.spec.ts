@@ -550,7 +550,7 @@ test('Rewrite looks threads up in the chosen mailbox and validates against it', 
   await page.getByRole('button', { name: 'Edit JSON', exact: true }).click();
   await page.getByRole('button', { name: 'Rewrite', exact: true }).click();
   const instruction = page.getByRole('textbox', {
-    name: 'How should Macro change the rules?',
+    name: 'How should Rox change the rules?',
   });
   await instruction.fill('Also share the renewal terms thread');
   await instruction.press('Enter');

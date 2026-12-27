@@ -106,7 +106,7 @@ describe('RuntimePairingPage from the agent editor on desktop', () => {
     );
     expect(
       await screen.findByText(
-        'This computer is connected to another Macro account. Sign in with that account to run agents here.'
+        'This computer is connected to another Rox account. Sign in with that account to run agents here.'
       )
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
