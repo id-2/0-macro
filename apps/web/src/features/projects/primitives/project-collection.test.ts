@@ -5,14 +5,57 @@ import type { ProjectFilters } from '../core/project';
 import { createProjectCollection } from './project-collection';
 
 describe('project collection', () => {
+  it.each([
+    { name: 'the scope has no projects', all: [], expected: 'no-projects' },
+    {
+      name: 'filters hide every project',
+      all: [row('one')],
+      expected: 'no-matches',
+    },
+    { name: 'it is still asking', all: undefined, expected: 'checking' },
+  ])('says why the list is empty when $name', ({ all, expected }) => {
+    createRoot((dispose) => {
+      let probe: { filters: ProjectFilters; enabled: boolean } | undefined;
+      let sources = 0;
+      const collection = createProjectCollection({
+        scope: () => 'created-by-me',
+        userId: () => 'viewer',
+        createSource: (filters = () => ({}), enabled = () => true) => {
+          sources += 1;
+          if (sources === 1) return { ...emptySource(), rows: () => [] };
+          return {
+            ...emptySource(),
+            rows: () => {
+              probe = { filters: filters(), enabled: enabled() };
+              return all;
+            },
+          };
+        },
+      });
+      // Nothing narrows the list, so there is nothing to clear or to ask.
+      expect(collection.emptiness()).toBe('no-projects');
+      expect(probe).toBeUndefined();
+
+      collection.setStatus('done');
+      expect(collection.emptiness()).toBe(expected);
+      expect(probe?.enabled).toBe(true);
+      expect(probe?.filters).toMatchObject({ owner: 'viewer' });
+      expect(probe?.filters.status).toBeUndefined();
+      dispose();
+    });
+  });
+
   it('passes filters to the source and follows the current assignee identity', () => {
     createRoot((dispose) => {
       const [userId, setUserId] = createSignal('first-user');
       let filters: () => ProjectFilters = () => ({});
+      let sources = 0;
       const collection = createProjectCollection({
         userId,
         createSource: (input = () => ({})) => {
-          filters = input;
+          // The first source lists the projects; the second only checks for any.
+          sources += 1;
+          if (sources === 1) filters = input;
           return emptySource();
         },
       });
@@ -55,12 +98,16 @@ describe('project collection', () => {
       );
       let filters: () => ProjectFilters = () => ({});
       let enabled: () => boolean = () => false;
+      let sources = 0;
       const collection = createProjectCollection({
         scope,
         userId,
         createSource: (input = () => ({}), isEnabled = () => true) => {
-          filters = input;
-          enabled = isEnabled;
+          sources += 1;
+          if (sources === 1) {
+            filters = input;
+            enabled = isEnabled;
+          }
           return emptySource();
         },
       });
