@@ -246,7 +246,7 @@ const pillars: Pillar[] = [
     slug: 'sync',
     fig: 'Fig 03',
     title: 'Comments synced both ways',
-    body: 'Comment in Macro and it posts to GitHub. Comment on GitHub and it shows up here.',
+    body: 'Comment in Rox and it posts to GitHub. Comment on GitHub and it shows up here.',
     Graphic: FigSync,
   },
   {
@@ -352,7 +352,7 @@ export function GithubFeatureGrid() {
 
   return (
     <section
-      aria-label="Why Macro Reviews"
+      aria-label="Why Rox Reviews"
       style={{
         'box-sizing': 'border-box',
         display: 'grid',

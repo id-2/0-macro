@@ -23,7 +23,7 @@ type Testimonial = {
 const testimonials: Testimonial[] = [
   {
     quote:
-      'Macro replaced five tabs and a dozen notifications. My team finally has one place where email, chat, and tasks actually talk to each other.',
+      'Rox replaced five tabs and a dozen notifications. My team finally has one place where email, chat, and tasks actually talk to each other.',
     name: 'Alex Rivera',
     role: 'Head of Ops, Northwind',
     initials: 'AR',
@@ -82,7 +82,7 @@ export function SectionHomeSocialProof() {
 
   return (
     <section
-      aria-label="What teams say about Macro"
+      aria-label="What teams say about Rox"
       style={{
         'box-sizing': 'border-box',
         display: 'grid',

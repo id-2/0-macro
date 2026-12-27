@@ -13,7 +13,7 @@ export function HomepageFounderLetter() {
           and a dozen SaaS apps. It was an expensive mess.
         </p>
         <p>
-          We built Macro as one{' '}
+          We built Rox as one{' '}
           <a
             href="https://github.com/macro-inc/macro"
             target="_blank"
@@ -36,7 +36,7 @@ export function HomepageFounderLetter() {
         />
         <div class="homepage-founder-letter-author">
           <span class="homepage-founder-letter-name">Jacob Beckerman</span>
-          <span>Co-Founder &amp; CEO, Macro</span>
+          <span>Co-Founder &amp; CEO, Rox</span>
         </div>
       </footer>
     </section>

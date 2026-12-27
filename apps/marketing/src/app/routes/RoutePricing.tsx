@@ -177,7 +177,7 @@ const faqItems: Array<{ q: string; a: JSX.Element; block?: boolean }> = [
     a: (
       <>
         Every plan includes a monthly amount of AI usage. Free has a limited
-        allowance for trying Macro, Pro covers standard everyday use, Business
+        allowance for trying Rox, Pro covers standard everyday use, Business
         includes 3× Pro's usage, and Max includes 10× Pro's usage for heavy
         agent work. If you reach your limit, upgrade from billing settings to a
         larger plan. Paid plans can also continue with prepaid credits or usage
@@ -345,7 +345,7 @@ export function RoutePricing() {
           </p>
           <PlanMatrix catalog={PLAN_CATALOG} />
           <p class="pricing-open-source">
-            Paid plans support Macro’s{' '}
+            Paid plans support Rox’s{' '}
             <a href="https://github.com/macro-inc/macro">
               open-source development
             </a>

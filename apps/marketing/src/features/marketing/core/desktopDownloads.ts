@@ -160,14 +160,14 @@ export const PHONE_PLATFORM_DETAILS: Record<
     label: 'iOS',
     device: 'iPhone',
     store: 'App Store',
-    prompt: 'Download Macro on the App Store',
+    prompt: 'Download Rox on the App Store',
     url: IOS_APP_STORE_URL,
   },
   android: {
     label: 'Android',
     device: 'Android',
     store: 'Google Play',
-    prompt: 'Get Macro on Google Play',
+    prompt: 'Get Rox on Google Play',
     url: ANDROID_PLAY_STORE_URL,
   },
 };

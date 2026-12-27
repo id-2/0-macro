@@ -193,17 +193,17 @@ const ROUTE_LABELS: Record<string, string> = {
   '/dpa': 'Data Processing Agreement',
   '/posts': 'Blog',
   '/tasks': 'Tasks',
-  '/email': 'Macro Mail',
+  '/email': 'Rox Mail',
   '/documents': 'Documents',
   '/channels': 'Channels',
   '/calls': 'Calls',
   '/crm': 'CRM',
   '/agents': 'Agents',
   '/github': 'GitHub',
-  '/sdk': 'Macro SDK',
+  '/sdk': 'Rox SDK',
   '/pricing': 'Pricing',
   '/download': 'Download',
-  '/tour': 'Macro tour',
+  '/tour': 'Rox tour',
   '/partners': 'Partner Program',
   '/partners/terms': 'Partner Program Terms',
   '/mobile-signup': 'Start for free',
@@ -215,13 +215,13 @@ const ROUTE_LABELS: Record<string, string> = {
 // structured data (not just the site-wide one on the homepage). Names are the
 // product names used in copy, independent of the marketing <title>.
 const FEATURE_APPS: Record<string, string> = {
-  '/tasks': 'Macro Tasks',
-  '/email': 'Macro Mail',
-  '/documents': 'Macro Docs',
-  '/channels': 'Macro Chat',
-  '/calls': 'Macro Calls',
-  '/crm': 'Macro CRM',
-  '/github': 'Macro Reviews',
+  '/tasks': 'Rox Tasks',
+  '/email': 'Rox Mail',
+  '/documents': 'Rox Docs',
+  '/channels': 'Rox Chat',
+  '/calls': 'Rox Calls',
+  '/crm': 'Rox CRM',
+  '/github': 'Rox Reviews',
 };
 
 // Sitemap importance/freshness hints, by route. Higher priority and more
@@ -331,7 +331,7 @@ function buildJsonLd(route: string, seo: PageSeo, rootHtml: string): string[] {
     blocks.push({
       '@context': 'https://schema.org',
       '@type': 'Organization',
-      name: 'Macro',
+      name: 'Rox',
       url: `${BASE_URL}/`,
       logo: `${BASE_URL}/logo.png`,
       sameAs: [
@@ -345,13 +345,13 @@ function buildJsonLd(route: string, seo: PageSeo, rootHtml: string): string[] {
     blocks.push({
       '@context': 'https://schema.org',
       '@type': 'WebSite',
-      name: 'Macro',
+      name: 'Rox',
       url: `${BASE_URL}/`,
     });
     blocks.push({
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
-      name: 'Macro',
+      name: 'Rox',
       url: `${BASE_URL}/`,
       applicationCategory: 'BusinessApplication',
       operatingSystem: 'macOS, Windows, Web',
@@ -363,7 +363,7 @@ function buildJsonLd(route: string, seo: PageSeo, rootHtml: string): string[] {
       },
       publisher: {
         '@type': 'Organization',
-        name: 'Macro',
+        name: 'Rox',
         url: `${BASE_URL}/`,
       },
     });
@@ -388,7 +388,7 @@ function buildJsonLd(route: string, seo: PageSeo, rootHtml: string): string[] {
         : {}),
       publisher: {
         '@type': 'Organization',
-        name: 'Macro',
+        name: 'Rox',
         url: `${BASE_URL}/`,
       },
     });
@@ -406,12 +406,12 @@ function buildJsonLd(route: string, seo: PageSeo, rootHtml: string): string[] {
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       isPartOf: {
         '@type': 'SoftwareApplication',
-        name: 'Macro',
+        name: 'Rox',
         url: `${BASE_URL}/`,
       },
       publisher: {
         '@type': 'Organization',
-        name: 'Macro',
+        name: 'Rox',
         url: `${BASE_URL}/`,
       },
     });
@@ -538,7 +538,7 @@ function writeSitemapAndRobots(
 }
 
 const JOURNEY_SEO: PageSeo = {
-  title: 'Macro — The unified workspace for your company.',
+  title: 'Rox — The unified workspace for your company.',
   description:
     'Email, messages, tasks, and agents in one inbox. CRDT documents with live agent edits, workspace search and memory, and a CRM built from your email.',
   path: '/',
@@ -594,7 +594,7 @@ async function main(): Promise<void> {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(
       out,
-      `<!doctype html><html><head><meta name="robots" content="noindex"><title>Downloading Macro</title><script>location.replace(${JSON.stringify(destination)})</script></head><body><a href="${destination}">Download Macro</a></body></html>`
+      `<!doctype html><html><head><meta name="robots" content="noindex"><title>Downloading Rox</title><script>location.replace(${JSON.stringify(destination)})</script></head><body><a href="${destination}">Download Rox</a></body></html>`
     );
   }
   const homepage = await renderHomepage();
@@ -626,7 +626,7 @@ function journeyHtml(seo: PageSeo, structuredData: string[] = []): string {
 const start = journeyHtml({
   ...JOURNEY_SEO,
   path: '/start',
-  title: 'Get started with Macro',
+  title: 'Get started with Rox',
   noindex: true,
 });
 fs.mkdirSync(path.join(DIST_DIR, 'start'), { recursive: true });

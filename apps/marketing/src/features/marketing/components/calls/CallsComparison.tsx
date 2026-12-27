@@ -9,7 +9,7 @@ import { FeatureComparisons } from '../comparisons/FeatureComparisons';
 const comparisons: readonly FeatureComparison[] = [
   {
     id: 'google-meet',
-    question: 'How does Macro compare with Google Meet?',
+    question: 'How does Rox compare with Google Meet?',
     competitor: 'Google Meet',
     rows: [
       {
@@ -34,7 +34,7 @@ const comparisons: readonly FeatureComparison[] = [
         feature: 'Capture notes in other meeting apps',
         macro: 'partial',
         macroNote:
-          'Granola captures the meeting. After connecting Granola, Macro agents can read its notes and transcripts; Macro does not record other meeting apps itself.',
+          'Granola captures the meeting. After connecting Granola, Rox agents can read its notes and transcripts; Rox does not record other meeting apps itself.',
         competitor: false,
       },
     ],
@@ -50,7 +50,7 @@ const comparisons: readonly FeatureComparison[] = [
   },
   {
     id: 'granola',
-    question: 'How does Macro compare with Granola?',
+    question: 'How does Rox compare with Granola?',
     competitor: 'Granola',
     rows: [
       {
@@ -79,7 +79,7 @@ const comparisons: readonly FeatureComparison[] = [
         feature: 'Capture notes in other meeting apps',
         macro: 'partial',
         macroNote:
-          'Granola captures the meeting. After connecting Granola, Macro agents can read its notes and transcripts; Macro does not record other meeting apps itself.',
+          'Granola captures the meeting. After connecting Granola, Rox agents can read its notes and transcripts; Rox does not record other meeting apps itself.',
         competitor: true,
       },
     ],

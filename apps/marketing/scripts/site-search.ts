@@ -120,15 +120,15 @@ const otherPages = [
     'Main benefits',
     'features/marketing/views/ReplaceAppsPage.tsx',
   ],
-  ['/download', 'Download Macro', 'Website', 'app/routes/RouteDownload.tsx'],
-  ['/demo', 'Try Macro', 'Website', 'app/routes/RouteDemo.tsx'],
+  ['/download', 'Download Rox', 'Website', 'app/routes/RouteDownload.tsx'],
+  ['/demo', 'Try Rox', 'Website', 'app/routes/RouteDemo.tsx'],
   [
     '/tour',
     'Product tour',
     'Website',
     'features/marketing/views/SalesPage.tsx',
   ],
-  ['/sdk', 'Macro SDK', 'Agent setup', 'features/marketing/views/SdkPage.tsx'],
+  ['/sdk', 'Rox SDK', 'Agent setup', 'features/marketing/views/SdkPage.tsx'],
   ['/jobs', 'Jobs', 'Company', 'app/routes/RouteJobs.tsx'],
   [
     '/wall-of-love',

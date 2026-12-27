@@ -35,7 +35,7 @@ import { TabsInset } from '../graphics/MockupChrome';
 import { PreviewWindow } from '../graphics/PreviewWindow';
 import { SsgDesktop, SsgMobile } from '../utils/SsgGate';
 
-const _HERO_DEMO_VIDEO_ID = '1gDOXUxHo0U'; // "What Macro learned from Slack/Superhuman"
+const _HERO_DEMO_VIDEO_ID = '1gDOXUxHo0U'; // "What Rox learned from Slack/Superhuman"
 const ROX_REPO_URL = 'https://github.com/macro-inc/macro';
 
 // ---------------------------------------------------------------------------
@@ -789,7 +789,7 @@ export function HeroChannelWindow() {
       initials: 'JW',
       color: 'var(--b4)',
     },
-    { name: 'Macro Agent', role: 'Agent', agent: true },
+    { name: 'Rox Agent', role: 'Agent', agent: true },
   ];
 
   return (
@@ -2099,13 +2099,13 @@ function ChatHeroChannelWindow(props: { compact: boolean }) {
             time="9:14 AM"
             compact={c()}
           >
-            <MentionPill kind="person" label="Macro" /> what did I miss in here
+            <MentionPill kind="person" label="Rox" /> what did I miss in here
             overnight?
           </ChatHeroMessage>
 
           <ChatHeroMessage
             agent
-            name="Macro"
+            name="Rox"
             time="9:14 AM"
             meta="· summarized 26 messages"
             compact={c()}
@@ -3294,7 +3294,7 @@ export function AgentGraphic() {
                 margin: 0,
               }}
             >
-              <MentionPill kind="person" label="Macro" initials="M" /> what did
+              <MentionPill kind="person" label="Rox" initials="M" /> what did
               I miss in here overnight?
             </p>
           </div>
@@ -3337,7 +3337,7 @@ export function AgentGraphic() {
                   'font-weight': '500',
                 }}
               >
-                Macro
+                Rox
               </span>
               <span
                 style={{
@@ -4030,7 +4030,7 @@ export function ChannelCohesionGraphic() {
             }}
           >
             {/* @mention menu — opens upward so it never hides the composer.
-                Mirrors the real Macro typeahead: an elevated rounded-xl card with
+                Mirrors the real Rox typeahead: an elevated rounded-xl card with
                 muted section headers, a subtle ink/5 highlight on the active row,
                 and a "View all →" affordance. */}
             <Show when={menuOpen()}>
@@ -4430,7 +4430,7 @@ export function ChannelCohesionGraphic() {
 
 type Cell = boolean | 'partial' | string;
 
-const comparisonColumns = ['Macro', 'Slack', 'Discord', 'Teams'];
+const comparisonColumns = ['Rox', 'Slack', 'Discord', 'Teams'];
 
 const comparisonRows: { feature: string; cells: [Cell, Cell, Cell, Cell] }[] = [
   { feature: 'Channels, threads & emoji', cells: [true, true, true, true] },
@@ -4703,10 +4703,10 @@ function _ComparisonTable() {
 
 const faqItems: { q: string; a: JSX.Element }[] = [
   {
-    q: 'How is Macro different from Slack?',
+    q: 'How is Rox different from Slack?',
     a: (
       <>
-        Channels in Macro are quieter and more organized. The first few replies
+        Channels in Rox are quieter and more organized. The first few replies
         show inline, so you don't open a thread every time someone responds, and
         a busy channel reads more like a forum than a firehose. Channels also
         share one inbox with your email (split into Signal and Noise), and
@@ -4731,8 +4731,8 @@ const faqItems: { q: string; a: JSX.Element }[] = [
     a: (
       <>
         Yes. Connect Slack under <strong>Settings → Connectors</strong> as an
-        MCP connector so agents in Macro can still search it. That helps with
-        archives or Slack Connect with customers. Many teams run Macro for
+        MCP connector so agents in Rox can still search it. That helps with
+        archives or Slack Connect with customers. Many teams run Rox for
         internal communication and keep Slack only for external channels during
         the transition.
       </>
@@ -4746,7 +4746,7 @@ const faqItems: { q: string; a: JSX.Element }[] = [
         <code>@tomorrow</code>), and groups (<code>@here</code>). Each mention
         creates a two-way link between both places, and messages use the same
         rich editor (formatting, attachments, and markdown) as everywhere else
-        in Macro.
+        in Rox.
       </>
     ),
   },
@@ -4754,7 +4754,7 @@ const faqItems: { q: string; a: JSX.Element }[] = [
     q: 'Can agents work inside channels?',
     a: (
       <>
-        Yes. @mention <strong>@Macro</strong> to call an agent into the channel.
+        Yes. @mention <strong>@Rox</strong> to call an agent into the channel.
         It can summarize earlier discussion, answer questions about your
         workspace, draft replies, and more, with the full context of your docs,
         tasks, and email.
@@ -4762,21 +4762,21 @@ const faqItems: { q: string; a: JSX.Element }[] = [
     ),
   },
   {
-    q: 'Do channel members need a Macro account?',
+    q: 'Do channel members need a Rox account?',
     a: (
       <>
         No. Anyone can be added to a channel by email, even if they're not on
-        your team. People without a Macro account receive an email telling them
+        your team. People without a Rox account receive an email telling them
         about their channel notifications.
       </>
     ),
   },
   {
-    q: 'Is Macro open source?',
+    q: 'Is Rox open source?',
     a: (
       <>
-        Yes. Macro is fully open source under the AGPLv3 (as of May 31 2026),
-        not "open core." To build on Macro under a different license, contact{' '}
+        Yes. Rox is fully open source under the AGPLv3 (as of May 31 2026),
+        not "open core." To build on Rox under a different license, contact{' '}
         <a href="mailto:licensing@rox.one">licensing@rox.one</a>.
       </>
     ),

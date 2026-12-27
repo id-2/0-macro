@@ -187,7 +187,7 @@ const moreLinks: { href: string; title: string; desktopOnly?: boolean }[] = [
   { href: '/partners', title: 'Partners' },
   { href: '/jobs', title: 'Jobs' },
   // The desktop download page is not offered on phones.
-  { href: '/download', title: 'Download Macro', desktopOnly: true },
+  { href: '/download', title: 'Download Rox', desktopOnly: true },
   { href: '/legal', title: 'Legal' },
 ];
 
@@ -304,7 +304,7 @@ export function DocumentationNavigation(props: { currentPath: string }) {
                       : undefined
                   }
                 >
-                  <NavigationLabel href="/sdk" title="Macro SDK" />
+                  <NavigationLabel href="/sdk" title="Rox SDK" />
                 </a>
               </Show>
             </section>
@@ -413,8 +413,8 @@ export function DocumentationNavigation(props: { currentPath: string }) {
                 </>
               )}
             </For>
-            <section class="doc-nav-group" aria-label="Switch to Macro">
-              <h2 class="doc-nav-heading">Switch to Macro</h2>
+            <section class="doc-nav-group" aria-label="Switch to Rox">
+              <h2 class="doc-nav-heading">Switch to Rox</h2>
               <a
                 href="/docs/switch-to-macro"
                 aria-current={

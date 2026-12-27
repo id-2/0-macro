@@ -47,7 +47,7 @@ it('opens the video paused and plays only from the play pill', async () => {
   await openDialog();
 
   const dialog = screen.getByRole('dialog', {
-    name: 'Learn how to use Macro Mail',
+    name: 'Learn how to use Rox Mail',
   });
   const video = dialog.querySelector('video');
   expect(video?.getAttribute('src')).toBe('/video/tutorials/mail.mp4');
@@ -56,7 +56,7 @@ it('opens the video paused and plays only from the play pill', async () => {
 
   fireEvent.click(
     screen.getByRole('button', {
-      name: 'Play Learn how to use Macro Mail, 1:42',
+      name: 'Play Learn how to use Rox Mail, 1:42',
     })
   );
 
@@ -93,7 +93,7 @@ it('starts playback immediately and keeps focus on the video when autoPlay is en
     screen.getByRole('button', { name: 'Watch Email demo, 1:42' })
   );
   const dialog = await screen.findByRole('dialog', {
-    name: 'Learn how to use Macro Mail',
+    name: 'Learn how to use Rox Mail',
   });
   const video = dialog.querySelector('video');
 
@@ -110,7 +110,7 @@ it('restores and focuses the play pill when autoPlay is refused', async () => {
   await openDialog();
 
   const playPill = await screen.findByRole('button', {
-    name: 'Play Learn how to use Macro Mail, 1:42',
+    name: 'Play Learn how to use Rox Mail, 1:42',
   });
   await waitFor(() => expect(document.activeElement).toBe(playPill));
 });

@@ -119,17 +119,17 @@ export function CallRecordTopBar(props: {
         <Button
           variant="plain"
           size="md"
-          aria-label="Ask Macro"
+          aria-label="Ask Rox"
           onClick={props.onAsk}
           onPointerEnter={(event) =>
-            titleWhileTextHidden(event.currentTarget, askLabel, 'Ask Macro')
+            titleWhileTextHidden(event.currentTarget, askLabel, 'Ask Rox')
           }
           disabled={!props.onAsk}
           class="call-bar-action"
         >
           <Sparkle />
           <span ref={askLabel} class="call-bar-label">
-            Ask Macro
+            Ask Rox
           </span>
         </Button>
         <Button
