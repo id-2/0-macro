@@ -92,6 +92,11 @@ async fn every_source_counts_as_a_way_in(db: PgPool) {
     .unwrap();
     grant(&db, "old-address@example.com", Some(by_link), "owner").await;
     grant(&db, "Address@example.com", None, "admin").await;
+    sqlx::query("UPDATE rox_user SET email = 'ADDRESS@example.com' WHERE email = $1")
+        .bind("address@example.com")
+        .execute(&db)
+        .await
+        .unwrap();
     let sources = AdminSources {
         account: Some(by_account),
         emails: vec!["console.owner@rox.one".to_owned()],
@@ -109,6 +114,25 @@ async fn every_source_counts_as_a_way_in(db: PgPool) {
         close(&db, &sources, *account).await.unwrap();
     }
     assert_last(&db, &sources, by_address).await;
+    let mut conn = db.acquire().await.unwrap();
+    assert!(
+        sources
+            .anyone_can_administer(&mut conn, None)
+            .await
+            .unwrap()
+    );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn closing_gives_up_when_the_console_keeps_its_lock(db: PgPool) {
+    let member = sign_up(&db, "member@example.com").await;
+    let mut console = db.begin().await.unwrap();
+    lock_admins(&mut console).await.unwrap();
+
+    let refused = close(&db, &default_sources(), member).await;
+
+    assert!(matches!(refused, Err(LifecycleError::Database(_))));
+    assert_eq!(status(&db, member).await, "active");
 }
 
 /// Access on paper that nobody can sign in with keeps no console reachable.

@@ -131,13 +131,42 @@ WHERE c.state = 'closed'
    `cargo test -p scheduled_action_outbound` на базе со всеми миграциями: тесты
    модулей `owner_admins`, `account_lifecycle`, `closure_work` и тесты
    `a_closed_accounts_*` проходят.
-2. До выпуска в рабочей базе есть хотя бы один действующий администратор, а
-   лучше два.
+2. До выпуска в рабочей базе есть хотя бы один действующий администратор с
+   ключом доступа, а лучше два. Список даёт запрос ниже.
 3. На стенде: единственный администратор получает отказ при удалении записи и
    остаётся в системе; после добавления второго удаление проходит.
 4. На стенде: удаление записи при недоступном сервисе агентов завершается
    успешно, шаг получает `failed`, расписания этой записи не запускаются, а
    после возврата сервиса запрос выше перестаёт её возвращать.
+
+Действующие администраторы. Запрос только читает; в первую строку подставьте
+значения переменных с сервера:
+
+```sql
+WITH settings(account, emails) AS (
+  VALUES (NULL::uuid, ARRAY['hi@rox.one'])  -- ROX_OWNER_ACCOUNT_ID, ROX_OWNER_EMAILS
+)
+SELECT DISTINCT a.id,
+       EXISTS (SELECT 1 FROM webauthn_credentials w
+               WHERE w.account_id = a.id AND w.revoked_at IS NULL) AS has_passkey
+FROM settings s
+CROSS JOIN accounts a
+JOIN account_user_links main ON main.account_id = a.id AND main.is_primary
+JOIN "User" p ON p.id = main.user_profile_id AND p.rox_user_id = main.rox_user_id
+             AND NOT p."isAgent"
+JOIN rox_user mu ON mu.id = main.rox_user_id AND mu.signup_confirmed
+JOIN account_user_links l ON l.account_id = a.id
+JOIN rox_user u ON u.id = l.rox_user_id AND u.signup_confirmed
+LEFT JOIN handles h ON h.account_id = a.id AND h.state = 'active'
+WHERE a.status = 'active'
+  AND (a.id = s.account
+       OR lower(u.email) = ANY(s.emails)
+       OR lower(h.normalized) || '@rox.one' = ANY(s.emails)
+       OR EXISTS (SELECT 1 FROM owner_platform_admins o
+                  WHERE o.revoked_at IS NULL
+                    AND (o.account_id = a.id
+                         OR (o.account_id IS NULL AND lower(o.email) = lower(u.email)))));
+```
 
 ### Публикация настроек пулов
 

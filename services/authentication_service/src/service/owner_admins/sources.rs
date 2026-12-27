@@ -158,7 +158,9 @@ impl AdminSources {
         Ok(signs_in && self.admits(conn, account).await?)
     }
 
-    /// Every account a source points at, usable or not.
+    /// Every account a source points at, usable or not. Addresses are compared as
+    /// [`Self::admits`] compares them, which reads all of `rox_user`: this runs
+    /// only when an administrator closes or access changes.
     async fn named_accounts(&self, conn: &mut PgConnection) -> Result<Vec<Uuid>, sqlx::Error> {
         let handles: Vec<&str> = self
             .emails
@@ -168,7 +170,7 @@ impl AdminSources {
         let mut accounts: Vec<Uuid> = sqlx::query_scalar(
             "SELECT l.account_id
              FROM rox_user u JOIN account_user_links l ON l.rox_user_id = u.id
-             WHERE u.email = ANY($1)
+             WHERE lower(u.email) = ANY($1)
              UNION
              SELECT h.account_id
              FROM handles h
@@ -187,7 +189,7 @@ impl AdminSources {
                  UNION
                  SELECT l.account_id
                  FROM owner_platform_admins o
-                 JOIN rox_user u ON u.email = lower(o.email)
+                 JOIN rox_user u ON lower(u.email) = lower(o.email)
                  JOIN account_user_links l ON l.rox_user_id = u.id
                  WHERE o.revoked_at IS NULL AND o.account_id IS NULL",
             )
@@ -213,8 +215,13 @@ impl AdminSources {
     }
 }
 
-/// Waits for [`ADMIN_LOCK`] and holds it until the transaction ends.
+/// Waits for [`ADMIN_LOCK`] and holds it until the transaction ends. No lock is
+/// waited for longer than five seconds, so closures can't pile up behind the
+/// console and use up the connection pool.
 pub(crate) async fn lock_admins(conn: &mut PgConnection) -> Result<(), sqlx::Error> {
+    sqlx::query("SET LOCAL lock_timeout = '5s'")
+        .execute(&mut *conn)
+        .await?;
     sqlx::query("SELECT pg_advisory_xact_lock($1)")
         .bind(ADMIN_LOCK)
         .execute(conn)
