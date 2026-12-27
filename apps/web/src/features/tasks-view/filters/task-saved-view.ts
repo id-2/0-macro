@@ -1,4 +1,5 @@
 import type { FacetSelection } from '@app/features/soup/filters/facets/types';
+import { t } from '@app/lib/i18n';
 import { err, ok, type Result } from 'neverthrow';
 import { z } from 'zod';
 import { TASK_DEFAULT_GROUP_BY } from '../constants';
@@ -179,13 +180,12 @@ export function decodeTaskSavedView(
   value: unknown
 ): Result<TaskSavedViewConfig, string> {
   const parsed = taskSavedViewSchema.safeParse(value);
-  if (!parsed.success)
-    return err('This view contains unsupported or invalid task filters.');
+  if (!parsed.success) return err(t('tasksView.savedViewInvalidFilters'));
   const definitions = new Map<string, string>();
   for (const tag of parsed.data.filters.tags) {
     const previous = definitions.get(tag.optionId);
     if (previous && previous !== tag.propertyDefinitionId)
-      return err('This view contains conflicting tag filters.');
+      return err(t('tasksView.savedViewConflictingTags'));
     definitions.set(tag.optionId, tag.propertyDefinitionId);
   }
   return ok(canonical(parsed.data));
@@ -210,7 +210,7 @@ export function readTaskSavedView(value: unknown): TaskSavedViewRead {
         issue.code === 'unrecognized_keys'
           ? issue.keys.map((key) => ({
               path: [...issue.path.map(String), key],
-              message: 'This field is not supported.',
+              message: t('tasksView.savedViewFieldUnsupported'),
             }))
           : [{ path: issue.path.map(String), message: issue.message }]
       );
@@ -292,7 +292,7 @@ export function readTaskSavedView(value: unknown): TaskSavedViewRead {
       if (parsed.success && conflicting.has(parsed.data.optionId))
         issues.push({
           path: ['filters', 'tags', String(index)],
-          message: 'This tag has conflicting property definitions.',
+          message: t('tasksView.savedViewTagConflict'),
         });
     });
   }
@@ -364,17 +364,15 @@ export function captureTaskSavedView(input: {
   startDate?: TasksViewState['startDate'];
   context: TaskFacetContext;
 }): Result<TaskSavedViewConfig, string> {
-  if (isProjectTab(input.tab))
-    return err('Open a task list to save its filters.');
+  if (isProjectTab(input.tab)) return err(t('tasksView.saveNeedsTaskList'));
   if (
     Object.keys(input.facets).some((id) => !SAVED_TASK_FACET_IDS.includes(id))
   )
-    return err('These task filters cannot be saved yet.');
+    return err(t('tasksView.filtersNotSavable'));
   const tags = [];
   for (const id of input.facets.tags ?? []) {
     const definition = input.context.tagPropertyDefinitionByOptionId.get(id);
-    if (!definition)
-      return err('A selected tag is unavailable. Remove it before saving.');
+    if (!definition) return err(t('tasksView.savedViewTagUnavailable'));
     tags.push({ optionId: id, propertyDefinitionId: definition });
   }
   const facets = withTaskTabFilters(input.tab, input.facets);

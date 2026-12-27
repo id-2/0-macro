@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useUnfurl } from '@core/signal/unfurl';
 import ProjectIcon from '@icon/system/regular/cube.svg';
 import LinkIcon from '@icon/system/regular/link.svg';
@@ -32,6 +33,10 @@ import {
 } from 'solid-js';
 import { AssigneeAvatar } from '../../agent-assignee/AgentPortrait';
 import type { DependencyMember } from '../../core/task-dependencies';
+import {
+  propertyDisplayName,
+  propertyNameInSentence,
+} from '../../utils/system-labels';
 import { EntityDisplayName } from '../EntityDisplayName';
 import { TaskReference } from '../TaskReference';
 import { PropertyValueIcon } from './PropertyValueIcon';
@@ -108,7 +113,11 @@ const TooltipWrapper = (props: PropertyTooltipProps) => {
       when={hasValue()}
       fallback={
         <div class="flex min-w-0 items-center gap-4">
-          <div class="text-xs">No {props.property.displayName} set</div>
+          <div class="text-xs">
+            {t('taskProperties.noValueSet', {
+              property: propertyNameInSentence(props.property),
+            })}
+          </div>
           {trailingAction()}
         </div>
       }
@@ -144,7 +153,9 @@ const TooltipWrapper = (props: PropertyTooltipProps) => {
             >
               {props.icon}
             </Show>
-            <span class="min-w-0 text-xs">{props.property.displayName}</span>
+            <span class="min-w-0 text-xs">
+              {propertyDisplayName(props.property)}
+            </span>
           </div>
           <Show when={stacked() && trailingAction.toArray().length > 0}>
             <div class="ml-auto shrink-0">{trailingAction()}</div>

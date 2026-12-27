@@ -20,6 +20,7 @@ import { SavedViewDraftHost } from '@app/features/saved-views/views/saved-view-d
 import { TasksTime } from '@app/features/time-tracking/tasks-time';
 import { ViewTour, ViewTourAction } from '@app/features/tours/ViewTour';
 import { TutorialRow } from '@app/features/video-tutorials';
+import { t } from '@app/lib/i18n';
 import { SplitRouter, useNavigate, useParams } from '@app/lib/split-router';
 import { projectDetailRoute, tasksProjectsRoute } from '@app/routes/routes';
 import { useSplitLayout } from '@components/app/split-layout/layout';
@@ -32,11 +33,12 @@ import { ListEntityMetadataQueryProvider } from '@entity';
 import { queryReadyGate } from '@queries/gate';
 import { useCurrentTeamQuery } from '@queries/team/teams';
 import {
+  createEffect,
   createSignal,
-  onMount,
   type ParentProps,
   Show,
   Suspense,
+  untrack,
 } from 'solid-js';
 import { TasksHeader, TaskViewBreadcrumbItem } from './components/TasksHeader';
 import { TasksMobileControls } from './components/TasksMobileControls';
@@ -165,7 +167,7 @@ function ImportLinearAction() {
     <ViewTourAction
       onClick={() => openWithSplit({ type: 'component', id: 'import-linear' })}
     >
-      Import from Linear
+      {t('tasksView.importFromLinear')}
     </ViewTourAction>
   );
 }
@@ -200,7 +202,17 @@ function TasksViewRoot() {
     return view?.kind === 'unavailable' ? view.message : undefined;
   };
 
-  onMount(() => panel.handle.setDisplayName('Tasks'));
+  // A language change renames the split only while it still shows this view's
+  // own label, never a name something else gave it.
+  let shownName: string | undefined;
+  createEffect(() => {
+    const name = t('nav.tasks');
+    const current = untrack(() => panel.handle.displayName());
+    if (shownName === undefined || current === shownName) {
+      panel.handle.setDisplayName(name);
+    }
+    shownName = name;
+  });
 
   const taskList = () => (
     <MobileListLayout

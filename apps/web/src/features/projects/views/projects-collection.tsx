@@ -18,6 +18,7 @@ import {
 } from '@app/components/view-shell/ListHeader';
 import { MobileListLayout } from '@app/components/view-shell/MobileListLayout';
 import { ViewCreateButton } from '@app/components/view-shell/ViewCreateButton';
+import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { compareDateDesc } from '@core/util/date';
@@ -33,6 +34,7 @@ import {
   SYSTEM_PROPERTY_IDS,
 } from '@property/identifiers';
 import { getEntityValues } from '@property/utils';
+import { formatOptionValue } from '@property/utils/formatting';
 import { agentDisplayName } from '@queries/bots/profiles';
 import { Button, ButtonGroup, Dropdown, Input } from '@ui';
 import {
@@ -111,8 +113,8 @@ export function ProjectsCollection(props: {
   const title = () => {
     const view = savedViews?.draft.view();
     if (view?.kind === 'saved') return view.record.name;
-    if (view?.kind === 'new') return 'New view';
-    return props.title ?? 'Projects';
+    if (view?.kind === 'new') return t('viewMenus.newView');
+    return props.title ?? t('tasksView.projects');
   };
   const ready = () => {
     const view = savedViews?.draft.view();
@@ -140,7 +142,7 @@ export function ProjectsCollection(props: {
   const filters = (): ListFilterGroup<FilterGroup, string>[] => [
     ...(['status', 'priority'] as const).map((id) => ({
       id,
-      label: id === 'status' ? 'Status' : 'Priority',
+      label: id === 'status' ? t('viewMenus.status') : t('viewMenus.priority'),
       selectionMode: 'single' as const,
       options:
         definition(
@@ -152,7 +154,7 @@ export function ProjectsCollection(props: {
             ? [
                 {
                   id: option.id,
-                  label: option.value.value,
+                  label: formatOptionValue(option),
                   icon: () => (
                     <PropertyValueIcon optionId={option.id} class="size-3.5" />
                   ),
@@ -163,9 +165,9 @@ export function ProjectsCollection(props: {
     })),
     {
       id: 'assignee',
-      label: 'Assignee',
+      label: t('viewMenus.assignee'),
       selectionMode: 'single',
-      options: [{ id: 'me', label: 'Assigned to me' }],
+      options: [{ id: 'me', label: t('viewMenus.assignedToMe') }],
     },
   ];
   const clearFilters = () => {
@@ -356,21 +358,21 @@ export function ProjectsCollection(props: {
     scopeId: props.scopeId,
     enabled: props.isActive,
     search: {
-      description: 'Search projects',
+      description: () => t('viewMenus.searchProjectsLabel'),
       run: () => {
         focusSearch?.();
         return true;
       },
     },
     filter: {
-      description: 'Filter projects',
+      description: () => t('tasksView.filterProjects'),
       run: () => {
         setOpenMenu('filters');
         return true;
       },
     },
     sort: {
-      description: 'Sort projects',
+      description: () => t('tasksView.sortProjects'),
       run: () => {
         setOpenMenu('sort');
         return true;
@@ -382,7 +384,7 @@ export function ProjectsCollection(props: {
       <ViewLayoutDropdown
         grouped
         size="icon-md"
-        label="Project layout"
+        label={t('tasksView.projectLayout')}
         layouts={props.ganttEnabled ? ['list', 'gantt'] : ['list']}
         value={isGantt() ? 'gantt' : 'list'}
         onChange={(layout) => {
@@ -395,7 +397,7 @@ export function ProjectsCollection(props: {
     <ListSortDropdown
       grouped
       size="icon-md"
-      label="Sort projects"
+      label={t('tasksView.sortProjects')}
       value={collection.sort()}
       options={[...PROJECT_SORT_OPTIONS]}
       onChange={collection.setSort}
@@ -407,7 +409,7 @@ export function ProjectsCollection(props: {
     <ListGroupDropdown
       grouped
       size="icon-md"
-      label="Group projects"
+      label={t('tasksView.groupProjects')}
       value={collection.groupBy()}
       options={[...PROJECT_GROUP_OPTIONS]}
       onChange={collection.setGroupBy}
@@ -428,7 +430,7 @@ export function ProjectsCollection(props: {
     <ListFilterDropdown
       grouped
       size={activeCount() ? 'md' : 'icon-md'}
-      label="Filter projects"
+      label={t('tasksView.filterProjects')}
       activeCount={activeCount()}
       groups={filters()}
       open={openMenu() === 'filters'}
@@ -442,8 +444,8 @@ export function ProjectsCollection(props: {
     <Dropdown>
       <Dropdown.Trigger
         as={ButtonGroup.Button}
-        aria-label="Filter due date"
-        tooltip="Filter due date"
+        aria-label={t('tasksView.filterDueDate')}
+        tooltip={t('tasksView.filterDueDate')}
         variant="ghost"
         size="icon-md"
       >
@@ -452,7 +454,7 @@ export function ProjectsCollection(props: {
       <Dropdown.Content>
         <div class="flex flex-col gap-3 p-2">
           <label class="flex flex-col gap-1 text-xs">
-            From
+            {t('viewMenus.from')}
             <Input
               type="date"
               value={collection.dueAfter()}
@@ -462,7 +464,7 @@ export function ProjectsCollection(props: {
             />
           </label>
           <label class="flex flex-col gap-1 text-xs">
-            Through
+            {t('viewMenus.through')}
             <Input
               type="date"
               value={collection.dueBefore()}
@@ -479,7 +481,7 @@ export function ProjectsCollection(props: {
               collection.setDueBefore('');
             }}
           >
-            Clear dates
+            {t('tasksView.clearDates')}
           </Button>
         </div>
       </Dropdown.Content>
@@ -493,7 +495,7 @@ export function ProjectsCollection(props: {
           search={
             <ListHeaderSearch
               wide
-              label="Search projects"
+              label={t('viewMenus.searchProjectsLabel')}
               value={collection.search()}
               onValueChange={collection.setSearch}
               focusResults={focusList}
@@ -521,19 +523,22 @@ export function ProjectsCollection(props: {
           title={<ViewSidebar.Title caret={false}>{title()}</ViewSidebar.Title>}
         >
           <ProjectSavedViewActions />
-          <HeaderActionGroup label="Project view options" size="md">
+          <HeaderActionGroup
+            label={t('tasksView.projectViewOptions')}
+            size="md"
+          >
             {layoutControl()}
             {sortControl()}
             {groupControl()}
           </HeaderActionGroup>
           {props.createAction ?? (
             <ViewCreateButton
-              aria-label="New project"
+              aria-label={t('viewMenus.newProject')}
               onClick={() => props.onCreate()}
             />
           )}
           <ListHeaderSearch
-            label="Search projects"
+            label={t('viewMenus.searchProjectsLabel')}
             value={collection.search()}
             onValueChange={collection.setSearch}
             focusResults={focusList}
@@ -541,7 +546,7 @@ export function ProjectsCollection(props: {
               focusSearch = focus;
             }}
           />
-          <HeaderActionGroup label="Project filters" size="md">
+          <HeaderActionGroup label={t('tasksView.projectFilters')} size="md">
             {filterControl()}
             {dueDateControl()}
           </HeaderActionGroup>
@@ -553,7 +558,7 @@ export function ProjectsCollection(props: {
           when={ready()}
           fallback={
             <Show when={savedViews?.draft.view().kind === 'loading'}>
-              <ProjectRowsSkeleton label="Loading view" />
+              <ProjectRowsSkeleton label={t('tasksView.loadingView')} />
             </Show>
           }
         >
@@ -581,14 +586,14 @@ export function ProjectsCollection(props: {
                     role="alert"
                     class="grid flex-1 place-items-center gap-3 text-sm text-ink-muted"
                   >
-                    <span>Projects couldn’t be loaded.</span>
+                    <span>{t('tasksView.projectsLoadFailed')}</span>
                     <Button
                       variant="ghost"
                       onClick={() =>
                         fireAndForget(collection.refresh(), 'projects')
                       }
                     >
-                      Try again
+                      {t('tasksView.tryAgain')}
                     </Button>
                   </div>
                 }

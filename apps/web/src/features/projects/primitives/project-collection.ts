@@ -11,6 +11,7 @@ import {
   groupSoupEntities,
 } from '@app/features/soup/collection/transforms';
 import type { SoupRow } from '@app/features/soup/collection/types';
+import { t } from '@app/lib/i18n';
 import { debouncedDependent } from '@core/util/debounce';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { SYSTEM_PROPERTY_IDS } from '@property/identifiers';
@@ -226,7 +227,7 @@ export function createProjectCollection(capabilities: {
       visible.push(
         createSoupLoadMoreRow({
           scopeId: 'initiatives',
-          label: 'Load more projects',
+          label: t('tasksView.loadMoreProjects'),
           isLoading: source.loadingMore(),
         })
       );

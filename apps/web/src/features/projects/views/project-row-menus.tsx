@@ -2,11 +2,13 @@ import {
   getSoupMenuEntities,
   getSoupRowEntities,
 } from '@app/features/soup/collection/rows';
+import { t } from '@app/lib/i18n';
 import { openInNewTab } from '@components/app/tab-layout/open-in-new-tab';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { SYSTEM_PROPERTY_IDS } from '@property/identifiers';
 import type { Property, PropertyApiValues } from '@property/types';
+import { propertyNameInSentence } from '@property/utils/system-labels';
 import { type Accessor, batch, createSignal, type JSX, Show } from 'solid-js';
 import { DeleteProjectsDialog } from '../components/delete-projects-dialog';
 import { ProjectRowMenu } from '../components/project-row-menu';
@@ -82,11 +84,11 @@ export function createProjectRowMenus(options: {
       );
     } catch (error) {
       console.error('Failed to update projects', error);
-      const name = property.displayName.toLowerCase();
+      const name = propertyNameInSentence(property);
       toast.failure(
         rows.length === 1
-          ? `Could not update ${name}`
-          : `Could not update ${name} for every project`
+          ? t('tasksView.updateProjectPropertyFailed', { property: name })
+          : t('tasksView.updateProjectsPropertyFailed', { property: name })
       );
     }
   };
@@ -108,9 +110,7 @@ export function createProjectRowMenus(options: {
     });
     if (failed.length === 0) {
       setDeleting(undefined);
-      toast.success(
-        rows.length > 1 ? `Deleted ${rows.length} projects` : 'Project deleted'
-      );
+      toast.success(t('tasksView.projectsDeleted', { count: rows.length }));
       return;
     }
     // Only the failures remain for a retry.
@@ -118,8 +118,11 @@ export function createProjectRowMenus(options: {
       rows: failed,
       error:
         failed.length === rows.length
-          ? 'Could not delete. Please try again.'
-          : `Deleted ${rows.length - failed.length} of ${rows.length}. The rest could not be deleted.`,
+          ? t('tasksView.deleteProjectsFailed')
+          : t('tasksView.deleteProjectsPartial', {
+              deleted: rows.length - failed.length,
+              count: rows.length,
+            }),
     });
   };
 

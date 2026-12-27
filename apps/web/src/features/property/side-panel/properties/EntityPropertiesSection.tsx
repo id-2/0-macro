@@ -5,7 +5,6 @@ import {
 } from '@components/app/side-panel/SidePanel';
 import { fireAndForget } from '@core/util/fireAndForget';
 import Plus from '@icon/system/regular/plus.svg';
-import { Telemetry } from '@rox-one/observability';
 import { Property as PropertyNS, useProperty } from '@property';
 import { AddPropertyButton } from '@property/component/AddPropertyButton';
 import { EntityLinkPill } from '@property/component/EntityLinkPill';
@@ -46,6 +45,7 @@ import {
 import { type DateField, dateFieldOf } from '@property/utils/start-due';
 import { useBulkSaveEntityPropertiesMutation } from '@queries/properties/entity';
 import { useTagsQuery } from '@queries/properties/tags';
+import { Telemetry } from '@rox-one/observability';
 import type { EntityType } from '@service-properties/generated/schemas/entityType';
 import { Key } from '@solid-primitives/keyed';
 import { Badge, Button, Layer } from '@ui';
@@ -73,6 +73,7 @@ import {
 } from '../../agent-assignee/agent-assignee';
 import { useAssigneeEditor } from '../../agent-assignee/assignee-editor-context';
 import { EntityDisplayName } from '../../component/EntityDisplayName';
+import { propertyDisplayName } from '../../utils/system-labels';
 import {
   type CollectionSaveOutcome,
   EntityCollectionProperty,
@@ -417,7 +418,7 @@ export function EntityPropertiesSection(props: EntityPropertiesSectionProps) {
     props.getEmptyLabel?.(property) ??
     (props.pairStartAndDue?.() &&
     property.propertyDefinitionId === SYSTEM_PROPERTY_IDS.START_DATE
-      ? 'No start date'
+      ? t('viewMenus.noStartDate')
       : undefined);
   // The date a paired Start Date or Due Date row sets.
   const pairedDateField = (property: Property) =>
@@ -440,7 +441,10 @@ export function EntityPropertiesSection(props: EntityPropertiesSectionProps) {
     >
       <div class="flex flex-col gap-1 text-xs">
         <Show when={isLoading()}>
-          <Skeleton.Section label="Loading properties" count={4} />
+          <Skeleton.Section
+            label={t('taskProperties.loadingProperties')}
+            count={4}
+          />
         </Show>
 
         <Show
@@ -450,7 +454,7 @@ export function EntityPropertiesSection(props: EntityPropertiesSectionProps) {
         >
           <div class="flex items-center gap-3">
             <span class="w-(--sidepanel-label-width) shrink-0 text-ink-muted">
-              Tags
+              {t('viewMenus.tags')}
             </span>
             <TagsRow
               entityId={props.entityId}
@@ -726,9 +730,9 @@ function SidePanelPropertyRow(props: {
           'self-start pt-[0.3125rem]': isMultilineRow(),
           'self-center': !isMultilineRow(),
         })}
-        title={props.property.displayName}
+        title={propertyDisplayName(props.property)}
       >
-        {props.property.displayName}
+        {propertyDisplayName(props.property)}
       </span>
       <div
         class={cn(
@@ -897,12 +901,12 @@ function EmptyPropertyValue(props: {
   const label = () =>
     props.getEmptyLabel?.(props.property) ??
     match(props.property.propertyDefinitionId)
-      .with(SYSTEM_PROPERTY_IDS.ASSIGNEES, () => 'Unassigned')
-      .with(SYSTEM_PROPERTY_IDS.STATUS, () => 'No status')
-      .with(SYSTEM_PROPERTY_IDS.PRIORITY, () => 'No priority')
-      .with(SYSTEM_PROPERTY_IDS.DUE_DATE, () => 'No due date')
-      .with(SYSTEM_PROPERTY_IDS.PROJECT, () => 'No project')
-      .otherwise(() => 'Not set');
+      .with(SYSTEM_PROPERTY_IDS.ASSIGNEES, () => t('viewMenus.unassigned'))
+      .with(SYSTEM_PROPERTY_IDS.STATUS, () => t('tasksView.noStatus'))
+      .with(SYSTEM_PROPERTY_IDS.PRIORITY, () => t('tasksView.noPriority'))
+      .with(SYSTEM_PROPERTY_IDS.DUE_DATE, () => t('tasksView.noDueDate'))
+      .with(SYSTEM_PROPERTY_IDS.PROJECT, () => t('taskProperties.noProject'))
+      .otherwise(() => t('tasksView.notSet'));
 
   return (
     <PropertyNS.Empty
@@ -1031,7 +1035,7 @@ function SinglePill(props: {
             fallback={pill()}
             openLabel={(name) => t('entityActions.openEntityNamed', { name })}
             changeLabel={t('entityActions.changeEntity', {
-              property: props.property.displayName,
+              property: propertyDisplayName(props.property),
             })}
           />
         </Match>
@@ -1173,7 +1177,9 @@ function MultiValue(props: {
                 variant="ghost"
                 size="icon-xs"
                 class="text-ink-extra-muted"
-                aria-label={`Add ${props.property.displayName}`}
+                aria-label={t('taskProperties.addNamed', {
+                  property: propertyDisplayName(props.property),
+                })}
                 onClick={(event) => {
                   event.stopPropagation();
                   propertyCtx.openEditor(event.currentTarget);

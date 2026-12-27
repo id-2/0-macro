@@ -70,10 +70,8 @@ export default {
   localFileProtectionFailed: 'The local file could not be protected.',
   importReceiptRecoveryFailed:
     'The job receipt could not be recovered. Retry with the same import.',
-  finalizationNotConfirmed:
-    'Finalization was not confirmed. Retry or cancel.',
-  cancellationNotConfirmed:
-    'Cancellation was not confirmed. Retry cancel.',
+  finalizationNotConfirmed: 'Finalization was not confirmed. Retry or cancel.',
+  cancellationNotConfirmed: 'Cancellation was not confirmed. Retry cancel.',
   progressRefreshFailed:
     'Progress could not be refreshed. The server import may still be running.',
   slackExport: 'Slack export',
@@ -118,6 +116,41 @@ export default {
   importProgress: 'Import progress',
   progress: 'Progress',
   importChannelsWithoutHistory: 'Import channels without history',
+
+  filesHeadline: 'Bring your files to Rox',
+  filesPitch:
+    'Import docs and files from Notion, Google Drive, Dropbox, and more.',
+  filesAction: 'Import files',
+  filesDialogDescription:
+    'Connect an app, then pick what to bring into your Drive with the agent.',
+  filesDismiss: 'Dismiss file import',
+  tasksHeadline: 'Bring your tasks to Rox',
+  tasksPitch:
+    'Import issues and tasks from Linear, Jira, Asana, GitHub, and more.',
+  tasksAction: 'Import tasks',
+  tasksDialogDescription:
+    'Connect an app, then pick which tasks to bring over with the agent.',
+  tasksDismiss: 'Dismiss task import',
+  crmHeadline: 'Bring your customers to Rox',
+  crmPitch: 'Import companies and contacts from HubSpot, Salesforce, and more.',
+  crmAction: 'Import customers',
+  crmDialogDescription:
+    'Connect an app, and the agent brings its companies and contacts into your CRM.',
+  crmDismiss: 'Dismiss customer import',
+  channelsDismiss: 'Dismiss Slack import',
+  detailPagesAndWikis: 'Pages and wikis',
+  detailDocsPdfsAndFiles: 'Docs, PDFs, and files',
+  detailFilesAndFolders: 'Files and folders',
+  detailSpacesAndPages: 'Spaces and pages',
+  detailIssues: 'Issues',
+  detailTasks: 'Tasks',
+  detailCards: 'Cards',
+  detailItems: 'Items',
+  detailCompaniesContactsAndDeals: 'Companies, contacts and deals',
+  detailCompaniesPeopleAndDeals: 'Companies, people and deals',
+  detailAccountsAndContacts: 'Accounts and contacts',
+  detailLeadsAndContacts: 'Leads and contacts',
+  detailRecordsFromABase: 'Records from a base',
   importChannelsWithoutHistoryDetails:
     'Copy public channels and teammates. No Slack admin role needed.',
 };

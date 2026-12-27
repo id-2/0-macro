@@ -26,6 +26,7 @@ import {
   dateFieldOf,
   withStartDateBeforeDue,
 } from '@property/utils/start-due';
+import { propertyDisplayName } from '@property/utils/system-labels';
 import { Key } from '@solid-primitives/keyed';
 import { Button, EntityComposer, Scroll, ToggleSwitch, Tooltip } from '@ui';
 import {
@@ -127,11 +128,10 @@ function ClearDraft() {
         onMouseDown={composer.clearDraft}
         disabled={composer.isCreating()}
         tabIndex={-1}
-        tooltip="Clear Draft"
         size="xs"
         variant="secondary"
       >
-        Clear Draft
+        {t('tasksView.clearDraft')}
       </Button>
     </Show>
   );
@@ -148,7 +148,7 @@ function Clear() {
         disabled={composer.isCreating()}
         onClick={composer.clearDraft}
       >
-        Clear
+        {t('common.clear')}
       </Button>
     </Show>
   );
@@ -180,8 +180,7 @@ function Recovery() {
       />
       <Show when={composer.recovered}>
         <div class="border-b border-edge-muted p-3 text-sm">
-          Recovered on this device. Task creation requires a connection. Check
-          Tasks before retrying to avoid creating a duplicate.
+          {t('tasksView.recoveredDraftNotice')}
         </div>
       </Show>
     </>
@@ -258,7 +257,9 @@ function Body() {
           onConnect={composer.onBodyReady}
           initialState={initialState}
           initialValue={initialState ? undefined : initialValue || undefined}
-          placeholder={composer.props.placeholder ?? 'Add description...'}
+          placeholder={
+            composer.props.placeholder ?? t('tasksView.addDescription')
+          }
           portalScope={composer.portalScope()}
         />
       </Scroll>
@@ -290,7 +291,7 @@ function Attach() {
       <Button
         onMouseDown={() => input?.click()}
         tabIndex={-1}
-        tooltip="Attach image or video"
+        tooltip={t('tasksView.attachMedia')}
         variant="ghost"
         size="icon-md"
       >
@@ -409,7 +410,7 @@ function Properties(props: { class?: string }) {
                   fallback={
                     <InlinePropertyValue
                       property={property()}
-                      emptyLabel={property().displayName}
+                      emptyLabel={propertyDisplayName(property())}
                       showLabel={datePrefix(property()) ? false : undefined}
                       editor={editorFor(property())}
                       prefix={datePrefix(property())}
@@ -528,7 +529,7 @@ function CreateMoreToggle() {
         onChange={composer.setCreateMore}
         disabled={!!composer.recovered || composer.isCreating()}
         checked={composer.createMore()}
-        label="Create More"
+        label={t('tasksView.createMoreToggle')}
       />
     </Show>
   );

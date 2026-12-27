@@ -145,4 +145,5 @@ export default {
   keyboardShortcutsEverywhere: 'Everywhere',
   untitledConversation: 'Untitled conversation',
   untitledChat: 'Untitled chat',
+  documentation: 'Documentation',
 };

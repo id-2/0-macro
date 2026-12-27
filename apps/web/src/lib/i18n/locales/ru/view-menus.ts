@@ -258,6 +258,10 @@ export default {
   customRange: 'Свой диапазон…',
   customRangeSummary: 'Свой диапазон ({{start}} – {{end}})',
   any: 'Любой',
+  groupBy: 'Группировка',
+  columns: 'Столбцы',
+  backlog: 'Бэклог',
+  duplicateStatus: 'Дубликат',
   unavailableTag: 'Недоступный тег',
   unavailableOption: 'Недоступный вариант',
 };

@@ -89,6 +89,8 @@ export default {
   showActivePeople: 'Show active people',
 
   // List controls
+  groupBy: 'Group by',
+  columns: 'Columns',
   layout: 'Layout',
   layoutList: 'List',
   layoutBoard: 'Board',
@@ -121,11 +123,13 @@ export default {
   images: 'Images',
   documents: 'Documents',
   hasCalendarInvite: 'Has Calendar Invite',
+  backlog: 'Backlog',
   notStarted: 'Not Started',
   inProgress: 'In Progress',
   inReview: 'In Review',
   completed: 'Completed',
   canceled: 'Canceled',
+  duplicateStatus: 'Duplicate',
   urgent: 'Urgent',
   highPriority: 'High Priority',
   mediumPriority: 'Medium Priority',

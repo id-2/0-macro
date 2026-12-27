@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   type CollisionDetector,
@@ -260,7 +261,7 @@ export function GanttGroupDrag(
           role="alert"
           class="absolute bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md bg-tooltip px-3 py-2 text-xs text-ink shadow-sm"
         >
-          {error()}
+          {t('tasksView.timelineMoveFailed')}
         </p>
       </Show>
     </DragDropProvider>
