@@ -3,6 +3,7 @@
 pub mod agent_connections;
 pub mod agent_mailboxes;
 pub mod agent_picture_events;
+pub mod closed_account_keys;
 pub mod crm_member_access;
 pub mod email_code_signup;
 pub mod enterprise;

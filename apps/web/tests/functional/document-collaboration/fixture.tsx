@@ -59,6 +59,7 @@ import { DragDropProvider } from '@thisbeyond/solid-dnd';
 import { $getSelection, $isRangeSelection, type LexicalEditor } from 'lexical';
 import { createSignal, Show } from 'solid-js';
 import { render } from 'solid-js/web';
+import { readSample, writeSample } from './sample';
 
 /** One block as a reader sees it: where it sits, its text and its metadata. */
 export type BlockSummary = {
@@ -84,6 +85,9 @@ declare global {
       showHistory: (atMs: number | undefined) => void;
       setField: (text: string, name: string, value: string) => boolean;
       addNote: (text: string, id: string, body: string) => boolean;
+      /** Fills an empty document with the sample, and reads it back. */
+      writeSample: () => void;
+      readSample: () => ReturnType<typeof readSample>;
     };
   }
 }
@@ -152,6 +156,8 @@ function exposeDocument(
     return rows[0];
   };
   window.documentTest = {
+    writeSample: () => writeSample(editor),
+    readSample: () => readSample(editor),
     stored: () => session.loroManager.doc.getMap('root').toJSON(),
     savedLocally: session.savedLocally,
     showHistory,

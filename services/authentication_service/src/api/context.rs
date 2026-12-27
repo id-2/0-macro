@@ -469,6 +469,8 @@ pub(crate) type BotsServiceType = bots_core::service::BotServiceImpl<
 #[derive(Clone, FromRef)]
 pub(crate) struct ApiContext {
     pub db: PgPool,
+    /// Who can open the owner console.
+    pub admin_sources: Arc<crate::service::owner_admins::sources::AdminSources>,
     pub inbox_connections:
         Arc<email_core::inbox_entitlement::InboxConnectionService<email_outbound::EmailPgRepo>>,
     pub github_link_service: Arc<GithubLinkServiceType>,

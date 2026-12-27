@@ -7444,6 +7444,10 @@ export type DeleteUserData = {
 
 export type DeleteUserErrors = {
     401: ErrorResponse;
+    /**
+     * The account is the platform's last administrator
+     */
+    409: HandleErrorResponse;
     500: ErrorResponse;
 };
 

@@ -5,6 +5,8 @@ const CHANNEL = 'rox.extension-sandbox.v1';
 const PROTOCOL_VERSION = 1;
 
 const pendingCalls = new Map();
+/** Commands the host still waits for. */
+const runningCommands = new Set();
 let callSeq = 0;
 let pings = 0;
 
@@ -21,8 +23,10 @@ function callHost(target, method, args) {
   });
 }
 
-async function runBundlePing() {
+async function runBundlePing(requestId) {
   const tasks = await callHost('data', 'tasks.list', [{ limit: 1 }]);
+  // The host gave up on this command, so it must not report success.
+  if (!runningCommands.has(requestId)) return;
   pings += 1;
   const count = Array.isArray(tasks) ? tasks.length : 0;
   await callHost('ui', 'toast', [
@@ -76,8 +80,16 @@ self.addEventListener('message', (event) => {
             code: 'not_found',
           });
         }
-        await runBundlePing();
+        runningCommands.add(message.requestId);
+        try {
+          await runBundlePing(message.requestId);
+        } finally {
+          runningCommands.delete(message.requestId);
+        }
       });
+      return;
+    case 'abortCall':
+      runningCommands.delete(message.targetRequestId);
       return;
     case 'hostCallResult': {
       const pending = pendingCalls.get(message.callId);

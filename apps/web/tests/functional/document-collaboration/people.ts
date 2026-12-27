@@ -11,10 +11,11 @@ import {
   expect,
   type Page,
 } from '@playwright/test';
+import { InitializeFromSnapshotRequest } from '@rox-one/collaboration/sync-service/generated/schema';
 import { LoroDoc } from 'loro-crdt';
 import type { BlockSummary } from './fixture';
 
-type Access = 'edit' | 'view';
+type Access = 'edit' | 'view' | 'owner';
 
 /**
  * The part of the sync service's test harness used here. Its packages are
@@ -243,8 +244,8 @@ export class Person {
   }
 }
 
-/** What the worker saved, read by an identity that has never opened an editor. */
-async function savedState(documentId: string) {
+/** The snapshot the worker saved, read by an identity that has never opened an editor. */
+export async function savedSnapshot(documentId: string) {
   const url = new URL(`/document/${documentId}/state`, workerUrl);
   const response = await fetch(url, {
     headers: {
@@ -252,10 +253,28 @@ async function savedState(documentId: string) {
     },
   });
   expect(response.status).toBe(200);
-  const doc = new LoroDoc();
   const { snapshot } = (await response.json()) as { snapshot: string };
-  doc.import(Buffer.from(snapshot, 'base64'));
+  return Buffer.from(snapshot, 'base64');
+}
+
+async function savedState(documentId: string) {
+  const doc = new LoroDoc();
+  doc.import(await savedSnapshot(documentId));
   return doc.getMap('root').toJSON();
+}
+
+/** Gives the worker a document that already exists, as an import does. */
+export async function saveSnapshot(documentId: string, snapshot: Uint8Array) {
+  const url = new URL(`/document/${documentId}/initialize`, workerUrl);
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${tokenFor(documentId, 'importer', 'owner')}`,
+      'content-type': 'application/octet-stream',
+    },
+    body: new Uint8Array(InitializeFromSnapshotRequest.encode({ snapshot })),
+  });
+  expect(response.status).toBe(200);
 }
 
 export const block = (

@@ -2,6 +2,7 @@ import type {
   AccountDeletionReason,
   AppEvents,
 } from '@app/lib/analytics/app-events';
+import type { Result } from 'neverthrow';
 
 export const ACCOUNT_DELETION_FEEDBACK_MAX_LENGTH = 500;
 
@@ -42,16 +43,24 @@ export function buildAccountDeletionFeedbackPayload(
   };
 }
 
+/** `last_admin`: another administrator has to be added first. */
+export type AccountDeletionOutcome = 'deleted' | 'last_admin' | 'failed';
+
 export async function performAccountDeletion(dependencies: {
   captureFeedback: () => void;
-  deleteUser: () => Promise<{ isErr: () => boolean }>;
+  deleteUser: () => Promise<Result<unknown, { code: string }[]>>;
   logout: () => Promise<void>;
-}): Promise<boolean> {
+}): Promise<AccountDeletionOutcome> {
   dependencies.captureFeedback();
 
   const result = await dependencies.deleteUser();
-  if (result.isErr()) return false;
+  if (result.isErr()) {
+    // The service answers 409 to a deletion for this reason alone.
+    return result.error.some((error) => error.code === 'CONFLICT')
+      ? 'last_admin'
+      : 'failed';
+  }
 
   await dependencies.logout();
-  return true;
+  return 'deleted';
 }

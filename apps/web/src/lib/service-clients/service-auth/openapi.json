@@ -8810,8 +8810,8 @@
       },
       "delete": {
         "tags": ["user::delete_user"],
-        "summary": "Closes the caller's account: records the closure in PostgreSQL (status\n`closed` + access generation bump), revokes personal inference keys in\nOmniRoute Core, and stops scheduled actions and sessions through the\nexisting deletion gateway. Cookies are cleared and the FusionAuth session\nis logged out.",
-        "description": "Neither the FusionAuth user nor the profile/account rows are deleted here:\ndeletion is deferred to erasure at/after the 30-day restore deadline.\nSuccess is returned only after closure and key revocation are recorded.",
+        "summary": "Closes the caller's account: records the closure in PostgreSQL (status\n`closed` + access generation bump), then revokes its personal inference keys\nin OmniRoute Core and ends its scheduled actions and agent sessions. Cookies\nare cleared and the FusionAuth session is logged out.",
+        "description": "The platform's last administrator is refused with `last_admin` and stays\nsigned in. Once the closure is recorded the call succeeds: work that could\nnot be ended is repeated in the background until it is.\n\nNeither the FusionAuth user nor the profile/account rows are deleted here:\ndeletion is deferred to erasure at/after the 30-day restore deadline.",
         "operationId": "delete_user",
         "responses": {
           "200": {
@@ -8830,6 +8830,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account is the platform's last administrator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandleErrorResponse"
                 }
               }
             }

@@ -106,6 +106,12 @@ counts are not zero, decide on those before step 5.
 Saving a second personal bot under a handle its owner already uses fails on the
 old servers: `bots_personal_handle_idx` refuses it. Nothing is saved.
 
+A document whose saved views use a new layout (kanban, calendar and others), or
+whose tag templates use a new column type, shows none of its saved views and
+templates in the old web app. It is the same for the tags and properties of a
+block that has a new column type. Nothing is lost: the old build cannot save
+over them, and text edits keep them. They are back with the new version.
+
 ### Go forward again
 
 Stop the old servers, start the new ones, then run this, also with

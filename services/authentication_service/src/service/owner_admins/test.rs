@@ -2,7 +2,7 @@ use super::*;
 use rox_user_id::handle::MailboxHandle;
 use sqlx::PgPool;
 
-async fn account(conn: &mut PgConnection, email: &str, confirmed: bool) -> Uuid {
+pub(super) async fn account(conn: &mut PgConnection, email: &str, confirmed: bool) -> Uuid {
     let account = Uuid::now_v7();
     let subject = Uuid::now_v7();
     let profile = format!("macro|{email}");
@@ -42,7 +42,7 @@ async fn account(conn: &mut PgConnection, email: &str, confirmed: bool) -> Uuid 
     account
 }
 
-async fn set_agent(conn: &mut PgConnection, email: &str, is_agent: bool) {
+pub(super) async fn set_agent(conn: &mut PgConnection, email: &str, is_agent: bool) {
     sqlx::query(r#"UPDATE "User" SET "isAgent" = $2 WHERE email = $1"#)
         .bind(email)
         .bind(is_agent)

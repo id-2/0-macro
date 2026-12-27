@@ -37,7 +37,11 @@ use crate::service::webauthn::{
 };
 use crate::service::{
     inference_keys::{AccountQuotasReadError, OmniRouteCoreClient},
-    owner_admins, owner_allocations, owner_capacity,
+    owner_admins::{
+        self,
+        sources::{ADMIN_LOCK, AdminSources, parse_account},
+    },
+    owner_allocations, owner_capacity,
     owner_change::{Change, ChangeError},
     owner_directory, owner_membership, owner_policy, owner_services, owner_supply,
     owner_team_limits,
@@ -46,14 +50,11 @@ use crate::service::{
 pub(super) const CSRF: &str = "x-rox-owner-csrf";
 
 const ANONYMOUS_AUDIT_LIMIT: usize = 8;
-const AUDIT_JOURNAL_LOCK: i64 = i64::from_be_bytes(*b"roxowner");
 
 struct OwnerState {
     db: PgPool,
     jwt: JwtValidationArgs,
-    owner: Option<Uuid>,
-    owner_emails: Vec<String>,
-    check_db_admins: bool,
+    admins: AdminSources,
     passkey_sha256: Option<[u8; 32]>,
     webauthn: WebAuthnConfig,
     anonymous_audit_slots: Mutex<[Instant; ANONYMOUS_AUDIT_LIMIT]>,
@@ -148,35 +149,22 @@ async fn read_account_request_traces(
     Ok(traces.requests)
 }
 
-fn configured_owner(value: Option<&str>) -> Option<Uuid> {
-    Uuid::parse_str(value?.trim())
-        .ok()
-        .filter(|id| !id.is_nil())
-}
-
-fn parse_owner_emails(raw: Option<&str>) -> Vec<String> {
-    raw.unwrap_or("")
-        .split(',')
-        .filter_map(owner_admins::normalize_admin_email)
-        .collect()
-}
-
 impl OwnerState {
-    fn from_env(db: PgPool, jwt: JwtValidationArgs, webauthn: WebAuthnConfig) -> Self {
+    fn from_env(
+        db: PgPool,
+        jwt: JwtValidationArgs,
+        admins: AdminSources,
+        webauthn: WebAuthnConfig,
+    ) -> Self {
         let setting = |key| rox_env_var::optional_read_env_var(key).ok().flatten();
         let mut state = Self::new(
             db,
             jwt,
-            setting("ROX_OWNER_ACCOUNT_ID").as_deref(),
+            None,
             setting("ROX_OWNER_PASSKEY_SHA256").as_deref(),
             webauthn,
         );
-        let emails_raw = setting("ROX_OWNER_EMAILS");
-        state.owner_emails = match emails_raw.as_deref() {
-            Some(v) => parse_owner_emails(Some(v)),
-            None => vec![owner_admins::DEFAULT_BOOTSTRAP_OWNER_EMAIL.to_owned()],
-        };
-        state.check_db_admins = true;
+        state.admins = admins;
         state.account_quotas_core = OmniRouteCoreClient::from_env()
             .map_err(|_| AccountQuotasReadError::Unavailable)
             .and_then(|core| {
@@ -197,9 +185,10 @@ impl OwnerState {
         Self {
             db,
             jwt,
-            owner: configured_owner(owner),
-            owner_emails: Vec::new(),
-            check_db_admins: false,
+            admins: AdminSources {
+                account: parse_account(owner),
+                ..AdminSources::default()
+            },
             // Unpadded base64url of SHA-256 over the exact stored public_key_cose
             // bytes. Only deployment configuration can authorize a command key.
             passkey_sha256: passkey.and_then(|value| {
@@ -265,7 +254,7 @@ impl OwnerState {
         // A legacy email/admin grant is not a deployment-pinned owner identity.
         self.passkey_sha256
             .as_ref()
-            .filter(|_| self.owner == Some(owner))
+            .filter(|_| self.admins.account == Some(owner))
     }
 }
 
@@ -274,6 +263,7 @@ pub(super) fn router(ctx: &ApiContext, correlation: CorrelationState) -> Router 
         OwnerState::from_env(
             ctx.db.clone(),
             ctx.jwt_args.clone(),
+            AdminSources::clone(&ctx.admin_sources),
             WebAuthnConfig::from_env(),
         ),
         correlation,
@@ -516,7 +506,7 @@ impl DirectSession {
         endpoint: Endpoint,
         headers: &HeaderMap,
     ) -> Result<Option<Vec<u8>>, Failure> {
-        if state.owner.is_none() && state.owner_emails.is_empty() && !state.check_db_admins {
+        if state.admins.is_empty() {
             return Err(Failure::Forbidden);
         }
         let protected = matches!(
@@ -1062,7 +1052,7 @@ impl Event {
     async fn lock_journal(conn: &mut PgConnection) -> Result<(), Failure> {
         sqlx::query!(
             "SELECT 1 AS locked FROM pg_advisory_xact_lock($1)",
-            AUDIT_JOURNAL_LOCK,
+            ADMIN_LOCK,
         )
         .fetch_one(conn)
         .await?;
@@ -1165,84 +1155,6 @@ async fn audited_attribution(
     response
 }
 
-async fn is_admitted_owner(
-    conn: &mut PgConnection,
-    state: &OwnerState,
-    actor_id: Uuid,
-) -> Result<bool, Failure> {
-    if Some(actor_id) == state.owner {
-        return Ok(true);
-    }
-    if state.owner_emails.is_empty() && !state.check_db_admins {
-        return Ok(false);
-    }
-    let rows = sqlx::query(
-        r#"SELECT lower(COALESCE(u.email, '')) AS email,
-                  lower(COALESCE(h.normalized, '')) AS handle
-           FROM account_user_links l
-           JOIN rox_user u ON u.id = l.rox_user_id AND u.signup_confirmed
-           LEFT JOIN handles h ON h.account_id = l.account_id AND h.state = 'active'
-           WHERE l.account_id = $1"#,
-    )
-    .bind(actor_id)
-    .fetch_all(&mut *conn)
-    .await?;
-
-    // A handle's address counts only for the addresses deployment configures: a
-    // grant in the table follows the account it was linked to, so claiming a
-    // granted address later gives nothing.
-    let mut login_emails: Vec<String> = Vec::new();
-    let mut handle_emails: Vec<String> = Vec::new();
-    for row in rows {
-        use sqlx::Row;
-        let email: String = row.try_get("email")?;
-        if !email.is_empty() {
-            login_emails.push(email);
-        }
-        let handle: String = row.try_get("handle")?;
-        if !handle.is_empty() {
-            handle_emails.push(format!("{handle}@rox.one"));
-        }
-    }
-
-    if login_emails
-        .iter()
-        .chain(&handle_emails)
-        .any(|e| state.owner_emails.contains(e))
-    {
-        return Ok(true);
-    }
-
-    if state.check_db_admins {
-        let table_exists: bool = sqlx::query_scalar(
-            "SELECT EXISTS(
-                SELECT 1 FROM information_schema.tables
-                WHERE table_schema = 'public' AND table_name = 'owner_platform_admins'
-            )",
-        )
-        .fetch_one(&mut *conn)
-        .await?;
-        if table_exists {
-            let admitted: bool = sqlx::query_scalar(
-                "SELECT EXISTS(
-                    SELECT 1 FROM owner_platform_admins
-                    WHERE revoked_at IS NULL
-                      AND (account_id = $1
-                           OR (account_id IS NULL AND lower(email) = ANY($2)))
-                )",
-            )
-            .bind(actor_id)
-            .bind(&login_emails)
-            .fetch_one(&mut *conn)
-            .await?;
-            if admitted {
-                return Ok(true);
-            }
-        }
-    }
-    Ok(false)
-}
-
 fn is_account_quotas_read(read: &DomainRead) -> bool {
     matches!(read.domain, Domain::Allocations)
         && read.query.get("view").and_then(Value::as_str)
@@ -1288,12 +1200,9 @@ async fn transact(
         // Waiting inside REPEATABLE READ would freeze a pre-lock snapshot.
         // Never return a session lock to the pool, even on cancellation.
         conn.close_on_drop();
-        sqlx::query!(
-            "SELECT 1 AS locked FROM pg_advisory_lock($1)",
-            AUDIT_JOURNAL_LOCK
-        )
-        .fetch_one(&mut *conn)
-        .await?;
+        sqlx::query!("SELECT 1 AS locked FROM pg_advisory_lock($1)", ADMIN_LOCK)
+            .fetch_one(&mut *conn)
+            .await?;
     }
     let mut tx = conn.begin().await?;
     if policy {
@@ -1307,7 +1216,7 @@ async fn transact(
     let mut event = Event::new(endpoint, actor, op.as_ref().ok());
     event.record(&mut tx, "attempt", "started").await?;
     let admitted = match actor {
-        Some(id) => is_admitted_owner(&mut tx, state, id).await?,
+        Some(id) => state.admins.admits(&mut tx, id).await?,
         None => false,
     };
     let result = match (actor, admitted) {
@@ -1506,7 +1415,7 @@ async fn allowed_credentials(
         .bind(pin.as_slice())
         .fetch_all(&mut *conn)
         .await?
-    } else if state.check_db_admins {
+    } else if state.admins.grants {
         sqlx::query_scalar(
             "SELECT credential_id FROM webauthn_credentials
              WHERE account_id=$1 AND revoked_at IS NULL
@@ -1714,7 +1623,7 @@ async fn lock_command_credential(
 ) -> Result<StoredCredential, Failure> {
     let expected_key: [u8; 32] = if let Some(pin) = state.pinned_command_key(owner) {
         *pin
-    } else if state.check_db_admins {
+    } else if state.admins.grants {
         let cred_bytes = URL_SAFE_NO_PAD
             .decode(assertion.credential_id.as_bytes())
             .map_err(|_| Failure::Forbidden)?;
@@ -1852,7 +1761,12 @@ async fn execute(
         return Err(Failure::Conflict);
     }
     if let Some(action) = prepared {
+        let changes_admins = matches!(action, Prepared::Admins(_));
         let result = action.apply(conn, owner, command.command_id).await?;
+        // Any grant may be the last one in use, whatever its role.
+        if changes_admins && !state.admins.anyone_can_administer(conn, None).await? {
+            return Err(Failure::LastOwner);
+        }
         sqlx::query!(
             "INSERT INTO owner_change_receipts (command_id,result) VALUES ($1,$2)",
             command.command_id,

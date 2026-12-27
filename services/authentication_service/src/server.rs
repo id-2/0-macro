@@ -1033,6 +1033,27 @@ async fn run_server() -> anyhow::Result<()> {
         .map_err(|error| anyhow::anyhow!("{error:?}"))?,
     );
 
+    // Repeats what closing an account couldn't end, on any replica.
+    let closure_sweep = tokio::spawn({
+        let db = db.clone();
+        let user_deletion = user_deletion.clone();
+        async move {
+            let mut interval = tokio::time::interval(CLOSURE_SWEEP_INTERVAL);
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                interval.tick().await;
+                // The round's span records its counts and any failure.
+                let _ = crate::service::user::closure_work::finish_due_closures(
+                    &db,
+                    user_deletion.as_ref(),
+                    &crate::outbound::closed_account_keys::CoreKeyRevoker,
+                    chrono::Utc::now(),
+                )
+                .await;
+            }
+        }
+    });
+
     // Cleanup continues while new connections are disabled or OAuth is unconfigured.
     let grant_repository = crate::outbound::microsoft::PgMicrosoftGrants::new(db.clone());
     let grant_cleanup = tokio::spawn(async move {
@@ -1192,6 +1213,7 @@ async fn run_server() -> anyhow::Result<()> {
     let inbox_grant_relocations = crate::rpc::account_links::InboxGrantRelocations::default();
     let sign_in_code_tasks = TaskTracker::new();
     let api_context = ApiContext {
+        admin_sources: Arc::new(crate::service::owner_admins::sources::AdminSources::from_env()),
         sign_in_code_tasks: sign_in_code_tasks.clone(),
         inbox_connections: Arc::new(email_core::inbox_entitlement::InboxConnectionService(
             email_outbound::EmailPgRepo::new(
@@ -1356,6 +1378,8 @@ async fn run_server() -> anyhow::Result<()> {
         stripe_inbox_stop.cancel();
         computer_workers_stop.cancel();
         invite_reminders_stop.cancel();
+        // An interrupted closure keeps the receipts it has; the next sweep goes on.
+        closure_sweep.abort();
         grant_cleanup.abort();
         team_join_notifications.abort();
         identity_link_release.abort();
@@ -1500,6 +1524,7 @@ const PROVISIONING_WORKER_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
 const STRIPE_INBOX_READS_PER_SECOND: u32 = 2;
 /// Stripe reads for the daily audit, which one replica runs.
 const STRIPE_AUDIT_READS_PER_SECOND: u32 = 5;
+const CLOSURE_SWEEP_INTERVAL: Duration = Duration::from_secs(5 * 60);
 const MICROSOFT_GRANT_CLEANUP_INTERVAL: Duration = Duration::from_secs(5 * 60);
 const IDENTITY_LINK_RELEASE_INTERVAL: Duration = Duration::from_secs(5 * 60);
 

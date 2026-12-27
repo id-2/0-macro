@@ -42,12 +42,30 @@ async fn close_restore_cycle_advances_generation_and_refuses_after_window() {
         return;
     };
     let id = seed_account(&db, "active").await;
-    let closed = close_account(&db, id, "self_delete", None).await.unwrap();
+    let closed = close_account(
+        &db,
+        &AdminSources::default(),
+        id,
+        "self_delete",
+        None,
+        LastAdmin::Refuse,
+    )
+    .await
+    .unwrap();
     assert!(!closed.already_closed);
     assert_eq!(closed.access_generation, 1);
     assert_eq!(closed.closure.state, ClosureState::Closed);
 
-    let retry = close_account(&db, id, "self_delete", None).await.unwrap();
+    let retry = close_account(
+        &db,
+        &AdminSources::default(),
+        id,
+        "self_delete",
+        None,
+        LastAdmin::Refuse,
+    )
+    .await
+    .unwrap();
     assert!(retry.already_closed);
     assert_eq!(retry.access_generation, 1);
 
@@ -64,7 +82,16 @@ async fn close_restore_cycle_advances_generation_and_refuses_after_window() {
     );
 
     // Close again, then move the deadline into the past: restore must be refused.
-    let again = close_account(&db, id, "owner_action", None).await.unwrap();
+    let again = close_account(
+        &db,
+        &AdminSources::default(),
+        id,
+        "owner_action",
+        None,
+        LastAdmin::Refuse,
+    )
+    .await
+    .unwrap();
     assert_eq!(again.access_generation, 3);
     sqlx::query("UPDATE account_closure SET restore_deadline = $2 WHERE account_id = $1")
         .bind(id)
@@ -84,7 +111,16 @@ async fn erasure_requires_current_generation_deadline_and_no_block() {
         return;
     };
     let id = seed_account(&db, "active").await;
-    close_account(&db, id, "self_delete", None).await.unwrap();
+    close_account(
+        &db,
+        &AdminSources::default(),
+        id,
+        "self_delete",
+        None,
+        LastAdmin::Refuse,
+    )
+    .await
+    .unwrap();
 
     // Before the deadline: not due.
     let mut tx = db.begin().await.unwrap();
@@ -135,7 +171,10 @@ async fn erasure_requires_current_generation_deadline_and_no_block() {
         .unwrap();
     tx.commit().await.unwrap();
     assert_eq!(erased.state, ClosureState::Erased);
-    let receipts = erasure_receipts(&db, id, 1).await.unwrap();
+    let mut receipts = erasure_receipts(&db, id, 1).await.unwrap();
+    // Closing left its own three, for the work it still has to end.
+    assert_eq!(receipts.len(), 4);
+    receipts.retain(|receipt| receipt.service == "documents");
     assert_eq!(receipts.len(), 1);
     assert_eq!(receipts[0].outcome, "erased");
 
@@ -154,7 +193,16 @@ async fn listing_due_erasures_only_includes_past_deadline_closed_accounts() {
         return;
     };
     let id = seed_account(&db, "active").await;
-    close_account(&db, id, "self_delete", None).await.unwrap();
+    close_account(
+        &db,
+        &AdminSources::default(),
+        id,
+        "self_delete",
+        None,
+        LastAdmin::Refuse,
+    )
+    .await
+    .unwrap();
     let due = erasure_due(&db, Utc::now()).await.unwrap();
     assert!(due.iter().all(|c| c.account_id != id));
 
