@@ -1,11 +1,10 @@
 import { formatLocale, t } from '@app/lib/i18n';
 import StarFillIcon from '@icon/system/fill/star-fill.svg';
-import LockIcon from '@icon/system/regular/lock.svg';
-import UsersIcon from '@icon/system/regular/users.svg';
 import { Key } from '@solid-primitives/keyed';
 import { cn } from '@ui';
 import { createMemo, For, type JSX, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
+import { itemAccessScope } from '../core/access-scope';
 import {
   groupByKind,
   type PasswordDraft,
@@ -16,6 +15,7 @@ import type {
   PasswordDragSource,
   PasswordFolderDrag,
 } from '../primitives/folder-drag';
+import { AccessLabel } from './access-label';
 import { ItemLogo } from './item-logo';
 import { KIND_ICONS } from './kind-icon';
 
@@ -125,23 +125,15 @@ export function ItemList(props: {
           .join(' · ')}
         trailing={
           <>
-            <span class="w-20 shrink-0 text-right text-xs text-ink-muted max-md:hidden">
-              <Show
-                when={item.sharedWithTeam}
-                fallback={
-                  <span class="inline-flex items-center gap-1">
-                    <LockIcon class="size-3.5 shrink-0" />
-                    {t('passwords.private')}
-                  </span>
-                }
-              >
-                <span class="inline-flex items-center gap-1">
-                  <UsersIcon class="size-3.5 shrink-0" />
-                  {t('passwords.team')}
-                </span>
-              </Show>
+            <span class="flex shrink-0 justify-end text-xs text-ink-muted @md:w-36">
+              <AccessLabel
+                scope={itemAccessScope(item)}
+                shareCount={item.shareCount}
+                compactWhenNarrow
+              />
             </span>
-            <span class="w-14 shrink-0 text-right text-xs text-ink-muted max-sm:hidden">
+            <span class="min-w-14 shrink-0 text-right text-xs text-ink-muted @max-md:hidden">
+              <span class="sr-only">{t('passwords.lastUsed')}: </span>
               {item.lastUsedAt
                 ? date(item.lastUsedAt)
                 : t('passwords.neverUsed')}
@@ -165,13 +157,13 @@ export function ItemList(props: {
     <Show
       when={props.groupBy === 'kind'}
       fallback={
-        <ul class="flex min-w-0 flex-col gap-px px-2 py-1">
+        <ul class="@container flex min-w-0 flex-col gap-px px-2 py-1">
           <For each={props.drafts}>{draftRow}</For>
           <For each={props.items}>{itemRow}</For>
         </ul>
       }
     >
-      <div class="flex min-w-0 flex-col gap-1 py-1">
+      <div class="@container flex min-w-0 flex-col gap-1 py-1">
         <Show when={props.drafts.length > 0}>
           <ul class="flex min-w-0 flex-col gap-px px-2">
             <For each={props.drafts}>{draftRow}</For>
