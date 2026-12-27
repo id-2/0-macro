@@ -137,7 +137,7 @@ it('ranks shared people identically in body and discussion mention searches', ()
   });
 });
 
-it('lists Macro, then you, then people, then the other agents while browsing', () => {
+it('lists Rox, then you, then people, then the other agents while browsing', () => {
   createRoot((dispose) => {
     const scoped = useUsersMention({
       searchTerm: () => '',
@@ -405,7 +405,7 @@ it('puts an agent ahead of only the people it matches better than', () => {
   });
 });
 
-it('keeps the agent first while its name or handle starts with the query', () => {
+it('keeps the agent first while its name or old handle starts with the query', () => {
   createRoot((dispose) => {
     const mackenzie: IUser = {
       id: 'macro|mackenzie@example.com',

@@ -147,7 +147,7 @@ impl<D: DocumentService> DraftAttachmentSource for DocumentAttachmentSource<D> {
             | LocationResponseV3::SyncServiceContent { .. } => {
                 return Err(unavailable(
                     &name,
-                    "it is a Macro document rather than an uploaded file; link to it in the email instead",
+                    "it is a Rox document rather than an uploaded file; link to it in the email instead",
                 ));
             }
         };

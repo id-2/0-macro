@@ -141,7 +141,7 @@ impl AsyncTool<RoutineToolContext> for ListRoutines {
 #[serde(rename_all = "camelCase")]
 #[schemars(
     title = "ReadRoutine",
-    description = "Read a routine owned by the authenticated user: its saved configuration in the shape CreateRoutine and UpdateRoutine take (name, triggers, steps, requiredApps), and its recent run history. When part of a routine can only be edited on its page in Macro (GitHub or payload filters), `notEditableHere` says why instead. Reading a run transcript still requires its own access."
+    description = "Read a routine owned by the authenticated user: its saved configuration in the shape CreateRoutine and UpdateRoutine take (name, triggers, steps, requiredApps), and its recent run history. When part of a routine can only be edited on its page in Rox (GitHub or payload filters), `notEditableHere` says why instead. Reading a run transcript still requires its own access."
 )]
 pub struct ReadRoutine {
     /// Routine UUID from CreateRoutine or ListRoutines.
@@ -227,7 +227,7 @@ impl AsyncTool<RoutineToolContext> for UpdateRoutine {
 #[serde(rename_all = "camelCase")]
 #[schemars(
     title = "RunRoutine",
-    description = "Start a routine owned by the authenticated user now, outside its schedule, as Run Now in the app does. The run continues after this returns; check its result later with ReadRoutine. Fails if the routine is already running. Set dryRun to try a personal bot's routine out instead: it does its work, but whatever it would send or change outside Macro is only drafted. A routine blocked by awaiting_dry_run can only be run that way."
+    description = "Start a routine owned by the authenticated user now, outside its schedule, as Run Now in the app does. The run continues after this returns; check its result later with ReadRoutine. Fails if the routine is already running. Set dryRun to try a personal bot's routine out instead: it does its work, but whatever it would send or change outside Rox is only drafted. A routine blocked by awaiting_dry_run can only be run that way."
 )]
 pub struct RunRoutine {
     /// Routine UUID.

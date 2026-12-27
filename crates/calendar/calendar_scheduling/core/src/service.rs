@@ -283,7 +283,7 @@ impl<R: Repository, C, D: Directory> Service<R, C, D> {
             };
             if event.google_meet && !account.video_meetings {
                 return Err(Error::Invalid(format!(
-                    "{} can't add video meetings. Choose a Macro call or a custom location.",
+                    "{} can't add video meetings. Choose a Rox call or a custom location.",
                     account.email_address
                 )));
             }

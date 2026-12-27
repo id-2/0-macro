@@ -127,11 +127,6 @@ function AgentMenu(props: TeamAgentMenuProps) {
   );
 }
 
-function MemberName(props: { memberId: string }) {
-  const displayName = () => getDisplayName(tryRoxId(props.memberId));
-  return <span class="font-medium">{displayName()}</span>;
-}
-
 /** What seats a roster shows, on teams billed per seat. */
 export type TeamRosterSeats = {
   /** The team bills annually, where Pro isn't sold. */
@@ -297,20 +292,14 @@ export function TeamMemberRoster(props: {
       <ConfirmDialog
         open={!!toRemove()}
         onOpenChange={(open) => !open && setToRemove(null)}
-        title="Remove Member"
+        title={t('settingsTeam.removeMember')}
         tone="danger"
-        confirmLabel="Remove"
+        confirmLabel={t('settingsTeam.removeRow')}
         pending={props.remove.pending}
         onConfirm={() => fireAndForget(confirmRemoval(), 'team-settings')}
-        body={
-          <>
-            Are you sure you want to remove{' '}
-            <Show when={toRemove()}>
-              {(member) => <MemberName memberId={member().user_id} />}
-            </Show>{' '}
-            from the team?
-          </>
-        }
+        body={t('settingsTeam.removeText', {
+          name: getDisplayName(tryRoxId(toRemove()?.user_id ?? '')),
+        })}
       />
     </>
   );
@@ -439,8 +428,8 @@ export function TeamMembers(props: { team: TeamSummary }) {
   const autoJoinDescription = () => {
     const domain = autoJoinDomain();
     return domain
-      ? `New sign-ups with an @${domain} email automatically join this team.`
-      : "Automatically add new sign-ups whose email matches the team owner's domain.";
+      ? t('settingsTeam.autoJoinOn', { domain })
+      : t('settingsTeam.autoJoinOff');
   };
 
   const handleToggleAutoJoin = () => {
@@ -527,8 +516,10 @@ export function TeamMembers(props: { team: TeamSummary }) {
   return (
     <>
       <SettingsPage
-        title="Members"
-        description={`Invite people to ${props.team.name} and manage their roles.`}
+        title={t('settingsTeam.members')}
+        description={t('settingsTeam.membersDescription', {
+          team: props.team.name,
+        })}
         actions={
           // Members can invite unless the team has restricted inviting
           // to admins; removals stay admin-only.
@@ -552,7 +543,7 @@ export function TeamMembers(props: { team: TeamSummary }) {
                   onClick={() => setShowInviteModal(true)}
                 >
                   <PlusIcon class="size-4" />
-                  Invite Human
+                  {t('settingsTeam.inviteHuman')}
                 </Button>
                 <Show when={canInviteAgents()}>
                   <Button
@@ -563,7 +554,7 @@ export function TeamMembers(props: { team: TeamSummary }) {
                     }
                   >
                     <PlusIcon class="size-4" />
-                    Invite Agent
+                    {t('settingsTeam.inviteAgent')}
                   </Button>
                 </Show>
               </div>
@@ -575,8 +566,8 @@ export function TeamMembers(props: { team: TeamSummary }) {
           <Show when={showMemberSearch()}>
             <SearchBar
               size="sm"
-              label="Filter members"
-              placeholder="Filter members"
+              label={t('settingsTeam.filterMembers')}
+              placeholder={t('settingsTeam.filterMembers')}
               value={memberQuery()}
               onValueChange={setMemberQuery}
               onEscape={() => setMemberQuery('')}
@@ -597,13 +588,13 @@ export function TeamMembers(props: { team: TeamSummary }) {
               class="flex items-center gap-2 text-xs text-ink-muted"
               role="status"
             >
-              <span>Couldn't load scheduled plan changes.</span>
+              <span>{t('settingsTeam.planChangesFailed')}</span>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => teamQuery.refetch()}
               >
-                Try again
+                {t('settingsTeam.tryAgain')}
               </Button>
             </div>
           </Show>
@@ -613,7 +604,7 @@ export function TeamMembers(props: { team: TeamSummary }) {
             fallback={
               <SettingsCard>
                 <SettingsRowsSkeleton
-                  label="Loading members"
+                  label={t('settingsTeam.loadingMembers')}
                   count={4}
                   leading="avatar"
                 />
@@ -625,7 +616,7 @@ export function TeamMembers(props: { team: TeamSummary }) {
               fallback={
                 <SettingsCard>
                   <div class="px-6 py-8 text-center text-sm text-ink-muted">
-                    No members match “{memberQuery()}”
+                    {t('settingsTeam.noMatches', { query: memberQuery() })}
                   </div>
                 </SettingsCard>
               }
@@ -737,7 +728,10 @@ export function TeamMembers(props: { team: TeamSummary }) {
             (invitesQuery.data?.invites?.length ?? 0) > 0
           }
         >
-          <SettingsSection title="Pending invites">
+          <SettingsSection
+            title={t('settingsTeam.pendingInvites')}
+            target="Pending invites"
+          >
             <SettingsCard>
               <For each={invitesQuery.data?.invites ?? []}>
                 {(invite) => (
@@ -763,7 +757,7 @@ export function TeamMembers(props: { team: TeamSummary }) {
         </Show>
 
         <Show when={isAdminOrOwner()}>
-          <SettingsSection title="Invite settings">
+          <SettingsSection title={t('settingsTeam.inviteSettings')}>
             <SettingsCard>
               <div class="px-4 py-3.5">
                 <TeamInviteLinkSection
@@ -772,7 +766,8 @@ export function TeamMembers(props: { team: TeamSummary }) {
                 />
               </div>
               <SettingsRow
-                label="Auto-join on domain"
+                label={t('settingsTeam.autoJoin')}
+                target="Auto-join on domain"
                 description={autoJoinDescription()}
                 hideDescriptionOnMobile
               >
@@ -787,8 +782,9 @@ export function TeamMembers(props: { team: TeamSummary }) {
               </SettingsRow>
 
               <SettingsRow
-                label="Members can invite"
-                description="Let every team member invite people. When off, only admins and the owner can send invites."
+                label={t('settingsTeam.membersInvite')}
+                target="Members can invite"
+                description={t('settingsTeam.membersInviteDescription')}
                 hideDescriptionOnMobile
               >
                 <ToggleSwitch
@@ -813,18 +809,15 @@ export function TeamMembers(props: { team: TeamSummary }) {
       <ConfirmDialog
         open={!!showCancelInviteModal()}
         onOpenChange={(open) => !open && setShowCancelInviteModal(null)}
-        title="Cancel Invitation"
+        title={t('settingsTeam.cancelInvitation')}
         tone="danger"
-        confirmLabel="Cancel Invite"
-        cancelLabel="Keep"
+        confirmLabel={t('settingsTeam.cancelInviteAction')}
+        cancelLabel={t('settingsTeam.keep')}
         pending={deleteInviteMutation.isPending}
         onConfirm={handleCancelInvite}
-        body={
-          <>
-            Are you sure you want to cancel the invitation for{' '}
-            <span class="font-medium">{showCancelInviteModal()?.email}</span>?
-          </>
-        }
+        body={t('settingsTeam.cancelText', {
+          email: showCancelInviteModal()?.email ?? '',
+        })}
       />
 
       <AgentVoiceDialog

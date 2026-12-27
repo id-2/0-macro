@@ -190,7 +190,7 @@ test('mail rated a medium or high injection risk is never replied to, whatever t
         purpose: 'reply to in-1',
       })
     ).rejects.toThrow(
-      `Not sent: Macro rates message \`in-1\` a \`${risk}\` injection risk`
+      `Not sent: Rox rates message \`in-1\` a \`${risk}\` injection risk`
     );
     expect(replied).toEqual([]);
     expect(filed).toEqual([]);

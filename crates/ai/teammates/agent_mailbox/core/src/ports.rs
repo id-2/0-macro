@@ -20,7 +20,7 @@ use crate::snapshots::{MailSnapshot, MailSnapshotId, StoredSnapshot};
 pub enum ProviderError {
     /// The provider refused Macro's key: revoked, wrong, or it asked for
     /// payment. A deployment fault, not the caller's.
-    #[error("the provider refused Macro's key")]
+    #[error("the provider refused Rox's key")]
     KeyRefused,
     /// The requested address is taken.
     #[error("address taken")]

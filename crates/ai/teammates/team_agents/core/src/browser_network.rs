@@ -169,7 +169,7 @@ impl utoipa::PartialSchema for ProxyCountry {
             .schema_type(utoipa::openapi::schema::Type::String)
             .description(Some(
                 "A country a residential exit can be in: one of the ISO 3166-1 countries\n\
-                 Macro buys exits in, as its alpha-2 code.",
+                 Rox buys exits in, as its alpha-2 code.",
             ))
             .enum_values(Some(Self::ALL.map(|supported| supported.country.alpha2())))
             .build();

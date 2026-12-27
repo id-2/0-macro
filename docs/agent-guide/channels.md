@@ -1,5 +1,27 @@
 # Channels and Messaging
 
+## Contacts inside Chat
+
+The **Chats / Contacts** switch above Chat's list replaces the conversations
+with the viewer's contacts and leaves the open conversation where it is. The
+New menu, the Direct messages section menu, and the empty detail open Contacts
+too, and `/app/contacts` redirects to Chat with `sN.channels.list=contacts`.
+
+- Choosing a person opens the direct chat with them beside the list and focuses
+  the composer; a first chat is a local draft until something is sent, so
+  opening one creates no channel and sends nothing. Shift-click opens a split.
+  On a phone the chat covers the list and Back returns to the contacts.
+- **All / Saved / Team** filter the list, and the count is the number of rows
+  shown. The server is asked from two characters on; when that fails the loaded
+  contacts stay and a Retry row says so.
+- The row menu has Message, Send email, Copy email, and Save to contacts.
+  **Add contact** saves an address; a name typed there stays on the device.
+- Opening Chat again starts on the conversations; only the same history entry
+  keeps Contacts.
+
+With no conversation open the detail offers **Start a message**, **Create
+channel**, and **Open contacts**.
+
 ## Deleting a channel
 
 The channel owner can permanently delete their channel, including a direct

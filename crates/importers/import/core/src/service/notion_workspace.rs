@@ -1239,7 +1239,7 @@ fn notion_failure_text(error: &NotionError) -> Option<&'static str> {
         NotionError::Upstream {
             status: 400 | 422, ..
         } => "Notion couldn’t return this item’s content.",
-        NotionError::Decode(_) => "Notion returned data Macro couldn’t read.",
+        NotionError::Decode(_) => "Notion returned data Rox couldn’t read.",
         NotionError::IncompleteViewList => "Notion only returned part of the database’s tab list.",
         NotionError::Transport { .. } | NotionError::Upstream { .. } => {
             "Notion couldn’t complete the request."

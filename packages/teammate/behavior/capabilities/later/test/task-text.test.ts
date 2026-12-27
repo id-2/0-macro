@@ -3,7 +3,7 @@ import { mention, taskBody, taskTitle } from '../task-text.ts';
 
 const ann = 'macro|ann@example.test';
 
-test('a task body names people as mentions, never as raw Macro ids', () => {
+test('a task body names people as mentions, never as raw Rox ids', () => {
   const body = taskBody(
     `Ann Lee (${ann}) asked me on the call whether I should leave calls when I am alone. Tell ${ann} what Bo says.`
   );

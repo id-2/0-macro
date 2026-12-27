@@ -191,7 +191,7 @@ pub enum CreateImportStatus {
 #[serde(rename_all = "camelCase")]
 #[schemars(
     title = "CreateImportEntity",
-    description = "Track an external item (Linear issue, Notion page, Slack channel) in the import ledger. Use status `staged` to propose an item for import BEFORE creating anything; use status `imported` (with entityId) only to record a Macro entity you already created from the item. The response tells you when the item was already imported by the user or a teammate — in that case do NOT create a duplicate; point the user at the existing entity instead."
+    description = "Track an external item (Linear issue, Notion page, Slack channel) in the import ledger. Use status `staged` to propose an item for import BEFORE creating anything; use status `imported` (with entityId) only to record a Rox entity you already created from the item. The response tells you when the item was already imported by the user or a teammate — in that case do NOT create a duplicate; point the user at the existing entity instead."
 )]
 pub struct CreateImportEntity {
     /// The external system the item comes from.
@@ -206,7 +206,7 @@ pub struct CreateImportEntity {
 
     /// Whether this is a staged candidate or an already-created import.
     #[schemars(
-        description = "`staged` to propose the item for import; `imported` to record a Macro entity you already created from it (requires entityId)."
+        description = "`staged` to propose the item for import; `imported` to record a Rox entity you already created from it (requires entityId)."
     )]
     pub status: CreateImportStatus,
 
@@ -218,7 +218,7 @@ pub struct CreateImportEntity {
 
     /// The Macro entity id, when `status` is `imported`.
     #[schemars(
-        description = "The id of the Macro entity you created, required when status is `imported`. The entity type is fixed by source: linear → task, notion → md (document), slack → channel."
+        description = "The id of the Rox entity you created, required when status is `imported`. The entity type is fixed by source: linear → task, notion → md (document), slack → channel."
     )]
     #[serde(default)]
     pub entity_id: Option<String>,
@@ -278,7 +278,7 @@ impl<T: ImportStager> AsyncTool<ImportToolContext<T>> for CreateImportEntity {
                 else {
                     return Err(tool_error(
                         "entityId is required when status is `imported` — pass the id of the \
-                         Macro entity you created."
+                         Rox entity you created."
                             .to_string(),
                         anyhow::anyhow!("missing entity_id"),
                     ));
@@ -362,7 +362,7 @@ fn stage_response(outcome: StageOutcome, user: &str) -> CreateImportEntityRespon
 #[serde(rename_all = "camelCase")]
 #[schemars(
     title = "ImportNotionPage",
-    description = "Import one specific Notion page through Macro's canonical Notion importer. Use this when the user explicitly asks to import a page URL or id. The tool performs deduplication, fetches through the user's connected Notion MCP, normalizes the page, creates the Macro markdown document, and returns its entity id. Do not fetch and recreate the page manually with generic document tools. Notion databases and database-first pages are intentionally not imported."
+    description = "Import one specific Notion page through Rox's canonical Notion importer. Use this when the user explicitly asks to import a page URL or id. The tool performs deduplication, fetches through the user's connected Notion MCP, normalizes the page, creates the Rox markdown document, and returns its entity id. Do not fetch and recreate the page manually with generic document tools. Notion databases and database-first pages are intentionally not imported."
 )]
 pub struct ImportNotionPage {
     /// The exact Notion page URL or stable 32-character page id.
@@ -431,13 +431,13 @@ impl<T: NotionPageImporter> AsyncTool<ImportToolContext<T>> for ImportNotionPage
                 };
                 let message = if already_existed {
                     format!(
-                        "This Notion page was already imported{} as Macro document `{}`. Do not create a duplicate.",
+                        "This Notion page was already imported{} as Rox document `{}`. Do not create a duplicate.",
                         if by_teammate { " by a teammate" } else { "" },
                         entity.entity_id.as_deref().unwrap_or("?"),
                     )
                 } else {
                     format!(
-                        "Imported the Notion page as Macro document `{}`.",
+                        "Imported the Notion page as Rox document `{}`.",
                         entity.entity_id.as_deref().unwrap_or("?"),
                     )
                 };
@@ -591,7 +591,7 @@ impl<T: ImportStager> AsyncTool<ImportToolContext<T>> for ListImportEntities {
 #[serde(rename_all = "camelCase")]
 #[schemars(
     title = "FinalizeImport",
-    description = "Create the Macro document for one accepted import item and mark it imported. Call exactly once per item you were asked to import."
+    description = "Create the Rox document for one accepted import item and mark it imported. Call exactly once per item you were asked to import."
 )]
 pub struct FinalizeImport {
     /// The importing ledger row to finalize.
@@ -609,7 +609,7 @@ pub struct FinalizeImport {
     /// Notion database properties to attach to the document.
     #[serde(default)]
     #[schemars(
-        description = "Useful non-title Notion page properties, typed for Macro. Omit unsupported or empty values."
+        description = "Useful non-title Notion page properties, typed for Rox. Omit unsupported or empty values."
     )]
     pub properties: Vec<ImportedDocumentProperty>,
 

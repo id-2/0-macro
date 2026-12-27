@@ -45,7 +45,7 @@ const paragraph = ({ number, title, status, text }: Told): string =>
 /** The one DM for a batch of answers. */
 export const toldText = (batch: readonly Told[]): string =>
   [
-    `I answered ${batch.length === 1 ? 'a change' : 'changes'} Macro suggested for my own repository, without asking you first:`,
+    `I answered ${batch.length === 1 ? 'a change' : 'changes'} Rox suggested for my own repository, without asking you first:`,
     ...batch.map(paragraph),
   ].join('\n\n');
 
@@ -88,16 +88,14 @@ export const ownerTelling = ({
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
       throw error;
     });
-    return text
-      .split('\n')
-      .flatMap((line): readonly Told[] => {
-        // A line cut short by a process that stopped mid-write is dropped.
-        try {
-          return line.trim() === '' ? [] : [JSON.parse(line) as Told];
-        } catch {
-          return [];
-        }
-      });
+    return text.split('\n').flatMap((line): readonly Told[] => {
+      // A line cut short by a process that stopped mid-write is dropped.
+      try {
+        return line.trim() === '' ? [] : [JSON.parse(line) as Told];
+      } catch {
+        return [];
+      }
+    });
   };
 
   const send = async (): Promise<void> => {

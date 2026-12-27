@@ -23,6 +23,13 @@ export default {
   roxCounts:
     '{{stage}} · В работе {{active}} · Ждут решения {{approvals}} · Ошибки {{errors}} · В очереди {{queued}}',
 
+  navigation: 'Разделы',
+  roxHome: 'Rox, на главную',
+  account: 'Аккаунт',
+  // Rail captions, about 70px wide. Each starts the full name above or below.
+  kbShort: 'База знаний',
+  reviewsShort: 'Проверки',
+  schedulingShort: 'Запись',
   home: 'Главная',
   kb: 'База знаний',
   notifications: 'Уведомления',
@@ -43,7 +50,7 @@ export default {
   reviews: 'Проверки кода',
   scheduling: 'Запись на встречи',
   external: 'Внешние',
-  activity: 'Активность',
+  activity: 'Активности',
   forYou: 'Для вас',
   recent: 'Недавние',
   settings: 'Настройки',

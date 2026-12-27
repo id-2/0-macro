@@ -3,6 +3,7 @@ import {
   type PaidPlanTier,
   PLAN_BY_TIER,
 } from '@app/features/paywall/plans';
+import { t } from '@app/lib/i18n';
 import type { BillingInterval } from '@service-auth/generated/schemas/billingInterval';
 import { ActionDialogShell, Button, Dialog, RadioGroup } from '@ui';
 import { createSignal, For, Show } from 'solid-js';
@@ -15,6 +16,8 @@ import { createSignal, For, Show } from 'solid-js';
 export function BillingCycleDialog(props: {
   plan: PaidPlanTier | null;
   perSeat?: boolean;
+  /** Seats the purchase covers, where it is per seat. */
+  seats?: number;
   pending?: boolean;
   monthlyPriceCents?: number;
   annualPricePerMonthCents?: number;
@@ -35,6 +38,7 @@ export function BillingCycleDialog(props: {
           <BillingCycleDialogBody
             plan={plan}
             perSeat={props.perSeat}
+            seats={props.seats}
             pending={props.pending}
             monthlyPriceCents={props.monthlyPriceCents}
             annualPricePerMonthCents={props.annualPricePerMonthCents}
@@ -50,6 +54,8 @@ export function BillingCycleDialog(props: {
 function BillingCycleDialogBody(props: {
   plan: PaidPlanTier;
   perSeat?: boolean;
+  /** Seats the purchase covers, where it is per seat. */
+  seats?: number;
   pending?: boolean;
   monthlyPriceCents?: number;
   annualPricePerMonthCents?: number;
@@ -65,7 +71,22 @@ function BillingCycleDialogBody(props: {
     (planInfo().annualPrice ?? planInfo().price) * 100;
   const annualSavingsCents = () =>
     Math.max(0, (monthlyCents() - annualPerMonthCents()) * 12);
-  const unit = () => (props.perSeat ? 'seat / month' : 'month');
+  const perMonth = (cents: number) =>
+    props.perSeat
+      ? t('settingsPlans.perSeatMonth', { price: formatPlanPrice(cents) })
+      : t('settingsPlans.perMonth', { price: formatPlanPrice(cents) });
+  /** What checkout charges today, before taxes; unknown until the team loads. */
+  const total = () => {
+    const seats = props.perSeat ? props.seats : 1;
+    if (!seats) return;
+    const amount = formatPlanPrice(
+      seats *
+        (interval() === 'year' ? annualPerMonthCents() * 12 : monthlyCents())
+    );
+    return props.perSeat
+      ? t('settingsPaywall.totalSeats', { total: amount, count: seats })
+      : t('settingsPaywall.total', { total: amount });
+  };
 
   const options = () => {
     const annual = annualPerMonthCents();
@@ -74,17 +95,25 @@ function BillingCycleDialogBody(props: {
     return [
       {
         value: 'year' as const,
-        label: 'Billed annually',
-        price: `${formatPlanPrice(annual) ?? '—'} / ${unit()}`,
-        detail: `${formatPlanPrice(annual * 12) ?? '—'} per ${props.perSeat ? 'seat / year' : 'year'}`,
+        label: t('settingsPaywall.annually'),
+        price: perMonth(annual),
+        detail: props.perSeat
+          ? t('settingsPaywall.perSeatYear', {
+              price: formatPlanPrice(annual * 12),
+            })
+          : t('settingsPaywall.perYear', {
+              price: formatPlanPrice(annual * 12),
+            }),
         badge:
-          savings > 0 ? `Save ${formatPlanPrice(savings) ?? ''}/yr` : undefined,
+          savings > 0
+            ? t('settingsPaywall.save', { price: formatPlanPrice(savings) })
+            : undefined,
       },
       {
         value: 'month' as const,
-        label: 'Billed monthly',
-        price: `${formatPlanPrice(monthly) ?? '—'} / ${unit()}`,
-        detail: 'Pay month to month',
+        label: t('settingsPaywall.monthly'),
+        price: perMonth(monthly),
+        detail: t('settingsPaywall.monthlyHint'),
         badge: undefined,
       },
     ];
@@ -95,16 +124,16 @@ function BillingCycleDialogBody(props: {
       <ActionDialogShell.Body>
         <ActionDialogShell.Header>
           <ActionDialogShell.Title>
-            Choose billing cycle for {planInfo().name}
+            {t('settingsPaywall.cycleTitle', { plan: planInfo().name })}
           </ActionDialogShell.Title>
           <ActionDialogShell.Description>
-            Select annual or monthly billing before continuing to checkout.
+            {t('settingsPaywall.cycleHint')}
           </ActionDialogShell.Description>
         </ActionDialogShell.Header>
 
         <RadioGroup
           variant="cards"
-          aria-label="Billing cycle"
+          aria-label={t('settingsPaywall.cycleLabel')}
           value={interval()}
           onChange={(value) => {
             if (value === 'year' || value === 'month') {
@@ -127,7 +156,7 @@ function BillingCycleDialogBody(props: {
                       </RadioGroup.ItemLabel>
                       <Show when={option.badge}>
                         {(badge) => (
-                          <span class="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-medium text-accent">
+                          <span class="rounded-full bg-accent/10 px-2 py-0.5 text-xs text-accent-ink">
                             {badge()}
                           </span>
                         )}
@@ -145,6 +174,16 @@ function BillingCycleDialogBody(props: {
             )}
           </For>
         </RadioGroup>
+        <div class="flex flex-col gap-1 text-xs text-ink-muted">
+          <Show when={total()}>
+            {(line) => (
+              <p aria-live="polite" class="text-sm text-ink">
+                {line()}
+              </p>
+            )}
+          </Show>
+          <p>{t('settingsPaywall.taxes')}</p>
+        </div>
       </ActionDialogShell.Body>
       <ActionDialogShell.Footer>
         <Button
@@ -153,7 +192,7 @@ function BillingCycleDialogBody(props: {
           disabled={props.pending}
           onClick={props.onClose}
         >
-          Cancel
+          {t('settingsPaywall.cancel')}
         </Button>
         <Button
           size="sm"
@@ -161,7 +200,7 @@ function BillingCycleDialogBody(props: {
           disabled={props.pending}
           onClick={() => props.onConfirm(props.plan, interval())}
         >
-          Continue to checkout
+          {t('settingsPaywall.continue')}
         </Button>
       </ActionDialogShell.Footer>
     </ActionDialogShell>

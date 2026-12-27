@@ -651,7 +651,7 @@ impl From<RoxCallEventError> for CalendarMutationApiError {
                 tracing::error!(error = ?error, "calendar event macro call creation failed");
                 Self {
                     code: CalendarMutationErrorCode::RoxCallFailed,
-                    message: "the Macro call for the event could not be created; the event was \
+                    message: "the Rox call for the event could not be created; the event was \
                               not saved"
                         .to_string(),
                     status: StatusCode::SERVICE_UNAVAILABLE,

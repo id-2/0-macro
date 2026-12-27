@@ -296,6 +296,7 @@ export const TEAM_BASE_QUOTA_10GB_BYTES = 10 * 1024 * 1024 * 1024;
 export const ROX_INFERENCE_BASE_URL = 'https://api.rox.one/v1';
 
 /** Formats byte counts into compact human-readable units. */
+/** Decimal units, like the plan quotas: 1 TB is 1,000,000,000,000 bytes. */
 export function formatBytes(bytes: number, locale = 'ru'): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '—';
   const units = locale.startsWith('ru')
@@ -303,14 +304,14 @@ export function formatBytes(bytes: number, locale = 'ru'): string {
     : ['B', 'KB', 'MB', 'GB', 'TB'];
   let value = bytes;
   let idx = 0;
-  while (value >= 1024 && idx < units.length - 1) {
-    value /= 1024;
+  while (value >= 1000 && idx < units.length - 1) {
+    value /= 1000;
     idx += 1;
   }
-  const formatted =
-    idx === 0
-      ? Math.round(value).toString()
-      : value.toFixed(value >= 10 ? 1 : 2);
+  const formatted = new Intl.NumberFormat(locale, {
+    maximumFractionDigits: idx === 0 ? 0 : value >= 10 ? 1 : 2,
+    useGrouping: false,
+  }).format(value);
   return `${formatted} ${units[idx]}`;
 }
 

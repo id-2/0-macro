@@ -1268,8 +1268,7 @@ export default {
     accountDefaultColor: 'Standardfarge for {{email}}',
     connectAccountCalendar: 'Koble til kalender',
     disconnectAccount: 'Koble fra',
-    accountNeedsAccess:
-      'Koble til for å gi Rox tilgang til denne kalenderen.',
+    accountNeedsAccess: 'Koble til for å gi Rox tilgang til denne kalenderen.',
     accountCalendarsAfterSync:
       'Kalenderne dine vises her etter synkroniseringen.',
     primaryCalendar: 'Primær',

@@ -382,7 +382,7 @@ test('what the agent applies itself reaches its owner as one DM when the wake en
   });
 
   expect(box.sent.slice(before)).toEqual([
-    'I answered a change Macro suggested for my own repository, without asking you first:\n\nMigration 01, "config/greeting.json: rename "hello" to "greeting"": I renamed "hello" to "greeting" in config/greeting.json, as the runtime now reads it. The text is the same.',
+    'I answered a change Rox suggested for my own repository, without asking you first:\n\nMigration 01, "config/greeting.json: rename "hello" to "greeting"": I renamed "hello" to "greeting" in config/greeting.json, as the runtime now reads it. The text is the same.',
   ]);
 });
 
@@ -412,7 +412,7 @@ test("what bin/agent applies in a process of its own reaches the owner from the 
   await context.migrations.tell.during(() => applied(command, { number: 1 }));
 
   expect(box.sent.slice(before)).toEqual([
-    'I answered a change Macro suggested for my own repository, without asking you first:\n\nMigration 01, "config/greeting.json: rename "hello" to "greeting"": I renamed "hello" to "greeting" in config/greeting.json, as the runtime now reads it. The text is the same.',
+    'I answered a change Rox suggested for my own repository, without asking you first:\n\nMigration 01, "config/greeting.json: rename "hello" to "greeting"": I renamed "hello" to "greeting" in config/greeting.json, as the runtime now reads it. The text is the same.',
   ]);
   await context.migrations.tell.flush();
   expect(box.sent.length).toBe(before + 1);
@@ -430,7 +430,7 @@ test('a decline the agent made itself reaches its owner with its reason', async 
   );
 
   expect(box.sent.slice(before)).toEqual([
-    'I answered a change Macro suggested for my own repository, without asking you first:\n\nMigration 01, "config/greeting.json: rename "hello" to "greeting"": I declined it. My owner asked me to keep "hello".',
+    'I answered a change Rox suggested for my own repository, without asking you first:\n\nMigration 01, "config/greeting.json: rename "hello" to "greeting"": I declined it. My owner asked me to keep "hello".',
   ]);
 });
 

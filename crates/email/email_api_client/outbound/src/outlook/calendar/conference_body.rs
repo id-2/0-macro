@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 /// it left out cannot be checked for the meeting link, and writing the rest
 /// back would cut the description short.
 const TOO_LARGE: &str =
-    "This event's description is too large to edit in Macro. Edit the event in Outlook instead.";
+    "This event's description is too large to edit in Rox. Edit the event in Outlook instead.";
 
 /// Split a recognized meeting block from user content. Never infer ownership from
 /// aggregate text: an ordinary wrapper may also contain the user's trailing notes.

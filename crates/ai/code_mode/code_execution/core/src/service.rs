@@ -229,7 +229,7 @@ impl ExecutionService {
                 "busy",
                 ExecutionFailure::new(
                     FailureCode::Limit,
-                    "The program wasn't run: Macro is busy type-checking other programs. Run it again shortly.",
+                    "The program wasn't run: Rox is busy type-checking other programs. Run it again shortly.",
                 ),
             )),
             Err(CheckError::InvalidSource | CheckError::Internal) => Err((
@@ -424,7 +424,7 @@ const MAX_REPORTED_DIAGNOSTICS: usize = 20;
 /// message names its file, line and column (`at main.ts:2:18`).
 fn type_errors(diagnostics: &[Diagnostic], shape: ContextShape) -> ExecutionFailure {
     let mut message = String::from(
-        "The program wasn't run: it doesn't type-check against the Macro SDK. Fix these errors and run it again.\n",
+        "The program wasn't run: it doesn't type-check against the Rox SDK. Fix these errors and run it again.\n",
     );
     for diagnostic in diagnostics.iter().take(MAX_REPORTED_DIAGNOSTICS) {
         message.push('\n');

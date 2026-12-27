@@ -74,7 +74,7 @@ pub(crate) struct GrantCredits {
 }
 
 fn parse_user(value: &str) -> Result<RoxUserIdStr<'static>, &'static str> {
-    RoxUserIdStr::try_from(value.to_owned()).map_err(|_| "expected a Macro user ID")
+    RoxUserIdStr::try_from(value.to_owned()).map_err(|_| "expected a Rox user ID")
 }
 
 impl GrantCredits {

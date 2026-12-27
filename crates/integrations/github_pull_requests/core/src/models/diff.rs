@@ -141,9 +141,9 @@ impl GithubPullRequestDiffError {
             Self::TooLarge => {
                 Some("This pull request is too large to load here. Review it on GitHub.")
             }
-            Self::Unavailable => Some(
-                "Macro's GitHub App cannot read this pull request. Check its repository access.",
-            ),
+            Self::Unavailable => {
+                Some("Rox's GitHub App cannot read this pull request. Check its repository access.")
+            }
             Self::Other(_) => None,
         }
     }

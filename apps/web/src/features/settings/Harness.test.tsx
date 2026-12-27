@@ -1,3 +1,5 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+
 const codexAccess = vi.hoisted(() => ({ enabled: true }));
 const teamComputers = vi.hoisted(() => ({ enabled: true }));
 vi.mock('@core/codex/flag', () => ({
@@ -25,7 +27,15 @@ import {
   useQuery,
 } from '@tanstack/solid-query';
 import { Suspense } from 'solid-js';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { computerSetupRequest } from './computers/primitives/setup-request';
 import { Harness } from './Harness';
 import {
@@ -33,6 +43,9 @@ import {
   runtimeShareRequest,
 } from './runtimeSettingsState';
 import { chooseModelOption } from './tests/select-helpers';
+
+beforeAll(() => setInterfaceLanguage('en'));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 vi.mock('@ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@ui')>()),
@@ -643,7 +656,7 @@ describe('Harness', () => {
     expect(invalidateHarnesses).toHaveBeenCalled();
   });
 
-  it('lists a Macro computer only under Macro computers, without Remove or Rename', () => {
+  it('lists a Rox computer only under Rox computers, without Remove or Rename', () => {
     harnessMocks.query.data = [
       { ...REGISTERED_HARNESS, access: 'owner', computer_id: 'computer-1' },
     ];
@@ -654,7 +667,7 @@ describe('Harness', () => {
     expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull();
   });
 
-  it('never offers Share or Remove on a Macro computer, even with computers off', () => {
+  it('never offers Share or Remove on a Rox computer, even with computers off', () => {
     teamComputers.enabled = false;
     harnessMocks.query.data = [
       { ...REGISTERED_HARNESS, access: 'owner', computer_id: 'computer-1' },

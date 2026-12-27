@@ -18,7 +18,7 @@ final class MicrophoneAccessAlert: @unchecked Sendable {
 
             let alert = UIAlertController(
                 title: "Microphone access is off",
-                message: "Turn on Microphone for Macro in Settings so others in the call can hear you.",
+                message: "Turn on Microphone for Rox in Settings so others in the call can hear you.",
                 preferredStyle: .alert
             )
             alert.addAction(UIAlertAction(title: "Not Now", style: .cancel) { [weak self] _ in

@@ -1,4 +1,5 @@
 import { ItemDndProvider } from '@app/components/app/ItemDragAndDrop';
+import { t } from '@app/lib/i18n';
 import type { ChannelEntity } from '@entity';
 import type { ChannelLabel } from '@service-storage/generated/schemas/channelLabel';
 import type { Favorite } from '@service-storage/generated/schemas/favorite';
@@ -472,14 +473,14 @@ describe('unread mention counts on rail rows', () => {
 
     const count = screen.getByRole('img', { name: '3 unread mentions' });
     expect(count.textContent).toBe('3');
-    expect(screen.queryByLabelText('Unread')).toBeNull();
+    expect(screen.queryByLabelText(t('channelsUi.unread'))).toBeNull();
   });
 
   it('keeps the unread dot when nothing mentions the viewer', () => {
     rowActivity.unread = true;
     render(() => <ChannelOption channel={channel} />);
 
-    expect(screen.getByLabelText('Unread')).toBeTruthy();
+    expect(screen.getByLabelText(t('channelsUi.unread'))).toBeTruthy();
     expect(screen.queryByRole('img', { name: /mention/ })).toBeNull();
   });
 

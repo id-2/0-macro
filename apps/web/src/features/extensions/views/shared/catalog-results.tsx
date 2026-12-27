@@ -1,5 +1,5 @@
 import { t } from '@app/lib/i18n';
-import { Button, EmptyStatePanel } from '@ui';
+import { Button, EmptyStatePanel, Skeleton } from '@ui';
 import { For, Match, Show, Switch } from 'solid-js';
 import { ExtensionTile } from '../../components/extension-tile';
 import { errorText } from '../../components/labels';
@@ -36,9 +36,7 @@ export function CatalogResults(props: {
       </p>
       <Switch>
         <Match when={props.view.t === 'loading'}>
-          <p role="status" class="p-4 text-sm text-ink-muted">
-            {t('extensions.loading')}
-          </p>
+          <Skeleton.List label={t('extensions.loading')} count={8} />
         </Match>
         <Match when={props.view.t === 'error' && props.view}>
           {(view) => (
@@ -85,8 +83,8 @@ export function CatalogResults(props: {
               <div
                 class={
                   props.columns === 'grid'
-                    ? 'grid grid-cols-1 gap-3 @[640px]/extensions:grid-cols-2 @[960px]/extensions:grid-cols-3'
-                    : 'flex flex-col gap-2'
+                    ? 'grid grid-cols-1 gap-3 @[680px]/extensions:grid-cols-2 @[1180px]/extensions:grid-cols-3'
+                    : 'flex flex-col gap-3'
                 }
               >
                 <For each={view().cards}>

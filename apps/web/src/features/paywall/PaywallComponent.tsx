@@ -4,6 +4,7 @@ import { useSettingsState } from '@core/constant/SettingsState';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
+  useAiBillingPlansQuery,
   useAiBillingSummaryQuery,
   useSubscriptionStatusQuery,
   useTrialEligibilityQuery,
@@ -12,6 +13,7 @@ import { queryReadyGate } from '@queries/gate';
 import { useCurrentTeamQuery } from '@queries/team/teams';
 import { getBillingState } from '../settings/core/billing-state';
 import { PaywallView } from './components/paywall-view';
+import { toPlanCatalog } from './plans';
 
 export interface PaywallProps {
   cb: () => Promise<void> | void;
@@ -25,6 +27,7 @@ const PaywallComponent = (props: PaywallProps) => {
   const userId = useUserId();
   const team = useCurrentTeamQuery();
   const summary = useAiBillingSummaryQuery();
+  const plans = useAiBillingPlansQuery();
   const trialEligibility = useTrialEligibilityQuery({
     enabled: () => !hasPaid(),
   });
@@ -55,6 +58,9 @@ const PaywallComponent = (props: PaywallProps) => {
           }
         : undefined,
       aiUsageEnabled: true,
+      catalog: queryReadyGate(plans)
+        ? toPlanCatalog(plans.data.plans)
+        : undefined,
       pending: false,
       trialEligible:
         trialEligibility.isSuccess && queryReadyGate(trialEligibility)
