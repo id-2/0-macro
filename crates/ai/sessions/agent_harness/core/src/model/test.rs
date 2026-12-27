@@ -489,9 +489,9 @@ fn the_sandbox_reaches_anthropic_only_through_the_egress_gateway() {
         env.keys().map(String::as_str).collect::<Vec<_>>(),
         [
             ANTHROPIC_API_KEY_VARIABLE,
+            OPENCODE_CONFIG_VARIABLE,
             EGRESS_URL_VARIABLE,
             SESSION_TOKEN_VARIABLE,
-            OPENCODE_CONFIG_VARIABLE,
         ]
     );
 }

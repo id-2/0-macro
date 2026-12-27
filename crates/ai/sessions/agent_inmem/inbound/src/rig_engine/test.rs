@@ -296,6 +296,7 @@ fn a_subagent_run_reads_its_role_after_its_agents_instructions() {
             None,
             Some("be terse"),
             None,
+            None,
         )
         .to_string()
     };
@@ -513,6 +514,7 @@ fn a_personal_bot_reads_its_owner_rules_and_marked_memories() {
             &TOOLS,
             AgentSessionId::new_from_uuid(uuid::Uuid::nil()),
             ReplyDelivery::Streamed,
+            TurnRole::Agent,
             Some(&identity),
             None,
             Some("prefers Rust"),
@@ -1868,6 +1870,7 @@ fn flag_off_registers_zero_subagent_tools_and_zero_delegating_prompt() {
         None,
         None,
         None,
+        None,
     )
     .to_string();
     assert!(
@@ -1946,7 +1949,9 @@ async fn all_five_subagent_tools_are_gated_by_native_tool_gate_and_require_actin
         fn refuse_remote_mcp<'a>(
             &'a self,
             _: AgentSessionId,
+            _: Option<&'a str>,
             _: &'a str,
+            _: &'a serde_json::Value,
         ) -> std::pin::Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
             Box::pin(async { None })
         }
@@ -2180,6 +2185,7 @@ async fn turn_experiment_resolution_skips_scope_query_when_flag_off_and_fails_cl
         user_input: None,
         reviewer: None,
         funding: agent_inmem_core::testing::rox_funding(),
+        processing: agent_inmem_core::processing::Processing::default(),
         code_mode_kind: agent_code_mode_core::CodeModeKind::TypeScript,
     };
     let user_owner = || Owner::User(RoxUserIdStr::try_from_email("owner@example.com").unwrap());

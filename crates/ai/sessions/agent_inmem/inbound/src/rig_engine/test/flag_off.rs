@@ -78,6 +78,7 @@ async fn flag_off_turns_show_the_model_what_main_showed_it() {
             None,
             None,
             None,
+            None,
         )
         .to_string()
     };
