@@ -27,6 +27,8 @@ import {
 import { blockViewLink, blockViewParams } from '../block-view-link';
 import { URL_PARAMS } from '../constants';
 import { markdownCommentRoute } from '../markdown-route';
+import type { BoardHost } from '../primitives/create-board-editor';
+import { BOARD_FILES } from '../queries/board-files';
 import type { OutlineEdit } from './BlockLayouts';
 import { BlockProperties, type PropertyDraft } from './BlockProperties';
 import { BlockReferences } from './BlockReferences';
@@ -48,6 +50,7 @@ import {
   type CardPosition,
   defaultBlockViewConfig,
 } from './block-views';
+import { $readBoardElements } from './board-elements';
 import {
   $outlineObject,
   $outlineOptions,
@@ -272,6 +275,29 @@ function WorkspacePanel(props: WorkspaceProps) {
     if (!editBlockData(editor, canEdit, { kind: 'move', row, value }))
       setWarning('markdownEditor.wsChanged');
   }
+  const boardElements = createMemo(() => {
+    props.rows;
+    if (config()?.layout !== 'board' || across()) return [];
+    return editor.getEditorState().read($readBoardElements);
+  });
+  const board: BoardHost = {
+    elements: boardElements,
+    change: (change) => {
+      const ok = editBlockData(editor, canEdit, change);
+      if (!ok) setWarning('markdownEditor.wsChanged');
+      return ok;
+    },
+    files: BOARD_FILES,
+    open: (element) =>
+      runWithOwner(owner, () =>
+        openDocument(
+          element.fileType,
+          element.documentId,
+          undefined,
+          openInNewSplitForMention(false, true)
+        )
+      ),
+  };
   function select(config?: BlockViewConfig, view?: SavedView) {
     setAwaited(undefined);
     setWarning(undefined);
@@ -565,6 +591,7 @@ function WorkspacePanel(props: WorkspaceProps) {
               onOpen={open}
               onEdit={props.canEdit && !across() ? edit : undefined}
               onMove={props.canEdit && !across() ? move : undefined}
+              board={across() ? undefined : board}
               onField={props.canEdit && !across() ? setField : undefined}
               outline={props.canEdit && !across() ? outline : undefined}
             />

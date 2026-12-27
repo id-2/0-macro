@@ -15,8 +15,14 @@ import {
   onCleanup,
   Show,
 } from 'solid-js';
+import {
+  type BoardHost,
+  createBoardEditor,
+} from '../primitives/create-board-editor';
 import { BlockCard } from './BlockCard';
 import { useBlockReferences } from './BlockReferences';
+import { BoardConnectTargets, BoardElements } from './BoardElements';
+import { BoardToolbar } from './BoardToolbar';
 import { boardConnections, cardsInWindow, connectorPath } from './block-board';
 import type { OutlineBlock } from './block-outline';
 import {
@@ -170,11 +176,24 @@ export function BlockWhiteboard(props: {
   onMove?: MoveHandler;
   onOpen: (row: BlockViewRow) => void;
   onEdit?: (row: BlockViewRow) => void;
+  /** Sections, arrows, images and nested boards; absent across documents. */
+  board?: BoardHost;
 }) {
   let viewport!: HTMLDivElement;
   let pan: { pointer: number; x: number; y: number } | undefined;
   const [zoom, setZoom] = createSignal(1);
   const board = createMemo(() => placeBlockCards(props.rows));
+  const editor = createBoardEditor({
+    host: () => props.board,
+    rows: () => props.rows,
+    placed: () => board().positions,
+    editable: () => !!props.board && !!props.onMove,
+    center: () => ({
+      x: (viewport.scrollLeft + viewport.clientWidth / 2) / zoom(),
+      y: (viewport.scrollTop + viewport.clientHeight / 2) / zoom(),
+    }),
+  });
+  const positions = editor.positions;
   const references = useBlockReferences();
   const help = createUniqueId();
   const size = createElementSize(() => viewport);
@@ -202,19 +221,13 @@ export function BlockWhiteboard(props: {
   }));
   const draggedKey = createMemo(() => drag()?.key);
   const mounted = createMemo(() =>
-    cardsInWindow(
-      props.visible,
-      board().positions,
-      bounds(),
-      focused(),
-      draggedKey()
-    )
+    cardsInWindow(props.visible, positions(), bounds(), focused(), draggedKey())
   );
   const links = createMemo(() =>
     boardConnections(props.visible, references?.edges() ?? [])
   );
   const lines = createMemo(() =>
-    connectorPath(links(), board().positions, bounds(), drag())
+    connectorPath(links(), positions(), bounds(), drag())
   );
 
   function locate(row: OutlineBlock) {
@@ -309,7 +322,14 @@ export function BlockWhiteboard(props: {
   }
 
   return (
-    <div class="relative min-h-0 grow">
+    <div
+      class="relative min-h-0 grow"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !editor.connecting()) return;
+        event.stopPropagation();
+        editor.toggleConnecting();
+      }}
+    >
       <span id={help} class="sr-only">
         {t('markdownEditor.boardKeys')}
       </span>
@@ -345,8 +365,8 @@ export function BlockWhiteboard(props: {
         <div
           class="relative min-h-full min-w-full overflow-hidden"
           style={{
-            width: `${(board().width + 320) * zoom()}px`,
-            height: `${(board().height + 320) * zoom()}px`,
+            width: `${(Math.max(board().width, editor.extent().width) + 320) * zoom()}px`,
+            height: `${(Math.max(board().height, editor.extent().height) + 320) * zoom()}px`,
             'background-image':
               'radial-gradient(var(--color-edge) 1px, transparent 1px)',
             'background-size': `${20 * zoom()}px ${20 * zoom()}px`,
@@ -377,6 +397,23 @@ export function BlockWhiteboard(props: {
             class="absolute top-0 left-0 origin-top-left"
             style={{ transform: `scale(${zoom()})` }}
           >
+            <Show when={props.board}>
+              {(host) => (
+                <BoardElements
+                  editor={editor}
+                  host={host()}
+                  rows={props.visible}
+                  drag={drag()}
+                  zoom={zoom()}
+                  near={(rect) =>
+                    rect.x <= bounds().right &&
+                    rect.y <= bounds().bottom &&
+                    rect.x + rect.width >= bounds().left &&
+                    rect.y + rect.height >= bounds().top
+                  }
+                />
+              )}
+            </Show>
             <Show when={lines()}>
               <svg
                 aria-hidden="true"
@@ -396,7 +433,7 @@ export function BlockWhiteboard(props: {
               {(row) => {
                 const key = row().key;
                 return (
-                  <Show when={board().positions.get(row().key)}>
+                  <Show when={positions().get(row().key)}>
                     {(point) => (
                       <BoardCard
                         row={row()}
@@ -420,6 +457,7 @@ export function BlockWhiteboard(props: {
                 );
               }}
             </Key>
+            <BoardConnectTargets editor={editor} rows={mounted()} />
           </div>
         </div>
       </div>
@@ -457,6 +495,9 @@ export function BlockWhiteboard(props: {
           <Crosshair class="size-4 touch:size-5" />
         </Button>
       </div>
+      <Show when={editor.editable() && props.board}>
+        {(host) => <BoardToolbar editor={editor} host={host()} />}
+      </Show>
     </div>
   );
 }

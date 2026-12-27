@@ -13,6 +13,7 @@ import type { KbRecordDetailEmlHeaders } from './kbRecordDetailEmlHeaders';
 import type { KbRecordDetailGroupId } from './kbRecordDetailGroupId';
 import type { KbRecordDetailGroupName } from './kbRecordDetailGroupName';
 import type { KbRecordDetailMimeType } from './kbRecordDetailMimeType';
+import type { KbRecordDetailSourceObjectId } from './kbRecordDetailSourceObjectId';
 import type { KbRecordDetailSourceUrl } from './kbRecordDetailSourceUrl';
 import type { KbSeeAlsoItem } from './kbSeeAlsoItem';
 import type { KbTag } from './kbTag';
@@ -62,6 +63,9 @@ export interface KbRecordDetail {
   seeAlso: KbSeeAlsoItem[];
   /** Structured provenance metadata (`png` dimensions, clipper metadata, etc.). */
   sourceMeta: unknown;
+  /** Document object (block) this record quotes, for its permanent link. Absent when the block
+is gone or the caller cannot view the document that holds it. */
+  sourceObjectId?: KbRecordDetailSourceObjectId;
   /** Origin URL when captured from the web. */
   sourceUrl?: KbRecordDetailSourceUrl;
   /** Applied tags. */

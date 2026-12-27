@@ -53,6 +53,7 @@ export default defineConfig(async (environment) => {
           ),
           blockViews: resolve(directory, 'block-views/index.html'),
           assignAgents: resolve(directory, 'assign-agents/index.html'),
+          blockWhiteboard: resolve(directory, 'block-whiteboard/index.html'),
           buttonGroupFocus: resolve(directory, 'button-group-focus/index.html'),
           crmPhonePicker: resolve(directory, 'crm-phone-picker/index.html'),
           crmEmailPrivacy: resolve(directory, 'crm-email-privacy/index.html'),

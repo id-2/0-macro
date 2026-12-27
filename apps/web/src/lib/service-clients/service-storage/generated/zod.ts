@@ -88340,6 +88340,12 @@ export const kbCreateRecordBody = zod
       .describe(
         'Raw RFC 5322 `.eml` message string (for Mail Forward payloads).'
       ),
+    sourceObjectId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Registered document object (block) this record quotes. The caller must be able to view the\ndocument that holds it.'
+      ),
     sourceUrl: zod
       .string()
       .nullish()
@@ -88652,6 +88658,12 @@ export const kbGetRecordResponse = zod
       .describe(
         'Structured provenance metadata (`png` dimensions, clipper metadata, etc.).'
       ),
+    sourceObjectId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Document object (block) this record quotes, for its permanent link. Absent when the block\nis gone or the caller cannot view the document that holds it.'
+      ),
     sourceUrl: zod
       .string()
       .nullish()
@@ -88900,6 +88912,12 @@ export const kbUpdateRecordResponse = zod
       .unknown()
       .describe(
         'Structured provenance metadata (`png` dimensions, clipper metadata, etc.).'
+      ),
+    sourceObjectId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Document object (block) this record quotes, for its permanent link. Absent when the block\nis gone or the caller cannot view the document that holds it.'
       ),
     sourceUrl: zod
       .string()
@@ -89200,6 +89218,12 @@ export const kbAddReplicantResponse = zod
       .describe(
         'Structured provenance metadata (`png` dimensions, clipper metadata, etc.).'
       ),
+    sourceObjectId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Document object (block) this record quotes, for its permanent link. Absent when the block\nis gone or the caller cannot view the document that holds it.'
+      ),
     sourceUrl: zod
       .string()
       .nullish()
@@ -89419,6 +89443,12 @@ export const kbRemoveReplicantResponse = zod
       .unknown()
       .describe(
         'Structured provenance metadata (`png` dimensions, clipper metadata, etc.).'
+      ),
+    sourceObjectId: zod
+      .uuid()
+      .nullish()
+      .describe(
+        'Document object (block) this record quotes, for its permanent link. Absent when the block\nis gone or the caller cannot view the document that holds it.'
       ),
     sourceUrl: zod
       .string()

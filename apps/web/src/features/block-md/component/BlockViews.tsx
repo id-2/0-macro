@@ -36,6 +36,7 @@ import {
   Switch,
 } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
+import type { BoardHost } from '../primitives/create-board-editor';
 import {
   BlockCard,
   BlockTags,
@@ -85,6 +86,7 @@ type ViewProps = LayoutProps & {
   onConfig?: (next: BlockViewConfig) => void;
   onEditingRules?: (editing: boolean) => void;
   onMove?: (row: BlockViewRow, point: CardPosition) => void;
+  board?: BoardHost;
 };
 
 /** How each layout is offered, in registry order. */
@@ -778,6 +780,7 @@ export function BlockViews(props: ViewProps) {
               onOpen={props.onOpen}
               onEdit={props.onEdit}
               onMove={props.onMove}
+              board={props.board}
             />
           </Match>
           <Match when={props.config.layout === 'outline'}>

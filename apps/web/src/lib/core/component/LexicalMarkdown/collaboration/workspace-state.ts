@@ -16,6 +16,7 @@ type Group =
   | 'blockField'
   | 'blockTag'
   | 'blockNote'
+  | 'blockBoard'
   | 'blockLink';
 type Bag = Record<string, unknown>;
 const keys = new WeakMap<
@@ -63,6 +64,7 @@ export function $receiveWorkspace(next: Bag = {}) {
   $replaceGroup($getRoot(), 'blockView', next);
   $replaceGroup($getRoot(), 'blockTemplate', next);
   $replaceGroup($getRoot(), 'blockNote', next);
+  $replaceGroup($getRoot(), 'blockBoard', next);
   $replaceGroup($getRoot(), 'blockLink', next);
 }
 
@@ -118,9 +120,20 @@ export function $writeBlockNote(name: string, value?: unknown) {
   $setState($getRoot(), $entry(key), next);
 }
 
+// Board elements are independent records too: moving one never writes
+// another, so people can arrange the same board at once.
+export function boardElementKey(id: string) {
+  return 'blockBoard-' + encodeURIComponent(JSON.stringify(id));
+}
+
+export function $writeBoardElement(id: string, value?: unknown) {
+  const next = value === undefined ? '' : JSON.stringify([0, value]);
+  $setState($getRoot(), $entry(boardElementKey(id)), next);
+}
+
 export function $writeRecords<T>(
   node: LexicalNode,
-  group: Exclude<Group, 'blockNote' | 'blockLink'>,
+  group: Exclude<Group, 'blockNote' | 'blockBoard' | 'blockLink'>,
   entries: T[],
   name: (item: T) => string
 ) {

@@ -136,6 +136,7 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
                 group_id: None,
                 tags: vec![],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -165,6 +166,7 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
                 group_id: None,
                 tags: vec!["research".into()],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -195,6 +197,7 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
                 group_id: None,
                 tags: vec![],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -224,6 +227,7 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
                 group_id: None,
                 tags: vec![],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -250,6 +254,7 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
                 group_id: None,
                 tags: vec![],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -380,6 +385,7 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
                 group_id: None,
                 tags: vec!["research".into()],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -749,6 +755,7 @@ async fn security_acl_tags_smart_groups_and_unfiled_custom_db_invariants(pool: P
                 group_id: None,
                 tags: vec!["ops".into()],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -859,6 +866,7 @@ async fn security_acl_tags_smart_groups_and_unfiled_custom_db_invariants(pool: P
                 group_id: None,
                 tags: vec![],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -943,6 +951,7 @@ async fn security_acl_tags_smart_groups_and_unfiled_custom_db_invariants(pool: P
             group_id: None,
             tags: vec!["alpha".into()],
             embedding: None,
+            source_object_id: None,
         },
     )
     .await
@@ -1373,4 +1382,93 @@ async fn nearer_records_of_other_people_do_not_hide_the_callers(pool: PgPool) {
         found.items.iter().map(|item| &item.id).collect::<Vec<_>>(),
         [&mine.id]
     );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn quote_record_links_its_source_block_only_for_readers_of_the_source(pool: PgPool) {
+    insert_user(&pool, ALICE).await;
+    insert_user(&pool, BOB).await;
+    let svc = KbServiceImpl::in_memory(PgKbRepo::new(pool.clone()));
+
+    let source = Uuid::now_v7();
+    let card = Uuid::now_v7();
+    for (id, owner) in [(source, ALICE), (card, BOB)] {
+        sqlx::query(
+            r#"INSERT INTO "Document" (id, name, owner, "fileType", uploaded, "contentState", "contentLocation")
+               VALUES ($1, 'doc', $2, 'md', TRUE, 'ready', 'sync_service')"#,
+        )
+        .bind(id.to_string())
+        .bind(owner)
+        .execute(&pool)
+        .await
+        .expect("document should insert");
+    }
+    let object = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO document_object (id, document_id, node_id, kind) VALUES ($1, $2, 'block1', 'paragraph')",
+    )
+    .bind(object)
+    .bind(source.to_string())
+    .execute(&pool)
+    .await
+    .expect("object should insert");
+    let quote = || CreateKbRecordCommand {
+        document_id: Some(card.to_string()),
+        content: Some("the quoted sentence".into()),
+        source_object_id: Some(object),
+        ..Default::default()
+    };
+
+    // Bob cannot quote a block he cannot view, and nothing is captured.
+    assert!(matches!(
+        svc.create_record(BOB, quote()).await,
+        Err(KbError::NotFound)
+    ));
+    assert!(matches!(
+        svc.get_record(BOB, &card.to_string()).await,
+        Err(KbError::NotFound)
+    ));
+
+    sqlx::query(
+        r#"INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level)
+           VALUES ($1, 'document', $2, 'user', 'view')"#,
+    )
+    .bind(source)
+    .bind(BOB)
+    .execute(&pool)
+    .await
+    .expect("grant should insert");
+    svc.create_record(BOB, quote()).await.expect("quote");
+    let detail = svc
+        .get_record(BOB, &card.to_string())
+        .await
+        .expect("detail");
+    assert_eq!(detail.source_object_id, Some(object));
+    assert_eq!(detail.extracted_text, "the quoted sentence");
+    // Capturing a live document leaves its content where it is.
+    let location: Option<String> =
+        sqlx::query_scalar(r#"SELECT "contentLocation"::text FROM "Document" WHERE id = $1"#)
+            .bind(card.to_string())
+            .fetch_one(&pool)
+            .await
+            .expect("location");
+    assert_eq!(location.as_deref(), Some("sync_service"));
+
+    // Losing the source hides the link; the card stays.
+    sqlx::query("DELETE FROM entity_access WHERE entity_id = $1")
+        .bind(source)
+        .execute(&pool)
+        .await
+        .expect("revoke");
+    let detail = svc
+        .get_record(BOB, &card.to_string())
+        .await
+        .expect("detail");
+    assert_eq!(detail.source_object_id, None);
+
+    sqlx::query("DELETE FROM document_object WHERE id = $1")
+        .bind(object)
+        .execute(&pool)
+        .await
+        .expect("the source block can still be deleted");
 }
