@@ -49,6 +49,7 @@ targets:
       path: app_iOS/Info.plist
       properties:
         LSRequiresIPhoneOS: true
+        CFBundleDisplayName: Rox
         UILaunchStoryboardName: LaunchScreen
         UIRequiredDeviceCapabilities: [arm64, metal]
         UISupportedInterfaceOrientations:
@@ -60,8 +61,8 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: 2.0.22
-        CFBundleVersion: "205"
+        CFBundleShortVersionString: 2.0.23
+        CFBundleVersion: "206"
         # Exempt encryption only (HTTPS / OS crypto): answers App Store
         # Connect's export-compliance questionnaire for every build. Keep in
         # sync with src-tauri/Info.ios.plist.
@@ -73,8 +74,8 @@ targets:
         NSUserActivityTypes:
           - INSendMessageIntent
           - NSUserActivityTypeBrowsingWeb
-        NSCameraUsageDescription: "Macro uses the camera for video calls and for photos and videos you attach."
-        NSMicrophoneUsageDescription: "Macro uses the microphone for calls and for videos you record to attach."
+        NSCameraUsageDescription: "Rox uses the camera for video calls and for photos and videos you attach."
+        NSMicrophoneUsageDescription: "Rox uses the microphone for calls and for videos you record to attach."
         NSPhotoLibraryUsageDescription: "This app needs access to your photo library to upload attachments."
         LSApplicationQueriesSchemes:
           - macro
@@ -146,9 +147,9 @@ targets:
     info:
       path: ShareExtension/Info.plist
       properties:
-        CFBundleDisplayName: Share to Macro
-        CFBundleShortVersionString: 2.0.22
-        CFBundleVersion: "205"
+        CFBundleDisplayName: Share to Rox
+        CFBundleShortVersionString: 2.0.23
+        CFBundleVersion: "206"
         LSApplicationQueriesSchemes:
           - macro
         NSExtension:
@@ -182,8 +183,8 @@ targets:
       path: NotificationServiceExtension/Info.plist
       properties:
         CFBundleDisplayName: NotificationServiceExtension
-        CFBundleShortVersionString: 2.0.22
-        CFBundleVersion: "205"
+        CFBundleShortVersionString: 2.0.23
+        CFBundleVersion: "206"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService

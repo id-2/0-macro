@@ -265,8 +265,8 @@
   fill: var(--setup-silhouette);
 }
 .setup-graphic .supermodule-macro-logo path {
-  fill: var(--color-accent);
-  stroke: none;
+  fill: none;
+  stroke: var(--color-accent);
 }
 .setup-graphic .supermodule-rails > :not(.supermodule-inner-lines) path {
   fill: var(--setup-silhouette);

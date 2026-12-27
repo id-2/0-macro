@@ -2,8 +2,13 @@ import { isServer } from 'solid-js/web';
 import { APP_BASE_URL } from './utilBaseUrl';
 
 export interface PageSeo {
-  /** Document/og title, e.g. 'Jobs at Macro'. */
+  /** Document/og title, e.g. 'Jobs at Rox'. */
   title: string;
+  /**
+   * Leave the company name in the title as written. For articles, customer
+   * stories and testimonials: a rename would change who the statement is about.
+   */
+  keepTitle?: boolean;
   /** Meta description (aim for ~150-160 chars). */
   description: string;
   /** Canonical path, e.g. '/jobs'. Query strings and hashes are never canonical. */
@@ -26,7 +31,7 @@ export interface PageSeo {
   noindex?: boolean;
 }
 
-export const SITE_NAME = 'Macro';
+export const SITE_NAME = 'Rox';
 export const DEFAULT_OG_IMAGE = `${APP_BASE_URL}/og/home-unified-2026-10-27.png`;
 
 // Homepage only: other product and article cards retain their own images.
@@ -152,7 +157,11 @@ function upsertCanonical(href: string): void {
  * the metadata depends on route params), so it also runs during build-time
  * prerendering — createEffect/onMount do not.
  */
-export function setPageSeo(seo: PageSeo): void {
+export function setPageSeo(page: PageSeo): void {
+  // The tab and social preview share the app name, including legacy routes.
+  const seo = page.keepTitle
+    ? page
+    : { ...page, title: page.title.replace(/\bMacro\b/g, SITE_NAME) };
   if (isServer) {
     serverSeo = seo;
     return;

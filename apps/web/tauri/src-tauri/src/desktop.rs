@@ -7,6 +7,7 @@
 //! version bump or store release (see apps/web/scripts/android-native.mjs and
 //! tooling/xtask/.../scripts/ios_native_tree.sh).
 
+pub(crate) mod activity;
 #[cfg(target_os = "macos")]
 pub(crate) mod app_menu;
 pub(crate) mod kb_local_index;

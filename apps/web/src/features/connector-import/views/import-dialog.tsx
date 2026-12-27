@@ -153,7 +153,7 @@ function ImportDialogBody(props: {
           </ActionDialogShell.Header>
           <ul
             class="rounded-2xl bg-ink/3 px-3 py-1"
-            aria-label={t('connectorImport.appsToImportFrom')}
+            aria-label={props.config.appsLabel}
           >
             <For each={props.config.providers}>
               {(provider) => (

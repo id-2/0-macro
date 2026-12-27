@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   enableRoxSettingsVariantC,
   isFeatureEnabled,
@@ -36,7 +37,7 @@ export function IntegrationsPage() {
     >
       <Harness
         onBack={() => setShowLocalAgents(false)}
-        backLabel="Integrations"
+        backLabel={t('settingsIntegrations.title')}
       />
     </Show>
   );
