@@ -51,9 +51,11 @@ function watch(page: Page) {
   });
   return {
     async expectData() {
+      // An app that crashed while starting never asks for data: name the crash.
       await expect
-        .poll(() => answered, { message: 'data answers' })
+        .poll(() => answered + crashes.length, { message: 'data answers' })
         .not.toBe(0);
+      expect(crashes, 'uncaught errors').toEqual([]);
       await Promise.all(pending);
       expect(refused, 'refused data requests').toEqual([]);
     },
@@ -70,6 +72,36 @@ async function openApp(page: Page, path: string) {
     /\/app\/(welcome|signup|login)/
   );
 }
+
+// The release check compares this with what is live when it reads the report,
+// so a run against the previous version cannot vouch for the new one.
+test.beforeEach(async ({ request }, testInfo) => {
+  const manifest = await request.get('/app/bundle-manifest.json');
+  const { gitSha, bundleBuild } = (await manifest.json()) as {
+    gitSha: string;
+    bundleBuild: number;
+  };
+  testInfo.annotations.push({
+    type: 'served-build',
+    description: `${gitSha} ${bundleBuild}`,
+  });
+});
+
+const created: string[] = [];
+
+// Runs even after a test times out, and does not need its page.
+test.afterEach(async ({ request }) => {
+  for (const documentId of created.splice(0)) {
+    for (const path of ['', '/permanent']) {
+      const removed = await request.delete(
+        `/dss/documents/${documentId}${path}`
+      );
+      expect(removed.status(), `delete document ${documentId} by hand`).toBe(
+        200
+      );
+    }
+  }
+});
 
 for (const position of ['left', 'top'] as const) {
   test(`starts with the menu at the ${position} and loads Home`, async ({
@@ -105,43 +137,31 @@ test('opens the document list', async ({ page }) => {
   seen.expectNoCrash();
 });
 
-test('keeps what is typed into a new document', async ({ page }) => {
+test('keeps what is typed into a new document', async ({ page, request }) => {
   test.skip(!WRITES_ALLOWED, 'writes data; set SITE_CHECK_WRITES=1');
   const seen = watch(page);
   const text = `Site check ${crypto.randomUUID()}`;
-  const created = await page.request.post('/dss/documents/create_markdown', {
-    data: { documentName: 'Site check', markdown: '', skipHistory: true },
+  const answer = await request.post('/dss/documents/create_markdown', {
+    data: { documentName: text, markdown: '', skipHistory: true },
   });
-  expect(created.status()).toBe(200);
-  const { documentId } = (await created.json()) as { documentId: string };
+  expect(answer.status(), `look for a leftover named "${text}"`).toBe(200);
+  const { documentId } = (await answer.json()) as { documentId: string };
+  created.push(documentId);
 
-  try {
-    await openApp(page, `/md/${documentId}`);
-    const editor = page.getByRole('textbox', { name: 'Document content' });
-    await editor.click();
-    await page.keyboard.type(text);
-    await expect(editor).toContainText(text);
+  await openApp(page, `/md/${documentId}`);
+  const editor = page.getByRole('textbox', { name: 'Document content' });
+  await editor.click();
+  await page.keyboard.type(text);
+  await expect(editor).toContainText(text);
 
-    // The server has to hold the text before a reload can prove anything.
-    await expect
-      .poll(async () => {
-        const saved = await page.request.get(
-          `/dss/documents/${documentId}/markdown`
-        );
-        return saved.text();
-      })
-      .toContain(text);
-    await page.reload();
-    await expect(editor).toContainText(text);
-    seen.expectNoCrash();
-  } finally {
-    for (const path of ['', '/permanent']) {
-      const removed = await page.request.delete(
-        `/dss/documents/${documentId}${path}`
-      );
-      expect(removed.status(), `delete document ${documentId} by hand`).toBe(
-        200
-      );
-    }
-  }
+  // The server has to hold the text before a reload can prove anything.
+  await expect
+    .poll(async () => {
+      const saved = await request.get(`/dss/documents/${documentId}/markdown`);
+      return saved.text();
+    })
+    .toContain(text);
+  await page.reload();
+  await expect(editor).toContainText(text);
+  seen.expectNoCrash();
 });

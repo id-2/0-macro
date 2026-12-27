@@ -19,6 +19,7 @@ export default defineConfig({
   use: {
     baseURL: siteOrigin(),
     storageState: sessionFile(),
+    actionTimeout: 30_000,
     viewport: { width: 1440, height: 900 },
     // Traces and screenshots of a real account hold its session and content.
     trace: 'off',

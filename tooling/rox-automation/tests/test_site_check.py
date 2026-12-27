@@ -67,7 +67,7 @@ class Site:
         path = target.split("?")[0]
         origin = request.headers.get("Origin")
         headers = {}
-        if origin and (origin in NATIVE | {self.origin} or "cors" in self.faults):
+        if origin and "cors" not in self.faults and origin in NATIVE | {self.origin} or origin and "any-origin" in self.faults:
             headers = {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true"}
         if method not in ("GET", "OPTIONS"):
             self.writes.append(f"{method} {path}")
@@ -85,12 +85,14 @@ class Site:
                 '<script type="module" src="/app/assets/index-1.js"></script></head></html>')
         if path.endswith("/health"):
             service = path.split("/")[1]
+            if service not in site_check.SERVICES:
+                return reply(404, "")
             if self.health_failures:
                 self.health_failures -= 1
                 return reply(502, "")
             if f"health:{service}" in self.faults:
                 return reply(200, page, "text/html")
-            return reply(200, "healthy", "text/plain")
+            return reply(200, "" if service == "agent-harness" else "healthy", "text/plain")
         if path == "/app/":
             return reply(200, page, "text/html")
         if path == "/app/bundle-manifest.json":
@@ -105,6 +107,10 @@ class Site:
             content = self.uploads[path.split("/")[-1]]
             return reply(200, b"other" if "drive" in self.faults else content, "application/octet-stream")
 
+        if path.startswith("/agent-harness/agent-sessions/0000") and "unrouted-agents" in self.faults:
+            return reply(200, "")
+        if "expires-midway" in self.faults and path == "/dss/documents":
+            return reply(401, {})
         if SECRET not in (request.headers.get("Cookie") or "") and path != "/auth/login/passwordless":
             return reply(401, {"message": "no session"})
         if "session" in self.faults:
@@ -113,7 +119,7 @@ class Site:
         if path == "/auth/user/me":
             return reply(200, {"user_id": "rox|person@example.com", "permissions": []})
         if path == "/auth/login/passwordless":
-            return reply(200, {"code": "123456"} if "code" in self.faults else {})
+            return reply(202, {}) if "sso" in self.faults else reply(200, {})
         if path == "/dss/items/soup/graphql":
             if "home" in self.faults:
                 return reply(200, {"data": None, "errors": [{"message": "Unknown field \"body\""}]})
@@ -138,8 +144,11 @@ class Site:
             self.uploads["file-1"] = body
             return reply(200, {"documentId": "file-1", "sizeBytes": len(body)})
         if path == "/dss/documents/file-1/location_v3":
-            return reply(200, {"type": "presignedUrl", "presignedUrl": f"{self.origin}/files/file-1"})
+            place = "https://[bad/x" if "address" in self.faults else f"{self.origin}/files/file-1"
+            return reply(200, {"type": "presignedUrl", "presignedUrl": place})
         if method == "DELETE" and parts[:2] == ["dss", "documents"]:
+            if "cleanup-hangup" in self.faults:
+                return request.connection.close()
             if "cleanup" in self.faults:
                 return reply(500, {})
             if parts[-1] == "permanent":
@@ -168,7 +177,8 @@ query = sys.stdin.read()
 open({log!r}, "a").write(query)
 if state.get("down"):
     sys.stderr.write("could not connect\\n"); sys.exit(2)
-print(json.dumps(state["owners" if "owner_platform_admins" in query else "migrations"]))
+kind = "owners" if "owner_platform_admins" in query else "indexes" if "pg_index" in query else "migrations"
+print(json.dumps(state[kind]))
 """
 
 FAKE_ENV = """#!{python}
@@ -193,8 +203,13 @@ class SiteCheckCase(unittest.TestCase):
         (migrations / "2_second.up.sql").write_text("SELECT 2;\n")
         (migrations / "2_second.down.sql").write_text("SELECT 0;\n")
         self.write_index(datetime.now(timezone.utc) + timedelta(days=60))
+        for command in (["init", "-q"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "t"]):
+            subprocess.run(["git", "-C", str(self.source), *command], check=True, env={**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null"})
+        self.sha = subprocess.run(["git", "-C", str(self.source), "rev-parse", "HEAD"], check=True, text=True,
+                                  capture_output=True).stdout.strip()
+        self.site.sha = self.sha
         self.state = {"env": {}, "migrations": self.ledger("1_first.sql", "2_second.up.sql"),
-                      "owners": [self.owner(ACCOUNT)]}
+                      "owners": [self.owner(ACCOUNT)], "indexes": []}
         self.psql = self.script("psql", FAKE_PSQL)
         self.printenv = self.script("printenv", FAKE_ENV)
         self.config = {"origin": self.site.origin, "psql": [str(self.psql)], "authEnv": [str(self.printenv)]}
@@ -230,13 +245,14 @@ class SiteCheckCase(unittest.TestCase):
         path.chmod(0o600)
         return path
 
-    def browser_report(self, **stats: object) -> Path:
+    def browser_report(self, build: str | None = None, **stats: object) -> Path:
         path = self.root / "browser.json"
         path.write_text(json.dumps({
             "config": {"metadata": {"siteCheckOrigin": self.site.origin}},
             "stats": {"expected": 4, "unexpected": 0, "flaky": 0, "skipped": 0,
                       "startTime": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), **stats},
-            "suites": [],
+            "suites": [{"suites": [{"specs": [{"tests": [{"annotations": [
+                {"type": "served-build", "description": build or f"{self.site.sha} {self.site.build}"}]}]}]}]}],
         }))
         return path
 
@@ -260,7 +276,7 @@ class SiteCheckCase(unittest.TestCase):
         return code, {item["name"]: item for item in value["checks"]}, output.getvalue()
 
     def release(self, *arguments: str, **options: bool) -> tuple[int, dict, str]:
-        return self.run_check("release", "--expect", SHA, *arguments, **options)
+        return self.run_check("release", "--expect", self.sha, *arguments, **options)
 
 
 class ReadOnlyTests(SiteCheckCase):
@@ -284,6 +300,25 @@ class ReadOnlyTests(SiteCheckCase):
         self.site.sha = OLD_SHA
         code, checks, _ = self.release()
         self.assertEqual((code, checks["served version"]["status"]), (1, "fail"))
+
+    def test_an_empty_answer_from_an_unrouted_agent_service_is_not_health(self) -> None:
+        self.site.faults = {"unrouted-agents"}
+        self.assertEqual(self.release()[1]["service agent-harness"]["status"], "fail")
+
+    def test_an_unknown_site_may_not_read_answers_on_a_public_site(self) -> None:
+        self.site.faults = {"any-origin"}
+        client = site_check.Client(self.site.origin, None, 0)
+        with self.assertRaisesRegex(site_check.Failed, "unknown site"):
+            site_check.check_cross_origin(client, public=True)
+        # A local stack's proxy does that on purpose.
+        code, checks, _ = self.release()
+        self.assertEqual((code, checks["cross-origin access"]["status"]), (0, "warn"))
+
+    def test_a_session_that_ends_during_the_check_is_incomplete(self) -> None:
+        self.site.faults = {"expires-midway"}
+        client = site_check.Client(self.site.origin, site_check.Session(f"access={SECRET}", 1.0), 0)
+        with self.assertRaisesRegex(site_check.Blocked, "expired"):
+            site_check.check_drive(client)
 
     def test_an_empty_catalog_is_investigated_not_rolled_back(self) -> None:
         self.site.faults = {"catalog"}
@@ -309,7 +344,7 @@ class ReadOnlyTests(SiteCheckCase):
 
     def test_missing_failed_stale_or_foreign_browser_report(self) -> None:
         self.assertEqual(self.release(browser=False)[0], 2)
-        cases = (({"unexpected": 1}, 1), ({"expected": 0, "skipped": 4}, 2), ({"startTime": "2020-01-01T00:00:00Z"}, 2))
+        cases = (({"unexpected": 1}, 1), ({"build": f"{OLD_SHA} 5"}, 2), ({"expected": 0, "skipped": 4}, 2), ({"startTime": "2020-01-01T00:00:00Z"}, 2))
         for stats, expected in cases:
             with self.subTest(stats):
                 path = self.browser_report(**stats)
@@ -341,7 +376,7 @@ class BaselineTests(SiteCheckCase):
         self.state["migrations"].append({"version": 3, "success": True, "checksum": "00"})
         code, checks, output = self.run_check("rollback", "--baseline", baseline)
         self.assertEqual((code, checks["migrations"]["status"]), (0, "warn"), output)
-        self.site.sha, self.site.build = SHA, 17
+        self.site.sha, self.site.build = self.sha, 17
         code, _, output = self.run_check("rollback", "--baseline", baseline)
         self.assertEqual(code, 1)
         self.assertIn("ROLLBACK DID NOT RESTORE", output)
@@ -385,6 +420,13 @@ class BeforeReleaseTests(SiteCheckCase):
         del self.config["psql"]
         self.assertEqual(self.run_check("before")[0], 2)
 
+    def test_a_half_built_index_blocks_the_release_and_is_investigated_after_it(self) -> None:
+        self.state["indexes"] = ["idx_half_built"]
+        code, checks, _ = self.run_check("before")
+        self.assertEqual((code, checks["database indexes"]["status"]), (1, "fail"))
+        self.assertIn("idx_half_built", checks["database indexes"]["detail"])
+        self.assertEqual(self.release()[0], 3)
+
     def test_catalog_expiry_warns_and_then_fails(self) -> None:
         now = datetime.now(timezone.utc)
         for days, status, expected in ((10, "warn", 0), (-1, "fail", 1)):
@@ -412,7 +454,7 @@ class BeforeReleaseTests(SiteCheckCase):
         log = (self.root / "sql.log").read_text()
         self.assertIn("ARRAY['o''neil@example.com']::text[]", log)
         self.assertIn(f"'{ACCOUNT}'::uuid", log)
-        self.assertEqual(log.count("BEGIN READ ONLY;"), 2)
+        self.assertEqual(log.count("BEGIN READ ONLY;"), 3)
         (self.root / "sql.log").unlink()
         self.state["env"] = {}
         self.run_check("before")
@@ -440,6 +482,17 @@ class WritingTests(SiteCheckCase):
         self.assertEqual(code, 3)
         self.assertIn("doc-1", checks["document cleanup"]["detail"])
 
+    def test_leftover_is_named_when_the_site_stops_answering(self) -> None:
+        self.site.faults = {"cleanup-hangup"}
+        checks = self.release("--write", "--agent-run")[1]
+        self.assertIn("doc-1", checks["document cleanup"]["detail"])
+        self.assertIn("file-1", checks["drive cleanup"]["detail"])
+
+    def test_a_malformed_download_address_still_cleans_up_and_reports(self) -> None:
+        self.site.faults = {"address"}
+        code, checks, _ = self.release("--write")
+        self.assertEqual((code, checks["drive file"]["status"], self.site.uploads), (1, "fail", {}))
+
     def test_agent_run_needs_its_own_flag(self) -> None:
         self.assertNotIn("agent run", self.release("--write")[1])
         code, checks, output = self.release("--agent-run")
@@ -447,14 +500,16 @@ class WritingTests(SiteCheckCase):
         self.assertIn("DELETE /agent-harness/agent-sessions/run-1", self.site.writes)
 
     def test_agent_without_answer_or_quota(self) -> None:
-        for fault, expected in (("agent", (3, "fail")), ("quota", (2, "blocked"))):
+        for fault, name, expected in (("agent", "agent run", (3, "fail")), ("quota", "agent start", (2, "blocked"))):
             self.site.faults = {fault}
             code, checks, _ = self.release("--agent-run")
-            self.assertEqual((code, checks["agent run"]["status"]), expected)
+            self.assertEqual((code, checks[name]["status"]), expected)
 
     def test_sign_in_code_goes_to_the_signed_in_account_only(self) -> None:
         code, checks, output = self.release("--sign-in-code")
         self.assertEqual((code, checks["sign-in code"]["status"]), (0, "pass"), output)
+        self.site.faults = {"sso"}
+        self.assertEqual(self.release("--sign-in-code")[1]["sign-in code"]["status"], "blocked")
 
     def test_a_returned_sign_in_code_is_a_leak_on_a_public_site(self) -> None:
         self.assertIsNone(site_check.sign_in_problem({}, public=True))
@@ -468,6 +523,10 @@ class InputTests(SiteCheckCase):
             with self.subTest(origin), self.assertRaises(ReleaseError):
                 site_check.site_origin(origin)
         self.assertEqual(site_check.site_origin("https://app.example.com/"), "https://app.example.com")
+
+    def test_source_has_to_be_the_released_version(self) -> None:
+        with self.assertRaisesRegex(ReleaseError, "not a checkout"):
+            site_check.require_checkout(self.source, OLD_SHA)
 
     def test_unknown_configuration_key_is_refused(self) -> None:
         self.config["psqll"] = ["psql"]
@@ -494,6 +553,15 @@ class RealDatabaseTests(unittest.TestCase):
         rows = site_check.query(self.psql, site_check.LEDGER_SQL)
         result = site_check.check_migrations(rows, source, "release")
         self.assertEqual(result.status, "pass", result.detail)
+
+    def test_finds_an_unusable_index(self) -> None:
+        self.assertEqual(site_check.query(self.psql, site_check.BROKEN_INDEX_SQL), [])
+        sql = f"""BEGIN;
+            UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'idx_owner_platform_admins_email_lower'::regclass;
+            {site_check.BROKEN_INDEX_SQL}
+            ROLLBACK;"""
+        output = subprocess.run([*self.psql, *site_check.PSQL_FLAGS], text=True, capture_output=True, check=True, input=sql).stdout
+        self.assertEqual(json.loads(output), ["idx_owner_platform_admins_email_lower"])
 
     def test_admission_before_and_after_the_stricter_rule(self) -> None:
         seed = (Path(__file__).parent / "fixtures/site_check_owners.sql").read_text()

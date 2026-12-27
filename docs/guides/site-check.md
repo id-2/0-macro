@@ -28,7 +28,8 @@ Keep these files outside the repository, readable only by the operator.
 - `authEnv` prints one environment variable of the running authentication
   service. Only `ROX_OWNER_EMAILS` and `ROX_OWNER_ACCOUNT_ID` are read.
 - `services` replaces the default list of gateway prefixes whose `/health` is
-  checked. `ca` names a CA file for a local stack.
+  checked. `ca` names a CA file for a local stack, whose proxy allows every
+  origin on purpose; `cross-origin access` is then a warning.
 
 **Session** of a test account, saved from a real sign-in. It is as good as the
 account's password: never paste it, commit it, or keep it after the release.
@@ -44,7 +45,8 @@ when the check reports an expired session, save it again.
 
 ## Before the release
 
-`--source` is a clean checkout of the version about to go live.
+`--source` is a clean checkout of the version about to go live. After the
+release the check refuses a source whose commit is not `--expect`.
 
 ```sh
 export PYTHONPATH=tooling/rox-automation
@@ -60,13 +62,15 @@ All of these have to be true:
 2. `migrations`: nothing half-applied, changed or unknown. The line lists what
    the release will apply; someone has confirmed that the previous services
    work with the newer schema, because a rollback does not undo migrations.
-3. `extension catalog signature` is valid for longer than the release will
+3. `database indexes`: none is half-built. An interrupted migration can leave
+   one behind, and running the migrations again then reports success.
+4. `extension catalog signature` is valid for longer than the release will
    live. Once expired, every extension disappears;
    [renew it](../runbooks/extensions-catalog-signing.md) first.
-4. `owner access` passes (next section).
-5. A database backup exists and its restore was tried. The check cannot see
+5. `owner access` passes (next section).
+6. A database backup exists and its restore was tried. The check cannot see
    this.
-6. `before.json` is kept. A rollback is checked against the version in it.
+7. `before.json` is kept. A rollback is checked against the version in it.
 
 ### The owner keeps access
 
@@ -99,7 +103,8 @@ python3 -m rox_automation.site_check release --config site-check.json \
 ```
 
 The browser half is not optional: an app that crashes on start still answers
-every request correctly. Without its report the verdict is `INCOMPLETE`.
+every request correctly. Without its report, or with one about another version
+than the live one, the verdict is `INCOMPLETE`.
 
 These flags write to the test account, so use them only when that is agreed:
 
@@ -112,8 +117,11 @@ These flags write to the test account, so use them only when that is agreed:
 
 ## After a rollback
 
-Repeat the browser half, then compare with the state before the release.
-`--source` is now a checkout of the version that was restored.
+Older services can start work that a newer version had paused, such as routines.
+Follow that release's rollback steps before they start, and do not run the older
+version's migrations. Then repeat the browser half and compare with the state
+before the release. `--source` is now a checkout of the version that was
+restored.
 
 ```sh
 python3 -m rox_automation.site_check rollback --config site-check.json \
@@ -142,8 +150,9 @@ A database ahead of the restored version is a warning here, not a failure.
 | `document …`, `drive upload`, `drive file` | Roll back: saved work may be lost. |
 | `sign-in code` | Roll back at once if the code is returned in the answer: anyone could sign in as anyone. |
 | `migrations` | Roll back the services. Never edit an applied migration or the ledger. |
+| `database indexes` | Investigate: build the named index again. |
 | `extension catalog`, `extension catalog signature` | Investigate; an older version has the same signature problem. |
-| `agent run` | Investigate; a provider outage looks the same. |
+| `agent start`, `agent run` | Investigate; a provider outage looks the same. |
 | `… cleanup` | Delete the named item by hand. |
 
 A failure that `before.json` already lists is marked and only asks for an
@@ -151,6 +160,8 @@ investigation, since a rollback would bring it back.
 
 ## What it does not cover
 
+Which version each backend service runs: `served version` reads the web app's
+manifest only, and services name no version. Compare the running images by hand.
 Delivery of the sign-in email, passkeys, receiving and sending mail, native
 apps, calls, and payments. `mail accounts` proves that the mail service reads
 its database, not that a mailbox synchronizes.

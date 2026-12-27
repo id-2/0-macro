@@ -32,7 +32,7 @@ from .release import NoRedirects
 MIGRATIONS = "crates/rox_db/rox_db_client/migrations"
 CATALOG_INDEX = "extensions/index/index.json"
 CATALOG_WARNING = timedelta(days=14)
-SERVICES = ("auth", "gateway", "contacts", "dss", "email", "notification", "calendar", "agent-harness")
+SERVICES = ("auth", "connection-gateway", "contacts", "dss", "email", "notification", "calendar", "agent-harness")
 NATIVE_ORIGINS = ("tauri://localhost", "http://tauri.localhost", "https://tauri.localhost")
 FOREIGN_ORIGIN = "https://example.invalid"
 LOOPBACK = {"localhost", "127.0.0.1"}
@@ -54,6 +54,11 @@ HOME_QUERY = """query SiteCheckHome($input: SoupInput!) {
 LEDGER_SQL = """SELECT coalesce(jsonb_agg(jsonb_build_object(
   'version', version, 'success', success, 'checksum', encode(checksum, 'hex')) ORDER BY version), '[]')
 FROM _sqlx_migrations;"""
+
+# An interrupted CREATE INDEX CONCURRENTLY leaves the index unusable, and a
+# second migration run with IF NOT EXISTS then reports success.
+BROKEN_INDEX_SQL = """SELECT coalesce(jsonb_agg(indexrelid::regclass::text ORDER BY indexrelid::regclass::text), '[]')
+FROM pg_index WHERE NOT (indisvalid AND indisready);"""
 
 
 class Failed(Exception):
@@ -125,6 +130,13 @@ def load_baseline(path: Path, origin: str) -> dict:
     return value
 
 
+def require_checkout(source: Path, sha: str) -> None:
+    """Migrations are compared with this checkout, so it has to be the version under test."""
+    done = subprocess.run(["git", "-C", str(source), "rev-parse", "HEAD"], text=True, capture_output=True, check=False)
+    if done.returncode != 0 or done.stdout.strip() != sha:
+        raise ReleaseError(f"--source is not a checkout of {sha}")
+
+
 def token_expiry(value: str) -> float | None:
     parts = value.split(".")
     if len(parts) != 3:
@@ -139,7 +151,12 @@ def token_expiry(value: str) -> float | None:
 @dataclass(frozen=True)
 class Session:
     cookie: str
-    expired: bool
+    # When its last token ends; None when no token says so.
+    ends: float | None
+
+    @property
+    def expired(self) -> bool:
+        return not self.cookie or self.ends is not None and self.ends <= time.time()
 
 
 def load_session(path: Path, origin: str) -> Session:
@@ -163,7 +180,7 @@ def load_session(path: Path, origin: str) -> Session:
         expiry = token_expiry(value)
         if expiry is not None:
             expiries.append(expiry)
-    return Session("; ".join(pairs), not pairs or bool(expiries) and max(expiries) <= now)
+    return Session("; ".join(pairs), max(expiries, default=None))
 
 
 # HTTP
@@ -217,6 +234,8 @@ class Client:
             time.sleep(min(2, max(0, self.deadline - time.monotonic())))
         if reply is None:
             raise Failed(problem or "no answer")
+        if signed_in and reply.status == 401 and self.session and self.session.expired:
+            raise Blocked("the session has expired; sign in again and save a new one")
         return reply
 
     def once(self, request: Request) -> Reply:
@@ -244,7 +263,13 @@ class Client:
 def check_service(client: Client, service: str) -> str:
     reply = client.send("GET", f"/{service}/health")
     require(reply.status == 200, f"HTTP {reply.status}")
-    # The web app's fallback page also answers 200, so the body has to be the service's own.
+    # The web app's fallback page and an unrouted path also answer 200, so the
+    # answer has to be the service's own.
+    if service == "agent-harness" and not reply.body:
+        # Its health answer is empty; its refusal of a stranger is not.
+        refused = client.send("GET", f"/agent-harness/agent-sessions/{uuid.UUID(int=0)}")
+        require(refused.status == 401, f"200 without a health answer, then HTTP {refused.status} instead of 401")
+        return "answers"
     require(reply.body.lstrip().startswith((b"healthy", b"{")), f"200 without a health answer ({reply.kind})")
     return "answers"
 
@@ -259,13 +284,14 @@ def read_identity(client: Client) -> dict:
     return {"gitSha": manifest.get("gitSha"), "bundleBuild": manifest.get("bundleBuild")}
 
 
-def check_version(client: Client, expected: dict | None) -> tuple[str, dict]:
+def check_version(client: Client, expected: dict | None, seen: list[dict]) -> str:
     served = read_identity(client)
+    seen.append(served)
     shown = f"{one_line(served['gitSha'])}, build {served['bundleBuild']}"
     if expected:
         require(all(served[key] == value for key, value in expected.items()),
                 f"serves {shown}; expected {one_line(', '.join(str(value) for value in expected.values()))}")
-    return f"serves {shown}", served
+    return f"serves {shown}"
 
 
 def check_app_files(client: Client) -> str:
@@ -281,7 +307,7 @@ def check_app_files(client: Client) -> str:
     return f"page and {len(page.modules)} start script(s) load"
 
 
-def check_cross_origin(client: Client) -> str:
+def check_cross_origin(client: Client, public: bool) -> str | Result:
     for origin in (FOREIGN_ORIGIN, client.origin, *NATIVE_ORIGINS):
         for method in ("GET", "OPTIONS"):
             sent = {"Origin": origin, **({"Access-Control-Request-Method": "GET"} if method == "OPTIONS" else {})}
@@ -289,7 +315,10 @@ def check_cross_origin(client: Client) -> str:
             allowed = headers.get("access-control-allow-origin")
             credentials = headers.get("access-control-allow-credentials") == "true"
             if origin == FOREIGN_ORIGIN:
-                require(not (credentials and allowed in (origin, "*")), "an unknown site may read signed-in answers")
+                open_to_all = credentials and allowed in (origin, "*")
+                if open_to_all and not public:
+                    return Result("cross-origin access", "warn", "a local stack's proxy allows every site; not judged", True)
+                require(not open_to_all, "an unknown site may read signed-in answers")
             else:
                 require(allowed == origin and credentials, f"{origin} is refused ({method})")
     return "own and native apps allowed, unknown sites refused"
@@ -339,7 +368,18 @@ def check_catalog(client: Client) -> str:
     return f"{total} extensions"
 
 
-def check_browser(path: Path | None, origin: str) -> str:
+def seen_builds(suites: list[dict]) -> set[str]:
+    """The served versions the browser tests noted, one per test that got that far."""
+    found = set()
+    for suite in suites:
+        found |= seen_builds(suite.get("suites", []))
+        for spec in suite.get("specs", []):
+            for test in spec.get("tests", []):
+                found |= {note["description"] for note in test.get("annotations", []) if note.get("type") == "served-build"}
+    return found
+
+
+def check_browser(path: Path | None, origin: str, served: dict | None) -> str:
     if path is None:
         raise Blocked("no --browser-report; the app may still crash on start (apps/web/tests/site-check)")
     report = read_json(path.absolute())
@@ -349,12 +389,16 @@ def check_browser(path: Path | None, origin: str) -> str:
         started = datetime.fromisoformat(stats["startTime"].replace("Z", "+00:00"))
         expected, unexpected = int(stats["expected"]), int(stats["unexpected"])
         flaky, skipped = int(stats["flaky"]), int(stats["skipped"])
-    except (KeyError, TypeError, ValueError) as error:
+        builds = seen_builds(report["suites"])
+    except (KeyError, TypeError, ValueError, AttributeError) as error:
         raise Blocked("the browser report is not from the site-check tests") from error
     if made_for != origin:
         raise Blocked("the browser report is for another site")
     if datetime.now(timezone.utc) - started > BROWSER_REPORT_AGE:
         raise Blocked("the browser report is more than an hour old")
+    # A report made before the release would hide a new version that crashes.
+    if served is None or builds != {f"{served['gitSha']} {served['bundleBuild']}"}:
+        raise Blocked("the browser report is not about the version that is live now")
     require(unexpected == 0 and not report.get("errors"), f"{unexpected} browser check(s) failed")
     if expected == 0:
         raise Blocked("every browser check was skipped")
@@ -364,7 +408,7 @@ def check_browser(path: Path | None, origin: str) -> str:
 # Database and release conditions
 
 
-def query(psql: list[str], sql: str) -> list[dict]:
+def query(psql: list[str], sql: str) -> list:
     try:
         done = subprocess.run([*psql, *PSQL_FLAGS], input=f"BEGIN READ ONLY;\n{sql}\nCOMMIT;\n", text=True,
                               capture_output=True, timeout=60, check=False)
@@ -406,6 +450,11 @@ def check_migrations(rows: list[dict], source: Path, phase: str) -> Result:
     if pending:
         return result("fail", f"{len(pending)} not applied, first {pending[0]}")
     return result("pass", detail)
+
+
+def check_indexes(broken: list[str]) -> str:
+    require(not broken, f"{len(broken)} not usable, build again: {', '.join(broken[:5])}")
+    return "all usable"
 
 
 def check_signature(source: Path) -> Result:
@@ -505,10 +554,20 @@ def check_owner(config: dict, owner_account: uuid.UUID | None) -> Result:
 # Checks that write
 
 
-def discard(client: Client, document: str) -> None:
-    for path in (f"/dss/documents/{document}", f"/dss/documents/{document}/permanent"):
-        reply = client.send("DELETE", path, signed_in=True)
-        require(reply.status in (200, 204), f"left behind, delete by hand: document {document} (HTTP {reply.status})")
+def discard(client: Client, what: str, *paths: str) -> str:
+    """Delete test data; whatever goes wrong, say what may be left."""
+    for path in paths:
+        try:
+            status = client.send("DELETE", path, signed_in=True).status
+            problem = None if status in (200, 202, 204) else f"HTTP {status}"
+        except (Failed, Blocked, ReleaseError) as error:
+            problem = str(error)
+        require(problem is None, f"may be left behind, delete by hand: {what} ({problem})")
+    return "removed"
+
+
+def discard_document(client: Client, document: str) -> str:
+    return discard(client, f"document {document}", f"/dss/documents/{document}", f"/dss/documents/{document}/permanent")
 
 
 def save_document(client: Client, document: str, text: str) -> str:
@@ -574,7 +633,7 @@ class Run:
             self.results.append(Result(name, "blocked", str(error), rollback, condition))
         except (Failed, ReleaseError) as error:
             self.results.append(Result(name, "fail", str(error), rollback, condition))
-        except (KeyError, TypeError, AttributeError) as error:
+        except (KeyError, TypeError, AttributeError, ValueError, IndexError) as error:
             self.results.append(Result(name, "fail", f"unexpected answer ({type(error).__name__})", rollback, condition))
         return value
 
@@ -598,19 +657,27 @@ class Run:
 
 
 def run_writes(run: Run, client: Client) -> None:
-    text = f"Site check {uuid.uuid4()}"
-    created = run.add("document create", lambda: ("created", client.data("POST", "/dss/documents/create_markdown", {
-        "documentName": "Site check", "markdown": "Site check", "skipHistory": True})["documentId"]))
+    name = f"Site check {uuid.uuid4()}"
+
+    def create(send: Callable[[], dict]) -> tuple[str, str]:
+        try:
+            return "created", send()["documentId"]
+        except (Failed, KeyError) as error:
+            # The service may have stored it before the answer was lost.
+            raise Failed(f'{error}; look for a leftover named "{name}"') from error
+
+    created = run.add("document create", lambda: create(lambda: client.data(
+        "POST", "/dss/documents/create_markdown", {"documentName": name, "markdown": "Site check", "skipHistory": True})))
     if created:
-        run.add("document save", lambda: save_document(client, str(created), text))
-        run.add("document cleanup", lambda: discard(client, str(created)) or "removed", rollback=False)
-    content = text.encode()
-    uploaded = run.add("drive upload", lambda: ("uploaded", client.data(
-        "POST", "/dss/documents/upload?" + urlencode({"fileName": "site-check.txt"}), content,
-        headers={"Content-Type": "application/octet-stream"})["documentId"]))
+        run.add("document save", lambda: save_document(client, str(created), name))
+        run.add("document cleanup", lambda: discard_document(client, str(created)), rollback=False)
+    content = name.encode()
+    uploaded = run.add("drive upload", lambda: create(lambda: client.data(
+        "POST", "/dss/documents/upload?" + urlencode({"fileName": f"{name}.txt"}), content,
+        headers={"Content-Type": "application/octet-stream"})))
     if uploaded:
         run.add("drive file", lambda: compare_file(client, str(uploaded), content))
-        run.add("drive cleanup", lambda: discard(client, str(uploaded)) or "removed", rollback=False)
+        run.add("drive cleanup", lambda: discard_document(client, str(uploaded)), rollback=False)
 
 
 def run_agent_check(run: Run, client: Client) -> None:
@@ -619,29 +686,23 @@ def run_agent_check(run: Run, client: Client) -> None:
             "prompt": f"Site check. Use no tools. Reply with exactly: {AGENT_WORD}"}, signed_in=True)
         if reply.status == 402:
             raise Blocked("the account has no agent allowance left")
-        require(reply.status == 201, f"did not start: HTTP {reply.status}")
+        require(reply.status == 201, f"HTTP {reply.status}")
         return "started", reply.json()["session"]["id"]
 
     # A provider outage looks the same as a broken release here, so a person decides.
-    recorded = len(run.results)
-    session = run.add("agent run", start, rollback=False)
-    if not session:
-        return
-    del run.results[recorded:]
-    run.add("agent run", lambda: run_agent(client, str(session)), rollback=False)
-
-    def remove() -> str:
-        reply = client.send("DELETE", f"/agent-harness/agent-sessions/{session}", signed_in=True)
-        require(reply.status in (200, 202, 204), f"left behind, delete by hand: agent session {session} (HTTP {reply.status})")
-        return "removed"
-
-    run.add("agent cleanup", remove, rollback=False)
+    session = run.add("agent start", start, rollback=False)
+    if session:
+        run.add("agent run", lambda: run_agent(client, str(session)), rollback=False)
+        run.add("agent cleanup", lambda: discard(
+            client, f"agent session {session}", f"/agent-harness/agent-sessions/{session}"), rollback=False)
 
 
 def request_code(client: Client, user: str) -> str:
     # The address comes from the session: any other could create a new account.
     reply = client.send("POST", "/auth/login/passwordless", {
         "email": user.rsplit("|", 1)[-1], "redirect_uri": f"{client.origin}/app"})
+    if reply.status == 202:
+        raise Blocked("this account signs in through an identity provider and gets no code")
     require(reply.status == 200, f"HTTP {reply.status}")
     problem = sign_in_problem(reply.json(), public=is_public(client.origin))
     require(problem is None, problem or "")
@@ -655,19 +716,25 @@ def execute(arguments: argparse.Namespace) -> int:
     session = load_session(arguments.session, origin) if arguments.session else None
     expected = None
     if phase == "release":
+        require_checkout(source, arguments.expect)
         expected = {"gitSha": arguments.expect}
     elif phase == "rollback":
         expected = (baseline or {}).get("served")
         if not expected:
             raise ReleaseError("The baseline does not say which version was live before the release")
+        # Some builds carry a text label; those cannot be matched to a checkout.
+        if re.fullmatch(r"[0-9a-f]{40}", str(expected["gitSha"])):
+            require_checkout(source, expected["gitSha"])
 
     client = Client(origin, session, arguments.wait, config.get("ca"))
     run = Run(phase)
     for service in config.get("services", SERVICES):
         run.add(f"service {service}", lambda: check_service(client, service))
-    served = run.add("served version", lambda: check_version(client, expected))
+    seen: list[dict] = []
+    run.add("served version", lambda: check_version(client, expected, seen))
+    served = seen[0] if seen else None
     run.add("app files", lambda: check_app_files(client))
-    run.add("cross-origin access", lambda: check_cross_origin(client))
+    run.add("cross-origin access", lambda: check_cross_origin(client, is_public(origin)))
 
     user = run.add("session", lambda: check_session(client))
     behind_sign_in = (
@@ -687,14 +754,21 @@ def execute(arguments: argparse.Namespace) -> int:
             raise Blocked("needs psql in the configuration")
         return check_migrations(query(config["psql"], LEDGER_SQL), source, phase)
 
+    def indexes() -> str:
+        if "psql" not in config:
+            raise Blocked("needs psql in the configuration")
+        return check_indexes(query(config["psql"], BROKEN_INDEX_SQL))
+
     run.add("migrations", migrations, condition=True)
+    # Queries still answer without the index, only slowly, so this is no reason to roll back.
+    run.add("database indexes", indexes, rollback=False, condition=True)
     run.add("extension catalog signature", lambda: check_signature(source), rollback=False, condition=True)
     if phase == "before":
         run.add("owner access", lambda: check_owner(config, arguments.owner_account), rollback=False, condition=True)
     else:
-        run.add("browser", lambda: check_browser(arguments.browser_report, origin))
+        run.add("browser", lambda: check_browser(arguments.browser_report, origin, served))
         writes = ((arguments.write, "document create", lambda: run_writes(run, client)),
-                  (arguments.agent_run, "agent run", lambda: run_agent_check(run, client)),
+                  (arguments.agent_run, "agent start", lambda: run_agent_check(run, client)),
                   (arguments.sign_in_code, "sign-in code",
                    lambda: run.add("sign-in code", lambda: request_code(client, str(user)))))
         for wanted, name, start in writes:
@@ -710,7 +784,7 @@ def execute(arguments: argparse.Namespace) -> int:
     code, text = run.verdict()
     write_receipt(arguments.report.absolute(), {
         "phase": phase, "origin": origin, "checkedAt": datetime.now(timezone.utc).isoformat(),
-        "served": served or None, "exitCode": code, "verdict": text,
+        "served": served, "exitCode": code, "verdict": text,
         "checks": [asdict(item) for item in run.results]})
     width = max(len(item.name) for item in run.results)
     for item in run.results:
