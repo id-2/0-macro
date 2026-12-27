@@ -46,7 +46,12 @@ async function getTelemetry(path: string, failure: string): Promise<unknown> {
     cache: 'no-store',
   });
   if (!response.ok) throw new Error(`${failure} (HTTP ${response.status})`);
-  return response.json();
+  try {
+    return await response.json();
+  } catch {
+    // Without the telemetry service the proxy answers with the app's own page.
+    throw new Error(`${failure}: сервис телеметрии не подключён`);
+  }
 }
 
 export async function fetchServerTelemetry(): Promise<ServerTelemetry> {
