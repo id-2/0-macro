@@ -7010,9 +7010,14 @@
               },
               {
                 "$ref": "#/components/schemas/ExecutionResource",
-                "description": "Absent only in responses from legacy workers."
+                "description": "Absent in responses from legacy workers, and when the run starts with\na code step: its agent's session is created later."
               }
             ]
+          },
+          "run_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The id of its record in the routine's history once it ends. Absent only\nin responses from legacy workers."
           }
         }
       },

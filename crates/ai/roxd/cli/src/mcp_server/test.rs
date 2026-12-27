@@ -76,7 +76,7 @@ fn fake_session_response(session_id: AgentSessionId, acp_session_id: &str, name:
             thread_channel_id: None,
             originating_message_id: None,
             bot_id: Uuid::new_v4(),
-            model: "default".to_owned(),
+            model: Some("default".to_owned()),
             harness: "external".to_owned(),
             repo_url: None,
             pull_request_url: None,

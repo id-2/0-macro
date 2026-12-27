@@ -70,6 +70,7 @@ saved_views_core = {workspace = true, default-features = false}
 agent_session_core = {workspace = true, default-features = false}
 
 [dev-dependencies]
+agent_object_access_core = { workspace = true }
 async-trait = { workspace = true }
 item_filters = { workspace = true, default-features = true }
 filter_ast = { workspace = true }

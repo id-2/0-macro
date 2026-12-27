@@ -253,6 +253,7 @@ async fn a_subagent_runs_held_call_reaches_its_owner_through_the_parent() {
         assert_eq!(id, parent_bot);
         Box::pin(async move {
             Ok(agent_session_core::model::SessionBot {
+                personal_owner: None,
                 id,
                 name: "Asker".to_owned(),
                 handle: "asker".to_owned(),

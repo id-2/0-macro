@@ -76,8 +76,12 @@ impl FakeConnection {
     /// A connection to the catalog app `slug`, held in the source serving
     /// it: the account link for GitHub, the vendor server for an overlaid
     /// app, and the hosted source (with API access) for any other.
+    ///
+    /// Slack held at the slug Pipedream lists it under is `slack`, as the
+    /// catalog's row for it resolves.
     pub fn app(slug: &str) -> Self {
-        Self::new(FakeKey::App(slug.to_owned()))
+        let integration = if slug == "slack_v2" { "slack" } else { slug };
+        Self::new(FakeKey::App(integration.to_owned()))
     }
 
     /// A server added by URL.

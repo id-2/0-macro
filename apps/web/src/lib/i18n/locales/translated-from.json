@@ -928,6 +928,7 @@
     "aiToolRows.createPresentation": "b4fd9a4b45",
     "aiToolRows.deleted": "b48ff39c2e",
     "aiToolRows.deleteExtensionData": "91f8fb3463",
+    "aiToolRows.draftExtension": "a9b9810e95",
     "aiToolRows.editCanvas": "aab4922458",
     "aiToolRows.editPresentation": "8268dd9ea9",
     "aiToolRows.extensions": "85425d18a8",
@@ -15643,7 +15644,16 @@
     "workspaceLayouts.saveOver": "8beaef65f2",
     "workspaceLayouts.showFailed": "1eb37ba47f",
     "workspaceLayouts.tabCount": "6ce36decb9",
-    "workspaceLayouts.title": "a525875268"
+    "workspaceLayouts.title": "a525875268",
+    "taskPlan.payment_ceiling_reached": "a7769e871d",
+    "taskPlan.payment_consent_expired": "32b615a03e",
+    "taskPlan.payment_consent_revoked": "5a2d8d8911",
+    "taskPlan.payment_membership_changed": "7ac80e116b",
+    "taskPlan.payment_missing_consent": "2ec425c484",
+    "taskPlan.payment_payer_unavailable": "85f33a6fc4",
+    "taskPlan.payment_scope_changed": "238fb8fe27",
+    "taskPlan.paymentFirst": "5d38c0fbf9",
+    "taskPlan.showPayment": "261c27c6f4"
   },
   "exceptions": {
     "da": {

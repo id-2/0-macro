@@ -173,6 +173,10 @@ type ToolParserMap = {
     call: types.DispatchCodingAgent;
     response: types.DispatchedCodingAgent;
   };
+  DraftExtension: {
+    call: types.DraftExtension;
+    response: types.DraftExtensionOutcome;
+  };
   DuplicateItem: {
     call: types.DuplicateItem;
     response: types.DuplicateItemResponse;
@@ -853,6 +857,10 @@ const toolParserMap = {
   DispatchCodingAgent: {
     call: schemas.DispatchCodingAgent,
     response: schemas.DispatchedCodingAgent,
+  },
+  DraftExtension: {
+    call: schemas.DraftExtension,
+    response: schemas.DraftExtensionOutcome,
   },
   DuplicateItem: {
     call: schemas.DuplicateItem,
@@ -1602,6 +1610,10 @@ type ToolDataMap = {
   DispatchCodingAgent: {
     call: types.DispatchCodingAgent;
     response: types.DispatchedCodingAgent;
+  };
+  DraftExtension: {
+    call: types.DraftExtension;
+    response: types.DraftExtensionOutcome;
   };
   DuplicateItem: {
     call: types.DuplicateItem;

@@ -161,6 +161,14 @@ impl SoupRepo for EmptySoupRepo {
     ) -> Result<Vec<entity_kind::Entity<'static>>, Self::Err> {
         Ok(Vec::new())
     }
+    async fn withheld_from_agent<'a>(
+        &self,
+        _: RoxUserIdStr<'a>,
+        _: &'a [Uuid],
+        _: &'a [Uuid],
+    ) -> Result<HashMap<Uuid, agent_object_access_core::models::AccessLevel>, Self::Err> {
+        Ok(HashMap::new())
+    }
 }
 
 struct EmptyFrecency;

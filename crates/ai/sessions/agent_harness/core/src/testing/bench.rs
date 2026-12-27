@@ -78,9 +78,13 @@ pub fn sender() -> RoxUserIdStr<'static> {
     RoxUserIdStr::try_from_email("asker@example.com").expect("a valid user id")
 }
 
-/// A sender whose email domain is `is_macro_staff` - the identity the
-/// Daytona staff gate admits.
+/// A sender in the managed staff registry - the identity the sandboxed coder
+/// gate admits. The registry never trusts an email domain, so the grant is
+/// explicit, and it lasts for the test process.
 pub fn staff_sender() -> RoxUserIdStr<'static> {
+    static STAFF: std::sync::OnceLock<rox_user_id::staff::ScopedStaffGrant> =
+        std::sync::OnceLock::new();
+    STAFF.get_or_init(|| rox_user_id::staff::ScopedStaffGrant::grant("macro|staff@rox.one"));
     RoxUserIdStr::try_from_email("staff@rox.one").expect("a valid user id")
 }
 

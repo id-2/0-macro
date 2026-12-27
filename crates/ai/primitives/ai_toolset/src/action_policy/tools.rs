@@ -266,6 +266,7 @@ const TOOLS: &[(ActionClass, &[&str])] = &[
         ActionClass::AlwaysAsk,
         &[
             "ApplyExtensionChange",
+            "DraftExtension",
             "MergeRecords",
             "skills_load",
             "skills_unload",

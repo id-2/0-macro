@@ -43,6 +43,7 @@ async fn canonical_relationship_events_avoid_fanout_and_legacy_status_events_use
         };
         let event = PropertyMacroEvent::entity_property_updated(
             properties_core::events::EntityPropertyUpdatedMetadata {
+                acting_session_id: None,
                 entity_property_id: Uuid::now_v7(),
                 entity_id: task.to_string(),
                 entity_type: PropertyEntityType::Task,

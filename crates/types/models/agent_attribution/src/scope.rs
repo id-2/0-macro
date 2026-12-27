@@ -137,6 +137,7 @@ const SENDS: &[(&str, &str)] = &[
     ("POST", "/agent-sessions/{id}/queue/{id}/steer"),
     ("POST", "/agent-sessions/{id}/tool-approvals/{id}"),
     ("POST", "/agent-sessions/{id}/reviews/{id}"),
+    ("POST", "/agent-sessions/{id}/evidence/review"),
     ("PATCH", "/agent-sessions/{id}/permissions"),
     ("PUT", "/agent-permissions/agents/{id}/policy"),
     ("PUT", "/agent-permissions/policies/{id}/entries"),
@@ -281,6 +282,7 @@ const SENDS: &[(&str, &str)] = &[
     ("POST", "/scheduled-actions/{id}/sponsorship/revoke"),
     ("POST", "/scheduled-actions/{id}/dry-run"),
     ("POST", "/scheduled-actions/{id}/execute"),
+    ("POST", "/scheduled-actions/{id}/plan/execute"),
     ("PUT", "/scheduled-actions/{id}/template"),
     ("POST", "/scheduled-actions/{id}/template/activate"),
     ("POST", "/call/record/{id}/decline"),
@@ -318,7 +320,8 @@ const SENDS: &[(&str, &str)] = &[
 /// deleting what a person keeps that has no trash to restore it from (files,
 /// initiatives, call records, collaborative surfaces, agent sessions,
 /// routines, a bot's memory, passwords and their one-time codes, property definitions, saved
-/// views, task and project templates, time entries and planned sessions,
+/// views, workspace layouts, task and project templates, time entries and
+/// planned sessions, the mail an import brought in,
 /// drafts, messages, external chats,
 /// connected inboxes, stored API keys and Codex sign-ins, the team's CRM
 /// stages, the account, the team and its agents), removing a mailbox's CRM
@@ -365,11 +368,14 @@ const PERMANENT_DELETES: &[(&str, &str)] = &[
     ("DELETE", "/time/planned/{id}"),
     ("DELETE", "/email/drafts/{id}"),
     ("DELETE", "/email/links/{id}"),
+    // Removes the messages the import created.
+    ("POST", "/email/imports/{id}/rollback"),
     ("DELETE", "/messages/{type}/{id}/items/{id}"),
     ("DELETE", "/messages/{type}/{id}/threads/{id}"),
     ("DELETE", "/call/guest-chat/{id}/messages/{id}"),
     ("DELETE", "/external-chats/{id}"),
     ("DELETE", "/user/me"),
+    ("DELETE", "/user/workspace-layouts/{id}"),
     ("DELETE", "/team"),
     ("DELETE", "/team_agents/{id}"),
 ];

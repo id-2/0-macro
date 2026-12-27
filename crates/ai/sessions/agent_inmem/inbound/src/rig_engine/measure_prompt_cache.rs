@@ -365,6 +365,7 @@ async fn measure_turns(model: &str, fixed: bool) {
             Some(&identity),
             None,
             memory.as_deref(),
+            None,
         );
         // The model's copy, as each turn rebuilds it from the log.
         let mut model_copy: Vec<agent_loop::types::ChatMessage> = messages

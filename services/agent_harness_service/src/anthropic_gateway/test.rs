@@ -326,6 +326,7 @@ async fn a_session_off_a_macro_computer_is_refused_before_anthropic_is_called() 
 /// computer is asked for.
 #[tokio::test]
 async fn a_sandboxed_coder_session_is_forwarded_on_its_token_as_api_key() {
+    let _staff = rox_user_id::staff::ScopedStaffGrant::grant(STAFF);
     let (upstream_url, seen) = fake_anthropic().await;
     let (app, session, usage) =
         gateway_for(&upstream_url, None, sandboxed_coder_session(STAFF)).await;
@@ -1239,6 +1240,7 @@ mod brain_route {
     /// budget of calls in flight, and the brain route is held to it.
     #[tokio::test]
     async fn a_payers_sessions_and_teammates_share_one_cap_in_flight() {
+        let _staff = rox_user_id::staff::ScopedStaffGrant::grant(CREATOR);
         let (stage, staged) = tokio::sync::watch::channel(0);
         let (upstream_url, reached) = held_anthropic(staged).await;
         let session = sandboxed_coder_session(CREATOR);

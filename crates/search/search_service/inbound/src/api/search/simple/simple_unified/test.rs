@@ -652,7 +652,7 @@ impl SearchAdapters for TestSearchAdapters {
     }
 
     fn correspondents(&self) -> Self::Correspondents {
-        self.0.correspondents()
+        self.inner.correspondents()
     }
 
     fn operator_names(&self) -> Self::OperatorNames {
@@ -660,7 +660,7 @@ impl SearchAdapters for TestSearchAdapters {
     }
 
     fn email_links(&self) -> Self::EmailLinks {
-        self.0.email_links()
+        self.inner.email_links()
     }
 
     fn agent_sessions(&self) -> Self::AgentSessions {
@@ -668,11 +668,11 @@ impl SearchAdapters for TestSearchAdapters {
     }
 
     fn channels(&self) -> Self::Channels {
-        self.0.channels()
+        self.inner.channels()
     }
 
     fn channel_messages(&self) -> Self::ChannelMessages {
-        self.0.channel_messages()
+        self.inner.channel_messages()
     }
 
     fn content(&self) -> Self::Content<'_> {

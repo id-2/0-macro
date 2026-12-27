@@ -1246,6 +1246,8 @@ async fn ledger_roundtrips_attribution_and_all_billing_units(pool: PgPool) {
     repo.insert_usage(
         &CompletionUsage {
             feature: AiFeature::RoutineCondition,
+            bot_id: None,
+            sponsorship_hold_id: None,
             user: alice.clone(),
             entity: Some(entity_id),
             agent_api_key_id: None,
@@ -1274,6 +1276,8 @@ async fn ledger_roundtrips_attribution_and_all_billing_units(pool: PgPool) {
     repo.insert_usage(
         &CompletionUsage {
             feature: AiFeature::Dictation,
+            bot_id: None,
+            sponsorship_hold_id: None,
             user: alice.clone(),
             entity: None,
             agent_api_key_id: None,
@@ -1300,6 +1304,8 @@ async fn ledger_roundtrips_attribution_and_all_billing_units(pool: PgPool) {
     repo.insert_usage(
         &CompletionUsage {
             feature: AiFeature::WebSearch,
+            bot_id: None,
+            sponsorship_hold_id: None,
             user: alice.clone(),
             entity: None,
             agent_api_key_id: None,
