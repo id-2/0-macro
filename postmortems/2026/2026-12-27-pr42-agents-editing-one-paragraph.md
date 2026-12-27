@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 42
 title: "fix(ai-editing): keep agents from garbling each other's edits"
 date: 2026-12-27
 area: "ai-editing"
@@ -19,7 +19,7 @@ source: written
 
 # fix(ai-editing): keep agents from garbling each other's edits
 
-[#0](https://github.com/macro-inc/macro/pull/0).
+[#42](https://github.com/rox-one/rox/pull/42).
 
 ## Symptom
 
