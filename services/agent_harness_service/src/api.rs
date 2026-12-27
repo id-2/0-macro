@@ -129,6 +129,7 @@ pub struct ApiStates<T, R, Opener, Bots, Requests, Access, Auth, Models, Changes
     agent_git: Router,
     sharing: Router,
     archive_sessions: Router,
+    evidence: Router,
     coding_agents: Router,
     claude_access: Router,
     capabilities: Router,
@@ -197,6 +198,7 @@ impl<T, R, Opener, Bots, Requests, Access, Auth, Models, Changes>
             agent_git: Router::new(),
             sharing: Router::new(),
             archive_sessions: Router::new(),
+            evidence: Router::new(),
             coding_agents: Router::new(),
             claude_access: Router::new(),
             capabilities: Router::new(),
@@ -347,6 +349,12 @@ impl<T, R, Opener, Bots, Requests, Access, Auth, Models, Changes>
     /// Attach owner-only external transcript routes.
     pub fn with_archive_sessions(mut self, router: Router) -> Self {
         self.archive_sessions = router;
+        self
+    }
+
+    /// Serve the evidence behind a session's result.
+    pub fn with_evidence(mut self, router: Router) -> Self {
+        self.evidence = router;
         self
     }
 
@@ -534,6 +542,7 @@ where
         .merge(agent_session_control_router(states.control))
         .merge(agent_session_create_router(states.create))
         .merge(states.archive_sessions)
+        .merge(states.evidence)
         .merge(states.sharing)
         .merge(states.pull_requests)
         .merge(states.session_tasks)

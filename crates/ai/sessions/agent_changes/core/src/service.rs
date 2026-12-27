@@ -10,6 +10,7 @@
 //! new as the request that asked for it.
 
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 
@@ -73,15 +74,26 @@ pub trait AgentChanges: Send + Sync + 'static {
     ) -> impl Future<Output = Result<SessionChanges>> + Send;
 }
 
+/// Told once a capture is over.
+type WhenOver = Box<dyn FnOnce() + Send>;
+
+/// A capture that is running.
+#[derive(Default)]
+struct Running {
+    /// Whether another was asked for while it ran.
+    rerun: bool,
+    /// Whom to tell once it and its reruns are over.
+    waiting: Vec<WhenOver>,
+}
+
 struct Inner<Sessions, Extractor, Repo, Blobs, Realtime> {
     sessions: Sessions,
     extractor: Extractor,
     repo: Repo,
     blobs: Blobs,
     realtime: Realtime,
-    /// Sessions with a capture running, and whether another was asked for
-    /// while it ran.
-    in_flight: Mutex<HashMap<AgentSessionId, bool>>,
+    /// Sessions with a capture running.
+    in_flight: Mutex<HashMap<AgentSessionId, Running>>,
 }
 
 /// The changes service: one per process, cloned wherever a capture can start.
@@ -177,7 +189,7 @@ where
         access: &EntityAccessReceipt<EditAccessLevel>,
     ) -> Result<SessionChanges> {
         let session = session_of(access)?;
-        self.capture_in_background(session);
+        self.capture_in_background(session, || {});
         // Give the spawned capture a chance to mark its attempt so the
         // answer already says "running" - but never wait on the extractor.
         tokio::task::yield_now().await;
@@ -190,13 +202,18 @@ where
 
     /// Run a capture on a task of its own. Safe to call from anywhere on a
     /// runtime - the session actor's task included - because it returns
-    /// before any work happens.
-    pub fn capture_in_background(&self, session: AgentSessionId) {
+    /// before any work happens. `then` runs when the capture is over; if one
+    /// was already running, when the rerun this asks for is.
+    pub fn capture_in_background(
+        &self,
+        session: AgentSessionId,
+        then: impl FnOnce() + Send + 'static,
+    ) {
         let service = self.clone();
         let span = tracing::info_span!("agent.changes.capture", agent.session.id = %session);
         tokio::spawn(
             async move {
-                if let Err(error) = service.capture(session).await {
+                if let Err(error) = service.capture_then(session, Some(Box::new(then))).await {
                     tracing::warn!(error = ?error, %session, "capturing session changes failed");
                 }
             }
@@ -207,48 +224,74 @@ where
     /// Capture the session's changes now, rerunning once if another capture
     /// was requested while this one ran.
     pub async fn capture(&self, session: AgentSessionId) -> Result<CaptureOutcome> {
-        if !self.claim(session) {
-            return Ok(CaptureOutcome::Queued);
-        }
-        let mut outcome = self.capture_once(session).await;
-        while self.release(session) {
-            // Somebody asked again mid-capture; their request is the newer
-            // state, so capture once more before letting go.
-            if !self.claim(session) {
-                break;
-            }
-            outcome = self.capture_once(session).await;
-        }
-        outcome
+        self.capture_then(session, None).await
     }
 
-    /// Take the session's capture slot, or note a rerun if it is taken.
-    fn claim(&self, session: AgentSessionId) -> bool {
+    async fn capture_then(
+        &self,
+        session: AgentSessionId,
+        then: Option<WhenOver>,
+    ) -> Result<CaptureOutcome> {
+        if !self.claim(session, then) {
+            return Ok(CaptureOutcome::Queued);
+        }
+        loop {
+            let outcome = self.capture_once(session).await;
+            // Somebody may have asked again mid-capture; their request is the
+            // newer state, so capture once more before letting go.
+            if let Some(waiting) = self.release(session) {
+                for then in waiting {
+                    then();
+                }
+                return outcome;
+            }
+        }
+    }
+
+    /// Take the session's capture slot, or note a rerun if it is taken. Either
+    /// way `then` waits for the slot to be given back.
+    fn claim(&self, session: AgentSessionId, then: Option<WhenOver>) -> bool {
         let mut in_flight = self
             .inner
             .in_flight
             .lock()
             .expect("in-flight table poisoned");
-        match in_flight.get_mut(&session) {
-            Some(rerun) => {
-                *rerun = true;
+        match in_flight.entry(session) {
+            Entry::Occupied(mut running) => {
+                let running = running.get_mut();
+                running.rerun = true;
+                running.waiting.extend(then);
                 false
             }
-            None => {
-                in_flight.insert(session, false);
+            Entry::Vacant(slot) => {
+                slot.insert(Running {
+                    rerun: false,
+                    waiting: then.into_iter().collect(),
+                });
                 true
             }
         }
     }
 
-    /// Give the slot back. Whether a rerun was asked for meanwhile.
-    fn release(&self, session: AgentSessionId) -> bool {
+    /// Give the slot back, with whom to tell. `None`, with the slot kept, when
+    /// a rerun was asked for meanwhile.
+    fn release(&self, session: AgentSessionId) -> Option<Vec<WhenOver>> {
         let mut in_flight = self
             .inner
             .in_flight
             .lock()
             .expect("in-flight table poisoned");
-        in_flight.remove(&session).unwrap_or(false)
+        if let Some(running) = in_flight.get_mut(&session)
+            && std::mem::take(&mut running.rerun)
+        {
+            return None;
+        }
+        Some(
+            in_flight
+                .remove(&session)
+                .map(|running| running.waiting)
+                .unwrap_or_default(),
+        )
     }
 
     async fn capture_once(&self, session: AgentSessionId) -> Result<CaptureOutcome> {
@@ -445,18 +488,26 @@ fn session_of<T: RequiredPermission>(access: &EntityAccessReceipt<T>) -> Result<
     Ok(AgentSessionId::new_from_uuid(id))
 }
 
+/// Told when the capture after a turn is over, whether it stored changes or
+/// not. Must not wait: spawn anything slow.
+pub trait AfterCapture: Send + Sync + 'static {
+    /// The capture for `session` ended.
+    fn after_capture(&self, session: AgentSessionId);
+}
+
 /// Captures a session's changes each time one of its turns ends.
 ///
 /// The observer runs on the session actor's task, so it only spawns; the
 /// capture itself - a provider round trip and two writes - happens elsewhere.
 pub struct CaptureOnTurnEnd<Service> {
     service: Service,
+    after: Arc<dyn AfterCapture>,
 }
 
 impl<Service> CaptureOnTurnEnd<Service> {
-    /// Capture through `service` whenever a turn ends.
-    pub fn new(service: Service) -> Self {
-        Self { service }
+    /// Capture through `service` whenever a turn ends, then tell `after`.
+    pub fn new(service: Service, after: Arc<dyn AfterCapture>) -> Self {
+        Self { service, after }
     }
 }
 
@@ -471,7 +522,9 @@ where
 {
     fn signal(&self, id: AgentSessionId, signal: agent_fold_core::model::TurnSignal) {
         if matches!(signal, agent_fold_core::model::TurnSignal::TurnEnded { .. }) {
-            self.service.capture_in_background(id);
+            let after = Arc::clone(&self.after);
+            self.service
+                .capture_in_background(id, move || after.after_capture(id));
         }
     }
 

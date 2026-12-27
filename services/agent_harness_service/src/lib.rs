@@ -82,6 +82,9 @@ use agent_egress_outbound::forwarder::ReqwestForwarder;
 use agent_egress_outbound::github_tokens::GithubAppTokens;
 use agent_egress_outbound::mcp_credentials::ConnectorsMcpCredentials;
 use agent_egress_outbound::session_authority::StoredTokenSessionAuthority;
+use agent_evidence_core::service::{AgentEvidenceService, RecordTurns};
+use agent_evidence_inbound::axum_router::{AgentEvidenceRouterState, agent_evidence_router};
+use agent_evidence_outbound::{facts::PgSessionFacts, log::PgEvidenceLog};
 use agent_fold_core::service::FoldedMessageService;
 use agent_harness_core::model_load::AgentModelsServiceImpl;
 use agent_harness_core::ports::AgentRuntimeDirectory as _;
@@ -2393,10 +2396,18 @@ pub async fn run() -> anyhow::Result<()> {
         activity_summary_tasks.clone(),
         service_shutdown.child_token(),
     );
+    let evidence = Arc::new(AgentEvidenceService::new(
+        PgSessionFacts::new(pool.clone(), PgChangesetRepo::new(pool.clone())),
+        PgEvidenceLog::new(pool.clone()),
+    ));
+    let record_evidence = Arc::new(RecordTurns::new(Arc::clone(&evidence)));
     turn_observer.bind((
         harness.clone(),
         (
-            CaptureOnTurnEnd::new(changes.clone()),
+            (
+                CaptureOnTurnEnd::new(changes.clone(), Arc::clone(&record_evidence) as _),
+                record_evidence,
+            ),
             (
                 agent_harness_core::runtime_closed::ArchiveOnRuntimeClosed::new(
                     runtime_close_archive,
@@ -2622,6 +2633,11 @@ pub async fn run() -> anyhow::Result<()> {
         entity_access.clone(),
         RoxAuthorizationState::new(Arc::new(authorization_service.clone())),
     );
+    let evidence_router = agent_evidence_router(AgentEvidenceRouterState::new(
+        evidence,
+        entity_access.clone(),
+        RoxAuthorizationState::new(Arc::new(authorization_service.clone())),
+    ));
     let control_state = AgentSessionControlState::new(
         harness.clone(),
         entity_access.clone(),
@@ -3038,6 +3054,7 @@ pub async fn run() -> anyhow::Result<()> {
             )
             .with_agent_correlation(correlation)
             .with_archive_sessions(archive_sessions)
+            .with_evidence(evidence_router)
             .with_activity(agent_activity)
             .with_sharing(sharing)
             .with_conversations(conversations)

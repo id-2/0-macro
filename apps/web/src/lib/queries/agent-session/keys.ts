@@ -17,6 +17,14 @@ export const agentSessionChangesKeys = createQueryKeys('agentSessionChanges', {
   }),
 });
 
+/** The evidence behind a session's latest result. */
+export const agentSessionEvidenceKeys = createQueryKeys(
+  'agentSessionEvidence',
+  {
+    card: (sessionId: string) => ({ queryKey: [sessionId] }),
+  }
+);
+
 /** Pull request links, looked up from either side. */
 export const agentSessionPullRequestKeys = createQueryKeys(
   'agentSessionPullRequests',

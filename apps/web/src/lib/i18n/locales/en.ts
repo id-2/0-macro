@@ -6,6 +6,7 @@ import agentAutoArchive from './en/agent-auto-archive';
 import agentCards from './en/agent-cards';
 import agentControls from './en/agent-controls';
 import agentCreator from './en/agent-creator';
+import agentEvidence from './en/agent-evidence';
 import agentNavigation from './en/agent-navigation';
 import agentNotificationSettings from './en/agent-notification-settings';
 import agentObjectAccess from './en/agent-object-access';
@@ -234,6 +235,7 @@ export default {
   agentCards,
   agentControls,
   agentCreator,
+  agentEvidence,
   agentNavigation,
   agentNotificationSettings,
   agentRequests,
