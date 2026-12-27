@@ -43,7 +43,7 @@ use crate::service::{
     },
     owner_allocations, owner_capacity,
     owner_change::{Change, ChangeError},
-    owner_directory, owner_membership, owner_policy, owner_services, owner_supply,
+    owner_directory, owner_membership, owner_overview, owner_policy, owner_services, owner_supply,
     owner_team_limits,
 };
 
@@ -669,6 +669,7 @@ enum Domain {
     Allocations,
     TeamLimits,
     Admins,
+    Overview,
 }
 
 impl Domain {
@@ -683,6 +684,7 @@ impl Domain {
             Self::Allocations => "allocations",
             Self::TeamLimits => "team_limits",
             Self::Admins => "admins",
+            Self::Overview => "overview",
         }
     }
 
@@ -697,6 +699,7 @@ impl Domain {
             Self::Allocations => owner_allocations::read(conn, query).await,
             Self::TeamLimits => owner_team_limits::read(conn, query).await,
             Self::Admins => owner_admins::read(conn, query).await,
+            Self::Overview => owner_overview::read(conn, query).await,
         }
     }
 
@@ -738,7 +741,7 @@ impl Domain {
                 let (change, action) = owner_admins::prepare(conn, input).await?;
                 (change, Prepared::Admins(action))
             }
-            Self::Capacity => {
+            Self::Capacity | Self::Overview => {
                 return Err(ChangeError::Invalid);
             }
         })
