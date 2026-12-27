@@ -24,7 +24,13 @@ async fn flag_off_discovery_serves_what_main_served() {
             CodeGuideTopic::Examples,
         ],
     }
-    .describe(CodeHost::Session, &user, None, &CancellationToken::new())
+    .describe(
+        CodeHost::Session,
+        &user,
+        None,
+        &CancellationToken::new(),
+        crate::toolset::CodeFor::Anyone,
+    )
     .await
     .unwrap();
     let actual = serde_json::json!({

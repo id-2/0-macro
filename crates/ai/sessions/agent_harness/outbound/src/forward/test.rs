@@ -396,6 +396,14 @@ fn error_codec_preserves_every_typed_domain_error() {
             ErrorCode::AdmissionOveragePaymentFailed,
         ),
         (
+            HarnessError::Admission(AiAdmissionError::RoutineConsent),
+            ErrorCode::AdmissionRoutineConsent,
+        ),
+        (
+            HarnessError::Admission(AiAdmissionError::ProcessingPinned),
+            ErrorCode::AdmissionProcessingPinned,
+        ),
+        (
             HarnessError::Admission(AiAdmissionError::Unavailable),
             ErrorCode::AdmissionUnavailable,
         ),

@@ -163,6 +163,7 @@ fn app(session: AgentSession, kind: CodeModeKind) -> (Router, Arc<KindCodeMode>)
             tasks: Arc::new(tasks),
             code_mode: Some(code_mode.clone()),
             cognition: None,
+            program_approvals: None,
             reviews: Arc::new(OnceLock::new()),
             gate: Arc::new(agent_inmem_core::tool_gate::UngatedNativeTools),
             app_url: "https://rox.one".into(),

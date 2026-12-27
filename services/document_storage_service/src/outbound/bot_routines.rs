@@ -15,16 +15,15 @@ use bots_outbound::{
     pg_bots_repo::PgBotsRepo,
     routine_holds::RoutineHolds,
 };
-use integrations_core::{
-    models::{ConnectorKey, Status},
-    service::ConnectionManagementService,
-};
 use entity_access_core::ports::{EntityAccessService, ScheduledActionGrants};
 use entity_registry_core::OwnerGrantPolicy;
 use entity_registry_db_utils::OwnedEntityRegistrar;
 use github_outbound::pg_installation_claims::PgGithubInstallationClaims;
+use integrations_core::{
+    models::{ConnectorKey, Status},
+    service::ConnectionManagementService,
+};
 use routine_program::RoutineProgram;
-use rox_env::Environment;
 use rox_user_id::user_id::RoxUserIdStr;
 use scheduled_action_core::{
     block_reasons::BotRoutines,
@@ -71,14 +70,8 @@ pub(crate) fn routine_holds(db: &PgPool) -> RoutineHolds<RoutineRepo> {
 }
 
 /// Which event triggers each owner may use, as the harness service decides it.
-pub(crate) fn event_routine_rollout<Flags>(
-    flags: Flags,
-    environment: Environment,
-) -> FlaggedEventRoutines<Flags> {
-    let in_development = matches!(environment, Environment::Develop | Environment::Local);
+pub(crate) fn event_routine_rollout<Flags>(flags: Flags) -> FlaggedEventRoutines<Flags> {
     FlaggedEventRoutines::new(flags)
-        .with_email_labels_without_flag(in_development)
-        .with_task_dates_without_flag(in_development)
 }
 
 /// Changes a bot's routine as its owner, who approved it, by the rules the

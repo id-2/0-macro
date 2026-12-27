@@ -15,8 +15,8 @@ use agent_egress_outbound::rox_mcp::RoxApiTokenSigner;
 use agent_loop::structured_output::{DynamicSchema, dynamic_structured_completion};
 use agent_loop::{Message, PredefinedModel};
 use code_execution_core::{
-    CheckError, ExceededLimit, ExecuteRequest, Outcome, ProgramExecutor, RunEnvironment,
-    SDK_IMPORTS, SdkEndpoints, SourceFile, Unattended, check_imports, operations,
+    CheckError, ExceededLimit, ExecuteRequest, FREE_SDK_IMPORTS, Outcome, ProgramExecutor,
+    RunEnvironment, SDK_IMPORTS, SdkEndpoints, SourceFile, Unattended, check_imports, operations,
     sdk_declaration_files, sdk_declarations,
 };
 use code_execution_environment_core::{CheckRequest, ExecutionEnvironment};
@@ -231,7 +231,9 @@ impl<Credentials> SdkRoutineCode<Credentials> {
         self.slots = Arc::new(Semaphore::new(slots));
         self
     }
+}
 
+impl<Credentials: RoutineCredentials> SdkRoutineCode<Credentials> {
     /// The steps of `program` that don't type-check with `imports`.
     /// Versioned by the fingerprint the environment's check reports: the
     /// service host that ran it may have another SDK than this process, or

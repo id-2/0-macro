@@ -2421,11 +2421,13 @@ async fn an_account_manager_cannot_make_a_routine_write_as_the_owner() {
     let manager = RunCaller {
         routine: None,
         correlation: None,
+        agent: None,
         requester: Requester::AccountManager,
     };
     let person = RunCaller {
         routine: None,
         correlation: None,
+        agent: None,
         requester: Requester::Person,
     };
 

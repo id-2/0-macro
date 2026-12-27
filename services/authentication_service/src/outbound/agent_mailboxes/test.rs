@@ -1,8 +1,8 @@
 use std::sync::Mutex;
 
 use email_service_rpc::api::{
-    ExistingMailbox, IndexCursor, IndexPage, IndexedMessage, MessageList, MessagePage,
-    OverseenMessage,
+    AddressDependents, AddressRevocation, ExistingMailbox, IndexCursor, IndexPage, IndexedMessage,
+    MessageList, MessagePage, OverseenMessage,
 };
 use email_service_rpc::{ErrorCode, ErrorResponse};
 
@@ -86,6 +86,21 @@ impl email_service_rpc::AgentMailboxes for FakeMailboxes {
             .unwrap()
             .push(format!("release {}", agent.as_ref()));
         self.answer.clone()
+    }
+
+    async fn address_dependents(
+        &self,
+        _agent: RoxUserIdStr<'static>,
+    ) -> Result<AddressDependents, ErrorResponse> {
+        unreachable!("these tests never read an address's dependents")
+    }
+
+    async fn revoke(
+        &self,
+        _agent: RoxUserIdStr<'static>,
+        _revoked_by: RoxUserIdStr<'static>,
+    ) -> Result<AddressRevocation, ErrorResponse> {
+        unreachable!("these tests never revoke an address")
     }
 }
 

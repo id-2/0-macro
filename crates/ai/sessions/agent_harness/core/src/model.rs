@@ -794,7 +794,9 @@ impl HarnessCommand {
             | Self::SteerQueued { .. }
             | Self::SetSandboxSize(_)
             | Self::PresentTool { .. }
-            | Self::Delete => true,
+            | Self::Delete
+            // Its caller waits for the history replay it reports.
+            | Self::AttachAdopted => true,
             Self::ConversationMessage(_)
             | Self::Open(_)
             | Self::DrainNotifications

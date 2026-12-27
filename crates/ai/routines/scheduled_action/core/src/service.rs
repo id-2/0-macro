@@ -395,7 +395,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         receipt: &EntityAccessReceipt<OwnerAccessLevel>,
         requester: Requester,
     ) -> Result<ScheduledAction> {
-        if requester == Requester::Program {
+        if matches!(requester, Requester::Program | Requester::AccountManager) {
             return Err(ActionPolicyError::SponsorshipSessionRequired.into());
         }
         let action = self.load_granted(receipt).await?;
@@ -594,7 +594,12 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         Plans: RoutinePlans,
     {
         if !actor.speaks_for_owner() && writes_as_owner(&input.task) {
-            return Err(owner_identity_refusal(actor.requester).into());
+            return Err(if actor.is_account_manager() {
+                ActionPolicyError::OwnerIdentityNeedsAccountHolder
+            } else {
+                ActionPolicyError::OwnerIdentityNeedsPerson
+            }
+            .into());
         }
         refuse_nul(&input)?;
         let owner = principal.owner();
@@ -879,7 +884,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
     {
         // An account manager may only switch off a routine that writes as
         // the owner: it may not edit, switch on or create one.
-        if actor.requester == Requester::AccountManager
+        if actor.is_account_manager()
             && (writes_as_owner(&input.task) || writes_as_owner(&action.task))
             && !(!input.enabled
                 && same_task(&action.task, &named_steps(&input.task))
@@ -1568,7 +1573,12 @@ where
         key: Option<SubRoutineKey>,
     ) -> Result<SavedAction> {
         let span = tracing::Span::current();
-        if caller.requester != Requester::Person && writes_as_owner(&input.task) {
+        // The owner's API key counts as the owner here.
+        if matches!(
+            caller.requester,
+            Requester::Program | Requester::AccountManager
+        ) && writes_as_owner(&input.task)
+        {
             span.record("routine.create.outcome", "refused_owner_identity");
             return Err(owner_identity_refusal(caller.requester).into());
         }
@@ -1882,7 +1892,9 @@ where
     ) -> Result<InProgressExecution> {
         let action = self.load_granted(&receipt).await?;
         let actor = self.actor(action.owner_user()?, caller.into()).await?;
-        if actor == Actor::Credential && self.runs_personal_bot(&action).await? {
+        if (actor == Actor::Credential || actor.is_account_manager())
+            && self.runs_personal_bot(&action).await?
+        {
             return Err(needs_owner(OwnerDecision::RunRoutine));
         }
         refuse_blocked(&action)?;
@@ -2053,16 +2065,18 @@ where
     }
 }
 
-/// Whether `task` is a routine whose code writes as its owner.
 /// Why a requester other than the person may not make a routine write as
 /// its owner.
 fn owner_identity_refusal(requester: Requester) -> ActionPolicyError {
     match requester {
         Requester::AccountManager => ActionPolicyError::OwnerIdentityNeedsAccountHolder,
-        Requester::Person | Requester::Program => ActionPolicyError::OwnerIdentityNeedsPerson,
+        Requester::Person | Requester::Credential | Requester::Program => {
+            ActionPolicyError::OwnerIdentityNeedsPerson
+        }
     }
 }
 
+/// Whether `task` is a routine whose code writes as its owner.
 fn writes_as_owner(task: &serde_json::Value) -> bool {
     RoutineProgram::from_task(task)
         .is_ok_and(|program| program.code_identity() == CodeIdentity::Owner)

@@ -236,6 +236,8 @@ async fn typed_domain_errors_round_trip_over_wire() {
         ErrorCode::AdmissionFreeAllowanceExhausted,
         ErrorCode::AdmissionOverageLimitReached,
         ErrorCode::AdmissionOveragePaymentFailed,
+        ErrorCode::AdmissionRoutineConsent,
+        ErrorCode::AdmissionProcessingPinned,
         ErrorCode::AdmissionUnavailable,
         ErrorCode::QueuedControlNotFound,
         ErrorCode::QueuedControlNotEditable,

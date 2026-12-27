@@ -30,11 +30,6 @@ mod test;
 pub use super::models::MAX_DESCRIPTION_CHARS;
 /// Most variables a template can mark.
 pub const MAX_VARIABLES: usize = 100;
-/// PostHog rollout shared with the web app. A product capability: it reads
-/// `enable-routine-sharing-v2` and is on unless the provider answers `false`
-/// for the user.
-pub const ROUTINE_SHARING_FLAG: feature_flags_core::ProductKey =
-    feature_flags_core::product_key!("enable-routine-sharing");
 
 /// How a variable is filled when someone activates the template.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, ToSchema)]
@@ -185,32 +180,9 @@ pub struct RoutineTemplateServiceImpl<Actions, Templates> {
     templates: Arc<Templates>,
 }
 
-impl<Actions, Templates, Flags: FeatureFlags>
-    RoutineTemplateServiceImpl<Actions, Templates, Flags>
-{
-    pub fn new(actions: Arc<Actions>, templates: Arc<Templates>, flags: Option<Flags>) -> Self {
-        Self {
-            actions,
-            templates,
-            flags,
-        }
-    }
-
-    #[tracing::instrument(name = "routine.sharing_flag", err, skip_all)]
-    async fn require_sharing(&self, user: Option<&RoxUserIdStr<'_>>) -> Result<()> {
-        // Templates belong to people: a principal without a user never
-        // shares, reads or activates one, whatever the rollout says.
-        let Some(user) = user else {
-            anyhow::bail!(ActionPolicyError::NotFound);
-        };
-        // The user's explicit answer, else on: no provider, a failed load
-        // and a missing key keep sharing available.
-        if !feature_flags_core::product_enabled_for(self.flags.as_ref(), user, ROUTINE_SHARING_FLAG)
-            .await
-        {
-            anyhow::bail!(ActionPolicyError::NotFound);
-        }
-        Ok(())
+impl<Actions, Templates> RoutineTemplateServiceImpl<Actions, Templates> {
+    pub fn new(actions: Arc<Actions>, templates: Arc<Templates>) -> Self {
+        Self { actions, templates }
     }
 }
 
@@ -284,7 +256,7 @@ where
         caller: impl Into<RunCaller> + Send,
     ) -> Result<ScheduledAction> {
         let caller: RunCaller = caller.into();
-        self.require_sharing(principal.user()).await?;
+        require_person(principal.user())?;
         let template = self
             .templates
             .get_template(&template_id)

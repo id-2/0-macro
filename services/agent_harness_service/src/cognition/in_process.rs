@@ -292,7 +292,10 @@ impl<P: UserRolesAndPermissionsService> Cognition for InProcessCognition<P> {
 
 fn map_admission_error(error: AiAdmissionError) -> CognitionError {
     match error {
-        AiAdmissionError::Denied(_) => CognitionError::AllowanceExceeded,
+        AiAdmissionError::Denied(_) | AiAdmissionError::RoutineConsent => {
+            CognitionError::AllowanceExceeded
+        }
+        AiAdmissionError::ProcessingPinned => CognitionError::Forbidden,
         AiAdmissionError::Unavailable => CognitionError::Busy,
     }
 }

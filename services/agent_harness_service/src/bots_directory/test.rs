@@ -74,13 +74,16 @@ impl FakeStore {
             instructions: String::new(),
             harness: harness_slug.to_owned(),
             harness_id,
-            default_model: DEFAULT_MODEL.to_owned(),
+            default_model: Some(DEFAULT_MODEL.to_owned()),
             channel_scope: AgentChannelScope::All,
             channel_ids: Vec::new(),
             mcp: AgentMcpServers::default(),
             auto_accept_permissions: None,
             is_coding: true,
             stopped_reason: None,
+            personal: false,
+            is_default: false,
+            paused: None,
         };
         let mut state = self.state.lock().unwrap();
         if let Some(harness) = harness_id {
@@ -203,13 +206,16 @@ impl DirectoryStore for FakeStore {
             instructions: request.instructions.clone(),
             harness: request.harness.clone(),
             harness_id: request.harness_id,
-            default_model: request.default_model.clone(),
+            default_model: Some(request.default_model.clone()),
             channel_scope: request.channel_scope,
             channel_ids: request.channel_ids.clone(),
             mcp: request.mcp.clone(),
             auto_accept_permissions: request.auto_accept_permissions,
             is_coding: request.is_coding,
             stopped_reason: None,
+            personal: false,
+            is_default: false,
+            paused: None,
         };
         let mut state = self.state.lock().unwrap();
         state.created_requests.push(request);

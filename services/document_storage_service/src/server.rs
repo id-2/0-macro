@@ -2292,7 +2292,7 @@ async fn run_server() -> anyhow::Result<()> {
         approved_routines(
             &db,
             entity_access_service.clone(),
-            event_routine_rollout(flags.clone(), config.environment),
+            event_routine_rollout(flags.clone()),
             connectors
                 .as_ref()
                 .map(|composed| composed.connectors.clone()),

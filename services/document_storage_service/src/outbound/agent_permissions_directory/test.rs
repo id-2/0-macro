@@ -37,13 +37,16 @@ fn agent(id: BotId, harness_id: Option<HarnessId>) -> Agent {
         }
         .to_owned(),
         harness_id,
-        default_model: "default".to_owned(),
+        default_model: Some("default".to_owned()),
+        personal: false,
+        is_default: false,
         channel_scope: AgentChannelScope::All,
         channel_ids: Vec::new(),
         mcp: AgentMcpServers::OwnerConnections,
         auto_accept_permissions: None,
         is_coding: false,
         stopped_reason: None,
+        paused: None,
     }
 }
 

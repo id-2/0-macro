@@ -1006,6 +1006,7 @@ pub async fn run() -> anyhow::Result<()> {
             sessions.clone(),
             IngressAgentSessionNotifier::new(Arc::clone(&notifications)),
             held_tool_calls.clone(),
+            session_list_signal.clone(),
         ),
         action_modes::question_timing(),
     ));
@@ -1057,7 +1058,7 @@ pub async fn run() -> anyhow::Result<()> {
     // Notion imports started from sessions, public MCP, and the cognition
     // routes share these jobs and hand their runs over on shutdown.
     let import_jobs = agent_tools::ImportJobs::new();
-    let mut tool_context = agent_tools::build_tool_service_context_from_env(
+    let tool_context = agent_tools::build_tool_service_context_from_env(
         pool.clone(),
         event_broker_tracker.clone(),
         import_jobs.clone(),
@@ -1090,7 +1091,7 @@ pub async fn run() -> anyhow::Result<()> {
         &document_storage_url,
         config.document_storage_service_auth_key.clone(),
     ));
-    let tool_context = tool_context.with_extensions(extension_link.clone());
+    let mut tool_context = tool_context.with_extensions(extension_link.clone());
     // A routine's agent step is offered only the extension tools it names,
     // checked against the owner's before its session opens.
     let routine_extension_tools = Arc::new(routine_extension_tools::RoutineExtensionTools::new(
@@ -3055,6 +3056,7 @@ pub async fn run() -> anyhow::Result<()> {
     let (http_listening, http_ready) = tokio::sync::watch::channel(false);
     let scheduling_runtime = scheduling::build(
         scheduling::config::Config::from_env()?,
+        config.authentication_service_secret_key.as_ref(),
         pool.clone(),
         Some(routine_code),
         http_ready,
@@ -3063,9 +3065,9 @@ pub async fn run() -> anyhow::Result<()> {
         Arc::clone(&connectors_service),
         owner_zones,
         routine_sessions,
+        routine_extension_tools,
         auth_rpc_client.clone(),
         email_rpc_client.clone(),
-        routine_extension_tools,
     )
     .await?;
     scheduling_runtime.go_on_with_waiting_runs((*harness).clone());
