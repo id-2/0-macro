@@ -4,6 +4,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from '@app/features/settings/primitives';
+import { t } from '@app/lib/i18n';
 import PlayIcon from '@icon/system/regular/play.svg';
 import { Button, Slider, ToggleSwitch } from '@ui';
 import { For, Show } from 'solid-js';
@@ -22,10 +23,8 @@ import {
   type NotificationSoundId,
 } from '../core/sounds';
 
-const SOUND_OPTIONS = NOTIFICATION_SOUNDS.map((sound) => ({
-  id: sound.id,
-  name: sound.label,
-}));
+const soundOptions = () =>
+  NOTIFICATION_SOUNDS.map((sound) => ({ id: sound.id, name: sound.label }));
 
 /** Sound settings for the Notifications page. */
 export function NotificationSoundSection(props: {
@@ -43,17 +42,17 @@ export function NotificationSoundSection(props: {
 
   return (
     <SettingsSection
-      title="Sounds"
-      description="Sounds for notifications and browser calls. Saved on this device."
+      title={t('settingsNotifications.sounds')}
+      description={t('settingsNotifications.soundsDescription')}
     >
       <SettingsCard>
         <SettingsRow
-          label="Notification sounds"
-          description="Off by default. Incoming calls always ring."
+          label={t('settingsNotifications.notificationSounds')}
+          description={t('settingsNotifications.notificationSoundsDescription')}
         >
           <ToggleSwitch
             size="md"
-            label="Notification sounds"
+            label={t('settingsNotifications.notificationSounds')}
             labelClass="sr-only"
             checked={props.settings.enabled}
             onChange={props.onEnabledChange}
@@ -61,8 +60,8 @@ export function NotificationSoundSection(props: {
         </SettingsRow>
         <SettingsRow
           stackOnNarrow
-          label="Call sounds"
-          description="Play a sound when someone joins or leaves a browser call."
+          label={t('settingsNotifications.callSounds')}
+          description={t('settingsNotifications.callSoundsDescription')}
         >
           <Button
             type="button"
@@ -70,7 +69,7 @@ export function NotificationSoundSection(props: {
             size="sm"
             onClick={() => props.onPreview('call-join')}
           >
-            Preview join
+            {t('settingsNotifications.previewJoin')}
           </Button>
           <Button
             type="button"
@@ -78,20 +77,20 @@ export function NotificationSoundSection(props: {
             size="sm"
             onClick={() => props.onPreview('call-leave')}
           >
-            Preview leave
+            {t('settingsNotifications.previewLeave')}
           </Button>
           <ToggleSwitch
             size="md"
-            label="Call sounds"
+            label={t('settingsNotifications.callSounds')}
             labelClass="sr-only"
             checked={props.settings.callSoundsEnabled}
             onChange={props.onCallSoundsEnabledChange}
           />
         </SettingsRow>
         <Show when={props.settings.enabled || props.settings.callSoundsEnabled}>
-          <SettingsRow stackOnNarrow label="Volume">
+          <SettingsRow stackOnNarrow label={t('settingsNotifications.volume')}>
             <Slider
-              aria-label="Volume"
+              aria-label={t('settingsNotifications.volume')}
               class="w-full @[460px]:w-48"
               value={[volumePercent()]}
               minValue={0}
@@ -109,7 +108,9 @@ export function NotificationSoundSection(props: {
               <Slider.Track>
                 <Slider.Fill />
                 <Slider.Thumb aria-valuetext={`${volumePercent()}%`}>
-                  <Slider.Input aria-label="Volume" />
+                  <Slider.Input
+                    aria-label={t('settingsNotifications.volume')}
+                  />
                 </Slider.Thumb>
               </Slider.Track>
             </Slider>
@@ -130,9 +131,11 @@ export function NotificationSoundSection(props: {
                   muted={!current().enabled}
                 >
                   <SettingsSelect
-                    label={`${category.label} sound`}
+                    label={t('settingsNotifications.categorySound', {
+                      category: category.label,
+                    })}
                     class="min-w-0 w-32"
-                    options={SOUND_OPTIONS}
+                    options={soundOptions()}
                     value={current().sound}
                     onChange={(sound) => {
                       if (!isNotificationSoundId(sound)) return;
@@ -143,8 +146,10 @@ export function NotificationSoundSection(props: {
                   <Button
                     variant="ghost"
                     size="icon-md"
-                    aria-label={`Play ${category.label} sound`}
-                    tooltip="Play"
+                    aria-label={t('settingsNotifications.playSound', {
+                      category: category.label,
+                    })}
+                    tooltip={t('settingsNotifications.play')}
                     onClick={() => props.onPreview(current().sound)}
                   >
                     <PlayIcon class="size-4" />

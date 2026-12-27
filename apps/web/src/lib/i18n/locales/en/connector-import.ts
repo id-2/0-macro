@@ -70,10 +70,8 @@ export default {
   localFileProtectionFailed: 'The local file could not be protected.',
   importReceiptRecoveryFailed:
     'The job receipt could not be recovered. Retry with the same import.',
-  finalizationNotConfirmed:
-    'Finalization was not confirmed. Retry or cancel.',
-  cancellationNotConfirmed:
-    'Cancellation was not confirmed. Retry cancel.',
+  finalizationNotConfirmed: 'Finalization was not confirmed. Retry or cancel.',
+  cancellationNotConfirmed: 'Cancellation was not confirmed. Retry cancel.',
   progressRefreshFailed:
     'Progress could not be refreshed. The server import may still be running.',
   slackExport: 'Slack export',

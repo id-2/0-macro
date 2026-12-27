@@ -194,4 +194,6 @@ export default {
   teamSchedulingDescription:
     '5 tabs: Booking links, Availability schedules, Public page, Bookings, and Analytics.',
   teamSchedulingOpen: 'Open /scheduling →',
+  ownerConsole: 'Owner console',
+  suggested: 'Suggested',
 };

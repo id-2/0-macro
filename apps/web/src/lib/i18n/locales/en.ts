@@ -192,6 +192,7 @@ import searchOperators from './en/search-operators';
 import searchResults from './en/search-results';
 import settingsAccount from './en/settings-account';
 import settingsAgents from './en/settings-agents';
+import settingsAppearance from './en/settings-appearance';
 import settingsBilling from './en/settings-billing';
 import settingsDownloads from './en/settings-downloads';
 import settingsEmail from './en/settings-email';
@@ -199,6 +200,10 @@ import settingsIntegrations from './en/settings-integrations';
 import settingsLanguage from './en/settings-language';
 import settingsNativeApp from './en/settings-native-app';
 import settingsNav from './en/settings-nav';
+import settingsNavigation from './en/settings-navigation';
+import settingsNotifications from './en/settings-notifications';
+import settingsSearch from './en/settings-search';
+import settingsShortcuts from './en/settings-shortcuts';
 import settingsTasks from './en/settings-tasks';
 import skills from './en/skills';
 import splitMenu from './en/split-menu';
@@ -214,6 +219,7 @@ import teamJoin from './en/team-join';
 import teamMembers from './en/team-members';
 import teammatePeople from './en/teammate-people';
 import teammateSidebar from './en/teammate-sidebar';
+import themeNames from './en/theme-names';
 import timeTracking from './en/time-tracking';
 import tutorials from './en/tutorials';
 import video from './en/video';
@@ -349,6 +355,11 @@ export default {
   myBots,
   nav,
   settingsAccount,
+  settingsAppearance,
+  settingsNavigation,
+  settingsNotifications,
+  settingsSearch,
+  settingsShortcuts,
   syncedBlock,
   notificationsInbox,
   passwords,
@@ -389,6 +400,7 @@ export default {
   teamMembers,
   teammatePeople,
   teammateSidebar,
+  themeNames,
   timeTracking,
   tutorials,
   video,

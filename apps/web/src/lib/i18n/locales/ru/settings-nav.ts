@@ -189,4 +189,6 @@ export default {
     '5 вкладок: Ссылки записи, Расписания доступности, Публичная страница, Бронирования и Аналитика.',
   teamSchedulingOpen: 'Открыть /scheduling →',
   ...ruSettingsNavAdditions,
+  ownerConsole: 'Панель владельца',
+  suggested: 'Рекомендуем',
 };

@@ -1273,8 +1273,7 @@ export default {
     calendarAccounts: 'Kalenderkonten',
     calendarAccountsDescription:
       'Berufliche und private Kalender an einem Ort.',
-    calendarAccountsGrantAccess:
-      'Erlauben Sie Rox den Zugriff auf {{email}}.',
+    calendarAccountsGrantAccess: 'Erlauben Sie Rox den Zugriff auf {{email}}.',
     connectingAccount: 'Wird verbunden…',
     connectAccountButton: 'Konto verbinden',
     connectAccountAction: 'Verbinden',
