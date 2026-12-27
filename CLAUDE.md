@@ -62,26 +62,12 @@ frontend). `AGENTS.md` symlinks to `CLAUDE.md`; edit `CLAUDE.md` only.
   dispatch), or wipe stack volumes/databases without explicit approval.
 - Never create private Cargo target dirs under `~/.cache`; clean large temp files.
 - Never commit or paste secrets or customer PII. PR titles/bodies, commits,
-<<<<<<< HEAD
   comments, and docs describe only code — never name people, customers,
   companies, products, places, or support channels/tickets (`git` skill Privacy).
-- Never `git stash`. Use `\cd` instead of `cd`. Verify memory against code.
-||||||| 969dd62ca1
-  review replies, comments, and docs describe only code — never name people,
-  customers, companies, products, places, or support channels/tickets (`git`
-  skill Privacy section; enforced by `PR Privacy Check`).
-- Never `git stash` (shared across sessions). Use `\cd` instead of `cd`. Treat
-  hosted dev data as real; `.cursor/*.sh` is Cursor Cloud only. Verify memory
-  against code.
-=======
-  review replies, comments, and docs describe only code — never name people,
-  customers, companies, products, places, or support channels/tickets (`git`
-  skill Privacy section; enforced by `PR Privacy Check`).
 - Never `git stash`; use `\cd` not `cd`; verify memory against code. Treat
-  hosted dev data as real (`.cursor/*.sh` is Cursor Cloud only). Build/check/test
-  only via `just` recipes (`just rust-test -p <pkg>`, [all](docs/development/rust.md#build-check-and-test)),
+  hosted dev data as real. Build/check/test only via `just` recipes
+  (`just rust-test -p <pkg>`, [all](docs/development/rust.md#build-check-and-test)),
   never raw `cargo`/`bun`.
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
 ## Before handing off
 
@@ -89,37 +75,11 @@ frontend). `AGENTS.md` symlinks to `CLAUDE.md`; edit `CLAUDE.md` only.
   test plan). Open PRs ready for review (not draft).
 - Run `review` before every push (DB/cache reviews when touching SQL, migrations,
   or cache queries) and `audit` (via `auditor`) before saying work is done.
-<<<<<<< HEAD
-- Test affected packages/services locally (no root `just test`; see
-  [Main tests](docs/development/ci.md#main-tests)). Run `just check` (`just
-  check full` adds tsc/clippy; `just rust-check` checks workspace Rust).
+- Test affected packages/services locally (see [Main tests](docs/development/ci.md#main-tests)).
+  Run `just check` (`full` adds tsc/clippy).
 - Leave browser checks/screenshots to the user when requested; stop
   verification-only browsers/stacks. Report tested items and blocked checks.
 - Update stale docs (`AGENTS.md`, `docs/`, [app agent guide](docs/agent-guide/README.md),
-||||||| 969dd62ca1
-- Test affected packages/services locally (no root `just test`; PR CI skips web,
-  workspace Rust, functional, and browser suites — those run on `main`, see
-  [Main tests](docs/development/ci.md#main-tests)). Run `just check` (`just
-  check full` adds tsc/clippy; `just rust-check` checks workspace Rust).
-- Add the `run-ci` label deliberately (`run-ci` skill) at checkpoints or when
-  done — never after every push. A PR is done only when `CI gate` passes on its
-  latest commit.
-- Leave browser checks/screenshots to the user when requested; keep requested
-  previews running and stop verification-only browsers/stacks. Report what you
-  tested and any blocked checks.
-- Update stale docs (touched `AGENTS.md`, `docs/`, [app agent guide](docs/agent-guide/README.md),
-=======
-- Test affected packages/services locally (PR CI skips web, workspace Rust,
-  functional, and browser suites; [`main` runs them](docs/development/ci.md#main-tests)). Run `just check` (`full`
-  adds tsc/clippy).
-- Add the `run-ci` label deliberately (`run-ci` skill) at checkpoints or when
-  done — never after every push. A PR is done only when `CI gate` passes on its
-  latest commit.
-- Leave browser checks/screenshots to the user when requested; keep requested
-  previews running and stop verification-only browsers/stacks. Report what you
-  tested and any blocked checks.
-- Update stale docs (touched `AGENTS.md`, `docs/`, [app agent guide](docs/agent-guide/README.md),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   READMEs, rules, skills) in the same change.
 
 ## Keeping guidance current

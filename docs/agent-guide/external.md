@@ -3,19 +3,8 @@
 `/app/external` lists outside messaging accounts a person links into Rox and
 the chats added from them (entity type `external_chat`, one provider per
 chat). WhatsApp is the only provider today. The view, its rail button, its More-views entry on
-<<<<<<< HEAD
 mobile and the `g x` shortcut exist only with the `enable-whatsapp-linked-v2`
-flag, on by default; a deep link with the flag off goes to Home once the flag resolves. Turn
-it off locally with `VITE_ENABLE_WHATSAPP_LINKED=false`.
-||||||| 969dd62ca1
-mobile and the `g x` shortcut exist only with the `enable-whatsapp-linked`
-flag; a deep link with the flag off goes to Home once the flag resolves. Turn
-it on locally with `VITE_ENABLE_WHATSAPP_LINKED=true`.
-=======
-mobile and the `g x` shortcut exist only with the `enable-whatsapp-linked`
-flag; a deep link with the flag off goes to Home once the flag resolves. Turn
-it on locally in the stack's flagPig dashboard.
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+flag, on by default; a deep link with the flag off goes to Home once the flag resolves.
 The WhatsApp page opens with the WhatsApp `TutorialSidebarItem` (from `features/video-tutorials`, shaped like the page's chat rows) once that video is in its catalog, above the chats whether or not an account is linked.
 
 ## Where it is

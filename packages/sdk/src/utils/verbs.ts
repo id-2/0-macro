@@ -153,13 +153,8 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
     cancelled: 'discardCalendarReplacement',
   },
   cognition: {
-<<<<<<< HEAD
-    listed: 'listSkills listImportEntities listBotSkills listMemoryEntries',
-||||||| 969dd62ca1
-    listed: 'listSkills listImportEntities',
-=======
-    listed: 'listSkills listImportEntities listAiUsageLedger',
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+    listed:
+      'listSkills listImportEntities listBotSkills listMemoryEntries listAiUsageLedger',
     added: 'trackImportEntity',
     rejected: 'declineImportEntity',
     imported: 'importNotionPage',
@@ -299,15 +294,9 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       listWebhooks whatsappChats
       getCallParticipants getLiveCalls listCrmRecordPipelineEntries listHarnessDirectory listHarnessResidents listSavedViewDefinitions pageInitiatives
       listTaskTemplates listProjectTemplates listTimeEntries listCrmSharedMailboxes listCrmTrash
-<<<<<<< HEAD
       listPlannedSessions listTaskPlannedSessions kbListTags kbListSmartRules
       skillsV1List skillsV1ListBindings
-||||||| 969dd62ca1
-      listPlannedSessions listTaskPlannedSessions
-=======
-      listPlannedSessions listTaskPlannedSessions
       listArtifactVersions
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     `,
     searched: `
       searchContacts taskSimilaritySearchHandler passwordsAgentSearch kbSearch
@@ -333,15 +322,9 @@ const methods: Record<string, Partial<Record<SdkVerb, string>>> = {
       createTaskHandler externalChatAdd createForm createHarnessPairing createInitiative
       entityMessageCreate createProjectHandler createUserApiKey createWebhook
       createSavedViewDefinition createSpreadsheet createPresentation saveDatabaseQuery startCall
-<<<<<<< HEAD
       createTaskTemplate createProjectTemplate applyProjectTemplate passwordsAgentCreate kbCreateDatabase kbCreateGroup kbCreateRecord kbCreateSmartGroup kbCreateSmartRule
       skillsV1Create
-||||||| 969dd62ca1
-      createTaskTemplate createProjectTemplate applyProjectTemplate passwordsAgentCreate
-=======
-      createTaskTemplate createProjectTemplate applyProjectTemplate passwordsAgentCreate
       createArtifact publishArtifactVersion
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     `,
     edited: `
       passwordsAgentUpdate passwordsAgentSetTotp setAgentAccountManagement

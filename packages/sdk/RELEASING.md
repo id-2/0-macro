@@ -77,7 +77,7 @@ and a successful publish whose release tag was not confirmed.
 Verify:
 
 ```sh
-gh run list --repo id-2/0-macro-internal --workflow release-sdk.yml --branch main \
+gh run list --repo id-2/0-macro --workflow release-sdk.yml --branch main \
   --json databaseId,headSha,status,conclusion,url
 npm view "@rox-one/sdk@<version>" version repository dist.tarball dist.attestations --json --registry=https://registry.npmjs.org
 npm view @rox-one/sdk dist-tags --json --registry=https://registry.npmjs.org
@@ -105,7 +105,7 @@ configuration or establish maintainer access:
 | --- | --- |
 | Provider | GitHub Actions |
 | Organization | `id-2` |
-| Repository | `0-macro-internal` |
+| Repository | `0-macro` |
 | Workflow filename | `release-sdk.yml` |
 | Environment | Leave blank; the job declares no environment |
 | Allowed actions | Allow direct publishing with `npm publish` |

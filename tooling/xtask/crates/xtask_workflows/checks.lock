@@ -31,7 +31,7 @@ check	build_agent_daemon_on_tag.yml	build-daemon-macos-x86-64	Build daemon (maco
 check	build_agent_daemon_on_tag.yml	build-daemon-windows-x86-64	Build daemon (windows-x86_64)
 check	build_agent_daemon_on_tag.yml	daemon-installers	Attach daemon installers
 check	build_agent_daemon_on_tag.yml	publish-daemon	Upload Release Artifacts
-check	build_agent_daemon_on_tag.yml	publish-daemon-s3	Publish macrod to S3
+check	build_agent_daemon_on_tag.yml	publish-daemon-s3	Publish roxd to S3
 check	build_appimage_on_tag.yml	build-appimage	Build AppImage
 check	build_cef_codecs.yml	build-cef	Build CEF with proprietary codecs (macOS arm64)
 check	build_cef_codecs.yml	build-cef-x86_64	Build CEF with proprietary codecs (macOS x86_64)
@@ -180,7 +180,7 @@ check	ios_preview.yml	preview	Build iOS simulator app and publish to Appetize
 check	ios_preview.yml	cleanup	Delete the PR's Appetize app
 check	linear-release.yml	linear-release	Sync Linear Release
 check	mail_tests.yml	path-check	path-check
-check	mail_tests.yml	test	test
+check	mail_tests.yml	test	test (${{ matrix.shard }}/3)
 check	main_tests.yml	base	Find the last pass
 check	main_tests.yml	web-app/path-check	Web App / path-check
 check	main_tests.yml	web-app/test	Web App / Test (${{ matrix.shard }}/3)
@@ -202,7 +202,7 @@ check	pr-ci.yml	cloud-storage/check	Cloud Storage / check
 check	pr-ci.yml	cloud-storage/doppler-config	Cloud Storage / doppler-config
 check	pr-ci.yml	cloud-storage/graphql-schema-compat	Cloud Storage / graphql-schema-compat
 check	pr-ci.yml	mail-tests/path-check	Mail tests / path-check
-check	pr-ci.yml	mail-tests/test	Mail tests / test
+check	pr-ci.yml	mail-tests/test	Mail tests / test (${{ matrix.shard }}/3)
 check	pr-ci.yml	web-app/path-check	Web App / path-check
 check	pr-ci.yml	web-app/android-native-check	Web App / Android Native Check
 check	pr-ci.yml	web-app/typescript	Web App / Typecheck
@@ -233,14 +233,8 @@ check	pr-ci.yml	sdk/check-package	SDK / SDK Package Check
 check	pr-ci.yml	observability-aws/validate	Observability AWS layer / Render and validate
 check	pr-ci.yml	observability-image/build-image	Observability image / Build observability image
 check	pr-ci.yml	observability-cluster/check-manifests	Observability cluster / Check rendered manifests
-<<<<<<< HEAD
-check	pr-ci.yml	rox-box-vm/vm-tests	Macro box VM tests / macro box VM tests
-||||||| 969dd62ca1
-check	pr-ci.yml	macro-box-vm/vm-tests	Macro box VM tests / macro box VM tests
-=======
 check	pr-ci.yml	agent-language/check	Agent language / Agent language
-check	pr-ci.yml	macro-box-vm/vm-tests	Macro box VM tests / macro box VM tests
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+check	pr-ci.yml	rox-box-vm/vm-tests	Macro box VM tests / macro box VM tests
 check	pr-ci.yml	macrod-update/linux	macrod update / macrod update (linux)
 check	pr-ci.yml	macrod-update/macos	macrod update / macrod update (macos)
 check	pr-ci.yml	macrod-update/windows	macrod update / macrod update (windows)

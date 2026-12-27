@@ -1590,15 +1590,7 @@
           openApiBins
           dopplerConfigBins
           nextestArchive
-<<<<<<< HEAD
-||||||| 969dd62ca1
-          goalert-mcp
-          goalert-mcp-macro
-=======
-          goalert-mcp
-          goalert-mcp-macro
           mj
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           ;
         default = cargoArtifacts;
         code-mode-assets = codeModeAssets;

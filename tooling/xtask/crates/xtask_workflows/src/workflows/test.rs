@@ -363,7 +363,6 @@ fn matrix_width_counts_the_vitest_shards() {
     assert!(width > PULL_REQUEST_FAN_OUT, "{width}");
 }
 
-<<<<<<< HEAD
 /// This repository does not deploy on its own, so no kept workflow may start
 /// on a push, a schedule or a release.
 #[test]
@@ -379,8 +378,8 @@ fn manual_workflows_start_by_hand_or_by_call() {
             );
         }
     }
-||||||| 969dd62ca1
-=======
+}
+
 fn permission_rank(value: Option<&str>) -> u8 {
     match value {
         Some("write") => 2,
@@ -467,5 +466,4 @@ fn reusable_workflow_callers_cover_callee_permissions() {
         "reusable workflow callers must cover all callee permissions:\n{}",
         violations.join("\n")
     );
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 }

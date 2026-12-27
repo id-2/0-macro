@@ -38,22 +38,19 @@ import { mailEvent } from './behavior/agent/guards/mail-wake.ts';
 import { homeSwitches } from './behavior/agent/home-switches.ts';
 import { agentPi, type SessionKind } from './behavior/agent/pi/index.ts';
 import { profile } from './behavior/agent/profile.ts';
-import { readRestored } from './behavior/agent/restored.ts';
-import { rolesOverrideFile } from './behavior/agent/roles.ts';
-import { scriptChecker } from './behavior/agent/script-checker.ts';
 import {
-<<<<<<< HEAD
   listRegistrySkills,
   registryRefresher,
   writeRegistrySkills,
 } from './behavior/agent/registry-skills.ts';
-||||||| 969dd62ca1
-=======
+import { readRestored } from './behavior/agent/restored.ts';
+import { rolesOverrideFile } from './behavior/agent/roles.ts';
+import { scriptChecker } from './behavior/agent/script-checker.ts';
+import {
   scriptRunner,
   workerCommand,
   workspaceFingerprint,
 } from './behavior/agent/script-runner.ts';
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 import { packagedSkills } from './behavior/agent/skills.ts';
 import { wakeIdAttribute } from './behavior/agent/wake.ts';
 import { wakes } from './behavior/agent/wakes.ts';

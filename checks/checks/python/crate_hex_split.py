@@ -44,20 +44,12 @@ UNSPLIT_REASONS = set(REASONS) - {"no_inbound", "no_outbound"}
 ADAPTER_CRATES = {"sqlx", "axum", "reqwest", "rdkafka", "redis", "opensearch"}
 
 EXCLUSIONS: dict[str, str | tuple[str, ...]] = {
-<<<<<<< HEAD
     "crates/accounts/enterprise": "platform",
-    "crates/accounts/microsoft_oauth_grant_db_utils": "not_hexagonal",
     "crates/extensions/extension_catalog": "not_hexagonal",
     "crates/extensions/extension_manifest": "types",
     "crates/extensions/extension_packages": "not_hexagonal",
     "crates/extensions/extensions": "platform",
     "crates/testing/fake_executor": "testing",
-    "crates/accounts/mobile_welcome_email_db_client": "not_hexagonal",
-||||||| 969dd62ca1
-    "crates/accounts/microsoft_oauth_grant_db_utils": "not_hexagonal",
-    "crates/accounts/mobile_welcome_email_db_client": "not_hexagonal",
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     "crates/passwords/password_events": "not_hexagonal",
     "crates/passwords/password_realtime": "no_outbound",
     "crates/passwords/import/password_import": "not_hexagonal",
@@ -89,13 +81,7 @@ EXCLUSIONS: dict[str, str | tuple[str, ...]] = {
     "crates/ai/teammates/harnessd_protocol": "types",
     "crates/ai/teammates/teammate_events": "no_inbound",
     "crates/ai/teammates/teammate_guest_protocol": "types",
-<<<<<<< HEAD
-    "crates/ai/teammates/roxd": "platform",
-||||||| 969dd62ca1
-    "crates/ai/teammates/roxd": "binary",
-=======
     "crates/ai/roxd": ("no_inbound", "no_outbound"),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     "crates/ai/routines/routine_program": "not_hexagonal",
     "crates/ai/suggestions/suggestions_db_utils": "not_hexagonal",
     "crates/ai/code_mode/sdk_catalog": "types",
@@ -818,7 +804,6 @@ def problems(root: Path) -> list[str]:
         rox_unsplit = {
             "crates/accounts/enterprise",
             "crates/extensions/extensions",
-            "crates/ai/teammates/roxd",
         }
         if member.startswith("crates/") and member not in rox_unsplit and (is_library or EXCLUSIONS.get(member) != "binary"):
             modules = [f"src/{m}" for m in ("domain", *SIDES) if has_module(path, m)]
