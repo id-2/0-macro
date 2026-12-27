@@ -151,6 +151,7 @@ export default {
   viewNoEnd: 'One day',
   viewNoDateFields: 'Give blocks a date property to place them here',
   viewUndated: 'Without a date: {{count}}',
+  viewDayMore: 'Show more: +{{count}}',
   viewPreviousMonth: 'Previous month',
   viewNextMonth: 'Next month',
   viewToday: 'Today',
