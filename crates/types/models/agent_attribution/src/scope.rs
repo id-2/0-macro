@@ -186,6 +186,16 @@ const SENDS: &[(&str, &str)] = &[
     ("POST", "/team/computers/{id}/retry"),
     ("POST", "/team/computers/{id}/setup-complete"),
     ("POST", "/team/computers/{id}/release"),
+    // An agent teammate as the whole team sees it, the agent's own change to
+    // itself (`/team_agents/me`) included, and what a team admin sets for it.
+    // Its first report of being online tells its inviter.
+    ("POST", "/team_agents"),
+    ("DELETE", "/team_agents/{id}"),
+    ("POST", "/team_agents/me/online"),
+    ("PATCH", "/team_agents/{id}"),
+    ("PUT", "/team_agents/{id}/voice"),
+    ("PUT", "/team_agents/{id}/browser_country"),
+    ("POST", "/team_agents/{id}/mailbox/revoke"),
     ("PATCH", "/external-chats/{id}/permissions"),
     ("PATCH", "/crm/pipelines/{id}/permissions"),
     ("PATCH", "/databases/{id}/permissions"),

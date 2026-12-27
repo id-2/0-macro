@@ -497,6 +497,8 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
             "/web/",
             "/members/",
             "runtime-presets",
+            "/computers",
+            "team_agents",
         ]
         .iter()
         .any(|word| text.contains(word))

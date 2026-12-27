@@ -215,7 +215,7 @@ function createdEvent(id: string, title: string): ToolCalendarEvent {
     attendeeCount: 0,
     organizerEmail: null,
     conferenceUrl: null,
-    macroCallUrl: null,
+    roxCallUrl: null,
     isReadOnly: false,
     calendarId: null,
     calendarName: null,
