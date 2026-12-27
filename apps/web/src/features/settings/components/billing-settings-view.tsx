@@ -379,6 +379,15 @@ export function BillingSettingsView(props: {
               {t('settingsPlans.pricesNote')}
             </p>
           </div>
+          <Show
+            when={
+              !props.state.hasPaid && props.state.billingAvailable === false
+            }
+          >
+            <p role="status" class="text-sm text-ink-muted">
+              {t('settingsPlans.noBilling')}
+            </p>
+          </Show>
           <Show when={props.trialEligibilityFailed}>
             <div
               role="alert"

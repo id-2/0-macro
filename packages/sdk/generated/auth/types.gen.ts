@@ -3697,6 +3697,11 @@ export type TooManyPendingLinksResponse = {
  */
 export type TrialEligibility = {
     /**
+     * False when the account has no billing customer: checkout would refuse
+     * it, so no paid plan can be bought until billing is set up.
+     */
+    billingAvailable: boolean;
+    /**
      * Confirmed against the same subscription history used during checkout.
      */
     eligible: boolean;

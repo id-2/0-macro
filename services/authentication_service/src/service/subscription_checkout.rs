@@ -35,6 +35,9 @@ pub struct TrialEligibility {
     pub eligible: bool,
     /// An existing subscription requires management instead of a new checkout.
     pub existing_subscription: bool,
+    /// False when the account has no billing customer: checkout would refuse
+    /// it, so no paid plan can be bought until billing is set up.
+    pub billing_available: bool,
 }
 
 /// Authenticated purchase intent; the caller cannot choose a customer or price ID.
@@ -150,8 +153,10 @@ impl<G: CheckoutGateway> CheckoutService<G> {
         Self { gateway }
     }
 
-    /// Read eligibility without creating a checkout or granting an offer.
-    #[tracing::instrument(skip_all, err)]
+    /// Read eligibility without creating a checkout or granting an offer. An
+    /// account without a billing customer is a normal answer here, never a
+    /// trial offer: [`Self::create`] still refuses it.
+    #[tracing::instrument(skip_all, fields(billing_available = tracing::field::Empty), err)]
     pub async fn trial_eligibility(
         &self,
         user: &RoxUserIdStr<'_>,
@@ -160,8 +165,15 @@ impl<G: CheckoutGateway> CheckoutService<G> {
             .gateway
             .customer(user)
             .await
-            .map_err(CheckoutError::Gateway)?
-            .ok_or(CheckoutError::MissingCustomer)?;
+            .map_err(CheckoutError::Gateway)?;
+        tracing::Span::current().record("billing_available", customer.is_some());
+        let Some(customer) = customer else {
+            return Ok(TrialEligibility {
+                eligible: false,
+                existing_subscription: false,
+                billing_available: false,
+            });
+        };
         let history = self
             .gateway
             .history(&customer)
@@ -170,6 +182,7 @@ impl<G: CheckoutGateway> CheckoutService<G> {
         Ok(TrialEligibility {
             eligible: history.trial_eligible(),
             existing_subscription: history.has_existing_subscription,
+            billing_available: true,
         })
     }
 

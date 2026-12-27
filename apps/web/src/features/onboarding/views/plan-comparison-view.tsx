@@ -23,6 +23,7 @@ export function PlanComparisonView(props: {
       catalog={plans.catalog()}
       trialEligible={trialEligible()}
       existingSubscription={trial.existingSubscription()}
+      billingAvailable={trial.billingAvailable()}
       onRetry={plans.retry}
     />
   );

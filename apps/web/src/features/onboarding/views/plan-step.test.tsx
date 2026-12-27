@@ -330,3 +330,47 @@ it('prevents replacement purchases from the comparison for an existing subscript
       .hasAttribute('disabled')
   ).toBe(false);
 });
+
+it('keeps Free open and paid plans off for an account without billing', () => {
+  const world = { trialEligible: false, billingAvailable: false };
+  const { checkout, guest } = setup(undefined, world);
+  expect(screen.getByRole('status').textContent).toContain(
+    'Payment isn’t set up for this account yet.'
+  );
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  const button = screen.getByRole('button', { name: 'Get Pro' });
+  expect(button.hasAttribute('disabled')).toBe(true);
+  fireEvent.click(button);
+  expect(checkout).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Continue with Free' }));
+  expect(guest).toHaveBeenCalledOnce();
+  cleanup();
+
+  setupComparison(world);
+  for (const name of ['Pro', 'Business', 'Max']) {
+    expect(
+      screen
+        .getByRole('button', { name: `Continue with ${name}` })
+        .hasAttribute('disabled')
+    ).toBe(true);
+  }
+});
+
+it('shows the plan offer and table in Russian', () => {
+  setInterfaceLanguage('ru');
+  try {
+    setup(undefined);
+    expect(
+      screen.getByRole('button', { name: 'Начать 30 дней бесплатно' })
+    ).toBeTruthy();
+    cleanup();
+    setupComparison();
+    expect(screen.getByText('В 10 раз больше')).toBeTruthy();
+    expect(screen.getByText('1 ТБ')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Продолжить с Free' })
+    ).toBeTruthy();
+  } finally {
+    setInterfaceLanguage('en');
+  }
+});
