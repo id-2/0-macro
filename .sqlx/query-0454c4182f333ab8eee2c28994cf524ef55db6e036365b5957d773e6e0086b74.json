@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                        INSERT INTO skill_revisions (\n                            id, skill_id, revision_number, content_sha256, markdown_body,\n                            frontmatter_json, created_by, created_at\n                        )\n                        SELECT $1, latest.skill_id, latest.revision_number + 1,\n                               latest.content_sha256, latest.markdown_body, $3, $4, $5\n                        FROM skill_revisions latest\n                        WHERE latest.skill_id = $2\n                        ORDER BY latest.revision_number DESC\n                        LIMIT 1\n                        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Jsonb",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0454c4182f333ab8eee2c28994cf524ef55db6e036365b5957d773e6e0086b74"
+}

@@ -504,3 +504,88 @@ async fn a_team_skill_stops_resolving_for_a_person_who_left_the_team(pool: PgPoo
     assert!(session.loaded_skills.is_empty());
     assert!(session.effective_skills.is_empty());
 }
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_frontmatter_update_keeps_a_body_saved_while_it_waited(pool: PgPool) {
+    insert_user(&pool, ALICE).await;
+    let svc = SkillsRegistryServiceImpl::new(
+        PgSkillsRegistryRepo::new(pool.clone()),
+        FakeSkillSets::empty(),
+    );
+    let skill = svc
+        .create_skill(
+            ALICE,
+            CreateRegisteredSkillCommand {
+                title: Some("Incident review".to_string()),
+                markdown_body: Some("# Old text".to_string()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create skill");
+
+    // Another edit has written its new body and not committed yet.
+    let body = "# New text";
+    let revision_id = Uuid::now_v7();
+    let mut edit = pool.begin().await.expect("begin edit");
+    sqlx::query("SELECT id FROM skills WHERE id = $1 FOR UPDATE")
+        .bind(skill.id)
+        .execute(&mut *edit)
+        .await
+        .expect("lock skill");
+    sqlx::query(
+        "INSERT INTO skill_revisions (id, skill_id, revision_number, content_sha256, \
+         markdown_body, frontmatter_json, created_by, created_at) \
+         VALUES ($1, $2, 2, $3, $4, '{}', $5, now())",
+    )
+    .bind(revision_id)
+    .bind(skill.id)
+    .bind(compute_markdown_sha256(body))
+    .bind(body)
+    .bind(ALICE)
+    .execute(&mut *edit)
+    .await
+    .expect("append body");
+    sqlx::query("UPDATE skills SET latest_revision_id = $2 WHERE id = $1")
+        .bind(skill.id)
+        .bind(revision_id)
+        .execute(&mut *edit)
+        .await
+        .expect("point at body");
+
+    let frontmatter_edit = svc.update_skill(
+        ALICE,
+        skill.id,
+        UpdateRegisteredSkillCommand {
+            frontmatter_json: Some(serde_json::json!({ "owner": "ops" })),
+            ..Default::default()
+        },
+    );
+    let commit_once_it_waits = async {
+        tokio::time::timeout(std::time::Duration::from_secs(20), async {
+            loop {
+                let waiting: bool = sqlx::query_scalar(
+                    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity \
+                     WHERE datname = current_database() AND wait_event_type = 'Lock')",
+                )
+                .fetch_one(&pool)
+                .await
+                .expect("read waits");
+                if waiting {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the frontmatter edit waits for the lock");
+        edit.commit().await.expect("commit body");
+    };
+    let (updated, ()) = tokio::join!(frontmatter_edit, commit_once_it_waits);
+
+    let updated = updated.expect("update frontmatter");
+    assert_eq!(updated.latest_revision_number, 3);
+    assert_eq!(updated.latest_markdown_body, body);
+    assert_eq!(updated.latest_content_sha256, compute_markdown_sha256(body));
+    assert_eq!(updated.latest_frontmatter_json["owner"], "ops");
+}
