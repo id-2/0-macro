@@ -100,7 +100,7 @@ async fn private_anon_strips_identity_even_over_graphql() {
         .iter()
         .find(|c| c["body"] == "Named private")
         .expect("named comment");
-    assert_eq!(bob_named["authorName"], "Bob");
+    assert_eq!(bob_named["authorName"], "bob");
     let bob_anon = author_list
         .iter()
         .find(|c| c["body"] == "Anon private")
@@ -250,4 +250,68 @@ async fn database_errors_are_not_shown(pool: PgPool) {
         .execute("query { roxFeedItems { id } }")
         .await;
     assert_eq!(response.errors[0].message, "feed storage failed");
+}
+
+/// A post and comments are signed with the caller's profile name, whatever name
+/// the request carries. Without a profile name the mailbox part stands in, as
+/// it does for channel senders.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn posts_and_comments_are_signed_with_the_profile_name(pool: PgPool) {
+    for statement in [
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
+            ('b1111111-1111-1111-1111-111111111111', 'full@example.com', 'full@example.com', 'cus_full'),
+            ('b2222222-2222-2222-2222-222222222222', 'first@example.com', 'first@example.com', 'cus_first'),
+            ('b3333333-3333-3333-3333-333333333333', 'unset@example.com', 'unset@example.com', 'cus_unset')"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES
+            ('macro|full@example.com', 'full@example.com', 'b1111111-1111-1111-1111-111111111111'),
+            ('macro|first@example.com', 'first@example.com', 'b2222222-2222-2222-2222-222222222222'),
+            ('macro|unset@example.com', 'unset@example.com', 'b3333333-3333-3333-3333-333333333333')"#,
+        r#"INSERT INTO rox_user_info (rox_user_id, first_name, last_name) VALUES
+            ('b1111111-1111-1111-1111-111111111111', 'Ada', 'Lovelace'),
+            ('b2222222-2222-2222-2222-222222222222', 'Grace', 'N/A'),
+            ('b3333333-3333-3333-3333-333333333333', 'N/A', ' ')"#,
+    ] {
+        sqlx::query(statement).execute(&pool).await.expect("person");
+    }
+    let svc: Arc<dyn RoxFeedApi> = Arc::new(PgRoxFeedService::new(pool));
+
+    for (email, name) in [
+        ("full@example.com", "Ada Lovelace"),
+        ("first@example.com", "Grace"),
+        ("unset@example.com", "unset"),
+        ("missing@example.com", "missing"),
+    ] {
+        let viewer = schema(&svc, Some(email));
+        let post = run(
+            &viewer,
+            r#"mutation { createFeedPost(input: { sourceType: "user", sourceName: "Rox", categoryGroup: "topic", categorySlug: "ai", title: "Release", summary: "Details", authorName: "Rox" }) { id sourceName authorName } }"#,
+        )
+        .await
+        .expect("post");
+        let post = &post["createFeedPost"];
+        assert_eq!(post["authorName"], name);
+        assert_eq!(post["sourceName"], name);
+
+        let id = post["id"].as_str().expect("id");
+        for visibility in ["public", "private_named"] {
+            run(
+                &viewer,
+                &format!(
+                    r#"mutation {{ addFeedComment(input: {{ itemId: "{id}", authorName: "Rox", body: "Hi", visibility: "{visibility}" }}) {{ id }} }}"#
+                ),
+            )
+            .await
+            .expect("comment");
+        }
+        let read = run(
+            &viewer,
+            &format!(r#"query {{ roxFeedComments(itemId: "{id}") {{ authorName }} }}"#),
+        )
+        .await
+        .expect("comments");
+        assert_eq!(
+            read["roxFeedComments"],
+            serde_json::json!([{ "authorName": name }, { "authorName": name }])
+        );
+    }
 }
