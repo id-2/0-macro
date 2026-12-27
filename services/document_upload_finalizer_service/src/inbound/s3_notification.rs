@@ -15,6 +15,7 @@ pub fn object_created_events_from_body(
         .map(|record| ObjectCreated {
             bucket: record.s3.bucket.name,
             key: decode_s3_event_key(&record.s3.object.key),
+            size_bytes: record.s3.object.size,
         })
         .collect())
 }
@@ -60,4 +61,6 @@ struct S3Bucket {
 #[derive(Deserialize)]
 struct S3Object {
     key: String,
+    #[serde(default)]
+    size: Option<i64>,
 }

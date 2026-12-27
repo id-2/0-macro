@@ -18,6 +18,8 @@ import { macroDarkTheme } from '@app/features/theme/themes/rox-dark';
 import { macroLightTheme } from '@app/features/theme/themes/rox-light';
 import { applyTheme } from '@app/features/theme/utils/themeUtils';
 import { setInterfaceLanguage, t } from '@app/lib/i18n';
+import { queryClient } from '@queries/client';
+import { QueryClientProvider } from '@tanstack/solid-query';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 
@@ -127,4 +129,11 @@ setInterfaceLanguage('ru');
 applyTheme(
   params.get('theme') === 'dark' ? macroDarkTheme.id : macroLightTheme.id
 );
-render(() => <HomeFixture />, document.getElementById('root')!);
+render(
+  () => (
+    <QueryClientProvider client={queryClient}>
+      <HomeFixture />
+    </QueryClientProvider>
+  ),
+  document.getElementById('root')!
+);
