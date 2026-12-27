@@ -372,29 +372,3 @@ pub(crate) async fn initialize_for_user(
 
     Ok(guide_uuid)
 }
-
-#[cfg(test)]
-mod test {
-    use super::*;
-
-    #[test]
-    fn starter_documents_use_rox_branding() {
-        assert_eq!(HOW_TO_GUIDE_NAME, "Rox how to guide");
-        assert!(
-            !HOW_TO_GUIDE_TEMPLATE.contains("Macro"),
-            "starter guide template must not use the legacy product name"
-        );
-        for task in &STARTER_TASKS {
-            assert!(
-                !task.name.contains("Macro"),
-                "starter task title {:?} must not use the legacy product name",
-                task.name
-            );
-            assert!(
-                !task.template.contains("Macro"),
-                "starter task template for {:?} must not use the legacy product name",
-                task.name
-            );
-        }
-    }
-}

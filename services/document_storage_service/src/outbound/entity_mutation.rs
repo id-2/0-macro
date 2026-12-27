@@ -268,6 +268,7 @@ mod test {
         let actor = EntityMutationActor {
             user_id: RoxUserIdStr::try_from("macro|entity-mutation@example.com")?,
             organization_id: None,
+            account_manager: false,
         };
         let entity = EntityType::EmailThread.with_entity_string(thread_id.to_string());
         let affected = adapter

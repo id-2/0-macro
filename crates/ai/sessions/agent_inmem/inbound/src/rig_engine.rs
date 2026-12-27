@@ -1326,7 +1326,13 @@ async fn drive_turn(
                     None => None,
                 }
             };
-            let (user_memory, (mut sdk_docs, mut turn_override), loaded_skills, bound, bot_context) = tokio::join!(
+            let (
+                mut user_memory,
+                (mut sdk_docs, mut turn_override),
+                loaded_skills,
+                bound,
+                bot_context,
+            ) = tokio::join!(
                 fetch_user_memory(memory, &owner),
                 docs,
                 loaded_skills,
@@ -1343,6 +1349,10 @@ async fn drive_turn(
                 sdk_docs = permissions_docs(sdk_docs);
                 turn_override = turn_override.map(permissions_docs);
             }
+            // A personal bot's memories are read before every turn and each
+            // names its source, so they join the prompt here. Everyone else's
+            // memory joins once the session has frozen it, below.
+            let bot_memory = bot_context.as_ref().and_then(|_| user_memory.take());
             let selected = turn_override.is_some();
             let tools_prompt =
                 native_tools.tools_prompt(code_mode_kind, routing.entities || selected);
@@ -1353,8 +1363,7 @@ async fn drive_turn(
                 role,
                 identity.as_ref(),
                 instructions.as_deref(),
-                // Joins once the session has frozen it, below.
-                None,
+                bot_memory.as_deref(),
                 bot_context.as_ref(),
             );
             // The agent's bound skills are part of its instructions on every
@@ -1612,7 +1621,7 @@ async fn drive_turn(
                     integrations: toolset.searchable_toolset_names(),
                 },
             );
-            push_memory(&mut system_prompt, frozen.facts.memory.as_deref());
+            push_memory(&mut system_prompt, None, frozen.facts.memory.as_deref());
             agent_loop = agent_loop.with_connected_integrations(frozen.facts.integrations);
             frozen.updates
         }
@@ -1825,11 +1834,7 @@ fn delegating_system_prompt(
 
 /// Close the prompt with the owner's memory, after the instructions so a
 /// remembered fact is never read as an instruction.
-fn push_memory(
-    prompt: &mut SystemPrompt,
-    bot: Option<&BotContext>,
-    user_memory: Option<&str>,
-) {
+fn push_memory(prompt: &mut SystemPrompt, bot: Option<&BotContext>, user_memory: Option<&str>) {
     if let Some(bot) = bot {
         prompt.push(PromptSection::Memory, &bot.memories(user_memory));
     } else if let Some(memory) = user_memory {

@@ -306,7 +306,7 @@ async fn a_control_acting_for_nobody_is_refused_on_a_machine() {
             AgentActionId::mint(),
             "something else".to_owned(),
             None,
-            agent_session_core::model::PrompterKind::User,
+            agent_session_core::control::ControlPrincipal::User,
         )
         .await;
     assert!(

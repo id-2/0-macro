@@ -217,6 +217,7 @@ async fn describe(
         &user,
         None,
         &CancellationToken::new(),
+        crate::toolset::CodeFor::Anyone,
     )
     .await
 }

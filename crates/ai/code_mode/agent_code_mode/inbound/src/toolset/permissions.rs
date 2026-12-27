@@ -295,6 +295,7 @@ impl LanguageDescribeCodeTools {
         user: &rox_user_id::user_id::RoxUserIdStr<'static>,
         cognition: Option<&std::sync::Arc<dyn cognition_core::Cognition>>,
         cancel: &tokio_util::sync::CancellationToken,
+        code_for: super::CodeFor,
     ) -> Result<LanguageToolsDescription, CodeModeError> {
         if self.names.len() > 5 {
             return Err(CodeModeError::Invalid(
@@ -315,6 +316,7 @@ impl LanguageDescribeCodeTools {
             user,
             cognition,
             cancel,
+            code_for,
         )
         .await?;
         let task_documentation = task_documentation.map(|mut task| {
@@ -364,6 +366,7 @@ impl AsyncTool<CodeModeToolContext> for LanguageDescribeCodeTools {
             &request.user_id,
             context.cognition.as_ref(),
             &request.cancel,
+            context.code_for,
         )
         .await
         .map_err(tool_error)
@@ -386,6 +389,7 @@ impl AsyncTool<super::UserCodeModeToolContext> for LanguageDescribeCodeTools {
             &request.user_id,
             context.cognition.as_ref(),
             &request.cancel,
+            super::CodeFor::Anyone,
         )
         .await
         .map_err(tool_error)

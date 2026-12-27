@@ -626,7 +626,10 @@ where
     }
 }
 
-impl<C> ScheduledDeliveryAdapter<C> {
+impl<C> ScheduledDeliveryAdapter<C>
+where
+    C: ContactsIngress + ContactListIngress + 'static,
+{
     #[tracing::instrument(skip_all, fields(
         link_id = %claim.link.id, message_id = %claim.delivery.schedule.message_id,
         claim_id = %claim.delivery.token.0, phase = "load_content",
@@ -1462,15 +1465,15 @@ async fn persist_rox_completion(
     }
 
     let message_ids = vec![message_db_id];
-    email_labels_outbound::insert::insert_message_labels_batch(
-        &mut **tx,
+    email_labels_core::state::insert_message_labels_batch(
+        &mut email_labels_outbound::PgLabelState(&mut *tx),
         &message_ids,
         system_labels::SENT,
         link_id,
     )
     .await?;
-    email_labels_outbound::delete::delete_message_labels_batch(
-        &mut **tx,
+    email_labels_core::state::delete_message_labels_batch(
+        &mut email_labels_outbound::PgLabelState(&mut *tx),
         &message_ids,
         system_labels::DRAFT,
         link_id,

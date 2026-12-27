@@ -219,7 +219,7 @@ async fn rox_recent_messages(
             .map_err(|error| EmailApiError::Transient {
                 message: format!("failed to load Rox message recipients: {error}"),
             })?;
-    let labels_map = email_labels_core::state::LabelStatements::message_labels_in_bulk(
+    let labels_map = email_labels_core::statements::LabelStatements::message_labels_in_bulk(
         &mut email_labels_outbound::PgLabelState(&mut conn),
         &message_ids,
     )

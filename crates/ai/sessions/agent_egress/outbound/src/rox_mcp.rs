@@ -352,6 +352,7 @@ impl RoxApiTokenSigner {
                     .unwrap_or(agent_attribution::scope::SessionScope::Mcp),
             ),
             routine_id: None,
+            permission_gated: correlation.is_some_and(|correlation| correlation.permission_gated),
             routine_run: None,
         };
         self.sign(owner, lifetime_seconds, claims).await

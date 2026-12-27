@@ -153,6 +153,14 @@ fn admission_to_rpc(error: AiAdmissionError) -> ErrorResponse {
             ErrorCode::AdmissionOveragePaymentFailed,
             DenyReason::OveragePaymentFailed.message(),
         ),
+        AiAdmissionError::RoutineConsent => ErrorResponse::new(
+            ErrorCode::AdmissionRoutineConsent,
+            "the routine's spending is not confirmed",
+        ),
+        AiAdmissionError::ProcessingPinned => ErrorResponse::new(
+            ErrorCode::AdmissionProcessingPinned,
+            "the session is pinned to its selected model",
+        ),
         AiAdmissionError::Unavailable => ErrorResponse::new(
             ErrorCode::AdmissionUnavailable,
             "AI usage validation is temporarily unavailable",
@@ -313,6 +321,12 @@ pub fn rpc_error_to_harness(session: AgentSessionId, error: AgentHarnessRpcError
             }
             ErrorCode::AdmissionOveragePaymentFailed => {
                 HarnessError::Admission(AiAdmissionError::Denied(DenyReason::OveragePaymentFailed))
+            }
+            ErrorCode::AdmissionRoutineConsent => {
+                HarnessError::Admission(AiAdmissionError::RoutineConsent)
+            }
+            ErrorCode::AdmissionProcessingPinned => {
+                HarnessError::Admission(AiAdmissionError::ProcessingPinned)
             }
             ErrorCode::AdmissionUnavailable => {
                 HarnessError::Admission(AiAdmissionError::Unavailable)

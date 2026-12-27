@@ -34,6 +34,7 @@ use crate::{
 };
 use chrono::{DateTime, Duration, Utc};
 use email_types::email::service::pubsub::LinkManagerSender;
+use sqlx::{Pool, Postgres};
 use sqs_client::email::LinkManagerMessage;
 use uuid::Uuid;
 

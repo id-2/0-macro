@@ -35,6 +35,10 @@ pub enum ErrorCode {
     AdmissionOverageLimitReached,
     /// Overage payment failed.
     AdmissionOveragePaymentFailed,
+    /// The routine's owner has not confirmed its spending.
+    AdmissionRoutineConsent,
+    /// The session is pinned to its selected model.
+    AdmissionProcessingPinned,
     /// AI admission check was temporarily unavailable.
     AdmissionUnavailable,
     /// Queued control entry was not found.
@@ -88,6 +92,8 @@ impl ErrorCodes for AgentHarnessErrors {
             | ErrorCode::ElicitationNotPending
             | ErrorCode::RuntimeUnavailable
             | ErrorCode::Handshake
+            | ErrorCode::AdmissionRoutineConsent
+            | ErrorCode::AdmissionProcessingPinned
             | ErrorCode::CursorNotConnected
             | ErrorCode::RepositoryUnavailable => Code::FailedPrecondition,
             ErrorCode::Draining | ErrorCode::Disconnected | ErrorCode::AdmissionUnavailable => {
