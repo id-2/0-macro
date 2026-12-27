@@ -1,8 +1,11 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { IncomingChannelCall } from '../core/incoming-channel-calls';
 import { IncomingChannelCallNotification } from './incoming-channel-call-notification';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('@channel/Call/CallStartedNotifier', () => ({
   MAX_RING_DURATION_MS: 30_000,

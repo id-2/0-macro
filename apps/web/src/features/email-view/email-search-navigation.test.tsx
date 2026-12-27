@@ -235,6 +235,9 @@ vi.mock('@core/context/user', () => ({ useUserId: () => () => 'user' }));
 vi.mock('./queries/use-email-search-values', () => ({
   useEmailSearchValues: () => ({ people: () => [], labels: () => [] }),
 }));
+vi.mock('./components/EmailAppliedFilters', () => ({
+  EmailAppliedFilters: () => null,
+}));
 vi.mock('@property/tags/tag-sets-context', () => ({
   useTagSets: () => () => [],
   useTagSetsReady: () => () => true,
