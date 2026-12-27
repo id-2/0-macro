@@ -1,5 +1,6 @@
 import { t } from '@app/lib/i18n';
 import type { SettingsTab } from '@core/constant/SettingsState';
+import type { ValidHotkey } from '@core/hotkey/types';
 import BellIcon from '@icon/system/regular/bell-simple.svg';
 import CreditCardIcon from '@icon/system/regular/credit-card.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
@@ -32,7 +33,7 @@ export type SettingsHubItem = {
   id: Exclude<SettingsHubId, 'admin'>;
   readonly label: string;
   englishLabel: string;
-  hotkey: string;
+  hotkey: ValidHotkey;
   defaultTab: SettingsTab;
   defaultSubTab: string;
   icon: Component<{ class?: string; triggerAnimation?: boolean }>;

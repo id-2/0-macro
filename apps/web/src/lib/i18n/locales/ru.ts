@@ -93,15 +93,32 @@ import scheduling from './ru/scheduling';
 import searchFilters from './ru/search-filters';
 import searchOperators from './ru/search-operators';
 import searchResults from './ru/search-results';
+import settingsAccount from './ru/settings-account';
 import settingsAgents from './ru/settings-agents';
+import settingsApiKeys from './ru/settings-api-keys';
+import settingsAppearance from './ru/settings-appearance';
 import settingsBilling from './ru/settings-billing';
 import settingsDownloads from './ru/settings-downloads';
 import settingsEmail from './ru/settings-email';
 import settingsIntegrations from './ru/settings-integrations';
 import settingsLanguage from './ru/settings-language';
+import settingsMachines from './ru/settings-machines';
+import settingsMail from './ru/settings-mail';
 import settingsNativeApp from './ru/settings-native-app';
 import settingsNav from './ru/settings-nav';
+import settingsNavigation from './ru/settings-navigation';
+import settingsNotifications from './ru/settings-notifications';
+import settingsPaywall from './ru/settings-paywall';
+import settingsPlans from './ru/settings-plans';
+import settingsRelay from './ru/settings-relay';
+import settingsRoxMailbox from './ru/settings-rox-mailbox';
+import settingsSearch from './ru/settings-search';
+import settingsShortcuts from './ru/settings-shortcuts';
+import settingsSignature from './ru/settings-signature';
+import settingsTags from './ru/settings-tags';
 import settingsTasks from './ru/settings-tasks';
+import settingsTeam from './ru/settings-team';
+import settingsUsage from './ru/settings-usage';
 import skills from './ru/skills';
 import splitMenu from './ru/split-menu';
 import subRoutines from './ru/sub-routines';
@@ -116,6 +133,7 @@ import teamJoin from './ru/team-join';
 import teamMembers from './ru/team-members';
 import teammatePeople from './ru/teammate-people';
 import teammateSidebar from './ru/teammate-sidebar';
+import themeNames from './ru/theme-names';
 import timeTracking from './ru/time-tracking';
 import tutorials from './ru/tutorials';
 import video from './ru/video';
@@ -196,6 +214,23 @@ export default {
   mobile,
   myBots,
   nav,
+  settingsAccount,
+  settingsApiKeys,
+  settingsAppearance,
+  settingsMachines,
+  settingsMail,
+  settingsNavigation,
+  settingsNotifications,
+  settingsPaywall,
+  settingsPlans,
+  settingsRelay,
+  settingsRoxMailbox,
+  settingsSearch,
+  settingsShortcuts,
+  settingsSignature,
+  settingsTags,
+  settingsTeam,
+  settingsUsage,
   syncedBlock,
   notificationText,
   notificationsInbox,
@@ -238,6 +273,7 @@ export default {
   teammatePeople,
   teammateSidebar,
   teamMembers,
+  themeNames,
   timeTracking,
   tutorials,
   video,

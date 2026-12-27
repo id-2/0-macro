@@ -9,7 +9,6 @@ import {
   SettingsSection,
 } from '../primitives';
 import {
-  ScopeOwnershipNotice,
   useAccountScope,
   useScopedDraft,
   useScopedQuery,
@@ -92,7 +91,6 @@ export function StorageDrive() {
     <SettingsPage
       title={t('roxAccount.storageTitle')}
       description={t('roxAccount.storageDescription')}
-      signpost={<ScopeOwnershipNotice />}
     >
       <Show
         when={isPersonalScope()}
