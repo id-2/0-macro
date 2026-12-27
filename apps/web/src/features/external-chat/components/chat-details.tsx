@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { SidePanel } from '@components/app/side-panel';
 import { EntityMetadata } from '@components/app/side-panel/EntityMetadata';
 import MagnifyingGlassIcon from '@phosphor/magnifying-glass.svg';
@@ -38,7 +39,10 @@ function MemberRow(props: { member: Member; own: boolean }) {
         <span class="ph-no-capture truncate text-sm text-ink">
           {props.member.name}
           <Show when={props.own}>
-            <span class="text-ink-extra-muted"> (you)</span>
+            <span class="text-ink-extra-muted">
+              {' '}
+              {t('externalConversation.you')}
+            </span>
           </Show>
         </span>
         <Show when={phone() !== props.member.name && phone()}>
@@ -51,7 +55,7 @@ function MemberRow(props: { member: Member; own: boolean }) {
       </div>
       <Show when={props.member.admin}>
         <Badge variant="outline" size="xs">
-          Admin
+          {t('externalConversation.admin')}
         </Badge>
       </Show>
     </li>
@@ -87,8 +91,7 @@ function Members(props: { chat: ChatDetail }) {
   return (
     <div class="flex flex-col gap-2">
       <p class="px-1 text-xs text-ink-muted">
-        Members of the {label()} group can send from Rox with their own{' '}
-        {label()}.
+        {t('externalConversation.membersHint', { provider: label() })}
       </p>
       <Show when={props.chat.members.length > FILTER_FROM}>
         <InputGroup size="md" variant="outline" class="rounded-full">
@@ -99,17 +102,22 @@ function Members(props: { chat: ChatDetail }) {
             type="search"
             value={filter()}
             onInput={(event) => setFilter(event.currentTarget.value)}
-            placeholder="Search members"
-            aria-label="Search members"
+            placeholder={t('externalConversation.searchMembers')}
+            aria-label={t('externalConversation.searchMembers')}
           />
         </InputGroup>
       </Show>
-      <ul aria-label={`${label()} members`} class="flex flex-col">
+      <ul
+        aria-label={t('externalConversation.providerMembers', {
+          provider: label(),
+        })}
+        class="flex flex-col"
+      >
         <For
           each={shown()}
           fallback={
             <li class="px-1 py-2 text-xs text-ink-muted">
-              No matching members
+              {t('externalConversation.noMembers')}
             </li>
           }
         >
@@ -147,7 +155,7 @@ export function ChatDetails(props: {
           id="chat-members"
           title={
             <SidePanel.CountTitle
-              label="Members"
+              label={t('externalConversation.members')}
               count={props.chat.members.length}
             />
           }
@@ -159,26 +167,25 @@ export function ChatDetails(props: {
       </Show>
       <SidePanel.Section
         id="chat-sharing"
-        title="Sharing"
+        title={t('externalConversation.sharing')}
         defaultOpen
         order={20}
       >
         <div class="flex flex-col items-start gap-2 px-1">
           <p class="text-xs text-ink-muted">
-            People you share this chat with read it in Rox.{' '}
             {props.chat.kind === 'direct'
-              ? 'Only its owner can reply.'
-              : `Only ${label()} members can send.`}
+              ? t('externalConversation.sharingDirect')
+              : t('externalConversation.sharingGroup', { provider: label() })}
           </p>
           <Button variant="secondary" size="sm" onClick={() => props.onShare()}>
-            Share…
+            {t('externalConversation.share')}
           </Button>
         </div>
       </SidePanel.Section>
       <Show when={props.chat.accessLevel === 'owner'}>
         <SidePanel.Section
           id="chat-sync"
-          title="Syncing"
+          title={t('externalConversation.syncing')}
           defaultOpen
           order={30}
         >
@@ -186,17 +193,21 @@ export function ChatDetails(props: {
             <p class="text-xs text-ink-muted" role="status">
               <Show
                 when={!props.stopped}
-                fallback="Syncing stopped. Its history stays in Rox."
+                fallback={t('externalConversation.syncStopped')}
               >
                 <Show
                   when={props.chat.phone}
-                  fallback={`New messages sync from your ${label()}.`}
+                  fallback={t('externalConversation.syncFrom', {
+                    provider: label(),
+                  })}
                 >
                   {(phone) => (
-                    <>
-                      New messages sync from your {label()},{' '}
-                      <span class="ph-no-capture">{phone()}</span>.
-                    </>
+                    <span class="ph-no-capture">
+                      {t('externalConversation.syncFromPhone', {
+                        provider: label(),
+                        phone: phone(),
+                      })}
+                    </span>
                   )}
                 </Show>
               </Show>
@@ -207,16 +218,16 @@ export function ChatDetails(props: {
                 size="sm"
                 onClick={() => setConfirming(true)}
               >
-                Stop syncing
+                {t('externalConversation.stopSync')}
               </Button>
             </Show>
             {/* Inside the panel, so on touch it stacks on the details sheet. */}
             <ConfirmDialog
               open={confirming()}
               onOpenChange={setConfirming}
-              title="Stop syncing this chat?"
-              body="Its history stays in Rox. New messages will stop syncing."
-              confirmLabel="Stop syncing"
+              title={t('externalConversation.stopSyncTitle')}
+              body={t('externalConversation.stopSyncBody')}
+              confirmLabel={t('externalConversation.stopSync')}
               tone="danger"
               pending={stopping()}
               onConfirm={stop}

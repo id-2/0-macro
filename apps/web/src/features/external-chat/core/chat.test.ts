@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { chat, messages } from '../tests/fake-capabilities';
 import { attachmentProblem } from './attachments';
 import { canChangeMessage, composerNote } from './chat';
+
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 describe('personal sending identity', () => {
   it('lets a shared viewer read while explaining their missing account', () => {
