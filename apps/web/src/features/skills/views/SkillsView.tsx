@@ -187,7 +187,7 @@ export function SkillsView(props: { initial?: SkillsInitialParams }) {
       <div class="grid h-full min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(340px,0.95fr)_minmax(420px,1.25fr)]">
         <section
           class={cn(
-            'min-h-0 border-r border-edge-subtle',
+            'min-h-0 border-r border-edge-muted',
             mobileInspectOpen() ? 'hidden lg:block' : 'block'
           )}
         >

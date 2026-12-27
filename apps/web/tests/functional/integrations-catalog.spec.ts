@@ -163,7 +163,20 @@ test('never calls a connection it could not check disconnected', async ({
       row(page, name).getByRole('button', { name: /^Connect/ })
     ).toHaveCount(0);
   }
-  await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Retry', exact: true })
+  ).toBeVisible();
+});
+
+test('lets a failed inbox read be retried when the other reads worked', async ({
+  page,
+}) => {
+  const backend = await openCatalog(page, { links: 'fails' });
+  const gmail = row(page, 'Gmail');
+  await expect(gmail.getByText('Unknown').last()).toBeVisible();
+  backend.links = [INBOX];
+  await gmail.getByRole('button', { name: 'Retry: Gmail' }).click();
+  await expect(gmail).toContainText('tester@example.test');
 });
 
 test('offers no connecting while an inbox is still being checked', async ({

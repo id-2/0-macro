@@ -123,6 +123,14 @@ pub trait MessageCommands: Send + Sync + 'static {
         root_id: Uuid,
         patch: ThreadPatch,
     ) -> Result<ThreadState, MessageError>;
+    /// Move a document discussion to the document its marked text moved to.
+    async fn move_thread(
+        &self,
+        access: EntityAccessReceipt<MessageWrite>,
+        target: EntityAccessReceipt<MessageWrite>,
+        root_id: Uuid,
+        input: ThreadMove,
+    ) -> Result<ThreadState, MessageError>;
     /// Delete a discussion under the common moderation policy.
     async fn delete_thread(
         &self,
@@ -274,6 +282,15 @@ impl<R: MessageRepository, E: MessageEventPublisher> MessageCommands for Message
     ) -> Result<ThreadState, MessageError> {
         MessageService::patch_thread(self, access, root_id, patch).await
     }
+    async fn move_thread(
+        &self,
+        access: EntityAccessReceipt<MessageWrite>,
+        target: EntityAccessReceipt<MessageWrite>,
+        root_id: Uuid,
+        input: ThreadMove,
+    ) -> Result<ThreadState, MessageError> {
+        MessageService::move_thread(self, access, target, root_id, input).await
+    }
     async fn delete_thread(
         &self,
         access: EntityAccessReceipt<MessageWrite>,
@@ -369,6 +386,8 @@ mockall::mock! {
         nonce: Option<String>,
     ) -> Result<(), MessageError>;    /// Update document discussion state or detach removed Markdown text.
     async fn patch_thread(&self, access: EntityAccessReceipt<MessageWrite>, root_id: Uuid, patch: ThreadPatch) -> Result<ThreadState, MessageError>;
+    /// Move a document discussion to the document its marked text moved to.
+    async fn move_thread(&self, access: EntityAccessReceipt<MessageWrite>, target: EntityAccessReceipt<MessageWrite>, root_id: Uuid, input: ThreadMove) -> Result<ThreadState, MessageError>;
     /// Delete a discussion under the common moderation policy.
     async fn delete_thread(&self, access: EntityAccessReceipt<MessageWrite>, root_id: Uuid, nonce: Option<String>) -> Result<ThreadState, MessageError>;
     }

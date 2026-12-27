@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 33
 title: "fix(agents): end approved reads with their approval"
 date: 2026-12-27
 area: "agents"

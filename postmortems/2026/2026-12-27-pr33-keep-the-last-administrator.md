@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 33
 title: "fix(accounts): keep the last administrator's account open"
 date: 2026-12-27
 area: "accounts"

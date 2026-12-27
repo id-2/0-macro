@@ -7,9 +7,13 @@
  */
 import type { InProgressExecutionChatId } from './inProgressExecutionChatId';
 import type { InProgressExecutionResource } from './inProgressExecutionResource';
+import type { InProgressExecutionRunId } from './inProgressExecutionRunId';
 
 export interface InProgressExecution {
   action_id: string;
   chat_id?: InProgressExecutionChatId;
   resource?: InProgressExecutionResource;
+  /** The id of its record in the routine's history once it ends. Absent only
+in responses from legacy workers. */
+  run_id?: InProgressExecutionRunId;
 }

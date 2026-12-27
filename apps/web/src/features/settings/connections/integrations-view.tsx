@@ -378,7 +378,8 @@ function IntegrationsOverview(
   );
   const nothingMatches = () =>
     matching().length === 0 &&
-    leftovers().length === 0 &&
+    customLeftovers().length === 0 &&
+    otherLeftovers().length === 0 &&
     catalogEntries().length === 0 &&
     !(showCatalog() && (catalog.query.isFetching || catalog.query.isError));
   const filterHint = () =>

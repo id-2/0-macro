@@ -9,6 +9,8 @@ export type LeftDensitySpec = {
   readonly labelSize: number;
   /** Nav button height/width in pixels. */
   readonly itemSize: number;
+  /** Gap between icon and label in pixels. */
+  readonly labelGap: number;
   /** Vertical gap between items in pixels. */
   readonly gap: number;
   readonly showLabel: boolean;
@@ -43,6 +45,7 @@ export const LEFT_DENS: Record<SidebarDensity, LeftDensitySpec> = {
     icon: 20,
     labelSize: 10,
     itemSize: 44,
+    labelGap: 2,
     gap: 6,
     showLabel: true,
   },
@@ -51,6 +54,7 @@ export const LEFT_DENS: Record<SidebarDensity, LeftDensitySpec> = {
     icon: 18,
     labelSize: 9,
     itemSize: 40,
+    labelGap: 2,
     gap: 4,
     showLabel: true,
   },
@@ -59,6 +63,7 @@ export const LEFT_DENS: Record<SidebarDensity, LeftDensitySpec> = {
     icon: 18,
     labelSize: 8,
     itemSize: 40,
+    labelGap: 2,
     gap: 4,
     showLabel: true,
   },
@@ -67,6 +72,7 @@ export const LEFT_DENS: Record<SidebarDensity, LeftDensitySpec> = {
     icon: 16,
     labelSize: 7.5,
     itemSize: 36,
+    labelGap: 2,
     gap: 2,
     showLabel: true,
   },
@@ -75,6 +81,7 @@ export const LEFT_DENS: Record<SidebarDensity, LeftDensitySpec> = {
     icon: 18,
     labelSize: 0,
     itemSize: 36,
+    labelGap: 2,
     gap: 2,
     showLabel: false,
   },

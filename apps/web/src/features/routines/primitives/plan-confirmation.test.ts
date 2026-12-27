@@ -65,6 +65,22 @@ describe('confirming a routine’s plan', () => {
     expect(panel.run()?.outcome).toBe('succeeded');
   });
 
+  it('follows a run that starts before its agent has a session', async () => {
+    const { panel, setHistory, reach, review } = setup([
+      { kind: 'started', runId: 'h1' },
+    ]);
+    await review();
+    panel.confirm();
+    await reach('started');
+    setHistory([{ id: 'h0', resource, success: false }]);
+    expect(panel.run()?.outcome).toBe('running');
+    setHistory([{ id: 'h1', resource, success: true }]);
+    expect(panel.run()).toMatchObject({
+      outcome: 'succeeded',
+      record: { resource },
+    });
+  });
+
   it('follows no run when the server names none', async () => {
     const { panel, reach, review } = setup([{ kind: 'started' }]);
     await review();

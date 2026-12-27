@@ -1007,9 +1007,12 @@ Nothing is cut off; long text wraps.
 
 **Details** opens a dialog with the description, the vendor's own text, whose
 connection it is, its access and permissions, what syncs, what history is
-copied, what disconnecting does, and **Connect** when it is not connected. The
-first **Connect** on a row opens the same dialog, so consent starts only from
-there. Closing it returns focus to the button that opened it. The server
+copied, and what disconnecting does. For Gmail, Outlook, IMAP, GitHub, Granola
+and catalog apps that are not connected it also has **Connect**, and the row's
+own **Connect** opens this dialog first. Slack, Linear and Notion connect from
+their provider page, which shows the same facts; custom servers and apps already
+held start sign-in from the row. Closing the dialog returns focus to the button
+that opened it. The server
 reports no last sync time, and the dialog says so.
 
 Filters under the search are All, Connected, Built in and MCP. A line below them
@@ -1017,7 +1020,8 @@ says how much of the catalog is shown until the last page is in.
 
 Status tells apart Connected, Off, Not connected, Needs attention, **Checking…**
 (the first read is running) and **Unknown** (the read failed). An Unknown row
-offers no Connect; the page offers Retry. Email rows also say what sync is doing:
+offers no Connect; email rows have their own **Retry**, and the page offers one
+for the rest. Email rows also say what sync is doing:
 Syncing, Sync off, Sync error, Reconnect required, Mailbox unavailable, Removing.
 
 While the PostHog flag `pipedream-outage-banner` is on (off by default
@@ -1034,8 +1038,8 @@ once the flag loads off or with another id, so the next outage shows again.
 Turning the flag off in PostHog removes both without a deploy.
 
 - **Gmail** and **Outlook**: one row each; connected accounts appear under the
-  name. **Connect** (or **Add account** with multi-inbox) starts that
-  provider's flow; Outlook checks availability first. **Manage** opens Email
+  name. **Connect** in Details (or **Add account** on the row with
+  multi-inbox) starts that provider's flow; Outlook checks availability first. **Manage** opens Email
   settings, where each inbox is managed.
 - **GitHub**: one row for pull request reviews and status and agent tools.
   Its status is the server's (`app/github`), not the account link's; the link
@@ -1055,7 +1059,7 @@ Turning the flag off in PostHog removes both without a deploy.
   shows **Import** only when the server says its connection can be imported
   from (`importAvailable`).
 
-The search filters every row by name, description and category and also searches
+The search filters every row by name, account, description and category and also searches
 the catalog. **Add MCP server** sits beside it. Gmail, Google Calendar and Google
 Sheets are hidden from the catalog because Macro syncs email and calendars
 natively. LinkedIn never appears in the catalog or its search: the backend
@@ -1158,7 +1162,7 @@ and `Chat agent` (the agent replies in the thread, like `@macro`). It is the
 agent's own setting and always saved: a new form starts from the selected runtime
 - Macro's in-memory runtime as chat, every other runtime as coding - and picking a
 different runtime resets it to that default, but only the saved choice counts.
-The model list is loaded live and independently for Macro Agent, connected Cursor, and every
+The model list is loaded live and independently for Rox Agent, connected Cursor, and every
 registered macrod harness. The selected harness stays selected when the list refreshes.
 A paired macrod connects on startup, so models can load before any agents are bound.
 A harness can show `Loading models…`, an unsupported message, or

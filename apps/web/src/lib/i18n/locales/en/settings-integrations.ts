@@ -226,10 +226,11 @@ export default {
   granolaHistory: 'Earlier meetings may not be imported.',
   granolaDisconnect:
     'New Granola meeting transcripts will stop importing into Rox. Existing calls remain.',
+  retryNamed: 'Retry: {{name}}',
   appOwner:
-    'The {{name}} account you sign in with. The connection belongs to your Rox account.',
+    'The {{name}} account you sign in with, or whose key you enter. The connection belongs to your Rox account.',
   appAccess:
-    'Agents act in {{name}} with the rights of that account. {{name}} shows the exact permissions when you sign in, before you agree.',
+    'Agents act in {{name}} with the rights of that account. If {{name}} asks you to sign in, it shows the permissions before you agree. With an API key, agents get what the key allows.',
   appSync:
     'Nothing is synced in the background: agents call {{name}} when they need it.',
   appHistory:

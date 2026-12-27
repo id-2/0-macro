@@ -21,6 +21,7 @@ import {
   useRemoveConnectorMutation,
 } from '@queries/connectors';
 import { useEmailLinksQuery } from '@queries/email/link';
+import { queryReadyGate } from '@queries/gate';
 import { useUserTeamsQuery } from '@queries/team/teams';
 import type { Team as TeamSummary } from '@service-auth/generated/schemas/team';
 import type { Link as EmailLink } from '@service-email/generated/schemas/link';
@@ -229,7 +230,7 @@ export function useEmailItems(
   const connectInbox = useConnectInbox();
   const outlookOffered = useOutlookAvailable();
   const imapOffered = useImapAvailable();
-  const links = () => (query.isSuccess ? query.data.links : []);
+  const links = () => (queryReadyGate(query) ? query.data.links : []);
   const linksFor = (provider: ExternalEmailProvider) =>
     links().filter((link) => link.provider === provider);
   const offered = (provider: ExternalEmailProvider) =>
@@ -243,7 +244,8 @@ export function useEmailItems(
     const state = () =>
       emailConnectionState({
         pending: query.isPending,
-        failed: query.isError && !query.isSuccess,
+        // Inboxes read before a failed refresh stay listed.
+        failed: query.isError && !queryReadyGate(query),
         links: linksFor(provider),
       });
     const known = () => state() !== 'checking' && state() !== 'unknown';
@@ -255,7 +257,21 @@ export function useEmailItems(
       state,
       connect,
       Actions: (row) => (
-        <Show when={known()}>
+        <Show
+          when={known()}
+          fallback={
+            <Show when={state() === 'unknown'}>
+              <ConnectAction
+                label={t('common.retry')}
+                ariaLabel={t('settingsIntegrations.retryNamed', {
+                  name: emailDetails(provider).name,
+                })}
+                variant="neutral"
+                onClick={() => fireAndForget(query.refetch(), 'email-links')}
+              />
+            </Show>
+          }
+        >
           <Show when={connect()}>
             {(start) => (
               <ConnectAction
