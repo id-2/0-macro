@@ -37,9 +37,12 @@ could not sign in to try again.
 The queries that claim a scheduled, event or waiting run skip owners whose
 account is closed, so nothing starts once the closure commits. Each cleanup step
 leaves a receipt for that closure. A sweep repeats the steps without a
-successful one, and checks before each step that the account is still closed.
+successful one, and holds the closure during each step, so a restore can't land
+in the middle of a deletion.
 
-Not covered: a run claimed before the closure may finish.
+Not covered: a run claimed before the closure may finish. Accounts closed before
+this fix are not swept, since that would delete data nobody has looked at; the
+runbook says how to list and mark them.
 
 ## How it was found
 
@@ -48,7 +51,8 @@ Code review of the release candidate, then failing tests on it.
 ## Prevention
 
 Tests claim each kind of run for a closed account, and fail each cleanup step
-and check that only it is repeated.
+and check that only it is repeated, that older closures are left alone, and that
+a restore waits for a running step.
 
 ## Prior art
 

@@ -320,8 +320,9 @@ async fn receipted_run_persists_receipts_for_a_closed_generation() {
     let receipts = erasure_receipts(&pool, id, closed.access_generation)
         .await
         .unwrap();
-    // 10 gateway services + the retained closure_audit receipt.
-    assert_eq!(receipts.len(), 11);
+    // 10 gateway services + the retained closure_audit receipt + the three steps
+    // that closing itself still has to finish.
+    assert_eq!(receipts.len(), 14);
     assert!(receipts_cover_required(&receipts));
 
     for table in [

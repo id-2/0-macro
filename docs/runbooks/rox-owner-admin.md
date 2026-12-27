@@ -91,7 +91,9 @@ capacity forecast»). Диапазон миграций владельца в э
   запись закрывается, а в журнал сервиса попадает ошибка «the platform's last
   administrator account closed». Верните доступ через `ROX_OWNER_ACCOUNT_ID`.
 
-Правило не проверяет наличие ключа доступа и не следит за сменой переменных,
+Правило не требует ключа доступа: администратор без ключа может войти и добавить
+его сам. Исключение — закреплённый ключ `ROX_OWNER_PASSKEY_SHA256`: если он
+утерян, нужно менять переменную. Правило также не следит за сменой переменных,
 сменой адреса входа и освобождением имени `@rox.one`: перед ними убедитесь, что
 другой администратор входит в раздел.
 
@@ -106,22 +108,63 @@ capacity forecast»). Диапазон миграций владельца в э
 раньше чем через десять минут после прошлой попытки. Запуск, начатый до
 закрытия, может дойти до конца.
 
+Пока идёт шаг очистки, восстановить запись нельзя: команда ждёт пять секунд и
+завершается ошибкой, её нужно повторить. Восстановленную запись очистка не
+трогает.
+
 Записи, у которых работа ещё не завершена (до 20 минут после закрытия это
 нормально):
 
 ```sql
-SELECT c.account_id, c.generation, c.closed_at
-FROM account_closure c
-WHERE c.state = 'closed'
-  AND (SELECT count(*) FROM account_erasure_receipt r
-       WHERE r.account_id = c.account_id AND r.generation = c.generation
-         AND r.service IN ('closure_inference_keys', 'closure_scheduled_actions',
-                           'closure_agent_sessions')
-         AND r.outcome <> 'failed') < 3;
+SELECT r.account_id, r.generation, r.service, r.detail, r.recorded_at
+FROM account_erasure_receipt r
+JOIN account_closure c ON c.account_id = r.account_id AND c.generation = r.generation
+WHERE c.state = 'closed' AND r.outcome = 'failed' AND r.service LIKE 'closure\_%';
 ```
 
-После первого выпуска с этим правилом сервис один раз пройдёт и по записям,
-закрытым раньше: по 20 за проход.
+### Записи, закрытые до этого правила
+
+Их рутины больше не запускаются, но повторная очистка их не касается: у них нет
+отметок `closure_*`. Удаление необратимо, поэтому оно идёт отдельно и только по
+решению владельца данных.
+
+Сначала посмотрите, что будет удалено. Запрос только читает:
+
+```sql
+SELECT c.account_id, c.closed_at, c.restore_deadline,
+       (SELECT count(*) FROM scheduled_action s WHERE s.owner = ANY(p.ids)) AS routines,
+       (SELECT count(*) FROM agent_session s WHERE s.owner_id = ANY(p.ids)) AS agent_sessions
+FROM account_closure c
+CROSS JOIN LATERAL (
+  SELECT array_agg(DISTINCT u.id) AS ids
+  FROM account_user_links l
+  JOIN "User" u ON u.id = l.user_profile_id OR u.rox_user_id = l.rox_user_id
+  WHERE l.account_id = c.account_id
+) p
+WHERE c.state = 'closed'
+  AND NOT EXISTS (SELECT 1 FROM account_erasure_receipt r
+                  WHERE r.account_id = c.account_id AND r.generation = c.generation
+                    AND r.service LIKE 'closure\_%')
+ORDER BY c.closed_at;
+```
+
+Ключи хранятся в Core, в этом списке их нет, но очистка отзовёт и их. Затем
+отметьте выбранные записи:
+
+```sql
+INSERT INTO account_erasure_receipt (account_id, generation, service, outcome, detail)
+SELECT c.account_id, c.generation, step, 'failed', 'not started'
+FROM account_closure c
+CROSS JOIN unnest(ARRAY['closure_inference_keys', 'closure_scheduled_actions',
+                        'closure_agent_sessions']) AS step
+WHERE c.state = 'closed'
+  AND c.account_id = ANY (ARRAY['<id>']::uuid[])
+ON CONFLICT DO NOTHING;
+```
+
+Сервис начнёт удаление не раньше чем через десять минут. До этого отметку можно
+снять, удалив эти же строки `closure_*`. Событие удаления пользователя из
+FusionAuth, как и раньше, сразу завершает работу записи, даже закрытой давно.
 
 ### Критерии выпуска
 
@@ -139,16 +182,22 @@ WHERE c.state = 'closed'
    успешно, шаг получает `failed`, расписания этой записи не запускаются, а
    после возврата сервиса запрос выше перестаёт её возвращать.
 
-Действующие администраторы. Запрос только читает; в первую строку подставьте
-значения переменных с сервера:
+Действующие администраторы. Запрос только читает; подставьте значения переменных
+с сервера. `has_passkey` показывает, может ли администратор подтверждать команды:
+для `ROX_OWNER_ACCOUNT_ID` с закреплённым ключом годится только этот ключ.
 
 ```sql
-WITH settings(account, emails) AS (
-  VALUES (NULL::uuid, ARRAY['hi@rox.one'])  -- ROX_OWNER_ACCOUNT_ID, ROX_OWNER_EMAILS
+-- ROX_OWNER_ACCOUNT_ID, ROX_OWNER_EMAILS, ROX_OWNER_PASSKEY_SHA256 (NULL: не задана)
+WITH settings(account, emails, pin) AS (
+  VALUES (NULL::uuid, ARRAY['hi@rox.one'], NULL::text)
 )
 SELECT DISTINCT a.id,
        EXISTS (SELECT 1 FROM webauthn_credentials w
-               WHERE w.account_id = a.id AND w.revoked_at IS NULL) AS has_passkey
+               WHERE w.account_id = a.id AND w.revoked_at IS NULL
+                 AND (s.pin IS NULL OR a.id IS DISTINCT FROM s.account
+                      OR sha256(w.public_key_cose)
+                         = decode(translate(s.pin, '-_', '+/') || '=', 'base64'))
+              ) AS has_passkey
 FROM settings s
 CROSS JOIN accounts a
 JOIN account_user_links main ON main.account_id = a.id AND main.is_primary

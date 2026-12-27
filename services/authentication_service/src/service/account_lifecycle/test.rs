@@ -171,7 +171,10 @@ async fn erasure_requires_current_generation_deadline_and_no_block() {
         .unwrap();
     tx.commit().await.unwrap();
     assert_eq!(erased.state, ClosureState::Erased);
-    let receipts = erasure_receipts(&db, id, 1).await.unwrap();
+    let mut receipts = erasure_receipts(&db, id, 1).await.unwrap();
+    // Closing left its own three, for the work it still has to end.
+    assert_eq!(receipts.len(), 4);
+    receipts.retain(|receipt| receipt.service == "documents");
     assert_eq!(receipts.len(), 1);
     assert_eq!(receipts[0].outcome, "erased");
 

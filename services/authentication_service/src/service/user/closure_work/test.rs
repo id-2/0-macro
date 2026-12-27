@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 
 use crate::service::{
-    account_lifecycle::{LastAdmin, close_account, restore_account_in_tx},
+    account_lifecycle::{LastAdmin, close_account, restore_account, restore_account_in_tx},
     owner_admins::sources::AdminSources,
 };
 
@@ -210,4 +210,46 @@ async fn a_restored_account_keeps_its_work(db: PgPool) {
     let sweep = finish_due_closures(&db, &owners, &owners, later()).await;
     assert_eq!(sweep.unwrap(), 0);
     assert!(owners.take_calls().is_empty());
+}
+
+/// Accounts closed before the sweep existed have no receipts for its steps.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn an_unmarked_closure_keeps_its_work_until_it_is_marked(db: PgPool) {
+    let (account, generation) = closed_account(&db).await;
+    sqlx::query("DELETE FROM account_erasure_receipt")
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE account_closure SET closed_at = now() - interval '20 days'")
+        .execute(&db)
+        .await
+        .unwrap();
+    let owners = Owners::default();
+
+    let sweep = finish_due_closures(&db, &owners, &owners, later()).await;
+    assert_eq!(sweep.unwrap(), 0);
+    assert!(owners.take_calls().is_empty());
+
+    expect_work(&mut db.acquire().await.unwrap(), account, generation)
+        .await
+        .unwrap();
+    let marked = finish_due_closures(&db, &owners, &owners, later()).await;
+    assert_eq!(marked.unwrap(), 1);
+    assert_eq!(owners.take_calls().len(), 5);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_restore_waits_for_the_running_step(db: PgPool) {
+    let (account, generation) = closed_account(&db).await;
+    let mut step = db.begin().await.unwrap();
+    assert!(hold_closure(&mut step, account, generation).await.unwrap());
+
+    let during = restore_account(&db, account, Some(account)).await;
+    assert!(matches!(during, Err(LifecycleError::Database(_))));
+    assert!(hold_closure(&mut step, account, generation).await.unwrap());
+    step.commit().await.unwrap();
+
+    restore_account(&db, account, Some(account)).await.unwrap();
+    let mut next = db.begin().await.unwrap();
+    assert!(!hold_closure(&mut next, account, generation).await.unwrap());
 }

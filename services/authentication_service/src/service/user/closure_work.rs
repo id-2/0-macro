@@ -4,7 +4,11 @@
 //! Closing commits first and this work follows over HTTP, so any part of it can
 //! fail or be cut off by a restart. Each step leaves a receipt for the closure's
 //! generation, and [`finish_due_closures`] repeats the steps without a
-//! successful one until every closed account is done.
+//! successful one.
+//!
+//! Only closures that [`expect_work`] marked are repeated. Accounts closed before
+//! it existed keep what they have until an operator marks them too, because
+//! ending work deletes it for good (`docs/runbooks/rox-owner-admin.md`).
 
 #[cfg(test)]
 mod test;
@@ -14,7 +18,7 @@ use std::collections::BTreeSet;
 use chrono::{DateTime, Duration, Utc};
 use rootcause::Report;
 use rox_user_id::user_id::RoxUserIdStr;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::delete_user::{
@@ -81,6 +85,27 @@ pub enum ClosureWork {
     Superseded,
 }
 
+/// Marks every step as still to be done, in the transaction that closes the
+/// account, so the sweep finds the closure even if nothing else runs.
+pub(crate) async fn expect_work(
+    conn: &mut PgConnection,
+    account: Uuid,
+    generation: i64,
+) -> Result<(), LifecycleError> {
+    for step in Step::ALL {
+        record_erasure_receipt(
+            conn,
+            account,
+            generation,
+            step.receipt(),
+            ERASURE_OUTCOME_FAILED,
+            Some("not started"),
+        )
+        .await?;
+    }
+    Ok(())
+}
+
 /// Runs the steps of the closure at `generation` that haven't succeeded yet. A
 /// step that fails doesn't keep the others from running.
 #[tracing::instrument(
@@ -107,9 +132,10 @@ pub async fn finish_closure(
         if done.contains(step.receipt()) {
             continue;
         }
-        // Ending work deletes it for good, so an account restored meanwhile
-        // keeps whatever it has started since.
-        if !is_closed_at(db, account, generation).await? {
+        // Ending work deletes it for good. The closure is held until the step is
+        // over, so a restore comes before it or after it, never during it.
+        let mut tx = db.begin().await?;
+        if !hold_closure(&mut tx, account, generation).await? {
             work = ClosureWork::Superseded;
             break;
         }
@@ -121,16 +147,8 @@ pub async fn finish_closure(
                 ERASURE_OUTCOME_FAILED
             }
         };
-        let mut conn = db.acquire().await?;
-        record_erasure_receipt(
-            &mut conn,
-            account,
-            generation,
-            step.receipt(),
-            outcome,
-            None,
-        )
-        .await?;
+        record_erasure_receipt(&mut tx, account, generation, step.receipt(), outcome, None).await?;
+        tx.commit().await?;
     }
     tracing::Span::current().record("outcome", tracing::field::debug(work));
     Ok(work)
@@ -194,21 +212,28 @@ async fn profiles(db: &PgPool, account: Uuid) -> Result<Vec<RoxUserIdStr<'static
     Ok(profiles)
 }
 
-async fn is_closed_at(db: &PgPool, account: Uuid, generation: i64) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT EXISTS (
-             SELECT 1 FROM account_closure c JOIN accounts a ON a.id = c.account_id
-             WHERE c.account_id = $1 AND c.generation = $2
-               AND c.state = 'closed' AND a.status = 'closed'
-         )",
+/// Whether the account is still closed at `generation`. If so, it can't be
+/// restored until the transaction ends.
+async fn hold_closure(
+    conn: &mut PgConnection,
+    account: Uuid,
+    generation: i64,
+) -> Result<bool, sqlx::Error> {
+    let held: Option<i32> = sqlx::query_scalar(
+        "SELECT 1
+         FROM account_closure c JOIN accounts a ON a.id = c.account_id
+         WHERE c.account_id = $1 AND c.generation = $2
+           AND c.state = 'closed' AND a.status = 'closed'
+         FOR SHARE OF c",
     )
     .bind(account)
     .bind(generation)
-    .fetch_one(db)
-    .await
+    .fetch_optional(conn)
+    .await?;
+    Ok(held.is_some())
 }
 
-/// One sweep over the closures whose work isn't finished. Every step can be
+/// One sweep over the marked closures whose work isn't finished. Every step can be
 /// repeated, so replicas that sweep at the same moment only do it twice.
 #[tracing::instrument(
     name = "account_closure.finish_due",
@@ -227,16 +252,16 @@ pub async fn finish_due_closures(
         "SELECT c.account_id, c.generation
          FROM account_closure c
          CROSS JOIN LATERAL (
-             SELECT count(*) FILTER (WHERE r.outcome <> 'failed') AS succeeded,
+             SELECT count(*) FILTER (WHERE r.outcome = 'failed') AS unfinished,
                     max(r.recorded_at) AS tried_at
              FROM account_erasure_receipt r
              WHERE r.account_id = c.account_id AND r.generation = c.generation
                AND r.service = ANY($2)
          ) tried
          WHERE c.state = 'closed'
-           AND tried.succeeded < cardinality($2)
-           AND COALESCE(tried.tried_at, c.closed_at) <= $1
-         ORDER BY COALESCE(tried.tried_at, c.closed_at), c.account_id
+           AND tried.unfinished > 0
+           AND tried.tried_at <= $1
+         ORDER BY tried.tried_at, c.account_id
          LIMIT $3",
     )
     .bind(now - RETRY_AFTER)

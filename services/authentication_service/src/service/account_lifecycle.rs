@@ -11,7 +11,10 @@ use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 
-use crate::service::owner_admins::sources::{AdminSources, lock_admins};
+use crate::service::{
+    owner_admins::sources::{AdminSources, lock_admins},
+    user::closure_work::expect_work,
+};
 
 #[cfg(test)]
 mod test;
@@ -261,6 +264,9 @@ pub async fn close_account(
         return Err(LifecycleError::LastAdmin);
     }
     let closed = close_account_in_tx(&mut tx, account_id, reason, actor_account_id).await?;
+    if !closed.already_closed {
+        expect_work(&mut tx, account_id, closed.closure.generation).await?;
+    }
     tx.commit().await?;
     if is_last_admin {
         tracing::error!(account_id = %account_id, "the platform's last administrator account closed");
@@ -271,12 +277,17 @@ pub async fn close_account(
 /// Restores a closed account inside the 30-day window. Advances the generation
 /// again, so every token and operation from before the closure stays invalid,
 /// and starts a new closure entry state so a later erase cannot reuse the old
-/// generation. Refused after the deadline or once erased.
+/// generation. Refused after the deadline or once erased. While a step that ends
+/// the account's work is running this fails with a lock timeout, so nothing is
+/// deleted from an account that is already restored.
 pub async fn restore_account_in_tx(
     conn: &mut PgConnection,
     account_id: Uuid,
     actor_account_id: Option<Uuid>,
 ) -> Result<AccountClosure, LifecycleError> {
+    sqlx::query("SET LOCAL lock_timeout = '5s'")
+        .execute(&mut *conn)
+        .await?;
     let row = sqlx::query(
         r#"
         SELECT c.account_id, c.state, c.generation, c.reason, c.actor_account_id,
