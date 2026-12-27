@@ -3,7 +3,8 @@ pr: 286
 title: "fix(auth): close the account before deleting its routines and sessions"
 date: 2026-12-25
 area: accounts
-crates: [authentication_service]
+crates:
+  - authentication_service
 paths:
   - services/authentication_service/src/api/user/delete_user.rs
   - services/authentication_service/src/api/webhooks/user/delete_user_webhook.rs
