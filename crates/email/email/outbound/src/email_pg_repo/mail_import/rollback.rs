@@ -3,7 +3,7 @@ use super::{begin, begin_read, database, infrastructure, locked_job, read_job, s
 use email_core::mail_import::{ImportError, models::*, rollback::*};
 use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{PgConnection, PgPool};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
 /// A message this job created whose outcome is not recorded yet.
@@ -53,8 +53,10 @@ async fn undecided(
 #[tracing::instrument(name = "mail_import.rollback_facts", skip_all, fields(messages = items.len()))]
 async fn facts(
     conn: &mut PgConnection,
+    target: Uuid,
     items: &[Undecided],
 ) -> Result<HashMap<Uuid, (String, ImportedMessageFacts)>, ImportError> {
+    let adopted = adopted(conn, target, items).await?;
     let messages: Vec<_> = items.iter().map(|item| item.message_id).collect();
     let threads: Vec<_> = items.iter().map(|item| item.thread_id).collect();
     // Every probe is correlated, so a bounded batch never hashes a mail table.
@@ -136,11 +138,41 @@ async fn facts(
             let facts = ImportedMessageFacts {
                 labels: row.labels,
                 is_starred: row.is_starred,
-                in_use: row.in_use,
+                in_use: row.in_use || adopted.contains(&row.message_id),
             };
             (row.message_id, (row.provider_id.unwrap_or_default(), facts))
         })
         .collect())
+}
+
+/// Messages that another import of this inbox adopted instead of copying them
+/// again. It counts them as delivered, so they stay until it is rolled back
+/// too. Adoption takes the inbox lock, so none can start while a batch decides.
+async fn adopted(
+    conn: &mut PgConnection,
+    target: Uuid,
+    items: &[Undecided],
+) -> Result<HashSet<Uuid>, ImportError> {
+    let messages: Vec<_> = items.iter().map(|item| item.message_id).collect();
+    // Only a job with a source adopts. message_id has no index, so the fence
+    // walks this inbox's jobs; planned freely, it can scan every inbox's items.
+    let rows = sqlx::query_scalar!(
+        r#"
+        SELECT DISTINCT i.message_id AS "message_id!"
+        FROM email_import_jobs j
+        CROSS JOIN LATERAL (
+            SELECT message_id FROM email_import_items
+            WHERE job_id = j.id AND already_present AND message_id = ANY($2) OFFSET 0
+        ) i
+        WHERE j.target_link_id = $1 AND j.source IS NOT NULL AND j.rolled_back_at IS NULL
+        "#,
+        target,
+        &messages,
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(database)?;
+    Ok(rows.into_iter().collect())
 }
 
 /// Names other features store for a mail thread or message.
@@ -183,7 +215,7 @@ pub(super) async fn report(
     };
     let open: HashMap<Uuid, bool> = {
         let items = undecided(&mut tx, id, 0, i64::from(i32::MAX)).await?;
-        let facts = facts(&mut tx, &items).await?;
+        let facts = facts(&mut tx, job.target_link_id, &items).await?;
         items
             .iter()
             .filter_map(|item| Some((item, facts.get(&item.message_id)?)))
@@ -233,7 +265,7 @@ pub(super) async fn batch(
     let items = undecided(&mut tx, id, after, ROLLBACK_BATCH).await?;
     lock_messages(&mut tx, &items).await?;
     // Read after the locks: a reply or a move that won them is now visible.
-    let facts = facts(&mut tx, &items).await?;
+    let facts = facts(&mut tx, job.target_link_id, &items).await?;
     let mut remove = Vec::new();
     for item in &items {
         if let Some((_, facts)) = facts.get(&item.message_id)

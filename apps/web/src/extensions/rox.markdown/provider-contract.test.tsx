@@ -58,9 +58,26 @@ async function editorOf(name: string): Promise<LexicalEditor> {
 
 let edits = 0;
 
+/** Parts the editor holds in its own format or not at all; saving must keep them as written. */
+const TEXT = `---
+title: Report
+tags: [a, b]
+---
+
+# Notes
+
+| a | b |
+| --- | --- |
+| 1 | 2 |
+
+See [the plan](./plan.markdown).
+
+First line.
+`;
+
 describeDocumentProviderContract({
   packageId: 'rox.markdown',
-  fixture: { fileType: 'markdown', text: '# Notes\n\nFirst line.\n' },
+  fixture: { fileType: 'markdown', text: TEXT },
   opened: async (name) => {
     await screen.findByText('First line.');
     await editorOf(name);
@@ -76,5 +93,5 @@ describeDocumentProviderContract({
     });
     await screen.findByText(`Edit ${edits}`);
   },
-  edited: 'Edit ',
+  edited: `${TEXT}\nEdit `,
 });

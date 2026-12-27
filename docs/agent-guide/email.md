@@ -314,7 +314,8 @@ to return to and no **Catch up**.
 
 **Roll back** on a completed or cancelled import first asks the server what it
 would do, then shows the number of messages to delete and lists those that stay
-because they were moved, starred, answered or otherwise used. Nothing is
+because they were moved, starred, answered or otherwise used, or because a later
+import from the same mailbox counts them as delivered. Nothing is
 deleted before **Delete N messages**. The old mailbox is not touched. A second
 rollback changes nothing, and a rolled-back import offers no **Roll back**.
 Verify that an opened but otherwise unchanged message is removed, and that a

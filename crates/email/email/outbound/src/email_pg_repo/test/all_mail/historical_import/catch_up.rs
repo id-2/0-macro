@@ -352,6 +352,39 @@ async fn rollback_keeps_and_reports_messages_changed_after_the_import(
     migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../../../../fixtures", scripts("email_message"))
 )]
+async fn rollback_keeps_messages_a_later_catch_up_refers_to(
+    pool: Pool<Postgres>,
+) -> anyhow::Result<()> {
+    let (repo, owner, target) = archive(&pool).await?;
+    let input = plan(target, &["1", "2"], false, false);
+    let first = run(&repo, &owner, &input).await?;
+    let later = plan(target, &["2", "3"], false, false);
+    assert_eq!(run(&repo, &owner, &later).await?.counts.already_present, 1);
+
+    let preview = repo.rollback_report(&owner, input.id).await?;
+    assert_eq!((preview.removable, preview.kept.len()), (1, 1));
+    assert_eq!(preview.kept[0].message_id, message_id(&first, "2"));
+    let removed = roll_back(&repo, &owner, input.id).await?;
+    let removed: Vec<_> = removed.iter().map(|message| message.message_id).collect();
+    assert_eq!(removed, [message_id(&first, "1")]);
+    let later = ImportRepository::get(&repo, &owner, later.id).await?;
+    assert!(later.entries.iter().all(|item| !item.deleted));
+
+    // A catch-up that was taken back itself no longer holds the message.
+    let input = plan(target, &["4"], false, false);
+    let first = run(&repo, &owner, &input).await?;
+    let later = plan(target, &["4"], false, false);
+    run(&repo, &owner, &later).await?;
+    assert!(roll_back(&repo, &owner, later.id).await?.is_empty());
+    assert_eq!(roll_back(&repo, &owner, input.id).await?.len(), 1);
+    assert!(!exists(&pool, message_id(&first, "4")).await?);
+    Ok(())
+}
+
+#[sqlx::test(
+    migrator = "ROX_DB_MIGRATIONS",
+    fixtures(path = "../../../../../../fixtures", scripts("email_message"))
+)]
 async fn rollback_is_owner_only_and_resumes_between_batches(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
