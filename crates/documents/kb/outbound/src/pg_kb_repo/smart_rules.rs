@@ -41,8 +41,15 @@ struct SmartRuleRow {
     updated_at: DateTime<Utc>,
 }
 
-/// Records a rule run handles in one transaction.
-pub(super) const RULE_RUN_PAGE: usize = 200;
+/// Records a rule run reads and filters at a time.
+const RULE_RUN_PAGE: usize = 200;
+
+/// Matching records a rule run changes in one transaction. It is small because
+/// the transaction holds the lock every change of sharing waits for.
+const RULE_RUN_BATCH: usize = 25;
+
+/// Records that may fail before a rule run gives up.
+const RULE_RUN_MAX_FAILURES: usize = 20;
 
 fn map_rule_row(row: SmartRuleRow) -> Result<KbSmartRule, KbError> {
     let trigger_kind = KbSmartRuleTrigger::parse(&row.trigger_kind)?;
@@ -229,6 +236,95 @@ async fn move_record_to_group_tx(
     .map_err(anyhow::Error::from)?;
 
     Ok(true)
+}
+
+/// Those of `record_ids` that `user_id` may edit and `rule` matches, oldest first,
+/// each with its tag names.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "runtime query for offline SQLx compatibility"
+)]
+async fn matching_records_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: &str,
+    rule: &KbSmartRule,
+    record_ids: &[String],
+) -> Result<Vec<(EvalRecordRow, Vec<String>)>, KbError> {
+    let records = sqlx::query_as::<_, EvalRecordRow>(
+            r#"
+            WITH caller_sources AS (
+                SELECT $1::text AS source_id
+                UNION ALL
+                SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1
+                UNION ALL
+                SELECT cp.channel_id::text FROM comms_channel_participants cp
+                WHERE cp.user_id = $1 AND cp.left_at IS NULL
+            )
+            SELECT
+                d.id,
+                d."projectId" AS project_id,
+                d.name,
+                COALESCE(d."fileType", 'txt') AS file_type,
+                rm.inbox_state,
+                rm.extracted_text,
+                rm.source_url
+            FROM kb_record_meta rm
+            JOIN "Document" d ON d.id = rm.document_id AND d."deletedAt" IS NULL
+            WHERE rm.kb_database_id = $2
+              AND rm.document_id = ANY($3)
+              AND (
+                  d.owner = $1
+                  OR EXISTS (
+                      SELECT 1 FROM entity_access ea
+                      JOIN caller_sources cs ON cs.source_id = ea.source_id
+                      WHERE ea.entity_type = 'document'
+                        AND ea.entity_id::text = d.id
+                        AND ea.access_level IN ('edit'::"AccessLevel", 'owner'::"AccessLevel")
+                  )
+                  OR (
+                      d."projectId" IS NOT NULL
+                      AND (
+                          EXISTS (
+                              SELECT 1 FROM "Project" p
+                              WHERE p.id = d."projectId" AND p."userId" = $1 AND p."deletedAt" IS NULL
+                          )
+                          OR EXISTS (
+                              SELECT 1 FROM entity_access ea
+                              JOIN caller_sources cs ON cs.source_id = ea.source_id
+                              WHERE ea.entity_type = 'project'
+                                AND ea.entity_id::text = d."projectId"
+                                AND ea.access_level IN ('edit'::"AccessLevel", 'owner'::"AccessLevel")
+                          )
+                      )
+                  )
+              )
+            ORDER BY rm.created_at ASC, d.id ASC
+            "#,
+        )
+        .bind(user_id)
+        .bind(rule.database_id)
+        .bind(record_ids)
+        .fetch_all(&mut **tx)
+        .await
+        .map_err(anyhow::Error::from)?;
+
+    let mut tags = fetch_tag_names_tx(tx, user_id, record_ids).await?;
+    let mut matching = Vec::new();
+    for rec in records {
+        let tag_names = tags.remove(&rec.id).unwrap_or_default();
+        let candidate = SmartRuleEvalCandidate {
+            name: &rec.name,
+            file_type: &rec.file_type,
+            inbox_state: InboxState::parse(&rec.inbox_state)?,
+            extracted_text: &rec.extracted_text,
+            source_url: rec.source_url.as_deref(),
+            tag_names: &tag_names,
+        };
+        if record_matches_smart_rule_filter(&rule.filter_query, &candidate) {
+            matching.push((rec, tag_names));
+        }
+    }
+    Ok(matching)
 }
 
 async fn apply_rule_actions_tx(
@@ -825,128 +921,108 @@ impl PgKbRepo {
             started_routine_ids: Vec::new(),
             failed_routine_ids: Vec::new(),
         };
+        // One record that fails must not keep the others from the rule.
+        let mut failures = 0;
+        let mut first_error = None;
         for page in record_ids.chunks(RULE_RUN_PAGE) {
-            self.run_smart_rule_page(user_id, &root_project_id, page, &mut run)
-                .await?;
+            let matching = self.matching_record_ids(user_id, &run.rule, page).await?;
+            let mut batches: Vec<&[String]> = matching.chunks(RULE_RUN_BATCH).rev().collect();
+            while let Some(batch) = batches.pop() {
+                match self
+                    .apply_smart_rule_batch(user_id, &root_project_id, batch, &mut run)
+                    .await
+                {
+                    Ok(()) => {}
+                    Err(error @ KbError::Conflict(_)) => return Err(error),
+                    Err(_) if batch.len() > 1 => batches.extend(batch.chunks(1).rev()),
+                    Err(error) => {
+                        tracing::warn!(rule_id = %rule_id, record_id = ?batch.first(), error = ?error, "kb smart rule failed on a record");
+                        first_error.get_or_insert(error);
+                        failures += 1;
+                        if failures == RULE_RUN_MAX_FAILURES {
+                            break;
+                        }
+                    }
+                }
+            }
+            if failures == RULE_RUN_MAX_FAILURES {
+                break;
+            }
         }
-        Ok(run)
+        match first_error {
+            Some(error) => Err(error),
+            None => Ok(run),
+        }
     }
 
-    /// Run the rule over `page` in one transaction and add the outcome to `run`.
-    /// The caller's access is read again, because earlier pages took time.
-    #[tracing::instrument(name = "kb.smart_rule.run_page", skip_all, err, fields(rule_id = %run.rule.id, records = page.len()))]
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "runtime query for offline SQLx compatibility"
-    )]
-    async fn run_smart_rule_page(
+    /// The records of `page` the rule matches, read without holding any lock.
+    async fn matching_record_ids(
+        &self,
+        user_id: &str,
+        rule: &KbSmartRule,
+        page: &[String],
+    ) -> Result<Vec<String>, KbError> {
+        let mut tx = self.pool.begin().await.map_err(anyhow::Error::from)?;
+        let matching = matching_records_tx(&mut tx, user_id, rule, page).await?;
+        tx.commit().await.map_err(anyhow::Error::from)?;
+        Ok(matching.into_iter().map(|(record, _)| record.id).collect())
+    }
+
+    /// Apply the rule to `batch` in one transaction and add the outcome to `run`.
+    ///
+    /// Access, the rule and each match are read again under the lock, because the
+    /// batches before this one took time. `Conflict` ends the run.
+    #[tracing::instrument(name = "kb.smart_rule.apply_batch", skip_all, err, fields(rule_id = %run.rule.id, records = batch.len()))]
+    pub(super) async fn apply_smart_rule_batch(
         &self,
         user_id: &str,
         root_project_id: &str,
-        page: &[String],
+        batch: &[String],
         run: &mut KbSmartRuleRunResult,
     ) -> Result<(), KbError> {
         let mut tx = self.pool.begin().await.map_err(anyhow::Error::from)?;
         team_share::acquire_guard(&mut tx)
             .await
             .map_err(map_sqlx_error)?;
-        if !check_project_edit_tx(&mut tx, user_id, root_project_id).await? {
-            return Err(KbError::NotFound);
-        }
-
-        let records = sqlx::query_as::<_, EvalRecordRow>(
+        let unchanged = sqlx::query_scalar!(
             r#"
-            WITH caller_sources AS (
-                SELECT $1::text AS source_id
-                UNION ALL
-                SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1
-                UNION ALL
-                SELECT cp.channel_id::text FROM comms_channel_participants cp
-                WHERE cp.user_id = $1 AND cp.left_at IS NULL
-            )
-            SELECT
-                d.id,
-                d."projectId" AS project_id,
-                d.name,
-                COALESCE(d."fileType", 'txt') AS file_type,
-                rm.inbox_state,
-                rm.extracted_text,
-                rm.source_url
-            FROM kb_record_meta rm
-            JOIN "Document" d ON d.id = rm.document_id AND d."deletedAt" IS NULL
-            WHERE rm.kb_database_id = $2
-              AND rm.document_id = ANY($3)
-              AND (
-                  d.owner = $1
-                  OR EXISTS (
-                      SELECT 1 FROM entity_access ea
-                      JOIN caller_sources cs ON cs.source_id = ea.source_id
-                      WHERE ea.entity_type = 'document'
-                        AND ea.entity_id::text = d.id
-                        AND ea.access_level IN ('edit'::"AccessLevel", 'owner'::"AccessLevel")
-                  )
-                  OR (
-                      d."projectId" IS NOT NULL
-                      AND (
-                          EXISTS (
-                              SELECT 1 FROM "Project" p
-                              WHERE p.id = d."projectId" AND p."userId" = $1 AND p."deletedAt" IS NULL
-                          )
-                          OR EXISTS (
-                              SELECT 1 FROM entity_access ea
-                              JOIN caller_sources cs ON cs.source_id = ea.source_id
-                              WHERE ea.entity_type = 'project'
-                                AND ea.entity_id::text = d."projectId"
-                                AND ea.access_level IN ('edit'::"AccessLevel", 'owner'::"AccessLevel")
-                          )
-                      )
-                  )
-              )
-            ORDER BY rm.created_at ASC, d.id ASC
+            SELECT EXISTS (
+                SELECT 1 FROM kb_smart_rules r
+                JOIN kb_databases kb ON kb.id = r.database_id AND kb.deleted_at IS NULL
+                WHERE r.id = $1 AND r.updated_at = $2
+            ) AS "unchanged!"
             "#,
+            run.rule.id,
+            run.rule.updated_at,
         )
-        .bind(user_id)
-        .bind(run.rule.database_id)
-        .bind(page)
-        .fetch_all(&mut *tx)
+        .fetch_one(&mut *tx)
         .await
         .map_err(anyhow::Error::from)?;
-
-        let mut tags = fetch_tag_names_tx(&mut tx, user_id, page).await?;
-        let mut matched = 0_i64;
-        let mut modified = Vec::new();
-
-        for mut rec in records {
-            let mut tag_names = tags.remove(&rec.id).unwrap_or_default();
-            let inbox_state = InboxState::parse(&rec.inbox_state)?;
-            let matches = {
-                let candidate = SmartRuleEvalCandidate {
-                    name: &rec.name,
-                    file_type: &rec.file_type,
-                    inbox_state,
-                    extracted_text: &rec.extracted_text,
-                    source_url: rec.source_url.as_deref(),
-                    tag_names: &tag_names,
-                };
-                record_matches_smart_rule_filter(&run.rule.filter_query, &candidate)
-            };
-            if matches {
-                matched += 1;
-                if apply_rule_actions_tx(
-                    &mut tx,
-                    user_id,
-                    run.rule.database_id,
-                    &mut rec,
-                    &mut tag_names,
-                    &run.rule.actions,
-                )
-                .await?
-                {
-                    modified.push(rec.id);
-                }
-            }
+        if !unchanged || !check_project_edit_tx(&mut tx, user_id, root_project_id).await? {
+            return Err(KbError::Conflict(
+                "the rule or your access to it changed while it ran".to_string(),
+            ));
         }
 
+        let mut matched = 0_i64;
+        let mut modified = Vec::new();
+        for (mut rec, mut tag_names) in
+            matching_records_tx(&mut tx, user_id, &run.rule, batch).await?
+        {
+            matched += 1;
+            if apply_rule_actions_tx(
+                &mut tx,
+                user_id,
+                run.rule.database_id,
+                &mut rec,
+                &mut tag_names,
+                &run.rule.actions,
+            )
+            .await?
+            {
+                modified.push(rec.id);
+            }
+        }
         tx.commit().await.map_err(anyhow::Error::from)?;
 
         run.matched_count += matched;

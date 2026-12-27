@@ -5,10 +5,12 @@ date: 2026-12-27
 area: "kb"
 crates:
   - "kb_outbound"
+  - "web"
 paths:
   - "crates/documents/kb/outbound/src/pg_kb_repo/smart_rules.rs"
   - "crates/documents/kb/outbound/src/pg_kb_repo/tags.rs"
   - "crates/documents/kb/outbound/src/pg_kb_repo/test.rs"
+  - "apps/web/src/features/kb/queries/use-kb.ts"
 severity: user-facing
 source: written
 ---
@@ -26,12 +28,18 @@ to go on after them. Nothing told the caller that records were left out.
 
 ## Fix
 
-A run reads the ids of all records first and handles them in pages of 200. Each
-page is one transaction that checks the caller's access again. The tags of a
-page are read with one query instead of one per record.
+A run reads the ids of all records first and filters them in pages of 200
+without a lock. It changes the matching ones in transactions of 25, which check
+the rule, the caller's access and the match again. The tags of a page are read
+with one query instead of one per record.
 
-A run that fails keeps the pages it finished. The next run starts from the
-beginning, and records that already have the rule's result are not changed.
+A record that fails is tried alone and logged, and the run goes on; after 20 of
+them it stops. Such a run reports the error and starts no routines, but keeps
+what it changed, so the web app now refreshes after a failed run too. The next
+run starts from the beginning and does not change finished records again.
+
+A run still happens inside the request that started it. A closed connection can
+end it early, and running the rule again finishes the work.
 
 ## How it was found
 
@@ -39,8 +47,9 @@ Code review of merged changes.
 
 ## Prevention
 
-A Postgres test runs a rule over 601 records where only the last two match, and
-runs it again to check that nothing changes the second time.
+A Postgres test runs a rule over 601 records where only the last three match, and
+runs it again to check that nothing changes the second time. Two more tests
+cover a record that always fails and a rule edited during its run.
 
 ## Prior art
 

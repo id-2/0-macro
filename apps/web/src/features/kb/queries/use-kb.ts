@@ -487,6 +487,7 @@ export function useRunKbSmartRuleMutation() {
   return useMutation(() => ({
     mutationFn: (id: string): Promise<KbSmartRuleRunResult> =>
       throwOnErr(() => storageServiceClient.kb.runSmartRule(id)),
-    onSuccess: invalidateKbAll,
+    // A run that fails keeps the records it changed before.
+    onSettled: invalidateKbAll,
   }));
 }
