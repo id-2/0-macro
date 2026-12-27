@@ -641,6 +641,12 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
               AND block_reasons = '{}'
               AND (claimed IS NULL OR claimed < $1)
               AND (postponed_until IS NULL OR postponed_until <= now())
+              AND NOT EXISTS (
+                  SELECT 1 FROM account_user_links link JOIN accounts account ON account.id = link.account_id
+                  WHERE account.status = 'closed'
+                    AND (link.user_profile_id = scheduled_action.owner
+                         OR link.rox_user_id = (SELECT p.rox_user_id FROM "User" p WHERE p.id = scheduled_action.owner))
+              )
             ORDER BY next_run_at ASC, id ASC
             LIMIT $2
             "#,
@@ -806,6 +812,8 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
         let now = Utc::now();
         let stale_threshold = now - MAX_ACTION_TIME;
 
+        // Closing an account commits before its routines are deleted, so until
+        // they are gone every way to start one refuses a closed account's.
         let result = sqlx::query!(
             r#"
             UPDATE scheduled_action
@@ -815,6 +823,12 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
               AND next_run_at IS NOT DISTINCT FROM $6
               AND block_reasons = '{}'
               AND (claimed IS NULL OR claimed < $3)
+              AND NOT EXISTS (
+                  SELECT 1 FROM account_user_links link JOIN accounts account ON account.id = link.account_id
+                  WHERE account.status = 'closed'
+                    AND (link.user_profile_id = scheduled_action.owner
+                         OR link.rox_user_id = (SELECT p.rox_user_id FROM "User" p WHERE p.id = scheduled_action.owner))
+              )
             "#,
             now,
             *id,
@@ -849,6 +863,12 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
               AND bot_id IS NOT NULL
               AND block_reasons <@ ARRAY[$6]
               AND (claimed IS NULL OR claimed < $3)
+              AND NOT EXISTS (
+                  SELECT 1 FROM account_user_links link JOIN accounts account ON account.id = link.account_id
+                  WHERE account.status = 'closed'
+                    AND (link.user_profile_id = scheduled_action.owner
+                         OR link.rox_user_id = (SELECT p.rox_user_id FROM "User" p WHERE p.id = scheduled_action.owner))
+              )
             "#,
             now,
             *id,

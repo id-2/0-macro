@@ -148,9 +148,9 @@ fn absent_ambiguous_or_nil_binding_does_not_enable_owner_access() {
         Some(&format!("{id},{id}")),
         Some(&Uuid::nil().to_string()),
     ] {
-        assert!(configured_owner(input).is_none());
+        assert!(parse_account(input).is_none());
     }
-    assert_eq!(configured_owner(Some(&id.to_string())), Some(id));
+    assert_eq!(parse_account(Some(&id.to_string())), Some(id));
 }
 
 #[test]
@@ -2018,12 +2018,13 @@ async fn an_unconfirmed_address_does_not_open_the_owner_console(db: PgPool) {
         None,
         WebAuthnConfig::new(RP, ORIGIN),
     );
-    state.owner_emails = vec![person.profile.strip_prefix("macro|").unwrap().to_owned()];
+    state.admins.emails = vec![person.profile.strip_prefix("macro|").unwrap().to_owned()];
     let mut conn = db.acquire().await.unwrap();
     assert!(
-        is_admitted_owner(&mut conn, &state, person.account)
+        state
+            .admins
+            .admits(&mut conn, person.account)
             .await
-            .ok()
             .expect("admission lookup")
     );
 
@@ -2033,9 +2034,10 @@ async fn an_unconfirmed_address_does_not_open_the_owner_console(db: PgPool) {
         .await
         .unwrap();
     assert!(
-        !is_admitted_owner(&mut conn, &state, person.account)
+        !state
+            .admins
+            .admits(&mut conn, person.account)
             .await
-            .ok()
             .expect("admission lookup")
     );
 }
@@ -2050,7 +2052,7 @@ async fn claiming_a_granted_address_later_does_not_open_the_owner_console(db: Pg
         None,
         WebAuthnConfig::new(RP, ORIGIN),
     );
-    state.check_db_admins = true;
+    state.admins.grants = true;
     let mut conn = db.acquire().await.unwrap();
     sqlx::query("INSERT INTO owner_platform_admins (email) VALUES ('ada.example@rox.one')")
         .execute(&mut *conn)
@@ -2066,9 +2068,10 @@ async fn claiming_a_granted_address_later_does_not_open_the_owner_console(db: Pg
     .await
     .unwrap();
     assert!(
-        !is_admitted_owner(&mut conn, &state, person.account)
+        !state
+            .admins
+            .admits(&mut conn, person.account)
             .await
-            .ok()
             .expect("admission lookup")
     );
 
@@ -2080,9 +2083,10 @@ async fn claiming_a_granted_address_later_does_not_open_the_owner_console(db: Pg
     .await
     .unwrap();
     assert!(
-        is_admitted_owner(&mut conn, &state, person.account)
+        state
+            .admins
+            .admits(&mut conn, person.account)
             .await
-            .ok()
             .expect("admission lookup")
     );
 }

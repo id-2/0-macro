@@ -2,6 +2,7 @@
 //! allows admitted owners to view, grant (by email), and revoke access to `/app/owner`
 //! while enforcing last-owner protection so platform access can never be locked out.
 
+pub(crate) mod sources;
 #[cfg(test)]
 mod test;
 

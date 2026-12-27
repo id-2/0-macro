@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action\n            SET claimed = $1, claim_token = $4, updated_at = now()\n            WHERE id = $2\n              AND configuration_revision = $5\n              AND next_run_at IS NOT DISTINCT FROM $6\n              AND block_reasons = '{}'\n              AND (claimed IS NULL OR claimed < $3)\n              AND NOT EXISTS (\n                  SELECT 1 FROM account_user_links link JOIN accounts account ON account.id = link.account_id\n                  WHERE account.status = 'closed'\n                    AND (link.user_profile_id = scheduled_action.owner\n                         OR link.rox_user_id = (SELECT p.rox_user_id FROM \"User\" p WHERE p.id = scheduled_action.owner))\n              )\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Uuid",
+        "Timestamptz",
+        "Uuid",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b35dc39d6a3cb7bcaf86cd6955a33845dfa96d4956d04240fe02bf3bea7bbab6"
+}
