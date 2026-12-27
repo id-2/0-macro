@@ -15,6 +15,7 @@ import agentScreen from './en/agent-screen';
 import agentSetup from './en/agent-setup';
 import agentUi from './en/agent-ui';
 import agentWork from './en/agent-work';
+import aiStudio from './en/ai-studio';
 import aiToolRows from './en/ai-tool-rows';
 import aiUsage from './en/ai-usage';
 import appearance from './en/appearance';
@@ -161,6 +162,8 @@ import extWorkProgress from './en/extWorkProgress';
 import extWorkspaceEditor from './en/extWorkspaceEditor';
 import extWorkspaces from './en/extWorkspaces';
 import extXcode from './en/extXcode';
+import feed from './en/feed';
+import feedCategories from './en/feed-categories';
 import githubConnect from './en/github-connect';
 import home from './en/home';
 import imap from './en/imap';
@@ -243,12 +246,15 @@ import viewMenus from './en/view-menus';
 import workspaceLayouts from './en/workspace-layouts';
 export default {
   agentUi,
+  aiStudio,
   channelUi,
   routinesUi,
   routineCatalog,
   connectorImport,
   channelsUi,
   externalChat,
+  feed,
+  feedCategories,
   changesView,
   reviewsView,
   accountManager,

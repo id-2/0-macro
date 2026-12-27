@@ -1,3 +1,4 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import { PropertyValueIcon } from '@property/component/propertyValue';
 import { useQuickAccessEntities } from '@property/editors/selectors/entityUtils';
 import { formatOptionValue } from '@property/utils/formatting';
@@ -60,7 +61,9 @@ function OptionValues(props: {
         </For>
       </div>
       <Show when={options.failed()}>
-        <p class="text-xs text-failure">These values couldn’t be loaded.</p>
+        <p class="text-xs text-failure">
+          {t('routinesUi.theseValuesCouldnTBeLoaded')}
+        </p>
       </Show>
     </>
   );
@@ -75,7 +78,7 @@ function EntityValues(props: {
   return (
     <>
       <Tabs
-        aria-label="Changes to"
+        aria-label={t('routinesUi.changesTo')}
         size="sm"
         fullWidth
         options={[
@@ -113,7 +116,7 @@ export function RoutineEventPropertyValues(props: {
   return (
     <Show when={props.property.kind !== 'none'}>
       <div class="mb-3 grid gap-1.5">
-        <span class="text-xs font-medium">Changes to</span>
+        <span class="text-xs font-medium">{t('routinesUi.changesTo')}</span>
         <Switch>
           <Match when={optionProperty()}>
             {(property) => (
@@ -156,11 +159,13 @@ export function RoutineEventValueLabel(props: {
     return entities.items().find((item) => item.id === id)?.data.name;
   };
   const label = () => {
-    if (props.values.length > 2) return `${props.values.length} values`;
-    const names = props.values.map(valueName);
-    return names.every(Boolean)
-      ? names.join(' or ')
-      : `${props.values.length} selected`;
+    const count = props.values.length;
+    const names = props.values.flatMap((id) => valueName(id) ?? []);
+    return count > 2 || names.length < count
+      ? t('routinesUi.valueCount', { count })
+      : new Intl.ListFormat(formatLocale(), { type: 'disjunction' }).format(
+          names
+        );
   };
   return <Show when={props.values.length}>{label()} · </Show>;
 }

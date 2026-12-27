@@ -17,6 +17,7 @@ import agentScreen from './ru/agent-screen';
 import agentSetup from './ru/agent-setup';
 import agentUi from './ru/agent-ui';
 import agentWork from './ru/agent-work';
+import aiStudio from './ru/ai-studio';
 import aiToolRows from './ru/ai-tool-rows';
 import aiUsage from './ru/ai-usage';
 import appearance from './ru/appearance';
@@ -60,6 +61,8 @@ import emailViews from './ru/email-views';
 import entityActions from './ru/entity-actions';
 import entityIcons from './ru/entity-icons';
 import externalChat from './ru/external-chat';
+import feed from './ru/feed';
+import feedCategories from './ru/feed-categories';
 import githubConnect from './ru/github-connect';
 import home from './ru/home';
 import imap from './ru/imap';
@@ -142,12 +145,15 @@ import viewMenus from './ru/view-menus';
 import workspaceLayouts from './ru/workspace-layouts';
 export default {
   agentUi,
+  aiStudio,
   channelUi,
   routinesUi,
   routineCatalog,
   connectorImport,
   channelsUi,
   externalChat,
+  feed,
+  feedCategories,
   changesView,
   reviewsView,
   accountManager,

@@ -6,6 +6,7 @@ import { createExternalChatCapabilities } from '@app/features/external-chat/quer
 import { externalChatApi } from '@app/features/external-chat/queries/production-api';
 import { ExternalChatView } from '@app/features/external-chat/views/external-chat-view';
 import { InMacroChats } from '@app/features/external-view/components/in-rox-section';
+import { connectionState } from '@app/features/external-view/core/connection-state';
 import { initializeLexical } from '@core/component/LexicalMarkdown/init';
 import { getPermissions } from '@core/component/SharePermissions';
 import { ShareTrigger } from '@core/component/TopBar/ShareButton';
@@ -24,6 +25,7 @@ import {
   WhatsAppLinkedProvider,
 } from '@app/features/whatsapp-linked/context/whatsapp-linked-context';
 import { createOpenSections } from '@app/features/whatsapp-linked/primitives/open-sections';
+import { decodeAccount } from '@app/features/whatsapp-linked/queries/decode';
 import { createWhatsAppLinkedCapabilities } from '@app/features/whatsapp-linked/queries/production-capabilities';
 import { WhatsAppPage } from '@app/features/whatsapp-linked/views/whatsapp-page';
 import { AnalyticsContextProvider } from '@app/lib/analytics/analytics-context';
@@ -40,6 +42,7 @@ import { staticChannelDirectory } from '@queries/channel/directory';
 import { queryClient } from '@queries/client';
 import { useExternalChatsQuery } from '@queries/external-chats';
 import { queryReadyGate } from '@queries/gate';
+import { useWhatsappLinkedAccountQuery } from '@queries/whatsapp-linked';
 import { QueryClientProvider } from '@tanstack/solid-query';
 import { ResultAsync } from 'neverthrow';
 import { render } from 'solid-js/web';
@@ -138,6 +141,7 @@ function ChatHarness(props: { chatId: string }) {
 function InMacroHarness() {
   const userId = useUserId();
   const chats = useExternalChatsQuery(externalChatApi, () => userId() ?? '');
+  const account = useWhatsappLinkedAccountQuery(() => userId() ?? '');
   const sections = createOpenSections(
     'macro:whatsapp:sidebar-sections:v2',
     userId
@@ -146,6 +150,12 @@ function InMacroHarness() {
     <main class="w-72 bg-panel p-2 text-ink">
       <InMacroChats
         label="WhatsApp"
+        connection={connectionState({
+          isPending: account.isPending,
+          account: queryReadyGate(account)
+            ? decodeAccount(account.data.account)
+            : undefined,
+        })}
         chats={queryReadyGate(chats) ? chats.data : undefined}
         isPending={chats.isPending}
         isError={chats.isError}

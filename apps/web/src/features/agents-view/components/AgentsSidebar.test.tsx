@@ -832,7 +832,7 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
       screen
         .getByRole('button', { name: 'Fix build' })
         .getAttribute('aria-description')
-    ).toBe('Working');
+    ).toBe('Работает');
     if (surface === 'home') {
       expect(icon()?.querySelector('svg') !== null).toBe(true);
     }
@@ -844,7 +844,7 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
       screen
         .getByRole('button', { name: 'Fix build' })
         .getAttribute('aria-description')
-    ).toBe('Waiting for input');
+    ).toBe('Ждёт вашего ответа');
     setEntity({ ...conversation, turnState: 'idle' });
     expect(
       view.container.querySelector('[data-agent-status-indicator]')

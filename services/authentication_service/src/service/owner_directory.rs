@@ -4,6 +4,7 @@
 mod delivery;
 mod invitations;
 mod lookup;
+mod people;
 #[cfg(test)]
 mod test;
 
@@ -20,6 +21,7 @@ use super::{
 pub(crate) use delivery::deliver_invitations;
 pub(crate) use invitations::accept_invitation;
 pub(crate) use lookup::read;
+pub(crate) use people::names;
 
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]

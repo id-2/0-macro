@@ -36,6 +36,7 @@ import {
   type OwnerSudoPreview,
 } from './client';
 import { Directory } from './Directory';
+import { FeedCms } from './feed-cms/FeedCms';
 import { Keys } from './Keys';
 import { Limits } from './Limits';
 import { Monitoring } from './Monitoring';
@@ -64,6 +65,7 @@ export const OWNER_SECTIONS = [
   'spaces',
   'keys',
   'rules',
+  'feed',
   'spend',
   'capacity',
   'services',
@@ -85,6 +87,7 @@ const SECTION_LABELS: Record<OwnerSection, string> = {
   spaces: 'Пространства',
   keys: 'Ключи API',
   rules: 'Правила доступа',
+  feed: 'Новостная лента',
   spend: 'Расход',
   capacity: 'Мощность',
   services: 'Состояние сервисов',
@@ -104,6 +107,7 @@ const OWNER_NAVIGATION: readonly [
   { label: SECTION_LABELS.overview, sections: ['overview'] },
   { label: 'Люди и доступ', sections: ['people', 'keys', 'admins'] },
   { label: 'Команды и компании', sections: ['teams', 'companies', 'spaces'] },
+  { label: SECTION_LABELS.feed, sections: ['feed'] },
   {
     label: 'Тарифы и лимиты',
     sections: ['allocations', 'team_limits', 'rules'],
@@ -112,6 +116,9 @@ const OWNER_NAVIGATION: readonly [
   { label: 'Мониторинг', sections: ['services', 'grafana'] },
   { label: SECTION_LABELS.audit, sections: ['audit'] },
 ];
+
+/** Sections drawn by the directory: lists of people, teams and companies. */
+const DIRECTORY_SECTIONS = ['people', 'companies', 'teams', 'spaces'] as const;
 
 export function isOwnerSection(
   value: string | undefined
@@ -140,6 +147,10 @@ export type OwnerAdminContextValue = {
     { view: 'pool' | 'account'; id: string } | undefined
   >;
   openAllocations: (view: 'pool' | 'account', id: string) => void;
+  /** The one person the people section shows, or everyone when unset. */
+  personTarget: Accessor<string | undefined>;
+  openPerson: (accountId: string) => void;
+  showEveryone: () => void;
   /** Monotonic key: every session/object switch that must discard late data. */
   epoch: Accessor<number>;
   beginRequest: () => {
@@ -185,6 +196,7 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
     view: 'pool' | 'account';
     id: string;
   }>();
+  const [personTarget, setPersonTarget] = createSignal<string>();
   const rememberSudo = (expiresAt?: string | null) => {
     const deadline = expiresAt ? Date.parse(expiresAt) : 0;
     setSudoExpiresAt(deadline > Date.now() ? deadline : 0);
@@ -234,6 +246,7 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
     setCsrf(undefined);
     setSudoExpiresAt(0);
     setAllocationTarget(undefined);
+    setPersonTarget(undefined);
     setAdmission({ state: 'loading' });
     setEpoch((n) => n + 1);
     setFreshness(undefined);
@@ -288,6 +301,7 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
     setSectionState(next);
     props.onSectionChange?.(next);
     if (next !== 'allocations') setAllocationTarget(undefined);
+    if (next !== 'people') setPersonTarget(undefined);
     // Section switch bumps the epoch so a late response from the previous
     // section can never paint over the new one.
     setEpoch((n) => n + 1);
@@ -329,6 +343,12 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
       setAllocationTarget({ view, id });
       setSection('allocations');
     },
+    personTarget,
+    openPerson: (accountId) => {
+      setPersonTarget(accountId);
+      setSection('people');
+    },
+    showEveryone: () => setPersonTarget(undefined),
     epoch,
     beginRequest,
     closeSession,
@@ -1041,6 +1061,7 @@ const SEARCHABLE: readonly OwnerSection[] = [
   'spaces',
   'keys',
   'services',
+  'feed',
 ];
 
 /** Sections that count over the shared period. The others say their own. */
@@ -1198,6 +1219,8 @@ export function OwnerAdminRoot() {
     void owner.section();
     setSearch('');
   });
+  const directorySection = () =>
+    DIRECTORY_SECTIONS.find((name) => name === owner.section());
   const denied = createMemo(() => {
     const admission = owner.admission();
     return admission.state === 'denied' ? admission : undefined;
@@ -1324,35 +1347,17 @@ export function OwnerAdminRoot() {
               <Match when={owner.section() === 'admins'}>
                 <Admins />
               </Match>
-              <Match
-                when={
-                  owner.section() === 'people' ||
-                  owner.section() === 'companies'
-                }
-              >
-                <Directory
-                  search={search()}
-                  initialTab={
-                    owner.section() === 'companies' ? 'companies' : 'people'
-                  }
-                />
-              </Match>
-              <Match
-                when={
-                  owner.section() === 'teams' || owner.section() === 'spaces'
-                }
-              >
-                <Directory
-                  search={search()}
-                  initialTab="teams"
-                  spaces={owner.section() === 'spaces'}
-                />
+              <Match when={directorySection()}>
+                {(name) => <Directory search={search()} section={name()} />}
               </Match>
               <Match when={owner.section() === 'keys'}>
                 <Keys search={search()} />
               </Match>
               <Match when={owner.section() === 'rules'}>
                 <Limits />
+              </Match>
+              <Match when={owner.section() === 'feed'}>
+                <FeedCms search={search()} />
               </Match>
               <Match when={owner.section() === 'spend'}>
                 <Usage search={search()} />

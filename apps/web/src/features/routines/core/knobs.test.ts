@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type Knob,
   knobsOutsideSentence,
@@ -13,6 +14,9 @@ import {
   withKnobValue,
 } from './knobs';
 import { stepsFromWire, stepsToWire } from './routine-steps';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const label: Knob = {
   type: 'text',

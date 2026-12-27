@@ -19,7 +19,7 @@ export function TemplateCard(props: {
   return (
     <Card
       variant="raised"
-      aria-label={`Routine template: ${props.name}`}
+      aria-label={t('routinesUi.routineTemplateName', { name: props.name })}
       class="mt-2 max-w-xl"
       role="article"
     >
@@ -49,9 +49,7 @@ export function TemplateCard(props: {
       </Show>
       <Card.Footer>
         <Card.Metadata>
-          {props.activeCount === 1
-            ? 'Active for 1 person'
-            : `Active for ${props.activeCount} people`}
+          {t('routinesUi.activeForCount', { count: props.activeCount })}
         </Card.Metadata>
         <Card.Actions>
           <Button variant="secondary" size="sm" onClick={() => props.onView()}>

@@ -1,6 +1,7 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { ROX_SYSTEM_BOT_ID } from '@core/constant/macroSystem';
 import { createRoot } from 'solid-js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const useBotsQuery = vi.fn();
 const useDatabasesQuery = vi.fn();
@@ -39,6 +40,9 @@ const { useActivityContext } = await import('./activity-context');
 
 const TEAM_BOT = '11111111-1111-4111-8111-111111111111';
 const OTHER_BOT = '22222222-2222-4222-8222-222222222222';
+
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 describe('appActivityContext.botName', () => {
   beforeEach(() => {
@@ -161,7 +165,7 @@ describe('appActivityContext.entityDisplay', () => {
     });
   });
 
-  it('reads no name while the list loads and `Database unavailable` once it has failed', () => {
+  it('tells a list that failed to load from one that is still loading', () => {
     useDatabasesQuery.mockReturnValue({
       isPending: true,
       isSuccess: false,
@@ -175,6 +179,7 @@ describe('appActivityContext.entityDisplay', () => {
       );
       expect(display.name()).toBe('');
       expect(display.isLoading()).toBe(true);
+      expect(display.loadFailed?.()).toBe(false);
       dispose();
     });
 
@@ -190,13 +195,14 @@ describe('appActivityContext.entityDisplay', () => {
         () => 'database-1',
         () => 'DATABASE'
       );
-      expect(display.name()).toBe('Database unavailable');
+      expect(display.isAvailable?.()).toBe(false);
+      expect(display.loadFailed?.()).toBe(true);
       expect(display.isLoading()).toBe(false);
       dispose();
     });
   });
 
-  it('reads `Database unavailable` for a database the viewer cannot list', () => {
+  it('says a database the viewer cannot list is unavailable', () => {
     useDatabasesQuery.mockReturnValue({
       isPending: false,
       isSuccess: true,
@@ -208,7 +214,8 @@ describe('appActivityContext.entityDisplay', () => {
         () => 'database-1',
         () => 'DATABASE'
       );
-      expect(display.name()).toBe('Database unavailable');
+      expect(display.isAvailable?.()).toBe(false);
+      expect(display.loadFailed?.()).toBe(false);
       dispose();
     });
   });

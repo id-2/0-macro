@@ -61,14 +61,19 @@ export default {
   defaultModelRetired: 'Your default, {{model}}, is no longer available.',
   defaultsTitle: 'Defaults',
   defaultsDescription:
-    'Pick the model or agent new conversations start with. You can still switch for one conversation from the composer.',
-  defaultsChat: 'Chat',
-  defaultsCode: 'Code',
-  defaultsRunsOn: 'Runs on {{runtime}}',
-  defaultsNotSetChat:
-    'Not set: new chats start with the agent and model you used last',
-  defaultsNotSetCode:
-    'Not set: new coding sessions start with the agent you used last',
+    'The model or agent new conversations start with, set separately for chats and coding sessions. In Auto, the setting of the mode Rox picks applies. You can still switch for one conversation in the composer.',
+  defaultsChat: 'Chats',
+  defaultsCode: 'Coding sessions',
+  defaultsStateSet: 'Set by you',
+  defaultsStateNotSet: 'Not set',
+  defaultsSet:
+    'Every new one starts here, even if you used something else last time.',
+  defaultsRunsOn: 'Runs on {{runtime}}.',
+  defaultsNotSet: 'New ones start with what you used last.',
+  defaultsNotSetRecent:
+    'New ones start with what you used last on this device, now {{name}}. Pick a model or agent to always start with it.',
+  defaultsNotSetStandard:
+    'You haven’t picked anything on this device yet, so new ones start with {{name}}. Pick a model or agent to always start with it.',
   defaultsReset: 'Reset',
   defaultsPickerChat: 'Default model or agent for chat',
   defaultsPickerCode: 'Default model or agent for code',

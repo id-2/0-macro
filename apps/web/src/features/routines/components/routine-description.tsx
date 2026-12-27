@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { cn } from '@ui';
 import { createSignal } from 'solid-js';
 import { isComposing } from './composing';
@@ -25,8 +26,8 @@ export function RoutineDescription(props: {
   };
   return (
     <textarea
-      aria-label="Routine description"
-      placeholder="Add a description…"
+      aria-label={t('routinesUi.routineDescription')}
+      placeholder={t('routinesUi.addADescription')}
       rows={1}
       maxLength={MAX_DESCRIPTION_CHARS}
       value={draft() ?? props.value}

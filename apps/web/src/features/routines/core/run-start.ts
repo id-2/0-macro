@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { HistoryRun, HistoryStart } from './history';
 import { describeCronExpression, eventLabel } from './routine-triggers';
 
@@ -28,13 +29,13 @@ export function describeRunStart(
   switch (start.kind) {
     case 'schedule': {
       const schedule =
-        describeCronExpression(start.schedule) ?? 'On its schedule';
+        describeCronExpression(start.schedule) ?? t('routinesUi.onItsSchedule');
       return start.timezone ? `${schedule} (${start.timezone})` : schedule;
     }
     case 'event':
       return eventLabel(start.event);
     case 'manual':
-      return `Run by ${person(start.by)}`;
+      return t('routinesUi.runByName', { name: person(start.by) });
   }
 }
 
@@ -60,11 +61,13 @@ export function runStartLine(
   if (late)
     parts.push(
       run.start.kind === 'event'
-        ? `happened ${formatTime(run.at)}`
-        : `due ${formatTime(run.at)}`
+        ? t('routinesUi.happenedTime', { time: formatTime(run.at) })
+        : t('routinesUi.dueTime', { time: formatTime(run.at) })
     );
   parts.push(
-    run.previousAt ? `since ${formatTime(run.previousAt)}` : 'first run'
+    run.previousAt
+      ? t('routinesUi.sinceTime', { time: formatTime(run.previousAt) })
+      : t('routinesUi.firstRun')
   );
   return parts.join(' · ');
 }

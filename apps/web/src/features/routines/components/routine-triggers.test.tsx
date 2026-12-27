@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   fireEvent,
   render,
@@ -6,9 +7,12 @@ import {
   within,
 } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoutineTriggerDraft } from '../core/routine-triggers';
 import { RoutineTriggers } from './routine-triggers';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const phone = vi.hoisted(() => ({ value: false }));
 

@@ -1,9 +1,13 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { COMPOSER_STORAGE_CLEARED } from '@core/auth/clear-composer-storage';
 import { createRoot, createSignal } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { RoutineDraftStorage } from '../context/routine-sources';
 import { createEmptyDraft } from '../core/routine-draft';
 import { createRoutineComposer } from './routine-composer';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const draft = {
   ...createEmptyDraft('claude-sonnet-4-6'),
