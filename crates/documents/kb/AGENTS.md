@@ -32,7 +32,7 @@ Knowledge Base (KB) service with Postgres / S3 / embedding and Axum + MCP adapte
 ## Gotchas
 
 - Canonical item links are `rox://kb/<document_id>` only; `x-devonthink*` and `x-rox://` are rejected.
-- `search` and `run_smart_group` must execute in one SQL query with zero N+1 lookups.
+- `search` and `run_smart_group` run as one SQL query, no N+1 lookups.
 - Unauthorized record/group/database/smart-group lookups return `KbError::NotFound` (`404`).
 - Scheduled Smart Rules are claimed with `FOR UPDATE SKIP LOCKED`, so several service replicas never run one rule twice per interval.
 - `run_routine` runs once per rule run with matches (not per record), as the rule's creator, via `KbRoutineRunner` (`kb_outbound::routine_runner`, feature `routines`). Failed starts go to `failedRoutineIds`; record actions stay applied.
