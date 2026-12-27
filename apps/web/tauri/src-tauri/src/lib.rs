@@ -315,6 +315,7 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             .manage(desktop::upload_files::DesktopUploadFiles::default())
             .manage(desktop::kb_local_index::DesktopKbLocalIndexes::default())
             .on_window_event(|window, event| {
+                desktop::activity::on_window(window.app_handle(), window.label(), event);
                 if let tauri::WindowEvent::DragDrop(event) = event {
                     desktop::upload_files::record_drag_drop(window.app_handle(), event);
                 }
@@ -599,6 +600,9 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             crash_reports::setup(app);
             #[cfg(desktop)]
             {
+                if !recording {
+                    desktop::activity::install(app.handle());
+                }
                 let windows = desktop::main_window::StartupWindows::new(
                     startup_windows,
                     navigation.clone(),
@@ -736,6 +740,8 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             desktop_update::on_exit_requested(app_handle, api)
         }
         RunEvent::Exit => {
+            #[cfg(desktop)]
+            desktop::activity::shutdown(app_handle);
             #[cfg(desktop)]
             if let Some(state) = app_handle.try_state::<desktop::roxd::MacrodState>() {
                 // The daemon also exits on its own when its stdin pipe

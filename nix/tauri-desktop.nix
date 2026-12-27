@@ -512,6 +512,7 @@
         # fails when a crate reads a file at compile time that this list and
         # `cefAppSrc` below leave out; keep entries as `../path` or fileFilter.
         extraFileset = lib.fileset.unions [
+          ../apps/web/tauri/src-tauri/src/desktop/activity/art
           ../static_assets/schema.graphql
           # cache-turso embeds its SQL with `include_str!`.
           (lib.fileset.fileFilter (file: file.hasExt "sql") ../crates/local_cache/cache_turso/src)

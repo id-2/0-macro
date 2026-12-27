@@ -281,6 +281,7 @@ dependencies = [
  "nom 8.0.0",
  "objc2 0.5.2",
  "objc2 0.6.4",
+ "objc2-app-kit",
  "objc2-core-foundation",
  "objc2-core-graphics",
  "objc2-foundation 0.3.2",

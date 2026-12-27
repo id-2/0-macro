@@ -91,6 +91,7 @@ tauri-plugin-os = "2"
 
 
 [target."cfg(any(target_os = \"macos\", windows, target_os = \"linux\"))".dependencies]
+tauri = { workspace = true, features = ["tray-icon"] }
 clap = { version = "4", features = ["derive"] }
 # `watch`: native folder watchers (FSEvents, ReadDirectoryChangesW, inotify) for in-place KB indexing.
 kb_capture = { path = "../../../../crates/documents/kb_capture", default-features = false, features = ["watch"] }
@@ -136,6 +137,14 @@ zbus = "5"
 block2 = "0.6"
 libc = "0.2"
 objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+  "std",
+  "NSAccessibility",
+  "NSApplication",
+  "NSImage",
+  "NSResponder",
+  "NSWorkspace",
+] }
 objc2-core-foundation = { version = "0.3", default-features = false, features = [
   "std",
   "CFString",
