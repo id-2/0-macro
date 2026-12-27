@@ -15,7 +15,7 @@ the server and opened on any of their devices.
 
 - A window without tabs (browser, Windows) shows a layout's active tab only.
   Saving over a layout there replaces that tab and keeps the others.
-- Opening a layout closes the open panes through their leave guards, so a
+- Opening a layout closes every tab, background ones too, through leave guards, so a
   refused close leaves the window as it was.
 - A saved URL holds only what the panes own: `portableLayout` drops
   `referral_code` and other global query keys.

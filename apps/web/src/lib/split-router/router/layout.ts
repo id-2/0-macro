@@ -51,6 +51,8 @@ export type RestoreLayoutOptions = {
 export type ShowLayoutOptions = {
   /** Remove the open panes, through their leave guards, instead of parking them. */
   closeOpen?: boolean;
+  /** Parked panes to remove along with the open ones, through their leave guards. */
+  closeParked?: readonly PaneId[];
 };
 
 export type LayoutHrefOptions = {
@@ -189,6 +191,16 @@ export function createLayout(options: {
     };
   };
 
+  /** The panes a layout change removes, whose leave guards decide on it. */
+  const closing = (options: ShowLayoutOptions): PaneId[] => {
+    const open = untrack(panes.ids);
+    const parked = (options.closeParked ?? []).filter(
+      (pane) => !open.includes(pane)
+    );
+
+    return options.closeOpen ? [...open, ...parked] : parked;
+  };
+
   /**
    * Shows a captured layout in new panes, with the ids it names, and parks
    * the open panes instead of removing them: nothing leaves, so no leave
@@ -209,7 +221,7 @@ export function createLayout(options: {
         pane: pane.pane,
         entry: shownEntry(pane),
       })),
-      removed: openOptions.closeOpen ? untrack(panes.ids) : [],
+      removed: closing(openOptions),
     };
 
     return runner.startUrl(applyLayout(layout, diff, 'replace'), false);
@@ -228,10 +240,7 @@ export function createLayout(options: {
     const missing = next.some((pane) => !retained.includes(pane));
     if (next.length === 0 || missing) return CANCELLED_RESULT;
 
-    const open = untrack(panes.ids);
-    const removed = showOptions.closeOpen
-      ? open.filter((pane) => !next.includes(pane))
-      : [];
+    const removed = closing(showOptions).filter((pane) => !next.includes(pane));
 
     const navigation: Navigation = {
       cause: 'navigate',
