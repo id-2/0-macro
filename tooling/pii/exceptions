@@ -9,6 +9,7 @@
 #
 # Prefer placeholders (customer@example.com) over exceptions.
 
+<<<<<<< HEAD
 # Public DFARS citation in the legal terms, not a phone number.
 apps/marketing/src/app/routes/RouteTerms.tsx:252.227-7015
 
@@ -26,3 +27,11 @@ services/authentication_service/src/api/user/claim_handle.rs:handle@rox.one
 apps/web/src/lib/service-clients/service-auth/openapi.json:handle@rox.one
 apps/web/src/lib/service-clients/service-auth/generated/schemas/claimHandleResponse.ts:handle@rox.one
 packages/sdk/specs/auth.json:handle@rox.one
+||||||| 969dd62ca1
+# Preserve the pinned upstream API specification verbatim.
+=======
+# Preserve the pinned upstream API specification verbatim.
+
+# The SSH address of a GitHub repository; `git` is the fixed user, not a person.
+git@github.com
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b

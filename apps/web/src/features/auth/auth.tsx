@@ -2,6 +2,13 @@ import {
   clearSignupDraft,
   Onboarding,
   OnboardingPending,
+<<<<<<< HEAD
+||||||| 969dd62ca1
+  OnboardingSignup,
+=======
+  OnboardingSignup,
+  recordEmailCodeSignup,
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 } from '@app/features/onboarding/onboarding';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { virtualKeyboardVisible } from '@core/mobile/virtualKeyboard';
@@ -48,6 +55,10 @@ export function Login(props: { signupMode?: boolean }) {
         ssoFallbackNotice={ssoFallbackNotice(
           typeof params.sso_error === 'string' ? params.sso_error : undefined
         )}
+        onEmailCodeVerified={() =>
+          recordEmailCodeSignup({ resumeAtWork: webSignup() })
+        }
+        onBeforeLoginSso={clearSignupDraft}
         onVerified={() => {
           const referral = new URLSearchParams(window.location.search).get(
             'referral'

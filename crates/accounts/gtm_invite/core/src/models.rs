@@ -3,7 +3,7 @@
 use std::{fmt, str::FromStr};
 
 use chrono::{DateTime, Duration, Utc};
-use rand::{Rng, distr::Alphanumeric};
+use rand::{RngExt, distr::Alphanumeric};
 use rate_limit_core::models::RateLimitExceeded;
 use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;

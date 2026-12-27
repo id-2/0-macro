@@ -177,6 +177,7 @@ it('does not carry late verification into a replacement attempt', async () => {
   }
 });
 
+<<<<<<< HEAD
 it('fails closed when passkeyMode returns error instead of bypassing passkey', async () => {
   const { login, dispose, context, completeLogin, verified } = setup();
   context.passkeyMode.mockResolvedValue('error');
@@ -269,4 +270,90 @@ it('humanizes raw passkey error payloads without leaking rate limit internals', 
   expect(formatPasskeyError('{"error":"unexpected db failure"}', 500)).toBe(
     'Could not complete passkey verification. Please try again.'
   );
+||||||| 969dd62ca1
+=======
+it('runs onEmailCodeVerified after code verification and before completeLogin', async () => {
+  const order: string[] = [];
+  const context = {
+    session: (): AuthSession => ({ t: 'signed-out' }),
+    sendEmailCode: vi.fn(async () => ({ t: 'code-sent' as const })),
+    verifyEmailCode: vi.fn(async (): Promise<VerifyCodeResult> => {
+      order.push('verifyEmailCode');
+      return { t: 'verified' };
+    }),
+    completeLogin: vi.fn(async () => {
+      order.push('completeLogin');
+    }),
+    identify: vi.fn(),
+    track: vi.fn(),
+  };
+  const owner = createRoot((dispose) => ({
+    login: createEmailLogin(context, {
+      intent: 'login',
+      initialEmail: 'user@example.org',
+      onEmailCodeVerified: () => {
+        order.push('onEmailCodeVerified');
+      },
+      onVerified: () => {
+        order.push('onVerified');
+      },
+    }),
+    dispose,
+  }));
+  try {
+    owner.login.setCode('424242');
+    owner.login.verify();
+    await pending.at(-1);
+    expect(order).toEqual([
+      'verifyEmailCode',
+      'onEmailCodeVerified',
+      'completeLogin',
+      'onVerified',
+    ]);
+  } finally {
+    owner.dispose();
+  }
+});
+
+it('rolls back onEmailCodeVerified when completeLogin fails and re-applies on retry', async () => {
+  const failure = new Error('session refresh failed');
+  const rollback = vi.fn();
+  const onEmailCodeVerified = vi.fn(() => rollback);
+  const completeLogin = vi
+    .fn(async () => {})
+    .mockRejectedValueOnce(failure)
+    .mockResolvedValueOnce(undefined);
+  const context = {
+    session: (): AuthSession => ({ t: 'signed-out' }),
+    sendEmailCode: vi.fn(async () => ({ t: 'code-sent' as const })),
+    verifyEmailCode: vi.fn(
+      async (): Promise<VerifyCodeResult> => ({ t: 'verified' })
+    ),
+    completeLogin,
+    identify: vi.fn(),
+    track: vi.fn(),
+  };
+  const owner = createRoot((dispose) => ({
+    login: createEmailLogin(context, {
+      intent: 'login',
+      initialEmail: 'user@example.org',
+      onEmailCodeVerified,
+    }),
+    dispose,
+  }));
+  try {
+    owner.login.setCode('424242');
+    owner.login.verify();
+    await expect(pending.at(-1)).rejects.toBe(failure);
+    expect(onEmailCodeVerified).toHaveBeenCalledTimes(1);
+    expect(rollback).toHaveBeenCalledTimes(1);
+
+    owner.login.verify();
+    await pending.at(-1);
+    expect(onEmailCodeVerified).toHaveBeenCalledTimes(2);
+    expect(rollback).toHaveBeenCalledTimes(1);
+  } finally {
+    owner.dispose();
+  }
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 });

@@ -12,7 +12,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rand::Rng;
+use rand::RngExt;
 use {
     rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
@@ -55,8 +55,18 @@ use teams_core::team_repo::TeamService;
 use tracing::Instrument;
 use upstream_error::UpstreamError;
 
+<<<<<<< HEAD
 /// Rox team members added to every new user's support channel.
 pub(crate) const ROX_SUPPORT_EMAILS: [&str; 15] = [
+||||||| 969dd62ca1
+/// Macro team members added to every new user's support channel.
+const ROX_SUPPORT_EMAILS: [&str; 15] = [
+=======
+/// Macro team members added to every new user's support channel.
+/// Includes an agent teammate (`agents.macro.invalid`) so it can follow
+/// those threads; existing channels are unchanged.
+const ROX_SUPPORT_EMAILS: [&str; 16] = [
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     "jacob@rox.one",
     "julia@rox.one",
     "teo@rox.one",
@@ -70,6 +80,7 @@ pub(crate) const ROX_SUPPORT_EMAILS: [&str; 15] = [
     "peter@rox.one",
     "rahul@rox.one",
     "sean@rox.one",
+    "timmy-90eedb@agents.macro.invalid",
     "wolf@rox.one",
     "zhamilya@rox.one",
 ];
@@ -166,9 +177,8 @@ pub(crate) async fn is_account_active_for_profile(
     fields(
         event_id = %req.event.id,
         event_type = %req.event.event_type,
-        email = %req.event.user.email,
         fusionauth_user_id = %req.event.user.id,
-        username = ?req.event.user.username,
+        has_username = req.event.user.username.is_some(),
         verified = req.event.user.verified,
         ip_address = %req.event.info.ip_address,
     )
@@ -274,7 +284,7 @@ where
 
 #[tracing::instrument(
     skip(ctx, req),
-    fields(email = %req.event.user.email, fusionauth_user_id = %req.event.user.id),
+    fields(fusionauth_user_id = %req.event.user.id),
     err
 )]
 async fn verify_user_email_webhook(
@@ -299,7 +309,7 @@ async fn verify_user_email_webhook(
 
 #[tracing::instrument(
     skip(ctx, req),
-    fields(email = %req.event.user.email, fusionauth_user_id = %req.event.user.id),
+    fields(fusionauth_user_id = %req.event.user.id),
     err
 )]
 async fn create_user_webhook_complete(
@@ -343,10 +353,8 @@ async fn create_user_webhook_complete(
 #[tracing::instrument(
     skip(ctx, req),
     fields(
-        email = %req.event.user.email,
         fusionauth_user_id = %req.event.user.id,
         ip_address = %req.event.info.ip_address,
-        user_id = tracing::field::Empty,
         organization_id = tracing::field::Empty,
         is_agent = tracing::field::Empty,
         email_code_signup = created_by_email_code(req.event.user.data.as_ref()),
@@ -471,7 +479,6 @@ async fn create_user_webhook(
     )
     .await?;
 
-    span.record("user_id", user_id.as_str());
     if let Some(organization_id) = organization_id {
         span.record("organization_id", organization_id);
     }
@@ -796,7 +803,7 @@ fn spawn_human_signup_content(ctx: &ApiContext, user_id: &str, email: &str) {
     // failed seeding (retried, then skipped) nor a failed channel creation
     // may block user creation.
     tokio::spawn({
-        let document_storage_service_client = ctx.document_storage_service_client.clone();
+        let document_storage_rpc_client = ctx.document_storage_rpc_client.clone();
         let channel_service = ctx.channel_service.clone();
         let channel_messages = ctx.channel_messages.clone();
         let entity_access_service = ctx.entity_access_service.clone();
@@ -804,16 +811,15 @@ fn spawn_human_signup_content(ctx: &ApiContext, user_id: &str, email: &str) {
         let user_id = user_id.clone();
         let support_channel_name = support_channel_name.clone();
         async move {
-            initialize_starter_docs_with_retries(&document_storage_service_client, &user_id)
-                .await;
-
             let owner_id = match RoxUserIdStr::try_from(user_id) {
                 Ok(owner_id) => owner_id,
                 Err(e) => {
-                    tracing::error!(error=?e, "unable to parse user id for support channel");
+                    tracing::error!(error=?e, "unable to parse user id for starter docs and support channel");
                     return;
                 }
             };
+
+            initialize_starter_docs_with_retries(&document_storage_rpc_client, &owner_id).await;
 
             let participants = match ROX_SUPPORT_EMAILS
                 .into_iter()
@@ -880,7 +886,7 @@ pub(in crate::api) async fn revert_unconfirmed_agent(ctx: &ApiContext, user_id: 
         .await
     {
         Ok(true) => {
-            tracing::warn!(user_id, "reverted unconfirmed agent account to a person");
+            tracing::warn!("reverted unconfirmed agent account to a person");
             if is_account_active_for_profile(&ctx.db, user_id)
                 .await
                 .unwrap_or(false)
@@ -889,7 +895,7 @@ pub(in crate::api) async fn revert_unconfirmed_agent(ctx: &ApiContext, user_id: 
             }
         }
         Ok(false) => {}
-        Err(e) => tracing::error!(error=?e, user_id, "unable to revert unconfirmed agent account"),
+        Err(e) => tracing::error!(error=?e, "unable to revert unconfirmed agent account"),
     }
 }
 
@@ -897,22 +903,29 @@ pub(in crate::api) async fn revert_unconfirmed_agent(ctx: &ApiContext, user_id: 
 /// page. FusionAuth creates the account before the sign-in returns, and its
 /// webhook cannot see the sign-in's state, so the flag is set here. A failure
 /// here must not block signing in.
-pub(in crate::api) async fn mark_sso_signup_as_agent(ctx: &ApiContext, user_id: &str, email: &str) {
+pub(in crate::api) async fn mark_sso_signup_as_agent(ctx: &ApiContext, email: &str) {
     match rox_db_client::user::mark_agent::mark_agent(&ctx.db, email).await {
-        Ok(()) => tracing::info!(user_id, "marked new SSO account as an agent"),
-        Err(e) => tracing::error!(error=?e, user_id, "unable to mark new SSO account as an agent"),
+        Ok(()) => tracing::info!("marked new SSO account as an agent"),
+        Err(e) => tracing::error!(error=?e, "unable to mark new SSO account as an agent"),
     }
 }
 
 /// Seed the starter documents with retries.
+///
+/// Their ids derive from one random seed every attempt shares: a retry finds
+/// what an earlier attempt made, and nobody can work an id out from the user.
 async fn initialize_starter_docs_with_retries(
-    client: &document_storage_service_client::DocumentStorageServiceClient,
-    user_id: &str,
+    client: &document_storage_rpc::client::DocumentStorageRpcClient,
+    user_id: &RoxUserIdStr<'_>,
 ) {
+    use document_storage_rpc::Cleanup as _;
     const MAX_ATTEMPTS: u32 = 3;
     const RETRY_DELAY_SECS: u64 = 2;
+    // A secret, not an id: version 4 is all random, where version 7 would
+    // carry the signup time.
+    let id_seed = uuid::Uuid::new_v4();
     for attempt in 1..=MAX_ATTEMPTS {
-        match client.initialize_starter_docs(user_id).await {
+        match client.initialize_starter_docs(user_id, id_seed).await {
             Ok(_) => {
                 tracing::info!(attempt, "initialized starter docs");
                 return;

@@ -1,27 +1,5 @@
 use super::*;
 use crate::models::JoinCallRequest;
-use crate::ports::ProgrammaticCallGate;
-
-struct DisabledProgrammaticCalls;
-
-#[async_trait::async_trait]
-impl ProgrammaticCallGate for DisabledProgrammaticCalls {
-    async fn enabled_for(&self, _caller: RoxUserIdStr<'_>) -> bool {
-        false
-    }
-}
-
-#[tokio::test]
-async fn programmatic_call_gate_is_read_for_the_caller() {
-    let service = join_service(MockCallRepository::new(), MockRtcClient::new())
-        .with_programmatic_call_gate(DisabledProgrammaticCalls);
-
-    assert!(
-        !service
-            .programmatic_calls_enabled(user("requester@example.com"))
-            .await
-    );
-}
 
 #[tokio::test]
 async fn programmatic_calls_are_off_without_a_gate() {

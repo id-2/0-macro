@@ -1,7 +1,8 @@
 import { TextShimmer } from '@app/features/block-agent/ui';
 import { displayAgentSessionTitle, interfaceLanguage } from '@app/lib/i18n';
+import { usePullRequestOpener } from '@app/features/block-pr/hooks/usePullRequestOpener';
+import { t } from '@app/lib/i18n';
 import { useSessionActivity } from '@core/agent-session/session-activity';
-import { openExternalUrl } from '@core/util/url';
 import type { AgentSessionEntity } from '@entity';
 import FilledSparkleIcon from '@icon/system/fill/sparkle-fill.svg?component-solid';
 import RoutineIcon from '@icon/system/regular/clock-clockwise.svg';
@@ -12,11 +13,14 @@ import {
   AgentSessionRow,
   AgentSessionStatusIndicator,
 } from '../components/AgentSessionRow';
-import { kindForHarness, modeForKind, systemBotKind } from '../core/agent-kind';
+import { kindForMode, modeForKind, systemBotKind } from '../core/agent-kind';
 import { conversationState } from '../core/conversation-state';
 import { compactAge } from '../core/format-age';
 import type { AgentsMode } from '../core/mode';
-import { conversationTimestamp } from '../core/recent-conversations';
+import {
+  conversationTimestamp,
+  sessionKind,
+} from '../core/recent-conversations';
 import { conversationCodeDetails } from '../queries/conversation-code-details';
 
 type Props = {
@@ -35,11 +39,17 @@ type Props = {
 
 /** Persisted list metadata stays fresh through the session update events. */
 export function AgentSessionListItem(props: Props) {
-  const mode = () =>
-    props.entity.harness
-      ? modeForKind(kindForHarness(props.entity.harness))
-      : (props.mode ??
-        modeForKind(systemBotKind(props.entity.botId) ?? 'agent'));
+  const pullRequests = usePullRequestOpener();
+  // The saved harness decides, read with the host's mode, which knows the
+  // roster (a macrod resident chats); Home has no roster.
+  const mode = () => {
+    const botKind = props.mode
+      ? kindForMode(props.mode)
+      : systemBotKind(props.entity.botId);
+    return props.entity.harness
+      ? modeForKind(sessionKind(props.entity.harness, botKind))
+      : (props.mode ?? modeForKind(botKind ?? 'agent'));
+  };
   const state = () =>
     conversationState(props.entity.status, props.entity.turnState);
   const failed = () => props.entity.turnState === 'failed';
@@ -103,9 +113,15 @@ export function AgentSessionListItem(props: Props) {
           <Show when={props.entity.source === 'routine'}>
             <RoutineIcon
               aria-hidden={false}
+<<<<<<< HEAD
               aria-label={
                 interfaceLanguage() === 'en' ? 'Routine run' : 'Запуск рутины'
               }
+||||||| 969dd62ca1
+              aria-label="Routine run"
+=======
+              aria-label={t('agentsView.routineRun')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               class="size-3.5 shrink-0 text-ink-extra-muted"
             />
           </Show>
@@ -113,12 +129,19 @@ export function AgentSessionListItem(props: Props) {
             <span
               aria-label={
                 props.unread
+<<<<<<< HEAD
                   ? interfaceLanguage() === 'en'
                     ? 'Unread'
                     : 'Непрочитано'
                   : interfaceLanguage() === 'en'
                     ? 'Last turn failed'
                     : 'Последний ход завершился ошибкой'
+||||||| 969dd62ca1
+              aria-label={props.unread ? 'Unread' : 'Last turn failed'}
+=======
+                  ? t('agentsView.statusUnread')
+                  : t('agentsView.lastTurnFailed')
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               }
               class="size-1.5 shrink-0 rounded-full"
               classList={{
@@ -144,10 +167,18 @@ export function AgentSessionListItem(props: Props) {
           <AgentSessionCodeDetails
             details={details()}
             statusIndicator={codeStatusIndicator()}
-            onOpenPullRequest={() => {
-              // PRs open on GitHub for now, not in the PR split.
-              const url = details().pullRequest?.url;
-              if (url) openExternalUrl(url);
+            onOpenPullRequest={(event) => {
+              const pr = details().pullRequest;
+              if (pr) {
+                pullRequests.open(pr, event, {
+                  newSplit: event.shiftKey,
+                  referredFrom: props.surface === 'home' ? 'home' : 'agents',
+                });
+              }
+            }}
+            onPullRequestIntent={() => {
+              const pr = details().pullRequest;
+              if (pr) pullRequests.prefetch(pr);
             }}
           />
         )}

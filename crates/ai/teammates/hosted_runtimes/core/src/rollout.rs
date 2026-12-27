@@ -6,7 +6,8 @@ use feature_flags_core::FeatureFlags;
 use rox_user_id::user_id::RoxUserIdStr;
 
 /// Shared web and backend rollout key.
-pub const ENABLE_MACRO_COMPUTERS: &str = "enable-macro-computers";
+pub const ENABLE_MACRO_COMPUTERS: feature_flags_core::Flag =
+    feature_flags_core::flags::ENABLE_MACRO_COMPUTERS;
 
 type Evaluate =
     dyn Fn(RoxUserIdStr<'static>) -> Pin<Box<dyn Future<Output = bool> + Send>> + Send + Sync;

@@ -78,7 +78,11 @@ fn maps_domain_errors_to_status_codes() {
 fn token_routes_refuse_a_program_by_its_signed_claims() {
     use rox_authorization_core::models::CredentialAttribution;
     let browser = axum::http::HeaderMap::new();
-    for program in [CredentialAttribution::Agent, CredentialAttribution::Routine] {
+    for program in [
+        CredentialAttribution::Agent,
+        CredentialAttribution::Routine,
+        CredentialAttribution::AccountManager,
+    ] {
         assert!(
             matches!(
                 super::refuse_program_token(program, &browser),
@@ -88,6 +92,24 @@ fn token_routes_refuse_a_program_by_its_signed_claims() {
         );
     }
     assert!(super::refuse_program_token(CredentialAttribution::Person, &browser).is_ok());
+}
+
+/// A manager's credential joins a meeting as a program, never as the person.
+#[test]
+fn an_account_manager_credential_is_a_program_credential() {
+    use rox_authorization_core::models::{AccountManagerCredential, CredentialOrigin};
+    assert!(super::credential_is_program(
+        &CredentialOrigin::AccountManager(AccountManagerCredential {
+            grant_id: uuid::Uuid::nil(),
+            manager_user_id: rox_user_id::user_id::RoxUserIdStr::try_from(
+                "macro|agent@example.com".to_owned()
+            )
+            .unwrap(),
+            via: rox_authorization_core::models::AccountManagerVia::LegacyKey,
+            scopes: rox_authorization_core::models::ScopeSet::ALL,
+        })
+    ));
+    assert!(!super::credential_is_program(&CredentialOrigin::Session));
 }
 
 #[test]
@@ -233,6 +255,17 @@ mod public_routes {
     }
 
     #[tokio::test]
+    async fn a_second_forwarded_for_line_is_refused_before_the_ip_budget() {
+        // The caller's own X-Forwarded-For line must not pick the address
+        // the per-IP budget counts, so the request is refused outright.
+        let mut req = request("GET", &format!("/join/{}", "a".repeat(64)));
+        req.headers_mut()
+            .append("x-forwarded-for", "198.51.100.7".parse().unwrap());
+        let response = untouched_service_router(true).oneshot(req).await.unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
     async fn leave_requires_a_bearer_token() {
         let response = untouched_service_router(true)
             .oneshot(request("POST", &format!("/join/{}/leave", "a".repeat(64))))
@@ -348,19 +381,12 @@ mod authenticated_join_routes {
         }
     }
 
-    fn router_with_flag(mut service: MockCallService, enabled: bool) -> axum::Router {
-        service
-            .expect_programmatic_calls_enabled()
-            .returning(move |_| Box::pin(async move { enabled }));
+    pub(super) fn router(service: MockCallService) -> axum::Router {
         call_router(CallRouterState::new(
             Arc::new(service),
             Arc::new(NoOpEntityAccessService),
             RoxAuthorizationState::new(Arc::new(Auth)),
         ))
-    }
-
-    pub(super) fn router(service: MockCallService) -> axum::Router {
-        router_with_flag(service, true)
     }
 
     fn join(call_id: Uuid, actor: &str) -> Request<Body> {
@@ -372,22 +398,7 @@ mod authenticated_join_routes {
     }
 
     #[tokio::test]
-    async fn join_route_keeps_programmatic_credentials_gated() {
-        for actor in ["program", "api-jwt"] {
-            let call_id = Uuid::now_v7();
-            let mut service = MockCallService::new();
-            service.expect_join_call().never();
-
-            let response = router_with_flag(service, false)
-                .oneshot(join(call_id, actor))
-                .await
-                .unwrap();
-            assert_eq!(response.status(), StatusCode::NOT_FOUND, "{actor}");
-        }
-    }
-
-    #[tokio::test]
-    async fn join_route_preserves_programmatic_access_when_enabled() {
+    async fn join_route_admits_programmatic_credentials() {
         for actor in ["program", "api-jwt"] {
             let mut service = MockCallService::new();
             service
@@ -398,7 +409,7 @@ mod authenticated_join_routes {
                     Box::pin(async { Err(CallError::Ended) })
                 });
 
-            let response = router_with_flag(service, true)
+            let response = router(service)
                 .oneshot(join(Uuid::now_v7(), actor))
                 .await
                 .unwrap();
@@ -429,8 +440,6 @@ mod authenticated_join_routes {
                 service.expect_start_call().never();
                 service.expect_join_meeting().never();
                 service.expect_join_meeting_with_options().never();
-                // Refused before the feature-flag lookup.
-                service.expect_programmatic_calls_enabled().never();
 
                 let response = call_router(CallRouterState::new(
                     Arc::new(service),
@@ -455,10 +464,7 @@ mod authenticated_join_routes {
             rox_authorization_inbound::CODE_EXECUTION_HEADER,
             "1".parse().unwrap(),
         );
-        let response = router_with_flag(service, false)
-            .oneshot(request)
-            .await
-            .unwrap();
+        let response = router(service).oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
 
@@ -474,7 +480,7 @@ mod authenticated_join_routes {
             })
         });
 
-        let response = router_with_flag(service, false)
+        let response = router(service)
             .oneshot(join(call_id, "viewer"))
             .await
             .unwrap();
@@ -482,7 +488,7 @@ mod authenticated_join_routes {
     }
 
     #[tokio::test]
-    async fn join_route_returns_a_token_for_a_human_session_with_flag_disabled() {
+    async fn join_route_returns_a_token_for_a_human_session() {
         let call_id = Uuid::now_v7();
         let mut service = MockCallService::new();
         service
@@ -512,7 +518,7 @@ mod authenticated_join_routes {
                 })
             });
 
-        let response = router_with_flag(service, false)
+        let response = router(service)
             .oneshot(join(call_id, "member"))
             .await
             .unwrap();
@@ -520,7 +526,7 @@ mod authenticated_join_routes {
     }
 
     #[tokio::test]
-    async fn join_route_returns_gone_for_an_ended_call_with_flag_disabled() {
+    async fn join_route_returns_gone_for_an_ended_call() {
         let mut service = MockCallService::new();
         service
             .expect_join_call()
@@ -528,7 +534,7 @@ mod authenticated_join_routes {
             .returning(|_, _, _, _| Box::pin(async { Err(CallError::Ended) }));
         service.expect_start_call().never();
 
-        let response = router_with_flag(service, false)
+        let response = router(service)
             .oneshot(join(Uuid::now_v7(), "member"))
             .await
             .unwrap();
@@ -537,117 +543,107 @@ mod authenticated_join_routes {
 
     #[tokio::test]
     async fn meeting_join_without_body_uses_app_options_and_person_client() {
-        for enabled in [false, true] {
-            for json_header in [false, true] {
-                for actor in ["member", "program"] {
-                    let call_id = Uuid::now_v7();
-                    let mut service = MockCallService::new();
-                    service
-                        .expect_join_meeting_with_options()
-                        .times(1)
-                        .returning(move |_, _, request, is_program, _| {
-                            assert!(matches!(
-                                request.on_other_call,
-                                call_core::models::OnOtherCall::Switch
-                            ));
-                            assert!(request.replace);
-                            assert!(!is_program);
-                            Box::pin(async move {
-                                Ok(CallTokenResponse {
-                                    started: false,
-                                    participant_id: "macro|member@example.com".to_string(),
-                                    share_token: None,
-                                    call_id,
-                                    channel_id: None,
-                                    token: "test-token".to_string(),
-                                    room_name: call_id.to_string(),
-                                    server_url: "wss://example.com".to_string(),
-                                    recording_enabled: true,
-                                    consent_required: false,
-                                    can_stop_recording: false,
-                                    recording_stopped: false,
-                                    can_resume_recording: false,
-                                })
+        for json_header in [false, true] {
+            for actor in ["member", "program"] {
+                let call_id = Uuid::now_v7();
+                let mut service = MockCallService::new();
+                service
+                    .expect_join_meeting_with_options()
+                    .times(1)
+                    .returning(move |_, _, request, is_program, _| {
+                        assert!(matches!(
+                            request.on_other_call,
+                            call_core::models::OnOtherCall::Switch
+                        ));
+                        assert!(request.replace);
+                        assert!(!is_program);
+                        Box::pin(async move {
+                            Ok(CallTokenResponse {
+                                started: false,
+                                participant_id: "macro|member@example.com".to_string(),
+                                share_token: None,
+                                call_id,
+                                channel_id: None,
+                                token: "test-token".to_string(),
+                                room_name: call_id.to_string(),
+                                server_url: "wss://example.com".to_string(),
+                                recording_enabled: true,
+                                consent_required: false,
+                                can_stop_recording: false,
+                                recording_stopped: false,
+                                can_resume_recording: false,
                             })
-                        });
+                        })
+                    });
 
-                    let mut request = Request::post(format!("/meetings/join/{}", "a".repeat(64)))
-                        .header("authorization", format!("Bearer {actor}"));
-                    if json_header {
-                        request = request.header("content-type", "application/json");
-                    }
-                    let response = router_with_flag(service, enabled)
-                        .oneshot(request.body(Body::empty()).unwrap())
-                        .await
-                        .unwrap();
-                    assert_eq!(response.status(), StatusCode::OK);
+                let mut request = Request::post(format!("/meetings/join/{}", "a".repeat(64)))
+                    .header("authorization", format!("Bearer {actor}"));
+                if json_header {
+                    request = request.header("content-type", "application/json");
                 }
+                let response = router(service)
+                    .oneshot(request.body(Body::empty()).unwrap())
+                    .await
+                    .unwrap();
+                assert_eq!(response.status(), StatusCode::OK);
             }
         }
     }
 
     #[tokio::test]
-    async fn meeting_join_only_applies_sdk_options_when_enabled() {
-        for enabled in [false, true] {
-            let mut service = MockCallService::new();
-            service
-                .expect_join_meeting_with_options()
-                .times(1)
-                .returning(move |_, _, request, is_program, _| {
-                    assert_eq!(is_program, enabled);
-                    assert_eq!(request.replace, !enabled);
-                    assert!(matches!(
-                        (enabled, request.on_other_call),
-                        (true, call_core::models::OnOtherCall::Fail)
-                            | (false, call_core::models::OnOtherCall::Switch)
-                    ));
-                    assert_eq!(
-                        request.name.as_deref(),
-                        enabled.then_some("SDK participant")
-                    );
-                    Box::pin(async { Err(CallError::NotFound("call".to_string())) })
-                });
-            let response = router_with_flag(service, enabled)
-                .oneshot(
-                    Request::post(format!("/meetings/join/{}", "a".repeat(64)))
-                        .header("authorization", "Bearer program")
-                        .header("content-type", "application/json")
-                        .body(Body::from(
-                            r#"{"onOtherCall":"fail","replace":false,"name":"SDK participant"}"#,
-                        ))
-                        .unwrap(),
-                )
-                .await
-                .unwrap();
-            assert_eq!(response.status(), StatusCode::NOT_FOUND);
-        }
+    async fn meeting_join_applies_sdk_options() {
+        let mut service = MockCallService::new();
+        service
+            .expect_join_meeting_with_options()
+            .times(1)
+            .returning(move |_, _, request, is_program, _| {
+                assert!(is_program);
+                assert!(!request.replace);
+                assert!(matches!(
+                    request.on_other_call,
+                    call_core::models::OnOtherCall::Fail
+                ));
+                assert_eq!(request.name.as_deref(), Some("SDK participant"));
+                Box::pin(async { Err(CallError::NotFound("call".to_string())) })
+            });
+        let response = router(service)
+            .oneshot(
+                Request::post(format!("/meetings/join/{}", "a".repeat(64)))
+                    .header("authorization", "Bearer program")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        r#"{"onOtherCall":"fail","replace":false,"name":"SDK participant"}"#,
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]
     async fn meeting_join_rejects_invalid_nonempty_bodies_before_the_service() {
-        for enabled in [false, true] {
-            for (content_type, body, status) in [
-                (Some("application/json"), "{", StatusCode::BAD_REQUEST),
-                (Some("application/json"), " ", StatusCode::BAD_REQUEST),
-                (
-                    Some("application/json"),
-                    r#"{"replace":"yes"}"#,
-                    StatusCode::UNPROCESSABLE_ENTITY,
-                ),
-                (Some("text/plain"), "{}", StatusCode::UNSUPPORTED_MEDIA_TYPE),
-                (None, "{}", StatusCode::UNSUPPORTED_MEDIA_TYPE),
-            ] {
-                let mut request = Request::post(format!("/meetings/join/{}", "a".repeat(64)))
-                    .header("authorization", "Bearer member");
-                if let Some(content_type) = content_type {
-                    request = request.header("content-type", content_type);
-                }
-                let response = router_with_flag(MockCallService::new(), enabled)
-                    .oneshot(request.body(Body::from(body)).unwrap())
-                    .await
-                    .unwrap();
-                assert_eq!(response.status(), status);
+        for (content_type, body, status) in [
+            (Some("application/json"), "{", StatusCode::BAD_REQUEST),
+            (Some("application/json"), " ", StatusCode::BAD_REQUEST),
+            (
+                Some("application/json"),
+                r#"{"replace":"yes"}"#,
+                StatusCode::UNPROCESSABLE_ENTITY,
+            ),
+            (Some("text/plain"), "{}", StatusCode::UNSUPPORTED_MEDIA_TYPE),
+            (None, "{}", StatusCode::UNSUPPORTED_MEDIA_TYPE),
+        ] {
+            let mut request = Request::post(format!("/meetings/join/{}", "a".repeat(64)))
+                .header("authorization", "Bearer member");
+            if let Some(content_type) = content_type {
+                request = request.header("content-type", content_type);
             }
+            let response = router(MockCallService::new())
+                .oneshot(request.body(Body::from(body)).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(response.status(), status);
         }
     }
 
@@ -697,6 +693,8 @@ mod scoped_edits {
         entity_access_core::models::UserTeamInfo,
     };
     use {
+        rox_authorization_core::models::AccountManagerCredential,
+        rox_authorization_core::models::AuthorizedUserApiKey,
         rox_authorization_core::models::InternalIdentityClaims,
         rox_authorization_core::models::RoxAuthorizationError,
         rox_authorization_core::models::ValidatedCredential,
@@ -738,6 +736,28 @@ mod scoped_edits {
             _claims: InternalIdentityClaims,
         ) -> Result<Option<UserContext>, Report<RoxAuthorizationError>> {
             Err(Report::new(RoxAuthorizationError::InvalidCredentials))
+        }
+
+        /// `mak_owner` is the owner's own API key; `mak_manager` an
+        /// account manager's key for the owner's account.
+        async fn authorize_user_api_key(
+            &self,
+            api_key: &str,
+        ) -> Result<AuthorizedUserApiKey, Report<RoxAuthorizationError>> {
+            let account_manager = match api_key {
+                "mak_owner" => None,
+                "mak_manager" => Some(AccountManagerCredential {
+                    grant_id: Uuid::nil(),
+                    manager_user_id: RoxUserIdStr::try_from("macro|agent@example.com").unwrap(),
+                    via: rox_authorization_core::models::AccountManagerVia::LegacyKey,
+                    scopes: rox_authorization_core::models::ScopeSet::ALL,
+                }),
+                _ => return Err(Report::new(RoxAuthorizationError::InvalidCredentials)),
+            };
+            Ok(AuthorizedUserApiKey {
+                user_context: self.authorize("owner").await?,
+                account_manager,
+            })
         }
     }
 
@@ -906,6 +926,64 @@ mod scoped_edits {
             .unwrap();
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
         assert_eq!(*shares.lock().unwrap(), [false, true]);
+    }
+
+    /// Deleting a call record can't be undone: an account manager's key is
+    /// refused before the service runs, while the owner's session and own
+    /// API key delete.
+    #[tokio::test]
+    async fn delete_call_record_refuses_an_account_managers_key() {
+        let call_id = Uuid::now_v7();
+        let refused = {
+            let mut service = MockCallService::new();
+            service.expect_delete_call_record().never();
+            call_router(CallRouterState::new(
+                Arc::new(service),
+                Arc::new(OwnedCalls),
+                RoxAuthorizationState::new(Arc::new(Auth)),
+            ))
+            .oneshot(
+                Request::delete(format!("/record/{call_id}"))
+                    .header("x-macro-user-api-key", "mak_manager")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+        };
+        assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+        let body = axum::body::to_bytes(refused.into_body(), 1 << 16)
+            .await
+            .unwrap();
+        assert!(
+            String::from_utf8_lossy(&body)
+                .contains(rox_authorization_inbound::ACCOUNT_MANAGER_NEVER_REFUSAL)
+        );
+
+        for (header, value) in [
+            ("x-macro-user-api-key", "mak_owner".to_owned()),
+            ("authorization", "Bearer owner".to_owned()),
+        ] {
+            let mut service = MockCallService::new();
+            service
+                .expect_delete_call_record()
+                .times(1)
+                .returning(|_| Box::pin(async { Ok(()) }));
+            let response = call_router(CallRouterState::new(
+                Arc::new(service),
+                Arc::new(OwnedCalls),
+                RoxAuthorizationState::new(Arc::new(Auth)),
+            ))
+            .oneshot(
+                Request::delete(format!("/record/{call_id}"))
+                    .header(header, value)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+            assert_eq!(response.status(), StatusCode::NO_CONTENT, "{header}");
+        }
     }
 }
 

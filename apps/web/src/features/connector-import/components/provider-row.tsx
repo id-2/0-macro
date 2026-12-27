@@ -65,7 +65,13 @@ export function ProviderRow(props: {
                 props.state === 'unknown' ||
                 props.state === 'connecting'
               }
+<<<<<<< HEAD
               aria-label={t('connectorImport.connectProvider', {
+||||||| 969dd62ca1
+              aria-label={`Connect ${props.provider.name}`}
+=======
+              aria-label={t('connectorImport.connectNamed', {
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 name: props.provider.name,
               })}
               onClick={() => props.onConnect()}
@@ -81,7 +87,13 @@ export function ProviderRow(props: {
           variant="primary"
           size="sm"
           disabled={props.disabled}
+<<<<<<< HEAD
           aria-label={t('connectorImport.importFromProvider', {
+||||||| 969dd62ca1
+          aria-label={`Import from ${props.provider.name}`}
+=======
+          aria-label={t('connectorImport.importFromNamed', {
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             name: props.provider.name,
           })}
           onClick={() => props.onImport()}

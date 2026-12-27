@@ -150,6 +150,8 @@ export function RoutineDetailView(props: {
   identityIcon?: (icon: JSX.Element) => JSX.Element;
   /** Opens an agent conversation about this routine. */
   onCompose?(): void;
+  /** Opens an agent conversation with this routine attached, to ask about it. */
+  onAskMacro?(): void;
   onOpenTemplate?(templateId: string): void;
   /** Opens another routine: one this routine created, or its creator. */
   onOpenRoutine(id: string): void;
@@ -314,6 +316,14 @@ export function RoutineDetailView(props: {
                 </Dropdown.Trigger>
                 <Dropdown.Content portalScope="local">
                   <Dropdown.Group>
+                    <Show when={props.onAskMacro}>
+                      {(ask) => (
+                        <Dropdown.Item onSelect={() => ask()()}>
+                          <SparkleIcon class="size-4" />
+                          {t('entityActions.askMacro')}
+                        </Dropdown.Item>
+                      )}
+                    </Show>
                     {props.appearanceMenu}
                     <Dropdown.Item
                       disabled={!state() || props.source.duplicationPending()}
@@ -341,7 +351,7 @@ export function RoutineDetailView(props: {
                   <Dropdown.Separator />
                   <Dropdown.Group>
                     <Dropdown.Item
-                      class="text-failure-ink"
+                      class="text-failure-ink data-highlighted:text-failure-ink"
                       onSelect={props.onDelete}
                     >
                       <TrashIcon class="size-4" />

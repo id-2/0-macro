@@ -8,11 +8,12 @@ pub mod blocks;
 pub(in crate::api) mod calendar_event;
 pub(in crate::api) mod call_record;
 pub(in crate::api::search) mod caller;
-pub(in crate::api) mod channel;
+pub mod channel;
 pub(in crate::api) mod chat;
 pub(in crate::api) mod crm_company;
 pub(in crate::api) mod document;
 pub(in crate::api) mod email;
+pub mod email_correspondents;
 pub(in crate::api::search) mod email_operators;
 pub(in crate::api::search) mod enrich;
 pub(in crate::api) mod project;
@@ -29,6 +30,7 @@ pub fn router<
     Router::new()
         .route("/", post(unified::handler))
         .route("/blocks", post(blocks::handler))
+        .route("/email/correspondents", post(email_correspondents::handler))
         .nest("/simple", simple::router())
         .nest("/channel", channel::router())
 }

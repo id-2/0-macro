@@ -7,6 +7,7 @@ import type { RoutineSuggestions } from '@service-scheduled-action/generated/sch
 import { createSignal } from 'solid-js';
 import { createStore, produce, unwrap } from 'solid-js/store';
 import type {
+  InboxProvider,
   InviteOffer,
   Loadable,
   OnboardingContext,
@@ -209,6 +210,9 @@ export function createFakeOnboarding(
   const [events, setEvents] = createSignal<FakeEvent[]>([]);
   const [notifications, setNotifications] = createSignal<string[]>([]);
   const [calls, setCalls] = createSignal<string[]>([]);
+  const [connectInboxCalls, setConnectInboxCalls] = createSignal<
+    Array<{ provider?: InboxProvider; emailAddress?: string }>
+  >([]);
 
   const update = (change: (draft: FakeOnboardingWorld) => void) => {
     setWorld(produce(change));
@@ -275,11 +279,12 @@ export function createFakeOnboarding(
       accounts: () => loadable('emailAccounts', () => world.emailAccounts),
       refresh: async () => {},
     }),
-    connectInbox: (provider) => {
+    connectInbox: (provider, emailAddress) => {
       call(provider ? `connectInbox:${provider}` : 'connectInbox');
+      setConnectInboxCalls((list) => [...list, { provider, emailAddress }]);
       return roundTrip(() =>
         update((draft) => {
-          const address = draft.inboxesToConnect.shift();
+          const address = emailAddress ?? draft.inboxesToConnect.shift();
           if (!address) return;
           draft.emailAccounts.push({
             address,
@@ -495,5 +500,6 @@ export function createFakeOnboarding(
     events,
     notifications,
     calls,
+    connectInboxCalls,
   };
 }

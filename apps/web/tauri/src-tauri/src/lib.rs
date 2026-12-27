@@ -48,6 +48,8 @@ mod diagnostics;
 mod linux_notification;
 mod logging;
 #[cfg(target_os = "macos")]
+mod macos_media_access;
+#[cfg(target_os = "macos")]
 mod macos_notification_permission;
 mod notification_activation;
 #[cfg(feature = "cef")]
@@ -238,7 +240,10 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
         .with_line_number(true)
         .pretty();
 
-    let registry = tracing_subscriber::registry().with(filter).with(fmt_layer);
+    let registry = tracing_subscriber::registry()
+        .with(logging::deep_link_filter())
+        .with(filter)
+        .with(fmt_layer);
 
     #[cfg(target_os = "ios")]
     let registry = registry.with(tracing_oslog::OsLogger::new("com.rox.one", "default"));
@@ -306,8 +311,7 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
         // single instance plugin should always be the first registered
         tracing::debug!("register single instance plugin");
         builder = builder
-            .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-                tracing::debug!("single instance callback with argv: {argv:?}");
+            .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
                 desktop::main_window::reveal(app);
             }))
             .plugin(window_state::plugin())
@@ -488,6 +492,8 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             #[cfg(target_os = "linux")]
             linux_notification::close_linux_notification,
             #[cfg(target_os = "macos")]
+            macos_media_access::request_macos_media_access,
+            #[cfg(target_os = "macos")]
             macos_notification_permission::get_macos_notification_permission,
             #[cfg(target_os = "macos")]
             macos_notification_permission::request_macos_notification_permission,
@@ -591,6 +597,10 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             desktop::upload_files::stage_desktop_upload_file,
             #[cfg(desktop)]
             desktop::upload_files::hash_desktop_upload_file,
+            #[cfg(desktop)]
+            desktop::upload_files::begin_desktop_upload_copy,
+            #[cfg(desktop)]
+            desktop::upload_files::append_desktop_upload_copy,
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             desktop::upload_files::pick_desktop_upload_files,
         ])
@@ -622,6 +632,8 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             app.chain(attach_deep_link_handler);
             install_cache_sync_opener(app.handle());
             cleanup_stale_staged_files(&app.handle());
+            #[cfg(desktop)]
+            desktop::upload_files::remove_copies_from_earlier_runs(app.handle());
             #[cfg(desktop)]
             {
                 app.manage(desktop::roxd::MacrodState::default());
@@ -663,6 +675,11 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             tracing::debug!(window_label = %label, "mobile window resumed");
             if let Some(state) = app_handle.try_state::<diagnostics::Diagnostics>() {
                 state.record_native_event(diagnostics::events::NativeEvent::Foreground);
+            }
+            // A cache memory release still waiting from the suspend would drop
+            // the records the app reads now.
+            if let Some(state) = app_handle.try_state::<graphql_cache_plugin::CacheState>() {
+                state.cancel_memory_release();
             }
             // Connections kept from before the app was suspended may have been
             // dropped without notice; a request sent on one would hang.
@@ -711,9 +728,12 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
                 state.record_native_event(diagnostics::events::NativeEvent::Background);
             }
             // A suspended app stops its cache sync; the next run resumes from
-            // the last written page.
+            // the last written page. It also lets go of the records the cache
+            // keeps decoded: the system reclaims the largest suspended apps
+            // first.
             if let Some(state) = app_handle.try_state::<graphql_cache_plugin::CacheState>() {
                 state.stop_sync();
+                state.release_memory(graphql_cache_plugin::MemoryRelease::Background);
             }
         }
         // A window coming to the front checks for a native update the

@@ -164,6 +164,9 @@ export function EventEditor(props: EventEditorProps) {
   const descriptionId = createUniqueId();
   const [linkTrigger, setLinkTrigger] = createSignal<HTMLButtonElement>();
   const [linkOpen, setLinkOpen] = createSignal(false);
+  const descriptionErrorId = createUniqueId();
+  const locationErrorId = createUniqueId();
+  const questionsErrorId = createUniqueId();
   const slugErrorId = createUniqueId();
   const hostsErrorId = createUniqueId();
   const submitErrorId = createUniqueId();
@@ -245,7 +248,7 @@ export function EventEditor(props: EventEditorProps) {
           const invalid =
             [
               ...panel.querySelectorAll<HTMLElement>(
-                'input[aria-invalid="true"], button[aria-invalid="true"], [tabindex][aria-invalid="true"]'
+                'input[aria-invalid="true"], textarea[aria-invalid="true"], button[aria-invalid="true"], [tabindex][aria-invalid="true"]'
               ),
             ].find(
               (element) =>
@@ -415,6 +418,10 @@ export function EventEditor(props: EventEditorProps) {
                 </label>
                 <TextArea
                   id={descriptionId}
+                  aria-invalid={error('description') ? true : undefined}
+                  aria-describedby={
+                    error('description') ? descriptionErrorId : undefined
+                  }
                   rows={3}
                   class="min-h-20 text-base sm:text-sm"
                   value={props.draft.description}
@@ -422,6 +429,10 @@ export function EventEditor(props: EventEditorProps) {
                   onInput={(event) =>
                     props.onUpdate('description', event.currentTarget.value)
                   }
+                />
+                <FieldError
+                  id={descriptionErrorId}
+                  message={error('description')}
                 />
               </div>
               <BookingValueSlider
@@ -536,7 +547,17 @@ export function EventEditor(props: EventEditorProps) {
                     <TextInput
                       size="lg"
                       class="w-full text-base sm:text-sm"
+<<<<<<< HEAD
                       aria-label={t('scheduling.locationAriaLabel')}
+||||||| 969dd62ca1
+                      aria-label="Location or meeting URL"
+=======
+                      aria-label="Location or meeting URL"
+                      aria-invalid={error('location') ? true : undefined}
+                      aria-describedby={
+                        error('location') ? locationErrorId : undefined
+                      }
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                       value={props.draft.location}
                       placeholder={t('scheduling.locationPlaceholder')}
                       onInput={(event) =>
@@ -548,7 +569,17 @@ export function EventEditor(props: EventEditorProps) {
                     <TextInput
                       size="lg"
                       class="w-full text-base sm:text-sm"
+<<<<<<< HEAD
                       aria-label={t('scheduling.joiningInstructions')}
+||||||| 969dd62ca1
+                      aria-label="Joining instructions"
+=======
+                      aria-label="Joining instructions"
+                      aria-invalid={error('location') ? true : undefined}
+                      aria-describedby={
+                        error('location') ? locationErrorId : undefined
+                      }
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                       value={props.draft.location}
                       disabled={props.saving}
                       placeholder={t('scheduling.joiningPlaceholder')}
@@ -557,6 +588,10 @@ export function EventEditor(props: EventEditorProps) {
                       }
                     />
                   </Show>
+                  <FieldError
+                    id={locationErrorId}
+                    message={error('location')}
+                  />
                 </div>
               </section>
               <section>
@@ -607,7 +642,7 @@ export function EventEditor(props: EventEditorProps) {
                   {(hours) => <WeeklyHoursSummary schedule={hours()} />}
                 </Show>
               </section>
-              <Show when={accountLabel()}>
+              <Show when={accountLabel() || error('emailLinkId')}>
                 <BookingAccountField
                   accounts={props.accounts}
                   emailLinkId={props.draft.emailLinkId ?? null}
@@ -706,6 +741,15 @@ export function EventEditor(props: EventEditorProps) {
               class="flex min-w-0 flex-col gap-6 outline-none"
             >
               <div ref={questionsContent} class="flex flex-col gap-6">
+                <FieldError
+                  id={questionsErrorId}
+                  message={
+                    props.issues.find(
+                      (issue) =>
+                        issue.field === 'questions' && !issue.questionId
+                    )?.message
+                  }
+                />
                 <Index each={props.draft.questions}>
                   {(question, index) => (
                     <QuestionField

@@ -1,6 +1,7 @@
 //! Public workspace MCP and OAuth, hosted on the harness's public listener.
 mod agent_keys;
 mod analytics;
+mod events;
 mod markdown_images;
 mod onboarding;
 mod rox_api_tokens;
@@ -15,6 +16,7 @@ use analytics_client::{AnalyticsClient, AnalyticsClientConfig, PostHogConfig};
 use anyhow::Context;
 use mcp_auth_proxy::{
     domain::{
+        models::MicrosoftSignIn,
         redirect_uri::RedirectUriPolicy,
         resource::McpResources,
         service::{McpAuthProxyService, McpAuthProxyServiceDeps, McpAuthProxyServiceImpl},
@@ -25,6 +27,7 @@ use mcp_auth_proxy::{
         postgres::PostgresAuthStore,
         redis::{RedisClientRegistry, RedisInflightAuth},
         redis_cutover::{RedisCutoverAuthStore, backfill_from_redis},
+        sign_in_budgets::RateLimitedSignInBudgets,
     },
 };
 use rmcp::transport::streamable_http_server::{
@@ -34,6 +37,7 @@ use rox_auth::middleware::decode_jwt::JwtValidationArgs;
 use secretsmanager_client::LocalOrRemoteSecret;
 use std::sync::Arc;
 use tool_service::{AuthenticatedToolService, CodeModeSurface};
+use webhook_core::mcp::ports::McpEventsAccess;
 
 /// User-scoped code execution.
 pub struct PublicCodeMode {
@@ -65,9 +69,22 @@ pub async fn router(
     background_tasks: tokio_util::task::TaskTracker,
     cancellation: tokio_util::sync::CancellationToken,
     code_mode: Option<PublicCodeMode>,
+    microsoft_sign_in: MicrosoftSignIn,
     rollout: crate::anthropic_gateway::brain::BrainRollout,
+    models: EventFilterModels,
+    redis: redis::Client,
+    feature_flags: Option<feature_flags_outbound::FeatureFlagsClient>,
+    flag_refresh: feature_flags_core::FlagRefresh,
 ) -> anyhow::Result<axum::Router> {
     let public_url = service_urls::McpPublicUrl::new()?;
+    let events = Arc::new(build_events(
+        config,
+        kms.clone(),
+        models,
+        redis,
+        feature_flags,
+        flag_refresh,
+    )?);
     let (auth_proxy, backfill) = build_auth_proxy(
         config,
         secrets,
@@ -75,6 +92,7 @@ pub async fn router(
         db.clone(),
         kms,
         jwt_args.clone(),
+        microsoft_sign_in,
     )
     .await?;
     // Agent teammates' brains authenticate with their own Macro API key; no
@@ -92,7 +110,7 @@ pub async fn router(
             config.rox_api_token_private_secret_key.as_ref(),
         ),
     )?);
-    let analytics = build_analytics(config, db);
+    let analytics = build_analytics(config, service_urls::PosthogUrl::new()?, db);
     let item_base_url = service_urls::AppServiceUrl::new()?.to_string();
     let static_file_base_url =
         url::Url::parse(service_urls::StaticFileServiceUrl::new()?.as_ref())?;
@@ -126,6 +144,7 @@ pub async fn router(
                 analytics.clone(),
             )
             .with_onboarding(onboarding.clone());
+            let service = service.with_events(Arc::clone(&events));
             Ok(match &code_mode {
                 Some(code_mode) => service.with_code_mode(code_mode.clone()),
                 None => service,
@@ -180,6 +199,7 @@ async fn build_auth_proxy(
     db: sqlx::PgPool,
     kms: Arc<dyn rox_kms::Kms>,
     jwt_args: JwtValidationArgs,
+    microsoft_sign_in: MicrosoftSignIn,
 ) -> anyhow::Result<(
     McpAuthProxyServiceImpl<RedisCutoverAuthStore>,
     impl Future<Output = ()> + Send + 'static,
@@ -235,6 +255,11 @@ async fn build_auth_proxy(
     let redis_client = redis::Client::open(config.redis_uri.as_ref().to_owned())
         .context("failed to initialize redis client for MCP auth proxy")?;
     let legacy_clients = Arc::new(RedisClientRegistry::new(redis_client.clone()));
+    let sign_in_budgets = RateLimitedSignInBudgets::new(rate_limit_core::RateLimitServiceImpl {
+        repo: rate_limit_outbound::redis::RedisRateLimitAdapter {
+            redis: redis_client.clone(),
+        },
+    });
     let rox_api_tokens = rox_api_tokens::SignedMacroApiTokens {
         signer: agent_egress_outbound::rox_mcp::RoxApiTokenSigner::new(
             db.clone(),
@@ -280,27 +305,84 @@ async fn build_auth_proxy(
         refresh_token_bindings: store,
         oauth_provider: Arc::new(auth_provider),
         email_codes: Arc::new(email_codes),
+        sign_in_budgets: Arc::new(sign_in_budgets),
         resources,
         rox_api_tokens: Arc::new(rox_api_tokens),
+<<<<<<< HEAD
     })
     .with_connection_evidence(connection_evidence);
+||||||| 969dd62ca1
+    });
+=======
+        microsoft_sign_in,
+    })?;
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     Ok((auth_proxy, backfill))
 }
 
-/// PostHog MCP analytics when `POSTHOG_API_KEY` is set; otherwise disabled.
-fn build_analytics(config: &Config, db: sqlx::PgPool) -> McpAnalytics {
-    let Some(api_key) = config.posthog_api_key.value() else {
-        tracing::info!("POSTHOG_API_KEY unset; MCP analytics disabled");
-        return McpAnalytics::disabled();
+/// What compiling a subscription's words into a filter is admitted and
+/// metered by: the subscriber's automation usage.
+pub struct EventFilterModels {
+    pub admission: Arc<dyn ai_billing_core::AiAdmissionService>,
+    pub recorder: Arc<dyn ai_usage_core::UsageRecorder>,
+}
+
+/// MCP Events: filters compiled on the router's fast model, subscriptions
+/// through the document storage service, event streams through the event
+/// stream service, and signing secrets encrypted with the MCP OAuth KMS key,
+/// which the document storage service may decrypt, after per-user subscribe
+/// and compile allowances kept in Redis.
+/// Offered to the users `enable-mcp-events` is on for (flagPig on a local
+/// stack, as for the document storage service); off without a flag source.
+fn build_events(
+    config: &Config,
+    kms: Arc<dyn rox_kms::Kms>,
+    models: EventFilterModels,
+    redis: redis::Client,
+    feature_flags: Option<feature_flags_outbound::FeatureFlagsClient>,
+    flag_refresh: feature_flags_core::FlagRefresh,
+) -> anyhow::Result<events::McpEvents> {
+    let rollout: Arc<dyn events::EventsRollout> = match feature_flags {
+        Some(flags) => Arc::new(events::Rollout(
+            webhook_outbound::FlaggedMcpEvents::new(flags).with_refresh(flag_refresh),
+        )),
+        None => Arc::new(events::FixedRollout(McpEventsAccess::OFF)),
     };
+    let limiter = rate_limit_core::RateLimitServiceImpl {
+        repo: rate_limit_outbound::redis::RedisRateLimitAdapter { redis },
+    };
+    let dss = Arc::new(events::DssEvents::new(
+        url::Url::parse(service_urls::DocumentStorageServiceUrl::new()?.as_ref())?,
+        url::Url::parse(service_urls::EventStreamServiceUrl::new()?.as_ref())?,
+        config.document_storage_service_auth_key.clone(),
+    )?);
+    Ok(events::McpEvents::new(
+        Arc::new(events::ModelFilterCompiler {
+            admission: models.admission,
+            recorder: models.recorder,
+        }),
+        dss.clone(),
+        dss,
+        Arc::new(webhook_outbound::KmsMcpSecretCipher::writer(
+            kms,
+            config.mcp_oauth_kms_key_id.as_ref().parse()?,
+        )),
+        Arc::new(events::RateLimited::subscribes(limiter.clone())),
+        Arc::new(events::RateLimited::compiles(limiter)),
+        rollout,
+    ))
+}
+
+/// PostHog MCP analytics.
+fn build_analytics(
+    config: &Config,
+    url: service_urls::PosthogUrl,
+    db: sqlx::PgPool,
+) -> McpAnalytics {
     let client = AnalyticsClient::new(AnalyticsClientConfig {
         posthog: Some(PostHogConfig {
-            api_key: api_key.to_owned(),
-            host: config
-                .posthog_host
-                .value()
-                .unwrap_or("https://us.i.posthog.com")
-                .to_owned(),
+            api_key: config.posthog_api_key.as_ref().to_owned(),
+            host: url,
         }),
         ..AnalyticsClientConfig::default()
     });

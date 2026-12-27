@@ -31,8 +31,6 @@ env_vars! {
     pub struct BulkUploadRequestsTable;
     pub struct UploadStagingBucket;
     pub struct SyncServiceAuthKey;
-    /// Existing authentication-service internal credential, also used by email-service.
-    pub struct AuthenticationServiceSecretKey;
     pub struct OpensearchUrl;
     pub struct OpensearchUsername;
     pub struct OpensearchPassword;
@@ -105,8 +103,6 @@ maybe_env_vars! {
     /// Optional Meta test event code — routes events to Meta's test events
     /// view instead of production tracking.
     pub struct MetaTestEventCode;
-    /// PostHog host; defaults to the project's US region.
-    pub struct PosthogHost;
 }
 
 /// The configuration parameters for the application.
@@ -128,8 +124,13 @@ pub struct Config {
     pub bot_browser_price_per_hour_micros: u32,
     /// Required PostHog project key for backend feature flags.
     pub posthog_api_key: PosthogApiKey,
-    /// PostHog host (optional)
-    pub posthog_host: PosthogHost,
+    /// Where feature flags come from (`FEATURE_FLAGS_SOURCE`): `posthog`
+    /// (unset, every deployed config) or `flagpig` (local stacks only).
+    #[rox_config_default(feature_flags_outbound::FlagsSource::PostHog)]
+    pub feature_flags_source: feature_flags_outbound::FlagsSource,
+    /// Seconds between re-reads of polled and cached flags
+    /// (`FEATURE_FLAGS_REFRESH_SECS`); unset keeps each reader's own interval.
+    pub feature_flags_refresh_secs: Option<std::num::NonZeroU64>,
     /// Default-off quota admission and prospective usage counting.
     #[rox_config_default(ai_usage_core::AiUsageEnforcement::Disabled)]
     pub enable_ai_usage_enforcement: ai_usage_core::AiUsageEnforcement,
@@ -161,8 +162,6 @@ pub struct Config {
     pub bulk_upload_requests_table: BulkUploadRequestsTable,
     pub upload_staging_bucket: UploadStagingBucket,
     pub sync_service_auth_key: LocalOrRemoteSecret<SyncServiceAuthKey>,
-    /// Credential for resolving the selected inbox's Google grant.
-    pub authentication_service_secret_key: LocalOrRemoteSecret<AuthenticationServiceSecretKey>,
     /// Match email-service's undo-send window for GraphQL delivery.
     #[rox_config_default(10)]
     pub sent_undo_delay_secs: u32,

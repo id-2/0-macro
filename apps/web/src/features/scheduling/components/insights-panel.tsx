@@ -3,7 +3,7 @@ import { formatLocale, t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import DownloadIcon from '@icon/system/regular/download-simple.svg';
 import InfoIcon from '@icon/system/regular/info.svg';
-import { Button, ButtonGroup, cn, Tooltip } from '@ui';
+import { Button, ButtonGroup, cn, Tooltip, TruncatedText } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js';
 import {
@@ -360,9 +360,7 @@ function RankedList(props: {
           {(row) => (
             <div class="flex flex-col gap-2">
               <div class="flex items-center justify-between gap-3 text-sm">
-                <span class="truncate" title={row.name}>
-                  {row.name}
-                </span>
+                <TruncatedText text={row.name} />
                 <span class="text-ink-muted tabular-nums">{row.count}</span>
               </div>
               <div class="h-1.5 overflow-hidden rounded-full bg-surface-2">

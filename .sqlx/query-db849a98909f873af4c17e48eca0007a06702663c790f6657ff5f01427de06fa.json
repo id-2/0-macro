@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO rox_user_info (rox_user_id, first_name, last_name) VALUES ('00000000-0000-4000-8000-000000000001', 'Grace', 'Hopper')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "db849a98909f873af4c17e48eca0007a06702663c790f6657ff5f01427de06fa"
+}

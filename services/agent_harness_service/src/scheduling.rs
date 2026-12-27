@@ -6,7 +6,6 @@ use bots_outbound::browser_sessions::{AnswersAndBrowsers, PgBrowserSessions};
 use bots_outbound::pg_bots_repo::PgBotsRepo;
 use chrono::Utc;
 use connection_gateway_client::client::ConnectionGatewayClient;
-use email_service_client::EmailServiceClient;
 use entity_access_core::service::EntityAccessServiceImpl;
 use entity_access_outbound::PgAccessRepository;
 use entity_registry_core::OwnerGrantPolicy;
@@ -15,10 +14,10 @@ use github_outbound::pg_installation_claims::PgGithubInstallationClaims;
 use jev_classifier_core::JevClassifier;
 use rox_auth::middleware::decode_jwt::JwtValidationArgs;
 use rox_user_id::user_id::RoxUserIdStr;
-use service_urls::{ConnectionGatewayUrl, EmailServiceUrl, LexicalServiceUrl};
+use service_urls::{ConnectionGatewayUrl, LexicalServiceUrl};
 use {
-    connectors_core::service::ConnectionManagementService,
-    connectors_core::service::McpConnectionsService,
+    integrations_core::service::ConnectionManagementService,
+    integrations_core::service::McpConnectionsService,
 };
 use {
     rox_authorization_core::models::InternalAuthConfig,
@@ -34,6 +33,7 @@ mod initiative;
 mod missing_apps;
 mod readers;
 mod release_notice;
+pub mod in_process;
 mod routine_analytics;
 mod routine_drafting;
 mod routine_run_notifications;
@@ -563,6 +563,8 @@ where
         }
         self.sessions
             .prepare(PrepareRoutineSession {
+                parent_session_id: None,
+                reasoning_effort: None,
                 selection: ValidateRoutineSession {
                     owner: action.owner.clone(),
                     bot_id: action.bot_id,
@@ -822,6 +824,9 @@ pub struct SchedulingRuntime {
     initiatives: initiative::Compose,
     result_chats: Arc<std::sync::OnceLock<Arc<dyn run_results::ResultChats>>>,
     ready: tokio::sync::watch::Receiver<bool>,
+    /// In-process routine CRUD adapter shared by harness tools, public MCP,
+    /// and cognition routes without loopback HTTP.
+    pub routine_service: Arc<dyn routines_core::RoutineService>,
     lifecycle: ServiceLifecycle,
 }
 
@@ -907,11 +912,13 @@ pub async fn build<Ingress, S, Sessions>(
     code: Option<crate::routine_code::SdkRoutineCode>,
     ready: tokio::sync::watch::Receiver<bool>,
     notifications: Arc<Ingress>,
-    search: search_service_client::SearchServiceClient,
+    search: Arc<dyn document_storage_rpc::DynSearch>,
     connectors: Arc<S>,
     owner_zones: Arc<dyn crate::routine_code::OwnerTimeZones>,
     sessions: Arc<Sessions>,
     extension_tools: Arc<dyn scheduled_action_core::ports::RoutineExtensionTools>,
+    auth_rpc_client: authentication_service_rpc::client::AuthRpcClient,
+    email_rpc_client: email_service_rpc::client::EmailRpcClient,
 ) -> Result<SchedulingRuntime>
 where
     Ingress: notification_core::service::NotificationIngress,
@@ -990,20 +997,18 @@ where
         .transpose()
         .context("invalid TYPESAFE_API_KEY")?;
     let conditions_enabled = typesafe.is_some();
-    let classifier = typesafe
-        .map(|provider| -> Result<_> {
-            Ok(Arc::new(JevClassifier::new(
-                provider,
-                ai_billing_outbound::composition::pg_settling_recorder(
-                    db.clone(),
-                    teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
-                    config.enable_ai_usage_enforcement,
-                    config.ai_pricing(),
-                    config.settlement_route()?,
-                ),
-            )))
-        })
-        .transpose()?;
+    let classifier = typesafe.map(|provider| {
+        Arc::new(JevClassifier::new(
+            provider,
+            ai_billing_outbound::composition::pg_settling_recorder(
+                db.clone(),
+                teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
+                config.enable_ai_usage_enforcement,
+                config.ai_pricing(),
+                config.settlement_route(auth_rpc_client.clone()),
+            ),
+        ))
+    });
     // Trigger content is read for templates and the agent's account of the
     // event whether or not there is a classifier.
     let event_content = Arc::new(event_content(
@@ -1216,6 +1221,7 @@ where
     .with_admission(Arc::clone(&ai_admission))
     .with_sponsorship(Arc::clone(&sponsorship))
     .with_observer(Arc::new((
+<<<<<<< HEAD
         (
             routine_analytics::RoutineAnalytics(
                 agent_harness_service::product_analytics::ProductAnalytics::new(
@@ -1234,6 +1240,21 @@ where
                     routines: Arc::new(bot_routines.clone()),
                     tracker: lifecycle.executions.clone(),
                 },
+||||||| 969dd62ca1
+        routine_analytics::RoutineAnalytics(
+            agent_harness_service::product_analytics::ProductAnalytics::new(
+                config.posthog_api_key.value(),
+                config.posthog_host.value(),
+                environment,
+                &db,
+=======
+        routine_analytics::RoutineAnalytics(
+            agent_harness_service::product_analytics::ProductAnalytics::new(
+                config.posthog_api_key.value(),
+                service_urls::PosthogUrl::new()?,
+                environment,
+                &db,
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             ),
         ),
         (
@@ -1310,6 +1331,7 @@ where
     drop(execution_rx);
 
     let conditions = classifier.map(|classifier| ConditionGate::new(event_content, classifier));
+<<<<<<< HEAD
     let routine_flags = config
         .posthog_api_key
         .value()
@@ -1333,18 +1355,49 @@ where
     // their flag only locally: a shared environment rolls out over replicas,
     // and one older than sub-routines refuses a task holding them.
     let in_development = matches!(
-        config.environment,
-        rox_env::Environment::Develop | rox_env::Environment::Local
-    );
-    let event_routines = routine_flags.clone().map(|flags| {
-        FlaggedEventRoutines::new(flags)
-            .with_email_labels_without_flag(in_development)
-            .with_task_dates_without_flag(in_development)
-            .with_sub_routines_without_flag(matches!(
+||||||| 969dd62ca1
+    let routine_flags = config
+        .posthog_api_key
+        .value()
+        .map(|key| {
+            feature_flags_outbound::posthog::PostHogFeatureFlags::new(
+                config
+                    .posthog_host
+                    .value()
+                    .unwrap_or("https://us.i.posthog.com"),
+                key.to_owned(),
+                Duration::from_secs(3),
                 config.environment,
-                rox_env::Environment::Local
-            ))
-    });
+            )
+        })
+        .transpose()
+        .map_err(|error| anyhow::anyhow!("invalid routine feature flag configuration: {error}"))?;
+    // Event routines follow each owner's PostHog flag; without PostHog no one has it.
+    // `email.labeled`, `task.due` and `task.starting` are on in development
+    // until PostHog has their flags. Sub-routines are on without their flag
+    // only locally: a shared environment rolls out over replicas, and one
+    // older than sub-routines refuses a task holding them.
+    let in_development = matches!(
+=======
+    let flag_settings = feature_flags_outbound::FlagSettings::new(
+        config.feature_flags_source,
+        config.feature_flags_refresh_secs,
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+        config.environment,
+    )
+    .map_err(|error| anyhow::anyhow!("invalid feature flag configuration: {error}"))?;
+    let flag_refresh = flag_settings.refresh();
+    // The schedule worker's Doppler configs (agent-schedule-service) have no
+    // PostHog key, so its flags are optional: without one they read off.
+    let routine_flags = feature_flags_outbound::FeatureFlagsClient::optional(
+        &flag_settings,
+        config.posthog_api_key.value(),
+        Duration::from_secs(3),
+    )
+    .map_err(|error| anyhow::anyhow!("invalid routine feature flag configuration: {error}"))?;
+    // Event routines follow each owner's flag; with PostHog and no key no one has it.
+    // Hosted dev reads the trigger flags' `dev` values from feature-flags.json.
+    let event_routines = routine_flags.clone().map(FlaggedEventRoutines::new);
     let event_dispatch = EventDispatchService::new(
         Arc::clone(&event_repo),
         Arc::clone(&event_access),
@@ -1371,8 +1424,8 @@ where
             ),
             owner_zones,
             whole_days: properties_outbound::whole_day_dates::whole_day_dates(
-                matches!(config.environment, rox_env::Environment::Local),
                 routine_flags.clone(),
+                flag_refresh,
             ),
         },
     );
@@ -1509,7 +1562,31 @@ where
             crate::routine_sessions::RoutineConnectedApps::new(Arc::clone(&connectors)),
         ))
         .with_finding(DraftFinding {
+<<<<<<< HEAD
             model: Arc::clone(&draft_model),
+||||||| 969dd62ca1
+            model: Arc::new(routine_drafting::RouterDraftModels {
+                admission: Arc::clone(&ai_admission),
+                recorder: ai_billing_outbound::composition::pg_settling_recorder(
+                    db.clone(),
+                    teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
+                    config.enable_ai_usage_enforcement,
+                    config.ai_pricing(),
+                    config.settlement_route()?,
+                ),
+            }),
+=======
+            model: Arc::new(routine_drafting::RouterDraftModels {
+                admission: Arc::clone(&ai_admission),
+                recorder: ai_billing_outbound::composition::pg_settling_recorder(
+                    db.clone(),
+                    teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
+                    config.enable_ai_usage_enforcement,
+                    config.ai_pricing(),
+                    config.settlement_route(auth_rpc_client.clone()),
+                ),
+            }),
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             names: Arc::new(routine_drafting::SearchNames::new(search)),
         }),
     );
@@ -1564,10 +1641,7 @@ where
             Arc::clone(&service),
             suggestion_repo,
             Arc::new(routine_suggestions::HarnessSuggestionSources {
-                email: Arc::new(EmailServiceClient::new(
-                    config.internal_api_key.to_string(),
-                    EmailServiceUrl::new()?.to_string(),
-                )),
+                email: email_rpc_client,
                 apps: crate::routine_sessions::RoutineConnectedApps::new(connectors),
                 teams: entity_access_outbound::PgAccessRepository::new(db.clone()),
                 crm: crm_outbound::companies_repo::CompaniesRepositoryImpl::new(db.clone()),
@@ -1590,7 +1664,7 @@ where
                     teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
                     config.enable_ai_usage_enforcement,
                     config.ai_pricing(),
-                    config.settlement_route()?,
+                    config.settlement_route(auth_rpc_client),
                 ),
             },
             Arc::new(PgPayerResolver::new(db.clone())),
@@ -1618,6 +1692,7 @@ where
             Arc::new(RoutineCards(Arc::clone(&suggestions))),
             routine_flags.clone(),
         )
+        .with_flag_refresh(flag_refresh)
         // Accepting a background prompt suggestion runs it in a hidden session of the
         // in-process Rox agent, as the person, billed as their agent usage.
         .with_runs(
@@ -1792,7 +1867,6 @@ where
         service: Arc::new(RoutineTemplateServiceImpl::new(
             Arc::clone(&service),
             Arc::new(PgRoutineTemplateRepo::new(db.clone())),
-            routine_flags,
         )),
         access_service: Arc::clone(&access),
         authorization_state: authorization_state.clone(),
@@ -1817,6 +1891,7 @@ where
         service: draft_jobs,
         authorization_state: authorization_state.clone(),
     };
+<<<<<<< HEAD
     let bot_limit_state = BotLimitRouterState {
         limits: bot_limits,
         authorization_state: authorization_state.clone(),
@@ -1838,6 +1913,11 @@ where
             Arc::clone(&service),
             access.as_ref().clone(),
         )),
+||||||| 969dd62ca1
+=======
+    let routine_service: Arc<dyn routines_core::RoutineService> = Arc::new(
+        in_process::InProcessRoutineService::new(Arc::clone(&service), Arc::clone(&access)),
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     );
     let state = ScheduledActionRouterState {
         service,
@@ -1865,6 +1945,7 @@ where
         );
     Ok(SchedulingRuntime {
         router,
+<<<<<<< HEAD
         waiting_runs,
         initiatives,
         result_chats,
@@ -1873,6 +1954,12 @@ where
         sponsorship,
         binding_signer,
         sponsored_runs,
+||||||| 969dd62ca1
+    Ok(SchedulingRuntime { router, lifecycle })
+=======
+        routine_service,
+        lifecycle,
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     })
 }
 

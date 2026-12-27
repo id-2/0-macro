@@ -1,6 +1,7 @@
 import { ViewSidebar } from '@app/components/view-shell';
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { interfaceLanguage } from '@app/lib/i18n';
+import { t } from '@app/lib/i18n';
 import { cn, pressHandlers } from '@ui';
 import { children, type JSX, Show } from 'solid-js';
 import {
@@ -139,6 +140,7 @@ export function AgentSessionStatusIndicator(props: {
     >
       <span
         data-agent-status-indicator
+<<<<<<< HEAD
         aria-label={
           props.unread
             ? interfaceLanguage() === 'en'
@@ -146,6 +148,11 @@ export function AgentSessionStatusIndicator(props: {
               : 'Непрочитано'
             : undefined
         }
+||||||| 969dd62ca1
+        aria-label={props.unread ? 'Unread' : undefined}
+=======
+        aria-label={props.unread ? t('agentsView.statusUnread') : undefined}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         class={cn(
           'size-1.5 shrink-0 rounded-full',
           props.failed && 'bg-failure',

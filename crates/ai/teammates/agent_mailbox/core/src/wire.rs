@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::models::{AgentMailboxError, MailboxSetup, VendorMode};
+use crate::models::{AgentMailboxError, VendorMode};
 use crate::service::MailboxAddress;
 use crate::snapshots::MailSnapshotId;
 
@@ -109,6 +109,7 @@ impl From<MailboxAddress> for AgentMailboxResponse {
     }
 }
 
+<<<<<<< HEAD
 /// The agent's mailbox as it stands, for team_agents' read-only view.
 #[derive(Clone, Debug, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -149,6 +150,44 @@ impl ExistingAgentMailboxResponse {
     }
 }
 
+||||||| 969dd62ca1
+/// The agent's mailbox as it stands, for team_agents' read-only view.
+#[derive(Clone, Debug, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ExistingAgentMailboxResponse {
+    /// The mailbox's address; null while the agent has none.
+    pub address: Option<String>,
+    /// `"fake vendor, not live"` when a fake provider serves the mailbox.
+    pub notice: Option<String>,
+    /// Where making the mailbox stands: `ready`, `pending` (being made), or
+    /// `failed` with the reason and when it is tried again.
+    pub setup: MailboxSetup,
+}
+
+impl ExistingAgentMailboxResponse {
+    /// The agent's mailbox, if it has one, and its setup.
+    #[must_use]
+    pub fn new(mailbox: Option<MailboxAddress>, setup: MailboxSetup) -> Self {
+        match mailbox {
+            Some(mailbox) => {
+                let mailbox = AgentMailboxResponse::from(mailbox);
+                Self {
+                    address: Some(mailbox.address),
+                    notice: mailbox.notice,
+                    setup,
+                }
+            }
+            None => Self {
+                address: None,
+                notice: None,
+                setup,
+            },
+        }
+    }
+}
+
+=======
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 /// A new message from the agent's mailbox.
 #[derive(Clone, Debug, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]

@@ -110,7 +110,148 @@ const MICROSOFT_QUESTIONS: TrustQuestion[] = [
   },
 ];
 
+<<<<<<< HEAD
 /** Optional reading, grounded in Rox's privacy policy and Google/Microsoft permissions. */
+||||||| 969dd62ca1
+const SECURITY_QUESTIONS: TrustQuestion[] = [
+  {
+    title: 'What does zero data retention mean?',
+    answer: () => (
+      <>
+        When you use an agent, information needed for your request is processed
+        by its model provider. Our agreements with OpenAI and Anthropic provide
+        zero data retention and no training on that data. This concerns model
+        processing: Macro still stores the workspace content needed to provide
+        the service.
+      </>
+    ),
+  },
+  {
+    title: 'Who can access production data?',
+    answer: () => (
+      <>
+        Production access is restricted to authorized engineering staff, and
+        development runs in a separate environment. Personnel who process
+        customer data are bound by confidentiality obligations.
+      </>
+    ),
+  },
+  {
+    title: 'Can my team review the security evidence?',
+    answer: () => (
+      <>
+        Yes. Our security program includes SOC 2, ISO 27001, and Google CASA
+        Tier 2, with external audits and penetration testing. Visit our{' '}
+        <EvidenceLink href="https://security.rox.one">
+          Trust Center
+        </EvidenceLink>{' '}
+        for security information. Our{' '}
+        <EvidenceLink href="https://rox.one/dpa">
+          Data Processing Agreement
+        </EvidenceLink>{' '}
+        describes confidentiality, safeguards, subprocessors, and data return or
+        deletion.
+      </>
+    ),
+  },
+  {
+    title: 'Is Macro open source?',
+    answer: () => (
+      <>
+        Macro is open source: you can inspect our{' '}
+        <EvidenceLink href="https://github.com/macro-inc/macro">
+          code on GitHub
+        </EvidenceLink>
+        .
+      </>
+    ),
+  },
+];
+
+/** Optional reading, grounded in Macro's privacy policy, DPA, and security material. */
+=======
+/** IMAP connects mail only using a password or app-specific password. */
+const IMAP_QUESTIONS: TrustQuestion[] = [
+  {
+    title: 'What does connecting over IMAP access?',
+    answer: () => (
+      <>
+        IMAP connects your email only — Macro uses it to read, send, and
+        organize messages in your mailbox, without calendar access. Agents ask
+        for your approval before sending email.
+      </>
+    ),
+  },
+  {
+    title: 'How is my IMAP password stored?',
+    answer: () => (
+      <>
+        When your mail provider supports app-specific passwords, use one instead
+        of your main password. Macro encrypts IMAP and SMTP credentials at rest
+        with dedicated keys and removes them immediately if you disconnect in
+        Settings.
+      </>
+    ),
+  },
+];
+
+const SECURITY_QUESTIONS: TrustQuestion[] = [
+  {
+    title: 'What does zero data retention mean?',
+    answer: () => (
+      <>
+        When you use an agent, information needed for your request is processed
+        by its model provider. Our agreements with OpenAI and Anthropic provide
+        zero data retention and no training on that data. This concerns model
+        processing: Macro still stores the workspace content needed to provide
+        the service.
+      </>
+    ),
+  },
+  {
+    title: 'Who can access production data?',
+    answer: () => (
+      <>
+        Production access is restricted to authorized engineering staff, and
+        development runs in a separate environment. Personnel who process
+        customer data are bound by confidentiality obligations.
+      </>
+    ),
+  },
+  {
+    title: 'Can my team review the security evidence?',
+    answer: () => (
+      <>
+        Yes. Our security program includes SOC 2, ISO 27001, and Google CASA
+        Tier 2, with external audits and penetration testing. Visit our{' '}
+        <EvidenceLink href="https://security.rox.one">
+          Trust Center
+        </EvidenceLink>{' '}
+        for security information. Our{' '}
+        <EvidenceLink href="https://rox.one/dpa">
+          Data Processing Agreement
+        </EvidenceLink>{' '}
+        describes confidentiality, safeguards, subprocessors, and data return or
+        deletion.
+      </>
+    ),
+  },
+  {
+    title: 'Is Macro open source?',
+    answer: () => (
+      <>
+        Macro is open source: you can inspect our{' '}
+        <EvidenceLink href="https://github.com/macro-inc/macro">
+          code on GitHub
+        </EvidenceLink>
+        .
+      </>
+    ),
+  },
+];
+
+/** Optional reading, grounded in Macro's privacy policy, DPA, and security material. */
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export function OnboardingTrustDetails(props: {
   topic: 'google';
   /**
@@ -118,20 +259,46 @@ export function OnboardingTrustDetails(props: {
    * the Outlook consent that follows it.
    */
   microsoft?: boolean;
+  /** The step advises connecting the verified sign-in address over IMAP. */
+  imap?: boolean;
   /** Fine print shown under the policy links, such as sign-up terms. */
   legal?: JSX.Element;
 }) {
+<<<<<<< HEAD
   const microsoft = () => props.microsoft === true;
   const questions = () =>
     microsoft()
       ? [...GOOGLE_QUESTIONS, ...MICROSOFT_QUESTIONS]
       : GOOGLE_QUESTIONS;
+||||||| 969dd62ca1
+  const google = () => props.topic === 'google';
+  const microsoft = () => google() && props.microsoft === true;
+  const questions = () => {
+    if (!google()) return SECURITY_QUESTIONS;
+    return microsoft()
+      ? [...GOOGLE_QUESTIONS, ...MICROSOFT_QUESTIONS]
+      : GOOGLE_QUESTIONS;
+  };
+=======
+  const google = () => props.topic === 'google';
+  const microsoft = () => google() && props.microsoft === true;
+  const imap = () => google() && props.imap === true;
+  const questions = () => {
+    if (!google()) return SECURITY_QUESTIONS;
+    return [
+      ...(imap() ? IMAP_QUESTIONS : []),
+      ...GOOGLE_QUESTIONS,
+      ...(microsoft() ? MICROSOFT_QUESTIONS : []),
+    ];
+  };
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
   return (
     <section class="mx-auto w-full max-w-[608px] px-6 pb-20 pt-20 font-[Inter_Variable] text-sm leading-7 text-ink-muted sm:pb-28 sm:pt-24 sm:text-[15px]">
       <div class="mb-10 h-px w-12 bg-edge" aria-hidden="true" />
       <p class="mb-4 text-xs text-ink-extra-muted">
-        {microsoft()
+        {imap()}>Email account connection</Match>
+          <Match when={microsoft()
           ? 'Подключение аккаунта Google или Microsoft'
           : 'Подключение аккаунта Google'}
       </p>
@@ -141,6 +308,23 @@ export function OnboardingTrustDetails(props: {
       >
         Разрешения для почты и календаря
       </h2>
+      <Show when={imap()}>
+        <h3 class="mb-3 text-base font-medium text-ink">
+          Connecting with IMAP
+        </h3>
+        <div class="mb-12 space-y-5">
+          <p>
+            IMAP connects your mailbox for reading, sending, and organizing
+            email in Macro. It does not connect calendars, and you can skip it
+            for now or disconnect anytime in Settings.
+          </p>
+          <p>
+            Macro looks up your mail provider’s IMAP and SMTP server settings
+            for you to confirm before connecting. Your password or app-specific
+            password is encrypted at rest and deleted when you disconnect.
+          </p>
+        </div>
+      </Show>
       <div class="space-y-5">
         <p>
           Rox запрашивает доступ к аккаунту Google, чтобы читать, отправлять и

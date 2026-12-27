@@ -59,7 +59,12 @@ function MobileEmailThreadHeader(
           actions.share,
           actions.excludeFromCrm,
           actions.moveToFolder,
+<<<<<<< HEAD
           actions.saveToKb,
+||||||| 969dd62ca1
+=======
+          actions.labels,
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           actions.downloadEml,
           actions.trash,
           actions.senderToSignal,

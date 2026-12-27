@@ -1,3 +1,4 @@
+import { ManagedByIndicator } from '@app/features/account-manager/managed-by-indicator';
 import {
   useCalendarTeamSharingFlag,
   useCalendarTimeZoneSettingFlag,
@@ -10,6 +11,7 @@ import {
   enableAgentNotifications,
   enableConversationDefaults,
   enableRoxSettingsVariantC,
+  enableCustomTaskStatuses,
   enableWhatsappLinked,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
@@ -46,6 +48,7 @@ export function MobileSettings() {
   const agentNotifications = useFeatureFlag(enableAgentNotifications);
   const whatsappLinked = useFeatureFlag(enableWhatsappLinked);
   const conversationDefaults = useFeatureFlag(enableConversationDefaults);
+  const customTaskStatuses = useFeatureFlag(enableCustomTaskStatuses);
   const calendarTimeZone = useCalendarTimeZoneSettingFlag();
   const calendarTeamSharing = useCalendarTeamSharingFlag();
   // Always mounted on phones; read the providers only once settings open.
@@ -88,6 +91,7 @@ export function MobileSettings() {
   };
 
   return (
+<<<<<<< HEAD
     <AccountScopeProvider>
       <MobileSettingsSheet
         open={settings.open()}
@@ -174,6 +178,44 @@ export function MobileSettings() {
           fireAndForget(logout(), 'logout');
         }}
         renderPage={(page) => (
+||||||| 969dd62ca1
+    <MobileSettingsSheet
+      open={settings.open()}
+      page={settings.page()}
+      groups={navGroups()}
+      searchGroups={searchGroups()}
+      emailRowStyle={false}
+      outlook={outlook()}
+      macroComputers={macroComputers().enabled}
+      agentNotifications={agentNotifications().enabled}
+      whatsappLinked={whatsappLinked().enabled}
+      calendarTimeZone={calendarTimeZone()}
+      calendarTeamSharing={calendarTeamSharing()}
+      conversationDefaults={conversationDefaults().enabled}
+      name={displayName()}
+      email={email() ?? ''}
+      avatar={
+        <Suspense fallback={<span>{displayName().slice(0, 1)}</span>}>
+=======
+    <MobileSettingsSheet
+      open={settings.open()}
+      page={settings.page()}
+      groups={navGroups()}
+      searchGroups={searchGroups()}
+      emailRowStyle={false}
+      outlook={outlook()}
+      macroComputers={macroComputers().enabled}
+      agentNotifications={agentNotifications().enabled}
+      whatsappLinked={whatsappLinked().enabled}
+      calendarTimeZone={calendarTimeZone()}
+      calendarTeamSharing={calendarTeamSharing()}
+      conversationDefaults={conversationDefaults().enabled}
+      customTaskStatuses={customTaskStatuses().enabled}
+      name={displayName()}
+      email={email() ?? ''}
+      avatar={
+        <Suspense fallback={<span>{displayName().slice(0, 1)}</span>}>
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           <Show
             when={variantCEnabled()}
             fallback={
@@ -210,8 +252,35 @@ export function MobileSettings() {
               );
             })()}
           </Show>
+<<<<<<< HEAD
         )}
       />
     </AccountScopeProvider>
+||||||| 969dd62ca1
+        </Suspense>
+      }
+      onClose={settings.close}
+      onNavigate={settings.selectPage}
+      onLogout={() => {
+        fireAndForget(logout(), 'logout');
+      }}
+      renderPage={(page) => (
+        <SettingsTabContent tab={page} teamId={settings.teamId()} phone />
+      )}
+    />
+=======
+        </Suspense>
+      }
+      accountNotice={<ManagedByIndicator />}
+      onClose={settings.close}
+      onNavigate={settings.selectPage}
+      onLogout={() => {
+        fireAndForget(logout(), 'logout');
+      }}
+      renderPage={(page) => (
+        <SettingsTabContent tab={page} teamId={settings.teamId()} phone />
+      )}
+    />
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   );
 }

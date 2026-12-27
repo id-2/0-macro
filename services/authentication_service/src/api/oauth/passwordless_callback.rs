@@ -38,6 +38,21 @@ use crate::{
     },
 };
 
+#[cfg(test)]
+mod test;
+
+/// Refuses a guess unless it matches. A missing code and a wrong one get the
+/// same answer: a sign-in-only request emails a code only to an address with
+/// an account, so "no code" would say the address has none.
+fn refuse_unless_matched(check: PasswordlessCodeCheck) -> Result<(), (StatusCode, &'static str)> {
+    match check {
+        PasswordlessCodeCheck::Matches => Ok(()),
+        PasswordlessCodeCheck::NoCode | PasswordlessCodeCheck::Wrong => {
+            Err((StatusCode::UNAUTHORIZED, "invalid code"))
+        }
+    }
+}
+
 #[derive(serde::Deserialize)]
 pub struct Params {
     pub code: String,
@@ -229,6 +244,7 @@ pub async fn handler(
         (StatusCode::BAD_REQUEST, "invalid email").into_response()
     })?;
 
+<<<<<<< HEAD
     // Best-effort owner reporting: a presented code is a sign-in attempt even
     // when it does not match. Unknown accounts stay unlinked.
     let attempt_event = |reason: Option<String>| SigninInput {
@@ -246,9 +262,15 @@ pub async fn handler(
         properties: std::collections::BTreeMap::new(),
     };
     match ctx
+||||||| 969dd62ca1
+    match ctx
+=======
+    let check = ctx
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         .rox_cache_client
         .check_passwordless_login_code(email.address(), &code)
         .await
+<<<<<<< HEAD
     {
         Ok(PasswordlessCodeCheck::Matches) => {}
         Ok(PasswordlessCodeCheck::NoCode) => {
@@ -263,10 +285,23 @@ pub async fn handler(
             return Err((StatusCode::UNAUTHORIZED, "invalid code").into_response());
         }
         Err(e) => {
-            tracing::error!(error=?e, "unable to check passwordless login code");
-            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+||||||| 969dd62ca1
+    {
+        Ok(PasswordlessCodeCheck::Matches) => {}
+        Ok(PasswordlessCodeCheck::NoCode) => {
+            return Err((StatusCode::UNAUTHORIZED, "no passwordless login found").into_response());
         }
-    }
+        Ok(PasswordlessCodeCheck::Wrong) => {
+            return Err((StatusCode::UNAUTHORIZED, "invalid code").into_response());
+        }
+        Err(e) => {
+=======
+        .map_err(|e| {
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+            tracing::error!(error=?e, "unable to check passwordless login code");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        })?;
+    refuse_unless_matched(check).map_err(IntoResponse::into_response)?;
 
     let passwordless_response = ctx
         .auth_client

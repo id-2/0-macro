@@ -1,3 +1,4 @@
+import { ManagedByIndicator } from '@app/features/account-manager/managed-by-indicator';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { t } from '@app/lib/i18n';
@@ -83,7 +84,7 @@ export const DownloadsButton = () => {
 
 /**
  * The rail's bottom actions: a ready app update, Downloads (in a browser),
- * help, then Settings, opened like any other rail view. The gear carries the
+ * help, the agent acting as this account (while one is), then Settings, opened like any other rail view. The gear carries the
  * account photo as a badge, so people with several accounts can tell which one
  * they are in.
  */
@@ -132,6 +133,7 @@ export const FooterActions = (props: {
       </Show>
       <DownloadsButton />
       <HelpMenu />
+      <ManagedByIndicator compact />
       <SidebarOpenInSplitMenu
         content={() => SETTINGS_CONTENT}
         // Route through settings state so the menu reuses an open settings

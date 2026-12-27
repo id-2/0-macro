@@ -3,15 +3,10 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use comms_db_client::{
-    channels::get_channels::get_org_channels,
-    participants::remove_participant::{RemoveParticipantOptions, remove_participant},
-};
 use notification_core::ports::NotificationRepository;
 use notification_outbound::repository::DbNotificationRepository;
 use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::{authentication::webhooks::FusionAuthUserWebhook, user::UserInfo};
-use sqlx::{Pool, Postgres};
 use tracing::Instrument;
 use {
     rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
@@ -146,7 +141,6 @@ async fn resolve_erasure_account(
     fields(
         event_id = %req.event.id,
         event_type = %req.event.event_type,
-        email = %req.event.user.email,
         fusionauth_user_id = %req.event.user.id,
     )
 )]
@@ -263,7 +257,6 @@ pub async fn handler(
     fields(
         fusionauth_user_id = %fusionauth_user_id,
         stripe_customer_id = ?rox_user.as_ref().and_then(|user| user.stripe_customer_id.clone()),
-        user_ids = ?user_ids,
         profile_count = user_ids.len(),
     ),
     err
@@ -345,10 +338,10 @@ async fn delete_user(
                     .await
                 {
                     Ok(_) => {
-                        tracing::info!(user_id, "enqueued user profile removal from search");
+                        tracing::info!("enqueued user profile removal from search");
                     }
                     Err(e) => {
-                        tracing::error!(error=?e, user_id, "unable to send delete user message to search event queue");
+                        tracing::error!(error=?e, "unable to send delete user message to search event queue");
                     }
                 }
             }
@@ -375,13 +368,13 @@ async fn delete_user(
 
     // Lookups are best-effort: a profile whose info cannot be loaded still has
     // its durable data deleted below, but skips the cache/channel/notification
-    // cleanup, so record which ones were skipped.
+    // cleanup, so log each skip.
     let user_infos: Vec<UserInfo> = user_info_results
         .into_iter()
-        .filter_map(|(user_id, result)| {
+        .filter_map(|(_, result)| {
             result
                 .inspect_err(|e| {
-                    tracing::error!(error=?e, user_id, "unable to load user info; skipping channel and notification cleanup for this profile");
+                    tracing::error!(error=?e, "unable to load user info; skipping channel and notification cleanup for this profile");
                 })
                 .ok()
         })
@@ -391,6 +384,7 @@ async fn delete_user(
         "loaded user info for profiles"
     );
 
+<<<<<<< HEAD
     // RoxCache deletion (sessions must stop at closure and at erasure).
     spawn_redis_session_clear(&ctx, user_ids.clone());
 
@@ -414,6 +408,59 @@ async fn delete_user(
                         }
                         Err(err) => {
                             tracing::error!(error=?err, user_id, organization_id = org_id, "unable to remove user from org channels");
+||||||| 969dd62ca1
+    // RoxCache deletion
+    tokio::spawn(
+        {
+            let redis_client = ctx.rox_cache_client.clone();
+            let user_ids = user_ids.clone();
+            async move {
+                for user_id in user_ids {
+                    match redis_client.delete_user(&user_id).await {
+                        Ok(_) => tracing::info!(user_id, "deleted user session from cache"),
+                        Err(e) => {
+                            tracing::error!(error=?e, user_id, "unable to delete user from redis");
+                        }
+                    }
+                }
+            }
+        }
+        .in_current_span(),
+    );
+
+    // Remove user from organization channels
+    tokio::spawn(
+        {
+            let db = ctx.db.clone();
+            let user_infos = user_infos.clone();
+            async move {
+                for user_info in user_infos {
+                    let user_id = user_info.id.clone();
+                    // TODO: create delete user endpoint in comms service and handle removing this user and
+                    // deleting all of their channels. Keep the messages for now.
+                    let Some(org_id) = user_info.organization_id else {
+                        tracing::info!(user_id, "user has no organization; no organization channels to leave");
+                        continue;
+                    };
+                    match remove_user_from_org_channels(&db, &user_id, org_id as i64).await {
+                        Ok(channel_count) => {
+                            tracing::info!(user_id, organization_id = org_id, channel_count, "removed user from organization channels");
+                        }
+                        Err(err) => {
+                            tracing::error!(error=?err, user_id, organization_id = org_id, "unable to remove user from org channels");
+=======
+    // RoxCache deletion
+    tokio::spawn(
+        {
+            let redis_client = ctx.rox_cache_client.clone();
+            let user_ids = user_ids.clone();
+            async move {
+                for user_id in user_ids {
+                    match redis_client.delete_user(&user_id).await {
+                        Ok(_) => tracing::info!("deleted user session from cache"),
+                        Err(e) => {
+                            tracing::error!(error=?e, "unable to delete user from redis");
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                         }
                     }
                 }
@@ -438,14 +485,14 @@ async fn delete_user(
                                 .delete_all_user_notifications(rox_user_id)
                                 .await
                             {
-                                Ok(_) => tracing::info!(user_id, "deleted user notifications"),
+                                Ok(_) => tracing::info!("deleted user notifications"),
                                 Err(e) => {
-                                    tracing::error!(error=?e, user_id, "unable to delete user notifications");
+                                    tracing::error!(error=?e, "unable to delete user notifications");
                                 }
                             }
                         }
                         Err(e) => {
-                            tracing::error!(error=?e, user_id, "unable to parse user id for notification cleanup");
+                            tracing::error!(error=?e, "unable to parse user id for notification cleanup");
                         }
                     }
                 }
@@ -540,6 +587,7 @@ async fn delete_user(
 
     Ok(())
 }
+<<<<<<< HEAD
 
 /// Clears cached sessions for the profiles in the background. Best-effort:
 /// delivery is not receipted and a failure never blocks closure or erasure.
@@ -745,3 +793,30 @@ async fn remove_user_from_org_channels(
 
     Ok(org_channels.len())
 }
+||||||| 969dd62ca1
+
+/// Removes a user from all organization channels.
+///
+/// Returns the number of organization channels the user was removed from.
+async fn remove_user_from_org_channels(
+    db: &Pool<Postgres>,
+    user_id: &str,
+    org_id: i64,
+) -> anyhow::Result<usize> {
+    let org_channels = get_org_channels(db, &org_id).await?;
+
+    for channel in org_channels.iter() {
+        remove_participant(
+            db,
+            RemoveParticipantOptions {
+                channel_id: &channel.id,
+                user_id,
+            },
+        )
+        .await?;
+    }
+
+    Ok(org_channels.len())
+}
+=======
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b

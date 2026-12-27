@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.email_address\n                       FROM email_links l\n                       JOIN promoted_shared_mailboxes p ON p.rox_id = l.rox_id\n                       WHERE l.id = $1 AND l.rox_id = $2\n                         AND l.deleting_at IS NULL AND l.disconnect_requested_at IS NULL AND NOT l.needs_reauth\n                         AND EXISTS (\n                             SELECT 1 FROM rox_user_links mul\n                             WHERE mul.link_id = l.id AND mul.child_rox_id = l.rox_id\n                               AND mul.primary_rox_id = $3\n                         )",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email_address",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f2c301a3d2369c69214b3410914efbfdae39ba2569eb09d14aadce47ac0c0e45"
+}

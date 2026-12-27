@@ -52,9 +52,13 @@ pub async fn invite_user(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rox_db_migrator::ROX_DB_MIGRATIONS;
     use sqlx::{Pool, Postgres};
 
-    #[sqlx::test(fixtures(path = "../../../fixtures", scripts("invite_user")))]
+    #[sqlx::test(
+        migrator = "ROX_DB_MIGRATIONS",
+        fixtures(path = "../../../fixtures", scripts("invite_user"))
+    )]
     async fn test_invite_user(pool: Pool<Postgres>) -> anyhow::Result<()> {
         // invite user already exists
         invite_user(pool.clone(), 1, "new@rox.one", false).await?;

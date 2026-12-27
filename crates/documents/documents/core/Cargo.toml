@@ -5,16 +5,22 @@ publish = false
 version = "0.1.0"
 
 [features]
+<<<<<<< HEAD
 ai_tools = ["docx_live", "schema", "dep:ai_billing_core", "dep:illustrator_engine", "dep:ai_usage_core", "dep:docx_engine", "dep:fig_engine", "dep:loro", "dep:messages_core", "dep:pptx_engine", "dep:psd_engine", "dep:schemars", "dep:sha2", "document_create_adapters", "messages_core/json-schema"]
+||||||| 969dd62ca1
+ai_tools = ["docx_live", "schema", "dep:ai_billing_core", "dep:illustrator_engine", "dep:ai_usage_core", "dep:docx_engine", "dep:fig_engine", "dep:async-trait", "dep:loro", "dep:messages_core", "dep:pptx_engine", "dep:psd_engine", "dep:schemars", "dep:sha2", "document_create_adapters", "messages_core/json-schema"]
+=======
+ai_tools = ["schema", "dep:ai_billing_core", "dep:illustrator_engine", "dep:ai_usage_core", "dep:fig_engine", "dep:async-trait", "dep:messages_core", "live_presentation", "dep:psd_engine", "dep:schemars", "dep:sha2", "document_create_adapters", "messages_core/json-schema"]
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 default = ["ai_tools", "schema", "document_create_adapters", "service"]
 document_create = ["dep:sha2"]
-# Reading a Word document's collaborative room: its live .docx and text.
-docx_live = ["dep:docx_engine", "dep:loro"]
 document_create_adapters = ["document_create"]
+# The `ports::LivePresentationStore` port, for office_runtime's presentation adapter.
+live_presentation = ["dep:pptx_engine"]
 schema = ["rox_user_id/schema", "pptx_engine?/openapi"]
 # The in-memory rendered-image store, for documents_inbound's route tests.
 test-utils = []
-service = ["docx_live", "dep:entity_access_management_core", "dep:foreign_entity_core", "dep:github_pull_requests_core"]
+service = ["dep:entity_access_management_core", "dep:foreign_entity_core", "dep:github_pull_requests_core"]
 
 [dependencies]
 workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
@@ -30,7 +36,6 @@ chrono = { workspace = true }
 cloudfront_sign = { workspace = true }
 connection_core = { workspace = true, default-features = false  }
 document_sub_type = { workspace = true, default-features = true }
-docx_engine = { workspace = true, optional = true, features = ["loro"] }
 entity_access_core = { workspace = true, default-features = false }
 entity_access_management_core = { workspace = true, default-features = false,  optional = true }
 entity_kind = { workspace = true }
@@ -41,7 +46,6 @@ futures = { workspace = true }
 github_pull_requests_core = { workspace = true, default-features = false, optional = true }
 illustrator_engine = { workspace = true, optional = true }
 jsonwebtoken = {workspace = true}
-loro = { workspace = true, optional = true }
 rox_event_broker_core = { workspace = true, default-features = false }
 rox_event_topics = { workspace = true }
 rox_sync_service_jwt = { workspace = true }

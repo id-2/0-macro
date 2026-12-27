@@ -1,8 +1,9 @@
 import { t } from '@app/lib/i18n';
+import { invoke } from '@app/lib/tauri/invoke';
 import { toast } from '@core/component/Toast/Toast';
 import { isPlatform } from '@core/util/platform';
 import { Telemetry } from '@rox-one/observability';
-import { invoke, isTauri } from '@tauri-apps/api/core';
+import { isTauri } from '@tauri-apps/api/core';
 import {
   createNativeStagedUploadFile,
   type NativeStagedUploadData,

@@ -1,8 +1,16 @@
+<<<<<<< HEAD
 import { t } from '@app/lib/i18n';
 import {
   enableRoutineSharing,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
+||||||| 969dd62ca1
+import {
+  enableRoutineSharing,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
+=======
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import { Telemetry } from '@rox-one/observability';
@@ -339,9 +347,6 @@ export function createRoutineCreatorSource(): RoutineCreatorSource {
   const mutation = useCreateScheduleMutation();
   const activation = useActivateTemplateMutation();
   const activate = (draft: ScheduleDraft & { template: DraftTemplate }) => {
-    // Templates follow the sharing flag at every entry point.
-    if (!isFeatureEnabled(enableRoutineSharing))
-      return Promise.reject(new Error('Routine sharing is unavailable.'));
     // Every value the template couldn't fill in must be filled in first.
     if (templateReview(draft, new Date())?.missing.length)
       return Promise.reject(

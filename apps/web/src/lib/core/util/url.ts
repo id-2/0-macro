@@ -1,8 +1,8 @@
+import { invoke } from '@app/lib/tauri/invoke';
 import {
   isAllowedLinkUrl,
   LINK_PROTOCOLS,
 } from '@rox-one/lexical-core/utils/link-url';
-import { invoke } from '@tauri-apps/api/core';
 import shortuuid from 'short-uuid';
 import { fireAndForget } from './fireAndForget';
 import { getNativeMobilePlatform, isTauri } from './platform';

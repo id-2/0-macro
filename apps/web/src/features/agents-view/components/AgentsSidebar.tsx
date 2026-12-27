@@ -105,7 +105,7 @@ function Row(props: {
   focused: boolean;
   onOpen: (event: MouseEvent) => void;
 }) {
-  const title = () => props.conversation.name || 'Untitled chat';
+  const title = () => props.conversation.name || t('agentsView.untitledChat');
   return (
     <Show
       when={props.conversation.type === 'agent_session' && props.conversation}
@@ -266,7 +266,7 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
           event.target.closest('button, a[href]')
         ),
       createMetadata: (intent) => ({ newSplit: intent === 'alternate' }),
-      alternateDescription: 'Open in new split',
+      alternateDescription: t('nav.openInNewSplit'),
     },
   });
   const total = () => conversations().length + archived().length;
@@ -339,7 +339,13 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
     scopeId: panel.splitHotkeyScope,
     enabled: panel.isPanelActive,
     search: {
+<<<<<<< HEAD
       description: tr('Поиск по чатам агентов', 'Search agent chats'),
+||||||| 969dd62ca1
+      description: 'Search agent chats',
+=======
+      description: () => t('agentsView.searchAgentChats'),
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       condition: () => props.activePage !== 'routines',
       run: () => {
         openSearch();
@@ -353,16 +359,34 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
       <ViewSidebar.Root
         reorderId="agents"
         ref={sidebar}
+<<<<<<< HEAD
         aria-label={tr('Навигация по агентам', 'Agents navigation')}
+||||||| 969dd62ca1
+        aria-label="Agents navigation"
+=======
+        aria-label={t('agentsView.navigation')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       >
         <ViewSidebar.Header
+<<<<<<< HEAD
           searchLabel={tr('Поиск диалогов', 'Search conversations')}
+||||||| 969dd62ca1
+          searchLabel="Search conversations"
+=======
+          searchLabel={t('agentsView.searchConversations')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           searchOpen={searchOpen() || props.search.trim().length > 0}
           onSearchOpenChange={(open) => (open ? openSearch() : closeSearch())}
           search={() => (
             <ViewSidebar.Search
               ref={(element) => (searchInput = element)}
+<<<<<<< HEAD
               label={tr('Поиск диалогов', 'Search conversations')}
+||||||| 969dd62ca1
+              label="Search conversations"
+=======
+              label={t('agentsView.searchConversations')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               value={props.search}
               onValueChange={props.onSearchChange}
               focusResults={() => listRoot?.focus({ preventScroll: true })}
@@ -372,7 +396,13 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
         >
           <div class="flex min-w-0 items-center gap-1">
             <ViewSidebar.CloseButton />
+<<<<<<< HEAD
             <ViewSidebar.Title>{tr('Агенты', 'Agents')}</ViewSidebar.Title>
+||||||| 969dd62ca1
+            <ViewSidebar.Title>Agents</ViewSidebar.Title>
+=======
+            <ViewSidebar.Title>{t('agentsView.title')}</ViewSidebar.Title>
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           </div>
         </ViewSidebar.Header>
 
@@ -389,7 +419,13 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
         <ViewSidebar.Content
           ref={listRoot}
           role="group"
+<<<<<<< HEAD
           aria-label={tr('Диалоги', 'Conversations')}
+||||||| 969dd62ca1
+          aria-label="Conversations"
+=======
+          aria-label={t('agentsView.conversations')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           tabIndex={isTouchDevice() ? undefined : -1}
           aria-activedescendant={focusedRowId()}
           class="gap-2 overflow-hidden pt-2 outline-none"
@@ -401,9 +437,15 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
               label={t('viewMenus.agentViews')}
               headerless
             >
+<<<<<<< HEAD
               <ViewSidebar.Nav
                 aria-label={tr('Инструменты агентов', 'Agent tools')}
               >
+||||||| 969dd62ca1
+              <ViewSidebar.Nav aria-label="Agent tools">
+=======
+              <ViewSidebar.Nav aria-label={t('agentsView.agentTools')}>
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 <ViewSidebar.Item
                   active={props.activePage === 'agents'}
                   onClick={() => props.onOpenPage('agents')}
@@ -412,7 +454,13 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
                   <ViewSidebar.Icon>
                     <AgentIcon />
                   </ViewSidebar.Icon>
+<<<<<<< HEAD
                   <span>{tr('Агенты', 'Agents')}</span>
+||||||| 969dd62ca1
+                  <span>Agents</span>
+=======
+                  <span>{t('agentsView.agents')}</span>
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 </ViewSidebar.Item>
                 <ViewSidebar.Item
                   active={props.activePage === 'routines'}
@@ -421,7 +469,13 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
                   <ViewSidebar.Icon>
                     <RoutineIcon />
                   </ViewSidebar.Icon>
+<<<<<<< HEAD
                   <span>{tr('Рутины', 'Routines')}</span>
+||||||| 969dd62ca1
+                  <span>Routines</span>
+=======
+                  <span>{t('agentsView.routines')}</span>
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 </ViewSidebar.Item>
                 <ViewSidebar.Item
                   active={props.activePage === 'connections'}
@@ -430,7 +484,13 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
                   <ViewSidebar.Icon>
                     <PlugIcon />
                   </ViewSidebar.Icon>
+<<<<<<< HEAD
                   <span>{tr('Подключения', 'Connections')}</span>
+||||||| 969dd62ca1
+                  <span>Connections</span>
+=======
+                  <span>{t('agentsView.connections')}</span>
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 </ViewSidebar.Item>
               </ViewSidebar.Nav>
             </ViewSidebar.Section>
@@ -438,7 +498,13 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
           <Show when={agentUpdates().enabled && openPullRequests().length > 0}>
             <CollapsibleSection.Root
               sectionId="open-pull-requests"
+<<<<<<< HEAD
               sectionLabel={tr('Открытые PR', 'Open PRs')}
+||||||| 969dd62ca1
+              sectionLabel="Open PRs"
+=======
+              sectionLabel={t('agentsView.openPrs')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               open={openPullRequestsOpen()}
               onOpenChange={setOpenPullRequestsOpen}
               class={cn(
@@ -449,7 +515,13 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
               <CollapsibleSection.Header>
                 <CollapsibleSection.Trigger>
                   <span class="min-w-0 truncate">
+<<<<<<< HEAD
                     {tr('Открытые PR', 'Open PRs')}
+||||||| 969dd62ca1
+                  <span class="min-w-0 truncate">Open PRs</span>
+=======
+                    {t('agentsView.openPrs')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                   </span>
                   <span class="text-ink-extra-muted tabular-nums">
                     {openPullRequests().length}
@@ -460,7 +532,13 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
               <CollapsibleSection.Content class="flex min-h-0 flex-col">
                 <ViewSidebar.Nav
                   class="min-h-0 shrink overflow-auto"
+<<<<<<< HEAD
                   aria-label={tr('Открытые pull request', 'Open pull requests')}
+||||||| 969dd62ca1
+                  aria-label="Open pull requests"
+=======
+                  aria-label={t('agentsView.openPullRequests')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 >
                   {rows('pull-request', openPullRequests)}
                 </ViewSidebar.Nav>
@@ -469,7 +547,13 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
           </Show>
           <CollapsibleSection.Root
             sectionId="conversations"
+<<<<<<< HEAD
             sectionLabel={tr('Диалоги', 'Conversations')}
+||||||| 969dd62ca1
+            sectionLabel="Conversations"
+=======
+            sectionLabel={t('agentsView.conversations')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             open={conversationsOpen()}
             onOpenChange={setConversationsOpen}
             class={cn(
@@ -480,7 +564,13 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
             <CollapsibleSection.Header>
               <CollapsibleSection.Trigger class="flex-1">
                 <span class="min-w-0 truncate">
+<<<<<<< HEAD
                   {tr('Диалоги', 'Conversations')}
+||||||| 969dd62ca1
+                <span class="min-w-0 truncate">Conversations</span>
+=======
+                  {t('agentsView.conversations')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 </span>
                 <CollapsibleSection.Indicator />
               </CollapsibleSection.Trigger>
@@ -495,7 +585,13 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
               />
               <Show when={isTouchDevice()}>
                 <CollapsibleSection.Action
+<<<<<<< HEAD
                   aria-label={tr('Поиск диалогов', 'Search conversations')}
+||||||| 969dd62ca1
+                  aria-label="Search conversations"
+=======
+                  aria-label={t('agentsView.searchConversations')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                   aria-pressed={searchOpen()}
                   class={cn(searchOpen() && 'bg-active text-ink')}
                   onClick={() => (searchOpen() ? closeSearch() : openSearch())}
@@ -508,8 +604,16 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
               <Show when={isTouchDevice() && searchOpen()}>
                 <SearchBar
                   ref={searchInput}
+<<<<<<< HEAD
                   placeholder={tr('Поиск диалогов', 'Search conversations')}
                   label={tr('Поиск диалогов', 'Search conversations')}
+||||||| 969dd62ca1
+                  placeholder="Search conversations"
+                  label="Search conversations"
+=======
+                  placeholder={t('agentsView.searchConversations')}
+                  label={t('agentsView.searchConversations')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                   value={props.search}
                   onValueChange={props.onSearchChange}
                   onEscape={() => {
@@ -520,7 +624,13 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
               </Show>
               <ViewSidebar.Nav
                 class="min-h-0 flex-1 shrink overflow-auto"
+<<<<<<< HEAD
                 aria-label={tr('Недавние диалоги', 'Recent conversations')}
+||||||| 969dd62ca1
+                aria-label="Recent conversations"
+=======
+                aria-label={t('agentsView.recentConversations')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 aria-busy={props.loading || props.loadingNextPage}
                 onScroll={loadMoreNearEnd}
               >
@@ -549,30 +659,58 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
                 <Show when={props.error}>
                   <ViewSidebar.Item onClick={props.onRetry}>
                     <ViewSidebar.Icon />
+<<<<<<< HEAD
                     <span class="truncate">
                       {tr('Повторить загрузку', 'Retry loading')}
                     </span>
+||||||| 969dd62ca1
+                    <span class="truncate">Retry loading</span>
+=======
+                    <span class="truncate">{t('agentsView.retryLoading')}</span>
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                   </ViewSidebar.Item>
                 </Show>
                 <Show when={!props.loading && !props.error && total() === 0}>
                   <p class="px-(--sidebar-item-inset) py-2 text-xs text-ink-muted">
                     {props.search.trim()
+<<<<<<< HEAD
                       ? tr(
                           `По запросу «${props.search.trim()}» ничего не найдено`,
                           `No results for "${props.search.trim()}"`
                         )
+||||||| 969dd62ca1
+                      ? `No results for "${props.search.trim()}"`
+=======
+                      ? t('agentsView.noResults', {
+                          query: props.search.trim(),
+                        })
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                       : filtering()
+<<<<<<< HEAD
                         ? tr(
                             'Нет диалогов по этим фильтрам.',
                             'No conversations match these filters.'
                           )
                         : tr('Диалогов пока нет.', 'No conversations yet.')}
+||||||| 969dd62ca1
+                        ? 'No conversations match these filters.'
+                        : 'No conversations yet.'}
+=======
+                        ? t('agentsView.noFilterMatches')
+                        : t('agentsView.noConversations')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                   </p>
                   <Show when={filtering()}>
                     <ViewSidebar.Item onClick={props.onClearFilters}>
                       <ViewSidebar.Icon />
                       <span class="truncate">
+<<<<<<< HEAD
                         {tr('Сбросить фильтры', 'Clear filters')}
+||||||| 969dd62ca1
+                      <span class="truncate">Clear filters</span>
+=======
+                        {t('agentsView.clearFilters')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                       </span>
                     </ViewSidebar.Item>
                   </Show>
@@ -586,11 +724,23 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
           <Show when={archived().length}>
             <CollapsibleSection.Root
               sectionId="archived"
+<<<<<<< HEAD
               sectionLabel={tr('Архив', 'Archived')}
+||||||| 969dd62ca1
+              sectionLabel="Archived"
+=======
+              sectionLabel={t('agentsView.archived')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               open={archivedOpen()}
               onOpenChange={setArchivedOpen}
               as="section"
+<<<<<<< HEAD
               aria-label={tr('Архивные диалоги', 'Archived conversations')}
+||||||| 969dd62ca1
+              aria-label="Archived conversations"
+=======
+              aria-label={t('agentsView.archivedConversations')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               class={cn(
                 'mt-auto flex min-h-0 flex-col border-t border-edge-muted pt-2',
                 archivedOpen() ? 'basis-1/4' : 'shrink-0'
@@ -599,7 +749,13 @@ export function AgentsSidebar(props: AgentsSidebarProps) {
               <CollapsibleSection.Header>
                 <CollapsibleSection.Trigger>
                   <span class="min-w-0 truncate">
+<<<<<<< HEAD
                     {tr('Архив', 'Archived')}
+||||||| 969dd62ca1
+                  <span class="min-w-0 truncate">Archived</span>
+=======
+                    {t('agentsView.archived')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                   </span>
                   <CollapsibleSection.Indicator />
                 </CollapsibleSection.Trigger>
@@ -639,11 +795,17 @@ export function AgentCreateMenu(props: {
         as={ViewCreateButton}
         presentation="sidebar"
         menu
+<<<<<<< HEAD
         aria-label={
           interfaceLanguage() === 'en'
             ? 'New conversation or agent'
             : 'Новый диалог или агент'
         }
+||||||| 969dd62ca1
+        aria-label="New conversation or agent"
+=======
+        aria-label={t('agentsView.newConversationOrAgent')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       />
       <Dropdown.Content
         class="min-w-[max(12rem,var(--kb-popper-anchor-width))] max-w-[min(22rem,calc(100vw-2rem))]"

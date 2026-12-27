@@ -1,5 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { displayName } from '@core/constant/brand';
+import { integrationId } from '@core/connectors/integration-id';
 import {
   enableAsanaImport,
   enableAttioImport,
@@ -39,26 +40,65 @@ import type {
 export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
   files: {
     category: 'files',
+<<<<<<< HEAD
     headline: 'Import files into Drive',
     pitch:
       'Your native documents and files live in Drive. Import copies from Notion, Google Drive, Dropbox, and more.',
     action: 'Import files',
     dialogDescription:
       'Connect an app, then pick what to bring into your Drive with the agent.',
+||||||| 969dd62ca1
+    headline: 'Bring your files to Macro',
+    pitch:
+      'Import docs and files from Notion, Google Drive, Dropbox, and more.',
+    action: 'Import files',
+    dialogDescription:
+      'Connect an app, then pick what to bring into your Drive with the agent.',
+=======
+    get headline() {
+      return t('connectorImport.filesHeadline');
+    },
+    get pitch() {
+      return t('connectorImport.filesPitch');
+    },
+    get action() {
+      return t('connectorImport.filesAction');
+    },
+    get dialogDescription() {
+      return t('connectorImport.filesDialogDescription');
+    },
+    get dismissLabel() {
+      return t('connectorImport.filesDismiss');
+    },
+    get appsLabel() {
+      return t('connectorImport.filesAppsLabel');
+    },
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     items: 'documents and files',
     destination: 'my Drive',
     providers: [
       {
         appSlug: 'notion',
         name: 'Notion',
-        detail: 'Pages and wikis',
+        get detail() {
+          return t('connectorImport.detailPagesAndWikis');
+        },
         icon: IconNotion as ImportIcon,
         ledger: 'notion',
       },
       {
-        appSlug: 'google_drive',
+        // Drive comes with the Google integration's grant.
+        appSlug: 'google',
         name: 'Google Drive',
+<<<<<<< HEAD
         detail: 'Import docs, PDFs, and files',
+||||||| 969dd62ca1
+        detail: 'Docs, PDFs, and files',
+=======
+        get detail() {
+          return t('connectorImport.detailDocsPdfsAndFiles');
+        },
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         icon: IconGoogleDrive as ImportIcon,
         ledger: 'google_drive',
         ledgerFlag: enableGoogleDriveImport,
@@ -66,58 +106,101 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
       {
         appSlug: 'dropbox',
         name: 'Dropbox',
-        detail: 'Files and folders',
+        get detail() {
+          return t('connectorImport.detailFilesAndFolders');
+        },
         icon: IconDropbox as ImportIcon,
       },
       {
-        appSlug: 'microsoft_onedrive',
+        // OneDrive comes with the Microsoft integration's grant.
+        appSlug: 'microsoft',
         name: 'OneDrive',
-        detail: 'Files and folders',
+        get detail() {
+          return t('connectorImport.detailFilesAndFolders');
+        },
         icon: IconOneDrive as ImportIcon,
       },
       {
         appSlug: 'box',
         name: 'Box',
-        detail: 'Files and folders',
+        get detail() {
+          return t('connectorImport.detailFilesAndFolders');
+        },
         icon: IconBox as ImportIcon,
       },
       {
         appSlug: 'confluence',
         name: 'Confluence',
-        detail: 'Spaces and pages',
+        get detail() {
+          return t('connectorImport.detailSpacesAndPages');
+        },
         icon: IconConfluence as ImportIcon,
       },
     ],
   },
   tasks: {
     category: 'tasks',
+<<<<<<< HEAD
     headline: `Bring your tasks to ${displayName}`,
     pitch:
       'Import issues and tasks from Linear, Jira, Asana, GitHub, and more.',
     action: 'Import tasks',
     dialogDescription:
       'Connect an app, then pick which tasks to bring over with the agent.',
+||||||| 969dd62ca1
+    headline: 'Bring your tasks to Macro',
+    pitch:
+      'Import issues and tasks from Linear, Jira, Asana, GitHub, and more.',
+    action: 'Import tasks',
+    dialogDescription:
+      'Connect an app, then pick which tasks to bring over with the agent.',
+=======
+    get headline() {
+      return t('connectorImport.tasksHeadline');
+    },
+    get pitch() {
+      return t('connectorImport.tasksPitch');
+    },
+    get action() {
+      return t('connectorImport.tasksAction');
+    },
+    get dialogDescription() {
+      return t('connectorImport.tasksDialogDescription');
+    },
+    get dismissLabel() {
+      return t('connectorImport.tasksDismiss');
+    },
+    get appsLabel() {
+      return t('connectorImport.tasksAppsLabel');
+    },
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     items: 'issues and tasks',
     destination: `${displayName} tasks`,
     providers: [
       {
         appSlug: 'linear',
         name: 'Linear',
-        detail: 'Issues',
+        get detail() {
+          return t('connectorImport.detailIssues');
+        },
         icon: IconLinear as ImportIcon,
         ledger: 'linear',
       },
       {
         appSlug: 'jira',
         name: 'Jira',
-        detail: 'Issues',
+        get detail() {
+          return t('connectorImport.detailIssues');
+        },
         icon: IconJira as ImportIcon,
         ledger: 'jira',
       },
       {
         appSlug: 'asana',
         name: 'Asana',
-        detail: 'Tasks',
+        get detail() {
+          return t('connectorImport.detailTasks');
+        },
         icon: IconAsana as ImportIcon,
         ledger: 'asana',
         ledgerFlag: enableAsanaImport,
@@ -125,7 +208,9 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
       {
         appSlug: 'clickup',
         name: 'ClickUp',
-        detail: 'Tasks',
+        get detail() {
+          return t('connectorImport.detailTasks');
+        },
         icon: ClickUpIcon,
         ledger: 'clickup',
         flag: enableClickupImport,
@@ -133,45 +218,82 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
       {
         appSlug: 'github',
         name: 'GitHub',
-        detail: 'Issues',
+        get detail() {
+          return t('connectorImport.detailIssues');
+        },
         icon: IconGithub as ImportIcon,
         // Connects through the Macro GitHub account link.
       },
       {
         appSlug: 'trello',
         name: 'Trello',
-        detail: 'Cards',
+        get detail() {
+          return t('connectorImport.detailCards');
+        },
         icon: IconTrello as ImportIcon,
       },
       {
         appSlug: 'monday',
         name: 'monday.com',
-        detail: 'Items',
+        get detail() {
+          return t('connectorImport.detailItems');
+        },
         icon: IconMonday as ImportIcon,
       },
     ],
   },
   crm: {
     category: 'crm',
+<<<<<<< HEAD
     headline: `Bring your customers to ${displayName}`,
     pitch: 'Import companies and contacts from HubSpot, Salesforce, and more.',
     action: 'Import customers',
     dialogDescription:
       'Connect an app, and the agent brings its companies and contacts into your CRM.',
+||||||| 969dd62ca1
+    headline: 'Bring your customers to Macro',
+    pitch: 'Import companies and contacts from HubSpot, Salesforce, and more.',
+    action: 'Import customers',
+    dialogDescription:
+      'Connect an app, and the agent brings its companies and contacts into your CRM.',
+=======
+    get headline() {
+      return t('connectorImport.crmHeadline');
+    },
+    get pitch() {
+      return t('connectorImport.crmPitch');
+    },
+    get action() {
+      return t('connectorImport.crmAction');
+    },
+    get dialogDescription() {
+      return t('connectorImport.crmDialogDescription');
+    },
+    get dismissLabel() {
+      return t('connectorImport.crmDismiss');
+    },
+    get appsLabel() {
+      return t('connectorImport.crmAppsLabel');
+    },
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     items: 'companies and contacts',
     destination: `the ${displayName} CRM`,
     providers: [
       {
         appSlug: 'hubspot',
         name: 'HubSpot',
-        detail: 'Companies, contacts and deals',
+        get detail() {
+          return t('connectorImport.detailCompaniesContactsAndDeals');
+        },
         ledger: 'hubspot',
         icon: IconHubSpot as ImportIcon,
       },
       {
         appSlug: 'attio',
         name: 'Attio',
-        detail: 'Companies, people and deals',
+        get detail() {
+          return t('connectorImport.detailCompaniesPeopleAndDeals');
+        },
         ledger: 'attio',
         // Off until the REST reader is proved against a real Attio workspace.
         flag: enableAttioImport,
@@ -181,19 +303,25 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
       {
         appSlug: 'salesforce_rest_api',
         name: 'Salesforce',
-        detail: 'Accounts and contacts',
+        get detail() {
+          return t('connectorImport.detailAccountsAndContacts');
+        },
         icon: IconSalesforce as ImportIcon,
       },
       {
         appSlug: 'close',
         name: 'Close',
-        detail: 'Leads and contacts',
+        get detail() {
+          return t('connectorImport.detailLeadsAndContacts');
+        },
         icon: IconClose as ImportIcon,
       },
       {
         appSlug: 'airtable_oauth',
         name: 'Airtable',
-        detail: 'Records from a base',
+        get detail() {
+          return t('connectorImport.detailRecordsFromABase');
+        },
         icon: IconAirtable as ImportIcon,
       },
     ],
@@ -201,6 +329,7 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
   channels: {
     category: 'channels',
     get headline() {
+<<<<<<< HEAD
       return t('connectorImport.createOrImportChannels');
     },
     get pitch() {
@@ -218,12 +347,48 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
     get destination() {
       return `${displayName} ${t('connectorImport.channels')}`;
     },
+||||||| 969dd62ca1
+    headline: 'Create or import channels',
+    pitch:
+      'Import Slack channels and members, with or without message history.',
+    action: 'Import from Slack',
+    dialogDescription:
+      'Connect Slack to pick channels with the agent, or upload an export to bring history.',
+    items: 'channels',
+    destination: 'Macro channels',
+=======
+      return t('connectorImport.channelsHeadline');
+    },
+    get pitch() {
+      return t('connectorImport.channelsPitch');
+    },
+    get action() {
+      return t('connectorImport.channelsAction');
+    },
+    get dialogDescription() {
+      return t('connectorImport.channelsDialogDescription');
+    },
+    get dismissLabel() {
+      return t('connectorImport.channelsDismiss');
+    },
+    get appsLabel() {
+      return t('connectorImport.channelsAppsLabel');
+    },
+    items: 'channels',
+    destination: 'Macro channels',
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     providers: [
       {
         appSlug: 'slack',
         name: 'Slack',
         get detail() {
+<<<<<<< HEAD
           return t('connectorImport.channels');
+||||||| 969dd62ca1
+        detail: 'Channels',
+=======
+          return t('connectorImport.detailChannels');
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         },
         icon: IconSlack as ImportIcon,
         ledger: 'slack',
@@ -257,6 +422,33 @@ export function offeredCategory(
   };
 }
 
+/** What the connectors catalog offers to connect now. */
+export type CatalogOffer = {
+  /** False until the catalog has loaded, or when it failed to. */
+  loaded: boolean;
+  /** Whether the catalog lists `appSlug` as connectable now. */
+  available(appSlug: string): boolean;
+};
+
+/**
+ * The providers a user can act on: those the catalog offers to connect, plus
+ * any they already hold an importable connection to. A hardcoded row the
+ * catalog stopped serving (an integration pulled for review) would only fail
+ * on Connect. Until the catalog has loaded nothing is known, so every row
+ * stays.
+ */
+export function servedProviders(
+  providers: readonly ImportProvider[],
+  catalog: CatalogOffer,
+  importable: ReadonlySet<string>
+): ImportProvider[] {
+  if (!catalog.loaded) return [...providers];
+  return providers.filter(
+    (provider) =>
+      catalog.available(provider.appSlug) || importable.has(provider.appSlug)
+  );
+}
+
 /** Where Macro can import an app's data from, if it can. */
 export function importSourceFor(
   appSlug: string,
@@ -264,7 +456,9 @@ export function importSourceFor(
 ): { config: ImportCategoryConfig; provider: ImportProvider } | undefined {
   for (const category of Object.values(IMPORT_CATEGORIES)) {
     const config = offeredCategory(category, flagOn);
-    const provider = config.providers.find((row) => row.appSlug === appSlug);
+    const provider = config.providers.find(
+      (row) => row.appSlug === integrationId(appSlug)
+    );
     if (provider) return { config, provider };
   }
   return undefined;

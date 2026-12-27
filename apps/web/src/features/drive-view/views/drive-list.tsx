@@ -10,6 +10,7 @@ import {
 } from '@app/features/soup';
 import { TutorialRow } from '@app/features/video-tutorials';
 import { DEBUG_SETTING_KEYS, useDebugSetting } from '@app/lib/debugSettings';
+import { t } from '@app/lib/i18n';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { StaticMarkdownContext } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
 import { toast } from '@core/component/Toast/Toast';
@@ -186,7 +187,7 @@ export function DriveList() {
     try {
       await source.refresh();
     } catch {
-      toast.failure('Files couldn’t be loaded. Try again.');
+      toast.failure(t('drive.filesLoadFailedTryAgain'));
     }
   }
 
@@ -210,7 +211,7 @@ export function DriveList() {
     activation: {
       createMetadata: (intent) => ({ newSplit: intent === 'alternate' }),
 
-      alternateDescription: 'Open in new split',
+      alternateDescription: t('nav.openInNewSplit'),
     },
   });
 
@@ -284,11 +285,17 @@ export function DriveList() {
   };
 
   const emptyMessage = () => {
-    if (source.error()) return 'More files couldn’t be loaded.';
-    if (source.hasMore()) return 'Looking for matching files…';
-    if (isSearching()) return 'No files match this search.';
+    if (source.error()) return t('drive.moreFilesLoadFailed');
+    if (source.hasMore()) return t('drive.lookingForMatchingFiles');
+    if (isSearching()) return t('drive.noFilesMatchSearch');
 
+<<<<<<< HEAD
     return 'Your native files live in Drive. Upload or create files here, or import them from another service.';
+||||||| 969dd62ca1
+    return 'No files in this view.';
+=======
+    return t('drive.noFilesInView');
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   };
 
   return (
@@ -297,7 +304,7 @@ export function DriveList() {
         <div
           ref={setGrid}
           role="grid"
-          aria-label="Drive files"
+          aria-label={t('drive.driveFilesLabel')}
           aria-multiselectable="true"
           aria-activedescendant={rowElementId(list.focus.key())}
           tabIndex={0}
@@ -307,12 +314,12 @@ export function DriveList() {
             <Switch>
               <Match when={!forceEmptyState() && showError()}>
                 <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-sm text-ink-muted">
-                  <span>Files couldn’t be loaded.</span>
+                  <span>{t('drive.filesLoadFailed')}</span>
                   <Button
                     variant="secondary"
                     onClick={() => fireAndForget(refresh(), 'drive-view')}
                   >
-                    Try again
+                    {t('drive.tryAgain')}
                   </Button>
                 </div>
               </Match>
@@ -339,7 +346,7 @@ export function DriveList() {
                           variant="secondary"
                           onClick={() => fireAndForget(refresh(), 'drive-view')}
                         >
-                          Try again
+                          {t('drive.tryAgain')}
                         </Button>
                       </Show>
                       <Show when={hasFilters()}>
@@ -347,7 +354,7 @@ export function DriveList() {
                           variant="secondary"
                           onClick={state.clearFilters}
                         >
-                          Clear filters
+                          {t('drive.clearFilters')}
                         </Button>
                       </Show>
                       <Show when={!forceEmptyState() && source.hasMore()}>
@@ -358,7 +365,7 @@ export function DriveList() {
                             fireAndForget(loadMore(), 'drive-view')
                           }
                         >
-                          Search more results
+                          {t('drive.searchMoreResults')}
                         </Button>
                       </Show>
                     </div>
@@ -367,10 +374,12 @@ export function DriveList() {
                   <EmptyStatePanel
                     centered
                     graphic={EmptyStateFolderGraphic}
-                    title="This folder is empty"
-                    description="Create something new or drop files here to add them to this folder."
+                    title={t('drive.emptyFolderTitle')}
+                    description={t('drive.emptyFolderCreateDescription')}
                     primaryAction={{
-                      label: 'Back to Drive',
+                      get label() {
+                        return t('drive.backToDriveRoot');
+                      },
                       icon: ArrowLeftIcon,
                       onClick: () => state.selectFolder(null),
                     }}
@@ -427,8 +436,8 @@ export function DriveList() {
                           >
                             <div class="px-3 py-2 text-xs font-semibold text-ink-muted">
                               {index() === 0
-                                ? 'Featured Results'
-                                : 'More Results'}
+                                ? t('drive.featuredResults')
+                                : t('drive.moreResults')}
                             </div>
                           </Show>
                           <div
@@ -532,14 +541,14 @@ export function DriveList() {
                                 role="alert"
                                 class="flex items-center gap-2 p-3 text-xs text-ink-muted"
                               >
-                                More files couldn’t be loaded.
+                                {t('drive.moreFilesLoadFailed')}
                                 <Button
                                   variant="secondary"
                                   onClick={() =>
                                     fireAndForget(loadMore(), 'drive-view')
                                   }
                                 >
-                                  Try again
+                                  {t('drive.tryAgain')}
                                 </Button>
                               </div>
                             </Show>
@@ -561,7 +570,7 @@ export function DriveList() {
                 role="status"
                 class="pointer-events-none absolute bottom-3 right-3 text-xs text-ink-muted"
               >
-                Searching…
+                {t('drive.searching')}
               </div>
             </Show>
             <Show when={selected().length > 0}>

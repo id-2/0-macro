@@ -1,4 +1,5 @@
 use crate::domain::microsoft::*;
+use email_core::inbox_link_completion::LinkCompletionDigest;
 use rox_db_client::in_progress_user_link::{
     BeginInboxLinkError, InboxLinkAttempt, begin_inbox_link,
 };
@@ -222,6 +223,7 @@ impl MicrosoftGrantRepository for PgMicrosoftGrants {
         identity: &VerifiedGrant,
         envelope: &SealedEnvelope,
         grant_id: Uuid,
+        completion: &LinkCompletionDigest,
     ) -> Result<(), MicrosoftAuthError> {
         let mut tx = self.db.begin().await.map_err(database_error)?;
         let owner = attempt.owner.to_string();
@@ -263,9 +265,10 @@ impl MicrosoftGrantRepository for PgMicrosoftGrants {
             return Err(MicrosoftAuthError::InvalidAttempt);
         }
         sqlx::query!(
-            "UPDATE in_progress_user_link SET linked_email = $2 WHERE id = $1",
+            "UPDATE in_progress_user_link SET linked_email = $2, completion_digest = $3 WHERE id = $1",
             attempt.id,
-            identity.email
+            identity.email,
+            completion.as_bytes().as_slice()
         )
         .execute(&mut *tx)
         .await

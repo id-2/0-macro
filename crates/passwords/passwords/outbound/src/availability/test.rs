@@ -1,4 +1,5 @@
 use super::*;
+use feature_flags_core::FlagValue;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -56,7 +57,15 @@ async fn agent_vault_reads_the_agent_teammates_product_key_for_the_given_user() 
             ((*key).to_owned(), FlagValue::Boolean(*value))
         })))
     };
+<<<<<<< HEAD
     let teammates_key = AGENT_TEAMMATES_FLAG.read_key();
+||||||| 969dd62ca1
+    let only = |key: &str| Ok(FlagSnapshot::new([(key.into(), FlagValue::Boolean(true))]));
+=======
+    let only = |key: feature_flags_core::Flag| {
+        Ok(FlagSnapshot::new([(key.into(), FlagValue::Boolean(true))]))
+    };
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     for (result, expected) in [
         (keys(&[(teammates_key, true)]), true),
         (keys(&[(teammates_key, false)]), false),

@@ -68,6 +68,7 @@ pub struct DocumentMetadata {
     pub item_owner: RoxUserIdStr<'static>,
     pub file_type: Option<String>,
 }
+<<<<<<< HEAD
 
 /// Response for the internal starter-docs initialization endpoint.
 #[derive(serde::Serialize, serde::Deserialize, Eq, PartialEq, Debug)]
@@ -87,3 +88,25 @@ pub struct StarterDocHowToGuide {
     /// Document display name.
     pub document_name: String,
 }
+||||||| 969dd62ca1
+
+/// Response for the internal starter-docs initialization endpoint.
+#[derive(serde::Serialize, serde::Deserialize, Eq, PartialEq, Debug)]
+pub struct InitializeStarterDocsResponse {
+    /// The user's "Macro how to guide": freshly created, or resolved by name
+    /// when the starter set had already been seeded. `None` when the guide
+    /// could not be resolved (e.g. a partial seed created only the tasks).
+    #[serde(default)]
+    pub how_to_guide: Option<StarterDocHowToGuide>,
+}
+
+/// Reference to the seeded "Macro how to guide" document.
+#[derive(serde::Serialize, serde::Deserialize, Eq, PartialEq, Debug, Clone)]
+pub struct StarterDocHowToGuide {
+    /// Document id.
+    pub document_id: String,
+    /// Document display name.
+    pub document_name: String,
+}
+=======
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b

@@ -109,6 +109,7 @@ export function EmailCard(props: { class?: string } = {}) {
     id: string;
     email: string;
     isOwn: boolean;
+    lastWithAccess: boolean;
   } | null>(null);
   const [turnOffCalendarTarget, setTurnOffCalendarTarget] =
     createSignal<TurnOffCalendarTarget | null>(null);
@@ -209,6 +210,7 @@ export function EmailCard(props: { class?: string } = {}) {
                     id: primary().id,
                     email: primary().email_address,
                     isOwn: primary().rox_id === userId(),
+                    lastWithAccess: primary().removal_disconnects ?? false,
                   })
                 }
                 onTurnOffCalendar={() =>
@@ -261,6 +263,7 @@ export function EmailCard(props: { class?: string } = {}) {
                     id: link.id,
                     email: link.email_address,
                     isOwn: link.rox_id === userId(),
+                    lastWithAccess: link.removal_disconnects ?? false,
                   })
                 }
                 onTurnOffCalendar={() =>
@@ -346,8 +349,7 @@ export function EmailCard(props: { class?: string } = {}) {
           </Panel.Header>
           <Panel.Body class="p-6 font-sans flex flex-col gap-3">
             <Dialog.Description class="text-ink-muted text-sm/tight font-normal">
-              <Show
-                when={removeTarget()?.isOwn}
+              <Switch
                 fallback={
                   <>
                     Remove access to{' '}
@@ -356,10 +358,17 @@ export function EmailCard(props: { class?: string } = {}) {
                   </>
                 }
               >
-                Remove <span class="text-ink">{removeTarget()?.email}</span>?
-                This clears all of its email data from Rox and cannot be
-                undone.
-              </Show>
+                <Match when={removeTarget()?.isOwn}>
+                  Remove <span class="text-ink">{removeTarget()?.email}</span>?
+                  This clears all of its email data from Rox and cannot be
+                  undone.
+                </Match>
+                <Match when={removeTarget()?.lastWithAccess}>
+                  Remove <span class="text-ink">{removeTarget()?.email}</span>?
+                  No one else has access to it, so this clears all of its email
+                  data from Macro and cannot be undone.
+                </Match>
+              </Switch>
             </Dialog.Description>
             <div class="pt-3 justify-end items-center gap-3 inline-flex">
               <Button variant="ghost" onClick={() => setRemoveTarget(null)}>

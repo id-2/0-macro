@@ -40,8 +40,15 @@ function NewMeetingMenu(props: NewMeetingActions) {
           when={props.presentation}
           fallback={
             <Dropdown.Trigger
+<<<<<<< HEAD
               aria-label={t('channelUi.newCall')}
               tooltip={t('channelUi.newCall')}
+||||||| 969dd62ca1
+              aria-label="New call"
+              tooltip="New call"
+=======
+              aria-label="New call"
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               variant="primary"
               size="sm"
               class="gap-1.5 px-2"

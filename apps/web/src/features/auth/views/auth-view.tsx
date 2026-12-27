@@ -54,6 +54,10 @@ export function AuthView(props: {
   ssoFallbackNotice?: string;
   /** The session code an SSO return put on the URL. */
   token?: string;
+  /** Runs after an email code verifies, before session refresh mounts onboarding. */
+  onEmailCodeVerified?: () => (() => void) | void;
+  /** Runs before starting SSO from the login card (not the `/signup` slides). */
+  onBeforeLoginSso?: () => void;
   onVerified?: () => void;
   /** Desktop sign-up: onboarding's slides host Google and the email form. */
   signupJourney?: (slots: SignupJourneySlots) => JSX.Element;
@@ -75,6 +79,7 @@ export function AuthView(props: {
     initialEmail: props.initialEmail,
     initialStep: props.initialStep,
     autoStart: props.autoStart,
+    onEmailCodeVerified: props.onEmailCodeVerified,
     onVerified: props.onVerified,
     fallbackNotice: props.ssoFallbackNotice,
   });
@@ -134,9 +139,51 @@ export function AuthView(props: {
             <Stepper.Step>
               <LoginPicker
                 showApple={props.showApple}
+<<<<<<< HEAD
                 onApple={() =>
                   fireAndForget(context.startSso('apple', props.intent), 'auth')
                 }
+||||||| 969dd62ca1
+                showMicrosoft={props.showMicrosoft === true}
+                onGoogle={() =>
+                  fireAndForget(
+                    context.startSso('google', props.intent),
+                    'auth'
+                  )
+                }
+                onMicrosoft={() =>
+                  fireAndForget(
+                    context.startSso('microsoft', props.intent),
+                    'auth'
+                  )
+                }
+                onApple={() =>
+                  fireAndForget(context.startSso('apple', props.intent), 'auth')
+                }
+=======
+                showMicrosoft={props.showMicrosoft === true}
+                onGoogle={() => {
+                  props.onBeforeLoginSso?.();
+                  fireAndForget(
+                    context.startSso('google', props.intent),
+                    'auth'
+                  );
+                }}
+                onMicrosoft={() => {
+                  props.onBeforeLoginSso?.();
+                  fireAndForget(
+                    context.startSso('microsoft', props.intent),
+                    'auth'
+                  );
+                }}
+                onApple={() => {
+                  props.onBeforeLoginSso?.();
+                  fireAndForget(
+                    context.startSso('apple', props.intent),
+                    'auth'
+                  );
+                }}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 onEmail={login.chooseEmail}
               />
             </Stepper.Step>

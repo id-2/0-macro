@@ -1,5 +1,5 @@
 use super::*;
-use crate::api::search::simple::test_support::UnreachableChannelNames;
+use crate::api::search::simple::test_support::{NoSummaries, UnreachableChannelNames};
 use chrono::{TimeZone, Utc};
 use entity_access_core::ports::NoOpEntityAccessService;
 use properties_types::EntityReference;
@@ -153,6 +153,172 @@ fn the_unified_search_span_carries_the_mode_and_not_the_request() {
             "the email-form user id reached the span"
         );
     }
+}
+
+/// A search of one sender's mail records how it read it, under the names the
+/// span declares, and never the address.
+#[test]
+fn the_unified_search_span_carries_how_a_sender_search_read_its_mail() {
+    use crate::api::search::span_capture::SpanFields;
+    use search_service_core::sender_narrowing::{SenderPath, SenderRounds, record_sender_rounds};
+
+    let (fields, _guard) = SpanFields::install();
+    let span = unified_search_span(
+        &agent_of_caller(),
+        &no_paging(),
+        &search_request("from:ana@example.com"),
+    );
+    span.in_scope(|| {
+        record_sender_rounds(
+            &tracing::Span::current(),
+            &SenderRounds {
+                path: SenderPath::Narrowed,
+                rounds: 2,
+                allowlist_threads: 57,
+                window_filled: Some(true),
+            },
+        );
+    });
+
+    let span = fields.of("perform_unified_search");
+    assert_eq!(span["search.sender_path"], "narrowed");
+    assert_eq!(span["search.sender_rounds"], "2");
+    assert_eq!(span["search.sender_allowlist_threads"], "57");
+    assert_eq!(span["search.sender_window_filled"], "true");
+    for value in span.values() {
+        assert!(!value.contains("ana@"), "the address reached the span");
+    }
+}
+
+/// A channel names read that runs out of time leaves channel names out of the
+/// page, done, rather than failing the whole search, and the unified search
+/// span records it.
+#[tokio::test]
+async fn a_timed_out_channel_names_read_drops_channel_names_and_says_so() {
+    use crate::api::search::span_capture::SpanFields;
+    use opensearch_client::search::unified::UnifiedChatSearchArgs;
+    use search_service_core::names::{ChannelNamesRead, NameIndex, NameMatch, channel_name_page};
+    use search_service_core::unified_page::SourcePage;
+    use tracing::Instrument;
+
+    struct TimesOut;
+
+    impl NameIndex for TimesOut {
+        type Error = ();
+
+        async fn chat_names(
+            &self,
+            _: &RoxUserId<Lowercase<'_>>,
+            _: &UnifiedChatSearchArgs,
+            _: NameMatch<'_>,
+            _: u32,
+            _: Option<SearchMethodCursor>,
+        ) -> Result<SourcePage, ()> {
+            unreachable!("chat names are not read")
+        }
+
+        async fn channel_names(
+            &self,
+            _: &RoxUserId<Lowercase<'_>>,
+            _: &item_filters::ChannelFilters,
+            _: NameMatch<'_>,
+            _: bool,
+            _: u32,
+            _: Option<SearchMethodCursor>,
+        ) -> Result<ChannelNamesRead, ()> {
+            Ok(ChannelNamesRead::TimedOut)
+        }
+    }
+
+    let (fields, _guard) = SpanFields::install();
+    let viewer = RoxUserId::parse_from_str("macro|viewer@example.com")
+        .unwrap()
+        .lowercase();
+    let span = unified_search_span(&agent_of_caller(), &no_paging(), &search_request("ana"));
+    let page = channel_name_page(
+        &TimesOut,
+        &viewer,
+        Some(&item_filters::ChannelFilters::default()),
+        NameMatch {
+            term: "ana",
+            excluded_terms: &[],
+        },
+        false,
+        10,
+        SearchCursorOption::default(),
+    )
+    .instrument(span)
+    .await
+    .expect("a timed-out read is not an error");
+
+    assert!(page.hits.is_empty());
+    assert!(page.next.is_done());
+    assert_eq!(
+        fields.of("perform_unified_search")["search.channel_names_outcome"],
+        "timed_out"
+    );
+}
+
+#[test]
+fn the_unified_search_span_carries_how_each_thread_set_was_read() {
+    use crate::api::search::span_capture::SpanFields;
+    use search_service_core::email_search::{SetPath, ThreadSet, record_set_paths};
+
+    let (fields, _guard) = SpanFields::install();
+    let span = unified_search_span(
+        &agent_of_caller(),
+        &no_paging(),
+        &search_request("in:sent -in:drafts"),
+    );
+    span.in_scope(|| {
+        record_set_paths(
+            &tracing::Span::current(),
+            &[
+                (ThreadSet::Sent, SetPath::ReadFailed),
+                (ThreadSet::Drafts, SetPath::Allowlist(4)),
+                (ThreadSet::Sent, SetPath::Allowlist(9)),
+            ],
+        );
+    });
+
+    let span = fields.of("perform_unified_search");
+    assert_eq!(span["search.email_sent_path"], "read_failed");
+    assert!(!span.contains_key("search.email_sent_allowlist_threads"));
+    assert_eq!(span["search.email_drafts_path"], "allowlist");
+    assert_eq!(span["search.email_drafts_allowlist_threads"], "4");
+    assert!(!span.contains_key("search.email_calendar_path"));
+}
+
+/// A search of one thread set read a window at a time records how, under the
+/// names the span declares.
+#[test]
+fn the_unified_search_span_carries_how_a_set_search_read_its_windows() {
+    use crate::api::search::span_capture::SpanFields;
+    use search_service_core::set_windows::{
+        SetWindowPath, SetWindowRounds, WindowedSet, record_set_windows,
+    };
+
+    let (fields, _guard) = SpanFields::install();
+    let span = unified_search_span(&agent_of_caller(), &no_paging(), &search_request("in:sent"));
+    span.in_scope(|| {
+        record_set_windows(
+            &tracing::Span::current(),
+            WindowedSet::Sent,
+            &SetWindowRounds {
+                path: SetWindowPath::Windowed,
+                rounds: 2,
+                window_threads: 510,
+                window_filled: Some(true),
+            },
+        );
+    });
+
+    let span = fields.of("perform_unified_search");
+    assert_eq!(span["search.email_sent_path"], "windowed");
+    assert_eq!(span["search.email_set_window_rounds"], "2");
+    assert_eq!(span["search.email_set_window_threads"], "510");
+    assert_eq!(span["search.email_set_window_filled"], "true");
+    assert!(!span.contains_key("search.email_calendar_path"));
 }
 
 #[test]
@@ -442,8 +608,12 @@ impl SearchAdapters for TestSearchAdapters {
     type Crm = UnusedCrmSearch;
     type TeamAccess = NoOpEntityAccessService;
     type Emails = <TestPgSearchAdapters as SearchAdapters>::Emails;
+    type Correspondents = <TestPgSearchAdapters as SearchAdapters>::Correspondents;
     type OperatorNames = <TestPgSearchAdapters as SearchAdapters>::OperatorNames;
+    type EmailLinks = <TestPgSearchAdapters as SearchAdapters>::EmailLinks;
     type AgentSessions = <TestPgSearchAdapters as SearchAdapters>::AgentSessions;
+    type Channels = <TestPgSearchAdapters as SearchAdapters>::Channels;
+    type ChannelMessages = <TestPgSearchAdapters as SearchAdapters>::ChannelMessages;
     type IndexError = <TestPgSearchAdapters as SearchAdapters>::IndexError;
     type Content<'a> = <TestPgSearchAdapters as SearchAdapters>::Content<'a>;
 
@@ -481,12 +651,28 @@ impl SearchAdapters for TestSearchAdapters {
         self.inner.emails()
     }
 
+    fn correspondents(&self) -> Self::Correspondents {
+        self.0.correspondents()
+    }
+
     fn operator_names(&self) -> Self::OperatorNames {
         self.inner.operator_names()
     }
 
+    fn email_links(&self) -> Self::EmailLinks {
+        self.0.email_links()
+    }
+
     fn agent_sessions(&self) -> Self::AgentSessions {
         self.inner.agent_sessions()
+    }
+
+    fn channels(&self) -> Self::Channels {
+        self.0.channels()
+    }
+
+    fn channel_messages(&self) -> Self::ChannelMessages {
+        self.0.channel_messages()
     }
 
     fn content(&self) -> Self::Content<'_> {
@@ -521,6 +707,7 @@ fn unreachable_state(lanes: SearchLanes) -> SearchHandlerState<TestSearchAdapter
         ),
         calendar_search_enabled: false,
         calendar_event_labels: std::sync::Arc::new(NoLabels),
+        thread_summaries: std::sync::Arc::new(NoSummaries),
         term_matching_rollout: std::sync::Arc::new(
             search_service_outbound::term_matching::LocalTermMatching,
         ),
@@ -528,6 +715,7 @@ fn unreachable_state(lanes: SearchLanes) -> SearchHandlerState<TestSearchAdapter
         api_key_search_buckets: std::sync::Arc::new(FixedBucket::answering(Some(
             rate_limit_core::TokenBucketResult::Taken { remaining: 200 },
         ))),
+<<<<<<< HEAD
         adapters: TestSearchAdapters {
             inner: PgSearchAdapters {
                 authorization: std::marker::PhantomData,
@@ -540,6 +728,28 @@ fn unreachable_state(lanes: SearchLanes) -> SearchHandlerState<TestSearchAdapter
             },
             withheld: Default::default(),
         },
+||||||| 969dd62ca1
+        adapters: TestSearchAdapters(PgSearchAdapters {
+            authorization: std::marker::PhantomData,
+            crm: UnusedCrmSearch,
+            db: readonly_pool::ReadOnlyPool(pool.clone()),
+            opensearch_client: index,
+            agent_session_search_metadata: std::sync::Arc::new(NoSessions),
+            people_names: std::sync::Arc::new(NoPeople),
+            calendar_event_labels: std::sync::Arc::new(NoLabels),
+        }),
+=======
+        adapters: TestSearchAdapters(PgSearchAdapters {
+            authorization: std::marker::PhantomData,
+            crm: UnusedCrmSearch,
+            db: readonly_pool::ReadOnlyPool(pool.clone()),
+            opensearch_client: index,
+            window_indexes: Default::default(),
+            agent_session_search_metadata: std::sync::Arc::new(NoSessions),
+            people_names: std::sync::Arc::new(NoPeople),
+            calendar_event_labels: std::sync::Arc::new(NoLabels),
+        }),
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     }
 }
 
@@ -939,6 +1149,8 @@ async fn only_user_api_key_searches_draw_on_the_allowance() {
             "macro|manager@example.com".to_string(),
         )
         .unwrap(),
+        via: rox_authorization_core::models::AccountManagerVia::LegacyKey,
+        scopes: rox_authorization_core::models::ScopeSet::ALL,
     }));
 
     for searcher in [
@@ -1821,4 +2033,44 @@ fn a_left_out_word_is_cut_and_counted_as_terms_are() {
         with_conditions(MAX_SEARCH_TERMS - 1),
         Err(SearchError::TooManyTerms)
     ));
+}
+
+/// A manager whose grant reaches only documents searches documents and
+/// projects, never mail, channels, events or the kinds no grant reaches; a
+/// person's own credentials search everything.
+#[test]
+fn an_account_manager_searches_only_the_kinds_its_grant_reaches() {
+    use crate::api::search::caller::reaches;
+    use opensearch_types::SearchEntityType::*;
+    use {
+        rox_authorization_core::models::AccountManagerCredential,
+        rox_authorization_core::models::AccountManagerScope,
+        rox_authorization_core::models::CredentialOrigin, rox_authorization_core::models::ScopeSet,
+    };
+
+    let manager = caller(CredentialOrigin::AccountManager(AccountManagerCredential {
+        grant_id: Uuid::from_u128(0x6A47),
+        manager_user_id: rox_user_id::user_id::RoxUserIdStr::try_from(
+            "macro|manager@example.com".to_string(),
+        )
+        .unwrap(),
+        scopes: ScopeSet::of(&[AccountManagerScope::Documents]),
+        via: rox_authorization_core::models::AccountManagerVia::LegacyKey,
+    }));
+    let person = caller(CredentialOrigin::UserApiKey);
+
+    for (kind, reached) in [
+        (Documents, true),
+        (Projects, true),
+        (Emails, false),
+        (Channels, false),
+        (CalendarEvents, false),
+        (Chats, false),
+        (CallRecords, false),
+        (AgentSessions, false),
+        (CrmCompanies, false),
+    ] {
+        assert_eq!(reaches(&manager, &kind), reached, "{kind:?}");
+        assert!(reaches(&person, &kind), "{kind:?}");
+    }
 }

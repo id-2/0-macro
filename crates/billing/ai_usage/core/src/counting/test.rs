@@ -19,6 +19,7 @@ const FEATURES: [(AiFeature, bool); 24] = [
     (AiFeature::ImageGeneration, true),
     (AiFeature::EmailFocus, false),
     (AiFeature::WebSearch, true),
+    (AiFeature::MessageTranslation, false),
     (AiFeature::NonBillableAgentSession, false),
     (AiFeature::RoutineCondition, true),
     (AiFeature::RoutineCodeUpgrade, false),

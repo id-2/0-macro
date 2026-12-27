@@ -1,5 +1,6 @@
 use super::*;
 use agent_loop::types::{ChatMessage, ChatMessageContent, Role};
+<<<<<<< HEAD
 use feature_flags_core::fake::FakeFeatureFlags;
 use feature_flags_core::{FlagSnapshot, FlagValue};
 use skills_registry_core::models::{ActiveSessionSkill, SkillScopeKind};
@@ -33,6 +34,11 @@ fn state(skills: Vec<ActiveSessionSkill>) -> SkillSessionState {
         journal: Vec::new(),
     }
 }
+||||||| 969dd62ca1
+use feature_flags_core::fake::FakeFeatureFlags;
+use feature_flags_core::{FlagSnapshot, FlagValue};
+=======
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
 fn skill(id: u128) -> LoadedSkill {
     LoadedSkill {
@@ -63,35 +69,6 @@ fn text(message: &ChatMessage) -> &str {
         ChatMessageContent::Text(text) => text,
         ChatMessageContent::AssistantMessageParts(_) => panic!("not text"),
     }
-}
-
-#[tokio::test]
-async fn only_flagged_owners_route_and_failures_do_not() {
-    let owners: Vec<_> = ["enabled", "disabled", "failure"]
-        .map(|name| RoxUserIdStr::try_from(format!("macro|{name}@example.com")).unwrap())
-        .into();
-    let mut flags = FakeFeatureFlags::default();
-    flags.set(
-        owners[0].clone(),
-        Ok(FlagSnapshot::new([(
-            AUTO_SKILLS.into(),
-            FlagValue::Boolean(true),
-        )])),
-    );
-    flags.set(
-        owners[1].clone(),
-        Ok(FlagSnapshot::new([(
-            AUTO_SKILLS.into(),
-            FlagValue::Boolean(false),
-        )])),
-    );
-    flags.set(owners[2].clone(), Err("provider unavailable".into()));
-    let policy = FlaggedSkillRouting::new(flags);
-
-    assert!(policy.routes(&owners[0]).await);
-    assert!(!policy.routes(&owners[1]).await);
-    assert!(!policy.routes(&owners[2]).await);
-    assert!(!NoSkillRouting.routes(&owners[0]).await);
 }
 
 #[test]

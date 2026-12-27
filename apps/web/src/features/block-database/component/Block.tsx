@@ -1,7 +1,7 @@
 import { openChatWithInput } from '@app/features/chat/ChatWithAgentButton';
 import { toQuerySchema } from '@app/features/database-query/queries/query-source';
 import { createSearchParams } from '@app/lib/split-router';
-import { usePending } from '@app/observability/flow';
+import { useFlow, usePending } from '@app/observability/flow';
 import { useGlobalBlockOrchestrator } from '@components/app/GlobalAppState';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import {
@@ -59,8 +59,10 @@ import {
 } from '../../database/core/views';
 import { databaseOpMessage } from '../../database/core/write-failure';
 import { createDatabaseSearch } from '../../database/primitives/database-search';
+import type { DatabaseRecordsActions } from '../../database/primitives/record-actions';
 import { createDatabaseUndo } from '../../database/primitives/undo-controller';
 import { createViewCreation } from '../../database/primitives/view-creation';
+import { useDatabaseEditor } from '../../database-v2/primitives/database-editor';
 import { databaseChat } from '../core/chat-context';
 import {
   DatabasePageHeader,
@@ -86,6 +88,7 @@ import {
   showAsTimelineWithTimeRangeColumn,
   updateDatabaseView,
 } from '../queries/views';
+import { useDatabaseShareModal } from '../views/shared/database-header';
 import { DatabaseGrid } from './DatabaseGrid';
 import { DatabasePageShell } from './DatabasePageShell';
 import { DatabaseBlockSkeleton } from './database-block-skeleton';
@@ -114,6 +117,13 @@ const Block: Component = () => {
   useDatabaseTableChangedSync(() => databaseId);
   const detailQuery = useDatabaseDetailQuery(() => databaseId);
   usePending('database.detail', () => detailQuery.isLoading);
+  const editor = useDatabaseEditor();
+  const flow = useFlow();
+  createEffect(
+    on(editor, (shown) => {
+      if (shown !== 'loading') flow.span.setAttr('database.v2', shown === 'v2');
+    })
+  );
   let gridEntry:
     | {
         tableId: string;
@@ -210,6 +220,7 @@ const Block: Component = () => {
   }
   // Reading data only after status resolves keeps the database shell mounted.
   const detail = () => (!detailQuery.isPending ? detailQuery.data : undefined);
+  const openShareDatabase = useDatabaseShareModal(databaseId, detail);
   const tables = () => detail()?.tables ?? [];
   const activeTable = createMemo(
     () =>
@@ -505,6 +516,93 @@ const Block: Component = () => {
                   >
                     {(shown) => {
                       const table = () => shown().table;
+                      const renderPageToolbar = (
+                        actions: DatabaseRecordsActions
+                      ) => (
+                        <DatabasePageToolbar
+                          columns={columns()}
+                          views={storedViews()}
+                          view={shown().view}
+                          selectedViewId={selectedView()?.id}
+                          canEdit={canEdit() && !activeCreation()}
+                          tables={tables().map((entry) => ({
+                            id: entry.table.id,
+                            name: entry.table.name,
+                          }))}
+                          activeTableId={activeTableId()}
+                          onSelectTable={selectTableFromMenu}
+                          onCreateTable={createTable()}
+                          focusTableMenu={
+                            tableMenuFocus() !== undefined &&
+                            tableMenuFocus() === activeTableId()
+                          }
+                          onTableMenuFocused={() =>
+                            setTableMenuFocus(undefined)
+                          }
+                          tableMenuItems={tableMenuItems()}
+                          search={
+                            <DatabaseSearch
+                              term={search.term()}
+                              isOpen={search.isOpen()}
+                              results={search.results()}
+                              onTermChange={search.setTerm}
+                              onOpen={search.open}
+                              onClose={search.close}
+                              inputRef={search.setInput}
+                              onChoose={(choice) =>
+                                fireAndForget(
+                                  openRelated({
+                                    databaseId,
+                                    ...choice,
+                                  }),
+                                  'database-view'
+                                )
+                              }
+                            />
+                          }
+                          onSelectView={selectView}
+                          onChangeView={changeView}
+                          onCreateView={(created) =>
+                            createView(shown().view, created)
+                          }
+                          onRenameView={(target, name) =>
+                            updateDatabaseView(target, { name }).map(
+                              () => undefined
+                            )
+                          }
+                          onShowViewAs={showViewAs}
+                          onDeleteView={(target) => {
+                            if (selectedView()?.id === target.id) selectView();
+                            return deleteDatabaseView(target);
+                          }}
+                          onReorderViews={(order) => {
+                            reorderDatabaseViews(
+                              databaseId,
+                              table().table.id,
+                              order
+                            ).mapErr((failure) =>
+                              toast.failure(
+                                databaseOpMessage(failure, 'these views')
+                              )
+                            );
+                          }}
+                          onCreateRecord={
+                            canEdit()
+                              ? () =>
+                                  fireAndForget(
+                                    actions.createRecord(),
+                                    'database-view'
+                                  )
+                              : undefined
+                          }
+                          canCreateRecord={columns().length > 0}
+                          creating={actions.pending()}
+                        />
+                      );
+                      // The v2 editor brings its own toolbar.
+                      const pageToolbar = createMemo(() =>
+                        editor() === 'v2' ? undefined : renderPageToolbar
+                      );
                       return (
                         <>
                           <Show when={activeCreation()?.failure}>
@@ -559,6 +657,9 @@ const Block: Component = () => {
                                 });
                               }}
                               onOpenRelated={openRelated}
+                              onShareDatabase={
+                                detail() ? openShareDatabase : undefined
+                              }
                               actionsRef={(actions) => {
                                 gridEntry = {
                                   tableId: table().table.id,
@@ -566,91 +667,7 @@ const Block: Component = () => {
                                 };
                                 openRequestedRecord();
                               }}
-                              renderToolbar={(actions) => (
-                                <DatabasePageToolbar
-                                  columns={columns()}
-                                  views={storedViews()}
-                                  view={shown().view}
-                                  selectedViewId={selectedView()?.id}
-                                  canEdit={canEdit() && !activeCreation()}
-                                  tables={tables().map((entry) => ({
-                                    id: entry.table.id,
-                                    name: entry.table.name,
-                                  }))}
-                                  activeTableId={activeTableId()}
-                                  onSelectTable={selectTableFromMenu}
-                                  onCreateTable={createTable()}
-                                  focusTableMenu={
-                                    tableMenuFocus() !== undefined &&
-                                    tableMenuFocus() === activeTableId()
-                                  }
-                                  onTableMenuFocused={() =>
-                                    setTableMenuFocus(undefined)
-                                  }
-                                  tableMenuItems={tableMenuItems()}
-                                  search={
-                                    <DatabaseSearch
-                                      term={search.term()}
-                                      isOpen={search.isOpen()}
-                                      results={search.results()}
-                                      onTermChange={search.setTerm}
-                                      onOpen={search.open}
-                                      onClose={search.close}
-                                      inputRef={search.setInput}
-                                      onChoose={(choice) =>
-                                        fireAndForget(
-                                          openRelated({
-                                            databaseId,
-                                            ...choice,
-                                          }),
-                                          'database-view'
-                                        )
-                                      }
-                                    />
-                                  }
-                                  onSelectView={selectView}
-                                  onChangeView={changeView}
-                                  onCreateView={(created) =>
-                                    createView(shown().view, created)
-                                  }
-                                  onRenameView={(target, name) =>
-                                    updateDatabaseView(target, { name }).map(
-                                      () => undefined
-                                    )
-                                  }
-                                  onShowViewAs={showViewAs}
-                                  onDeleteView={(target) => {
-                                    if (selectedView()?.id === target.id)
-                                      selectView();
-                                    return deleteDatabaseView(target);
-                                  }}
-                                  onReorderViews={(order) => {
-                                    reorderDatabaseViews(
-                                      databaseId,
-                                      table().table.id,
-                                      order
-                                    ).mapErr((failure) =>
-                                      toast.failure(
-                                        databaseOpMessage(
-                                          failure,
-                                          'these views'
-                                        )
-                                      )
-                                    );
-                                  }}
-                                  onCreateRecord={
-                                    canEdit()
-                                      ? () =>
-                                          fireAndForget(
-                                            actions.createRecord(),
-                                            'database-view'
-                                          )
-                                      : undefined
-                                  }
-                                  canCreateRecord={columns().length > 0}
-                                  creating={actions.pending()}
-                                />
-                              )}
+                              renderToolbar={pageToolbar()}
                             />
                           </DatabasePageRecords>
                         </>

@@ -1,6 +1,5 @@
 #[cfg(feature = "account_merge_request")]
 pub mod account_merge_request;
-pub mod advisory_lock;
 pub mod annotations;
 pub mod blocked_email;
 pub mod calendar_event;
@@ -12,7 +11,6 @@ pub mod document;
 pub mod document_text;
 pub mod docx_unzip;
 pub mod email;
-pub mod entity_name;
 pub mod experiment;
 pub mod experiment_log;
 pub mod history;
@@ -21,7 +19,6 @@ pub mod in_progress_user_link;
 pub mod instructions;
 pub mod item_access;
 pub mod items;
-pub mod job;
 pub mod notification;
 pub mod organization;
 pub mod pins;
@@ -30,7 +27,6 @@ pub mod recents;
 pub mod rox_user;
 pub mod rox_user_email_verification;
 pub mod rox_user_links;
-pub mod share_on_mention;
 pub mod share_permission;
 pub mod shared_inbox;
 #[cfg(feature = "team")]

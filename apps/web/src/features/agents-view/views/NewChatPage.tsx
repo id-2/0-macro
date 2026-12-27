@@ -4,6 +4,7 @@ import { draftAfterFailedSend } from '@app/features/block-agent/primitives/sessi
 import { EmptyBotChat } from '@app/features/bot-profile/scenarios/empty-bot-chat';
 import { requestRuntimeAccess } from '@app/features/runtime-sharing/core/request-access';
 import { interfaceLanguage, t } from '@app/lib/i18n';
+import { LocalRuntimePrompt } from '@app/features/settings/components/local-runtime-prompt';
 import {
   type InputAttachmentData,
   uploadInputAttachments,
@@ -68,7 +69,12 @@ import { requestAgentDetail } from '../../settings/agentSettingsState';
 import { createChatUsage } from '../../usage/chat-usage';
 import { ChatComposer } from '../components/ChatComposer';
 import type { SelectorDefaultsState } from '../components/unified-model-selector/root';
-import { type AgentKind, kindForMode, modeForKind } from '../core/agent-kind';
+import {
+  type AgentKind,
+  composerModeForAgent,
+  kindForMode,
+  modeForKind,
+} from '../core/agent-kind';
 import {
   type ConversationDefault,
   type ConversationDefaultProblem,
@@ -144,9 +150,8 @@ function offers(
 
 /** One agent choice determines the session kind, default model, and repository context. */
 export function NewChatPage(props: {
+  /** The phone accessory: collapses on blur, settings drawer inside. */
   compact?: boolean;
-  /** Keep Home's original settings drawer and mode tabs. */
-  homeLayout?: boolean;
   active?: boolean;
   workspaceId?: string;
   draft?: string;
@@ -529,8 +534,10 @@ export function NewChatPage(props: {
   // Auto holds the send while the backend picks Chat or Code.
   const [choosingMode, setChoosingMode] = createSignal(false);
   const localRuntime = () => selected()?.harness === 'macrod';
+  // A resident (a chat agent on a machine) takes no repository.
   const canSelectRepository = () =>
-    selected()?.harness === 'cursor' || localRuntime();
+    selected()?.kind === 'coder' &&
+    (selected()?.harness === 'cursor' || localRuntime());
   const blocked = () => {
     const en = interfaceLanguage() === 'en';
     if (choosingMode())
@@ -612,7 +619,7 @@ export function NewChatPage(props: {
       return;
     }
     // Both land on Settings → Runtimes: Cursor to save an API key, macrod to
-    // re-pair its runtime.
+    // restart the local runtime (one click on desktop) or re-pair it.
     if (agent.harness === 'cursor' || agent.harness === 'macrod') {
       openSettings('Harness');
     }
@@ -815,6 +822,13 @@ export function NewChatPage(props: {
       preferredEffort().forget(JSON.stringify({ harness, model: resolved }));
     }
     if (harness === 'in-memory') setPreferredSpeed('standard');
+  };
+
+  /** A selector pick, switching modes when the agent is of the other kind. */
+  const pickAgent = (agent: RosterAgent) => {
+    const next = composerModeForAgent(mode(), agent.kind);
+    if (next !== mode()) setMode(next);
+    selectAgent(agent);
   };
 
   // An @mentioned agent becomes the active one, switching to its mode, as
@@ -1051,7 +1065,9 @@ export function NewChatPage(props: {
     <UnifiedModelSelector
       state={{
         agent: selected(),
-        agents: options().filter((agent) => agent.id !== ROX_PERSONA_ID),
+        // Every agent, whatever the mode: picking one of the other kind
+        // switches to its mode, as an @mention does.
+        agents: props.roster.filter((agent) => agent.id !== ROX_PERSONA_ID),
         model:
           composerModelOverride() ??
           selected()?.defaultModel ??
@@ -1101,7 +1117,7 @@ export function NewChatPage(props: {
           selectPickerModel(agent, model);
           return true;
         },
-        onAgent: (agent) => selectAgent(agent),
+        onAgent: (agent) => pickAgent(agent),
         onConnect: connect,
         onCreate: () => props.onOpenRoster(coding() ? 'coder' : 'agent'),
         onEffort: rememberEffort,
@@ -1124,7 +1140,7 @@ export function NewChatPage(props: {
   const phoneComposer = () => !!props.compact && isTouchDevice();
   // Full new-session views share Home's below-composer mode/repository row.
   // Only the collapsed phone accessory keeps its compact upper drawer.
-  const homeLayout = () => Boolean(props.homeLayout || !props.compact);
+  const homeLayout = () => !props.compact;
   const modeSwitch = () => (
     <div
       ref={tourTarget(AGENTS_TOUR.modeSwitch)}
@@ -1132,9 +1148,15 @@ export function NewChatPage(props: {
       class={homeLayout() ? 'min-w-0' : 'shrink-0'}
     >
       <Tabs
+<<<<<<< HEAD
         aria-label={
           interfaceLanguage() === 'en' ? 'Conversation mode' : 'Режим диалога'
         }
+||||||| 969dd62ca1
+        aria-label="Conversation mode"
+=======
+        aria-label={t('agentsView.conversationMode')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         options={[
           ...(ownMode.autoAvailable()
             ? [
@@ -1240,6 +1262,7 @@ export function NewChatPage(props: {
         </div>
       }
       drawerOpen
+<<<<<<< HEAD
       placeholder={
         coding()
           ? interfaceLanguage() === 'en'
@@ -1247,6 +1270,11 @@ export function NewChatPage(props: {
             : 'Опишите, что хотите создать'
           : undefined
       }
+||||||| 969dd62ca1
+      placeholder={coding() ? 'Describe what you want to build' : undefined}
+=======
+      placeholder={coding() ? t('agentsView.describeBuild') : undefined}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       onSend={send}
       optionsKey={optionsKey()}
       onOpenAgentSettings={() => {
@@ -1287,9 +1315,15 @@ export function NewChatPage(props: {
       <section
         class="page newchat"
         data-active
+<<<<<<< HEAD
         aria-label={
           interfaceLanguage() === 'en' ? 'New conversation' : 'Новый диалог'
         }
+||||||| 969dd62ca1
+      <section class="page newchat" data-active aria-label="New conversation">
+=======
+        aria-label={t('agentsView.newConversation')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       >
         <Show when={notice()}>
           <div class="notice">{notice()}</div>
@@ -1322,6 +1356,7 @@ export function NewChatPage(props: {
             >
               {usage.notice()}
               {placementNotice()}
+              <LocalRuntimePrompt />
               {composer()}
             </div>
           </FloatRegionOrInline>

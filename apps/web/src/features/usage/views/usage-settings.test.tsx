@@ -371,6 +371,7 @@ it('reports the amount actually charged, not the pack that was picked', async ()
   );
 });
 
+<<<<<<< HEAD
 it('renders public stats visibility toggle and external desktop-safe links', async () => {
   const lab = createBillingLab('pro');
   let vis: 'public' | 'masked' = 'public';
@@ -444,4 +445,17 @@ it('shows masked status and error alert when public stats sync fails', () => {
     'Sign in on stats.rox.one'
   );
   expect(screen.queryByRole('button', { name: 'Admin Studio' })).toBeNull();
+||||||| 969dd62ca1
+=======
+it('tells an agent account it has no Macro AI, with no meter or offers', () => {
+  const lab = createBillingLab('team-agent-account');
+  render(() => <UsageSettingsView context={lab.usage} />);
+  expect(screen.getByTestId('usage-agent-account')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Add more' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'View plans' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Configure Automatic reload' })
+  ).toBeNull();
+  expect(screen.queryByRole('progressbar')).toBeNull();
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 });

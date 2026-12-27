@@ -200,7 +200,7 @@ describe('editing event times', () => {
     }
   });
 
-  it('clears the previous provider conference when adding a Macro call', async () => {
+  it('leaves detaching the previous provider conference to the Macro call write', async () => {
     const { editor, form, dispose } = editorFor(
       {
         conferenceProvider: 'google_meet',
@@ -211,10 +211,9 @@ describe('editing event times', () => {
     try {
       form.setField('conference', 'macro');
       await editor.save(form.submitValues()!);
-      expect(mocks.updateEvent.mock.lastCall?.[0].patch).toMatchObject({
-        conference: 'none',
-        roxCall: true,
-      });
+      const patch = mocks.updateEvent.mock.lastCall?.[0].patch;
+      expect(patch).toMatchObject({ roxCall: true });
+      expect(patch).not.toHaveProperty('conference');
     } finally {
       dispose();
     }
@@ -692,14 +691,41 @@ describe('scheduling a Macro call', () => {
     }
   });
 
-  it.each(['none', 'macro'] as const)(
-    'clears legacy provider conferencing when %s is selected on an event carrying both links',
-    async (conferenceChoice) => {
-      const event = {
-        ...savedEvent,
-        conferenceUrl: 'https://meet.google.com/abc-defg-hij',
-        conferenceProvider: 'google_meet' as const,
-      };
+  it('clears legacy provider conferencing when no call is chosen on an event carrying both links', async () => {
+    const event = {
+      ...savedEvent,
+      conferenceUrl: 'https://meet.google.com/abc-defg-hij',
+      conferenceProvider: 'google_meet' as const,
+    };
+    const [editor, dispose] = createRoot(
+      (dispose) =>
+        [
+          useEventEditor({
+            macroCallsEnabled: () =>
+              mocks.quickCalls && !mocks.quickCallsLoading,
+            event: () => event,
+            onSaved: vi.fn(),
+          }),
+          dispose,
+        ] as const
+    );
+    try {
+      await editor.save({ ...values, conferenceChoice: 'none' });
+      expect(mocks.updateEvent.mock.calls[0][0].patch.conference).toBe('none');
+      expect(mocks.createMeeting).not.toHaveBeenCalled();
+      expect(mocks.updateMeeting).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  });
+
+  it.each([
+    ['google_meet', 'https://meet.google.com/abc-defg-hij'],
+    ['microsoft_teams', 'https://teams.microsoft.com/l/meetup-join/abc'],
+  ] as const)(
+    'keeps the %s meeting of an event carrying both links when a save keeps its Macro call',
+    async (conferenceProvider, conferenceUrl) => {
+      const event = { ...savedEvent, conferenceUrl, conferenceProvider };
       const [editor, dispose] = createRoot(
         (dispose) =>
           [
@@ -713,14 +739,12 @@ describe('scheduling a Macro call', () => {
           ] as const
       );
       try {
-        await editor.save({ ...values, conferenceChoice });
-        expect(mocks.updateEvent.mock.calls[0][0].patch.conference).toBe(
-          'none'
+        await editor.save({ ...values, conferenceChoice: 'macro' });
+        expect(mocks.updateEvent.mock.calls[0][0].patch).not.toHaveProperty(
+          'conference'
         );
         expect(mocks.createMeeting).not.toHaveBeenCalled();
-        expect(mocks.updateMeeting).toHaveBeenCalledTimes(
-          conferenceChoice === 'macro' ? 1 : 0
-        );
+        expect(mocks.updateMeeting).toHaveBeenCalledTimes(1);
       } finally {
         dispose();
       }
@@ -757,6 +781,63 @@ describe('scheduling a Macro call', () => {
       );
       expect(mocks.createMeeting).not.toHaveBeenCalled();
       expect(mocks.updateMeeting).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  });
+
+  it('creates a Macro call alone when the composer opened with a remembered Google Meet', async () => {
+    const [editor, form, dispose] = createRoot(
+      (dispose) =>
+        [
+          useEventEditor({
+            macroCallsEnabled: () => true,
+            event: () => undefined,
+            onSaved: vi.fn(),
+          }),
+          createCalendarEventFormController({
+            initialValue: {
+              ...calendarEventToEditorInitialValues({
+                ...savedEvent,
+                location: '',
+                description: '',
+              }),
+              conference: 'none',
+            },
+            conferenceIsDefault: true,
+            calendarOptions: () => [
+              {
+                id: 'calendar-1',
+                accountId: 'work',
+                label: 'Work',
+                color: '#000000',
+                capabilities: {
+                  conferenceProvider: 'google_meet',
+                  autoDecline: true,
+                  customRecurrence: true,
+                  emailReminders: true,
+                  guestPolicy: true,
+                  removeConference: true,
+                  resetRsvp: true,
+                },
+              },
+            ],
+            guestOptions: () => [],
+            conferencePreference: {
+              value: () => 'google_meet',
+              remember: () => {},
+            },
+          }),
+          dispose,
+        ] as const
+    );
+    try {
+      expect(form.state().conference).toBe('google_meet');
+      form.setField('conference', 'macro');
+      await editor.save(form.submitValues()!);
+      const request = mocks.createEvent.mock.lastCall?.[0];
+      expect(request).toMatchObject({ roxCall: true });
+      expect(request).not.toHaveProperty('conference');
     } finally {
       dispose();
     }

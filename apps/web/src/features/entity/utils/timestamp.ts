@@ -1,4 +1,5 @@
 import { interfaceLanguage } from '@app/lib/i18n';
+import { formatLocale } from '@app/lib/i18n';
 import type { DateValue } from '@core/util/date';
 import {
   differenceInDays,
@@ -16,7 +17,7 @@ import {
 } from 'date-fns';
 
 /**
- * Formats a timestamp into a human-readable string.
+ * Formats a timestamp into a human-readable string in the interface locale.
  * - Today: Shows time (e.g., "2:30 PM")
  * - Same year: Shows month and day (e.g., "Jan 27")
  * - Older: Shows full date (e.g., "1/27/24")
@@ -24,18 +25,78 @@ import {
 export function formatTimestamp(date: DateValue): string {
   const value = toDate(date);
   if (Number.isNaN(value.getTime())) return 'Invalid Date';
+<<<<<<< HEAD
   const ru = interfaceLanguage() === 'ru';
   if (isToday(value)) {
     return ru ? format(value, 'HH:mm') : format(value, 'h:mm a');
   }
+||||||| 969dd62ca1
+  if (isToday(value)) {
+    return format(value, 'h:mm a');
+  }
+=======
+  // The cached formatters are pinned to UTC: shifting by the system offset
+  // gives the local wall-clock time and follows system time-zone changes.
+  const wallClock = new Date(
+    value.getTime() - value.getTimezoneOffset() * 60_000
+  );
+  return timestampFormatter(formatLocale(), timestampKind(value)).format(
+    wallClock
+  );
+}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
+<<<<<<< HEAD
   if (isSameYear(value, new Date())) {
     return ru
       ? value.toLocaleDateString('ru-RU', { month: 'short', day: 'numeric' })
       : format(value, 'MMM d');
   }
+||||||| 969dd62ca1
+  if (isSameYear(value, new Date())) {
+    return format(value, 'MMM d');
+  }
+=======
+type TimestampKind = 'time' | 'monthDay' | 'date';
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
+<<<<<<< HEAD
   return ru ? format(value, 'dd.MM.yy') : format(value, 'M/d/yy');
+||||||| 969dd62ca1
+  return format(value, 'M/d/yy');
+=======
+const TIMESTAMP_FORMAT_OPTIONS: Record<
+  TimestampKind,
+  Intl.DateTimeFormatOptions
+> = {
+  time: { hour: 'numeric', minute: '2-digit' },
+  monthDay: { month: 'short', day: 'numeric' },
+  date: { year: '2-digit', month: 'numeric', day: 'numeric' },
+};
+
+const TIMESTAMP_FORMATTERS = new Map<string, Intl.DateTimeFormat>();
+
+function timestampFormatter(
+  locale: string,
+  kind: TimestampKind
+): Intl.DateTimeFormat {
+  const key = `${locale}|${kind}`;
+  let formatter = TIMESTAMP_FORMATTERS.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      ...TIMESTAMP_FORMAT_OPTIONS[kind],
+      timeZone: 'UTC',
+    });
+    TIMESTAMP_FORMATTERS.set(key, formatter);
+  }
+  return formatter;
+}
+
+function timestampKind(value: Date): TimestampKind {
+  if (isToday(value)) return 'time';
+  if (isSameYear(value, new Date())) return 'monthDay';
+  return 'date';
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 }
 
 /**

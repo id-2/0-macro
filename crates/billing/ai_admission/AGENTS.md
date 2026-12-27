@@ -46,5 +46,17 @@ as `jev_classifier`, need not compile billing, teams and Stripe.
 
 ## Checks
 
+<<<<<<< HEAD
 - `cargo test -p ai_admission` alone, with `--no-default-features` (proves HTTP
   is optional), and with `--features postgres`.
+||||||| 969dd62ca1
+- `cargo test -p ai_admission --no-default-features`: pure error and port contracts.
+- `cargo test -p ai_admission`: legacy default HTTP status, body and trait contract.
+- Check the package independently under both feature selections; workspace
+  feature unification does not prove that HTTP is optional.
+=======
+- `just rust-test -p ai_admission --no-default-features`: pure error and port contracts.
+- `just rust-test -p ai_admission`: legacy default HTTP status, body and trait contract.
+- Check the package independently under both feature selections; workspace
+  feature unification does not prove that HTTP is optional.
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b

@@ -5,4 +5,5 @@
 
 pub mod chat_export;
 pub mod pg_agent_run;
+pub mod pg_mobile_welcome_email_claims;
 pub mod pg_onboarding_repo;

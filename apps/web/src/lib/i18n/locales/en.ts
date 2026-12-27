@@ -10,14 +10,19 @@ import agentEvidence from './en/agent-evidence';
 import agentNavigation from './en/agent-navigation';
 import agentNotificationSettings from './en/agent-notification-settings';
 import agentObjectAccess from './en/agent-object-access';
+import agentPermissions from './en/agent-permissions';
+import agentPermissionsChat from './en/agent-permissions-chat';
 import agentRequests from './en/agent-requests';
 import agentScreen from './en/agent-screen';
+import agentSessionLoad from './en/agent-session-load';
 import agentSetup from './en/agent-setup';
 import agentUi from './en/agent-ui';
 import agentWork from './en/agent-work';
+import agentsView from './en/agents-view';
 import aiToolRows from './en/ai-tool-rows';
 import aiUsage from './en/ai-usage';
 import appearance from './en/appearance';
+import artifacts from './en/artifacts';
 import bookingPage from './en/booking-page';
 import botBrowser from './en/bot-browser';
 import botProfile from './en/bot-profile';
@@ -167,6 +172,7 @@ import kb from './en/kb';
 import localRuntime from './en/local-runtime';
 import mailImport from './en/mail-import';
 import markdownEditor from './en/markdown-editor';
+import markdownImage from './en/markdown-image';
 import messageActions from './en/message-actions';
 import mobile from './en/mobile';
 import myBots from './en/my-bots';
@@ -178,6 +184,7 @@ import prPage from './en/pr-page';
 import promptBlock from './en/prompt-block';
 import reviewsView from './en/reviews-view';
 import routineCatalog from './en/routine-catalog';
+import propertyPopover from './en/property-popover';
 import routineDrafts from './en/routine-drafts';
 import routineFilters from './en/routine-filters';
 import routineMenu from './en/routine-menu';
@@ -188,6 +195,7 @@ import routinesUi from './en/routines-ui';
 import roxAccount from './en/rox-account';
 import runtimeSharing from './en/runtime-sharing';
 import scheduling from './en/scheduling';
+import savedViews from './en/saved-views';
 import searchOperators from './en/search-operators';
 import searchResults from './en/search-results';
 import settingsAgents from './en/settings-agents';
@@ -200,6 +208,7 @@ import settingsNativeApp from './en/settings-native-app';
 import settingsNav from './en/settings-nav';
 import settingsTasks from './en/settings-tasks';
 import skills from './en/skills';
+import slashMenu from './en/slash-menu';
 import splitMenu from './en/split-menu';
 import subRoutines from './en/sub-routines';
 import suggestions from './en/suggestions';
@@ -207,6 +216,8 @@ import syncedBlock from './en/synced-block';
 import tabs from './en/tabs';
 import taskDates from './en/task-dates';
 import taskPlan from './en/task-plan';
+import taskProperties from './en/task-properties';
+import tasksView from './en/tasks-view';
 import teamAgents from './en/team-agents';
 import teamBotLimits from './en/team-bot-limits';
 import teamJoin from './en/team-join';
@@ -239,9 +250,23 @@ export default {
   agentEvidence,
   agentNavigation,
   agentNotificationSettings,
+  agentPermissions,
+  agentPermissionsChat,
   agentRequests,
+  agentSessionLoad,
   agentScreen,
   agentSetup,
+<<<<<<< HEAD
+||||||| 969dd62ca1
+  githubConnect,
+  connectorCallback,
+  connectorRemoval,
+=======
+  githubConnect,
+  connectorCallback,
+  connectorImport,
+  connectorRemoval,
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   agentWork,
   aiToolRows,
   aiUsage,
@@ -253,6 +278,8 @@ export default {
   botScenarios,
   botSchedule,
   botSpend,
+  agentsView,
+  artifacts,
   calendar,
   calendarPrompt,
   calls,
@@ -343,6 +370,8 @@ export default {
   kb,
   localRuntime,
   markdownEditor,
+  markdownImage,
+  slashMenu,
   messageActions,
   mobile,
   myBots,
@@ -352,6 +381,7 @@ export default {
   passwords,
   planRaise,
   prPage,
+  propertyPopover,
   promptBlock,
   routineDrafts,
   routineFilters,
@@ -362,6 +392,7 @@ export default {
   roxAccount,
   runtimeSharing,
   scheduling,
+  savedViews,
   searchOperators,
   searchResults,
   agentObjectAccess,
@@ -381,6 +412,8 @@ export default {
   suggestions,
   tabs,
   taskDates,
+  taskProperties,
+  tasksView,
   teamAgents,
   teamBotLimits,
   teamJoin,

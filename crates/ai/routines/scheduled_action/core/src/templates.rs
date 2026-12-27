@@ -11,7 +11,6 @@ use chrono::{DateTime, Utc};
 use chrono_tz::Tz;
 use entity_access_core::models::{EntityAccessReceipt, OwnerAccessLevel};
 use entity_kind::EntityAppearance;
-use feature_flags_core::FeatureFlags;
 use model_owner::{CreationPrincipal, Owner};
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
@@ -181,10 +180,9 @@ impl ShareRoutineTemplate {
     }
 }
 
-pub struct RoutineTemplateServiceImpl<Actions, Templates, Flags> {
+pub struct RoutineTemplateServiceImpl<Actions, Templates> {
     actions: Arc<Actions>,
     templates: Arc<Templates>,
-    flags: Option<Flags>,
 }
 
 impl<Actions, Templates, Flags: FeatureFlags>
@@ -216,9 +214,16 @@ impl<Actions, Templates, Flags: FeatureFlags>
     }
 }
 
-impl<Actions: ScheduledActionService, Templates, Flags>
-    RoutineTemplateServiceImpl<Actions, Templates, Flags>
-{
+/// Templates are shared, read and activated by a person; any other caller
+/// sees none.
+fn require_person(user: Option<&RoxUserIdStr<'_>>) -> Result<()> {
+    if user.is_none() {
+        anyhow::bail!(ActionPolicyError::NotFound);
+    }
+    Ok(())
+}
+
+impl<Actions: ScheduledActionService, Templates> RoutineTemplateServiceImpl<Actions, Templates> {
     /// The routine behind an owner receipt, while the receipt's user still owns it.
     async fn owned_action(
         &self,
@@ -232,12 +237,10 @@ impl<Actions: ScheduledActionService, Templates, Flags>
     }
 }
 
-impl<Actions, Templates, Flags> RoutineTemplateService
-    for RoutineTemplateServiceImpl<Actions, Templates, Flags>
+impl<Actions, Templates> RoutineTemplateService for RoutineTemplateServiceImpl<Actions, Templates>
 where
     Actions: ScheduledActionService,
     Templates: RoutineTemplateRepo,
-    Flags: FeatureFlags + 'static,
 {
     #[tracing::instrument(err, skip_all, fields(action_id = %receipt.entity().entity_id, variables = input.variables.len()))]
     async fn share_template(
@@ -245,7 +248,7 @@ where
         receipt: EntityAccessReceipt<OwnerAccessLevel>,
         input: ShareRoutineTemplate,
     ) -> Result<RoutineTemplate> {
-        self.require_sharing(receipt.acting_user_id()).await?;
+        require_person(receipt.acting_user_id())?;
         let (id, action) = self.owned_action(&receipt).await?;
         action.owner_user()?;
         let snapshot = input.into_snapshot(&action, id)?;
@@ -258,13 +261,18 @@ where
         self.templates.delete_template(&id).await
     }
 
-    #[tracing::instrument(err, skip_all, fields(template_id = %id))]
-    async fn get_template(&self, user: &RoxUserIdStr<'_>, id: Uuid) -> Result<RoutineTemplate> {
-        self.require_sharing(Some(user)).await?;
-        self.templates
-            .get_template(&id)
-            .await?
-            .ok_or_else(|| ActionPolicyError::NotFound.into())
+    /// A template that was unshared or deleted is the caller's 404, logged at
+    /// INFO; only a failed read logs at ERROR.
+    #[tracing::instrument(skip_all, fields(template_id = %id))]
+    async fn get_template(&self, _user: &RoxUserIdStr<'_>, id: Uuid) -> Result<RoutineTemplate> {
+        let template =
+            self.templates.get_template(&id).await.inspect_err(
+                |error| tracing::error!(error = ?error, "reading the template failed"),
+            )?;
+        template.ok_or_else(|| {
+            tracing::info!("template not found");
+            ActionPolicyError::NotFound.into()
+        })
     }
 
     #[tracing::instrument(err, skip_all, fields(template_id = %template_id))]

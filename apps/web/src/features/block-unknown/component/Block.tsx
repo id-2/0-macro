@@ -14,14 +14,11 @@ import {
   useBlockDocumentName,
 } from '@core/util/currentBlockDocumentName';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { lazy } from '@core/util/lazy';
 import { downloadFile } from '@filesystem/download';
 import { waitForDocumentContentReady } from '@queries/storage/document-location';
 import { fetchDocumentMetadata } from '@queries/storage/document-metadata';
 import { createCallback } from '@solid-primitives/rootless';
-import { createSignal, onCleanup, onMount, Show, Suspense } from 'solid-js';
-import { SpreadsheetSkeleton } from '../../block-spreadsheet/components/SpreadsheetSkeleton';
-import { isUploadedWorkbook } from '../../block-spreadsheet/core/uploaded-workbook';
+import { createSignal, onCleanup, onMount, Show } from 'solid-js';
 import {
   legacyOfficeUpgradeTarget,
   pollForLegacyUpgrade,
@@ -35,10 +32,6 @@ import { UnknownHeader } from '../views/unknown-header';
 import { UnknownFilePreview } from './UnknownFilePreview';
 import { UnknownSkeleton } from './UnknownSkeleton';
 
-const UploadedWorkbook = lazy(
-  () => import('../../block-spreadsheet/views/UploadedWorkbook')
-);
-
 export default function BlockUnknown() {
   return (
     <DocumentBlockContainer loadingFallback={<UnknownSkeleton />}>
@@ -50,8 +43,6 @@ export default function BlockUnknown() {
 }
 
 function BlockUnknownContent() {
-  const spreadsheet = () =>
-    isUploadedWorkbook(blockMetadataSignal.get()?.fileType);
   const fileName = useBlockDocumentName();
   const downloadName = useBlockDocumentDownloadName();
   const blockId = useBlockId();
@@ -80,7 +71,7 @@ function BlockUnknownContent() {
   });
 
   return (
-    <SidePanel.Layout defaultOpen={!spreadsheet()} floating>
+    <SidePanel.Layout defaultOpen floating>
       <FileSidePanelSections />
       <div class="flex size-full min-w-0 flex-col overflow-hidden">
         <div class="relative">
@@ -92,6 +83,7 @@ function BlockUnknownContent() {
           </Show>
         </div>
         <div class="w-full grow relative overflow-hidden">
+<<<<<<< HEAD
           <DocumentProviderHost
             documentId={blockId}
             name={fileName() ?? ''}
@@ -118,6 +110,33 @@ function BlockUnknownContent() {
                 </Suspense>
               </Show>
             )}
+||||||| 969dd62ca1
+          <Show
+            when={spreadsheet()}
+            fallback={
+              <UnknownFilePreview
+                file={blockMetadataSignal.get()}
+                fileName={fileName()}
+                convertingTo={convertingTo()}
+                onShare={openShare}
+                onDownload={() =>
+                  fireAndForget(downloadDocument(), 'unknown-file')
+                }
+              />
+            }
+          >
+            <Suspense fallback={<SpreadsheetSkeleton />}>
+              <UploadedWorkbook />
+            </Suspense>
+          </Show>
+=======
+          <UnknownFilePreview
+            file={blockMetadataSignal.get()}
+            fileName={fileName()}
+            convertingTo={convertingTo()}
+            onShare={openShare}
+            onDownload={() => fireAndForget(downloadDocument(), 'unknown-file')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           />
         </div>
       </div>
@@ -167,7 +186,6 @@ function useLegacyOfficeUpgrade(documentId: string) {
         }
         const blockName = fileTypeToBlockName(upgraded.fileType);
         if (blockName === 'unknown') {
-          // Excel workbooks stay in this block, which previews them.
           blockMetadataSignal.set(upgraded);
           setWaiting(false);
           return;

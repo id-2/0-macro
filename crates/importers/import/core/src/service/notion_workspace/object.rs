@@ -4,11 +4,11 @@
 use crate::service::ImportMcpTools;
 use std::collections::HashMap;
 
-use connectors_core::service::McpConnectionsService;
 use futures::FutureExt;
 use import_notion_core::model::NotionId;
 use import_notion_core::ports::{NotionApi, NotionConnections};
 use import_notion_core::rox_cells::PeopleMap;
+use integrations_core::service::McpConnectionsService;
 use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 

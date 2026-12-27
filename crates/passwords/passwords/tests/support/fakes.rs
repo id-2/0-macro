@@ -35,7 +35,10 @@ pub struct FakeRepository {
     pub lock_calls: AtomicUsize,
     pub calls: AtomicUsize,
     pub closed_teams: Mutex<HashSet<Uuid>>,
+    pub purged_teams: Mutex<HashSet<Uuid>>,
     pub agents: Mutex<HashSet<String>>,
+    /// Human owner of each team agent: `(team, agent_user_id) -> owner_user_id`.
+    pub agent_owners: Mutex<HashMap<(TeamId, String), String>>,
     pub admins: Mutex<HashSet<(String, TeamId)>>,
     pub cleanup_calls: AtomicUsize,
     pub erased_items: Mutex<HashSet<Uuid>>,
@@ -59,6 +62,8 @@ pub struct FakeRepository {
     pub setup_due: Mutex<Vec<TeamId>>,
     /// Live teams, which `request_missing_vault_setups` considers.
     pub live_teams: Mutex<Vec<TeamId>>,
+    /// Return this error from `lock` when set.
+    pub lock_error: Mutex<Option<Error>>,
 }
 impl FakeRepository {
     pub fn new() -> Self {
@@ -76,7 +81,9 @@ impl FakeRepository {
             lock_calls: AtomicUsize::new(0),
             calls: AtomicUsize::new(0),
             closed_teams: Mutex::new(HashSet::new()),
+            purged_teams: Mutex::new(HashSet::new()),
             agents: Mutex::new(HashSet::new()),
+            agent_owners: Mutex::new(HashMap::new()),
             admins: Mutex::new(HashSet::new()),
             cleanup_calls: AtomicUsize::new(0),
             erased_items: Mutex::new(HashSet::new()),
@@ -92,6 +99,7 @@ impl FakeRepository {
             vault_setups: Mutex::new(HashMap::new()),
             setup_due: Mutex::new(vec![]),
             live_teams: Mutex::new(vec![]),
+            lock_error: Mutex::new(None),
         }
     }
 }
@@ -128,6 +136,51 @@ impl Repository for FakeRepository {
             .lock()
             .unwrap()
             .contains(&(user.to_string(), team)))
+    }
+    async fn agent_owner(
+        &self,
+        team: TeamId,
+        creator: &rox_user_id::user_id::RoxUserIdStr<'_>,
+    ) -> Result<Option<rox_user_id::user_id::RoxUserIdStr<'static>>, Error> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        let agents = self.agents.lock().unwrap();
+        let owner = self
+            .agent_owners
+            .lock()
+            .unwrap()
+            .get(&(team, creator.as_ref().to_owned()))
+            .filter(|owner| !agents.contains(owner.as_str()))
+            .cloned();
+        owner
+            .map(|owner| {
+                rox_user_id::user_id::RoxUserIdStr::parse_from_str(&owner)
+                    .map(rox_user_id::cowlike::CowLike::into_owned)
+                    .map_err(|_| Error::Unavailable)
+            })
+            .transpose()
+    }
+    async fn owned_agents(
+        &self,
+        user: &rox_user_id::user_id::RoxUserIdStr<'_>,
+        team: TeamId,
+    ) -> Result<Vec<rox_user_id::user_id::RoxUserIdStr<'static>>, Error> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        if self.agents.lock().unwrap().contains(user.as_ref()) {
+            return Ok(vec![]);
+        }
+        self.agent_owners
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|((stored_team, _), owner)| {
+                *stored_team == team && owner.as_str() == user.as_ref()
+            })
+            .map(|((_, agent), _)| {
+                rox_user_id::user_id::RoxUserIdStr::parse_from_str(agent)
+                    .map(rox_user_id::cowlike::CowLike::into_owned)
+                    .map_err(|_| Error::Unavailable)
+            })
+            .collect()
     }
     async fn has_team_data(&self, team: TeamId) -> Result<bool, Error> {
         self.calls.fetch_add(1, Ordering::SeqCst);
@@ -188,6 +241,9 @@ impl Repository for FakeRepository {
             .map(|(state, _)| *state))
     }
     async fn request_vault_setup(&self, team: TeamId) -> Result<bool, Error> {
+        if self.closed_teams.lock().unwrap().contains(&team.0) {
+            return Ok(false);
+        }
         let mut setups = self.vault_setups.lock().unwrap();
         if setups.contains_key(&team.0) {
             return Ok(false);
@@ -281,7 +337,14 @@ impl Repository for FakeRepository {
             .retain(|(stored_team, _, _)| *stored_team != team);
         self.imports.lock().unwrap().retain(|entry| entry.0 != team);
         self.folders.lock().unwrap().retain(|key, _| key.0 != team);
+        if self.closed_teams.lock().unwrap().contains(&team.0) {
+            self.purged_teams.lock().unwrap().insert(team.0);
+        }
         Ok(())
+    }
+    async fn team_purged(&self, team: TeamId) -> Result<bool, Error> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        Ok(self.purged_teams.lock().unwrap().contains(&team.0))
     }
     async fn item_cleanup_due(&self) -> Result<Vec<(TeamId, ItemId)>, Error> {
         self.calls.fetch_add(1, Ordering::SeqCst);
@@ -429,6 +492,9 @@ impl Repository for FakeRepository {
     async fn lock(&self, _: TeamId, _item: ItemId) -> Result<Box<dyn ItemLock>, Error> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         self.lock_calls.fetch_add(1, Ordering::SeqCst);
+        if let Some(error) = *self.lock_error.lock().unwrap() {
+            return Err(error);
+        }
         self.live_leases.fetch_add(1, Ordering::SeqCst);
         Ok(Box::new(FakeLock(self.live_leases.clone())))
     }
@@ -584,6 +650,16 @@ impl Repository for FakeRepository {
             .lock()
             .expect("fixture lock")
             .contains(&(actor.user_id.to_string(), team));
+        let owned_agents: HashSet<String> = self
+            .agent_owners
+            .lock()
+            .expect("fixture lock")
+            .iter()
+            .filter(|((stored_team, _), owner)| {
+                *stored_team == team && owner.as_str() == actor.user_id.as_ref()
+            })
+            .map(|((_, agent), _)| agent.clone())
+            .collect();
         let mut rows: Vec<RankedRecord> = self
             .records
             .lock()
@@ -591,7 +667,11 @@ impl Repository for FakeRepository {
             .values()
             .filter(|record| record.metadata.team_id == team && !record.deleting)
             // The repository's visibility, before any limit.
-            .filter(|record| admin || PasswordService::permission(actor, team, record, false))
+            .filter(|record| {
+                admin
+                    || owned_agents.contains(record.user_id.as_ref())
+                    || PasswordService::permission(actor, team, record, false)
+            })
             .filter(|record| {
                 query.kinds.is_empty()
                     || query.kinds.iter().any(|kind| {
@@ -599,7 +679,12 @@ impl Repository for FakeRepository {
                             == std::mem::discriminant(&record.metadata.kind)
                     })
             })
-            .filter(|record| !query.managed_only || admin || record.user_id == actor.user_id)
+            .filter(|record| {
+                !query.managed_only
+                    || admin
+                    || record.user_id == actor.user_id
+                    || owned_agents.contains(record.user_id.as_ref())
+            })
             .filter(|record| {
                 query.folders.as_ref().is_none_or(|folders| {
                     record
@@ -1157,6 +1242,8 @@ pub struct FakeVaultSetup {
     /// Deadlines the domain passed, in call order.
     pub deadlines: Mutex<Vec<std::time::Duration>>,
     pub namespace_exists: AtomicBool,
+    /// The provisioner cannot be reached, so whether a namespace exists is unknown.
+    pub namespace_unreachable: AtomicBool,
 }
 impl FakeVaultSetup {
     pub fn new(provider: Arc<FakeProvider>) -> Self {
@@ -1167,6 +1254,7 @@ impl FakeVaultSetup {
             calls: AtomicUsize::new(0),
             deadlines: Mutex::new(vec![]),
             namespace_exists: AtomicBool::new(false),
+            namespace_unreachable: AtomicBool::new(false),
         }
     }
 }
@@ -1190,6 +1278,9 @@ impl VaultSetup for FakeVaultSetup {
         outcome
     }
     async fn namespace_exists(&self, _team: TeamId) -> Result<bool, SetupError> {
+        if self.namespace_unreachable.load(Ordering::SeqCst) {
+            return Err(SetupError::Unavailable);
+        }
         Ok(self.namespace_exists.load(Ordering::SeqCst))
     }
 }

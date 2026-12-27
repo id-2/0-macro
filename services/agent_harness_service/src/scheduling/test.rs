@@ -119,7 +119,27 @@ async fn shutdown_drains_executions() {
         completed.fetch_add(1, Ordering::SeqCst);
     });
     let executions = lifecycle.executions.clone();
+<<<<<<< HEAD
     runtime(lifecycle).shutdown().await;
+||||||| 969dd62ca1
+    SchedulingRuntime {
+        router: Router::new(),
+        lifecycle,
+    }
+    .shutdown()
+    .await;
+=======
+    SchedulingRuntime {
+        router: Router::new(),
+        routine_service: in_process::LateBoundRoutineToolContext::new()
+            .tool_context()
+            .service
+            .expect("late-bound routine service"),
+        lifecycle,
+    }
+    .shutdown()
+    .await;
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     assert_eq!(finished.load(Ordering::SeqCst), 1);
     assert!(executions.is_empty());
 }
@@ -132,7 +152,27 @@ async fn one_deadline_bounds_stalled_background_work() {
     let workers = lifecycle.stop_workers.clone();
     let executions = lifecycle.stop_executions.clone();
     let started = tokio::time::Instant::now();
+<<<<<<< HEAD
     runtime(lifecycle).shutdown().await;
+||||||| 969dd62ca1
+    SchedulingRuntime {
+        router: Router::new(),
+        lifecycle,
+    }
+    .shutdown()
+    .await;
+=======
+    SchedulingRuntime {
+        router: Router::new(),
+        routine_service: in_process::LateBoundRoutineToolContext::new()
+            .tool_context()
+            .service
+            .expect("late-bound routine service"),
+        lifecycle,
+    }
+    .shutdown()
+    .await;
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     assert_eq!(started.elapsed(), SHUTDOWN_TIMEOUT);
     assert!(consumers.is_cancelled());
     assert!(workers.is_cancelled());

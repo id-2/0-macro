@@ -9,11 +9,21 @@
  * validates the payload. External servers never select Rox UI by name alone.
  */
 
+<<<<<<< HEAD
 import { ExtensionChatCard } from '@app/lib/extension-host/views/extension-chat-card';
 import {
   ExclusiveSlot,
   toolResultQualifier,
 } from '@app/lib/extension-host/views/extension-slot';
+||||||| 969dd62ca1
+=======
+import {
+  isChangePermissions,
+  isShowPermissions,
+  parseChangePermissions,
+  parseShowPermissions,
+} from '@app/features/agent-permissions/queries/wire';
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 import { hasToolRenderer } from '@core/component/AI/component/tool/handler';
 import { type JSX, Match, Show, Switch } from 'solid-js';
 import { isCodeModeSupportCall } from '../../state/code-mode-support';
@@ -24,6 +34,10 @@ import {
 } from '../../state/tool-groups';
 import { settledToolStatus } from '../../ui';
 import { CodeExecutionPart } from '../../views/CodeExecutionPart';
+import {
+  ChangePermissionsPart,
+  ShowPermissionsPart,
+} from '../../views/PermissionToolParts';
 import { PresentedReviewPart } from '../../views/PresentedReviewPart';
 import { DisplayResultsToolCall } from './DisplayResultsToolCall';
 import { EditToolCall } from './EditToolCall';
@@ -99,6 +113,18 @@ export function ToolCallPart(props: {
             reviewId={id()}
           />
         )}
+      </Match>
+      <Match
+        when={isShowPermissions(props.part) && parseShowPermissions(props.part)}
+      >
+        {(result) => <ShowPermissionsPart result={result()} />}
+      </Match>
+      <Match
+        when={
+          isChangePermissions(props.part) && parseChangePermissions(props.part)
+        }
+      >
+        {(result) => <ChangePermissionsPart result={result()} />}
       </Match>
       <Match when={isCodeExecution(props.part)}>
         <CodeExecutionPart

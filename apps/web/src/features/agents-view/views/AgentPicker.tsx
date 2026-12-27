@@ -1,4 +1,5 @@
 import { interfaceLanguage } from '@app/lib/i18n';
+import { t } from '@app/lib/i18n';
 import { ModelCatalogMenu } from '@core/component/AI/component/input/ModelCatalogPicker';
 import { ModelIcon } from '@core/component/AI/component/ProviderIcon';
 import {
@@ -89,12 +90,24 @@ function DesktopAgentPicker(props: AgentPickerProps) {
     <Dropdown open={open()} onOpenChange={setOpen} placement="top-end">
       <Dropdown.Trigger
         variant="ghost"
+<<<<<<< HEAD
         aria-label={tr('Агент', 'Agent')}
+||||||| 969dd62ca1
+        aria-label="Agent"
+=======
+        aria-label={t('agentsView.agentPicker')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         ref={tourTarget(AGENTS_TOUR.picker)}
         title={
           rawModel()
             ? label()
+<<<<<<< HEAD
             : `${props.selected?.name ?? tr('Выбрать агента', 'Choose agent')} · ${label()}`
+||||||| 969dd62ca1
+            : `${props.selected?.name ?? 'Choose agent'} · ${label()}`
+=======
+            : `${props.selected?.name ?? t('agentsView.chooseAgent')} · ${label()}`
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         }
         class={cn(
           'h-8 min-w-0 gap-[5.625px] px-[7.5px] text-base font-normal text-ink-muted light-mode:text-composer-placeholder',
@@ -107,7 +120,13 @@ function DesktopAgentPicker(props: AgentPickerProps) {
             when={props.selected}
             fallback={
               <span class="min-w-0 truncate text-left leading-5">
+<<<<<<< HEAD
                 {tr('Выбрать агента', 'Choose agent')}
+||||||| 969dd62ca1
+                Choose agent
+=======
+                {t('agentsView.chooseAgent')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               </span>
             }
           >
@@ -128,7 +147,7 @@ function DesktopAgentPicker(props: AgentPickerProps) {
         <CaretDownIcon class="size-[15px] shrink-0" />
       </Dropdown.Trigger>
       <Dropdown.Content
-        class="w-88 max-w-[calc(100vw-1rem)] overflow-hidden"
+        class="w-88 max-w-[calc(100vw-1rem)] max-h-none overflow-hidden"
         onPointerDown={(event: PointerEvent) => event.stopPropagation()}
         onMouseDown={(event: MouseEvent) => event.stopPropagation()}
       >
@@ -218,12 +237,24 @@ function DesktopAgentPicker(props: AgentPickerProps) {
             </For>
             <Show when={!props.loading && !macro() && groups().length === 0}>
               <p role="status" class="px-3 py-2 text-sm text-ink-muted">
+<<<<<<< HEAD
                 {tr('Нет доступных агентов', 'No agents available')}
+||||||| 969dd62ca1
+                No agents available
+=======
+                {t('agentsView.noAgents')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               </p>
             </Show>
             <Show when={props.loading}>
               <MenuRowsSkeleton
+<<<<<<< HEAD
                 label={tr('Загрузка агентов', 'Loading agents')}
+||||||| 969dd62ca1
+                label="Loading agents"
+=======
+                label={t('agentsView.loadingAgents')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 leading="avatar"
                 class="px-1"
               />
@@ -242,7 +273,13 @@ function DesktopAgentPicker(props: AgentPickerProps) {
                 }}
               >
                 <PlusIcon class="size-4" />
+<<<<<<< HEAD
                 {tr('Создать агента', 'Create agent')}
+||||||| 969dd62ca1
+                Create agent
+=======
+                {t('agentsView.createAgent')}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               </Dropdown.Item>
             </Dropdown.Group>
           </div>
@@ -303,11 +340,17 @@ function AgentPickerRow(props: {
             <CaretRightIcon class="size-3 shrink-0 text-ink-muted" />
           </Dropdown.SubTrigger>
           <Dropdown.SubContent
+<<<<<<< HEAD
             aria-label={
               interfaceLanguage() === 'en'
                 ? `Models for ${props.agent.name}`
                 : `Модели для ${props.agent.name}`
             }
+||||||| 969dd62ca1
+            aria-label={`Models for ${props.agent.name}`}
+=======
+            aria-label={t('agentsView.modelsFor', { agent: props.agent.name })}
+>>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             class="w-72 max-w-[calc(100vw-1rem)] max-h-[min(28rem,var(--kb-popper-content-available-height))] overflow-y-auto overscroll-contain"
             onOpenAutoFocus={(event: Event) => event.preventDefault()}
             onPointerDown={(event: PointerEvent) => event.stopPropagation()}

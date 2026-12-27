@@ -15,7 +15,7 @@ import {
   type PrForeignEntityData,
   usePrForeignEntityQuery,
 } from '@block-pr/data/queries';
-import { prDisplayName } from '@block-pr/util/prKey';
+import { prDisplayName, prHtmlUrl } from '@block-pr/util/prKey';
 import {
   canOpenInNewTab,
   openInNewTab,
@@ -86,10 +86,16 @@ const SCOPE_ITEMS: Record<
   },
 };
 
+type OpenReviewHandler = (
+  id: string,
+  newSplit: boolean,
+  options?: { url?: string; forceInApp?: boolean }
+) => void;
+
 function ReviewFavoriteRow(props: {
   favorite: Favorite;
   data: PrForeignEntityData;
-  onOpenReview: (id: string, newSplit: boolean) => void;
+  onOpenReview: OpenReviewHandler;
   activeForeignEntityId?: string;
 }) {
   const removeFavorite = useRemoveFavoriteMutation();
@@ -103,7 +109,9 @@ function ReviewFavoriteRow(props: {
           title={name()}
           active={props.activeForeignEntityId === props.favorite.entityId}
           onClick={(event) =>
-            props.onOpenReview(props.favorite.entityId, event.shiftKey)
+            props.onOpenReview(props.favorite.entityId, event.shiftKey, {
+              url: props.data.pullRequest.url || prHtmlUrl(props.data.prRef),
+            })
           }
         >
           <ViewSidebar.Icon>
@@ -124,7 +132,9 @@ function ReviewFavoriteRow(props: {
             disabled={!globalSplitManager()?.canAppendSplit()}
             onClick={() => {
               if (globalSplitManager()?.canAppendSplit())
-                props.onOpenReview(props.favorite.entityId, true);
+                props.onOpenReview(props.favorite.entityId, true, {
+                  forceInApp: true,
+                });
             }}
           />
           <Show when={canOpenInNewTab()}>
@@ -133,7 +143,9 @@ function ReviewFavoriteRow(props: {
               text={t('entityActions.openInNewTab')}
               onClick={() =>
                 openInNewTab(() =>
-                  props.onOpenReview(props.favorite.entityId, false)
+                  props.onOpenReview(props.favorite.entityId, false, {
+                    forceInApp: true,
+                  })
                 )
               }
             />
@@ -156,7 +168,7 @@ function ReviewFavoriteRow(props: {
 
 function ReviewFavoriteItem(props: {
   favorite: Favorite;
-  onOpenReview: (id: string, newSplit: boolean) => void;
+  onOpenReview: OpenReviewHandler;
   activeForeignEntityId?: string;
 }) {
   const query = usePrForeignEntityQuery(() => props.favorite.entityId);
@@ -177,7 +189,7 @@ function ReviewFavoriteItem(props: {
 }
 
 function ReviewFavorites(props: {
-  onOpenReview: (id: string, newSplit: boolean) => void;
+  onOpenReview: OpenReviewHandler;
   activeForeignEntityId?: string;
 }) {
   const favoritesData = useFavoritesData({ entityType: ['foreign_entity'] });
@@ -350,7 +362,7 @@ export function ReviewsSidebar(props: {
   agents: readonly PrOriginTool[];
   activeAgents: readonly string[];
   onActiveAgentsChange: (tools: string[]) => void;
-  onOpenReview: (id: string, newSplit: boolean) => void;
+  onOpenReview: OpenReviewHandler;
   activeForeignEntityId?: string;
 }) {
   return (

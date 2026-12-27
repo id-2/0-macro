@@ -7,6 +7,7 @@ import { RecoverTaskDrafts } from '@block-md/component/RecoverTaskDrafts';
 import { TaskComposerPropertyEditor } from '@block-md/component/TaskComposerPropertyEditor';
 import { SimilarTasksSection } from '@block-md/component/TaskDuplicateList';
 import { MarkdownShell } from '@core/component/LexicalMarkdown/builder/MarkdownShell';
+import { ScrollArea } from '@core/component/ScrollArea';
 import { fireAndForget } from '@core/util/fireAndForget';
 import PaperclipIcon from '@icon/system/regular/paperclip.svg';
 import { Property } from '@property';
@@ -26,8 +27,9 @@ import {
   dateFieldOf,
   withStartDateBeforeDue,
 } from '@property/utils/start-due';
+import { propertyDisplayName } from '@property/utils/system-labels';
 import { Key } from '@solid-primitives/keyed';
-import { Button, EntityComposer, Scroll, ToggleSwitch, Tooltip } from '@ui';
+import { Button, EntityComposer, ToggleSwitch, Tooltip } from '@ui';
 import {
   type Component,
   createContext,
@@ -127,11 +129,10 @@ function ClearDraft() {
         onMouseDown={composer.clearDraft}
         disabled={composer.isCreating()}
         tabIndex={-1}
-        tooltip="Clear Draft"
         size="xs"
         variant="secondary"
       >
-        Clear Draft
+        {t('tasksView.clearDraft')}
       </Button>
     </Show>
   );
@@ -148,7 +149,7 @@ function Clear() {
         disabled={composer.isCreating()}
         onClick={composer.clearDraft}
       >
-        Clear
+        {t('common.clear')}
       </Button>
     </Show>
   );
@@ -180,8 +181,7 @@ function Recovery() {
       />
       <Show when={composer.recovered}>
         <div class="border-b border-edge-muted p-3 text-sm">
-          Recovered on this device. Task creation requires a connection. Check
-          Tasks before retrying to avoid creating a duplicate.
+          {t('tasksView.recoveredDraftNotice')}
         </div>
       </Show>
     </>
@@ -252,16 +252,25 @@ function Body() {
   const editorConfig = composer.createEditorConfig();
   return (
     <EntityComposer.Body class="mb-0">
-      <Scroll>
-        <MarkdownShell
-          config={editorConfig}
-          onConnect={composer.onBodyReady}
-          initialState={initialState}
-          initialValue={initialState ? undefined : initialValue || undefined}
-          placeholder={composer.props.placeholder ?? 'Add description...'}
-          portalScope={composer.portalScope()}
-        />
-      </Scroll>
+      <ScrollArea.Root class="h-full w-full">
+        <ScrollArea.Viewport class="h-full flex-auto">
+          <div>
+            <MarkdownShell
+              config={editorConfig}
+              onConnect={composer.onBodyReady}
+              initialState={initialState}
+              initialValue={
+                initialState ? undefined : initialValue || undefined
+              }
+              placeholder={
+                composer.props.placeholder ?? t('tasksView.addDescription')
+              }
+              portalScope={composer.portalScope()}
+            />
+          </div>
+        </ScrollArea.Viewport>
+        <ScrollArea.Scrollbar />
+      </ScrollArea.Root>
     </EntityComposer.Body>
   );
 }
@@ -290,7 +299,7 @@ function Attach() {
       <Button
         onMouseDown={() => input?.click()}
         tabIndex={-1}
-        tooltip="Attach image or video"
+        tooltip={t('tasksView.attachMedia')}
         variant="ghost"
         size="icon-md"
       >
@@ -409,7 +418,7 @@ function Properties(props: { class?: string }) {
                   fallback={
                     <InlinePropertyValue
                       property={property()}
-                      emptyLabel={property().displayName}
+                      emptyLabel={propertyDisplayName(property())}
                       showLabel={datePrefix(property()) ? false : undefined}
                       editor={editorFor(property())}
                       prefix={datePrefix(property())}
@@ -528,7 +537,7 @@ function CreateMoreToggle() {
         onChange={composer.setCreateMore}
         disabled={!!composer.recovered || composer.isCreating()}
         checked={composer.createMore()}
-        label="Create More"
+        label={t('tasksView.createMoreToggle')}
       />
     </Show>
   );

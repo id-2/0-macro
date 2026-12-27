@@ -7,7 +7,7 @@
 import type { Catalog, Module } from '@rox-one/muppet/core/capability';
 import type { Disk } from './disk.ts';
 
-const capabilitiesDirectory = 'capabilities';
+export const capabilitiesDirectory = 'capabilities';
 const entryFile = 'index.ts';
 const exportName = 'capability';
 

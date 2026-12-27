@@ -1,7 +1,9 @@
 //! Storage and authentication adapters for the email domain's setup policy.
 
 use anyhow::Context as _;
-use authentication_service_client::{AuthServiceClient, error::AuthServiceClientError};
+use authentication_service_rpc::client::AuthRpcClient;
+use authentication_service_rpc::{AccountLinks, ErrorCode};
+use email_core::inbox_link_completion::LinkCompletionDigest;
 use email_core::mailbox::initialization::*;
 use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{PgConnection, PgPool};
@@ -11,7 +13,7 @@ use uuid::Uuid;
 mod test;
 
 #[derive(Clone)]
-pub struct MicrosoftGrantSource(pub AuthServiceClient);
+pub struct MicrosoftGrantSource(pub AuthRpcClient);
 
 impl CompletedMailboxGrantSource for MicrosoftGrantSource {
     async fn completed_grant(
@@ -23,8 +25,8 @@ impl CompletedMailboxGrantSource for MicrosoftGrantSource {
             .0
             .completed_microsoft_grant(attempt, owner)
             .await
-            .map_err(|error| match error {
-                AuthServiceClientError::Forbidden | AuthServiceClientError::Unauthorized => {
+            .map_err(|error| match error.code() {
+                Some(ErrorCode::Forbidden | ErrorCode::ReauthorizationRequired) => {
                     InitializationError::InvalidAttempt
                 }
                 _ => InitializationError::Unavailable,
@@ -582,6 +584,27 @@ impl MailboxInitializationRepository for PgMailboxInitialization {
                 SELECT 1 FROM rox_user_links e WHERE e.link_id = l.id
                     AND e.primary_rox_id = $2 AND e.child_rox_id = l.rox_id))
         "#,request.attempt,request.actor.as_ref()).fetch_optional(&self.0).await.map_err(unavailable)
+    }
+
+    async fn completion(
+        &self,
+        request: &InitializeMailbox,
+    ) -> Result<Option<LinkCompletionDigest>, InitializationError> {
+        let stored = sqlx::query_scalar!(
+            r#"
+            SELECT completion_digest FROM in_progress_user_link
+            WHERE id = $1 AND rox_user_id = $2 AND email_provider = 'OUTLOOK'
+        "#,
+            request.attempt,
+            request.actor_fusion_id
+        )
+        .fetch_optional(&self.0)
+        .await
+        .map_err(unavailable)?
+        .flatten();
+        Ok(stored
+            .as_deref()
+            .and_then(LinkCompletionDigest::from_stored))
     }
 
     async fn inspect(

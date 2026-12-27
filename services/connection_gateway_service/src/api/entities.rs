@@ -5,7 +5,7 @@ use crate::{
 use anyhow::Result;
 use axum::{
     Json as JsonResponse, Router,
-    extract::{Path, Query, State},
+    extract::{FromRef, Path, Query, State},
     http::StatusCode,
     response::ErrorResponse,
     routing::get,
@@ -14,15 +14,16 @@ use entity_kind::Entity;
 use utoipa::ToSchema;
 use {
     rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationState,
 };
 
-pub fn router<S>(state: AppState) -> Router<S>
+pub fn router<S>() -> Router<S>
 where
+    ApiContext: FromRef<S>,
+    RoxAuthorizationState<AuthorizationService>: FromRef<S>,
     S: Send + Sync + Clone + 'static,
 {
-    Router::new()
-        .route("/{entity_type}/{entity_id}", get(get_entity_handler))
-        .with_state(state)
+    Router::new().route("/{entity_type}/{entity_id}", get(get_entity_handler))
 }
 
 #[derive(serde::Deserialize, Debug, ToSchema)]

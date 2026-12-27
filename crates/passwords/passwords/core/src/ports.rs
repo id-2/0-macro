@@ -15,6 +15,18 @@ pub trait Repository: Send + Sync {
         user: &rox_user_id::user_id::RoxUserIdStr<'_>,
         team: TeamId,
     ) -> Result<bool, Error>;
+    /// Current human owner of `creator` when `creator` is a team agent in `team`.
+    async fn agent_owner(
+        &self,
+        team: TeamId,
+        creator: &rox_user_id::user_id::RoxUserIdStr<'_>,
+    ) -> Result<Option<rox_user_id::user_id::RoxUserIdStr<'static>>, Error>;
+    /// Team agent accounts in `team` currently owned by `user`.
+    async fn owned_agents(
+        &self,
+        user: &rox_user_id::user_id::RoxUserIdStr<'_>,
+        team: TeamId,
+    ) -> Result<Vec<rox_user_id::user_id::RoxUserIdStr<'static>>, Error>;
     /// Any retained item, intent, enrollment or namespace closure identity, including tombstones.
     async fn has_team_data(&self, team: TeamId) -> Result<bool, Error>;
 
@@ -23,7 +35,8 @@ pub trait Repository: Send + Sync {
     async fn has_vault_values(&self, team: TeamId) -> Result<bool, Error>;
     /// The team's automatic vault setup state; `None` before the first request.
     async fn vault_setup(&self, team: TeamId) -> Result<Option<VaultSetupState>, Error>;
-    /// Record a setup request with the current trace id; false when one already exists.
+    /// Record a setup request with the current trace id; false when one already
+    /// exists or the team is closed.
     async fn request_vault_setup(&self, team: TeamId) -> Result<bool, Error>;
     /// Record a setup outcome. `SettingUp` counts a failed attempt and schedules
     /// the next one with backoff; the other states are final for the worker.
@@ -42,8 +55,11 @@ pub trait Repository: Send + Sync {
     async fn is_vault_closed(&self, _team: TeamId) -> Result<bool, Error> {
         Ok(false)
     }
-    /// Remove team vault metadata only after acknowledged namespace erasure.
+    /// Remove team vault metadata only after acknowledged namespace erasure,
+    /// and record on the closed-team fence that the purge finished.
     async fn purge_team_metadata(&self, team: TeamId) -> Result<(), Error>;
+    /// A purge of this closed team finished: nothing is left to erase.
+    async fn team_purged(&self, team: TeamId) -> Result<bool, Error>;
     /// Discover bounded retained explicit item-deletion retries, ahead of repeats.
     async fn item_cleanup_due(&self) -> Result<Vec<(TeamId, ItemId)>, Error>;
 

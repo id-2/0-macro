@@ -1,5 +1,6 @@
 import { ViewSidebar } from '@app/components/view-shell';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
+import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
 import { InlineTitleEditor } from '@core/component/InlineTitleEditor';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -10,18 +11,23 @@ import TrashIcon from '@icon/system/regular/trash-simple.svg';
 import UploadIcon from '@icon/system/regular/upload-simple.svg';
 import { ActionDialogShell } from '@ui/components/ActionDialogShell';
 import { Button } from '@ui/components/Button';
-import { DeleteDialog } from '@ui/components/DeleteDialog';
 import { Dialog } from '@ui/components/Dialog';
 import { Dropdown } from '@ui/components/Dropdown';
 import { Input } from '@ui/components/Input';
 import { createSignal, type JSX, Show } from 'solid-js';
+import { PipelineTrashDialog } from '../components/pipeline-trash-dialog';
+import { returnFocusTo } from '../components/return-focus';
 import type {
   PipelineEditor,
   PipelineSharing,
   PipelinesSource,
   PipelineTransfer,
 } from '../context/pipelines';
-import { isTrackedPipeline, type Pipeline } from '../core/pipeline';
+import {
+  canAddPipelineEntries,
+  isTrackedPipeline,
+  type Pipeline,
+} from '../core/pipeline';
 import { createPipelineExport } from '../primitives/pipeline-transfer';
 import { PipelineImport } from './pipeline-import';
 
@@ -29,6 +35,8 @@ import { PipelineImport } from './pipeline-import';
 export function PipelineView(props: {
   pipeline: Pipeline;
   source: PipelinesSource;
+  /** False only on a proven CRM denial. */
+  crmAccessAllowed: boolean;
   navigation?: JSX.Element;
   Editor: PipelineEditor;
   Sharing: PipelineSharing;
@@ -55,10 +63,21 @@ export function PipelineView(props: {
   const [name, setName] = createSignal('');
   let title: HTMLSpanElement | undefined;
   let mobileNameInput: HTMLInputElement | undefined;
+  let actionsButton: HTMLButtonElement | undefined;
+  const panel = useSplitPanel();
+  // The menu item or sheet button that opened a dialog is gone when it closes.
+  // Trash also takes the page away, leaving the split; touch moves no focus.
+  const returnFocus = returnFocusTo(
+    () => actionsButton,
+    () => (isTouchDevice() ? undefined : panel?.panelRef())
+  );
   const canEdit = () => ['owner', 'edit'].includes(props.pipeline.grant);
   const isOwner = () => props.pipeline.grant === 'owner';
   const tracked = () =>
     isTrackedPipeline(props.pipeline) ? props.pipeline : undefined;
+  const canImport = () =>
+    !!tracked() &&
+    canAddPipelineEntries(props.pipeline, props.crmAccessAllowed);
   // A host supplies one transfer for the page's lifetime.
   const transfer = props.transfer;
   const exporter =
@@ -114,7 +133,7 @@ export function PipelineView(props: {
     }
   };
   return (
-    <div class="flex min-h-0 min-w-0 flex-1 flex-col touch:pb-[max(var(--safe-bottom,0px),var(--mobile-content-inset-bottom,0px))]">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col touch:pt-(--mobile-content-inset-top) touch:pb-[max(var(--safe-bottom,0px),var(--mobile-content-inset-bottom,0px))] touch:[&>*]:[--mobile-content-inset-top:0px]">
       <Show when={!isTouchDevice()}>
         <div class="flex h-12 min-w-0 shrink-0 items-center gap-2 px-4">
           {props.navigation}
@@ -144,6 +163,7 @@ export function PipelineView(props: {
           <Show when={canEdit() || isOwner() || transfer}>
             <Dropdown placement="bottom-start">
               <Dropdown.Trigger
+                ref={actionsButton}
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Pipeline actions"
@@ -168,7 +188,7 @@ export function PipelineView(props: {
                       <DownloadIcon class="size-4" />
                       Export CSV
                     </Dropdown.Item>
-                    <Show when={canEdit() && tracked()}>
+                    <Show when={canImport()}>
                       <Dropdown.Item onSelect={() => setImporting(true)}>
                         <UploadIcon class="size-4" />
                         Import CSV
@@ -206,6 +226,7 @@ export function PipelineView(props: {
         actions={
           <Show when={isTouchDevice()}>
             <Button
+              ref={actionsButton}
               aria-label="Pipeline actions"
               tooltip="Pipeline actions"
               variant="ghost"
@@ -282,7 +303,7 @@ export function PipelineView(props: {
                 <DownloadIcon class="size-4" />
                 Export CSV
               </Button>
-              <Show when={canEdit() && tracked()}>
+              <Show when={canImport()}>
                 <Button
                   variant="ghost"
                   class="w-full justify-start"
@@ -341,26 +362,19 @@ export function PipelineView(props: {
                 pipeline={pipeline()}
                 transfer={current().source}
                 onClose={() => setImporting(false)}
+                onCloseAutoFocus={returnFocus}
               />
             )}
           </Show>
         )}
       </Show>
-      <DeleteDialog
+      <PipelineTrashDialog
+        pipeline={props.pipeline}
         open={deleting()}
         onOpenChange={setDeleting}
+        onCloseAutoFocus={returnFocus}
         pending={pending()}
-        title="Trash pipeline?"
-        body={
-          <p>
-            The pipeline and its entries will move to trash.
-            <Show when={tracked()}>
-              {' '}
-              The companies and contacts remain in your CRM.
-            </Show>
-          </p>
-        }
-        onDelete={() =>
+        onTrash={() =>
           fireAndForget(
             save(async () => {
               await props.source.trash(props.pipeline.id);

@@ -11,7 +11,7 @@ use shared_types::authentication::webhooks::{
     Event, EventInfo, FusionAuthUserWebhook, User as FusionAuthWebhookUser,
 };
 
-use rox_user_id::user_id::RoxUserIdStr;
+use rox_user_id::user_id::{AGENT_EMAIL_DOMAIN, RoxUserIdStr};
 
 use super::{
     ROX_SUPPORT_EMAILS, UserCreateWebhookError, dispatch_user_create_webhook,
@@ -29,6 +29,17 @@ fn support_emails_are_distinct_user_ids() {
         .expect("every support email is a valid user id");
 
     assert_eq!(participants.len(), ROX_SUPPORT_EMAILS.len());
+}
+
+#[test]
+fn support_roster_includes_an_agent_teammate() {
+    let suffix = format!("@{AGENT_EMAIL_DOMAIN}");
+    assert!(
+        ROX_SUPPORT_EMAILS
+            .iter()
+            .any(|email| email.ends_with(&suffix)),
+        "new-user support channels should include an agent teammate"
+    );
 }
 
 #[test]

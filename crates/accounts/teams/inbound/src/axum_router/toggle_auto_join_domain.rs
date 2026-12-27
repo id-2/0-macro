@@ -44,6 +44,7 @@ pub async fn handler<
     Auth: RoxAuthorizationService,
 >(
     access: RoxUserTeamExtractorV2<AdminTeamRole, Eas, Auth>,
+    _holder: super::NotAccountManagerExtractor<Auth>,
     State(state): State<TeamRouterState<T, Eas, Auth>>,
 ) -> Result<
     Json<ToggleAutoJoinDomainResponse>,

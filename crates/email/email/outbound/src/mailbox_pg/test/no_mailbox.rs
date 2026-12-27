@@ -17,6 +17,7 @@ use email_core::mailbox::settings::MailboxSettingsRepository;
 use email_core::mailbox::watches::MailboxWatchRepository;
 use email_core::mailbox::{MailboxError, MailboxSyncRepository, MailboxSyncService};
 use email_core::telemetry_capture::Telemetry;
+use email_links_core::ports::InboxDirectory;
 use outlook_emulator::{Fault, FaultError, OutlookEmulator, Route, Seed};
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
@@ -274,7 +275,8 @@ async fn an_account_graph_serves_no_mailbox_is_marked_and_only_discovery_looks_a
         .unwrap();
     assert!(mailbox.mailbox_unavailable);
     let owner = RoxUserIdStr::try_from("macro|ada@example.com".to_owned()).unwrap();
-    let inboxes = email_db_client::links::get::fetch_inbox_details_for_rox_id(&db, &owner)
+    let inboxes = email_links_outbound::PgEmailLinks::new(db.clone())
+        .inbox_details(&owner)
         .await
         .unwrap();
     assert!(inboxes.iter().all(|inbox| inbox.mailbox_unavailable));

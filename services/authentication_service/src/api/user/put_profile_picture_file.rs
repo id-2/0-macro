@@ -134,7 +134,7 @@ fn validate_profile_picture_upload(
 #[tracing::instrument(
     skip_all,
     fields(
-        user_id = %authorization.authorization.user.rox_user_id,
+        fusionauth_user_id = %authorization.authorization.user.user_context.fusion_user_id,
         size_bytes = req.size_bytes,
         rate_limited = tracing::field::Empty,
     ),
@@ -232,7 +232,7 @@ pub async fn create_upload_handler(
 #[tracing::instrument(
     skip_all,
     fields(
-        user_id = %authorization.authorization.user.rox_user_id,
+        fusionauth_user_id = %authorization.authorization.user.user_context.fusion_user_id,
         file_id = %req.file_id,
         rate_limited = tracing::field::Empty,
     ),
