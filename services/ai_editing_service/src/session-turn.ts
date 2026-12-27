@@ -4,6 +4,9 @@ import { type DocumentTurnHolder, TURN_LEASE_MS } from './turn-queue';
 /** Longest wait for other sessions; the edit's caller gives up soon after. */
 const TURN_WAIT_MS = 120_000;
 const RENEW_EVERY_MS = 2_000;
+/** Unrenewed for this long, the turn counts as lost. The lease itself runs out
+ *  later, so nobody else writes before this session has stopped. */
+const GIVE_UP_MS = TURN_LEASE_MS - 2 * RENEW_EVERY_MS;
 
 type SessionTurnOptions = {
   turn: DocumentTurnHolder;
@@ -112,25 +115,33 @@ export class SessionTurn {
   }
 
   private async renew(): Promise<void> {
+    // Checked here as well as on the answer, which may never come.
+    if (this.expired()) return this.lose();
+    const sentAt = Date.now();
     try {
       const { held, wanted } = await this.opts.turn.renew(this.holder);
-      this.wanted = wanted;
       if (!this.held) return;
-      const now = Date.now();
-      // A renewal this late may have got back a turn others had in between.
-      const kept = held && now - this.renewedAt < TURN_LEASE_MS;
-      this.renewedAt = now;
-      if (!kept && !this.failure) {
-        this.failure = new Error('another edit took over this document');
-        this.opts.abandon();
-        Telemetry.warn('edit session lost its turn at the document', {
-          'document.id': this.opts.documentId,
-        });
-      }
+      // An answer this late may give back a turn others had in between.
+      if (!held || this.expired()) return this.lose();
+      this.renewedAt = Math.max(this.renewedAt, sentAt);
+      this.wanted = wanted;
     } catch (e) {
       // The next renewal is well within the lease.
       console.error('failed to renew the turn at the document:', e);
     }
+  }
+
+  private expired(): boolean {
+    return Date.now() - this.renewedAt >= GIVE_UP_MS;
+  }
+
+  private lose(): void {
+    if (this.failure) return;
+    this.failure = new Error('this edit lost its turn at the document');
+    this.opts.abandon();
+    Telemetry.warn('edit session lost its turn at the document', {
+      'document.id': this.opts.documentId,
+    });
   }
 
   /** Never throws: what the writers did stands, and `failure` ends the session. */

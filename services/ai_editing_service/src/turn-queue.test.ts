@@ -154,24 +154,26 @@ describe('SessionTurn', () => {
   });
 
   for (const [how, renew] of [
-    ['another session took its turn over', () => ({ held: false })],
     [
-      'it renewed its turn too late',
-      (calls: number) => {
-        if (calls < 9) throw new Error('unreachable');
-        return { held: true };
+      'another session took its turn over',
+      async () => ({ held: false, wanted: false }),
+    ],
+    [
+      'its renewals fail',
+      async () => {
+        throw new Error('unreachable');
       },
     ],
+    ['its renewals hang', () => new Promise<never>(() => {})],
   ] as const) {
     it(`stops writing once ${how}`, async () => {
       const log: string[] = [];
-      let calls = 0;
       const queue = new TurnQueue();
       const turn = new SessionTurn({
         documentId: 'doc-1',
         turn: {
           take: (holder, waitMs) => queue.take(holder, waitMs),
-          renew: async () => ({ ...renew(++calls), wanted: false }),
+          renew,
           release: async (holder) => queue.release(holder),
         },
         begin: async () => {},
@@ -183,10 +185,20 @@ describe('SessionTurn', () => {
       const first = turn.run(
         () => new Promise((resolve) => setTimeout(() => resolve('ok'), 20_000))
       );
-      await vi.advanceTimersByTimeAsync(20_000);
+      let next = false;
+      void queue.take('next', 60_000).then(() => {
+        next = true;
+      });
+      await vi.advanceTimersByTimeAsync(14_000);
+      expect(log).toEqual(['abandoned']);
+      expect(next).toBe(false);
+      await vi.advanceTimersByTimeAsync(6_000);
+      expect(next).toBe(true);
       expect(await first).toBe('ok');
       expect(log).toEqual(['abandoned']);
-      await expect(turn.run(async () => 'again')).rejects.toThrow('took over');
+      await expect(turn.run(async () => 'again')).rejects.toThrow(
+        'lost its turn'
+      );
     });
   }
 
