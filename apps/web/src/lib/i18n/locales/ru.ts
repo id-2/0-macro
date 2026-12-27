@@ -61,6 +61,7 @@ import entityActions from './ru/entity-actions';
 import entityIcons from './ru/entity-icons';
 import externalChat from './ru/external-chat';
 import githubConnect from './ru/github-connect';
+import home from './ru/home';
 import imap from './ru/imap';
 import importJobs from './ru/import-jobs';
 import kb from './ru/kb';
@@ -182,6 +183,7 @@ export default {
   entityActions,
   entityIcons,
   githubConnect,
+  home,
   imap,
   importJobs,
   kb,

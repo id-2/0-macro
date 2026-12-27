@@ -353,19 +353,25 @@ it('exposes Contacts on the rail even when CRM and every feature gate are off', 
 });
 
 describe('railNavFitCount', () => {
+  const item = { itemSize: 40, gap: 4 };
+
   it('counts only whole buttons, never one cut short', () => {
-    // 16px padding + 9 buttons (360px) + 8 gaps (32px) = 408px.
-    expect(railNavFitCount(408)).toBe(9);
-    expect(railNavFitCount(407)).toBe(8);
+    // 12px padding + 9 buttons (360px) + 8 gaps (32px) = 404px.
+    expect(railNavFitCount(404, item)).toBe(9);
+    expect(railNavFitCount(403, item)).toBe(8);
     // The navs a 750px and a 700px window left: no sliver of a 10th or 9th.
-    expect(railNavFitCount(432)).toBe(9);
-    expect(railNavFitCount(384)).toBe(8);
+    expect(railNavFitCount(432, item)).toBe(9);
+    expect(railNavFitCount(384, item)).toBe(8);
+  });
+
+  it('fits more destinations in a denser rail of the same height', () => {
+    expect(railNavFitCount(432, { itemSize: 36, gap: 2 })).toBe(11);
   });
 
   it('fits nothing when there is no room', () => {
-    expect(railNavFitCount(0)).toBe(0);
-    expect(railNavFitCount(55)).toBe(0);
-    expect(railNavFitCount(56)).toBe(1);
+    expect(railNavFitCount(0, item)).toBe(0);
+    expect(railNavFitCount(51, item)).toBe(0);
+    expect(railNavFitCount(52, item)).toBe(1);
   });
 });
 

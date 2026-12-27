@@ -1,3 +1,4 @@
+import { formatLocale } from '@app/lib/i18n';
 import { authServiceClient } from '@service-auth/client';
 import type { UserQuota } from '@service-auth/generated/schemas';
 import { useQuery } from '@tanstack/solid-query';
@@ -39,7 +40,7 @@ function userQuotaQueryOptions() {
  * useQuery hook for retrieving the user's quota information.
  * Returns the current quota including documents, AI chat messages, and their limits.
  */
-function _useUserQuotaQuery() {
+export function useUserQuotaQuery() {
   return useQuery(() => userQuotaQueryOptions());
 }
 
@@ -69,4 +70,37 @@ function _useUpdateUserQuotaCache() {
   return (quota: UserQuota) => {
     queryClient.setQueryData(authKeys.userQuota.queryKey, quota);
   };
+}
+
+const STORAGE_UNITS = [
+  'byte',
+  'kilobyte',
+  'megabyte',
+  'gigabyte',
+  'terabyte',
+  'petabyte',
+] as const;
+
+/**
+ * `bytes` in the interface language, as in "37 GB". Accounts were provisioned
+ * with either a decimal (10^12) or a binary (2^40) terabyte, and both must
+ * read as 1 TB, so `quotaBytes` picks the base its account is counted in.
+ */
+export function formatStorageBytes(
+  bytes: number,
+  quotaBytes: number = bytes
+): string {
+  const base = quotaBytes > 0 && quotaBytes % 1024 ** 3 === 0 ? 1024 : 1000;
+  let value = Math.max(0, bytes);
+  let unit = 0;
+  while (value >= base && unit < STORAGE_UNITS.length - 1) {
+    value /= base;
+    unit += 1;
+  }
+  return new Intl.NumberFormat(formatLocale(), {
+    style: 'unit',
+    unit: STORAGE_UNITS[unit],
+    unitDisplay: 'short',
+    maximumFractionDigits: value < 10 ? 1 : 0,
+  }).format(value);
 }
