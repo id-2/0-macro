@@ -76,22 +76,48 @@ pub(crate) fn install(app: &AppHandle<AppRuntime>) {
     app.manage(Controller {
         inputs: inputs.clone(),
     });
+    let handle = app.clone();
     app.listen("rox-desktop-activity", move |event| {
         let Some(report) = Report::parse(event.payload()) else {
             return;
         };
+        let mut resync = None;
         inputs.send_if_modified(|state| {
-            if state.report == report {
+            if state.report.generation != report.generation {
+                resync = Some(state.report.generation);
                 return false;
             }
-            state.report = report;
+            if !state.report.accept(report) {
+                return false;
+            }
             if !report.connected {
                 state.pending = None;
             }
             true
         });
+        // Reply after releasing the watch lock. The main window always
+        // installs its menu listener before publishing its first snapshot.
+        if let Some(generation) = resync {
+            let _ = handle.emit_to(
+                EventTarget::webview_window(MAIN),
+                "rox-desktop-open",
+                serde_json::json!({ "generation": generation }),
+            );
+        }
     });
     tauri::async_runtime::spawn(render(app.clone(), tray, updates));
+}
+
+// Reloads and renderer crashes can discard the JS cleanup without destroying
+// the window. A pending menu action belongs to the replacement document.
+pub(crate) fn on_document_lost(app: &AppHandle<AppRuntime>, label: &str) {
+    if label == MAIN
+        && let Some(controller) = app.try_state::<Controller>()
+    {
+        controller
+            .inputs
+            .send_modify(|v| v.report = v.report.next_document());
+    }
 }
 
 pub(crate) fn on_window(app: &AppHandle<AppRuntime>, label: &str, event: &tauri::WindowEvent) {
@@ -103,11 +129,7 @@ pub(crate) fn on_window(app: &AppHandle<AppRuntime>, label: &str, event: &tauri:
     };
     match event {
         tauri::WindowEvent::Destroyed => controller.inputs.send_modify(|v| {
-            v.report = Report {
-                locale: v.report.locale,
-                reduced_motion: v.report.reduced_motion,
-                ..Report::default()
-            };
+            v.report = v.report.next_document();
             v.pending = None;
         }),
         tauri::WindowEvent::Focused(true) => {

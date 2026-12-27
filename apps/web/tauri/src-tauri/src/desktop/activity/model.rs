@@ -24,6 +24,12 @@ pub(super) enum Locale {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub(super) struct Report {
+    #[serde(default)]
+    pub(super) generation: u32,
+    // After the first sequenced report only newer reports from this
+    // document may update the menu.
+    #[serde(default)]
+    pub(super) sequence: u64,
     pub(super) connected: bool,
     pub(super) running: u32,
     pub(super) waiting: u32,
@@ -53,14 +59,43 @@ impl Report {
             return None;
         }
         let report: Self = serde_json::from_str(json).ok()?;
-        if !report.connected {
-            return Some(Self {
-                locale: report.locale,
-                reduced_motion: report.reduced_motion,
-                ..Self::default()
-            });
+        Some(if report.connected {
+            report
+        } else {
+            report.disconnected()
+        })
+    }
+
+    /// Advance the watermark even when the counters did not change. Only
+    /// changes that affect the UI need to wake the renderer.
+    pub(super) fn accept(&mut self, next: Self) -> bool {
+        if self.generation != next.generation
+            || (self.sequence != 0 && next.sequence <= self.sequence)
+        {
+            return false;
         }
-        Some(report)
+        self.sequence = next.sequence;
+        let changed = *self != next;
+        *self = next;
+        changed
+    }
+
+    pub(super) fn disconnected(self) -> Self {
+        Self {
+            generation: self.generation,
+            sequence: self.sequence,
+            locale: self.locale,
+            reduced_motion: self.reduced_motion,
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn next_document(self) -> Self {
+        Self {
+            generation: self.generation.wrapping_add(1),
+            sequence: 0,
+            ..self.disconnected()
+        }
     }
 
     pub(super) fn signal(self) -> Signal {

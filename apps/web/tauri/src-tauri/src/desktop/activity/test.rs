@@ -102,6 +102,80 @@ fn system_preference_and_manual_pause_stop_motion_but_preserve_meaning() {
 }
 
 #[test]
+fn a_late_report_cannot_undo_sign_out_or_replace_newer_totals() {
+    let mut current = Report::default();
+    let working = Report {
+        sequence: 1,
+        running: 2,
+        ..user()
+    };
+    assert!(current.accept(working));
+    assert!(!current.accept(Report {
+        sequence: 3,
+        ..working
+    }));
+    assert!(!current.accept(Report {
+        sequence: 2,
+        ..user()
+    }));
+    assert_eq!(current.running, 2);
+    let reset = Report::parse(r#"{"sequence":4,"connected":false,"running":2,"waiting":0,"failed":0,"downloads":0,"uploads":0,"transfer":"idle","reducedMotion":false,"locale":"en"}"#).unwrap();
+    assert!(current.accept(reset));
+    assert!(!current.accept(working));
+    assert!(!current.accept(user()));
+    assert!(!current.connected);
+    assert_eq!(current.running, 0);
+}
+
+#[test]
+fn a_delayed_report_from_a_replaced_document_cannot_jump_the_watermark() {
+    let mut current = user().next_document();
+    let fresh = Report {
+        generation: 1,
+        sequence: 1,
+        ..user()
+    };
+    assert!(current.accept(fresh));
+    assert!(!current.accept(Report {
+        sequence: 99,
+        waiting: 7,
+        ..user()
+    }));
+    assert!(current.accept(Report {
+        sequence: 2,
+        running: 2,
+        ..fresh
+    }));
+    assert_eq!(current.signal(), Signal::Running);
+}
+
+#[test]
+fn losing_the_document_clears_all_counters_and_preserves_preferences() {
+    let active = Report {
+        running: 7,
+        waiting: 2,
+        failed: 1,
+        uploads: 3,
+        downloads: 4,
+        transfer: Transfer::Error,
+        locale: Locale::Ru,
+        reduced_motion: true,
+        ..user()
+    };
+    let cleared = active.disconnected();
+    assert_eq!(
+        cleared,
+        Report {
+            locale: Locale::Ru,
+            reduced_motion: true,
+            ..Report::default()
+        }
+    );
+    assert_eq!(cleared.disconnected(), cleared);
+    assert_eq!(cleared.signal(), Signal::Idle);
+}
+
+#[test]
 fn wire_message_is_bounded_and_sign_out_discards_all_activity() {
     let json = r#"{"connected":true,"running":7,"waiting":2,"failed":1,"downloads":0,"uploads":3,"transfer":"idle","reducedMotion":false,"locale":"ru"}"#;
     let report = Report::parse(json).unwrap();

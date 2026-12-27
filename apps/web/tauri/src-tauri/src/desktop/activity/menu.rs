@@ -55,7 +55,7 @@ fn action(app: &AppHandle<AppRuntime>, event: MenuEvent) {
             if app.get_webview_window(MAIN).is_none() {
                 controller.inputs.send_modify(|v| {
                     v.pending = Some(destination);
-                    v.report.connected = false;
+                    v.report = v.report.disconnected();
                 });
             } else {
                 open_section(app, destination);

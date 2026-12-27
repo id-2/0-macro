@@ -22,6 +22,7 @@ vi.mock('@tauri-apps/api/webviewWindow', () => ({
   getCurrentWebviewWindow: () => ({ label: 'main' }),
 }));
 vi.mock('@app/lib/tauri/desktop-activity', () => ({
+  createDesktopReporter: () => vi.fn(),
   connectDesktopActivity: (opts: unknown) => {
     mocks.connect(opts);
     onCleanup(mocks.disconnect);

@@ -6,18 +6,23 @@ import {
 import { beginRoxTransfer } from '@core/util/rox-activity';
 import { createRoot, createSignal } from 'solid-js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { connectDesktopActivity } from './desktop-activity';
+import {
+  connectDesktopActivity,
+  createDesktopReporter,
+} from './desktop-activity';
 
 const native = vi.hoisted(() => ({
   sends: vi.fn(
     async (_target: unknown, _name: string, _payload: unknown) => {}
   ),
+  unavailable: '',
   handlers: new Map<string, (event: { payload: unknown }) => void>(),
 }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: native.sends }));
 vi.mock('@tauri-apps/api/webviewWindow', () => ({
   getCurrentWebviewWindow: () => ({
     async listen(name: string, fn: (event: { payload: unknown }) => void) {
+      if (name === native.unavailable) throw new Error('listener unavailable');
       native.handlers.set(name, fn);
       return () => {
         native.handlers.delete(name);
@@ -30,14 +35,16 @@ type Inputs = Parameters<typeof connectDesktopActivity>[0];
 const latest = () => native.sends.mock.calls.at(-1)?.[2];
 
 let stop: () => void;
-function mount() {
+let report: Inputs['report'];
+function mount(user = 'viewer') {
   const [language, setLanguage] = createSignal('ru');
   let row!: Parameters<Inputs['subscribeRows']>[0];
   const opened: string[] = [];
   createRoot((dispose) => {
     stop = dispose;
     connectDesktopActivity({
-      user: 'viewer',
+      report,
+      user,
       language,
       subscribeRows: (fn) => {
         row = fn;
@@ -51,11 +58,13 @@ function mount() {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  report = createDesktopReporter();
 });
 afterEach(() => {
   stop();
   native.sends.mockClear();
   native.handlers.clear();
+  native.unavailable = '';
   resetSessionTurns();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -90,6 +99,8 @@ it('coalesces live sessions, ignores old failures, log noise and another account
       downloads: 0,
       transfer: 'idle',
       reducedMotion: false,
+      generation: expect.any(Number),
+      sequence: expect.any(Number),
     },
   ]);
   row('viewer', 'private-2', 'idle');
@@ -167,4 +178,126 @@ it('unregisters pending listeners if the window closes before IPC setup complete
   expect(native.handlers.size).toBe(0);
   expect(native.sends).toHaveBeenCalledTimes(1);
   expect(latest()).toMatchObject({ connected: false });
+});
+
+it('retries a lost sign-out report even though no new events will arrive', async () => {
+  const { row } = mount();
+  row('viewer', 'agent', 'blocked');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(latest()).toMatchObject({ connected: true, waiting: 1 });
+  native.sends.mockRejectedValueOnce(new Error('IPC interrupted'));
+  stop();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(native.sends).toHaveBeenCalledTimes(3);
+  expect(latest()).toMatchObject({ connected: false, waiting: 0 });
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('orders in-flight reports, clears the old viewer and skips obsolete counts on account change', async () => {
+  let release!: () => void;
+  const stalled = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const delivered: unknown[] = [];
+  native.sends.mockImplementation(async (_target, _event, payload) => {
+    delivered.push(payload);
+  });
+  native.sends.mockImplementationOnce(async (_target, _event, payload) => {
+    await stalled;
+    delivered.push(payload);
+  });
+  try {
+    const old = mount();
+    old.row('viewer', 'a', 'running');
+    await vi.advanceTimersByTimeAsync(0);
+    old.row('viewer', 'a', 'blocked');
+    await vi.advanceTimersByTimeAsync(100);
+    stop();
+    old.row('viewer', 'a', 'failed');
+    // Only the outstanding IPC deadline survives the old scope.
+    expect(vi.getTimerCount()).toBe(1);
+    const current = mount('next');
+    current.row('viewer', 'a', 'blocked');
+    current.row('next', 'b', 'running');
+    current.row('next', 'b', null);
+    await vi.advanceTimersByTimeAsync(0);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(delivered).toMatchObject([
+      { connected: true, running: 1, waiting: 0 },
+      { connected: false, running: 0, waiting: 0 },
+      { connected: true, running: 0, waiting: 0 },
+    ]);
+  } finally {
+    release();
+    native.sends.mockReset();
+  }
+});
+
+it('delivers sign-out after a permanently lost acknowledgement and stops the timer', async () => {
+  native.sends.mockImplementationOnce(() => new Promise<void>(() => {}));
+  const { row } = mount();
+  row('viewer', 'a', 'running');
+  await vi.advanceTimersByTimeAsync(0);
+  const previous = latest() as { sequence: number };
+  stop();
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(latest()).toMatchObject({
+    connected: false,
+    running: 0,
+    sequence: previous.sequence + 1,
+  });
+  expect(native.sends).toHaveBeenCalledTimes(2);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('keeps reporting when the optional native focus listener is unavailable', async () => {
+  native.unavailable = 'rox-desktop-ready';
+  const { row } = mount();
+  await vi.advanceTimersByTimeAsync(0);
+  row('viewer', 'a', 'running');
+  await vi.advanceTimersByTimeAsync(100);
+  expect(latest()).toMatchObject({ connected: true, running: 1 });
+});
+
+it('resends current totals once for the replacement document even without focus events', async () => {
+  native.unavailable = 'rox-desktop-ready';
+  const { row, opened } = mount();
+  row('viewer', 'a', 'blocked');
+  await vi.advanceTimersByTimeAsync(0);
+  const reply = native.handlers.get('rox-desktop-open');
+  const { generation } = latest() as { generation: number };
+  for (const value of [
+    generation + 1,
+    generation,
+    generation + 1,
+    -1,
+    1.5,
+    2 ** 34,
+  ]) {
+    reply?.({ payload: { generation: value } });
+  }
+  await vi.advanceTimersByTimeAsync(0);
+  expect(native.sends).toHaveBeenCalledTimes(2);
+  expect(latest()).toMatchObject({ generation: generation + 1, waiting: 1 });
+  expect(opened).toEqual([]);
+});
+
+it('retries menu setup on focus and acknowledges the latest counts only after setup', async () => {
+  native.unavailable = 'rox-desktop-open';
+  const { row, opened } = mount();
+  row('viewer', 'agent', 'running');
+  await vi.advanceTimersByTimeAsync(100);
+  expect(native.sends).not.toHaveBeenCalled();
+  native.unavailable = '';
+  const focus = native.handlers.get('rox-desktop-ready');
+  focus?.({ payload: null });
+  focus?.({ payload: null });
+  row('viewer', 'agent', 'blocked');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(native.sends).toHaveBeenCalledOnce();
+  expect(latest()).toMatchObject({ connected: true, running: 0, waiting: 1 });
+  native.handlers.get('rox-desktop-open')?.({ payload: 'agents' });
+  expect(opened).toEqual(['agents']);
 });

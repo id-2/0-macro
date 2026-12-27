@@ -1,6 +1,7 @@
 import { formatLocale, interfaceLanguage, t } from '@app/lib/i18n';
 import {
   connectDesktopActivity,
+  createDesktopReporter,
   type Transfer,
 } from '@app/lib/tauri/desktop-activity';
 import { globalSplitManager } from '@app/signal/splitLayout';
@@ -35,6 +36,7 @@ function transferSummary({ uploads, downloads, transfer }: Transfer) {
 export function useDesktopActivity(viewer: Accessor<string | undefined>) {
   if (!isDesktopPlatform() || getCurrentWebviewWindow().label !== 'main')
     return;
+  const report = createDesktopReporter();
   createEffect(
     on(viewer, (user) => {
       if (!user) return;
@@ -51,6 +53,7 @@ export function useDesktopActivity(viewer: Accessor<string | undefined>) {
       });
       let toastId: number | undefined;
       connectDesktopActivity({
+        report,
         user,
         language: interfaceLanguage,
         subscribeRows: subscribeAgentSessionRows,

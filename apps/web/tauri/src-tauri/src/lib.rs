@@ -278,6 +278,8 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
     #[cfg(any(target_os = "ios", target_os = "macos"))]
     {
         let on_terminate = |webview: &tauri::Webview<AppRuntime>| {
+            #[cfg(desktop)]
+            desktop::activity::on_document_lost(webview.app_handle(), webview.label());
             tracing::warn!(webview = %webview.label(), "WebContent process terminated; reloading");
             if let Some(state) = webview.try_state::<diagnostics::Diagnostics>() {
                 let _ = state.record_web_content_termination().inspect_err(|error| {
@@ -314,6 +316,11 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             // Paths of files dropped on a window, for uploads from disk.
             .manage(desktop::upload_files::DesktopUploadFiles::default())
             .manage(desktop::kb_local_index::DesktopKbLocalIndexes::default())
+            .on_page_load(|webview, payload| {
+                if matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
+                    desktop::activity::on_document_lost(webview.app_handle(), webview.label());
+                }
+            })
             .on_window_event(|window, event| {
                 desktop::activity::on_window(window.app_handle(), window.label(), event);
                 if let tauri::WindowEvent::DragDrop(event) = event {
