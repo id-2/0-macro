@@ -174,6 +174,7 @@ import mobile from './en/mobile';
 import myBots from './en/my-bots';
 import nav from './en/nav';
 import notificationsInbox from './en/notifications-inbox';
+import onboardingPlans from './en/onboarding-plans';
 import passwords from './en/passwords';
 import planRaise from './en/plan-raise';
 import prPage from './en/pr-page';
@@ -377,6 +378,7 @@ export default {
   settingsNavigation,
   settingsNotifications,
   settingsPaywall,
+  onboardingPlans,
   settingsPlans,
   settingsRelay,
   settingsRoxMailbox,

@@ -73,6 +73,7 @@ import mobile from './ru/mobile';
 import myBots from './ru/my-bots';
 import nav from './ru/nav';
 import notificationsInbox from './ru/notifications-inbox';
+import onboardingPlans from './ru/onboarding-plans';
 import passwords from './ru/passwords';
 import planRaise from './ru/plan-raise';
 import prPage from './ru/pr-page';
@@ -220,6 +221,7 @@ export default {
   settingsNavigation,
   settingsNotifications,
   settingsPaywall,
+  onboardingPlans,
   settingsPlans,
   settingsRelay,
   settingsRoxMailbox,

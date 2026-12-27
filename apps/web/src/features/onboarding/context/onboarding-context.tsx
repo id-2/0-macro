@@ -182,6 +182,8 @@ export type OnboardingContext = {
   createTrialEligibility(): {
     eligibility: Accessor<Loadable<boolean>>;
     existingSubscription: Accessor<boolean>;
+    /** False once the server says the account has no billing set up. */
+    billingAvailable: Accessor<boolean>;
     managing: Accessor<boolean>;
     manage(): Promise<void>;
     retry(): void;

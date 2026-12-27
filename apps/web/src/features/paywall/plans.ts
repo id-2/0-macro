@@ -142,14 +142,6 @@ interface PlanFeature {
   aiUsageBilling?: boolean;
 }
 
-/** Product copy for included usage, relative to Pro rather than dollar allowances. */
-export const PLAN_USAGE_LABELS: Record<PlanTier, string> = {
-  free: 'Limited usage',
-  premium: 'Standard usage',
-  business: '3× usage',
-  max: '10× usage',
-};
-
 /** Routines each plan keeps active at once; mirrors `RoutineLimit::for_plan` in `crates/ai/routines/scheduled_action`. */
 const ACTIVE_ROUTINES: Record<PlanTier, number> = {
   free: 10,
@@ -158,13 +150,42 @@ const ACTIVE_ROUTINES: Record<PlanTier, number> = {
   max: 10_000,
 };
 
-/** The same limits as the English comparison tables write them. */
-export const PLAN_ACTIVE_ROUTINES: Record<PlanTier, string> = {
-  free: '10',
-  premium: '1,000',
-  business: '3,000',
-  max: '10,000',
+/** The storage each plan is sold with, in GB. The server's plan catalog has no
+ * storage yet, so this is copy, not a limit read from it. */
+const PLAN_STORAGE_GB: Record<PlanTier, number> = {
+  free: 5,
+  premium: 100,
+  business: 500,
+  max: 1000,
 };
+
+const byTier = (
+  value: (tier: PlanTier) => string
+): Record<PlanTier, string> => ({
+  free: value('free'),
+  premium: value('premium'),
+  business: value('business'),
+  max: value('max'),
+});
+
+/** Included AI usage in words, relative to Pro rather than dollar allowances. */
+export const planUsageLabels = () => ({
+  free: t('onboardingPlans.usageFree'),
+  premium: t('onboardingPlans.usagePremium'),
+  business: t('onboardingPlans.usageBusiness'),
+  max: t('onboardingPlans.usageMax'),
+});
+
+export const planActiveRoutines = () =>
+  byTier((tier) => ACTIVE_ROUTINES[tier].toLocaleString(formatLocale()));
+
+export const planStorageLabels = () =>
+  byTier((tier) => {
+    const gb = PLAN_STORAGE_GB[tier];
+    return gb >= 1000
+      ? t('onboardingPlans.tb', { count: gb / 1000 })
+      : t('onboardingPlans.gb', { count: gb });
+  });
 
 /** What the server's plan catalog says about one plan. */
 export type PlanTerms = {
@@ -255,7 +276,7 @@ export function planBenefits(
       t('settingsPlans.mcp'),
       routines,
       t('settingsPlans.inboxes', { count: 2 }),
-      t('settingsPlans.storageGb', { count: 5 }),
+      t('settingsPlans.storageGb', { count: PLAN_STORAGE_GB.free }),
     ])
     .with('premium', () => [
       t('settingsPlans.allAgents'),
@@ -264,7 +285,7 @@ export function planBenefits(
       t('settingsPlans.noWatermark'),
       routines,
       t('settingsPlans.inboxesUnlimited'),
-      t('settingsPlans.storageGb', { count: 100 }),
+      t('settingsPlans.storageGb', { count: PLAN_STORAGE_GB.premium }),
     ])
     .with('business', () => [
       t('settingsPlans.everythingIn', { plan: PREMIUM_PLAN.name }),
@@ -278,56 +299,56 @@ export function planBenefits(
       t('settingsPlans.everythingIn', { plan: BUSINESS_PLAN.name }),
       usage,
       routines,
-      t('settingsPlans.storageTb', { count: 1 }),
+      t('settingsPlans.storageTb', { count: PLAN_STORAGE_GB.max / 1000 }),
     ])
     .exhaustive();
 }
 
-const PLAN_FEATURE_ROWS: PlanFeature[] = [
-  {
-    label: 'AI Agent',
-    values: {
-      free: 'Rox R1 Max',
-      premium: 'All models',
-      business: 'All models',
-      max: 'All models',
-    },
-  },
-  {
-    label: 'Beyond included',
-    aiUsageBilling: true,
-    values: {
-      free: 'Upgrade to continue',
-      premium: 'Credits or usage billing',
-      business: 'Credits or usage billing',
-      max: 'Credits or usage billing',
-    },
-  },
-  { label: 'Active routines', values: PLAN_ACTIVE_ROUTINES },
-  {
-    label: 'Onboarding',
-    values: {
-      free: 'Self-serve',
-      premium: 'Self-serve',
-      business: 'White-glove',
-      max: 'White-glove',
-    },
-  },
-  {
-    label: 'Storage',
-    values: {
-      free: '5 GB',
-      premium: '100 GB',
-      business: '500 GB',
-      max: '1 TB',
-    },
-  },
-];
-
 /** AI usage rows appear only while usage billing is enabled. */
 export function planFeatures(aiUsageBilling: boolean): PlanFeature[] {
-  return [
-    { label: 'AI usage', values: PLAN_USAGE_LABELS, aiUsageBilling: true },
-    ...PLAN_FEATURE_ROWS,
-  ].filter((row) => !row.aiUsageBilling || aiUsageBilling);
+  const rows: PlanFeature[] = [
+    {
+      label: t('onboardingPlans.featureUsage'),
+      values: planUsageLabels(),
+      aiUsageBilling: true,
+    },
+    {
+      label: t('onboardingPlans.featureAgent'),
+      values: planModels(),
+    },
+    {
+      label: t('onboardingPlans.featureBeyond'),
+      aiUsageBilling: true,
+      values: byTier((tier) =>
+        tier === 'free'
+          ? t('onboardingPlans.upgradeToContinue')
+          : t('onboardingPlans.creditsOrUsage')
+      ),
+    },
+    {
+      label: t('onboardingPlans.featureRoutines'),
+      values: planActiveRoutines(),
+    },
+    {
+      label: t('onboardingPlans.featureOnboarding'),
+      values: planOnboarding(),
+    },
+    {
+      label: t('onboardingPlans.featureStorage'),
+      values: planStorageLabels(),
+    },
+  ];
+  return rows.filter((row) => !row.aiUsageBilling || aiUsageBilling);
 }
+
+export const planModels = () =>
+  byTier((tier) =>
+    tier === 'free' ? 'Rox R1 Max' : t('onboardingPlans.allModels')
+  );
+
+export const planOnboarding = () =>
+  byTier((tier) =>
+    PLAN_BY_TIER[tier].service === 'white-glove'
+      ? t('onboardingPlans.whiteGlove')
+      : t('onboardingPlans.selfServe')
+  );

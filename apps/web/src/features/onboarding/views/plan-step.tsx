@@ -1,4 +1,9 @@
-import type { PaidPlanTier } from '@app/features/paywall/plans';
+import {
+  formatPlanPrice,
+  type PaidPlanTier,
+  planPriceCentsAt,
+} from '@app/features/paywall/plans';
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { Button } from '@ui';
 import { type Accessor, type JSX, Show } from 'solid-js';
@@ -41,11 +46,13 @@ export function PlanStep(props: {
     const eligibility = trial.eligibility();
     return eligibility.t === 'ready' && eligibility.value;
   };
+  const price = () => formatPlanPrice(planPriceCentsAt('premium', 'month'));
   // An invite's free months beat the trial, which would replace them.
   const inviteOffer = () => {
     const state = offer();
     return trial.eligibility().t === 'ready' &&
       !trial.existingSubscription() &&
+      trial.billingAvailable() &&
       plan.state().t === 'offer' &&
       state.t === 'ready'
       ? state.value
@@ -61,20 +68,20 @@ export function PlanStep(props: {
         >
           {plan.state().t === 'offer'
             ? trial.existingSubscription()
-              ? 'Manage your subscription.'
+              ? t('onboardingPlans.manageTitle')
               : trialEligible()
-                ? 'Free Claude & GPT for 30 days.'
-                : 'Get more with Pro.'
-            : 'Your workspace is ready.'}
+                ? t('onboardingPlans.trialTitle')
+                : t('onboardingPlans.proTitle')
+            : t('onboardingPlans.readyTitle')}
         </h1>
         <p class="mx-auto mt-6 max-w-[400px] text-sm leading-6 text-ink-muted text-balance sm:text-[15px]">
           {plan.state().t === 'offer'
             ? trial.existingSubscription()
-              ? 'You have an existing subscription. Review your subscription and payment details to restore access.'
+              ? t('onboardingPlans.manageBody')
               : trialEligible()
-                ? 'Every feature, every AI model and 100 GB of storage. Your first 30 days are on us, then $40/user/month.'
-                : 'Every feature, every AI model and 100 GB of storage. $40/user/month.'
-            : "We're confirming your access so you can continue to your workspace."}
+                ? t('onboardingPlans.trialBody', { price: price() })
+                : t('onboardingPlans.proBody', { price: price() })
+            : t('onboardingPlans.confirmingBody')}
         </p>
       </header>
       <Show
@@ -84,26 +91,25 @@ export function PlanStep(props: {
         })()}
       >
         <p role="alert" class="mt-8 text-center text-sm text-ink-muted">
-          We're still waiting for payment confirmation. Please try again in a
-          moment.
+          {t('onboardingPlans.stillWaiting')}
         </p>
       </Show>
       <div class="mt-9">
         <ContinueButton
           label={match(plan.state())
-            .with({ t: 'confirming' }, () => 'Confirming your subscription…')
+            .with({ t: 'confirming' }, () => t('onboardingPlans.confirming'))
             .otherwise((state) =>
               props.finishing
-                ? 'Opening your workspace…'
+                ? t('onboardingPlans.opening')
                 : state.t === 'continue'
-                  ? 'Continue to workspace'
+                  ? t('onboardingPlans.continueToWorkspace')
                   : trial.existingSubscription()
-                    ? 'Manage subscription'
+                    ? t('onboardingPlans.manage')
                     : trial.eligibility().t === 'loading'
-                      ? 'Loading your Pro offer…'
+                      ? t('onboardingPlans.loadingOffer')
                       : trialEligible()
-                        ? 'Start 30 day trial'
-                        : 'Get Pro'
+                        ? t('onboardingPlans.startTrial')
+                        : t('onboardingPlans.getPro')
             )}
           // Free is always an exit from the offer, including when the lookup
           // fails or an invite is still loading: Pro must never be the only way
@@ -113,7 +119,7 @@ export function PlanStep(props: {
               when={plan.state().t === 'offer' && !trial.existingSubscription()}
             >
               <SecondaryButton
-                label="Continue with Free"
+                label={t('onboardingPlans.continueWith', { plan: 'Free' })}
                 disabled={props.finishing || trial.managing()}
                 onClick={props.onContinueFree}
               />
@@ -126,7 +132,9 @@ export function PlanStep(props: {
             trial.managing() ||
             (plan.state().t === 'offer' &&
               !trial.existingSubscription() &&
-              (offer().t === 'loading' || trial.eligibility().t !== 'ready'))
+              (offer().t === 'loading' ||
+                trial.eligibility().t !== 'ready' ||
+                !trial.billingAvailable()))
           }
           onClick={() => {
             if (plan.state().t !== 'offer') {
@@ -144,11 +152,13 @@ export function PlanStep(props: {
       </div>
       <Show when={plan.state().t === 'offer' && !trial.existingSubscription()}>
         <p class="mx-auto mt-3 max-w-52 text-center text-xs leading-5 text-ink-extra-muted">
-          <span class="block">$40/user/month, billed monthly</span>
+          <span class="block">
+            {t('onboardingPlans.priceMonthly', { price: price() })}
+          </span>
           <span class="block">
             {trialEligible()
-              ? 'after the trial. Cancel anytime.'
-              : 'Cancel anytime.'}
+              ? t('onboardingPlans.afterTrial')
+              : t('onboardingPlans.cancelAnytime')}
           </span>
         </p>
       </Show>
@@ -160,12 +170,17 @@ export function PlanStep(props: {
         }
       >
         <div role="alert" class="mt-4 text-center text-sm text-ink-muted">
-          <p>Couldn't confirm your Pro offer.</p>
-          <p>You can continue with Free instead.</p>
+          <p>{t('onboardingPlans.offerFailed')}</p>
+          <p>{t('onboardingPlans.offerFailedHint')}</p>
           <Button variant="ghost" size="sm" onClick={trial.retry}>
-            Try again
+            {t('onboardingPlans.tryAgain')}
           </Button>
         </div>
+      </Show>
+      <Show when={plan.state().t === 'offer' && !trial.billingAvailable()}>
+        <p role="status" class="mt-4 text-center text-sm text-ink-muted">
+          {t('onboardingPlans.noBilling')}
+        </p>
       </Show>
     </section>
   );
