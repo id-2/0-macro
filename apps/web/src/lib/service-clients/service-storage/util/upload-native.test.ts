@@ -84,13 +84,13 @@ vi.mock('./uploadDocx', () => ({ uploadDocx: vi.fn() }));
 
 import { createNativeStagedUploadFile } from '@core/mobile/nativeStagedUpload';
 import { ThrownResultError } from '@core/util/result';
-import { cacheSessionGeneration } from '@graphql-cache/session-generation';
 import {
   beginRoxTransfer,
   observeTransfers,
   type TransferState,
   transferCounts,
 } from '@core/util/rox-activity';
+import { cacheSessionGeneration } from '@graphql-cache/session-generation';
 import {
   readPendingFolderUploads,
   rememberPendingFolderUpload,

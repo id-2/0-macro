@@ -20,8 +20,8 @@ import { SplitPanel } from '@components/app/split-panel';
 import {
   enableAgentNotifications,
   enableConversationDefaults,
-  enableRoxSettingsVariantC,
   enableCustomTaskStatuses,
+  enableRoxSettingsVariantC,
   enableWhatsappLinked,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';

@@ -1,4 +1,5 @@
 import '@app/lib/i18n/vitest.setup';
+
 const codexAccess = vi.hoisted(() => ({ enabled: true }));
 const teamComputers = vi.hoisted(() => ({ enabled: true }));
 vi.mock('@core/codex/flag', () => ({
