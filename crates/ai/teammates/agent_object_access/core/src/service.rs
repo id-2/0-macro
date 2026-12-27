@@ -7,10 +7,10 @@ use uuid::Uuid;
 use crate::{
     contents::{AgentTasks, ObjectContents, Opened, digest, select},
     models::{
-        AccessLevel, AccessRequest, AgentDefault, Answer, Decision, Denial, EmailPart,
+        AccessLevel, AccessRequest, AgentDefault, Answer, Decision, Denial, DenyReason, EmailPart,
         FragmentSelector, Grant, MAX_OBJECT_ID, MAX_REASON, Need, ObjectRef, RequestStatus,
     },
-    policy::decide,
+    policy::{decide, decide_approved},
     ports::{AccessError, AccessRepository, Holdings},
 };
 
@@ -183,26 +183,42 @@ impl<R: AccessRepository> AgentObjectAccess<R> {
         let now = Utc::now();
         let decision = decide(default.as_ref(), &grants, task, need, now);
         if let Decision::Deny(reason) = decision {
-            tracing::info!(
-                object_kind = object.kind.as_str(),
-                need = need.as_str(),
-                reason = reason.as_str(),
-                "agent object access denied"
-            );
-            self.repository
-                .record_denial(&Denial {
-                    id: Uuid::now_v7(),
-                    agent: agent.clone(),
-                    owner: owner.clone(),
-                    object: object.clone(),
-                    need: need.as_str().to_owned(),
-                    reason,
-                    task,
-                    decided_at: now,
-                })
+            self.log_denial(agent, owner, object, task, need, reason, now)
                 .await?;
         }
         Ok(decision)
+    }
+
+    /// Record a refusal, without content, for the person to see.
+    #[allow(clippy::too_many_arguments)]
+    async fn log_denial(
+        &self,
+        agent: &RoxUserIdStr<'static>,
+        owner: &RoxUserIdStr<'static>,
+        object: &ObjectRef,
+        task: Option<Uuid>,
+        need: &Need,
+        reason: DenyReason,
+        decided_at: DateTime<Utc>,
+    ) -> Result<(), AccessError> {
+        tracing::info!(
+            object_kind = object.kind.as_str(),
+            need = need.as_str(),
+            reason = reason.as_str(),
+            "agent object access denied"
+        );
+        self.repository
+            .record_denial(&Denial {
+                id: Uuid::now_v7(),
+                agent: agent.clone(),
+                owner: owner.clone(),
+                object: object.clone(),
+                need: need.as_str().to_owned(),
+                reason,
+                task,
+                decided_at,
+            })
+            .await
     }
 
     /// Set the person's default for an agent and kind. `ReadFragment` needs
@@ -349,19 +365,25 @@ impl<R: AccessRepository> AgentObjectAccess<R> {
         Ok((request, opened))
     }
 
+    /// Whether an approval for `task` still opens `request`. Not
+    /// [`Self::check`]: the object may never have been shared with the agent,
+    /// so the agent's standing level must not open it.
     async fn allow_requested(
         &self,
         request: &AccessRequest,
         task: Option<Uuid>,
     ) -> Result<(), AccessError> {
+        let (agent, owner, object) = (&request.agent, &request.owner, &request.object);
         let need = need_of(request);
-        match self
-            .check(&request.agent, &request.owner, &request.object, task, &need)
-            .await?
-        {
+        let Holdings { grants, .. } = self.repository.holdings(agent, owner, object, task).await?;
+        // After the read, so no grant counts past its expiry.
+        let now = Utc::now();
+        match decide_approved(&grants, task, &need, now) {
             Decision::Allow => Ok(()),
             Decision::Deny(reason) => {
                 tracing::Span::current().record("refused", reason.as_str());
+                self.log_denial(agent, owner, object, task, &need, reason, now)
+                    .await?;
                 Err(AccessError::Refused(reason))
             }
         }

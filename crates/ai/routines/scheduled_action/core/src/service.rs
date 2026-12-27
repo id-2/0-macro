@@ -1917,6 +1917,11 @@ where
         }
         confirmed.check(&action)?;
         refuse_blocked(&action)?;
+        // A run has a model rewrite code that fails against the current SDK
+        // ([`super::code_upgrade`]), and its owner confirmed this code.
+        if self.code.sdk().is_some() {
+            checked_task(self.code.as_ref(), &action.task, Some(&action.task)).await?;
+        }
         self.executor
             .execute_confirmed(action, confirmed.confirmation_id)
             .await
