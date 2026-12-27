@@ -243,6 +243,10 @@ impl KbRepository for PgKbRepo {
         self.run_smart_rule_impl(user_id, rule_id).await
     }
 
+    async fn can_edit_database(&self, user_id: &str, database_id: Uuid) -> Result<bool, KbError> {
+        self.can_edit_database_impl(user_id, database_id).await
+    }
+
     async fn claim_due_scheduled_smart_rules(
         &self,
         limit: i64,
