@@ -105,7 +105,8 @@ function toRoutine(schedule: ScheduledActionResponse): RoutineSnapshot {
 const REFUSED_READ_CODES = ['UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND'];
 
 type DetailCallbacks = {
-  onError(title: string, error: unknown): void;
+  /** `error` is left out when the title says all there is to know. */
+  onError(title: string, error?: unknown): void;
   onDuplicated(id: string): void;
 };
 
@@ -177,7 +178,9 @@ export function createRoutineDetailSource(
   });
   const confirmSponsorshipMutation = useConfirmSponsorshipMutation({
     onError: (error) =>
-      callbacks.onError('Failed to confirm payment sponsorship', error),
+      thrownResultErrorHasCode(error, 'CONFLICT')
+        ? callbacks.onError(t('routinesList.sponsorshipTermsChanged'))
+        : callbacks.onError('Failed to confirm payment sponsorship', error),
   });
   const revokeSponsorshipMutation = useRevokeSponsorshipMutation({
     onError: (error) =>

@@ -66,6 +66,8 @@ export default {
   dryRunOpen: 'Open the run',
   dryRunFirst: 'Try it out before turning it on',
   dryRunNotStarted: 'Couldn’t start the trial run',
+  sponsorshipTermsChanged:
+    'This routine changed. Check what it does now, then confirm again.',
   dryRun_required:
     'See what this routine does before you turn it on. It does all of its work, and nothing is sent.',
   dryRun_hint:
