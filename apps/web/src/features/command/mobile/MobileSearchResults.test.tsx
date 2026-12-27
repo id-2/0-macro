@@ -3,6 +3,8 @@ import type {
   SearchWait,
   UnmatchedSearchOperator,
 } from '@app/features/next-soup/core/search-unmatched';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
 import type { EntryState } from '@components/app/split-layout/layoutManager';
 import type {
   EntityItem,
@@ -28,7 +30,16 @@ import {
   onMount,
   Show,
 } from 'solid-js';
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { mergeCommandPeople } from '../contact-items';
 import { MobileSearchInput } from './MobileSearchInput';
 import {
@@ -37,6 +48,14 @@ import {
   nameSearch,
 } from './MobileSearchResults';
 import { SearchState } from './mobileSearchState';
+
+// These tests read the English texts.
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const mocks = vi.hoisted(() => ({
   params: undefined as Record<string, unknown> | undefined,

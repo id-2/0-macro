@@ -1,5 +1,7 @@
 import { Dialog } from '@app/components/ui/components/Dialog';
 import { Layer } from '@app/components/ui/components/Layer';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
 import { focusPopoverInput } from '@components/app/split-layout/utils/focusPopoverInput';
 import type { EditorControls } from '@core/component/LexicalMarkdown/builder/types';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -9,7 +11,15 @@ import type { Property } from '@property/types';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { type ComponentProps, createRoot, createSignal, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { ProjectTemplates } from '../../project-templates/context/project-templates';
 import type { SavedProjectTemplate } from '../../project-templates/core/template';
 import {
@@ -27,6 +37,14 @@ import type {
   ProjectComposerSubmission,
 } from '../primitives/create-project';
 import { CreateProject } from './create-project';
+
+// These tests read the English texts.
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const confirmation = vi.hoisted(() => vi.fn(async () => false));
 vi.mock('@ui', async () => ({

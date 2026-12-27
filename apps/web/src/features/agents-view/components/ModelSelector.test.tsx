@@ -1,3 +1,5 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
 import {
   cleanup,
   fireEvent,
@@ -7,8 +9,25 @@ import {
 } from '@solidjs/testing-library';
 import { Dropdown } from '@ui';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { ModelSelector, SessionModelSelector } from './ModelSelector';
+
+// These tests read the English texts.
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const options = [
   { id: 'gpt-5', name: 'GPT-5', description: null, group: null },

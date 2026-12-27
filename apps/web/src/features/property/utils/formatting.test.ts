@@ -1,5 +1,14 @@
 import { interfaceLanguageReady, setInterfaceLanguage } from '@app/lib/i18n';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   formatBoolean,
   formatDate,
@@ -7,6 +16,14 @@ import {
   formatTimeRange,
   UNTRANSLATED_LOCALE,
 } from './formatting';
+
+// These tests read the English texts.
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const preferences = vi.hoisted(() => ({ timeFormat: '12-hour' }));
 

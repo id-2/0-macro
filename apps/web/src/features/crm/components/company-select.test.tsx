@@ -1,3 +1,5 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
 import {
   cleanup,
   fireEvent,
@@ -7,13 +9,30 @@ import {
 } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   type CompanyOption,
   type CompanySearch,
   CompanySelect,
 } from './company-select';
 import { layOutVirtualLists } from './virtual-list-layout';
+
+// These tests read the English texts.
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const LISTED: CompanyOption[] = [
   { id: 'delta', name: 'Delta Corp d4', domain: 'delta.example' },
