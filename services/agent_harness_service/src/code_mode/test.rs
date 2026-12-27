@@ -778,8 +778,7 @@ fn a_personal_bots_code_reaches_no_host_that_opens_any_address() {
             .collect(),
         ..SdkEndpoints::default()
     };
-    let (given, egress) = reachable(Some(SessionScope::PersonalBot), &endpoints, Egress::Direct);
-    assert_eq!(egress, Egress::Proxied);
+    let given = reachable(Some(SessionScope::PersonalBot), &endpoints);
     let unasked: Vec<SdkHost> = SdkHost::iter()
         .filter(|host| matches!(enforcement(*host), ScopeEnforcement::NoMacroCredential))
         .filter(|host| given.hosts.contains_key(<&'static str>::from(*host)))
@@ -790,9 +789,8 @@ fn a_personal_bots_code_reaches_no_host_that_opens_any_address() {
     assert_eq!(given.hosts.len(), endpoints.hosts.len() - 1);
 
     for scope in [None, Some(SessionScope::NoSend)] {
-        let (given, egress) = reachable(scope, &endpoints, Egress::Direct);
+        let given = reachable(scope, &endpoints);
         assert_eq!(given.hosts, endpoints.hosts);
-        assert_eq!(egress, Egress::Direct);
     }
 }
 
@@ -1039,7 +1037,6 @@ async fn a_run_signs_its_sessions_scope_into_its_credential(pool: sqlx::PgPool) 
         };
         let personal = scope == Some(SessionScope::PersonalBot);
         let credentials = RunCredentials {
-            egress: EgressRollout::new(None),
             signer: RoxApiTokenSigner::new(pool.clone(), "fixture", PRIVATE),
             correlations: agent_correlation_outbound::PgCorrelationRepository(pool.clone()),
             gate: Arc::new(Gate {
@@ -1066,7 +1063,6 @@ async fn a_run_signs_its_sessions_scope_into_its_credential(pool: sqlx::PgPool) 
             environment.endpoints.hosts.contains_key("unfurl"),
             !personal
         );
-        assert_eq!(environment.egress == Egress::Proxied, personal);
         let run = UserRunCredentials {
             signer: RoxApiTokenSigner::new(pool.clone(), "fixture", PRIVATE),
             correlations: agent_correlation_outbound::PgCorrelationRepository(pool.clone()),
@@ -1085,7 +1081,6 @@ async fn a_run_signs_its_sessions_scope_into_its_credential(pool: sqlx::PgPool) 
         assert_eq!(signed_scope.as_deref(), name, "MCP run {scope:?}");
         assert!(!gated, "MCP run {scope:?}");
         assert_eq!(run.endpoints.hosts.contains_key("unfurl"), !personal);
-        assert_eq!(run.egress == Egress::Proxied, personal);
     }
 }
 

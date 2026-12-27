@@ -1,6 +1,6 @@
 //! Composition of code execution credentials with the harness's owner approval gate.
 use async_trait::async_trait;
-use code_execution_core::{RunEnvironment, SdkEndpoints};
+use code_execution_core::{RunEnvironment, SdkEndpoints, SdkHost};
 use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
@@ -71,24 +71,17 @@ async fn scope_of(
 /// address can carry out what a personal bot read, and no owner is asked.
 const OPEN_ADDRESS_HOSTS: [SdkHost; 1] = [SdkHost::Unfurl];
 
-/// The hosts code in `scope` gets, and how it reaches them. A personal bot's
-/// code gets none of [`OPEN_ADDRESS_HOSTS`]. It always goes through the
-/// forwarder, whatever the rollout says: services share one gateway address,
-/// which is all a direct run is held to, so it would reach the ones left out
-/// all the same.
-fn reachable(
-    scope: Option<SessionScope>,
-    endpoints: &SdkEndpoints,
-    egress: Egress,
-) -> (SdkEndpoints, Egress) {
+/// The hosts code in `scope` gets. A personal bot's code gets none of
+/// [`OPEN_ADDRESS_HOSTS`]. Leaving a host out keeps it out of reach: every run
+/// reaches hosts only through its own forwarder, which knows no others.
+fn reachable(scope: Option<SessionScope>, endpoints: &SdkEndpoints) -> SdkEndpoints {
     let mut endpoints = endpoints.clone();
-    if scope != Some(SessionScope::PersonalBot) {
-        return (endpoints, egress);
+    if scope == Some(SessionScope::PersonalBot) {
+        for host in OPEN_ADDRESS_HOSTS {
+            endpoints.hosts.remove(<&'static str>::from(host));
+        }
     }
-    for host in OPEN_ADDRESS_HOSTS {
-        endpoints.hosts.remove(<&'static str>::from(host));
-    }
-    (endpoints, Egress::Proxied)
+    endpoints
 }
 
 /// Native tools a scoped session may call: code mode's, which reach the API
@@ -234,8 +227,7 @@ impl ExecutionCredentials for RunCredentials {
                 tracing::error!(?error, "could not mint execution credential");
                 CodeModeError::Unavailable
             })?;
-        let egress = self.egress.egress(&actor).await;
-        let (endpoints, egress) = reachable(scope, &self.endpoints, egress);
+        let endpoints = reachable(scope, &self.endpoints);
         Ok(IssuedRun {
             environment: RunEnvironment {
                 token,
@@ -244,7 +236,6 @@ impl ExecutionCredentials for RunCredentials {
                 execution_id: Some(identity.execution.as_uuid()),
                 unattended: None,
                 sdk_language: false,
-                egress,
             },
             acting_user: actor,
         })
@@ -298,9 +289,8 @@ impl UserExecutionCredentials for UserRunCredentials {
             }
             None => None,
         };
-        let egress = self.egress.egress(user).await;
         let scope = correlation.as_ref().and_then(|signed| signed.scope);
-        let (endpoints, egress) = reachable(scope, &self.endpoints, egress);
+        let endpoints = reachable(scope, &self.endpoints);
         // Same lifetime as session runs: the 30-second deadline plus clock margin.
         let token = match caller {
             ai_toolset::ToolCaller::Agent(_) => {
@@ -331,7 +321,6 @@ impl UserExecutionCredentials for UserRunCredentials {
             execution_id: None,
             unattended: None,
             sdk_language: false,
-            egress,
         })
     }
 }

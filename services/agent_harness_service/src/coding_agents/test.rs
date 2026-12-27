@@ -103,6 +103,7 @@ fn test_owner() -> RoxUserIdStr<'static> {
 
 fn sample_dispatch_command(prompt: impl Into<String>) -> DispatchCodingAgentRequest {
     DispatchCodingAgentRequest {
+        spawned_from: None,
         user_id: test_owner(),
         agent_id: Uuid::now_v7(),
         prompt: prompt.into(),
@@ -925,6 +926,7 @@ async fn in_process_coding_agent_and_session_action_spans_stay_content_free() {
     let coding = BoundedCodingAgentService::new(Arc::new(CountingCodingAgentService::default()));
     coding
         .dispatch(DispatchCodingAgentRequest {
+            spawned_from: None,
             user_id: user.clone(),
             agent_id: Uuid::now_v7(),
             prompt: prompt_sentinel.into(),

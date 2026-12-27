@@ -171,6 +171,7 @@ async fn app(code_mode: agent_code_mode_core::CodeModeService) -> axum::Router {
             tasks: Arc::new(tasks),
             code_mode: Some(Arc::new(code_mode)),
             cognition: None,
+            program_approvals: None,
             reviews: Arc::new(OnceLock::new()),
             gate: Arc::new(agent_inmem_core::tool_gate::UngatedNativeTools),
             app_url: "https://rox.one".into(),

@@ -906,8 +906,10 @@ impl SchedulingRuntime {
     clippy::too_many_arguments,
     reason = "each argument is a separate resource the composition root shares with scheduling; bundling them only moves the list"
 )]
+/// `binding_key` is the service key sponsored runs' bindings are signed under.
 pub async fn build<Ingress, S, Sessions>(
     config: Config,
+    binding_key: &str,
     db: sqlx::PgPool,
     code: Option<crate::routine_code::SdkRoutineCode>,
     ready: tokio::sync::watch::Receiver<bool>,
@@ -1140,7 +1142,6 @@ where
     // payer only under a binding to a run recorded open here. Domain
     // separation inside the signer keeps its key distinct from the service
     // key it derives from.
-    let binding_key: &str = config.authentication_service_secret_key.as_ref();
     let binding_signer = scheduled_action_core::sponsorship::BindingSigner::new(binding_key);
     let sponsored_runs: Arc<dyn scheduled_action_core::sponsorship::SponsoredRuns> =
         Arc::new(PgSponsoredRuns::new(db.clone()));
@@ -1805,9 +1806,6 @@ where
         service: draft_jobs,
         authorization_state: authorization_state.clone(),
     };
-    let routine_service: Arc<dyn routines_core::RoutineService> = Arc::new(
-        in_process::InProcessRoutineService::new(Arc::clone(&service), Arc::clone(&access)),
-    );
     let bot_limit_state = BotLimitRouterState {
         limits: bot_limits,
         authorization_state: authorization_state.clone(),
@@ -1817,24 +1815,31 @@ where
         authorization_state: authorization_state.clone(),
     };
     // Skill changes are proposed by the skill routes, not by these.
-    let routine_proposals = bots_core::proposals::BotProposalService::new(
-        bots_core::service::BotServiceImpl::new(
+    let routine_proposals: Arc<dyn bots_core::proposals::BotProposals> =
+        Arc::new(bots_core::proposals::BotProposalService::new(
+            bots_core::service::BotServiceImpl::new(
+                PgBotsRepo::new(db.clone()),
+                rox_event_broker_core::NoopMacroEventBroker,
+                crate::computers::harness_service(&db),
+            ),
             PgBotsRepo::new(db.clone()),
-            rox_event_broker_core::NoopMacroEventBroker,
-            crate::computers::harness_service(&db),
-        ),
-        PgBotsRepo::new(db.clone()),
-        Arc::new(bots_core::proposals::SkillChangesUnavailable),
-        Arc::new(bots_outbound::approved_changes::ApprovedRoutines::new(
-            Arc::clone(&service),
-            access.as_ref().clone(),
-        )),
+            Arc::new(bots_core::proposals::SkillChangesUnavailable),
+            Arc::new(bots_outbound::approved_changes::ApprovedRoutines::new(
+                Arc::clone(&service),
+                access.as_ref().clone(),
+            )),
+        ));
+    // What agents' tools ask of a personal bot's routine waits for its owner
+    // here as it does on the HTTP routes.
+    let routine_service: Arc<dyn routines_core::RoutineService> = Arc::new(
+        in_process::InProcessRoutineService::new(Arc::clone(&service), Arc::clone(&access))
+            .with_proposals(Arc::clone(&routine_proposals)),
     );
     let state = ScheduledActionRouterState {
         service,
         access_service: access,
         authorization_state,
-        proposals: Some(Arc::new(routine_proposals)),
+        proposals: Some(routine_proposals),
     };
     let authed_routes = scheduled_action_router::<_, _, _, ()>(state)
         .merge(routine_template_router::<_, _, _, ()>(template_state))

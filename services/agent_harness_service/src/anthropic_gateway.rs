@@ -16,8 +16,8 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_loop::{ProviderSupport, WireProtocol};
 use agent_egress_core::model::{SessionToken, is_macro_staff};
+use agent_loop::{ProviderSupport, WireProtocol};
 use axum::{
     Json, Router,
     body::{Body, Bytes, to_bytes},

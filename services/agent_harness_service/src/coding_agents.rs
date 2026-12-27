@@ -698,6 +698,11 @@ fn map_session_error(error: AgentSessionError) -> SessionActionError {
             }
             _ => SessionActionError::Rejected,
         },
+        AgentSessionError::Enterprise(
+            enterprise::domain::EnterpriseError::MemberDisabled
+            | enterprise::domain::EnterpriseError::RuntimePresetDenied,
+        ) => SessionActionError::Forbidden,
+        AgentSessionError::Enterprise(_) => SessionActionError::Unconfirmed,
         AgentSessionError::Disconnected(_)
         | AgentSessionError::RuntimeUnavailable(_)
         | AgentSessionError::ElicitationNotPending(_)
@@ -765,6 +770,8 @@ impl LateBoundCodingAgentToolContext {
         CodingAgentToolContext {
             service: Arc::new(LateBoundCodingAgentService(Arc::clone(&self.inner))),
             sessions: Arc::new(LateBoundSessionActions(Arc::clone(&self.inner))),
+            actor: None,
+            session: None,
         }
     }
 
@@ -774,7 +781,12 @@ impl LateBoundCodingAgentToolContext {
         sessions: Arc<dyn SessionActions>,
     ) -> Result<(), &'static str> {
         self.inner
-            .set(CodingAgentToolContext { service, sessions })
+            .set(CodingAgentToolContext {
+                service,
+                sessions,
+                actor: None,
+                session: None,
+            })
             .map_err(|_| "coding agent tool context was initialized twice")
     }
 }

@@ -16,9 +16,14 @@ use std::{
 
 use agent_session_core::routines::RoutineSessionError;
 use agent_tools::RoutineToolContext;
+use ai_admission::bot_limit::{BotLimitError, BotLimitReached};
 use ai_billing_core::AiAdmissionError;
 use anyhow::{Context, Result, bail};
 use async_trait::async_trait;
+use bots_core::{
+    models::BotId,
+    proposals::{BotChangeProposed, BotProposals, ProposeBotChangeRequest},
+};
 use chrono::{DateTime, Utc};
 use entity_access_core::{
     models::{
@@ -33,13 +38,17 @@ use routines_core::{
 };
 use rox_user_id::user_id::RoxUserIdStr;
 use scheduled_action_core::{
+    block_reasons::OwnerDecision,
     code_check::CodeCheckError,
     drafts::{InvalidDraft, jobs::DraftJobError},
+    initiative::InitiativeError,
     models::{
         ActionConfiguration, ActionConfigurationUpdate, ActionPolicyError, AlreadyRunningError,
-        ListScope, OwnerNotUserError, Requester, RoutineAppsError, RunCaller, ScheduledAction,
+        InProgressExecution, ListScope, OwnerNotUserError, Requester, RoutineAppsError,
+        RoutineToolsUnavailable, RunCaller, ScheduledAction,
     },
     ports::ScheduledActionService,
+    sponsorship::SponsorshipDenied,
     target_validation::TargetValidationError,
     templates::TemplateInputError,
     usage::UsageRequestError,
@@ -145,6 +154,11 @@ impl<A: EntityAccessService> RoutineAccessReceipts for A {
 pub struct InProcessRoutineService<S, A> {
     service: Arc<S>,
     access: Arc<A>,
+    /// The agent whose calls these are, when the host said so. A personal bot
+    /// may only prepare routines and switch them off.
+    agent: Option<BotId>,
+    /// Where a change only a personal bot's owner can make waits for them.
+    proposals: Option<Arc<dyn BotProposals>>,
     timeout: Duration,
 }
 
@@ -153,6 +167,8 @@ impl<S, A> Clone for InProcessRoutineService<S, A> {
         Self {
             service: Arc::clone(&self.service),
             access: Arc::clone(&self.access),
+            agent: self.agent,
+            proposals: self.proposals.clone(),
             timeout: self.timeout,
         }
     }
@@ -167,7 +183,26 @@ where
         Self {
             service,
             access,
+            agent: None,
+            proposals: None,
             timeout: REQUEST_TIMEOUT,
+        }
+    }
+
+    /// Keep what only a personal bot's owner may switch on as a proposal.
+    pub fn with_proposals(mut self, proposals: Arc<dyn BotProposals>) -> Self {
+        self.proposals = Some(proposals);
+        self
+    }
+
+    /// Tool calls are always a program's, never the owner in person, with no
+    /// ambient routine or correlation.
+    fn caller(&self) -> RunCaller {
+        RunCaller {
+            routine: None,
+            correlation: None,
+            agent: self.agent,
+            requester: Requester::Program,
         }
     }
 
@@ -214,17 +249,11 @@ where
             serde_json::from_value(body).map_err(|error| invalid_routine(&error.to_string()))?;
 
         // Match `RoutineClient` + `axum_router::create_action`: internal
-        // acting-user requests always create as `CreationPrincipal::User` with
-        // `Requester::Program` and no ambient routine/correlation context.
+        // acting-user requests always create as `CreationPrincipal::User`.
         let principal = CreationPrincipal::User(user.clone());
-        let caller = RunCaller {
-            routine: None,
-            correlation: None,
-            requester: Requester::Program,
-        };
         let saved = self
             .service
-            .create_action_from(&principal, input, caller, None)
+            .create_action_from(&principal, input, self.caller(), None)
             .await
             .map_err(map_service_error)?;
         bounded_action_to_info(saved.into_action())
@@ -340,7 +369,7 @@ where
 
             let updated = self
                 .service
-                .update_action(edit_receipt, input, Requester::Program)
+                .update_action(edit_receipt, input, self.caller())
                 .await
                 .map_err(map_service_error)?;
             bounded_action_to_info(updated)
@@ -359,12 +388,67 @@ where
             .scheduled_action_receipt::<EditAccessLevel>(user, id)
             .await
             .map_err(map_access_error)?;
-        let action = self
+        let owned = self.bots_routine(&receipt).await?;
+        match self
             .service
-            .set_enabled(receipt, enabled, Requester::Program)
+            .set_enabled(receipt, enabled, self.caller())
+            .await
+        {
+            Ok(action) => bounded_action_to_info(action),
+            Err(refusal) => Err(self.propose_enabling(owned, refusal).await),
+        }
+    }
+
+    /// The owner, bot and id of the routine, when it is a personal bot's and
+    /// its changes can be proposed.
+    async fn bots_routine<T: RequiredPermission>(
+        &self,
+        receipt: &EntityAccessReceipt<T>,
+    ) -> Result<Option<(RoxUserIdStr<'static>, BotId, Uuid)>> {
+        if self.proposals.is_none() {
+            return Ok(None);
+        }
+        let routine = self
+            .service
+            .get_action(receipt)
             .await
             .map_err(map_service_error)?;
-        bounded_action_to_info(action)
+        let (Some(bot), Some(id)) = (&routine.bot, routine.id) else {
+            return Ok(None);
+        };
+        let owner = routine
+            .owner_user()
+            .map_err(|error| map_service_error(error.into()))?
+            .clone();
+        Ok(Some((owner, bot.bot_id, id)))
+    }
+
+    /// Leave a refused switching on to the bot's owner. When it cannot be
+    /// proposed, the agent gets the refusal itself.
+    async fn propose_enabling(
+        &self,
+        routine: Option<(RoxUserIdStr<'static>, BotId, Uuid)>,
+        refusal: anyhow::Error,
+    ) -> anyhow::Error {
+        let owners = matches!(
+            refusal.downcast_ref::<ActionPolicyError>(),
+            Some(ActionPolicyError::NeedsOwner(
+                OwnerDecision::EnableRoutine | OwnerDecision::ResumeRoutine
+            ))
+        );
+        let (true, Some(proposals), Some((owner, bot_id, routine_id))) =
+            (owners, &self.proposals, routine)
+        else {
+            return map_service_error(refusal);
+        };
+        let change = ProposeBotChangeRequest::EnableRoutine { routine_id };
+        match proposals.propose(owner, self.agent, bot_id, change).await {
+            Ok(proposal) => anyhow::anyhow!("{}", BotChangeProposed::from(proposal).message),
+            Err(error) => {
+                tracing::warn!(?error, "could not propose a change to a bot's routine");
+                map_service_error(refusal)
+            }
+        }
     }
 
     async fn delete_inner(&self, user: &RoxUserIdStr<'static>, id: Uuid) -> Result<()> {
@@ -391,19 +475,28 @@ where
             .map_err(map_access_error)?;
         let execution = self
             .service
-            .execute_action_now(receipt)
+            .execute_action_now(receipt, self.caller())
             .await
             .map_err(map_service_error)?;
-        ensure_response_within_limit(&execution)?;
-        let resource = execution
-            .resource
-            .map(serde_json::to_value)
-            .transpose()
-            .context("Invalid routine service response")?;
-        Ok(RoutineRunStarted {
-            routine_id: execution.action_id,
-            resource,
-        })
+        run_started(execution)
+    }
+
+    async fn dry_run_inner(
+        &self,
+        user: &RoxUserIdStr<'static>,
+        id: Uuid,
+    ) -> Result<RoutineRunStarted> {
+        let receipt = self
+            .access
+            .scheduled_action_receipt::<OwnerAccessLevel>(user, id)
+            .await
+            .map_err(map_access_error)?;
+        let execution = self
+            .service
+            .execute_dry_run(receipt, self.caller())
+            .await
+            .map_err(map_service_error)?;
+        run_started(execution)
     }
 }
 
@@ -413,6 +506,13 @@ where
     S: ScheduledActionService,
     A: RoutineAccessReceipts,
 {
+    fn acting_as(&self, agent_id: Uuid) -> Arc<dyn RoutineService> {
+        Arc::new(Self {
+            agent: Some(BotId::new_from_uuid(agent_id)),
+            ..self.clone()
+        })
+    }
+
     async fn create(
         &self,
         user: &RoxUserIdStr<'static>,
@@ -456,6 +556,10 @@ where
     async fn run_now(&self, user: &RoxUserIdStr<'static>, id: Uuid) -> Result<RoutineRunStarted> {
         self.run("run_now", self.run_now_inner(user, id)).await
     }
+
+    async fn dry_run(&self, user: &RoxUserIdStr<'static>, id: Uuid) -> Result<RoutineRunStarted> {
+        self.run("dry_run", self.dry_run_inner(user, id)).await
+    }
 }
 
 /// Startup-only cell so tool contexts constructed early in `run()` (`cognition`,
@@ -476,7 +580,10 @@ impl LateBoundRoutineToolContext {
 
     pub fn tool_context(&self) -> RoutineToolContext {
         RoutineToolContext {
-            service: Some(Arc::new(LateBoundRoutineService(Arc::clone(&self.inner)))),
+            service: Some(Arc::new(LateBoundRoutineService {
+                inner: Arc::clone(&self.inner),
+                agent: None,
+            })),
         }
     }
 
@@ -487,19 +594,34 @@ impl LateBoundRoutineToolContext {
     }
 }
 
-struct LateBoundRoutineService(Arc<OnceLock<Arc<dyn RoutineService>>>);
+struct LateBoundRoutineService {
+    inner: Arc<OnceLock<Arc<dyn RoutineService>>>,
+    /// The agent named before binding; every call says it.
+    agent: Option<Uuid>,
+}
 
 impl LateBoundRoutineService {
-    fn service(&self) -> Result<&dyn RoutineService> {
-        self.0.get().map(Arc::as_ref).ok_or_else(|| {
+    fn service(&self) -> Result<Arc<dyn RoutineService>> {
+        let service = self.inner.get().ok_or_else(|| {
             tracing::error!("routine service invoked before initialization");
             service_unavailable()
+        })?;
+        Ok(match self.agent {
+            Some(agent) => service.acting_as(agent),
+            None => Arc::clone(service),
         })
     }
 }
 
 #[async_trait]
 impl RoutineService for LateBoundRoutineService {
+    fn acting_as(&self, agent_id: Uuid) -> Arc<dyn RoutineService> {
+        Arc::new(Self {
+            inner: Arc::clone(&self.inner),
+            agent: Some(agent_id),
+        })
+    }
+
     async fn create(
         &self,
         user: &RoxUserIdStr<'static>,
@@ -541,6 +663,10 @@ impl RoutineService for LateBoundRoutineService {
     async fn run_now(&self, user: &RoxUserIdStr<'static>, id: Uuid) -> Result<RoutineRunStarted> {
         self.service()?.run_now(user, id).await
     }
+
+    async fn dry_run(&self, user: &RoxUserIdStr<'static>, id: Uuid) -> Result<RoutineRunStarted> {
+        self.service()?.dry_run(user, id).await
+    }
 }
 
 fn configuration_body(
@@ -555,6 +681,19 @@ fn configuration_body(
         "trigger": config.trigger(now)?,
         "task": config.task(saved_task),
     }))
+}
+
+fn run_started(execution: InProgressExecution) -> Result<RoutineRunStarted> {
+    ensure_response_within_limit(&execution)?;
+    let resource = execution
+        .resource
+        .map(serde_json::to_value)
+        .transpose()
+        .context("Invalid routine service response")?;
+    Ok(RoutineRunStarted {
+        routine_id: execution.action_id,
+        resource,
+    })
 }
 
 fn bounded_action_to_info(action: ScheduledAction) -> Result<RoutineInfo> {
@@ -577,6 +716,13 @@ fn action_to_info(action: ScheduledAction) -> Result<RoutineInfo> {
         not_editable_here: configuration.as_ref().err().map(ToString::to_string),
         configuration: configuration.ok(),
         next_run_at: action.next_run_at,
+        blocked_by: action
+            .bot
+            .map(|bot| bot.block_reasons)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|reason| reason.as_str().to_owned())
+            .collect(),
     })
 }
 
@@ -612,6 +758,19 @@ fn unavailable_to_user(reason: &str) -> anyhow::Error {
 
 fn conflict() -> anyhow::Error {
     anyhow::anyhow!("Routine is running or changed. Read it again before editing.")
+}
+
+/// A conflict the agent can act on only when it hears which one.
+fn conflict_because(reason: &str) -> anyhow::Error {
+    anyhow::anyhow!(
+        "Routine is running, changed or stopped ({}). Read it again before editing or running it.",
+        reason_text(reason.as_bytes())
+    )
+}
+
+/// A limit or consent that only the user can change.
+fn not_run(reason: &str) -> anyhow::Error {
+    anyhow::anyhow!("Routine not run: {reason}. Tell the user.")
 }
 
 fn allowance_exhausted() -> anyhow::Error {
@@ -667,6 +826,9 @@ fn map_access_error(error: AccessError) -> anyhow::Error {
 fn map_admission_error(admission: AiAdmissionError) -> anyhow::Error {
     match admission {
         AiAdmissionError::Denied(_) => allowance_exhausted(),
+        AiAdmissionError::RoutineConsent | AiAdmissionError::ProcessingPinned => {
+            not_run(&admission.to_string())
+        }
         AiAdmissionError::Unavailable => service_unavailable(),
     }
 }
@@ -677,11 +839,38 @@ fn map_service_error(error: anyhow::Error) -> anyhow::Error {
     if let Some(admission) = error.downcast_ref::<AiAdmissionError>() {
         return map_admission_error(*admission);
     }
+    if let Some(reached) = error.downcast_ref::<BotLimitReached>() {
+        return not_run(&reached.to_string());
+    }
+    if let Some(limit) = error.downcast_ref::<BotLimitError>() {
+        return match limit {
+            BotLimitError::UnknownBot => unavailable_to_user(&limit.to_string()),
+            BotLimitError::InvalidAmount => invalid_routine(&limit.to_string()),
+            BotLimitError::Internal(_) => {
+                tracing::error!(error = ?limit, "bot limit unavailable");
+                service_unavailable()
+            }
+        };
+    }
+    if let Some(refused) = error.downcast_ref::<InitiativeError>() {
+        return unavailable_to_user(&refused.to_string());
+    }
+    if let Some(denied) = error.downcast_ref::<SponsorshipDenied>() {
+        return not_run(&denied.to_string());
+    }
     if let Some(policy) = error.downcast_ref::<ActionPolicyError>() {
         return match policy {
+            ActionPolicyError::SponsorshipPaused(_) => not_run(&policy.to_string()),
+            ActionPolicyError::Blocked(_)
+            | ActionPolicyError::NotTriedOut
+            | ActionPolicyError::PlanOfActiveRoutine
+            | ActionPolicyError::PlanChanged
+            | ActionPolicyError::PlanAlreadyRan => conflict_because(&policy.for_caller()),
             ActionPolicyError::RoutineLimitReached(_) => routine_limit_reached(&policy.to_string()),
             ActionPolicyError::NotFound
             | ActionPolicyError::NotSuggesting
+            | ActionPolicyError::NeedsOwner(_)
+            | ActionPolicyError::SponsorshipSessionRequired
             | ActionPolicyError::OwnerIdentityNeedsPerson
             | ActionPolicyError::OwnerIdentityNeedsAccountHolder => {
                 unavailable_to_user(&policy.for_caller())
@@ -705,7 +894,15 @@ fn map_service_error(error: anyhow::Error) -> anyhow::Error {
             | ActionPolicyError::InvalidSubRoutine { .. }
             | ActionPolicyError::InvalidKey
             | ActionPolicyError::NotSubRoutine
-            | ActionPolicyError::NulCharacter(_) => invalid_routine(&policy.for_caller()),
+            | ActionPolicyError::NulCharacter(_)
+            | ActionPolicyError::BotRoutineOnlyAsksBot
+            | ActionPolicyError::BotModelIsRoxs
+            | ActionPolicyError::BelongsToOtherBot
+            | ActionPolicyError::NotBotRoutine
+            | ActionPolicyError::PlanUnsupported
+            | ActionPolicyError::InvalidSponsorshipTerms(_) => {
+                invalid_routine(&policy.for_caller())
+            }
         };
     }
     if let Some(usage) = error.downcast_ref::<UsageRequestError>() {
@@ -748,6 +945,9 @@ fn map_service_error(error: anyhow::Error) -> anyhow::Error {
             RoutineAppsError::Unsupported(_) => apps_unsupported(&refusal.to_string()),
         };
     }
+    if let Some(refusal) = error.downcast_ref::<RoutineToolsUnavailable>() {
+        return not_run(&refusal.to_string());
+    }
     if let Some(session) = error.downcast_ref::<RoutineSessionError>() {
         return match session {
             RoutineSessionError::Admission(admission) => map_admission_error(*admission),
@@ -764,6 +964,7 @@ fn map_service_error(error: anyhow::Error) -> anyhow::Error {
             RoutineSessionError::RuntimeUnavailable
             | RoutineSessionError::OperationFailed
             | RoutineSessionError::PromptDeliveryUnknown
+            | RoutineSessionError::SponsoredQueueRefused
             | RoutineSessionError::SessionMismatch => service_unavailable(),
         };
     }

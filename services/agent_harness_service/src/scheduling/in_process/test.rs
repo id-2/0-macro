@@ -7,6 +7,14 @@ use std::{
 
 use ai_billing_core::{AiAdmissionError, DenyReason, PlanTier};
 use anyhow::Result;
+use bots_core::{
+    models::BotId,
+    ports::BotError,
+    proposals::{
+        BotCaller, BotProposal, BotProposals, PROPOSED_NOT_APPLIED, ProposalStatus,
+        ProposeBotChangeRequest,
+    },
+};
 use chrono::{TimeZone, Utc};
 use chrono_tz::UTC;
 use entity_access_core::models::{
@@ -21,6 +29,7 @@ use routines_core::{
 };
 use rox_user_id::user_id::RoxUserIdStr;
 use scheduled_action_core::{
+    block_reasons::{BlockReason, BotRoutine, OwnerDecision},
     code_check::CodeCheckError,
     drafts::{InvalidDraft, jobs::DraftJobError},
     event_runs::ConfigurationRevision,
@@ -65,6 +74,7 @@ fn sample_agent_config(bot_id: Uuid) -> RoutineConfiguration {
             model: None,
             agent: Some(AgentSelection { bot_id }),
             instructions: "Summarize blockers".to_owned(),
+            tools: Vec::new(),
         })],
         required_apps: Some(vec![RoutineApp {
             app_slug: "linear".to_owned(),
@@ -104,6 +114,7 @@ fn sample_action(id: Option<Uuid>, owner: &RoxUserIdStr<'static>, name: &str) ->
         suggestion_id: None,
         description: "Keep team synced".to_owned(),
         sub_routine: None,
+        bot: None,
     }
 }
 
@@ -210,6 +221,7 @@ struct RecordedSetEnabled {
     id: String,
     enabled: bool,
     requester: Requester,
+    agent: Option<BotId>,
 }
 
 #[derive(Default)]
@@ -230,6 +242,7 @@ struct FakeScheduledActionService {
     enabled_changes: Mutex<Vec<RecordedSetEnabled>>,
     deleted: Mutex<Vec<String>>,
     executed: Mutex<Vec<String>>,
+    tried_out: Mutex<Vec<(String, RunCaller)>>,
 }
 
 impl FakeScheduledActionService {
@@ -331,7 +344,7 @@ impl ScheduledActionService for FakeScheduledActionService {
         _input: ActionConfiguration,
         _template_id: Uuid,
         _appearance: EntityAppearance,
-        _requester: Requester,
+        _caller: impl Into<RunCaller> + Send,
     ) -> Result<ScheduledAction> {
         unimplemented!()
     }
@@ -341,7 +354,7 @@ impl ScheduledActionService for FakeScheduledActionService {
         _principal: &CreationPrincipal,
         _input: ActionConfiguration,
         _suggestion_id: Uuid,
-        _requester: Requester,
+        _caller: impl Into<RunCaller> + Send,
     ) -> Result<ScheduledAction> {
         unimplemented!()
     }
@@ -368,13 +381,14 @@ impl ScheduledActionService for FakeScheduledActionService {
         &self,
         receipt: EntityAccessReceipt<EditAccessLevel>,
         input: ActionConfigurationUpdate,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
     ) -> Result<ScheduledAction> {
+        let caller = caller.into();
         self.maybe_hang().await;
         self.updated.lock().unwrap().push(RecordedUpdate {
             id: receipt.entity().entity_id.clone(),
             input,
-            requester,
+            requester: caller.requester,
         });
         self.update_results
             .lock()
@@ -395,8 +409,9 @@ impl ScheduledActionService for FakeScheduledActionService {
         &self,
         receipt: EntityAccessReceipt<EditAccessLevel>,
         enabled: bool,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
     ) -> Result<ScheduledAction> {
+        let caller = caller.into();
         self.maybe_hang().await;
         self.enabled_changes
             .lock()
@@ -404,7 +419,8 @@ impl ScheduledActionService for FakeScheduledActionService {
             .push(RecordedSetEnabled {
                 id: receipt.entity().entity_id.clone(),
                 enabled,
-                requester,
+                requester: caller.requester,
+                agent: caller.agent,
             });
         self.set_enabled_results
             .lock()
@@ -429,6 +445,7 @@ impl ScheduledActionService for FakeScheduledActionService {
     async fn execute_action_now(
         &self,
         receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        _caller: impl Into<RunCaller> + Send,
     ) -> Result<InProgressExecution> {
         self.maybe_hang().await;
         self.executed
@@ -440,6 +457,82 @@ impl ScheduledActionService for FakeScheduledActionService {
             .unwrap()
             .pop_front()
             .expect("queued execute_action_now result")
+    }
+
+    async fn set_preferences(
+        &self,
+        _receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        _preferences: scheduled_action_core::block_reasons::RoutinePreferences,
+        _caller: impl Into<RunCaller> + Send,
+    ) -> Result<ScheduledAction> {
+        unimplemented!()
+    }
+
+    async fn get_plan(
+        &self,
+        _receipt: EntityAccessReceipt<OwnerAccessLevel>,
+    ) -> Result<scheduled_action_core::confirmed_plan::RoutinePlan> {
+        unimplemented!()
+    }
+
+    async fn execute_plan(
+        &self,
+        _receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        _confirmed: scheduled_action_core::confirmed_plan::ConfirmRoutinePlan,
+        _caller: impl Into<RunCaller> + Send,
+    ) -> Result<InProgressExecution> {
+        unimplemented!()
+    }
+
+    async fn execute_dry_run(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        caller: impl Into<RunCaller> + Send,
+    ) -> Result<InProgressExecution> {
+        let caller = caller.into();
+        self.maybe_hang().await;
+        self.tried_out
+            .lock()
+            .unwrap()
+            .push((receipt.entity().entity_id.clone(), caller));
+        self.execute_results
+            .lock()
+            .unwrap()
+            .pop_front()
+            .expect("queued execute_dry_run result")
+    }
+
+    async fn latest_dry_run(
+        &self,
+        _receipt: EntityAccessReceipt<ViewAccessLevel>,
+    ) -> Result<Option<scheduled_action_core::dry_run::DryRunView>> {
+        unimplemented!()
+    }
+
+    async fn view_sponsorship(
+        &self,
+        _receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        _requester: Requester,
+    ) -> Result<scheduled_action_core::sponsorship::SponsorshipView> {
+        unimplemented!()
+    }
+
+    async fn confirm_sponsorship(
+        &self,
+        _receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        _requester: Requester,
+        _request: scheduled_action_core::sponsorship::ConfirmSponsorshipRequest,
+    ) -> Result<scheduled_action_core::sponsorship::SponsorshipView> {
+        unimplemented!()
+    }
+
+    async fn revoke_sponsorship(
+        &self,
+        _receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        _requester: Requester,
+        _request: scheduled_action_core::sponsorship::RevokeSponsorshipRequest,
+    ) -> Result<scheduled_action_core::sponsorship::SponsorshipView> {
+        unimplemented!()
     }
 
     async fn stop_run(&self, _receipt: EntityAccessReceipt<OwnerAccessLevel>) -> Result<()> {
@@ -519,6 +612,7 @@ async fn create_maps_configuration_and_enforces_program_requester() {
         RunCaller {
             routine: None,
             correlation: None,
+            agent: None,
             requester: Requester::Program,
         }
     );
@@ -576,6 +670,7 @@ async fn create_combines_schedules_and_activity_events_like_http_client() {
             model: Some("test-model".to_owned()),
             agent: None,
             instructions: "Triage".to_owned(),
+            tools: Vec::new(),
         })],
         required_apps: None,
         dangerously_operate_as_user: None,
@@ -717,6 +812,7 @@ async fn update_preserves_saved_apps_prompt_and_activation_and_refuses_uneditabl
                 bot_id: Uuid::from_u128(1),
             }),
             instructions: "Base system prompt\n\nNew task details".to_owned(),
+            tools: Vec::new(),
         })],
         required_apps: None,
         dangerously_operate_as_user: None,
@@ -884,6 +980,7 @@ async fn validation_size_and_timeout_guards_match_http_contract() {
             model: Some("m".to_owned()),
             agent: None,
             instructions: "Go".to_owned(),
+            tools: Vec::new(),
         })],
         required_apps: None,
         dangerously_operate_as_user: None,
@@ -909,6 +1006,7 @@ async fn validation_size_and_timeout_guards_match_http_contract() {
             model: Some("m".to_owned()),
             agent: None,
             instructions: "Go".to_owned(),
+            tools: Vec::new(),
         })],
         required_apps: None,
         dangerously_operate_as_user: None,
@@ -932,6 +1030,7 @@ async fn validation_size_and_timeout_guards_match_http_contract() {
             model: Some("m".to_owned()),
             agent: None,
             instructions: "Go".to_owned(),
+            tools: Vec::new(),
         })],
         required_apps: None,
         dangerously_operate_as_user: None,
@@ -1432,6 +1531,7 @@ async fn spans_are_emitted_and_strictly_content_free() {
             model: Some("test-model".to_owned()),
             agent: None,
             instructions: canary_prompt.to_owned(),
+            tools: Vec::new(),
         })],
         required_apps: None,
         dangerously_operate_as_user: None,
@@ -1564,4 +1664,166 @@ fn agent_harness_service_has_zero_loopback_routine_client_calls() {
         override_pos < bind_pos && bind_pos < serve_pos,
         "expected override ({override_pos}) < bind ({bind_pos}) < serve ({serve_pos})"
     );
+}
+
+/// Records what is proposed, for the bot the routine belongs to.
+#[derive(Default)]
+struct RecordingProposals(Mutex<Vec<(Option<BotId>, BotId, ProposeBotChangeRequest)>>);
+
+#[async_trait::async_trait]
+impl BotProposals for RecordingProposals {
+    async fn propose(
+        &self,
+        user: RoxUserIdStr<'static>,
+        proposed_by: Option<BotId>,
+        bot_id: BotId,
+        request: ProposeBotChangeRequest,
+    ) -> Result<BotProposal, BotError> {
+        assert_eq!(user, test_user());
+        self.0
+            .lock()
+            .unwrap()
+            .push((proposed_by, bot_id, request.clone()));
+        Ok(BotProposal {
+            id: Uuid::nil(),
+            bot_id: Some(bot_id),
+            proposed_by,
+            change: request.into(),
+            previous: None,
+            subject: None,
+            status: ProposalStatus::Pending,
+            created_at: Utc::now(),
+            expires_at: Utc::now(),
+        })
+    }
+
+    async fn pending(
+        &self,
+        _: RoxUserIdStr<'static>,
+        _: Option<BotId>,
+    ) -> Result<Vec<BotProposal>, BotError> {
+        unreachable!("routine tools only propose")
+    }
+
+    async fn apply(
+        &self,
+        _: RoxUserIdStr<'static>,
+        _: BotCaller,
+        _: Uuid,
+    ) -> Result<BotProposal, BotError> {
+        unreachable!("routine tools only propose")
+    }
+
+    async fn reject(
+        &self,
+        _: RoxUserIdStr<'static>,
+        _: BotCaller,
+        _: Uuid,
+    ) -> Result<BotProposal, BotError> {
+        unreachable!("routine tools only propose")
+    }
+}
+
+/// An agent that switches on its owner's personal bot's routine changes
+/// nothing: the owner finds a proposal, and the agent hears so.
+#[tokio::test]
+async fn an_agent_switching_on_a_bots_routine_leaves_it_to_the_owner() {
+    let svc = Arc::new(FakeScheduledActionService::default());
+    let access = Arc::new(FakeAccess::default());
+    let proposals = Arc::new(RecordingProposals::default());
+    let user = test_user();
+    let id = Uuid::from_u128(90);
+    let agent = BotId::new_from_uuid(Uuid::from_u128(91));
+    let owned_by = BotId::new_from_uuid(Uuid::from_u128(92));
+    access.grant(&user, id, AccessLevel::Edit);
+    // Named before binding, as the tool contexts are.
+    let late = LateBoundRoutineToolContext::new();
+    let service = late
+        .tool_context()
+        .service
+        .expect("service present")
+        .acting_as(agent.as_uuid());
+    late.bind(Arc::new(
+        InProcessRoutineService::new(Arc::clone(&svc), access)
+            .with_proposals(Arc::clone(&proposals) as Arc<dyn BotProposals>),
+    ))
+    .expect("first bind succeeds");
+
+    let mut routine = sample_action(Some(id), &user, "Check in");
+    routine.bot = Some(BotRoutine {
+        block_reasons: vec![BlockReason::AwaitingDryRun],
+        ..BotRoutine::new(owned_by)
+    });
+    let queue = |refusal: ActionPolicyError| {
+        svc.get_results
+            .lock()
+            .unwrap()
+            .push_back(Ok(routine.clone()));
+        svc.set_enabled_results
+            .lock()
+            .unwrap()
+            .push_back(Err(refusal.into()));
+    };
+
+    queue(ActionPolicyError::NeedsOwner(OwnerDecision::EnableRoutine));
+    let error = service.set_enabled(&user, id, true).await.unwrap_err();
+    assert_eq!(error.to_string(), PROPOSED_NOT_APPLIED);
+    assert_eq!(
+        *proposals.0.lock().unwrap(),
+        [(
+            Some(agent),
+            owned_by,
+            ProposeBotChangeRequest::EnableRoutine { routine_id: id }
+        )]
+    );
+    {
+        let changes = svc.enabled_changes.lock().unwrap();
+        assert_eq!(changes[0].requester, Requester::Program);
+        assert_eq!(changes[0].agent, Some(agent));
+    }
+
+    // Any other refusal is the agent's to hear, and proposes nothing.
+    queue(ActionPolicyError::UpdateConflict);
+    let error = service.set_enabled(&user, id, true).await.unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "Routine is running or changed. Read it again before editing."
+    );
+    assert_eq!(proposals.0.lock().unwrap().len(), 1);
+}
+
+/// Trying a routine out takes the owner's access and names the agent.
+#[tokio::test]
+async fn a_dry_run_needs_owner_access_and_names_the_agent() {
+    let svc = Arc::new(FakeScheduledActionService::default());
+    let access = Arc::new(FakeAccess::default());
+    let user = test_user();
+    let id = Uuid::from_u128(93);
+    let agent = BotId::new_from_uuid(Uuid::from_u128(94));
+    let service = InProcessRoutineService::new(Arc::clone(&svc), Arc::clone(&access))
+        .acting_as(agent.as_uuid());
+
+    access.grant(&user, id, AccessLevel::Edit);
+    let error = service.dry_run(&user, id).await.unwrap_err();
+    assert!(
+        error.to_string().contains("unavailable to this user"),
+        "{error}"
+    );
+    assert!(svc.tried_out.lock().unwrap().is_empty());
+
+    access.grant(&user, id, AccessLevel::Owner);
+    svc.execute_results
+        .lock()
+        .unwrap()
+        .push_back(Ok(InProgressExecution {
+            action_id: id,
+            chat_id: None,
+            resource: None,
+        }));
+    let started = service.dry_run(&user, id).await.expect("owner may try out");
+    assert_eq!(started.routine_id, id);
+    let tried = svc.tried_out.lock().unwrap();
+    assert_eq!(tried[0].0, id.to_string());
+    assert_eq!(tried[0].1.agent, Some(agent));
+    assert_eq!(tried[0].1.requester, Requester::Program);
 }

@@ -19,6 +19,7 @@ impl BotResources for Fixed {
 
     async fn services(
         &self,
+        _: AgentSessionId,
         _: &RoxUserIdStr<'static>,
         apps: &AgentMcpServers,
     ) -> Result<BotServices, Report> {
