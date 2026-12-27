@@ -1378,10 +1378,6 @@ export const createAgentSession = async (
   } as createAgentSessionResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary List or search the caller's archives without loading any message bodies.
- */
 export type listAgentArchivesResponse200 = {
   data: ArchivePage;
   status: 200;
@@ -1408,7 +1404,7 @@ export const getListAgentArchivesUrl = (params?: ListAgentArchivesParams) => {
 
   Object.entries(params || {}).forEach(([key, value]) => {
     if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : value.toString());
+      normalizedParams.append(key, value === null ? 'null' : String(value));
     }
   });
 
@@ -1419,6 +1415,9 @@ export const getListAgentArchivesUrl = (params?: ListAgentArchivesParams) => {
     : `/agent-sessions/archives`;
 };
 
+/**
+ * @summary List or search the caller's archives without loading any message bodies.
+ */
 export const listAgentArchives = async (
   params?: ListAgentArchivesParams,
   options?: RequestInit
@@ -1438,9 +1437,6 @@ export const listAgentArchives = async (
   } as listAgentArchivesResponse;
 };
 
-/**
- * @summary Read a transcript as plain text for its owner.
- */
 export type getAgentArchiveResponse200 = {
   data: ArchiveDetail;
   status: 200;
@@ -1466,6 +1462,9 @@ export const getGetAgentArchiveUrl = (archiveId: string) => {
   return `/agent-sessions/archives/${archiveId}`;
 };
 
+/**
+ * @summary Read a transcript as plain text for its owner.
+ */
 export const getAgentArchive = async (
   archiveId: string,
   options?: RequestInit
@@ -1485,10 +1484,6 @@ export const getAgentArchive = async (
   } as getAgentArchiveResponse;
 };
 
-/**
- * @summary Start a separate live session. The only imported context is an owner-only
-backlink; transcript text is never used as a prompt or runtime instructions.
- */
 export type continueAgentArchiveResponse200 = {
   data: ContinueArchiveResponse;
   status: 200;
@@ -1541,6 +1536,10 @@ export const getContinueAgentArchiveUrl = (archiveId: string) => {
   return `/agent-sessions/archives/${archiveId}/continue`;
 };
 
+/**
+ * @summary Start a separate live session. The only imported context is an owner-only
+backlink; transcript text is never used as a prompt or runtime instructions.
+ */
 export const continueAgentArchive = async (
   archiveId: string,
   continueArchiveRequest: ContinueArchiveRequest,
@@ -1548,9 +1547,7 @@ export const continueAgentArchive = async (
 ): Promise<continueAgentArchiveResponse> => {
   const res = await fetch(getContinueAgentArchiveUrl(archiveId), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(continueArchiveRequest),
+    ...jsonRequestOptions('POST', continueArchiveRequest, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -1565,15 +1562,6 @@ export const continueAgentArchive = async (
   } as continueAgentArchiveResponse;
 };
 
-/**
- * @summary List the sessions associated with a pull request that the caller can view.
- */
-||||||| 969dd62ca1
-/**
- * @summary List the sessions associated with a pull request that the caller can view.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type agentSessionsForPullRequestResponse200 = {
   data: PullRequestSessionsResponse;
   status: 200;
@@ -1713,10 +1701,6 @@ export const agentSessionsForPullRequests = async (
   } as agentSessionsForPullRequestsResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary Import read-only transcripts for the verified caller's onboarding run.
- */
 export type importAgentSessionsResponse200 = {
   data: ArchiveImportResponse;
   status: 200;
@@ -1775,15 +1759,16 @@ export const getImportAgentSessionsUrl = () => {
   return `/agent-sessions/import`;
 };
 
+/**
+ * @summary Import read-only transcripts for the verified caller's onboarding run.
+ */
 export const importAgentSessions = async (
   archiveImportRequest: ArchiveImportRequest,
   options?: RequestInit
 ): Promise<importAgentSessionsResponse> => {
   const res = await fetch(getImportAgentSessionsUrl(), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(archiveImportRequest),
+    ...jsonRequestOptions('POST', archiveImportRequest, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -1798,23 +1783,6 @@ export const importAgentSessions = async (
   } as importAgentSessionsResponse;
 };
 
-/**
- * No per-id access extractor: a chip has to render for a session the caller
-cannot open, so access is answered per id in the body rather than
-enforced on the request. The caller learns the fields a chip shows for
-sessions they may view, and only existence for the rest.
- * @summary Preview a batch of agent sessions for rendering chips.
- */
-||||||| 969dd62ca1
-/**
- * No per-id access extractor: a chip has to render for a session the caller
-cannot open, so access is answered per id in the body rather than
-enforced on the request. The caller learns the fields a chip shows for
-sessions they may view, and only existence for the rest.
- * @summary Preview a batch of agent sessions for rendering chips.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type previewAgentSessionsResponse200 = {
   data: PreviewAgentSessionsResponse;
   status: 200;
@@ -2303,10 +2271,6 @@ export const reportAgentSessionAppConnected = async (
   } as reportAgentSessionAppConnectedResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary Read an archive reference only while both records belong to the caller.
- */
 export type getAgentSessionArchiveContextResponse200 = {
   data: ArchiveContext;
   status: 200;
@@ -2334,6 +2298,9 @@ export const getGetAgentSessionArchiveContextUrl = (sessionId: string) => {
   return `/agent-sessions/${sessionId}/archive-context`;
 };
 
+/**
+ * @summary Read an archive reference only while both records belong to the caller.
+ */
 export const getAgentSessionArchiveContext = async (
   sessionId: string,
   options?: RequestInit
@@ -2355,15 +2322,6 @@ export const getAgentSessionArchiveContext = async (
   } as getAgentSessionArchiveContextResponse;
 };
 
-/**
- * @summary Archive or unarchive an agent session.
- */
-||||||| 969dd62ca1
-/**
- * @summary Archive or unarchive an agent session.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type setAgentSessionArchivedResponse204 = {
   data: void;
   status: 204;
@@ -3449,12 +3407,6 @@ export const controlAgentSession = async (
   } as controlAgentSessionResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary What is recorded about the session's latest result: what the agent started
-from, what it did, what checked it, who approved it, and whether the record
-was edited.
- */
 export type getAgentSessionEvidenceResponse200 = {
   data: AgentSessionEvidenceResponse;
   status: 200;
@@ -3495,6 +3447,11 @@ export const getGetAgentSessionEvidenceUrl = (sessionId: string) => {
   return `/agent-sessions/${sessionId}/evidence`;
 };
 
+/**
+ * @summary What is recorded about the session's latest result: what the agent started
+from, what it did, what checked it, who approved it, and whether the record
+was edited.
+ */
 export const getAgentSessionEvidence = async (
   sessionId: string,
   options?: RequestInit
@@ -3504,11 +3461,16 @@ export const getAgentSessionEvidence = async (
     method: 'GET',
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
   const data: getAgentSessionEvidenceResponse['data'] = body
-    ? JSON.parse(body)
-    : {};
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -3516,9 +3478,6 @@ export const getAgentSessionEvidence = async (
   } as getAgentSessionEvidenceResponse;
 };
 
-/**
- * @summary Record a person's decision on the session's latest result.
- */
 export type reviewAgentSessionEvidenceResponse200 = {
   data: AgentSessionEvidenceResponse;
   status: 200;
@@ -3565,6 +3524,9 @@ export const getReviewAgentSessionEvidenceUrl = (sessionId: string) => {
   return `/agent-sessions/${sessionId}/evidence/review`;
 };
 
+/**
+ * @summary Record a person's decision on the session's latest result.
+ */
 export const reviewAgentSessionEvidence = async (
   sessionId: string,
   reviewAgentSessionEvidenceRequest: ReviewAgentSessionEvidenceRequest,
@@ -3572,16 +3534,23 @@ export const reviewAgentSessionEvidence = async (
 ): Promise<reviewAgentSessionEvidenceResponse> => {
   const res = await fetch(getReviewAgentSessionEvidenceUrl(sessionId), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(reviewAgentSessionEvidenceRequest),
+    ...jsonRequestOptions(
+      'POST',
+      reviewAgentSessionEvidenceRequest,
+      options?.headers
+    ),
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
   const data: reviewAgentSessionEvidenceResponse['data'] = body
-    ? JSON.parse(body)
-    : {};
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -3589,27 +3558,6 @@ export const reviewAgentSessionEvidence = async (
   } as reviewAgentSessionEvidenceResponse;
 };
 
-/**
- * Served unfolded from the latest successful load initialization, or the
-beginning when no load succeeded. Consumers stage load attempts so failed
-or interrupted replay does not become visible conversation content.
-
-An unknown session is an error: the response has to name the session's
-agent, and a session that never existed has none to name.
- * @summary The raw protocol log of one agent session.
- */
-||||||| 969dd62ca1
-/**
- * Served unfolded from the latest successful load initialization, or the
-beginning when no load succeeded. Consumers stage load attempts so failed
-or interrupted replay does not become visible conversation content.
-
-An unknown session is an error: the response has to name the session's
-agent, and a session that never existed has none to name.
- * @summary The raw protocol log of one agent session.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type getAgentSessionLogResponse200 = {
   data: AgentSessionLogResponse;
   status: 200;
@@ -4851,22 +4799,6 @@ export const linkAgentSessionTask = async (
   } as linkAgentSessionTaskResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary Answer a tool call the agent made in a turn somebody other than the
-session's owner prompted. Approve and deny are the owner's; cancel is
-anyone's with edit access. Agent runs may deny or cancel, but never approve.
-A personal bot's owner approves and denies only in their own signed-in
-session: an API key may cancel.
- */
-||||||| 969dd62ca1
-/**
- * @summary Answer a tool call the agent made in a turn somebody other than the
-session's owner prompted. Approve and deny are the owner's; cancel is
-anyone's with edit access. Agent runs may deny or cancel, but never approve.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type answerAgentSessionToolApprovalResponse200 = {
   data: AnswerToolApprovalResponse;
   status: 200;
@@ -4932,6 +4864,8 @@ export const getAnswerAgentSessionToolApprovalUrl = (
  * @summary Answer a tool call the agent made in a turn somebody other than the
 session's owner prompted. Approve and deny are the owner's; cancel is
 anyone's with edit access. Agent runs may deny or cancel, but never approve.
+A personal bot's owner approves and denies only in their own signed-in
+session: an API key may cancel.
  */
 export const answerAgentSessionToolApproval = async (
   sessionId: string,
@@ -5085,10 +5019,6 @@ export const presentSessionView = async (
   } as presentSessionViewResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary The standing permissions a personal bot and its automations have.
- */
 export type listBotActionGrantsResponse200 = {
   data: ActionGrant[];
   status: 200;
@@ -5116,6 +5046,9 @@ export const getListBotActionGrantsUrl = (botId: string) => {
   return `/bots/${botId}/action-grants`;
 };
 
+/**
+ * @summary The standing permissions a personal bot and its automations have.
+ */
 export const listBotActionGrants = async (
   botId: string,
   options?: RequestInit
@@ -5137,9 +5070,6 @@ export const listBotActionGrants = async (
   } as listBotActionGrantsResponse;
 };
 
-/**
- * @summary Take a standing permission back, from the bot's next action on.
- */
 export type revokeBotActionGrantResponse204 = {
   data: void;
   status: 204;
@@ -5174,6 +5104,9 @@ export const getRevokeBotActionGrantUrl = (botId: string, grantId: string) => {
   return `/bots/${botId}/action-grants/${grantId}`;
 };
 
+/**
+ * @summary Take a standing permission back, from the bot's next action on.
+ */
 export const revokeBotActionGrant = async (
   botId: string,
   grantId: string,
@@ -5188,7 +5121,7 @@ export const revokeBotActionGrant = async (
 
   const data: revokeBotActionGrantResponse['data'] = body
     ? JSON.parse(body)
-    : {};
+    : undefined;
   return {
     data,
     status: res.status,
@@ -5196,9 +5129,6 @@ export const revokeBotActionGrant = async (
   } as revokeBotActionGrantResponse;
 };
 
-/**
- * @summary The mode of every type of action of a personal bot.
- */
 export type listBotActionModesResponse200 = {
   data: ActionModeSetting[];
   status: 200;
@@ -5225,6 +5155,9 @@ export const getListBotActionModesUrl = (botId: string) => {
   return `/bots/${botId}/action-modes`;
 };
 
+/**
+ * @summary The mode of every type of action of a personal bot.
+ */
 export const listBotActionModes = async (
   botId: string,
   options?: RequestInit
@@ -5244,11 +5177,6 @@ export const listBotActionModes = async (
   } as listBotActionModesResponse;
 };
 
-/**
- * @summary Choose what a personal bot does about one type of action, from its next
-action on. Choosing `do_it` for email, messages or the calendar lets it
-reach the owner's own addresses without asking.
- */
 export type setBotActionModeResponse204 = {
   data: void;
   status: 204;
@@ -5285,6 +5213,11 @@ export const getSetBotActionModeUrl = (
   return `/bots/${botId}/action-modes/${actionType}`;
 };
 
+/**
+ * @summary Choose what a personal bot does about one type of action, from its next
+action on. Choosing `do_it` for email, messages or the calendar lets it
+reach the owner's own addresses without asking.
+ */
 export const setBotActionMode = async (
   botId: string,
   actionType: ActionType,
@@ -5293,14 +5226,14 @@ export const setBotActionMode = async (
 ): Promise<setBotActionModeResponse> => {
   const res = await fetch(getSetBotActionModeUrl(botId, actionType), {
     ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(setActionModeRequest),
+    ...jsonRequestOptions('PUT', setActionModeRequest, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: setBotActionModeResponse['data'] = body ? JSON.parse(body) : {};
+  const data: setBotActionModeResponse['data'] = body
+    ? JSON.parse(body)
+    : undefined;
   return {
     data,
     status: res.status,
@@ -5308,9 +5241,6 @@ export const setBotActionMode = async (
   } as setBotActionModeResponse;
 };
 
-/**
- * @summary What a personal bot waits for its owner to approve.
- */
 export type listBotActionRequestsResponse200 = {
   data: ActionRequest[];
   status: 200;
@@ -5338,6 +5268,9 @@ export const getListBotActionRequestsUrl = (botId: string) => {
   return `/bots/${botId}/action-requests`;
 };
 
+/**
+ * @summary What a personal bot waits for its owner to approve.
+ */
 export const listBotActionRequests = async (
   botId: string,
   options?: RequestInit
@@ -5359,10 +5292,6 @@ export const listBotActionRequests = async (
   } as listBotActionRequestsResponse;
 };
 
-/**
- * @summary Answer what a personal bot asked. An approval is good for exactly the
-content shown, one time, and for 24 hours from when the bot asked.
- */
 export type answerBotActionRequestResponse204 = {
   data: void;
   status: 204;
@@ -5412,6 +5341,10 @@ export const getAnswerBotActionRequestUrl = (
   return `/bots/${botId}/action-requests/${requestId}`;
 };
 
+/**
+ * @summary Answer what a personal bot asked. An approval is good for exactly the
+content shown, one time, and for 24 hours from when the bot asked.
+ */
 export const answerBotActionRequest = async (
   botId: string,
   requestId: string,
@@ -5420,16 +5353,14 @@ export const answerBotActionRequest = async (
 ): Promise<answerBotActionRequestResponse> => {
   const res = await fetch(getAnswerBotActionRequestUrl(botId, requestId), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(answerActionRequest),
+    ...jsonRequestOptions('POST', answerActionRequest, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
   const data: answerBotActionRequestResponse['data'] = body
     ? JSON.parse(body)
-    : {};
+    : undefined;
   return {
     data,
     status: res.status,
@@ -5437,10 +5368,6 @@ export const answerBotActionRequest = async (
   } as answerBotActionRequestResponse;
 };
 
-/**
- * @summary What a personal bot did outside its owner's workspace, newest first, with
-the permission or approval that allowed each.
- */
 export type listBotExternalActionsResponse200 = {
   data: ExternalAction[];
   status: 200;
@@ -5468,6 +5395,10 @@ export const getListBotExternalActionsUrl = (botId: string) => {
   return `/bots/${botId}/external-actions`;
 };
 
+/**
+ * @summary What a personal bot did outside its owner's workspace, newest first, with
+the permission or approval that allowed each.
+ */
 export const listBotExternalActions = async (
   botId: string,
   options?: RequestInit
@@ -5489,19 +5420,6 @@ export const listBotExternalActions = async (
   } as listBotExternalActionsResponse;
 };
 
-/**
- * @summary List the coding agents the caller can start a session as: the same
-personas the `ListCodingAgents` tool offers, including built-in ones whose
-runtime the caller has connected (Cursor once its key is saved).
- */
-||||||| 969dd62ca1
-/**
- * @summary List the coding agents the caller can start a session as: the same
-personas the `ListCodingAgents` tool offers, including built-in ones whose
-runtime the caller has connected (Cursor once its key is saved).
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type listCodingAgentsResponse200 = {
   data: CodingAgentsResponse;
   status: 200;

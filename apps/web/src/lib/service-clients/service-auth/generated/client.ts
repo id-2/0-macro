@@ -2894,175 +2894,6 @@ export const healthHandler = async (
   } as healthHandlerResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary Refreshes a JWT token
-You can either have your access token and refresh token in the cookies or in the request
-headers
-Authorization: Bearer <access_token>
-x-macro-refresh-token: <refresh_token>
-This returns the cookies with the new access and refresh token
- */
-||||||| 969dd62ca1
-/**
- * @summary Generates a macro-api-token using the user's macro-access-token
-You can either have your access token in the cookies or in the request
-headers
-Authorization: Bearer <access_token>
-This returns a new macro-api-token
- */
-export type macroApiTokenResponse200 = {
-  data: RoxApiTokenResponse;
-  status: 200;
-};
-
-export type macroApiTokenResponse401 = {
-  data: string;
-  status: 401;
-};
-
-export type macroApiTokenResponse500 = {
-  data: string;
-  status: 500;
-};
-
-export type macroApiTokenResponseSuccess = macroApiTokenResponse200 & {
-  headers: Headers;
-};
-export type macroApiTokenResponseError = (
-  | macroApiTokenResponse401
-  | macroApiTokenResponse500
-) & {
-  headers: Headers;
-};
-
-export type macroApiTokenResponse =
-  | macroApiTokenResponseSuccess
-  | macroApiTokenResponseError;
-
-export const getMacroApiTokenUrl = (params: RoxApiTokenParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : value.toString());
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/jwt/rox_api_token?${stringifiedParams}`
-    : `/jwt/rox_api_token`;
-};
-
-export const macroApiToken = async (
-  params: RoxApiTokenParams,
-  options?: RequestInit
-): Promise<macroApiTokenResponse> => {
-  const res = await fetch(getMacroApiTokenUrl(params), {
-    ...options,
-    method: 'GET',
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: macroApiTokenResponse['data'] = body ? JSON.parse(body) : {};
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as macroApiTokenResponse;
-};
-
-/**
- * @summary Refreshes a JWT token
-You can either have your access token and refresh token in the cookies or in the request
-headers
-Authorization: Bearer <access_token>
-x-macro-refresh-token: <refresh_token>
-This returns the cookies with the new access and refresh token
- */
-=======
-export type macroApiTokenResponse200 = {
-  data: RoxApiTokenResponse;
-  status: 200;
-};
-
-export type macroApiTokenResponse401 = {
-  data: string;
-  status: 401;
-};
-
-export type macroApiTokenResponse500 = {
-  data: string;
-  status: 500;
-};
-
-export type macroApiTokenResponseSuccess = macroApiTokenResponse200 & {
-  headers: Headers;
-};
-export type macroApiTokenResponseError = (
-  | macroApiTokenResponse401
-  | macroApiTokenResponse500
-) & {
-  headers: Headers;
-};
-
-export type macroApiTokenResponse =
-  | macroApiTokenResponseSuccess
-  | macroApiTokenResponseError;
-
-export const getMacroApiTokenUrl = (params: RoxApiTokenParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value));
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/jwt/rox_api_token?${stringifiedParams}`
-    : `/jwt/rox_api_token`;
-};
-
-/**
- * @summary Generates a macro-api-token using the user's macro-access-token
-You can either have your access token in the cookies or in the request
-headers
-Authorization: Bearer <access_token>
-This returns a new macro-api-token
- */
-export const macroApiToken = async (
-  params: RoxApiTokenParams,
-  options?: RequestInit
-): Promise<macroApiTokenResponse> => {
-  const res = await fetch(getMacroApiTokenUrl(params), {
-    ...options,
-    method: 'GET',
-  });
-
-  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: macroApiTokenResponse['data'] = body
-    ? contentType.includes('json')
-      ? JSON.parse(body)
-      : body
-    : body !== null && contentType && !contentType.includes('json')
-      ? body
-      : {};
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as macroApiTokenResponse;
-};
-
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type refreshResponse200 = {
   data: UserTokensResponse;
   status: 200;
@@ -3135,14 +2966,6 @@ export const refresh = async (
   return { data, status: res.status, headers: res.headers } as refreshResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary Generates a macro-api-token using the user's macro-access-token
-You can either have your access token in the cookies or in the request
-headers
-Authorization: Bearer <access_token>
-This returns a new macro-api-token
- */
 export type roxApiTokenResponse200 = {
   data: RoxApiTokenResponse;
   status: 200;
@@ -3177,7 +3000,7 @@ export const getRoxApiTokenUrl = (params: RoxApiTokenParams) => {
 
   Object.entries(params || {}).forEach(([key, value]) => {
     if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : value.toString());
+      normalizedParams.append(key, value === null ? 'null' : String(value));
     }
   });
 
@@ -3188,6 +3011,13 @@ export const getRoxApiTokenUrl = (params: RoxApiTokenParams) => {
     : `/jwt/rox_api_token`;
 };
 
+/**
+ * @summary Generates a macro-api-token using the user's macro-access-token
+You can either have your access token in the cookies or in the request
+headers
+Authorization: Bearer <access_token>
+This returns a new macro-api-token
+ */
 export const roxApiToken = async (
   params: RoxApiTokenParams,
   options?: RequestInit
@@ -3197,9 +3027,16 @@ export const roxApiToken = async (
     method: 'GET',
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: roxApiTokenResponse['data'] = body ? JSON.parse(body) : {};
+  const data: roxApiTokenResponse['data'] = body
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -3207,15 +3044,6 @@ export const roxApiToken = async (
   } as roxApiTokenResponse;
 };
 
-/**
- * @summary Initiates a link for a user
- */
-||||||| 969dd62ca1
-/**
- * @summary Initiates a link for a user
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type createInProgressLinkResponse200 = {
   data: CreateInProgressLinkResponse;
   status: 200;
@@ -4047,11 +3875,6 @@ export const passwordlessLogin = async (
   } as passwordlessLoginResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary Verifies registration, stores the Passkey and completes any pending
-activation in one transaction before issuing the held session cookies.
- */
 export type passkeyRegisterResponse200 = {
   data: string;
   status: 200;
@@ -4103,20 +3926,22 @@ export const getPasskeyRegisterUrl = () => {
   return `/login/passwordless/passkey`;
 };
 
+/**
+ * @summary Verifies registration, stores the Passkey and completes any pending
+activation in one transaction before issuing the held session cookies.
+ */
 export const passkeyRegister = async (
   registerPasskeyRequest: RegisterPasskeyRequest,
   options?: RequestInit
 ): Promise<passkeyRegisterResponse> => {
   const res = await fetch(getPasskeyRegisterUrl(), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(registerPasskeyRequest),
+    ...jsonRequestOptions('POST', registerPasskeyRequest, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: passkeyRegisterResponse['data'] = body ? JSON.parse(body) : {};
+  const data: passkeyRegisterResponse['data'] = body !== null ? body : '';
   return {
     data,
     status: res.status,
@@ -4124,11 +3949,6 @@ export const passkeyRegister = async (
   } as passkeyRegisterResponse;
 };
 
-/**
- * @summary Cryptographically verifies a WebAuthn assertion (W3C §7.2) against the stored
-COSE public key in PostgreSQL, updates `sign_count`, and upgrades any held
-registration session into real session cookies.
- */
 export type passkeyAssertResponse200 = {
   data: string;
   status: 200;
@@ -4168,20 +3988,23 @@ export const getPasskeyAssertUrl = () => {
   return `/login/passwordless/passkey/assert`;
 };
 
+/**
+ * @summary Cryptographically verifies a WebAuthn assertion (W3C §7.2) against the stored
+COSE public key in PostgreSQL, updates `sign_count`, and upgrades any held
+registration session into real session cookies.
+ */
 export const passkeyAssert = async (
   assertPasskeyRequest: AssertPasskeyRequest,
   options?: RequestInit
 ): Promise<passkeyAssertResponse> => {
   const res = await fetch(getPasskeyAssertUrl(), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(assertPasskeyRequest),
+    ...jsonRequestOptions('POST', assertPasskeyRequest, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: passkeyAssertResponse['data'] = body ? JSON.parse(body) : {};
+  const data: passkeyAssertResponse['data'] = body !== null ? body : '';
   return {
     data,
     status: res.status,
@@ -4189,10 +4012,6 @@ export const passkeyAssert = async (
   } as passkeyAssertResponse;
 };
 
-/**
- * @summary Starts a passkey ceremony by persisting a one-time challenge bound to
-`(attempt_id, email, ceremony)` in PostgreSQL.
- */
 export type passkeyChallengeResponse200 = {
   data: string;
   status: 200;
@@ -4232,20 +4051,22 @@ export const getPasskeyChallengeUrl = () => {
   return `/login/passwordless/passkey/challenge`;
 };
 
+/**
+ * @summary Starts a passkey ceremony by persisting a one-time challenge bound to
+`(attempt_id, email, ceremony)` in PostgreSQL.
+ */
 export const passkeyChallenge = async (
   challengeRequest: ChallengeRequest,
   options?: RequestInit
 ): Promise<passkeyChallengeResponse> => {
   const res = await fetch(getPasskeyChallengeUrl(), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(challengeRequest),
+    ...jsonRequestOptions('POST', challengeRequest, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: passkeyChallengeResponse['data'] = body ? JSON.parse(body) : {};
+  const data: passkeyChallengeResponse['data'] = body !== null ? body : '';
   return {
     data,
     status: res.status,
@@ -4253,9 +4074,6 @@ export const passkeyChallenge = async (
   } as passkeyChallengeResponse;
 };
 
-/**
- * @summary Reports whether this email already has an active passkey in PostgreSQL.
- */
 export type passkeyLookupResponse200 = {
   data: string;
   status: 200;
@@ -4289,20 +4107,21 @@ export const getPasskeyLookupUrl = () => {
   return `/login/passwordless/passkey/lookup`;
 };
 
+/**
+ * @summary Reports whether this email already has an active passkey in PostgreSQL.
+ */
 export const passkeyLookup = async (
   lookupRequest: LookupRequest,
   options?: RequestInit
 ): Promise<passkeyLookupResponse> => {
   const res = await fetch(getPasskeyLookupUrl(), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(lookupRequest),
+    ...jsonRequestOptions('POST', lookupRequest, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: passkeyLookupResponse['data'] = body ? JSON.parse(body) : {};
+  const data: passkeyLookupResponse['data'] = body !== null ? body : '';
   return {
     data,
     status: res.status,
@@ -4310,15 +4129,6 @@ export const passkeyLookup = async (
   } as passkeyLookupResponse;
 };
 
-/**
- * @summary Initiates an SSO login
- */
-||||||| 969dd62ca1
-/**
- * @summary Initiates an SSO login
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type ssoLoginResponse200 = {
   data: void;
   status: 200;
@@ -5108,13 +4918,6 @@ export const sendReferralCode = async (
   } as sendReferralCodeResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary Atomically verifies WebAuthn, activates the account, claims the handle, initializes
-private profile + 1 TB personal quota + PII-free `account.activated.v1` outbox event +
-idempotent provisioning operations in ONE PostgreSQL transaction, and only after commit
-releases the held session cookies.
- */
 export type completeRegistrationResponse200 = {
   data: CompleteRegistrationResponse;
   status: 200;
@@ -5173,15 +4976,23 @@ export const getCompleteRegistrationUrl = () => {
   return `/registration/complete`;
 };
 
+/**
+ * @summary Atomically verifies WebAuthn, activates the account, claims the handle, initializes
+private profile + 1 TB personal quota + PII-free `account.activated.v1` outbox event +
+idempotent provisioning operations in ONE PostgreSQL transaction, and only after commit
+releases the held session cookies.
+ */
 export const completeRegistration = async (
   completeRegistrationRequest: CompleteRegistrationRequest,
   options?: RequestInit
 ): Promise<completeRegistrationResponse> => {
   const res = await fetch(getCompleteRegistrationUrl(), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(completeRegistrationRequest),
+    ...jsonRequestOptions(
+      'POST',
+      completeRegistrationRequest,
+      options?.headers
+    ),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -5196,11 +5007,6 @@ export const completeRegistration = async (
   } as completeRegistrationResponse;
 };
 
-/**
- * Conflicts return `409 Conflict` with `{ code: "handle_taken", message }`
-without disclosing external emails or invalidating the caller's attempt.
- * @summary Reserves a canonical lowercase Rox handle for 15 minutes during registration.
- */
 export type reserveRegistrationHandleResponse200 = {
   data: ReserveHandleResponse;
   status: 200;
@@ -5247,15 +5053,18 @@ export const getReserveRegistrationHandleUrl = () => {
   return `/registration/handles`;
 };
 
+/**
+ * Conflicts return `409 Conflict` with `{ code: "handle_taken", message }`
+ * without disclosing external emails or invalidating the caller's attempt.
+ * @summary Reserves a canonical lowercase Rox handle for 15 minutes during registration.
+ */
 export const reserveRegistrationHandle = async (
   reserveHandleRequest: ReserveHandleRequest,
   options?: RequestInit
 ): Promise<reserveRegistrationHandleResponse> => {
   const res = await fetch(getReserveRegistrationHandleUrl(), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(reserveHandleRequest),
+    ...jsonRequestOptions('POST', reserveHandleRequest, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -5270,15 +5079,6 @@ export const reserveRegistrationHandle = async (
   } as reserveRegistrationHandleResponse;
 };
 
-/**
- * @summary Refreshes a JWT token
- */
-||||||| 969dd62ca1
-/**
- * @summary Refreshes a JWT token
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type sessionCreationResponse200 = {
   data: EmptyResponse;
   status: 200;
@@ -5942,10 +5742,6 @@ export const toggleTeamAutoJoinDomain = async (
   } as toggleTeamAutoJoinDomainResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary The daily limits for bots of the team the caller administers.
- */
 export type getTeamBotLimitsResponse200 = {
   data: TeamBotLimits;
   status: 200;
@@ -5985,6 +5781,9 @@ export const getGetTeamBotLimitsUrl = () => {
   return `/team/bot-limits`;
 };
 
+/**
+ * @summary The daily limits for bots of the team the caller administers.
+ */
 export const getTeamBotLimits = async (
   options?: RequestInit
 ): Promise<getTeamBotLimitsResponse> => {
@@ -6003,9 +5802,6 @@ export const getTeamBotLimits = async (
   } as getTeamBotLimitsResponse;
 };
 
-/**
- * @summary Set or remove the daily limit for bots of a member, or of the whole team.
- */
 export type setTeamBotLimitResponse200 = {
   data: TeamBotLimits;
   status: 200;
@@ -6057,15 +5853,16 @@ export const getSetTeamBotLimitUrl = () => {
   return `/team/bot-limits`;
 };
 
+/**
+ * @summary Set or remove the daily limit for bots of a member, or of the whole team.
+ */
 export const setTeamBotLimit = async (
-  setTeamBotLimit: SetTeamBotLimit,
+  setTeamBotLimitBody: SetTeamBotLimit,
   options?: RequestInit
 ): Promise<setTeamBotLimitResponse> => {
   const res = await fetch(getSetTeamBotLimitUrl(), {
     ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(setTeamBotLimit),
+    ...jsonRequestOptions('PUT', setTeamBotLimitBody, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -6078,15 +5875,6 @@ export const setTeamBotLimit = async (
   } as setTeamBotLimitResponse;
 };
 
-/**
- * @summary The team's computers, oldest first.
- */
-||||||| 969dd62ca1
-/**
- * @summary The team's computers, oldest first.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type listTeamComputersResponse200 = {
   data: ComputerStatus[];
   status: 200;
@@ -7422,10 +7210,6 @@ export const rejectInvitation = async (
   } as rejectInvitationResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary Disables a team member and revokes their server-side harness records.
- */
 export type disableTeamMemberResponse200 = {
   data: DisableMemberReport;
   status: 200;
@@ -7477,6 +7261,9 @@ export const getDisableTeamMemberUrl = (memberUserId: string) => {
   return `/team/members/${memberUserId}/disable`;
 };
 
+/**
+ * @summary Disables a team member and revokes their server-side harness records.
+ */
 export const disableTeamMember = async (
   memberUserId: string,
   options?: RequestInit
@@ -7496,9 +7283,6 @@ export const disableTeamMember = async (
   } as disableTeamMemberResponse;
 };
 
-/**
- * @summary Re-enables a previously disabled team member.
- */
 export type enableTeamMemberResponse204 = {
   data: void;
   status: 204;
@@ -7550,6 +7334,9 @@ export const getEnableTeamMemberUrl = (memberUserId: string) => {
   return `/team/members/${memberUserId}/enable`;
 };
 
+/**
+ * @summary Re-enables a previously disabled team member.
+ */
 export const enableTeamMember = async (
   memberUserId: string,
   options?: RequestInit
@@ -7561,7 +7348,9 @@ export const enableTeamMember = async (
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: enableTeamMemberResponse['data'] = body ? JSON.parse(body) : {};
+  const data: enableTeamMemberResponse['data'] = body
+    ? JSON.parse(body)
+    : undefined;
   return {
     data,
     status: res.status,
@@ -7569,21 +7358,6 @@ export const enableTeamMember = async (
   } as enableTeamMemberResponse;
 };
 
-/**
- * Team admins and owners only. The team's subscription is re-billed for
-the seat at once (prorated); the member's tier role and individual AI
-allowance follow immediately.
- * @summary Moves one team member's seat between paid plans.
- */
-||||||| 969dd62ca1
-/**
- * Team admins and owners only. The team's subscription is re-billed for
-the seat at once (prorated); the member's tier role and individual AI
-allowance follow immediately.
- * @summary Moves one team member's seat between paid plans.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type patchTeamMemberPlanResponse200 = {
   data: TeamMember;
   status: 200;
@@ -7805,10 +7579,6 @@ export const removeUserFromTeam = async (
   } as removeUserFromTeamResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary Replaces the exhaustive set of local runtime presets allowed for a team.
- */
 export type setTeamRuntimePresetsResponse200 = {
   data: RuntimePresetAllowlist;
   status: 200;
@@ -7855,15 +7625,16 @@ export const getSetTeamRuntimePresetsUrl = () => {
   return `/team/runtime-presets`;
 };
 
+/**
+ * @summary Replaces the exhaustive set of local runtime presets allowed for a team.
+ */
 export const setTeamRuntimePresets = async (
   runtimePresetAllowlist: RuntimePresetAllowlist,
   options?: RequestInit
 ): Promise<setTeamRuntimePresetsResponse> => {
   const res = await fetch(getSetTeamRuntimePresetsUrl(), {
     ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(runtimePresetAllowlist),
+    ...jsonRequestOptions('PUT', runtimePresetAllowlist, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -7878,9 +7649,6 @@ export const setTeamRuntimePresets = async (
   } as setTeamRuntimePresetsResponse;
 };
 
-/**
- * @summary Clears a team's runtime allowlist, restoring the default local presets.
- */
 export type clearTeamRuntimePresetsResponse204 = {
   data: void;
   status: 204;
@@ -7927,6 +7695,9 @@ export const getClearTeamRuntimePresetsUrl = () => {
   return `/team/runtime-presets`;
 };
 
+/**
+ * @summary Clears a team's runtime allowlist, restoring the default local presets.
+ */
 export const clearTeamRuntimePresets = async (
   options?: RequestInit
 ): Promise<clearTeamRuntimePresetsResponse> => {
@@ -7939,7 +7710,7 @@ export const clearTeamRuntimePresets = async (
 
   const data: clearTeamRuntimePresetsResponse['data'] = body
     ? JSON.parse(body)
-    : {};
+    : undefined;
   return {
     data,
     status: res.status,
@@ -7947,15 +7718,6 @@ export const clearTeamRuntimePresets = async (
   } as clearTeamRuntimePresetsResponse;
 };
 
-/**
- * @summary Gets all teams for the authenticated user.
- */
-||||||| 969dd62ca1
-/**
- * @summary Gets all teams for the authenticated user.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type getUserTeamsResponse200 = {
   data: Team[];
   status: 200;
@@ -9016,12 +8778,6 @@ export const getTeamAgentMailbox = async (
   } as getTeamAgentMailboxResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary What depends on the agent's address: its unsent sends, its open mail
-expectations and the routines it owns. Read before revoking the address.
-Requires a team admin or owner.
- */
 export type getTeamAgentMailboxDependentsResponse200 = {
   data: TeamAgentMailboxDependents;
   status: 200;
@@ -9080,6 +8836,11 @@ export const getGetTeamAgentMailboxDependentsUrl = (agentUserId: string) => {
   return `/team_agents/${agentUserId}/mailbox/dependents`;
 };
 
+/**
+ * @summary What depends on the agent's address: its unsent sends, its open mail
+expectations and the routines it owns. Read before revoking the address.
+Requires a team admin or owner.
+ */
 export const getTeamAgentMailboxDependents = async (
   agentUserId: string,
   options?: RequestInit
@@ -9101,17 +8862,6 @@ export const getTeamAgentMailboxDependents = async (
   } as getTeamAgentMailboxDependentsResponse;
 };
 
-/**
- * @summary A page of the agent's mail, newest first, with one-line previews; empty
-until the agent first uses email. Requires a team admin or owner.
- */
-||||||| 969dd62ca1
-/**
- * @summary A page of the agent's mail, newest first, with one-line previews; empty
-until the agent first uses email. Requires a team admin or owner.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type listTeamAgentMailResponse200 = {
   data: TeamAgentMailPage;
   status: 200;
@@ -9298,14 +9048,6 @@ export const getTeamAgentMailMessage = async (
   } as getTeamAgentMailMessageResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary Revoke the agent's address, in the caller's name: its mail stays
-readable, but it sends nothing and takes no new mail from now on, and its
-queued sends fail. Safe to repeat: a repeat answers the first revocation.
-There is no undo. Requires a team admin or owner; `404` when the agent
-has no address yet.
- */
 export type revokeTeamAgentMailboxResponse200 = {
   data: TeamAgentMailboxRevocation;
   status: 200;
@@ -9364,6 +9106,13 @@ export const getRevokeTeamAgentMailboxUrl = (agentUserId: string) => {
   return `/team_agents/${agentUserId}/mailbox/revoke`;
 };
 
+/**
+ * @summary Revoke the agent's address, in the caller's name: its mail stays
+readable, but it sends nothing and takes no new mail from now on, and its
+queued sends fail. Safe to repeat: a repeat answers the first revocation.
+There is no undo. Requires a team admin or owner; `404` when the agent
+has no address yet.
+ */
 export const revokeTeamAgentMailbox = async (
   agentUserId: string,
   options?: RequestInit
@@ -9385,17 +9134,6 @@ export const revokeTeamAgentMailbox = async (
   } as revokeTeamAgentMailboxResponse;
 };
 
-/**
- * @summary The agent's call voice, as committed in its workspace repository.
-Requires a team admin or owner.
- */
-||||||| 969dd62ca1
-/**
- * @summary The agent's call voice, as committed in its workspace repository.
-Requires a team admin or owner.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type getTeamAgentVoiceResponse200 = {
   data: AgentVoice;
   status: 200;
@@ -9850,12 +9588,6 @@ export const patchUserGroup = async (
   } as patchUserGroupResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary Claims a handle once for this account in the unified handle registry and
-converges pending SSO/OAuth accounts onto the unified transactional
-activation gate (`complete_registration_in_tx` + resource provisioning).
- */
 export type claimHandleResponse200 = {
   data: ClaimHandleResponse;
   status: 200;
@@ -9907,15 +9639,18 @@ export const getClaimHandleUrl = () => {
   return `/user/handle`;
 };
 
+/**
+ * @summary Claims a handle once for this account in the unified handle registry and
+converges pending SSO/OAuth accounts onto the unified transactional
+activation gate (`complete_registration_in_tx` + resource provisioning).
+ */
 export const claimHandle = async (
   claimHandleRequest: ClaimHandleRequest,
   options?: RequestInit
 ): Promise<claimHandleResponse> => {
   const res = await fetch(getClaimHandleUrl(), {
     ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(claimHandleRequest),
+    ...jsonRequestOptions('PUT', claimHandleRequest, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -9928,15 +9663,6 @@ export const claimHandle = async (
   } as claimHandleResponse;
 };
 
-/**
- * @summary Get the caller's interface language.
- */
-||||||| 969dd62ca1
-/**
- * @summary Get the caller's interface language.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type getUserLanguageResponse200 = {
   data: UserLanguage;
   status: 200;
@@ -10273,23 +9999,6 @@ export const getUserInfo = async (
   } as getUserInfoResponse;
 };
 
-<<<<<<< HEAD
-/**
- * Neither the FusionAuth user nor the profile/account rows are deleted here:
-deletion is deferred to erasure at/after the 30-day restore deadline.
-Success is returned only after closure and key revocation are recorded.
- * @summary Closes the caller's account: records the closure in PostgreSQL (status
-`closed` + access generation bump), revokes personal inference keys in
-OmniRoute Core, and stops scheduled actions and sessions through the
-existing deletion gateway. Cookies are cleared and the FusionAuth session
-is logged out.
- */
-||||||| 969dd62ca1
-/**
- * @summary Deletes the user who calls this endpoint
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type deleteUserResponse200 = {
   data: GenericSuccessResponse;
   status: 200;
@@ -10324,7 +10033,14 @@ export const getDeleteUserUrl = () => {
 };
 
 /**
- * @summary Deletes the user who calls this endpoint
+ * Neither the FusionAuth user nor the profile/account rows are deleted here:
+ * deletion is deferred to erasure at/after the 30-day restore deadline.
+ * Success is returned only after closure and key revocation are recorded.
+ * @summary Closes the caller's account: records the closure in PostgreSQL (status
+`closed` + access generation bump), revokes personal inference keys in
+OmniRoute Core, and stops scheduled actions and sessions through the
+existing deletion gateway. Cookies are cleared and the FusionAuth session
+is logged out.
  */
 export const deleteUser = async (
   options?: RequestInit
@@ -10344,16 +10060,6 @@ export const deleteUser = async (
   } as deleteUserResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary Retrieves the caller's own name, with their job title.
- */
-||||||| 969dd62ca1
-/**
- * @summary Retrieves the name of a particular user.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type getUserNameResponse200 = {
   data: UserName;
   status: 200;
@@ -10388,7 +10094,7 @@ export const getGetUserNameUrl = () => {
 };
 
 /**
- * @summary Retrieves the name of a particular user.
+ * @summary Retrieves the caller's own name, with their job title.
  */
 export const getUserName = async (
   options?: RequestInit
@@ -10950,18 +10656,6 @@ export const postProfilePictures = async (
   } as postProfilePicturesResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary Retrieves the user's storage byte quota contract (`storage_accounts`, 1 TB default)
-and entity usage counts without capping active users at a legacy 10-document limit.
- */
-||||||| 969dd62ca1
-/**
- * @summary Retrieves the users quota.
-Returns NO_CONTENT if the user is a premium user with no quota.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type getUserQuotaResponse200 = {
   data: UserQuota;
   status: 200;
@@ -10996,8 +10690,8 @@ export const getGetUserQuotaUrl = () => {
 };
 
 /**
- * @summary Retrieves the users quota.
-Returns NO_CONTENT if the user is a premium user with no quota.
+ * @summary Retrieves the user's storage byte quota contract (`storage_accounts`, 1 TB default)
+and entity usage counts without capping active users at a legacy 10-document limit.
  */
 export const getUserQuota = async (
   options?: RequestInit
@@ -11431,9 +11125,6 @@ export const patchUserTutorial = async (
   } as patchUserTutorialResponse;
 };
 
-/**
- * @summary List the caller's saved workspace layouts.
- */
 export type listWorkspaceLayoutsResponse200 = {
   data: WorkspaceLayoutsList;
   status: 200;
@@ -11468,6 +11159,9 @@ export const getListWorkspaceLayoutsUrl = () => {
   return `/user/workspace-layouts`;
 };
 
+/**
+ * @summary List the caller's saved workspace layouts.
+ */
 export const listWorkspaceLayouts = async (
   options?: RequestInit
 ): Promise<listWorkspaceLayoutsResponse> => {
@@ -11488,10 +11182,6 @@ export const listWorkspaceLayouts = async (
   } as listWorkspaceLayoutsResponse;
 };
 
-/**
- * @summary Save a workspace layout under a new name. The client picks the id, so a
-retried request stores one layout.
- */
 export type createWorkspaceLayoutResponse201 = {
   data: WorkspaceLayout;
   status: 201;
@@ -11538,15 +11228,17 @@ export const getCreateWorkspaceLayoutUrl = () => {
   return `/user/workspace-layouts`;
 };
 
+/**
+ * @summary Save a workspace layout under a new name. The client picks the id, so a
+retried request stores one layout.
+ */
 export const createWorkspaceLayout = async (
   workspaceLayout: WorkspaceLayout,
   options?: RequestInit
 ): Promise<createWorkspaceLayoutResponse> => {
   const res = await fetch(getCreateWorkspaceLayoutUrl(), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(workspaceLayout),
+    ...jsonRequestOptions('POST', workspaceLayout, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -11561,10 +11253,6 @@ export const createWorkspaceLayout = async (
   } as createWorkspaceLayoutResponse;
 };
 
-/**
- * @summary Delete one of the caller's workspace layouts. One that is already gone
-succeeds.
- */
 export type deleteWorkspaceLayoutResponse204 = {
   data: void;
   status: 204;
@@ -11599,6 +11287,10 @@ export const getDeleteWorkspaceLayoutUrl = (id: string) => {
   return `/user/workspace-layouts/${id}`;
 };
 
+/**
+ * @summary Delete one of the caller's workspace layouts. One that is already gone
+succeeds.
+ */
 export const deleteWorkspaceLayout = async (
   id: string,
   options?: RequestInit
@@ -11612,7 +11304,7 @@ export const deleteWorkspaceLayout = async (
 
   const data: deleteWorkspaceLayoutResponse['data'] = body
     ? JSON.parse(body)
-    : {};
+    : undefined;
   return {
     data,
     status: res.status,
@@ -11620,9 +11312,6 @@ export const deleteWorkspaceLayout = async (
   } as deleteWorkspaceLayoutResponse;
 };
 
-/**
- * @summary Rename one of the caller's workspace layouts, replace its tabs, or both.
- */
 export type updateWorkspaceLayoutResponse200 = {
   data: WorkspaceLayout;
   status: 200;
@@ -11675,6 +11364,9 @@ export const getUpdateWorkspaceLayoutUrl = (id: string) => {
   return `/user/workspace-layouts/${id}`;
 };
 
+/**
+ * @summary Rename one of the caller's workspace layouts, replace its tabs, or both.
+ */
 export const updateWorkspaceLayout = async (
   id: string,
   workspaceLayoutPatch: WorkspaceLayoutPatch,
@@ -11682,9 +11374,7 @@ export const updateWorkspaceLayout = async (
 ): Promise<updateWorkspaceLayoutResponse> => {
   const res = await fetch(getUpdateWorkspaceLayoutUrl(id), {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(workspaceLayoutPatch),
+    ...jsonRequestOptions('PATCH', workspaceLayoutPatch, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();

@@ -412,7 +412,7 @@ describe('prepareEmailBodyFromHtml', () => {
           ),
           'text/html'
         )
-        .body.querySelector('.macro_quote');
+        .body.querySelector('.rox_quote');
       expect(quote?.textContent).toContain('Bonjour à tous');
       expect(quote?.textContent).not.toContain('Hello everyone');
       dispose();

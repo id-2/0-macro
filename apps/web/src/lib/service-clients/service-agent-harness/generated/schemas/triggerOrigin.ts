@@ -4,35 +4,15 @@
  * agent_harness_service
  * OpenAPI spec version: 0.1.0
  */
-import type { TriggerOriginOneOfOnefour } from './triggerOriginOneOfOnefour';
-import type { TriggerOriginOneOfOnesix } from './triggerOriginOneOfOnesix';
 import type { Caller } from './caller.ts';
 import type { RoutineCause } from './routineCause.ts';
 import type { RoxUserIdStr } from './roxUserIdStr.ts';
+import type { SpawningSession } from './spawningSession.ts';
 
 /**
  * What opened a session.
  */
 export type TriggerOrigin =
-<<<<<<< HEAD
-  | TriggerOriginOneOf
-  | TriggerOriginOneOfThree
-  | TriggerOriginOneOfFive
-  | TriggerOriginOneOfSeven
-  | TriggerOriginOneOfNine
-  | TriggerOriginOneOfOneone
-  | TriggerOriginOneOfOnefour
-  | TriggerOriginOneOfOnesix;
-||||||| 969dd62ca1
-  | TriggerOriginOneOf
-  | TriggerOriginOneOfThree
-  | TriggerOriginOneOfFive
-  | TriggerOriginOneOfSeven
-  | TriggerOriginOneOfNine
-  | TriggerOriginOneOfOneone
-  | TriggerOriginOneOfOnethree
-  | TriggerOriginOneOfOnefive;
-=======
   | {
       /** Who posted it. */
       by: Caller;
@@ -72,6 +52,7 @@ export type TriggerOrigin =
       /** The user whose authority the work runs under. */
       on_behalf_of: RoxUserIdStr;
       origin: 'dispatched';
+      spawned_from?: null | SpawningSession;
     }
   | {
       /** What made it fire. */
@@ -83,4 +64,3 @@ export type TriggerOrigin =
   | {
       origin: 'unknown';
     };
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b

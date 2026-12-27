@@ -28,7 +28,6 @@ export const FileType = {
   md: 'md',
   spreadsheet: 'spreadsheet',
   canvas: 'canvas',
-  artifact: 'artifact',
   coffee: 'coffee',
   cson: 'cson',
   iced: 'iced',
@@ -453,4 +452,5 @@ export const FileType = {
   iso: 'iso',
   img: 'img',
   swf: 'swf',
+  artifact: 'artifact',
 } as const;

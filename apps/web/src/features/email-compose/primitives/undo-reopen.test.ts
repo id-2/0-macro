@@ -902,7 +902,7 @@ it('sends one quote from a reply reopened on the body built to send it', async (
       saved.body_html_sanitized ?? '',
       'text/html'
     );
-    expect(body.querySelector('div.macro_quote[data-classed-block]')).not.toBe(
+    expect(body.querySelector('div.rox_quote[data-classed-block]')).not.toBe(
       null
     );
   } finally {
@@ -936,7 +936,7 @@ it('reopens a saved reply quoting a message sent from Macro as it was left', () 
     replying_to_id: 'quoted',
     from: { email: 'me@example.com' },
     body_html_sanitized:
-      '<p>Works for me.</p><div class="macro_quote gmail_quote" data-classed-block="true"><p>On Monday, Ada wrote:</p><blockquote><div>Original message text</div><div class="macro_quote"><blockquote>Earlier</blockquote></div></blockquote></div>',
+      '<p>Works for me.</p><div class="rox_quote gmail_quote" data-classed-block="true"><p>On Monday, Ada wrote:</p><blockquote><div>Original message text</div><div class="rox_quote"><blockquote>Earlier</blockquote></div></blockquote></div>',
   });
   const reopened = mountReplyComposer(createComposeContext(), () => quoted, {
     draft,

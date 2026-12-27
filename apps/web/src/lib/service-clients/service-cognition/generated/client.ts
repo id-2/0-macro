@@ -69,8 +69,8 @@ import type {
   ImportNotionPageRequest,
   ImportNotionPageResponse,
   ImportSource,
-  LatestChatExport,
   ImportState,
+  LatestChatExport,
   ListAiUsageLedgerParams,
   ListImportEntitiesParams,
   ListMemoryEntriesParams,
@@ -370,91 +370,6 @@ export const getUsageHandler = async (
   } as getUsageHandlerResponse;
 };
 
-export type listAiUsageLedgerResponse200 = {
-  data: UsageLedgerResponse;
-  status: 200;
-};
-
-export type listAiUsageLedgerResponse400 = {
-  data: ErrorResponse;
-  status: 400;
-};
-
-export type listAiUsageLedgerResponse401 = {
-  data: ErrorResponse;
-  status: 401;
-};
-
-export type listAiUsageLedgerResponse403 = {
-  data: ErrorResponse;
-  status: 403;
-};
-
-export type listAiUsageLedgerResponse500 = {
-  data: ErrorResponse;
-  status: 500;
-};
-
-export type listAiUsageLedgerResponseSuccess = listAiUsageLedgerResponse200 & {
-  headers: Headers;
-};
-export type listAiUsageLedgerResponseError = (
-  | listAiUsageLedgerResponse400
-  | listAiUsageLedgerResponse401
-  | listAiUsageLedgerResponse403
-  | listAiUsageLedgerResponse500
-) & {
-  headers: Headers;
-};
-
-export type listAiUsageLedgerResponse =
-  | listAiUsageLedgerResponseSuccess
-  | listAiUsageLedgerResponseError;
-
-export const getListAiUsageLedgerUrl = (params?: ListAiUsageLedgerParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value));
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/ai-usage/ledger?${stringifiedParams}`
-    : `/ai-usage/ledger`;
-};
-
-/**
- * Authorized via `UserOrInternal`: permits direct user sessions, user API
- * keys, code-mode `ScopedMacroApiJwt`, agent teammates using their own user
- * API key, explicit account-manager grants (matching `/ai-billing/summary`),
- * and internal services acting for a verified user. Rejects bot and harness
- * credentials with `403 Forbidden`, and unauthenticated or identityless
- * internal callers with `401 Unauthorized`.
- * @summary List one page of the authenticated caller's own AI usage ledger.
- */
-export const listAiUsageLedger = async (
-  params?: ListAiUsageLedgerParams,
-  options?: RequestInit
-): Promise<listAiUsageLedgerResponse> => {
-  const res = await fetch(getListAiUsageLedgerUrl(params), {
-    ...options,
-    method: 'GET',
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listAiUsageLedgerResponse['data'] = body ? JSON.parse(body) : {};
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as listAiUsageLedgerResponse;
-};
-
 export type getChatsForAttachmentHandlerResponse200 = {
   data: GetChatsForAttachmentResponse;
   status: 200;
@@ -521,10 +436,6 @@ export const getChatsForAttachmentHandler = async (
   } as getChatsForAttachmentHandlerResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary What one of the caller's bots spent by day and by automation.
- */
 export type getBotSpendResponse200 = {
   data: BotSpendReport;
   status: 200;
@@ -568,7 +479,7 @@ export const getGetBotSpendUrl = (
 
   Object.entries(params || {}).forEach(([key, value]) => {
     if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : value.toString());
+      normalizedParams.append(key, value === null ? 'null' : String(value));
     }
   });
 
@@ -579,6 +490,9 @@ export const getGetBotSpendUrl = (
     : `/bot-spend/${botId}`;
 };
 
+/**
+ * @summary What one of the caller's bots spent by day and by automation.
+ */
 export const getBotSpend = async (
   botId: string,
   params?: GetBotSpendParams,
@@ -599,9 +513,6 @@ export const getBotSpend = async (
   } as getBotSpendResponse;
 };
 
-/**
- * @summary List the skills turned on or off for one of the caller's bots.
- */
 export type listBotSkillsResponse200 = {
   data: BotSkillsResponse;
   status: 200;
@@ -641,6 +552,9 @@ export const getListBotSkillsUrl = (botId: string) => {
   return `/bots/${botId}/skills`;
 };
 
+/**
+ * @summary List the skills turned on or off for one of the caller's bots.
+ */
 export const listBotSkills = async (
   botId: string,
   options?: RequestInit
@@ -660,10 +574,6 @@ export const listBotSkills = async (
   } as listBotSkillsResponse;
 };
 
-/**
- * @summary Turn one skill on or off for one of the caller's bots. An agent's program
-may only turn skills off.
- */
 export type setBotSkillResponse200 = {
   data: BotSkillEntry;
   status: 200;
@@ -715,6 +625,10 @@ export const getSetBotSkillUrl = (botId: string, skillId: string) => {
   return `/bots/${botId}/skills/${skillId}`;
 };
 
+/**
+ * @summary Turn one skill on or off for one of the caller's bots. An agent's program
+may only turn skills off.
+ */
 export const setBotSkill = async (
   botId: string,
   skillId: string,
@@ -723,9 +637,7 @@ export const setBotSkill = async (
 ): Promise<setBotSkillResponse> => {
   const res = await fetch(getSetBotSkillUrl(botId, skillId), {
     ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(setBotSkillRequest),
+    ...jsonRequestOptions('PUT', setBotSkillRequest, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -738,15 +650,6 @@ export const setBotSkill = async (
   } as setBotSkillResponse;
 };
 
-/**
- * @summary Create a calendar event the user approved in conversation, quoting their approval.
- */
-||||||| 969dd62ca1
-/**
- * @summary Create a calendar event the user approved in conversation, quoting their approval.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type createConfirmedCalendarEventResponse200 = {
   data: CreateConfirmedCalendarEvent200;
   status: 200;
@@ -2089,130 +1992,6 @@ export const browseConnectorCatalog = async (
     status: res.status,
     headers: res.headers,
   } as browseConnectorCatalogResponse;
-};
-
-export type listPreviousAppsResponse200 = {
-  data: PreviousApp[];
-  status: 200;
-};
-
-export type listPreviousAppsResponse401 = {
-  data: string;
-  status: 401;
-};
-
-export type listPreviousAppsResponse500 = {
-  data: ErrorResponse;
-  status: 500;
-};
-
-export type listPreviousAppsResponseSuccess = listPreviousAppsResponse200 & {
-  headers: Headers;
-};
-export type listPreviousAppsResponseError = (
-  | listPreviousAppsResponse401
-  | listPreviousAppsResponse500
-) & {
-  headers: Headers;
-};
-
-export type listPreviousAppsResponse =
-  | listPreviousAppsResponseSuccess
-  | listPreviousAppsResponseError;
-
-export const getListPreviousAppsUrl = () => {
-  return `/connectors/previous`;
-};
-
-/**
- * @summary The apps the user connected through a setup Macro no longer runs and
-has not connected again, by name. Those connections are listed nowhere
-else; one the user has connected again is deleted here.
- */
-export const listPreviousApps = async (
-  options?: RequestInit
-): Promise<listPreviousAppsResponse> => {
-  const res = await fetch(getListPreviousAppsUrl(), {
-    ...options,
-    method: 'GET',
-  });
-
-  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listPreviousAppsResponse['data'] = body
-    ? contentType.includes('json')
-      ? JSON.parse(body)
-      : body
-    : body !== null && contentType && !contentType.includes('json')
-      ? body
-      : {};
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as listPreviousAppsResponse;
-};
-
-export type forgetPreviousAppsResponse204 = {
-  data: void;
-  status: 204;
-};
-
-export type forgetPreviousAppsResponse401 = {
-  data: string;
-  status: 401;
-};
-
-export type forgetPreviousAppsResponse500 = {
-  data: ErrorResponse;
-  status: 500;
-};
-
-export type forgetPreviousAppsResponseSuccess =
-  forgetPreviousAppsResponse204 & {
-    headers: Headers;
-  };
-export type forgetPreviousAppsResponseError = (
-  | forgetPreviousAppsResponse401
-  | forgetPreviousAppsResponse500
-) & {
-  headers: Headers;
-};
-
-export type forgetPreviousAppsResponse =
-  | forgetPreviousAppsResponseSuccess
-  | forgetPreviousAppsResponseError;
-
-export const getForgetPreviousAppsUrl = () => {
-  return `/connectors/previous`;
-};
-
-/**
- * @summary Stop listing the user's previous apps: their old connections are
-deleted, revoking nothing.
- */
-export const forgetPreviousApps = async (
-  options?: RequestInit
-): Promise<forgetPreviousAppsResponse> => {
-  const res = await fetch(getForgetPreviousAppsUrl(), {
-    ...options,
-    method: 'DELETE',
-  });
-
-  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: forgetPreviousAppsResponse['data'] = body
-    ? contentType.includes('json')
-      ? JSON.parse(body)
-      : body
-    : undefined;
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as forgetPreviousAppsResponse;
 };
 
 export type removeConnectorResponse200 = {
@@ -3878,10 +3657,6 @@ export const getUserActivity = async (
   } as getUserActivityResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary List the caller's general memory and one agent's own memory as entries.
- */
 export type listMemoryEntriesResponse200 = {
   data: MemoryEntriesResponse;
   status: 200;
@@ -3916,7 +3691,7 @@ export const getListMemoryEntriesUrl = (params?: ListMemoryEntriesParams) => {
 
   Object.entries(params || {}).forEach(([key, value]) => {
     if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : value.toString());
+      normalizedParams.append(key, value === null ? 'null' : String(value));
     }
   });
 
@@ -3927,6 +3702,9 @@ export const getListMemoryEntriesUrl = (params?: ListMemoryEntriesParams) => {
     : `/memory/entries`;
 };
 
+/**
+ * @summary List the caller's general memory and one agent's own memory as entries.
+ */
 export const listMemoryEntries = async (
   params?: ListMemoryEntriesParams,
   options?: RequestInit
@@ -3946,11 +3724,6 @@ export const listMemoryEntries = async (
   } as listMemoryEntriesResponse;
 };
 
-/**
- * Only an agent may call this; the entry goes to the agent its credential
-signs. Saving content it already remembers returns the existing entry.
- * @summary Save an entry to the calling agent's own memory.
- */
 export type createMemoryEntryResponse200 = {
   data: BotMemoryEntry;
   status: 200;
@@ -4008,15 +3781,18 @@ export const getCreateMemoryEntryUrl = () => {
   return `/memory/entries`;
 };
 
+/**
+ * Only an agent may call this; the entry goes to the agent its credential
+ * signs. Saving content it already remembers returns the existing entry.
+ * @summary Save an entry to the calling agent's own memory.
+ */
 export const createMemoryEntry = async (
   memoryEntryRequest: MemoryEntryRequest,
   options?: RequestInit
 ): Promise<createMemoryEntryResponse> => {
   const res = await fetch(getCreateMemoryEntryUrl(), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(memoryEntryRequest),
+    ...jsonRequestOptions('POST', memoryEntryRequest, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -4029,10 +3805,6 @@ export const createMemoryEntry = async (
   } as createMemoryEntryResponse;
 };
 
-/**
- * The owner may delete any of their agents' entries, an agent only its own.
- * @summary Delete one entry from an agent's own memory.
- */
 export type deleteMemoryEntryResponse204 = {
   data: void;
   status: 204;
@@ -4072,6 +3844,10 @@ export const getDeleteMemoryEntryUrl = (id: string) => {
   return `/memory/entries/${id}`;
 };
 
+/**
+ * The owner may delete any of their agents' entries, an agent only its own.
+ * @summary Delete one entry from an agent's own memory.
+ */
 export const deleteMemoryEntry = async (
   id: string,
   options?: RequestInit
@@ -4083,7 +3859,9 @@ export const deleteMemoryEntry = async (
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: deleteMemoryEntryResponse['data'] = body ? JSON.parse(body) : {};
+  const data: deleteMemoryEntryResponse['data'] = body
+    ? JSON.parse(body)
+    : undefined;
   return {
     data,
     status: res.status,
@@ -4091,10 +3869,6 @@ export const deleteMemoryEntry = async (
   } as deleteMemoryEntryResponse;
 };
 
-/**
- * The owner may edit any of their agents' entries, an agent only its own.
- * @summary Replace the content of one entry in an agent's own memory.
- */
 export type updateMemoryEntryResponse200 = {
   data: BotMemoryEntry;
   status: 200;
@@ -4152,6 +3926,10 @@ export const getUpdateMemoryEntryUrl = (id: string) => {
   return `/memory/entries/${id}`;
 };
 
+/**
+ * The owner may edit any of their agents' entries, an agent only its own.
+ * @summary Replace the content of one entry in an agent's own memory.
+ */
 export const updateMemoryEntry = async (
   id: string,
   memoryEntryRequest: MemoryEntryRequest,
@@ -4159,9 +3937,7 @@ export const updateMemoryEntry = async (
 ): Promise<updateMemoryEntryResponse> => {
   const res = await fetch(getUpdateMemoryEntryUrl(id), {
     ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(memoryEntryRequest),
+    ...jsonRequestOptions('PATCH', memoryEntryRequest, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -4174,17 +3950,6 @@ export const updateMemoryEntry = async (
   } as updateMemoryEntryResponse;
 };
 
-/**
- * Content is newline-separated; edits address one-based lines.
- * @summary Read the caller's private explicit memory and its revision.
- */
-||||||| 969dd62ca1
-/**
- * Content is newline-separated; edits address one-based lines.
- * @summary Read the caller's private explicit memory and its revision.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type readExplicitMemoryResponse200 = {
   data: ExplicitMemory;
   status: 200;
@@ -4313,35 +4078,6 @@ export const editExplicitMemory = async (
   } as editExplicitMemoryResponse;
 };
 
-export type getStateHandler2Response200 = {
-  data: OnboardingState;
-  status: 200;
-};
-
-export type getStateHandler2Response500 = {
-  data: void;
-  status: 500;
-};
-
-export type getStateHandler2ResponseSuccess = getStateHandler2Response200 & {
-  headers: Headers;
-};
-export type getStateHandler2ResponseError = getStateHandler2Response500 & {
-  headers: Headers;
-};
-
-export type getStateHandler2Response =
-  | getStateHandler2ResponseSuccess
-  | getStateHandler2ResponseError;
-
-export const getGetStateHandler2Url = () => {
-  return `/onboarding`;
-};
-
-/**
-<<<<<<< HEAD
- * @summary Review and import a batch of statements into the caller's private explicit memory.
- */
 export type importExplicitMemoryResponse200 = {
   data: ImportExplicitMemoryResponse;
   status: 200;
@@ -4406,15 +4142,20 @@ export const getImportExplicitMemoryUrl = () => {
   return `/memory/import`;
 };
 
+/**
+ * @summary Review and import a batch of statements into the caller's private explicit memory.
+ */
 export const importExplicitMemory = async (
   importExplicitMemoryRequest: ImportExplicitMemoryRequest,
   options?: RequestInit
 ): Promise<importExplicitMemoryResponse> => {
   const res = await fetch(getImportExplicitMemoryUrl(), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(importExplicitMemoryRequest),
+    ...jsonRequestOptions(
+      'POST',
+      importExplicitMemoryRequest,
+      options?.headers
+    ),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -4427,6 +4168,52 @@ export const importExplicitMemory = async (
     status: res.status,
     headers: res.headers,
   } as importExplicitMemoryResponse;
+};
+
+export type getStateHandler2Response200 = {
+  data: OnboardingState;
+  status: 200;
+};
+
+export type getStateHandler2Response500 = {
+  data: void;
+  status: 500;
+};
+
+export type getStateHandler2ResponseSuccess = getStateHandler2Response200 & {
+  headers: Headers;
+};
+export type getStateHandler2ResponseError = getStateHandler2Response500 & {
+  headers: Headers;
+};
+
+export type getStateHandler2Response =
+  | getStateHandler2ResponseSuccess
+  | getStateHandler2ResponseError;
+
+export const getGetStateHandler2Url = () => {
+  return `/onboarding`;
+};
+
+/**
+ * @summary Get the authenticated user's onboarding state.
+ */
+export const getStateHandler2 = async (
+  options?: RequestInit
+): Promise<getStateHandler2Response> => {
+  const res = await fetch(getGetStateHandler2Url(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getStateHandler2Response['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getStateHandler2Response;
 };
 
 export type getAgentOnboardingResponse200 = {
@@ -4564,14 +4351,12 @@ export const getAdvanceAgentOnboardingUrl = () => {
 };
 
 export const advanceAgentOnboarding = async (
-  advanceAgentOnboarding: AdvanceAgentOnboarding,
+  advanceAgentOnboardingBody: AdvanceAgentOnboarding,
   options?: RequestInit
 ): Promise<advanceAgentOnboardingResponse> => {
   const res = await fetch(getAdvanceAgentOnboardingUrl(), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(advanceAgentOnboarding),
+    ...jsonRequestOptions('POST', advanceAgentOnboardingBody, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -4586,9 +4371,6 @@ export const advanceAgentOnboarding = async (
   } as advanceAgentOnboardingResponse;
 };
 
-/**
- * @summary Read the most recently accepted job for an owned onboarding run.
- */
 export type getLatestChatExportResponse200 = {
   data: LatestChatExport;
   status: 200;
@@ -4626,7 +4408,7 @@ export const getGetLatestChatExportUrl = (
 
   Object.entries(params || {}).forEach(([key, value]) => {
     if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : value.toString());
+      normalizedParams.append(key, value === null ? 'null' : String(value));
     }
   });
 
@@ -4637,6 +4419,9 @@ export const getGetLatestChatExportUrl = (
     : `/onboarding/agent/chat-export`;
 };
 
+/**
+ * @summary Read the most recently accepted job for an owned onboarding run.
+ */
 export const getLatestChatExport = async (
   params: GetLatestChatExportParams,
   options?: RequestInit
@@ -4658,9 +4443,6 @@ export const getLatestChatExport = async (
   } as getLatestChatExportResponse;
 };
 
-/**
- * @summary Admit a raw JSON or ZIP export for background processing.
- */
 export type uploadChatExportResponse202 = {
   data: ChatExportProgress;
   status: 202;
@@ -4725,7 +4507,7 @@ export const getUploadChatExportUrl = (params: UploadChatExportParams) => {
 
   Object.entries(params || {}).forEach(([key, value]) => {
     if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : value.toString());
+      normalizedParams.append(key, value === null ? 'null' : String(value));
     }
   });
 
@@ -4736,19 +4518,22 @@ export const getUploadChatExportUrl = (params: UploadChatExportParams) => {
     : `/onboarding/agent/chat-export`;
 };
 
+/**
+ * @summary Admit a raw JSON or ZIP export for background processing.
+ */
 export const uploadChatExport = async (
-  uploadChatExportBody: string,
+  uploadChatExportBody: Blob,
   params: UploadChatExportParams,
   options?: RequestInit
 ): Promise<uploadChatExportResponse> => {
   const res = await fetch(getUploadChatExportUrl(params), {
     ...options,
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/octet-stream',
-      ...options?.headers,
-    },
-    body: JSON.stringify(uploadChatExportBody),
+    headers: getHeaders(
+      { 'Content-Type': 'application/octet-stream' },
+      options?.headers
+    ),
+    body: uploadChatExportBody,
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -4761,9 +4546,6 @@ export const uploadChatExport = async (
   } as uploadChatExportResponse;
 };
 
-/**
- * @summary Read an export's progress, scoped to the authenticated owner.
- */
 export type getChatExportResponse200 = {
   data: ChatExportProgress;
   status: 200;
@@ -4797,6 +4579,9 @@ export const getGetChatExportUrl = (jobId: string) => {
   return `/onboarding/agent/chat-export/${jobId}`;
 };
 
+/**
+ * @summary Read an export's progress, scoped to the authenticated owner.
+ */
 export const getChatExport = async (
   jobId: string,
   options?: RequestInit
@@ -4941,14 +4726,16 @@ export const getRequestAgentOnboardingConnectionsUrl = () => {
 };
 
 export const requestAgentOnboardingConnections = async (
-  requestAgentOnboardingConnections: RequestAgentOnboardingConnections,
+  requestAgentOnboardingConnectionsBody: RequestAgentOnboardingConnections,
   options?: RequestInit
 ): Promise<requestAgentOnboardingConnectionsResponse> => {
   const res = await fetch(getRequestAgentOnboardingConnectionsUrl(), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(requestAgentOnboardingConnections),
+    ...jsonRequestOptions(
+      'POST',
+      requestAgentOnboardingConnectionsBody,
+      options?.headers
+    ),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -5034,14 +4821,16 @@ export const getRollbackAgentOnboardingUrl = () => {
 };
 
 export const rollbackAgentOnboarding = async (
-  rollbackAgentOnboarding: RollbackAgentOnboarding,
+  rollbackAgentOnboardingBody: RollbackAgentOnboarding,
   options?: RequestInit
 ): Promise<rollbackAgentOnboardingResponse> => {
   const res = await fetch(getRollbackAgentOnboardingUrl(), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(rollbackAgentOnboarding),
+    ...jsonRequestOptions(
+      'POST',
+      rollbackAgentOnboardingBody,
+      options?.headers
+    ),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -5121,14 +4910,12 @@ export const getStartAgentOnboardingUrl = () => {
 };
 
 export const startAgentOnboarding = async (
-  startAgentOnboarding: StartAgentOnboarding,
+  startAgentOnboardingBody: StartAgentOnboarding,
   options?: RequestInit
 ): Promise<startAgentOnboardingResponse> => {
   const res = await fetch(getStartAgentOnboardingUrl(), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(startAgentOnboarding),
+    ...jsonRequestOptions('POST', startAgentOnboardingBody, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -5213,9 +5000,11 @@ export const applyAgentOnboardingWorkspace = async (
 ): Promise<applyAgentOnboardingWorkspaceResponse> => {
   const res = await fetch(getApplyAgentOnboardingWorkspaceUrl(), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(applyAgentOnboardingWorkspaceRequest),
+    ...jsonRequestOptions(
+      'POST',
+      applyAgentOnboardingWorkspaceRequest,
+      options?.headers
+    ),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -5228,34 +5017,6 @@ export const applyAgentOnboardingWorkspace = async (
     status: res.status,
     headers: res.headers,
   } as applyAgentOnboardingWorkspaceResponse;
-};
-
-/**
- * @summary Complete (or skip) onboarding. Unreserved leftover onboarding-staged
-import candidates are deleted.
-||||||| 969dd62ca1
- * @summary Complete (or skip) onboarding. Unreserved leftover onboarding-staged
-import candidates are deleted.
-=======
- * @summary Get the authenticated user's onboarding state.
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
- */
-export const getStateHandler2 = async (
-  options?: RequestInit
-): Promise<getStateHandler2Response> => {
-  const res = await fetch(getGetStateHandler2Url(), {
-    ...options,
-    method: 'GET',
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: getStateHandler2Response['data'] = body ? JSON.parse(body) : {};
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as getStateHandler2Response;
 };
 
 export type completeHandlerResponse200 = {
@@ -6419,97 +6180,6 @@ export const startManagedConnectorConnect = async (
   } as startManagedConnectorConnectResponse;
 };
 
-export type translateMessageResponse200 = {
-  data: TranslateResponse;
-  status: 200;
-};
-
-export type translateMessageResponse400 = {
-  data: TranslationErrorBody;
-  status: 400;
-};
-
-export type translateMessageResponse401 = {
-  data: void;
-  status: 401;
-};
-
-export type translateMessageResponse404 = {
-  data: TranslationErrorBody;
-  status: 404;
-};
-
-export type translateMessageResponse413 = {
-  data: TranslationErrorBody;
-  status: 413;
-};
-
-export type translateMessageResponse429 = {
-  data: void;
-  status: 429;
-};
-
-export type translateMessageResponse500 = {
-  data: void;
-  status: 500;
-};
-
-export type translateMessageResponse502 = {
-  data: TranslationErrorBody;
-  status: 502;
-};
-
-export type translateMessageResponse503 = {
-  data: TranslationErrorBody;
-  status: 503;
-};
-
-export type translateMessageResponseSuccess = translateMessageResponse200 & {
-  headers: Headers;
-};
-export type translateMessageResponseError = (
-  | translateMessageResponse400
-  | translateMessageResponse401
-  | translateMessageResponse404
-  | translateMessageResponse413
-  | translateMessageResponse429
-  | translateMessageResponse500
-  | translateMessageResponse502
-  | translateMessageResponse503
-) & {
-  headers: Headers;
-};
-
-export type translateMessageResponse =
-  | translateMessageResponseSuccess
-  | translateMessageResponseError;
-
-export const getTranslateMessageUrl = () => {
-  return `/translate`;
-};
-
-/**
- * @summary Translate a stored message to an app locale: Markdown or sanitized HTML in the message's own format, or null when it is already in the target language.
- */
-export const translateMessage = async (
-  translateRequest: TranslateRequest,
-  options?: RequestInit
-): Promise<translateMessageResponse> => {
-  const res = await fetch(getTranslateMessageUrl(), {
-    ...options,
-    ...jsonRequestOptions('POST', translateRequest, options?.headers),
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: translateMessageResponse['data'] = body ? JSON.parse(body) : {};
-  return {
-    data,
-    status: res.status,
-    headers: res.headers,
-  } as translateMessageResponse;
-};
-
 export type fetchWebPageResponse200 = {
   data: WebFetchResponse;
   status: 200;
@@ -6684,4 +6354,304 @@ export const searchWeb = async (
     status: res.status,
     headers: res.headers,
   } as searchWebResponse;
+};
+
+export type listAiUsageLedgerResponse200 = {
+  data: UsageLedgerResponse;
+  status: 200;
+};
+
+export type listAiUsageLedgerResponse400 = {
+  data: ErrorResponse;
+  status: 400;
+};
+
+export type listAiUsageLedgerResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type listAiUsageLedgerResponse403 = {
+  data: ErrorResponse;
+  status: 403;
+};
+
+export type listAiUsageLedgerResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type listAiUsageLedgerResponseSuccess = listAiUsageLedgerResponse200 & {
+  headers: Headers;
+};
+export type listAiUsageLedgerResponseError = (
+  | listAiUsageLedgerResponse400
+  | listAiUsageLedgerResponse401
+  | listAiUsageLedgerResponse403
+  | listAiUsageLedgerResponse500
+) & {
+  headers: Headers;
+};
+
+export type listAiUsageLedgerResponse =
+  | listAiUsageLedgerResponseSuccess
+  | listAiUsageLedgerResponseError;
+
+export const getListAiUsageLedgerUrl = (params?: ListAiUsageLedgerParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/ai-usage/ledger?${stringifiedParams}`
+    : `/ai-usage/ledger`;
+};
+
+/**
+ * Authorized via `UserOrInternal`: permits direct user sessions, user API
+ * keys, code-mode `ScopedMacroApiJwt`, agent teammates using their own user
+ * API key, explicit account-manager grants (matching `/ai-billing/summary`),
+ * and internal services acting for a verified user. Rejects bot and harness
+ * credentials with `403 Forbidden`, and unauthenticated or identityless
+ * internal callers with `401 Unauthorized`.
+ * @summary List one page of the authenticated caller's own AI usage ledger.
+ */
+export const listAiUsageLedger = async (
+  params?: ListAiUsageLedgerParams,
+  options?: RequestInit
+): Promise<listAiUsageLedgerResponse> => {
+  const res = await fetch(getListAiUsageLedgerUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listAiUsageLedgerResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listAiUsageLedgerResponse;
+};
+
+export type listPreviousAppsResponse200 = {
+  data: PreviousApp[];
+  status: 200;
+};
+
+export type listPreviousAppsResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type listPreviousAppsResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type listPreviousAppsResponseSuccess = listPreviousAppsResponse200 & {
+  headers: Headers;
+};
+export type listPreviousAppsResponseError = (
+  | listPreviousAppsResponse401
+  | listPreviousAppsResponse500
+) & {
+  headers: Headers;
+};
+
+export type listPreviousAppsResponse =
+  | listPreviousAppsResponseSuccess
+  | listPreviousAppsResponseError;
+
+export const getListPreviousAppsUrl = () => {
+  return `/connectors/previous`;
+};
+
+/**
+ * @summary The apps the user connected through a setup Macro no longer runs and
+has not connected again, by name. Those connections are listed nowhere
+else; one the user has connected again is deleted here.
+ */
+export const listPreviousApps = async (
+  options?: RequestInit
+): Promise<listPreviousAppsResponse> => {
+  const res = await fetch(getListPreviousAppsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listPreviousAppsResponse['data'] = body
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listPreviousAppsResponse;
+};
+
+export type forgetPreviousAppsResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type forgetPreviousAppsResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type forgetPreviousAppsResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type forgetPreviousAppsResponseSuccess =
+  forgetPreviousAppsResponse204 & {
+    headers: Headers;
+  };
+export type forgetPreviousAppsResponseError = (
+  | forgetPreviousAppsResponse401
+  | forgetPreviousAppsResponse500
+) & {
+  headers: Headers;
+};
+
+export type forgetPreviousAppsResponse =
+  | forgetPreviousAppsResponseSuccess
+  | forgetPreviousAppsResponseError;
+
+export const getForgetPreviousAppsUrl = () => {
+  return `/connectors/previous`;
+};
+
+/**
+ * @summary Stop listing the user's previous apps: their old connections are
+deleted, revoking nothing.
+ */
+export const forgetPreviousApps = async (
+  options?: RequestInit
+): Promise<forgetPreviousAppsResponse> => {
+  const res = await fetch(getForgetPreviousAppsUrl(), {
+    ...options,
+    method: 'DELETE',
+  });
+
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: forgetPreviousAppsResponse['data'] = body
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : undefined;
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as forgetPreviousAppsResponse;
+};
+
+export type translateMessageResponse200 = {
+  data: TranslateResponse;
+  status: 200;
+};
+
+export type translateMessageResponse400 = {
+  data: TranslationErrorBody;
+  status: 400;
+};
+
+export type translateMessageResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type translateMessageResponse404 = {
+  data: TranslationErrorBody;
+  status: 404;
+};
+
+export type translateMessageResponse413 = {
+  data: TranslationErrorBody;
+  status: 413;
+};
+
+export type translateMessageResponse429 = {
+  data: void;
+  status: 429;
+};
+
+export type translateMessageResponse500 = {
+  data: void;
+  status: 500;
+};
+
+export type translateMessageResponse502 = {
+  data: TranslationErrorBody;
+  status: 502;
+};
+
+export type translateMessageResponse503 = {
+  data: TranslationErrorBody;
+  status: 503;
+};
+
+export type translateMessageResponseSuccess = translateMessageResponse200 & {
+  headers: Headers;
+};
+export type translateMessageResponseError = (
+  | translateMessageResponse400
+  | translateMessageResponse401
+  | translateMessageResponse404
+  | translateMessageResponse413
+  | translateMessageResponse429
+  | translateMessageResponse500
+  | translateMessageResponse502
+  | translateMessageResponse503
+) & {
+  headers: Headers;
+};
+
+export type translateMessageResponse =
+  | translateMessageResponseSuccess
+  | translateMessageResponseError;
+
+export const getTranslateMessageUrl = () => {
+  return `/translate`;
+};
+
+/**
+ * @summary Translate a stored message to an app locale: Markdown or sanitized HTML in the message's own format, or null when it is already in the target language.
+ */
+export const translateMessage = async (
+  translateRequest: TranslateRequest,
+  options?: RequestInit
+): Promise<translateMessageResponse> => {
+  const res = await fetch(getTranslateMessageUrl(), {
+    ...options,
+    ...jsonRequestOptions('POST', translateRequest, options?.headers),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: translateMessageResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as translateMessageResponse;
 };

@@ -354,7 +354,7 @@ describe('ClassedBlockNode JSON', () => {
       () => {
         const quote = $createClassedBlockNode({
           tag: 'blockquote',
-          classes: ['macro_quote'],
+          classes: ['rox_quote'],
         })
           .setIndent(2)
           .append($createParagraphNode().append($createTextNode('Quoted')));

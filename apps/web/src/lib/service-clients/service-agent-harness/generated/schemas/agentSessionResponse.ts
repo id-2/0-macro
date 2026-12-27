@@ -4,7 +4,6 @@
  * agent_harness_service
  * OpenAPI spec version: 0.1.0
  */
-import type { AgentSessionResponseModel } from './agentSessionResponseModel';
 import type { ArchiveCause } from './archiveCause.ts';
 import type { ExternalSessionResponse } from './externalSessionResponse.ts';
 import type { MessageParent } from './messageParent.ts';
@@ -50,8 +49,11 @@ export interface AgentSessionResponse {
    * @nullable
    */
   instructions?: string | null;
-  /** Model slug. Absent for a personal bot, whose model Rox chooses. */
-  model?: AgentSessionResponseModel;
+  /**
+   * Model slug. Absent for a personal bot, whose model Rox chooses.
+   * @nullable
+   */
+  model?: string | null;
   /** When the session was last modified. */
   modifiedAt: string;
   /** User-facing session name. */

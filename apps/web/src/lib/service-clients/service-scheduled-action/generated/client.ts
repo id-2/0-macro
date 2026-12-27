@@ -23,13 +23,12 @@ import type {
   Draft,
   DraftJob,
   DraftRoutineRequest,
+  DryRunView,
   EmptyResponse,
   EntityAppearance,
   ExecutionRecordResponse,
   GenerationOverview,
   GenerationStarted,
-  GetScheduledActionDryRun200,
-  GetScheduledActionRunCosts200,
   GetScheduledActionUsageParams,
   Initiative,
   InProgressExecution,
@@ -46,7 +45,7 @@ import type {
   RegenerationRunning,
   RetireSuggestion,
   RetireSuggestionRequest,
-  RevokeScheduledActionSponsorshipBody,
+  RevokeSponsorshipRequest,
   RewriteSuggestion,
   RoutineAppsErrorBody,
   RoutineCatalogParams,
@@ -59,6 +58,7 @@ import type {
   RoutinesUsageRequest,
   RoutineTemplate,
   RoutineUsageSummary,
+  RunCosts,
   RunReport,
   RunUsage,
   RunUsageRequest,
@@ -398,9 +398,16 @@ export const getBotLimit = async (
     method: 'GET',
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: getBotLimitResponse['data'] = body ? JSON.parse(body) : {};
+  const data: getBotLimitResponse['data'] = body
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -408,10 +415,6 @@ export const getBotLimit = async (
   } as getBotLimitResponse;
 };
 
-/**
- * @summary Change what one of the user's bots may spend in a day and in a run. Its
-automations stop or resume to match at once.
- */
 export type setBotCapsResponse200 = {
   data: BotLimit;
   status: 200;
@@ -463,6 +466,10 @@ export const getSetBotCapsUrl = (botId: string) => {
   return `/scheduled-actions/bot-limit/bots/${botId}`;
 };
 
+/**
+ * @summary Change what one of the user's bots may spend in a day and in a run. Its
+automations stop or resume to match at once.
+ */
 export const setBotCaps = async (
   botId: string,
   botCapsChange: BotCapsChange,
@@ -470,14 +477,19 @@ export const setBotCaps = async (
 ): Promise<setBotCapsResponse> => {
   const res = await fetch(getSetBotCapsUrl(botId), {
     ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(botCapsChange),
+    ...jsonRequestOptions('PUT', botCapsChange, options?.headers),
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: setBotCapsResponse['data'] = body ? JSON.parse(body) : {};
+  const data: setBotCapsResponse['data'] = body
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -989,11 +1001,6 @@ export const draftRoutine = async (
   } as draftRoutineResponse;
 };
 
-<<<<<<< HEAD
-/**
- * @summary Whether one of the user's bots looks through their services each working
-morning and proposes things in its chat.
- */
 export type getBotInitiativeResponse200 = {
   data: Initiative;
   status: 200;
@@ -1027,6 +1034,10 @@ export const getGetBotInitiativeUrl = (botId: string) => {
   return `/scheduled-actions/initiative/bots/${botId}`;
 };
 
+/**
+ * @summary Whether one of the user's bots looks through their services each working
+morning and proposes things in its chat.
+ */
 export const getBotInitiative = async (
   botId: string,
   options?: RequestInit
@@ -1036,9 +1047,16 @@ export const getBotInitiative = async (
     method: 'GET',
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: getBotInitiativeResponse['data'] = body ? JSON.parse(body) : {};
+  const data: getBotInitiativeResponse['data'] = body
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -1046,9 +1064,6 @@ export const getBotInitiative = async (
   } as getBotInitiativeResponse;
 };
 
-/**
- * @summary Let one of the user's bots look for things to propose, or stop it.
- */
 export type setBotInitiativeResponse200 = {
   data: Initiative;
   status: 200;
@@ -1094,6 +1109,9 @@ export const getSetBotInitiativeUrl = (botId: string) => {
   return `/scheduled-actions/initiative/bots/${botId}`;
 };
 
+/**
+ * @summary Let one of the user's bots look for things to propose, or stop it.
+ */
 export const setBotInitiative = async (
   botId: string,
   setInitiative: SetInitiative,
@@ -1101,14 +1119,19 @@ export const setBotInitiative = async (
 ): Promise<setBotInitiativeResponse> => {
   const res = await fetch(getSetBotInitiativeUrl(botId), {
     ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(setInitiative),
+    ...jsonRequestOptions('PUT', setInitiative, options?.headers),
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: setBotInitiativeResponse['data'] = body ? JSON.parse(body) : {};
+  const data: setBotInitiativeResponse['data'] = body
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -1116,19 +1139,6 @@ export const setBotInitiative = async (
   } as setBotInitiativeResponse;
 };
 
-/**
- * @summary Spawn one of the sub-routines the running routine defines. Only a
-routine's run may, proven by its credential as a create is; the new
-routine is that routine's sub-routine.
- */
-||||||| 969dd62ca1
-/**
- * @summary Spawn one of the sub-routines the running routine defines. Only a
-routine's run may, proven by its credential as a create is; the new
-routine is that routine's sub-routine.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type spawnSubRoutineResponse200 = {
   data: ScheduledActionResponse;
   status: 200;
@@ -1659,14 +1669,19 @@ export const previewTaskPlan = async (
 ): Promise<previewTaskPlanResponse> => {
   const res = await fetch(getPreviewTaskPlanUrl(), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(previewTaskPlanRequest),
+    ...jsonRequestOptions('POST', previewTaskPlanRequest, options?.headers),
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: previewTaskPlanResponse['data'] = body ? JSON.parse(body) : {};
+  const data: previewTaskPlanResponse['data'] = body
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -2160,7 +2175,7 @@ export const detachScheduledAction = async (
 };
 
 export type getScheduledActionDryRunResponse200 = {
-  data: GetScheduledActionDryRun200;
+  data: null | DryRunView;
   status: 200;
 };
 
@@ -2208,11 +2223,16 @@ export const getScheduledActionDryRun = async (
     method: 'GET',
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
   const data: getScheduledActionDryRunResponse['data'] = body
-    ? JSON.parse(body)
-    : {};
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -2220,11 +2240,6 @@ export const getScheduledActionDryRun = async (
   } as getScheduledActionDryRunResponse;
 };
 
-/**
- * @summary Try a personal bot's routine out now: it does its work, and whatever it
-would send or change outside is only drafted. One its owner starts lets
-them switch the routine on; one a program starts doesn't.
- */
 export type startScheduledActionDryRunResponse200 = {
   data: InProgressExecution;
   status: 200;
@@ -2295,6 +2310,11 @@ export const getStartScheduledActionDryRunUrl = (id: string) => {
   return `/scheduled-actions/${id}/dry-run`;
 };
 
+/**
+ * @summary Try a personal bot's routine out now: it does its work, and whatever it
+would send or change outside is only drafted. One its owner starts lets
+them switch the routine on; one a program starts doesn't.
+ */
 export const startScheduledActionDryRun = async (
   id: string,
   options?: RequestInit
@@ -2304,11 +2324,16 @@ export const startScheduledActionDryRun = async (
     method: 'POST',
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
   const data: startScheduledActionDryRunResponse['data'] = body
-    ? JSON.parse(body)
-    : {};
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -2579,10 +2604,6 @@ export const listScheduledActionHistory = async (
   } as listScheduledActionHistoryResponse;
 };
 
-/**
- * @summary What the routine would do if its owner confirmed it now, with the version
-and confirmation id to confirm. Starts and stores nothing.
- */
 export type getRoutinePlanResponse200 = {
   data: RoutinePlan;
   status: 200;
@@ -2634,6 +2655,10 @@ export const getGetRoutinePlanUrl = (id: string) => {
   return `/scheduled-actions/${id}/plan`;
 };
 
+/**
+ * @summary What the routine would do if its owner confirmed it now, with the version
+and confirmation id to confirm. Starts and stores nothing.
+ */
 export const getRoutinePlan = async (
   id: string,
   options?: RequestInit
@@ -2643,9 +2668,16 @@ export const getRoutinePlan = async (
     method: 'GET',
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: getRoutinePlanResponse['data'] = body ? JSON.parse(body) : {};
+  const data: getRoutinePlanResponse['data'] = body
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -2653,10 +2685,6 @@ export const getRoutinePlan = async (
   } as getRoutinePlanResponse;
 };
 
-/**
- * @summary Run the plan the owner confirmed now, once per confirmation. The run is in
-the routine's history like any other started by hand.
- */
 export type executeRoutinePlanResponse200 = {
   data: InProgressExecution;
   status: 200;
@@ -2733,6 +2761,10 @@ export const getExecuteRoutinePlanUrl = (id: string) => {
   return `/scheduled-actions/${id}/plan/execute`;
 };
 
+/**
+ * @summary Run the plan the owner confirmed now, once per confirmation. The run is in
+the routine's history like any other started by hand.
+ */
 export const executeRoutinePlan = async (
   id: string,
   confirmRoutinePlan: ConfirmRoutinePlan,
@@ -2740,14 +2772,19 @@ export const executeRoutinePlan = async (
 ): Promise<executeRoutinePlanResponse> => {
   const res = await fetch(getExecuteRoutinePlanUrl(id), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(confirmRoutinePlan),
+    ...jsonRequestOptions('POST', confirmRoutinePlan, options?.headers),
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: executeRoutinePlanResponse['data'] = body ? JSON.parse(body) : {};
+  const data: executeRoutinePlanResponse['data'] = body
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -2755,10 +2792,6 @@ export const executeRoutinePlan = async (
   } as executeRoutinePlanResponse;
 };
 
-/**
- * @summary Change the priority and notifications of a personal bot's routine; absent
-fields stay as they are.
- */
 export type setScheduledActionPreferencesResponse200 = {
   data: ScheduledActionResponse;
   status: 200;
@@ -2811,6 +2844,10 @@ export const getSetScheduledActionPreferencesUrl = (id: string) => {
   return `/scheduled-actions/${id}/preferences`;
 };
 
+/**
+ * @summary Change the priority and notifications of a personal bot's routine; absent
+fields stay as they are.
+ */
 export const setScheduledActionPreferences = async (
   id: string,
   routinePreferences: RoutinePreferences,
@@ -2818,16 +2855,19 @@ export const setScheduledActionPreferences = async (
 ): Promise<setScheduledActionPreferencesResponse> => {
   const res = await fetch(getSetScheduledActionPreferencesUrl(id), {
     ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(routinePreferences),
+    ...jsonRequestOptions('PUT', routinePreferences, options?.headers),
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
   const data: setScheduledActionPreferencesResponse['data'] = body
-    ? JSON.parse(body)
-    : {};
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -2835,11 +2875,8 @@ export const setScheduledActionPreferences = async (
   } as setScheduledActionPreferencesResponse;
 };
 
-/**
- * @summary What an automation's runs cost, for telling what the next may cost.
- */
 export type getScheduledActionRunCostsResponse200 = {
-  data: GetScheduledActionRunCosts200;
+  data: null | RunCosts;
   status: 200;
 };
 
@@ -2872,6 +2909,9 @@ export const getGetScheduledActionRunCostsUrl = (id: string) => {
   return `/scheduled-actions/${id}/run-costs`;
 };
 
+/**
+ * @summary What an automation's runs cost, for telling what the next may cost.
+ */
 export const getScheduledActionRunCosts = async (
   id: string,
   options?: RequestInit
@@ -2881,11 +2921,16 @@ export const getScheduledActionRunCosts = async (
     method: 'GET',
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
   const data: getScheduledActionRunCostsResponse['data'] = body
-    ? JSON.parse(body)
-    : {};
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -2966,7 +3011,6 @@ export const getScheduledActionRunUsage = async (
   } as getScheduledActionRunUsageResponse;
 };
 
-<<<<<<< HEAD
 export type getScheduledActionSponsorshipResponse200 = {
   data: SponsorshipView;
   status: 200;
@@ -3022,11 +3066,16 @@ export const getScheduledActionSponsorship = async (
     method: 'GET',
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
   const data: getScheduledActionSponsorshipResponse['data'] = body
-    ? JSON.parse(body)
-    : {};
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -3099,16 +3148,19 @@ export const confirmScheduledActionSponsorship = async (
 ): Promise<confirmScheduledActionSponsorshipResponse> => {
   const res = await fetch(getConfirmScheduledActionSponsorshipUrl(id), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(confirmSponsorshipRequest),
+    ...jsonRequestOptions('POST', confirmSponsorshipRequest, options?.headers),
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
   const data: confirmScheduledActionSponsorshipResponse['data'] = body
-    ? JSON.parse(body)
-    : {};
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -3170,21 +3222,28 @@ export const getRevokeScheduledActionSponsorshipUrl = (id: string) => {
 
 export const revokeScheduledActionSponsorship = async (
   id: string,
-  revokeScheduledActionSponsorshipBody: RevokeScheduledActionSponsorshipBody,
+  nullRevokeSponsorshipRequest?: null | RevokeSponsorshipRequest,
   options?: RequestInit
 ): Promise<revokeScheduledActionSponsorshipResponse> => {
   const res = await fetch(getRevokeScheduledActionSponsorshipUrl(id), {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(revokeScheduledActionSponsorshipBody),
+    ...jsonRequestOptions(
+      'POST',
+      nullRevokeSponsorshipRequest,
+      options?.headers
+    ),
   });
 
+  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
   const data: revokeScheduledActionSponsorshipResponse['data'] = body
-    ? JSON.parse(body)
-    : {};
+    ? contentType.includes('json')
+      ? JSON.parse(body)
+      : body
+    : body !== null && contentType && !contentType.includes('json')
+      ? body
+      : {};
   return {
     data,
     status: res.status,
@@ -3192,15 +3251,6 @@ export const revokeScheduledActionSponsorship = async (
   } as revokeScheduledActionSponsorshipResponse;
 };
 
-/**
- * Stop the routine's run in progress. It ends as stopped shortly after; with no run in progress, nothing changes.
- */
-||||||| 969dd62ca1
-/**
- * Stop the routine's run in progress. It ends as stopped shortly after; with no run in progress, nothing changes.
- */
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export type stopScheduledActionRunResponse204 = {
   data: void;
   status: 204;

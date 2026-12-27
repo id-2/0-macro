@@ -4,10 +4,6 @@
  * authentication_service
  * OpenAPI spec version: 0.1.0
  */
-import type { TeamHandle } from './teamHandle';
-import type { TeamInviteUrl } from './teamInviteUrl';
-import type { TeamStorageContributionCapBytes } from './teamStorageContributionCapBytes';
-import type { TeamVisibility } from './teamVisibility';
 import type { Language } from './language.ts';
 import type { LinkShare } from './linkShare.ts';
 
@@ -38,21 +34,21 @@ export interface Team {
    * bookkeeping (no seat counts, no subscription backfill, no paying check).
    */
   enterprise: boolean;
-  /** Public `@handle` bound to this team in the unified `handles` registry,
-separate from the internal `slug`. */
-  handle?: TeamHandle;
+  /**
+   * Public `@handle` bound to this team in the unified `handles` registry,
+   * separate from the internal `slug`.
+   * @nullable
+   */
+  handle?: string | null;
   /** The team identifier. */
   id: string;
-<<<<<<< HEAD
-  /** Canonical v2 invite URL (`https://rox.one/@{handle}/join/{code}`),
-returned on creation when a handle is bound. */
-  invite_url?: TeamInviteUrl;
-  language?: TeamLanguage;
-||||||| 969dd62ca1
-  language?: TeamLanguage;
-=======
+  /**
+   * Canonical v2 invite URL (`https://rox.one/@{handle}/join/{code}`),
+   * returned on creation when a handle is bound.
+   * @nullable
+   */
+  invite_url?: string | null;
   language?: null | Language;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   /** The team display name. */
   name: string;
   /** The team owner. */
@@ -61,8 +57,14 @@ returned on creation when a handle is bound. */
   prevent_completing_blocked_tasks: boolean;
   /** The team slug. */
   slug: string;
-  /** Explicit creator storage contribution cap in bytes, when recorded. */
-  storage_contribution_cap_bytes?: TeamStorageContributionCapBytes;
-  /** Public profile visibility (`"private"` or `"public"`). */
-  visibility?: TeamVisibility;
+  /**
+   * Explicit creator storage contribution cap in bytes, when recorded.
+   * @nullable
+   */
+  storage_contribution_cap_bytes?: number | null;
+  /**
+   * Public profile visibility (`"private"` or `"public"`).
+   * @nullable
+   */
+  visibility?: string | null;
 }

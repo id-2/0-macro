@@ -19,43 +19,6 @@ import type { OutOfOfficeProperties } from './outOfOfficeProperties.ts';
 export interface CreateCalendarEventRequest {
   /** Invited attendees. */
   attendees?: CalendarAttendeeInputBody[];
-<<<<<<< HEAD
-  /** Exact calendar to create the event on; takes precedence over the
-inbox default. */
-  calendarId?: CreateCalendarEventRequestCalendarId;
-  conference?: CreateCalendarEventRequestConference;
-  /** Optional event body. */
-  description?: CreateCalendarEventRequestDescription;
-  /** Connected inbox whose primary calendar receives the event; defaults
-to the requester's primary inbox. */
-  emailLinkId?: CreateCalendarEventRequestEmailLinkId;
-  guestPolicy?: CreateCalendarEventRequestGuestPolicy;
-  /** Stable retry identity, scoped to the authenticated organizer. */
-  idempotencyKey?: CreateCalendarEventRequestIdempotencyKey;
-  /** Optional location label. */
-  location?: CreateCalendarEventRequestLocation;
-  outOfOffice?: CreateCalendarEventRequestOutOfOffice;
-||||||| 969dd62ca1
-  /** Exact calendar to create the event on; takes precedence over the
-inbox default. */
-  calendarId?: CreateCalendarEventRequestCalendarId;
-  conference?: CreateCalendarEventRequestConference;
-  /** Optional event body. */
-  description?: CreateCalendarEventRequestDescription;
-  /** Connected inbox whose primary calendar receives the event; defaults
-to the requester's primary inbox. */
-  emailLinkId?: CreateCalendarEventRequestEmailLinkId;
-  guestPolicy?: CreateCalendarEventRequestGuestPolicy;
-  /** Stable retry identity, scoped to the authenticated organizer. */
-  idempotencyKey?: CreateCalendarEventRequestIdempotencyKey;
-  /** Optional location label. */
-  location?: CreateCalendarEventRequestLocation;
-  /** Mint a Macro call and write its join link into the description and
-location before creating the event, so the invitation carries it.
-Cannot be combined with `conference`. */
-  roxCall?: boolean;
-  outOfOffice?: CreateCalendarEventRequestOutOfOffice;
-=======
   /**
    * Exact calendar to create the event on; takes precedence over the
    * inbox default.
@@ -85,20 +48,15 @@ Cannot be combined with `conference`. */
    * @nullable
    */
   location?: string | null;
+  outOfOffice?: null | OutOfOfficeProperties;
+  /** Raw RFC 5545 recurrence properties (`RRULE`, `RDATE`, `EXDATE`). */
+  recurrenceLines?: string[];
+  reminders?: null | EventReminders;
   /**
    * Mint a Macro call and write its join link into the description and
    * location before creating the event, so the invitation carries it.
    * Cannot be combined with `conference`.
    */
-  roxCall?: boolean;
-  outOfOffice?: null | OutOfOfficeProperties;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
-  /** Raw RFC 5545 recurrence properties (`RRULE`, `RDATE`, `EXDATE`). */
-  recurrenceLines?: string[];
-  reminders?: null | EventReminders;
-  /** Mint a Macro call and write its join link into the description and
-location before creating the event, so the invitation carries it.
-Cannot be combined with `conference`. */
   roxCall?: boolean;
   /** Timed or all-day shape. */
   time: EventTime;

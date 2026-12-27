@@ -4,7 +4,10 @@ import { beginInteraction } from '@app/observability/flow';
 import { useMaybeBlockId, useMaybeBlockName } from '@core/block';
 import { ScopedPortal } from '@core/component/ScopedPortal';
 import { toast } from '@core/component/Toast/Toast';
-import { ENABLE_MARKDOWN_COMMENTS } from '@core/constant/featureFlags';
+import {
+  ENABLE_MARKDOWN_COMMENTS,
+  ENABLE_NEW_DOCUMENT_BLOCKS,
+} from '@core/constant/featureFlags';
 import { IS_MAC } from '@core/constant/isMac';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -175,6 +178,11 @@ const TRANSFORMS = [
   },
 ] as const;
 
+/** Whether a transform makes a node an app build from before it would delete. */
+function isNewBlock(key: (typeof TRANSFORMS)[number]['key']) {
+  return key === 'callout' || key === 'toggle';
+}
+
 function $getBlockLink(blocks: LexicalNode[], blockId: string) {
   const previous = $getSelection();
   try {
@@ -249,6 +257,7 @@ export function DraggableBlockMenu(props: {
       if (blocks.length !== keys.length) return [];
       return TRANSFORMS.filter(
         (entry) =>
+          (ENABLE_NEW_DOCUMENT_BLOCKS || !isNewBlock(entry.key)) &&
           ed.hasNodes([...entry.dependencies]) &&
           blocks.every((block) => $canTransformMenuBlock(block, entry.key))
       );

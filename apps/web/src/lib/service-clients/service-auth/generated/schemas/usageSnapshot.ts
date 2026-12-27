@@ -39,10 +39,12 @@ export interface UsageSnapshot {
   overage_limit_cents: number;
   /** Whether overage is paused after a failed charge. */
   overage_suspended: boolean;
-  /** The account new manually initiated operations bill to
-([`Entitlement::operation_payer`], R24): the user themself even on a
-team seat. Shared settlement of already-accepted obligations still
-runs through the entitlement's team payer (R26), not this field. */
+  /**
+   * The account new manually initiated operations bill to
+   * ([`Entitlement::operation_payer`], R24): the user themself even on a
+   * team seat. Shared settlement of already-accepted obligations still
+   * runs through the entitlement's team payer (R26), not this field.
+   */
   payer: string;
   /** Period end (exclusive). */
   period_end: string;

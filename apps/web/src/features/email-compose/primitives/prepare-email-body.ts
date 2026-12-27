@@ -505,7 +505,7 @@ export function appendThreadToEditorHtml(
   { replyingTo, replyType }: Omit<AppendedReply, 'reopenable'>
 ) {
   const parsed = new DOMParser().parseFromString(html, 'text/html');
-  if (!parsed.body.querySelector('.macro_quote')) {
+  if (!parsed.body.querySelector('.rox_quote')) {
     parsed.body.appendChild(
       getAppendedReplyElement(replyingTo, replyType, true)
     );

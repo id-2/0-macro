@@ -42,7 +42,7 @@ describe('slash menu actions', () => {
       availableActions(actions, {
         databasesEnabled: true,
         promptBlocksEnabled: false,
-        syncedBlocksEnabled: false,
+        newBlocksEnabled: false,
         hasNodes: () => true,
       }).map((action) => action.id)
     ).toEqual(['database-query', 'database', 'paragraph']);
@@ -53,7 +53,7 @@ describe('slash menu actions', () => {
       availableActions(actions, {
         databasesEnabled: false,
         promptBlocksEnabled: false,
-        syncedBlocksEnabled: false,
+        newBlocksEnabled: false,
         hasNodes: () => true,
       }).map((action) => action.id)
     ).toEqual(['paragraph']);
@@ -64,7 +64,7 @@ describe('slash menu actions', () => {
       availableActions(actions, {
         databasesEnabled: true,
         promptBlocksEnabled: false,
-        syncedBlocksEnabled: false,
+        newBlocksEnabled: false,
         hasNodes: () => false,
       }).map((action) => action.id)
     ).toEqual(['paragraph']);
@@ -72,7 +72,7 @@ describe('slash menu actions', () => {
       availableActions(actions, {
         databasesEnabled: true,
         promptBlocksEnabled: false,
-        syncedBlocksEnabled: false,
+        newBlocksEnabled: false,
         ignoreActionIds: ['paragraph'],
         hasNodes: () => true,
       }).map((action) => action.id)
@@ -95,7 +95,7 @@ describe('slash menu actions', () => {
       availableActions(withPrompt, {
         databasesEnabled: false,
         promptBlocksEnabled,
-        syncedBlocksEnabled: false,
+        newBlocksEnabled: false,
         hasNodes: () => true,
       }).map((action) => action.id);
     expect(ids(true)).toEqual(['paragraph', 'prompt']);
@@ -103,25 +103,30 @@ describe('slash menu actions', () => {
   });
 
   it('offers synced blocks only once every open tab can read them', () => {
-    const withSynced: Action[] = [
+    const withNewBlocks: Action[] = [
       ...actions,
-      {
-        id: 'synced-block',
-        name: 'Synced block',
-        keywords: ['synced'],
-        category: 'Elements',
+      ...['synced-block', 'callout', 'toggle'].map((id) => ({
+        id,
+        name: id,
+        keywords: [id],
+        category: 'Elements' as const,
         icon,
         action: run,
-      },
+      })),
     ];
-    const ids = (syncedBlocksEnabled: boolean) =>
-      availableActions(withSynced, {
+    const ids = (newBlocksEnabled: boolean) =>
+      availableActions(withNewBlocks, {
         databasesEnabled: false,
         promptBlocksEnabled: false,
-        syncedBlocksEnabled,
+        newBlocksEnabled,
         hasNodes: () => true,
       }).map((action) => action.id);
-    expect(ids(true)).toEqual(['paragraph', 'synced-block']);
+    expect(ids(true)).toEqual([
+      'paragraph',
+      'synced-block',
+      'callout',
+      'toggle',
+    ]);
     expect(ids(false)).toEqual(['paragraph']);
   });
 });

@@ -1,3 +1,4 @@
+import { ENABLE_NEW_DOCUMENT_BLOCKS } from '@core/constant/featureFlags';
 import {
   type ElementTransformer,
   registerMarkdownShortcuts,
@@ -60,19 +61,20 @@ function registerMarkdownShortcutsPlugins(
 ) {
   // Not all editor flavors support all nodes. Filter the available markdown shortcuts
   // to only those with all dependencies available.
-  const transformers = [TOGGLE_SHORTCUT, ...props.transformers].filter(
-    (transformer) => {
-      if (isConversionOnlyTransformer(transformer)) return false;
-      if (
-        transformer.type === 'element' ||
-        transformer.type === 'multiline-element'
-      ) {
-        const deps = transformer.dependencies;
-        return deps.every((dep) => editor.hasNode(dep));
-      }
-      return true;
+  const offered = ENABLE_NEW_DOCUMENT_BLOCKS
+    ? [TOGGLE_SHORTCUT, ...props.transformers]
+    : props.transformers;
+  const transformers = offered.filter((transformer) => {
+    if (isConversionOnlyTransformer(transformer)) return false;
+    if (
+      transformer.type === 'element' ||
+      transformer.type === 'multiline-element'
+    ) {
+      const deps = transformer.dependencies;
+      return deps.every((dep) => editor.hasNode(dep));
     }
-  );
+    return true;
+  });
 
   return mergeRegister(
     registerMarkdownShortcuts(editor, transformers),

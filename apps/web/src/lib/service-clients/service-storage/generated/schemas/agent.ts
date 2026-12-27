@@ -4,12 +4,11 @@
  * document_storage_service
  * OpenAPI spec version: 0.1.0
  */
-import type { AgentDefaultModel } from './agentDefaultModel';
-import type { AgentPaused } from './agentPaused';
 import type { AgentChannelScope } from './agentChannelScope.ts';
 import type { AgentMcpServers } from './agentMcpServers.ts';
 import type { AgentStoppedReason } from './agentStoppedReason.ts';
 import type { Bot } from './bot.ts';
+import type { BotPause } from './botPause.ts';
 import type { HarnessId } from './harnessId.ts';
 
 /**
@@ -28,9 +27,12 @@ export interface Agent {
   channel_ids: string[];
   /** Whether the agent is global or channel-specific. */
   channel_scope: AgentChannelScope;
-  /** Model selected specifically for this agent. None for a personal bot:
-Rox chooses its model and does not say which. */
-  default_model?: AgentDefaultModel;
+  /**
+   * Model selected specifically for this agent. None for a personal bot:
+   * Rox chooses its model and does not say which.
+   * @nullable
+   */
+  default_model?: string | null;
   /** Harness used to run the agent. */
   harness: string;
   harness_id?: null | HarnessId;
@@ -47,9 +49,11 @@ Rox chooses its model and does not say which. */
   is_default?: boolean;
   /** Which MCP servers sessions of this agent are handed. */
   mcp: AgentMcpServers;
-  paused?: AgentPaused;
-  /** Whether this is its owner's personal bot, which counts toward their
-limit and whose model and runtime Rox chooses. */
+  paused?: null | BotPause;
+  /**
+   * Whether this is its owner's personal bot, which counts toward their
+   * limit and whose model and runtime Rox chooses.
+   */
   personal?: boolean;
   stopped_reason?: null | AgentStoppedReason;
 }

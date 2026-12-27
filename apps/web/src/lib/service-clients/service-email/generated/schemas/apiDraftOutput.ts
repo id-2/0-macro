@@ -4,7 +4,6 @@
  * email_service
  * OpenAPI spec version: 0.1.0
  */
-import type { ApiDraftOutputBodyRox } from './apiDraftOutputBodyRox';
 import type { ApiDraftContactInfo } from './apiDraftContactInfo.ts';
 import type { Value } from './value.ts';
 
@@ -12,33 +11,6 @@ import type { Value } from './value.ts';
  * The draft output matching the current `MessageToSend` JSON shape for backward compat.
  */
 export interface ApiDraftOutput {
-<<<<<<< HEAD
-  /** Bcc recipients. */
-  bcc?: ApiDraftOutputBcc;
-  /** HTML body (decoded). */
-  body_html?: ApiDraftOutputBodyHtml;
-  /** Macro body. */
-  body_rox?: ApiDraftOutputBodyRox;
-  /** Plain text body. */
-  body_text?: ApiDraftOutputBodyText;
-  /** Cc recipients. */
-  cc?: ApiDraftOutputCc;
-  /** Message DB ID. */
-  db_id?: ApiDraftOutputDbId;
-||||||| 969dd62ca1
-  /** Bcc recipients. */
-  bcc?: ApiDraftOutputBcc;
-  /** HTML body (decoded). */
-  body_html?: ApiDraftOutputBodyHtml;
-  /** Macro body. */
-  body_rox?: ApiDraftOutputBodyMacro;
-  /** Plain text body. */
-  body_text?: ApiDraftOutputBodyText;
-  /** Cc recipients. */
-  cc?: ApiDraftOutputCc;
-  /** Message DB ID. */
-  db_id?: ApiDraftOutputDbId;
-=======
   /**
    * Bcc recipients.
    * @nullable
@@ -69,7 +41,6 @@ export interface ApiDraftOutput {
    * @nullable
    */
   db_id?: string | null;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   /** Generation required for subsequent edits. */
   draft_generation: number;
   headers_json?: null | Value;

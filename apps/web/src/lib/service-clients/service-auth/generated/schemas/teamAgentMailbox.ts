@@ -4,7 +4,6 @@
  * authentication_service
  * OpenAPI spec version: 0.1.0
  */
-import type { TeamAgentMailboxRevokedAt } from './teamAgentMailboxRevokedAt';
 import type { TeamAgentMailboxSetup } from './teamAgentMailboxSetup.ts';
 
 /**
@@ -21,9 +20,12 @@ export interface TeamAgentMailbox {
    * @nullable
    */
   notice?: string | null;
-  /** When a team admin revoked its address: its mail stays readable, but
-it sends nothing and takes no new mail. `null` while it is active. */
-  revokedAt?: TeamAgentMailboxRevokedAt;
+  /**
+   * When a team admin revoked its address: its mail stays readable, but
+   * it sends nothing and takes no new mail. `null` while it is active.
+   * @nullable
+   */
+  revokedAt?: string | null;
   /** Where making it stands. */
   setup: TeamAgentMailboxSetup;
 }

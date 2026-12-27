@@ -61,24 +61,6 @@ export interface BookingLinkEvent {
   intervalMinutes: number;
   /** Meeting location. */
   location: string;
-<<<<<<< HEAD
-||||||| 969dd62ca1
-  /** Attach a Macro call when someone books. A join link is created for that
-booking and written onto the calendar invitation. Mutually exclusive
-with `googleMeet`. Set it when the user wants a Macro call; omit or false when
-the link should use Google Meet or no video. False is omitted so drafts
-saved before this field still round-trip unchanged. */
-  roxCall?: boolean;
-=======
-  /**
-   * Attach a Macro call when someone books. A join link is created for that
-   * booking and written onto the calendar invitation. Mutually exclusive
-   * with `googleMeet`. Set it when the user wants a Macro call; omit or false when
-   * the link should use Google Meet or no video. False is omitted so drafts
-   * saved before this field still round-trip unchanged.
-   */
-  roxCall?: boolean;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   /** Host assignment policy. */
   mode: SchedulingMode;
   /**
@@ -90,11 +72,13 @@ saved before this field still round-trip unchanged. */
   questions: BookingQuestion[];
   /** Hold bookings for host approval. */
   requiresConfirmation: boolean;
-  /** Attach a Macro call when someone books. A join link is created for that
-booking and written onto the calendar invitation. Mutually exclusive
-with `googleMeet`. Set it when the user wants a Macro call; omit or false when
-the link should use Google Meet or no video. False is omitted so drafts
-saved before this field still round-trip unchanged. */
+  /**
+   * Attach a Macro call when someone books. A join link is created for that
+   * booking and written onto the calendar invitation. Mutually exclusive
+   * with `googleMeet`. Set it when the user wants a Macro call; omit or false when
+   * the link should use Google Meet or no video. False is omitted so drafts
+   * saved before this field still round-trip unchanged.
+   */
   roxCall?: boolean;
   /** Unique link segment within a profile. */
   slug: string;

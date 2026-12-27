@@ -57,11 +57,11 @@ export function draftEditorHtml(
  */
 function sentQuotes(body: HTMLElement): Element[] {
   return Array.from(
-    body.querySelectorAll('div.macro_quote:not([data-classed-block])')
+    body.querySelectorAll('div.rox_quote:not([data-classed-block])')
   ).filter(
     (quote) =>
       !quote.parentElement?.closest(
-        '.macro_quote, .gmail_quote, blockquote, [data-html-render]'
+        '.rox_quote, .gmail_quote, blockquote, [data-html-render]'
       )
   );
 }
@@ -72,7 +72,7 @@ function sentQuotes(body: HTMLElement): Element[] {
  * reopens it as the appended thread.
  */
 export function carriesSentQuote(html: string): boolean {
-  if (!html.includes('macro_quote')) return false;
+  if (!html.includes('rox_quote')) return false;
   const { body } = new DOMParser().parseFromString(html, 'text/html');
   return sentQuotes(body).length > 0;
 }
@@ -83,7 +83,7 @@ export function carriesSentQuote(html: string): boolean {
  * the mark, and the next send would append the thread again.
  */
 function withMarkedSentQuote(html: string): string {
-  if (!html.includes('macro_quote')) return html;
+  if (!html.includes('rox_quote')) return html;
   const { body } = new DOMParser().parseFromString(html, 'text/html');
   const quotes = sentQuotes(body);
   if (quotes.length === 0) return html;

@@ -5,7 +5,7 @@
  * API for managing scheduled actions
  * OpenAPI spec version: 0.1.0
  */
-import type { DraftExtensionTool } from './draftExtensionTool';
+import type { DraftExtensionTool } from './draftExtensionTool.ts';
 
 /**
  * What the drafter may write. It looks up the items the person's words
@@ -24,9 +24,11 @@ export interface DraftContext {
    * must also be able to answer it.
    */
   conditions?: boolean;
-  /** Tools of the person's enabled extensions an Ask AI step may name, as
-their client lists them. The step's run checks each again, so a
-listing that is wrong or stale only fails that step. */
+  /**
+   * Tools of the person's enabled extensions an Ask AI step may name, as
+   * their client lists them. The step's run checks each again, so a
+   * listing that is wrong or stale only fails that step.
+   */
   extensionTools?: DraftExtensionTool[];
   /** IANA time zone schedules are written in, e.g. `America/New_York`. */
   timezone: string;

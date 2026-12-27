@@ -17,7 +17,14 @@ import {
   type SerializedEditorState,
   TextNode,
 } from 'lexical';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// These tests cover the current version's stamp, so new blocks are on.
+vi.mock('@core/constant/featureFlags', async (original) => ({
+  ...(await original<object>()),
+  ENABLE_NEW_DOCUMENT_BLOCKS: true,
+}));
+
 import { initializeEditorWithVersionedState } from '../../utils';
 import { MARKDOWN_VERSION_COUNTER } from '../../version';
 import {

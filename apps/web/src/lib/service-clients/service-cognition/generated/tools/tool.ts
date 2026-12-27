@@ -566,15 +566,11 @@ type ToolParserMap = {
     call: types.SaveDatabaseView;
     response: types.SavedDatabaseView;
   };
-<<<<<<< HEAD
   SearchExtensions: {
     call: types.SearchExtensions;
     response: types.SearchResult;
   };
-||||||| 969dd62ca1
-=======
   SearchRuns: { call: types.SearchRuns; response: types.SearchRunsResponse };
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   SearchSkills: {
     call: types.SearchSkills;
     response: types.SearchSkillsResponse;
@@ -618,7 +614,6 @@ type ToolParserMap = {
     call: types.ShareWithChannel;
     response: types.ShareWithChannelResponse;
   };
-<<<<<<< HEAD
   skills_list: {
     call: types.SkillsListTool;
     response: types.SkillsListToolResponse;
@@ -635,14 +630,11 @@ type ToolParserMap = {
     call: types.SkillsUnloadTool;
     response: types.SkillsSessionToolResponse;
   };
-||||||| 969dd62ca1
-=======
   ShowPermissions: {
     call: types.ShowPermissions;
     response: types.PermissionsShown;
   };
   StopRun: { call: types.StopRun; response: types.SubagentRun };
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   Subagent: { call: types.Subagent; response: types.SubagentResponse };
   TextEditorCodeExecution: {
     call: types.TextEditorCodeExecution;
@@ -1303,16 +1295,13 @@ const toolParserMap = {
     call: schemas.SaveDatabaseView,
     response: schemas.SavedDatabaseView,
   },
-<<<<<<< HEAD
   SearchExtensions: {
     call: schemas.SearchExtensions,
     response: schemas.SearchResult,
-||||||| 969dd62ca1
-=======
+  },
   SearchRuns: {
     call: schemas.SearchRuns,
     response: schemas.SearchRunsResponse,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   },
   SearchSkills: {
     call: schemas.SearchSkills,
@@ -1366,7 +1355,6 @@ const toolParserMap = {
     call: schemas.ShareWithChannel,
     response: schemas.ShareWithChannelResponse,
   },
-<<<<<<< HEAD
   skills_list: {
     call: schemas.SkillsListTool,
     response: schemas.SkillsListToolResponse,
@@ -1383,14 +1371,11 @@ const toolParserMap = {
     call: schemas.SkillsUnloadTool,
     response: schemas.SkillsSessionToolResponse,
   },
-||||||| 969dd62ca1
-=======
   ShowPermissions: {
     call: schemas.ShowPermissions,
     response: schemas.PermissionsShown,
   },
   StopRun: { call: schemas.StopRun, response: schemas.SubagentRun },
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   Subagent: { call: schemas.Subagent, response: schemas.SubagentResponse },
   TextEditorCodeExecution: {
     call: schemas.TextEditorCodeExecution,
@@ -2011,15 +1996,11 @@ type ToolDataMap = {
     call: types.SaveDatabaseView;
     response: types.SavedDatabaseView;
   };
-<<<<<<< HEAD
   SearchExtensions: {
     call: types.SearchExtensions;
     response: types.SearchResult;
   };
-||||||| 969dd62ca1
-=======
   SearchRuns: { call: types.SearchRuns; response: types.SearchRunsResponse };
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   SearchSkills: {
     call: types.SearchSkills;
     response: types.SearchSkillsResponse;
@@ -2063,7 +2044,6 @@ type ToolDataMap = {
     call: types.ShareWithChannel;
     response: types.ShareWithChannelResponse;
   };
-<<<<<<< HEAD
   skills_list: {
     call: types.SkillsListTool;
     response: types.SkillsListToolResponse;
@@ -2080,14 +2060,11 @@ type ToolDataMap = {
     call: types.SkillsUnloadTool;
     response: types.SkillsSessionToolResponse;
   };
-||||||| 969dd62ca1
-=======
   ShowPermissions: {
     call: types.ShowPermissions;
     response: types.PermissionsShown;
   };
   StopRun: { call: types.StopRun; response: types.SubagentRun };
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   Subagent: { call: types.Subagent; response: types.SubagentResponse };
   TextEditorCodeExecution: {
     call: types.TextEditorCodeExecution;

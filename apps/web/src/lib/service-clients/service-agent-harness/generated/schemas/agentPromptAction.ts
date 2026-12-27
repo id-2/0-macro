@@ -4,9 +4,8 @@
  * agent_harness_service
  * OpenAPI spec version: 0.1.0
  */
-
-import type { AgentPromptActionTurnOptions } from './agentPromptActionTurnOptions';
 import type { PromptAttachment } from './promptAttachment.ts';
+import type { PromptTurnOptions } from './promptTurnOptions.ts';
 
 /**
  * Ask the agent to work on something.
@@ -19,5 +18,5 @@ export interface AgentPromptAction {
   attachments?: PromptAttachment[];
   /** What to tell the agent. */
   prompt: string;
-  turnOptions?: AgentPromptActionTurnOptions;
+  turnOptions?: null | PromptTurnOptions;
 }

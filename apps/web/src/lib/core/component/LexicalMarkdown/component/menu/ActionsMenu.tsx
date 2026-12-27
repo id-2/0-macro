@@ -1,7 +1,7 @@
 import { t } from '@app/lib/i18n';
 import { type PortalScope, ScopedPortal } from '@core/component/ScopedPortal';
-import { ENABLE_NEW_DOCUMENT_BLOCKS } from '@core/constant/featureFlags';
 import { MenuScrollArea } from '@core/component/ScrollArea';
+import { ENABLE_NEW_DOCUMENT_BLOCKS } from '@core/constant/featureFlags';
 import clickOutside from '@core/directive/clickOutside';
 import { useIsKeyPressActive } from '@core/util/useIsKeyPressActive';
 import { cn, Surface } from '@ui';
@@ -208,7 +208,7 @@ export function ActionMenu(props: {
     availableActions(sortBySection(merged), {
       databasesEnabled: true,
       promptBlocksEnabled: hasPromptBlocks(props.editor),
-      syncedBlocksEnabled: ENABLE_NEW_DOCUMENT_BLOCKS,
+      newBlocksEnabled: ENABLE_NEW_DOCUMENT_BLOCKS,
       ignoreActionIds: props.ignoreActionIds,
       hasNodes: (dependencies) => props.editor.hasNodes(dependencies),
     });

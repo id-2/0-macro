@@ -3528,45 +3528,6 @@
         }
       }
     },
-    "/email/labels/refresh": {
-      "post": {
-        "tags": ["Labels"],
-        "summary": "Reads Gmail's label list again for each Gmail inbox the caller owns or is\na delegate of, at most once per inbox per five minutes. Gmail reports\nneither a new label nor a rename, so without new mail they reach Macro only\nwhen someone looks at labels. The reads are queued and the response returns\nat once; changed labels arrive the way other label changes do.",
-        "operationId": "refresh_labels",
-        "responses": {
-          "202": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EmptyResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/email/labels/{id}": {
       "delete": {
         "tags": ["Labels"],
@@ -4811,59 +4772,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/email/read-receipts": {
-      "get": {
-        "tags": ["email"],
-        "operationId": "get_recent_read_receipts",
-        "parameters": [
-          {
-            "name": "before_at",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": ["string", "null"],
-              "format": "date-time"
-            }
-          },
-          {
-            "name": "before_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": ["string", "null"],
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "inbox_ids",
-            "in": "query",
-            "description": "Comma-separated inbox ids. Omission means all accessible inboxes.",
-            "required": false,
-            "schema": {
-              "type": ["string", "null"]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecentReadReceiptPage"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": ""
-          },
-          "401": {
-            "description": ""
           }
         }
       }
@@ -6120,6 +6028,143 @@
         }
       }
     },
+    "/health": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Health check",
+        "operationId": "health_handler",
+        "responses": {
+          "200": {
+            "description": "Health",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/opens/{token}": {
+      "get": {
+        "tags": ["email"],
+        "summary": "Every request gets the same uncacheable pixel so the response reveals nothing\nabout the token, and each open reaches the server.",
+        "operationId": "get_read_receipt_pixel",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "description": "Opaque pixel token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transparent pixel, for any token",
+            "content": {
+              "image/gif": {}
+            }
+          }
+        }
+      }
+    },
+    "/email/labels/refresh": {
+      "post": {
+        "tags": ["Labels"],
+        "summary": "Reads Gmail's label list again for each Gmail inbox the caller owns or is\na delegate of, at most once per inbox per five minutes. Gmail reports\nneither a new label nor a rename, so without new mail they reach Macro only\nwhen someone looks at labels. The reads are queued and the response returns\nat once; changed labels arrive the way other label changes do.",
+        "operationId": "refresh_labels",
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/email/read-receipts": {
+      "get": {
+        "tags": ["email"],
+        "operationId": "get_recent_read_receipts",
+        "parameters": [
+          {
+            "name": "before_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": ["string", "null"],
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "before_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": ["string", "null"],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "inbox_ids",
+            "in": "query",
+            "description": "Comma-separated inbox ids. Omission means all accessible inboxes.",
+            "required": false,
+            "schema": {
+              "type": ["string", "null"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecentReadReceiptPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          }
+        }
+      }
+    },
     "/email/threads/{thread_id}/read-receipts/{message_id}": {
       "get": {
         "tags": ["email"],
@@ -6227,51 +6272,6 @@
           },
           "403": {
             "description": ""
-          }
-        }
-      }
-    },
-    "/health": {
-      "get": {
-        "tags": ["Health"],
-        "summary": "Health check",
-        "operationId": "health_handler",
-        "responses": {
-          "200": {
-            "description": "Health",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EmptyResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/opens/{token}": {
-      "get": {
-        "tags": ["email"],
-        "summary": "Every request gets the same uncacheable pixel so the response reveals nothing\nabout the token, and each open reaches the server.",
-        "operationId": "get_read_receipt_pixel",
-        "parameters": [
-          {
-            "name": "token",
-            "in": "path",
-            "description": "Opaque pixel token",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Transparent pixel, for any token",
-            "content": {
-              "image/gif": {}
-            }
           }
         }
       }
@@ -6462,21 +6462,6 @@
           "vendorMode": {
             "$ref": "#/components/schemas/VendorMode",
             "description": "Whether the provider behind it is real."
-          }
-        }
-      },
-      "AliasSignature": {
-        "type": "object",
-        "description": "The signature of one send-as alias of an inbox. An alias without one sends\nthe inbox's own signature.",
-        "required": ["email_address", "signature"],
-        "properties": {
-          "email_address": {
-            "type": "string",
-            "description": "The alias's address, in lower case."
-          },
-          "signature": {
-            "type": "string",
-            "description": "Signature HTML. In a patch, an empty string removes the alias's own\nsignature so it sends the inbox's again."
           }
         }
       },
@@ -10068,10 +10053,6 @@
           "provider": {
             "$ref": "#/components/schemas/UserProvider"
           },
-          "removal_disconnects": {
-            "type": "boolean",
-            "description": "Whether removing this inbox disconnects it for everyone and deletes its\ndata, rather than only removing the caller's access: true for the\ncaller's own inbox and for a shared inbox no one else can still open."
-          },
           "removing": {
             "type": "boolean",
             "description": "Whether the inbox was disconnected and its data is still being deleted\nin the background. It leaves the list once that finishes."
@@ -10095,6 +10076,10 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "removal_disconnects": {
+            "type": "boolean",
+            "description": "Whether removing this inbox disconnects it for everyone and deletes its\ndata, rather than only removing the caller's access: true for the\ncaller's own inbox and for a shared inbox no one else can still open."
           }
         }
       },
@@ -10958,143 +10943,6 @@
           }
         }
       },
-      "ReadReceiptCursor": {
-        "type": "object",
-        "description": "Stable keyset position, ordered newest first.",
-        "required": ["observed_at", "id"],
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Tiebreaker for events with the same timestamp."
-          },
-          "observed_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Time of the last event on the preceding page."
-          }
-        }
-      },
-      "ReadReceiptDevice": {
-        "type": "string",
-        "description": "A coarse device hint; proxies and ambiguous clients reveal no device.",
-        "enum": ["computer", "phone", "unknown"]
-      },
-      "ReadReceiptEvent": {
-        "type": "object",
-        "description": "One observed image load. Its timestamp is not a verified human read time.",
-        "required": ["id", "message_id", "observed_at", "device", "source"],
-        "properties": {
-          "device": {
-            "$ref": "#/components/schemas/ReadReceiptDevice",
-            "description": "Coarse device hint, if the request exposes one."
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Stable event identity and pagination tiebreaker."
-          },
-          "message_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Sent message carrying the tracking image."
-          },
-          "observed_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Time the tracking request reached the service."
-          },
-          "reader_name": {
-            "type": ["string", "null"],
-            "description": "Current display name, falling back to the authenticated account address."
-          },
-          "source": {
-            "$ref": "#/components/schemas/ReadReceiptSource",
-            "description": "Whether an intermediary is known to have fetched the image."
-          },
-          "user_id": {
-            "type": ["string", "null"],
-            "format": "uuid",
-            "description": "Authenticated reader; anonymous image fetches never infer an identity."
-          }
-        }
-      },
-      "ReadReceiptEventPage": {
-        "type": "object",
-        "description": "A page of per-message image loads.",
-        "required": ["events"],
-        "properties": {
-          "events": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ReadReceiptEvent"
-            },
-            "description": "Events ordered newest first."
-          },
-          "next_cursor": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ReadReceiptCursor",
-                "description": "Present only when another page exists."
-              }
-            ]
-          }
-        }
-      },
-      "ReadReceiptSource": {
-        "type": "string",
-        "description": "What the image request tells us, never proof that a person read the message.",
-        "enum": ["image", "proxy", "macro"]
-      },
-      "RecentReadReceipt": {
-        "type": "object",
-        "description": "Recent activity with the existing thread destination and display name.",
-        "required": ["event", "thread_id", "link_id"],
-        "properties": {
-          "event": {
-            "$ref": "#/components/schemas/ReadReceiptEvent",
-            "description": "The image load."
-          },
-          "link_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Inbox that owns the sent message."
-          },
-          "thread_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Thread to open from Mail's activity list."
-          }
-        }
-      },
-      "RecentReadReceiptPage": {
-        "type": "object",
-        "description": "A page of activity across accessible sending inboxes.",
-        "required": ["events"],
-        "properties": {
-          "events": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RecentReadReceipt"
-            },
-            "description": "Events and their thread destinations."
-          },
-          "next_cursor": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ReadReceiptCursor",
-                "description": "Present only when another page exists."
-              }
-            ]
-          }
-        }
-      },
       "RefreshEmailEvent": {
         "oneOf": [
           {
@@ -11260,26 +11108,6 @@
           }
         ],
         "description": "Payload for the `refresh_email` connection gateway event: identifies the\ninbox that changed and the kind of change."
-      },
-      "RenameLabelRequest": {
-        "type": "object",
-        "description": "A new display name for an existing provider label.",
-        "required": ["label_name"],
-        "properties": {
-          "label_name": {
-            "type": "string"
-          }
-        }
-      },
-      "RenameLabelResponse": {
-        "type": "object",
-        "description": "Provider acceptance and whether catalog reconciliation has caught up.",
-        "required": ["synchronized"],
-        "properties": {
-          "synchronized": {
-            "type": "boolean"
-          }
-        }
       },
       "ReplyAgentMessageRequest": {
         "type": "object",
@@ -12208,6 +12036,178 @@
               "$ref": "#/components/schemas/WakeArrival"
             },
             "description": "Oldest first."
+          }
+        }
+      },
+      "AliasSignature": {
+        "type": "object",
+        "description": "The signature of one send-as alias of an inbox. An alias without one sends\nthe inbox's own signature.",
+        "required": ["email_address", "signature"],
+        "properties": {
+          "email_address": {
+            "type": "string",
+            "description": "The alias's address, in lower case."
+          },
+          "signature": {
+            "type": "string",
+            "description": "Signature HTML. In a patch, an empty string removes the alias's own\nsignature so it sends the inbox's again."
+          }
+        }
+      },
+      "ReadReceiptCursor": {
+        "type": "object",
+        "description": "Stable keyset position, ordered newest first.",
+        "required": ["observed_at", "id"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Tiebreaker for events with the same timestamp."
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time of the last event on the preceding page."
+          }
+        }
+      },
+      "ReadReceiptDevice": {
+        "type": "string",
+        "description": "A coarse device hint; proxies and ambiguous clients reveal no device.",
+        "enum": ["computer", "phone", "unknown"]
+      },
+      "ReadReceiptEvent": {
+        "type": "object",
+        "description": "One observed image load. Its timestamp is not a verified human read time.",
+        "required": ["id", "message_id", "observed_at", "device", "source"],
+        "properties": {
+          "device": {
+            "$ref": "#/components/schemas/ReadReceiptDevice",
+            "description": "Coarse device hint, if the request exposes one."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable event identity and pagination tiebreaker."
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Sent message carrying the tracking image."
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time the tracking request reached the service."
+          },
+          "reader_name": {
+            "type": ["string", "null"],
+            "description": "Current display name, falling back to the authenticated account address."
+          },
+          "source": {
+            "$ref": "#/components/schemas/ReadReceiptSource",
+            "description": "Whether an intermediary is known to have fetched the image."
+          },
+          "user_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Authenticated reader; anonymous image fetches never infer an identity."
+          }
+        }
+      },
+      "ReadReceiptEventPage": {
+        "type": "object",
+        "description": "A page of per-message image loads.",
+        "required": ["events"],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadReceiptEvent"
+            },
+            "description": "Events ordered newest first."
+          },
+          "next_cursor": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReadReceiptCursor",
+                "description": "Present only when another page exists."
+              }
+            ]
+          }
+        }
+      },
+      "ReadReceiptSource": {
+        "type": "string",
+        "description": "What the image request tells us, never proof that a person read the message.",
+        "enum": ["image", "proxy", "macro"]
+      },
+      "RecentReadReceipt": {
+        "type": "object",
+        "description": "Recent activity with the existing thread destination and display name.",
+        "required": ["event", "thread_id", "link_id"],
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/ReadReceiptEvent",
+            "description": "The image load."
+          },
+          "link_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Inbox that owns the sent message."
+          },
+          "thread_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Thread to open from Mail's activity list."
+          }
+        }
+      },
+      "RecentReadReceiptPage": {
+        "type": "object",
+        "description": "A page of activity across accessible sending inboxes.",
+        "required": ["events"],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecentReadReceipt"
+            },
+            "description": "Events and their thread destinations."
+          },
+          "next_cursor": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReadReceiptCursor",
+                "description": "Present only when another page exists."
+              }
+            ]
+          }
+        }
+      },
+      "RenameLabelRequest": {
+        "type": "object",
+        "description": "A new display name for an existing provider label.",
+        "required": ["label_name"],
+        "properties": {
+          "label_name": {
+            "type": "string"
+          }
+        }
+      },
+      "RenameLabelResponse": {
+        "type": "object",
+        "description": "Provider acceptance and whether catalog reconciliation has caught up.",
+        "required": ["synchronized"],
+        "properties": {
+          "synchronized": {
+            "type": "boolean"
           }
         }
       }

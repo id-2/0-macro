@@ -10,6 +10,7 @@ import { copyLink } from '@block-md/util/copyLink';
 import { Lightbox } from '@core/component/Lightbox';
 import { ScopedPortal } from '@core/component/ScopedPortal';
 import { toast } from '@core/component/Toast/Toast';
+import { ENABLE_NEW_DOCUMENT_BLOCKS } from '@core/constant/featureFlags';
 import { isMobile } from '@core/mobile/isMobile';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -430,10 +431,13 @@ export function MarkdownImage(
     const linked = linkedDocument();
     return {
       align:
-        editable && !inListItem()
+        ENABLE_NEW_DOCUMENT_BLOCKS && editable && !inListItem()
           ? (value) => updateImage((node) => node.setAlign(value))
           : undefined,
-      startCrop: editable && loaded ? () => setCropDraft(crop()) : undefined,
+      startCrop:
+        ENABLE_NEW_DOCUMENT_BLOCKS && editable && loaded
+          ? () => setCropDraft(crop())
+          : undefined,
       applyCrop,
       cancelCrop,
       resetCrop:

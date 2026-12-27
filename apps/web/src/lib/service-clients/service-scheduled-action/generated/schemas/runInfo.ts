@@ -16,15 +16,17 @@ export interface RunInfo {
   /** When the run counts as happening: its trigger's time. */
   at: string;
   code_acts_as?: null | CodeIdentity;
-  /**
-   * It was a trial: what it would have sent was only drafted. */
+  /** It was a trial: what it would have sent was only drafted. */
   dry_run?: boolean;
-  /** When the routine's previous finished run started.
+  /**
+   * When the routine's previous finished run started.
    * @nullable
    */
   previous_at?: string | null;
-  /** It was a trial of a routine that waits for an event, and none had
-happened: its agent worked on a made-up one. */
+  /**
+   * It was a trial of a routine that waits for an event, and none had
+   * happened: its agent worked on a made-up one.
+   */
   sample_event?: boolean;
   /** What started it. */
   started_by: RunStart;

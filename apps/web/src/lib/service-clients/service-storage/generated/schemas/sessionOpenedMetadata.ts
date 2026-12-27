@@ -14,7 +14,9 @@ export interface SessionOpenedMetadata {
   harness: string;
   /** The session. */
   identity: SessionIdentity;
-  /** Model slug the session runs with. Empty for a personal bot, whose model
-Rox chooses. */
+  /**
+   * Model slug the session runs with. Empty for a personal bot, whose model
+   * Rox chooses.
+   */
   model: string;
 }

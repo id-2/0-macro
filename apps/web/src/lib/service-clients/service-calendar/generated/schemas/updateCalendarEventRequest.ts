@@ -18,75 +18,6 @@ import type { OutOfOfficeProperties } from './outOfOfficeProperties.ts';
  * Request body patching an event; omitted fields are left untouched.
  */
 export interface UpdateCalendarEventRequest {
-<<<<<<< HEAD
-  /** Replacement attendee list. */
-  attendees?: UpdateCalendarEventRequestAttendees;
-  /** Calendar whose copy of the event is patched, for an event synced from
-more than one calendar. Omit to patch the canonical copy. */
-  calendarId?: UpdateCalendarEventRequestCalendarId;
-  conference?: UpdateCalendarEventRequestConference;
-  /** Replacement description; an empty string clears it. */
-  description?: UpdateCalendarEventRequestDescription;
-  guestPolicy?: UpdateCalendarEventRequestGuestPolicy;
-  /** Inbox address holding the copy this request changes. An agent run
-must name it when the meeting is on more than one of the requester's
-inboxes, and it must be the inbox holding the addressed copy; a
-mismatch is refused whoever sends it. */
-  inbox?: UpdateCalendarEventRequestInbox;
-  /** Replacement location; an empty string clears it. */
-  location?: UpdateCalendarEventRequestLocation;
-  outOfOffice?: UpdateCalendarEventRequestOutOfOffice;
-  /** Original-start key of the occurrence the update targets. */
-  recurrenceId?: UpdateCalendarEventRequestRecurrenceId;
-  /** Replacement recurrence properties; an empty list clears them. */
-  recurrenceLines?: UpdateCalendarEventRequestRecurrenceLines;
-  reminders?: UpdateCalendarEventRequestReminders;
-  /** Switch the event to a Macro call in this write: mint one, write its
-join link into the description and location, and detach any provider
-conference. An event already holding a Macro call keeps it. Cannot be
-combined with `conference`. */
-  roxCall?: boolean;
-  scope?: UpdateCalendarEventRequestScope;
-  time?: UpdateCalendarEventRequestTime;
-  /** Replacement title; an empty string clears it. */
-  title?: UpdateCalendarEventRequestTitle;
-  transparency?: UpdateCalendarEventRequestTransparency;
-  visibility?: UpdateCalendarEventRequestVisibility;
-||||||| 969dd62ca1
-  /** Replacement attendee list. */
-  attendees?: UpdateCalendarEventRequestAttendees;
-  /** Calendar whose copy of the event is patched, for an event synced from
-more than one calendar. Omit to patch the canonical copy. */
-  calendarId?: UpdateCalendarEventRequestCalendarId;
-  conference?: UpdateCalendarEventRequestConference;
-  /** Replacement description; an empty string clears it. */
-  description?: UpdateCalendarEventRequestDescription;
-  guestPolicy?: UpdateCalendarEventRequestGuestPolicy;
-  /** Inbox address holding the copy this request changes. An agent run
-must name it when the meeting is on more than one of the requester's
-inboxes, and it must be the inbox holding the addressed copy; a
-mismatch is refused whoever sends it. */
-  inbox?: UpdateCalendarEventRequestInbox;
-  /** Replacement location; an empty string clears it. */
-  location?: UpdateCalendarEventRequestLocation;
-  /** Switch the event to a Macro call in this write: mint one, write its
-join link into the description and location, and detach any provider
-conference. An event already holding a Macro call keeps it. Cannot be
-combined with `conference`. */
-  roxCall?: boolean;
-  outOfOffice?: UpdateCalendarEventRequestOutOfOffice;
-  /** Original-start key of the occurrence the update targets. */
-  recurrenceId?: UpdateCalendarEventRequestRecurrenceId;
-  /** Replacement recurrence properties; an empty list clears them. */
-  recurrenceLines?: UpdateCalendarEventRequestRecurrenceLines;
-  reminders?: UpdateCalendarEventRequestReminders;
-  scope?: UpdateCalendarEventRequestScope;
-  time?: UpdateCalendarEventRequestTime;
-  /** Replacement title; an empty string clears it. */
-  title?: UpdateCalendarEventRequestTitle;
-  transparency?: UpdateCalendarEventRequestTransparency;
-  visibility?: UpdateCalendarEventRequestVisibility;
-=======
   /**
    * Replacement attendee list.
    * @nullable
@@ -118,13 +49,6 @@ combined with `conference`. */
    * @nullable
    */
   location?: string | null;
-  /**
-   * Switch the event to a Macro call in this write: mint one, write its
-   * join link into the description and location, and detach any provider
-   * conference. An event already holding a Macro call keeps it. Cannot be
-   * combined with `conference`.
-   */
-  roxCall?: boolean;
   outOfOffice?: null | OutOfOfficeProperties;
   /**
    * Original-start key of the occurrence the update targets.
@@ -137,6 +61,13 @@ combined with `conference`. */
    */
   recurrenceLines?: string[] | null;
   reminders?: null | EventReminders;
+  /**
+   * Switch the event to a Macro call in this write: mint one, write its
+   * join link into the description and location, and detach any provider
+   * conference. An event already holding a Macro call keeps it. Cannot be
+   * combined with `conference`.
+   */
+  roxCall?: boolean;
   scope?: null | CalendarUpdateScopeParam;
   time?: null | EventTime;
   /**
@@ -146,5 +77,4 @@ combined with `conference`. */
   title?: string | null;
   transparency?: null | EventTransparency;
   visibility?: null | EventVisibility;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 }

@@ -4,7 +4,6 @@
  * authentication_service
  * OpenAPI spec version: 0.1.0
  */
-import type { GetLegacyUserPermissionsResponseHandle } from './getLegacyUserPermissionsResponseHandle';
 import type { ABGroup } from './aBGroup.ts';
 
 export interface GetLegacyUserPermissionsResponse {
@@ -19,8 +18,11 @@ export interface GetLegacyUserPermissionsResponse {
   /** The user's email */
   email: string;
   group?: null | ABGroup;
-  /** The claimed first-party mailbox handle, if one exists. */
-  handle?: GetLegacyUserPermissionsResponseHandle;
+  /**
+   * The claimed first-party mailbox handle, if one exists.
+   * @nullable
+   */
+  handle?: string | null;
   /** Whether the user has the chrome extension */
   hasChromeExt: boolean;
   /** Whether the user has trialed through stripe */

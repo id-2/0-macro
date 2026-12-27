@@ -4,7 +4,6 @@
  * email_service
  * OpenAPI spec version: 0.1.0
  */
-import type { ApiDraftInputBodyRox } from './apiDraftInputBodyRox';
 import type { ApiDraftContactInfo } from './apiDraftContactInfo.ts';
 import type { Value } from './value.ts';
 
@@ -12,43 +11,6 @@ import type { Value } from './value.ts';
  * The draft input matching the current `MessageToSend` JSON shape for backward compat.
  */
 export interface ApiDraftInput {
-<<<<<<< HEAD
-  /** Bcc recipients. */
-  bcc?: ApiDraftInputBcc;
-  /** HTML body (base64 URL_SAFE_NO_PAD encoded). Sanitized before storage. */
-  body_html?: ApiDraftInputBodyHtml;
-  /** The body written as Markdown, rendered into the HTML and plain-text
-parts before it is stored, the way a confirmed send renders its body.
-Leave `body_text`, `body_html` and `body_rox` out with it. */
-  body_markdown?: ApiDraftInputBodyMarkdown;
-  /** Macro body format. */
-  body_rox?: ApiDraftInputBodyRox;
-  /** Plain text body, stored and sent verbatim: Markdown in it goes out as
-typed. */
-  body_text?: ApiDraftInputBodyText;
-  /** Cc recipients. */
-  cc?: ApiDraftInputCc;
-  /** Existing message DB ID (for updating an existing draft). */
-  db_id?: ApiDraftInputDbId;
-||||||| 969dd62ca1
-  /** Bcc recipients. */
-  bcc?: ApiDraftInputBcc;
-  /** HTML body (base64 URL_SAFE_NO_PAD encoded). Sanitized before storage. */
-  body_html?: ApiDraftInputBodyHtml;
-  /** Macro body format. */
-  body_rox?: ApiDraftInputBodyMacro;
-  /** The body written as Markdown, rendered into the HTML and plain-text
-parts before it is stored, the way a confirmed send renders its body.
-Leave `body_text`, `body_html` and `body_rox` out with it. */
-  body_markdown?: ApiDraftInputBodyMarkdown;
-  /** Plain text body, stored and sent verbatim: Markdown in it goes out as
-typed. */
-  body_text?: ApiDraftInputBodyText;
-  /** Cc recipients. */
-  cc?: ApiDraftInputCc;
-  /** Existing message DB ID (for updating an existing draft). */
-  db_id?: ApiDraftInputDbId;
-=======
   /**
    * Bcc recipients.
    * @nullable
@@ -60,17 +22,17 @@ typed. */
    */
   body_html?: string | null;
   /**
-   * Macro body format.
-   * @nullable
-   */
-  body_rox?: string | null;
-  /**
    * The body written as Markdown, rendered into the HTML and plain-text
    * parts before it is stored, the way a confirmed send renders its body.
    * Leave `body_text`, `body_html` and `body_rox` out with it.
    * @nullable
    */
   body_markdown?: string | null;
+  /**
+   * Macro body format.
+   * @nullable
+   */
+  body_rox?: string | null;
   /**
    * Plain text body, stored and sent verbatim: Markdown in it goes out as
    * typed.
@@ -87,7 +49,6 @@ typed. */
    * @nullable
    */
   db_id?: string | null;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   /** Generation from the last loaded draft; legacy clients begin at zero. */
   draft_generation?: number;
   /**

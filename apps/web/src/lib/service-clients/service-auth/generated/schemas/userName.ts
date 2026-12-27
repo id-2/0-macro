@@ -4,7 +4,6 @@
  * authentication_service
  * OpenAPI spec version: 0.1.0
  */
-import type { UserNameTitle } from './userNameTitle';
 import type { AccountStatus } from './accountStatus.ts';
 
 export interface UserName {
@@ -28,6 +27,9 @@ export interface UserName {
    * is deactivated: it stays, with what it shared, but answers nothing.
    */
   status?: AccountStatus;
-  /** The job title the person gave. Only their own name read carries it. */
-  title?: UserNameTitle;
+  /**
+   * The job title the person gave. Only their own name read carries it.
+   * @nullable
+   */
+  title?: string | null;
 }

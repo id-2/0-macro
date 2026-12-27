@@ -46,3 +46,12 @@
  * Version 13.0 - Dec 2026. Registered DetailsNode and DetailsSummaryNode in Markdown editors for editable toggle blocks.
  */
 export const MARKDOWN_VERSION_COUNTER = 13.0;
+
+/**
+ * The version a tab of the previous release still opens for editing. A tab
+ * refuses to edit a document stamped above its own counter, so until the new
+ * node types are on (`ENABLE_NEW_DOCUMENT_BLOCKS`) edits stamp this instead,
+ * and documents stay editable for old tabs and after a rollback. Raise it once
+ * no release that stops at this version can come back.
+ */
+export const MARKDOWN_ROLLBACK_VERSION = 11.0;

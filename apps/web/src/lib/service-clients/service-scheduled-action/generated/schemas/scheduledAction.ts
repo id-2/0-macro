@@ -5,9 +5,9 @@
  * API for managing scheduled actions
  * OpenAPI spec version: 0.1.0
  */
-import type { ScheduledActionBot } from './scheduledActionBot';
 import type { ActionKind } from './actionKind.ts';
 import type { ActionTrigger } from './actionTrigger.ts';
+import type { BotRoutine } from './botRoutine.ts';
 import type { EntityAppearance } from './entityAppearance.ts';
 import type { RoutineTask } from './routineTask.ts';
 import type { RunVisibility } from './runVisibility.ts';
@@ -16,15 +16,9 @@ import type { SubRoutine } from './subRoutine.ts';
 export interface ScheduledAction {
   /** Optional presentation overrides; absent values use routine defaults. */
   appearance?: EntityAppearance;
-<<<<<<< HEAD
-  bot?: ScheduledActionBot;
-  claimed?: ScheduledActionClaimed;
-||||||| 969dd62ca1
-  claimed?: ScheduledActionClaimed;
-=======
+  bot?: null | BotRoutine;
   /** @nullable */
   claimed?: string | null;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   /** Independent of execution bookkeeping in `updated_at`. */
   configuration_revision: number;
   created_at: string;

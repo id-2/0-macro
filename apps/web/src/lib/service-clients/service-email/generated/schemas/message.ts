@@ -4,7 +4,6 @@
  * email_service
  * OpenAPI spec version: 0.1.0
  */
-import type { MessageBodyRox } from './messageBodyRox';
 import type { Attachment } from './attachment.ts';
 import type { AttachmentDraft } from './attachmentDraft.ts';
 import type { AttachmentForwarded } from './attachmentForwarded.ts';
@@ -19,22 +18,12 @@ export interface Message {
   /** Forwarded attachments from original messages, if it is a draft */
   attachments_forwarded: AttachmentForwarded[];
   bcc: ContactInfo[];
-<<<<<<< HEAD
-  body_html_sanitized?: MessageBodyHtmlSanitized;
-  body_rox?: MessageBodyRox;
-  body_text?: MessageBodyText;
-||||||| 969dd62ca1
-  body_html_sanitized?: MessageBodyHtmlSanitized;
-  body_rox?: MessageBodyMacro;
-  body_text?: MessageBodyText;
-=======
   /** @nullable */
   body_html_sanitized?: string | null;
   /** @nullable */
   body_rox?: string | null;
   /** @nullable */
   body_text?: string | null;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   cc: ContactInfo[];
   created_at: string;
   db_id: string;

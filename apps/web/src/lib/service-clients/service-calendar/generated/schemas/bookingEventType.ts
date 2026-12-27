@@ -62,20 +62,6 @@ export interface BookingEventType {
   intervalMinutes: number;
   /** Meeting location. */
   location: string;
-<<<<<<< HEAD
-||||||| 969dd62ca1
-  /** Generate a Macro call and attach its join link when someone books.
-Mutually exclusive with Google Meet. Omitted on links saved before
-Macro calls were a booking option, which keep their previous conference. */
-  roxCall?: boolean;
-=======
-  /**
-   * Generate a Macro call and attach its join link when someone books.
-   * Mutually exclusive with Google Meet. Omitted on links saved before
-   * Macro calls were a booking option, which keep their previous conference.
-   */
-  roxCall?: boolean;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   /** Host assignment policy. */
   mode: SchedulingMode;
   /**
@@ -87,9 +73,11 @@ Macro calls were a booking option, which keep their previous conference. */
   questions: BookingQuestion[];
   /** Hold bookings for host approval. */
   requiresConfirmation: boolean;
-  /** Generate a Macro call and attach its join link when someone books.
-Mutually exclusive with Google Meet. Omitted on links saved before
-Macro calls were a booking option, which keep their previous conference. */
+  /**
+   * Generate a Macro call and attach its join link when someone books.
+   * Mutually exclusive with Google Meet. Omitted on links saved before
+   * Macro calls were a booking option, which keep their previous conference.
+   */
   roxCall?: boolean;
   /** Referenced availability schedule. */
   scheduleId: string;

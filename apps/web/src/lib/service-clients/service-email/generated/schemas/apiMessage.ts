@@ -4,7 +4,6 @@
  * email_service
  * OpenAPI spec version: 0.1.0
  */
-import type { ApiMessageBodyRox } from './apiMessageBodyRox';
 import type { ApiAttachmentDraft } from './apiAttachmentDraft.ts';
 import type { ApiAttachmentForwarded } from './apiAttachmentForwarded.ts';
 import type { ApiContactInfo } from './apiContactInfo.ts';
@@ -22,26 +21,14 @@ export interface ApiMessage {
   attachments_draft: ApiAttachmentDraft[];
   attachments_forwarded: ApiAttachmentForwarded[];
   bcc: ApiContactInfo[];
-<<<<<<< HEAD
-  body_html_sanitized?: ApiMessageBodyHtmlSanitized;
-  body_replyless?: ApiMessageBodyReplyless;
-  body_rox?: ApiMessageBodyRox;
-  body_text?: ApiMessageBodyText;
-||||||| 969dd62ca1
-  body_html_sanitized?: ApiMessageBodyHtmlSanitized;
-  body_rox?: ApiMessageBodyMacro;
-  body_replyless?: ApiMessageBodyReplyless;
-  body_text?: ApiMessageBodyText;
-=======
   /** @nullable */
   body_html_sanitized?: string | null;
   /** @nullable */
-  body_rox?: string | null;
-  /** @nullable */
   body_replyless?: string | null;
   /** @nullable */
+  body_rox?: string | null;
+  /** @nullable */
   body_text?: string | null;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   calendar_invitations?: CalendarInvitation[];
   cc: ApiContactInfo[];
   created_at: string;

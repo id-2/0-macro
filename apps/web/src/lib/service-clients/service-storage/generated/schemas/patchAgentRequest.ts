@@ -18,35 +18,6 @@ import type { AgentMcpServers } from './agentMcpServers.ts';
  * misspelled or flattened setting is never silently ignored.
  */
 export interface PatchAgentRequest {
-<<<<<<< HEAD
-  /** Replacement permission choice: approve without asking (`true`) or
-prompt (`false`). A patch cannot clear the choice back to unset; an
-explicit `false` prompts exactly as unset does. */
-  auto_accept_permissions?: PatchAgentRequestAutoAcceptPermissions;
-  channels?: PatchAgentRequestChannels;
-  /** Replacement model. Refused for a personal bot. */
-  default_model?: PatchAgentRequestDefaultModel;
-  harness?: PatchAgentRequestHarness;
-  /** Replacement instructions, whole. */
-  instructions?: PatchAgentRequestInstructions;
-  /** Replacement coding choice. */
-  is_coding?: PatchAgentRequestIsCoding;
-  mcp?: PatchAgentRequestMcp;
-||||||| 969dd62ca1
-  /** Replacement permission choice: approve without asking (`true`) or
-prompt (`false`). A patch cannot clear the choice back to unset; an
-explicit `false` prompts exactly as unset does. */
-  auto_accept_permissions?: PatchAgentRequestAutoAcceptPermissions;
-  channels?: PatchAgentRequestChannels;
-  /** Replacement model. */
-  default_model?: PatchAgentRequestDefaultModel;
-  harness?: PatchAgentRequestHarness;
-  /** Replacement instructions, whole. */
-  instructions?: PatchAgentRequestInstructions;
-  /** Replacement coding choice. */
-  is_coding?: PatchAgentRequestIsCoding;
-  mcp?: PatchAgentRequestMcp;
-=======
   /**
    * Replacement permission choice: approve without asking (`true`) or
    * prompt (`false`). A patch cannot clear the choice back to unset; an
@@ -56,7 +27,7 @@ explicit `false` prompts exactly as unset does. */
   auto_accept_permissions?: boolean | null;
   channels?: null | AgentChannelSelection;
   /**
-   * Replacement model.
+   * Replacement model. Refused for a personal bot.
    * @nullable
    */
   default_model?: string | null;
@@ -72,5 +43,4 @@ explicit `false` prompts exactly as unset does. */
    */
   is_coding?: boolean | null;
   mcp?: null | AgentMcpServers;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 }

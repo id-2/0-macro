@@ -4,7 +4,6 @@
  * email_service
  * OpenAPI spec version: 0.1.0
  */
-
 import type { MailSnapshotId } from './mailSnapshotId.ts';
 import type { ProviderMessageId } from './providerMessageId.ts';
 import type { RoxUserIdStr } from './roxUserIdStr.ts';

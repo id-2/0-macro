@@ -4,7 +4,6 @@
  * email_service
  * OpenAPI spec version: 0.1.0
  */
-import type { AgentMailboxResponseRevokedAt } from './agentMailboxResponseRevokedAt';
 import type { VendorMode } from './vendorMode.ts';
 
 /**
@@ -18,9 +17,12 @@ export interface AgentMailboxResponse {
    * @nullable
    */
   notice?: string | null;
-  /** When the address was revoked: its mail stays readable, but it sends
-nothing and takes no new mail. Absent while it is active. */
-  revokedAt?: AgentMailboxResponseRevokedAt;
+  /**
+   * When the address was revoked: its mail stays readable, but it sends
+   * nothing and takes no new mail. Absent while it is active.
+   * @nullable
+   */
+  revokedAt?: string | null;
   /** Whether the provider behind it is real. */
   vendorMode: VendorMode;
 }

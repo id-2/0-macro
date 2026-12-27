@@ -4,27 +4,27 @@
  * authentication_service
  * OpenAPI spec version: 0.1.0
  */
-import type { TeamInviteLinkResponseGeneration } from './teamInviteLinkResponseGeneration';
-import type { TeamInviteLinkResponseHandle } from './teamInviteLinkResponseHandle';
-import type { TeamInviteLinkResponseInviteUrl } from './teamInviteLinkResponseInviteUrl';
 import type { TeamInviteLinkToken } from './teamInviteLinkToken.ts';
 
 /**
  * The caller's team invite link.
  */
 export interface TeamInviteLinkResponse {
-<<<<<<< HEAD
-  /** Active v2 link generation number, when present. */
-  generation?: TeamInviteLinkResponseGeneration;
-  /** Active team `@handle` bound to the invite link, when present. */
-  handle?: TeamInviteLinkResponseHandle;
-  /** Canonical v2 invite URL (`https://rox.one/@{handle}/join/{code}`),
-decrypted from `token_ciphertext` so admins can re-copy without rotation. */
-  invite_url?: TeamInviteLinkResponseInviteUrl;
-  token?: TeamInviteLinkResponseToken;
-||||||| 969dd62ca1
-  token?: TeamInviteLinkResponseToken;
-=======
+  /**
+   * Active v2 link generation number, when present.
+   * @nullable
+   */
+  generation?: number | null;
+  /**
+   * Active team `@handle` bound to the invite link, when present.
+   * @nullable
+   */
+  handle?: string | null;
+  /**
+   * Canonical v2 invite URL (`https://rox.one/@{handle}/join/{code}`),
+   * decrypted from `token_ciphertext` so admins can re-copy without rotation.
+   * @nullable
+   */
+  invite_url?: string | null;
   token?: null | TeamInviteLinkToken;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 }

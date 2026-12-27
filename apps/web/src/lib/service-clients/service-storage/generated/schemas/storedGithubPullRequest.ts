@@ -4,7 +4,6 @@
  * document_storage_service
  * OpenAPI spec version: 0.1.0
  */
-import type { StoredGithubPullRequestLinkedRoxUsers } from './storedGithubPullRequestLinkedRoxUsers';
 import type { CodeReviewStack } from './codeReviewStack.ts';
 import type { GithubPullRequestCheckRun } from './githubPullRequestCheckRun.ts';
 import type { GithubPullRequestComment } from './githubPullRequestComment.ts';
@@ -13,7 +12,7 @@ import type { GithubPullRequestReview } from './githubPullRequestReview.ts';
 import type { GithubPullRequestReviewDecision } from './githubPullRequestReviewDecision.ts';
 import type { GithubPullRequestUser } from './githubPullRequestUser.ts';
 import type { GitRefDto } from './gitRefDto.ts';
-import type { StoredGithubPullRequestLinkedMacroUsers } from './storedGithubPullRequestLinkedMacroUsers.ts';
+import type { StoredGithubPullRequestLinkedRoxUsers } from './storedGithubPullRequestLinkedRoxUsers.ts';
 import type { StoredGithubPullRequestStatus } from './storedGithubPullRequestStatus.ts';
 
 /**
