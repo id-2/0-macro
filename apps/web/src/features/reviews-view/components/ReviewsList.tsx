@@ -74,6 +74,8 @@ export type ReviewsListProps = {
   hasFilters: boolean;
   onClearSearch: () => void;
   onClearFilters: () => void;
+  onConnectGithub: (reconnect: boolean) => void;
+  onRetryGithub: () => void;
   onOpen: (foreignEntityId: string, newSplit: boolean) => void;
   links: ReviewsListLinks;
 };
@@ -225,7 +227,7 @@ export function ReviewsList(props: ReviewsListProps) {
     element: listElement,
     activation: {
       createMetadata: (intent) => ({ newSplit: intent === 'alternate' }),
-      alternateDescription: 'Open in new split',
+      alternateDescription: t('entityActions.openInNewSplit'),
     },
   });
   const actionState = toEntityActionListState({
@@ -363,6 +365,8 @@ export function ReviewsList(props: ReviewsListProps) {
                             githubAccountStatus={props.githubAccountStatus}
                             onClearSearch={props.onClearSearch}
                             onClearFilters={props.onClearFilters}
+                            onConnectGithub={props.onConnectGithub}
+                            onRetryGithub={props.onRetryGithub}
                           />
                         }
                       >
@@ -502,10 +506,8 @@ export function ReviewsList(props: ReviewsListProps) {
                     }
                   >
                     {source.pageError()
-                      ? source.hasMore()
-                        ? 'Retry loading more'
-                        : 'Retry loading'
-                      : 'Load more'}
+                      ? t('reviewsView.tryAgain')
+                      : t('reviewsView.loadMorePullRequests')}
                   </Button>
                 </div>
               </Show>

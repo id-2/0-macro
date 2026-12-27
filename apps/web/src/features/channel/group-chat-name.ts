@@ -1,15 +1,20 @@
+import { t } from '@app/lib/i18n';
+
 /**
  * A group chat's name, short enough for one line. A group chat is a private
  * channel; one nobody named is called after everyone else in it, which can run
  * to a dozen names, so a list of more than three keeps the first two and
  * counts the rest. Shorter names, and names people chose, stay as they are.
- * The surfaces it feeds aren't translated yet; when they are, make this one
- * plural `t()` message rather than concatenating.
  */
 export function groupChatName(name: string) {
   const people = name.split(', ');
-  if (people.length <= 3) return name;
-  return `${people[0]}, ${people[1]} and ${people.length - 2} others`;
+  const [first, second] = people;
+  if (people.length <= 3 || !first || !second) return name;
+  return t('notificationText.listMore', {
+    first,
+    second,
+    count: people.length - 2,
+  });
 }
 
 /**
