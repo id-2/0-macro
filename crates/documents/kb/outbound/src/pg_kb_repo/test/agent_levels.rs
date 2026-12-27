@@ -21,6 +21,7 @@ async fn capture(svc: &impl KbService, title: &str, content: &str) -> String {
             database_id: None,
             group_id: None,
             capture_source: None,
+            source_object_id: None,
             tags: vec![],
             embedding: None,
         },
