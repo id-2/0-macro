@@ -190,6 +190,15 @@ scan_names() {
 
 scan_names
 
+# Отдельное слово в тексте для людей. Где оно остаётся данными, знает сам модуль.
+if [ -f tooling/rox_rebrand/visible_name.py ]; then
+  if ! visible=$(python3 tooling/rox_rebrand/visible_name.py 2>&1); then
+    echo "Прежнее имя в тексте, который видят люди (исправляет tooling/rox_rebrand/apply.py):"
+    printf '%s\n' "$visible" | head -40 | sed 's/^/  /'
+    fail=1
+  fi
+fi
+
 if [ "$fail" -ne 0 ]; then
   exit 1
 fi

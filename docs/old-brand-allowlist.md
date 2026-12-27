@@ -10,6 +10,8 @@
 
 У действующих страниц в `apps/web`, `apps/marketing` и `apps/marketing/public/startups` дополнительно проверяется отдельное слово `Macro` в заголовке (`<title>`). У сборки CEF проверяется имя пакета в `apps/web/tauri/desktop-cef/Cargo.toml`, а у проверочной сборки — прежние идентификатор и схема ссылки в `apps/web/tests/native/tauri.e2e.conf.json`. Для этих проверок прежнего имени исключения не действуют; обычная проверка документации и тестовых образцов сохраняется.
 
+Отдельное слово `Macro` в тексте, который видят люди (подписи, окна, переводы, уведомления), проверяет `tooling/rox_rebrand/visible_name.py`. Там же записано, где слово остаётся данными: идентификаторы сохранённых тем, строки уже отправленных приглашений, класс SDK.
+
 | Имя | Где | Почему |
 | --- | --- | --- |
 | `macro_user`, `macro_organization` | `crates/platform/auth/rox_auth/src/middleware/decode_jwt.rs` | входные JWT claims `macro_user_id`, `macro_organization_id` сохраняются как aliases действующих токенов; parser предпочитает новые `rox_*` claims, а regression tests проверяют legacy и dual-claim токены |
