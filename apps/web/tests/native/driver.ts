@@ -165,12 +165,12 @@ export async function selectTab(browser: Browser, label: 'Noise' | 'All') {
   );
 }
 
-/** The account initials on the rail's Settings button, once they read `expected`. */
+/** The account initials on the rail's Account button, once they read `expected`. */
 export async function expectAccountInitials(
   browser: Browser,
   expected: string
 ) {
-  const avatar = browser.$('[data-sidebar-next-item="settings"]');
+  const avatar = browser.$('[data-sidebar-next-item="account"]');
   await avatar.waitForExist({ timeout: 30_000 });
   let shown = '';
   try {

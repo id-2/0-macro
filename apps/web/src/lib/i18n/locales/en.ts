@@ -167,6 +167,7 @@ import extWorkspaceEditor from './en/extWorkspaceEditor';
 import extWorkspaces from './en/extWorkspaces';
 import extXcode from './en/extXcode';
 import githubConnect from './en/github-connect';
+import home from './en/home';
 import imap from './en/imap';
 import importJobs from './en/import-jobs';
 import kb from './en/kb';
@@ -356,6 +357,7 @@ export default {
   extensionHost,
   extensions,
   githubConnect,
+  home,
   imap,
   importJobs,
   kb,

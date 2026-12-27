@@ -141,6 +141,8 @@ export default defineConfig(async (environment) => {
           ),
           whatsappLinked: resolve(directory, 'whatsapp-linked/index.html'),
           moveToFolder: resolve(directory, 'move-to-folder/index.html'),
+          appNavigation: resolve(directory, 'app-navigation/index.html'),
+          homeDashboard: resolve(directory, 'home-dashboard/index.html'),
           prPageLarge: resolve(directory, 'pr-page-large/index.html'),
           changesPaneLarge: resolve(directory, 'changes-pane-large/index.html'),
           routineTaskPlan: resolve(directory, 'routine-task-plan/index.html'),

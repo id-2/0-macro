@@ -2,11 +2,11 @@ import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { useChannelDirectory } from '@core/context/channels';
 import { useUserId } from '@core/context/user';
-import { Telemetry } from '@rox-one/observability';
 import { markChannelsAsRead } from '@notifications/notification-helpers';
 import { openSnoozeNotifications } from '@notifications/SnoozeNotificationsDialog';
 import { queryAccountSession } from '@queries/auth/account-scope';
 import { useBulkNotificationPreferencesMutation } from '@queries/notification/unsubscribes';
+import { Telemetry } from '@rox-one/observability';
 import type { ChannelLabel } from '@service-storage/generated/schemas/channelLabel';
 import type { Favorite } from '@service-storage/generated/schemas/favorite';
 import {

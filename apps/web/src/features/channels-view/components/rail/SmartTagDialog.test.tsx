@@ -1,4 +1,5 @@
 import { ImperativeDialogHost } from '@app/components/ui/components/ImperativeDialog';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { queryClient } from '@queries/client';
 import type { SmartTagPreview } from '@service-storage/generated/schemas/smartTagPreview';
 import {
@@ -12,7 +13,6 @@ import { QueryClientProvider } from '@tanstack/solid-query';
 import { type Ok, ok } from 'neverthrow';
 import type { ComponentProps, ParentProps } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 
 import { promptSmartTag } from './SmartTagDialog';
 

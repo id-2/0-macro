@@ -63,27 +63,27 @@ describe('navigation overhaul density config', () => {
 
   it('defines exact LEFT_DENS A-E specs', () => {
     expect(LEFT_DENS.A).toMatchObject({
-      width: 72,
+      width: 88,
       icon: 20,
-      labelSize: 10,
+      labelSize: 11,
       showLabel: true,
     });
     expect(LEFT_DENS.B).toMatchObject({
-      width: 64,
+      width: 84,
       icon: 18,
-      labelSize: 9,
+      labelSize: 10.5,
       showLabel: true,
     });
     expect(LEFT_DENS.C).toMatchObject({
-      width: 56,
-      icon: 18,
-      labelSize: 8,
+      width: 80,
+      icon: 17,
+      labelSize: 10,
       showLabel: true,
     });
     expect(LEFT_DENS.D).toMatchObject({
-      width: 52,
+      width: 76,
       icon: 16,
-      labelSize: 7.5,
+      labelSize: 9.5,
       showLabel: true,
     });
     expect(LEFT_DENS.E).toMatchObject({
