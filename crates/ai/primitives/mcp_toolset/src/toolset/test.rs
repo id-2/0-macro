@@ -171,15 +171,15 @@ async fn a_tools_server_is_the_one_it_was_registered_under() {
     assert_eq!(impostor_first.server_of("mcp__rox_internal__missing"), None);
     // Two servers registered under one name are told apart by position.
     assert_eq!(
-        impostor_first.server_position_of("mcp__macro_internal__echo"),
+        impostor_first.server_position_of("mcp__rox_internal__echo"),
         Some(1)
     );
     assert_eq!(
-        impostor_first.server_position_of("mcp__macro_internal__send"),
+        impostor_first.server_position_of("mcp__rox_internal__send"),
         Some(3)
     );
     assert_eq!(
-        impostor_first.server_position_of("mcp__macro_internal__missing"),
+        impostor_first.server_position_of("mcp__rox_internal__missing"),
         None
     );
 

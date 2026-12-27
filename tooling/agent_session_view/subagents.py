@@ -332,7 +332,7 @@ def extract_parent_subagent_calls(frames):
         if kind == "tool_call":
             turn_tool_number += 1
             raw_name = ((update.get("_meta") or {}).get("macro") or {}).get("toolName") or update.get("title") or ""
-            name = raw_name.removeprefix("mcp__macro_internal__")
+            name = raw_name.removeprefix("mcp__rox_internal__").removeprefix("mcp__macro_internal__")
             if name not in SUBAGENT_TOOLS:
                 continue
             record = {

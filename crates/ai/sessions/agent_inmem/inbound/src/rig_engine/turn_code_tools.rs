@@ -17,8 +17,8 @@ use agent_inmem_core::mcp::{CODE_MODE_MCP_TOOLS, ROX_INTERNAL_MCP_NAME};
 
 /// The permission tools as a turn's model sees them.
 pub(super) const PERMISSION_MCP_TOOLS: &[&str] = &[
-    "mcp__macro_internal__ShowPermissions",
-    "mcp__macro_internal__ChangePermissions",
+    "mcp__rox_internal__ShowPermissions",
+    "mcp__rox_internal__ChangePermissions",
 ];
 
 /// The session's MCP tools, with the internal server's code-mode tools

@@ -945,7 +945,7 @@ fn company_domain_editor(access: &CrmCompanyReceipt<EditAccessLevel>) -> Company
 
 /// Validates and normalizes a user-supplied company domain to store: a
 /// [`bare_domain`] that is a hostname, in the script it was written in.
-fn normalize_company_domain(raw: &str) -> Result<String, CrmError> {
+pub(crate) fn normalize_company_domain(raw: &str) -> Result<String, CrmError> {
     let domain = bare_domain(raw)?;
     if ascii_hostname(&domain).is_none() {
         return Err(CrmError::InvalidRequest(
@@ -959,7 +959,7 @@ fn normalize_company_domain(raw: &str) -> Result<String, CrmError> {
 /// trailing dots, then lowercases. Rejects anything that isn't a bare domain
 /// like "acme.com" (schemes, paths, emails, ports). Enough to find or remove
 /// a domain, which may have been stored before it had to be a hostname.
-pub(crate) fn bare_domain(raw: &str) -> Result<String, CrmError> {
+fn bare_domain(raw: &str) -> Result<String, CrmError> {
     let domain = raw.trim().trim_end_matches('.').to_ascii_lowercase();
     if domain.is_empty() {
         return Err(CrmError::InvalidRequest("domain must not be empty".into()));

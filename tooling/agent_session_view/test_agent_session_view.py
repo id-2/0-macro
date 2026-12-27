@@ -91,7 +91,7 @@ class Exporter(unittest.TestCase):
     def test_code_sent_after_the_call_starts_is_kept(self):
         turns = markdown_export.parse([
             prompt(0),
-            call(1, "a", "mcp__macro_internal__ExecuteCode"),
+            call(1, "a", "mcp__rox_internal__ExecuteCode"),
             update(1.2, sessionUpdate="tool_call_update", toolCallId="a", status="in_progress",
                    rawInput={"source": "export async function main() {}", "acting_as": "requester"}),
             done(2, "a", {"status": "succeeded"}),
@@ -109,7 +109,7 @@ class Exporter(unittest.TestCase):
         self.assertEqual(markdown_export.fence("a\n```\nb"), "````\na\n```\nb\n````")
 
     def test_code_mode_through_mcp_counts_as_a_code_run(self):
-        turns = markdown_export.parse([prompt(0), call(1, "a", "mcp__macro_internal__ExecuteCode"),
+        turns = markdown_export.parse([prompt(0), call(1, "a", "mcp__rox_internal__ExecuteCode"),
                                        done(2, "a", {"status": "timed_out"}), end(3)])
         self.assertEqual(markdown_export.Totals(turns).code_runs, 1)
         self.assertEqual(turns[0].steps[0].error, "timed_out")
@@ -180,7 +180,7 @@ def tool_result(t, call_id, name, raw):
 
 
 def code_failure(t, call_id, message):
-    return [call(t, call_id, "mcp__macro_internal__ExecuteCode"),
+    return [call(t, call_id, "mcp__rox_internal__ExecuteCode"),
             done(t + 0.5, call_id, {"status": "failed", "error": message})]
 
 
@@ -226,7 +226,7 @@ class TurnContext(unittest.TestCase):
     def test_describing_the_sdk_clears_the_guessed_methods_flag(self):
         export = {"session": {"id": "s"}, "spans": spans_for_turn(2), "frames": [
             prompt(0),
-            *tool_result(1, "d1", "mcp__macro_internal__DescribeCodeTools", {"index": "…"}),
+            *tool_result(1, "d1", "mcp__rox_internal__DescribeCodeTools", {"index": "…"}),
             *code_failure(2, "c1", "TypeError: msg.sender is not a function"),
             end(3),
         ]}
@@ -598,7 +598,7 @@ def subagent_fixture():
         },
         "frames": [
             prompt(3),
-            call(5, "c1-t1", "mcp__macro_internal__ExecuteCode"),
+            call(5, "c1-t1", "mcp__rox_internal__ExecuteCode"),
             update(5.1, sessionUpdate="tool_call_update", toolCallId="c1-t1", status="in_progress",
                    rawInput={"source": "console.log('hi')"}),
             done(8, "c1-t1", {"status": "succeeded", "output": "ok"}),
@@ -737,7 +737,7 @@ class Subagents(unittest.TestCase):
         self.assertIn("## Subagent traces", summary_md)
         self.assertIn("### Subagent 1: Research workspace (completed,", summary_md)
         self.assertIn("Summary from child 1.", summary_md)
-        self.assertIn("## Subagent 1 (00000000-0000-7000-8000-000000000001) 1.1 mcp__macro_internal__ExecuteCode", full_md)
+        self.assertIn("## Subagent 1 (00000000-0000-7000-8000-000000000001) 1.1 mcp__rox_internal__ExecuteCode", full_md)
 
     def test_dsn_and_older_schema_fallback_without_parent_session_id(self):
         # ensure_tools with dsn only checks psql (not doppler/aws).

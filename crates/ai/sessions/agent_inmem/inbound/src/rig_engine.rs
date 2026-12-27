@@ -107,17 +107,19 @@ pub trait ExtensionMcpAttacher: Send + Sync {
         servers: &'a [PackageMcpServer],
         existing: Option<mcp_toolset::RemoteMcpToolSet>,
     ) -> Pin<Box<dyn Future<Output = Option<mcp_toolset::RemoteMcpToolSet>> + Send + 'a>>;
+}
+
 /// [`EAGER_INTERNAL_MCP_TOOLS`] with the permission tools, for a
 /// [`CodeModeKind::Permissions`](agent_code_mode_core::CodeModeKind) turn.
 const EAGER_PERMISSIONS_MCP_TOOLS: &[&str] = &[
-    "mcp__macro_internal__PresentReview",
-    "mcp__macro_internal__GetReview",
-    "mcp__macro_internal__DecideReview",
-    "mcp__macro_internal__ExecuteCode",
-    "mcp__macro_internal__DescribeCodeTools",
-    "mcp__macro_internal__ReadCodeDocs",
-    "mcp__macro_internal__ShowPermissions",
-    "mcp__macro_internal__ChangePermissions",
+    "mcp__rox_internal__PresentReview",
+    "mcp__rox_internal__GetReview",
+    "mcp__rox_internal__DecideReview",
+    "mcp__rox_internal__ExecuteCode",
+    "mcp__rox_internal__DescribeCodeTools",
+    "mcp__rox_internal__ReadCodeDocs",
+    "mcp__rox_internal__ShowPermissions",
+    "mcp__rox_internal__ChangePermissions",
 ];
 
 /// The internal tools a conversation turn of `kind` advertises eagerly.

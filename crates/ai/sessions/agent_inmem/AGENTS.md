@@ -26,7 +26,7 @@ tasks and idle release. Layers: `core`, `inbound`, `outbound`.
 - Account-access tools require `acting_as: requester | owner`; the gate asks owner
   approval only when they differ. Unauthenticated native tools still ask the gate.
   Held approvals watch `request_context.cancel` (`check_unless_cancelled`).
-- Conversation turns always run code mode: missing `mcp__macro_internal__` code tools
+- Conversation turns always run code mode: missing `mcp__rox_internal__` code tools
   fail (`code_tools_listed`). Keep `NameSearch`, `ContentSearch`, `ListEntities`
   native; keep `ReadChat` out of both runtime catalogs.
 - Background sessions with instructions run unseen (`unseen::CodeModeOnly`: low

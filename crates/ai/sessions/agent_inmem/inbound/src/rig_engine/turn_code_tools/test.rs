@@ -56,7 +56,7 @@ async fn a_turn_shows_its_own_kinds_code_tools() {
         let expected = agent_code_mode_inbound::toolset::session_toolset(kind);
         let execute = catalog
             .iter()
-            .find(|tool| tool.name == "mcp__macro_internal__ExecuteCode")
+            .find(|tool| tool.name == "mcp__rox_internal__ExecuteCode")
             .unwrap();
         assert_eq!(
             execute.description,
@@ -68,7 +68,7 @@ async fn a_turn_shows_its_own_kinds_code_tools() {
         );
         let other = catalog
             .iter()
-            .find(|tool| tool.name == "mcp__macro_internal__link_task")
+            .find(|tool| tool.name == "mcp__rox_internal__link_task")
             .unwrap();
         assert_eq!(other.description, "Listed when the session connected");
         // Nothing the session didn't list appears.
@@ -86,15 +86,15 @@ async fn only_a_permissions_turn_shows_the_permission_tools() {
         remote.clone(),
         CodeModeKind::TypeScript,
     ));
-    assert_eq!(names(&catalog), ["mcp__macro_internal__ExecuteCode"]);
+    assert_eq!(names(&catalog), ["mcp__rox_internal__ExecuteCode"]);
     let catalog =
         ToolSet::<()>::searchable_catalog(&TurnCodeTools::new(remote, CodeModeKind::Permissions));
     assert_eq!(
         names(&catalog),
         [
-            "mcp__macro_internal__ChangePermissions",
-            "mcp__macro_internal__ExecuteCode",
-            "mcp__macro_internal__ShowPermissions",
+            "mcp__rox_internal__ChangePermissions",
+            "mcp__rox_internal__ExecuteCode",
+            "mcp__rox_internal__ShowPermissions",
         ]
     );
     server.cancel().await.unwrap();
