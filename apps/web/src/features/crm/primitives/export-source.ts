@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { CrmCompanyEntity, EntityData } from '@entity';
 import type { CrmWorkspace } from '../context/workspace-context';
 export function createCrmExportLoader(
@@ -22,14 +23,12 @@ export function createCrmExportLoader(
         companies: await loadAll(signal, progress),
       };
     while (source.isFetching()) await wait();
-    if (source.error())
-      throw new Error('Could not load this view. Please retry.');
+    if (source.error()) throw new Error(t('crmExtra.viewLoadFailed'));
     while (source.hasNextPage()) {
       signal.throwIfAborted();
       await source.fetchNextPage();
       await wait();
-      if (source.error())
-        throw new Error('Could not load the entire view. Please retry.');
+      if (source.error()) throw new Error(t('crmExtra.viewLoadPartial'));
       progress(source.data().length);
     }
     signal.throwIfAborted();

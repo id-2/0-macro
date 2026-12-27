@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   type AvailabilityChange,
   type AvailabilityResult,
@@ -180,7 +181,10 @@ export function replaceAvailabilityDates(
   if (selected.some((date) => !validAvailabilityDate(date)))
     return {
       ok: false,
-      issue: { message: 'Choose a valid override date.', mergeable: false },
+      issue: {
+        message: t('schedulingExtra.overrideDateInvalid'),
+        mergeable: false,
+      },
     };
   const normalized = normalizeAvailabilityHours(hours);
   const issue =
@@ -195,7 +199,7 @@ export function replaceAvailabilityDates(
     return {
       ok: false,
       issue: {
-        message: 'Available hours and time off cannot overlap.',
+        message: t('schedulingExtra.hoursOverlapTimeOff'),
         mergeable: false,
       },
     };
@@ -207,7 +211,7 @@ export function replaceAvailabilityDates(
   )
     return {
       ok: false,
-      issue: { message: 'Use at most 366 date overrides.', mergeable: false },
+      issue: { message: t('schedulingExtra.overridesLimit'), mergeable: false },
     };
 
   const replacements = new Map(

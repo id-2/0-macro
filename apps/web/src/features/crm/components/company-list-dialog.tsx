@@ -31,7 +31,7 @@ export function CrmListDialog(props: {
       await props.onSave(name().trim(), ids());
       props.onClose();
     } catch {
-      setError('Could not save this list. Please try again.');
+      setError(t('crmExtra.listSaveFailed'));
     } finally {
       setPending(false);
     }
@@ -43,7 +43,7 @@ export function CrmListDialog(props: {
       await props.onDelete();
       props.onClose();
     } catch {
-      setError('Could not delete this list. Please try again.');
+      setError(t('crmExtra.listDeleteFailed'));
     } finally {
       setPending(false);
     }
@@ -58,26 +58,25 @@ export function CrmListDialog(props: {
         <Panel.Body>
           <form class="flex flex-col gap-4 p-5" onSubmit={save}>
             <Dialog.Title class="text-base font-semibold">
-              {props.initial ? 'Edit list' : 'New list'}
+              {props.initial ? t('crmExtra.editList') : t('crmExtra.newList')}
             </Dialog.Title>
             <Dialog.Description class="text-sm text-ink-muted">
-              A personal collection. Add companies without changing their stage
-              or owner.
+              {t('crmExtra.listDescription')}
             </Dialog.Description>
             <label class="flex flex-col gap-1.5 text-sm">
-              List name
+              {t('crmExtra.listName')}
               <input
                 required
                 maxlength={100}
                 value={name()}
                 onInput={(e) => setName(e.currentTarget.value)}
-                placeholder="e.g. Design partners"
+                placeholder={t('crmExtra.listNamePlaceholder')}
                 class="rounded-lg border border-edge-muted bg-input px-3 py-2 outline-none focus:border-accent"
               />
             </label>
             <input
-              aria-label="Find companies for list"
-              placeholder="Find companies…"
+              aria-label={t('crmExtra.findCompaniesForList')}
+              placeholder={t('crmExtra.findCompanies')}
               value={search()}
               onInput={(e) => setSearch(e.currentTarget.value)}
               class="rounded-lg border border-edge-muted bg-input px-3 py-2 text-sm outline-none focus:border-accent"
@@ -110,11 +109,13 @@ export function CrmListDialog(props: {
                 />
               </Show>
               <Show when={!filtered().length && !props.loading}>
-                <p class="py-3 text-sm text-ink-muted">No matching companies</p>
+                <p class="py-3 text-sm text-ink-muted">
+                  {t('crmExtra.noMatchingCompanies')}
+                </p>
               </Show>
             </div>
             <p class="text-xs text-ink-muted">
-              {ids().length} selected · Browse up to 500 recent companies
+              {t('crmExtra.listSelected', { count: ids().length })}
             </p>
             <Show when={error()}>
               <p role="alert" class="text-sm text-failure">
@@ -128,7 +129,7 @@ export function CrmListDialog(props: {
                   disabled={pending()}
                   onClick={() => fireAndForget(remove(), 'crm')}
                 >
-                  Delete list
+                  {t('crmExtra.deleteList')}
                 </Button>
               </Show>
               <Button
@@ -137,14 +138,14 @@ export function CrmListDialog(props: {
                 disabled={pending()}
                 onClick={props.onClose}
               >
-                Cancel
+                {t('crmExtra.cancel')}
               </Button>
               <Button
                 type="submit"
                 variant="secondary"
                 disabled={pending() || !name().trim()}
               >
-                {pending() ? 'Saving…' : 'Save list'}
+                {pending() ? t('crmExtra.saving') : t('crmExtra.saveList')}
               </Button>
             </div>
           </form>

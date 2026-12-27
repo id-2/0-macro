@@ -153,25 +153,40 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
   },
   crm: {
     category: 'crm',
-    headline: `Bring your customers to ${displayName}`,
-    pitch: 'Import companies and contacts from HubSpot, Salesforce, and more.',
-    action: 'Import customers',
-    dialogDescription:
-      'Connect an app, and the agent brings its companies and contacts into your CRM.',
-    items: 'companies and contacts',
-    destination: `the ${displayName} CRM`,
+    get headline() {
+      return t('crmExtra.importHeadline', { name: displayName });
+    },
+    get pitch() {
+      return t('crmExtra.importPitch');
+    },
+    get action() {
+      return t('crmExtra.importAction');
+    },
+    get dialogDescription() {
+      return t('crmExtra.importDialog');
+    },
+    get items() {
+      return t('crmExtra.importItems');
+    },
+    get destination() {
+      return t('crmExtra.importDestination', { name: displayName });
+    },
     providers: [
       {
         appSlug: 'hubspot',
         name: 'HubSpot',
-        detail: 'Companies, contacts and deals',
+        get detail() {
+          return t('crmExtra.importHubspot');
+        },
         ledger: 'hubspot',
         icon: IconHubSpot as ImportIcon,
       },
       {
         appSlug: 'attio',
         name: 'Attio',
-        detail: 'Companies, people and deals',
+        get detail() {
+          return t('crmExtra.importAttio');
+        },
         ledger: 'attio',
         // Off until the REST reader is proved against a real Attio workspace.
         flag: enableAttioImport,
@@ -181,19 +196,25 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
       {
         appSlug: 'salesforce_rest_api',
         name: 'Salesforce',
-        detail: 'Accounts and contacts',
+        get detail() {
+          return t('crmExtra.importSalesforce');
+        },
         icon: IconSalesforce as ImportIcon,
       },
       {
         appSlug: 'close',
         name: 'Close',
-        detail: 'Leads and contacts',
+        get detail() {
+          return t('crmExtra.importClose');
+        },
         icon: IconClose as ImportIcon,
       },
       {
         appSlug: 'airtable_oauth',
         name: 'Airtable',
-        detail: 'Records from a base',
+        get detail() {
+          return t('crmExtra.importAirtable');
+        },
         icon: IconAirtable as ImportIcon,
       },
     ],

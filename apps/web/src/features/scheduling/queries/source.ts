@@ -186,9 +186,7 @@ export function createSchedulingSource(
       const { booking } = await throwOnErr(() => schedulingClient.cancel(id));
       await bookings.refetch();
       if (bookingAbandoned(booking))
-        throw new Error(
-          'The cancellation didn’t reach your calendar. Check its connection and try again.'
-        );
+        throw new Error(t('schedulingExtra.cancelNotSynced'));
     },
     loadInsights: (from, to) => {
       const owner = scope();

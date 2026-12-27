@@ -102,6 +102,11 @@ export function CrmSidebar(props: {
                   {(record) => (
                     <ViewSidebar.Item
                       active={props.active === record.id}
+                      title={
+                        record.id === 'people'
+                          ? t('crmExtra.peopleVsContacts')
+                          : undefined
+                      }
                       onClick={(event) => openView(record.id, event)}
                     >
                       <ViewSidebar.Icon>
@@ -152,13 +157,17 @@ export function CrmSidebar(props: {
                   )}
                 </For>
                 <Show when={!props.lists.length && props.listsLoading}>
-                  <CrmListSkeleton label="Loading lists" count={2} panel />
+                  <CrmListSkeleton
+                    label={t('crmExtra.loadingLists')}
+                    count={2}
+                    panel
+                  />
                 </Show>
                 <Show when={!props.lists.length && !props.listsLoading}>
                   <p class="px-3 pb-2 text-xs leading-5 text-ink-extra-muted">
                     {props.listsError
-                      ? 'Could not load lists.'
-                      : 'Your own collections of companies.'}
+                      ? t('crmExtra.listsFailed')
+                      : t('crmExtra.listsHint')}
                   </p>
                 </Show>
                 <ViewSidebar.Item

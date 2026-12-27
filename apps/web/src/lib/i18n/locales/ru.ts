@@ -28,6 +28,7 @@ import botScenarios from './ru/bot-scenarios';
 import botSchedule from './ru/bot-schedule';
 import botSpend from './ru/bot-spend';
 import calendar from './ru/calendar';
+import calendarExtra from './ru/calendar-extra';
 import calendarPrompt from './ru/calendar-prompt';
 import calls from './ru/calls';
 import callsView from './ru/calls-view';
@@ -47,6 +48,7 @@ import connectorImport from './ru/connector-import';
 import connectorRemoval from './ru/connector-removal';
 import create from './ru/create';
 import crm from './ru/crm';
+import crmExtra from './ru/crm-extra';
 import crmRecord from './ru/crm-record';
 import databaseAnswers from './ru/database-answers';
 import dictation from './ru/dictation';
@@ -91,6 +93,7 @@ import routinesUi from './ru/routines-ui';
 import roxAccount from './ru/rox-account';
 import runtimeSharing from './ru/runtime-sharing';
 import scheduling from './ru/scheduling';
+import schedulingExtra from './ru/scheduling-extra';
 import searchOperators from './ru/search-operators';
 import searchResults from './ru/search-results';
 import settingsAgents from './ru/settings-agents';
@@ -122,6 +125,9 @@ import video from './ru/video';
 import viewMenus from './ru/view-menus';
 import workspaceLayouts from './ru/workspace-layouts';
 export default {
+  crmExtra,
+  schedulingExtra,
+  calendarExtra,
   meetings,
   mailCompose,
   mailView,
