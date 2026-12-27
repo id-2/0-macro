@@ -1,6 +1,15 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { $getRoot, type LexicalEditor } from 'lexical';
 import type { Accessor } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { message } from '../../email-message/tests/messages';
 import {
   DraftPersistRejected,
@@ -17,6 +26,8 @@ import { mountEmailComposer } from '../tests/composer';
 import { mountReplyComposer } from '../tests/reply';
 import { serverDraftSeedId } from './draft-session';
 import { resetScheduledNoticesForTests } from './email-send-schedule';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 /** A save the durable queue accepted under the composer's own handles. */
 const queued = (input: SaveEmailDraft): DraftSaveResult => ({

@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   contactCompany,
   newRecordChoice,
   recordChoiceProblem,
   recordDetail,
 } from './pipeline-record';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const companies = [{ id: 'acme', domain: 'Acme.com' }];
 

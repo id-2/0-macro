@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Button } from '@ui';
 import { Show } from 'solid-js';
 import { match } from 'ts-pattern';
@@ -38,9 +39,9 @@ export function DraftSyncStatus(props: {
             }
           >
             {match(action())
-              .with('retry-discard', () => 'Retry discard')
-              .with('reload', () => 'Reload')
-              .with('retry', undefined, () => 'Retry')
+              .with('retry-discard', () => t('mailCompose.retryDiscard'))
+              .with('reload', () => t('mailCompose.reload'))
+              .with('retry', undefined, () => t('mailCompose.retry'))
               .exhaustive()}
           </Button>
         </Show>
@@ -51,7 +52,7 @@ export function DraftSyncStatus(props: {
             disabled={props.busy}
             onClick={props.onKeepEditing}
           >
-            Keep editing
+            {t('mailCompose.keepEditing')}
           </Button>
         </Show>
       </div>

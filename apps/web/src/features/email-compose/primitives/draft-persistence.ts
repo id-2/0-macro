@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Telemetry } from '@rox-one/observability';
 import { ResultAsync } from 'neverthrow';
 import { v7 as uuidv7 } from 'uuid';
@@ -127,9 +128,7 @@ export function createAlreadySentSettlement(options: {
     )
       return;
     const observed = read?.isOk() ? read.value : undefined;
-    notices.feedback.alert(
-      'This scheduled email was sent. Your composer has been updated.'
-    );
+    notices.feedback.alert(t('mailCompose.scheduledWasSent'));
     const kept = options.settle(
       observed?.type === 'sent'
         ? observed
@@ -332,9 +331,7 @@ export function createDraftPersistence(options: {
         (latest.local.revision !== localRevision ||
           latest.local.generation !== localGeneration)
       ) {
-        throw new Error(
-          'This draft changed in another tab. Reopen it to retry the latest version.'
-        );
+        throw new Error(t('mailCompose.changedInTab'));
       }
       await options.drafts.retryDraft(id);
       session.dispatch({ type: 'retry' });

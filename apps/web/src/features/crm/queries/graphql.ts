@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { CrmCompanyEntity, CrmContactEntity } from '@entity';
 import {
   type CacheHost,
@@ -78,7 +79,8 @@ export async function materializeCachedGraphqlCrmCompanies(
           id,
           teamId: record.teamId,
           ownerId: record.teamId,
-          name: record.name || record.domains[0] || 'Unknown Company',
+          name:
+            record.name || record.domains[0] || t('crmExtra.unknownCompany'),
           hidden: record.hidden,
           iconUrl: record.iconUrl,
           customLogoFileId:

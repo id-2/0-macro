@@ -1,4 +1,5 @@
 import { ViewSidebar } from '@app/components/view-shell';
+import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { InlineTitleEditor } from '@core/component/InlineTitleEditor';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
@@ -71,7 +72,7 @@ export function PipelineView(props: {
   const exportCsv = async () => {
     setError('');
     if ((await exporter?.run()) === 'failed')
-      setError('Could not export this pipeline. Please try again.');
+      setError(t('crmExtra.pipelineExportFailed'));
   };
   async function save(action: () => Promise<void>) {
     if (pending()) return false;
@@ -81,7 +82,7 @@ export function PipelineView(props: {
       await action();
       return true;
     } catch {
-      setError('Could not save this change. Please try again.');
+      setError(t('crmExtra.changeSaveFailed'));
       return false;
     } finally {
       setPending(false);
@@ -129,8 +130,8 @@ export function PipelineView(props: {
             <span ref={title} class="flex min-w-0 px-1">
               <InlineTitleEditor
                 value={props.pipeline.name}
-                placeholder="Untitled pipeline"
-                ariaLabel="Pipeline name"
+                placeholder={t('crmExtra.untitledPipeline')}
+                ariaLabel={t('crmExtra.pipelineName')}
                 class="text-sm"
                 onRename={(name) =>
                   fireAndForget(
@@ -146,7 +147,7 @@ export function PipelineView(props: {
               <Dropdown.Trigger
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Pipeline actions"
+                aria-label={t('crmExtra.pipelineActions')}
                 class="shrink-0"
                 disabled={pending()}
               >
@@ -157,7 +158,7 @@ export function PipelineView(props: {
                   <Show when={canEdit()}>
                     <Dropdown.Item onSelect={() => queueMicrotask(editTitle)}>
                       <PencilIcon class="size-4" />
-                      Rename
+                      {t('crmExtra.rename')}
                     </Dropdown.Item>
                   </Show>
                   <Show when={transfer}>
@@ -178,7 +179,7 @@ export function PipelineView(props: {
                   <Show when={isOwner()}>
                     <Dropdown.Item onSelect={() => setDeleting(true)}>
                       <TrashIcon class="size-4" />
-                      Trash pipeline
+                      {t('crmExtra.trashPipeline')}
                     </Dropdown.Item>
                   </Show>
                 </Dropdown.Group>
@@ -186,7 +187,7 @@ export function PipelineView(props: {
             </Dropdown>
           </Show>
           <div class="ml-auto flex shrink-0 items-center gap-2">
-            <HeaderActionGroup label="Sharing">
+            <HeaderActionGroup label={t('crmExtra.sharing')}>
               <props.Sharing
                 pipeline={props.pipeline}
                 onCopyLink={props.onCopyLink}
@@ -206,8 +207,8 @@ export function PipelineView(props: {
         actions={
           <Show when={isTouchDevice()}>
             <Button
-              aria-label="Pipeline actions"
-              tooltip="Pipeline actions"
+              aria-label={t('crmExtra.pipelineActions')}
+              tooltip={t('crmExtra.pipelineActions')}
               variant="ghost"
               size="icon-md"
               onClick={openActions}
@@ -226,7 +227,7 @@ export function PipelineView(props: {
           <ActionDialogShell.Body>
             <ActionDialogShell.Header>
               <ActionDialogShell.Title>
-                Pipeline actions
+                {t('crmExtra.pipelineActions')}
               </ActionDialogShell.Title>
             </ActionDialogShell.Header>
             <Show when={canEdit()}>
@@ -239,7 +240,7 @@ export function PipelineView(props: {
                     onClick={startRenaming}
                   >
                     <PencilIcon class="size-4" />
-                    Rename pipeline
+                    {t('crmExtra.renamePipeline')}
                   </Button>
                 }
               >
@@ -248,7 +249,7 @@ export function PipelineView(props: {
                   onSubmit={(event) => fireAndForget(rename(event), 'crm')}
                 >
                   <label class="flex flex-col gap-1.5 text-sm">
-                    Pipeline name
+                    {t('crmExtra.pipelineName')}
                     <Input
                       ref={mobileNameInput}
                       value={name()}
@@ -267,7 +268,7 @@ export function PipelineView(props: {
                       name().trim() === props.pipeline.name
                     }
                   >
-                    Save name
+                    {t('crmExtra.saveName')}
                   </Button>
                 </form>
               </Show>
@@ -297,7 +298,7 @@ export function PipelineView(props: {
               </Show>
             </Show>
             <div class="flex items-center justify-between gap-3">
-              <span class="text-sm">Sharing</span>
+              <span class="text-sm">{t('crmExtra.sharing')}</span>
               <props.Sharing
                 pipeline={props.pipeline}
                 onCopyLink={props.onCopyLink}
@@ -313,7 +314,7 @@ export function PipelineView(props: {
                 }}
               >
                 <TrashIcon class="size-4" />
-                Trash pipeline
+                {t('crmExtra.trashPipeline')}
               </Button>
             </Show>
             <Show when={error()}>
@@ -328,7 +329,7 @@ export function PipelineView(props: {
               disabled={pending()}
               onClick={() => setActionsOpen(false)}
             >
-              Done
+              {t('crmExtra.done')}
             </Button>
           </ActionDialogShell.Footer>
         </ActionDialogShell>
@@ -350,14 +351,11 @@ export function PipelineView(props: {
         open={deleting()}
         onOpenChange={setDeleting}
         pending={pending()}
-        title="Trash pipeline?"
+        title={t('crmExtra.trashPipelineTitle')}
         body={
           <p>
-            The pipeline and its entries will move to trash.
-            <Show when={tracked()}>
-              {' '}
-              The companies and contacts remain in your CRM.
-            </Show>
+            {t('crmExtra.trashPipelineBody')}
+            <Show when={tracked()}> {t('crmExtra.trashKeepsRecords')}</Show>
           </p>
         }
         onDelete={() =>

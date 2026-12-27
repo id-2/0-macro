@@ -1,6 +1,9 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { EmailFocus } from '@entity';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { emailFocusReason } from './focus-reason';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const label = (focus: Partial<EmailFocus>) =>
   emailFocusReason({

@@ -137,6 +137,8 @@ export type CrmContext = {
       options?: { activate?: boolean; preferNewSplit?: boolean }
     ): void;
     showCompanies(): void;
+    /** The personal address book, separate from CRM people. */
+    showContacts(): void;
     /** Open any soup row (email, file, call, ...) in a split. */
     openEntity(
       entity: import('@entity').EntityData,

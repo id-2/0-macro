@@ -978,6 +978,12 @@ html:not([data-touch-device="true"]) .calendar-view .fc .fc-more-popover:has(.ca
 	--calendar-now-axis-width: 4.125rem;
 	--calendar-now-expanded: 1;
 }
+
+/* The current time reads as text, not only as the line's color. */
+[data-calendar-overhaul="true"] .calendar-view .fc .fc-timegrid-now-indicator-line .calendar-now-time {
+	visibility: visible;
+}
+
 .calendar-view .fc .calendar-now-axis-indicator {
 	z-index: 7;
 	display: inline-flex;

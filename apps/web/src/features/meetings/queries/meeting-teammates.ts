@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { roxIdToEmail, tryRoxId } from '@core/user/roxId';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { useCurrentTeamQuery } from '@queries/team/teams';
@@ -45,7 +46,7 @@ export function useMeetingTeammatesSource(
     loading: () => Boolean(userId()) && query.isPending,
     error: () =>
       userId() && (query.isError || (team() && !belongsToViewer()))
-        ? 'Could not load your teammates. Please try again.'
+        ? t('meetings.teammatesFailed')
         : undefined,
     refresh: () => {
       if (userId()) fireAndForget(query.refetch(), 'meetings');

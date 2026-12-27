@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { $isImageNode, $isVideoNode } from '@rox-one/lexical-core';
 import { Telemetry } from '@rox-one/observability';
 import {
@@ -26,16 +27,33 @@ export type SendRefusal =
   | 'files-uploading';
 
 const SEND_REFUSAL_SUBTEXT: Record<SendRefusal, string> = {
-  'nothing-to-send': 'Write a message before sending.',
-  offline: "You're offline",
-  'offline-attachments': 'Reconnect to send this email.',
-  'media-not-uploaded':
-    'Wait for images and videos to finish uploading, or remove them.',
-  'draft-not-saved': 'Draft not saved',
-  'draft-not-confirmed': 'Draft still syncing, try again',
-  'inbox-changed': 'Inbox disconnected. Reconnect it to send this draft.',
-  'attachment-not-uploaded': 'Attachment not uploaded',
-  'files-uploading': 'Files are still uploading',
+  get 'nothing-to-send'() {
+    return t('mailCompose.writeBeforeSending');
+  },
+  get offline() {
+    return t('mailCompose.offline');
+  },
+  get 'offline-attachments'() {
+    return t('mailCompose.reconnectToSend');
+  },
+  get 'media-not-uploaded'() {
+    return t('mailCompose.waitMedia');
+  },
+  get 'draft-not-saved'() {
+    return t('mailCompose.draftNotSaved');
+  },
+  get 'draft-not-confirmed'() {
+    return t('mailCompose.draftSyncing');
+  },
+  get 'inbox-changed'() {
+    return t('mailCompose.inboxDisconnected');
+  },
+  get 'attachment-not-uploaded'() {
+    return t('mailCompose.attachmentNotUploaded');
+  },
+  get 'files-uploading'() {
+    return t('mailCompose.filesUploading');
+  },
 };
 
 /** Refusals never reach the outbox, so this log is the only way to count them. */
@@ -44,7 +62,7 @@ export function refuseSend(
   reason: SendRefusal
 ) {
   Telemetry.warn('email_send.refused', { 'email_send.refusal': reason });
-  notices.feedback.failure('Failed to send email', {
+  notices.feedback.failure(t('mailCompose.sendFailed'), {
     subtext: SEND_REFUSAL_SUBTEXT[reason],
   });
 }

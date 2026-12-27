@@ -147,7 +147,7 @@ export function SharedMailboxesSection(props: {
         <Switch>
           <Match when={props.query.isPending}>
             <SettingsCard>
-              <Skeleton.Root label="Loading mailboxes" class="m-4">
+              <Skeleton.Root label={t('crmExtra.loadingMailboxes')} class="m-4">
                 <Skeleton.Box radius="xl" class="h-16 w-full" />
               </Skeleton.Root>
             </SettingsCard>
@@ -387,7 +387,7 @@ export function TrashRemovalPage(props: {
         <Match when={props.query.isPending}>
           <SettingsSection>
             <SettingsCard>
-              <Skeleton.Root label="Loading mailboxes" class="m-4">
+              <Skeleton.Root label={t('crmExtra.loadingMailboxes')} class="m-4">
                 <Skeleton.Box radius="xl" class="h-16 w-full" />
               </Skeleton.Root>
             </SettingsCard>

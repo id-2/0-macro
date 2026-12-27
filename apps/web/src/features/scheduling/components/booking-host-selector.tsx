@@ -66,7 +66,7 @@ function HostListbox() {
                 role="status"
                 class="px-2 py-3 text-center text-xs text-ink-muted"
               >
-                No hosts found
+                {t('schedulingExtra.noHosts')}
               </div>
             }
           >
@@ -108,7 +108,7 @@ function HostListbox() {
                   </Combobox.ItemLabel>
                   <Show when={item.rawValue.missing}>
                     <span class="shrink-0 text-xs text-warning">
-                      Former member
+                      {t('schedulingExtra.formerMember')}
                     </span>
                   </Show>
                 </Combobox.Item>

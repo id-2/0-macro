@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { type Accessor, createMemo, createSignal } from 'solid-js';
 import {
   type BookingTab,
@@ -58,7 +59,7 @@ export function createBookingsView(options: {
     return values.map((value) => ({ value, count: counts.get(value) ?? 0 }));
   });
   const eventOptions = createMemo(() => [
-    { value: 'all', label: 'All booking links' },
+    { value: 'all', label: t('schedulingExtra.allLinks') },
     ...Array.from(
       new Map([
         ...options

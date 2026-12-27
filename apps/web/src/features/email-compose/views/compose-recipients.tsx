@@ -3,6 +3,7 @@ import {
   EMAIL_COMPOSE_TO_SUMMARY_ID,
 } from '@app/features/email-compose/core/constants';
 import type { EmailRecipient } from '@app/features/email-compose/core/email-recipient';
+import { t } from '@app/lib/i18n';
 import { triggerFocusInput } from '@core/directive/focusInput';
 import { cn } from '@ui';
 import { createSignal, type JSX, onCleanup, Show } from 'solid-js';
@@ -221,7 +222,7 @@ export function ComposeRecipients(props: {
           activate(field);
         }
       }}
-      placeholder={ctx.isMobile() ? '' : 'Rox users or email addresses'}
+      placeholder={ctx.isMobile() ? '' : t('mailCompose.recipientsPlaceholder')}
       focusOnMount={opts?.focusOnMount}
       openOnFocus={false}
       hideBorder
@@ -300,11 +301,11 @@ export function ComposeRecipients(props: {
   const toRow = (handlers?: RowFocusHandlers) =>
     fieldRow(
       'to',
-      fieldLabel('To'),
+      fieldLabel(t('mailCompose.to')),
       <>
         {summarizable(
           'to',
-          'To',
+          t('mailCompose.to'),
           recipientSelector('to', props.toRef, {
             focusOnMount: ctx.focusRecipientsOnMount,
             includeSelf: ctx.includeSelf,
@@ -323,15 +324,23 @@ export function ComposeRecipients(props: {
   const ccRow = (handlers?: RowFocusHandlers) =>
     fieldRow(
       'cc',
-      fieldLabel('Cc'),
-      summarizable('cc', 'Cc', recipientSelector('cc', props.ccRef)),
+      fieldLabel(t('mailCompose.cc')),
+      summarizable(
+        'cc',
+        t('mailCompose.cc'),
+        recipientSelector('cc', props.ccRef)
+      ),
       handlers
     );
   const bccRow = (handlers?: RowFocusHandlers) =>
     fieldRow(
       'bcc',
-      fieldLabel('Bcc'),
-      summarizable('bcc', 'Bcc', recipientSelector('bcc', props.bccRef)),
+      fieldLabel(t('mailCompose.bcc')),
+      summarizable(
+        'bcc',
+        t('mailCompose.bcc'),
+        recipientSelector('bcc', props.bccRef)
+      ),
       handlers
     );
 
@@ -360,7 +369,7 @@ export function ComposeRecipients(props: {
                 Cc/Bcc, From:
               </span>
               <span class="ph-no-capture text-sm text-ink-muted truncate min-h-9 flex items-center">
-                {ctx.fromAddress?.() ?? 'Select sending inbox'}
+                {ctx.fromAddress?.() ?? t('mailCompose.selectSendingInbox')}
               </span>
             </button>
           }
@@ -368,7 +377,9 @@ export function ComposeRecipients(props: {
           {ccRow(rowFocusHandlers('cc'))}
           {bccRow(rowFocusHandlers('bcc'))}
           <div class="flex items-center gap-2 py-1 border-b border-edge-muted">
-            <div class="text-sm shrink-0 text-ink-placeholder">From:</div>
+            <div class="text-sm shrink-0 text-ink-placeholder">
+              {t('mailCompose.fromColon')}
+            </div>
             <div class="flex-1 min-w-0 min-h-9 flex items-center">
               <FromInboxSelector
                 disabled={ctx.disabled()}

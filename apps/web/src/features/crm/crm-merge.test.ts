@@ -1,5 +1,6 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { EntityData } from '@entity';
-import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import {
   mergeActionLabel,
   mergeCandidates,
@@ -8,6 +9,8 @@ import {
   returnFocusToOpener,
   useReturnFocusToRow,
 } from './crm-merge';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const access = vi.hoisted(() => ({ allowed: true }));
 const split = vi.hoisted(() => ({

@@ -30,13 +30,13 @@ export function CallsHeader() {
     scopeId: panel.splitHotkeyScope,
     enabled: panel.isPanelActive,
     search: {
-      description: 'Search calls',
+      description: t('callsView.search'),
       run: () => {
         focusSearch?.();
         return true;
       },
     },
-    sort: { description: 'Sort calls', run: () => setSortOpen(true) },
+    sort: { description: t('callsView.sort'), run: () => setSortOpen(true) },
   });
   const { consolidatedFiltersList, resetToTabDefaults } =
     useFilterRefinements();
@@ -51,14 +51,14 @@ export function CallsHeader() {
       <ListHeader
         title={<ViewSidebar.Title caret={false}>{title()}</ViewSidebar.Title>}
       >
-        <HeaderActionGroup label="Call filters" size="md">
+        <HeaderActionGroup label={t('callsView.filters')} size="md">
           <UnifiedFilterDropdown grouped hideLabel variant="ghost" />
         </HeaderActionGroup>
-        <HeaderActionGroup label="Call view options" size="md">
+        <HeaderActionGroup label={t('callsView.viewOptions')} size="md">
           <ListSortDropdown
             grouped
             size="icon-md"
-            label="Sort calls"
+            label={t('callsView.sort')}
             value={
               DEFAULT_SORT_OPTIONS.find(
                 (option) => option.value === view.soup.sort.active()[0]?.id
@@ -77,7 +77,7 @@ export function CallsHeader() {
         </HeaderActionGroup>
         <NewCallButton />
         <ListHeaderSearch
-          label="Search calls"
+          label={t('callsView.search')}
           value={view.searchText()}
           onValueChange={view.setSearchText}
           focusResults={() => panel.panelRef()?.focus()}

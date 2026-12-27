@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { createSignal, Show } from 'solid-js';
 import { RecordArchivedStatus } from '../components/record-archived-status';
 import { RecordVisibilityAction } from '../components/record-visibility-action';
@@ -41,7 +42,7 @@ export function CompanyVisibilityButton(props: {
               () => success(),
               () => {
                 failure();
-                context.feedback.failure('Could not update company');
+                context.feedback.failure(t('crmExtra.companyUpdateFailed'));
               }
             );
           }}

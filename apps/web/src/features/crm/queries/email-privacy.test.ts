@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   currentQueryAccount,
   resetQueryAccountSession,
@@ -13,7 +14,7 @@ import { waitFor } from '@solidjs/testing-library';
 import { QueryClient } from '@tanstack/solid-query';
 import { err, ok } from 'neverthrow';
 import { type Accessor, createRoot, createSignal } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EmailConsent, EmailPrivacy } from '../core/email-privacy';
 import {
   createEmailConsentQuery,
@@ -21,6 +22,8 @@ import {
   createThreadExclusionQuery,
 } from './email-privacy';
 import { crmKeys } from './keys';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 type PrivacyClient = typeof crmEmailPrivacyClient;
 let accountClient: QueryClient;

@@ -1,8 +1,11 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal, type ParentProps } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { ItemListSource } from '../context/crm-sources';
 import { RecordItemList } from './record-item-list';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const mounted = vi.hoisted(() => vi.fn());
 const openEntity = vi.hoisted(() => vi.fn());
