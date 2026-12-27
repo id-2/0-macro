@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { For, Show } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { useIncomingMeetingInvitations } from '../../context/incoming-meeting-invitations';
@@ -17,7 +18,7 @@ export function MobileIncomingCallNotifications() {
       <Portal>
         <div
           role="region"
-          aria-label="Incoming calls"
+          aria-label={t('meetings.incomingCalls')}
           class="pointer-events-none fixed bottom-[calc(var(--mobile-content-inset-bottom,var(--safe-bottom,0px))+12px)] left-[max(1rem,env(safe-area-inset-left,0px))] z-toast-region flex max-h-[calc(100dvh-2rem)] w-88 max-w-[calc(100vw-2rem)] flex-col gap-3 overflow-y-auto"
         >
           <For each={incoming.invitations().map((item) => item.meetingId)}>

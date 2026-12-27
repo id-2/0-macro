@@ -2,6 +2,7 @@ import {
   getMeetingPath,
   getMeetingUrl,
 } from '@app/features/channel/Call/call-link';
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { writeClipboardData } from '@core/util/dataTransfer';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -33,7 +34,7 @@ export function ManageMeetingsDialog(props: { onClose: () => void }) {
 
   const copy = async (meeting: ManagedMeeting) => {
     if (await writeClipboardData({ 'text/plain': meeting.url })) return true;
-    toast.failure('Could not copy link. Select the link and copy it manually.');
+    toast.failure(t('meetings.linkCopyFailed'));
     return false;
   };
 
@@ -42,7 +43,7 @@ export function ManageMeetingsDialog(props: { onClose: () => void }) {
       await cancel.mutateAsync(id);
       setConfirmId(undefined);
     } catch {
-      toast.failure('Could not revoke call link. Please try again.');
+      toast.failure(t('meetings.revokeFailed'));
     }
   };
 
@@ -56,37 +57,36 @@ export function ManageMeetingsDialog(props: { onClose: () => void }) {
       <Panel depth={2} class="rounded-xl">
         <Panel.Header class="px-6">
           <Dialog.Title class="text-sm font-semibold text-ink">
-            Your call links
+            {t('meetings.yourLinks')}
           </Dialog.Title>
         </Panel.Header>
         <Panel.Body class="px-6 pb-6">
           <Dialog.Description class="text-sm text-ink-muted mb-2">
-            Anyone with a link can join, including guests without a Rox account.
-            Manage scheduled events in Calendar.
+            {t('meetings.linksExplained')}
           </Dialog.Description>
           <div class="max-h-[60vh] overflow-y-auto">
             <Switch>
               <Match when={meetings.isPending}>
                 <Skeleton.List
-                  label="Loading call links"
+                  label={t('meetings.loadingLinks')}
                   variant="entity"
                   count={3}
                 />
               </Match>
               <Match when={meetings.isError}>
                 <p class="py-4 text-sm text-ink-muted">
-                  Could not load your call links.
+                  {t('meetings.linksFailed')}
                 </p>
                 <Button
                   variant="secondary"
                   onClick={() => fireAndForget(meetings.refetch(), 'meetings')}
                 >
-                  Try again
+                  {t('meetings.tryAgain')}
                 </Button>
               </Match>
               <Match when={list().length === 0}>
                 <p class="py-8 text-sm text-ink-muted">
-                  Add a Rox call to a calendar event to get your first link.
+                  {t('meetings.noLinks')}
                 </p>
               </Match>
               <Match when={list().length > 0}>
@@ -107,7 +107,7 @@ export function ManageMeetingsDialog(props: { onClose: () => void }) {
           </div>
           <div class="flex justify-end pt-4">
             <Button variant="secondary" onClick={props.onClose}>
-              Done
+              {t('meetings.done')}
             </Button>
           </div>
         </Panel.Body>

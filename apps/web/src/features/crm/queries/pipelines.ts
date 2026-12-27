@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { captureQueryAuthorization } from '@app/lib/urql-solid/authorization';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { throwOnErr } from '@core/util/result';
@@ -100,9 +101,7 @@ export function createPipelinesSource(
     try {
       await refresh();
     } catch {
-      deps.feedback.failure(
-        'Saved, but could not refresh pipelines. Please refresh the view.'
-      );
+      deps.feedback.failure(t('crmExtra.pipelinesRefreshFailed'));
     }
   }
   function update(id: string, change?: Partial<Pipeline>) {

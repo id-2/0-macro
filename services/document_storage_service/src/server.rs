@@ -1868,16 +1868,27 @@ async fn run_server() -> anyhow::Result<()> {
     // side effects no longer carry their own trigger queue.
     let (bot_trigger_sender, bot_trigger_receiver) = tokio::sync::mpsc::unbounded_channel();
 
+    let support_desk = crate::support_desk::from_config(&config, db.clone()).await?;
+    if crate::support_desk::creates_channels(&config) {
+        consumer_tracker.spawn(crate::support_desk::provision_channels(
+            support_desk.clone(),
+            consumer_cancellation_token.clone(),
+        ));
+    }
+
     let channel_side_effects = ChannelSideEffectService::new(
         PgChannelSideEffectContext::new(db.clone()),
         ConnectionGatewayChannelRealtimePublisher::new(conn_gateway_client.clone()),
-        NotificationChannelSender::new(notification_ingress_service.clone()).with_completion(
-            NotificationReaderCompletion::new(
-                graphql_notification_reader.clone(),
-                Arc::new(notification_outbound::withdrawal::PgNotificationWithdrawal(
-                    db.clone(),
-                )),
+        support_desk_inbound::notifications::SupportNotificationSender::new(
+            NotificationChannelSender::new(notification_ingress_service.clone()).with_completion(
+                NotificationReaderCompletion::new(
+                    graphql_notification_reader.clone(),
+                    Arc::new(notification_outbound::withdrawal::PgNotificationWithdrawal(
+                        db.clone(),
+                    )),
+                ),
             ),
+            support_desk.clone(),
         ),
         ContactsChannelDispatcher::new(Arc::new(contacts_core::list_writes::ListWritesGate {
             inner: contacts_core::service::SqsContactsIngress {
@@ -2013,6 +2024,12 @@ async fn run_server() -> anyhow::Result<()> {
     ));
     let messages_state = messages_inbound::axum_router::MessagesRouterState {
         service: message_service.clone(),
+        access: entity_access_service.clone(),
+        authorization: authorization_state.clone(),
+    };
+    let support_state = support_desk_inbound::axum_router::SupportRouterState {
+        desk: support_desk,
+        messages: message_service.clone(),
         access: entity_access_service.clone(),
         authorization: authorization_state.clone(),
     };
@@ -3829,6 +3846,7 @@ async fn run_server() -> anyhow::Result<()> {
             authorization_state.clone(),
         ),
         messages_state,
+        support_state,
         guest_chat_service,
         annotation_service,
         bots_state: bots_inbound::axum_router::BotsRouterState::new(

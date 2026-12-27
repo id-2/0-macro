@@ -5,15 +5,94 @@ import type {
   SupplyPoolRow,
   UpstreamSourceRow,
 } from './client';
+import { windowName } from './labels';
 import {
   type CommandDraft,
   CommandRunner,
   OwnerEmpty,
   OwnerErrorView,
   OwnerLoading,
+  OwnerUnknown,
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
+
+/** What still keeps a pool from serving requests, if anything. */
+function nextStep(pool: SupplyPoolRow): string | undefined {
+  if (!pool.enabled) return 'Включите пул';
+  if (!pool.sources.length) return 'Добавьте источник';
+  if (!pool.sources.some((source) => source.route_provider)) {
+    return 'Привяжите источник к маршруту шлюза';
+  }
+  if (pool.sources.every((source) => source.status === 'paused')) {
+    return 'Включите хотя бы один источник';
+  }
+  return undefined;
+}
+
+function PoolsSummary(props: {
+  pools: readonly SupplyPoolRow[];
+  live: boolean;
+  onOpen: (pool: SupplyPoolRow, trigger: HTMLElement) => void;
+}) {
+  return (
+    <div class="owner-table-scroll">
+      <table class="owner-table" aria-label="Сводка пулов">
+        <thead>
+          <tr>
+            <th>Пул</th>
+            <th>Источники</th>
+            <th>Остаток</th>
+            <th>Окно</th>
+            <th>Что дальше</th>
+          </tr>
+        </thead>
+        <tbody>
+          <For each={props.pools}>
+            {(pool) => (
+              <tr>
+                <td>
+                  <button
+                    type="button"
+                    class="owner-chip"
+                    onClick={(event) => props.onOpen(pool, event.currentTarget)}
+                  >
+                    {pool.name}
+                  </button>
+                </td>
+                <td>
+                  привязано{' '}
+                  {pool.sources.filter((s) => s.route_provider).length} из{' '}
+                  {pool.sources.length}
+                </td>
+                <td>
+                  <Show
+                    when={props.live && pool.telemetry_live && pool.capacity}
+                    fallback={
+                      <OwnerUnknown
+                        label="неизвестен"
+                        note="Шлюз не прислал свежие данные об этом пуле"
+                      />
+                    }
+                  >
+                    {(cap) => (
+                      <>
+                        {formatPoolAmount(pool.unit, cap().remaining)} из{' '}
+                        {formatPoolAmount(pool.unit, cap().effective_cap)}
+                      </>
+                    )}
+                  </Show>
+                </td>
+                <td>{windowName(pool.window_kind)}</td>
+                <td>{nextStep(pool) ?? 'Настроен'}</td>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 const DIRECT_PROVIDER = 'Прямое подключение в шлюзе Rox';
 const PROVIDERS = [
@@ -31,7 +110,7 @@ const PROVIDERS = [
 const SOURCE_STATUS = {
   healthy: 'Доступен',
   degraded: 'Ограничен',
-  cooldown: 'Пауза после 429',
+  cooldown: 'Пауза после отказа поставщика',
   exhausted: 'Исчерпан',
   auth_expired: 'Нет доступа',
   paused: 'Приостановлен',
@@ -146,6 +225,7 @@ export function SupplyPools(props: { search: string }) {
   let returnFocus: HTMLElement | undefined;
   const openEditor = (selection: SupplyEditor, trigger: HTMLElement) => {
     returnFocus = trigger;
+    setCreated(undefined);
     setEditor(selection);
     editorRegion.focus();
   };
@@ -154,7 +234,14 @@ export function SupplyPools(props: { search: string }) {
     returnFocus?.focus();
     returnFocus = undefined;
   };
+  const [created, setCreated] = createSignal<string>();
   const applied = () => dashboard.refetch();
+  // The new row is in the list: an open "new" form would call its own id taken.
+  const appliedNew = (what: string) => () => {
+    closeEditor();
+    setCreated(what);
+    dashboard.refetch();
+  };
 
   const renderPool = (pool: SupplyPoolRow) => {
     const free = pool.pool_role === 'fallback_free';
@@ -180,7 +267,7 @@ export function SupplyPools(props: { search: string }) {
                 : 'доступность неизвестна'}
               {free
                 ? ` · ${pool.soft_rpm_per_user === null || pool.soft_rpm_per_user === undefined ? 'личный предел не задан' : `${pool.soft_rpm_per_user} запр./мин на аккаунт`}`
-                : ` · окно ${pool.window_kind} · буфер ${pool.safe_buffer_pct}%`}
+                : ` · окно ${windowName(pool.window_kind)} · буфер ${pool.safe_buffer_pct}%`}
             </p>
           </div>
           <Show
@@ -416,7 +503,7 @@ export function SupplyPools(props: { search: string }) {
                                     draft: sourceCommand(
                                       cooling
                                         ? `Снять паузу «${source.display_name}»`
-                                        : `Перевести «${source.display_name}» в 429 cooldown`,
+                                        : `Поставить «${source.display_name}» на паузу на 45 минут`,
                                       {
                                         action: 'set_source_status',
                                         source_id: source.source_id,
@@ -435,8 +522,8 @@ export function SupplyPools(props: { search: string }) {
                               }}
                             >
                               {source.status === 'cooldown'
-                                ? 'Снять 429'
-                                : '429 Cooldown'}
+                                ? 'Снять паузу'
+                                : 'Пауза на 45 минут'}
                             </Button>
                           </Show>
                         </div>
@@ -456,10 +543,28 @@ export function SupplyPools(props: { search: string }) {
     <section aria-label="Источники и пулы" class="owner-section owner-stack">
       <h2>Источники и пулы</h2>
       <p class="owner-note">
-        Настройте ёмкость, маршрутизацию и бесплатный резерв. Здесь
-        редактируется каталог Rox: ключи и подписки подключаются отдельно в
-        шлюзе. Не вводите секреты в названия и списки моделей.
+        Пул делит ёмкость между людьми, источник её даёт. Здесь меняется только
+        каталог Rox. Ключи и подписки подключают в самом шлюзе, эта страница их
+        не видит и не принимает.
       </p>
+      <ol class="owner-steps" aria-label="Как подключить ёмкость">
+        <li>
+          <strong>1. Подключение в шлюзе</strong>
+          <span>Ключ или подписку добавляют в шлюзе Rox, вне этой панели</span>
+        </li>
+        <li>
+          <strong>2. Пул</strong>
+          <span>Задайте окно, буфер и бесплатный резерв</span>
+        </li>
+        <li>
+          <strong>3. Источник</strong>
+          <span>Добавьте в пул и укажите имя маршрута из шлюза</span>
+        </li>
+        <li>
+          <strong>4. Лимиты</strong>
+          <span>Раздайте ёмкость тарифам и людям в разделе лимитов</span>
+        </li>
+      </ol>
       <Show
         when={!dashboard.loading() || dashboard.data()}
         fallback={<OwnerLoading label="Загружаю пулы и источники…" />}
@@ -488,6 +593,22 @@ export function SupplyPools(props: { search: string }) {
                     Создать пул
                   </Button>
                 </div>
+                <Show when={pools().length > 0}>
+                  <PoolsSummary
+                    pools={pools()}
+                    live={data().telemetry_state === 'live'}
+                    onOpen={(pool, trigger) =>
+                      openEditor({ kind: 'pool', pool }, trigger)
+                    }
+                  />
+                </Show>
+                <Show when={created()}>
+                  {(what) => (
+                    <div role="status" class="owner-status">
+                      {what()}. Применено и записано в журнал.
+                    </div>
+                  )}
+                </Show>
                 <Show when={editor()} keyed>
                   {(selection) => (
                     <section
@@ -515,13 +636,19 @@ export function SupplyPools(props: { search: string }) {
                           keyPool={selection.pool}
                           pools={pools()}
                           freePoolId={data().free_fallback_pool_id}
-                          onApplied={applied}
+                          onApplied={
+                            selection.pool ? applied : appliedNew('Пул создан')
+                          }
                         />
                       ) : selection.kind === 'source' ? (
                         <SourceForm
                           pool={selection.pool}
                           source={selection.source}
-                          onApplied={applied}
+                          onApplied={
+                            selection.source
+                              ? applied
+                              : appliedNew('Источник добавлен')
+                          }
                         />
                       ) : (
                         <CommandRunner
@@ -630,6 +757,13 @@ function SourceForm(props: {
       props.pool.sources.some((source) => source.source_id === id)
     )
       return 'Это подключение уже добавлено; измените существующий источник.';
+    // Without an id the server derives it from the name and would overwrite.
+    if (
+      !props.source &&
+      !id &&
+      props.pool.sources.some((source) => source.display_name === title)
+    )
+      return 'Источник с таким названием уже есть в пуле; выберите другое название или измените существующий.';
     if (route && !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(route))
       return 'Имя маршрута: до 128 латинских букв, цифр, точек, дефисов или подчёркиваний. Первой поставьте букву или цифру.';
     if (!props.source && id && !route)
@@ -859,7 +993,7 @@ function SourceForm(props: {
           />
         </label>
         <label>
-          Хардкап источника
+          Жёсткий предел источника
           <input
             aria-label="Хардкап источника"
             aria-describedby="owner-source-cap-help"
@@ -1071,7 +1205,7 @@ function PoolForm(props: {
             <For each={WINDOWS}>
               {(value) => (
                 <option value={value}>
-                  {value === 'unlimited' ? 'Без окна' : value}
+                  {value === 'unlimited' ? 'Без окна' : windowName(value)}
                 </option>
               )}
             </For>

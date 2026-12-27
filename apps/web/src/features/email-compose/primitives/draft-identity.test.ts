@@ -1,10 +1,13 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { createRoot, createSignal } from 'solid-js';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { message } from '../../email-message/tests/messages';
 import type { EmailDraftStorage } from '../context/compose-capabilities';
 import { createComposeContext } from '../tests/capabilities';
 import { observeDraftIdentity } from './draft-identity';
 import { createDraftSession } from './draft-session';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 type ReadResult = Awaited<
   ReturnType<NonNullable<EmailDraftStorage['readDraft']>>

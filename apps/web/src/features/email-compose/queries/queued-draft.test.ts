@@ -1,10 +1,13 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { optimisticContextOf } from '@graphql-cache/exchange/optimistic';
 import { executeGraphqlSaveEmailDraft } from '@queries/email/graphql/draft';
 import type { SaveEmailDraftMutation } from '@service-storage/graphql/generated/graphql';
 import { createClient, type Operation } from '@urql/core';
-import { expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 import { map, pipe } from 'wonka';
 import { queuedDraftSaveArgs } from './queued-draft';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const input = {
   draft: { subject: 'Offline draft', body_html: btoa('<p>Hello</p>') },

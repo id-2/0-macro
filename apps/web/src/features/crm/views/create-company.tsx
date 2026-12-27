@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { ThrownResultError } from '@core/util/result';
@@ -12,13 +13,13 @@ import { useCreateCompanyMutation } from './use-crm';
 export function companyCreationError(cause: unknown): string {
   if (cause instanceof ThrownResultError) {
     if (cause.errors.some((e) => e.code === 'CONFLICT')) {
-      return 'A company with this domain already exists.';
+      return t('crmExtra.companyExists');
     }
     if (cause.errors.some((e) => e.code === 'FORBIDDEN')) {
-      return "CRM isn't enabled for your team.";
+      return t('crmExtra.crmNotEnabled');
     }
   }
-  return 'Failed to create company. Try again.';
+  return t('crmExtra.companyCreateFailed');
 }
 
 export function CreateCompanyModal(props: {
@@ -55,11 +56,11 @@ export function CreateCompanyModal(props: {
   async function submit() {
     if (createCompanyMutation.isPending) return;
     if (!companyName()) {
-      setError('Enter a company name');
+      setError(t('crmExtra.enterCompanyName'));
       return;
     }
     if (companyDomain() && !isCompanyDomain(companyDomain())) {
-      setError('Enter a valid domain like acme.com');
+      setError(t('crmExtra.enterDomain'));
       return;
     }
 
@@ -71,7 +72,7 @@ export function CreateCompanyModal(props: {
       });
       resetAndClose();
       if (id) props.onCreated(id);
-      else toast.success('Company queued for creation');
+      else toast.success(t('crmExtra.companyQueued'));
     } catch (cause) {
       console.error('Failed to create company', cause);
       setError(companyCreationError(cause));
@@ -84,7 +85,7 @@ export function CreateCompanyModal(props: {
         <Panel.Body>
           <form
             class="h-full min-h-0"
-            aria-label="New company"
+            aria-label={t('crmExtra.newCompany')}
             onSubmit={(event) => {
               event.preventDefault();
               fireAndForget(submit(), 'crm');
@@ -104,15 +105,17 @@ export function CreateCompanyModal(props: {
             {/* In the dialog's depth-0 Panel: nested layers measure from a split's depth. */}
             <EntityComposer.Root depth={1}>
               <EntityComposer.Header>
-                <Dialog.Title class="sr-only">New company</Dialog.Title>
+                <Dialog.Title class="sr-only">
+                  {t('crmExtra.newCompany')}
+                </Dialog.Title>
                 <EntityComposer.Title class="mb-0 min-w-0 flex-1 self-center">
                   <input
                     autofocus
-                    aria-label="Company name"
-                    placeholder="Company name"
+                    aria-label={t('crmExtra.companyName')}
+                    placeholder={t('crmExtra.companyName')}
                     autocomplete="off"
                     data-1p-ignore
-                    aria-invalid={error() === 'Enter a company name'}
+                    aria-invalid={error() === t('crmExtra.enterCompanyName')}
                     class="ph-no-capture w-full min-w-0 text-xl/7 font-medium outline-none bg-transparent placeholder:text-ink-placeholder"
                     value={name()}
                     disabled={createCompanyMutation.isPending}
@@ -125,8 +128,8 @@ export function CreateCompanyModal(props: {
                 <Button
                   variant="ghost"
                   tabIndex={-1}
-                  aria-label="Close"
-                  tooltip="Close"
+                  aria-label={t('crmExtra.close')}
+                  tooltip={t('crmExtra.close')}
                   size="icon-md"
                   disabled={createCompanyMutation.isPending}
                   onClick={close}
@@ -141,14 +144,12 @@ export function CreateCompanyModal(props: {
                     class="size-4 shrink-0 text-ink-muted"
                   />
                   <input
-                    aria-label="Domain"
-                    placeholder="Domain (optional), like acme.com"
+                    aria-label={t('crmExtra.domain')}
+                    placeholder={t('crmExtra.domainOptional')}
                     autocomplete="off"
                     spellcheck={false}
                     data-1p-ignore
-                    aria-invalid={
-                      error() === 'Enter a valid domain like acme.com'
-                    }
+                    aria-invalid={error() === t('crmExtra.enterDomain')}
                     class="ph-no-capture w-full min-w-0 bg-transparent text-ink outline-none placeholder:text-ink-placeholder"
                     value={domain()}
                     disabled={createCompanyMutation.isPending}
@@ -171,8 +172,8 @@ export function CreateCompanyModal(props: {
                   <EnvelopeIcon class="size-4 shrink-0" />
                   <span class="truncate">
                     {companyDomain()
-                      ? 'Emails from this domain link to the company'
-                      : 'Add contacts to the company by email'}
+                      ? t('crmExtra.domainLinks')
+                      : t('crmExtra.addByEmail')}
                   </span>
                 </span>
                 <EntityComposer.Submit
@@ -182,8 +183,8 @@ export function CreateCompanyModal(props: {
                   disabled={!canSubmit()}
                 >
                   {createCompanyMutation.isPending
-                    ? 'Creating…'
-                    : 'Create Company'}
+                    ? t('crmExtra.creating')
+                    : t('crmExtra.createCompany')}
                 </EntityComposer.Submit>
               </EntityComposer.Footer>
             </EntityComposer.Root>

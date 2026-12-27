@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import type { EntityData } from '@entity';
 import { confirmDialog } from '@ui';
@@ -26,11 +27,15 @@ export const makeHideCompanyAction = (options: MakeHideCompanyOptions) => {
     pending = true;
     try {
       const confirmed = await confirmDialog({
-        title: entity.hidden ? 'Restore company?' : 'Archive company?',
-        confirmLabel: entity.hidden ? 'Restore' : 'Archive',
+        title: entity.hidden
+          ? t('crmExtra.restoreCompanyTitle')
+          : t('crmExtra.archiveCompanyTitle'),
+        confirmLabel: entity.hidden
+          ? t('crmExtra.restore')
+          : t('crmExtra.archive'),
         body: entity.hidden
-          ? 'Restore this company for your team and all of its people, including people archived individually. Email syncing resumes unless a company domain is blocked for the team.'
-          : 'Archive this company and all of its people for your team. Records and history are kept and can be restored later. Team email syncing will be turned off.',
+          ? t('crmExtra.restoreCompanyBody')
+          : t('crmExtra.archiveCompanyBody'),
       });
       if (!confirmed || !options.canManage()) return;
 
@@ -47,9 +52,7 @@ export const makeHideCompanyAction = (options: MakeHideCompanyOptions) => {
         if (nextRow) soup.focus.set(nextRow.id);
       } catch {
         toast.failure(
-          hidden
-            ? 'Could not restore. Try again.'
-            : 'Could not archive. Try again.'
+          hidden ? t('crmExtra.restoreFailed') : t('crmExtra.archiveFailed')
         );
       }
 

@@ -1,7 +1,10 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EmailStarAction } from '../components/EmailRowActions';
 import { createEmailRowActionState } from './row-action-state';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('@ui', async () => ({
   Button: (await import('@app/components/ui/components/Button')).Button,

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { cn } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 
@@ -5,7 +6,7 @@ import { Skeleton } from '@ui/components/Skeleton';
 export function MeetingSkeleton(props: { class?: string }) {
   return (
     <Skeleton.Root
-      label="Loading call"
+      label={t('meetings.loadingCall')}
       class={cn(
         'flex flex-col items-center justify-center gap-4 p-6',
         props.class

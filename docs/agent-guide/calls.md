@@ -10,7 +10,11 @@ the views `All` / `Missed` / `Unattended`, a `Type` section (`Internal` /
 `External`; External means at least one guest without a Macro account joined),
 a `Channels` section listing channels seen in loaded calls, and `Tags`. Choosing
 a type, channel, or tag shows only that one; choosing it again clears it. These
-refinements carry across the three views. The desktop header uses one row:
+refinements carry across the three views. An empty view
+says which case it is: `Missed` and `Unattended` name their own empty category
+and offer `Show all calls`; `Clear filters` appears only while a type, channel
+or tag is on, and the text names those filters. Changing a filter while the list
+is empty updates the panel in place. The desktop header uses one row:
 title, an outlined filter group, a view-options group, `New`, and an expandable
 Search icon. Command-F expands and focuses search; Escape leaves it with the
 query kept, and Close clears it and restores the icon. Touch keeps pill tabs and the header search. Above 720px on touch, the Calls

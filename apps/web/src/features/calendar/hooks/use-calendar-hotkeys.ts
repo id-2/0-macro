@@ -19,19 +19,25 @@ const VIEW_HOTKEYS = [
   {
     hotkey: 'd',
     token: TOKENS.calendar.view.day,
-    description: 'Day view',
+    get description() {
+      return t('calendarExtra.hotkeyDay');
+    },
     view: 'timeGridDay',
   },
   {
     hotkey: 'w',
     token: TOKENS.calendar.view.week,
-    description: 'Week view',
+    get description() {
+      return t('calendarExtra.hotkeyWeek');
+    },
     view: 'timeGridWeek',
   },
   {
     hotkey: 'm',
     token: TOKENS.calendar.view.month,
-    description: 'Month view',
+    get description() {
+      return t('calendarExtra.hotkeyMonth');
+    },
     view: 'dayGridMonth',
   },
 ] as const satisfies ReadonlyArray<{
@@ -63,7 +69,7 @@ export function useCalendarHotkeys(handlers: CalendarHotkeyHandlers) {
         scopeId: handlers.scopeId,
         hotkey: command.hotkey,
         hotkeyToken: command.token,
-        description: command.description,
+        description: () => command.description,
         keyDownHandler: () => {
           handlers.changeView(command.view);
           return true;
@@ -79,7 +85,7 @@ export function useCalendarHotkeys(handlers: CalendarHotkeyHandlers) {
       scopeId: handlers.scopeId,
       hotkey: ['p', 'k', 'arrowleft'],
       hotkeyToken: TOKENS.calendar.period.previous,
-      description: 'Previous period',
+      description: () => t('calendarExtra.hotkeyPrevious'),
       keyDownHandler: (event) => {
         if (!canPageWithKey(event)) return false;
         fireAndForget(
@@ -96,7 +102,7 @@ export function useCalendarHotkeys(handlers: CalendarHotkeyHandlers) {
       scopeId: handlers.scopeId,
       hotkey: ['n', 'j', 'arrowright'],
       hotkeyToken: TOKENS.calendar.period.next,
-      description: 'Next period',
+      description: () => t('calendarExtra.hotkeyNext'),
       keyDownHandler: (event) => {
         if (!canPageWithKey(event)) return false;
         fireAndForget(
@@ -113,7 +119,7 @@ export function useCalendarHotkeys(handlers: CalendarHotkeyHandlers) {
       scopeId: handlers.scopeId,
       hotkey: 't',
       hotkeyToken: TOKENS.calendar.period.today,
-      description: 'Go to today',
+      description: () => t('calendarExtra.hotkeyToday'),
       keyDownHandler: () => {
         handlers.navigateToToday();
         return true;

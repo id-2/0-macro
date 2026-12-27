@@ -1,3 +1,4 @@
+import { formatLocale, type TranslationKey, t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { CrmCompanyEntity } from '@entity';
 import { Button, Dialog, Panel } from '@ui';
@@ -7,10 +8,23 @@ import { useCrmContext } from '../context/crm-context';
 import {
   COMPANY_EXPORT_COLUMNS,
   createCrmCsv,
+  type ExportColumn,
   PEOPLE_EXPORT_COLUMNS,
 } from '../core/export';
 import type { CrmPerson } from '../core/people';
 import { createCrmExport } from '../primitives/export-companies';
+
+const COLUMN_LABELS: Record<string, TranslationKey> = {
+  domains: 'crmExtra.colDomains',
+  email: 'crmExtra.email',
+  companyName: 'crmExtra.company',
+  lastInteraction: 'crmExtra.colLastInteraction',
+  firstInteraction: 'crmExtra.colFirstInteraction',
+  description: 'crmExtra.colDescription',
+  emailSync: 'crmExtra.colEmailSync',
+  createdAt: 'crmExtra.colDateAdded',
+  companyId: 'crmExtra.colCompanyId',
+};
 
 export function CrmExport(props: {
   kind: 'companies' | 'people';
@@ -50,6 +64,16 @@ export function CrmExport(props: {
     definitions,
     userEmail: idToEmail,
   });
+  // The file keeps the English headers that the CSV import reads back.
+  const columnLabel = (column: ExportColumn) => {
+    const people = props.kind === 'people';
+    if (column.id === 'name')
+      return people ? t('crmExtra.colName') : t('crmExtra.company');
+    if (column.id === 'id')
+      return people ? t('crmExtra.colContactId') : t('crmExtra.colCompanyId');
+    const key = COLUMN_LABELS[column.id];
+    return key ? t(key) : column.label;
+  };
   async function download() {
     const data = rows();
     if (!data || !selectedColumns().length) return;
@@ -71,17 +95,18 @@ export function CrmExport(props: {
           <div class="flex max-h-[85vh] flex-col">
             <div class="px-5 pt-5 pb-4">
               <Dialog.Title class="text-base font-semibold">
-                Export {props.kind}
+                {props.kind === 'people'
+                  ? t('crmExtra.exportTitlePeople')
+                  : t('crmExtra.exportTitleCompanies')}
               </Dialog.Title>
               <Dialog.Description class="mt-1 text-sm text-ink-muted">
-                Choose the records and columns for your CSV. Review the export
-                before downloading.
+                {t('crmExtra.exportIntro')}
               </Dialog.Description>
             </div>
             <div class="min-h-0 overflow-auto px-5 pb-4 flex flex-col gap-5">
               <fieldset disabled={pending()} class="flex flex-col gap-2">
                 <legend class="mb-2 text-xs font-medium text-ink-muted">
-                  Records
+                  {t('crmExtra.records')}
                 </legend>
                 <For each={['current', 'all'] as const}>
                   {(value) => (
@@ -101,23 +126,32 @@ export function CrmExport(props: {
                       <span>
                         <span class="block font-medium">
                           {value === 'current'
-                            ? `Current view · ${props.currentView}`
-                            : `All ${props.kind} across views`}
+                            ? t('crmExtra.exportCurrentView', {
+                                name: props.currentView,
+                              })
+                            : props.kind === 'people'
+                              ? t('crmExtra.exportAllPeople')
+                              : t('crmExtra.exportAllCompanies')}
                         </span>
                         <span class="mt-1 block text-xs text-ink-muted">
                           {value === 'current'
-                            ? 'Includes all matching records, with the current filters and search.'
-                            : 'All visible records, once each. Ignores the current filters and search.'}
+                            ? t('crmExtra.exportCurrentHint')
+                            : t('crmExtra.exportAllHint')}
                         </span>
                       </span>
                     </label>
                   )}
                 </For>
               </fieldset>
-              <fieldset disabled={pending()} aria-label="Export columns">
+              <fieldset
+                disabled={pending()}
+                aria-label={t('crmExtra.exportColumns')}
+              >
                 <div class="mb-2 flex items-center justify-between gap-3">
                   <span class="text-xs font-medium text-ink-muted">
-                    Columns · {selectedColumns().length} selected
+                    {t('crmExtra.columnsSelected', {
+                      count: selectedColumns().length,
+                    })}
                   </span>
                   <div class="flex gap-2 text-xs">
                     <button
@@ -127,7 +161,7 @@ export function CrmExport(props: {
                         setSelected(columns().map((column) => column.id))
                       }
                     >
-                      Select all
+                      {t('crmExtra.selectAll')}
                     </button>
                     <span class="text-ink-extra-muted">/</span>
                     <button
@@ -135,7 +169,7 @@ export function CrmExport(props: {
                       class="text-ink-muted hover:text-ink"
                       onClick={() => setSelected([])}
                     >
-                      Clear
+                      {t('crmExtra.clear')}
                     </button>
                   </div>
                 </div>
@@ -155,8 +189,8 @@ export function CrmExport(props: {
                             )
                           }
                         />
-                        <span class="truncate" title={column.label}>
-                          {column.label}
+                        <span class="truncate" title={columnLabel(column)}>
+                          {columnLabel(column)}
                         </span>
                       </label>
                     )}
@@ -165,8 +199,9 @@ export function CrmExport(props: {
                 <Show when={columns().length > baseColumns.length}>
                   <details class="mt-3 rounded-lg bg-hover/40 px-3 py-2">
                     <summary class="text-xs font-medium text-ink-muted">
-                      Additional properties ·{' '}
-                      {columns().length - baseColumns.length}
+                      {t('crmExtra.additionalProperties', {
+                        count: columns().length - baseColumns.length,
+                      })}
                     </summary>
                     <div class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
                       <For each={columns().slice(baseColumns.length)}>
@@ -195,7 +230,7 @@ export function CrmExport(props: {
                 </Show>
                 <Show when={metadataLoading()}>
                   <Skeleton.Root
-                    label="Loading property columns"
+                    label={t('crmExtra.loadingPropertyColumns')}
                     class="mt-2 flex flex-col"
                   >
                     <For each={[120, 96, 140]}>
@@ -210,8 +245,7 @@ export function CrmExport(props: {
                 </Show>
                 <Show when={metadataError()}>
                   <p role="alert" class="mt-2 text-sm text-failure">
-                    Could not load CRM properties. Close and reopen Export to
-                    retry.
+                    {t('crmExtra.propertiesFailed')}
                   </p>
                 </Show>
               </fieldset>
@@ -219,22 +253,23 @@ export function CrmExport(props: {
                 {(data) => (
                   <div class="flex flex-col gap-2">
                     <p role="status" class="text-sm font-medium">
-                      {data().length.toLocaleString()} {props.kind} ·{' '}
-                      {selectedColumns().length} columns
+                      {t('crmExtra.exportCounts', {
+                        records: data().length.toLocaleString(formatLocale()),
+                        columns: selectedColumns().length,
+                      })}
                     </p>
                     <Show
                       when={data().length}
                       fallback={
                         <p class="text-xs text-ink-muted">
-                          No records match. The CSV will contain column headers
-                          only.
+                          {t('crmExtra.noRecordsMatch')}
                         </p>
                       }
                     >
                       <div class="overflow-x-auto rounded-lg bg-hover/40 p-2">
                         <table
                           class="w-full text-left text-xs"
-                          aria-label="Export preview"
+                          aria-label={t('crmExtra.exportPreview')}
                         >
                           <thead>
                             <tr>
@@ -268,8 +303,9 @@ export function CrmExport(props: {
                         </table>
                       </div>
                       <p class="text-xs text-ink-muted">
-                        Preview of the first {Math.min(3, data().length)}{' '}
-                        records. Dates retain their original timestamps.
+                        {t('crmExtra.previewRows', {
+                          count: Math.min(3, data().length),
+                        })}
                       </p>
                     </Show>
                   </div>
@@ -277,8 +313,12 @@ export function CrmExport(props: {
               </Show>
               <Show when={pending()}>
                 <p role="status" class="text-sm text-ink-muted">
-                  Preparing all records…{' '}
-                  {progress() ? `${progress().toLocaleString()} loaded` : ''}
+                  {t('crmExtra.preparingRecords')}{' '}
+                  {progress()
+                    ? t('crmExtra.loadedCount', {
+                        count: progress().toLocaleString(formatLocale()),
+                      })
+                    : ''}
                 </p>
               </Show>
               <Show when={error()}>
@@ -295,7 +335,7 @@ export function CrmExport(props: {
                 {filename()}
               </span>
               <Button variant="ghost" onClick={props.onClose}>
-                Cancel
+                {t('crmExtra.cancel')}
               </Button>
               <Button
                 variant="secondary"
@@ -310,10 +350,10 @@ export function CrmExport(props: {
                 }
               >
                 {pending()
-                  ? 'Preparing…'
+                  ? t('crmExtra.preparing')
                   : rows()
-                    ? 'Download CSV'
-                    : 'Prepare export'}
+                    ? t('crmExtra.downloadCsv')
+                    : t('crmExtra.prepareExport')}
               </Button>
             </div>
           </div>
