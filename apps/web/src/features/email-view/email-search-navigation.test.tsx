@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -254,10 +255,12 @@ vi.mock('./email-route', () => ({
   emailTabSearch: { namespace: 'mail' },
   emailDetailSearch: { namespace: 'email-detail' },
   emailTabSearchCodec: { serialize: (value: unknown) => value },
+  emailTabSearchUpdate: (tab: string) => ({ mail: { tab } }),
 }));
 
 // jsdom has no ResizeObserver; the phone layout measures its header with one.
 beforeAll(() => {
+  setInterfaceLanguage('en');
   vi.stubGlobal(
     'ResizeObserver',
     class {

@@ -1,3 +1,4 @@
+import '@app/lib/i18n/vitest.setup';
 import type { UnifiedNotification } from '@notifications/types';
 import { describe, expect, it, vi } from 'vitest';
 import type { NotificationInboxRow } from '../context/notifications-inbox-context';

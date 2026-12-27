@@ -279,6 +279,7 @@ export default defineConfig({
             'src/lib/split-router/**/*.{test,spec}.{ts,tsx}',
           ],
           name: 'core',
+          setupFiles: ['./src/lib/i18n/vitest.setup.ts'],
         },
       },
       {
