@@ -22,7 +22,7 @@ const internalWording = [
   {
     reason: 'execution-details',
     pattern:
-      /\b(?:code[ -]mode|capability scripts?)\b|@macro-inc\/muppet\b|\bmuppet\//i,
+      /\b(?:code[ -]mode|capability scripts?)\b|@rox-one\/muppet\b|\bmuppet\//i,
   },
   {
     reason: 'raw-error',

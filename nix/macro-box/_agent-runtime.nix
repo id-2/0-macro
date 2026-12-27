@@ -169,7 +169,7 @@ let
     dontBuild = true;
     installPhase = ''
       runHook preInstall
-      mkdir -p $out/node_modules/@macro-inc
+      mkdir -p $out/node_modules/@rox-one
       cp -r ${muppetSource} $out/node_modules/@rox-one/muppet
       cp -r ${teammateSource} $out/node_modules/@rox-one/teammate
       cp -r ${observabilitySource} $out/node_modules/@rox-one/observability
@@ -195,7 +195,7 @@ pkgs.runCommand "macro-agent-runtime-${version}"
   ''
     mkdir -p $out
     cp -r ${base}/. $out/
-    chmod u+w $out $out/node_modules $out/node_modules/@macro-inc
+    chmod u+w $out $out/node_modules $out/node_modules/@rox-one
     cp -r ${sources}/. $out/
     bash ${./files/agent-runtime-prewarm} ${lib.getExe agentBun} $out
   ''

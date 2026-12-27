@@ -7662,7 +7662,7 @@
       "CapabilityHarnessDto": {
         "type": "string",
         "description": "Harness names accepted by the capability-discovery endpoint.",
-        "enum": ["in-memory", "cursor", "macrod"]
+        "enum": ["in-memory", "cursor", "roxd"]
       },
       "CaptureAttemptDto": {
         "type": "object",
@@ -9826,7 +9826,7 @@
       "ModelHarnessDto": {
         "type": "string",
         "description": "Harness names accepted by the model discovery endpoint.",
-        "enum": ["in-memory", "cursor", "macrod"]
+        "enum": ["in-memory", "cursor", "roxd"]
       },
       "MonthlyWeekday": {
         "type": "object",

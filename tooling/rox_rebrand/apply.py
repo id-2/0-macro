@@ -52,9 +52,14 @@ TEXT_EXTENSIONS: frozenset[str] = frozenset({
     ".nsh", ".cfg", ".svg",
 })
 
+# Only the domain and the npm scope are renamed in these, and in files without
+# an extension: scripts that Nix installs, which hold more than their names.
 DOMAIN_ONLY_EXTENSIONS: frozenset[str] = frozenset({
-    ".snap", ".sse", ".jsonl",
+    ".snap", ".sse", ".jsonl", ".dockerfile",
 })
+DOMAIN_ONLY_FILENAMES: frozenset[str] = frozenset({"bun.lock"})
+# Recorded traffic: package names in it are what a server sent.
+RECORDED_EXTENSIONS: frozenset[str] = frozenset({".sse", ".jsonl"})
 
 TEXT_FILENAMES: frozenset[str] = frozenset({
     "justfile", "Dockerfile", "Caddyfile", "CODEOWNERS", "Cargo.lock",
@@ -163,16 +168,22 @@ REL_CRATE_PATH_RE = re.compile(
 )
 HTML_TITLE_RE = re.compile(r"(<title(?:\s[^>]*)?>)(.*?)(</title\s*>)", re.IGNORECASE | re.DOTALL)
 STANDALONE_MACRO_WORD_RE = re.compile(r"(?<![A-Za-z0-9_])Macro(?![A-Za-z0-9_])")
-LEGACY_MACRO_DOMAIN_RE = re.compile(r"(?:(?<=%40)|(?<![A-Za-z0-9_]))macro\.com(?![A-Za-z0-9_-])", re.IGNORECASE)
+# A pattern writes the dot escaped, once in a regex literal and twice in a string.
+LEGACY_MACRO_DOMAIN_RE = re.compile(
+    r"(?:(?<=%40)|(?<![A-Za-z0-9_]))macro(\\*)\.com(?![A-Za-z0-9_-])", re.IGNORECASE
+)
+# The scope alone: a directory under node_modules, or a pattern's `@macro-inc\/`.
+LEGACY_NPM_SCOPE_RE = re.compile(r"(?<![\w.-])@macro-inc(?![\w-])")
 
 
 def _replace_macro_com_match(match: re.Match[str]) -> str:
     raw = match.group(0)
+    escape = match.group(1)
     if raw.isupper():
-        return "ROX.ONE"
+        return f"ROX{escape}.ONE"
     if raw[0].isupper():
-        return "Rox.one"
-    return "rox.one"
+        return f"Rox{escape}.one"
+    return f"rox{escape}.one"
 
 
 def should_preserve_legacy_macro_com(rel: str) -> bool:
@@ -188,6 +199,9 @@ def should_preserve_legacy_macro_com(rel: str) -> bool:
     if rel == "apps/marketing/src/app/utils/metaHost.test.ts":
         return True
     if rel.startswith("tooling/pii/"):
+        return True
+    # Descriptions of older pull requests link sessions on the former domain.
+    if rel == "apps/web/src/features/block-pr/data/pr-origin.ts":
         return True
     return False
 
@@ -480,6 +494,7 @@ def rewrite_text_content(rel: str, text: str) -> str:
     for old_npm, new_npm in NPM_EXACT_RENAMES:
         text = text.replace(old_npm, new_npm)
     text = text.replace(NPM_SCOPE_FROM, NPM_SCOPE_TO)
+    text = LEGACY_NPM_SCOPE_RE.sub(NPM_SCOPE_TO.rstrip("/"), text)
 
     # 4. Crate directory paths & CLI flags & config lists
     text = CRATE_DIR_PATH_RE.sub(
@@ -663,7 +678,9 @@ def rewrite_files(root: Path, check_only: bool) -> list[str]:
             if is_protected_rel(rel) or is_fixture_or_snapshot(rel):
                 continue
             ext = fpath.suffix.lower()
-            is_domain_only = ext in DOMAIN_ONLY_EXTENSIONS
+            is_domain_only = fname not in TEXT_FILENAMES and (
+                not ext or ext in DOMAIN_ONLY_EXTENSIONS or fname in DOMAIN_ONLY_FILENAMES
+            )
             if not is_domain_only and ext not in TEXT_EXTENSIONS and fname not in TEXT_FILENAMES:
                 continue
             try:
@@ -678,6 +695,8 @@ def rewrite_files(root: Path, check_only: bool) -> list[str]:
                 continue
             if is_domain_only:
                 new_text = LEGACY_MACRO_DOMAIN_RE.sub(_replace_macro_com_match, text) if not should_preserve_legacy_macro_com(rel) else text
+                if ext not in RECORDED_EXTENSIONS:
+                    new_text = LEGACY_NPM_SCOPE_RE.sub(NPM_SCOPE_TO.rstrip("/"), new_text)
             else:
                 new_text = rewrite_text_content(rel, text)
             if new_text != text:

@@ -73,7 +73,7 @@ fn fixture(version: &str) -> Fixture {
     while [ "$1" != --out-link ]; do shift; done
     out=$2; echo build >> "$STUB_NIX_LOG"
     teammate=$(jq -r .version packages/teammate/package.json)
-    modules="$out/node_modules/@macro-inc"
+    modules="$out/node_modules/@rox-one"
     mkdir -p "$modules/teammate" "$modules/muppet" "$modules/sdk" "$modules/observability"
     printf '%s' "$STUB_RUNTIME" > "$out/node_modules/runtime.js"
     echo lock > "$out/bun.lock"; echo '{}' > "$out/template.json"; mkdir -p "$out/transpiler-cache"

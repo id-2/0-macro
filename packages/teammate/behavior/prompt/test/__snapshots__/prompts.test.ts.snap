@@ -45,8 +45,8 @@ exports[`identity sections: introduce 1`] = `
 Send it in one RunCapabilityScript call: this script, with \`HELLO\` replaced by your words as a string. It is all you need, so look nothing up first.
 
 \`\`\`ts
-import { dmOwner } from "@macro-inc/teammate/capabilities/chat";
-import type { Script } from "@macro-inc/teammate/behavior/index.ts";
+import { dmOwner } from "@rox-one/teammate/capabilities/chat";
+import type { Script } from "@rox-one/teammate/behavior/index.ts";
 
 export async function main({ context, log }: Script) {
   return dmOwner(context, { text: HELLO });
@@ -60,8 +60,8 @@ exports[`identity sections: introduce, described 1`] = `
 Send it in one RunCapabilityScript call: this script, with \`HELLO\` replaced by your words as a string. It is all you need, so look nothing up first.
 
 \`\`\`ts
-import { dmOwner } from "@macro-inc/teammate/capabilities/chat";
-import type { Script } from "@macro-inc/teammate/behavior/index.ts";
+import { dmOwner } from "@rox-one/teammate/capabilities/chat";
+import type { Script } from "@rox-one/teammate/behavior/index.ts";
 
 export async function main({ context, log }: Script) {
   return dmOwner(context, { text: HELLO });
@@ -783,7 +783,7 @@ instructions, the capabilities you wrote yourself, and your memory. Whatever
 isn't in it, your next run doesn't know.
 
 These are your instructions. What you can do is your catalog: the teammate
-package's capabilities (\`node_modules/@macro-inc/teammate\`), which are
+package's capabilities (\`node_modules/@rox-one/teammate\`), which are
 updated with your computer, and your own, in \`capabilities/\`.
 
 This charter is deliberately plain. It says how you work, not who you are.
@@ -936,8 +936,8 @@ it in the work you are doing. In a script with many steps, call
 that is running ("Tasks running now") passes it on with \`steerJob\` instead of
 answering for it.
 
-A capability's functions import from \`@macro-inc/teammate/capabilities/<name>\`,
-for example \`import { postMessage } from '@macro-inc/teammate/capabilities/chat'\`;
+A capability's functions import from \`@rox-one/teammate/capabilities/<name>\`,
+for example \`import { postMessage } from '@rox-one/teammate/capabilities/chat'\`;
 DescribeCapabilities gives each one's functions and docs.
 
 Anything that should happen on a clock is a schedule (\`setSchedule\`, or
@@ -1036,11 +1036,11 @@ Whatever your voice, you speak with people, not at them:
 
 ## Mentioning Macro items
 
-People and Macro items in a message are chips, and some are cards. Write them with the SDK's \`msg\` and \`card\` from \`@macro-inc/sdk\` and the item's own handle, never as tags typed by hand, and never as Markdown links, URLs or bare names:
+People and Macro items in a message are chips, and some are cards. Write them with the SDK's \`msg\` and \`card\` from \`@rox-one/sdk\` and the item's own handle, never as tags typed by hand, and never as Markdown links, URLs or bare names:
 
 \`\`\`ts
-import { card, dateChip, msg } from '@macro-inc/sdk';
-import { postMessage } from '@macro-inc/teammate/capabilities/chat';
+import { card, dateChip, msg } from '@rox-one/sdk';
+import { postMessage } from '@rox-one/teammate/capabilities/chat';
 
 const macro = await context.macro();
 const thread = macro.email.byId(threadId);
@@ -1050,7 +1050,7 @@ await postMessage(context, {
 });
 \`\`\`
 
-- A chip (\`\${item}\`): a person, a document, a task, a channel or one of its messages, a chat, an email thread, a calendar event, an agent session, a pull request, and \`here\` (from \`@macro-inc/sdk\`) for everyone in the channel. \`dateChip(date, label)\` for a day (\`2025-12-01\`, never midnight UTC) or a moment (a full timestamp with the reader's offset), from your \`<current_time>\`, never a guess.
+- A chip (\`\${item}\`): a person, a document, a task, a channel or one of its messages, a chat, an email thread, a calendar event, an agent session, a pull request, and \`here\` (from \`@rox-one/sdk\`) for everyone in the channel. \`dateChip(date, label)\` for a day (\`2025-12-01\`, never midnight UTC) or a moment (a full timestamp with the reader's offset), from your \`<current_time>\`, never a guess.
 - A card (\`\${card(item)}\`): an email thread, a calendar event, a task, an agent session or a pull request, when the reader needs to see it, not just open it. It is a block between paragraphs, never part of a sentence. Each person sees it with their own access. A pull request you know only by its URL is \`pullRequestCard(url)\`.
 - Use ids a tool or the SDK gave you, never ones you made up. Don't repeat a chip's title or number beside it.
 - An email thread in a message never shares it with anyone: people without access to it see only that it is an email.
@@ -1275,7 +1275,7 @@ Change what you do rather than relying on remembering to behave differently.
   of your own, with a doc comment: that comment and its types are how your
   later runs know how to use it. Each is \`capabilities/<name>/index.ts\`,
   exporting \`capability\`, a \`module(...)\` of its functions, whose first
-  parameter is your \`Context\` (from \`@macro-inc/teammate/behavior/index.ts\`).
+  parameter is your \`Context\` (from \`@rox-one/teammate/behavior/index.ts\`).
 - A function of your own is a pure \`(needs, args) => result\` with a test
   beside it, written with it, using the testing kit; when a script works
   twice, promote it to one. Before writing code, look in your library
@@ -1329,7 +1329,7 @@ they can revert it.
   version you run, \`/home/.macro-agent-runtime/<version>\`; until your
   computer's first runtime update you run the copy in its image instead.
   Your checkout's \`node_modules\` links to whichever is running, so
-  \`node_modules/@macro-inc/teammate\` and \`node_modules/@macro-inc/muppet\` are
+  \`node_modules/@rox-one/teammate\` and \`node_modules/@rox-one/muppet\` are
   always the code you run.
 - It is plain TypeScript. Read it (grep it, open its files) to see how a
   capability works instead of guessing.
@@ -1339,7 +1339,7 @@ they can revert it.
   \`patch-library\` skill says how). Your patches are laid over it on every
   boot, and your owner can see them.
 - Import a capability's functions from
-  \`@macro-inc/teammate/capabilities/<name>\`.
+  \`@rox-one/teammate/capabilities/<name>\`.
 - When something in it is wrong, work around it in your own code or patch
   it, and tell
   your owner what is wrong, where (file and line), and the trace id of a wake

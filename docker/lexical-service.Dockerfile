@@ -8,8 +8,8 @@ COPY . .
 RUN bun install --frozen-lockfile
 
 WORKDIR /app/services/lexical_service
-RUN mkdir -p node_modules/@macro-inc \
-  && ln -sfn /app/packages/lexical-core node_modules/@macro-inc/lexical-core
+RUN mkdir -p node_modules/@rox-one \
+  && ln -sfn /app/packages/lexical-core node_modules/@rox-one/lexical-core
 
 # Run a bundle, not the TS entry. Executing the unbundled TS under Bun
 # evaluates the circular @lexical/* ESM imports in an order that triggers a TDZ
