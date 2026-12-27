@@ -8,6 +8,7 @@ mod effect_signals;
 mod guests;
 mod host_admin;
 mod host_scope;
+mod lifecycle_scenario;
 mod overcommit;
 mod overcommit_scenario;
 mod release_channels;
