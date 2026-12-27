@@ -9,22 +9,10 @@ use {
     agent_runtime_protocol_core::schema::v0::RUNTIME_ACCEPTS_HEADER,
 };
 
-/// Dial the runtime gateway with the default v0.1 `roxd` executor capabilities.
-pub async fn dial(
-    gateway_url: &str,
-    harness_token: &str,
-) -> Result<RuntimeChannel, tokio_tungstenite::tungstenite::Error> {
-    dial_with_capabilities(
-        gateway_url,
-        harness_token,
-        ExecutorCapabilities::default_roxd(),
-    )
-    .await
-}
-
 /// Dial the runtime gateway, presenting the harness credential and advertising
-/// the exact set of executor capability tags in `x-macro-runtime-accepts`.
-pub async fn dial_with_capabilities(
+/// `capabilities` in `x-macro-runtime-accepts`. Pass the running engine's own
+/// set: it refuses every request outside it.
+pub async fn dial(
     gateway_url: &str,
     harness_token: &str,
     capabilities: ExecutorCapabilities,

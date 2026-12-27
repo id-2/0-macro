@@ -587,12 +587,15 @@ where
 }
 
 impl ExecutorEngine {
-    /// Construct an executor engine with default backends and system clock.
+    /// Construct the engine the daemon runs. Its capabilities are what the
+    /// daemon advertises when it dials. Terminal, SSH, browser and desktop have
+    /// in-memory backends here and the provider CLI has no binaries configured,
+    /// so [`ExecutorCapabilities::default_roxd`] leaves them out.
     #[must_use]
     pub fn with_defaults(boot_id: impl Into<String>) -> Self {
         Self::new(
             boot_id,
-            ExecutorCapabilities::default(),
+            ExecutorCapabilities::default_roxd(),
             Arc::new(SystemClock),
             TerminalConfig::default(),
             InMemoryTerminalBackend::default(),
