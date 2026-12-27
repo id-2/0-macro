@@ -49,11 +49,11 @@ const ICON_MAP: Record<string, IconComponent> = {
 };
 
 const TONE_CLASSES: Record<QuickActionTone, string> = {
-  accent: 'bg-accent/12 text-accent',
+  accent: 'bg-accent-bg text-accent-ink',
   success: 'bg-success-bg text-success-ink',
   warning: 'bg-warning-bg text-warning-ink',
   failure: 'bg-failure-bg text-failure-ink',
-  neutral: 'bg-ink/8 text-ink-muted',
+  neutral: 'bg-hover text-ink-muted',
 };
 
 /** Actions that work from any section. */
@@ -101,7 +101,7 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
       >
         <div class="mb-2 flex items-center justify-between gap-2">
           <div class="flex min-w-0 items-center gap-2">
-            <span class="truncate text-xs font-medium tracking-wide text-ink-muted">
+            <span class="truncate text-xs font-medium text-ink-muted">
               Быстрые действия
             </span>
           </div>
@@ -112,7 +112,7 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
               aria-label={`Настроить быстрые действия: ${meta().label}`}
               aria-expanded={menuOpen()}
               onClick={() => setMenuOpen((prev) => !prev)}
-              class="inline-flex size-6 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-ink/8 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+              class="inline-flex size-6 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
             >
               <GearIcon class="size-3.5" />
             </button>
@@ -133,7 +133,7 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
                       prefs.resetSection(props.sectionId);
                       setMenuOpen(false);
                     }}
-                    class="text-[11px] text-ink-muted transition-colors hover:text-ink"
+                    class="rounded-md px-1 text-xs text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
                   >
                     Сбросить
                   </button>
@@ -142,7 +142,7 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
                 <div class="flex flex-col gap-1">
                   <For each={allTiles()}>
                     {(tile) => (
-                      <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-ink transition-colors hover:bg-ink/5">
+                      <label class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-ink transition-colors hover:bg-hover">
                         <input
                           type="checkbox"
                           checked={enabledIds().has(tile.id)}
@@ -151,7 +151,7 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
                           }
                           class="size-3.5 rounded border-edge-muted accent-accent"
                         />
-                        <span class="truncate">{tile.title}</span>
+                        <span class="min-w-0">{tile.title}</span>
                       </label>
                     )}
                   </For>
@@ -164,7 +164,7 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
                       prefs.setSectionEnabled(props.sectionId, false);
                       setMenuOpen(false);
                     }}
-                    class="w-full rounded-lg px-2 py-1.5 text-left text-xs text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
+                    class="w-full rounded-lg px-2 py-1.5 text-left text-xs text-ink-muted transition-colors hover:bg-hover hover:text-ink"
                   >
                     Скрыть панель в этом разделе
                   </button>
@@ -176,7 +176,7 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
 
         <div
           class={cn(
-            'flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] sm:overflow-visible sm:pb-0'
+            'flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 lg:grid-cols-4'
           )}
         >
           <For each={visibleTiles()}>
@@ -186,9 +186,11 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
                 <button
                   type="button"
                   data-quick-tile={tile.id}
+                  aria-label={tile.title}
+                  aria-description={tile.description}
                   onClick={() => handlerOf(tile)?.()}
                   class={cn(
-                    'group flex shrink-0 snap-start items-center gap-2.5 rounded-xl border border-edge-muted bg-panel text-left transition-colors hover:border-ink/20 hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:outline-accent sm:w-auto sm:shrink',
+                    'group flex shrink-0 snap-start items-start gap-2.5 rounded-xl border border-edge-muted bg-panel text-left transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:w-auto sm:shrink',
                     props.compact
                       ? 'w-[200px] px-2.5 py-2'
                       : 'w-[224px] px-3 py-2.5'
@@ -204,8 +206,8 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
                   >
                     <Icon class={props.compact ? 'size-3.5' : 'size-4'} />
                   </span>
-                  <span class="min-w-0 flex-1">
-                    <span class="block truncate text-xs font-medium text-ink">
+                  <span class="min-w-0 flex-1 self-center">
+                    <span class="block text-xs font-medium text-ink">
                       {tile.title}
                     </span>
                     <Show when={!props.compact}>
