@@ -96,7 +96,7 @@ for (const provider of PROVIDERS) {
       await expect(
         notice(
           page,
-          'Delivery unconfirmed; check your sent mail. We will not resend automatically.'
+          'Delivery unconfirmed; check your sent mail. It may still go out within a day.'
         )
       ).toBeVisible();
       saw('STC-401');
@@ -149,7 +149,7 @@ for (const provider of PROVIDERS) {
         exact: true,
       });
       await expect(unconfirmed).toContainText(
-        'Check your sent mail. We will not resend automatically.',
+        'Check your sent mail. It may still go out within a day.',
         { timeout: 30_000 }
       );
       saw('STC-027');
