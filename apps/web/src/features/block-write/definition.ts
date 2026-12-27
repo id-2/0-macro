@@ -1,21 +1,15 @@
 import { defineBlock, type ExtractLoadType, LoadErrors } from '@core/block';
 import { lazy } from '@core/util/lazy';
 import { failedContentReason } from '@core/util/preview-pending';
-<<<<<<< HEAD
-import { NOOP_SPAN } from '@rox-one/observability';
-import { fetchCurrentDocumentLocation } from '@queries/storage/document-location';
-||||||| 969dd62ca1
-import { fetchCurrentDocumentLocation } from '@queries/storage/document-location';
-=======
 import { catchToResult, type ResultError } from '@core/util/result';
 import {
   fetchCurrentDocumentLocation,
   invalidateDocumentLocation,
 } from '@queries/storage/document-location';
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 import { seedDocumentMetadata } from '@queries/storage/document-metadata';
 import { fetchFileDocumentOpenContext } from '@queries/storage/documentLoad/sync-document-context';
 import { openOfficeDocument } from '@queries/storage/office-runtime';
+import { NOOP_SPAN } from '@rox-one/observability';
 import { DocumentContentState } from '@service-storage/generated/schemas/documentContentState';
 import { err, ok } from 'neverthrow';
 import { DocxSkeleton } from './components/DocxSkeleton';

@@ -3,8 +3,8 @@ import { createRecentAgentSelections } from '@app/features/block-agent/context/r
 import { draftAfterFailedSend } from '@app/features/block-agent/primitives/session-composer-draft';
 import { EmptyBotChat } from '@app/features/bot-profile/scenarios/empty-bot-chat';
 import { requestRuntimeAccess } from '@app/features/runtime-sharing/core/request-access';
-import { interfaceLanguage, t } from '@app/lib/i18n';
 import { LocalRuntimePrompt } from '@app/features/settings/components/local-runtime-prompt';
+import { interfaceLanguage, t } from '@app/lib/i18n';
 import {
   type InputAttachmentData,
   uploadInputAttachments,
@@ -1148,15 +1148,7 @@ export function NewChatPage(props: {
       class={homeLayout() ? 'min-w-0' : 'shrink-0'}
     >
       <Tabs
-<<<<<<< HEAD
-        aria-label={
-          interfaceLanguage() === 'en' ? 'Conversation mode' : 'Режим диалога'
-        }
-||||||| 969dd62ca1
-        aria-label="Conversation mode"
-=======
         aria-label={t('agentsView.conversationMode')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         options={[
           ...(ownMode.autoAvailable()
             ? [
@@ -1262,19 +1254,7 @@ export function NewChatPage(props: {
         </div>
       }
       drawerOpen
-<<<<<<< HEAD
-      placeholder={
-        coding()
-          ? interfaceLanguage() === 'en'
-            ? 'Describe what you want to build'
-            : 'Опишите, что хотите создать'
-          : undefined
-      }
-||||||| 969dd62ca1
-      placeholder={coding() ? 'Describe what you want to build' : undefined}
-=======
       placeholder={coding() ? t('agentsView.describeBuild') : undefined}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       onSend={send}
       optionsKey={optionsKey()}
       onOpenAgentSettings={() => {
@@ -1315,15 +1295,7 @@ export function NewChatPage(props: {
       <section
         class="page newchat"
         data-active
-<<<<<<< HEAD
-        aria-label={
-          interfaceLanguage() === 'en' ? 'New conversation' : 'Новый диалог'
-        }
-||||||| 969dd62ca1
-      <section class="page newchat" data-active aria-label="New conversation">
-=======
         aria-label={t('agentsView.newConversation')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       >
         <Show when={notice()}>
           <div class="notice">{notice()}</div>

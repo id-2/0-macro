@@ -1,8 +1,8 @@
+import { PERMISSION_HOLD_SLUG } from '@app/features/agent-permissions/queries/wire';
 import {
   AdditiveSlot,
   ExclusiveSlot,
 } from '@app/lib/extension-host/views/extension-slot';
-import { PERMISSION_HOLD_SLUG } from '@app/features/agent-permissions/queries/wire';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { ToolApprovalAnswerDto } from '@service-agent-harness/generated/schemas';
 import { Show } from 'solid-js';
@@ -61,7 +61,6 @@ function HeldToolCallRequest(props: { request: HeldToolApproval }) {
   // Package details sit beside the card, never inside it: a package that
   // fails leaves the host's Approve and Deny where they are.
   return (
-<<<<<<< HEAD
     <>
       <ToolApprovalCard
         action={action()}
@@ -72,7 +71,8 @@ function HeldToolCallRequest(props: { request: HeldToolApproval }) {
           props.request.requestedBy === session?.session()?.ownerId
         }
         owner={owner()}
-        canApprove={approvals()?.canApprove() === true}
+        subagent={props.request.subagent?.title}
+        canApprove={approvals()?.canApprove(props.request) === true}
         canCancel={approvals()?.canCancel() === true}
         disabled={approvals()?.answering(props.request.approvalId)}
         onApprove={() => answer('approve')}
@@ -102,43 +102,5 @@ function HeldToolCallRequest(props: { request: HeldToolApproval }) {
         }}
       />
     </>
-||||||| 969dd62ca1
-    <ToolApprovalCard
-      action={action()}
-      standing={standing()}
-      requester={name(props.request.requestedBy)}
-      ownTurn={
-        !!props.request.requestedBy &&
-        props.request.requestedBy === session?.session()?.ownerId
-      }
-      owner={owner()}
-      canApprove={approvals()?.canApprove() === true}
-      canCancel={approvals()?.canCancel() === true}
-      disabled={approvals()?.answering(props.request.approvalId)}
-      onApprove={() => answer('approve')}
-      onApproveAlways={() => answer('approve_and_remember')}
-      onDeny={() => answer('deny')}
-      onCancel={() => answer('cancel')}
-    />
-=======
-    <ToolApprovalCard
-      action={action()}
-      standing={standing()}
-      requester={name(props.request.requestedBy)}
-      ownTurn={
-        !!props.request.requestedBy &&
-        props.request.requestedBy === session?.session()?.ownerId
-      }
-      owner={owner()}
-      subagent={props.request.subagent?.title}
-      canApprove={approvals()?.canApprove(props.request) === true}
-      canCancel={approvals()?.canCancel() === true}
-      disabled={approvals()?.answering(props.request.approvalId)}
-      onApprove={() => answer('approve')}
-      onApproveAlways={() => answer('approve_and_remember')}
-      onDeny={() => answer('deny')}
-      onCancel={() => answer('cancel')}
-    />
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   );
 }

@@ -37,8 +37,8 @@ import {
 import { useMarkdownDocument } from '../context/markdown-document-context';
 import { useGuideLayout } from '../guide-mode';
 import { createEnterOwningControl } from '../util/createEnterOwningControl';
+import { isMarkdownWide } from '../wide-mode';
 import { registerBlockObjectCommands } from './block-object-commands';
-import { isMarkdownWide, markdownWideMode } from '../wide-mode';
 import { DocumentDiscussion } from './DocumentDiscussion';
 import { InlineTaskGithubPullRequests } from './InlineTaskGithubPullRequests';
 import { InlineTaskProperties } from './InlineTaskProperties';
@@ -145,7 +145,7 @@ export function Notebook(props: {
   // comment drawer is the only comment surface. CommentMargin stays mounted
   // inside the hidden wrapper — it hosts the drawer.
   const showComments = () => hasComment() && !isMobile();
-  const isWide = () => markdownWideMode() && !guide() && !isMobile();
+  const isWide = () => isMarkdownWide() && !guide();
   const layoutMode = createMemo((): CommentLayoutMode => {
     if (!showComments() || width() === undefined) {
       return CommentLayoutMode.none;
@@ -158,16 +158,9 @@ export function Notebook(props: {
     return CommentLayoutMode.xs;
   });
 
-<<<<<<< HEAD
   // Guide mode moves the notes into a wider column beside the notebook,
   // which reflows the text like a layout switch.
   const columnLayout = () => `${layoutMode()}:${isWide()}:${guide()}`;
-||||||| 969dd62ca1
-  const isWide = () => markdownWideMode() && !isMobile();
-  const columnLayout = () => `${layoutMode()}:${isWide()}`;
-=======
-  const columnLayout = () => `${layoutMode()}:${isMarkdownWide()}`;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
   // Switching layout mode or wide mode resizes the text column and reflows the
   // document under an unchanged scrollTop; the first comment on a document
@@ -347,7 +340,7 @@ export function Notebook(props: {
     if (mode === CommentLayoutMode.md) return `${shared} px-8 ${gap}`;
     // Beside margin comments (or their rail) the margin below assumes a pane
     // holding only the text, so it would take width from the text instead.
-    if (!isMarkdownWide() || mode === CommentLayoutMode.xs)
+    if (!isWide() || mode === CommentLayoutMode.xs)
       return `${shared} px-6 ${gap}`;
     // Wide mode's margin grows with the pane up to 64px, room for the outline
     // in the left gutter. It never drops below the standard padding, and while
@@ -361,7 +354,7 @@ export function Notebook(props: {
     // A zero basis keeps WebKit from sizing the column by the max-content width
     // of its text, which it recomputes slowly for long unbroken runs.
     // Wide mode lifts the reading column's cap so it fills the pane.
-    const maxWidth = isMarkdownWide() ? '' : 'markdown-reading-column';
+    const maxWidth = isWide() ? '' : 'markdown-reading-column';
     const shared = `grow basis-0 ${maxWidth} pt-12 touch:pt-6 min-w-0`;
     switch (mode) {
       case CommentLayoutMode.lg:

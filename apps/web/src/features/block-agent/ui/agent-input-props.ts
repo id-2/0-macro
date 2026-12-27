@@ -1,5 +1,6 @@
 import type { InputAttachmentData } from '@channel/Input/types';
 import type { AgentCommandItem } from '@core/component/LexicalMarkdown/plugins';
+import type { PromptTurnOptions } from '@service-agent-harness/generated/schemas';
 import type { JSX } from 'solid-js';
 
 /** Quote text into the composer as a referenced paste chip. */
@@ -11,6 +12,8 @@ export type QuoteInsert = (text: string) => void;
  * AI surface renders.
  */
 export interface AgentInputProps {
+  /** Session id for extension composer banners and accessories. */
+  sessionId?: string;
   /** Image capability of the selected model; unknown runtimes omit it. */
   supportsImages?: boolean | null;
   modelName?: string;
@@ -37,9 +40,18 @@ export interface AgentInputProps {
   /**
    * Receives the composed markdown, including any `<m-document-mention>`
    * tags, and the attachments as they stood when Send was pressed. Either
-   * may be empty, never both.
+   * may be empty, never both. May resolve false when the message was not
+   * sent, so one-shot turn options are offered again.
    */
-  onSend: (markdown: string, attachments: InputAttachmentData[]) => void;
+  onSend: (
+    markdown: string,
+    attachments: InputAttachmentData[],
+    options?: PromptTurnOptions
+  ) => void | Promise<boolean>;
+  /** An active built-in session whose current model supports the override. */
+  turnOptionsSessionId?: string;
+  /** Opens the agent editor from the composer's Options panel. */
+  onOpenAgentSettings?: () => void;
   onStop?: () => void;
   /**
    * A plain Enter with nothing to send: no text, no attachments, no

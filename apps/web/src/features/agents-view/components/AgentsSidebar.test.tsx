@@ -625,9 +625,9 @@ describe('Open PRs sidebar section', () => {
         .map((row) => row.getAttribute('aria-label'))
     ).toEqual([
       'Add tests',
-      'Open pull request #43, Draft',
+      'Открыть pull request #43 (Черновик)',
       'Fix build',
-      'Open pull request #42, Open',
+      'Открыть pull request #42 (Открыт)',
     ]);
     expect(within(section).getByText('#42')).toBeTruthy();
     expect(
@@ -767,16 +767,8 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
       pullRequestUrl: 'https://github.com/macro-inc/macro/pull/42',
       pullRequestState: 'open',
     });
-<<<<<<< HEAD
-    const pr = screen.getByRole('link', {
-      name: 'Открыть pull request #42 (Открыт) на GitHub',
-||||||| 969dd62ca1
-    const pr = screen.getByRole('link', {
-      name: 'Open pull request #42, Open on GitHub',
-=======
     const pr = screen.getByRole('button', {
-      name: 'Open pull request #42, Open',
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+      name: 'Открыть pull request #42 (Открыт)',
     });
     expect(pr.getAttribute('href')).toBeNull();
     expect(view.container.querySelector('[data-kind="code"]')).toBeTruthy();
@@ -808,16 +800,8 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
       pullRequestState: 'merged',
     });
     expect(
-<<<<<<< HEAD
-      screen.getByRole('link', {
-        name: 'Открыть pull request #42 (Влит) на GitHub',
-||||||| 969dd62ca1
-      screen.getByRole('link', {
-        name: 'Open pull request #42, Merged on GitHub',
-=======
       screen.getByRole('button', {
-        name: 'Open pull request #42, Merged',
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+        name: 'Открыть pull request #42 (Влит)',
       })
     ).toBeTruthy();
     expect(screen.getByText('#42')).toBeTruthy();
@@ -915,13 +899,7 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
       pullRequestUrl: 'https://github.com/macro-inc/macro/pull/42',
     });
     expect(
-<<<<<<< HEAD
-      screen.getByRole('link', { name: 'Открыть pull request #42 на GitHub' })
-||||||| 969dd62ca1
-      screen.getByRole('link', { name: 'Open pull request #42 on GitHub' })
-=======
-      screen.getByRole('button', { name: 'Open pull request #42' })
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+      screen.getByRole('button', { name: 'Открыть pull request #42' })
     ).toBeTruthy();
     expect(screen.queryByText('Открыт')).toBeNull();
   });
@@ -990,19 +968,6 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
       pullRequestId: 'pr-entity',
       pullRequestState: 'merged',
     });
-<<<<<<< HEAD
-    openWithSplit.mockClear();
-    fireEvent.click(
-      screen.getByRole('link', {
-        name: 'Открыть pull request #42 (Влит) на GitHub',
-      })
-||||||| 969dd62ca1
-    openWithSplit.mockClear();
-    fireEvent.click(
-      screen.getByRole('link', {
-        name: 'Open pull request #42, Merged on GitHub',
-      })
-=======
     queryClient.setQueryData(
       pullRequestMentionKeys.foreignEntity('pr-entity').queryKey,
       {
@@ -1015,7 +980,6 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
         storedForAuthEntity: '',
         storedForId: '',
       }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     );
     router.open.mockClear();
     router.navigatePane.mockClear();
@@ -1034,7 +998,7 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
       }),
     } as unknown as SplitManager);
     const pr = screen.getByRole('button', {
-      name: 'Open pull request #42, Merged',
+      name: 'Открыть pull request #42 (Влит)',
     });
     // A button, not a GitHub link: it opens as other Macro items do.
     expect(pr.getAttribute('href')).toBeNull();

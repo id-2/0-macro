@@ -129,49 +129,12 @@ function AgentBlockContent(props: {
       }
     },
   });
-<<<<<<< HEAD
-  const {
-    session,
-    sessionId,
-    metadata,
-    accessDenied,
-    loadFailed,
-    loadRetryable,
-    pending,
-    retryLoad,
-    startupError,
-    retryStartup,
-    turn,
-  } = useAgentSession();
-  const ownBot = useOwnPersonalBot(() => session()?.botId);
-||||||| 969dd62ca1
-  const {
-    session,
-    sessionId,
-    metadata,
-    accessDenied,
-    loadFailed,
-    loadRetryable,
-    pending,
-    retryLoad,
-    startupError,
-    retryStartup,
-  } = useAgentSession();
-=======
-  const { session, sessionId, metadata, loadFailed, pending } =
+  const { session, sessionId, metadata, loadFailed, pending, turn } =
     useAgentSession();
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+  const ownBot = useOwnPersonalBot(() => session()?.botId);
+  const { openSettings } = useSettingsState();
   const canAutofocusSplitContent = useCanAutofocusSplitContent();
   const { navigatedFromJK } = useNavigatedFromJK();
-<<<<<<< HEAD
-  const { openSettings } = useSettingsState();
-  const activityFlag = useFeatureFlag(enableAgentSessionActivity);
-  const persistentFloating = () => activityFlag().enabled;
-||||||| 969dd62ca1
-  const activityFlag = useFeatureFlag(enableAgentSessionActivity);
-  const persistentFloating = () => activityFlag().enabled;
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
   // Nothing loaded and no way forward: the load failed outright, or the
   // device is offline and the pending load cannot complete until
@@ -200,151 +163,24 @@ function AgentBlockContent(props: {
               session={session}
               title={() => metadata()?.title ?? undefined}
             />
-<<<<<<< HEAD
-            <div class="empty:hidden">
-              <Show when={sessionId()}>
-                {(id) => (
-                  <AdditiveSlot
-                    slot="thread-header-row"
-                    props={{ conversation: 'agent', conversationId: id() }}
-                  />
-                )}
-              </Show>
-            </div>
-            <AgentPreviewBanner />
-            <LiveArchiveContext
-              sessionId={sessionId()}
-              ownerId={session()?.ownerId}
-            />
-            <ConnectorsOutageBanner dismissible class="mx-4 mt-3 shrink-0" />
-            {/* The Changes pane opens beside the transcript; closed, the
-                transcript keeps the whole width. */}
-            <ChangesSplit>
-              <AgentPanelClearance
-                enabled={persistentFloating()}
-                class="flex min-h-0 flex-1 @min-[900px]/agent-session:pr-(--details-clearance)"
-              >
-                <AgentConnections>
-                  <Transcript searchTarget={searchTarget()} />
-                </AgentConnections>
-              </AgentPanelClearance>
-              {/* The mobile composer owns the bottom accessory; the session
-                  suppresses app navigation while retaining safe-area padding. */}
-              <AgentComposerRegion>
-                {/* Home/chat: re-enable pointer events on the accessory
-                    contribution — the float host is pointer-transparent. */}
-                {/* pb matches ChannelInputContainer so the composer sits at
-                    the same height as the channel input, and like it holds
-                    the corner prompt while inline on desktop. */}
-                <AgentPanelClearance
-                  enabled={persistentFloating()}
-                  holdsPrompts={!isTouchDevice()}
-                  class="flex w-full justify-center shrink-0 px-4 pb-2.5 pointer-events-auto touch:px-(--mobile-chrome-gutter) touch:pb-0 @min-[900px]/agent-session:pr-(--details-clearance)"
-                >
-                  <div class="macro-message-width mx-auto flex flex-col gap-2">
-                    <Show
-                      when={!isSessionArchived(session())}
-                      fallback={
-                        <Show when={session()}>
-                          {(current) => (
-                            <ArchivedSessionFooter session={current()} />
-                          )}
-                        </Show>
-                      }
-                    >
-                      <ChangesHandoff />
-                      <ReviewNotesDock />
-                      <StaleRuntimeCredentialNotice
-                        stale={session()?.runtimeCredentialStale ?? false}
-                      />
-                      <SessionBotRequests
-                        botId={ownBot()?.id}
-                        botName={ownBot()?.name}
-                        sessionId={sessionId()}
-                        turn={turn()}
-                      />
-                      <AgentComposer
-                        autofocus={
-                          canAutofocusSplitContent &&
-                          !navigatedFromJK() &&
-                          !searchTarget()
-                        }
-                        onOpenAgentSettings={() => {
-                          // The editor opens on this agent when the viewer manages it.
-                          const botId = session()?.botId;
-                          if (botId) requestAgentDetail(botId);
-                          openSettings('Agents');
-                        }}
-                      />
-                    </Show>
-                  </div>
-                </AgentPanelClearance>
-              </AgentComposerRegion>
-            </ChangesSplit>
-          </SidePanel.Layout>
-        </div>
-||||||| 969dd62ca1
-            <AgentPreviewBanner />
-            <ConnectorsOutageBanner dismissible class="mx-4 mt-3 shrink-0" />
-            {/* The Changes pane opens beside the transcript; closed, the
-                transcript keeps the whole width. */}
-            <ChangesSplit>
-              <AgentPanelClearance
-                enabled={persistentFloating()}
-                class="flex min-h-0 flex-1 @min-[900px]/agent-session:pr-(--details-clearance)"
-              >
-                <AgentConnections>
-                  <Transcript searchTarget={searchTarget()} />
-                </AgentConnections>
-              </AgentPanelClearance>
-              {/* The mobile composer owns the bottom accessory; the session
-                  suppresses app navigation while retaining safe-area padding. */}
-              <AgentComposerRegion>
-                {/* Home/chat: re-enable pointer events on the accessory
-                    contribution — the float host is pointer-transparent. */}
-                {/* pb matches ChannelInputContainer so the composer sits at
-                    the same height as the channel input, and like it holds
-                    the corner prompt while inline on desktop. */}
-                <AgentPanelClearance
-                  enabled={persistentFloating()}
-                  holdsPrompts={!isTouchDevice()}
-                  class="flex w-full justify-center shrink-0 px-4 pb-2.5 pointer-events-auto touch:px-(--mobile-chrome-gutter) touch:pb-0 @min-[900px]/agent-session:pr-(--details-clearance)"
-                >
-                  <div class="macro-message-width mx-auto flex flex-col gap-2">
-                    <Show
-                      when={!isSessionArchived(session())}
-                      fallback={
-                        <Show when={session()}>
-                          {(current) => (
-                            <ArchivedSessionFooter session={current()} />
-                          )}
-                        </Show>
-                      }
-                    >
-                      <ChangesHandoff />
-                      <ReviewNotesDock />
-                      <StaleRuntimeCredentialNotice
-                        stale={session()?.runtimeCredentialStale ?? false}
-                      />
-                      <AgentComposer
-                        autofocus={
-                          canAutofocusSplitContent &&
-                          !navigatedFromJK() &&
-                          !searchTarget()
-                        }
-                      />
-                    </Show>
-                  </div>
-                </AgentPanelClearance>
-              </AgentComposerRegion>
-            </ChangesSplit>
-          </SidePanel.Layout>
-        </div>
-=======
           }
           banners={
             <>
+              <div class="empty:hidden">
+                <Show when={sessionId()}>
+                  {(id) => (
+                    <AdditiveSlot
+                      slot="thread-header-row"
+                      props={{ conversation: 'agent', conversationId: id() }}
+                    />
+                  )}
+                </Show>
+              </div>
               <AgentPreviewBanner />
+              <LiveArchiveContext
+                sessionId={sessionId()}
+                ownerId={session()?.ownerId}
+              />
               <ConnectorsOutageBanner dismissible class="mx-4 mt-3 shrink-0" />
             </>
           }
@@ -367,17 +203,28 @@ function AgentBlockContent(props: {
               <StaleRuntimeCredentialNotice
                 stale={session()?.runtimeCredentialStale ?? false}
               />
+              <SessionBotRequests
+                botId={ownBot()?.id}
+                botName={ownBot()?.name}
+                sessionId={sessionId()}
+                turn={turn()}
+              />
               <AgentComposer
                 autofocus={
                   canAutofocusSplitContent &&
                   !navigatedFromJK() &&
                   !searchTarget()
                 }
+                onOpenAgentSettings={() => {
+                  // The editor opens on this agent when the viewer manages it.
+                  const botId = session()?.botId;
+                  if (botId) requestAgentDetail(botId);
+                  openSettings('Agents');
+                }}
               />
             </Show>
           }
         />
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       </StaticMarkdownContext>
     </Show>
   );

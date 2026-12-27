@@ -24,7 +24,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@core/block', () => ({ useBlockId: () => 'original-upload' }));
 vi.mock('@core/signal/load', () => ({
   blockMetadataSignal: {
-    get: () => ({ documentVersionId: 7, fileType: 'xlsx' }),
+    get: () => ({ documentVersionId: 7, fileType: 'csv' }),
   },
 }));
 vi.mock('@core/util/currentBlockDocumentName', () => ({
@@ -42,9 +42,6 @@ vi.mock('../queries/create-spreadsheet', () => ({
 }));
 vi.mock('../queries/save-spreadsheet-draft', () => ({
   saveSpreadsheetDraft: mocks.save,
-}));
-vi.mock('../primitives/workbook-file-client', () => ({
-  importWorkbookFile: vi.fn(),
 }));
 vi.mock('../queries/uploaded-workbook', () => ({
   uploadedWorkbookQuery: () => ({
@@ -91,7 +88,7 @@ const imported = {
       },
     },
   ],
-  warnings: ['Charts are not imported.'],
+  warnings: [],
 };
 function mount() {
   const client = new QueryClient();
@@ -115,7 +112,7 @@ afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
 });
 
-it('loads without suspending its host, exposes import notes, and preserves all data in the durably saved copy', async () => {
+it('loads without suspending its host and preserves all data in the durably saved copy', async () => {
   let finish: (value: typeof imported) => void = () => {};
   mocks.load.mockImplementationOnce(
     () =>
@@ -134,7 +131,6 @@ it('loads without suspending its host, exposes import notes, and preserves all d
   expect(
     screen.getByRole('button', { name: 'Edit cell' }).hasAttribute('disabled')
   ).toBe(true);
-  expect(screen.getByText('Charts are not imported.')).toBeTruthy();
   let acknowledge = () => {};
   mocks.save.mockImplementationOnce(
     () =>

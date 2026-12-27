@@ -49,27 +49,11 @@ export function UploadedWorkbookFile(props: {
   name: string;
 }) {
   const query = createQuery(() =>
-<<<<<<< HEAD
-    uploadedWorkbookQuery(
-      { id: props.id, version: props.version, fileType: props.fileType },
-      importWorkbookFile
-    )
-||||||| 969dd62ca1
-    uploadedWorkbookQuery(
-      {
-        id,
-        version: blockMetadataSignal.get()?.documentVersionId ?? 0,
-        fileType: blockMetadataSignal.get()?.fileType ?? '',
-      },
-      importWorkbookFile
-    )
-=======
     uploadedWorkbookQuery({
-      id,
-      version: blockMetadataSignal.get()?.documentVersionId ?? 0,
-      fileType: blockMetadataSignal.get()?.fileType ?? '',
+      id: props.id,
+      version: props.version,
+      fileType: props.fileType,
     })
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   );
   return (
     <Show

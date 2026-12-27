@@ -1,7 +1,6 @@
 import { TextShimmer } from '@app/features/block-agent/ui';
-import { displayAgentSessionTitle, interfaceLanguage } from '@app/lib/i18n';
 import { usePullRequestOpener } from '@app/features/block-pr/hooks/usePullRequestOpener';
-import { t } from '@app/lib/i18n';
+import { displayAgentSessionTitle, t } from '@app/lib/i18n';
 import { useSessionActivity } from '@core/agent-session/session-activity';
 import type { AgentSessionEntity } from '@entity';
 import FilledSparkleIcon from '@icon/system/fill/sparkle-fill.svg?component-solid';
@@ -113,15 +112,7 @@ export function AgentSessionListItem(props: Props) {
           <Show when={props.entity.source === 'routine'}>
             <RoutineIcon
               aria-hidden={false}
-<<<<<<< HEAD
-              aria-label={
-                interfaceLanguage() === 'en' ? 'Routine run' : 'Запуск рутины'
-              }
-||||||| 969dd62ca1
-              aria-label="Routine run"
-=======
               aria-label={t('agentsView.routineRun')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               class="size-3.5 shrink-0 text-ink-extra-muted"
             />
           </Show>
@@ -129,19 +120,8 @@ export function AgentSessionListItem(props: Props) {
             <span
               aria-label={
                 props.unread
-<<<<<<< HEAD
-                  ? interfaceLanguage() === 'en'
-                    ? 'Unread'
-                    : 'Непрочитано'
-                  : interfaceLanguage() === 'en'
-                    ? 'Last turn failed'
-                    : 'Последний ход завершился ошибкой'
-||||||| 969dd62ca1
-              aria-label={props.unread ? 'Unread' : 'Last turn failed'}
-=======
                   ? t('agentsView.statusUnread')
                   : t('agentsView.lastTurnFailed')
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               }
               class="size-1.5 shrink-0 rounded-full"
               classList={{

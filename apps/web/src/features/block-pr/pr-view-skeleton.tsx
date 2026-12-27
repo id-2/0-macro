@@ -13,13 +13,7 @@ import { PrPageSkeleton } from './views/pr-page-skeleton';
 export function PrViewSkeleton() {
   return (
     <Skeleton.Root
-<<<<<<< HEAD
       label={t('prPage.loadingPullRequest')}
-||||||| 969dd62ca1
-      label="Loading pull request"
-=======
-      label={t('prPage.loading')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       delay={0}
       class="flex size-full min-h-0 min-w-0 flex-col overflow-hidden bg-panel @container/pr-page"
     >

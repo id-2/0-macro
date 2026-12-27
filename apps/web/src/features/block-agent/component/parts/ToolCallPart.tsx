@@ -9,21 +9,17 @@
  * validates the payload. External servers never select Rox UI by name alone.
  */
 
-<<<<<<< HEAD
-import { ExtensionChatCard } from '@app/lib/extension-host/views/extension-chat-card';
-import {
-  ExclusiveSlot,
-  toolResultQualifier,
-} from '@app/lib/extension-host/views/extension-slot';
-||||||| 969dd62ca1
-=======
 import {
   isChangePermissions,
   isShowPermissions,
   parseChangePermissions,
   parseShowPermissions,
 } from '@app/features/agent-permissions/queries/wire';
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+import { ExtensionChatCard } from '@app/lib/extension-host/views/extension-chat-card';
+import {
+  ExclusiveSlot,
+  toolResultQualifier,
+} from '@app/lib/extension-host/views/extension-slot';
 import { hasToolRenderer } from '@core/component/AI/component/tool/handler';
 import { type JSX, Match, Show, Switch } from 'solid-js';
 import { isCodeModeSupportCall } from '../../state/code-mode-support';

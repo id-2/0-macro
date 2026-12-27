@@ -1,6 +1,5 @@
-<<<<<<< HEAD
-import { expect, it } from 'vitest';
-import { isPersonalBotSession } from './agent-kind';
+import { describe, expect, it } from 'vitest';
+import { composerModeForAgent, isPersonalBotSession } from './agent-kind';
 
 it.each([
   ['a person’s agent on Rox’s own runtime', 'macro-inmem', true, true],
@@ -14,10 +13,6 @@ it.each([
     expect(isPersonalBotSession({ harness }, { ownedByUser })).toBe(personal);
   }
 );
-||||||| 969dd62ca1
-=======
-import { describe, expect, it } from 'vitest';
-import { composerModeForAgent } from './agent-kind';
 
 describe('composerModeForAgent', () => {
   it('keeps Auto for a chat agent', () => {
@@ -38,4 +33,3 @@ describe('composerModeForAgent', () => {
     expect(composerModeForAgent('code', 'coder')).toBe('code');
   });
 });
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b

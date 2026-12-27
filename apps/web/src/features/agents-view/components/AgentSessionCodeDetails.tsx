@@ -1,4 +1,3 @@
-import { interfaceLanguage } from '@app/lib/i18n';
 import { t } from '@app/lib/i18n';
 import { useSplitNavigationHandler } from '@core/util/useSplitNavigationHandler';
 import GitBranchIcon from '@icon/system/regular/git-branch.svg';
@@ -23,26 +22,12 @@ export function AgentSessionCodeDetails(props: {
     [props.details.repository, props.details.branch]
       .filter(Boolean)
       .join(' · ');
-  const tr = (ru: string, en: string) =>
-    interfaceLanguage() === 'en' ? en : ru;
   const statusLabel = () =>
     match(props.details.pullRequest?.status)
-<<<<<<< HEAD
-      .with('open', () => tr('Открыт', 'Open'))
-      .with('draft', () => tr('Черновик', 'Draft'))
-      .with('merged', () => tr('Влит', 'Merged'))
-      .with('closed', () => tr('Закрыт', 'Closed'))
-||||||| 969dd62ca1
-      .with('open', () => 'Open')
-      .with('draft', () => 'Draft')
-      .with('merged', () => 'Merged')
-      .with('closed', () => 'Closed')
-=======
       .with('open', () => t('agentsView.pullRequestOpen'))
       .with('draft', () => t('agentsView.pullRequestDraft'))
       .with('merged', () => t('agentsView.pullRequestMerged'))
       .with('closed', () => t('agentsView.pullRequestClosed'))
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       .otherwise(() => undefined);
   // The number is an identifier, so it is passed as text to skip digit grouping.
   const pullRequestLabel = (number: string) => {
@@ -77,39 +62,10 @@ export function AgentSessionCodeDetails(props: {
           <button
             type="button"
             class="pointer-events-auto relative inline-flex shrink-0 items-center gap-1.5 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-accent"
-<<<<<<< HEAD
-            aria-label={tr(
-              `Открыть pull request #${pr().number}${statusLabel() ? ` (${statusLabel()})` : ''} на GitHub`,
-              `Open pull request #${pr().number}${statusLabel() ? `, ${statusLabel()}` : ''} on GitHub`
-            )}
-            onMouseDown={(event) => {
-              if (props.onOpenPullRequest) event.preventDefault();
-            }}
-            onClick={(event) => {
-              event.stopPropagation();
-              if (props.onOpenPullRequest) {
-                event.preventDefault();
-                props.onOpenPullRequest(event);
-              }
-            }}
-||||||| 969dd62ca1
-            aria-label={`Open pull request #${pr().number}${statusLabel() ? `, ${statusLabel()}` : ''} on GitHub`}
-            onMouseDown={(event) => {
-              if (props.onOpenPullRequest) event.preventDefault();
-            }}
-            onClick={(event) => {
-              event.stopPropagation();
-              if (props.onOpenPullRequest) {
-                event.preventDefault();
-                props.onOpenPullRequest(event);
-              }
-            }}
-=======
             aria-label={pullRequestLabel(String(pr().number))}
             onPointerEnter={() => props.onPullRequestIntent?.()}
             onFocus={() => props.onPullRequestIntent?.()}
             {...openHandlers}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           >
             <Show
               when={pr().status === 'merged'}
