@@ -54,8 +54,7 @@ impl<R: WorkLogRepo, V: EntityVisibility, T: TeamMembership> WorkLogService<R, V
     pub async fn write_from_runtime(&self, row: NewWorkLog) -> Result<WriteOutcome, WorkLogError> {
         if !row.event.kind().runtime_writes() {
             return Err(WorkLogError::InvalidInput(
-                "take-overs and revert requests are recorded by Rox, not the teammate"
-                    .to_string(),
+                "take-overs and revert requests are recorded by Rox, not the teammate".to_string(),
             ));
         }
         let row = row.validated()?;

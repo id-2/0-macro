@@ -307,7 +307,7 @@ const document = async (
   if (binaryFileTypes.has(fileType))
     return { kind: 'unsupported', type: `${fileType} file` };
   const file = () =>
-    attempt(trace, 'documents.file', "downloaded the stored file", () =>
+    attempt(trace, 'documents.file', 'downloaded the stored file', () =>
       documentFile(macro, id, get)
     );
   if (imageFileTypes.has(fileType)) {

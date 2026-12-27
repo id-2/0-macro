@@ -384,8 +384,7 @@ describe('addresses', () => {
       kind: 'configured',
       value: {
         presence: 'wss://gateway.rox.one/connection-gateway',
-        speech:
-          'https://gateway.rox.one/agent-harness-egress/brain/inference',
+        speech: 'https://gateway.rox.one/agent-harness-egress/brain/inference',
         hosts: {
           storage: 'https://gateway.rox.one/dss',
           connection: 'https://gateway.rox.one/connection-gateway',

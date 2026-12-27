@@ -1870,8 +1870,7 @@ export default {
     enableAction: 'アクセスを許可',
     notNow: '後で',
     stoppedTitle: 'カレンダーの同期が停止しました',
-    stoppedContent:
-      '{{email}} を再接続すると、予定が再び Rox に表示されます。',
+    stoppedContent: '{{email}} を再接続すると、予定が再び Rox に表示されます。',
     stoppedAction: '再接続',
     timeZoneTitle: 'タイムゾーンを更新しますか？',
     timeZoneContent:

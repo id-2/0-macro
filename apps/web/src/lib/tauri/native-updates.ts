@@ -44,10 +44,7 @@ export function nativeUpdateDescription(status: NativeUpdateStatus): string {
       { status: 'Disabled' },
       () => 'Download the latest Rox app to update.'
     )
-    .with(
-      { status: 'Idle' },
-      () => 'Rox checks for app updates automatically.'
-    )
+    .with({ status: 'Idle' }, () => 'Rox checks for app updates automatically.')
     .with({ status: 'Checking' }, () => 'Checking for an app update…')
     .with({ status: 'Downloading' }, () => 'Downloading an app update…')
     .with(

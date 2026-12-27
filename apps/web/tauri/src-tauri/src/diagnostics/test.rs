@@ -80,14 +80,8 @@ fn chromium_helpers_of_this_app_are_classified_by_process_type() {
     );
     assert_eq!(classify("Rox Helper (GPU)"), Some(ProcessRole::Gpu));
     assert_eq!(classify("Rox Helper"), Some(ProcessRole::Utility));
-    assert_eq!(
-        classify("Rox Helper (Plugin)"),
-        Some(ProcessRole::Utility)
-    );
-    assert_eq!(
-        classify("Rox Helper (Alerts)"),
-        Some(ProcessRole::Utility)
-    );
+    assert_eq!(classify("Rox Helper (Plugin)"), Some(ProcessRole::Utility));
+    assert_eq!(classify("Rox Helper (Alerts)"), Some(ProcessRole::Utility));
 }
 
 #[test]

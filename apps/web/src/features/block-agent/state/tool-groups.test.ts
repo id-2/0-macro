@@ -545,9 +545,9 @@ describe('persistent review presentation', () => {
     ]);
   });
   it('does not turn the native invocation receipt or an external tool into another card', () => {
-    expect(
-      rendersOwnView(presentation('rox_internal', 'ordinary-call'))
-    ).toBe(false);
+    expect(rendersOwnView(presentation('rox_internal', 'ordinary-call'))).toBe(
+      false
+    );
     expect(rendersOwnView(presentation('untrusted'))).toBe(false);
   });
 });

@@ -84,9 +84,7 @@ test('the system prompt is the same for every call: what differs goes in the fir
     note: 'Nobody asked you here.',
   });
   expect(
-    first.startsWith(
-      'BRIEF\n\nYou just joined call call-1 in Rox channel ch-1'
-    )
+    first.startsWith('BRIEF\n\nYou just joined call call-1 in Rox channel ch-1')
   ).toBe(true);
   expect(first).toContain(
     `bin/agent postMessage '{"channelId":"ch-1","text":"<text>"}'`

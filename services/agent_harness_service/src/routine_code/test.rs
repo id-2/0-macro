@@ -290,8 +290,7 @@ async fn a_step_waits_for_a_free_slot_before_its_credential_and_gives_up_after_f
     assert_eq!(
         busy.result,
         Err(
-            "Rox was busy running other routines; this run waited 5 minutes for a turn."
-                .to_owned()
+            "Rox was busy running other routines; this run waited 5 minutes for a turn.".to_owned()
         )
     );
     assert_eq!(busy.waited_ms, Some(300_000));

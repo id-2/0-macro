@@ -1489,10 +1489,7 @@ describe('code execution results', () => {
       activityTruncated: true,
     };
     const rendered = render(() => (
-      <ToolCallPart
-        part={codePart('rox_internal')}
-        context={context(false)}
-      />
+      <ToolCallPart part={codePart('rox_internal')} context={context(false)} />
     ));
     expect(rendered.container.textContent).not.toContain(
       'return { count: 1 };'
@@ -1575,10 +1572,7 @@ describe('code execution results', () => {
       source: 'return "other program";',
     };
     const rendered = render(() => (
-      <ToolCallPart
-        part={codePart('rox_internal')}
-        context={context(false)}
-      />
+      <ToolCallPart part={codePart('rox_internal')} context={context(false)} />
     ));
     expect(rendered.queryByTestId('macro-tool')).toBeNull();
     expect(rendered.queryByTestId('dashboard-view')).toBeNull();

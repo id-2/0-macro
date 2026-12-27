@@ -146,9 +146,7 @@ test.each<[string, ToolCall, RegExp]>([
   ],
   [
     'a hidden import',
-    script(
-      "const chat = await import('@rox-one/teammate/capabilities/chat');"
-    ),
+    script("const chat = await import('@rox-one/teammate/capabilities/chat');"),
     /imports the functions it calls by name/,
   ],
   [

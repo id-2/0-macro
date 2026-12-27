@@ -88,16 +88,14 @@ export const ownerTelling = ({
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
       throw error;
     });
-    return text
-      .split('\n')
-      .flatMap((line): readonly Told[] => {
-        // A line cut short by a process that stopped mid-write is dropped.
-        try {
-          return line.trim() === '' ? [] : [JSON.parse(line) as Told];
-        } catch {
-          return [];
-        }
-      });
+    return text.split('\n').flatMap((line): readonly Told[] => {
+      // A line cut short by a process that stopped mid-write is dropped.
+      try {
+        return line.trim() === '' ? [] : [JSON.parse(line) as Told];
+      } catch {
+        return [];
+      }
+    });
   };
 
   const send = async (): Promise<void> => {

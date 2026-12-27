@@ -101,9 +101,7 @@ async function withinDeadline<T extends ObjectLike, Code extends string>(
   try {
     const result = await request(controller.signal);
     if (result.isErr() && controller.signal.aborted) {
-      return err([
-        { code: TIMED_OUT, message: 'Rox did not answer in time.' },
-      ]);
+      return err([{ code: TIMED_OUT, message: 'Rox did not answer in time.' }]);
     }
     return result;
   } finally {

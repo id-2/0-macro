@@ -276,9 +276,7 @@ async fn a_reservation_not_converted_is_purchasing_until_the_confirm_worker_conv
     };
 
     assert!(matches!(
-        service
-            .release_now(TEAM, computer_id, "Rox computer")
-            .await,
+        service.release_now(TEAM, computer_id, "Rox computer").await,
         Err(ComputerError::NotPurchased)
     ));
     assert!(matches!(

@@ -583,9 +583,7 @@ fn team_invite_text_part_names_the_inviter_team_plan_and_link() {
     let text = free.format_email().text.unwrap();
 
     assert!(
-        text.starts_with(
-            "Alice Example (alice@example.com) invited you to the Acme team on Rox."
-        )
+        text.starts_with("Alice Example (alice@example.com) invited you to the Acme team on Rox.")
     );
     assert!(text.contains(
         "Free to join: there's nothing to pay. Accept the invite to start working with Acme in Rox."

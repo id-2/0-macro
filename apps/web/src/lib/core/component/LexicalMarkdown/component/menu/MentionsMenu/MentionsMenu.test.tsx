@@ -949,8 +949,8 @@ it.each([
     expect(placeholderRows('Loading people')).toBe(0);
     expect(contactRows()).toBe(5);
     const text = document.body.textContent ?? '';
-    const order = ['Rox', 'Ana Lima', 'Bo Chen', 'Acme contact 1'].map(
-      (name) => text.indexOf(name)
+    const order = ['Rox', 'Ana Lima', 'Bo Chen', 'Acme contact 1'].map((name) =>
+      text.indexOf(name)
     );
     expect(order).toEqual([...order].sort((left, right) => left - right));
     expect(screen.getByText('Acme contact 1')).toBe(contact);

@@ -12,8 +12,7 @@ export function mountPipedreamBrowserConnect(
   const app = params.get('app');
   const state = params.get('state');
   if (!token || !app || !state) {
-    root.textContent =
-      'This connection link has expired. Start again in Rox.';
+    root.textContent = 'This connection link has expired. Start again in Rox.';
     return;
   }
   root.textContent = 'Connect your account to continue.';

@@ -1127,10 +1127,7 @@ describe('executeGraphqlCreate', () => {
       endDate: '2026-10-08',
     };
 
-    await executeGraphqlCreate(
-      { title: 'Lunch', time, roxCall: true },
-      client
-    );
+    await executeGraphqlCreate({ title: 'Lunch', time, roxCall: true }, client);
     await executeGraphqlCreate({ title: 'Lunch', time }, client);
 
     expect(calls[0]?.variables.input.roxCall).toBe(true);

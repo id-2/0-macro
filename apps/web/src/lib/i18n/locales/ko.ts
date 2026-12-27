@@ -676,8 +676,7 @@ export default {
     promptAction: '사용 설정',
     promptNotNow: '나중에',
     blocked: '알림 권한을 허용한 다음 다시 시도하세요.',
-    blockedMac:
-      '시스템 설정 → 알림 → Rox로 이동한 다음 “알림 허용”을 켜세요.',
+    blockedMac: '시스템 설정 → 알림 → Rox로 이동한 다음 “알림 허용”을 켜세요.',
   },
   settingsLanguage: {
     sectionTitle: '언어',
@@ -1230,8 +1229,7 @@ export default {
     calendarAccounts: '캘린더 계정',
     calendarAccountsDescription:
       '업무용 캘린더와 개인 캘린더를 함께 관리하세요.',
-    calendarAccountsGrantAccess:
-      'Rox에 {{email}} 계정 접근 권한을 허용하세요.',
+    calendarAccountsGrantAccess: 'Rox에 {{email}} 계정 접근 권한을 허용하세요.',
     connectingAccount: '연결 중…',
     connectAccountButton: '계정 연결',
     connectAccountAction: '연결',
