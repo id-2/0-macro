@@ -259,7 +259,7 @@ export default {
     'Read this call’s transcript. If I said I would follow up, draft one email in my voice to the other people on the call: what we agreed, what I will do and by when, and what I need from them, quoting numbers and dates exactly as said. Leave it as a draft; never send. Draft nothing if I promised no follow-up.',
   call_followups_stepTitle: 'Draft the follow-up',
   call_followups_stepSummary:
-    'Reads the call’s transcript and, when you owe a follow-up, drafts one email addressed to the others who joined with a Macro account.',
+    'Reads the call’s transcript and, when you owe a follow-up, drafts one email addressed to the others who joined with a Rox account.',
   call_followups_stepSentence:
     'After a call, when {?needsFollowup}, draft one follow-up email to the others on it. {style}',
   call_followups_knob_needsFollowup: "I said I'd follow up or send something",
