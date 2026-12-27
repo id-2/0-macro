@@ -1,9 +1,11 @@
+import { useOpenAgentDm } from '@app/features/agent-dms/open-agent-dm';
 import { useOpenBotProfile } from '@app/features/bot-profile/open-bot-profile';
 import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extension-host-context';
 import { launchPackageFirstRun } from '@app/lib/extension-host/extension-host';
 import { interfaceLanguage, t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { useSettingsState } from '@core/constant/SettingsState';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { getPlatform } from '@core/util/platform';
 import {
   documentStorageTransport,
@@ -37,6 +39,7 @@ export function ExtensionsSettingsTab() {
   const { selectTab, closeSettings } = useSettingsState();
   const extensionHost = useOptionalExtensionHost();
   const openBot = useOpenBotProfile();
+  const agentDm = useOpenAgentDm();
 
   const capabilities = {
     source: createExtensionsSource(extensionsClient),
@@ -86,6 +89,8 @@ export function ExtensionsSettingsTab() {
                   : t('extensions.bots_readyUntagged', { name })
               ),
             openBot,
+            openBotChat: (botId) =>
+              fireAndForget(agentDm.open(botId), 'extensions'),
             restart: () => window.location.reload(),
             isSuspended: (id) =>
               extensionHost?.health(id)?.state === 'suspended',

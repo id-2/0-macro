@@ -20,7 +20,7 @@ export interface ExtensionApplyOutcome {
   activeVersion?: ExtensionApplyOutcomeActiveVersion;
   /** Result class. */
   application: ExtensionApplication;
-  /** The bot the operation created. */
+  /** The bot created or reused. */
   botId?: ExtensionApplyOutcomeBotId;
   /** False when the state already equalled the request. */
   changed: boolean;

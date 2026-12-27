@@ -47884,7 +47884,7 @@ export const extensionsDisableResponse = zod
         'unknown',
       ])
       .describe('Result class of an apply.'),
-    botId: zod.uuid().nullish().describe('The bot the operation created.'),
+    botId: zod.uuid().nullish().describe('The bot created or reused.'),
     changed: zod
       .boolean()
       .describe('False when the state already equalled the request.'),
@@ -47947,7 +47947,7 @@ export const extensionsEnableResponse = zod
         'unknown',
       ])
       .describe('Result class of an apply.'),
-    botId: zod.uuid().nullish().describe('The bot the operation created.'),
+    botId: zod.uuid().nullish().describe('The bot created or reused.'),
     changed: zod
       .boolean()
       .describe('False when the state already equalled the request.'),
@@ -48010,7 +48010,7 @@ export const extensionsInstallResponse = zod
         'unknown',
       ])
       .describe('Result class of an apply.'),
-    botId: zod.uuid().nullish().describe('The bot the operation created.'),
+    botId: zod.uuid().nullish().describe('The bot created or reused.'),
     changed: zod
       .boolean()
       .describe('False when the state already equalled the request.'),
@@ -48116,7 +48116,7 @@ export const extensionsRemoveResponse = zod
         'unknown',
       ])
       .describe('Result class of an apply.'),
-    botId: zod.uuid().nullish().describe('The bot the operation created.'),
+    botId: zod.uuid().nullish().describe('The bot created or reused.'),
     changed: zod
       .boolean()
       .describe('False when the state already equalled the request.'),
@@ -48179,7 +48179,7 @@ export const extensionsRollbackResponse = zod
         'unknown',
       ])
       .describe('Result class of an apply.'),
-    botId: zod.uuid().nullish().describe('The bot the operation created.'),
+    botId: zod.uuid().nullish().describe('The bot created or reused.'),
     changed: zod
       .boolean()
       .describe('False when the state already equalled the request.'),
@@ -48242,7 +48242,7 @@ export const extensionsUpdateResponse = zod
         'unknown',
       ])
       .describe('Result class of an apply.'),
-    botId: zod.uuid().nullish().describe('The bot the operation created.'),
+    botId: zod.uuid().nullish().describe('The bot created or reused.'),
     changed: zod
       .boolean()
       .describe('False when the state already equalled the request.'),

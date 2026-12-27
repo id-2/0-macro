@@ -40,6 +40,7 @@ function TemplateTile(props: {
   template: BotTemplate;
   language: string;
   owned: boolean;
+  /** Opens the template's screen, which adds the bot or leads to its chat. */
   onOpen: () => void;
 }) {
   const name = () => pickText(props.template.name, props.language);
@@ -78,10 +79,14 @@ function TemplateTile(props: {
           type="button"
           size="sm"
           variant={props.owned ? 'secondary' : 'primary'}
-          aria-label={t('extensions.bots_addNamed', { name: name() })}
+          aria-label={
+            props.owned
+              ? t('extensions.bots_viewNamed', { name: name() })
+              : t('extensions.bots_addNamed', { name: name() })
+          }
           onClick={() => props.onOpen()}
         >
-          {t('extensions.bots_add')}
+          {props.owned ? t('extensions.bots_view') : t('extensions.bots_add')}
         </Button>
       </div>
     </article>

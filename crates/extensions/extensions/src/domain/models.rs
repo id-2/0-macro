@@ -1098,7 +1098,7 @@ pub struct ApplyOutcome {
     pub review_id: Option<Uuid>,
     /// Installs the operation touched.
     pub installs: Vec<InstallId>,
-    /// The bot the operation created.
+    /// The bot the operation created, or the one the person already had from the template.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bot_id: Option<Uuid>,
 }

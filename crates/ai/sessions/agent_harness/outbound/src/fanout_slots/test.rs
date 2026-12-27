@@ -2,6 +2,8 @@ use super::*;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use std::num::NonZeroU16;
 
+mod capacity;
+
 /// An agent teammate's account: a user with a `team_agents` row.
 async fn teammate_account(pool: &PgPool, name: &str) -> RoxUserIdStr<'static> {
     let email = format!("{name}@agents.example.com");

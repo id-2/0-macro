@@ -78,6 +78,7 @@ where
     /// alone, into the person's own profile: the bot belongs to one person.
     pub(super) async fn preview_bot(
         &self,
+        tx: &mut Store::Tx,
         actor: &Actor,
         profile: &Profile,
         changes: &[Change],
@@ -102,7 +103,12 @@ where
         // The preview shows no automation id, so any operation id renders it.
         let bot = RenderedBot::new(&template, &install, OperationId(Uuid::nil()))?;
         let connected = installer.connected(&actor.user_id, &bot.apps()).await?;
-        let blocked = if installer.has_room(&actor.user_id).await? {
+        let has_bot = self
+            .existing_bot(tx, installer, &actor.user_id, &change.package_id)
+            .await?
+            .is_some();
+        // A person who already has the bot gets that one, which takes no other slot.
+        let blocked = if has_bot || installer.has_room(&actor.user_id).await? {
             None
         } else {
             Some(Blocked {
@@ -116,7 +122,28 @@ where
         }))
     }
 
-    /// Create the bot a person confirmed, and record where it came from.
+    /// The person's oldest bot made from `template_id` that they still have.
+    async fn existing_bot(
+        &self,
+        tx: &mut Store::Tx,
+        installer: &dyn BotTemplateInstaller,
+        owner: &UserId,
+        template_id: &PackageId,
+    ) -> Result<Option<Uuid>, PortError> {
+        for origin in self.store.bot_origins(tx, owner).await? {
+            if origin.template_id != *template_id {
+                continue;
+            }
+            // The origin of a deleted bot stays until `template_bots` forgets it.
+            if installer.contents(owner, origin.bot_id).await?.is_some() {
+                return Ok(Some(origin.bot_id));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Create the bot a person confirmed, and record where it came from. A person who still has a bot from the
+    /// template gets that one, unchanged.
     pub(super) async fn run_bot_install(
         &self,
         tx: &mut Store::Tx,
@@ -182,6 +209,16 @@ where
         }
 
         let installer = self.installer()?;
+        // Two plans confirmed at once must not both find that there is no bot yet.
+        self.store.lock_bot_installs(tx, &actor.user_id).await?;
+        progress.existing_bot = self
+            .existing_bot(tx, installer, &actor.user_id, &release.package_id)
+            .await?;
+        if let Some(bot_id) = progress.existing_bot {
+            tracing::info!(%bot_id, "the person already has the bot of this template");
+            return Ok(());
+        }
+
         let install = change.bot.clone().unwrap_or_default();
         let bot = RenderedBot::new(&template, &install, operation.id)?;
         let connected = installer.connected(&actor.user_id, &bot.apps()).await?;
