@@ -340,6 +340,7 @@ enum Failure {
     MethodNotAllowed,
     LastOwner,
     Conflict,
+    Busy,
     Unavailable,
 }
 
@@ -353,6 +354,7 @@ impl Failure {
             Self::MethodNotAllowed => (StatusCode::METHOD_NOT_ALLOWED, "method_not_allowed"),
             Self::LastOwner => (StatusCode::FORBIDDEN, "last_owner"),
             Self::Conflict => (StatusCode::CONFLICT, "conflict"),
+            Self::Busy => (StatusCode::CONFLICT, "account_busy"),
             Self::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, "owner_unavailable"),
         }
     }
@@ -378,6 +380,7 @@ impl From<ChangeError> for Failure {
             ChangeError::Conflict => Self::Conflict,
             ChangeError::Forbidden => Self::Forbidden,
             ChangeError::LastOwner => Self::LastOwner,
+            ChangeError::Busy => Self::Busy,
             ChangeError::Missing => Self::Missing,
             ChangeError::Database(error) => error.into(),
         }

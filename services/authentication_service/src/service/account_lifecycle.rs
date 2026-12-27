@@ -383,7 +383,26 @@ pub async fn restore_account(
     Ok(closure)
 }
 
-async fn fetch_closure_in(
+/// Why an account is closed once its sign-in user is deleted. Nobody could sign
+/// in to it again, so it can't be restored.
+pub const SIGN_IN_DELETED: &str = "fusionauth_delete_webhook";
+
+/// Records on an account that is already closed that its sign-in user has been
+/// deleted since. Returns whether the account was closed.
+pub async fn record_sign_in_deleted(db: &PgPool, account_id: Uuid) -> Result<bool, LifecycleError> {
+    let updated = sqlx::query(
+        "UPDATE account_closure SET reason = $2, updated_at = now()
+         WHERE account_id = $1 AND state = 'closed'",
+    )
+    .bind(account_id)
+    .bind(SIGN_IN_DELETED)
+    .execute(db)
+    .await?;
+    Ok(updated.rows_affected() > 0)
+}
+
+/// Reads an account's closure record in the caller's transaction.
+pub(super) async fn fetch_closure_in(
     conn: &mut PgConnection,
     account_id: Uuid,
 ) -> Result<Option<AccountClosure>, LifecycleError> {

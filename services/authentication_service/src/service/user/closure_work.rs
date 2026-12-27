@@ -106,6 +106,28 @@ pub(crate) async fn expect_work(
     Ok(())
 }
 
+/// Whether some step of the closure at `generation` hasn't succeeded yet. A
+/// restore has to wait for it: the sweep leaves restored accounts alone, so the
+/// step would never run and its keys would stay valid.
+pub(crate) async fn work_unfinished(
+    conn: &mut PgConnection,
+    account: Uuid,
+    generation: i64,
+) -> Result<bool, sqlx::Error> {
+    let steps = Step::ALL.map(Step::receipt);
+    sqlx::query_scalar(
+        "SELECT EXISTS (
+             SELECT 1 FROM account_erasure_receipt
+             WHERE account_id = $1 AND generation = $2
+               AND service = ANY($3) AND outcome = 'failed')",
+    )
+    .bind(account)
+    .bind(generation)
+    .bind(steps.as_slice())
+    .fetch_one(conn)
+    .await
+}
+
 /// Runs the steps of the closure at `generation` that haven't succeeded yet. A
 /// step that fails doesn't keep the others from running.
 #[tracing::instrument(

@@ -25,9 +25,10 @@ use crate::{
     },
     service::{
         account_lifecycle::{
-            AccountAccess, AccountClosure, ClosureState, LastAdmin, LifecycleError, account_access,
-            account_access_by_profile, account_access_by_rox_user, block_erasure, close_account,
-            current_closure, erasure_receipts, mark_erased_in_tx,
+            AccountAccess, AccountClosure, ClosureState, LastAdmin, LifecycleError,
+            SIGN_IN_DELETED, account_access, account_access_by_profile, account_access_by_rox_user,
+            block_erasure, close_account, current_closure, erasure_receipts, mark_erased_in_tx,
+            record_sign_in_deleted,
         },
         user::{
             closure_work::finish_closure,
@@ -301,6 +302,13 @@ async fn delete_user(
                 ?reason,
                 "skipping delete webhook: lifecycle state forbids erasure"
             );
+            if reason == ErasureSkipReason::NotDue {
+                record_sign_in_deleted(&ctx.db, account_id)
+                    .await
+                    .map_err(|error| {
+                        anyhow::anyhow!("unable to record the deleted sign-in: {error}")
+                    })?;
+            }
             return Ok(());
         }
         ErasureDirective::CloseFirst => {
@@ -580,7 +588,7 @@ async fn close_account_first(
         &ctx.db,
         &ctx.admin_sources,
         account_id,
-        "fusionauth_delete_webhook",
+        SIGN_IN_DELETED,
         None,
         LastAdmin::Report,
     )

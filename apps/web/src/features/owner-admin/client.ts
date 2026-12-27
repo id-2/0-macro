@@ -572,6 +572,14 @@ export function describeOwnerError(error: unknown): {
         retryable: false,
       };
     }
+    if (typed.code === 'account_busy') {
+      return {
+        message:
+          'Очистка закрытого аккаунта ещё не закончена. Ничего не изменено, повторите команду позже.',
+        code: 'account_busy',
+        retryable: true,
+      };
+    }
     if (typed.status === 409) {
       return {
         message:

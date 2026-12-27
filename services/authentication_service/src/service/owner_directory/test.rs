@@ -885,3 +885,172 @@ async fn exact_company_evidence_and_profile_transitions_are_not_team_membership(
         Err(ChangeError::Invalid)
     ));
 }
+
+/// Closes `person` the way the service does, on its own connection.
+async fn close(db: &PgPool, person: Uuid, reason: &str) {
+    use crate::service::account_lifecycle::{LastAdmin, close_account};
+    use crate::service::owner_admins::sources::AdminSources;
+
+    close_account(
+        db,
+        &AdminSources::default(),
+        person,
+        reason,
+        None,
+        LastAdmin::Refuse,
+    )
+    .await
+    .unwrap();
+}
+
+/// Leaves the receipts of a cleanup whose every step succeeded.
+async fn finish_cleanup(db: &PgPool, person: Uuid) {
+    let finished = sqlx::query(
+        "UPDATE account_erasure_receipt SET outcome='erased'
+         WHERE account_id=$1 AND service LIKE 'closure\\_%'",
+    )
+    .bind(person)
+    .execute(db)
+    .await
+    .unwrap();
+    assert!(finished.rows_affected() > 0);
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn a_closed_account_is_restored_once_and_only_inside_its_window(db: PgPool) {
+    use crate::service::account_lifecycle::account_access;
+
+    let mut tx = db.begin().await.unwrap();
+    let owner = account(&mut tx, "owner@example.org").await;
+    let person = account(&mut tx, "closed@example.org").await;
+    let restore = json!({"action":"restore_account", "account_id":person});
+    let refused = |result: Result<Value, ChangeError>| {
+        assert!(matches!(result, Err(ChangeError::Conflict)), "{result:?}");
+    };
+    refused(execute(&mut tx, owner, Uuid::now_v7(), &restore).await);
+    tx.commit().await.unwrap();
+
+    close(&db, person, "self_delete").await;
+    finish_cleanup(&db, person).await;
+    let mut tx = db.begin().await.unwrap();
+    let change = preview(&mut tx, &restore).await.unwrap();
+    assert_eq!(change.before["status"], "closed");
+    assert_eq!(change.before["reason"], "self_delete");
+    assert_eq!(change.after, json!({"status":"active"}));
+    let receipt = execute(&mut tx, owner, Uuid::now_v7(), &restore)
+        .await
+        .unwrap();
+    assert_eq!(receipt["account_id"], json!(person));
+    assert!(receipt["restored_at"].is_string());
+    refused(execute(&mut tx, owner, Uuid::now_v7(), &restore).await);
+    tx.commit().await.unwrap();
+    let access = account_access(&db, person).await.unwrap().unwrap();
+    assert_eq!(
+        (access.status.as_str(), access.access_generation),
+        ("active", 2)
+    );
+    let actor = sqlx::query_scalar::<_, Option<Uuid>>(
+        "SELECT actor_account_id FROM account_lifecycle_audit
+         WHERE account_id=$1 AND action='restored'",
+    )
+    .bind(person)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(actor, Some(owner));
+
+    close(&db, person, "self_delete").await;
+    finish_cleanup(&db, person).await;
+    let mut tx = db.begin().await.unwrap();
+    sqlx::query("UPDATE account_closure SET restore_deadline=now() WHERE account_id=$1")
+        .bind(person)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    refused(execute(&mut tx, owner, Uuid::now_v7(), &restore).await);
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn a_restore_waits_until_the_cleanup_is_over(db: PgPool) {
+    let mut tx = db.begin().await.unwrap();
+    let owner = account(&mut tx, "owner@example.org").await;
+    let person = account(&mut tx, "person@example.org").await;
+    tx.commit().await.unwrap();
+    close(&db, person, "self_delete").await;
+
+    let command_id = Uuid::now_v7();
+    let restore = json!({"action":"restore_account", "account_id":person});
+    let mut tx = db.begin().await.unwrap();
+    let result = execute(&mut tx, owner, command_id, &restore).await;
+    assert!(matches!(result, Err(ChangeError::Busy)), "{result:?}");
+    tx.rollback().await.unwrap();
+    finish_cleanup(&db, person).await;
+
+    // The lock a cleanup step keeps while it deletes.
+    let mut step = db.begin().await.unwrap();
+    sqlx::query("SELECT 1 FROM account_closure WHERE account_id=$1 FOR SHARE")
+        .bind(person)
+        .execute(&mut *step)
+        .await
+        .unwrap();
+    let mut tx = db.begin().await.unwrap();
+    let result = execute(&mut tx, owner, command_id, &restore).await;
+    assert!(matches!(result, Err(ChangeError::Busy)), "{result:?}");
+    tx.rollback().await.unwrap();
+    step.commit().await.unwrap();
+
+    let mut tx = db.begin().await.unwrap();
+    execute(&mut tx, owner, command_id, &restore).await.unwrap();
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn an_account_that_could_not_sign_in_again_is_not_restored(db: PgPool) {
+    let mut tx = db.begin().await.unwrap();
+    let owner = account(&mut tx, "owner@example.org").await;
+    let never_activated = account(&mut tx, "pending@example.org").await;
+    sqlx::query("UPDATE accounts SET status='pending', activated_at=NULL WHERE id=$1")
+        .bind(never_activated)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    let sign_in_deleted = account(&mut tx, "deleted@example.org").await;
+    tx.commit().await.unwrap();
+    for (person, reason) in [
+        (never_activated, "self_delete"),
+        (sign_in_deleted, "fusionauth_delete_webhook"),
+    ] {
+        close(&db, person, reason).await;
+        let restore = json!({"action":"restore_account", "account_id":person});
+        let mut tx = db.begin().await.unwrap();
+        let result = execute(&mut tx, owner, Uuid::now_v7(), &restore).await;
+        assert!(
+            matches!(result, Err(ChangeError::Conflict)),
+            "{reason}: {result:?}"
+        );
+        let status = sqlx::query_scalar::<_, String>("SELECT status FROM accounts WHERE id=$1")
+            .bind(person)
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+        assert_eq!(status, "closed");
+    }
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn an_account_whose_sign_in_is_deleted_after_closing_is_not_restored(db: PgPool) {
+    use crate::service::account_lifecycle::record_sign_in_deleted;
+
+    let mut tx = db.begin().await.unwrap();
+    let owner = account(&mut tx, "owner@example.org").await;
+    let person = account(&mut tx, "person@example.org").await;
+    tx.commit().await.unwrap();
+    assert!(!record_sign_in_deleted(&db, person).await.unwrap());
+    close(&db, person, "self_delete").await;
+    finish_cleanup(&db, person).await;
+    assert!(record_sign_in_deleted(&db, person).await.unwrap());
+
+    let restore = json!({"action":"restore_account", "account_id":person});
+    let mut tx = db.begin().await.unwrap();
+    let result = execute(&mut tx, owner, Uuid::now_v7(), &restore).await;
+    assert!(matches!(result, Err(ChangeError::Conflict)), "{result:?}");
+}

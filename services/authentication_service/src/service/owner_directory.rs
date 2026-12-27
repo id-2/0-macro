@@ -4,6 +4,7 @@
 mod delivery;
 mod invitations;
 mod lookup;
+mod restoration;
 #[cfg(test)]
 mod test;
 
@@ -48,6 +49,9 @@ enum Command {
         account_id: Uuid,
         assignment_id: Uuid,
     },
+    RestoreAccount {
+        account_id: Uuid,
+    },
 }
 
 fn check_plan(tier: &str) -> Result<(), ChangeError> {
@@ -76,6 +80,7 @@ enum Action {
         instant: DateTime<Utc>,
     },
     Invitation(invitations::Action),
+    Restore,
 }
 
 pub(crate) struct Prepared {
@@ -91,6 +96,14 @@ pub(crate) async fn prepare(
     let cmd = Command::deserialize(input).map_err(|_| ChangeError::Invalid)?;
     let account_id = match cmd {
         Command::Assign { account_id, .. } | Command::Revoke { account_id, .. } => account_id,
+        Command::RestoreAccount { account_id } => {
+            let change = restoration::prepare(conn, account_id).await?;
+            let prepared = Prepared {
+                target: account_id,
+                action: Action::Restore,
+            };
+            return Ok((change, prepared));
+        }
         _ => {
             let (change, action) = invitations::prepare(conn, cmd).await?;
             let prepared = Prepared {
@@ -374,6 +387,7 @@ impl Prepared {
             Action::Invitation(action) => {
                 return action.apply(conn, owner, command_id, self.target).await;
             }
+            Action::Restore => return restoration::apply(conn, owner, self.target).await,
             Action::Grant { grant, instant } => {
                 if !grant_at(conn, owner, command_id, grant, Some(instant)).await? {
                     return Err(ChangeError::Conflict);

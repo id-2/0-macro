@@ -367,6 +367,12 @@ function PersonCard(props: { account: AccountRow; onChanged: () => void }) {
           Открыть лимиты аккаунта
         </Button>
       </div>
+      <Show when={account.status === 'closed' && account.activated_at}>
+        <RestoreAccount
+          accountId={account.account_id}
+          onChanged={props.onChanged}
+        />
+      </Show>
       <AccountModels account={account} />
       <AccountLiveQuotas accountId={account.account_id} />
       <h4>Назначения тарифа</h4>
@@ -985,6 +991,36 @@ function AssignPlan(props: { accountId: string; onChanged: () => void }) {
       </div>
       <CommandRunner draft={draft} onApplied={props.onChanged} compact />
     </div>
+  );
+}
+
+function RestoreAccount(props: { accountId: string; onChanged: () => void }) {
+  const [reason, setReason] = createSignal<OwnerReason>('account_management');
+  const draft = createMemo<CommandDraft>(() => ({
+    label: 'Восстановить',
+    supported: true,
+    command: {
+      command_id: '',
+      reason: reason(),
+      action: {
+        kind: 'change',
+        domain: 'directory',
+        input: { action: 'restore_account', account_id: props.accountId },
+      },
+    },
+  }));
+  return (
+    <details>
+      <summary>Восстановить аккаунт</summary>
+      <p class="owner-note">
+        Можно в течение 30 дней после закрытия. Сначала убедитесь, что просит
+        сам владелец аккаунта. Регулярные задачи, сессии агентов и ключи API не
+        вернутся. Если срок прошёл или вход владельца удалён, проверка ответит,
+        что версия объекта изменилась: такой аккаунт не восстановить.
+      </p>
+      <ReasonSelect value={reason()} onChange={setReason} />
+      <CommandRunner draft={draft} onApplied={props.onChanged} compact />
+    </details>
   );
 }
 
