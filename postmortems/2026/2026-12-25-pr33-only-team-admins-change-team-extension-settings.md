@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 33
 title: "fix(extensions): let only team admins change a team's extension settings"
 date: 2026-12-25
 area: extensions

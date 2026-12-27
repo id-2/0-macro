@@ -49,6 +49,19 @@ export default {
     'No answer came, so the run may have started. Confirming again won’t start a second one.',
   unsettled:
     'No answer came to your last confirmation, so its run may have started. Check the runs before you confirm again.',
+  paymentFirst:
+    'Agree to pay for this routine’s AI first. Until then the run won’t start.',
+  showPayment: 'Go to payment consent',
+  payment_missing_consent: 'You haven’t agreed to pay for its AI yet.',
+  payment_scope_changed:
+    'Its steps or trigger changed since you agreed to pay for its AI. Agree again.',
+  payment_consent_revoked: 'You withdrew your consent to pay for its AI.',
+  payment_consent_expired: 'Your consent to pay for its AI has expired.',
+  payment_membership_changed:
+    'Your team membership changed since you agreed to pay for its AI. Agree again.',
+  payment_payer_unavailable: 'The account that pays for its AI is unavailable.',
+  payment_ceiling_reached:
+    'The spending limit you set for its AI has been reached.',
   refused: 'The run wasn’t started.',
   run_unknown: 'The run started. Follow it in the routine’s runs.',
   run_running: 'Running the confirmed version…',

@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 33
 title: "fix(workspace-layouts): ask background tabs before opening a saved layout"
 date: 2026-12-27
 area: "workspace-layouts"
