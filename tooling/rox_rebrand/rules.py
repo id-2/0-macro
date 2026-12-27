@@ -18,6 +18,7 @@ SKIP_DIRS: frozenset[str] = frozenset({
     "vendor",
     "dist",
     "dist-npm",
+    "dist-prerender",
     "__pycache__",
 })
 
