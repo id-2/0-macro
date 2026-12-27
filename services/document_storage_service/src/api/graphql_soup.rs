@@ -246,6 +246,11 @@ fn insert_graphql_context_data(
     let channel_tabs: std::sync::Arc<dyn complete_graph::ChannelTabsApi> =
         std::sync::Arc::new(complete_graph::PgChannelTabsService::new(state.db.clone()));
     data.insert(channel_tabs);
+    let channel_tabs_access: std::sync::Arc<dyn complete_graph::ChannelTabsAccess> =
+        std::sync::Arc::new(complete_graph::EntityChannelTabsAccess::new(
+            state.entity_access_service.clone(),
+        ));
+    data.insert(channel_tabs_access);
     let rox_feed: std::sync::Arc<dyn complete_graph::RoxFeedApi> =
         std::sync::Arc::new(complete_graph::PgRoxFeedService::new(state.db.clone()));
     data.insert(rox_feed);

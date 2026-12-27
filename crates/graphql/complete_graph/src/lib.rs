@@ -26,14 +26,9 @@ mod sdl_test;
 
 pub use access_inheritance::{AccessInheritanceGraphqlContext, GraphqlAccessInheritanceState};
 pub use channel_tabs::{
-    ChannelTabsApi, ChannelTabsMutationRoot, CreateChannelTabInput, GraphqlChannelTab,
-    InMemoryChannelTabsService, PgChannelTabsService, ReorderChannelTabsInput,
-    list_channel_tabs,
-};
-pub use rox_feed::{
-    AddFeedCommentInput, CreateFeedPostInput, GraphqlFeedComment, GraphqlFeedItem,
-    InMemoryRoxFeedService, PgRoxFeedService, RoxFeedApi, RoxFeedMutationRoot, VoteFeedItemInput,
-    list_feed_comments, list_feed_items,
+    ChannelTabsAccess, ChannelTabsApi, ChannelTabsMutationRoot, CreateChannelTabInput,
+    EntityChannelTabsAccess, GraphqlChannelTab, InMemoryChannelTabsService, PgChannelTabsService,
+    ReorderChannelTabsInput, list_channel_tabs,
 };
 pub use edges::{
     AgentSessionBotDataLoader, AgentSessionBotLoader, GraphqlSessionBot, SoupAgentSessionEdges,
@@ -103,6 +98,11 @@ pub use mail_cache_profile::{MAIL_CACHE_PROFILE_HEADER, MailCacheProfile};
 pub use realtime::{
     AgentSessionActivitySubscriptions, AgentSessionLogSubscriptions,
     agent_session_activity_subscriptions, agent_session_log_subscriptions,
+};
+pub use rox_feed::{
+    AddFeedCommentInput, CreateFeedPostInput, GraphqlFeedComment, GraphqlFeedItem,
+    InMemoryRoxFeedService, PgRoxFeedService, RoxFeedApi, RoxFeedMutationRoot, VoteFeedItemInput,
+    list_feed_comments, list_feed_items,
 };
 pub use schema::{
     EmailThreadInput, SchemaOnlySoupSchema, SchemaOnlyState, SharedSoupSchema, SoupQueryRoot,

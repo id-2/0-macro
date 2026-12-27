@@ -1,4 +1,5 @@
 import { usePreference } from '@app/lib/preferences/use-preference';
+import { toast } from '@core/component/Toast/Toast';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import TrashIcon from '@icon/system/regular/trash.svg';
@@ -33,6 +34,9 @@ export type CreateChannelTabPayload = {
   targetEntityId?: string;
   targetUrl?: string;
 };
+
+/** The server refused a tab change because the viewer's role does not allow it. */
+export class ChannelTabRefusedError extends Error {}
 
 /** Optional remote API adapter so server-backed persistence can plug in cleanly. */
 export type ChannelTabsApiAdapter = {
@@ -201,7 +205,11 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
     if (props.apiAdapter?.createTab) {
       try {
         nextTab = await props.apiAdapter.createTab(payload);
-      } catch {
+      } catch (error) {
+        if (error instanceof ChannelTabRefusedError) {
+          setFormError('Недостаточно прав, чтобы добавить вкладку');
+          return;
+        }
         nextTab = {
           id: createTabId(),
           kind: payload.kind,
@@ -229,7 +237,15 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
     selectTab(nextTab);
   };
 
+  /** Puts back the tabs a refused change replaced. */
+  const restoreTabs = (channelId: string, tabs: ChannelTabItem[]) => {
+    setTabsByChannel((prev) => ({ ...prev, [channelId]: tabs }));
+    toast.failure('Недостаточно прав, чтобы изменить вкладки');
+  };
+
   const removeCustomTab = async (tabId: string) => {
+    const { channelId } = props;
+    const previous = [...customTabs()];
     setTabsByChannel((prev) => ({
       ...prev,
       [props.channelId]: (prev[props.channelId] ?? []).filter(
@@ -240,14 +256,18 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
       selectTab(BUILTIN_CHANNEL_TABS[0]);
     }
     try {
-      await props.apiAdapter?.deleteTab?.(props.channelId, tabId);
-    } catch {
+      await props.apiAdapter?.deleteTab?.(channelId, tabId);
+    } catch (error) {
+      if (error instanceof ChannelTabRefusedError)
+        restoreTabs(channelId, previous);
       // Offline / local dev fallback: optimistic deletion remains local.
     }
   };
 
   const moveCustomTab = async (tabId: string, direction: -1 | 1) => {
-    const current = [...customTabs()];
+    const { channelId } = props;
+    const previous = [...customTabs()];
+    const current = [...previous];
     const index = current.findIndex((tab) => tab.id === tabId);
     const nextIndex = index + direction;
     if (index < 0 || nextIndex < 0 || nextIndex >= current.length) return;
@@ -262,10 +282,12 @@ export function ChannelTabsBar(props: ChannelTabsBarProps) {
     try {
       // Send only custom tab IDs (real UUIDs), never built-in keys like 'chat'.
       await props.apiAdapter?.reorderTabs?.(
-        props.channelId,
+        channelId,
         current.map((tab) => tab.id)
       );
-    } catch {
+    } catch (error) {
+      if (error instanceof ChannelTabRefusedError)
+        restoreTabs(channelId, previous);
       // Offline / local dev fallback: optimistic reorder remains local.
     }
   };

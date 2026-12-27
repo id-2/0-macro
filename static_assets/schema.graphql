@@ -67,6 +67,28 @@ input ActivityOverviewInput {
 }
 
 """
+Input for posting a comment with explicit privacy visibility.
+"""
+input AddFeedCommentInput {
+	"""
+	Target feed item identifier.
+	"""
+	itemId: ID!
+	"""
+	Author display name.
+	"""
+	authorName: String!
+	"""
+	Comment text.
+	"""
+	body: String!
+	"""
+	Visibility (`public`, `private_named`, or `private_anon`).
+	"""
+	visibility: String!
+}
+
+"""
 Input for adding an option to a select definition or tag set.
 """
 input AddPropertyOptionInput {
@@ -837,6 +859,36 @@ type CompleteMutationRoot {
 	"""
 	reorderSavedViews(input: ReorderSavedViewsInput!): [GraphqlSavedView!]!
 	"""
+	Create a custom tab attached to a channel.
+	"""
+	createChannelTab(input: CreateChannelTabInput!): GraphqlChannelTab!
+	"""
+	Reorder tabs for a channel while pinning `chat` at position `0`.
+	"""
+	reorderChannelTabs(input: ReorderChannelTabsInput!): [GraphqlChannelTab!]!
+	"""
+	Delete a custom tab from a channel. Built-in tabs cannot be deleted.
+	
+	Only the tab's creator and the channel's owner and admins may delete it.
+	"""
+	deleteChannelTab(channelId: ID!, tabId: ID!): Boolean!
+	"""
+	Publish a new post in Rox Feed.
+	"""
+	createFeedPost(input: CreateFeedPostInput!): GraphqlFeedItem!
+	"""
+	Apply a Reddit-style vote (`-1`, `0`, or `1`) on a feed item.
+	"""
+	voteFeedItem(input: VoteFeedItemInput!): GraphqlFeedItem!
+	"""
+	Toggle bookmark status on a feed item for the current user.
+	"""
+	toggleFeedBookmark(itemId: ID!): Boolean!
+	"""
+	Add a comment with strict privacy visibility (`public`, `private_named`, `private_anon`).
+	"""
+	addFeedComment(input: AddFeedCommentInput!): GraphqlFeedComment!
+	"""
 	Star or unstar an item for the viewer only.
 	"""
 	setPasswordItemFavorite(vaultId: ID!, itemId: ID!, favorite: Boolean!): PasswordItemChange!
@@ -1064,6 +1116,32 @@ input CreateCalendarEventInput {
 }
 
 """
+Input payload for creating a custom channel tab.
+"""
+input CreateChannelTabInput {
+	"""
+	Target channel identifier.
+	"""
+	channelId: ID!
+	"""
+	Kind string (`document`, `database`, or `external_link`).
+	"""
+	kind: String!
+	"""
+	Display title (trimmed and validated).
+	"""
+	title: String!
+	"""
+	Optional linked entity identifier.
+	"""
+	targetEntityId: ID
+	"""
+	Optional external URL.
+	"""
+	targetUrl: String
+}
+
+"""
 Manual company creation request.
 """
 input CreateCrmCompanyInput {
@@ -1115,6 +1193,48 @@ type CreateCrmRecordPayload {
 	Cache effects, including the parent company when a team contact files there by domain.
 	"""
 	result: GraphqlEntityMutationResult
+}
+
+"""
+Input for publishing a new community or org feed post.
+"""
+input CreateFeedPostInput {
+	"""
+	Origin type (`curated`, `org`, or `user`).
+	"""
+	sourceType: String!
+	"""
+	Display source label.
+	"""
+	sourceName: String!
+	"""
+	Category group slug.
+	"""
+	categoryGroup: String!
+	"""
+	Category slug.
+	"""
+	categorySlug: String!
+	"""
+	Headline title.
+	"""
+	title: String!
+	"""
+	Post summary text.
+	"""
+	summary: String!
+	"""
+	Optional external URL.
+	"""
+	url: String
+	"""
+	Optional media URL.
+	"""
+	mediaUrl: String
+	"""
+	Author display name.
+	"""
+	authorName: String!
 }
 
 """
@@ -4923,6 +5043,48 @@ type GraphqlChannelRolePermission {
 }
 
 """
+GraphQL representation of a built-in or custom channel tab.
+"""
+type GraphqlChannelTab {
+	"""
+	Stable identifier of this channel tab.
+	"""
+	id: ID!
+	"""
+	Owning channel identifier.
+	"""
+	channelId: ID!
+	"""
+	Kind string (`chat`, `files`, `tasks`, `document`, `database`, `external_link`).
+	"""
+	kind: String!
+	"""
+	Trimmed display label.
+	"""
+	title: String!
+	"""
+	Linked internal document or database ID, if present.
+	"""
+	targetEntityId: ID
+	"""
+	Validated external URL (`http://` or `https://`), if present.
+	"""
+	targetUrl: String
+	"""
+	Zero-based ordering position inside the channel tab bar.
+	"""
+	position: Int!
+	"""
+	User identifier that created the tab.
+	"""
+	createdBy: ID!
+	"""
+	Creation timestamp in RFC 3339 format.
+	"""
+	createdAt: String!
+}
+
+"""
 The two operands of a recursive `ChannelThreadFilterExpr` binary expression.
 """
 input GraphqlChannelThreadBinaryExpr {
@@ -7072,6 +7234,122 @@ type GraphqlFavorite {
 	Owning channel id of a favorited channel message, when applicable.
 	"""
 	channelId: ID
+}
+
+"""
+Sanitized GraphQL comment view respecting strict `private_anon` stripping.
+"""
+type GraphqlFeedComment {
+	"""
+	Stable comment identifier.
+	"""
+	id: ID!
+	"""
+	Target feed item identifier.
+	"""
+	itemId: ID!
+	"""
+	Author identifier (`null` for `private_anon` comments).
+	"""
+	authorId: ID
+	"""
+	Author display name (`null` for `private_anon` comments).
+	"""
+	authorName: String
+	"""
+	Comment body.
+	"""
+	body: String!
+	"""
+	Visibility mode (`public`, `private_named`, or `private_anon`).
+	"""
+	visibility: String!
+	"""
+	Creation timestamp in RFC 3339 format.
+	"""
+	createdAt: String!
+	"""
+	Whether the current viewer authored this comment.
+	"""
+	isOwnComment: Boolean!
+}
+
+"""
+GraphQL representation of a curated or community feed item.
+"""
+type GraphqlFeedItem {
+	"""
+	Stable identifier of the feed item.
+	"""
+	id: ID!
+	"""
+	Origin type (`curated`, `org`, or `user`).
+	"""
+	sourceType: String!
+	"""
+	Optional owning organization or user ID.
+	"""
+	sourceId: ID
+	"""
+	Display source label.
+	"""
+	sourceName: String!
+	"""
+	Source domain name.
+	"""
+	domain: String!
+	"""
+	Category group slug.
+	"""
+	categoryGroup: String!
+	"""
+	Category slug.
+	"""
+	categorySlug: String!
+	"""
+	Headline title.
+	"""
+	title: String!
+	"""
+	Concise summary body.
+	"""
+	summary: String!
+	"""
+	Optional external article URL.
+	"""
+	url: String
+	"""
+	Optional preview image URL.
+	"""
+	mediaUrl: String
+	"""
+	Optional author ID.
+	"""
+	authorId: ID
+	"""
+	Author display name.
+	"""
+	authorName: String!
+	"""
+	Net upvotes count.
+	"""
+	upvotes: Int!
+	"""
+	Net downvotes count.
+	"""
+	downvotes: Int!
+	"""
+	Computed score (`upvotes - downvotes`).
+	"""
+	score: Int!
+	"""
+	View count.
+	"""
+	viewsCount: Int!
+	"""
+	Creation timestamp in RFC 3339 format.
+	"""
+	createdAt: String!
 }
 
 """
@@ -15667,6 +15945,20 @@ input RenameEntityInput {
 }
 
 """
+Input payload for reordering tabs in a channel.
+"""
+input ReorderChannelTabsInput {
+	"""
+	Target channel identifier.
+	"""
+	channelId: ID!
+	"""
+	Desired tab identifiers in display order.
+	"""
+	orderedIds: [ID!]!
+}
+
+"""
 Input for persisting the authenticated user's complete favorites order.
 """
 input ReorderFavoritesInput {
@@ -16417,6 +16709,18 @@ type SoupQueryRoot {
 	The authenticated user.
 	"""
 	user: GraphqlUser!
+	"""
+	Custom tabs attached to a channel.
+	"""
+	channelTabs(channelId: ID!): [GraphqlChannelTab!]!
+	"""
+	Curated and community items in Rox Feed.
+	"""
+	roxFeedItems(sourceType: String, categorySlug: String, limit: Int): [GraphqlFeedItem!]!
+	"""
+	ACL-sanitized comments for a Rox Feed item.
+	"""
+	roxFeedComments(itemId: ID!): [GraphqlFeedComment!]!
 }
 
 """
@@ -17297,6 +17601,20 @@ type UpdateTimeEntryPayload {
 	The task with its new Time logged; null when the viewer can no longer see it.
 	"""
 	task: GraphqlSoupDocument
+}
+
+"""
+Input for applying a Reddit-style vote (`-1`, `0`, or `1`).
+"""
+input VoteFeedItemInput {
+	"""
+	Target feed item identifier.
+	"""
+	itemId: ID!
+	"""
+	Direction (`-1`, `0`, or `1`).
+	"""
+	direction: Int!
 }
 
 """
