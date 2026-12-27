@@ -829,7 +829,7 @@ differs from the shared config:
   neither installing nor updating asks for an administrator. It writes the
   `macro://` handler that sign-in callbacks return through to HKCU, and installs
   WebView2 through its bootstrapper on the rare PC without it.
-  `windows/installer-hooks.nsh` stops the bundled `macrod.exe` before the
+  `windows/installer-hooks.nsh` stops the bundled `roxd.exe` before the
   installer replaces or removes it, since Windows cannot replace a running
   executable.
 
@@ -868,7 +868,7 @@ as for every platform below. The update feed does wait for the Windows jobs to e
 timers.
 
 Signing uses Azure Artifact Signing (formerly Trusted Signing). The bundler
-signs `Macro.exe`, `macrod.exe`, the uninstaller and the installer through
+signs `Macro.exe`, `roxd.exe`, the uninstaller and the installer through
 `scripts/sign_windows_file.ps1`, which runs SignTool with Microsoft's dlib. CI
 holds no signing secret: the job's GitHub OIDC token, for the
 `desktop-windows-signing` environment, signs in as an Entra app. Setting it up

@@ -95,7 +95,7 @@ model = \"o4-mini\"
     assert!(merged.contains("# Fast profile comment"));
     assert!(merged.contains("[mcp_servers.docs]"));
     assert!(merged.contains("[profiles.fast]"));
-    assert!(merged.contains("[mcp_servers.macrod]"));
+    assert!(merged.contains("[mcp_servers.roxd]"));
     assert!(merged.contains(&format!("command = \"{UNIX_BIN}\"")));
     assert!(merged.contains("args = [\"mcp\"]"));
 
@@ -111,7 +111,7 @@ model = \"o4-mini\"
         MergeOutcome::Unchanged
     );
 
-    // Uninstall removes only [mcp_servers.macrod] and keeps comments + sibling tables intact.
+    // Uninstall removes only [mcp_servers.roxd] and keeps comments + sibling tables intact.
     let RemoveOutcome::Removed(after_uninstall) =
         remove_mcp_config(McpHarness::Codex, &merged).expect("remove ok")
     else {
@@ -132,7 +132,7 @@ fn codex_toml_fresh_install_and_uninstall_leaves_no_dangling_mcp_servers_header(
     else {
         panic!("expected Updated");
     };
-    assert!(merged.contains("[mcp_servers.macrod]"));
+    assert!(merged.contains("[mcp_servers.roxd]"));
     // Implicit parent should not emit a standalone empty `[mcp_servers]` header.
     assert!(!merged.contains("\n[mcp_servers]\n"));
 
@@ -320,7 +320,7 @@ fn corrupt_json_jsonc_with_comments_and_corrupt_toml_are_refused_with_snippet() 
     let err = merge_mcp_config(McpHarness::Codex, Some(corrupt_toml), UNIX_BIN)
         .expect_err("corrupt TOML must be refused");
     assert!(matches!(err, ConfigMergeError::ParseFailed { .. }));
-    assert!(err.snippet().contains("[mcp_servers.macrod]"));
+    assert!(err.snippet().contains("[mcp_servers.roxd]"));
 }
 
 #[test]
@@ -399,7 +399,7 @@ fn stable_launcher_path_prefers_stable_and_never_uses_versioned_windows_core() {
     });
     assert_eq!(unix_fallback, PathBuf::from("/opt/bin/macrod"));
 
-    // Windows versioned core path MUST rewrite to stable sibling macrod.exe.
+    // Windows versioned core path MUST rewrite to stable sibling roxd.exe.
     let win_versioned = resolve_stable_launcher_path(&LauncherPathInput {
         is_windows: true,
         current_exe: Some(PathBuf::from(
@@ -408,13 +408,13 @@ fn stable_launcher_path_prefers_stable_and_never_uses_versioned_windows_core() {
         unix_stable_candidate: None,
         unix_stable_exists: false,
         windows_stable_candidate: Some(PathBuf::from(
-            r"C:\Users\demo\AppData\Local\Programs\macrod\macrod.exe",
+            r"C:\Users\demo\AppData\Local\Programs\macrod\roxd.exe",
         )),
         windows_stable_exists: true,
     });
     assert_eq!(
         win_versioned,
-        PathBuf::from(r"C:\Users\demo\AppData\Local\Programs\macrod\macrod.exe")
+        PathBuf::from(r"C:\Users\demo\AppData\Local\Programs\macrod\roxd.exe")
     );
     assert!(!win_versioned.to_string_lossy().contains("versions"));
     assert!(!win_versioned.to_string_lossy().contains("macrod-core.exe"));
@@ -430,7 +430,7 @@ fn stable_launcher_path_prefers_stable_and_never_uses_versioned_windows_core() {
         windows_stable_candidate: None,
         windows_stable_exists: false,
     });
-    assert_eq!(win_custom, PathBuf::from(r"D:\tools\macrod\macrod.exe"));
+    assert_eq!(win_custom, PathBuf::from(r"D:\tools\macrod\roxd.exe"));
 
     // Mixed Windows separators (`\` and `/`) also rewrite cleanly to stable launcher.
     let win_mixed = windows_launcher_from_versioned_core(Path::new(
@@ -439,7 +439,7 @@ fn stable_launcher_path_prefers_stable_and_never_uses_versioned_windows_core() {
     assert_eq!(
         win_mixed,
         Some(PathBuf::from(
-            r"C:\Users\demo\AppData\Local\Programs\macrod\macrod.exe"
+            r"C:\Users\demo\AppData\Local\Programs\macrod\roxd.exe"
         ))
     );
 }

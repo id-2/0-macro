@@ -91,7 +91,7 @@ fn a_core_finds_its_installation_and_a_plain_binary_starts_one() {
         Path::new("/apps/macrod").join(VERSIONS_DIRECTORY)
     );
 
-    let plain = Path::new("/apps/macrod/macrod.exe");
+    let plain = Path::new("/apps/macrod/roxd.exe");
     assert_eq!(
         Versions::of_executable(plain).directory(),
         Path::new("/apps/macrod").join(VERSIONS_DIRECTORY)

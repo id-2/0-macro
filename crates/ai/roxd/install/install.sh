@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install macrod, Macro's agent daemon, on macOS or Linux:
 #
-#   curl -fsSL https://github.com/macro-inc/macro/releases/latest/download/macrod-install.sh | sh
+#   curl -fsSL https://github.com/rox-one/rox/releases/latest/download/macrod-install.sh | sh
 #
 # A running macrod updates itself; run this again to update right away.
 #
@@ -16,7 +16,7 @@
 
 set -eu
 
-repo="macro-inc/macro"
+repo="rox-one/rox"
 install_dir="${MACROD_INSTALL_DIR:-$HOME/.local/bin}"
 version="${MACROD_VERSION:-latest}"
 source="${MACROD_UPDATE_SOURCE:-}"
@@ -165,14 +165,14 @@ if [ "$modify_path" = 1 ]; then
 fi
 
 if [ "$setup_mcp" = 1 ]; then
-  if ! "$install_dir/macrod" setup-mcp --quiet; then
-    echo "macrod install: warning: MCP setup did not complete (run 'macrod setup-mcp' later)" >&2
+  if ! "$install_dir/roxd" setup-mcp --quiet; then
+    echo "macrod install: warning: MCP setup did not complete (run 'roxd setup-mcp' later)" >&2
   fi
 fi
 
 if [ "$install_service" = 1 ]; then
-  if ! "$install_dir/macrod" service-unit install; then
-    echo "macrod install: warning: background service setup did not complete (run 'macrod service-unit install' later)" >&2
+  if ! "$install_dir/roxd" service-unit install; then
+    echo "macrod install: warning: background service setup did not complete (run 'roxd service-unit install' later)" >&2
   fi
 fi
 

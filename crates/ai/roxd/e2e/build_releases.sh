@@ -19,7 +19,7 @@ executable=roxd
 case "$(uname -s)" in
   Linux) os=linux ;;
   Darwin) os=macos ;;
-  MINGW* | MSYS* | CYGWIN*) os=windows built=roxd.exe executable=macrod.exe ;;
+  MINGW* | MSYS* | CYGWIN*) os=windows built=roxd.exe executable=roxd.exe ;;
   *) echo "unsupported OS" >&2; exit 1 ;;
 esac
 case "$(uname -m)" in

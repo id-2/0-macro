@@ -30,8 +30,8 @@ function Fresh-Path {
 }
 function Version-In-New-Shells {
     $path = Fresh-Path
-    $ps = & powershell.exe -NoProfile -Command "`$env:Path = '$path'; (macrod --version)"
-    $cmd = & cmd.exe /d /c "set `"PATH=$path`" && macrod --version"
+    $ps = & powershell.exe -NoProfile -Command "`$env:Path = '$path'; (roxd --version)"
+    $cmd = & cmd.exe /d /c "set `"PATH=$path`" && roxd --version"
     return @($ps.Trim(), $cmd.Trim())
 }
 
@@ -41,11 +41,11 @@ try {
     $env:MACROD_UPDATE_SOURCE = $mirror
     $env:MACROD_INSTALL_DIR = $installDir
     & $installer --no-service --no-setup-mcp
-    $launcher = Join-Path $installDir 'macrod.exe'
+    $launcher = Join-Path $installDir 'roxd.exe'
     Check (Test-Path (Join-Path $installDir "versions\$V1\macrod-core.exe")) "install.ps1 lays out versions\$V1"
     $shells = Version-In-New-Shells
-    Check ($shells[0] -eq "macrod $V1") "a new PowerShell runs $V1 ($($shells[0]))"
-    Check ($shells[1] -eq "macrod $V1") "a new cmd runs $V1 ($($shells[1]))"
+    Check ($shells[0] -eq "roxd $V1") "a new PowerShell runs $V1 ($($shells[0]))"
+    Check ($shells[1] -eq "roxd $V1") "a new cmd runs $V1 ($($shells[1]))"
 
     $env:MACROD_NO_SERVICE = '1'
     $env:MACROD_NO_SETUP_MCP = '1'
@@ -61,13 +61,13 @@ try {
     Expand-Archive (Join-Path $Releases "macrod-$V2-windows-x86_64.zip") $unpacked
     $partial = Join-Path $installDir "versions\$V2.partial"
     New-Item -ItemType Directory -Path $partial | Out-Null
-    Copy-Item (Join-Path $unpacked 'macrod.exe') (Join-Path $partial 'macrod-core.exe')
-    Check ((& $launcher --version) -eq "macrod $V1") 'a partial version is never launched'
+    Copy-Item (Join-Path $unpacked 'roxd.exe') (Join-Path $partial 'macrod-core.exe')
+    Check ((& $launcher --version) -eq "roxd $V1") 'a partial version is never launched'
     Rename-Item $partial $V2
 
     $shells = Version-In-New-Shells
-    Check ($shells[0] -eq "macrod $V2") "after the update a new PowerShell runs $V2"
-    Check ($shells[1] -eq "macrod $V2") "after the update a new cmd runs $V2"
+    Check ($shells[0] -eq "roxd $V2") "after the update a new PowerShell runs $V2"
+    Check ($shells[1] -eq "roxd $V2") "after the update a new cmd runs $V2"
     Check ((Get-FileHash $launcher).Hash -eq $launcherHash) 'the launcher itself is unchanged'
     Check (-not (Test-Path (Join-Path $installDir "versions\$V1"))) "the launcher pruned $V1"
 

@@ -6,7 +6,7 @@ use std::time::Duration;
 mod test;
 
 /// The release the install scripts and the updater both follow.
-const LATEST_RELEASE_URL: &str = "https://api.github.com/repos/macro-inc/macro/releases/latest";
+const LATEST_RELEASE_URL: &str = "https://api.github.com/repos/rox-one/rox/releases/latest";
 
 /// What a mirror serves in place of GitHub's release API: the same object,
 /// of which only `tag_name` is read.

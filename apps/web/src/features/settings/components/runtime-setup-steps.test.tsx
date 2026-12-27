@@ -60,31 +60,31 @@ function renderSteps(bundled: BundledRuntime) {
 }
 
 describe('RuntimeSetupSteps', () => {
-  it('sets up this computer with the bundled macrod instead of installing it', async () => {
+  it('sets up this computer with the bundled roxd instead of installing it', async () => {
     renderSteps({ kind: 'available', defaultWorkspace: '/home/me/Macro' });
 
     expect(
       await screen.findByRole('button', { name: 'Set up Claude Code' })
     ).toBeTruthy();
-    expect(screen.queryByText('Install macrod')).toBeNull();
+    expect(screen.queryByText('Install roxd')).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Pairing code' })).toBeNull();
 
     // Another machine still gets the install steps and the pairing code.
     fireEvent.click(
       screen.getByRole('button', { name: 'Connect a different machine' })
     );
-    expect(screen.getByText('Install macrod')).toBeTruthy();
+    expect(screen.getByText('Install roxd')).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Pairing code' })).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: 'Set up this computer instead' })
     );
-    expect(screen.queryByText('Install macrod')).toBeNull();
+    expect(screen.queryByText('Install roxd')).toBeNull();
   });
 
-  it('shows the install steps on a desktop build without the bundled macrod, and on the web', () => {
+  it('shows the install steps on a desktop build without the bundled roxd, and on the web', () => {
     renderSteps({ kind: 'unavailable' });
 
-    expect(screen.getByText('Install macrod')).toBeTruthy();
+    expect(screen.getByText('Install roxd')).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Pairing code' })).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'Set up this computer instead' })

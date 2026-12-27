@@ -5,9 +5,9 @@ export type SetupTargetOs = 'macos' | 'linux' | 'windows';
 export type SetupInstallMethod = 'installer' | 'nix';
 
 export const MACROD_INSTALL_SH_URL =
-  'https://releases.rox.one/macrod/install.sh';
+  'https://github.com/rox-one/rox/releases/latest/download/macrod-install.sh';
 export const MACROD_INSTALL_PS1_URL =
-  'https://releases.rox.one/macrod/install.ps1';
+  'https://github.com/rox-one/rox/releases/latest/download/macrod-install.ps1';
 
 export type RuntimeSetupPromptOptions = {
   os: SetupTargetOs;
@@ -52,31 +52,31 @@ export function buildRuntimeSetupPrompt(
   if (method === 'nix') {
     const osLabel = options.os === 'linux' ? 'Linux' : 'macOS';
     lines.push(
-      `Set up macrod on this ${osLabel} machine using Nix and connect this live session to Rox:`,
+      `Set up roxd on this ${osLabel} machine using Nix and connect this live session to Rox:`,
       ''
     );
 
     if (options.os === 'linux') {
       lines.push(
-        '1. Install and enable macrod declaratively with `homeManagerModules.macrod` (Home Manager) or `nixosModules.macrod` (NixOS) by setting `services.macrod.enable = true`, then apply the configuration so the Nix-managed systemd service is running.'
+        '1. Install and enable roxd declaratively with `homeManagerModules.macrod` (Home Manager) or `nixosModules.macrod` (NixOS) by setting `services.macrod.enable = true`, then apply the configuration so the Nix-managed systemd service is running.'
       );
     } else {
       lines.push(
-        '1. Install and enable macrod declaratively with `homeManagerModules.macrod` (Home Manager) by setting `services.macrod.enable = true`, then apply the configuration so the Nix-managed launchd service is running.'
+        '1. Install and enable roxd declaratively with `homeManagerModules.macrod` (Home Manager) by setting `services.macrod.enable = true`, then apply the configuration so the Nix-managed launchd service is running.'
       );
     }
 
     lines.push(
-      '2. Skip `macrod service-unit install` because the background service is already managed by Nix.'
+      '2. Skip `roxd service-unit install` because the background service is already managed by Nix.'
     );
   } else if (options.os === 'windows') {
     lines.push(
-      'Set up macrod on this Windows machine and connect this live session to Rox:',
+      'Set up roxd on this Windows machine and connect this live session to Rox:',
       '',
-      '1. Install macrod in PowerShell by running:',
+      '1. Install roxd in PowerShell by running:',
       `   irm ${MACROD_INSTALL_PS1_URL} | iex`,
       '2. Ensure the Windows background service is installed and running:',
-      '   macrod service-unit install'
+      '   roxd service-unit install'
     );
   } else {
     const osLabel = options.os === 'linux' ? 'Linux' : 'macOS';
@@ -85,21 +85,19 @@ export function buildRuntimeSetupPrompt(
         ? 'Linux systemd user background service'
         : 'macOS LaunchAgent background service';
     lines.push(
-      `Set up macrod on this ${osLabel} machine and connect this live session to Rox:`,
+      `Set up roxd on this ${osLabel} machine and connect this live session to Rox:`,
       '',
-      '1. Install macrod by running:',
+      '1. Install roxd by running:',
       `   curl -fsSL ${MACROD_INSTALL_SH_URL} | sh`,
       `2. Ensure the ${serviceLabel} is installed and running:`,
-      '   macrod service-unit install'
+      '   roxd service-unit install'
     );
   }
 
   lines.push(
-    '3. Pair this machine with Rox and auto-configure MCP + /macro-rc for installed coding agents:',
-    '   macrod pair',
-    '   macrod setup-mcp',
-    '   (If pairing prints a code or approval URL, show it to me and wait until I approve it.)',
-    '4. Connect this live session to Rox by running /macro-rc or calling the `rox_remote_connect` MCP tool, then reply with the clickable Rox session link.'
+    '3. Configure MCP and /macro-rc for the installed coding agents:',
+    '   roxd setup-mcp',
+    '4. Connect this live session to Rox by running /macro-rc or calling the `rox_remote_connect` MCP tool, then reply with the clickable Rox session link. If this machine is not paired yet, that prints an approval link: show it to me, wait until I approve it, then connect again.'
   );
 
   if (custom) {

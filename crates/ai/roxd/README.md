@@ -2,7 +2,7 @@
 
 `macrod` is Macro's local agent harness daemon. It connects your workstation or
 server out to Macro (no inbound ports required) to serve ACP agent sessions,
-drive native Herdr sessions, and expose a local MCP server (`macrod mcp`) for
+drive native Herdr sessions, and expose a local MCP server (`roxd mcp`) for
 hooking any live local coding session up to Macro via `/macro-rc`.
 
 ## Installation and setup
@@ -12,19 +12,19 @@ hooking any live local coding session up to Macro via `/macro-rc`.
 **macOS and Linux:**
 
 ```bash
-curl -fsSL https://releases.rox.one/macrod/install.sh | sh
+curl -fsSL https://github.com/rox-one/rox/releases/latest/download/macrod-install.sh | sh
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
-irm https://releases.rox.one/macrod/install.ps1 | iex
+irm https://github.com/rox-one/rox/releases/latest/download/macrod-install.ps1 | iex
 ```
 
-By default the installer places `macrod` on `PATH` (`~/.local/bin` on Unix,
-`%LOCALAPPDATA%\Programs\macrod` on Windows), installs the OS background
+By default the installer places `roxd` on `PATH` (`~/.local/bin` on Unix,
+`%LOCALAPPDATA%\Programs\roxd` on Windows), installs the OS background
 service (`launchd` LaunchAgent on macOS, `systemd --user` on Linux, Scheduled
-Task on Windows), and runs `macrod setup-mcp` to configure local MCP and
+Task on Windows), and runs `roxd setup-mcp` to configure local MCP and
 `/macro-rc` for installed harnesses.
 
 Opt-out flags (after `sh -s --` on Unix, or `& ([scriptblock]::Create((irm ...)))`
@@ -42,7 +42,7 @@ The repository flake exports `homeManagerModules.macrod` and
 
 ```nix
 {
-  inputs.macro.url = "github:macro-inc/macro";
+  inputs.macro.url = "github:rox-one/rox";
 
   outputs = { nixpkgs, home-manager, macro, ... }: {
     # Home Manager: systemd.user.services.macrod (Linux) or launchd.agents.macrod (macOS)
@@ -88,39 +88,39 @@ Pairing credentials never enter `/nix/store`:
 - `nixosModules.macrod` runs a hardened `systemd` unit (`ProtectSystem = "strict"`,
   `PrivateTmp = true`, `NoNewPrivileges = true`, `UMask = "0077"`) with
   credentials stored privately on disk at `/var/lib/macrod/macrod.toml`.
-- Skip `macrod service-unit install` when Nix manages the background service.
+- Skip `roxd service-unit install` when Nix manages the background service.
 - First-time pairing (respecting `macrod.toml.lock`):
   - **Home Manager (Linux):** `systemd.user.services.macrod` waits until
-    `[credentials]` is present (`ExecCondition`), so run `macrod` (or
-    `macrod --profile <name>`) to pair, then `systemctl --user start macrod`.
+    `[credentials]` is present (`ExecCondition`), so run `roxd` (or
+    `roxd --profile <name>`) to pair, then `systemctl --user start macrod`.
   - **Home Manager (macOS):** switch with `enableService = false` (or unload
-    the LaunchAgent), run `macrod` to pair, then set `enableService = true`
+    the LaunchAgent), run `roxd` to pair, then set `enableService = true`
     and switch again.
   - **NixOS:** `systemd.services.macrod` waits for `/var/lib/macrod/macrod.toml`
     (`ConditionPathExists`) when `agent` is unset; pair as `macrod`
-    (`sudo -u macrod macrod --config /var/lib/macrod/macrod.toml`), then run
+    (`sudo -u macrod roxd --config /var/lib/macrod/macrod.toml`), then run
     `sudo systemctl start macrod` (or set `agent` + `workspace`).
 
 ### 3. OS background service and headless CLI
 
 - `macrod` — interactive TUI control panel (Quickstart, pairing, live sessions, config, logs).
-- `macrod service-unit install [--profile <name>]` — install and enable the OS background service (`launchd` on macOS, `systemd --user` on Linux, Scheduled Task on Windows).
-- `macrod service-unit status [--profile <name>]` — inspect OS background service status.
-- `macrod service-unit uninstall [--profile <name>]` — stop and remove the OS background service.
-- `macrod setup-mcp [--status | --uninstall | --only <harnesses>]` — idempotently register, inspect, or remove the `macrod` MCP server and `/macro-rc` command across detected coding harnesses.
-- `macrod mcp [--profile <name>]` — run the local stdio MCP server (invoked automatically by harnesses).
-- `macrod service --ignore-stdin-eof [--profile <name> | --config <path>] [--agent <id>] [--workspace <path>]` — run headless under a service manager.
-- `macrod profiles` / `macrod detect-agents` / `macrod inspect` — list machines, detect installed ACP agents, and inspect config state as JSON.
+- `roxd service-unit install [--profile <name>]` — install and enable the OS background service (`launchd` on macOS, `systemd --user` on Linux, Scheduled Task on Windows).
+- `roxd service-unit status [--profile <name>]` — inspect OS background service status.
+- `roxd service-unit uninstall [--profile <name>]` — stop and remove the OS background service.
+- `roxd setup-mcp [--status | --uninstall | --only <harnesses>]` — idempotently register, inspect, or remove the `macrod` MCP server and `/macro-rc` command across detected coding harnesses.
+- `roxd mcp [--profile <name>]` — run the local stdio MCP server (invoked automatically by harnesses).
+- `roxd service --ignore-stdin-eof [--profile <name> | --config <path>] [--agent <id>] [--workspace <path>]` — run headless under a service manager.
+- `roxd profiles` / `roxd detect-agents` / `roxd inspect` — list machines, detect installed ACP agents, and inspect config state as JSON.
 
 ## Local MCP server and `/macro-rc`
 
-`macrod mcp` runs as each coding harness's stdio child process and forwards
+`roxd mcp` runs as each coding harness's stdio child process and forwards
 requests to the running `macrod` daemon over owner-only local IPC
 (`~/.macrod/run/<profile>.sock` with `0700`/`0600` permissions and peer-UID
 verification on Unix; owner-only Named Pipe on Windows). No bearer tokens or
 secrets are written to harness configs.
 
-Supported harnesses configured by `macrod setup-mcp`:
+Supported harnesses configured by `roxd setup-mcp`:
 **Claude Code**, **Codex**, **Cursor**, **Windsurf**, **OpenCode**,
 **Antigravity**, and **Gemini CLI**.
 
@@ -129,7 +129,7 @@ or `$macro-rc`) or ask in natural language (*"hook this up to macrod"*). The
 agent calls `rox_remote_connect`, adopts the live session in `macrod`'s
 in-process ACP multiplexer (`adopted:<uuid>`), and replies with a clickable
 Macro session URL (`https://rox.one/app/agent/<id>`). If a paired daemon is
-stopped, `macrod mcp` starts `macrod service --ignore-stdin-eof` automatically
+stopped, `roxd mcp` starts `roxd service --ignore-stdin-eof` automatically
 unless `[mcp] auto_start = false` or `MACROD_NO_AUTO_START=1` is set.
 
 | Environment | Live streaming to Macro | Remote steering from Macro | Permissions and cancel |
@@ -310,11 +310,11 @@ describe `env_http_headers` and per-server configuration.
 Start macrod inside Herdr and choose **Claude Code in herdr** or **Codex in
 herdr** in Quickstart. Select a workspace directory containing your existing
 clones and pair with Macro. Native CLI authentication and Git credentials are
-reused. Each instance has one configuration. The TUI and `macrod service`
+reused. Each instance has one configuration. The TUI and `roxd service`
 share `~/.macrod/macrod.toml` (`%USERPROFILE%\.macrod\macrod.toml` on Windows;
 `--config` overrides it), and only one macrod can serve a config at a time.
-Another machine on the same computer is a named profile, `macrod --profile
-<name>` (`~/.macrod/profiles/<name>.toml`); `macrod profiles` lists them. The
+Another machine on the same computer is a named profile, `roxd --profile
+<name>` (`~/.macrod/profiles/<name>.toml`); `roxd profiles` lists them. The
 machine's name, access, and permission bypass are set on the web at
 Settings → Machines. `allow_permission_bypass = false` in an old local config
 no longer vetoes bypass: the machine's owner allows it on the web (only the
@@ -350,7 +350,7 @@ macrod's hidden `<macrod-runtime>` header and other leading Macro tags.
   looks `hc` up on `PATH`: a process `hc run` starts inherits the herdr-core
   server's `PATH`, not the shell's. Without `HC_BIN`, sessions open no herdr
   tabs and the daemon log says why, the herdr agents are not offered, and
-  `macrod herdr-acp` exits with the same error. Each session is a core terminal labelled with a new
+  `roxd herdr-acp` exits with the same error. Each session is a core terminal labelled with a new
   `herdr.space` and `herdr.tab`, so the app shows it in a space of its own.
   macrod starts the shell and then types `exec <agent> …` into it, so the agent
   gets the operator's login environment. The launch send omits
@@ -368,7 +368,7 @@ answers (approve in Herdr), cancelling a turn Macro did not start, and
 automatic relaunch when its Macro credential goes stale (restart it in Herdr).
 Transcripts still end its turns. Without a reported session ID, macrod finds
 Codex's transcript by working directory and start time. Viewer windows
-(`macrod herdr-pane`) report their own state through OSC 7501.
+(`roxd herdr-pane`) report their own state through OSC 7501.
 
 ## What macrod refuses from Macro
 

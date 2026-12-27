@@ -13,7 +13,7 @@
 //!
 //! Every failure is logged and leaves the running process alone; the next
 //! poll tries again. Only the terminal control panel updates itself.
-//! `macrod service` is driven by an embedding app (the desktop app ships and
+//! `roxd service` is driven by an embedding app (the desktop app ships and
 //! updates its own copy), builds without a release tag (local and branch
 //! builds) never update, and `[update] auto = false` or `MACROD_NO_UPDATE=1`
 //! turns updating off.
@@ -63,7 +63,7 @@ mod environment {
 /// The release tag this binary was built from, set by the release workflow.
 pub(crate) const RELEASE_TAG: Option<&str> = option_env!("MACROD_RELEASE_TAG");
 
-/// What `macrod --version` prints: the release tag, or the crate version for
+/// What `roxd --version` prints: the release tag, or the crate version for
 /// a build without one.
 pub const VERSION: &str = match RELEASE_TAG {
     Some(tag) => tag,

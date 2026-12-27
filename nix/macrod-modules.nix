@@ -154,7 +154,7 @@ let
           default = null;
           example = "claude-code";
           description = ''
-            Optional agent preset id from `macrod detect-agents` (for example
+            Optional agent preset id from `roxd detect-agents` (for example
             `claude-code`, `codex`, `opencode`, or `hermes`). Mutually exclusive
             with `harness`.
           '';
@@ -191,7 +191,7 @@ let
           type = lib.types.bool;
           default = true;
           description = ''
-            Whether to run an idempotent `macrod setup-mcp --quiet` activation hook
+            Whether to run an idempotent `roxd setup-mcp --quiet` activation hook
             to register the local `macrod` MCP server and `/macro-rc` command in
             detected coding harnesses (non-fatal if no harnesses are installed).
           '';
@@ -232,7 +232,7 @@ let
         extraArgs = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           default = [ ];
-          description = "Extra CLI arguments appended to `macrod service`.";
+          description = "Extra CLI arguments appended to `roxd service`.";
         };
       };
 
@@ -243,7 +243,7 @@ let
             message = ''
               services.macrod.extraConfig must not contain `credentials`.
               Declarative Nix files are copied into the world-readable /nix/store.
-              Pair this machine interactively (`macrod` or `macrod --profile <name>`)
+              Pair this machine interactively (`roxd` or `roxd --profile <name>`)
               so pairing credentials stay private (mode 0600) outside the Nix store.
             '';
           }
@@ -254,7 +254,7 @@ let
             message = ''
               services.macrod configuration must not contain `mhns_` bearer tokens.
               Declarative Nix files are copied into the world-readable /nix/store.
-              Pair this machine interactively (`macrod` or `macrod --profile <name>`)
+              Pair this machine interactively (`roxd` or `roxd --profile <name>`)
               so pairing credentials stay private (mode 0600) outside the Nix store.
             '';
           }
@@ -289,7 +289,7 @@ let
           lib.hm.dag.entryAfter [ "macrodConfig" "linkGeneration" ] ''
             PATH="${config.home.profileDirectory}/bin''${PATH:+:$PATH}" \
               run ${lib.escapeShellArg macrodExe} setup-mcp --quiet \
-              || echo "macrod: setup-mcp skipped or exited non-zero (non-fatal)" >&2
+              || echo "roxd: setup-mcp skipped or exited non-zero (non-fatal)" >&2
           ''
         );
 
@@ -362,7 +362,7 @@ let
           cfg.configPath;
       wantsUnattendedSetup = cfg.agent != null || hasAgentArg cfg.extraArgs;
 
-      # `macrod service` treats `--config` and `--profile` as mutually exclusive.
+      # `roxd service` treats `--config` and `--profile` as mutually exclusive.
       serviceArgs =
         [
           macrodExe
@@ -460,7 +460,7 @@ let
           default = null;
           example = "claude-code";
           description = ''
-            Optional agent preset id passed to `macrod service --agent <id>`. When
+            Optional agent preset id passed to `roxd service --agent <id>`. When
             null (and `--agent` is not in `extraArgs`), `macrod.service` waits for
             the config file to exist before starting so first boot does not
             crash-loop before pairing.
@@ -471,7 +471,7 @@ let
           type = lib.types.nullOr absolutePathType;
           default = null;
           example = "/var/lib/macrod/workspace";
-          description = "Optional absolute workspace directory passed to `macrod service --workspace` and added to `ReadWritePaths`.";
+          description = "Optional absolute workspace directory passed to `roxd service --workspace` and added to `ReadWritePaths`.";
         };
 
         path = lib.mkOption {
@@ -484,7 +484,7 @@ let
         extraArgs = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           default = [ ];
-          description = "Extra CLI arguments appended to `macrod service`.";
+          description = "Extra CLI arguments appended to `roxd service`.";
         };
       };
 
@@ -803,7 +803,7 @@ in
           "hmLinux assertions failed: ${builtins.toJSON (failedAssertions hmLinux)}";
         assert lib.assertMsg (hmLinux.config.services.macrod.package.pname == "roxd")
           "hmLinux default package pname mismatch: ${hmLinux.config.services.macrod.package.pname}";
-        assert lib.assertMsg (lib.hasInfix ''/bin/macrod" "service" "--ignore-stdin-eof" "--workspace" "/home/demo/work"'' linuxExecStart)
+        assert lib.assertMsg (lib.hasInfix ''/bin/roxd" "service" "--ignore-stdin-eof" "--workspace" "/home/demo/work"'' linuxExecStart)
           "hmLinux ExecStart mismatch: ${linuxExecStart}";
         assert lib.assertMsg (hmLinux.config.systemd.user.services.macrod.Unit.ConditionPathExists == "/home/demo/.macrod/macrod.toml")
           "hmLinux ConditionPathExists mismatch";
@@ -846,7 +846,7 @@ in
           "hmDarwin RunAtLoad mismatch";
         assert lib.assertMsg (hmDarwin.config.launchd.agents.macrod.config.KeepAlive.SuccessfulExit == false)
           "hmDarwin KeepAlive.SuccessfulExit mismatch";
-        assert lib.assertMsg (lib.hasSuffix "/bin/macrod" (builtins.head darwinArgs))
+        assert lib.assertMsg (lib.hasSuffix "/bin/roxd" (builtins.head darwinArgs))
           "hmDarwin ProgramArguments[0] mismatch: ${builtins.head darwinArgs}";
         assert lib.assertMsg (builtins.elem "--ignore-stdin-eof" darwinArgs)
           "hmDarwin ProgramArguments missing --ignore-stdin-eof";
@@ -866,7 +866,7 @@ in
 
         assert lib.assertMsg (nixosDefault.config.services.macrod.package.pname == "roxd")
           "nixosDefault package pname mismatch: ${nixosDefault.config.services.macrod.package.pname}";
-        assert lib.assertMsg (lib.hasInfix ''/bin/macrod" "service" "--ignore-stdin-eof" "--config" "/var/lib/macrod/macrod.toml" "--workspace" "/var/lib/macrod/work"'' nixosDefaultExecStart)
+        assert lib.assertMsg (lib.hasInfix ''/bin/roxd" "service" "--ignore-stdin-eof" "--config" "/var/lib/macrod/macrod.toml" "--workspace" "/var/lib/macrod/work"'' nixosDefaultExecStart)
           "nixosDefault ExecStart mismatch: ${nixosDefaultExecStart}";
         assert lib.assertMsg (nixosDefault.config.systemd.services.macrod.unitConfig.ConditionPathExists == "/var/lib/macrod/macrod.toml")
           "nixosDefault must guard startup with ConditionPathExists when agent is unset";

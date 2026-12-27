@@ -325,7 +325,7 @@ def merge_config(declarative_path: Path, target_path: Path) -> int:
         merged["credentials"] = copy.deepcopy(existing["credentials"])
 
     # Do not create a brand-new config file lacking the required [workspace].path;
-    # leave initialization to interactive `macrod` Quickstart or `macrod service --workspace`.
+    # leave initialization to interactive `roxd` Quickstart or `roxd service --workspace`.
     workspace = merged.get("workspace")
     has_workspace_path = isinstance(workspace, dict) and bool(workspace.get("path"))
     if not target_exists and not has_workspace_path:
@@ -351,7 +351,7 @@ def main(argv: list[str]) -> int:
         if len(argv) == 3:
             return merge_config(Path(argv[1]), Path(argv[2]))
     except ConfigError as exc:
-        sys.stderr.write(f"macrod: {exc}\n")
+        sys.stderr.write(f"roxd: {exc}\n")
         return 1
 
     sys.stderr.write(

@@ -43,7 +43,7 @@ function Read-Json-Lines($process, $seconds, $last) {
 
 try {
     Expand-Archive (Join-Path $Releases "macrod-$Version-windows-x86_64.zip") $work
-    $macrod = Join-Path $work 'macrod.exe'
+    $macrod = Join-Path $work 'roxd.exe'
 
     # A global npm install, laid out as in %APPDATA%\npm: `claude`, `claude.cmd`
     # and `claude.ps1` side by side.

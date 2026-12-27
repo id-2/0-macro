@@ -1,5 +1,5 @@
 //! Pure, zero-I/O cross-platform OS background service unit renderers and
-//! argument builders (`macrod service-unit`):
+//! argument builders (`roxd service-unit`):
 //! - macOS: `launchd` LaunchAgent (`~/Library/LaunchAgents/com.macro.macrod[.profile].plist`)
 //! - Linux: `systemd --user` (`~/.config/systemd/user/macrod[-profile].service`)
 //! - Windows: Scheduled Task XML (`Macrod[-profile]`, `AtLogOn`, hidden, restart on failure,
@@ -80,8 +80,8 @@ pub enum ServiceUnitError {
 /// Inputs required to render an OS background service unit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServiceUnitSpec {
-    /// Absolute stable launcher binary path (e.g. `~/.local/bin/macrod` or
-    /// `%LOCALAPPDATA%\Programs\macrod\macrod.exe`).
+    /// Absolute stable launcher binary path (e.g. `~/.local/bin/roxd` or
+    /// `%LOCALAPPDATA%\Programs\roxd\roxd.exe`).
     pub macrod_bin: String,
     /// Optional named profile (`None` for the default `~/.macrod/macrod.toml`).
     pub profile: Option<ServiceProfile>,

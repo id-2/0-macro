@@ -1091,11 +1091,11 @@ fn multi_profile_resolution_pipe_scoping_launcher_log_hygiene_and_bounded_reads_
     .unwrap();
     assert_eq!(unc_plain, unc_verbatim);
 
-    // Windows versioned `versions/<tag>/macrod-core.exe` resolves back to stable `macrod.exe`.
+    // Windows versioned `versions/<tag>/macrod-core.exe` resolves back to stable `roxd.exe`.
     let install_root = dir.path().join("win-install");
     let core_dir = install_root.join("versions").join("v1.2.3");
     std::fs::create_dir_all(&core_dir).unwrap();
-    let launcher = install_root.join("macrod.exe");
+    let launcher = install_root.join("roxd.exe");
     let core_exe = core_dir.join("macrod-core.exe");
     std::fs::write(&launcher, b"launcher").unwrap();
     std::fs::write(&core_exe, b"core").unwrap();

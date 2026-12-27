@@ -1,5 +1,5 @@
 //! Owner-only local IPC server (embedded in [`crate::daemon::Daemon`]) and
-//! client (used by `macrod mcp`).
+//! client (used by `roxd mcp`).
 //!
 //! - **Unix:** `~/.macrod/run/<profile>.sock` inside a `0700` directory with
 //!   `0600` socket permissions, owner-verified stale-socket cleanup
@@ -160,7 +160,7 @@ impl DaemonIpcState {
         if !self.adopted_sessions.is_connected_to_gateway() {
             return IpcResponse::Error {
                 code: IpcErrorCode::GatewayOffline,
-                message: "macrod is running, but its connection to Macro's runtime gateway is currently offline. Check network connectivity and try again.".to_owned(),
+                message: "roxd is running, but its connection to Macro's runtime gateway is currently offline. Check network connectivity and try again.".to_owned(),
                 retryable: true,
             };
         }

@@ -265,7 +265,7 @@ jobs:
           # See build_agent_daemon_linux.sh for why sqlx runs offline.
           export SQLX_OFFLINE=true
 
-          # Link the C runtime into the binary. Without this, macrod.exe needs the Visual
+          # Link the C runtime into the binary. Without this, roxd.exe needs the Visual
           # C++ redistributable's vcruntime DLLs, which a user's machine may not have.
           # With an explicit --target, RUSTFLAGS reach only target code, and the cc and
           # cmake builds of the C dependencies follow it to the static runtime.
@@ -306,7 +306,7 @@ jobs:
           printf production > "$app/.macro-tauri-env"
           # Tauri's sidecar naming: the bundler strips the triple when installing it.
           mkdir -p "$app/binaries"
-          cp "target/$target/release/macrod.exe" "$app/binaries/macrod-$target.exe"
+          cp "target/$target/release/roxd.exe" "$app/binaries/roxd-$target.exe"
 
           # The same tauri-cli release nixpkgs bundles the AppImage with.
           cargo install tauri-cli --version "=$TAURI_CLI_VERSION" --locked --root "$RUNNER_TEMP/tauri-cli"
@@ -419,7 +419,7 @@ jobs:
           $app = $Matches[1]
           $installDir = Split-Path $app
           Write-Output "Installed $app"
-          foreach ($file in @($app, (Join-Path $installDir 'macrod.exe'))) {
+          foreach ($file in @($app, (Join-Path $installDir 'roxd.exe'))) {
             if (-not (Test-Path $file)) { throw "Missing installed file $file" }
             if ($expectSigned) { Assert-Signed $file }
           }
@@ -813,7 +813,7 @@ jobs:
           $app = $Matches[1]
           $installDir = Split-Path $app
           Write-Output "Installed $app"
-          foreach ($file in @($app, (Join-Path $installDir 'macrod.exe'))) {
+          foreach ($file in @($app, (Join-Path $installDir 'roxd.exe'))) {
             if (-not (Test-Path $file)) { throw "Missing installed file $file" }
             if ($expectSigned) { Assert-Signed $file }
           }
