@@ -20,6 +20,7 @@ import {
   For,
   type JSX,
   onMount,
+  type Ref,
   Show,
 } from 'solid-js';
 import {
@@ -454,6 +455,7 @@ export function RoutineSponsorshipConsent(props: {
   pending: boolean;
   onConfirm(body: ConfirmSponsorshipRequest): void;
   onRevoke(body?: RevokeSponsorshipRequest): void;
+  ref?: Ref<HTMLElement>;
 }) {
   const [ceilingUsd, setCeilingUsd] = createSignal(
     formatMicroUsd(props.view.ceilingMicroUsd || 5_000_000)
@@ -502,6 +504,8 @@ export function RoutineSponsorshipConsent(props: {
 
   return (
     <section
+      ref={props.ref}
+      tabIndex={-1}
       aria-label="Payment sponsorship consent"
       class="grid min-w-0 gap-3 rounded-xl border border-edge-muted bg-control/40 px-4 py-3 text-sm"
     >

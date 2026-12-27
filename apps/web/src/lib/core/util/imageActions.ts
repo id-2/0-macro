@@ -2,6 +2,7 @@ import { toast } from '@core/component/Toast/Toast';
 import { exportAndroidFileWithProgress } from '@core/mobile/exportAndroidFileWithProgress';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { isPlatform } from './platform';
+import { beginRoxTransfer } from './rox-activity';
 
 function extensionForImageBlob(blob: Blob): string {
   const t = (blob.type || '').toLowerCase().split(';')[0].trim();
@@ -134,6 +135,7 @@ export async function downloadImage(
   getBlob: () => Promise<Blob | undefined>,
   imageId: string
 ): Promise<void> {
+  const finish = beginRoxTransfer('download');
   try {
     const blob = await getBlob();
     if (!blob) throw new Error('No blob');
@@ -141,7 +143,12 @@ export async function downloadImage(
     const filename = `image-${imageId}.${extensionForImageBlob(blob)}`;
 
     if (isPlatform('android')) {
-      await exportAndroidFileWithProgress(blob, filename, 'share');
+      const { canceled } = await exportAndroidFileWithProgress(
+        blob,
+        filename,
+        'share'
+      );
+      finish(canceled ? 'cancel' : 'success');
       return;
     }
 
@@ -155,9 +162,13 @@ export async function downloadImage(
             }),
           ],
         });
+        finish('success');
         return;
       } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') return;
+        if (err instanceof Error && err.name === 'AbortError') {
+          finish('cancel');
+          return;
+        }
         throw err;
       }
     }
@@ -170,9 +181,11 @@ export async function downloadImage(
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(blobUrl);
+    finish('success');
     // A browser shows its own download; the desktop app shows nothing else.
     if (isPlatform('desktop')) toast.success('Downloaded image');
   } catch (err) {
+    finish('error');
     console.error('Download failed:', err);
     toast.failure('Failed to download image');
   }

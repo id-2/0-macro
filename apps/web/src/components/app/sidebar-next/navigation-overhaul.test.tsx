@@ -47,6 +47,20 @@ describe('navigation overhaul density config', () => {
     expect(getTopDensity()).toEqual(TOP_DENS.C);
   });
 
+  it('fits a whole icon and label inside each left rail button', () => {
+    const verticalPadding = 4; // `p-0.5`
+    const border = 2;
+    const lineHeight = 1.25; // `leading-tight`
+    for (const spec of Object.values(LEFT_DENS)) {
+      const label = spec.showLabel
+        ? spec.labelGap + spec.labelSize * lineHeight
+        : 0;
+      expect(spec.icon + label).toBeLessThanOrEqual(
+        spec.itemSize - verticalPadding - border
+      );
+    }
+  });
+
   it('defines exact LEFT_DENS A-E specs', () => {
     expect(LEFT_DENS.A).toMatchObject({
       width: 72,

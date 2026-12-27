@@ -1,6 +1,17 @@
+import { interfaceLanguageReady, setInterfaceLanguage } from '@app/lib/i18n';
 import { applyDurationToDate } from '@core/util/dateSearch/dateParser';
-import { describe, expect, it, vi } from 'vitest';
-import { formatRelativeTimestamp, formatTimestamp } from '../utils/timestamp';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  formatDateAndTime,
+  formatRelativeTimestamp,
+  formatTimestamp,
+} from '../utils/timestamp';
+
+// The app starts in Russian; these cases are about the English formats.
+beforeEach(async () => {
+  setInterfaceLanguage('en');
+  await interfaceLanguageReady(10_000);
+});
 
 describe('formatTimestamp', () => {
   describe('Date object handling', () => {
@@ -178,5 +189,25 @@ describe('formatRelativeTimestamp', () => {
       expect(typeof result).toBe('string');
       expect(result.length).toBeGreaterThan(0);
     });
+  });
+});
+
+describe('dates in Russian', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('put the day before the month', async () => {
+    setInterfaceLanguage('ru');
+    await interfaceLanguageReady(10_000);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 27, 12));
+
+    const thisYear = new Date(2026, 2, 5, 9, 7);
+    expect(formatRelativeTimestamp(thisYear)).toBe('5 мар.');
+    expect(formatDateAndTime(thisYear)).toBe('5 мар., 09:07');
+    expect(formatDateAndTime(new Date(2025, 2, 5, 9, 7))).toBe(
+      '05.03.25, 09:07'
+    );
   });
 });

@@ -12,10 +12,12 @@ import {
   readAiUsageLimitError,
 } from '../ai-usage-limit';
 import { type ROUTINE_APPS_ERROR, readRoutineAppsError } from './routine-apps';
-import type {
-  ConfirmSponsorshipRequest,
-  RevokeSponsorshipRequest,
-  SponsorshipView,
+import {
+  type ConfirmSponsorshipRequest,
+  type RevokeSponsorshipRequest,
+  readSponsorshipError,
+  type SPONSORSHIP_ERROR,
+  type SponsorshipView,
 } from './sponsorship';
 
 /** Draft failures the dialog words on its own, beside usage limits. */
@@ -62,11 +64,16 @@ async function runErrorResponseHandler(response: Response) {
 }
 
 /** Why confirming a plan started nothing, beside a run's own reasons. */
-export type PlanRunErrorCode = RunErrorCode | 'PLAN_REFUSED';
+export type PlanRunErrorCode =
+  | RunErrorCode
+  | typeof SPONSORSHIP_ERROR
+  | 'PLAN_REFUSED';
 
 async function planRunErrorResponseHandler(
   response: Response
 ): Promise<ResultError<PlanRunErrorCode | FetchWithTokenErrorCode>> {
+  const sponsorship = await readSponsorshipError(response);
+  if (sponsorship) return sponsorship;
   const error = await runErrorResponseHandler(response);
   // Its steps are no longer a plan's, so the routine changed since.
   if (response.status === 400) return { ...error, code: 'CONFLICT' };

@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DATABASE_TEMPLATES,
@@ -9,10 +10,7 @@ import {
   DocumentTagBadges,
   DRIVE_DOC_TAGS_STORAGE_KEY,
 } from './DocumentTagBadges';
-import {
-  DRIVE_PINNED_FOLDERS_STORAGE_KEY,
-  DrivePinnedFoldersBar,
-} from './DrivePinnedFoldersBar';
+import { DrivePinnedFoldersBar } from './DrivePinnedFoldersBar';
 import { DriveQuickActionsBar } from './DriveQuickActionsBar';
 
 beforeEach(() => {
@@ -59,12 +57,19 @@ describe('DrivePinnedFoldersBar', () => {
     { id: 'f3', name: 'Финансы' },
   ];
 
-  it('pins and unpins folders and persists selection to localStorage', () => {
+  it('pins, opens, and unpins folders', () => {
     const onSelectFolder = vi.fn();
+    const [pinnedIds, setPinnedIds] = createSignal<string[]>([]);
+    const togglePin = (id: string) =>
+      setPinnedIds((ids) =>
+        ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]
+      );
     render(() => (
       <DrivePinnedFoldersBar
         folders={folders}
         fileCounts={{ f1: 12, f2: 4 }}
+        pinnedIds={pinnedIds()}
+        onTogglePin={togglePin}
         onSelectFolder={onSelectFolder}
       />
     ));
@@ -72,10 +77,7 @@ describe('DrivePinnedFoldersBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Закрепить' }));
     fireEvent.click(screen.getByRole('button', { name: 'Дизайн' }));
 
-    const stored = JSON.parse(
-      localStorage.getItem(DRIVE_PINNED_FOLDERS_STORAGE_KEY) ?? '[]'
-    );
-    expect(stored).toEqual(['f1']);
+    expect(pinnedIds()).toEqual(['f1']);
     expect(screen.getByLabelText('12 файлов')).toBeTruthy();
 
     const pinnedButton = screen
@@ -88,10 +90,7 @@ describe('DrivePinnedFoldersBar', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Открепить папку Дизайн' })
     );
-    const afterUnpin = JSON.parse(
-      localStorage.getItem(DRIVE_PINNED_FOLDERS_STORAGE_KEY) ?? '[]'
-    );
-    expect(afterUnpin).toEqual([]);
+    expect(pinnedIds()).toEqual([]);
   });
 });
 

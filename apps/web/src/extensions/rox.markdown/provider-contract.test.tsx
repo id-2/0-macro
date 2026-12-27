@@ -1,5 +1,10 @@
 import { describeDocumentProviderContract } from '@app/lib/extension-host/tests/document-provider-contract';
+import {
+  getExtensionUiKit,
+  registerExtensionUiKit,
+} from '@rox-one/extension-sdk/ui';
 import { screen, waitFor } from '@solidjs/testing-library';
+import { Button } from '@ui';
 import {
   $createParagraphNode,
   $createTextNode,
@@ -35,6 +40,8 @@ class ObserverStub {
 }
 
 beforeEach(() => {
+  // The app registers its components at startup; the toolbar needs the button.
+  registerExtensionUiKit({ ...getExtensionUiKit(), Button });
   Element.prototype.scrollIntoView = vi.fn();
   // jsdom lays nothing out; Lexical measures the caret to keep it in view.
   Range.prototype.getBoundingClientRect = () => new DOMRect();
