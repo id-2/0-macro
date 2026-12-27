@@ -41,6 +41,7 @@ pub enum Opened {
 /// People's objects, read without any access check of their own: the caller
 /// decides first. Each read answers `None` when the object does not exist or
 /// is not `owner`'s, so a request never reaches a third person's object.
+/// `async_trait` because the router holds it as an `Arc<dyn ObjectContents>`.
 #[async_trait]
 pub trait ObjectContents: Send + Sync + 'static {
     /// The object's allow-listed properties.
@@ -68,7 +69,8 @@ pub trait ObjectContents: Send + Sync + 'static {
     ) -> Result<Option<String>, AccessError>;
 }
 
-/// The tasks agents work on.
+/// The tasks agents work on. `async_trait` because the router holds it as an
+/// `Arc<dyn AgentTasks>`.
 #[async_trait]
 pub trait AgentTasks: Send + Sync + 'static {
     /// Whether `task` is an open task assigned to `agent`. An agent says

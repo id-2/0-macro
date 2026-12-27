@@ -322,10 +322,15 @@ impl AccessRepository for PgAccessRepository {
             SELECT id, agent_user_id, user_id, object_kind, object_id, level,
                    fragment AS "fragment: Json<FragmentSelector>",
                    external_model, task_id, request_id, created_at, expires_at
-            FROM agent_object_access_grants
-            WHERE user_id = $1
-              AND revoked_at IS NULL
-              AND (expires_at IS NULL OR expires_at > now())
+            FROM (
+                -- OFFSET 0 keeps the planner from walking everyone's grants
+                -- newest first until it has met $2 of this person's.
+                SELECT * FROM agent_object_access_grants
+                WHERE user_id = $1
+                  AND revoked_at IS NULL
+                  AND (expires_at IS NULL OR expires_at > now())
+                OFFSET 0
+            ) own
             ORDER BY id DESC
             LIMIT $2
             "#,

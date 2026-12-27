@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id, agent_user_id, user_id, object_kind, object_id, level,\n                   fragment AS \"fragment: Json<FragmentSelector>\",\n                   external_model, task_id, request_id, created_at, expires_at\n            FROM agent_object_access_grants\n            WHERE user_id = $1\n              AND revoked_at IS NULL\n              AND (expires_at IS NULL OR expires_at > now())\n            ORDER BY id DESC\n            LIMIT $2\n            ",
+  "query": "\n            SELECT id, agent_user_id, user_id, object_kind, object_id, level,\n                   fragment AS \"fragment: Json<FragmentSelector>\",\n                   external_model, task_id, request_id, created_at, expires_at\n            FROM (\n                -- OFFSET 0 keeps the planner from walking everyone's grants\n                -- newest first until it has met $2 of this person's.\n                SELECT * FROM agent_object_access_grants\n                WHERE user_id = $1\n                  AND revoked_at IS NULL\n                  AND (expires_at IS NULL OR expires_at > now())\n                OFFSET 0\n            ) own\n            ORDER BY id DESC\n            LIMIT $2\n            ",
   "describe": {
     "columns": [
       {
@@ -85,5 +85,5 @@
       true
     ]
   },
-  "hash": "22936cdb5a9ffd22f6a579cb506f8b64fa7b817eb7c378bdb285ef7d4c065706"
+  "hash": "578e98efb5db8f7e753747837dbb044bfd7b89e861f3e262f98ca2822e1e00bd"
 }

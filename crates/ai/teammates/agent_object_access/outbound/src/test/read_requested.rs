@@ -21,7 +21,6 @@ const OTHER_ATTACHMENT: &str = "b1000000-0000-0000-0000-000000000002";
 
 struct Text(Mutex<String>);
 
-#[async_trait]
 impl LiveMarkdown for Text {
     async fn markdown(&self, _: &str) -> Result<String, AccessError> {
         Ok(self.0.lock().unwrap().clone())
@@ -310,6 +309,68 @@ async fn asking_tells_nothing_about_objects_the_agent_may_not_know_of(pool: PgPo
     let hidden = reads.ask(document(DOCUMENT), content, None);
     let asked = reads.request(hidden).await;
     assert_eq!(asked.unwrap_err(), AccessError::NotFound);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_hidden_message_stays_hidden_however_its_id_is_spelled(pool: PgPool) {
+    let reads = reads(pool).await;
+    let message = object(ObjectKind::EmailMessage, MESSAGE);
+    let (agent, owner) = (&reads.fixture.agent, &reads.fixture.owner);
+    let access = &reads.fixture.access;
+    access
+        .set_standing(
+            agent.clone(),
+            owner.clone(),
+            message.clone(),
+            AccessLevel::Hidden,
+            None,
+            false,
+            None,
+        )
+        .await
+        .unwrap();
+    for id in [
+        MESSAGE.to_string().to_uppercase(),
+        MESSAGE.simple().to_string(),
+    ] {
+        let kind = ObjectKind::EmailMessage;
+        let ask = reads.ask(ObjectRef { kind, id }, AccessLevel::ReadContent, None);
+        assert_eq!(reads.request(ask).await.unwrap_err(), AccessError::NotFound);
+    }
+    // What the person's log names is the message as stored.
+    let denials = access.denials(owner, 10).await.unwrap();
+    assert!(!denials.is_empty());
+    assert!(denials.iter().all(|denial| denial.object == message));
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_strangers_or_deleted_copy_never_stands_in_for_an_attachment(pool: PgPool) {
+    let reads = reads(pool).await;
+    sqlx::query!(
+        "INSERT INTO document_email (document_id, email_attachment_id) VALUES ($1, $2)",
+        STRANGERS.to_string(),
+        uuid!("b1000000-0000-0000-0000-000000000002"),
+    )
+    .execute(&reads.pool)
+    .await
+    .unwrap();
+    let message = object(ObjectKind::EmailMessage, MESSAGE);
+    let ask = reads.ask(
+        message,
+        AccessLevel::ReadFragment,
+        attachment(OTHER_ATTACHMENT),
+    );
+    let request = reads.approved(ask).await;
+    assert_eq!(reads.read(request, TASK).await, Err(AccessError::NoText));
+    sqlx::query!(
+        "INSERT INTO document_email (document_id, email_attachment_id) VALUES ($1, $2)",
+        INVOICE.to_string(),
+        uuid!("b1000000-0000-0000-0000-000000000002"),
+    )
+    .execute(&reads.pool)
+    .await
+    .unwrap();
+    assert_eq!(reads.read(request, TASK).await, text("Total: 40"));
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]

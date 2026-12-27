@@ -238,7 +238,25 @@ async fn log_refusal(pool: &PgPool, agent: &str, withheld: &Withheld) {
         DenyReason::ExternalModel => "external_model",
         DenyReason::BelowLevel | DenyReason::OutsideTask => "read_content",
     };
-    let logged = sqlx::query!(
+    if let Err(error) = insert_refusal(pool, agent, withheld, need).await {
+        // The SQLSTATE only: a database message can quote the row, and a user
+        // id is an email address.
+        let code = error.as_database_error().and_then(|error| error.code());
+        tracing::error!(
+            code = code.as_deref().unwrap_or("none"),
+            "refusal to an agent was not logged for its person"
+        );
+    }
+}
+
+async fn insert_refusal(
+    pool: &PgPool,
+    agent: &str,
+    withheld: &Withheld,
+    need: &str,
+) -> Result<(), sqlx::Error> {
+    let mut tx = begin(pool).await?;
+    sqlx::query!(
         r#"
         INSERT INTO agent_object_access_denials (
             id, agent_user_id, user_id, object_kind, object_id, need, reason
@@ -264,11 +282,9 @@ async fn log_refusal(pool: &PgPool, agent: &str, withheld: &Withheld) {
         need,
         withheld.reason.as_str(),
     )
-    .execute(pool)
-    .await;
-    if let Err(error) = logged {
-        tracing::error!(?error, "refusal to an agent was not logged for its person");
-    }
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await
 }
 
 /// For an agent opening one document: the level it holds instead when the

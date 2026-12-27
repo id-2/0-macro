@@ -13,10 +13,12 @@ use uuid::Uuid;
 use crate::database_error;
 
 /// Current text of Markdown documents, which live in collaborative storage.
-#[async_trait]
 pub trait LiveMarkdown: Send + Sync + 'static {
     /// The document as Markdown, recent edits included.
-    async fn markdown(&self, document_id: &str) -> Result<String, AccessError>;
+    fn markdown(
+        &self,
+        document_id: &str,
+    ) -> impl Future<Output = Result<String, AccessError>> + Send;
 }
 
 /// Emails and documents in RoxDB, with Markdown from `live`.
@@ -172,7 +174,7 @@ impl<L: LiveMarkdown> ObjectContents for PgObjectContents<L> {
         .map_err(database_error)
     }
 
-    #[tracing::instrument(name = "agent_object_access.text", skip_all, err, fields(object_kind = object.kind.as_str()))]
+    #[tracing::instrument(name = "agent_object_access.text", skip_all, fields(object_kind = object.kind.as_str()))]
     async fn text(
         &self,
         owner: &RoxUserIdStr<'_>,
@@ -187,7 +189,7 @@ impl<L: LiveMarkdown> ObjectContents for PgObjectContents<L> {
 
     /// An attachment has text once it was saved as a document whose text was
     /// extracted.
-    #[tracing::instrument(name = "agent_object_access.attachment_text", skip_all, err)]
+    #[tracing::instrument(name = "agent_object_access.attachment_text", skip_all)]
     async fn attachment_text(
         &self,
         owner: &RoxUserIdStr<'_>,
@@ -202,7 +204,11 @@ impl<L: LiveMarkdown> ObjectContents for PgObjectContents<L> {
             r#"
             SELECT (
                 SELECT saved.document_id FROM document_email saved
+                JOIN "Document" document ON document.id = saved.document_id
                 WHERE saved.email_attachment_id = attachment.id
+                  AND document.owner = link.rox_id
+                  AND document."deletedAt" IS NULL
+                ORDER BY saved.document_id
                 LIMIT 1
             ) AS "document_id?"
             FROM email_attachments attachment

@@ -228,6 +228,22 @@ pub struct ObjectRef {
     pub id: String,
 }
 
+impl ObjectRef {
+    /// The object with its id spelled the way it is stored. An agent can
+    /// spell a message's UUID in other ways that open the same message; the
+    /// levels and grants on it are found by text.
+    pub fn canonical(self) -> Self {
+        let id = match self.kind {
+            ObjectKind::EmailMessage => Uuid::parse_str(&self.id).map(|id| id.to_string()),
+            ObjectKind::Document => return self,
+        };
+        Self {
+            id: id.unwrap_or(self.id),
+            kind: self.kind,
+        }
+    }
+}
+
 /// A person's standing level for one agent and object kind.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AgentDefault {
