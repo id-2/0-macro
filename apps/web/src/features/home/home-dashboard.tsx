@@ -404,8 +404,12 @@ function ConnectedStatusWidget() {
 
   const disk = (): HomeIndicator => {
     if (!queryReadyGate(quota)) return { failed: quota.isError };
-    const { quota_bytes, used_bytes = 0, documents, usage_complete } =
-      quota.data;
+    const {
+      quota_bytes,
+      used_bytes = 0,
+      documents,
+      usage_complete,
+    } = quota.data;
     if (quota_bytes === undefined) return { failed: true };
     const total = formatStorageBytes(quota_bytes);
     // Files uploaded before sizes were counted are missing from the number

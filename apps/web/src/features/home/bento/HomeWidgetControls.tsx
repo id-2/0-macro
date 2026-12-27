@@ -19,7 +19,8 @@ const SPAN_LABEL = {
   full: 'home.widthFull',
 } as const;
 
-export const widgetTitle = (id: HomeWidgetId) => t(HOME_WIDGET_META_MAP[id].title);
+export const widgetTitle = (id: HomeWidgetId) =>
+  t(HOME_WIDGET_META_MAP[id].title);
 
 /** Every widget Home has, each with whether it is shown. */
 export function WidgetCatalog(props: {
@@ -36,9 +37,7 @@ export function WidgetCatalog(props: {
           {(meta) => (
             <Checkbox
               checked={props.shown.includes(meta.id)}
-              onChange={(checked: boolean) =>
-                props.onToggle(meta.id, checked)
-              }
+              onChange={(checked: boolean) => props.onToggle(meta.id, checked)}
               class="flex min-h-6 items-center gap-2 text-sm text-ink touch:min-h-9"
             >
               <Checkbox.Input />

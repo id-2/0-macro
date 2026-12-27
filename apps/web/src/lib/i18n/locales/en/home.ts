@@ -13,7 +13,7 @@ export default {
     'Drag a widget, or use its arrow buttons. Pick a width for each one. Changes are saved when you press Done.',
   sourcePersonal: 'You see your own layout.',
   sourceTeam:
-    'You see your team\'s layout and will follow its changes until you save your own.',
+    "You see your team's layout and will follow its changes until you save your own.",
   sourceGlobal:
     'You see the shared layout and will follow its changes until you save your own.',
   sourceBuiltin: 'You see the standard layout.',

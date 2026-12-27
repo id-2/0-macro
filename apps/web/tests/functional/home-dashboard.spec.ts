@@ -101,7 +101,9 @@ test('sets the team layout and goes on following it', async ({ page }) => {
   await customize(page).click();
   await expect(page.getByText('Сейчас у вас стандартная')).toBeVisible();
   await page.getByRole('checkbox', { name: 'Мои задачи' }).press('Space');
-  await page.getByRole('button', { name: 'Сделать раскладкой команды' }).click();
+  await page
+    .getByRole('button', { name: 'Сделать раскладкой команды' })
+    .click();
   await expect(page.getByText('Сейчас у вас раскладка команды')).toBeVisible();
 
   await page.getByRole('button', { name: 'Готово' }).click();

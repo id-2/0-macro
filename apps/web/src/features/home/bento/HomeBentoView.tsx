@@ -1,10 +1,10 @@
 import { type TranslationKey, t } from '@app/lib/i18n';
+import { toast } from '@core/component/Toast/Toast';
+import { fireAndForget } from '@core/util/fireAndForget';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import PulseIcon from '@icon/system/regular/pulse.svg';
 import SlidersIcon from '@icon/system/regular/sliders-horizontal.svg';
 import XIcon from '@icon/system/regular/x.svg';
-import { toast } from '@core/component/Toast/Toast';
-import { fireAndForget } from '@core/util/fireAndForget';
 import { Button, cn } from '@ui';
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js';
 import {
@@ -44,7 +44,8 @@ function TeamDefault(props: { team: HomeLayout['team'] }) {
       write().then(
         () => toast.success(t(done)),
         () => toast.failure(t('home.saveFailed'))
-      )
+      ),
+      'home-layout'
     );
   return (
     <section
@@ -87,7 +88,8 @@ function EditBanner(props: {
     fireAndForget(
       props.layout
         .save()
-        .then(props.onFinish, () => toast.failure(t('home.saveFailed')))
+        .then(props.onFinish, () => toast.failure(t('home.saveFailed'))),
+      'home-layout'
     );
   return (
     <section

@@ -23,6 +23,7 @@ import type {
 } from './ai-billing-types';
 import { fetchWithAuth as _fetchWithAuth } from './fetch';
 import type {
+  ApplicableHomeLayouts,
   CheckoutSessionV2Response,
   CursorApiKeyStatus,
   CursorModelsResponse,
@@ -35,6 +36,7 @@ import type {
   GithubPullRequestMergeOptions,
   GithubPullRequestNumber,
   GmailLinkStatusResponse,
+  HomeLayout,
   InitGithubLinkResponse,
   InitGmailLinkResponse,
   InitOutlookLinkResponse,
@@ -51,8 +53,6 @@ import type {
   SetGithubPullRequestStateResponse,
   TrialEligibility,
   UserQuota,
-  ApplicableHomeLayouts,
-  HomeLayout,
   WorkspaceLayout,
   WorkspaceLayoutPatch,
   WorkspaceLayoutsList,
