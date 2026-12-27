@@ -21,7 +21,7 @@ export const ROX_AGENT_NAME = 'Rox';
  */
 export const ROX_HARNESS_NAME = 'Rox Agent';
 
-/** Handle used to find Macro in the mention typeahead (`@macro`). */
+/** Handle that finds the agent in the mention typeahead beside its name (`@macro`). */
 export const ROX_AGENT_HANDLE = 'macro';
 
 /**
