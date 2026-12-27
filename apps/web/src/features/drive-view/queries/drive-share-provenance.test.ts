@@ -1,4 +1,5 @@
 import { NIL_UUID } from '@app/features/soup/filters';
+import { t } from '@app/lib/i18n';
 import { describe, expect, it } from 'vitest';
 import { driveShareProvenanceLabel } from '../core/drive-share-provenance';
 import { driveShareProvenanceInput } from './drive-share-provenance';
@@ -47,7 +48,7 @@ describe('driveShareProvenanceLabel', () => {
       driveShareProvenanceLabel({ ...base, kind: 'team', teamName: 'Ops' })
     ).toBe('Ops');
     expect(driveShareProvenanceLabel({ ...base, kind: 'dm' })).toBe(
-      'Direct message'
+      t('drive.shareSourceDirectMessage')
     );
   });
 
