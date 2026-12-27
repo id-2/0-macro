@@ -1240,6 +1240,16 @@ pub(crate) async fn granted_action<R: ScheduledActionRepo, T: RequiredPermission
     }
 }
 
+/// Refuse to run a routine by hand while something blocks its bot.
+fn refuse_blocked(action: &ScheduledAction) -> Result<()> {
+    match &action.bot {
+        Some(bot) if !bot.block_reasons.is_empty() => {
+            Err(ActionPolicyError::Blocked(bot.block_reasons.clone()).into())
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Who an appearance write is attributed to: the person, or the bot and the
 /// person it acts for. Nobody for an internal or anonymous request.
 fn attribution(
@@ -1864,11 +1874,7 @@ where
         if actor == Actor::Credential && self.runs_personal_bot(&action).await? {
             return Err(needs_owner(OwnerDecision::RunRoutine));
         }
-        if let Some(bot) = &action.bot
-            && !bot.block_reasons.is_empty()
-        {
-            return Err(ActionPolicyError::Blocked(bot.block_reasons.clone()).into());
-        }
+        refuse_blocked(&action)?;
         // Manual execution deliberately has no event reference or event-run ID.
         self.executor.execute_action(action).await
     }
@@ -1899,6 +1905,7 @@ where
             return Err(needs_owner(OwnerDecision::RunRoutine));
         }
         confirmed.check(&action)?;
+        refuse_blocked(&action)?;
         self.executor
             .execute_confirmed(action, confirmed.confirmation_id)
             .await

@@ -1,5 +1,5 @@
 use super::*;
-use crate::block_reasons::OwnerDecision;
+use crate::block_reasons::{BlockReason, BotRoutine, OwnerDecision};
 use crate::confirmed_plan::{ConfirmRoutinePlan, RoutinePlan};
 
 /// A routine of one code step and one Ask AI step that is off.
@@ -87,6 +87,28 @@ async fn a_routine_changed_or_switched_on_since_starts_nothing() {
             .execute_plan(owner_receipt(id), confirmed, Requester::Person)
             .await,
         ActionPolicyError::PlanChanged,
+    );
+    assert!(service.executor.confirmed.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_blocked_routine_says_what_blocks_it() {
+    let service = service(true);
+    let id = two_step_routine(&service).await;
+    let confirmed = confirm(service.get_plan(owner_receipt(id)).await.unwrap());
+    {
+        let mut actions = service.repo.actions.lock().unwrap();
+        let stored = actions.iter_mut().find(|action| action.id == Some(id));
+        let mut bot = BotRoutine::new(bot_id::ROX_NEW_BOT_ID);
+        bot.block_reasons = vec![BlockReason::BotPaused];
+        stored.unwrap().bot = Some(bot);
+    }
+
+    assert_policy(
+        service
+            .execute_plan(owner_receipt(id), confirmed, Requester::Person)
+            .await,
+        ActionPolicyError::Blocked(vec![BlockReason::BotPaused]),
     );
     assert!(service.executor.confirmed.lock().unwrap().is_empty());
 }

@@ -159,16 +159,20 @@ impl TaskPlans {
         let task_chars = task.chars().count();
         span.record("task_plan.task_chars", task_chars);
         if task.is_empty() {
+            span.record("task_plan.outcome", "invalid_task");
             return Err(TaskPlanError::InvalidTask("Describe the task to plan.".into()).into());
         }
         if task_chars > MAX_TASK_CHARS {
+            span.record("task_plan.outcome", "invalid_task");
             return Err(TaskPlanError::InvalidTask(format!(
                 "Describe the task in at most {MAX_TASK_CHARS} characters."
             ))
             .into());
         }
 
-        self.model.admit(owner).await?;
+        self.model.admit(owner).await.inspect_err(|_| {
+            span.record("task_plan.outcome", "not_admitted");
+        })?;
         let call = DraftCall {
             system: INSTRUCTIONS,
             prompt: task,
@@ -179,9 +183,10 @@ impl TaskPlans {
                 span.record("task_plan.outcome", "timeout");
                 TaskPlanError::ModelUnavailable
             })?
-            .map_err(|error| {
+            .map_err(|_| {
+                // The provider's error can quote the task, so it isn't logged.
                 span.record("task_plan.outcome", "model_failed");
-                tracing::warn!(error = %error, "a task plan's model call failed");
+                tracing::warn!("a task plan's model call failed");
                 TaskPlanError::ModelUnavailable
             })?;
         let preview = read_answer(&answer).map_err(|invalid| {
