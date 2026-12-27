@@ -99,6 +99,7 @@ import { UnifiedModelSelector } from '../model-selector';
 import {
   createPersistedComposerAttachments,
   createPersistedComposerDraft,
+  HOME_CONVERSATION_ATTACHMENTS_KEY,
   NEW_CONVERSATION_ATTACHMENTS_KEY,
 } from '../primitives/composer-draft';
 import { createKeptAgentModels } from '../primitives/kept-agent-model';
@@ -880,7 +881,8 @@ export function NewChatPage(props: {
   };
   /** The selected agent when it is a personal bot and answers this chat. */
   const personalBot = () => {
-    if (props.homeLayout || mode() !== 'chat') return;
+    const onHome = props.attachmentsKey === HOME_CONVERSATION_ATTACHMENTS_KEY;
+    if (onHome || mode() !== 'chat') return;
     const agent = selected();
     return isPersonalBot(agent) ? agent?.persisted?.bot : undefined;
   };

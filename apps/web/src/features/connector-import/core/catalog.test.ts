@@ -1,3 +1,9 @@
+import {
+  enableAsanaImport,
+  enableAttioImport,
+  enableClickupImport,
+  enableGoogleDriveImport,
+} from '@core/constant/featureFlags';
 import { describe, expect, it } from 'vitest';
 import { agentImportHandoff } from './agent-handoff';
 import {
@@ -15,11 +21,7 @@ const flagged = {
     provider.appSlug === 'hubspot'
       ? {
           ...provider,
-          flag: {
-            key: 'enable-example-import',
-            override: undefined,
-            fallback: false,
-          },
+          flag: enableAsanaImport,
         }
       : provider
   ),
