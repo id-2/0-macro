@@ -2590,8 +2590,21 @@ impl crate::sponsorship::SponsorshipRepository for TestSponsorshipRepo {
     fn pause_paid_runs(
         &self,
         action_id: Uuid,
+        judged_terms: Option<i64>,
         reason: crate::sponsorship::SponsorshipPauseReason,
     ) -> futures::future::BoxFuture<'_, Result<()>> {
+        let latest_terms = self
+            .state
+            .lock()
+            .unwrap()
+            .records
+            .iter()
+            .filter(|r| r.action_id == action_id)
+            .map(|r| r.terms_version)
+            .max();
+        if latest_terms != judged_terms {
+            return Box::pin(async { Ok(()) });
+        }
         if let Some(action) = self
             .repo
             .actions
