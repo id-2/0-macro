@@ -1,5 +1,6 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { DirectoryChannelType } from '@queries/channel/directory-core';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   botAssignableChannelOptions,
   mergeChannelOptions,
@@ -11,6 +12,8 @@ const channel = (
   name: string | null,
   channelType: DirectoryChannelType
 ) => ({ id, name, channelType });
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 describe('bot channel options', () => {
   it('offers private and team channels only, sorted by name', () => {
