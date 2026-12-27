@@ -536,6 +536,15 @@ checksum = "unchanged-third-party-checksum"
                     self.assertEqual((root / rel).read_text(encoding="utf-8"), after)
             self.assertEqual(sum(run_engine(root, check_only=True).values()), 0)
 
+    def test_the_harness_value_the_service_accepts_stays(self):
+        text = '"enum": ["in-memory", "cursor", "macrod"]'
+        for rel in (
+            "apps/web/src/lib/service-clients/service-agent-harness/openapi.json",
+            "packages/sdk/specs/agent-harness.json",
+        ):
+            with self.subTest(rel):
+                self.assertEqual(rewrite_text_content(rel, text), text)
+
     def test_older_session_links_keep_the_former_domain(self):
         text = r"/https:\/\/(?:[\w-]+\.)?(?:rox\.one|macro\.com)\/app\/agent/"
         self.assertEqual(rewrite_text_content("apps/web/src/features/block-pr/data/pr-origin.ts", text), text)

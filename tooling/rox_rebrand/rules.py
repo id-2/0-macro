@@ -42,6 +42,9 @@ PROTECTED_PATH_PREFIXES: tuple[str, ...] = (
 # These deployed JWT wire claims must coexist with their Rox replacements.
 # Keep the compatibility regression names too; crate imports still get renamed.
 PRESERVED_JWT_IDENTIFIERS_BY_PATH: dict[str, frozenset[str]] = {
+    # The service accepts only this value for a paired computer.
+    "apps/web/src/lib/service-clients/service-agent-harness/openapi.json": frozenset({"macrod"}),
+    "packages/sdk/specs/agent-harness.json": frozenset({"macrod"}),
     "crates/platform/auth/rox_auth/src/middleware/decode_jwt.rs": frozenset({
         "macro_user_id", "macro_organization_id", "root_macro_id",
         "test_decode_legacy_macro_user_id_claim_alias",
