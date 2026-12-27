@@ -237,6 +237,7 @@ import skills from './en/skills';
 import splitMenu from './en/split-menu';
 import subRoutines from './en/sub-routines';
 import suggestions from './en/suggestions';
+import supportDesk from './en/support-desk';
 import syncedBlock from './en/synced-block';
 import tabs from './en/tabs';
 import taskDates from './en/task-dates';
@@ -313,6 +314,7 @@ export default {
   connectorRemoval,
   create,
   contacts,
+  supportDesk,
   crm,
   crmRecord,
   databaseAnswers,

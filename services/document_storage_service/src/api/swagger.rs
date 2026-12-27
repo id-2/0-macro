@@ -789,6 +789,15 @@ impl Modify for StableTags {
         channel_labels_inbound::axum_router::delete_channel_label_handler,
         channel_labels_inbound::axum_router::set_channel_label_handler,
 
+        // support desk
+        support_desk_inbound::axum_router::viewer,
+        support_desk_inbound::axum_router::list,
+        support_desk_inbound::axum_router::participants,
+        support_desk_inbound::axum_router::timeline,
+        support_desk_inbound::axum_router::thread,
+        support_desk_inbound::axum_router::reply,
+        support_desk_inbound::axum_router::mark_read,
+
         // channel sections
         channel_labels_inbound::axum_router::list_channel_sections_handler,
         channel_labels_inbound::axum_router::preview_channel_section_handler,
