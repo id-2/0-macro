@@ -282,3 +282,73 @@ fn model_call_span_records_the_tier_and_effort_sent() {
         ]
     );
 }
+
+#[tokio::test]
+async fn a_per_call_priced_model_served_by_the_rox_fallback_still_answers() {
+    use crate::model::anthropic_prompt_layout::AnthropicPromptLayout;
+    use crate::model::router::ModelRouter;
+    use crate::{AgentLoop, StreamPart};
+    use ai_toolset::AsyncToolCollection;
+    use futures::StreamExt;
+    use rig_core::providers::{anthropic, openai};
+
+    let transport = Transport::new(
+        "data: {\"id\":\"1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"rox-r1-max\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"done\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":2,\"total_tokens\":12}}\n\ndata: [DONE]\n\n",
+    );
+    let anthropic = anthropic::Client::builder()
+        .api_key("test")
+        .http_client(AnthropicPromptLayout::new(MeteredHttpClient::new(
+            transport.clone(),
+            "anthropic",
+            WireProtocol::Anthropic,
+        )))
+        .build()
+        .unwrap();
+    let openai = openai::Client::builder()
+        .api_key("test")
+        .http_client(MeteredHttpClient::new(
+            transport.clone(),
+            "openai",
+            WireProtocol::Responses,
+        ))
+        .build()
+        .unwrap();
+    let rox = openai::CompletionsClient::builder()
+        .api_key("test")
+        .http_client(MeteredHttpClient::new(
+            transport.clone(),
+            "rox",
+            WireProtocol::ChatCompletions,
+        ))
+        .build()
+        .unwrap();
+    let router = ModelRouter::new(anthropic, openai)
+        .with_openai_client("rox", rox)
+        .with_rox_fallback(true);
+    let mut session = AgentLoop::new(Arc::new(Recorder::default()))
+        .with_model("openai/gpt-6-luna")
+        .with_max_tokens(20)
+        .test_routed_session(
+            &router,
+            Arc::new(AsyncToolCollection::<()>::new()),
+            Arc::new(()),
+            "system",
+            UsageContext::system(AiFeature::Chat),
+        )
+        .await;
+    let mut stream = session
+        .send_message(vec![rig_core::message::Message::user("hello")])
+        .await
+        .unwrap();
+    let mut output = String::new();
+    while let Some(item) = stream.next().await {
+        if let StreamPart::Content(text) = item.unwrap() {
+            output.push_str(&text);
+        }
+    }
+    assert_eq!(output, "done");
+    assert_eq!(
+        transport.bodies.lock().unwrap()[0]["model"],
+        json!("rox-r1-max")
+    );
+}
