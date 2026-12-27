@@ -138,12 +138,7 @@ test('keeps saying the catalog is partial until its last page is in', async ({
 }) => {
   const backend = await openCatalog(page);
   const progress = page.getByText('1 app shown, loading more…');
-  await page
-    .getByRole('button', { name: 'Load more' })
-    .or(progress)
-    .first()
-    .scrollIntoViewIfNeeded();
-  await row(page, 'Trello').scrollIntoViewIfNeeded();
+  // The short list has its end in view, which asks for the second page.
   await expect(progress).toBeAttached();
   backend.releaseSecondPage();
   await expect(row(page, 'Airtable')).toBeVisible();
