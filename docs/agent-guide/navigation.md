@@ -1862,6 +1862,10 @@ Run conversations keep their own permissions.
 
 ### Routine templates
 
+The API gates templates per user with the PostHog flag `enable-routine-sharing-v2`,
+on by default; an explicit `false` makes publishing, reading and activating
+return 404. Owners can still stop sharing, and activated copies keep working.
+
 A routine runs as its owner, so it is shared as a template, never directly.
 The three-dot menu's **Share** opens the standard Share dialog, **Share:
 name**: a channel-or-people picker, an optional message, and **Share**, which

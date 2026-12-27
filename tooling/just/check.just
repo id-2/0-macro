@@ -78,7 +78,10 @@ check *ARGS:
     if [ "{{ ARGS }}" = "full" ]; then
       if [ -n "$js" ]; then
         echo "── tsc (apps/web)"
-        mj --name check-tsc-web --cpus 8 --mem 16G --io 1 --placement any -- bun run check >"$logs/tsc" 2>&1 &
+        # apps/web is large enough that Node's default heap aborts tsc with
+        # SIGABRT (exit 134). 16 GiB is the smallest value verified to finish.
+        NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=16384}" \
+          mj --name check-tsc-web --cpus 8 --mem 16G --io 1 --placement any -- bun run check >"$logs/tsc" 2>&1 &
         jobs+=("$!:tsc")
       fi
       if [ -n "$rs" ]; then
@@ -170,30 +173,17 @@ check *ARGS:
       echo "── PII scanner tests"
       ( \cd tooling/pii && python3 -m unittest test_scan.py ) || fail=1
     fi
-<<<<<<< HEAD
     if grep -q '^infra/self-hosted/' <<<"$changed"; then
       echo "── self-hosted service tests"
       python3 -m unittest discover -s infra/self-hosted -p 'test_*.py' || fail=1
     fi
-    if [ "{{ ARGS }}" = "full" ]; then
-      if [ -n "$js" ]; then
-        echo "── tsc (apps/web)"
-        # apps/web is large enough that Node's default heap aborts tsc with
-        # SIGABRT (exit 134). 16 GiB is the smallest value verified to finish.
-        NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=16384}" bun run check || fail=1
-||||||| 969dd62ca1
-    if [ "{{ ARGS }}" = "full" ]; then
-      if [ -n "$js" ]; then
-        echo "── tsc (apps/web)"
-        bun run check || fail=1
-=======
+
     for index in "${!jobs[@]}"; do
       job=${jobs[$index]}
       echo "── collecting ${job#*:} results"
       if ! wait "${job%:*}"; then
         echo "   ${job#*:} failed"
         fail=1
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       fi
       unset 'jobs[index]'
       cat "$logs/${job#*:}"

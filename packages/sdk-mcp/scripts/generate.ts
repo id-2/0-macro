@@ -19,8 +19,8 @@ import type {
 } from '../src/catalog';
 import { buildTools } from '../src/tools';
 import { capabilityIndex } from './capabilities';
-import { attachEffects, policyReport } from './policy';
 import { buildKindTable } from './kind-table';
+import { attachEffects, policyReport } from './policy';
 import {
   checker,
   className,
@@ -36,9 +36,11 @@ import {
   lowerFirst,
   macroClass,
   methodsOf,
+  program,
   publicMethods,
   returnShape,
   sdkClasses,
+  sdkRoot,
   staticById,
   stepsOf,
 } from './sdk';
@@ -69,39 +71,11 @@ const OPAQUE_TYPES = new Set([
   'WeakMap',
 ]);
 
-<<<<<<< HEAD
 const command = process.argv[2];
 const symbols =
   command === 'snapshot' || command === 'verify'
     ? new Map<string, ts.Node>()
     : undefined;
-const roots = [`${sdkRoot}src/macro.ts`];
-if (symbols)
-  roots.push(
-    ...ts.sys.readDirectory(sdkRoot, ['.ts'], undefined, [
-      'tests/**/*.test.ts',
-      'src/**/*.test.ts',
-    ])
-  );
-const program = ts.createProgram(roots, {
-  strict: true,
-  target: ts.ScriptTarget.ES2022,
-  module: ts.ModuleKind.ESNext,
-  moduleResolution: ts.ModuleResolutionKind.Bundler,
-  skipLibCheck: true,
-});
-const checker = program.getTypeChecker();
-||||||| 969dd62ca1
-const program = ts.createProgram([`${sdkRoot}src/macro.ts`], {
-  strict: true,
-  target: ts.ScriptTarget.ES2022,
-  module: ts.ModuleKind.ESNext,
-  moduleResolution: ts.ModuleResolutionKind.Bundler,
-  skipLibCheck: true,
-});
-const checker = program.getTypeChecker();
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 const errors = new Set<string>();
 
 type Hints = { hint: HintClass; openWorld: boolean; idempotent: boolean };

@@ -199,13 +199,17 @@ pub(crate) fn path_check_against(base: Option<Expr<Str>>, suite: Option<&Suite>)
         Some(_) => vars::on_main_or(vars::MAIN_TESTS_CACHE_TAG, vars::CI_CACHE_TAG),
         None => vars::CI_CACHE_TAG.to_owned(),
     };
-    path_check_against_with_cache(base, cache_tag)
+    path_check_job(base, suite, &cache_tag)
 }
 
 /// [`path_check_against`] with an explicit Namespace cache tag expression,
 /// allowing workflows without a `main_caches` input (such as `train_static`)
 /// to bind directly to their own isolated cache volume.
 pub(crate) fn path_check_against_with_cache(base: Option<Expr<Str>>, cache_tag: String) -> Job {
+    path_check_job(base, None, &cache_tag)
+}
+
+fn path_check_job(base: Option<Expr<Str>>, suite: Option<&Suite>, cache_tag: &str) -> Job {
     let every = base.clone().map(|base| base.eq(""));
     let should_run = match &every {
         Some(every) => every.clone().or(FILTER.outputs.should_run.read().is_set()),
@@ -258,7 +262,7 @@ pub(crate) fn path_check_against_with_cache(base: Option<Expr<Str>>, cache_tag: 
     };
     Job::default()
         .timeout_minutes(10u32)
-        .runs_on(runners::Runner::Small.with_cache_tag(&cache_tag))
+        .runs_on(runners::Runner::Small.with_cache_tag(cache_tag))
         .add_output(
             PATH_CHECK.outputs.should_run.name(),
             should_run.clone().then_else("true", "false"),

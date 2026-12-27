@@ -184,36 +184,6 @@ pub fn generate(
                 ("IMAP_TEST_TRUST_ROOT_PEM", ca),
                 ("IMAP_TEST_ENDPOINT_MAP", r#"{"maillab.example.net:993":"imap-lab-dovecot:31993","maillab.example.net:143":"imap-lab-dovecot:31143","maillab.example.net:465":"imap-lab-dovecot:31465","maillab.example.net:587":"imap-lab-dovecot:31587"}"#),
             ]);
-<<<<<<< HEAD
-            // The engine runs inside both email processes.
-            if matches!(svc.compose_name, "email_service" | "email_pubsub_workers")
-                && let Some(ca) = imap_lab_ca.as_deref()
-            {
-                extra.extend([
-                    ("IMAP_TEST_TRUST_ROOT_PEM", ca),
-                    ("IMAP_TEST_ENDPOINT_MAP", r#"{"maillab.example.net:993":"imap-lab-dovecot:31993","maillab.example.net:143":"imap-lab-dovecot:31143","maillab.example.net:465":"imap-lab-dovecot:31465","maillab.example.net:587":"imap-lab-dovecot:31587"}"#),
-                ]);
-            }
-        } else if sidecars.outlook_emulator
-            && svc.compose_name == microsoft_emulator::AUTHENTICATION_SERVICE
-        {
-            extra.extend(microsoft_emulator::authentication_service_env());
-||||||| 969dd62ca1
-            // The engine runs inside both email processes.
-            if matches!(svc.compose_name, "email_service" | "email_pubsub_workers")
-                && let Some(ca) = imap_lab_ca.as_deref()
-            {
-                environment.extend([
-                    ("IMAP_TEST_TRUST_ROOT_PEM", ca),
-                    ("IMAP_TEST_ENDPOINT_MAP", r#"{"maillab.example.net:993":"imap-lab-dovecot:31993","maillab.example.net:143":"imap-lab-dovecot:31143","maillab.example.net:465":"imap-lab-dovecot:31465","maillab.example.net:587":"imap-lab-dovecot:31587"}"#),
-                ]);
-            }
-        } else if sidecars.outlook_emulator
-            && svc.compose_name == microsoft_emulator::AUTHENTICATION_SERVICE
-        {
-            environment.extend(microsoft_emulator::authentication_service_env());
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         }
         // Each service's own internal-RPC leaf: per container, so it wins
         // over the shared env file (Doppler and the boot stubs).

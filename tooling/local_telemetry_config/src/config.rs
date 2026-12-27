@@ -1,7 +1,6 @@
 //! The per-user settings file, the opt-out switches, and where events wait to be
 //! sent.
 //!
-<<<<<<< HEAD:tooling/xtask/crates/xtask_local_telemetry/src/config.rs
 //! Launch-timing export is off unless `ROX_LOCAL_TELEMETRY` is explicitly on.
 //! Unset means off for this local runner ([`Switch::from_env`]). The settings
 //! file `~/.config/macro/local-telemetry.toml` is not created by this runner, so
@@ -11,24 +10,6 @@
 //! in it, or `ROX_LOCAL_TELEMETRY=off`, also turns telemetry off; so does `CI`
 //! unless the variable is explicitly on. This runner does not write `services =
 //! true`; the foreign Grafana copy is a separate switch and stays off.
-||||||| 969dd62ca1:tooling/xtask/crates/xtask_local_telemetry/src/config.rs
-//! Telemetry is on by default. `~/.config/macro/local-telemetry.toml` holds the
-//! endpoint and the token; when it doesn't exist, the sender writes it from
-//! Doppler (see [`crate::provision`]). The file lives outside every repository and
-//! is read only by this process, so the token never reaches a commit, a generated
-//! env file, or a container's environment. `enabled = false` in it, or
-//! `ROX_LOCAL_TELEMETRY=off`, turns telemetry off; so does `CI`. `services =
-//! true` also forwards the local stack's own telemetry (see [`crate::forwarding`]).
-=======
-//! Telemetry is on by default. `~/.config/macro/local-telemetry.toml` holds the
-//! endpoint and the token; when it doesn't exist, the sender writes it from
-//! Doppler (see [`crate::provision`]). The file lives outside every repository and
-//! is read only by this process, so the token never reaches a commit, a generated
-//! env file, or a container's environment. `enabled = false` in it, or
-//! `ROX_LOCAL_TELEMETRY=off`, turns telemetry off; so does `CI`. `services =
-//! true` also forwards the local stack's own telemetry (`xtask_local_telemetry`'s
-//! `forwarding`).
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b:tooling/local_telemetry_config/src/config.rs
 
 use std::ffi::OsString;
 use std::fmt;

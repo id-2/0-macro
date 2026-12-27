@@ -35,37 +35,20 @@ use gh_workflow::{
 use xtask_paths::RepoGlob;
 
 use crate::workflows::actions::{
-<<<<<<< HEAD
-    CallCargoDeny, CallCargoWorkspaceDependencyCheck, CallCheckDeployNixSources,
-    CallCheckGenerated, CallCheckNodeModulesNix, CallCheckTauriLockfiles,
-    CallCheckTeammateRuntimeVersion, CallCodeCheckAnalyticsProxy, CallCodeCheckCloudStorage,
-    CallCodeCheckConventions, CallCodeCheckInfra, CallCodeCheckRepository,
-    CallCodeCheckTranscription, CallDesktopCheck, CallMailTests, CallObservabilityAws,
-||||||| 969dd62ca1
-    CallCargoDeny, CallCargoWorkspaceDependencyCheck, CallCheckDeployNixSources,
-    CallCheckGenerated, CallCheckNodeModulesNix, CallCheckTauriLockfiles,
-    CallCheckTeammateRuntimeVersion, CallCodeCheckAnalyticsProxy, CallCodeCheckCloudStorage,
-    CallCodeCheckConventions, CallCodeCheckInfra, CallCodeCheckRepository,
-    CallCodeCheckTranscription, CallDesktopCheck, CallObservabilityAws, CallObservabilityCluster,
-    CallObservabilityImage, CallSdkCheck, CallTestMacroBoxVm, CallTestMacrodUpdate,
-    CallWebAppCheckMain, DornyPathsFilter,
-=======
     CallAgentLanguageCheck, CallCargoDeny, CallCargoWorkspaceDependencyCheck,
     CallCheckDeployNixSources, CallCheckGenerated, CallCheckNodeModulesNix,
     CallCheckTauriLockfiles, CallCheckTeammateRuntimeVersion, CallCodeCheckAnalyticsProxy,
     CallCodeCheckCloudStorage, CallCodeCheckConventions, CallCodeCheckInfra, CallCodeCheckProto,
-    CallCodeCheckRepository, CallCodeCheckTranscription, CallDesktopCheck, CallObservabilityAws,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
-    CallObservabilityCluster, CallObservabilityImage, CallSdkCheck, CallTestMacroBoxVm,
-    CallTestMacrodUpdate, CallWebAppCheckMain, DornyPathsFilter,
+    CallCodeCheckRepository, CallCodeCheckTranscription, CallDesktopCheck, CallMailTests,
+    CallObservabilityAws, CallObservabilityCluster, CallObservabilityImage, CallSdkCheck,
+    CallTestMacroBoxVm, CallTestMacrodUpdate, CallWebAppCheckMain, DornyPathsFilter,
 };
 use crate::workflows::{
     agent_language_check, cargo_deny, cargo_workspace_dependency_check, check_deploy_nix_sources,
     check_generated, check_node_modules_nix, check_tauri_lockfiles, check_teammate_runtime_version,
     code_check_analytics_proxy, code_check_conventions, code_check_infra, code_check_proto,
     code_check_transcription, desktop_check, mail_tests, observability_aws, observability_cluster,
-    observability_image,
-    runners, sdk_check, steps, test_macro_box_vm, test_macrod_update, vars,
+    observability_image, runners, sdk_check, steps, test_macro_box_vm, test_macrod_update, vars,
 };
 
 #[cfg(test)]
@@ -147,28 +130,19 @@ const CALLS: &[Call] = &[
     Call {
         id: "web-app",
         name: "Web App",
-<<<<<<< HEAD
         // A called job can't ask for more than its caller has, and the default
         // token has no pull request or status access: GitHub then refuses to
         // start the whole run.
         workflow: || {
             CallWebAppCheckMain::new()
+                .secret_ios_release_doppler_token(vars::IOS_RELEASE_DOPPLER_TOKEN)
                 .job()
-                .inherit_secrets()
                 .permissions(Permissions {
                     contents: Some(Level::Read),
                     pull_requests: Some(Level::Write),
                     statuses: Some(Level::Read),
                     ..Default::default()
                 })
-||||||| 969dd62ca1
-        workflow: || CallWebAppCheckMain::new().job().inherit_secrets(),
-=======
-        workflow: || {
-            CallWebAppCheckMain::new()
-                .secret_ios_release_doppler_token(vars::IOS_RELEASE_DOPPLER_TOKEN)
-                .job()
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         },
         paths: None,
         gating: true,
@@ -257,7 +231,16 @@ const CALLS: &[Call] = &[
     Call {
         id: "tauri-lockfiles",
         name: "Tauri lockfiles",
-        workflow: || CallCheckTauriLockfiles::new().job(),
+        // Its path filter reads the pull request's changed files.
+        workflow: || {
+            CallCheckTauriLockfiles::new()
+                .job()
+                .permissions(Permissions {
+                    contents: Some(Level::Read),
+                    pull_requests: Some(Level::Read),
+                    ..Default::default()
+                })
+        },
         paths: Some(check_tauri_lockfiles::PATHS),
         gating: true,
     },
@@ -304,11 +287,6 @@ const CALLS: &[Call] = &[
         gating: true,
     },
     Call {
-<<<<<<< HEAD
-        id: "rox-box-vm",
-||||||| 969dd62ca1
-        id: "macro-box-vm",
-=======
         id: "agent-language",
         name: "Agent language",
         workflow: || CallAgentLanguageCheck::new().job().inherit_secrets(),
@@ -316,8 +294,7 @@ const CALLS: &[Call] = &[
         gating: true,
     },
     Call {
-        id: "macro-box-vm",
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+        id: "rox-box-vm",
         name: "Macro box VM tests",
         workflow: || CallTestMacroBoxVm::new().job(),
         paths: Some(test_macro_box_vm::PATHS),

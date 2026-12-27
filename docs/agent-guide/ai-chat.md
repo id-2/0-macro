@@ -535,28 +535,9 @@ remain usable. Wait for named conversation buttons before selecting a session;
 the placeholders are decorative and cannot be focused. Reduced motion disables
 the shimmer.
 
-<<<<<<< HEAD
 - The Agents sidebar starts with the viewer's own bots, **My bots**, then
   **External agents**: see [My bots](#my-bots).
 
-- On desktop the Agents sidebar lists the agent teammates the viewer owns (their
-  creator while still on the team, else the team's owner) in an
-  **Agents** section above the conversation lists (behind
-  `enable-agent-teammates`): each row shows the teammate's face with a status
-  badge (working, waiting on you, online, setting up, setup failed, offline,
-  no computer), its name, and its live status line while working or else the
-  newest DM line. The most recently active teammates lead; five show before
-  **N more**, and the sidebar search filters them by name. For owners and
-||||||| 969dd62ca1
-- On desktop the Agents sidebar lists the agent teammates the viewer owns (their
-  creator while still on the team, else the team's owner) in an
-  **Agents** section above the conversation lists (behind
-  `enable-agent-teammates`): each row shows the teammate's face with a status
-  badge (working, waiting on you, online, setting up, setup failed, offline,
-  no computer), its name, and its live status line while working or else the
-  newest DM line. The most recently active teammates lead; five show before
-  **N more**, and the sidebar search filters them by name. For owners and
-=======
 - The agent teammates the viewer owns (their creator while still on the team,
   else the team's owner) are listed in Chat's **Macro mates** section (behind
   `enable-agent-teammates`; see [channels.md](channels.md)); the Agents sidebar,
@@ -570,7 +551,6 @@ the shimmer.
   you, online, setting up, setup failed, offline, no computer), its name, and
   its live status line while working or else the newest DM line. The most
   recently active teammates lead; five show before **N more**. For owners and
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   admins a row's ⋯ (on hover or focus; always shown on touch) holds **Remove
   agent**, with the Members confirmation; the row goes and an open DM stays,
   read only. A row opens the teammate's DM as Chat's conversation (a page on

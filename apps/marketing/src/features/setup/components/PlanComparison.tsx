@@ -32,17 +32,8 @@ export function PlanComparison(props: {
       </h2>
       <p>
         Join your workspace as a Guest for free, with no credit card needed.
-<<<<<<< HEAD
         Connect {freeValue('emailAccounts').toLowerCase()} email accounts, use{' '}
         {freeValue('models')}, and keep up to {freeValue('storage')} of files.
-        Emails you send include a “Sent with Rox” footer.
-||||||| 969dd62ca1
-        Connect up to two email accounts, use Gemini 4 Hydrogen, and keep up to
-        5 GB of files. Emails you send include a “Sent with Macro” footer.
-=======
-        Connect up to two email accounts, use Gemini 4 Hydrogen, and keep up to
-        5 GB of files.
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       </p>
       <p class="mt-5">
         Pro removes the account limit, unlocks every AI model, and gives you

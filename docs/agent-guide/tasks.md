@@ -181,16 +181,8 @@ same drawer. Mobile supports List only. Opening a Board, Tree or Gantt link, or
 restoring one of those layouts, automatically selects List and replaces that host's
 layout URL parameter without adding history or clearing search, sorting,
 grouping, or filters. Desktop supports List and Board, plus Gantt when the
-<<<<<<< HEAD
 PostHog `enable-gantt-v2` flag is enabled (on by default in every build).
 This flag also gates project-task and Projects collection timelines. When the flag is disabled,
-||||||| 969dd62ca1
-PostHog `enable-gantt` flag is enabled, or when running the local hot-reload
-preview. This flag also gates project-task and Projects collection timelines. When the flag is disabled or still loading,
-=======
-`enable-gantt` flag is on (by default on a local stack; set it there with
-`just flagpig set enable-gantt on|off`). This flag also gates project-task and Projects collection timelines. When the flag is disabled or still loading,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 saved Gantt layouts and Gantt URLs render List without clearing the selected
 layout, so enabling the flag restores Gantt. Tree follows the same
 rules behind its own flag; see [Tree layout](#tree-layout).

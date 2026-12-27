@@ -702,7 +702,6 @@ Markdown also needs a successful `/sync/document/.../connect` WebSocket upgrade.
 A 403 there indicates the sync origin check, which the local proxy handles for
 HTTPS machine hostnames; verify the proxy configuration before retrying.
 
-<<<<<<< HEAD
 ## Guide reading mode and books
 
 The title menu of an ordinary Markdown document has **Turn on guide mode**
@@ -737,8 +736,7 @@ chapter shows the book only after checking every page's own access when it
 opens: a page whose sharing was revoked, or that
 was deleted or moved out, disappears from the tree, the search and the
 previous/next links, and folders left without readable pages are hidden.
-||||||| 969dd62ca1
-=======
+
 ## Block menu
 
 Hover a top-level Markdown block (or a list row, which targets its item and the
@@ -758,7 +756,6 @@ selected blocks, and does nothing in a read-only editor. Code:
 
 Turn into also offers Toggle and Callout for page-level text blocks other
 than code; several selected blocks go into one toggle or one callout.
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
 ## Collapsible sections
 

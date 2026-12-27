@@ -139,17 +139,8 @@ list):
   tour restarts at step 1.
 - Don't gate it on desktop or on a flag yourself; `ViewTour` already checks
   both. All tours sit behind the `enableInAppTours` flag
-<<<<<<< HEAD
   (`enable-in-app-tours-v2` in PostHog), which is on by default in every build,
-  the local dev server included. `VITE_ENABLE_IN_APP_TOURS=false` turns
-  tours off locally.
-||||||| 969dd62ca1
-  (`enable-in-app-tours` in PostHog). To see tours on the local dev server,
-  start it with `VITE_ENABLE_IN_APP_TOURS=true`.
-=======
-  (`enable-in-app-tours` in PostHog). To see tours locally, turn the flag on
-  in the stack's flagPig dashboard.
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+  the local dev server included.
 - Don't pass step callbacks that change pages or open panels.
 
 ## 6. Test and document

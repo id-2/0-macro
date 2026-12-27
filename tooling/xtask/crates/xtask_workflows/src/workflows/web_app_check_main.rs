@@ -87,16 +87,12 @@ pub(crate) struct PathCheckOutputs {
     pub(crate) i18n_changed: JobOutput<Flag>,
     /// Whether the database grid browser tests' surfaces changed.
     pub(crate) database_grid_changed: JobOutput<Flag>,
-<<<<<<< HEAD
     /// Whether the Knowledge Base browser tests' surfaces changed.
     pub(crate) kb_changed: JobOutput<Flag>,
-||||||| 969dd62ca1
-=======
     /// Whether the comment card browser tests' surfaces changed.
     pub(crate) comments_changed: JobOutput<Flag>,
     /// Whether the desktop local runtime setup browser tests' surfaces changed.
     pub(crate) local_runtime_changed: JobOutput<Flag>,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     /// Whether the presentation editor browser tests' inputs changed.
     pub(crate) pptx_changed: JobOutput<Flag>,
 }
@@ -136,16 +132,12 @@ pub(crate) struct FilterOutputs {
     pub(crate) i18n_changed: StepOutput<Flag>,
     /// The `database_grid_changed` filter's match.
     pub(crate) database_grid_changed: StepOutput<Flag>,
-<<<<<<< HEAD
     /// The `kb_changed` filter's match.
     pub(crate) kb_changed: StepOutput<Flag>,
-||||||| 969dd62ca1
-=======
     /// The `comments_changed` filter's match.
     pub(crate) comments_changed: StepOutput<Flag>,
     /// The `local_runtime_changed` filter's match.
     pub(crate) local_runtime_changed: StepOutput<Flag>,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     /// The `pptx_changed` filter's match.
     pub(crate) pptx_changed: StepOutput<Flag>,
     /// The `suite_changed` filter's match: against a base commit only, the
@@ -1039,13 +1031,7 @@ pub(crate) fn paths_filter_against(base: Option<Expr<Str>>) -> Step<Use> {
     // the lockfiles and toolchain both builds read. Shared UI it renders is
     // left to the nightly run, which runs every suite.
     let filters = format!(
-<<<<<<< HEAD
-        "should_run:\n{artifact_paths}{also_checked}static_should_run:\n{static_paths}{also_checked}codegen_inputs:\n  - 'apps/web/scripts/generate-api-schema.ts'\n  - 'apps/web/scripts/services.ts'\n  - 'packages/sdk/**'\n  - 'apps/docs/**'\n  - '.github/actions/setup-reqs-web/**'\ni18n_changed:\n  - 'apps/web/tests/ui/i18n/**'\n  - 'apps/web/src/lib/i18n/**'\n  - 'apps/web/src/lib/core/component/ContextMenu.tsx'\n  - 'apps/web/src/lib/core/constant/settingsTabsConfig.tsx'\n  - 'apps/web/src/components/ui/components/Dropdown.tsx'\n  - 'apps/web/src/features/settings/**'\ndatabase_grid_changed:\n  - 'apps/web/tests/ui/database/**'\n  - 'apps/web/src/features/database/**'\n  - 'apps/web/src/components/gantt/**'\nkb_changed:\n  - 'apps/web/tests/kb/**'\n  - 'apps/web/src/features/kb/**'\n  - 'apps/web/src/features/command/kb-items*'\n  - 'apps/web/src/lib/i18n/**'\n  - 'apps/web/src/lib/service-clients/service-storage/**'\n{PPTX_PATHS}"
-||||||| 969dd62ca1
-        "should_run:\n{artifact_paths}{also_checked}static_should_run:\n{static_paths}{also_checked}codegen_inputs:\n  - 'apps/web/scripts/generate-api-schema.ts'\n  - 'apps/web/scripts/services.ts'\n  - 'packages/sdk/**'\n  - 'apps/docs/**'\n  - '.github/actions/setup-reqs-web/**'\ni18n_changed:\n  - 'apps/web/tests/ui/i18n/**'\n  - 'apps/web/src/lib/i18n/**'\n  - 'apps/web/src/lib/core/component/ContextMenu.tsx'\n  - 'apps/web/src/lib/core/constant/settingsTabsConfig.tsx'\n  - 'apps/web/src/components/ui/components/Dropdown.tsx'\n  - 'apps/web/src/features/settings/**'\ndatabase_grid_changed:\n  - 'apps/web/tests/ui/database/**'\n  - 'apps/web/src/features/database/**'\n  - 'apps/web/src/components/gantt/**'\n{PPTX_PATHS}"
-=======
-        "should_run:\n{artifact_paths}{also_checked}static_should_run:\n{static_paths}{also_checked}codegen_inputs:\n  - 'apps/web/scripts/generate-api-schema.ts'\n  - 'apps/web/scripts/services.ts'\n  - 'packages/sdk/**'\n  - 'apps/docs/**'\n  - '.github/actions/setup-reqs-web/**'\ni18n_changed:\n  - 'apps/web/tests/ui/i18n/**'\n  - 'apps/web/src/lib/i18n/**'\n  - 'apps/web/src/lib/core/component/ContextMenu.tsx'\n  - 'apps/web/src/lib/core/constant/settingsTabsConfig.tsx'\n  - 'apps/web/src/components/ui/components/Dropdown.tsx'\n  - 'apps/web/src/features/settings/**'\ndatabase_grid_changed:\n  - 'apps/web/tests/ui/database/**'\n  - 'apps/web/src/features/database/**'\n  - 'apps/web/src/features/database-shared/**'\n  - 'apps/web/src/components/gantt/**'\ncomments_changed:\n  - 'apps/web/tests/ui/comments/**'\n  - 'apps/web/src/features/block-md/comments/**'\n  - 'apps/web/src/lib/core/comments/**'\n  - 'apps/web/src/features/channel/Message/**'\n  - 'apps/web/src/lib/core/component/LexicalMarkdown/plugins/comments/**'\n  - 'apps/web/src/components/ui/components/Dropdown.tsx'\nlocal_runtime_changed:\n  - 'apps/web/tests/ui/local-runtime/**'\n  - 'apps/web/src/features/local-runtime/**'\n  - 'apps/web/src/features/settings/components/local-runtime-*'\n  - 'apps/web/src/features/settings/components/runtime-setup-steps*'\n  - 'apps/web/src/lib/tauri/macrod.ts'\n{PPTX_PATHS}"
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+        "should_run:\n{artifact_paths}{also_checked}static_should_run:\n{static_paths}{also_checked}codegen_inputs:\n  - 'apps/web/scripts/generate-api-schema.ts'\n  - 'apps/web/scripts/services.ts'\n  - 'packages/sdk/**'\n  - 'apps/docs/**'\n  - '.github/actions/setup-reqs-web/**'\ni18n_changed:\n  - 'apps/web/tests/ui/i18n/**'\n  - 'apps/web/src/lib/i18n/**'\n  - 'apps/web/src/lib/core/component/ContextMenu.tsx'\n  - 'apps/web/src/lib/core/constant/settingsTabsConfig.tsx'\n  - 'apps/web/src/components/ui/components/Dropdown.tsx'\n  - 'apps/web/src/features/settings/**'\ndatabase_grid_changed:\n  - 'apps/web/tests/ui/database/**'\n  - 'apps/web/src/features/database/**'\n  - 'apps/web/src/features/database-shared/**'\n  - 'apps/web/src/components/gantt/**'\ncomments_changed:\n  - 'apps/web/tests/ui/comments/**'\n  - 'apps/web/src/features/block-md/comments/**'\n  - 'apps/web/src/lib/core/comments/**'\n  - 'apps/web/src/features/channel/Message/**'\n  - 'apps/web/src/lib/core/component/LexicalMarkdown/plugins/comments/**'\n  - 'apps/web/src/components/ui/components/Dropdown.tsx'\nlocal_runtime_changed:\n  - 'apps/web/tests/ui/local-runtime/**'\n  - 'apps/web/src/features/local-runtime/**'\n  - 'apps/web/src/features/settings/components/local-runtime-*'\n  - 'apps/web/src/features/settings/components/runtime-setup-steps*'\n  - 'apps/web/src/lib/tauri/macrod.ts'\nkb_changed:\n  - 'apps/web/tests/kb/**'\n  - 'apps/web/src/features/kb/**'\n  - 'apps/web/src/features/command/kb-items*'\n  - 'apps/web/src/lib/i18n/**'\n  - 'apps/web/src/lib/service-clients/service-storage/**'\n{PPTX_PATHS}"
     );
     // Two commits: the filter diffs their trees. A change to how the suites
     // run (the workflows `Main Tests` calls, their generator, an action they
@@ -1319,7 +1305,6 @@ fn run_database_browser_tests() -> Step<Run> {
         .working_directory(xtask_paths::repo_dir!("apps/web"))
 }
 
-<<<<<<< HEAD
 /// Knowledge Base Phase 1 browser end-to-end suite in Chromium. Runs when KB
 /// UI, command search, or E2E fixtures change.
 fn run_kb_browser_tests() -> Step<Run> {
@@ -1327,8 +1312,10 @@ fn run_kb_browser_tests() -> Step<Run> {
         .run("bunx playwright install-deps chromium\njust test-kb-browser")
         .if_condition(after_the_browser_setup(
             PATH_CHECK.outputs.kb_changed.read().is_set(),
-||||||| 969dd62ca1
-=======
+        ))
+        .working_directory(xtask_paths::repo_dir!("apps/web"))
+}
+
 /// Comment cards beside marked text, and the narrow message header and action
 /// menu they render, in Chromium. Only when those surfaces change.
 fn run_comments_browser_tests() -> Step<Run> {
@@ -1347,7 +1334,6 @@ fn run_local_runtime_browser_tests() -> Step<Run> {
         .run("bunx playwright install-deps chromium\njust test-local-runtime-browser")
         .if_condition(after_the_browser_setup(
             PATH_CHECK.outputs.local_runtime_changed.read().is_set(),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         ))
         .working_directory(xtask_paths::repo_dir!("apps/web"))
 }

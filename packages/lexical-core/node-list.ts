@@ -171,28 +171,23 @@ export const RegisteredNodesByType: { [K in EditorType]: ValidNode[] } = {
   'markdown-sync': [...SupportedNodeTypes],
   // Chat carries URL images (GIFs); uploaded media still goes as attachments,
   // and the Image/Video slash actions need VideoNode, so they stay hidden.
-<<<<<<< HEAD
-  chat: exclude([VideoNode, SyncedBlockNode]),
-||||||| 969dd62ca1
-  chat: exclude([VideoNode]),
-=======
-  chat: exclude([VideoNode, CalloutNode, DetailsNode, DetailsSummaryNode]),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
-  // Calendar descriptions are provider-supplied HTML from anyone who can write
-  // the event, so the editor must not carry a node that renders raw markup.
-<<<<<<< HEAD
-  calendar: exclude([HtmlRenderNode, ImageNode, VideoNode, SyncedBlockNode]),
-||||||| 969dd62ca1
-  calendar: exclude([HtmlRenderNode, ImageNode, VideoNode]),
-=======
-  calendar: exclude([
-    HtmlRenderNode,
-    ImageNode,
+  chat: exclude([
     VideoNode,
+    SyncedBlockNode,
     CalloutNode,
     DetailsNode,
     DetailsSummaryNode,
   ]),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+  // Calendar descriptions are provider-supplied HTML from anyone who can write
+  // the event, so the editor must not carry a node that renders raw markup.
+  calendar: exclude([
+    HtmlRenderNode,
+    ImageNode,
+    VideoNode,
+    SyncedBlockNode,
+    CalloutNode,
+    DetailsNode,
+    DetailsSummaryNode,
+  ]),
   title: [ParagraphNode, TextNode, InlineSearchNode],
 } as const;

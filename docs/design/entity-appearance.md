@@ -12,27 +12,10 @@ icons and task status icons retain their existing behavior.
 
 ## Rollout
 
-<<<<<<< HEAD
 The PostHog flag `enable-entity-appearance-v2` gates web editing only. It is on
-by default in every build and supports the `VITE_ENABLE_ENTITY_APPEARANCE`
-override. Only an explicit `false` turns editing off; when disabled, hide
-editing controls and close open pickers. Saved icons and colors remain visible,
-and API/SDK access and edit permissions stay unchanged.
-||||||| 969dd62ca1
-The PostHog flag `enable-entity-appearance` gates web editing only. It defaults on
-in development and supports the `VITE_ENABLE_ENTITY_APPEARANCE` override. While
-loading or disabled, hide editing controls; disabling closes open pickers. Saved
-icons and colors remain visible, and API/SDK access and edit permissions stay
-unchanged. Configure the remote rollout separately; an absent flag stays off
-outside development.
-=======
-The PostHog flag `enable-entity-appearance` gates web editing only (locally, the
-stack's flagPig serves it). While
-loading or disabled, hide editing controls; disabling closes open pickers. Saved
-icons and colors remain visible, and API/SDK access and edit permissions stay
-unchanged. Configure the remote rollout separately; an absent flag stays off
-outside development.
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+by default in every build. Only an explicit `false` turns editing off; when
+disabled, hide editing controls and close open pickers. Saved icons and colors
+remain visible, and API/SDK access and edit permissions stay unchanged.
 
 ## Contract
 

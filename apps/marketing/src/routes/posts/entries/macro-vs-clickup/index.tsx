@@ -524,16 +524,8 @@ export default function RoxVsClickUpPost() {
             <p>
               ClickUp's free plan is built for testing the product. You get
               unlimited tasks and members, but storage is capped at 60MB, and
-<<<<<<< HEAD
               you get limited access to AI tools. Guest access in Rox is free,
-              with a "Sent with Rox" signature and limits on storage and AI.
-||||||| 969dd62ca1
-              you get limited access to AI tools. Guest access in Macro is free,
-              with a "Sent with Macro" signature and limits on storage and AI.
-=======
-              you get limited access to AI tools. Guest access in Macro is free,
               with limits on storage and AI.
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             </p>
           </PostFaqItem>
 
