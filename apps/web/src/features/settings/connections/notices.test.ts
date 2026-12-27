@@ -1,5 +1,10 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import type { CatalogApp, Connector } from '@queries/connectors';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   catalogNotices,
   catalogStatusLabel,
@@ -8,6 +13,9 @@ import {
   noticeText,
   reconnectAsked,
 } from './notices';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 // The sources' names; "Connect" only as a word of its own, capitalized.
 const SOURCE_NAMES = /\bConnect\b|[Nn]ango|[Cc]omposio|[Pp]ipedream/;

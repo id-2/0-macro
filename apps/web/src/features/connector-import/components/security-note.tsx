@@ -1,7 +1,8 @@
+import { t } from '@app/lib/i18n';
 import LockIcon from '@icon/system/regular/lock-simple.svg';
 import { cn } from '@ui';
-import { importSecurityNote } from '../core/providers';
 
+/** Shown on every card and dialog; grounded in Macro's security page. */
 export function SecurityNote(props: { class?: string }) {
   return (
     <p
@@ -11,7 +12,7 @@ export function SecurityNote(props: { class?: string }) {
       )}
     >
       <LockIcon class="mt-0.5 size-3 shrink-0" aria-hidden="true" />
-      <span>{importSecurityNote()}</span>
+      <span>{t('connectorImport.securityNote')}</span>
     </p>
   );
 }

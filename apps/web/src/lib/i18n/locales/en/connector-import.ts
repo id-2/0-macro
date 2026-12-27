@@ -118,10 +118,9 @@ export default {
   importChannelsWithoutHistory: 'Import channels without history',
   importChannelsWithoutHistoryDetails:
     'Copy public channels and teammates. No Slack admin role needed.',
-
-  filesHeadline: 'Bring your files to Rox',
+  filesHeadline: 'Import files into Drive',
   filesPitch:
-    'Import docs and files from Notion, Google Drive, Dropbox, and more.',
+    'Your native documents and files live in Drive. Import copies from Notion, Google Drive, Dropbox, and more.',
   filesAction: 'Import files',
   filesDialogDescription:
     'Connect an app, then pick what to bring into your Drive with the agent.',

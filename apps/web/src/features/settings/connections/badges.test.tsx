@@ -45,10 +45,12 @@ function entry(slug: string, surfaces?: CatalogApp['surfaces']): CatalogApp {
 function badges(kind: readonly IntegrationKind[]): string[] {
   render(() => (
     <IntegrationListRow
-      icon={null}
+      icon={() => null}
       name="Row"
       kind={kind}
       description=""
+      categories={[]}
+      facts={[]}
       status="available"
     />
   ));
@@ -62,7 +64,6 @@ function held(account: string, surfaces: Capability['surfaces']): Capability {
     id: 'notion-ai',
     provider: 'notion',
     title: 'Notion',
-    outcome: '',
     account,
     status: 'connected',
     key: 'app/notion',
@@ -110,9 +111,11 @@ describe('integration badges', () => {
   it('put only MCP and API chips beside the name, never native or Beta', () => {
     const { container } = render(() => (
       <IntegrationListRow
-        icon={null}
+        icon={() => null}
         name="Outlook"
         description=""
+        categories={[]}
+        facts={[]}
         status="available"
         provider={{ source: 'macro', subject: { app: 'Outlook' } }}
       />

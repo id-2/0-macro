@@ -1,4 +1,3 @@
-import { t } from '@app/lib/i18n';
 import type { RemoteFlag } from '@core/constant/featureFlags';
 import type { ImportSource } from '@service-cognition/import';
 import type { Component, JSX } from 'solid-js';
@@ -37,9 +36,9 @@ type ImportCategoryCopy = {
   /** Sidebar card button and dialog title. */
   action: string;
   dialogDescription: string;
-  /** The sidebar card's dismiss button. */
+  /** Accessible name of the sidebar card's close button. */
   dismissLabel: string;
-  /** The dialog's list of apps. */
+  /** Accessible name of the dialog's list of apps. */
   appsLabel: string;
   /** Plural noun for imported items, as used in agent prompts. */
   items: string;
@@ -51,8 +50,3 @@ export type ImportCategoryConfig = ImportCategoryCopy & {
   category: ImportCategory;
   providers: readonly ImportProvider[];
 };
-
-/** Shown on every card and dialog; grounded in Macro's security page. */
-export function importSecurityNote(): string {
-  return t('connectorImport.securityNote');
-}
