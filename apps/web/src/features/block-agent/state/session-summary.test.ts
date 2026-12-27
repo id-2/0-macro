@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   activityCounts,
   countDiffChanges,
+  lastRunStop,
   latestPlan,
 } from './session-summary';
 
@@ -127,5 +128,24 @@ describe('activityCounts', () => {
       terminal: 1,
       fetch: 0,
     });
+  });
+});
+
+describe('lastRunStop', () => {
+  it('is how the latest finished turn stopped', () => {
+    const failed = { ...message(0, []), stop: { kind: 'failed' } } as never;
+    const done = { ...message(1, []), stop: { kind: 'end_turn' } } as never;
+    expect(lastRunStop([failed, done])).toEqual({ kind: 'end_turn' });
+    expect(lastRunStop([done, failed])).toEqual({ kind: 'failed' });
+  });
+
+  it('is absent once the next prompt is sent, before its reply starts', () => {
+    const failed = { ...message(0, []), stop: { kind: 'failed' } } as never;
+    const prompt = { ...message(1, []), author: { kind: 'user' } } as never;
+    expect(lastRunStop([failed, prompt])).toBeUndefined();
+  });
+
+  it('is absent before any turn has stopped', () => {
+    expect(lastRunStop([message(0, [])])).toBeUndefined();
   });
 });

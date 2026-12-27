@@ -564,7 +564,9 @@ export function describeInboxCard(
         who: isStack
           ? t('notificationText.stackCommented', {
               names: who,
-              count: new Set(senders).size,
+              // Only one or several: "and 19 more" stays plural in Russian,
+              // where 21 alone counts as one.
+              count: Math.min(new Set(senders).size, 2),
             })
           : join(who, stackVerb(latest)),
         what: target ?? entityName,

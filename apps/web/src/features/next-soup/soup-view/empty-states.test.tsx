@@ -279,16 +279,19 @@ describe('Search with nothing found', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Search without filters' })
     );
-    expect(view.setSearchText).toHaveBeenCalledWith('"q3 plan" budget');
+    expect(view.setSearchText).toHaveBeenCalledWith('"q3 plan" budget -draft');
   });
 
-  it('offers no wider search for plain words', () => {
-    view.text = 'budget';
-    renderSearch();
-    expect(
-      screen.queryByRole('button', { name: 'Search without filters' })
-    ).toBeNull();
-  });
+  it.each(['budget', '"budget"', 'cats OR dogs', 'tea  coffee'])(
+    'offers no wider search for %s, which no operator narrows',
+    (text) => {
+      view.text = text;
+      renderSearch();
+      expect(
+        screen.queryByRole('button', { name: 'Search without filters' })
+      ).toBeNull();
+    }
+  );
 
   it('names the channel that matched nothing and searches the closest', () => {
     view.text = 'budget in:#launch';

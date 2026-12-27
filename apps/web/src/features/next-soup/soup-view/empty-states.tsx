@@ -5,6 +5,7 @@ import {
   useCreatableEnabled,
   useCreateAction,
 } from '@app/features/command/Launcher';
+import { t } from '@app/lib/i18n';
 import { openNewChannelModal } from '@channel/CreateChannelModal';
 import { useAddInboxFlow, useEmailLinksStatus } from '@core/email-link';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -108,11 +109,14 @@ export function EmptyState(props: {
           graphic={EmptyStateNoSearchMatchGraphic}
           title={
             soup.searchText().trim().length > 0
-              ? `No results for "${soup.searchText()}"`
-              : 'No results'
+              ? t('searchResults.noResultsFor', {
+                  query: soup.searchText().trim(),
+                })
+              : t('searchResults.noResults')
           }
-          description="Search across messages, documents, tasks, and more. Try a different query or broaden your filters."
+          description={t('searchResults.noResultsHint')}
           documentationUrl={`${DOCS_BASE}/product/search`}
+          documentationLabel={t('searchResults.documentation')}
         />
       </Match>
 
@@ -124,8 +128,8 @@ export function EmptyState(props: {
         <EmptyStatePanel
           centered
           graphic={EmptyStateNoFilterMatchGraphic}
-          title="No items matching the filters"
-          description="Try adjusting or clearing your filters to see more results."
+          title={t('searchResults.noFilterMatches')}
+          description={t('searchResults.noFilterMatchesAdjust')}
         >
           {props.onClearFilters && (
             <FilteredHiddenBanner

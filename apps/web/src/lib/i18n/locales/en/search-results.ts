@@ -14,6 +14,8 @@ export default {
   withoutFilters: 'Search without filters',
   noFilterMatches: 'Nothing matches the filters',
   noFilterMatchesHint: 'Clear the filters, or type what you are looking for.',
+  noFilterMatchesAdjust:
+    'Try adjusting or clearing your filters to see more results.',
   clearFilters: 'Clear filters',
   searchIn: 'Search {{name}}',
   // Section headings in a list's search results.
@@ -21,6 +23,7 @@ export default {
   bestMatches: 'Best Matches',
   moreResults: 'More Results',
   searching: 'Searching...',
+  loadingItems: 'Loading items',
   loadingMore: 'Loading more...',
   clearSearch: 'Clear search',
   goToResults: 'Go to results',
@@ -34,6 +37,7 @@ export default {
   },
   // The Search view's state when a typed search lists nothing.
   noResultsFor: 'No results for “{{query}}”',
+  noResults: 'No results',
   documentation: 'Documentation',
   noResultsHint:
     'Search across messages, documents, tasks, and more. Try a different query or broaden your filters.',

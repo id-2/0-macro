@@ -4,7 +4,7 @@ import CaretRightIcon from '@icon/system/regular/caret-right.svg';
 import { makeEventListener } from '@solid-primitives/event-listener';
 import { createResizeObserver } from '@solid-primitives/resize-observer';
 import { Button, cn } from '@ui';
-import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
+import { createMemo, createSignal, Index, onMount, Show } from 'solid-js';
 import {
   type BoardViewport,
   laneInView,
@@ -87,26 +87,27 @@ export function ReviewsBoardStages(props: {
           <CaretLeftIcon class="size-4" />
         </Button>
         <div class="flex min-w-0 flex-1 flex-wrap gap-1">
-          <For each={props.stages}>
+          {/* By position, so a new count keeps the focused button. */}
+          <Index each={props.stages}>
             {(stage, index) => (
               <button
                 type="button"
-                data-in-view={inView()[index()] ? '' : undefined}
+                data-in-view={inView()[index] ? '' : undefined}
                 aria-label={t('reviewsView.boardShowStage', {
-                  stage: stage.label,
-                  count: stage.count,
+                  stage: stage().label,
+                  count: stage().count,
                 })}
                 class={cn(
                   'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs transition-colors hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent touch:min-h-11',
-                  inView()[index()] ? 'bg-active text-ink' : 'text-ink-muted'
+                  inView()[index] ? 'bg-active text-ink' : 'text-ink-muted'
                 )}
-                onClick={() => show(index())}
+                onClick={() => show(index)}
               >
-                <span>{stage.label}</span>
-                <span class="text-ink-extra-muted">{stage.count}</span>
+                <span>{stage().label}</span>
+                <span class="text-ink-extra-muted">{stage().count}</span>
               </button>
             )}
-          </For>
+          </Index>
         </div>
         <Button
           variant="ghost"

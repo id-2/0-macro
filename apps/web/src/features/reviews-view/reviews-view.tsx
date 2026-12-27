@@ -369,13 +369,26 @@ function ReviewsRoot() {
     activeReviewsFilterCount({ ...activeFilters(), status: [] }) +
     (!boardVisible() && !showReviewsStatusTabs(filters().status) ? 1 : 0);
   const nothingToShow = () => missingIdentity() || reviews().length === 0;
-  /** The list itself asks to connect GitHub. */
+  const hasFilters = () =>
+    boardVisible()
+      ? extraFilterCount() > 0
+      : activeReviewsFilterCount(activeFilters()) >
+        (statusTab() === 'open' ? 1 : 0);
+  /**
+   * The list itself asks to connect GitHub, so the sidebar needn't. An error,
+   * a page left to load, and a search or filter in a scope that isn't the
+   * viewer's own say something else in its place.
+   */
   const connectShown = () => {
     const status = githubAccountStatus();
     return (
       (status === 'unlinked' || status === 'reauthentication_required') &&
       !listSource.isLoading() &&
-      nothingToShow()
+      !listSource.error() &&
+      (missingIdentity() ||
+        (reviews().length === 0 &&
+          !source.hasMore() &&
+          (scope() === 'involving' || (!search().trim() && !hasFilters()))))
     );
   };
   const emptyState = {
@@ -508,10 +521,7 @@ function ReviewsRoot() {
               githubIdentityLoading={githubLink.isPending}
               githubAccountStatus={githubAccountStatus()}
               search={search()}
-              hasFilters={
-                activeReviewsFilterCount(activeFilters()) >
-                (statusTab() === 'open' ? 1 : 0)
-              }
+              hasFilters={hasFilters()}
               {...emptyState}
               onOpen={openReview}
             />
@@ -569,7 +579,7 @@ function ReviewsRoot() {
               <ReviewsEmptyState
                 scope={scope()}
                 search={search()}
-                hasFilters={extraFilterCount() > 0}
+                hasFilters={hasFilters()}
                 hasAuthorIdentity={Boolean(authorId())}
                 githubAccountStatus={githubAccountStatus()}
                 {...emptyState}

@@ -5,7 +5,8 @@ import EmptyStateNoFilterMatchGraphic from '@design/empty-state-no-filter-match.
 import EmptyStateNoSearchMatchGraphic from '@design/empty-state-no-search-match.svg';
 import { EmptyStatePanel, PillButton } from '@ui';
 import { Show } from 'solid-js';
-import { searchedWords } from '../core/search-operators';
+import { searchOperatorKnownNames } from '../core/search-operator-filters';
+import { searchedWords, textWithoutOperators } from '../core/search-operators';
 import { searchWaitReason } from '../core/search-unmatched';
 import {
   apartSearchMessage,
@@ -35,17 +36,21 @@ export function SearchEmptyState(props: {
     enabled: soup.typedSearch,
   });
 
-  /** The words typed, without the operators and left-out words beside them. */
-  const words = () =>
-    searchedWords(soup.searchText())
-      .map((word) => (/\s/.test(word) ? `"${word}"` : word))
-      .join(' ');
+  /** What was typed without its operators, when it has any. */
+  const withoutOperators = () => {
+    const lookup = soup.searchOperatorLookup();
+    return textWithoutOperators(
+      soup.searchText(),
+      soup.searchBindings(),
+      lookup && searchOperatorKnownNames(lookup)
+    );
+  };
 
   /** Drops what narrows the search, when something does and a word is left. */
   const clearFilters = () => {
     if (soup.typedSearch()) {
-      const typed = words();
-      if (!typed || typed === soup.searchText().trim()) return undefined;
+      const typed = withoutOperators();
+      if (!typed || searchedWords(typed).length === 0) return undefined;
       return {
         label: t('searchResults.withoutFilters'),
         onClick: () => {

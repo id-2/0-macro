@@ -48,8 +48,10 @@ export function latestPlan(messages: FoldedMessage[]): PlanEntry[] | undefined {
  * still ready for another message.
  */
 export function lastRunStop(messages: FoldedMessage[]) {
-  const reply = messages.findLast((message) => message.author.kind !== 'user');
-  return reply?.stop ?? undefined;
+  const latest = messages.at(-1);
+  // A prompt no reply follows yet has started the next run.
+  if (latest?.author.kind === 'user') return undefined;
+  return latest?.stop ?? undefined;
 }
 
 /**

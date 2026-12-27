@@ -588,7 +588,11 @@ export const SoupView = (props: SoupViewProps) => {
         <div ref={setSuggestionsHost} class="shrink-0" />
       </Show>
       <div class="relative grow min-h-1 flex max-sm:flex-col flex-row size-full">
-        <Suspense fallback={<SoupListSkeleton label="Loading items" />}>
+        <Suspense
+          fallback={
+            <SoupListSkeleton label={t('searchResults.loadingItems')} />
+          }
+        >
           <SoupViewList
             listStart={props.listStart}
             onOpenEntity={props.onOpenEntity}
@@ -1408,7 +1412,9 @@ const SoupViewListContent = (props: SoupViewListProps) => {
                         under-scroll the status bar. */}
                   <div class="flex-1 min-h-0 flex flex-col touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)">
                     {props.loadingContent ?? (
-                      <SoupListSkeleton label="Loading items" />
+                      <SoupListSkeleton
+                        label={t('searchResults.loadingItems')}
+                      />
                     )}
                   </div>
                 </Match>
