@@ -169,3 +169,23 @@ export function invalidateExtensionState(
     queryClient.invalidateQueries({ queryKey: extensionKeys.effective._def }),
   ]);
 }
+
+/**
+ * Reads the signed test bundle, trying again when the service cannot be
+ * reached: nothing else reads it until the package is enabled again. Each read
+ * asks the service, which decides whether the person still has it enabled.
+ */
+export function readTestBundle(
+  client: Pick<ExtensionsClient, 'testBundle'>,
+  packageId: string,
+  version: string
+) {
+  return queryClient.fetchQuery({
+    queryKey: extensionKeys.testBundle(packageId, version).queryKey,
+    queryFn: ({ signal }) =>
+      unwrap(client.testBundle(packageId, version, signal)),
+    retry: RETRY_UNREACHABLE,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}

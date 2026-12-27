@@ -33,7 +33,10 @@ import {
   safeModeOf,
   useExtensionEffectiveSetQuery,
 } from '@queries/extensions/effective-set';
-import { invalidateExtensionState } from '@queries/extensions/queries';
+import {
+  invalidateExtensionState,
+  readTestBundle,
+} from '@queries/extensions/queries';
 import { Telemetry } from '@rox-one/observability';
 import { storageServiceClient } from '@service-storage/client';
 import {
@@ -520,15 +523,8 @@ export function ExtensionHostProvider(
   followTestBundle({
     host,
     effectiveSet: enablement.source.effectiveSet,
-    read: async (version, signal) => {
-      const result = await extensionsClient.testBundle(
-        TEST_BUNDLE_ID,
-        version,
-        signal
-      );
-      if (result.isErr()) throw new Error(result.error.code);
-      return result.value;
-    },
+    read: (version) =>
+      readTestBundle(extensionsClient, TEST_BUNDLE_ID, version),
     reportError: (error) =>
       Telemetry.error(error, {
         surface: 'extension',
