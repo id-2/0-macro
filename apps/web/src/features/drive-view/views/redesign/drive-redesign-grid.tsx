@@ -38,6 +38,7 @@ import {
   type Accessor,
   createMemo,
   createSignal,
+  createUniqueId,
   For,
   type JSX,
   Match,
@@ -68,6 +69,7 @@ import {
   driveItemKind,
   partitionFoldersAndFiles,
 } from '../../core/drive-items';
+import { isActionsMenuKey, isPlainLetter } from '../../core/drive-keys';
 import { isOptimisticFolderId } from '../../core/drive-optimistic-folders';
 import {
   type GridBand,
@@ -81,12 +83,24 @@ import {
   useDriveDisplayItems,
 } from '../shared/use-drive-display-items';
 
+/** The actions menu the keyboard opens on the card it is on. */
+type KeyboardMenu = {
+  requested: boolean;
+  onClosed: () => void;
+  /** Hands focus back to the grid, so the arrow keys keep moving cards. */
+  onFocusGrid: () => void;
+};
+
 function GridCardMenu(props: {
   row: DriveDisplayRow;
   onActivate: () => void;
   onStartRename: () => void;
+  keyboardMenu: KeyboardMenu;
 }) {
   const { host } = useDriveRedesign();
+  const [open, setOpen] = createSignal(false);
+  let returnFocusToGrid = false;
+  const starred = () => host.isStarred(props.row.entity);
   const canMutate = () => host.canMutateEntity(props.row.entity);
   const initiativeId = () =>
     props.row.entity.type === 'project'
@@ -94,17 +108,36 @@ function GridCardMenu(props: {
       : undefined;
 
   return (
-    <Dropdown placement="bottom-end">
+    <Dropdown
+      placement="bottom-end"
+      open={open() || props.keyboardMenu.requested}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) return;
+        returnFocusToGrid = props.keyboardMenu.requested;
+        props.keyboardMenu.onClosed();
+      }}
+    >
       <Dropdown.Trigger
         as={Button}
         variant="ghost"
-        size="icon-xs"
-        aria-label={t('drive.moreActions')}
+        size="icon-sm"
+        aria-label={t('drive.moreActionsFor', { name: props.row.entity.name })}
+        aria-keyshortcuts="Shift+F10"
+        tooltip={t('drive.moreActions')}
         class="bg-panel/80 backdrop-blur-xs"
       >
-        <DotsIcon class="size-3.5" aria-hidden="true" />
+        <DotsIcon class="size-4" aria-hidden="true" />
       </Dropdown.Trigger>
-      <Dropdown.Content class="min-w-44">
+      <Dropdown.Content
+        class="min-w-44"
+        onCloseAutoFocus={(event) => {
+          if (!returnFocusToGrid) return;
+          returnFocusToGrid = false;
+          event.preventDefault();
+          props.keyboardMenu.onFocusGrid();
+        }}
+      >
         <Dropdown.Item onSelect={props.onActivate}>
           <span>
             {props.row.isFolder
@@ -127,6 +160,17 @@ function GridCardMenu(props: {
             </Dropdown.Item>
           )}
         </Show>
+        <Dropdown.Item
+          onSelect={() =>
+            fireAndForget(
+              host.toggleStarEntities([props.row.entity]),
+              'drive-grid-menu-star'
+            )
+          }
+        >
+          <StarIcon class="size-3.5 shrink-0" aria-hidden="true" />
+          <span>{starred() ? t('drive.unstar') : t('drive.star')}</span>
+        </Dropdown.Item>
         <Show when={canMutate()}>
           <Dropdown.Item onSelect={props.onStartRename}>
             <PencilIcon class="size-3.5 shrink-0" aria-hidden="true" />
@@ -190,6 +234,8 @@ function GridCardMenu(props: {
 function FolderGridCard(props: {
   row: DriveDisplayRow;
   focused: boolean;
+  cardId: string;
+  keyboardMenu: KeyboardMenu;
   selected: boolean;
   hasAnySelection: boolean;
   selectedEntities: () => EntityData[];
@@ -254,6 +300,7 @@ function FolderGridCard(props: {
           attachDrag(el);
         }
       }}
+      id={props.cardId}
       role="gridcell"
       aria-selected={props.selected}
       aria-busy={isPendingFolder() || undefined}
@@ -264,9 +311,12 @@ function FolderGridCard(props: {
           ? 'opacity-60 cursor-default pointer-events-none'
           : 'not-touch:hover:bg-hover',
         !isPendingFolder() &&
-          (props.selected
-            ? 'bg-accent/10 ring-2 ring-accent'
-            : props.focused && 'bg-hover ring-1 ring-accent/45'),
+          props.selected &&
+          'bg-accent/10 ring-2 ring-accent',
+        // Apart from the selection ring, so a selected card still shows it.
+        !isPendingFolder() &&
+          props.focused &&
+          'outline-2 outline-offset-2 outline-accent/70',
         !isPendingFolder() &&
           dropTarget?.isOver() &&
           'bg-accent/14 ring-2 ring-accent'
@@ -370,20 +420,26 @@ function FolderGridCard(props: {
         </div>
       </div>
 
+      <Show when={starred()}>
+        <StarFillIcon
+          class="size-3 shrink-0 text-warning"
+          aria-label={t('drive.starred')}
+        />
+      </Show>
       <div
-        class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/card:opacity-100 focus-within:opacity-100"
+        class={cn(
+          'flex shrink-0 items-center gap-0.5 transition-opacity [@media(hover:none)]:opacity-100',
+          props.focused || props.keyboardMenu.requested
+            ? 'opacity-100'
+            : 'opacity-0 group-hover/card:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100'
+        )}
         onClick={(event) => event.stopPropagation()}
       >
-        <Show when={starred()}>
-          <StarFillIcon
-            class="size-3 text-warning"
-            aria-label={t('drive.starred')}
-          />
-        </Show>
         <GridCardMenu
           row={props.row}
           onActivate={() => props.onActivate()}
           onStartRename={startRename}
+          keyboardMenu={props.keyboardMenu}
         />
       </div>
     </ComposerSurface>
@@ -393,6 +449,8 @@ function FolderGridCard(props: {
 function FileGridCard(props: {
   row: DriveDisplayRow;
   focused: boolean;
+  cardId: string;
+  keyboardMenu: KeyboardMenu;
   selected: boolean;
   selectedEntities: () => EntityData[];
   onClearSelection: () => void;
@@ -455,14 +513,15 @@ function FileGridCard(props: {
     <ComposerSurface
       as="div"
       ref={(el: HTMLDivElement) => attachDrag(el)}
+      id={props.cardId}
       role="gridcell"
       aria-selected={props.selected}
       data-drive-card-id={props.row.id}
       class={cn(
         'group/card relative z-[1] flex min-w-0 flex-col overflow-hidden rounded-xl transition-colors select-none not-touch:hover:bg-hover',
-        props.selected
-          ? 'bg-accent/10 ring-2 ring-accent'
-          : props.focused && 'bg-hover ring-1 ring-accent/45'
+        props.selected && 'bg-accent/10 ring-2 ring-accent',
+        // Apart from the selection ring, so a selected card still shows it.
+        props.focused && 'outline-2 outline-offset-2 outline-accent/70'
       )}
       onClick={(event: MouseEvent) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey) {
@@ -508,13 +567,22 @@ function FileGridCard(props: {
 
         {/* Top-right Star, More actions */}
         <div
-          class="absolute top-2 right-2 flex items-center gap-1 opacity-0 transition-opacity group-hover/card:opacity-100 focus-within:opacity-100"
+          class={cn(
+            'absolute top-2 right-2 flex items-center gap-1 transition-opacity [@media(hover:none)]:opacity-100',
+            props.focused || props.keyboardMenu.requested
+              ? 'opacity-100'
+              : 'opacity-0 group-hover/card:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100'
+          )}
           onClick={(event) => event.stopPropagation()}
         >
           <Button
             variant="ghost"
-            size="icon-xs"
-            aria-label={starred() ? t('drive.unstar') : t('drive.star')}
+            size="icon-sm"
+            aria-label={t(starred() ? 'drive.unstarNamed' : 'drive.starNamed', {
+              name: props.row.entity.name,
+            })}
+            aria-keyshortcuts="S"
+            tooltip={starred() ? t('drive.unstar') : t('drive.star')}
             class="bg-surface/85 backdrop-blur-xs"
             onClick={() =>
               fireAndForget(
@@ -525,15 +593,16 @@ function FileGridCard(props: {
           >
             <Show
               when={starred()}
-              fallback={<StarIcon class="size-3.5" aria-hidden="true" />}
+              fallback={<StarIcon class="size-4" aria-hidden="true" />}
             >
-              <StarFillIcon class="size-3.5 text-warning" aria-hidden="true" />
+              <StarFillIcon class="size-4 text-warning" aria-hidden="true" />
             </Show>
           </Button>
           <GridCardMenu
             row={props.row}
             onActivate={() => props.onActivate()}
             onStartRename={startRename}
+            keyboardMenu={props.keyboardMenu}
           />
         </div>
       </div>
@@ -798,12 +867,38 @@ export function DriveRedesignGrid(props: { onStartInlineFolder: () => void }) {
     </Show>
   );
 
+  // The card whose actions menu the keyboard asked for.
+  const [menuCardId, setMenuCardId] = createSignal<string>();
+  const cardIdPrefix = createUniqueId();
+  const cardElementId = (id: string) => `drive-card-${cardIdPrefix}-${id}`;
+  const keyboardMenuFor = (id: string): KeyboardMenu => ({
+    get requested() {
+      return menuCardId() === id;
+    },
+    onClosed: () => setMenuCardId(undefined),
+    // A rename field keeps the focus it took.
+    onFocusGrid: () => {
+      if (!inlineEdit.isEditing())
+        containerRef()?.focus({ preventScroll: true });
+    },
+  });
+  const activeCardElementId = () => {
+    const id = focusedId();
+    return browse.keyboardNav() &&
+      id &&
+      visualRows().some((row) => row.id === id)
+      ? cardElementId(id)
+      : undefined;
+  };
+
   const renderFolderCard = (row: Accessor<DriveDisplayRow>) =>
     withContextMenu(
       row,
       <FolderGridCard
         row={row()}
         focused={browse.keyboardNav() && focusedId() === row().id}
+        cardId={cardElementId(row().id)}
+        keyboardMenu={keyboardMenuFor(row().id)}
         selected={browse.isSelected(row().id)}
         hasAnySelection={browse.hasSelection()}
         selectedEntities={selectedRowEntities}
@@ -822,6 +917,8 @@ export function DriveRedesignGrid(props: { onStartInlineFolder: () => void }) {
       <FileGridCard
         row={row()}
         focused={browse.keyboardNav() && focusedId() === row().id}
+        cardId={cardElementId(row().id)}
+        keyboardMenu={keyboardMenuFor(row().id)}
         selected={browse.isSelected(row().id)}
         selectedEntities={selectedRowEntities}
         onClearSelection={clearSelection}
@@ -894,6 +991,25 @@ export function DriveRedesignGrid(props: { onStartInlineFolder: () => void }) {
       );
       return;
     }
+    if (isActionsMenuKey(event)) {
+      event.preventDefault();
+      browse.setKeyboardNav(true);
+      setMenuCardId(focusedRow.id);
+      return;
+    }
+    if (isPlainLetter(event, 's') && !event.repeat) {
+      event.preventDefault();
+      fireAndForget(
+        host.toggleStarEntities([focusedRow.entity]),
+        'drive-grid-key-star'
+      );
+      return;
+    }
+    if (isPlainLetter(event, 'x')) {
+      event.preventDefault();
+      toggleSelect(focusedRow.id, event.shiftKey);
+      return;
+    }
     if (event.key === 'F2' && host.canMutateEntity(focusedRow.entity)) {
       event.preventDefault();
       inlineEdit.startRename({
@@ -963,6 +1079,15 @@ export function DriveRedesignGrid(props: { onStartInlineFolder: () => void }) {
     handleGridItemShortcut(event, idx >= 0 ? list[idx] : undefined);
   };
 
+  /** Tabbing into the grid shows which card the keys act on. */
+  const showFocusOnTabIn = (event: KeyboardEvent) => {
+    if (event.key !== 'Tab' || event.target !== event.currentTarget) return;
+    browse.setKeyboardNav(true);
+    const first = visualRows()[0];
+    if (first && !visualRows().some((row) => row.id === focusedId()))
+      browse.focus(first.id);
+  };
+
   const isCreatingInlineHere = () =>
     inlineEdit.creatingFolder()?.surface === 'grid';
 
@@ -994,12 +1119,14 @@ export function DriveRedesignGrid(props: { onStartInlineFolder: () => void }) {
       <div
         ref={setContainerRef}
         role="grid"
-        aria-label="Drive files"
+        aria-label={t('drive.driveFilesLabel')}
         aria-multiselectable="true"
+        aria-activedescendant={activeCardElementId()}
         tabIndex={0}
         class="relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden outline-none"
         onPointerDown={() => browse.setKeyboardNav(false)}
         onKeyDown={handleKeyDown}
+        onKeyUp={showFocusOnTabIn}
       >
         <Switch>
           <Match

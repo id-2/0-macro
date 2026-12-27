@@ -25,7 +25,7 @@ export function driveKindLabel(kind: DriveItemKind): string {
   return t(KIND_KEYS[kind]);
 }
 
-/** Short uppercase badge text for Grid card visual stages. */
+/** Short badge on a card: the file's extension, or its kind when it has none. */
 export function driveKindExtensionBadge(
   kind: DriveItemKind,
   fileType?: string
@@ -33,28 +33,5 @@ export function driveKindExtensionBadge(
   if (fileType && fileType.length <= 6 && kind !== 'markdown') {
     return fileType.toUpperCase();
   }
-  switch (kind) {
-    case 'project':
-      return 'PROJECT';
-    case 'markdown':
-      return 'DOC';
-    case 'spreadsheet':
-      return 'SHEET';
-    case 'database':
-      return 'DB';
-    case 'form':
-      return 'FORM';
-    case 'canvas':
-      return 'CANVAS';
-    case 'snippet':
-      return 'SNIPPET';
-    case 'skill':
-      return 'SKILL';
-    case 'chat':
-      return 'CHAT';
-    case 'email':
-      return 'EMAIL';
-    default:
-      return kind.toUpperCase();
-  }
+  return driveKindLabel(kind);
 }

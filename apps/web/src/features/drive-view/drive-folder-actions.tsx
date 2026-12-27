@@ -153,9 +153,7 @@ export function DriveFolderActions(props: { folder: DriveFolderMetadata }) {
       </Show>
       <MenuItem
         text={
-          favorite.isFavorited(entity())
-            ? t('entityActions.unfavorite')
-            : t('entityActions.favorite')
+          favorite.isFavorited(entity()) ? t('drive.unstar') : t('drive.star')
         }
         icon={StarIcon}
         onClick={() =>

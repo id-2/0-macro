@@ -43,6 +43,7 @@ import {
   type Accessor,
   createMemo,
   createSignal,
+  createUniqueId,
   For,
   Match,
   onCleanup,
@@ -72,6 +73,7 @@ import {
   groupByTimeBucket,
   orderDriveDisplayItems,
 } from '../../core/drive-items';
+import { isActionsMenuKey, isPlainLetter } from '../../core/drive-keys';
 import { isOptimisticFolderId } from '../../core/drive-optimistic-folders';
 import { folderAncestors } from '../../core/folder-tree';
 import type { DriveSort } from '../../core/types';
@@ -267,6 +269,13 @@ function DriveListRowItem(props: {
   sort: DriveSort;
   focused: boolean;
   keyboardFocused?: boolean;
+  /** Names the row for the grid's `aria-activedescendant`. */
+  rowId?: string;
+  /** The keyboard shortcut opened this row's actions menu. */
+  menuRequested?: boolean;
+  onMenuClosed?: () => void;
+  /** Hands focus back to the list, so the arrow keys keep moving rows. */
+  onFocusList?: () => void;
   selected: boolean;
   selectedEntities: () => EntityData[];
   onClearSelection: () => void;
@@ -302,6 +311,14 @@ function DriveListRowItem(props: {
     return target?.surface === 'list' && target.id === props.row.id;
   };
   const starred = () => host.isStarred(props.row.entity);
+  const [menuOpen, setMenuOpen] = createSignal(false);
+  let returnFocusToList = false;
+  const actionsShown = () =>
+    menuOpen() || props.menuRequested || props.keyboardFocused;
+  const starLabel = () =>
+    t(starred() ? 'drive.unstarNamed' : 'drive.starNamed', {
+      name: props.row.entity.name,
+    });
   const canMutate = () => host.canMutateEntity(props.row.entity);
   const initiativeId = () =>
     props.row.entity.type === 'project'
@@ -357,6 +374,7 @@ function DriveListRowItem(props: {
             attachDrag(el);
           }
         }}
+        id={props.rowId}
         role="row"
         aria-selected={props.selected}
         aria-busy={isPendingFolder() || undefined}
@@ -367,10 +385,13 @@ function DriveListRowItem(props: {
           isPendingFolder()
             ? 'opacity-60 cursor-default pointer-events-none'
             : props.selected
-              ? 'bg-accent/10'
-              : props.keyboardFocused
-                ? 'bg-hover/80'
-                : 'hover:bg-hover/60',
+              ? 'bg-accent/10 hover:bg-accent/14'
+              : 'hover:bg-hover/60',
+          // Hover tints, selection fills with accent, keyboard focus outlines:
+          // a selected row can still show where the keyboard is.
+          !isPendingFolder() &&
+            props.keyboardFocused &&
+            'outline-2 -outline-offset-2 outline-accent/70',
           !isPendingFolder() &&
             dropTarget?.isOver() &&
             'bg-accent/14 outline-2 -outline-offset-2 outline-accent'
@@ -393,7 +414,7 @@ function DriveListRowItem(props: {
       >
         {/* Inline folder expand chevron — only reserved when expandable folders exist */}
         <Show when={props.showChevronSlot}>
-          <div class="flex size-4 shrink-0 items-center justify-center">
+          <div class="flex size-6 shrink-0 items-center justify-center">
             <Show when={canExpand()}>
               <button
                 type="button"
@@ -403,7 +424,7 @@ function DriveListRowItem(props: {
                     : t('drive.expandFolder', { name: props.row.entity.name })
                 }
                 aria-expanded={isExpanded()}
-                class="inline-flex size-4 items-center justify-center rounded text-ink-muted transition-colors hover:bg-active hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+                class="inline-flex size-6 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-active hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
                 onClick={(event) => {
                   event.stopPropagation();
                   props.onFocus(props.row.entity);
@@ -423,7 +444,7 @@ function DriveListRowItem(props: {
         </Show>
 
         {/* Icon (swaps cleanly to multi-select checkbox when hovering the icon or during multi-select) + Title */}
-        <div class="flex min-w-0 flex-1 items-center gap-2.5">
+        <div role="gridcell" class="flex min-w-0 flex-1 items-center gap-2.5">
           <div class="group/icon relative flex size-5 shrink-0 items-center justify-center">
             <span
               class={cn(
@@ -512,6 +533,7 @@ function DriveListRowItem(props: {
         {/* Location column (flat views) */}
         <Show when={props.showLocationColumn}>
           <div
+            role="gridcell"
             class="hidden w-36 shrink-0 items-center overflow-hidden text-xs text-ink-muted @min-[760px]/drive-list:flex"
             onClick={(event) => event.stopPropagation()}
           >
@@ -536,12 +558,16 @@ function DriveListRowItem(props: {
         </Show>
 
         {/* Kind column */}
-        <div class="hidden w-24 shrink-0 truncate text-xs text-ink-muted @min-[640px]/drive-list:block">
+        <div
+          role="gridcell"
+          class="hidden w-28 shrink-0 truncate text-xs text-ink-muted @min-[640px]/drive-list:block"
+        >
           {driveKindLabel(kind())}
         </div>
 
         {/* Owner column */}
         <div
+          role="gridcell"
           class="hidden w-28 shrink-0 items-center overflow-hidden text-xs text-ink-muted @min-[880px]/drive-list:flex"
           onClick={(event) => event.stopPropagation()}
         >
@@ -554,19 +580,32 @@ function DriveListRowItem(props: {
         </div>
 
         {/* Modified timestamp */}
-        <div class="hidden w-24 shrink-0 text-right text-xs tabular-nums text-ink-muted @min-[520px]/drive-list:block">
+        <div
+          role="gridcell"
+          class="hidden w-24 shrink-0 text-right text-xs tabular-nums text-ink-muted @min-[520px]/drive-list:block"
+        >
           <Show when={ts()}>{(date) => formatRelativeTimestamp(date())}</Show>
         </div>
 
-        {/* Hover quick actions */}
+        {/* Quick actions: on hover, on the keyboard's row, while the menu is
+            open, and always where the pointer can't hover. */}
         <div
-          class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100"
+          role="gridcell"
+          class={cn(
+            // As wide as the header's trailing space, or the column titles
+            // drift off their columns.
+            'flex w-18 shrink-0 items-center justify-end gap-0.5 transition-opacity [@media(hover:none)]:opacity-100',
+            actionsShown()
+              ? 'opacity-100'
+              : 'opacity-0 group-hover/row:opacity-100 focus-within:opacity-100'
+          )}
           onClick={(event) => event.stopPropagation()}
         >
           <Button
             variant="ghost"
-            size="icon-xs"
-            aria-label={starred() ? t('drive.unstar') : t('drive.star')}
+            size="icon-sm"
+            aria-label={starLabel()}
+            aria-keyshortcuts="S"
             tooltip={starred() ? t('drive.unstar') : t('drive.star')}
             onClick={() =>
               fireAndForget(
@@ -577,22 +616,42 @@ function DriveListRowItem(props: {
           >
             <Show
               when={starred()}
-              fallback={<StarIcon class="size-3.5" aria-hidden="true" />}
+              fallback={<StarIcon class="size-4" aria-hidden="true" />}
             >
-              <StarFillIcon class="size-3.5 text-warning" aria-hidden="true" />
+              <StarFillIcon class="size-4 text-warning" aria-hidden="true" />
             </Show>
           </Button>
-          <Dropdown placement="bottom-end">
+          <Dropdown
+            placement="bottom-end"
+            open={menuOpen() || Boolean(props.menuRequested)}
+            onOpenChange={(open) => {
+              setMenuOpen(open);
+              if (open) return;
+              returnFocusToList = Boolean(props.menuRequested);
+              props.onMenuClosed?.();
+            }}
+          >
             <Dropdown.Trigger
               as={Button}
               variant="ghost"
-              size="icon-xs"
-              aria-label={t('drive.moreActions')}
+              size="icon-sm"
+              aria-label={t('drive.moreActionsFor', {
+                name: props.row.entity.name,
+              })}
+              aria-keyshortcuts="Shift+F10"
               tooltip={t('drive.moreActions')}
             >
-              <DotsIcon class="size-3.5" aria-hidden="true" />
+              <DotsIcon class="size-4" aria-hidden="true" />
             </Dropdown.Trigger>
-            <Dropdown.Content class="min-w-44">
+            <Dropdown.Content
+              class="min-w-44"
+              onCloseAutoFocus={(event) => {
+                if (!returnFocusToList) return;
+                returnFocusToList = false;
+                event.preventDefault();
+                props.onFocusList?.();
+              }}
+            >
               <Dropdown.Item
                 onSelect={() => props.onActivate(props.row.entity)}
               >
@@ -718,6 +777,10 @@ export function DriveRedesignList(props: { onStartInlineFolder: () => void }) {
   const [gridRef, setGridRef] = createSignal<HTMLDivElement>();
   const [viewportRef, setViewportRef] = createSignal<HTMLDivElement>();
   createScrollTopFade(viewportRef);
+  // The row whose actions menu the keyboard asked for.
+  const [menuRowId, setMenuRowId] = createSignal<string>();
+  const rowIdPrefix = createUniqueId();
+  const rowElementId = (id: string) => `drive-row-${rowIdPrefix}-${id}`;
 
   const rows = display.items;
   const listHasFolders = createMemo(() => rows().some((row) => row.isFolder));
@@ -882,6 +945,20 @@ export function DriveRedesignList(props: { onStartInlineFolder: () => void }) {
     focusedRow: DriveDisplayRow | undefined
   ) => {
     if (!focusedRow) return;
+    if (isActionsMenuKey(event)) {
+      event.preventDefault();
+      browse.setKeyboardNav(true);
+      setMenuRowId(focusedRow.id);
+      return;
+    }
+    if (isPlainLetter(event, 's') && !event.repeat) {
+      event.preventDefault();
+      fireAndForget(
+        host.toggleStarEntities([focusedRow.entity]),
+        'drive-key-star'
+      );
+      return;
+    }
     const nestedControl = (event.target as HTMLElement | null)?.closest(
       'button, a, [role="checkbox"], [role="radio"], [role="menuitem"]'
     );
@@ -905,7 +982,7 @@ export function DriveRedesignList(props: { onStartInlineFolder: () => void }) {
       }
       return;
     }
-    if (event.key === 'x') {
+    if (isPlainLetter(event, 'x')) {
       event.preventDefault();
       toggleSelect(focusedRow.id, event.shiftKey);
       return;
@@ -946,7 +1023,7 @@ export function DriveRedesignList(props: { onStartInlineFolder: () => void }) {
     if (handleGlobalListShortcut(event) || list.length === 0) return;
 
     const currentIndex = list.findIndex((row) => row.id === focusedId());
-    if (event.key === 'ArrowDown' || event.key === 'j') {
+    if (event.key === 'ArrowDown' || isPlainLetter(event, 'j')) {
       event.preventDefault();
       browse.setKeyboardNav(true);
       const nextIdx =
@@ -954,7 +1031,7 @@ export function DriveRedesignList(props: { onStartInlineFolder: () => void }) {
       focusListIndex(list, nextIdx, true);
       return;
     }
-    if (event.key === 'ArrowUp' || event.key === 'k') {
+    if (event.key === 'ArrowUp' || isPlainLetter(event, 'k')) {
       event.preventDefault();
       browse.setKeyboardNav(true);
       const prevIdx =
@@ -1066,6 +1143,10 @@ export function DriveRedesignList(props: { onStartInlineFolder: () => void }) {
         sort={state.value().sort}
         focused={focusedId() === row().id}
         keyboardFocused={browse.keyboardNav() && focusedId() === row().id}
+        rowId={rowElementId(row().id)}
+        menuRequested={menuRowId() === row().id}
+        onMenuClosed={() => setMenuRowId(undefined)}
+        onFocusList={focusList}
         selected={browse.isSelected(row().id)}
         selectedEntities={selectedRowEntities}
         onClearSelection={clearSelection}
@@ -1077,6 +1158,26 @@ export function DriveRedesignList(props: { onStartInlineFolder: () => void }) {
       />
     </SoupEntityContextMenu>
   );
+
+  /** Tabbing into the list shows which row the keys act on. */
+  const showFocusOnTabIn = (event: KeyboardEvent) => {
+    if (event.key !== 'Tab' || event.target !== event.currentTarget) return;
+    browse.setKeyboardNav(true);
+    if (!rows().some((row) => row.id === focusedId()))
+      focusListIndex(rows(), 0, false);
+  };
+
+  /** A rename or a new folder field keeps the focus it took. */
+  const focusList = () => {
+    if (!inlineEdit.isEditing()) gridRef()?.focus({ preventScroll: true });
+  };
+
+  const activeRowElementId = () => {
+    const id = focusedId();
+    return browse.keyboardNav() && id && rows().some((row) => row.id === id)
+      ? rowElementId(id)
+      : undefined;
+  };
 
   const ariaSortFor = (column: 'name' | 'updated_at') => {
     if (state.value().sort !== column) return 'none' as const;
@@ -1090,12 +1191,14 @@ export function DriveRedesignList(props: { onStartInlineFolder: () => void }) {
       <div
         ref={setGridRef}
         role="grid"
-        aria-label="Drive files"
+        aria-label={t('drive.driveFilesLabel')}
         aria-multiselectable="true"
+        aria-activedescendant={activeRowElementId()}
         tabIndex={0}
         class="@container/drive-list relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden outline-none"
         onPointerDown={() => browse.setKeyboardNav(false)}
         onKeyDown={handleKeyDown}
+        onKeyUp={showFocusOnTabIn}
       >
         {/* Structured Column Header */}
         <Show when={rows().length > 0 || isCreatingInlineHere()}>
@@ -1104,7 +1207,7 @@ export function DriveRedesignList(props: { onStartInlineFolder: () => void }) {
             class="flex h-9 shrink-0 items-center gap-1.5 border-b border-edge-muted bg-panel/70 px-3 text-xs font-medium text-ink-muted select-none"
           >
             <Show when={listHasFolders()}>
-              <div class="size-4 shrink-0" aria-hidden="true" />
+              <div class="size-6 shrink-0" aria-hidden="true" />
             </Show>
             <div class="flex size-5 shrink-0 items-center justify-center">
               <MultiSelectCheckbox
@@ -1174,7 +1277,7 @@ export function DriveRedesignList(props: { onStartInlineFolder: () => void }) {
             </Show>
             <div
               role="columnheader"
-              class="hidden w-24 shrink-0 @min-[640px]/drive-list:block"
+              class="hidden w-28 shrink-0 @min-[640px]/drive-list:block"
             >
               {t('drive.columnKind')}
             </div>
@@ -1230,7 +1333,7 @@ export function DriveRedesignList(props: { onStartInlineFolder: () => void }) {
                 </button>
               </Tooltip>
             </div>
-            <div class="w-20 shrink-0" aria-hidden="true" />
+            <div class="w-18 shrink-0" aria-hidden="true" />
           </div>
         </Show>
 
@@ -1296,7 +1399,7 @@ export function DriveRedesignList(props: { onStartInlineFolder: () => void }) {
               <Show when={isCreatingInlineHere()}>
                 <div class="flex h-11 items-center gap-2 bg-accent/5 px-3">
                   <Show when={listHasFolders()}>
-                    <div class="size-4 shrink-0" aria-hidden="true" />
+                    <div class="size-6 shrink-0" aria-hidden="true" />
                   </Show>
                   <FolderPlusIcon
                     class="size-5 shrink-0 text-accent"

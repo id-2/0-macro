@@ -1,4 +1,4 @@
-import { usePreference } from '@app/preferences/use-preference';
+import { t } from '@app/lib/i18n';
 import FolderIcon from '@icon/system/regular/folder.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import PushPinIcon from '@icon/system/regular/push-pin.svg';
@@ -6,55 +6,22 @@ import PushPinSlashIcon from '@icon/system/regular/push-pin-slash.svg';
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import type { DriveFolder } from '../core/types';
 
-export const DRIVE_PINNED_FOLDERS_STORAGE_KEY = 'macro:drive:pinned-folders:v1';
-
 export type DrivePinnedFoldersBarProps = {
   folders: readonly DriveFolder[];
   /** Optional map of folderId -> item count shown as a badge. */
   fileCounts?: Readonly<Record<string, number>>;
   activeFolderId?: string | null;
+  pinnedIds: readonly string[];
+  onTogglePin: (folderId: string) => void;
   onSelectFolder?: (folderId: string) => void;
   class?: string;
 };
-
-/**
- * Shared preference-backed pinned folder IDs for Drive.
- */
-export function usePinnedFolders() {
-  const [pinnedIds, setPinnedIds] = usePreference<string[]>(
-    DRIVE_PINNED_FOLDERS_STORAGE_KEY,
-    { default: [] }
-  );
-
-  const isPinned = (folderId: string) => pinnedIds().includes(folderId);
-
-  const pin = (folderId: string) => {
-    setPinnedIds((prev) =>
-      prev.includes(folderId) ? prev : [...prev, folderId]
-    );
-  };
-
-  const unpin = (folderId: string) => {
-    setPinnedIds((prev) => prev.filter((id) => id !== folderId));
-  };
-
-  const togglePin = (folderId: string) => {
-    setPinnedIds((prev) =>
-      prev.includes(folderId)
-        ? prev.filter((id) => id !== folderId)
-        : [...prev, folderId]
-    );
-  };
-
-  return { pinnedIds, setPinnedIds, isPinned, pin, unpin, togglePin };
-}
 
 /**
  * Pinned folders strip rendered right above the Drive file list.
  * Horizontal scroll on mobile, 4-column grid on desktop.
  */
 export function DrivePinnedFoldersBar(props: DrivePinnedFoldersBarProps) {
-  const { pinnedIds, togglePin, unpin } = usePinnedFolders();
   const [pickerOpen, setPickerOpen] = createSignal(false);
 
   const foldersById = createMemo(() => {
@@ -66,25 +33,25 @@ export function DrivePinnedFoldersBar(props: DrivePinnedFoldersBarProps) {
   });
 
   const pinnedFolders = createMemo(() =>
-    pinnedIds()
+    props.pinnedIds
       .map((id) => foldersById().get(id))
       .filter((folder): folder is DriveFolder => Boolean(folder))
   );
 
   const unpinnedFolders = createMemo(() =>
-    props.folders.filter((folder) => !pinnedIds().includes(folder.id))
+    props.folders.filter((folder) => !props.pinnedIds.includes(folder.id))
   );
 
   return (
     <Show when={props.folders.length > 0}>
       <section
-        aria-label="Закреплённые папки"
+        aria-label={t('drive.pinnedFolders')}
         class={`flex flex-col gap-2 ${props.class ?? ''}`}
       >
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
             <PushPinIcon aria-hidden="true" class="size-3.5" />
-            <span>Закреплённые папки</span>
+            <span>{t('drive.pinnedFolders')}</span>
             <Show when={pinnedFolders().length > 0}>
               <span class="rounded-full bg-hover px-1.5 py-0.5 text-[11px] leading-none text-ink-extra-muted">
                 {pinnedFolders().length}
@@ -99,7 +66,9 @@ export function DrivePinnedFoldersBar(props: DrivePinnedFoldersBarProps) {
               aria-expanded={pickerOpen()}
             >
               <PlusIcon aria-hidden="true" class="size-3" />
-              <span>{pickerOpen() ? 'Готово' : 'Закрепить'}</span>
+              <span>
+                {pickerOpen() ? t('drive.pinnedFoldersDone') : t('drive.star')}
+              </span>
             </button>
           </Show>
         </div>
@@ -135,7 +104,9 @@ export function DrivePinnedFoldersBar(props: DrivePinnedFoldersBarProps) {
                       </span>
                       <Show when={typeof count() === 'number'}>
                         <span
-                          aria-label={`${count()} файлов`}
+                          aria-label={t('drive.fileCount', {
+                            count: count() ?? 0,
+                          })}
                           class="shrink-0 rounded-full bg-hover px-1.5 py-0.5 text-[11px] font-medium leading-none text-ink-muted"
                         >
                           {count()}
@@ -146,10 +117,11 @@ export function DrivePinnedFoldersBar(props: DrivePinnedFoldersBarProps) {
                       type="button"
                       onClick={(event) => {
                         event.stopPropagation();
-                        unpin(folder.id);
+                        props.onTogglePin(folder.id);
                       }}
-                      aria-label={`Открепить папку ${folder.name}`}
-                      title="Открепить"
+                      aria-label={t('drive.unpinFolderNamed', {
+                        name: folder.name,
+                      })}
                       class="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-ink-extra-muted opacity-70 transition-colors hover:bg-hover hover:text-ink hover:opacity-100"
                     >
                       <PushPinSlashIcon aria-hidden="true" class="size-3.5" />
@@ -165,12 +137,12 @@ export function DrivePinnedFoldersBar(props: DrivePinnedFoldersBarProps) {
           <div class="flex flex-wrap gap-1.5 rounded-xl border border-edge-muted p-2">
             <For each={props.folders}>
               {(folder) => {
-                const pinned = () => pinnedIds().includes(folder.id);
+                const pinned = () => props.pinnedIds.includes(folder.id);
                 return (
                   <button
                     type="button"
                     aria-pressed={pinned()}
-                    onClick={() => togglePin(folder.id)}
+                    onClick={() => props.onTogglePin(folder.id)}
                     class={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                       pinned()
                         ? 'border-ink/25 bg-hover text-ink'

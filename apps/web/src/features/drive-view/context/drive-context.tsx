@@ -4,6 +4,7 @@ import type { EntityData, ProjectEntity, SearchLocation } from '@entity';
 import type { Favorite } from '@service-storage/generated/schemas/favorite';
 import { type Accessor, createContext, useContext } from 'solid-js';
 import type { DriveListState } from '../primitives/drive-list';
+import type { DrivePinnedFolders } from '../primitives/drive-pinned-folders';
 import type { createDriveState } from '../primitives/drive-state';
 import type { DriveShareProvenanceSource } from '../queries/drive-share-provenance';
 import type { DriveListSource, DriveSidebarSource } from './drive-source';
@@ -36,6 +37,8 @@ export type DriveContext = {
   source: DriveListSource;
   list: DriveListState;
   sidebar: DriveSidebarSource;
+  /** Pinned folders and their toggle; absent outside the app. */
+  pinnedFolders?: DrivePinnedFolders;
   /** How Shared with me rows reached the viewer; absent outside the app. */
   shareProvenance?: DriveShareProvenanceSource;
   actions: DriveHostActions;
