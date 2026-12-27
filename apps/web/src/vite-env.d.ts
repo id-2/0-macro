@@ -33,35 +33,7 @@ interface ImportMetaEnv {
   readonly VITE_FEATURE_FLAGS_SOURCE?: 'flagpig';
   /** `true` logs each `perfMark` as a `[perf]` console line. */
   readonly VITE_PERF_LOG?: string;
-<<<<<<< HEAD
   readonly VITE_ENABLE_NEW_DOCUMENT_BLOCKS?: string;
-  readonly VITE_ENABLE_TASK_TEMPLATES?: string;
-  readonly VITE_ENABLE_GOOGLE_DRIVE_IMPORT?: string;
-  readonly VITE_ENABLE_TEAMMATE_PEOPLE?: string;
-  readonly VITE_ENABLE_TASK_START_DATE?: string;
-  readonly VITE_ENABLE_TIME_TRACKING?: string;
-  readonly VITE_ENABLE_ATTIO_IMPORT?: string;
-  readonly VITE_ENABLE_ENTITY_APPEARANCE?: string;
-  readonly VITE_ENABLE_AGENT_NOTIFICATIONS?: string;
-  readonly VITE_ENABLE_ROUTINE_SHARING?: string;
-  readonly VITE_ENABLE_EVENT_ROUTINES?: string;
-  readonly VITE_ENABLE_DRIVE_REDESIGN?: string;
-  readonly VITE_ENABLE_ROUTINE_STARTER_TEMPLATES?: string;
-||||||| 969dd62ca1
-  readonly VITE_ENABLE_TASK_TEMPLATES?: string;
-  readonly VITE_ENABLE_GOOGLE_DRIVE_IMPORT?: string;
-  readonly VITE_ENABLE_TEAMMATE_PEOPLE?: string;
-  readonly VITE_ENABLE_TASK_START_DATE?: string;
-  readonly VITE_ENABLE_TIME_TRACKING?: string;
-  readonly VITE_ENABLE_ATTIO_IMPORT?: string;
-  readonly VITE_ENABLE_ENTITY_APPEARANCE?: string;
-  readonly VITE_ENABLE_AGENT_NOTIFICATIONS?: string;
-  readonly VITE_ENABLE_ROUTINE_SHARING?: string;
-  readonly VITE_ENABLE_EVENT_ROUTINES?: string;
-  readonly VITE_ENABLE_DRIVE_REDESIGN?: string;
-  readonly VITE_ENABLE_ROUTINE_STARTER_TEMPLATES?: string;
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   readonly VITE_ENABLE_ROUTINE_CODE_STEPS?: string;
   readonly VITE_ENABLE_ENTITY_PROPERTY_COLUMNS?: string;
 }
