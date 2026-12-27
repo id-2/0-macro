@@ -61,10 +61,14 @@ rules keep an edit from damaging what they wrote:
   characters. So each `runCode` call runs in the document's turn
   (`src/session-turn.ts`), held by one `DocumentTurn` Durable Object per
   document. The session takes in everything the server holds, writes, waits for
-  the server to store it, and passes the turn on. Models think outside the
+  the server to confirm it is stored, and passes the turn on. Unconfirmed
+  writes are sent again; if that fails too, the session drops its connection
+  before it passes the turn on, and fails. Models think outside the
   turn, and the coders of one session share it. While another session waits,
   typing runs without pauses. A session that waits two minutes fails with a
-  message to try again; a holder that disappears loses the turn after 15 s.
+  message to try again; a holder that disappears loses the turn after 15 s. A
+  session that fails after some of its writes tells its caller to read the
+  document before repeating the edit.
 - **Nothing unread is discarded.** `SeenDocument`
   (`src/ai-editing/seen-document.ts`) remembers the document as the models last
   read it. When an op would throw away a change they have not read (`setText`,

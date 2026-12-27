@@ -7,10 +7,11 @@ export type DocumentTurnHolder = {
   take(holder: string, waitMs: number): Promise<boolean>;
   /** Keep the turn. `wanted`: another session is waiting for it. */
   renew(holder: string): Promise<{ held: boolean; wanted: boolean }>;
+  /** Give the turn up, or stop waiting for it. */
   release(holder: string): Promise<void>;
 };
 
-type Waiter = { holder: string; grant: () => void };
+type Waiter = { holder: string; settle: (taken: boolean) => void };
 
 /** Hands one turn to its takers in the order they asked. */
 export class TurnQueue {
@@ -27,15 +28,12 @@ export class TurnQueue {
     return new Promise((resolve) => {
       const waiter: Waiter = {
         holder,
-        grant: () => {
+        settle: (taken) => {
           clearTimeout(timeout);
-          resolve(true);
+          resolve(taken);
         },
       };
-      const timeout = setTimeout(() => {
-        this.waiting.splice(this.waiting.indexOf(waiter), 1);
-        resolve(false);
-      }, waitMs);
+      const timeout = setTimeout(() => this.leave(waiter), waitMs);
       this.waiting.push(waiter);
       this.watch();
     });
@@ -50,9 +48,16 @@ export class TurnQueue {
   }
 
   release(holder: string): void {
+    const waiter = this.waiting.find((each) => each.holder === holder);
+    if (waiter) this.leave(waiter);
     if (this.current?.holder !== holder) return;
     this.current = undefined;
     this.next();
+  }
+
+  private leave(waiter: Waiter): void {
+    this.waiting.splice(this.waiting.indexOf(waiter), 1);
+    waiter.settle(false);
   }
 
   private hold(holder: string): void {
@@ -66,7 +71,7 @@ export class TurnQueue {
     const waiter = this.waiting.shift();
     if (!waiter) return;
     this.hold(waiter.holder);
-    waiter.grant();
+    waiter.settle(true);
     if (this.waiting.length > 0) this.watch();
   }
 

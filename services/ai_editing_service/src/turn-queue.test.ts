@@ -66,8 +66,11 @@ describe('SessionTurn', () => {
   function setup() {
     const queue = new TurnQueue();
     const log: string[] = [];
-    const session = (name: string) =>
+    const session = (name: string, signal?: AbortSignal) =>
       new SessionTurn({
+        documentId: 'doc-1',
+        signal,
+        abandon: () => {},
         turn: {
           take: (holder, waitMs) => queue.take(holder, waitMs),
           renew: async (holder) => queue.renew(holder),
@@ -101,6 +104,91 @@ describe('SessionTurn', () => {
       'two stores',
     ]);
   });
+
+  it('leaves the queue when its caller goes away', async () => {
+    const { log, session, write } = setup();
+    void session('one').run(write('one', 1_000));
+    await vi.advanceTimersByTimeAsync(0);
+    const controller = new AbortController();
+    const gone = expect(
+      session('two', controller.signal).run(write('two', 0))
+    ).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(100);
+    controller.abort();
+    await gone;
+    void session('three').run(write('three', 0));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(log).toEqual([
+      'one reads',
+      'one',
+      'one stores',
+      'three reads',
+      'three',
+      'three stores',
+    ]);
+  });
+
+  it('keeps the result of a write it could not store, then stops', async () => {
+    const queue = new TurnQueue();
+    const log: string[] = [];
+    const turn = new SessionTurn({
+      documentId: 'doc-1',
+      turn: {
+        take: (holder, waitMs) => queue.take(holder, waitMs),
+        renew: async (holder) => queue.renew(holder),
+        release: async (holder) => {
+          log.push('released');
+          queue.release(holder);
+        },
+      },
+      begin: async () => {},
+      end: async () => {
+        throw new Error('not stored');
+      },
+      abandon: () => log.push('abandoned'),
+    });
+    expect(await turn.run(async () => 'ok')).toBe('ok');
+    expect(log).toEqual(['abandoned', 'released']);
+    await expect(turn.run(async () => 'again')).rejects.toThrow('not stored');
+    expect(await queue.take('next', 0)).toBe(true);
+  });
+
+  for (const [how, renew] of [
+    ['another session took its turn over', () => ({ held: false })],
+    [
+      'it renewed its turn too late',
+      (calls: number) => {
+        if (calls < 9) throw new Error('unreachable');
+        return { held: true };
+      },
+    ],
+  ] as const) {
+    it(`stops writing once ${how}`, async () => {
+      const log: string[] = [];
+      let calls = 0;
+      const queue = new TurnQueue();
+      const turn = new SessionTurn({
+        documentId: 'doc-1',
+        turn: {
+          take: (holder, waitMs) => queue.take(holder, waitMs),
+          renew: async () => ({ ...renew(++calls), wanted: false }),
+          release: async (holder) => queue.release(holder),
+        },
+        begin: async () => {},
+        end: async () => {
+          log.push('stored');
+        },
+        abandon: () => log.push('abandoned'),
+      });
+      const first = turn.run(
+        () => new Promise((resolve) => setTimeout(() => resolve('ok'), 20_000))
+      );
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(await first).toBe('ok');
+      expect(log).toEqual(['abandoned']);
+      await expect(turn.run(async () => 'again')).rejects.toThrow('took over');
+    });
+  }
 
   it('learns that another session waits', async () => {
     const { session, write } = setup();

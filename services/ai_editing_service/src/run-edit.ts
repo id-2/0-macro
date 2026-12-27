@@ -7,7 +7,7 @@ import {
 import { InMemoryWALStore, WALSyncer } from '@rox-one/collaboration/collab/wal';
 import type { SyncServiceSource } from '@rox-one/collaboration/sync-service/source';
 import { MARKDOWN_LORO_SCHEMA } from '@rox-one/lexical-core/markdown-loro-schema';
-import { Telemetry } from '@rox-one/observability';
+import { type Span, Telemetry } from '@rox-one/observability';
 import type { LanguageModel } from 'ai';
 import type { LoroDoc } from 'loro-crdt';
 import { fastEditor, supervisor } from './ai-editing/agents';
@@ -21,6 +21,10 @@ import { EditingWorkspace } from './editing-workspace';
 import { SessionTurn } from './session-turn';
 import { buildTraceSession, type TraceSession } from './trace-log';
 import type { DocumentTurnHolder } from './turn-queue';
+
+/** Each attempt waits for the server's answer, at most a few seconds. */
+const STORE_ATTEMPTS = 3;
+const STORE_RETRY_MS = 500;
 
 export type Provider = 'anthropic' | 'cerebras' | 'openai' | 'google';
 
@@ -174,19 +178,46 @@ export async function runEditSession(
     }
   );
 
-  const store = async () => {
-    await workspace.flush();
-    await wal.flush();
+  /** Returns once the server acknowledged every write so far. */
+  const store = async (span: Span): Promise<void> => {
+    for (let attempt = 1; ; attempt++) {
+      await workspace.flush();
+      await wal.flushPending();
+      // The socket closes on abort, so anything still unsent was dropped.
+      args.signal?.throwIfAborted();
+      const { dirty } = await wal.summary();
+      span.setAttr('wal.dirty', dirty);
+      span.setAttr('wal.attempts', attempt);
+      if (dirty === 0) return;
+      if (attempt === STORE_ATTEMPTS)
+        throw new Error(
+          `sync service did not acknowledge ${dirty} document update(s); the edit may have applied`
+        );
+      // A lost connection needs a moment to come back.
+      await new Promise((resolve) => setTimeout(resolve, STORE_RETRY_MS));
+    }
   };
   const turn =
     shouldPropagate && args.turn
       ? new SessionTurn({
           turn: args.turn,
+          documentId: args.documentId,
           begin: () => workspace.catchUp(),
-          // The end of the session reports updates the server did not take.
           end: store,
+          abandon: () => source.cleanup(),
+          signal: args.signal,
         })
       : undefined;
+  /** An edit that stops halfway must not be repeated blindly. */
+  const explain = (error: unknown): unknown => {
+    if (!shouldPropagate || allOps.length === 0 || args.signal?.aborted)
+      return error;
+    const message = error instanceof Error ? error.message : String(error);
+    return new Error(
+      `${message}. Part of this edit may already be in the document: read it before editing again`,
+      { cause: error }
+    );
+  };
   const pause =
     args.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
 
@@ -246,17 +277,7 @@ export async function runEditSession(
     // Drain the queued propagates (plus a final catch-all sync) and ensure every
     // commit reached the server before we disconnect. No-op sink when not
     // propagating, so this is harmless either way.
-    await Telemetry.span('edit.flush', async (span) => {
-      await store();
-      // The socket closes on abort, so anything still unsent was dropped.
-      args.signal?.throwIfAborted();
-      const { dirty } = await wal.summary();
-      span.setAttr('wal.dirty', dirty);
-      if (dirty > 0)
-        throw new Error(
-          `sync service did not acknowledge ${dirty} document update(s); the edit may have applied`
-        );
-    });
+    await Telemetry.span('edit.flush', store);
     const revision = shouldPropagate
       ? loroRevision(manager.doc)
       : startRevision;
@@ -287,6 +308,8 @@ export async function runEditSession(
       clarification,
       revision,
     };
+  } catch (e) {
+    throw explain(e);
   } finally {
     workspace.dispose();
     wal.destroy();

@@ -98,8 +98,13 @@ export class EditingWorkspace {
   }
 
   /** Take in everything the server holds. */
-  catchUp(): Promise<void> {
-    return this.engine.pull();
+  async catchUp(): Promise<void> {
+    try {
+      await this.engine.pull();
+    } catch {
+      // A lost connection comes back by itself; one more try outlasts that.
+      await this.engine.pull();
+    }
   }
 
   /** Perform one final catch-all sync and wait for all queued propagation to finish. */

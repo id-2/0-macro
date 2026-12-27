@@ -10,7 +10,7 @@ import { type CodeRunner, runEditorCode } from '../runtime';
 import type { SeenDocument } from '../seen-document';
 
 /** Runs a write while no other edit session writes to the document. */
-export type InTurn = <T>(write: () => Promise<T>) => Promise<T>;
+export type InTurn = <T>(write: () => Promise<T>, span?: Span) => Promise<T>;
 
 export type RunCodeToolOptions = {
   session: LexicalSession;
@@ -100,22 +100,24 @@ export function createRunCodeTool(opts: RunCodeToolOptions) {
       span.setAttr('snippets.count', Object.keys(snippets ?? {}).length);
       try {
         const inTurn: InTurn = opts.inTurn ?? ((write) => write());
-        const result = await inTurn(() =>
-          runEditorCode({
-            session: opts.session,
-            doc: opts.doc,
-            code,
-            awarenessSource: opts.awarenessSource,
-            snippets: flattened,
-            params: opts.params,
-            typingAnimations: opts.typingAnimations,
-            sleep: opts.sleep,
-            runner: opts.runner,
-            onOps: opts.onOps,
-            seen: opts.seen,
-            signal: abortSignal,
-            span,
-          })
+        const result = await inTurn(
+          () =>
+            runEditorCode({
+              session: opts.session,
+              doc: opts.doc,
+              code,
+              awarenessSource: opts.awarenessSource,
+              snippets: flattened,
+              params: opts.params,
+              typingAnimations: opts.typingAnimations,
+              sleep: opts.sleep,
+              runner: opts.runner,
+              onOps: opts.onOps,
+              seen: opts.seen,
+              signal: abortSignal,
+              span,
+            }),
+          span
         );
         opts.onRunCodeResult?.(result);
         span.setAttr('result', result.startsWith('error:') ? 'error' : 'ok');

@@ -32,7 +32,12 @@ const usage: LanguageModelV3Usage = {
 
 /** A sync service that several sessions join. An update reaches the others
  *  only after `delayMs`, as it does over a network. */
-function syncService(snapshot: Uint8Array, delayMs: number) {
+function syncService(
+  snapshot: Uint8Array,
+  delayMs: number,
+  /** How many pushes are lost: neither stored nor acknowledged. */
+  lost = 0
+) {
   const server = new LoroDoc();
   server.import(snapshot);
   const listeners = new Map<number, (event: SyncSourceEvent) => void>();
@@ -54,6 +59,10 @@ function syncService(snapshot: Uint8Array, delayMs: number) {
         okAsync(server.export({ mode: 'update', from: since })),
       requestSnapshot: () => okAsync(server.export({ mode: 'snapshot' })),
       pushUpdate: async (updates: Uint8Array[]) => {
+        if (lost > 0) {
+          lost--;
+          return false;
+        }
         for (const update of updates) {
           server.import(update);
           setTimeout(() => {
@@ -100,10 +109,10 @@ type Agent = {
 async function editTogether(
   first: Agent,
   second: Agent,
-  { typing = false, delayMs = 5 } = {}
+  { typing = false, delayMs = 5, lost = 0 } = {}
 ) {
   const snapshot = (await markdownToLoroSnapshot(TEXT))!;
-  const { server, join } = syncService(snapshot, delayMs);
+  const { server, join } = syncService(snapshot, delayMs, lost);
   const paragraph = (await toXml(snapshot)).match(/<p id="([^"]+)"/)![1]!;
   const turn = documentTurn();
   const read: string[][] = [[], []];
@@ -152,7 +161,10 @@ async function editTogether(
   const text = (await toXml(server.export({ mode: 'snapshot' })))
     .replace(/<[^>]+>/g, '')
     .trim();
-  return { outcomes: outcomes.map((o) => o.status), text, read };
+  const errors = outcomes.map((o) =>
+    o.status === 'rejected' ? String(o.reason) : ''
+  );
+  return { outcomes: outcomes.map((o) => o.status), errors, text, read };
 }
 
 const replace =
@@ -243,6 +255,30 @@ describe('two agents editing one paragraph', () => {
       });
     });
   }
+
+  it('keeps its turn until the server has stored the write', async () => {
+    const { outcomes, text } = await editTogether(
+      { writes: [replace('Q3', 'Q4')] },
+      { writes: [replace('Q3', 'Q1')] },
+      { lost: 2 }
+    );
+    expect(outcomes.toSorted()).toEqual(['fulfilled', 'rejected']);
+    expect([
+      'We ship the beta in Q4 with ten customers.',
+      'We ship the beta in Q1 with ten customers.',
+    ]).toContain(text);
+  });
+
+  it('says to read the document first when a write was never confirmed', async () => {
+    const { errors, text } = await editTogether(
+      { writes: [replace('beta', 'release')] },
+      { writes: [replace('ten', 'twenty')] },
+      { lost: Number.POSITIVE_INFINITY }
+    );
+    for (const error of errors)
+      expect(error).toContain('read it before editing again');
+    expect(text).toBe(TEXT);
+  });
 
   it('reads what the server holds before it writes, however late that arrives', async () => {
     const { text } = await editTogether(

@@ -41,8 +41,8 @@ read, so `setText` and removals overwrote whatever was there.
 
 Sessions write in turns. A `DocumentTurn` Durable Object per document passes one
 turn around; a session holds it for one `runCode` call, reads what the server
-holds before it writes, and passes the turn on once the server has stored the
-result. Models still think in parallel. `SeenDocument` refuses an op that would
+holds before it writes, and passes the turn on once the server has confirmed the
+result, sending it again if needed. Models still think in parallel. `SeenDocument` refuses an op that would
 discard a change the model has not read, and shows the model the current text.
 
 The new Durable Object class needs the `v1` migration in `wrangler.toml`, which
@@ -58,7 +58,7 @@ models.
 ## Prevention
 
 `concurrent-edits.test.ts` runs two sessions on one paragraph, with and without
-typing and with slow delivery. `turn-queue.test.ts` covers waiting, giving up
+typing, with slow delivery and with lost writes. `turn-queue.test.ts` covers waiting, giving up
 and a lost holder; `seen-document.test.ts` covers unread changes in text and
 tables.
 
