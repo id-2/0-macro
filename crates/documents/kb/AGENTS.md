@@ -2,7 +2,7 @@
 
 ## What it is
 
-Knowledge Base (KB) service with Postgres / S3 / embedding and Axum + MCP adapters: Universal Inbox capture (original bytes kept in object storage), full-text + vector `rank` search, Smart Groups, Replicants, Smart Rules (on import, on tag, scheduled, manual), tagging, bidirectional `@links`, and `See Also` recommendations.
+Knowledge Base (KB) service with Postgres / S3 / embedding and Axum + MCP adapters: Universal Inbox capture (original bytes kept in object storage), full-text + vector `rank` search, Smart Groups, Replicants, Smart Rules (on import, on tag, scheduled, manual), tags, `@links`, and `See Also`.
 
 ## Start here
 

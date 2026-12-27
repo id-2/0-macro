@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 284
 title: "fix(kb): keep semantic search and rule routines within the caller"
 date: 2026-12-25
 area: "kb"
@@ -16,7 +16,7 @@ source: written
 
 # fix(kb): keep semantic search and rule routines within the caller
 
-[#0](https://github.com/id-2/0-macro/pull/0).
+[#284](https://github.com/id-2/0-macro/pull/284).
 
 ## Symptom
 
