@@ -413,7 +413,7 @@ leaves the draft intact and explains the limit. Template names and field
 names must remain unique after trimming.
 
 Open **Views** for a table, gallery, kanban, outline, calendar, timeline,
-whiteboard, lanes or mind map of the same document. Every layout shows the
+graph of links, whiteboard, lanes, mind map or pivot of the same document. Every layout shows the
 same filtered blocks; switching layouts never changes the text, and a
 property changed in one layout shows in every other. Search includes the entire block text, tags, field names and
 values. Filter by tag or sort and group a table, gallery or kanban.
@@ -435,6 +435,12 @@ its own column with the blocks under it. In the mind map, select a branch
 and move it up, down, in or out (or press Alt with an arrow key): the block
 moves with its children in the document itself, the same as the outline's
 move actions, and every other view shows the new order.
+
+**Graph of links** draws the blocks that link to another shown block, with
+an arrow for each link, and counts the blocks without links; it lays out up
+to 200 linked blocks. **Pivot** counts blocks, or sums a number property
+(**Values**), by the values of one property in rows (**Rows by**) and another
+in columns (**Columns by**), with totals for each row, each column and all.
 
 On the whiteboard, drag a card by its handle or
 focus the handle and use arrow keys. Zoom and filtering are local. The card

@@ -160,6 +160,17 @@ export default {
   viewOutline: 'Структура',
   viewLanes: 'Дорожки',
   viewMindMap: 'Интеллект-карта',
+  viewGraph: 'Граф связей',
+  viewGraphUnlinked: 'Блоков без связей: {{count}}',
+  viewGraphTruncated: 'Показаны первые {{count}} связанных блоков',
+  viewGraphEmpty:
+    'Между этими блоками нет связей. Свяжите блоки, чтобы увидеть их здесь.',
+  viewPivot: 'Сводная таблица',
+  viewPivotRows: 'Строки по',
+  viewPivotValues: 'Значения',
+  viewPivotCount: 'Количество блоков',
+  viewPivotSum: 'Сумма {{name}}',
+  viewPivotTotal: 'Итого',
   viewMindMapHint:
     'Выберите ветку, чтобы переместить её в структуре. Alt со стрелкой перемещает её с клавиатуры.',
   viewSearch: 'Поиск по блокам и свойствам',

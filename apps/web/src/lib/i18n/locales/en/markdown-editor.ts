@@ -157,6 +157,17 @@ export default {
   viewOutline: 'Outline',
   viewLanes: 'Lanes',
   viewMindMap: 'Mind map',
+  viewGraph: 'Graph of links',
+  viewGraphUnlinked: 'Blocks without links: {{count}}',
+  viewGraphTruncated: 'Showing the first {{count}} linked blocks',
+  viewGraphEmpty:
+    'No links between these blocks. Link blocks to see them here.',
+  viewPivot: 'Pivot',
+  viewPivotRows: 'Rows by',
+  viewPivotValues: 'Values',
+  viewPivotCount: 'Number of blocks',
+  viewPivotSum: 'Sum of {{name}}',
+  viewPivotTotal: 'Total',
   viewMindMapHint:
     'Select a branch to move it in the outline. Alt with an arrow key moves it from the keyboard.',
   viewSearch: 'Search blocks and properties',

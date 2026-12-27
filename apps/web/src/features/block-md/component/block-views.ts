@@ -26,9 +26,11 @@ export const BLOCK_LAYOUTS = [
   'outline',
   'calendar',
   'timeline',
+  'graph',
   'board',
   'lanes',
   'mindmap',
+  'pivot',
 ] as const;
 export type BlockLayout = (typeof BLOCK_LAYOUTS)[number];
 
@@ -36,9 +38,11 @@ export type BlockLayout = (typeof BLOCK_LAYOUTS)[number];
  * saved card positions, so they neither sort nor group. */
 export const SOURCE_ORDER_LAYOUTS: ReadonlySet<BlockLayout> = new Set([
   'outline',
+  'graph',
   'board',
   'lanes',
   'mindmap',
+  'pivot',
 ]);
 
 export type BlockViewConfig = {
@@ -55,6 +59,10 @@ export type BlockViewConfig = {
   date?: string;
   /** The date property a timeline bar ends on. */
   end?: string;
+  /** The property a pivot table's columns are values of; rows use `group`. */
+  columns?: string;
+  /** The number property a pivot table sums; without it, it counts. */
+  measure?: string;
 };
 
 export function defaultBlockViewConfig(): BlockViewConfig {

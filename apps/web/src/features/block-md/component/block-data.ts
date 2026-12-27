@@ -54,6 +54,8 @@ const saved = z.strictObject({
     rules: rulesSchema.optional(),
     date: z.string().max(80).optional(),
     end: z.string().max(80).optional(),
+    columns: z.string().max(96).optional(),
+    measure: z.string().max(80).optional(),
   }),
 });
 // A view a newer version saved, such as one with a layout this version does

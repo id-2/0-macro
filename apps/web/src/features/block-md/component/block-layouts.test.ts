@@ -12,15 +12,23 @@ import {
   type Workspace,
 } from './block-data';
 import {
+  GRAPH_NODE_HEIGHT,
+  GRAPH_NODE_WIDTH,
+  graphLayout,
+  graphOf,
+  graphSegments,
+} from './block-graph';
+import {
   calendarMonth,
-  dateFields,
   dayNumber,
+  fieldsOfType,
   kanbanField,
   outlineLanes,
   outlineTree,
   timelineBars,
   viewDateField,
 } from './block-layouts';
+import { pivotTable } from './block-pivot';
 import {
   BLOCK_LAYOUTS,
   type BlockViewConfig,
@@ -32,7 +40,7 @@ import {
 function row(
   key: string,
   fields: Record<string, string> = {},
-  types: Record<string, 'text' | 'date'> = {}
+  types: Record<string, 'text' | 'date' | 'number'> = {}
 ): BlockViewRow {
   return {
     key,
@@ -159,7 +167,7 @@ describe('date layouts', () => {
       row('b', { Due: '2026-01-01' }, { Due: 'date' }),
       row('c', { Start: '2026-01-01' }, { Start: 'date' }),
     ];
-    const fields = dateFields(rows);
+    const fields = fieldsOfType(rows, 'date');
     expect(fields).toEqual(['Due', 'Start']);
     expect(viewDateField({}, fields)).toBe('Due');
     expect(viewDateField({ date: 'Start' }, fields)).toBe('Start');
@@ -293,6 +301,90 @@ describe('outline layouts', () => {
   });
 });
 
+describe('graph of links', () => {
+  it('draws only blocks linked to another visible block', () => {
+    const rows = [row('a'), row('b'), row('c'), row('d')];
+    const { nodes, links, unlinked, truncated } = graphOf(rows, [
+      { source: 'a', target: 'b' },
+      { source: 'a', target: 'b' },
+      { source: 'b', target: 'c' },
+      { source: 'c', target: 'c' },
+      { source: 'd', target: 'hidden' },
+    ]);
+    expect(nodes.map((r) => r.key)).toEqual(['a', 'b', 'c']);
+    expect(links).toEqual([
+      { from: 'a', to: 'b' },
+      { from: 'b', to: 'c' },
+    ]);
+    expect(unlinked).toBe(1);
+    expect(truncated).toBe(false);
+  });
+
+  it('lays the same graph out the same way, inside its bounds', () => {
+    const keys = ['a', 'b', 'c', 'd'];
+    const links = [
+      { from: 'a', to: 'b' },
+      { from: 'b', to: 'c' },
+    ];
+    const first = graphLayout(keys, links);
+    expect(graphLayout(keys, links)).toEqual(first);
+    for (const point of first.positions.values()) {
+      expect(point.x).toBeGreaterThanOrEqual(0);
+      expect(point.y).toBeGreaterThanOrEqual(0);
+      expect(point.x + GRAPH_NODE_WIDTH).toBeLessThanOrEqual(first.width);
+      expect(point.y + GRAPH_NODE_HEIGHT).toBeLessThanOrEqual(first.height);
+    }
+  });
+
+  it('ends each link at the edge of its target box', () => {
+    const positions = new Map([
+      ['a', { x: 0, y: 0 }],
+      ['b', { x: 400, y: 0 }],
+      ['c', { x: 10, y: 5 }],
+    ]);
+    expect(
+      graphSegments(
+        [
+          { from: 'a', to: 'b' },
+          { from: 'a', to: 'c' },
+        ],
+        positions
+      )
+    ).toEqual([
+      {
+        x1: GRAPH_NODE_WIDTH / 2,
+        y1: GRAPH_NODE_HEIGHT / 2,
+        x2: 400,
+        y2: GRAPH_NODE_HEIGHT / 2,
+      },
+    ]);
+  });
+});
+
+describe('pivot', () => {
+  it('counts or sums blocks by two properties', () => {
+    const types = { Owner: 'text', Status: 'text', Hours: 'number' } as const;
+    const rows = [
+      row('a', { Owner: 'Ann', Status: 'Open', Hours: '2' }, types),
+      row('b', { Owner: 'Ann', Status: 'Done', Hours: '3.5' }, types),
+      row('c', { Owner: 'Bob', Status: 'Open', Hours: 'x' }, types),
+      row('d', { Status: 'Open', Hours: '1' }, types),
+    ];
+    const count = pivotTable(rows, 'field:Owner', 'field:Status');
+    expect(count.rows).toEqual(['Ann', 'Bob', '']);
+    expect(count.columns).toEqual(['Open', 'Done']);
+    expect(count.cell('Ann', 'Open')).toBe(1);
+    expect(count.cell('Bob', 'Done')).toBeUndefined();
+    expect(count.rowTotals.get('Ann')).toBe(2);
+    expect(count.columnTotals.get('Open')).toBe(3);
+    expect(count.total).toBe(4);
+    const sum = pivotTable(rows, 'field:Owner', 'field:Status', 'Hours');
+    expect(sum.cell('Ann', 'Done')).toBe(3.5);
+    expect(sum.cell('Bob', 'Open')).toBe(0);
+    expect(sum.total).toBe(6.5);
+  });
+});
+
 describe('kanban', () => {
   it('groups cards by the column property and moves only property values', () => {
     const rows = [
@@ -335,6 +427,9 @@ describe('switching layouts', () => {
       sort: 'field:Start',
       date: 'Start',
     };
+    const edges = rows
+      .slice(0, 400)
+      .map((r, i) => ({ source: r.key, target: String((i * 7 + 1) % 400) }));
     const times: number[] = [];
     for (let i = 0; i < 10; i++) {
       for (const layout of BLOCK_LAYOUTS) {
@@ -342,6 +437,15 @@ describe('switching layouts', () => {
         const { visible } = projectBlocks(rows, { ...base, layout }, 'en');
         if (layout === 'calendar') calendarMonth(visible, 'Start', 2026, 5);
         if (layout === 'timeline') timelineBars(visible, 'Start');
+        if (layout === 'pivot')
+          pivotTable(visible, 'field:Status', 'field:Start');
+        if (layout === 'graph') {
+          const graph = graphOf(visible, edges);
+          graphLayout(
+            graph.nodes.map((r) => r.key),
+            graph.links
+          );
+        }
         times.push(performance.now() - started);
       }
     }
