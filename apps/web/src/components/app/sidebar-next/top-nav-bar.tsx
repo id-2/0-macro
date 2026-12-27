@@ -226,16 +226,9 @@ export const TopNavBar = () => {
             aria-label={t('nav.settings')}
             variant="ghost"
             size="icon-md"
-            style={{
-              height: `${Math.max(28, topSpec().height - 10)}px`,
-            }}
             class={cn(
-              'flex w-auto cursor-default items-center gap-1.5 rounded-xl px-2',
-              'transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)]',
-              'active:scale-[0.92] motion-reduce:transition-none motion-reduce:active:scale-100',
-              settingsActive()
-                ? 'bg-[var(--color-rail-active)] text-[var(--color-rail-active-ink)]'
-                : 'text-[var(--color-rail-ink-muted)] hover:bg-[var(--color-rail-hover)] hover:text-[var(--color-rail-ink)]'
+              'size-10 cursor-default rounded-xl',
+              settingsActive() && 'bg-hover text-ink'
             )}
             tooltip={{
               content: t('nav.settings'),
