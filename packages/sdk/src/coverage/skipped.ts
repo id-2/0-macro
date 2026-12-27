@@ -368,6 +368,8 @@ export const propertiesBacklog =
 export const scheduledActionExcluded = [
   'draftRoutine', // The routine editor's AI drafting; agents use CreateRoutine.
   'previewTaskPlan', // A person's explicit preview; agents plan in their own turn.
+  'getRoutinePlan', // Shown to the person who confirms it; a program can't.
+  'executeRoutinePlan', // Only a person confirms a plan; agents run with ExecuteScheduledActionNow.
   'startRoutineDraftJob', // The routine editor's background drafting.
   'listRoutineDraftJobs', // The routine editor's background drafting.
   'getRoutineDraftJob', // The routine editor's background drafting.

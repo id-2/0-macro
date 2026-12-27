@@ -691,6 +691,14 @@ export type ConditionResult = {
 };
 
 /**
+ * The owner's confirmation of a [`RoutinePlan`], with the values it had.
+ */
+export type ConfirmRoutinePlan = {
+    confirmation_id: string;
+    version: PlanVersion;
+};
+
+/**
  * Request payload from the responsible user confirming payment sponsorship.
  */
 export type ConfirmSponsorshipRequest = {
@@ -1607,6 +1615,28 @@ export type PlanStep = {
 export type PlanTier = 'free' | 'premium' | 'business' | 'max';
 
 /**
+ * Which definition of a routine a plan is: it changes with the routine's task
+ * or trigger. Opaque to clients.
+ */
+export type PlanVersion = string;
+
+/**
+ * A plan's second step.
+ */
+export type PlannedAgent = {
+    instructions: string;
+};
+
+/**
+ * A plan's first step.
+ */
+export type PlannedCode = {
+    source: string;
+    summary: string;
+    title: string;
+};
+
+/**
  * A task to plan, in the person's words.
  */
 export type PreviewTaskPlanRequest = {
@@ -2037,6 +2067,29 @@ export type RoutineLimitErrorBody = {
  * A nonblank model identifier. Runtime catalogs, not the scheduler, own availability.
  */
 export type RoutineModelId = string;
+
+/**
+ * What a routine would do if its owner confirmed it now.
+ */
+export type RoutinePlan = {
+    /**
+     * Names the confirmation this plan asks for. It starts one run, however
+     * often it is sent.
+     */
+    confirmation_id: string;
+    /**
+     * The code, whose output the agent reads.
+     */
+    first: PlannedCode;
+    /**
+     * The agent, which starts only once the code succeeded.
+     */
+    second: PlannedAgent;
+    /**
+     * Confirming names this version; a routine changed since is refused.
+     */
+    version: PlanVersion;
+};
 
 /**
  * The preferences of a bot's routine an owner changes; absent ones stay.
@@ -4494,6 +4547,90 @@ export type ListScheduledActionHistoryResponses = {
 };
 
 export type ListScheduledActionHistoryResponse = ListScheduledActionHistoryResponses[keyof ListScheduledActionHistoryResponses];
+
+export type GetRoutinePlanData = {
+    body?: never;
+    path: {
+        /**
+         * ID of a routine of one code step and one Ask AI step that is off
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/scheduled-actions/{id}/plan';
+};
+
+export type GetRoutinePlanErrors = {
+    /**
+     * Not one code step followed by one Ask AI step
+     */
+    400: string;
+    401: string;
+    404: string;
+    /**
+     * The routine is on, so it also starts by itself
+     */
+    409: string;
+    500: string;
+};
+
+export type GetRoutinePlanError = GetRoutinePlanErrors[keyof GetRoutinePlanErrors];
+
+export type GetRoutinePlanResponses = {
+    200: RoutinePlan;
+};
+
+export type GetRoutinePlanResponse = GetRoutinePlanResponses[keyof GetRoutinePlanResponses];
+
+export type ExecuteRoutinePlanData = {
+    body: ConfirmRoutinePlan;
+    path: {
+        /**
+         * ID of the routine whose plan was shown
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/scheduled-actions/{id}/plan/execute';
+};
+
+export type ExecuteRoutinePlanErrors = {
+    /**
+     * Not one code step followed by one Ask AI step
+     */
+    400: string;
+    401: string;
+    /**
+     * AI allowance exhausted
+     */
+    402: AiAdmissionErrorBody;
+    /**
+     * An API key or a program asked: only the owner themselves can confirm
+     */
+    403: string;
+    404: string;
+    /**
+     * The routine changed or is on, it is running, or this confirmation already started a run
+     */
+    409: string;
+    /**
+     * The routine's apps aren't all connected, or its agent can't use apps
+     */
+    422: RoutineAppsErrorBody;
+    500: string;
+    /**
+     * AI usage validation unavailable; retry later
+     */
+    503: AiAdmissionErrorBody;
+};
+
+export type ExecuteRoutinePlanError = ExecuteRoutinePlanErrors[keyof ExecuteRoutinePlanErrors];
+
+export type ExecuteRoutinePlanResponses = {
+    200: InProgressExecution;
+};
+
+export type ExecuteRoutinePlanResponse = ExecuteRoutinePlanResponses[keyof ExecuteRoutinePlanResponses];
 
 export type SetScheduledActionPreferencesData = {
     body: RoutinePreferences;
