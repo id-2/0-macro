@@ -6,6 +6,8 @@ area: calls
 paths:
   - "crates/comms/call/outbound/src/pg_call_repo/edit.rs"
   - "crates/comms/call/outbound/src/pg_call_repo/test.rs"
+crates:
+  - "call"
 severity: user-facing
 source: written
 ---
