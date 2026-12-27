@@ -1,4 +1,21 @@
 export default {
+  // The Search view: its name, field, start screen and filtered states.
+  viewTitle: 'Search',
+  placeholder: 'Search Rox, @mention people',
+  askAi: 'Ask AI',
+  startTitle: 'Search all of Rox',
+  startDescription:
+    'Find messages, documents, tasks, mail, calls and folders you have access to. Type a few words, or start with a type.',
+  startTypes: 'Search only in',
+  startCommandMenu: 'Press {{key}} to jump to anything or run a command.',
+  waitsTitle: 'Add a word to search for',
+  filteredHint:
+    'Filters narrow this search. Try a different query or search without them.',
+  withoutFilters: 'Search without filters',
+  noFilterMatches: 'Nothing matches the filters',
+  noFilterMatchesHint: 'Clear the filters, or type what you are looking for.',
+  clearFilters: 'Clear filters',
+  searchIn: 'Search {{name}}',
   // Section headings in a list's search results.
   featuredResults: 'Featured Results',
   bestMatches: 'Best Matches',

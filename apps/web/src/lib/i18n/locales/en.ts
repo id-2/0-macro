@@ -171,6 +171,7 @@ import messageActions from './en/message-actions';
 import mobile from './en/mobile';
 import myBots from './en/my-bots';
 import nav from './en/nav';
+import notificationText from './en/notification-text';
 import notificationsInbox from './en/notifications-inbox';
 import passwords from './en/passwords';
 import planRaise from './en/plan-raise';
@@ -188,6 +189,7 @@ import routinesUi from './en/routines-ui';
 import roxAccount from './en/rox-account';
 import runtimeSharing from './en/runtime-sharing';
 import scheduling from './en/scheduling';
+import searchFilters from './en/search-filters';
 import searchOperators from './en/search-operators';
 import searchResults from './en/search-results';
 import settingsAgents from './en/settings-agents';
@@ -348,6 +350,7 @@ export default {
   myBots,
   nav,
   syncedBlock,
+  notificationText,
   notificationsInbox,
   passwords,
   planRaise,
@@ -362,6 +365,7 @@ export default {
   roxAccount,
   runtimeSharing,
   scheduling,
+  searchFilters,
   searchOperators,
   searchResults,
   agentObjectAccess,
