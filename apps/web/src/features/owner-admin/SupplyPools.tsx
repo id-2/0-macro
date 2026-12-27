@@ -225,6 +225,7 @@ export function SupplyPools(props: { search: string }) {
   let returnFocus: HTMLElement | undefined;
   const openEditor = (selection: SupplyEditor, trigger: HTMLElement) => {
     returnFocus = trigger;
+    setCreated(undefined);
     setEditor(selection);
     editorRegion.focus();
   };
@@ -233,7 +234,14 @@ export function SupplyPools(props: { search: string }) {
     returnFocus?.focus();
     returnFocus = undefined;
   };
+  const [created, setCreated] = createSignal<string>();
   const applied = () => dashboard.refetch();
+  // The new row is in the list: an open "new" form would call its own id taken.
+  const appliedNew = (what: string) => () => {
+    closeEditor();
+    setCreated(what);
+    dashboard.refetch();
+  };
 
   const renderPool = (pool: SupplyPoolRow) => {
     const free = pool.pool_role === 'fallback_free';
@@ -594,6 +602,13 @@ export function SupplyPools(props: { search: string }) {
                     }
                   />
                 </Show>
+                <Show when={created()}>
+                  {(what) => (
+                    <div role="status" class="owner-status">
+                      {what()}. Применено и записано в журнал.
+                    </div>
+                  )}
+                </Show>
                 <Show when={editor()} keyed>
                   {(selection) => (
                     <section
@@ -621,13 +636,19 @@ export function SupplyPools(props: { search: string }) {
                           keyPool={selection.pool}
                           pools={pools()}
                           freePoolId={data().free_fallback_pool_id}
-                          onApplied={applied}
+                          onApplied={
+                            selection.pool ? applied : appliedNew('Пул создан')
+                          }
                         />
                       ) : selection.kind === 'source' ? (
                         <SourceForm
                           pool={selection.pool}
                           source={selection.source}
-                          onApplied={applied}
+                          onApplied={
+                            selection.source
+                              ? applied
+                              : appliedNew('Источник добавлен')
+                          }
                         />
                       ) : (
                         <CommandRunner
@@ -736,6 +757,13 @@ function SourceForm(props: {
       props.pool.sources.some((source) => source.source_id === id)
     )
       return 'Это подключение уже добавлено; измените существующий источник.';
+    // Without an id the server derives it from the name and would overwrite.
+    if (
+      !props.source &&
+      !id &&
+      props.pool.sources.some((source) => source.display_name === title)
+    )
+      return 'Источник с таким названием уже есть в пуле; выберите другое название или измените существующий.';
     if (route && !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(route))
       return 'Имя маршрута: до 128 латинских букв, цифр, точек, дефисов или подчёркиваний. Первой поставьте букву или цифру.';
     if (!props.source && id && !route)

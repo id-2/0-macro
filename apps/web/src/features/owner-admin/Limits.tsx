@@ -2,6 +2,7 @@ import { Button } from '@ui/components/Button';
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import type { OwnerReason } from './client';
 import { ReasonSelect } from './controls';
+import { planName } from './labels';
 import {
   type CommandDraft,
   CommandRunner,
@@ -16,11 +17,24 @@ import { PolicyBuilder } from './PolicyBuilder';
 import {
   comparePolicies,
   describeRule,
+  describeSubject,
   levelName,
   type PolicyDocument,
   type PolicyRule,
+  reassignedPersonalRule,
+  removedPersonalRules,
 } from './policy-rules';
 import { formatCount, OwnerNumber, OwnerSource, OwnerTime } from './present';
+
+const MAX_CONFLICT_EXAMPLES = 10;
+
+type PolicyConflict = {
+  account_id?: string | null;
+  plan_tier?: string;
+  channel?: string;
+  model?: string;
+  policy_version?: number;
+};
 
 type PolicyRead = {
   version?: number;
@@ -38,7 +52,8 @@ type PolicyRead = {
   targets?: Array<{ account_id?: string; channel?: string }>;
   comparison?: {
     affected_accounts?: number;
-    conflicts?: number;
+    /** Examples; the server stops at MAX_CONFLICT_EXAMPLES. */
+    conflicts?: PolicyConflict[];
     targets?: Array<{ account_id?: string; channel?: string }>;
   } | null;
   limit?: number;
@@ -72,7 +87,7 @@ function RulesTable(props: {
                   <td>
                     {rule.level ? levelName(rule.level) : <OwnerUnknown />}
                   </td>
-                  <td>{rule.account_id ?? rule.subject ?? <OwnerUnknown />}</td>
+                  <td>{describeSubject(rule) ?? <OwnerUnknown />}</td>
                   <td>
                     <RuleEffects rule={rule} />
                   </td>
@@ -195,12 +210,28 @@ export function Limits() {
   const [reason, setReason] = createSignal<OwnerReason>('policy_change');
   const [draftText, setDraftText] = createSignal('');
   const [mode, setMode] = createSignal<'visual' | 'json'>('visual');
-  const [base, setBase] = createSignal<{ version: number; revision: number }>();
-  const [saved, setSaved] = createSignal(false);
+  /** What the unsaved edits started from. Absent: the editor shows the server. */
+  const [base, setBase] = createSignal<{
+    version: number;
+    revision: number;
+    document: PolicyDocument;
+  }>();
+  /** The last applied step. Kept here: a refetch remounts the step itself. */
+  const [applied, setApplied] = createSignal<string>();
 
   const head = createMemo(() => result.data());
   const serverDraft = () => head()?.draft ?? undefined;
-  const unsaved = () => base() !== undefined && !saved();
+  const unsaved = () => base() !== undefined;
+  const conflicts = () => head()?.comparison?.conflicts ?? [];
+  const conflictCount = () =>
+    conflicts().length >= MAX_CONFLICT_EXAMPLES
+      ? `${MAX_CONFLICT_EXAMPLES} или больше`
+      : formatCount(conflicts().length);
+  const finish = (text: string) => {
+    setBase(undefined);
+    setApplied(text);
+    result.refetch();
+  };
 
   const version = createMemo(
     () => head()?.version ?? head()?.current_version ?? 0
@@ -233,8 +264,13 @@ export function Limits() {
     }
   });
   const editDocument = (value: string) => {
-    if (!unsaved()) setBase({ version: version(), revision: revision() });
-    setSaved(false);
+    if (!unsaved())
+      setBase({
+        version: version(),
+        revision: revision(),
+        document: originalDocument(),
+      });
+    setApplied(undefined);
     setDraftText(value);
   };
 
@@ -256,9 +292,15 @@ export function Limits() {
         },
       };
     }
+    const reassigned = reassignedPersonalRule(snapshot.document, policy);
+    const removed = removedPersonalRules(snapshot.document, policy);
     return {
       label: 'Сохранить черновик',
-      supported: true,
+      supported: reassigned === undefined,
+      unsupportedReason:
+        reassigned === undefined
+          ? undefined
+          : `У личного правила «${reassigned}» нельзя менять уровень и адресата. Уберите его и добавьте новое с другим идентификатором.`,
       command: {
         command_id: '',
         reason: reason(),
@@ -270,6 +312,7 @@ export function Limits() {
             expected_version: snapshot.version,
             expected_revision: snapshot.revision,
             policy,
+            ...(removed.length ? { remove_exceptions: removed } : {}),
           },
         },
       },
@@ -278,8 +321,10 @@ export function Limits() {
 
   const publishDraft = createMemo<CommandDraft>(() => ({
     label: 'Опубликовать черновик',
-    supported: serverDraft() !== undefined,
-    unsupportedReason: 'Сначала сохраните черновик: публиковать пока нечего',
+    supported: serverDraft() !== undefined && conflicts().length === 0,
+    unsupportedReason: serverDraft()
+      ? 'Сначала устраните противоречия: сервер не опубликует такой черновик'
+      : 'Сначала сохраните черновик: публиковать пока нечего',
     command: {
       command_id: '',
       reason: reason(),
@@ -334,8 +379,7 @@ export function Limits() {
                       <>
                         . Затронет аккаунтов:{' '}
                         <OwnerNumber value={comparison().affected_accounts} />,
-                        противоречий:{' '}
-                        <OwnerNumber value={comparison().conflicts} />
+                        противоречий: {conflictCount()}
                       </>
                     )}
                   </Show>
@@ -350,6 +394,33 @@ export function Limits() {
               </span>
             </li>
           </ol>
+          <Show when={applied()}>
+            {(message) => (
+              <div role="status" class="owner-status">
+                Применено и записано в журнал: {message()}
+              </div>
+            )}
+          </Show>
+          <Show when={conflicts().length > 0}>
+            <h3>Противоречия в черновике</h3>
+            <p class="owner-note">
+              Пока они есть, черновик нельзя опубликовать. Показано примеров:{' '}
+              {formatCount(conflicts().length)}.
+            </p>
+            <ul>
+              <For each={conflicts()}>
+                {(conflict) => (
+                  <li>
+                    Модель {conflict.model ?? <OwnerUnknown />}, канал{' '}
+                    {conflict.channel ?? <OwnerUnknown />},{' '}
+                    {conflict.account_id
+                      ? `аккаунт ${conflict.account_id}`
+                      : `тариф ${conflict.plan_tier ? planName(conflict.plan_tier) : 'не указан'}`}
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Show>
           <h3>Действующие правила</h3>
           <RulesTable
             rules={head()?.live?.rules}
@@ -427,7 +498,7 @@ export function Limits() {
               <>
                 <h4>Ваши правки</h4>
                 <PolicyDifference
-                  before={originalDocument()}
+                  before={base()?.document ?? originalDocument()}
                   after={edited()}
                   sameLabel="Правки ничего не меняют"
                 />
@@ -442,11 +513,19 @@ export function Limits() {
               <button
                 type="button"
                 class="owner-btn"
-                onClick={() => setBase(undefined)}
+                onClick={() => {
+                  setBase(undefined);
+                  result.refetch();
+                }}
               >
-                Отказаться от правок
+                Отказаться от правок и загрузить свежие правила
               </button>
             </div>
+            <p class="owner-note">
+              Если правила тем временем изменил другой администратор, сервер
+              откажет в сохранении. Тогда скопируйте нужное в режиме JSON и
+              загрузите свежие правила.
+            </p>
           </Show>
           <Show when={!draftCommand()}>
             <p class="owner-note">
@@ -457,10 +536,7 @@ export function Limits() {
             {(draft) => (
               <CommandRunner
                 draft={draft}
-                onApplied={() => {
-                  setSaved(true);
-                  result.refetch();
-                }}
+                onApplied={() => finish('черновик сохранён.')}
               />
             )}
           </Show>
@@ -469,7 +545,10 @@ export function Limits() {
             Публикуется сохранённый на сервере черновик, а не несохранённые
             изменения в редакторе.
           </p>
-          <CommandRunner draft={publishDraft} onApplied={result.refetch} />
+          <CommandRunner
+            draft={publishDraft}
+            onApplied={() => finish('черновик опубликован.')}
+          />
           <h3>История версий</h3>
           <Show
             when={(head()?.history ?? []).length > 0}
@@ -484,7 +563,9 @@ export function Limits() {
                     currentVersion={head()?.current_version ?? 0}
                     revision={revision()}
                     reason={reason()}
-                    onApplied={result.refetch}
+                    onApplied={() =>
+                      finish(`правила возвращены к версии ${entry.version}.`)
+                    }
                   />
                 )}
               </For>

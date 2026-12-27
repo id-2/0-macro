@@ -357,18 +357,19 @@ export function AllocationsMatrix(props: {
               type="button"
               variant="secondary"
               size="sm"
+              title="Действует только в этом пуле. Другие пулы продолжат работать."
               onClick={(event) => {
                 const nextPaused = !allocation()?.ai_paused;
                 queue(
                   nextPaused
-                    ? `Поставить ИИ на паузу для ${accountName}`
-                    : `Возобновить ИИ для ${accountName}`,
+                    ? `Приостановить пул «${row.pool.name}» для ${accountName}`
+                    : `Возобновить пул «${row.pool.name}» для ${accountName}`,
                   { action: 'set_ai_pause', ...target, ai_paused: nextPaused },
                   event.currentTarget
                 );
               }}
             >
-              {allocation()?.ai_paused ? 'Включить ИИ' : 'Пауза ИИ'}
+              {allocation()?.ai_paused ? 'Включить пул' : 'Пауза пула'}
             </Button>
           </div>
         </td>
@@ -465,7 +466,8 @@ export function AllocationsMatrix(props: {
             <AllocationPresets pools={pools()} reason={reason()} />
           </Show>
           <Show when={view() !== 'presets'}>
-            <Show when={pending()}>
+            {/* Keyed: pressing the same button again is a new command. */}
+            <Show when={pending()} keyed>
               {(command) => (
                 <section
                   class="owner-card"
@@ -485,7 +487,7 @@ export function AllocationsMatrix(props: {
                     Закрыть подтверждение
                   </Button>
                   <CommandRunner
-                    draft={command}
+                    draft={() => command}
                     onApplied={() => {
                       setDraft(undefined);
                       matrix.refetch();

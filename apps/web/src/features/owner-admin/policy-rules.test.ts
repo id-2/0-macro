@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { comparePolicies, describeRule, type PolicyRule } from './policy-rules';
+import {
+  comparePolicies,
+  describeRule,
+  type PolicyRule,
+  reassignedPersonalRule,
+  removedPersonalRules,
+} from './policy-rules';
 
 const cap = (value: number | string): PolicyRule => ({
   id: 'cap',
@@ -49,6 +55,39 @@ describe('comparePolicies', () => {
     );
 
     expect(difference.otherParts).toBe(true);
+  });
+});
+
+describe('personal rules', () => {
+  const personal: PolicyRule = {
+    id: 'one-person',
+    level: 'account',
+    subject: 'a',
+    account_id: 'a',
+  };
+
+  it('names only removed personal rules, which the server would restore', () => {
+    expect(
+      removedPersonalRules({ rules: [cap(10), personal] }, { rules: [] })
+    ).toEqual(['one-person']);
+  });
+
+  it('finds a personal rule moved to another person, not an edited limit', () => {
+    const before = { rules: [cap(10), personal] };
+
+    expect(
+      reassignedPersonalRule(before, {
+        rules: [
+          { ...cap(10), subject: 'free' },
+          { ...personal, account_id: undefined, access: 'free' },
+        ],
+      })
+    ).toBe('one-person');
+    expect(
+      reassignedPersonalRule(before, {
+        rules: [cap(0), { ...personal, access: 'free' }],
+      })
+    ).toBeUndefined();
   });
 });
 

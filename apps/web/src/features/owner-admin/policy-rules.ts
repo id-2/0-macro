@@ -55,6 +55,10 @@ export type PolicyRule = {
   account_id?: string | null;
   access?: string | null;
   channel?: string | null;
+  model?: string | null;
+  family?: string | null;
+  starts_at?: string | null;
+  ends_at?: string | null;
   priority?: number;
   mandatory?: boolean;
   limits?: RuleLimit[];
@@ -90,12 +94,72 @@ export function describeLimit(limit: RuleLimit): string {
   return `${metric}, ${nameIn(PERIODS, limit.period).toLowerCase()}, ${scope.toLowerCase()}: ${amount}`;
 }
 
-/** What a rule does, one line per effect. Empty when it names no effect. */
+const DATE = new Intl.DateTimeFormat('ru-RU', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'UTC',
+});
+
+function dateWords(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : `${DATE.format(date)} UTC`;
+}
+
+/** Whom a rule is about. A key belongs to the account that pays for it. */
+export function describeSubject(rule: PolicyRule): string | undefined {
+  if (!rule.subject) return rule.account_id ?? undefined;
+  return rule.account_id && rule.account_id !== rule.subject
+    ? `${rule.subject}, аккаунт ${rule.account_id}`
+    : rule.subject;
+}
+
+/** What a rule does and where it applies, one line per part. */
 export function describeRule(rule: PolicyRule): string[] {
   return [
+    ...(rule.channel ? [`Канал: ${rule.channel}`] : []),
+    ...(rule.model ? [`Модель: ${rule.model}`] : []),
+    ...(rule.family ? [`Семейство моделей: ${rule.family}`] : []),
+    ...(rule.starts_at ? [`Начало: ${dateWords(rule.starts_at)}`] : []),
+    ...(rule.ends_at ? [`Конец: ${dateWords(rule.ends_at)}`] : []),
+    ...(rule.priority ? [`Приоритет: ${rule.priority}`] : []),
+    ...(rule.mandatory ? ['Обязательное'] : []),
     ...(rule.access ? [`Доступ: ${nameIn(ACCESS, rule.access)}`] : []),
     ...(rule.limits ?? []).map(describeLimit),
   ];
+}
+
+const PERSONAL_LEVELS: readonly (string | undefined)[] = [
+  'account',
+  'user',
+  'key',
+];
+
+/**
+ * Personal rules an edit takes out, by id. The server puts a missing personal
+ * rule back unless the command names it, so a removal has to be explicit.
+ */
+export function removedPersonalRules(
+  before: PolicyDocument,
+  after: PolicyDocument
+): string[] {
+  return comparePolicies(before, after).removed.flatMap((rule) =>
+    rule.id && PERSONAL_LEVELS.includes(rule.level) ? [rule.id] : []
+  );
+}
+
+/** A personal rule whose owner changed: the server refuses such an edit. */
+export function reassignedPersonalRule(
+  before: PolicyDocument,
+  after: PolicyDocument
+): string | undefined {
+  return comparePolicies(before, after).changed.find(
+    (change) =>
+      PERSONAL_LEVELS.includes(change.before.level) &&
+      (change.before.level !== change.after.level ||
+        change.before.subject !== change.after.subject ||
+        (change.before.account_id ?? null) !==
+          (change.after.account_id ?? null))
+  )?.after.id;
 }
 
 export type RulesDifference = {
