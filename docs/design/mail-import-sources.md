@@ -102,6 +102,7 @@ Rollback removes what one job created. It never touches the source mailbox.
 | --- | --- | --- |
 | Which messages | Only rows where this job created the message; an `already_present` one belongs to another job | A dedup hit was there before the import |
 | Changed messages | Kept and listed in the report | The owner's work outlives the import that brought the message |
+| Messages a later catch-up refers to | Kept and listed. Rolling back the newest import first removes them all | The catch-up counts them as delivered and did not copy them again |
 | What is a change | Moving, starring, filing, replying to, drafting on, forwarding, sharing, mentioning or setting a reminder on it. Reading it is not | Opening a message to check the import must not pin it |
 | When | After the job completed or was cancelled | An unfinished job could create messages behind the rollback |
 | Who | The owner's interactive session, like every import call | An agent or API key must not delete mail |
