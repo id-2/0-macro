@@ -533,6 +533,28 @@ pub struct KbSmartRule {
     pub updated_at: DateTime<Utc>,
 }
 
+impl KbSmartRule {
+    /// The routines the rule starts, in action order.
+    pub fn routine_ids(&self) -> impl Iterator<Item = Uuid> + '_ {
+        self.actions.iter().filter_map(|action| match action {
+            KbSmartRuleAction::RunRoutine { routine_id } => Some(*routine_id),
+            _ => None,
+        })
+    }
+
+    /// Whether changing this rule to `next` decides what its creator's routines run on:
+    /// `next` starts a routine, and is switched on or has another trigger, schedule, filter
+    /// or set of actions. Only the creator may, as the routines run as them.
+    pub fn redirects_routines(&self, next: &Self) -> bool {
+        next.routine_ids().next().is_some()
+            && ((next.enabled && !self.enabled)
+                || next.trigger_kind != self.trigger_kind
+                || next.schedule_interval_minutes != self.schedule_interval_minutes
+                || next.filter_query != self.filter_query
+                || next.actions != self.actions)
+    }
+}
+
 /// Execution summary returned after manually running a KB Smart Rule.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
