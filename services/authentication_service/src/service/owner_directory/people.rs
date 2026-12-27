@@ -129,14 +129,16 @@ async fn signins(
     since: DateTime<Utc>,
 ) -> Result<Value, ChangeError> {
     let query = sqlx::query(
-        "SELECT COUNT(*) FILTER (WHERE kind = 'signin.success' AND occurred_at >= $2) AS count,
-                COUNT(*) FILTER (WHERE kind = 'signin.refused' AND occurred_at >= $2) AS refused,
-                MAX(occurred_at) FILTER (WHERE kind = 'signin.success') AS last_at,
+        "SELECT COUNT(*) FILTER (WHERE kind = 'signin.success') AS count,
+                COUNT(*) FILTER (WHERE kind = 'signin.refused') AS refused,
+                (SELECT occurred_at FROM owner_reporting_events
+                 WHERE account_id = $1 AND kind = 'signin.success' AND erased_at IS NULL
+                 ORDER BY occurred_at DESC LIMIT 1) AS last_at,
                 (SELECT MIN(occurred_at) FROM owner_reporting_events
                  WHERE kind = 'signin.success') AS recorded_since
          FROM owner_reporting_events
          WHERE account_id = $1 AND kind IN ('signin.success', 'signin.refused')
-           AND erased_at IS NULL",
+           AND occurred_at >= $2 AND erased_at IS NULL",
     )
     .bind(account_id)
     .bind(since);
