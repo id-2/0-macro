@@ -446,8 +446,9 @@ out of Git and out of release artifacts in every case.
 
 ### Activation boundary
 
-These commands are not wired to the daemon's `in_review` state or GitHub push
-events. Before enabling unattended execution, accept the installed intake
+The daemon's [review sequence](linear-slack-automation.md#review-merge-release-next-task)
+can start these commands once per merge SHA through `ROX_RELEASE_CMD`. It is off
+by default. Before enabling unattended execution, accept the installed intake
 version, single dispatcher, claim fencing, review/CI gates, authorized host
 access, host resource limits, and a complete release/verification/recovery run.
 Missing evidence leaves the release blocked; adding a schedule does not satisfy
