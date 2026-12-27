@@ -34,6 +34,12 @@ import {
   type SerializedLexicalNode,
 } from 'lexical';
 import type { ResultAsync } from 'neverthrow';
+import {
+  $commentMarkIds,
+  fetchDiscussionsOnMarks,
+  type MarkedDiscussion,
+  placeDiscussions,
+} from './block-discussions';
 
 /** A node with its children, ids and properties, as JSON. */
 function $serialize(node: LexicalNode): SerializedLexicalNode {
@@ -349,6 +355,8 @@ export type MoveOutcome =
   | 'moved'
   /** Moved, but a permanent link still points at this document. */
   | 'link-failed'
+  /** Moved, but a discussion on it is still in this document. */
+  | 'discussion-failed'
   | 'missing'
   | 'readonly'
   | 'failed'
@@ -360,7 +368,7 @@ export type MoveOutcome =
  * document, keeping its ids, properties and objects. The block leaves this
  * document in the same step that copies it, so nothing typed meanwhile is
  * lost, and comes back if the other document does not accept it. Its
- * permanent links follow it.
+ * permanent links and the discussions on its text follow it.
  */
 export async function moveBlockToDocument(options: {
   editor: LexicalEditor;
@@ -382,10 +390,24 @@ export async function moveBlockToDocument(options: {
   }
   try {
     if (!target.permissions.canEdit) return 'readonly';
+    // Before the block leaves: that detaches its discussions from their marks.
+    const marked = editor.getEditorState().read(() => {
+      const node = $getNodeByKey(key);
+      return new Set(node && $movedNodes(node)?.flatMap($commentMarkIds));
+    });
+    let discussions: MarkedDiscussion[];
+    try {
+      discussions = await fetchDiscussionsOnMarks(documentId, marked);
+    } catch {
+      return 'failed';
+    }
     let taken: TakenBlock | undefined;
     editor.update(
       () => {
         taken = $takeBlock(key);
+        // A discussion that also marks text outside the block stays here.
+        const left = new Set($commentMarkIds($getRoot()));
+        discussions = discussions.filter(({ markId }) => !left.has(markId));
       },
       { discrete: true, tag: HISTORY_PUSH_TAG }
     );
@@ -405,19 +427,24 @@ export async function moveBlockToDocument(options: {
         // back as a peer either.
         return { lost: serializedText(moved.block) };
       }
+      await placeDiscussions(discussions, documentId, documentId);
       return 'failed';
     }
     const pairs = new Map(placed.itemIds).set(moved.nodeId, placed.nodeId);
-    const results = await Promise.all(
-      [...pairs].map(([nodeId, toNodeId]) =>
-        storageServiceClient.moveDocumentObject({
-          documentId,
-          nodeId,
-          toDocumentId,
-          toNodeId,
-        })
-      )
-    );
+    const [discussionsMoved, results] = await Promise.all([
+      placeDiscussions(discussions, documentId, toDocumentId),
+      Promise.all(
+        [...pairs].map(([nodeId, toNodeId]) =>
+          storageServiceClient.moveDocumentObject({
+            documentId,
+            nodeId,
+            toDocumentId,
+            toNodeId,
+          })
+        )
+      ),
+    ]);
+    if (!discussionsMoved) return 'discussion-failed';
     return results.every((result) => result.isOk()) ? 'moved' : 'link-failed';
   } finally {
     target.source.cleanup();
