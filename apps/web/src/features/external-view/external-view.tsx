@@ -1,5 +1,6 @@
 import { ViewShell, ViewSidebar } from '@app/components/view-shell';
 import { TutorialSidebarItem } from '@app/features/video-tutorials';
+import { t } from '@app/lib/i18n';
 import { SplitRouter, useNavigate, useParams } from '@app/lib/split-router';
 import { externalChatRoute, externalRoute } from '@app/routes/routes';
 import { useSplitDisplayName } from '@components/app/split-layout/layoutUtils';
@@ -10,6 +11,7 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import { useExternalChatsQuery } from '@queries/external-chats';
 import { useExternalChatListsSync } from '@queries/external-chats/sync';
 import { queryReadyGate } from '@queries/gate';
+import { useWhatsappLinkedAccountQuery } from '@queries/whatsapp-linked';
 import { traceLoad } from '@queries/whatsapp-linked/operation';
 import { ExternalChatProvider } from '@service-storage/generated/schemas/externalChatProvider';
 import { useSearchParams } from '@solidjs/router';
@@ -19,8 +21,10 @@ import { z } from 'zod';
 import { providerIdentity } from '../external-chat/providers/identity';
 import { externalChatApi } from '../external-chat/queries/production-api';
 import { createOpenSections } from '../whatsapp-linked/primitives/open-sections';
+import { decodeAccount } from '../whatsapp-linked/queries/decode';
 import { WhatsAppLinked } from '../whatsapp-linked/whatsapp-linked';
 import { InMacroChats, UnreadCount } from './components/in-rox-section';
+import { connectionState } from './core/connection-state';
 
 const PROVIDERS = Object.values(ExternalChatProvider);
 
@@ -31,7 +35,7 @@ const PROVIDERS = Object.values(ExternalChatProvider);
  * WhatsApp is the only provider today, so its account page is the default.
  */
 export function ExternalView() {
-  useSplitDisplayName(() => 'External');
+  useSplitDisplayName(() => t('externalChat.externalTitle'));
   // Read once: the pairing id is consumed, then dropped from the URL.
   const [search, setSearch] = useSearchParams();
   const handedOffPairing = z.uuid().safeParse(search.whatsappPairing).data;
@@ -56,6 +60,15 @@ export function ExternalView() {
       },
     };
   });
+
+  const whatsappAccount = useWhatsappLinkedAccountQuery(() => userId() ?? '');
+  const connection = () =>
+    connectionState({
+      isPending: whatsappAccount.isPending,
+      account: queryReadyGate(whatsappAccount)
+        ? decodeAccount(whatsappAccount.data.account)
+        : undefined,
+    });
 
   const params = useParams<{ chatId?: string }>();
   const navigate = useNavigate();
@@ -83,6 +96,7 @@ export function ExternalView() {
   const inMacroChats = (provider: ExternalChatProvider) => (
     <InMacroChats
       label={providerIdentity(provider).label}
+      connection={connection()}
       chats={providerChats(provider)}
       isPending={chats.isPending}
       isError={chats.isError}
@@ -126,7 +140,7 @@ export function ExternalView() {
               id="external-chats"
               class="px-2 pt-4 pb-1 text-xs font-semibold tracking-tight text-ink-extra-muted"
             >
-              In Rox
+              {t('externalChat.inRox')}
             </h2>
             <For each={PROVIDERS}>{(provider) => inMacroChats(provider)}</For>
           </section>
@@ -147,12 +161,14 @@ export function ExternalView() {
           <ViewShell.Aside>
             <ViewSidebar.Root
               reorderId="external"
-              aria-label="External navigation"
+              aria-label={t('externalChat.sidebarLabel')}
             >
               <ViewSidebar.Header>
                 <div class="flex min-w-0 items-center gap-1">
                   <ViewSidebar.CloseButton class="shrink-0" />
-                  <ViewSidebar.Title>External</ViewSidebar.Title>
+                  <ViewSidebar.Title>
+                    {t('externalChat.externalTitle')}
+                  </ViewSidebar.Title>
                 </div>
               </ViewSidebar.Header>
               <ViewSidebar.Content>

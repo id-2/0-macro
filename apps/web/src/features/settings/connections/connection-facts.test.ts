@@ -10,6 +10,7 @@ const CONNECTABLE: ConnectionSubject[] = [
   { kind: 'imap', own: [], shared: [] },
   { kind: 'github', username: undefined },
   { kind: 'granola' },
+  { kind: 'whatsapp' },
   { kind: 'app', name: 'Trello' },
   { kind: 'server' },
 ];
