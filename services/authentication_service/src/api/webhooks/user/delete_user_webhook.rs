@@ -47,11 +47,12 @@ use uuid::Uuid;
 ///
 /// The directive is decided from durable lifecycle state, never from the mere
 /// fact that FusionAuth deleted the user: a delayed or repeated webhook after
-/// a restore must never erase, and erasure runs only at/after the restore
-/// deadline for the current generation.
+/// a restore must never erase, only close the account again, and erasure runs
+/// only at/after the restore deadline for the current generation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ErasureDirective {
-    /// No closure row yet: close the account first and stop live work.
+    /// Never closed, or restored since: nobody can sign in to it any more, so
+    /// close the account first and stop live work.
     CloseFirst,
     /// Closed, current generation, due, and unblocked: run receipted erasure.
     Erase { generation: i64 },
@@ -79,11 +80,6 @@ pub(crate) fn decide_for_closure(
     let Some(closure) = closure else {
         return ErasureDirective::CloseFirst;
     };
-    if closure.state == ClosureState::Restored {
-        return ErasureDirective::Skip {
-            reason: ErasureSkipReason::Restored,
-        };
-    }
     if closure.state == ClosureState::Erased {
         return ErasureDirective::Skip {
             reason: ErasureSkipReason::Erased,
@@ -94,6 +90,14 @@ pub(crate) fn decide_for_closure(
             reason: ErasureSkipReason::AccountGone,
         };
     };
+    if closure.state == ClosureState::Restored {
+        if access.status != "closed" {
+            return ErasureDirective::CloseFirst;
+        }
+        return ErasureDirective::Skip {
+            reason: ErasureSkipReason::Restored,
+        };
+    }
     if access.access_generation != closure.generation {
         return ErasureDirective::Skip {
             reason: ErasureSkipReason::StaleGeneration,
@@ -302,14 +306,19 @@ async fn delete_user(
                 ?reason,
                 "skipping delete webhook: lifecycle state forbids erasure"
             );
-            if reason == ErasureSkipReason::NotDue {
-                record_sign_in_deleted(&ctx.db, account_id)
-                    .await
-                    .map_err(|error| {
-                        anyhow::anyhow!("unable to record the deleted sign-in: {error}")
-                    })?;
+            if reason != ErasureSkipReason::NotDue {
+                return Ok(());
             }
-            return Ok(());
+            let recorded = record_sign_in_deleted(&ctx.db, account_id)
+                .await
+                .map_err(|error| {
+                    anyhow::anyhow!("unable to record the deleted sign-in: {error}")
+                })?;
+            if recorded {
+                return Ok(());
+            }
+            // The account was restored after the decision above.
+            return close_account_first(&ctx, account_id, &user_ids).await;
         }
         ErasureDirective::CloseFirst => {
             return close_account_first(&ctx, account_id, &user_ids).await;
@@ -575,9 +584,9 @@ fn spawn_redis_session_clear(ctx: &ApiContext, user_ids: Vec<String>) {
     );
 }
 
-/// Closes an account that has no closure row yet (e.g. the FusionAuth user was
-/// deleted outside self-delete) and ends its live work. Idempotent: for an
-/// already-closed account only the work that hasn't ended yet is repeated.
+/// Closes an account that is still open (e.g. the FusionAuth user was deleted
+/// outside self-delete, or after a restore) and ends its live work. Idempotent:
+/// for an already-closed account only the work that hasn't ended yet is repeated.
 #[tracing::instrument(skip(ctx, user_ids), fields(account_id = %account_id), err)]
 async fn close_account_first(
     ctx: &ApiContext,
@@ -628,6 +637,7 @@ async fn close_account_first(
 #[cfg(test)]
 mod test {
     use super::*;
+    use crate::service::{account_lifecycle::restore_account, owner_admins::sources::AdminSources};
 
     fn test_closure(
         state: ClosureState,
@@ -693,6 +703,61 @@ mod test {
                 ErasureDirective::Skip { reason: expected }
             );
         }
+    }
+
+    #[test]
+    fn a_restored_account_that_is_open_closes_again() {
+        let closure = test_closure(ClosureState::Restored, 6, Duration::hours(-1), false);
+        for status in ["active", "suspended"] {
+            let access = test_access(closure.account_id, status, 6);
+            assert_eq!(
+                decide_for_closure(Some(&closure), Some(&access), Utc::now()),
+                ErasureDirective::CloseFirst,
+                "{status}"
+            );
+        }
+        assert_eq!(
+            decide_for_closure(Some(&closure), None, Utc::now()),
+            ErasureDirective::Skip {
+                reason: ErasureSkipReason::AccountGone
+            }
+        );
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn a_restored_account_closes_when_its_sign_in_is_deleted(db: Pool<Postgres>) {
+        let id = Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO accounts (id, status, plan_tier) VALUES ($1, 'active', 'rox_pilot')",
+        )
+        .bind(id)
+        .execute(&db)
+        .await
+        .unwrap();
+        let admins = AdminSources::default();
+        let first = close_account(&db, &admins, id, "self_delete", None, LastAdmin::Refuse)
+            .await
+            .unwrap();
+        let restored = restore_account(&db, id, None).await.unwrap();
+
+        assert_eq!(
+            decide_erasure(&db, id).await.unwrap(),
+            ErasureDirective::CloseFirst
+        );
+        let again = close_account(&db, &admins, id, SIGN_IN_DELETED, None, LastAdmin::Report)
+            .await
+            .unwrap();
+        assert!(!again.already_closed);
+        assert!(again.closure.generation > restored.generation);
+        assert!(again.closure.restore_deadline >= first.closure.restore_deadline);
+        assert_eq!(again.closure.reason, SIGN_IN_DELETED);
+        // A repeated webhook neither erases the account nor closes it once more.
+        assert_eq!(
+            decide_erasure(&db, id).await.unwrap(),
+            ErasureDirective::Skip {
+                reason: ErasureSkipReason::NotDue
+            }
+        );
     }
 
     #[test]

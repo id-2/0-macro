@@ -36,7 +36,9 @@ both use it, and an account counts only if it can also sign in. Closing takes
 the lock that console commands take, so two administrators who close at once
 can't both pass. The last one gets `409 last_admin` and stays signed in. When
 the sign-in was already deleted in FusionAuth, refusing would save nothing, so
-the closure goes through and logs an error.
+the closure goes through and logs an error. That holds for a restored account
+too: the delete webhook used to skip it, which left it active, and counted as an
+administrator, with no way to sign in.
 
 Not covered: changing the environment, changing a sign-in address, or releasing
 a `@rox.one` handle can still remove the last way in.
