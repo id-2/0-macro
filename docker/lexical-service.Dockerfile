@@ -8,9 +8,9 @@ COPY . .
 RUN bun install --frozen-lockfile
 
 WORKDIR /app/services/lexical_service
-RUN mkdir -p node_modules/@macro-inc \
-  && ln -sfn /app/packages/lexical-core node_modules/@macro-inc/lexical-core \
-  && ln -sfn /app/packages/email-renderer node_modules/@macro-inc/email-renderer
+RUN mkdir -p node_modules/@rox-one \
+  && ln -sfn /app/packages/lexical-core node_modules/@rox-one/lexical-core \
+  && ln -sfn /app/packages/email-renderer node_modules/@rox-one/email-renderer
 
 # Run a bundle, not the TS entry. Executing the unbundled TS under Bun
 # evaluates the circular @lexical/* ESM imports in an order that triggers a TDZ
@@ -18,7 +18,7 @@ RUN mkdir -p node_modules/@macro-inc \
 # bundling orders the declarations, as wrangler/esbuild does for the worker.
 # loro-crdt stays external: bundling it emits its .wasm as a second output
 # file (breaking --outfile) and mis-wires the wasm instantiation at runtime.
-# css-tree (via @macro-inc/email-renderer) stays external too: it reads its
+# css-tree (via @rox-one/email-renderer) stays external too: it reads its
 # data files with a relative require (`../data/patch.json`), which a bundle
 # resolves against its own path and fails at startup.
 # The bundle lives under /app so the external imports resolve against

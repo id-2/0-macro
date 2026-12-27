@@ -32,7 +32,7 @@ const setup = async () => {
     JSON.stringify({ name: 'lib', version: '1.0.0', type: 'module' })
   );
   await box.write(join(lib, 'index.js'), libBefore);
-  const teammate = join(modules, '@macro-inc', 'teammate');
+  const teammate = join(modules, '@rox-one', 'teammate');
   await box.write(
     join(teammate, 'package.json'),
     JSON.stringify({ name: '@rox-one/teammate', version: '2.0.0' })

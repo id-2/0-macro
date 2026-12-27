@@ -172,7 +172,7 @@ finish packages
 # is the same, so the agent boots to fix them; a boot that fails with them
 # off counts on and rolls back as any other.
 begin
-patches_tool=$runtime/node_modules/@macro-inc/teammate/patches.ts
+patches_tool=$runtime/node_modules/@rox-one/teammate/patches.ts
 patches_status=$workspace/state/run/patches/status.json
 # The patches' tree at this head ("none" without them): what they are.
 patches_key="$head $(wgit rev-parse -q --verify "HEAD:patches" 2>/dev/null || echo none)"
@@ -242,7 +242,7 @@ needs=$(api_level muppetApi "$workspace/package.json") || {
   echo "package.json's muppetApi must be a whole number" >&2
   exit 78
 }
-has=$(api_level apiLevel "$runtime/node_modules/@macro-inc/muppet/package.json") || {
+has=$(api_level apiLevel "$runtime/node_modules/@rox-one/muppet/package.json") || {
   echo "the image's muppet apiLevel must be a whole number" >&2
   exit 78
 }
@@ -315,7 +315,7 @@ fi
 export BUN_RUNTIME_TRANSPILER_CACHE_PATH=$runtime/transpiler-cache
 # Through the workspace's packages, as everything else loads them: muppet
 # from the runtime's own path would be a second copy of it.
-preload="$workspace/node_modules/@macro-inc/muppet/host/maintenance.ts"
+preload="$workspace/node_modules/@rox-one/muppet/host/maintenance.ts"
 if [[ -n ${runtime_bundles:-} && -f $preload ]]; then
   exec bun --preload "$preload" "$workspace/cli.ts" run
 fi
