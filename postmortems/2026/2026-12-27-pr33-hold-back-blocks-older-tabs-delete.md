@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 33
 title: "fix(web): hold back document blocks that older tabs delete"
 date: 2026-12-27
 area: "web"
@@ -16,7 +16,7 @@ source: written
 
 # fix(web): hold back document blocks that older tabs delete
 
-[#0](https://github.com/id-2/0-macro/pull/0).
+[#33](https://github.com/rox-one/rox/pull/33).
 
 ## Symptom
 

@@ -995,7 +995,7 @@ replies (at most 8, no duplicates); follow-ups carry only their own files.
 Files elsewhere in the channel appear only as `<attachment>` entries in its
 context. To check, post an image on a thread root, mention an agent in a
 reply without attaching anything, and confirm it describes the image.
-Macro Coding Agent (`@coder`) is unavailable in mention suggestions, including
+Rox Coder (`@coder`) is unavailable in mention suggestions, including
 when it appears among existing participants or bots. Check with the agents
 rollout both enabled and disabled.
 

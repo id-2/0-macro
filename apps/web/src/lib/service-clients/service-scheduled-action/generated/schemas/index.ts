@@ -203,6 +203,7 @@ export * from './initiativeLastProposedAt';
 export * from './inProgressExecution';
 export * from './inProgressExecutionChatId';
 export * from './inProgressExecutionResource';
+export * from './inProgressExecutionRunId';
 export * from './itemKind';
 export * from './kindName';
 export * from './knobName';

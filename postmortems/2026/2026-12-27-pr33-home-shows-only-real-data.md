@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 33
 title: "fix(home): show only real data on Home"
 date: 2026-12-27
 area: home

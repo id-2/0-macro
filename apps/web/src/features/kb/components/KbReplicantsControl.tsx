@@ -48,7 +48,7 @@ export function KbReplicantsControl(props: KbReplicantsControlProps) {
 
   return (
     <div
-      class="flex flex-col gap-2 border-t border-edge-subtle pt-3"
+      class="flex flex-col gap-2 border-t border-edge-muted pt-3"
       data-testid="kb-replicants-section"
     >
       <div class="flex items-center justify-between gap-2">
