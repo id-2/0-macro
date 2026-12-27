@@ -23,6 +23,8 @@ const MAX_RELATED = 1_000;
 const MAX_REQUESTS = 20;
 /** The most related blocks one view names. */
 const MAX_NAMED_BLOCKS = 200;
+/** The most documents one preview request may name; the service refuses more. */
+const DOCUMENTS_PER_PREVIEW = 100;
 /** How many of their places are looked up at a time. */
 const LOOKUPS_AT_ONCE = 6;
 /** Blocks rarely move; access to their document is checked on every read. */
@@ -81,7 +83,9 @@ async function fetchPlace(objectId: string): Promise<ObjectPlace | null> {
   throw new Error('A related block could not be read');
 }
 
-async function fetchPlaces(client: QueryClient, ids: readonly string[]) {
+/** Where the first blocks are and what their documents are called, for those the
+ * reader can open. */
+export async function fetchPlaces(client: QueryClient, ids: readonly string[]) {
   const places = new Map<string, ObjectPlace>();
   const failed: string[] = [];
   const waiting = ids.slice(0, MAX_NAMED_BLOCKS);
@@ -103,19 +107,31 @@ async function fetchPlaces(client: QueryClient, ids: readonly string[]) {
   };
   await Promise.all(Array.from({ length: LOOKUPS_AT_ONCE }, lookUp));
   if (!places.size) return { known: {}, failed };
-  const { previews } = await throwOnErr(
-    async () =>
-      await storageServiceClient.getBatchDocumentPreviews({
-        document_ids: [
-          ...new Set([...places.values()].map((place) => place.documentId)),
-        ],
-      })
+  const documentIds = [
+    ...new Set([...places.values()].map((place) => place.documentId)),
+  ];
+  const batches: string[][] = [];
+  for (
+    let start = 0;
+    start < documentIds.length;
+    start += DOCUMENTS_PER_PREVIEW
+  )
+    batches.push(documentIds.slice(start, start + DOCUMENTS_PER_PREVIEW));
+  const responses = await Promise.all(
+    batches.map((document_ids) =>
+      throwOnErr(
+        async () =>
+          await storageServiceClient.getBatchDocumentPreviews({ document_ids })
+      )
+    )
   );
   const names = new Map(
-    previews.flatMap((preview) =>
-      preview.type === 'access'
-        ? [[preview.document_id, preview.document_name] as const]
-        : []
+    responses.flatMap(({ previews }) =>
+      previews.flatMap((preview) =>
+        preview.type === 'access'
+          ? [[preview.document_id, preview.document_name] as const]
+          : []
+      )
     )
   );
   const known = Object.fromEntries(

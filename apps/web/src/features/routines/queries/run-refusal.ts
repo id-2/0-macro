@@ -1,10 +1,12 @@
 import { formatLocale, t } from '@app/lib/i18n';
 import { ThrownResultError } from '@core/util/result';
 import { RoutineAppsCode } from '@service-scheduled-action/generated/schemas/routineAppsCode';
+import { SponsorshipPauseReason } from '@service-scheduled-action/generated/schemas/sponsorshipPauseReason';
 import {
   isRoutineAppsError,
   type RoutineAppsError,
 } from '@service-scheduled-action/routine-apps';
+import { isSponsorshipError } from '@service-scheduled-action/sponsorship';
 import { match } from 'ts-pattern';
 
 /**
@@ -43,4 +45,18 @@ export function routineAppsRefusal(
 
 function isRoutineAppsCode(value: string): value is RoutineAppsCode {
   return Object.values(RoutineAppsCode).some((code) => code === value);
+}
+
+/**
+ * Why the scheduler refused a paid run its payer hasn't agreed to, in the
+ * interface language. Undefined for any other failure.
+ */
+export function sponsorshipRefusalMessage(error: unknown): string | undefined {
+  if (!(error instanceof ThrownResultError)) return;
+  const refusal = error.errors.find(isSponsorshipError);
+  if (!refusal) return;
+  const reason = Object.values(SponsorshipPauseReason).find(
+    (known) => known === refusal.reason
+  );
+  return reason ? t(`taskPlan.payment_${reason}`) : refusal.message;
 }

@@ -290,6 +290,21 @@ pub struct ThreadPatch {
     pub nonce: Option<String>,
 }
 
+/// Where a document discussion goes when the text it marks moves.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(utoipa::ToSchema))]
+pub struct ThreadMove {
+    /// Document that now holds the marked text. The discussion's own document
+    /// puts a detached discussion back on its text.
+    pub document_id: String,
+    /// Mark that covers the text there.
+    pub mark_id: Uuid,
+    /// The marked text; trimmed and bounded like a new discussion's.
+    pub marked_text: Option<String>,
+    /// Client nonce for the shared thread update events.
+    pub nonce: Option<String>,
+}
+
 /// Public bot profile attached to bot-authored messages.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(utoipa::ToSchema))]

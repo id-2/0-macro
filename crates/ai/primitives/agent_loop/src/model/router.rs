@@ -153,6 +153,11 @@ impl<'a, H: HttpClientExt + Clone + Default + std::fmt::Debug + 'static> RoutedM
         }
     }
 
+    /// The `provider/model` id of the model that serves the request.
+    pub(crate) fn id(&self) -> String {
+        format!("{}/{}", self.provider(), self.model_name())
+    }
+
     /// Build the rig agent for this model, applying provider-specific thinking
     /// config. Pure construction — no model call is made here.
     ///

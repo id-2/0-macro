@@ -1,4 +1,5 @@
 import type { QuickActionHandlers } from '@app/components/app/section-quick-bar/types';
+import { batch } from 'solid-js';
 import { reconcile } from 'solid-js/store';
 import type { TasksViewContext } from './tasks-view-context';
 
@@ -17,7 +18,12 @@ export function taskQuickActions(
     'filter-overdue': () =>
       view.setState('dueDate', reconcile({ type: 'overdue' })),
     ...(options.board && {
-      'view-board': () => view.setState('layout', 'board'),
+      // A board keeps the list's grouping, so the status board sets its own.
+      'view-board': () =>
+        batch(() => {
+          view.setState('groupBy', 'status');
+          view.setState('layout', 'board');
+        }),
     }),
   };
 }
