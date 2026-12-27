@@ -62,7 +62,7 @@ fn only_detected_harnesses_are_configured_and_uninstalled_tools_are_never_create
     // Claude Code config preserves siblings and uses stable launcher path.
     let expected_bin = ctx
         .home_dir
-        .join(".local/bin/macrod")
+        .join(".local/bin/roxd")
         .to_string_lossy()
         .into_owned();
     let claude_json: Value =

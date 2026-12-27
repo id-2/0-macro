@@ -311,7 +311,7 @@ for line in sys.stdin:
                 ToServerMessage::Acp(AcpMessage(frame)) => {
                     break serde_json::to_value(frame).expect("a serializable message");
                 }
-                ToServerMessage::Event { .. } => {}
+                ToServerMessage::Event { .. } | ToServerMessage::ExecutorEvent(_) => {}
                 other => panic!("unexpected message {other:?}"),
             }
         };

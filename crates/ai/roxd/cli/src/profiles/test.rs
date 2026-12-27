@@ -82,7 +82,7 @@ fn a_folder_config_becomes_the_default_when_there_is_none() {
     assert!(
         adopted
             .announcement()
-            .ends_with("and is serving it; from now on run `macrod` from any folder")
+            .ends_with("and is serving it; from now on run `roxd` from any folder")
     );
     #[cfg(unix)]
     {
@@ -231,7 +231,7 @@ fn a_second_runtime_is_offered_the_host_name_numbered_from_two() {
         macrod_home.suggested_profile("Build-Box.local").to_string(),
         "build-box-local-3"
     );
-    assert_eq!(macrod_home.suggested_profile("???").to_string(), "macrod-2");
+    assert_eq!(macrod_home.suggested_profile("???").to_string(), "roxd-2");
 }
 
 #[test]

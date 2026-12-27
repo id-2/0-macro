@@ -72,11 +72,11 @@ fn a_harness_running_under_another_name_is_found_beside_a_running_helper() {
 
 #[test]
 fn a_harness_that_is_this_program_is_found_beside_a_running_helper() {
-    // A native herdr agent runs as `macrod herdr-acp`.
-    let table = beside_a_running_helper("/Users/me/.local/bin/macrod");
+    // A native herdr agent runs as `roxd herdr-acp`.
+    let table = beside_a_running_helper("/Users/me/.local/bin/roxd");
     let found = pick(
         children(&table, 600, &[650, 700]),
-        "/Users/me/.local/bin/macrod",
+        "/Users/me/.local/bin/roxd",
     );
     assert_eq!(found, Some((601, "roxd".to_owned())));
 }
