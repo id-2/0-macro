@@ -10,11 +10,13 @@
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use agent_runtime_protocol_core::connection::RuntimeChannel;
+use agent_runtime_protocol_core::schema::executor::ExecutorCapabilities;
 use macrod_core::ports::DialError;
+use roxd::executor::ExecutorEngine;
 use tokio::sync::{Notify, watch};
 use tokio::time::Instant;
 use tokio_tungstenite::tungstenite;
@@ -60,10 +62,13 @@ const FLAP_DISCONNECTS: usize = 3;
 pub(crate) trait RuntimeDialer: Send + Sync + 'static {
     fn transport_name(&self) -> &'static str;
 
+    /// `capabilities` is the running executor engine's own set: the engine
+    /// refuses every request outside what the dial advertised.
     fn dial<'a>(
         &'a self,
         rox_api: &'a RoxApi,
         token: &'a str,
+        capabilities: ExecutorCapabilities,
     ) -> Pin<Box<dyn Future<Output = Result<RuntimeChannel, DialError>> + Send + 'a>>;
 }
 
@@ -132,6 +137,7 @@ impl Runtime {
         let task = tokio::spawn(serve(
             dialer,
             rox_api.clone(),
+            credentials.harness_id.to_string(),
             credentials.token.clone(),
             harness,
             cwd.to_owned(),
@@ -185,6 +191,7 @@ impl Runtime {
 async fn serve(
     dialer: Arc<dyn RuntimeDialer>,
     rox_api: RoxApi,
+    harness_id: String,
     token: String,
     harness: Option<Harness>,
     cwd: PathBuf,
@@ -202,6 +209,10 @@ async fn serve(
     let mut history = RedialHistory::default();
     let transport = dialer.transport_name();
     let client_version = crate::update::VERSION;
+    let engine = ExecutorEngine::with_defaults(format!("roxd-{}", std::process::id()));
+    let capabilities = engine.capabilities;
+    let executor = Arc::new(Mutex::new(engine));
+    let mut dial_seq: u64 = 0;
     loop {
         let mut lasted = None;
         let mut retry_after = None;
@@ -212,7 +223,7 @@ async fn serve(
         }
         let dial_started = Instant::now();
         let dialed = tokio::select! {
-            dialed = tokio::time::timeout(DIAL_TIMEOUT, dialer.dial(&rox_api, &token)) => dialed,
+            dialed = tokio::time::timeout(DIAL_TIMEOUT, dialer.dial(&rox_api, &token, capabilities)) => dialed,
             request = handoffs.next() => {
                 answer_between_bridges(request, adopted.take(), &turns);
                 return;
@@ -221,6 +232,8 @@ async fn serve(
         let dial_ms = dial_started.elapsed().as_millis() as u64;
         match dialed {
             Ok(Ok(channel)) => {
+                dial_seq = dial_seq.saturating_add(1);
+                let runtime_connection_id = format!("conn-{dial_seq}");
                 connected.send_replace(true);
                 tracing::info!(
                     transport,
@@ -233,6 +246,8 @@ async fn serve(
                 let started = Instant::now();
                 match harness::bridge(
                     harness.as_ref(),
+                    &harness_id,
+                    &runtime_connection_id,
                     &cwd,
                     &guard,
                     channel,
@@ -242,6 +257,7 @@ async fn serve(
                     &mut handoffs,
                     computer.clone(),
                     &agents_changed,
+                    Arc::clone(&executor),
                     Arc::clone(&adopted_sessions),
                 )
                 .await

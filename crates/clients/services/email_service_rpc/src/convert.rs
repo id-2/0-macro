@@ -11,7 +11,8 @@ use rox_rpc::convert::{
 use uuid::Uuid;
 
 use crate::api::{
-    ContactInfo, DraftAheadOutcome, DraftSkipReason, ExistingMailbox, InboxWindow, IndexCursor,
+    AddressDependents, AddressRevocation, ContactInfo, DependentExpectation, DependentRoutine,
+    DependentSend, DraftAheadOutcome, DraftSkipReason, ExistingMailbox, InboxWindow, IndexCursor,
     IndexPage, IndexedMessage, InjectionRisk, MailCommand, MailMessage, MailOutcome,
     MailboxOwnership, MailboxSetup, MailboxView, MessageDirection, MessageList, MessagePage,
     NewestMail, OverseenMessage, ProvisionFailure, RecentInboxMessage, RecentInboxMessagesResponse,
@@ -294,6 +295,7 @@ impl From<ExistingMailbox> for proto::GetMailboxResponse {
             address: mailbox.address,
             notice: mailbox.notice,
             setup: Some(mailbox.setup.into()),
+            revoked_at: mailbox.revoked_at.map(timestamp),
         }
     }
 }
@@ -306,6 +308,7 @@ impl TryFrom<proto::GetMailboxResponse> for ExistingMailbox {
             address: mailbox.address,
             notice: mailbox.notice,
             setup: required(mailbox.setup, "setup")?.try_into()?,
+            revoked_at: optional_date_time(mailbox.revoked_at, "revoked_at")?,
         })
     }
 }
@@ -587,6 +590,124 @@ impl TryFrom<proto::ListIndexedResponse> for IndexPage {
                 .map(TryInto::try_into)
                 .collect::<Result<_, _>>()?,
             next: page.next.map(TryInto::try_into).transpose()?,
+        })
+    }
+}
+
+pub(crate) fn revoke_request(
+    agent: &RoxUserIdStr<'_>,
+    revoked_by: &RoxUserIdStr<'_>,
+) -> proto::RevokeRequest {
+    proto::RevokeRequest {
+        agent: agent.as_ref().to_owned(),
+        revoked_by: revoked_by.as_ref().to_owned(),
+    }
+}
+
+/// The agent whose address to revoke, and the team admin revoking it.
+pub(crate) fn revoke(
+    request: proto::RevokeRequest,
+) -> Result<(RoxUserIdStr<'static>, RoxUserIdStr<'static>), ConversionError> {
+    Ok((
+        rox_user_id(request.agent, "agent")?,
+        rox_user_id(request.revoked_by, "revoked_by")?,
+    ))
+}
+
+impl From<AddressRevocation> for proto::RevokeResponse {
+    fn from(revocation: AddressRevocation) -> Self {
+        Self {
+            revoked_at: Some(timestamp(revocation.revoked_at)),
+            failed_sends: revocation.failed_sends,
+        }
+    }
+}
+
+impl TryFrom<proto::RevokeResponse> for AddressRevocation {
+    type Error = ConversionError;
+
+    fn try_from(revocation: proto::RevokeResponse) -> Result<Self, ConversionError> {
+        Ok(Self {
+            revoked_at: date_time(revocation.revoked_at, "revoked_at")?,
+            failed_sends: revocation.failed_sends,
+        })
+    }
+}
+
+impl From<AddressDependents> for proto::GetAddressDependentsResponse {
+    fn from(dependents: AddressDependents) -> Self {
+        Self {
+            queued_sends: dependents
+                .queued_sends
+                .into_iter()
+                .map(|send| proto::DependentSend {
+                    id: send.id,
+                    subject: send.subject,
+                    recipients: send.recipients,
+                    send_state: send_state(send.send_state).into(),
+                    send_at: send.send_at.map(timestamp),
+                })
+                .collect(),
+            expectations: dependents
+                .expectations
+                .into_iter()
+                .map(|expectation| proto::DependentExpectation {
+                    from_domain: expectation.from_domain,
+                    until: Some(timestamp(expectation.until)),
+                })
+                .collect(),
+            routines: dependents
+                .routines
+                .into_iter()
+                .map(|routine| proto::DependentRoutine {
+                    id: routine.id.to_string(),
+                    name: routine.name,
+                    enabled: routine.enabled,
+                })
+                .collect(),
+        }
+    }
+}
+
+impl TryFrom<proto::GetAddressDependentsResponse> for AddressDependents {
+    type Error = ConversionError;
+
+    fn try_from(dependents: proto::GetAddressDependentsResponse) -> Result<Self, ConversionError> {
+        Ok(Self {
+            queued_sends: dependents
+                .queued_sends
+                .into_iter()
+                .map(|send| {
+                    Ok(DependentSend {
+                        id: non_empty(send.id, "id")?,
+                        subject: send.subject,
+                        recipients: send.recipients,
+                        send_state: read_send_state(send.send_state)?,
+                        send_at: optional_date_time(send.send_at, "send_at")?,
+                    })
+                })
+                .collect::<Result<_, ConversionError>>()?,
+            expectations: dependents
+                .expectations
+                .into_iter()
+                .map(|expectation| {
+                    Ok(DependentExpectation {
+                        from_domain: non_empty(expectation.from_domain, "from_domain")?,
+                        until: date_time(expectation.until, "until")?,
+                    })
+                })
+                .collect::<Result<_, ConversionError>>()?,
+            routines: dependents
+                .routines
+                .into_iter()
+                .map(|routine| {
+                    Ok(DependentRoutine {
+                        id: uuid(&routine.id, "id")?,
+                        name: routine.name,
+                        enabled: routine.enabled,
+                    })
+                })
+                .collect::<Result<_, ConversionError>>()?,
         })
     }
 }

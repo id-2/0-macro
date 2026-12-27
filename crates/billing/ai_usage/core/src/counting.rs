@@ -53,17 +53,10 @@ impl AiUsageEnforcement {
 /// focus classifies incoming mail in the background; a non-billable agent
 /// session is background work its opener chose not to bill; a routine code
 /// upgrade rewrites a routine for a newer SDK, which the user did not ask for;
-<<<<<<< HEAD
 /// a free-model reply draft is written by the model every plan gets; a bot's
-/// background work has a daily limit of its own.
-||||||| 969dd62ca1
-/// a free-model reply draft is written by the model every plan gets.
-pub const NON_BILLABLE_AI_FEATURES: [AiFeature; 11] = [
-=======
-/// a free-model reply draft is written by the model every plan gets; message
-/// translation is a display aid Macro pays for.
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
-pub const NON_BILLABLE_AI_FEATURES: [AiFeature; 12] = [
+/// background work has a daily limit of its own; message translation is a
+/// display aid Rox pays for.
+pub const NON_BILLABLE_AI_FEATURES: [AiFeature; 13] = [
     AiFeature::Memory,
     AiFeature::AiProjection,
     AiFeature::CallSummary,
@@ -94,13 +87,8 @@ pub const fn is_billable_feature(feature: AiFeature) -> bool {
         | AiFeature::NonBillableAgentSession
         | AiFeature::RoutineCodeUpgrade
         | AiFeature::EmailDraftReplyFree
-<<<<<<< HEAD
-        | AiFeature::BotBackground => false,
-||||||| 969dd62ca1
-        | AiFeature::EmailDraftReplyFree => false,
-=======
+        | AiFeature::BotBackground
         | AiFeature::MessageTranslation => false,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         AiFeature::Chat
         | AiFeature::Automation
         | AiFeature::DynamicCompletionsApi

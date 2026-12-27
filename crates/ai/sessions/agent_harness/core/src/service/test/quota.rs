@@ -370,13 +370,7 @@ async fn spending_actions_charge_the_manual_initiator_not_the_owner() {
                 // The initiator (`staff_sender` via `action`) pays, not the owner.
                 assert_eq!(
                     *admission.calls.lock().unwrap(),
-<<<<<<< HEAD
                     [(staff_sender().to_string(), AiFeature::AgentSession)]
-||||||| 969dd62ca1
-                    [(sender().to_string(), AiFeature::AgentSession)]
-=======
-                    [(owner.to_string(), AiFeature::AgentSession)]
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 );
                 assert_no_provisioning(&service);
             }
@@ -1236,7 +1230,6 @@ async fn an_allowance_refusal_is_not_an_error_span_but_an_unreachable_check_is()
     }
 }
 
-<<<<<<< HEAD
 /// Refuses while the request being served is a routine run's.
 struct NoRoutineSpending;
 
@@ -1320,8 +1313,9 @@ async fn a_routine_steps_turn_is_admitted_as_the_routines_before_it_queues() {
         "{refused:?}"
     );
     assert!(service.queued_controls(id).await.unwrap().is_empty());
-||||||| 969dd62ca1
-=======
+    assert_no_provisioning(&service);
+}
+
 /// A conversation journal that has pinned one runtime: `open` adopts it, so
 /// the command's own runtime kind is not what spawns.
 struct PinnedRuntime(crate::conversation_turns::ConversationSettings);
@@ -1511,6 +1505,5 @@ async fn a_conversation_pinned_to_the_coder_runtime_is_gated_on_the_pinned_runti
     );
     assert!(repo.get(id).await.is_err());
     assert!(admission.calls.lock().unwrap().is_empty());
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     assert_no_provisioning(&service);
 }

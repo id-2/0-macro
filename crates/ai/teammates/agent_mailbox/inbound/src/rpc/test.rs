@@ -84,6 +84,7 @@ fn a_mailbox_error_answers_the_code_its_http_status_meant() {
         (AgentMailboxError::NotAnAgent, ErrorCode::Forbidden),
         (AgentMailboxError::QueueFull, ErrorCode::LimitReached),
         (AgentMailboxError::SendInProgress, ErrorCode::Refused),
+        (AgentMailboxError::AddressRevoked, ErrorCode::Refused),
         (
             AgentMailboxError::Invalid("limit".to_owned()),
             ErrorCode::InvalidRequest,

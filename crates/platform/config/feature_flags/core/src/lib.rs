@@ -13,8 +13,6 @@ pub mod flags {
     use super::Flag;
     include!(concat!(env!("OUT_DIR"), "/flags.rs"));
 }
-#[cfg(test)]
-mod test;
 
 use rootcause::Report;
 use rox_user_id::user_id::RoxUserIdStr;
@@ -95,17 +93,6 @@ impl FlagSnapshot {
         }
     }
 
-<<<<<<< HEAD
-    /// Read a switch (transport, emergency stop, diagnostics, variant):
-    /// whether the provider enabled it, including any assigned variant.
-    /// Disabled and missing keys return `false`, so a switch stays off until
-    /// the provider answers `true`.
-    pub fn is_enabled(&self, key: &str) -> bool {
-||||||| 969dd62ca1
-    /// Whether a flag is enabled, including any assigned variant.
-    /// Disabled and missing keys return `false`.
-    pub fn is_enabled(&self, key: &str) -> bool {
-=======
     /// This snapshot read as hosted dev (`Environment::Develop`) reads flags:
     /// a flag with a `dev` value in `feature-flags.json` reads it, whatever the
     /// source answered; a flag without one reads the source's answer.
@@ -125,10 +112,12 @@ impl FlagSnapshot {
         self.flags.is_empty()
     }
 
-    /// Whether a flag is enabled, including any assigned variant.
-    /// Disabled and missing keys return `false`.
+    /// Read a switch (transport, emergency stop, diagnostics, variant):
+    /// whether the source enabled it, including any assigned variant.
+    /// Disabled and missing keys return `false`, so a switch stays off until
+    /// the source answers `true`. A product capability is read with
+    /// [`Self::product_enabled`].
     pub fn is_enabled(&self, flag: Flag) -> bool {
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         matches!(
             self.get(flag),
             Some(FlagValue::Boolean(true) | FlagValue::Variant(_))
@@ -140,7 +129,10 @@ impl FlagSnapshot {
     /// A missing key returns `true`, an explicit `false` returns `false`,
     /// and a variant counts as enabled. The legacy key is never read.
     pub fn product_enabled(&self, key: ProductKey) -> bool {
-        !matches!(self.get(key.read_key()), Some(FlagValue::Boolean(false)))
+        !matches!(
+            self.flags.get(key.read_key()),
+            Some(FlagValue::Boolean(false))
+        )
     }
 
     /// Read a flag, preserving the distinction between disabled and missing.

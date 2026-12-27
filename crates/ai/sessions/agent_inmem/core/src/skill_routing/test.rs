@@ -1,6 +1,5 @@
 use super::*;
 use agent_loop::types::{ChatMessage, ChatMessageContent, Role};
-<<<<<<< HEAD
 use feature_flags_core::fake::FakeFeatureFlags;
 use feature_flags_core::{FlagSnapshot, FlagValue};
 use skills_registry_core::models::{ActiveSessionSkill, SkillScopeKind};
@@ -34,11 +33,6 @@ fn state(skills: Vec<ActiveSessionSkill>) -> SkillSessionState {
         journal: Vec::new(),
     }
 }
-||||||| 969dd62ca1
-use feature_flags_core::fake::FakeFeatureFlags;
-use feature_flags_core::{FlagSnapshot, FlagValue};
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
 fn skill(id: u128) -> LoadedSkill {
     LoadedSkill {

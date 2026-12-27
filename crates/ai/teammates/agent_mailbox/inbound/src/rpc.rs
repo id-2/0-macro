@@ -11,7 +11,7 @@ use agent_mailbox_core::admin::{
     AgentMailboxRecords, MailboxAdmin, MailboxAdminError, MailboxOwnership, NewestMail,
 };
 use agent_mailbox_core::models::{
-    AgentMailboxError, InjectionRisk, MailMessage, MailboxSetup, MessageDirection, MessagePage,
+    AddressDependents, AgentMailboxError, InjectionRisk, MailMessage, MailboxSetup, MessageDirection, MessagePage,
     ProviderMessageId, ProvisionFailure, SendState,
 };
 use agent_mailbox_core::ports::{MailProvider, MailboxInventory};
@@ -44,7 +44,9 @@ pub(crate) fn mailbox_error(error: AgentMailboxError) -> ErrorResponse {
         AgentMailboxErrorCode::SendQueueFull | AgentMailboxErrorCode::TooManyExpectations => {
             ErrorCode::LimitReached
         }
-        AgentMailboxErrorCode::SendInProgress => ErrorCode::Refused,
+        AgentMailboxErrorCode::SendInProgress | AgentMailboxErrorCode::AddressRevoked => {
+            ErrorCode::Refused
+        }
         AgentMailboxErrorCode::Invalid => ErrorCode::InvalidRequest,
         AgentMailboxErrorCode::ProviderRejected => ErrorCode::Upstream,
         AgentMailboxErrorCode::ProviderUnavailable => ErrorCode::Unavailable,
@@ -151,6 +153,39 @@ fn indexed(message: agent_mailbox_core::models::IndexedMessage) -> rpc::IndexedM
     }
 }
 
+fn dependents(dependents: AddressDependents) -> rpc::AddressDependents {
+    rpc::AddressDependents {
+        queued_sends: dependents
+            .queued_sends
+            .into_iter()
+            .map(|send| rpc::DependentSend {
+                id: send.id.0,
+                subject: send.subject,
+                recipients: send.recipients,
+                send_state: send_state(send.send_state),
+                send_at: send.send_at,
+            })
+            .collect(),
+        expectations: dependents
+            .expectations
+            .into_iter()
+            .map(|expectation| rpc::DependentExpectation {
+                from_domain: expectation.from_domain,
+                until: expectation.until,
+            })
+            .collect(),
+        routines: dependents
+            .routines
+            .into_iter()
+            .map(|routine| rpc::DependentRoutine {
+                id: routine.id,
+                name: routine.name,
+                enabled: routine.enabled,
+            })
+            .collect(),
+    }
+}
+
 impl<Service: AgentMailboxUseCases> AgentMailboxes for AgentMailboxRpc<Service> {
     type Error = ErrorResponse;
 
@@ -165,14 +200,15 @@ impl<Service: AgentMailboxUseCases> AgentMailboxes for AgentMailboxRpc<Service> 
             .await
             .map_err(mailbox_error)?;
         let mailbox_setup = self.service.setup(&agent).await.map_err(mailbox_error)?;
-        let (address, notice) = match address.map(AgentMailboxResponse::from) {
-            Some(mailbox) => (Some(mailbox.address), mailbox.notice),
-            None => (None, None),
+        let (address, notice, revoked_at) = match address.map(AgentMailboxResponse::from) {
+            Some(mailbox) => (Some(mailbox.address), mailbox.notice, mailbox.revoked_at),
+            None => (None, None, None),
         };
         Ok(rpc::ExistingMailbox {
             address,
             notice,
             setup: setup(mailbox_setup),
+            revoked_at,
         })
     }
 
@@ -271,6 +307,35 @@ impl<Service: AgentMailboxUseCases> AgentMailboxes for AgentMailboxRpc<Service> 
     #[tracing::instrument(name = "agent_mailbox.rpc.release", skip_all)]
     async fn release(&self, agent: RoxUserIdStr<'static>) -> Result<(), ErrorResponse> {
         self.service.release(&agent).await.map_err(mailbox_error)
+    }
+
+    #[tracing::instrument(name = "agent_mailbox.rpc.dependents", skip_all)]
+    async fn address_dependents(
+        &self,
+        agent: RoxUserIdStr<'static>,
+    ) -> Result<rpc::AddressDependents, ErrorResponse> {
+        self.service
+            .address_dependents(&agent)
+            .await
+            .map(dependents)
+            .map_err(mailbox_error)
+    }
+
+    #[tracing::instrument(name = "agent_mailbox.rpc.revoke", skip_all)]
+    async fn revoke(
+        &self,
+        agent: RoxUserIdStr<'static>,
+        revoked_by: RoxUserIdStr<'static>,
+    ) -> Result<rpc::AddressRevocation, ErrorResponse> {
+        let revocation = self
+            .service
+            .revoke(&agent, &revoked_by)
+            .await
+            .map_err(mailbox_error)?;
+        Ok(rpc::AddressRevocation {
+            revoked_at: revocation.revoked_at,
+            failed_sends: revocation.failed_sends,
+        })
     }
 }
 

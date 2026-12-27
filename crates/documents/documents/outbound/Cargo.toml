@@ -18,20 +18,14 @@ schema = ["rox_user_id/schema", "pptx_engine?/openapi", "documents_core/schema"]
 service = ["documents_core/service", "dep:reqwest", "dep:axum", "dep:aes-gcm", "dep:hmac", "dep:rand", "dep:sha2", "dep:user_quota", "dep:zeroize"]
 
 [dependencies]
-<<<<<<< HEAD
 aes-gcm = { workspace = true, optional = true }
 axum = { workspace = true, optional = true }
 enterprise = { workspace = true, features = ["outbound"] }
-feature_flags_core = { workspace = true }
 hmac = { workspace = true, optional = true }
 rand = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
 user_quota = { workspace = true, optional = true }
 zeroize = { workspace = true, optional = true }
-||||||| 969dd62ca1
-feature_flags_core = { workspace = true }
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
 anyhow = { workspace = true }
 async-trait = { workspace = true }

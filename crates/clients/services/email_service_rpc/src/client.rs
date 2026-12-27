@@ -5,7 +5,7 @@
 //! The channel's mTLS certificate is the caller's identity. Every call
 //! carries a deadline, zstd compression, the caller's trace context and an
 //! `rpc.client` span via the `rox_rpc_build`-generated `*RpcClient` stubs.
-//! Reads and `Release` are retried while the service cannot be reached;
+//! Reads, `Revoke` and `Release` are retried while the service cannot be reached;
 //! `Provision`, `MailAdmin.Run` and `DraftReplies.DraftAhead` are sent once.
 
 use std::time::Duration;
@@ -17,7 +17,7 @@ use tonic::transport::Channel;
 use uuid::Uuid;
 
 use crate::api::{
-    DraftAheadOutcome, ExistingMailbox, IndexCursor, IndexPage, IndexedMessage, MailCommand,
+    AddressDependents, AddressRevocation, DraftAheadOutcome, ExistingMailbox, IndexCursor, IndexPage, IndexedMessage, MailCommand,
     MailOutcome, MessageList, MessagePage, OverseenMessage, RecentInboxMessagesResponse,
     RecentRead, RoxUserIdStr,
 };
@@ -225,6 +225,38 @@ impl AgentMailboxes for EmailRpcClient {
             )
             .await?;
         Ok(())
+    }
+
+    async fn address_dependents(
+        &self,
+        agent: RoxUserIdStr<'static>,
+    ) -> Result<AddressDependents, EmailRpcError> {
+        let answer = self
+            .mailboxes
+            .get_address_dependents::<EmailErrors>(
+                Idempotency::Idempotent,
+                MAILBOX_TIMEOUT,
+                convert::agent_request(&agent),
+            )
+            .await?;
+        Ok(answer.try_into()?)
+    }
+
+    async fn revoke(
+        &self,
+        agent: RoxUserIdStr<'static>,
+        revoked_by: RoxUserIdStr<'static>,
+    ) -> Result<AddressRevocation, EmailRpcError> {
+        let answer = self
+            .mailboxes
+            .revoke::<EmailErrors>(
+                // A repeat answers the first revocation.
+                Idempotency::Idempotent,
+                MAILBOX_TIMEOUT,
+                convert::revoke_request(&agent, &revoked_by),
+            )
+            .await?;
+        Ok(answer.try_into()?)
     }
 }
 

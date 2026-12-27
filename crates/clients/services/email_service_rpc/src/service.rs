@@ -7,7 +7,7 @@ use std::future::Future;
 use uuid::Uuid;
 
 use crate::api::{
-    DraftAheadOutcome, ExistingMailbox, IndexCursor, IndexPage, IndexedMessage, MailCommand,
+    AddressDependents, AddressRevocation, DraftAheadOutcome, ExistingMailbox, IndexCursor, IndexPage, IndexedMessage, MailCommand,
     MailOutcome, MessageList, MessagePage, OverseenMessage, RecentInboxMessagesResponse,
     RecentRead, RoxUserIdStr,
 };
@@ -28,7 +28,8 @@ pub trait RecentMail: Send + Sync + 'static {
 }
 
 /// Agent teammates' mailboxes, by the agent's user id. Reads never make a
-/// mailbox; reads and `release` are idempotent, while `provision` runs once.
+/// mailbox; reads, `revoke` and `release` are idempotent, while `provision`
+/// runs once.
 pub trait AgentMailboxes: Send + Sync + 'static {
     /// Why a request failed.
     type Error: CallError;
@@ -82,6 +83,22 @@ pub trait AgentMailboxes: Send + Sync + 'static {
         &self,
         agent: RoxUserIdStr<'static>,
     ) -> impl Future<Output = Result<(), Self::Error>> + Send;
+
+    /// What depends on the agent's address; empty when it has none.
+    fn address_dependents(
+        &self,
+        agent: RoxUserIdStr<'static>,
+    ) -> impl Future<Output = Result<AddressDependents, Self::Error>> + Send;
+
+    /// Revoke the agent's address for `revoked_by`, a team admin the caller
+    /// checked: its mail stays, its queued sends fail, and it sends nothing
+    /// and takes no new mail from now on. A repeat answers the first
+    /// revocation. `NotFound` when the agent has no ready mailbox.
+    fn revoke(
+        &self,
+        agent: RoxUserIdStr<'static>,
+        revoked_by: RoxUserIdStr<'static>,
+    ) -> impl Future<Output = Result<AddressRevocation, Self::Error>> + Send;
 }
 
 /// The operator's `mail` commands. Not idempotent: a call runs its command

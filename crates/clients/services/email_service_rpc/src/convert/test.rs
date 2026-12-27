@@ -65,6 +65,7 @@ fn every_agent_mailbox_answer_round_trips() {
             address: None,
             notice: Some("fake vendor, not live".to_owned()),
             setup,
+            revoked_at: Some(at("2026-12-22T10:00:00Z")),
         };
         let wire = proto::GetMailboxResponse::from(mailbox.clone());
         assert_eq!(ExistingMailbox::try_from(wire).unwrap(), mailbox);
@@ -94,6 +95,62 @@ fn every_agent_mailbox_answer_round_trips() {
     };
     let wire = proto::ListIndexedResponse::from(page.clone());
     assert_eq!(IndexPage::try_from(wire).unwrap(), page);
+
+    let dependents = dependents();
+    let wire = proto::GetAddressDependentsResponse::from(dependents.clone());
+    assert_eq!(AddressDependents::try_from(wire).unwrap(), dependents);
+
+    let revocation = AddressRevocation {
+        revoked_at: at("2026-12-22T10:00:00Z"),
+        failed_sends: 2,
+    };
+    let wire = proto::RevokeResponse::from(revocation);
+    assert_eq!(AddressRevocation::try_from(wire).unwrap(), revocation);
+}
+
+fn dependents() -> AddressDependents {
+    AddressDependents {
+        queued_sends: vec![DependentSend {
+            id: "queued-1".to_owned(),
+            subject: "Invoice".to_owned(),
+            recipients: vec!["ada@example.com".to_owned()],
+            send_state: SendState::Sending,
+            send_at: Some(at("2026-12-23T10:00:00Z")),
+        }],
+        expectations: vec![DependentExpectation {
+            from_domain: "example.com".to_owned(),
+            until: at("2026-12-24T10:00:00Z"),
+        }],
+        routines: vec![DependentRoutine {
+            id: Uuid::nil(),
+            name: "Weekly digest".to_owned(),
+            enabled: true,
+        }],
+    }
+}
+
+#[test]
+fn a_malformed_revoke_or_its_answer_is_refused() {
+    let agent = user("macro|ada-1@agents.macro.invalid");
+    let admin = user("macro|ada@example.com");
+    let request = revoke_request(&agent, &admin);
+    assert_eq!(revoke(request.clone()).unwrap(), (agent, admin));
+
+    let nobody = proto::RevokeRequest {
+        revoked_by: String::new(),
+        ..request
+    };
+    assert!(revoke(nobody).is_err());
+
+    let undated = proto::RevokeResponse {
+        revoked_at: None,
+        failed_sends: 0,
+    };
+    assert!(AddressRevocation::try_from(undated).is_err());
+
+    let mut stateless = proto::GetAddressDependentsResponse::from(dependents());
+    stateless.queued_sends[0].send_state = proto::SendState::Unspecified.into();
+    assert!(AddressDependents::try_from(stateless).is_err());
 }
 
 #[test]

@@ -336,27 +336,6 @@ async fn measure_turns(model: &str, fixed: bool) {
                     .repeat(60 * (index + 1))
             )],
         };
-<<<<<<< HEAD
-        let system_prompt = system_prompt(
-            &native.prompt,
-            session_id,
-            ReplyDelivery::Streamed,
-            Some(&identity),
-            None,
-            None,
-            None,
-        );
-||||||| 969dd62ca1
-        let system_prompt = system_prompt(
-            &native.prompt,
-            session_id,
-            ReplyDelivery::Streamed,
-            Some(&identity),
-            None,
-            None,
-        );
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         requests.push(prompt.clone());
         messages.push(agent_loop::types::ChatMessage {
             content: agent_loop::types::ChatMessageContent::Text(prompt),

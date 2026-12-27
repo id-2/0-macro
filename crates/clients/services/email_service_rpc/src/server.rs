@@ -181,6 +181,24 @@ where
         self.inner.release(agent).await.map_err(status)?;
         Ok(Response::new(proto::ReleaseResponse {}))
     }
+
+    async fn get_address_dependents(
+        &self,
+        request: Request<proto::AgentRequest>,
+    ) -> Result<Response<proto::GetAddressDependentsResponse>, Status> {
+        let agent = convert::agent(request.into_inner()).map_err(malformed)?;
+        let dependents = self.inner.address_dependents(agent).await.map_err(status)?;
+        Ok(Response::new(dependents.into()))
+    }
+
+    async fn revoke(
+        &self,
+        request: Request<proto::RevokeRequest>,
+    ) -> Result<Response<proto::RevokeResponse>, Status> {
+        let (agent, revoked_by) = convert::revoke(request.into_inner()).map_err(malformed)?;
+        let revocation = self.inner.revoke(agent, revoked_by).await.map_err(status)?;
+        Ok(Response::new(revocation.into()))
+    }
 }
 
 #[tonic::async_trait]

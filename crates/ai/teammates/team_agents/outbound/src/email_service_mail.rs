@@ -2,41 +2,13 @@
 //! agent's team admins see of it, and the revoke of its address they
 //! confirm. Never makes a mailbox.
 
-<<<<<<< HEAD
-use std::time::Duration;
-
-use agent_mailbox_core::models::{
-    AddressDependents, AddressRevocation, IndexPage, IndexedMessage, MessageList,
-    OverseenMailMessage, SendState,
-||||||| 969dd62ca1
-use std::time::Duration;
-
-use agent_mailbox_core::models::{
-    IndexPage, IndexedMessage, MessageList, OverseenMailMessage, SendState,
-=======
 use email_service_rpc::api::{
-    IndexCursor, IndexedMessage, InjectionRisk as RpcInjectionRisk, MailMessage, MailboxSetup,
+    AddressDependents, IndexCursor, IndexedMessage, InjectionRisk as RpcInjectionRisk, MailMessage, MailboxSetup,
     MessageDirection, MessagePage, OverseenMessage, ProvisionFailure, SendState,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 };
-<<<<<<< HEAD
-use agent_mailbox_core::wire::{
-    AgentMailboxErrorBody, AgentMailboxErrorCode, ExistingAgentMailboxResponse,
-    RevokeAgentMailboxRequest,
-};
-use rootcause::{Report, prelude::ResultExt};
-use rox_auth::constant::INTERNAL_API_KEY_HEADER;
-||||||| 969dd62ca1
-use agent_mailbox_core::wire::{
-    AgentMailboxErrorBody, AgentMailboxErrorCode, ExistingAgentMailboxResponse,
-};
-use rootcause::{Report, prelude::ResultExt};
-use rox_auth::constant::INTERNAL_API_KEY_HEADER;
-=======
 use email_service_rpc::client::EmailRpcClient;
 use email_service_rpc::{AgentMailboxes, CallError, ErrorCode};
 use rox_user_id::cowlike::CowLike;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 use rox_user_id::user_id::RoxUserIdStr;
 
 use team_agents_core::{
@@ -66,146 +38,10 @@ impl<Mailboxes: AgentMailboxes> EmailServiceMailReader<Mailboxes> {
     }
 }
 
-<<<<<<< HEAD
-impl EmailServiceMailReader {
-    /// `path` under the agent's internal mailbox route.
-    fn url(&self, agent: &RoxUserIdStr<'_>, path: &str) -> String {
-        format!(
-            "{}/internal/agent-mailboxes/user/{}{path}",
-            self.base_url,
-            urlencoding::encode(agent.as_ref())
-        )
-    }
-
-    /// GET `path` under the agent's internal mailbox route.
-    async fn read(
-        &self,
-        agent: &RoxUserIdStr<'_>,
-        path: &str,
-        query: &[(&str, String)],
-    ) -> Result<reqwest::Response, Report> {
-        self.send(self.client.get(self.url(agent, path)).query(query))
-            .await
-    }
-
-    /// Send `request` with trace context and the internal key.
-    async fn send(&self, request: reqwest::RequestBuilder) -> Result<reqwest::Response, Report> {
-        let mut trace_headers = reqwest::header::HeaderMap::new();
-        rox_tower_layers::inject_trace_headers(&mut trace_headers);
-        let response = request
-            .headers(trace_headers)
-            .header(INTERNAL_API_KEY_HEADER, &self.internal_key)
-            .send()
-            .await
-            // The URL carries the agent's user id, an email: keep it out of
-            // the error, which is logged.
-            .map_err(reqwest::Error::without_url)
-            .context("email_service unreachable")?;
-        tracing::Span::current().record("http.status", response.status().as_u16());
-        Ok(response)
-    }
-
-    /// The typed refusal of a failed read, or an error when the answer
-    /// carries none: a bare `404` from a route that isn't deployed is an
-    /// outage, never "no mailbox" or "no such message".
-    async fn refusal(response: reqwest::Response) -> Result<AgentMailboxErrorCode, Report> {
-        let status = response.status();
-        let refused: AgentMailboxErrorBody = response
-            .json()
-            .await
-            .map_err(reqwest::Error::without_url)
-            .context("email_service refused an agent mailbox read without a reason")
-            .attach(format!("status: {status}"))?;
-        Ok(refused.code)
-    }
-
-    /// Read a JSON body, keeping the URL out of the error.
-    async fn json<Body: serde::de::DeserializeOwned>(
-        response: reqwest::Response,
-    ) -> Result<Body, Report> {
-        let status = response.status();
-        if !status.is_success() {
-            return Err(
-                rootcause::report!("email_service refused an agent mailbox read")
-                    .attach(format!("status: {status}")),
-            );
-        }
-        Ok(response
-            .json()
-            .await
-            .map_err(reqwest::Error::without_url)
-            .context("email_service answered an unreadable agent mailbox body")?)
-    }
-||||||| 969dd62ca1
-impl EmailServiceMailReader {
-    /// GET `path` under the agent's internal mailbox route, with trace
-    /// context and the internal key.
-    async fn read(
-        &self,
-        agent: &RoxUserIdStr<'_>,
-        path: &str,
-        query: &[(&str, String)],
-    ) -> Result<reqwest::Response, Report> {
-        let url = format!(
-            "{}/internal/agent-mailboxes/user/{}{path}",
-            self.base_url,
-            urlencoding::encode(agent.as_ref())
-        );
-        let mut trace_headers = reqwest::header::HeaderMap::new();
-        rox_tower_layers::inject_trace_headers(&mut trace_headers);
-        let response = self
-            .client
-            .get(url)
-            .query(query)
-            .headers(trace_headers)
-            .header(INTERNAL_API_KEY_HEADER, &self.internal_key)
-            .send()
-            .await
-            // The URL carries the agent's user id, an email: keep it out of
-            // the error, which is logged.
-            .map_err(reqwest::Error::without_url)
-            .context("email_service unreachable")?;
-        tracing::Span::current().record("http.status", response.status().as_u16());
-        Ok(response)
-    }
-
-    /// The typed refusal of a failed read, or an error when the answer
-    /// carries none: a bare `404` from a route that isn't deployed is an
-    /// outage, never "no mailbox" or "no such message".
-    async fn refusal(response: reqwest::Response) -> Result<AgentMailboxErrorCode, Report> {
-        let status = response.status();
-        let refused: AgentMailboxErrorBody = response
-            .json()
-            .await
-            .map_err(reqwest::Error::without_url)
-            .context("email_service refused an agent mailbox read without a reason")
-            .attach(format!("status: {status}"))?;
-        Ok(refused.code)
-    }
-
-    /// Read a JSON body, keeping the URL out of the error.
-    async fn json<Body: serde::de::DeserializeOwned>(
-        response: reqwest::Response,
-    ) -> Result<Body, Report> {
-        let status = response.status();
-        if !status.is_success() {
-            return Err(
-                rootcause::report!("email_service refused an agent mailbox read")
-                    .attach(format!("status: {status}")),
-            );
-        }
-        Ok(response
-            .json()
-            .await
-            .map_err(reqwest::Error::without_url)
-            .context("email_service answered an unreadable agent mailbox body")?)
-    }
-=======
 /// A failed read the reader has no answer of its own for: a refusal it does
 /// not expect, or email_service unreachable or failing.
 fn unavailable(error: impl CallError) -> TeamAgentError {
     TeamAgentError::MailUnavailable(rootcause::Report::new(error).into_dynamic())
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 }
 
 fn setup(setup: MailboxSetup) -> TeamAgentMailboxSetup {
@@ -393,27 +229,24 @@ impl<Mailboxes: AgentMailboxes> AgentMailboxReader for EmailServiceMailReader<Ma
     #[tracing::instrument(
         name = "agent_mailbox.read_request",
         skip_all,
-        fields(operation = "dependents", http.status = tracing::field::Empty),
+        fields(operation = "dependents"),
         err
     )]
     async fn dependents(
         &self,
         agent: &RoxUserIdStr<'_>,
     ) -> Result<TeamAgentMailboxDependents, TeamAgentError> {
-        let response = self
-            .read(agent, "/dependents", &[])
+        let found = self
+            .mailboxes
+            .address_dependents(agent.clone().into_owned())
             .await
-            .map_err(TeamAgentError::MailUnavailable)?;
-        let found: AddressDependents = Self::json(response)
-            .await
-            .map_err(TeamAgentError::MailUnavailable)?;
+            .map_err(unavailable)?;
         Ok(dependents(found))
     }
 
     #[tracing::instrument(
         name = "agent_mailbox.revoke_request",
         skip_all,
-        fields(http.status = tracing::field::Empty),
         err
     )]
     async fn revoke(
@@ -421,34 +254,19 @@ impl<Mailboxes: AgentMailboxes> AgentMailboxReader for EmailServiceMailReader<Ma
         agent: &RoxUserIdStr<'_>,
         revoked_by: &RoxUserIdStr<'_>,
     ) -> Result<Option<TeamAgentMailboxRevocation>, TeamAgentError> {
-        let response = self
-            .send(
-                self.client
-                    .post(self.url(agent, "/revoke"))
-                    .json(&RevokeAgentMailboxRequest {
-                        revoked_by: revoked_by.as_ref().to_owned(),
-                    }),
-            )
+        match self
+            .mailboxes
+            .revoke(agent.clone().into_owned(), revoked_by.clone().into_owned())
             .await
-            .map_err(TeamAgentError::MailUnavailable)?;
-        if !response.status().is_success() {
-            let code = Self::refusal(response)
-                .await
-                .map_err(TeamAgentError::MailUnavailable)?;
-            return match code {
-                AgentMailboxErrorCode::NotFound => Ok(None),
-                other => Err(TeamAgentError::MailUnavailable(rootcause::report!(
-                    "email_service refused an agent mailbox revoke: {other}"
-                ))),
-            };
+        {
+            Ok(revocation) => Ok(Some(TeamAgentMailboxRevocation {
+                revoked_at: revocation.revoked_at,
+                failed_sends: revocation.failed_sends,
+            })),
+            // The agent has no ready mailbox, so there is no address.
+            Err(error) if error.code() == Some(ErrorCode::NotFound) => Ok(None),
+            Err(error) => Err(unavailable(error)),
         }
-        let revocation: AddressRevocation = Self::json(response)
-            .await
-            .map_err(TeamAgentError::MailUnavailable)?;
-        Ok(Some(TeamAgentMailboxRevocation {
-            revoked_at: revocation.revoked_at,
-            failed_sends: revocation.failed_sends,
-        }))
     }
 }
 
@@ -467,7 +285,7 @@ fn dependents(dependents: AddressDependents) -> TeamAgentMailboxDependents {
             .queued_sends
             .into_iter()
             .map(|send| TeamAgentDependentSend {
-                id: send.id.0,
+                id: send.id,
                 subject: send.subject,
                 recipients: send.recipients,
                 send_state: send_state(send.send_state),

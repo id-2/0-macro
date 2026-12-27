@@ -2,20 +2,11 @@ use crm_core::email_privacy::ThreadExclusionGate;
 use feature_flags_core::FeatureFlags;
 use rox_user_id::user_id::RoxUserIdStr;
 
-<<<<<<< HEAD
 /// Shared with the web registry. A product capability: it reads
 /// `enable-crm-thread-exclusions-v2` and is on unless the provider answers
 /// `false` for the caller.
 pub const ENABLE_CRM_THREAD_EXCLUSIONS: feature_flags_core::ProductKey =
     feature_flags_core::product_key!("enable-crm-thread-exclusions");
-||||||| 969dd62ca1
-/// Shared with the web registry; missing flags remain off in every environment.
-pub const ENABLE_CRM_THREAD_EXCLUSIONS: &str = "enable-crm-thread-exclusions";
-=======
-/// Shared with the web registry; missing flags remain off in every environment.
-pub const ENABLE_CRM_THREAD_EXCLUSIONS: feature_flags_core::Flag =
-    feature_flags_core::flags::ENABLE_CRM_THREAD_EXCLUSIONS;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
 /// Loads the authenticated caller's rollout snapshot without granting ownership.
 pub struct FlaggedThreadExclusions<F>(pub F);

@@ -25,8 +25,8 @@ Adding an RPC: [Typed RPC services](../../../../docs/development/rpc.md).
   the email service's Doppler config and so its certificate: they call as
   `EmailService`.
 - `AgentMailboxes.Provision`, `MailAdmin.Run`, and `DraftReplies.DraftAhead`
-  are not retried (`Idempotency::Once`); reads and `AgentMailboxes.Release` are
-  retried while the service is unreachable (`Idempotency::Idempotent`). A
+  are not retried (`Idempotency::Once`); reads, `AgentMailboxes.Revoke` and
+  `AgentMailboxes.Release` are retried while the service is unreachable (`Idempotency::Idempotent`). A
   client deadline longer than 120 s outlives the server's connection-age grace
   and shutdown drain (`email_service::rpc`).
 - User ids are email addresses and messages are untrusted mail: no span or

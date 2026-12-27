@@ -126,7 +126,6 @@ fn a_routine_owner_token_cannot_approve_a_held_call_without_the_marker() {
     }
 }
 
-<<<<<<< HEAD
 /// Stands in for the sessions of a personal bot, or of any other agent.
 struct Sessions {
     personal: bool,
@@ -191,8 +190,9 @@ async fn an_api_key_does_not_answer_a_personal_bot() {
                 assert_eq!(refused.status(), StatusCode::FORBIDDEN);
             }
         }
-||||||| 969dd62ca1
-=======
+    }
+}
+
 /// An account manager's credential authenticates as the person, but another
 /// account's agent holds it: it may deny or cancel a held call, never approve
 /// one.
@@ -230,6 +230,5 @@ fn an_account_manager_cannot_approve_a_held_call() {
     }
     for answer in [ToolApprovalAnswerDto::Deny, ToolApprovalAnswerDto::Cancel] {
         assert!(refuse_program_approval(answer, manager.attribution(), &HeaderMap::new()).is_ok());
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     }
 }

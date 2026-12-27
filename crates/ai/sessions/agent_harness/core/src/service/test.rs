@@ -3518,7 +3518,6 @@ async fn unmanaged_external_session_forwards_to_its_remote_harness() {
 }
 
 #[tokio::test]
-<<<<<<< HEAD
 async fn a_prompt_for_a_runtime_no_replica_holds_is_refused_and_kept() {
     let repo = InMemoryAgentSessionRepo::new();
     let runtimes = TestConnections::new(MirrorBindings::default(), RuntimeRegistry::new());
@@ -3583,8 +3582,9 @@ async fn a_prompt_for_a_runtime_no_replica_holds_is_refused_and_kept() {
         .await
         .expect("a session can be deleted while its runtime is offline");
     assert!(repo.get(session.id).await.is_err());
-||||||| 969dd62ca1
-=======
+}
+
+#[tokio::test]
 async fn route_then_execute_retries_once_on_not_owner_and_succeeds_on_new_owner() {
     use agent_session_core::model::ClaimOutcome;
     use agent_session_core::ports::SessionOwnership as _;
@@ -3771,7 +3771,6 @@ async fn route_then_execute_bounds_not_owner_retries_to_one() {
         calls.lock().unwrap()[0],
         (crate::ports::CommandTarget::Replica(claim.replica), id)
     );
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 }
 
 /// The lifecycle facts the harness publishes, end to end through a live

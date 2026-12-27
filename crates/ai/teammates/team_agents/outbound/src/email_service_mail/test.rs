@@ -1,7 +1,10 @@
 use std::sync::Mutex;
 
 use email_service_rpc::EmailRpcError;
-use email_service_rpc::api::{ExistingMailbox, IndexPage, MessageList};
+use email_service_rpc::api::{
+    AddressRevocation, DependentExpectation, DependentRoutine, DependentSend, ExistingMailbox,
+    IndexPage, MessageList,
+};
 
 use super::*;
 
@@ -100,6 +103,7 @@ impl AgentMailboxes for FakeMailboxes {
                     attempts: 2,
                     retry_at: "2026-12-02T10:00:00Z".parse().unwrap(),
                 },
+                revoked_at: None,
             },
         )
     }
@@ -165,6 +169,47 @@ impl AgentMailboxes for FakeMailboxes {
     async fn release(&self, _agent: RoxUserIdStr<'static>) -> Result<(), EmailRpcError> {
         unreachable!("the reader never deletes a mailbox")
     }
+
+    async fn address_dependents(
+        &self,
+        agent: RoxUserIdStr<'static>,
+    ) -> Result<AddressDependents, EmailRpcError> {
+        self.answer(
+            format!("dependents {}", agent.as_ref()),
+            AddressDependents {
+                queued_sends: vec![DependentSend {
+                    id: "queued-1".to_owned(),
+                    subject: "Hello".to_owned(),
+                    recipients: vec!["grace@example.com".to_owned()],
+                    send_state: SendState::Sending,
+                    send_at: Some("2026-12-22T11:00:00Z".parse().unwrap()),
+                }],
+                expectations: vec![DependentExpectation {
+                    from_domain: "example.com".to_owned(),
+                    until: "2026-12-22T12:00:00Z".parse().unwrap(),
+                }],
+                routines: vec![DependentRoutine {
+                    id: "0193f5d0-0000-7000-8000-000000000001".parse().unwrap(),
+                    name: "Weekly digest".to_owned(),
+                    enabled: false,
+                }],
+            },
+        )
+    }
+
+    async fn revoke(
+        &self,
+        agent: RoxUserIdStr<'static>,
+        revoked_by: RoxUserIdStr<'static>,
+    ) -> Result<AddressRevocation, EmailRpcError> {
+        self.answer(
+            format!("revoke {} {}", agent.as_ref(), revoked_by.as_ref()),
+            AddressRevocation {
+                revoked_at: "2026-12-22T10:00:00Z".parse().unwrap(),
+                failed_sends: 3,
+            },
+        )
+    }
 }
 
 #[tokio::test]
@@ -185,6 +230,7 @@ async fn an_agent_whose_mailbox_failed_reads_as_no_address_and_its_failure() {
                 attempts: 2,
                 retry_at: "2026-12-02T10:00:00Z".parse().unwrap(),
             },
+            revoked_at: None,
         }
     );
     assert_eq!(
@@ -352,63 +398,28 @@ async fn reads_the_index_after_a_message_with_send_states() {
         )]
     );
 }
-<<<<<<< HEAD
 
 #[tokio::test]
-async fn an_index_entry_outside_the_mailbox_is_none() {
-    let server = MockServer::start().await;
-    Mock::given(method("GET"))
-        .and(path(
-            "/internal/agent-mailboxes/user/macro%7Cada-1%40agents.macro.invalid/index/msg-1",
-        ))
-        .respond_with(ResponseTemplate::new(404).set_body_json(serde_json::json!({
-            "code": "not_found",
-            "message": "not found",
-        })))
-        .expect(1)
-        .mount(&server)
-        .await;
+async fn a_revoke_names_the_admin_and_a_missing_mailbox_has_nothing_to_revoke() {
+    let grace = RoxUserIdStr::parse_from_str("macro|grace@example.com").unwrap();
+    let mailboxes = FakeMailboxes::answering(Answer::Mail);
 
-    let entry = mailboxes(&server)
-        .await
-        .index_entry(&ada(), "msg-1")
+    let revoked = AgentMailboxReader::revoke(&mailboxes, &ada(), &grace)
         .await
         .unwrap();
-
-    assert_eq!(entry, None);
-}
-
-#[tokio::test]
-async fn a_revoke_sends_the_admin_and_a_missing_mailbox_has_nothing_to_revoke() {
-    let server = MockServer::start().await;
-    let revoke_path = "/internal/agent-mailboxes/user/macro%7Cada-1%40agents.macro.invalid/revoke";
-    Mock::given(method("POST"))
-        .and(path(revoke_path))
-        .and(header(INTERNAL_API_KEY_HEADER, "internal-key"))
-        .and(wiremock::matchers::body_json(serde_json::json!({
-            "revokedBy": "macro|grace@example.com",
-        })))
-        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-            "revokedAt": "2026-12-22T10:00:00Z",
-            "failedSends": 3,
-        })))
-        .up_to_n_times(1)
-        .expect(1)
-        .mount(&server)
-        .await;
-    let mailboxes = mailboxes(&server).await;
-    let grace = RoxUserIdStr::parse_from_str("macro|grace@example.com").unwrap();
-
-    let revoked = mailboxes.revoke(&ada(), &grace).await.unwrap();
-    Mock::given(method("POST"))
-        .and(path(revoke_path))
-        .respond_with(ResponseTemplate::new(404).set_body_json(serde_json::json!({
-            "code": "not_found",
-            "message": "not found",
-        })))
-        .mount(&server)
-        .await;
-    let missing = mailboxes.revoke(&ada(), &grace).await.unwrap();
+    let missing = AgentMailboxReader::revoke(
+        &FakeMailboxes::answering(Answer::Refused(ErrorCode::NotFound)),
+        &ada(),
+        &grace,
+    )
+    .await
+    .unwrap();
+    let outage = AgentMailboxReader::revoke(
+        &FakeMailboxes::answering(Answer::Unreachable),
+        &ada(),
+        &grace,
+    )
+    .await;
 
     assert_eq!(
         revoked,
@@ -417,44 +428,23 @@ async fn a_revoke_sends_the_admin_and_a_missing_mailbox_has_nothing_to_revoke() 
             failed_sends: 3,
         })
     );
+    assert_eq!(
+        *mailboxes.mailboxes.asked.lock().unwrap(),
+        vec![format!("revoke {AGENT} macro|grace@example.com")]
+    );
     assert_eq!(missing, None);
+    assert!(matches!(outage, Err(TeamAgentError::MailUnavailable(_))));
 }
 
 #[tokio::test]
 async fn the_dependents_read_as_the_admins_see_them_and_an_outage_is_no_empty_list() {
-    let server = MockServer::start().await;
-    let dependents_path =
-        "/internal/agent-mailboxes/user/macro%7Cada-1%40agents.macro.invalid/dependents";
-    Mock::given(method("GET"))
-        .and(path(dependents_path))
-        .and(header(INTERNAL_API_KEY_HEADER, "internal-key"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-            "queuedSends": [{
-                "id": "queued-1",
-                "subject": "Hello",
-                "recipients": ["grace@example.com"],
-                "sendState": "sending",
-                "sendAt": "2026-12-22T11:00:00Z",
-            }],
-            "expectations": [{ "fromDomain": "example.com", "until": "2026-12-22T12:00:00Z" }],
-            "routines": [{
-                "id": "0193f5d0-0000-7000-8000-000000000001",
-                "name": "Weekly digest",
-                "enabled": false,
-            }],
-        })))
-        .up_to_n_times(1)
-        .mount(&server)
+    let found = FakeMailboxes::answering(Answer::Mail)
+        .dependents(&ada())
+        .await
+        .unwrap();
+    let outage = FakeMailboxes::answering(Answer::Unreachable)
+        .dependents(&ada())
         .await;
-    let mailboxes = mailboxes(&server).await;
-
-    let found = mailboxes.dependents(&ada()).await.unwrap();
-    Mock::given(method("GET"))
-        .and(path(dependents_path))
-        .respond_with(ResponseTemplate::new(404))
-        .mount(&server)
-        .await;
-    let outage = mailboxes.dependents(&ada()).await;
 
     assert_eq!(
         found,
@@ -479,30 +469,3 @@ async fn the_dependents_read_as_the_admins_see_them_and_an_outage_is_no_empty_li
     );
     assert!(matches!(outage, Err(TeamAgentError::MailUnavailable(_))));
 }
-||||||| 969dd62ca1
-
-#[tokio::test]
-async fn an_index_entry_outside_the_mailbox_is_none() {
-    let server = MockServer::start().await;
-    Mock::given(method("GET"))
-        .and(path(
-            "/internal/agent-mailboxes/user/macro%7Cada-1%40agents.macro.invalid/index/msg-1",
-        ))
-        .respond_with(ResponseTemplate::new(404).set_body_json(serde_json::json!({
-            "code": "not_found",
-            "message": "not found",
-        })))
-        .expect(1)
-        .mount(&server)
-        .await;
-
-    let entry = mailboxes(&server)
-        .await
-        .index_entry(&ada(), "msg-1")
-        .await
-        .unwrap();
-
-    assert_eq!(entry, None);
-}
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b

@@ -328,29 +328,13 @@ impl RoxEntrypoint {
             ) => {
                 let rust_log_filter = rust_log_env_filter();
                 let subscriber = Registry::default()
-<<<<<<< HEAD
-                    .with(tracing_subscriber::filter::filter_fn(move |metadata| {
-                        dependency_logs_allowed(self.suppressed_targets, metadata.target())
-                    }))
-                    .with(RootcauseLayer.with_filter(rust_log_filter.clone()))
-                    .with(
-                        HierarchicalLayer::new(level)
-                            .with_writer(HashedEmails(std::io::stderr))
-                            .with_filter(rust_log_filter),
-||||||| 969dd62ca1
-                    .with(tracing_subscriber::filter::filter_fn(move |metadata| {
-                        dependency_logs_allowed(self.suppressed_targets, metadata.target())
-                    }))
-                    .with(RootcauseLayer.with_filter(rust_log_filter.clone()))
-                    .with(HierarchicalLayer::new(level).with_filter(rust_log_filter));
-=======
                     .with(
                         RootcauseLayer.with_filter(dependency_filter.and(rust_log_filter.clone())),
                     )
                     .with(
                         HierarchicalLayer::new(level)
+                            .with_writer(HashedEmails(std::io::stderr))
                             .with_filter(dependency_filter.and(rust_log_filter)),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                     );
                 tracing::subscriber::set_global_default(subscriber).unwrap();
                 InitializedEntrypoint {

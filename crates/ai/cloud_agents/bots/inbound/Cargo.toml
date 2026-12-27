@@ -40,7 +40,6 @@ rox_event_broker_inbound = { workspace = true }
 messages_core = {workspace = true, features = ["schema"], default-features = false}
 
 [dev-dependencies]
-model_user = { workspace = true }
 bots_core = { workspace = true, features = ["test-utils"] }
 async-trait = { workspace = true }
 bot_id = {workspace = true, features = ["schema"]}

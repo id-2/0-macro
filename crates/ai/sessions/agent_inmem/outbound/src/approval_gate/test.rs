@@ -311,7 +311,6 @@ async fn abandoning_a_held_call_cancels_its_approval_and_a_later_approval_is_ref
     ));
 }
 
-<<<<<<< HEAD
 /// A personal bot's action modes that answer every review the same way, and
 /// remember what came of it.
 struct Modes {
@@ -424,7 +423,7 @@ async fn answer_card(rig: &Rig, answer: ApprovalAnswer) {
     // The bot asks, not the person whose turn it is.
     assert_eq!(held.requested_by, None);
     rig.approvals
-        .answer(rig.session, held.id, answer, &owner())
+        .answer(rig.session, held.id, answer, &owner(), true)
         .await
         .unwrap();
 }
@@ -476,6 +475,7 @@ async fn a_personal_bots_question_takes_no_standing_approval() {
                 held.id,
                 ApprovalAnswer::ApproveAndRemember,
                 &owner(),
+                true,
             )
             .await;
         assert!(matches!(
@@ -483,7 +483,7 @@ async fn a_personal_bots_question_takes_no_standing_approval() {
             Err(agent_egress_core::approval::ToolApprovalError::NobodyToRemember)
         ));
         rig.approvals
-            .answer(rig.session, held.id, ApprovalAnswer::Deny, &owner())
+            .answer(rig.session, held.id, ApprovalAnswer::Deny, &owner(), true)
             .await
             .unwrap();
     };
@@ -580,8 +580,8 @@ async fn a_programs_requests_are_asked_about_after_it_ends() {
         ]
     );
     assert_eq!(*modes.answered.lock().unwrap(), [HeldAnswer::Approved]);
-||||||| 969dd62ca1
-=======
+}
+
 #[tokio::test]
 async fn subagent_tools_require_owner_approval_for_non_owner_and_auto_allow_for_owner() {
     const SUBAGENT_TOOLS: [&str; 5] =
@@ -632,5 +632,4 @@ async fn subagent_tools_require_owner_approval_for_non_owner_and_auto_allow_for_
             "non-owner prompt must not bypass OwnerApprovalGate for {tool}"
         );
     }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 }

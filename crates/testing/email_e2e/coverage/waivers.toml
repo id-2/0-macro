@@ -370,7 +370,6 @@ reason = "Draft reply (F-198): its text comes from the agent harness and a model
 entry = "http PUT /email/draft-reply/settings"
 reason = "Draft reply (F-198): its text comes from the agent harness and a model, which the stack does not run"
 
-<<<<<<< HEAD
 # ------------------------------------------------ historical mail import
 
 [[entry_point]]
@@ -404,10 +403,8 @@ reason = "Historical import writes to a first-party inbox without a provider; ow
 [[entry_point]]
 entry = "http POST /email/imports/{id}/rollback"
 reason = "Historical import writes to a first-party inbox without a provider; ownership, retry, catch-up and rollback are proven on PostgreSQL in email_outbound's historical_import tests"
-||||||| 969dd62ca1
-=======
+
 [[entry_point]]
 entry = "http PATCH /email/labels/{id}"
 provider = "outlook"
 reason = "Outlook category display names are immutable; the endpoint rejects Outlook renames before a provider write. The label lifecycle scenario asserts the rejection."
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b

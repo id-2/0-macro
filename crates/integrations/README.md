@@ -19,7 +19,7 @@ lists what this group may depend on. `just hakari` reports edges that break it.
 | [`integrations/outbound`](integrations/outbound/AGENTS.md) (package `integrations_outbound`) | Part of `integrations`: the outbound plumbing the sources share (`mcp_servers`, guarded HTTP, audit), for the sources and `integration_catalog` only. |
 | [`sources/source_composio`](sources/source_composio/AGENTS.md) | Composio as a source of connections. |
 | [`sources/source_custom`](sources/source_custom/AGENTS.md) | Servers users add by URL, as a source of connections. |
-| [`sources/source_macro_connect`](sources/source_macro_connect/AGENTS.md) | The connector service (Macro Connect) as a source of connections. |
+| [`sources/source_rox_connect`](sources/source_rox_connect/AGENTS.md) | The connector service (Macro Connect) as a source of connections. |
 | [`sources/source_nango`](sources/source_nango/AGENTS.md) | Nango Cloud as a source of connections. |
 | [`sources/source_native`](sources/source_native/AGENTS.md) | Macro's own integrations (the GitHub account link and the built-in vendor MCP servers) as a source of connections. |
 | [`sources/source_pipedream`](sources/source_pipedream/AGENTS.md) | Pipedream as a source of connections: its stored rows, listed and never called. |

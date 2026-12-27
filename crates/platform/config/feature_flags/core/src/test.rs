@@ -1,9 +1,7 @@
 use super::*;
-<<<<<<< HEAD
 use crate::fake::FakeFeatureFlags;
 
 const KEY: ProductKey = crate::product_key!("enable-example");
-const SWITCH: &str = "enable-example-switch";
 
 fn user() -> RoxUserIdStr<'static> {
     RoxUserIdStr::try_from("macro|person@example.com".to_owned()).unwrap()
@@ -54,10 +52,10 @@ fn an_explicit_false_on_the_legacy_key_no_longer_disables_the_capability() {
 
 #[test]
 fn a_switch_is_off_unless_the_provider_enabled_it() {
-    assert!(!FlagSnapshot::default().is_enabled(SWITCH));
-    assert!(!answered(SWITCH, FlagValue::Boolean(false)).is_enabled(SWITCH));
-    assert!(answered(SWITCH, FlagValue::Boolean(true)).is_enabled(SWITCH));
-    assert!(answered(SWITCH, FlagValue::Variant("compact".to_owned())).is_enabled(SWITCH));
+    assert!(!FlagSnapshot::default().is_enabled(ON));
+    assert!(!answered(ON.key(), FlagValue::Boolean(false)).is_enabled(ON));
+    assert!(answered(ON.key(), FlagValue::Boolean(true)).is_enabled(ON));
+    assert!(answered(ON.key(), FlagValue::Variant("compact".to_owned())).is_enabled(ON));
 }
 
 #[test]
@@ -123,8 +121,7 @@ async fn one_users_explicit_false_does_not_turn_another_user_off() {
 
     assert!(!product_enabled_for(Some(&flags), &user(), KEY).await);
     assert!(product_enabled_for(Some(&flags), &other, KEY).await);
-||||||| 969dd62ca1
-=======
+}
 
 /// Declared flags without a `dev` value, so every environment reads the
 /// source for them.
@@ -199,5 +196,4 @@ fn elsewhere_a_snapshot_reads_the_source_without_dev_values() {
     assert!(!snapshot.is_enabled(flags::ENABLE_ACTIVITY_FEED));
     assert!(snapshot.is_enabled(flags::COMPOSIO));
     assert!(!FlagSnapshot::default().is_enabled(flags::ENABLE_AGENT_UPDATES));
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 }

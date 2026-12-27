@@ -234,7 +234,7 @@ EXCLUSIONS: dict[str, str | tuple[str, ...]] = {
     "crates/integrations/integration_catalog": "not_hexagonal",
     "crates/integrations/sources/source_composio": "not_hexagonal",
     "crates/integrations/sources/source_custom": "not_hexagonal",
-    "crates/integrations/sources/source_macro_connect": "not_hexagonal",
+    "crates/integrations/sources/source_rox_connect": "not_hexagonal",
     "crates/integrations/sources/source_nango": "not_hexagonal",
     "crates/integrations/sources/source_native": "not_hexagonal",
     "crates/integrations/sources/source_pipedream": "not_hexagonal",

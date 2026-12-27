@@ -641,7 +641,7 @@ fn a_whole_reply_is_told_no_opening_line_was_shown_without_splitting_the_cache()
         &TOOLS,
         session,
         ReplyDelivery::Streamed,
-<<<<<<< HEAD
+        TurnRole::Agent,
         None,
         None,
         None,
@@ -651,22 +651,8 @@ fn a_whole_reply_is_told_no_opening_line_was_shown_without_splitting_the_cache()
         &TOOLS,
         session,
         ReplyDelivery::Whole,
-        None,
-||||||| 969dd62ca1
-    let streamed = system_prompt(&TOOLS, session, ReplyDelivery::Streamed, None, None, None);
-    let whole = system_prompt(&TOOLS, session, ReplyDelivery::Whole, None, None, None);
-=======
         TurnRole::Agent,
         None,
-        None,
-        None,
-    );
-    let whole = system_prompt(
-        &TOOLS,
-        session,
-        ReplyDelivery::Whole,
-        TurnRole::Agent,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         None,
         None,
         None,
@@ -712,17 +698,10 @@ fn a_custom_agent_with_instructions_gets_no_opening_line() {
             &TOOLS,
             session,
             streamed,
-<<<<<<< HEAD
-            identity,
-            instructions,
-            None,
-||||||| 969dd62ca1
-        system_prompt(&TOOLS, session, streamed, identity, instructions, None)
-=======
             TurnRole::Agent,
             identity,
             instructions,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+            None,
             None,
         )
     };

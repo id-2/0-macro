@@ -41,14 +41,14 @@ fn every_rpc_has_a_caller_and_only_the_named_ones_are_allowed() {
             ]
         );
     }
-    assert_eq!(
-        allowed(Rpc::AgentMailboxesProvision),
-        vec![CallerService::AuthenticationService]
-    );
-    assert_eq!(
-        allowed(Rpc::AgentMailboxesRelease),
-        vec![CallerService::AuthenticationService]
-    );
+    for rpc in [
+        Rpc::AgentMailboxesProvision,
+        Rpc::AgentMailboxesRelease,
+        Rpc::AgentMailboxesGetAddressDependents,
+        Rpc::AgentMailboxesRevoke,
+    ] {
+        assert_eq!(allowed(rpc), vec![CallerService::AuthenticationService]);
+    }
     assert_eq!(
         allowed(Rpc::MailAdminRun),
         vec![CallerService::AgentHarnessService]

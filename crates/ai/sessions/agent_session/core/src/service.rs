@@ -66,21 +66,9 @@ use super::lifecycle::session_identity;
 use super::model::{
     AgentSession, AgentSessionId, AgentSessionLog, AgentSessionPreview, AgentSessionRenamed,
     AuthorKind, ClaimOutcome, CreateAgentSessionParams, FoldedSessionLog, LogAppended,
-<<<<<<< HEAD
-    MAX_AGENT_SESSION_NAME_CHARS, MAX_PREVIEW_SESSION_IDS, Message, MessageId, ReplicaId,
-    SandboxSize, SessionClaim, SessionLog, SessionManagement, SessionPreviewCandidate,
-    SessionRelease, StoredAgentSessionLog, StoredQueuedAction, ThreadSession,
-    cursor_run_checkpoint, session_owner_user,
-||||||| 969dd62ca1
-    MAX_AGENT_SESSION_NAME_CHARS, MAX_PREVIEW_SESSION_IDS, Message, MessageId, ReplicaId,
-    SandboxSize, SessionClaim, SessionLog, SessionManagement, SessionPreviewCandidate,
-    SessionRelease, StoredAgentSessionLog, StoredQueuedAction, ThreadSession,
-    cursor_run_checkpoint,
-=======
     MAX_PREVIEW_SESSION_IDS, Message, MessageId, ReplicaId, SandboxSize, SessionClaim, SessionLog,
     SessionManagement, SessionPreviewCandidate, SessionRelease, StoredAgentSessionLog,
-    StoredQueuedAction, ThreadSession, cursor_run_checkpoint, validate_agent_session_name,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+    StoredQueuedAction, ThreadSession, cursor_run_checkpoint, session_owner_user, validate_agent_session_name,
 };
 use super::model::{SessionBot, SessionSource, SessionVisibility, TurnPrompter};
 use super::ports::{

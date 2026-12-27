@@ -37,16 +37,10 @@ use agent_loop::current_model;
 use agent_loop::types::{AssistantMessagePart, ChatMessage};
 use agent_loop::{McpInfo, StreamAccumulator, StreamPart, ToolResponse};
 use agent_loop::{ModelSpeed, ReasoningEffort};
-<<<<<<< HEAD
 use agent_runtime_protocol_core::action::{
-    MODEL_CONFIG_ID, PromptReasoningEffort, PromptTurnOptions, SPONSORSHIP_BINDING_META,
-    withholds_content,
+    AgentActionId, MODEL_CONFIG_ID, PromptReasoningEffort, PromptTurnOptions,
+    SPONSORSHIP_BINDING_META, withholds_content,
 };
-||||||| 969dd62ca1
-use agent_runtime_protocol_core::action::{MODEL_CONFIG_ID, withholds_content};
-=======
-use agent_runtime_protocol_core::action::{AgentActionId, MODEL_CONFIG_ID, withholds_content};
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 use agent_runtime_protocol_core::turn::{FailureNotice, FailureNoticeKind};
 use agent_session_core::model::AgentSessionId;
 use agent_tools::user_tool_review::{

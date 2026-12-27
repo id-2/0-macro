@@ -56,6 +56,63 @@ pub struct ExistingMailbox {
     pub notice: Option<String>,
     /// Where making it stands.
     pub setup: MailboxSetup,
+    /// When a team admin revoked its address; none while it is active.
+    pub revoked_at: Option<DateTime<Utc>>,
+}
+
+/// What depends on an agent's address.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AddressDependents {
+    /// Sends waiting past a cap, or being sent now, soonest first.
+    pub queued_sends: Vec<DependentSend>,
+    /// Domains whose automated mail would wake the agent.
+    pub expectations: Vec<DependentExpectation>,
+    /// Routines the agent owns, which may send from the address.
+    pub routines: Vec<DependentRoutine>,
+}
+
+/// A send that has not gone out yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DependentSend {
+    /// Its id.
+    pub id: String,
+    /// Its subject line.
+    pub subject: String,
+    /// Its recipients, `to` then `cc`.
+    pub recipients: Vec<String>,
+    /// Where sending it stands.
+    pub send_state: SendState,
+    /// When it is due to go out.
+    pub send_at: Option<DateTime<Utc>>,
+}
+
+/// An open mail expectation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DependentExpectation {
+    /// The domain, subdomains included.
+    pub from_domain: String,
+    /// When it closes.
+    pub until: DateTime<Utc>,
+}
+
+/// A routine the agent owns.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DependentRoutine {
+    /// Its id.
+    pub id: Uuid,
+    /// Its name.
+    pub name: String,
+    /// Whether it is on.
+    pub enabled: bool,
+}
+
+/// A revoked address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AddressRevocation {
+    /// When it was revoked: the first revoke's time on a repeat.
+    pub revoked_at: DateTime<Utc>,
+    /// Queued sends the revoke failed; none on a repeat.
+    pub failed_sends: u32,
 }
 
 /// Where making an agent's mailbox stands.

@@ -55,6 +55,11 @@ pub fn allows(rpc: Rpc, caller: CallerService) -> bool {
         // An agent's mailbox is made and deleted with the agent, which the
         // authentication service seats and removes.
         Rpc::AgentMailboxesProvision | Rpc::AgentMailboxesRelease => &[AuthenticationService],
+        // A team admin revokes an address, after reading what depends on it,
+        // through team_agents' routes on the authentication service alone.
+        Rpc::AgentMailboxesGetAddressDependents | Rpc::AgentMailboxesRevoke => {
+            &[AuthenticationService]
+        }
         // The operator's `mail` area, forwarded by the harness.
         Rpc::MailAdminRun => &[AgentHarnessService],
         // The Focus worker, which ships in the email service's stack and

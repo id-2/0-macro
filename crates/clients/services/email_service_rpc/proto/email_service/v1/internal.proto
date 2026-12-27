@@ -28,8 +28,9 @@ service RecentMail {
 }
 
 // Agent teammates' mailboxes: made when an agent is, deleted when it is
-// removed, and read (never made) for its team admins. Reads and Release are
-// idempotent; Provision runs once per call.
+// removed, and read (never made) for its team admins, who may revoke its
+// address. Reads, Revoke and Release are idempotent; Provision runs once per
+// call.
 service AgentMailboxes {
   // The agent's mailbox, if it has one, and where making it stands.
   rpc GetMailbox(AgentRequest) returns (GetMailboxResponse);
@@ -46,6 +47,13 @@ service AgentMailboxes {
   rpc Provision(AgentRequest) returns (ProvisionResponse);
   // Delete the agent's mailbox and its mail.
   rpc Release(AgentRequest) returns (ReleaseResponse);
+  // What depends on the agent's address: its unsent sends, open mail
+  // expectations and the routines it owns.
+  rpc GetAddressDependents(AgentRequest) returns (GetAddressDependentsResponse);
+  // Revoke the agent's address: its mail stays, its queued sends fail, and
+  // it sends nothing and takes no new mail from now on. A repeat answers the
+  // first revocation.
+  rpc Revoke(RevokeRequest) returns (RevokeResponse);
 }
 
 // The operator's `mail` commands of the teammates control plane. NOT
@@ -158,6 +166,8 @@ message GetMailboxResponse {
   // "fake vendor, not live" when a fake provider serves the mailbox.
   optional string notice = 2;
   MailboxSetup setup = 3;
+  // When a team admin revoked the address; absent while it is active.
+  optional google.protobuf.Timestamp revoked_at = 4;
 }
 
 message MailboxSetup {
@@ -291,6 +301,47 @@ enum SendState {
 message ProvisionResponse {}
 
 message ReleaseResponse {}
+
+message GetAddressDependentsResponse {
+  // Sends waiting past a cap, or being sent now, soonest first.
+  repeated DependentSend queued_sends = 1;
+  repeated DependentExpectation expectations = 2;
+  repeated DependentRoutine routines = 3;
+}
+
+message DependentSend {
+  string id = 1;
+  string subject = 2;
+  // `to`, then `cc`.
+  repeated string recipients = 3;
+  SendState send_state = 4;
+  optional google.protobuf.Timestamp send_at = 5;
+}
+
+// An open mail expectation: a domain whose automated mail wakes the agent.
+message DependentExpectation {
+  string from_domain = 1;
+  google.protobuf.Timestamp until = 2;
+}
+
+message DependentRoutine {
+  string id = 1;
+  string name = 2;
+  bool enabled = 3;
+}
+
+message RevokeRequest {
+  string agent = 1;
+  // The user id of the team admin revoking it, whom the caller checked.
+  string revoked_by = 2;
+}
+
+message RevokeResponse {
+  // The first revoke's time on a repeat.
+  google.protobuf.Timestamp revoked_at = 1;
+  // Queued sends this revoke failed; none on a repeat.
+  uint32 failed_sends = 2;
+}
 
 // MailAdmin.
 

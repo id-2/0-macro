@@ -15,7 +15,7 @@ use tokio_util::task::TaskTracker;
 use uuid::Uuid;
 
 use crate::api::{
-    ContactInfo, DraftAheadOutcome, ExistingMailbox, InboxWindow, IndexCursor, IndexPage,
+    AddressDependents, AddressRevocation, ContactInfo, DependentRoutine, DraftAheadOutcome, ExistingMailbox, InboxWindow, IndexCursor, IndexPage,
     IndexedMessage, InjectionRisk, MailCommand, MailMessage, MailOutcome, MailboxSetup,
     MessageDirection, MessageList, MessagePage, OverseenMessage, RecentInboxMessage,
     RecentInboxMessagesResponse, RecentMailFolder, RecentRead, RoxUserIdStr, UnreadableMailbox,
@@ -40,6 +40,24 @@ fn user(id: &str) -> RoxUserIdStr<'static> {
 
 fn at(value: &str) -> chrono::DateTime<chrono::Utc> {
     value.parse().unwrap()
+}
+
+fn dependents() -> AddressDependents {
+    AddressDependents {
+        routines: vec![DependentRoutine {
+            id: Uuid::nil(),
+            name: "Weekly digest".to_owned(),
+            enabled: true,
+        }],
+        ..AddressDependents::default()
+    }
+}
+
+fn revocation() -> AddressRevocation {
+    AddressRevocation {
+        revoked_at: at("2026-12-22T10:00:00Z"),
+        failed_sends: 2,
+    }
 }
 
 fn recent() -> RecentInboxMessagesResponse {
@@ -140,6 +158,7 @@ impl AgentMailboxes for FakeEmail {
             address: None,
             notice: None,
             setup: MailboxSetup::Pending,
+            revoked_at: None,
         })
     }
 
@@ -203,6 +222,23 @@ impl AgentMailboxes for FakeEmail {
     async fn release(&self, agent: RoxUserIdStr<'static>) -> Result<(), ErrorResponse> {
         self.record(format!("release {}", agent.as_ref()));
         Ok(())
+    }
+
+    async fn address_dependents(
+        &self,
+        agent: RoxUserIdStr<'static>,
+    ) -> Result<AddressDependents, ErrorResponse> {
+        self.record(format!("dependents {}", agent.as_ref()));
+        Ok(dependents())
+    }
+
+    async fn revoke(
+        &self,
+        agent: RoxUserIdStr<'static>,
+        revoked_by: RoxUserIdStr<'static>,
+    ) -> Result<AddressRevocation, ErrorResponse> {
+        self.record(format!("revoke {} {}", agent.as_ref(), revoked_by.as_ref()));
+        Ok(revocation())
     }
 }
 
@@ -327,6 +363,7 @@ async fn every_agent_mailbox_call_answers_over_the_wire_what_the_service_answers
             address: None,
             notice: None,
             setup: MailboxSetup::Pending,
+            revoked_at: None,
         }
     );
     assert_eq!(
@@ -360,6 +397,14 @@ async fn every_agent_mailbox_call_answers_over_the_wire_what_the_service_answers
         indexed()
     );
     auth.provision(agent.clone()).await.unwrap();
+    assert_eq!(
+        auth.address_dependents(agent.clone()).await.unwrap(),
+        dependents()
+    );
+    assert_eq!(
+        auth.revoke(agent.clone(), user(OWNER)).await.unwrap(),
+        revocation()
+    );
     auth.release(agent).await.unwrap();
 
     assert_eq!(
@@ -371,6 +416,8 @@ async fn every_agent_mailbox_call_answers_over_the_wire_what_the_service_answers
             format!("index {AGENT} {:?}", Some(after)),
             format!("indexed {AGENT} msg-1"),
             format!("provision {AGENT}"),
+            format!("dependents {AGENT}"),
+            format!("revoke {AGENT} {OWNER}"),
             format!("release {AGENT}"),
         ]
     );
@@ -512,6 +559,11 @@ async fn a_caller_the_policy_does_not_list_is_refused_without_reaching_the_servi
             .unwrap_err(),
         harness.provision(user(AGENT)).await.unwrap_err(),
         harness.release(user(AGENT)).await.unwrap_err(),
+        harness.address_dependents(user(AGENT)).await.unwrap_err(),
+        harness
+            .revoke(user(AGENT), user(OWNER))
+            .await
+            .unwrap_err(),
         focus.run(MailCommand::List).await.unwrap_err(),
         harness
             .draft_ahead(user(OWNER), THREAD.parse().unwrap())

@@ -18,7 +18,7 @@ a terminal panel. See `docs/architecture/macro-computers.md`.
 
 - Hexagonal split: `core/` (`macrod_core`) is pure zero-I/O newtypes,
   `HarnessAdapter`, `MuxRouter`, and transcript framing; `cli/` (`macrod_cli`,
-  bin `macrod`, no `lib.rs`) hosts async I/O, TUI, and Herdr/FS adapters. Keep
+  bin and lib `roxd`; `lib.rs` exports only `executor`) hosts async I/O, TUI, and Herdr/FS adapters. Keep
   all harness-specific branching in `macrod_core::adapter`.
 - `macrod.toml` is machine-local only; name, ownership and permission bypass
   live on the web harness row (never put a launch command here). `[harness]` is

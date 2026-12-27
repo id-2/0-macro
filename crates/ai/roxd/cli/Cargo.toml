@@ -4,6 +4,11 @@ name = "macrod_cli"
 publish = false
 version = "0.1.0"
 
+# `fake_executor` runs the daemon's own executor through this library.
+[lib]
+name = "roxd"
+path = "src/lib.rs"
+
 [[bin]]
 name = "roxd"
 path = "src/main.rs"

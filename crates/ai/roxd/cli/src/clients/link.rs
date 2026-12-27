@@ -10,6 +10,7 @@ use std::pin::Pin;
 use std::time::Duration;
 
 use agent_runtime_protocol_core::connection::RuntimeChannel;
+use agent_runtime_protocol_core::schema::executor::ExecutorCapabilities;
 use agent_runtime_protocol_core::schema::v0::{ACCEPTS_AGENTS_CHANGED, RUNTIME_ACCEPTS_HEADER};
 use agent_runtime_protocol_outbound::websocket::connect_runtime;
 use macrod_core::ports::DialError;
@@ -36,27 +37,37 @@ impl RuntimeDialer for WebSocketDialer {
         &'a self,
         rox_api: &'a RoxApi,
         token: &'a str,
+        capabilities: ExecutorCapabilities,
     ) -> Pin<Box<dyn Future<Output = Result<RuntimeChannel, DialError>> + Send + 'a>> {
         let gateway_url = rox_api.gateway_url();
-        Box::pin(async move { dial(&gateway_url, token).await.map_err(map_ws_error) })
+        Box::pin(async move {
+            dial(&gateway_url, token, capabilities)
+                .await
+                .map_err(map_ws_error)
+        })
     }
 }
 
-/// Dial the runtime gateway, presenting the harness credential, supported
-/// optional capabilities, and client version.
+/// Dial the runtime gateway, presenting the harness credential, client version,
+/// and `capabilities` in `x-macro-runtime-accepts`. Pass the running engine's
+/// own set: it refuses every request outside it.
 pub async fn dial(
     gateway_url: &str,
     harness_token: &str,
+    capabilities: ExecutorCapabilities,
 ) -> Result<RuntimeChannel, tungstenite::Error> {
     let mut request = gateway_url.into_client_request()?;
     let headers = request.headers_mut();
     let token = harness_token.parse().map_err(bad_header)?;
     headers.insert(crate::config::HARNESS_TOKEN_HEADER, token);
-    // The service sends the optional messages this daemon handles only
-    // because it lists them here.
+    // The service sends optional messages and executor commands only for the
+    // capability tags this daemon explicitly lists alongside `leases`.
     headers.insert(
         RUNTIME_ACCEPTS_HEADER,
-        ACCEPTS_AGENTS_CHANGED.parse().map_err(bad_header)?,
+        capabilities
+            .to_header_value(&[ACCEPTS_AGENTS_CHANGED])
+            .parse()
+            .map_err(bad_header)?,
     );
     headers.insert(
         RUNTIME_VERSION_HEADER,
@@ -95,6 +106,6 @@ pub(crate) fn map_ws_error(error: tungstenite::Error) -> DialError {
 
 fn bad_header(_: tungstenite::http::header::InvalidHeaderValue) -> tungstenite::Error {
     tungstenite::Error::Url(tungstenite::error::UrlError::UnableToConnect(
-        "the harness credential is not a valid header value".to_owned(),
+        "the harness credential or accepts header is not a valid header value".to_owned(),
     ))
 }

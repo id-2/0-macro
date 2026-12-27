@@ -31,5 +31,4 @@ uuid = { workspace = true }
 harness_id = { workspace = true, features = ["test-utils"] }
 rox_auth = { workspace = true, features = ["testing"] }
 rox_db_migrator = { workspace = true }
-tokio = { workspace = true }
 tokio = { workspace = true, features = ["time"] }
