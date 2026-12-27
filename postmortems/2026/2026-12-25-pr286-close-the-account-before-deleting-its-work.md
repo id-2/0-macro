@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 286
 title: "fix(auth): close the account before deleting its routines and sessions"
 date: 2026-12-25
 area: accounts
