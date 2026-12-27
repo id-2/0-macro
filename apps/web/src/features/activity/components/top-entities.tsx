@@ -1,7 +1,9 @@
 import { SoupSectionHeader } from '@app/features/next-soup/soup-view/section-header';
-import { t } from '@app/lib/i18n';
+import { formatLocale, t } from '@app/lib/i18n';
+import { Tooltip } from '@ui';
 import { type JSX, Show } from 'solid-js';
 import type { EntityDisplay } from '../context/activity-context';
+import { entityTypeLabel, entityTypeTitle } from '../core/entity-type-label';
 import type { ActivityTopEntity } from '../core/event';
 
 /**
@@ -27,24 +29,23 @@ export function TopEntitiesSection(props: { children: JSX.Element }) {
 
 /**
  * One most-active entity as a pill: icon, name, action count. Without a
- * resolved display the entity kind is not linkable and the chip reads
- * "Item". `rowProps` carry the host's click-to-open handlers.
+ * resolved display it names the kind of item and says why there is no name.
+ * `onOpen` makes the pill a button.
  */
 export function TopEntityChip(props: {
   entity: ActivityTopEntity;
   display?: EntityDisplay;
-  rowProps?: JSX.HTMLAttributes<HTMLDivElement>;
+  onMouseDown?: JSX.EventHandler<HTMLElement, MouseEvent>;
+  onOpen?: JSX.EventHandler<HTMLElement, MouseEvent>;
 }) {
-  return (
-    <div
-      {...props.rowProps}
-      class="inline-flex max-w-full cursor-default items-center gap-1.5 rounded-full border border-edge-muted bg-surface px-2.5 py-1 text-xs hover:bg-hover/30"
-      data-activity-top-entity
-    >
+  const content = () => (
+    <>
       <Show
         when={props.display}
         fallback={
-          <span class="text-ink-extra-muted">{t('activity.itemFallback')}</span>
+          <span class="text-ink-muted">
+            {entityTypeTitle(props.entity.entityType)}
+          </span>
         }
       >
         {(display) => (
@@ -52,15 +53,55 @@ export function TopEntityChip(props: {
             <span class="flex shrink-0 items-center [&_svg]:size-3.5">
               {display().icon()}
             </span>
-            <span class="max-w-[24ch] truncate text-ink @max-md/u-list:max-w-[16ch]">
-              {display().name()}
+            <span class="sr-only">
+              {entityTypeLabel(
+                props.entity.entityType,
+                display().blockOrFileType()
+              )}
             </span>
+            <span class="min-w-0 truncate text-ink">{display().name()}</span>
           </>
         )}
       </Show>
-      <span class="shrink-0 text-ink-extra-muted tabular-nums">
-        {props.entity.count.toLocaleString()}
+      <span
+        aria-hidden="true"
+        class="shrink-0 text-ink-extra-muted tabular-nums"
+      >
+        {props.entity.count.toLocaleString(formatLocale())}
       </span>
-    </div>
+      <span class="sr-only">
+        {t('activity.countActions', { count: props.entity.count })}
+      </span>
+    </>
+  );
+  return (
+    <Tooltip
+      as="span"
+      class="inline-flex min-w-0 max-w-full"
+      tabIndex={props.onOpen ? undefined : 0}
+      label={props.display ? props.display.name() : t('activity.unnamedReason')}
+    >
+      <Show
+        when={props.onOpen}
+        fallback={
+          <span
+            class="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-edge-muted bg-surface px-2.5 py-1 text-xs"
+            data-activity-top-entity
+          >
+            {content()}
+          </span>
+        }
+      >
+        <button
+          type="button"
+          class="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-edge-muted bg-surface px-2.5 py-1 text-xs hover:bg-hover/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 touch:min-h-11"
+          onMouseDown={(event) => props.onMouseDown?.(event)}
+          onClick={(event) => props.onOpen?.(event)}
+          data-activity-top-entity
+        >
+          {content()}
+        </button>
+      </Show>
+    </Tooltip>
   );
 }
