@@ -14,6 +14,7 @@ import { Skeleton } from '@ui/components/Skeleton';
 import { createSignal, For, Match, Show, Switch } from 'solid-js';
 import { match } from 'ts-pattern';
 import { useKb } from '../context/KbContext';
+import { kbDatabaseLabel } from '../core/database-label';
 import { MAX_KB_FILE_CAPTURE_BYTES } from '../core/file-capture';
 import type { KbScope } from '../queries/use-kb';
 
@@ -123,12 +124,10 @@ export function KbRecordList() {
     const boot = kb.bootstrapQuery.data;
     return match(current)
       .with({ kind: 'inbox' }, () => t('kb.navInbox'))
-      .with(
-        { kind: 'database' },
-        (s) =>
-          boot?.databases.find((db) => db.id === s.databaseId)?.name ??
-          t('kb.navDatabases')
-      )
+      .with({ kind: 'database' }, (s) => {
+        const database = boot?.databases.find((db) => db.id === s.databaseId);
+        return database ? kbDatabaseLabel(database) : t('kb.navDatabases');
+      })
       .with(
         { kind: 'group' },
         (s) =>

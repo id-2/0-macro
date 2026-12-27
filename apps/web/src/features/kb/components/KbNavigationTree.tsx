@@ -16,6 +16,7 @@ import type { KbGroup } from '@service-storage/generated/schemas/kbGroup';
 import { Badge, Button, cn } from '@ui';
 import { type Accessor, For, type JSX, Show } from 'solid-js';
 import { type KbDialogState, useKb } from '../context/KbContext';
+import { kbDatabaseLabel } from '../core/database-label';
 import {
   invalidateKbAll,
   type KbScope,
@@ -249,12 +250,14 @@ export function KbNavigationTree(props: {
                         )}
                       >
                         <BooksIcon class="size-3.5 shrink-0" />
-                        <span class="truncate">{database.name}</span>
+                        <span class="truncate">
+                          {kbDatabaseLabel(database)}
+                        </span>
                       </button>
                       <Button
                         size="icon-xs"
                         variant="ghost"
-                        aria-label={`${t('kb.navManageSmartRules')}: ${database.name}`}
+                        aria-label={`${t('kb.navManageSmartRules')}: ${kbDatabaseLabel(database)}`}
                         data-testid={`kb-smart-rules-btn-${database.id}`}
                         onClick={() => {
                           nav.setMobileNavOpen(false);

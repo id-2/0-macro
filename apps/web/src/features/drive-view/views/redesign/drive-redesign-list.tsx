@@ -26,9 +26,11 @@ import {
 import ShareIcon from '@icon/share.svg';
 import StarFillIcon from '@icon/system/fill/star-fill.svg';
 import ArrowDownIcon from '@icon/system/regular/arrow-down.svg';
+import ArrowRightIcon from '@icon/system/regular/arrow-right.svg';
 import ArrowSquareOutIcon from '@icon/system/regular/arrow-square-out.svg';
 import CaretRightIcon from '@icon/system/regular/caret-right.svg';
 import CaretUpDownIcon from '@icon/system/regular/caret-up-down.svg';
+import CopyIcon from '@icon/system/regular/copy.svg';
 import DotsIcon from '@icon/system/regular/dots-three.svg';
 import FolderIcon from '@icon/system/regular/folder.svg';
 import FolderPlusIcon from '@icon/system/regular/folder-plus.svg';
@@ -627,7 +629,8 @@ function DriveListRowItem(props: {
             onOpenChange={(open) => {
               setMenuOpen(open);
               if (open) return;
-              returnFocusToList = Boolean(props.menuRequested);
+              // Closing can report twice, the second time after the request is cleared.
+              returnFocusToList ||= Boolean(props.menuRequested);
               props.onMenuClosed?.();
             }}
           >
@@ -645,16 +648,17 @@ function DriveListRowItem(props: {
             </Dropdown.Trigger>
             <Dropdown.Content
               class="min-w-44"
-              onCloseAutoFocus={(event) => {
+              onCloseAutoFocus={() => {
                 if (!returnFocusToList) return;
                 returnFocusToList = false;
-                event.preventDefault();
-                props.onFocusList?.();
+                // The menu focuses its trigger right after this, whatever we answer.
+                queueMicrotask(() => props.onFocusList?.());
               }}
             >
               <Dropdown.Item
                 onSelect={() => props.onActivate(props.row.entity)}
               >
+                <ArrowRightIcon class="size-3.5 shrink-0" aria-hidden="true" />
                 <span>
                   {props.row.isFolder
                     ? t('drive.openFolder')
@@ -707,6 +711,7 @@ function DriveListRowItem(props: {
                     )
                   }
                 >
+                  <CopyIcon class="size-3.5 shrink-0" aria-hidden="true" />
                   <span>{t('drive.duplicate')}</span>
                 </Dropdown.Item>
               </Show>

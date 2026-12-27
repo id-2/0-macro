@@ -23,7 +23,9 @@ import {
 } from '@entity';
 import ShareIcon from '@icon/share.svg';
 import StarFillIcon from '@icon/system/fill/star-fill.svg';
+import ArrowRightIcon from '@icon/system/regular/arrow-right.svg';
 import ArrowSquareOutIcon from '@icon/system/regular/arrow-square-out.svg';
+import CopyIcon from '@icon/system/regular/copy.svg';
 import DotsIcon from '@icon/system/regular/dots-three.svg';
 import FolderIcon from '@icon/system/regular/folder.svg';
 import FolderPlusIcon from '@icon/system/regular/folder-plus.svg';
@@ -114,7 +116,8 @@ function GridCardMenu(props: {
       onOpenChange={(next) => {
         setOpen(next);
         if (next) return;
-        returnFocusToGrid = props.keyboardMenu.requested;
+        // Closing can report twice, the second time after the request is cleared.
+        returnFocusToGrid ||= props.keyboardMenu.requested;
         props.keyboardMenu.onClosed();
       }}
     >
@@ -131,14 +134,15 @@ function GridCardMenu(props: {
       </Dropdown.Trigger>
       <Dropdown.Content
         class="min-w-44"
-        onCloseAutoFocus={(event) => {
+        onCloseAutoFocus={() => {
           if (!returnFocusToGrid) return;
           returnFocusToGrid = false;
-          event.preventDefault();
-          props.keyboardMenu.onFocusGrid();
+          // The menu focuses its trigger right after this, whatever we answer.
+          queueMicrotask(() => props.keyboardMenu.onFocusGrid());
         }}
       >
         <Dropdown.Item onSelect={props.onActivate}>
+          <ArrowRightIcon class="size-3.5 shrink-0" aria-hidden="true" />
           <span>
             {props.row.isFolder
               ? t('drive.openFolder')
@@ -196,6 +200,7 @@ function GridCardMenu(props: {
               )
             }
           >
+            <CopyIcon class="size-3.5 shrink-0" aria-hidden="true" />
             <span>{t('drive.duplicate')}</span>
           </Dropdown.Item>
         </Show>
@@ -611,7 +616,13 @@ function FileGridCard(props: {
       <div class="flex min-w-0 flex-col gap-1 px-3 py-2.5">
         {/* Two title lines tall for the name or the rename field, so every
             card's metadata row sits at the same height */}
-        <div class="flex min-h-9 min-w-0 items-start">
+        <div class="flex min-h-9 min-w-0 items-start gap-1.5">
+          <Show when={starred() && !isRenamingHere()}>
+            <StarFillIcon
+              class="mt-0.5 size-3 shrink-0 text-warning"
+              aria-label={t('drive.starred')}
+            />
+          </Show>
           <Show
             when={isRenamingHere()}
             fallback={
