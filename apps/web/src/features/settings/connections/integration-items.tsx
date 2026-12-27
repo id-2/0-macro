@@ -36,11 +36,11 @@ import { GITHUB_APP_INSTALL_URL, useGithubAccountLink } from '../GitHub';
 import { ConnectAction } from '../integration-ui';
 import { useTeamViewer } from '../Team';
 import { ConnectionRowActions } from './connection-more';
+import { confirmThirdPartyConnect } from './connection-source';
 import {
   type DisconnectConfirm,
   DisconnectConfirmDialog,
 } from './disconnect-confirm';
-import { confirmThirdPartyConnect } from './connection-source';
 import { useFeaturedOffer } from './featured-offer';
 import { ImportAction } from './import-action';
 import {
@@ -86,29 +86,15 @@ function agentToolStatus(
   );
 }
 
-<<<<<<< HEAD
 type ExternalEmailProvider = Exclude<EmailLink['provider'], 'ROX'>;
 
-const CONNECT_LABELS: Record<ExternalEmailProvider, string> = {
-  GMAIL: 'Connect a Google Workspace account',
-  OUTLOOK: 'Connect an Outlook account',
-  IMAP: 'Connect an IMAP inbox',
-};
-||||||| 969dd62ca1
-const CONNECT_LABELS: Record<EmailLink['provider'], string> = {
-  GMAIL: 'Connect a Google Workspace account',
-  OUTLOOK: 'Connect an Outlook account',
-  IMAP: 'Connect an IMAP inbox',
-};
-=======
-function connectLabel(provider: EmailLink['provider']): string {
+function connectLabel(provider: ExternalEmailProvider): string {
   return match(provider)
     .with('GMAIL', () => t('settingsIntegrations.connectGmailNamed'))
     .with('OUTLOOK', () => t('settingsIntegrations.connectOutlookNamed'))
     .with('IMAP', () => t('settingsIntegrations.connectImapNamed'))
     .exhaustive();
 }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
 function emailItem(
   provider: ExternalEmailProvider,
@@ -274,151 +260,45 @@ export function useGithubItem(
         onConfirm: disconnect,
       });
     return (
-<<<<<<< HEAD
       <>
         <Switch
           fallback={
-            <ConnectAction
-              label="Connect"
-              ariaLabel="Connect GitHub"
-              onClick={startConnect}
-              loading={busy()}
+            <ConnectionRowActions
+              primary={
+                <Show when={connectable()}>
+                  <ConnectAction
+                    label="Connect"
+                    ariaLabel="Connect GitHub"
+                    onClick={startConnect}
+                    loading={busy()}
+                  />
+                </Show>
+              }
+              items={[
+                {
+                  label: 'Settings',
+                  icon: 'settings',
+                  onSelect: () => view.openProvider('github'),
+                },
+              ]}
             />
-||||||| 969dd62ca1
-      <Switch
-        fallback={
-          <ConnectAction
-            label="Connect"
-            ariaLabel="Connect GitHub"
-            onClick={startConnect}
-            loading={busy()}
-          />
-        }
-      >
-        <Match
-          when={
-            capability()?.status === 'connected' ||
-            capability()?.status === 'off'
-=======
-      <Switch
-        fallback={
-          <ConnectionRowActions
-            primary={
-              <Show when={connectable()}>
-                <ConnectAction
-                  label="Connect"
-                  ariaLabel="Connect GitHub"
-                  onClick={startConnect}
-                  loading={busy()}
-                />
-              </Show>
-            }
-            items={[
-              {
-                label: 'Settings',
-                icon: 'settings',
-                onSelect: () => view.openProvider('github'),
-              },
-            ]}
-          />
-        }
-      >
-        <Match
-          when={
-            capability()?.status === 'connected' ||
-            capability()?.status === 'off'
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           }
         >
-<<<<<<< HEAD
           <Match
             when={
               capability()?.status === 'connected' ||
               capability()?.status === 'off'
-||||||| 969dd62ca1
-          <ConnectionRowActions
-            items={[
-              ...(link.linked()
-                ? [
-                    {
-                      label: 'Configure GitHub App',
-                      icon: 'external' as const,
-                      onSelect: () => openExternalUrl(GITHUB_APP_INSTALL_URL),
-                    },
-                  ]
-                : []),
-              {
-                label: 'Agent tools',
-                icon: 'settings',
-                onSelect: () => view.openProvider('github'),
-              },
-              {
-                label: 'Disconnect',
-                icon: 'disconnect',
-                danger: true,
-                disabled: remove.isPending,
-                onSelect: disconnect,
-              },
-            ]}
-          />
-        </Match>
-        <Match when={capability()?.status === 'action-required'}>
-          {/* Disconnect stays here: reconnecting as a different GitHub
-              account is refused until the dead link is removed. */}
-          <ConnectionRowActions
-            primary={
-              <ConnectAction
-                label="Reconnect"
-                ariaLabel="Reconnect GitHub"
-                onClick={startConnect}
-                loading={busy()}
-              />
-=======
-          <ConnectionRowActions
-            primary={
-              <ConnectAction
-                label="Manage"
-                variant="neutral"
-                ariaLabel="Manage GitHub"
-                onClick={() => view.openProvider('github')}
-              />
             }
-            items={[
-              ...(link.linked()
-                ? [
-                    {
-                      label: 'Configure GitHub App',
-                      icon: 'external' as const,
-                      onSelect: () => openExternalUrl(GITHUB_APP_INSTALL_URL),
-                    },
-                  ]
-                : []),
-              {
-                label: 'Disconnect',
-                icon: 'disconnect',
-                danger: true,
-                disabled: remove.isPending,
-                onSelect: disconnect,
-              },
-            ]}
-          />
-        </Match>
-        <Match when={capability()?.status === 'action-required'}>
-          {/* Disconnect stays here: reconnecting as a different GitHub
-              account is refused until the dead link is removed. */}
-          <ConnectionRowActions
-            primary={
-              <ConnectAction
-                label="Reconnect"
-                ariaLabel="Reconnect GitHub"
-                onClick={startConnect}
-                loading={busy()}
-              />
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
-            }
-<<<<<<< HEAD
           >
             <ConnectionRowActions
+              primary={
+                <ConnectAction
+                  label="Manage"
+                  variant="neutral"
+                  ariaLabel="Manage GitHub"
+                  onClick={() => view.openProvider('github')}
+                />
+              }
               items={[
                 ...(link.linked()
                   ? [
@@ -429,11 +309,6 @@ export function useGithubItem(
                       },
                     ]
                   : []),
-                {
-                  label: 'Agent tools',
-                  icon: 'settings',
-                  onSelect: () => view.openProvider('github'),
-                },
                 {
                   label: 'Disconnect',
                   icon: 'disconnect',
@@ -446,7 +321,7 @@ export function useGithubItem(
           </Match>
           <Match when={capability()?.status === 'action-required'}>
             {/* Disconnect stays here: reconnecting as a different GitHub
-                account is refused until the dead link is removed. */}
+              account is refused until the dead link is removed. */}
             <ConnectionRowActions
               primary={
                 <ConnectAction
@@ -457,6 +332,11 @@ export function useGithubItem(
                 />
               }
               items={[
+                {
+                  label: 'Settings',
+                  icon: 'settings',
+                  onSelect: () => view.openProvider('github'),
+                },
                 {
                   label: 'Disconnect',
                   icon: 'disconnect',
@@ -473,38 +353,6 @@ export function useGithubItem(
           onClose={() => setConfirmDisconnect(null)}
         />
       </>
-||||||| 969dd62ca1
-            items={[
-              {
-                label: 'Disconnect',
-                icon: 'disconnect',
-                danger: true,
-                disabled: remove.isPending,
-                onSelect: disconnect,
-              },
-            ]}
-          />
-        </Match>
-      </Switch>
-=======
-            items={[
-              {
-                label: 'Settings',
-                icon: 'settings',
-                onSelect: () => view.openProvider('github'),
-              },
-              {
-                label: 'Disconnect',
-                icon: 'disconnect',
-                danger: true,
-                disabled: remove.isPending,
-                onSelect: disconnect,
-              },
-            ]}
-          />
-        </Match>
-      </Switch>
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     );
   }
 
@@ -518,15 +366,7 @@ export function useGithubItem(
     },
     icon: providerIcon('github'),
     get description() {
-<<<<<<< HEAD
-      const summary =
-        'Pull request reviews and status in Rox, and repository access for agents.';
-||||||| 969dd62ca1
-      const summary =
-        'Pull request reviews and status in Macro, and repository access for agents.';
-=======
       const summary = t('settingsIntegrations.githubDescription');
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       const username = link.username();
       return username ? `@${username} · ${summary}` : summary;
     },
@@ -750,16 +590,20 @@ export function useGranolaItem(): IntegrationItem {
           </Match>
           <Match
             when={
-              granola.status() === 'available' ||
+              (granola.status() === 'available' && connectable()) ||
               granola.status() === 'needs-reauth'
             }
-<<<<<<< HEAD
           >
             <ConnectAction
               label="Connect"
               ariaLabel="Connect Granola"
               onClick={() =>
-                fireAndForget(granola.connect(), 'granola-settings')
+                fireAndForget(
+                  granola.status() === 'available'
+                    ? connectAfterNotice()
+                    : granola.connect(),
+                  'granola-settings'
+                )
               }
               loading={granola.connecting()}
             />
@@ -770,64 +614,6 @@ export function useGranolaItem(): IntegrationItem {
           onClose={() => setConfirmDisconnect(null)}
         />
       </>
-||||||| 969dd62ca1
-            disabled={granola.disconnecting()}
-          />
-        </Match>
-        <Match when={granola.status() === 'disabled'}>
-          <ConnectAction
-            label="Resume"
-            onClick={() => fireAndForget(granola.connect(), 'granola-settings')}
-            loading={granola.connecting()}
-          />
-        </Match>
-        <Match
-          when={
-            granola.status() === 'available' ||
-            granola.status() === 'needs-reauth'
-          }
-        >
-          <ConnectAction
-            label="Connect"
-            ariaLabel="Connect Granola"
-            onClick={() => fireAndForget(granola.connect(), 'granola-settings')}
-            loading={granola.connecting()}
-          />
-        </Match>
-      </Switch>
-=======
-            disabled={granola.disconnecting()}
-          />
-        </Match>
-        <Match when={granola.status() === 'disabled'}>
-          <ConnectAction
-            label="Resume"
-            onClick={() => fireAndForget(granola.connect(), 'granola-settings')}
-            loading={granola.connecting()}
-          />
-        </Match>
-        <Match
-          when={
-            (granola.status() === 'available' && connectable()) ||
-            granola.status() === 'needs-reauth'
-          }
-        >
-          <ConnectAction
-            label="Connect"
-            ariaLabel="Connect Granola"
-            onClick={() =>
-              fireAndForget(
-                granola.status() === 'available'
-                  ? connectAfterNotice()
-                  : granola.connect(),
-                'granola-settings'
-              )
-            }
-            loading={granola.connecting()}
-          />
-        </Match>
-      </Switch>
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     );
   }
 
@@ -890,31 +676,15 @@ export function aiAppItems(hosts: IntegrationItemHosts): IntegrationItem[] {
       // Macro's own MCP server.
       source: 'macro',
       icon: <ClaudeIcon />,
-<<<<<<< HEAD
-      description:
-        'Use your Rox workspace from Claude Code, Codex, ChatGPT, Claude.ai, and IDEs through the Rox MCP server.',
-      categories: ['AI apps'],
-||||||| 969dd62ca1
-      description:
-        'Use your Macro workspace from Claude Code, Codex, ChatGPT, Claude.ai, and IDEs through the Macro MCP server.',
-      categories: ['AI apps'],
-=======
       get description() {
         return t('settingsIntegrations.macroMcpDescription');
       },
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       status: 'available',
       Actions: () => (
         <ConnectAction
           label={t('settingsIntegrations.setUp')}
           variant="neutral"
-<<<<<<< HEAD
-          ariaLabel="Set up Rox in AI apps"
-||||||| 969dd62ca1
-          ariaLabel="Set up Macro in AI apps"
-=======
           ariaLabel={t('settingsIntegrations.macroMcpSetUpNamed')}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           onClick={hosts.onOpenMacroMcp}
         />
       ),
@@ -930,19 +700,9 @@ export function aiAppItems(hosts: IntegrationItemHosts): IntegrationItem[] {
       // Paired with Macro itself.
       source: 'macro',
       icon: <DesktopIcon />,
-<<<<<<< HEAD
-      description:
-        'Pair your computer so Rox agents run on Claude Code, Codex, OpenCode, OpenClaw, or Hermes there, with each session streamed into Rox.',
-      categories: ['AI apps'],
-||||||| 969dd62ca1
-      description:
-        'Pair your computer so Macro agents run on Claude Code, Codex, OpenCode, OpenClaw, or Hermes there, with each session streamed into Macro.',
-      categories: ['AI apps'],
-=======
       get description() {
         return t('settingsIntegrations.localAgentsDescription');
       },
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       status: 'available',
       Actions: () => (
         <ConnectAction

@@ -24,13 +24,7 @@ async function openFixture(
   await page.routeWebSocket('**', (socket) => socket.close());
   await page.route('https://**', (route) => route.abort());
   await page.route('**/__macro_dev/**', (route) => route.abort());
-<<<<<<< HEAD
-  await page.goto(fixture, { waitUntil: 'commit' });
-||||||| 969dd62ca1
-  await page.goto(fixture);
-=======
-  await page.goto(url);
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+  await page.goto(url, { waitUntil: 'commit' });
 }
 
 test('closes the narrow navigation overlay and reveals the target when picking a search result', async ({
@@ -131,7 +125,6 @@ test('keeps docked navigation open on wide viewports when picking a search resul
   ).toBeVisible();
 });
 
-<<<<<<< HEAD
 for (const width of [390, 1280]) {
   test.describe(`mail import at ${width}px`, () => {
     test.use({
@@ -745,8 +738,8 @@ for (const width of [390, 1280]) {
       expect(pageErrors).toEqual([]);
     });
   });
-||||||| 969dd62ca1
-=======
+}
+
 for (const theme of ['dark', 'light']) {
   test(`keeps typing in launcher search through rollover and focus changes in ${theme} mode`, async ({
     page,
@@ -981,5 +974,4 @@ for (const theme of ['dark', 'light']) {
       }
     });
   }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 }

@@ -464,15 +464,9 @@ export function TeamGeneral(props: { team: TeamSummary }) {
             </Show>
           </SettingsCard>
         </SettingsSection>
-<<<<<<< HEAD
         <Show when={isAdminOrOwner()}>
           <TeamBotLimits teamId={props.team.id} />
-||||||| 969dd62ca1
-=======
-
-        <Show when={isAdminOrOwner()}>
           <TeamAccountManagers />
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         </Show>
       </SettingsPage>
 

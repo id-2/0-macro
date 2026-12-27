@@ -1,15 +1,6 @@
-import { displayName } from '@core/constant/brand';
 import type { UserProvider } from '@service-email/generated/schemas';
 import { match } from 'ts-pattern';
 
-<<<<<<< HEAD
-export const ROX_EMAIL_SIGNATURE = `-- Sent with ${displayName}`;
-
-||||||| 969dd62ca1
-export const ROX_EMAIL_SIGNATURE = '-- Sent with Macro';
-
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 export const MAX_ATTACHMENTS_BYTES_SIZE = 18_000_000;
 // Raw bytes the provider will still deliver once base64 adds about a third:
 // Gmail caps a message's attachments at 25 MB; Exchange Online sends at most

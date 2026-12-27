@@ -182,9 +182,9 @@ import passwords from './en/passwords';
 import planRaise from './en/plan-raise';
 import prPage from './en/pr-page';
 import promptBlock from './en/prompt-block';
+import propertyPopover from './en/property-popover';
 import reviewsView from './en/reviews-view';
 import routineCatalog from './en/routine-catalog';
-import propertyPopover from './en/property-popover';
 import routineDrafts from './en/routine-drafts';
 import routineFilters from './en/routine-filters';
 import routineMenu from './en/routine-menu';
@@ -194,8 +194,8 @@ import routinesList from './en/routines-list';
 import routinesUi from './en/routines-ui';
 import roxAccount from './en/rox-account';
 import runtimeSharing from './en/runtime-sharing';
-import scheduling from './en/scheduling';
 import savedViews from './en/saved-views';
+import scheduling from './en/scheduling';
 import searchOperators from './en/search-operators';
 import searchResults from './en/search-results';
 import settingsAgents from './en/settings-agents';
@@ -256,17 +256,6 @@ export default {
   agentSessionLoad,
   agentScreen,
   agentSetup,
-<<<<<<< HEAD
-||||||| 969dd62ca1
-  githubConnect,
-  connectorCallback,
-  connectorRemoval,
-=======
-  githubConnect,
-  connectorCallback,
-  connectorImport,
-  connectorRemoval,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   agentWork,
   aiToolRows,
   aiUsage,

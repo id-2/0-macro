@@ -76,7 +76,6 @@ import { ItemAgentRequests } from './item-agent-requests';
 import { VaultSearch } from './vault-search';
 
 type MobileTab = 'all' | 'favorites' | 'recent' | 'shared' | 'folders';
-
 function collectionTitle(vault: VaultController) {
   const filter = vault.filter();
   if (filter.startsWith('folder:'))
@@ -86,18 +85,15 @@ function collectionTitle(vault: VaultController) {
     );
   return t(`passwords.${filter as 'all' | 'favorites' | 'recent' | 'shared'}`);
 }
-
 function destinationFolder(filter: PasswordFilter) {
   return filter.startsWith('folder:') ? filter.slice(7) : null;
 }
-
 function emptyReason(vault: VaultController): VaultEmptyReason {
   if (vault.search().trim()) return 'search';
   if (vault.filter().startsWith('folder:')) return 'folder';
   if (vault.filter() === 'all' && vault.kinds().length === 0) return 'vault';
   return 'filter';
 }
-
 function DetailBack(props: { onBack: () => void }) {
   const shell = useViewShell();
   // An item in place of the list leaves on the rail's second press too.
@@ -118,7 +114,6 @@ function DetailBack(props: { onBack: () => void }) {
     </Show>
   );
 }
-
 function ItemPane(props: {
   vault: VaultController;
   item: PasswordItem;
@@ -321,7 +316,6 @@ function ItemPane(props: {
     </div>
   );
 }
-
 function DraftActions(props: { vault: VaultController; draftKey: string }) {
   const entry = () => props.vault.draft(props.draftKey);
   return (
@@ -349,7 +343,6 @@ function DraftActions(props: { vault: VaultController; draftKey: string }) {
     </div>
   );
 }
-
 function DraftEditor(props: { vault: VaultController; draftKey: string }) {
   const entry = () => props.vault.draft(props.draftKey);
   const hasTotp = () => {
@@ -382,7 +375,6 @@ function DraftEditor(props: { vault: VaultController; draftKey: string }) {
     </Show>
   );
 }
-
 function NewDraftPane(props: {
   vault: VaultController;
   draftKey: string;
@@ -419,14 +411,12 @@ function NewDraftPane(props: {
     </Show>
   );
 }
-
 function loadLogo(source: ReturnType<typeof usePasswords>['source']) {
   return async (domain: string) => {
     const result = await source.logo(domain);
     return result.isOk() ? result.value : undefined;
   };
 }
-
 /**
  * Choosing a sidebar collection while the detail replaces the list returns to
  * that collection's list; wide inline mode keeps the open item beside it.
@@ -446,7 +436,6 @@ function VaultAside(
     />
   );
 }
-
 /**
  * The touch list header (pills). Like the shell's own Content, it goes away
  * while a detail replaces the list on phones; a tablet split keeps it.
@@ -457,7 +446,6 @@ function ListChrome(props: { children: JSX.Element }) {
     <Show when={shell.detail.placement() !== 'replace'}>{props.children}</Show>
   );
 }
-
 /**
  * The floating New on touch layouts. Phones hide it while a detail replaces
  * the list; tablets keep the detail beside the list, so it stays.
@@ -495,7 +483,6 @@ function MobileNew(props: {
     </FloatRegion>
   );
 }
-
 function LeavePrompt(props: {
   count: number;
   onDiscard: () => void;
@@ -522,13 +509,11 @@ function LeavePrompt(props: {
     </div>
   );
 }
-
 /** An item to open, from a notification; `focusRequestId` makes each request distinct. */
 export type PasswordsFocus = {
   itemId: string;
   focusRequestId: number;
 };
-
 /**
  * The item a notification's split params point at, when it belongs to the
  * viewer's current team; any other team opens the vault without a selection.
@@ -547,7 +532,6 @@ export function focusFromParams(
     return;
   return { itemId: params.itemId, focusRequestId };
 }
-
 /**
  * Each focus request selects its item once, after the list loads; a failed
  * load keeps it waiting for a retry. An item the viewer cannot see is never
@@ -567,7 +551,6 @@ export function createFocusSelection(
     if (item) vault.select(item);
   });
 }
-
 export function VaultView(props: {
   onGuard?: (guard: () => Promise<boolean>) => void;
   /** Absent when the agent vault is off: no agent controls render. */
@@ -629,7 +612,6 @@ export function VaultView(props: {
     });
   });
   usePending('passwords.vault', vault.listLoading);
-
   const destination = () => {
     const id = destinationFolder(vault.filter());
     return id
@@ -730,7 +712,6 @@ export function VaultView(props: {
     commands,
     drag,
   });
-
   return (
     <div ref={root} class="flex h-full min-h-0 flex-col" data-passwords-vault>
       <Show when={drag}>
@@ -757,7 +738,7 @@ export function VaultView(props: {
         )}
       </Show>
       {/* A vault that cannot be shown gives way to its reason: no list, folder
-          or New control from an earlier load stays behind it. */}
+or New control from an earlier load stays behind it. */}
       <Show
         when={!vault.blocked?.()}
         fallback={
@@ -772,7 +753,6 @@ export function VaultView(props: {
           </Show>
         }
       >
-<<<<<<< HEAD
         <ViewShell.Root
           class="min-h-0 flex-1"
           asidePreferenceKey="passwords"
@@ -789,211 +769,16 @@ export function VaultView(props: {
           detailOpen={!!selection()}
         >
           <ViewShell.Aside>
-            <VaultSidebar
+            <VaultAside
               {...sidebarProps()}
               editing={
                 isTouchDevice() && mobileFolders() ? undefined : editing()
               }
               destination={destination()}
-||||||| 969dd62ca1
-        <ViewShell.Aside>
-          <VaultSidebar
-            {...sidebarProps()}
-            editing={isTouchDevice() && mobileFolders() ? undefined : editing()}
-            destination={destination()}
-            onCreate={create}
-            onImport={openImport}
-            onLock={vault.lock}
-          />
-        </ViewShell.Aside>
-        <ViewShell.Main>
-          <Show
-            when={isTouchDevice()}
-            fallback={
-              <ListHeader
-                title={
-                  <ViewSidebar.Title caret={false}>
-                    {collectionTitle(vault)}
-                  </ViewSidebar.Title>
-                }
-              >
-                <PasswordTypeControls {...typeControls()} />
-                <Show when={currentFolder()}>
-                  {(folder) => (
-                    <FolderActionsMenu
-                      name={folder().name}
-                      onCloseAutoFocus={(event) => {
-                        // A name field opens only once the menu's focus trap
-                        // has gone, so it keeps the focus it takes on mount.
-                        const editor = headerEditor;
-                        headerEditor = undefined;
-                        if (!editor) return;
-                        event.preventDefault();
-                        setEditing(editor);
-                      }}
-                      onSubfolder={() => {
-                        headerEditor = {
-                          kind: 'create',
-                          parentId: folder().id,
-                        };
-                      }}
-                      onRename={() => {
-                        headerEditor = { kind: 'rename', id: folder().id };
-                      }}
-                      onMove={() =>
-                        setEditing({ kind: 'move', id: folder().id })
-                      }
-                      onDelete={() =>
-                        setEditing({ kind: 'delete', id: folder().id })
-                      }
-                    />
-                  )}
-                </Show>
-                <NewItemMenu
-                  presentation="toolbar"
-                  destination={destination()}
-                  onCreate={create}
-                  onImport={openImport}
-                />
-                <VaultSearch
-                  value={vault.search()}
-                  onValueChange={vault.setSearch}
-                />
-              </ListHeader>
-            }
-          >
-            <ViewShell.TopBar>
-              <ViewSidebar.Title caret={false}>
-                {mobileFolders()
-                  ? t('passwords.folders')
-                  : collectionTitle(vault)}
-              </ViewSidebar.Title>
-            </ViewShell.TopBar>
-            <ListChrome>
-              <ViewShell.Header>
-                <div class="flex min-w-0 flex-col gap-1">
-                  <div class="flex h-10 min-w-0 flex-1 items-center gap-2">
-                    <PillTabs
-                      scrollable
-                      class="-ml-(--mobile-chrome-gutter) min-w-0 flex-1"
-                      contentClass="px-(--mobile-chrome-gutter)"
-                      items={mobileTabs()}
-                      value={mobileTab()}
-                      onChange={(tab) =>
-                        tab === 'folders'
-                          ? setMobileFolders(true)
-                          : selectFilter(tab)
-                      }
-                    />
-                    <PasswordTypeDrawer {...typeControls()} />
-                  </div>
-                </div>
-              </ViewShell.Header>
-            </ListChrome>
-            <MobileNew
-              hasSelection={!!selection()}
-=======
-        <ViewShell.Aside>
-          <VaultAside
-            {...sidebarProps()}
-            editing={isTouchDevice() && mobileFolders() ? undefined : editing()}
-            destination={destination()}
-            onCreate={create}
-            onImport={openImport}
-            onLock={vault.lock}
-            onLeaveDetail={() => vault.select(undefined)}
-          />
-        </ViewShell.Aside>
-        <ViewShell.Main>
-          <Show
-            when={isTouchDevice()}
-            fallback={
-              <ListHeader
-                title={
-                  <ViewSidebar.Title caret={false}>
-                    {collectionTitle(vault)}
-                  </ViewSidebar.Title>
-                }
-              >
-                <PasswordTypeControls {...typeControls()} />
-                <Show when={currentFolder()}>
-                  {(folder) => (
-                    <FolderActionsMenu
-                      name={folder().name}
-                      onCloseAutoFocus={(event) => {
-                        // A name field opens only once the menu's focus trap
-                        // has gone, so it keeps the focus it takes on mount.
-                        const editor = headerEditor;
-                        headerEditor = undefined;
-                        if (!editor) return;
-                        event.preventDefault();
-                        setEditing(editor);
-                      }}
-                      onSubfolder={() => {
-                        headerEditor = {
-                          kind: 'create',
-                          parentId: folder().id,
-                        };
-                      }}
-                      onRename={() => {
-                        headerEditor = { kind: 'rename', id: folder().id };
-                      }}
-                      onMove={() =>
-                        setEditing({ kind: 'move', id: folder().id })
-                      }
-                      onDelete={() =>
-                        setEditing({ kind: 'delete', id: folder().id })
-                      }
-                    />
-                  )}
-                </Show>
-                <NewItemMenu
-                  presentation="toolbar"
-                  destination={destination()}
-                  onCreate={create}
-                  onImport={openImport}
-                />
-                <VaultSearch
-                  value={vault.search()}
-                  onValueChange={vault.setSearch}
-                />
-              </ListHeader>
-            }
-          >
-            <ViewShell.TopBar>
-              <ViewSidebar.Title caret={false}>
-                {mobileFolders()
-                  ? t('passwords.folders')
-                  : collectionTitle(vault)}
-              </ViewSidebar.Title>
-            </ViewShell.TopBar>
-            <ListChrome>
-              <ViewShell.Header>
-                <div class="flex min-w-0 flex-col gap-1">
-                  <div class="flex h-10 min-w-0 flex-1 items-center gap-2">
-                    <PillTabs
-                      scrollable
-                      class="-ml-(--mobile-chrome-gutter) min-w-0 flex-1"
-                      contentClass="px-(--mobile-chrome-gutter)"
-                      items={mobileTabs()}
-                      value={mobileTab()}
-                      onChange={(tab) =>
-                        tab === 'folders'
-                          ? setMobileFolders(true)
-                          : selectFilter(tab)
-                      }
-                    />
-                    <PasswordTypeDrawer {...typeControls()} />
-                  </div>
-                </div>
-              </ViewShell.Header>
-            </ListChrome>
-            <MobileNew
-              hasSelection={!!selection()}
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               onCreate={create}
               onImport={openImport}
               onLock={vault.lock}
+              onLeaveDetail={() => vault.select(undefined)}
             />
           </ViewShell.Aside>
           <ViewShell.Main>
@@ -1179,7 +964,7 @@ export function VaultView(props: {
           </ViewShell.Main>
           <ViewShell.Detail class="data-[view-shell-detail-placement=inline]:border-l data-[view-shell-detail-placement=inline]:border-edge-muted">
             {/* Keyed: a pane gets its own value, never a getter over the Match
-                accessor, which throws a stale read once the selection moves on. */}
+accessor, which throws a stale read once the selection moves on. */}
             <Switch>
               <Match when={selectedDraftKey()} keyed>
                 {(key) => (

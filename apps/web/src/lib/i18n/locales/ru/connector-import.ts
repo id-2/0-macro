@@ -126,4 +126,54 @@ export default {
   importChannelsWithoutHistory: 'Импортировать каналы без истории',
   importChannelsWithoutHistoryDetails:
     'Скопируйте общедоступные каналы и участников. Права администратора Slack не нужны.',
+  filesHeadline: 'Перенесите свои файлы в Rox',
+  filesPitch:
+    'Импортируйте документы и файлы из Notion, Google Drive, Dropbox и других сервисов.',
+  filesAction: 'Импортировать файлы',
+  filesDialogDescription:
+    'Подключите приложение, затем выберите с помощью агента, что перенести на ваш Диск.',
+  filesDismiss: 'Скрыть импорт файлов',
+  filesAppsLabel: 'Приложения для импорта файлов',
+  tasksHeadline: 'Перенесите свои задачи в Rox',
+  tasksPitch:
+    'Импортируйте задачи и тикеты из Linear, Jira, Asana, GitHub и других сервисов.',
+  tasksAction: 'Импортировать задачи',
+  tasksDialogDescription:
+    'Подключите приложение, затем выберите с помощью агента, какие задачи перенести.',
+  tasksDismiss: 'Скрыть импорт задач',
+  tasksAppsLabel: 'Приложения для импорта задач',
+  crmHeadline: 'Перенесите своих клиентов в Rox',
+  crmPitch:
+    'Импортируйте компании и контакты из HubSpot, Salesforce и других сервисов.',
+  crmAction: 'Импортировать клиентов',
+  crmDialogDescription:
+    'Подключите приложение, и агент перенесёт его компании и контакты в ваш CRM.',
+  crmDismiss: 'Скрыть импорт клиентов',
+  crmAppsLabel: 'Приложения для импорта клиентов',
+  channelsHeadline: 'Создайте или импортируйте каналы',
+  channelsPitch:
+    'Импортируйте каналы и участников Slack с историей сообщений или без неё.',
+  channelsAction: 'Импорт из Slack',
+  channelsDialogDescription:
+    'Подключите Slack, чтобы выбрать каналы с помощью агента, или загрузите экспорт, чтобы перенести историю.',
+  channelsDismiss: 'Скрыть импорт из Slack',
+  channelsAppsLabel: 'Приложения для импорта каналов',
+  detailPagesAndWikis: 'Страницы и вики',
+  detailDocsPdfsAndFiles: 'Документы, PDF и файлы',
+  detailFilesAndFolders: 'Файлы и папки',
+  detailSpacesAndPages: 'Пространства и страницы',
+  detailIssues: 'Тикеты',
+  detailTasks: 'Задачи',
+  detailCards: 'Карточки',
+  detailItems: 'Элементы',
+  detailCompaniesContactsAndDeals: 'Компании, контакты и сделки',
+  detailCompaniesPeopleAndDeals: 'Компании, люди и сделки',
+  detailAccountsAndContacts: 'Аккаунты и контакты',
+  detailLeadsAndContacts: 'Лиды и контакты',
+  detailRecordsFromABase: 'Записи из базы',
+  detailChannels: 'Каналы',
+  securityNote: 'Данные шифруются при передаче и хранении.',
+  connectNamed: 'Подключить {{name}}',
+  importFromNamed: 'Импорт из {{name}}',
+  connectFailed: 'Не удалось подключить {{name}}',
 };

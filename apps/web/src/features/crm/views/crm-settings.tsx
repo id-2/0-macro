@@ -780,16 +780,9 @@ function CrmContent(props: CrmSettingsProps) {
   );
 }
 
-<<<<<<< HEAD
-export function Crm(props: {
-  onOpenThread?: () => void;
-  hideDuplicateBlockedDomains?: boolean;
-}) {
-||||||| 969dd62ca1
-export function Crm(props: { onOpenThread?: () => void }) {
-=======
-export function Crm(props: CrmSettingsProps) {
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+export function Crm(
+  props: CrmSettingsProps & { hideDuplicateBlockedDomains?: boolean }
+) {
   return (
     <Suspense
       fallback={

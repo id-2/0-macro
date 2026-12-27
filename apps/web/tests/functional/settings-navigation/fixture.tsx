@@ -299,17 +299,6 @@ function SettingsNavigationFixture() {
   );
 }
 
-<<<<<<< HEAD
-document.documentElement.dataset.touchDevice = String(isTouchDevice());
-applyTheme(macroLightTheme.id);
-
-||||||| 969dd62ca1
-for (const [key, token] of Object.entries(themeCssVars(macroLightTheme))) {
-  document.documentElement.style.setProperty(key, token);
-}
-
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing fixture root');
 
@@ -317,8 +306,7 @@ if (new URLSearchParams(location.search).has('launcher')) {
   const { mountLauncherFixture } = await import('./launcher-fixture');
   mountLauncherFixture(root);
 } else {
-  for (const [key, token] of Object.entries(themeCssVars(macroLightTheme))) {
-    document.documentElement.style.setProperty(key, token);
-  }
+  document.documentElement.dataset.touchDevice = String(isTouchDevice());
+  applyTheme(macroLightTheme.id);
   render(() => <SettingsNavigationFixture />, root);
 }

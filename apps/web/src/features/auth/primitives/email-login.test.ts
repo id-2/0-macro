@@ -177,7 +177,6 @@ it('does not carry late verification into a replacement attempt', async () => {
   }
 });
 
-<<<<<<< HEAD
 it('fails closed when passkeyMode returns error instead of bypassing passkey', async () => {
   const { login, dispose, context, completeLogin, verified } = setup();
   context.passkeyMode.mockResolvedValue('error');
@@ -270,8 +269,8 @@ it('humanizes raw passkey error payloads without leaking rate limit internals', 
   expect(formatPasskeyError('{"error":"unexpected db failure"}', 500)).toBe(
     'Could not complete passkey verification. Please try again.'
   );
-||||||| 969dd62ca1
-=======
+});
+
 it('runs onEmailCodeVerified after code verification and before completeLogin', async () => {
   const order: string[] = [];
   const context = {
@@ -286,6 +285,9 @@ it('runs onEmailCodeVerified after code verification and before completeLogin', 
     }),
     identify: vi.fn(),
     track: vi.fn(),
+    passkeyMode: vi.fn(async (): Promise<PasskeyLookup> => 'none'),
+    registerPasskey: vi.fn(async () => ({ t: 'registered' as const })),
+    assertPasskey: vi.fn(async () => ({ t: 'asserted' as const })),
   };
   const owner = createRoot((dispose) => ({
     login: createEmailLogin(context, {
@@ -332,6 +334,9 @@ it('rolls back onEmailCodeVerified when completeLogin fails and re-applies on re
     completeLogin,
     identify: vi.fn(),
     track: vi.fn(),
+    passkeyMode: vi.fn(async (): Promise<PasskeyLookup> => 'none'),
+    registerPasskey: vi.fn(async () => ({ t: 'registered' as const })),
+    assertPasskey: vi.fn(async () => ({ t: 'asserted' as const })),
   };
   const owner = createRoot((dispose) => ({
     login: createEmailLogin(context, {
@@ -355,5 +360,4 @@ it('rolls back onEmailCodeVerified when completeLogin fails and re-applies on re
   } finally {
     owner.dispose();
   }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 });

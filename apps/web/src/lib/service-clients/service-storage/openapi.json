@@ -48526,7 +48526,6 @@
           }
         }
       },
-<<<<<<< HEAD
       "ArchiveRegisteredSkillResponse": {
         "type": "object",
         "description": "Response from `DELETE /skills/v1/skills/{skill_id}`.",
@@ -48541,8 +48540,9 @@
             "type": "string",
             "format": "uuid",
             "description": "Archived skill UUID."
-||||||| 969dd62ca1
-=======
+          }
+        }
+      },
       "ArtifactDeclares": {
         "type": "object",
         "description": "What a version declares to Macro before its page runs. It never lists the\ncalls the page makes: those run as the viewer and are limited by the\nviewer's level, not by a declaration.",
@@ -48956,7 +48956,6 @@
           "version": {
             "$ref": "#/components/schemas/u32",
             "description": "The version shown."
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           }
         }
       },
@@ -70339,7 +70338,6 @@
           "doc",
           "pptx",
           "xlsx",
-          "eml",
           "db",
           "sqlite",
           "sqlite3",
@@ -70377,7 +70375,8 @@
           "ovf",
           "iso",
           "img",
-          "swf"
+          "swf",
+          "eml"
         ]
       },
       "FileTypeUpdate": {
@@ -79763,7 +79762,6 @@
         ],
         "description": "What one op did, in the order the ops were sent, grouped as the ops are:\na result's `kind` is its op's, naming the same resource, and its\n`change` says what happened to it."
       },
-<<<<<<< HEAD
       "OpenBotBrowserScreen": {
         "type": "object",
         "description": "How to open a browser's screen.",
@@ -79775,8 +79773,7 @@
           }
         },
         "additionalProperties": false
-||||||| 969dd62ca1
-=======
+      },
       "OpenOfficeDocumentResponse": {
         "type": "object",
         "description": "Response body for `POST /documents/{document_id}/office/open`.",
@@ -79800,7 +79797,6 @@
             "minimum": 0
           }
         }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       },
       "Operator": {
         "type": "string",
@@ -88615,7 +88611,6 @@
           }
         }
       },
-<<<<<<< HEAD
       "SessionUnloadSkillCommand": {
         "type": "object",
         "description": "Request payload for `POST /skills/v1/sessions/{session_id}/unload`.",
@@ -88628,8 +88623,9 @@
           "slug": {
             "type": ["string", "null"],
             "description": "Skill slug to unload when `skill_id` is omitted."
-||||||| 969dd62ca1
-=======
+          }
+        }
+      },
       "SetAccountManagerScopesBody": {
         "type": "object",
         "description": "Request body for changing what a grant reaches.",
@@ -88652,7 +88648,6 @@
           "multipleAccountManagement": {
             "type": "boolean",
             "description": "Whether the agent may manage more than one account and have its own\naccount managed. Off, it is a single-account manager."
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           }
         }
       },
@@ -100022,16 +100017,16 @@
   },
   "tags": [
     {
-      "name": "macro cloud storage service",
-      "description": "Rox Cloud Storage Service"
-    },
-    {
       "name": "forms",
       "description": "Macro Forms: questionnaires over a database table"
     },
     {
       "name": "artifacts",
       "description": "Agent-written HTML pages kept as versioned Macro documents"
+    },
+    {
+      "name": "macro cloud storage service",
+      "description": "Rox Cloud Storage Service"
     }
   ]
 }

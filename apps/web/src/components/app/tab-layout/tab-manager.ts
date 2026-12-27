@@ -380,7 +380,6 @@ export function createTabManager(options: TabManagerOptions) {
     }
   }
 
-<<<<<<< HEAD
   /**
    * Closes every tab and opens `next` instead. Only its active tab mounts now.
    * False when a leave guard of the active tab refused, or a switch is running.
@@ -389,6 +388,7 @@ export function createTabManager(options: TabManagerOptions) {
     const opened = next.tabs.map(
       ({ title, paneCount, layout }): DesktopTab => ({
         id: newTabId(),
+        name: undefined,
         title,
         paneCount,
         stored: { kind: 'url', url: layout.href, sizes: layout.sizes },
@@ -423,8 +423,7 @@ export function createTabManager(options: TabManagerOptions) {
       span.end();
     }
   }
-||||||| 969dd62ca1
-=======
+
   /** The tab's derived title: live for the active tab, frozen otherwise. */
   const autoTitle = (tab: DesktopTab): string | undefined => {
     const live = tab.id === activeTabId() ? manager.tabTitle() : undefined;
@@ -444,7 +443,6 @@ export function createTabManager(options: TabManagerOptions) {
       index: tabs().findIndex((other) => other.id === tab.id),
     };
   };
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
   const insertTab = (tab: DesktopTab, index: number) => {
     setTabs((list) => {

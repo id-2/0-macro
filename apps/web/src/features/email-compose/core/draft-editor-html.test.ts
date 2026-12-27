@@ -56,18 +56,18 @@ describe('the HTML a reopened draft seeds the composer with', () => {
   // send appends the thread again.
   it('marks the quote of a reply built to send as the thread it appends', () => {
     const html =
-      '<div>Sounds good</div><div class="macro_quote gmail_quote"><div class="gmail_attr">On Mon, Sam wrote:</div><blockquote>Can we talk?</blockquote></div>';
+      '<div>Sounds good</div><div class="rox_quote gmail_quote"><div class="gmail_attr">On Mon, Sam wrote:</div><blockquote>Can we talk?</blockquote></div>';
 
     expect(draftEditorHtml(draft(html))).toBe(
-      '<div>Sounds good</div><div class="macro_quote gmail_quote" data-classed-block="true"><div class="gmail_attr">On Mon, Sam wrote:</div><blockquote>Can we talk?</blockquote></div>'
+      '<div>Sounds good</div><div class="rox_quote gmail_quote" data-classed-block="true"><div class="gmail_attr">On Mon, Sam wrote:</div><blockquote>Can we talk?</blockquote></div>'
     );
   });
 
-  it('leaves the Macro quote inside a quoted message as it is', () => {
+  it('leaves the Rox quote inside a quoted message as it is', () => {
     const saved =
-      '<div>Sounds good</div><div class="macro_quote gmail_quote" data-classed-block="true"><div class="gmail_attr">On Mon, Sam wrote:</div><blockquote><div data-html-render="true"><div>Can we talk?</div><div class="macro_quote"><blockquote>Earlier</blockquote></div></div></blockquote></div>';
+      '<div>Sounds good</div><div class="rox_quote gmail_quote" data-classed-block="true"><div class="gmail_attr">On Mon, Sam wrote:</div><blockquote><div data-html-render="true"><div>Can we talk?</div><div class="rox_quote"><blockquote>Earlier</blockquote></div></div></blockquote></div>';
     const fromGmail =
-      '<div>Sounds good</div><div class="gmail_quote"><div class="gmail_attr">On Mon, Sam wrote:</div><blockquote><div>Can we talk?</div><div class="macro_quote"><blockquote>Earlier</blockquote></div></blockquote></div>';
+      '<div>Sounds good</div><div class="gmail_quote"><div class="gmail_attr">On Mon, Sam wrote:</div><blockquote><div>Can we talk?</div><div class="rox_quote"><blockquote>Earlier</blockquote></div></blockquote></div>';
 
     expect(draftEditorHtml(draft(saved))).toBe(saved);
     expect(carriesSentQuote(saved)).toBe(false);
@@ -140,7 +140,7 @@ describe('the HTML a reopened draft seeds the composer with', () => {
 
   it('keeps the line in a quoted original, which is what that person sent', () => {
     const html =
-      '<div>Thanks</div><div class="macro_quote" data-classed-block="true"><blockquote><p>Notes attached</p><span class="macro-watermark-node">-- Sent with Macro</span></blockquote></div>';
+      '<div>Thanks</div><div class="rox_quote" data-classed-block="true"><blockquote><p>Notes attached</p><span class="macro-watermark-node">-- Sent with Macro</span></blockquote></div>';
 
     expect(draftEditorHtml(draft(html))).toBe(html);
   });

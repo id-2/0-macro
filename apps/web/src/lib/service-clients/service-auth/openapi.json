@@ -12553,16 +12553,9 @@
             "type": "string",
             "description": "The email to initiate passwordless authentication for"
           },
-<<<<<<< HEAD
-          "handle": {
-            "type": ["string", "null"],
-            "description": "Required when this address creates a new account; ignored for an\nexisting account, whose username remains unchanged until it claims one."
-||||||| 969dd62ca1
-=======
           "existing_account_only": {
             "type": "boolean",
             "description": "Email a code only if this address already has an account, and never\ncreate one. The answer is the same whether or not it has one."
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
           },
           "is_agent": {
             "type": "boolean",
@@ -12575,6 +12568,10 @@
           "referral_code": {
             "type": ["string", "null"],
             "description": "The referral code"
+          },
+          "handle": {
+            "type": ["string", "null"],
+            "description": "Required when this address creates a new account; ignored for an\nexisting account, whose username remains unchanged until it claims one."
           }
         }
       },

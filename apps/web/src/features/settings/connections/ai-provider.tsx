@@ -134,26 +134,12 @@ export function AiProviderPage(props: {
 
   const askDisconnect = () =>
     setDisconnect({
-<<<<<<< HEAD
-      title: 'Disconnect from Rox',
-||||||| 969dd62ca1
-      title: 'Disconnect from Macro',
-=======
       title: t('settingsIntegrations.disconnectTitle'),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       // GitHub's connection is the account link, which other features use.
       body:
         props.provider === 'github'
-<<<<<<< HEAD
-          ? 'Disconnect GitHub? This unlinks your GitHub account from Rox, which pull request features also use.'
-          : `Disconnect ${copy.title}?`,
-||||||| 969dd62ca1
-          ? 'Disconnect GitHub? This unlinks your GitHub account from Macro, which pull request features also use.'
-          : `Disconnect ${copy.title}?`,
-=======
           ? t('settingsIntegrations.disconnectGithubBody')
           : t('settingsIntegrations.disconnectBody', { app: copy.title }),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       onConfirm: () =>
         remove.mutate(
           { key },

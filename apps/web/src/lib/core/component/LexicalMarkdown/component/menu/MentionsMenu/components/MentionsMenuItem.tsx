@@ -71,18 +71,16 @@ export function MentionsMenuItem(props: {
         name: data.title,
         detail: data.when,
       }))
-<<<<<<< HEAD
       .with({ kind: 'extension' }, ({ data }) => ({
         name: data.label,
         detail: data.detail,
-||||||| 969dd62ca1
-=======
+      }))
+
       .with({ kind: 'databaseRow' }, ({ data }) => ({
         name: data.title || 'Untitled row',
         detail:
           [data.databaseName, data.tableName].filter(Boolean).join(' · ') ||
           undefined,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       }))
       .otherwise(() => ({ name: name(), detail: undefined }));
 

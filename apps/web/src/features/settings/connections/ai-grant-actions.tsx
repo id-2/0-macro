@@ -94,37 +94,7 @@ export function AiGrantActions(props: {
         .with('action-required', () => (
           <ConnectionRowActions
             primary={
-<<<<<<< HEAD
-              <ConnectAction
-                label="Reconnect"
-                onClick={props.onReconnect}
-                disabled={props.authPending || props.connectBusy}
-              />
-            }
-            items={[disconnectItem()]}
-          />
-        ))
-        .with('connected', () => (
-          <ConnectionRowActions
-            primary={
-              props.needsMoreAccess ? (
-||||||| 969dd62ca1
-              <ConnectAction
-                label="Reconnect"
-                onClick={props.onReconnect}
-                disabled={props.authPending || props.connectBusy}
-              />
-            }
-            items={[reconnectItem(), disconnectItem()]}
-          />
-        ))
-        .with('connected', () => (
-          <ConnectionRowActions
-            primary={
-              props.needsMoreAccess ? (
-=======
               canReconnect() ? (
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 <ConnectAction
                   label="Reconnect"
                   onClick={props.onReconnect}

@@ -85,7 +85,6 @@ const HEADER_COLLAPSE_ORDER = [
   'year',
   'today',
 ];
-
 // Agenda steps a week at a time, like the week view.
 const PERIOD_STEP_LABELS = {
   dayGridMonth: {
@@ -106,13 +105,11 @@ const PERIOD_STEP_LABELS = {
   CalendarPeriodView,
   { previous: TranslationKey; next: TranslationKey }
 >;
-
 const TODAY_BUTTON_SIZES = {
   touch: 'icon-md',
   compact: 'icon-md',
   label: 'md',
 } as const;
-
 export function Header(props: {
   presentation: 'workspace' | 'preview';
   leading?: JSX.Element;
@@ -216,7 +213,6 @@ export function Header(props: {
     navigateToToday: navigation.navigateToToday,
     goToDate,
   });
-
   const currentDate = createMemo(() =>
     calendarTitleDate(
       navigation.navigationDate() ?? initialDate,
@@ -294,7 +290,6 @@ export function Header(props: {
       {createItems()}
     </CalendarCreateMenu>
   );
-
   const previous = () => {
     return (
       <ButtonGroup.Button
@@ -370,7 +365,6 @@ export function Header(props: {
                 />
               </HeaderIsland>
             </TouchHeaderLeft>
-
             <TouchHeaderRight>
               {todayButton('touch')}
               <Show when={searchEnabled()}>
@@ -405,42 +399,10 @@ export function Header(props: {
                 'relative flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2',
                 collapsed('gaps') && 'gap-1'
               )}
-<<<<<<< HEAD
               data-calendar-period-controls=""
               ref={(element) => {
                 setPeriodControls(element);
                 periodTourTarget(element);
-||||||| 969dd62ca1
-            >
-              <ViewNavigationControls size="icon-md" />
-              {props.leading}
-              <HeaderActionGroup label={t('calendar.navigation')} size="md">
-                {previous()}
-                {next()}
-              </HeaderActionGroup>
-              {todayButton(collapsed('today') ? 'date' : 'label')}
-            </div>
-            <h1
-              class="grid min-w-0 max-w-full shrink-0 grid-cols-[minmax(0,max-content)] overflow-hidden"
-              classList={{
-                invisible: searchCoversControls(),
-                'pointer-events-none': searchCoversControls(),
-=======
-            >
-              <ViewNavigationControls size="icon-md" />
-              {props.leading}
-              <HeaderActionGroup label={t('calendar.navigation')} size="md">
-                {previous()}
-                {next()}
-              </HeaderActionGroup>
-              {todayButton(collapsed('today') ? 'compact' : 'label')}
-            </div>
-            <h1
-              class="grid min-w-0 max-w-full shrink-0 grid-cols-[minmax(0,max-content)] overflow-hidden"
-              classList={{
-                invisible: searchCoversControls(),
-                'pointer-events-none': searchCoversControls(),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               }}
               onClick={() => setSearchExpanded(false)}
             >
@@ -458,7 +420,7 @@ export function Header(props: {
                   {previous()}
                   {next()}
                 </HeaderActionGroup>
-                {todayButton(collapsed('today') ? 'date' : 'label')}
+                {todayButton(collapsed('today') ? 'compact' : 'label')}
               </div>
               <h1
                 class="grid min-w-0 max-w-full shrink-0 grid-cols-[minmax(0,max-content)] overflow-hidden"

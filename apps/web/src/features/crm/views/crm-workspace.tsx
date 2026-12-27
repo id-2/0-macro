@@ -327,12 +327,11 @@ export function CrmWorkspaceView(props: {
     if (pipelineTab(id) === view.activeTab()) view.host.record.close();
     else view.setActiveTab(pipelineTab(id));
   };
-<<<<<<< HEAD
   const quickActions = () => {
     const first = pipelines.pipelines()[0];
     return first ? { 'open-pipeline': () => selectPipeline(first.id) } : {};
-||||||| 969dd62ca1
-=======
+  };
+
   const [renamingPipeline, setRenamingPipeline] = createSignal<Pipeline>();
   const [trashingPipeline, setTrashingPipeline] = createSignal<Pipeline>();
   const [trashPending, setTrashPending] = createSignal(false);
@@ -413,7 +412,6 @@ export function CrmWorkspaceView(props: {
   const openPipelineSheet = (id: string) => {
     const pipeline = pipelines.pipelines().find((each) => each.id === id);
     if (pipeline) setPipelineSheet(pipeline);
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   };
   const listsFlag = useCrmContext().listsEnabled();
   const listsEnabled = () => canAccess() && listsFlag();
@@ -716,144 +714,16 @@ export function CrmWorkspaceView(props: {
         }}
         list={
           <>
-<<<<<<< HEAD
-            <Show when={canAccess()}>
-              <Suspense fallback={null}>
-                <CrmEmailOptInBanner />
-              </Suspense>
-            </Show>
-            <MobileListLayout header={mobileHeader()}>
-              <SectionQuickBar
-                sectionId="crm"
-                class="shrink-0"
-                actions={quickActions()}
-              />
-              <Show
-                when={canAccess() || !!pipelineId()}
-                fallback={
-                  <Show
-                    when={!sharedPipelines.landing()}
-                    fallback={<CrmListSkeleton label="Loading pipeline" />}
-                  >
-                    <Show when={!isTouchDevice()}>
-                      <ViewShell.Header>
-                        <CrmNavigationControls />
-                      </ViewShell.Header>
-                    </Show>
-                    <CrmAccessFallback
-                      state={accessState()}
-                      onRetry={retryAccess}
-                    />
-                  </Show>
-                }
-              >
-                <Show when={pipelineId()} keyed>
-                  {(id) => (
-                    <Show when={activePipeline()}>
-                      {(pipeline) => (
-                        <PipelineView
-                          pipeline={pipeline()}
-                          source={pipelines}
-                          transfer={{
-                            source: useCrmContext().createPipelineTransfer(
-                              pipeline()
-                            ),
-                            downloadCsv: useCrmContext().downloadCsv,
-                          }}
-                          Sharing={useCrmContext().PipelineSharing}
-                          Editor={PipelineEditor}
-                          onCopyLink={() => copyPipelineLink(id)}
-                          onTrashed={() => navigate('active')}
-                          onOpenRecord={openPipelineRecord}
-                          navigation={<CrmNavigationControls />}
-                        />
-                      )}
-                    </Show>
-                  )}
-                </Show>
-                <Show when={pipelineId() && !activePipeline()}>
-                  <Show
-                    when={!pipelines.loading() && !sharedPipelines.lookingUp()}
-                    fallback={<CrmListSkeleton label="Loading pipeline" />}
-                  >
-                    <CrmListError
-                      title={
-                        pipelines.error()
-                          ? 'Could not load this pipeline.'
-                          : 'This pipeline is unavailable or you no longer have access.'
-                      }
-                      onRetry={() => pipelines.refresh()}
-                    />
-||||||| 969dd62ca1
-            <Show when={canAccess()}>
-              <Suspense fallback={null}>
-                <CrmEmailOptInBanner />
-              </Suspense>
-            </Show>
-            <MobileListLayout header={mobileHeader()}>
-              <Show
-                when={canAccess() || !!pipelineId()}
-                fallback={
-                  <Show
-                    when={!sharedPipelines.landing()}
-                    fallback={<CrmListSkeleton label="Loading pipeline" />}
-                  >
-                    <Show when={!isTouchDevice()}>
-                      <ViewShell.Header>
-                        <CrmNavigationControls />
-                      </ViewShell.Header>
-                    </Show>
-                    <CrmAccessFallback
-                      state={accessState()}
-                      onRetry={retryAccess}
-                    />
-                  </Show>
-                }
-              >
-                <Show when={pipelineId()} keyed>
-                  {(id) => (
-                    <Show when={activePipeline()}>
-                      {(pipeline) => (
-                        <PipelineView
-                          pipeline={pipeline()}
-                          source={pipelines}
-                          transfer={{
-                            source: useCrmContext().createPipelineTransfer(
-                              pipeline()
-                            ),
-                            downloadCsv: useCrmContext().downloadCsv,
-                          }}
-                          Sharing={useCrmContext().PipelineSharing}
-                          Editor={PipelineEditor}
-                          onCopyLink={() => copyPipelineLink(id)}
-                          onTrashed={() => navigate('active')}
-                          onOpenRecord={openPipelineRecord}
-                          navigation={<CrmNavigationControls />}
-                        />
-                      )}
-                    </Show>
-                  )}
-                </Show>
-                <Show when={pipelineId() && !activePipeline()}>
-                  <Show
-                    when={!pipelines.loading() && !sharedPipelines.lookingUp()}
-                    fallback={<CrmListSkeleton label="Loading pipeline" />}
-                  >
-                    <CrmListError
-                      title={
-                        pipelines.error()
-                          ? 'Could not load this pipeline.'
-                          : 'This pipeline is unavailable or you no longer have access.'
-                      }
-                      onRetry={() => pipelines.refresh()}
-                    />
-=======
             <CrmEmailOptInBanner enabled={canAccess()}>
               <MobileListLayout header={mobileHeader()}>
+                <SectionQuickBar
+                  sectionId="crm"
+                  class="shrink-0"
+                  actions={quickActions()}
+                />
                 <Show
                   when={canAccess() || !!pipelineId()}
                   fallback={
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                     <Show
                       when={!sharedPipelines.landing()}
                       fallback={<CrmListSkeleton label="Loading pipeline" />}

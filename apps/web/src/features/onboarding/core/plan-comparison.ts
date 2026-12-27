@@ -19,28 +19,6 @@ export const PLAN_COMPARISON = [
     },
   },
   {
-<<<<<<< HEAD
-    feature: 'Email branding',
-    values: {
-      free: '“Sent with Rox”',
-      premium: 'No watermark',
-      business: 'No watermark',
-      max: 'No watermark',
-    },
-  },
-  {
-||||||| 969dd62ca1
-    feature: 'Email branding',
-    values: {
-      free: '“Sent with Macro”',
-      premium: 'No watermark',
-      business: 'No watermark',
-      max: 'No watermark',
-    },
-  },
-  {
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     feature: 'AI models',
     values: {
       free: 'Rox R1 Max',

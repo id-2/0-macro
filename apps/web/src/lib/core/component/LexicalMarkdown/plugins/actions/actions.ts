@@ -508,24 +508,11 @@ export const ACTIONS: Action[] = [
     dependencies: [TableNode],
   },
   {
-<<<<<<< HEAD
-    id: 'hr',
-    name: 'Divider',
-    keywords: ['hr', 'horizontal', 'line', 'divider'],
-    icon: Minus,
-    shortcut: '---',
-    category: ActionCategory.ELEMENT,
-    action: (editor: LexicalEditor) => {
-      editor.dispatchCommand(INSERT_HORIZONTAL_RULE_COMMAND, undefined);
-    },
-    dependencies: [HorizontalRuleNode],
-  },
-  {
     id: 'synced-block',
     name: 'Synced block',
     keywords: ['synced', 'sync', 'embed', 'block', 'transclude', 'reuse'],
     icon: LinkIcon,
-    category: ActionCategory.ELEMENT,
+    category: ActionCategory.MACRO,
     dependencies: [SyncedBlockNode],
     // The inserted block asks which document block it embeds.
     action: (editor: LexicalEditor) => {
@@ -537,63 +524,6 @@ export const ACTIONS: Action[] = [
     },
   },
   {
-    id: 'database-query',
-    name: 'Query',
-    keywords: ['query', 'query-database', 'ask', 'live', 'answer', 'sql'],
-    category: ActionCategory.MEDIA,
-    icon: LightningIcon,
-    dependencies: [DatabaseQueryNode],
-    action: (editor) => {
-      queueMicrotask(() =>
-        editor.update(() => {
-          const question = $createDatabaseQueryNode({
-            queryId: '',
-            prompt: '',
-            displayMode: 'scalar',
-          });
-          $insertNodes([question]);
-          openDraftQuestionOnMount(editor, question.getKey());
-        })
-      );
-    },
-  },
-  {
-||||||| 969dd62ca1
-    id: 'hr',
-    name: 'Divider',
-    keywords: ['hr', 'horizontal', 'line', 'divider'],
-    icon: Minus,
-    shortcut: '---',
-    category: ActionCategory.ELEMENT,
-    action: (editor: LexicalEditor) => {
-      editor.dispatchCommand(INSERT_HORIZONTAL_RULE_COMMAND, undefined);
-    },
-    dependencies: [HorizontalRuleNode],
-  },
-  {
-    id: 'database-query',
-    name: 'Query',
-    keywords: ['query', 'query-database', 'ask', 'live', 'answer', 'sql'],
-    category: ActionCategory.MEDIA,
-    icon: LightningIcon,
-    dependencies: [DatabaseQueryNode],
-    action: (editor) => {
-      queueMicrotask(() =>
-        editor.update(() => {
-          const question = $createDatabaseQueryNode({
-            queryId: '',
-            prompt: '',
-            displayMode: 'scalar',
-          });
-          $insertNodes([question]);
-          openDraftQuestionOnMount(editor, question.getKey());
-        })
-      );
-    },
-  },
-  {
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     id: 'database',
     get name() {
       return t('slashMenu.database');

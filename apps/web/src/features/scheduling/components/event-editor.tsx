@@ -547,17 +547,11 @@ export function EventEditor(props: EventEditorProps) {
                     <TextInput
                       size="lg"
                       class="w-full text-base sm:text-sm"
-<<<<<<< HEAD
                       aria-label={t('scheduling.locationAriaLabel')}
-||||||| 969dd62ca1
-                      aria-label="Location or meeting URL"
-=======
-                      aria-label="Location or meeting URL"
                       aria-invalid={error('location') ? true : undefined}
                       aria-describedby={
                         error('location') ? locationErrorId : undefined
                       }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                       value={props.draft.location}
                       placeholder={t('scheduling.locationPlaceholder')}
                       onInput={(event) =>
@@ -569,17 +563,11 @@ export function EventEditor(props: EventEditorProps) {
                     <TextInput
                       size="lg"
                       class="w-full text-base sm:text-sm"
-<<<<<<< HEAD
                       aria-label={t('scheduling.joiningInstructions')}
-||||||| 969dd62ca1
-                      aria-label="Joining instructions"
-=======
-                      aria-label="Joining instructions"
                       aria-invalid={error('location') ? true : undefined}
                       aria-describedby={
                         error('location') ? locationErrorId : undefined
                       }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                       value={props.draft.location}
                       disabled={props.saving}
                       placeholder={t('scheduling.joiningPlaceholder')}

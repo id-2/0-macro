@@ -1,5 +1,4 @@
 import { Language, setInterfaceLanguage } from '@app/lib/i18n';
-import { setInterfaceLanguage } from '@app/lib/i18n';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatCompactRelativeTimestamp, formatTimestamp } from './timestamp';
 
@@ -80,7 +79,6 @@ describe('formatTimestamp system timezone', () => {
   });
 });
 
-<<<<<<< HEAD
 describe('Russian locale timestamps', () => {
   beforeEach(() => {
     setInterfaceLanguage(Language.ru);
@@ -108,8 +106,9 @@ describe('Russian locale timestamps', () => {
       '1 д'
     );
     expect(formatTimestamp('2026-09-07T11:00:00Z')).toBe('11:00');
-||||||| 969dd62ca1
-=======
+  });
+});
+
 describe('formatTimestamp in the interface language', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -134,6 +133,5 @@ describe('formatTimestamp in the interface language', () => {
         '2025-01-01T01:00:00Z',
       ].map(stamp)
     ).toEqual(expected);
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   });
 });

@@ -219,35 +219,6 @@ export function IntegrationListRow(props: {
             >
               {props.name}
             </span>
-<<<<<<< HEAD
-            {props.badge}
-            <Badge
-              variant="outline"
-              size="xs"
-              class="shrink-0 text-ink-muted"
-              title={
-                props.kind === 'mcp'
-                  ? 'Agents use it through an MCP server'
-                  : 'Built into Rox'
-              }
-            >
-              {props.kind}
-            </Badge>
-||||||| 969dd62ca1
-            {props.badge}
-            <Badge
-              variant="outline"
-              size="xs"
-              class="shrink-0 text-ink-muted"
-              title={
-                props.kind === 'mcp'
-                  ? 'Agents use it through an MCP server'
-                  : 'Built into Macro'
-              }
-            >
-              {props.kind}
-            </Badge>
-=======
             <For each={kinds()}>
               {(kind) => (
                 <Badge
@@ -271,7 +242,6 @@ export function IntegrationListRow(props: {
                 </span>
               )}
             </Show>
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             <Show when={dotState()}>
               {(state) => (
                 <span class="flex @[640px]/integrations:hidden">

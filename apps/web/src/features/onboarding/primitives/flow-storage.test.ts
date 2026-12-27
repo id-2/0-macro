@@ -1,10 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-<<<<<<< HEAD
 import { restoreOnboardingStep } from '../core/steps';
-import { clearFlowProgress, readSavedStep, saveStep } from './flow-storage';
-||||||| 969dd62ca1
-import { clearFlowProgress, readSavedStep, saveStep } from './flow-storage';
-=======
 import {
   clearFlowProgress,
   readSavedStep,
@@ -13,7 +8,6 @@ import {
   saveSignupDraft,
   saveStep,
 } from './flow-storage';
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
 const VIEWER = 'macro|ada@acme.com';
 const realLocalStorage = window.localStorage;

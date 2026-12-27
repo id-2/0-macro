@@ -1,5 +1,4 @@
 import { useOpenAgentDm } from '@app/features/agent-dms/open-agent-dm';
-import { ObjectAccessRequests } from '@app/features/agent-requests/views/object-access-requests';
 import {
   type AgentChoice,
   type AgentPermissionsLink,
@@ -15,6 +14,7 @@ import {
   sameAgent as samePolicyAgent,
   useAgentPermissionsSearchLink,
 } from '@app/features/agent-permissions';
+import { ObjectAccessRequests } from '@app/features/agent-requests/views/object-access-requests';
 import {
   type AgentKind,
   isCoderHarness,
@@ -302,15 +302,13 @@ export function Agents(props: {
   };
   const [editingAgent, setEditingAgent] = createSignal<AgentWithHarnessId>();
   const [deletingAgent, setDeletingAgent] = createSignal<AgentWithHarnessId>();
-<<<<<<< HEAD
   const openBotProfile = useOpenBotProfile();
   // A personal bot is changed, paused and deleted in its own profile.
   const editAgent = (agent: AgentWithHarnessId) => {
     if (agent.personal) openBotProfile(agent.bot.id, 'settings');
     else setEditingAgent(agent);
   };
-||||||| 969dd62ca1
-=======
+
   const permissionsFlag = () => props.permissions?.enabled() ?? false;
   // The agent whose permissions are expanded under its row, and the
   // conversation a link came from ("← Back to conversation").
@@ -340,7 +338,6 @@ export function Agents(props: {
     setPermissionsFor((open) =>
       open && sameAgent(open.agentId, agentId) ? undefined : { agentId }
     );
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   const channelDirectory = useChannelDirectory();
   const currentUserId = useUserId();
   const agentsQuery = useAgentsQuery();
@@ -888,8 +885,13 @@ function AgentRow(props: {
             </span>
           </div>
           <p class="mt-0.5 text-xs text-ink-extra-muted">
-            {props.agent.whereItRuns} · {props.agent.defaultModel} ·{' '}
-            {props.agent.channelSummary}
+            {[
+              props.agent.whereItRuns,
+              props.agent.defaultModel,
+              props.agent.channelSummary,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
         </div>
         <div
@@ -977,123 +979,6 @@ function AgentRow(props: {
             )}
           </Show>
         </div>
-<<<<<<< HEAD
-        <p class="mt-0.5 text-xs text-ink-extra-muted">
-          {[
-            props.agent.whereItRuns,
-            props.agent.defaultModel,
-            props.agent.channelSummary,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-      </div>
-      <div class="flex shrink-0 items-center gap-1">
-        <Show when={props.onMessage}>
-          {(onMessage) => (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={props.messagePending}
-              aria-label={t('settingsAgents.messageAgent', {
-                name: props.agent.name,
-              })}
-              onClick={onMessage()}
-            >
-              <ChatIcon class="size-3 touch:size-6 shrink-0 pointer-events-none" />
-              {t('settingsAgents.message')}
-            </Button>
-          )}
-        </Show>
-        <Show when={props.onEdit}>
-          {(onEdit) => (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('settingsAgents.editAgentNamed', {
-                name: props.agent.name,
-              })}
-              onClick={onEdit()}
-            >
-              <PencilIcon class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
-            </Button>
-          )}
-        </Show>
-        <Show when={props.onDelete}>
-          {(onDelete) => (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              class="text-negative"
-              aria-label={t('settingsAgents.deleteAgentNamed', {
-                name: props.agent.name,
-              })}
-              onClick={onDelete()}
-            >
-              <TrashIcon class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
-            </Button>
-          )}
-        </Show>
-||||||| 969dd62ca1
-        <p class="mt-0.5 text-xs text-ink-extra-muted">
-          {props.agent.whereItRuns} · {props.agent.defaultModel} ·{' '}
-          {props.agent.channelSummary}
-        </p>
-      </div>
-      <div class="flex shrink-0 items-center gap-1">
-        <Show when={props.onMessage}>
-          {(onMessage) => (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={props.messagePending}
-              aria-label={t('settingsAgents.messageAgent', {
-                name: props.agent.name,
-              })}
-              onClick={onMessage()}
-            >
-              <ChatIcon class="size-3 touch:size-6 shrink-0 pointer-events-none" />
-              {t('settingsAgents.message')}
-            </Button>
-          )}
-        </Show>
-        <Show when={props.onEdit}>
-          {(onEdit) => (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('settingsAgents.editAgentNamed', {
-                name: props.agent.name,
-              })}
-              onClick={onEdit()}
-            >
-              <PencilIcon class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
-            </Button>
-          )}
-        </Show>
-        <Show when={props.onDelete}>
-          {(onDelete) => (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              class="text-negative"
-              aria-label={t('settingsAgents.deleteAgentNamed', {
-                name: props.agent.name,
-              })}
-              onClick={onDelete()}
-            >
-              <TrashIcon class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
-            </Button>
-          )}
-        </Show>
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
       </div>
       <Show when={props.permissions?.open}>
         <div id={panelId()} class="px-6 pb-5 pl-20 touch:px-4">
@@ -1336,8 +1221,16 @@ function AgentEditorPage(props: {
       ? currentOwner.team_id
       : props.currentTeamId;
   };
-  const harnessServesTeam = () =>
-    runtimeServesTeam(selectedHarness(), teamOwnerId());
+  const harnessServesTeam = () => {
+    const harness = selectedHarness();
+    return runtimeServesTeam(
+      harness && {
+        kind: harness.kind === 'builtin' ? 'builtin' : 'macrod',
+        teamIds: harness.teamIds,
+      },
+      teamOwnerId()
+    );
+  };
   const canShareOnHarness = () => props.canShareWithTeam && harnessServesTeam();
   const connections = useConnectors();
   const [mcp, setMcp] = createSignal<AgentMcpServers>(
@@ -1800,7 +1693,7 @@ function AgentEditorPage(props: {
       return;
     }
     await saveApiKey(saved.id);
-    await savePermissions(saved);
+    await savePermissions(saved.id);
     close();
   };
 

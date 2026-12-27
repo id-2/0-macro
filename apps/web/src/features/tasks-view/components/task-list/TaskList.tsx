@@ -36,6 +36,7 @@ import {
   type EntityData,
   EntitySelectionToolbar,
   getTaskStatus,
+  getTaskStatusOptionId,
   ListLayoutProvider,
   type TaskEntityWithProperties,
 } from '@entity';
@@ -979,17 +980,11 @@ export function TaskList(props: TaskListProps) {
                         <Show when={isTouchDevice() && !isMobile()}>
                           {header()}
                         </Show>
-<<<<<<< HEAD
                         <TransformHiddenNotice
                           target="task-list"
                           view={transformedTasks()}
                         />
-                        {props.listStart}
-||||||| 969dd62ca1
-                        {props.listStart}
-=======
                         <div class="task-list-pane-cell">{props.listStart}</div>
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                       </>
                     }
                     onScroll={() => {

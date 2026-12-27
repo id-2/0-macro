@@ -289,13 +289,7 @@ export function DriveList() {
     if (source.hasMore()) return t('drive.lookingForMatchingFiles');
     if (isSearching()) return t('drive.noFilesMatchSearch');
 
-<<<<<<< HEAD
     return 'Your native files live in Drive. Upload or create files here, or import them from another service.';
-||||||| 969dd62ca1
-    return 'No files in this view.';
-=======
-    return t('drive.noFilesInView');
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
   };
 
   return (

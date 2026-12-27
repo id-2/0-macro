@@ -60,7 +60,6 @@ import {
 } from './primitives';
 import { RoxMail } from './rox-account';
 import { SignatureSection } from './SignatureSection';
-
 /**
  * `displayOptions` shows the Mail row style; the phone settings sheet leaves
  * it out because phones always show Minimalist rows. Thread order shows on
@@ -113,15 +112,14 @@ export function EmailSettings(props: {
         >
           <MailImportSettings />
         </Suspense>
-<<<<<<< HEAD
       </Show>
-      <Show when={showMail() && props.displayOptions}>
+      <Show when={showMail()}>
         <SettingsSection
           title={t('settingsEmail.displayOptions')}
           target="Display options"
           description={t('settingsEmail.displayOptionsDescription')}
         >
-          <EmailDisplayOptions />
+          <EmailDisplayOptions rowStyle={props.displayOptions} />
         </SettingsSection>
       </Show>
       <Show when={showMail()}>
@@ -130,78 +128,11 @@ export function EmailSettings(props: {
         </SettingsSection>
         <SettingsSection
           title="Signatures"
-          description="Create a signature for each email account and preview it before sending."
-||||||| 969dd62ca1
-      </SettingsSection>
-      <Show when={props.displayOptions}>
-        <SettingsSection
-          title={t('settingsEmail.displayOptions')}
-          target="Display options"
-          description={t('settingsEmail.displayOptionsDescription')}
-        >
-          <EmailDisplayOptions />
-        </SettingsSection>
-      </Show>
-      <SettingsSection title={t('settingsEmail.behavior')} target="Behavior">
-        <EmailBehaviorOptions />
-      </SettingsSection>
-      <SettingsSection
-        title="Signatures"
-        description="Create a signature for each email account and preview it before sending."
-      >
-        <Suspense fallback={<SignatureSkeleton />}>
-          <EmailSignatures />
-        </Suspense>
-      </SettingsSection>
-      <SettingsSection
-        title="Read receipts"
-        description="See when recipients open messages you send."
-      >
-        <Suspense
-          fallback={
-            <SettingsRowsSkeleton
-              label="Loading accounts"
-              count={2}
-              leading="icon"
-            />
+          description={
+            isMobile()
+              ? 'Update your signatures on desktop.'
+              : 'Create a signature for each email address and preview it before sending.'
           }
-=======
-      </SettingsSection>
-      <SettingsSection
-        title={t('settingsEmail.displayOptions')}
-        target="Display options"
-        description={t('settingsEmail.displayOptionsDescription')}
-      >
-        <EmailDisplayOptions rowStyle={props.displayOptions} />
-      </SettingsSection>
-      <SettingsSection title={t('settingsEmail.behavior')} target="Behavior">
-        <EmailBehaviorOptions />
-      </SettingsSection>
-      <SettingsSection
-        title="Signatures"
-        description={
-          isMobile()
-            ? 'Update your signatures on desktop.'
-            : 'Create a signature for each email address and preview it before sending.'
-        }
-      >
-        <Suspense fallback={<SignatureSkeleton />}>
-          <EmailSignatures />
-        </Suspense>
-      </SettingsSection>
-      <SettingsSection
-        title="Read receipts"
-        description="See when recipients open messages you send."
-      >
-        <Suspense
-          fallback={
-            <SettingsRowsSkeleton
-              label="Loading accounts"
-              count={2}
-              leading="icon"
-            />
-          }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         >
           <Suspense fallback={<SignatureSkeleton />}>
             <EmailSignatures />
@@ -268,7 +199,6 @@ export function EmailSettings(props: {
     </SettingsPage>
   );
 }
-
 /**
  * Display options: the Row style control and its live sample, where rows
  * can change style, and the order threads list their messages in.
@@ -294,7 +224,6 @@ function EmailDisplayOptions(props: { rowStyle: boolean }) {
     </SettingsCard>
   );
 }
-
 /** The Row style control and its live sample, as one card row. */
 function EmailRowStyleOption() {
   return (
@@ -323,7 +252,6 @@ function EmailRowStyleOption() {
     </>
   );
 }
-
 function EmailBehaviorOptions() {
   return (
     <SettingsCard>
@@ -340,10 +268,8 @@ function EmailBehaviorOptions() {
     </SettingsCard>
   );
 }
-
 /** The model option that saves no model: the free model writes, unbilled. */
 const FREE_MODEL_OPTION = 'free';
-
 /**
  * Draft reply's rows: the model a click drafts with, and drafts written
  * ahead of time for Focus threads with theirs. The free plan has only the
@@ -378,7 +304,6 @@ function DraftReplySettingsRows() {
       { onError: () => toast.failure(t('settingsEmail.draftSettingsFailed')) }
     );
   };
-
   return (
     <Show when={flag().enabled && current()}>
       {(value) => (
@@ -427,7 +352,6 @@ function DraftReplySettingsRows() {
     </Show>
   );
 }
-
 function EmailSignatures() {
   const userId = useUserId();
   const { query } = useEmailLinks();
@@ -499,7 +423,6 @@ function EmailSignatures() {
     </Show>
   );
 }
-
 function EmailReadReceipts() {
   const userId = useUserId();
   const { query } = useEmailLinks();
@@ -545,7 +468,6 @@ function EmailReadReceipts() {
     </Show>
   );
 }
-
 function ReadReceiptsRow(props: { link: EmailLink }) {
   const updateSettings = useUpdateEmailSettingsMutation();
   return (
@@ -569,7 +491,6 @@ function ReadReceiptsRow(props: { link: EmailLink }) {
     </SettingsRow>
   );
 }
-
 /** A signature's account row over its editor block. */
 function SignatureSkeleton() {
   return (

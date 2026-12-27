@@ -587,7 +587,6 @@ describe('a tree layout URL', () => {
   );
 });
 
-<<<<<<< HEAD
 describe('quick actions', () => {
   it.each([
     ['/tasks', 'my-tasks'],
@@ -673,8 +672,10 @@ describe('quick actions', () => {
       unmount();
       router.dispose();
       dispose();
-||||||| 969dd62ca1
-=======
+    }
+  });
+});
+
 describe('the column layout of a task list', () => {
   const record: SavedView = {
     id: '10000000-0000-4000-8000-000000000001',
@@ -887,7 +888,6 @@ describe('the column layout of a task list', () => {
       expect(tasks.shown().map(([id]) => id)).toEqual(defaultColumns);
     } finally {
       tasks.close();
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     }
   });
 });
