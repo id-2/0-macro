@@ -483,7 +483,7 @@ pub(super) fn settle(asked: &[NameAsked], answers: NameAnswers) -> Lookup {
 }
 
 /// The first JSON object in a model's answer, past any prose or code fence.
-pub(super) fn json_answer(text: &str) -> Option<Value> {
+pub(crate) fn json_answer(text: &str) -> Option<Value> {
     let start = text.find('{')?;
     serde_json::Deserializer::from_str(&text[start..])
         .into_iter::<Value>()

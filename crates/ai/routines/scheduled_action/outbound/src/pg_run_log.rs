@@ -62,7 +62,7 @@ impl RunLog for PgRunLog {
             SET run_id = EXCLUDED.run_id, status = 'running', started_at = EXCLUDED.started_at,
                 reserved_micros = NULL, resumed_at = NULL, waiting_until = NULL,
                 waiting_state = NULL, stop_requested_at = NULL
-            WHERE scheduled_action_run.finished_at IS NULL
+            WHERE scheduled_action_run.finished_at IS NULL AND $8
             RETURNING run_id
             "#,
             run.run_id,
@@ -72,6 +72,7 @@ impl RunLog for PgRunLog {
             run.dry_run.is_some(),
             run.dry_run.is_some_and(|dry_run| dry_run.by_person),
             run.dry_run.map(|dry_run| dry_run.definition.to_string()),
+            run.key.may_restart(),
         )
         .fetch_optional(&mut *tx)
         .await?;

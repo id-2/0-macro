@@ -24,6 +24,7 @@ use tokio::sync::mpsc::Sender;
 use super::appearance::{AppearanceChooser, AppearanceSet, ChangeAppearance, check_pick};
 use super::code_check::{CodeCheckError, checked_task, named_steps, same_task};
 use super::code_upgrade::{CodeUpgrade, NoCodeUpgrades, UpgradeOutcome};
+use super::confirmed_plan::{ConfirmRoutinePlan, RoutinePlan};
 use super::event_rollout::{EventRoutineRollout, EventRoutinesOn};
 use super::event_runs::ConfigurationRevision;
 use super::event_trigger::{ActionTrigger, EventFilters};
@@ -1239,6 +1240,16 @@ pub(crate) async fn granted_action<R: ScheduledActionRepo, T: RequiredPermission
     }
 }
 
+/// Refuse to run a routine by hand while something blocks its bot.
+fn refuse_blocked(action: &ScheduledAction) -> Result<()> {
+    match &action.bot {
+        Some(bot) if !bot.block_reasons.is_empty() => {
+            Err(ActionPolicyError::Blocked(bot.block_reasons.clone()).into())
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Who an appearance write is attributed to: the person, or the bot and the
 /// person it acts for. Nobody for an internal or anonymous request.
 fn attribution(
@@ -1863,13 +1874,41 @@ where
         if actor == Actor::Credential && self.runs_personal_bot(&action).await? {
             return Err(needs_owner(OwnerDecision::RunRoutine));
         }
-        if let Some(bot) = &action.bot
-            && !bot.block_reasons.is_empty()
-        {
-            return Err(ActionPolicyError::Blocked(bot.block_reasons.clone()).into());
-        }
+        refuse_blocked(&action)?;
         // Manual execution deliberately has no event reference or event-run ID.
         self.executor.execute_action(action).await
+    }
+
+    async fn get_plan(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+    ) -> Result<RoutinePlan> {
+        RoutinePlan::of(&self.load_granted(&receipt).await?)
+    }
+
+    #[tracing::instrument(name = "routine.execute_plan", skip_all, err, fields(
+        action_id = tracing::field::Empty,
+        confirmation_id = %confirmed.confirmation_id,
+    ))]
+    async fn execute_plan(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        confirmed: ConfirmRoutinePlan,
+        caller: impl Into<RunCaller> + Send,
+    ) -> Result<InProgressExecution> {
+        let action = self.load_granted(&receipt).await?;
+        if let Some(id) = action.id {
+            tracing::Span::current().record("action_id", tracing::field::display(id));
+        }
+        let actor = self.actor(action.owner_user()?, caller.into()).await?;
+        if !actor.is_person() {
+            return Err(needs_owner(OwnerDecision::RunRoutine));
+        }
+        confirmed.check(&action)?;
+        refuse_blocked(&action)?;
+        self.executor
+            .execute_confirmed(action, confirmed.confirmation_id)
+            .await
     }
 
     #[tracing::instrument(name = "routine.dry_run", skip_all, err)]
