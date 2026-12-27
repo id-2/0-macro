@@ -126,7 +126,7 @@ test('two texts that crossed are a collision, and exactly one agent answers', ()
   ).toEqual(['keep', 'yield']);
 });
 
-test("only Macro's agent attribute makes someone an agent", () => {
+test("only Rox's agent attribute makes someone an agent", () => {
   expect(isAgent({ 'macro.program': 'agent' })).toBe(true);
   expect(isAgent({ 'macro.program': 'api_key' })).toBe(false);
   expect(isAgent({})).toBe(false);

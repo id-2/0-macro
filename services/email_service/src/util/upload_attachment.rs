@@ -512,7 +512,7 @@ fn rox_user_id(p: &AttachmentUploadArgs, email: &str) -> Option<RoxUserId<Lowerc
         Err(_) => {
             tracing::warn!(
                 message_id = %p.attachment_metadata.message_db_id,
-                "Leaving an address that is not a valid Macro user id out of attachment properties"
+                "Leaving an address that is not a valid Rox user id out of attachment properties"
             );
             None
         }

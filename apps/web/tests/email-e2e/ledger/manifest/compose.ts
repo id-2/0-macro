@@ -90,7 +90,7 @@ export const compose = {
     },
     {
       id: 'SC-20',
-      name: 'Macro watermark button (free plan) -> paywall',
+      name: 'Rox watermark button (free plan) -> paywall',
       opened: 'composer body for users without paid access',
       viewports: BOTH_VIEWPORTS,
     },
@@ -801,7 +801,7 @@ export const compose = {
       id: 'AC-070',
       surface: 'SC-20',
       fn: ['F-186'],
-      action: 'open paywall from the Macro watermark',
+      action: 'open paywall from the Rox watermark',
       trigger: 'click the watermark (tooltip Subscribe to remove watermark)',
       source: [
         'src/features/email-compose/components/macro-signature-button.tsx',
@@ -1246,7 +1246,7 @@ export const compose = {
       id: 'STC-005',
       surface: 'SC-06',
       fn: ['F-097'],
-      state: 'Macro users or email addresses',
+      state: 'Rox users or email addresses',
       trigger: 'empty recipient input placeholder (desktop; touch has none)',
       source: ['src/features/email-compose/views/compose-recipients.tsx'],
       viewports: ['desktop'],
@@ -1433,7 +1433,7 @@ export const compose = {
       surface: 'SC-14',
       fn: ['F-125'],
       state:
-        'dialog Attachments exceed N MB: "<name>" won\'t fit as an attachment. Upload it to Macro and share a view-only link instead? (Share link / Share links)',
+        'dialog Attachments exceed N MB: "<name>" won\'t fit as an attachment. Upload it to Rox and share a view-only link instead? (Share link / Share links)',
       trigger:
         'added files push the total over the limit (18 MB, Outlook 25 MB)',
       source: [
@@ -1545,7 +1545,7 @@ export const compose = {
       surface: 'SC-20',
       fn: ['F-186'],
       state:
-        'Macro watermark under the body, tooltip Subscribe to remove watermark',
+        'Rox watermark under the body, tooltip Subscribe to remove watermark',
       trigger: 'user without paid access',
       source: [
         'src/features/email-compose/components/macro-signature-button.tsx',
@@ -1847,7 +1847,7 @@ export const compose = {
       surface: 'SC-20',
       fn: ['F-186'],
       state:
-        'result: the upgrade prompt is open and says it removes the Macro signature',
+        'result: the upgrade prompt is open and says it removes the Rox signature',
       trigger: 'after clicking the watermark',
       source: [
         'src/features/email-compose/components/macro-signature-button.tsx',

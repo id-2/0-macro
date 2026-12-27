@@ -89,7 +89,7 @@ async fn registration_refuses_a_name_claiming_to_be_macro() {
     let error = harness
         .service
         .register_client(ClientRegistrationRequest {
-            client_name: Some("Macro Security".to_owned()),
+            client_name: Some("Rox Security".to_owned()),
             redirect_uris: vec![LOOPBACK_REDIRECT_URI.to_owned()],
         })
         .await

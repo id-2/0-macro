@@ -7,7 +7,7 @@ import {
 } from './theme-api';
 
 const entry =
-  "[IdentityProviderValidationException]=We couldn't complete sign-in. Return to Macro and try again, or choose Continue with email. If this address is connected as an additional inbox on another Macro account, sign in with the email you originally used to create your account. If this keeps happening, contact support.";
+  "[IdentityProviderValidationException]=We couldn't complete sign-in. Return to Rox and try again, or choose Continue with email. If this address is connected as an additional inbox on another Rox account, sign in with the email you originally used to create your account. If this keeps happening, contact support.";
 
 const { stack, apply } = parseArgs('update-theme-message.ts');
 const api = themeApi(stack);

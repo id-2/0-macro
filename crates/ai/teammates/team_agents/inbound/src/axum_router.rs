@@ -249,7 +249,7 @@ where
     if rox_authorization_inbound::is_program_run(attribution, &headers) {
         tracing::warn!(?attribution, "refused creating a team agent to a program");
         return Err(TeamAgentApiError(TeamAgentError::Forbidden(
-            "An agent's program cannot add an agent teammate: it adds a team member and buys a computer. Tell the user to add one in Macro, under Settings, Agents.",
+            "An agent's program cannot add an agent teammate: it adds a team member and buys a computer. Tell the user to add one in Rox, under Settings, Agents.",
         )));
     }
     let agent = state

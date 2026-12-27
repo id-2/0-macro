@@ -24,7 +24,7 @@ let ownerOnly = false;
 
 vi.mock('../../context/AgentSessionContext', () => ({
   useAgentSession: () => ({
-    bot: () => ({ name: 'Macro Coder' }),
+    bot: () => ({ name: 'Rox Coder' }),
     ownerOnly: () => ownerOnly,
     interactions: {
       pending: () => (pending ? [{ kind: 'elicitation', ...pending }] : []),
@@ -236,7 +236,7 @@ describe('ElicitationPart', () => {
     const card = getByRole('region', { name: 'Agent question' });
     expect(queryByTestId('tool-card')).toBeNull();
     const inCard = within(card);
-    inCard.getByText('Macro Coder is asking');
+    inCard.getByText('Rox Coder is asking');
     inCard.getByText('Waiting for you');
     inCard.getByText('What is the best colour?');
     inCard.getByTestId('form');

@@ -44,7 +44,7 @@ pub enum SpreadsheetError {
     Document(#[from] DocumentError),
     /// The document is not a native Macro spreadsheet.
     #[error(
-        "This requires a native Macro spreadsheet. Import an Excel file into a spreadsheet first; read other documents as text."
+        "This requires a native Rox spreadsheet. Import an Excel file into a spreadsheet first; read other documents as text."
     )]
     NotSpreadsheet,
     /// The request is invalid, such as an unknown sheet, a bad range or a

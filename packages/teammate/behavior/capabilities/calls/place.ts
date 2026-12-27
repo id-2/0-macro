@@ -204,7 +204,7 @@ export const placeCall = async (
     });
     return no(
       'who',
-      "That isn't someone to call: pass their Macro id or email, or a channel's id."
+      "That isn't someone to call: pass their Rox id or email, or a channel's id."
     );
   }
   if (
@@ -269,7 +269,7 @@ export const placeCall = async (
       });
       return no(
         'someone-else',
-        "They asked you to call someone else, not them: pass that person's Macro id as `who`, never the conversation you were asked in."
+        "They asked you to call someone else, not them: pass that person's Rox id as `who`, never the conversation you were asked in."
       );
     }
     const verdict = mayPlace(

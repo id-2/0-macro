@@ -219,7 +219,7 @@ test('every refusal is a value, by status', async () => {
       'throw',
       {
         kind: 'upstream_failed',
-        reason: "Macro couldn't be reached (connection refused)",
+        reason: "Rox couldn't be reached (connection refused)",
       },
     ],
     // An answer that isn't the expected shape.
@@ -379,7 +379,7 @@ test("the relay's own refusal is told apart from the harness's", async () => {
   const harness = rig({ answers: () => ({ status: 403 }) });
   expect(await call(harness.context, { server: linear, tool: 'x' })).toEqual({
     kind: 'refused',
-    reason: "Macro refused: this account can't use connected apps",
+    reason: "Rox refused: this account can't use connected apps",
   });
 });
 
@@ -520,7 +520,7 @@ test("an address or key the agent can't get is upstream_failed, saying why", asy
   expect(await servers(without)).toEqual({
     kind: 'upstream_failed',
     reason:
-      "the agent can't reach Macro: connected apps take the agent's user API key",
+      "the agent can't reach Rox: connected apps take the agent's user API key",
   });
 });
 

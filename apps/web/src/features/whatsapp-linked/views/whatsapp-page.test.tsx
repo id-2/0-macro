@@ -748,7 +748,7 @@ describe('passkey', () => {
     expect(dialog.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
-  it('hands a browser pairing to Macro desktop by id and keeps it alive on close', async () => {
+  it('hands a browser pairing to Rox desktop by id and keeps it alive on close', async () => {
     const fake = createFakeWhatsApp({ account: null });
     mount(fake);
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));

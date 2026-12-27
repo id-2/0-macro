@@ -228,7 +228,7 @@ fn the_inmem_agents_subagent_tool_folds_to_a_subagent_not_a_macro_tool() {
                 ..
             }
         )),
-        "the delegation must not also fold as a Macro tool"
+        "the delegation must not also fold as a Rox tool"
     );
 }
 

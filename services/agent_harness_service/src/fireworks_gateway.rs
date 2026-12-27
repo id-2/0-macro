@@ -147,7 +147,7 @@ async fn unsupported() -> Response {
         kind: "not_found_error",
         code: None,
         outcome: "unsupported_endpoint",
-        message: "Macro's Fireworks gateway serves only /v1/chat/completions".into(),
+        message: "Rox's Fireworks gateway serves only /v1/chat/completions".into(),
         retry_after: None,
         refusal: None,
     }
@@ -631,13 +631,13 @@ impl Rejection {
                     "authentication_error",
                     None,
                     "unauthenticated",
-                    "send the agent teammate's Macro API key as `Authorization: Bearer`".into(),
+                    "send the agent teammate's Rox API key as `Authorization: Bearer`".into(),
                 ),
                 BrainRefusal::Forbidden => (
                     "permission_error",
                     None,
                     "forbidden",
-                    "this agent may not spend Macro credits on Fireworks".into(),
+                    "this agent may not spend Rox credits on Fireworks".into(),
                 ),
                 BrainRefusal::OutOfAiCredits(reason) => (
                     "permission_error",
@@ -695,7 +695,7 @@ impl Rejection {
             kind: "invalid_request_error",
             code: None,
             outcome: "model_not_allowed",
-            message: format!("only `{KIMI_K3}` is available on Macro credits").into(),
+            message: format!("only `{KIMI_K3}` is available on Rox credits").into(),
             retry_after: None,
             refusal: None,
         }

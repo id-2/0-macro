@@ -282,7 +282,7 @@ export const test = base.extend<
                   return found !== undefined;
                 },
                 {
-                  message: `Macro never synced "${subject}"`,
+                  message: `Rox never synced "${subject}"`,
                   timeout: 60_000,
                   // The default grows to a second between looks, which a
                   // test with several messages waits for each of.

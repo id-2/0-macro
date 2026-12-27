@@ -69,7 +69,7 @@ test('answers made in one wake go to the owner as one DM, when the wake ends', a
   });
 
   expect(sent).toEqual([
-    'I answered changes Macro suggested for my own repository, without asking you first:\n\nMigration 03, "Bring the starter files up to date": I brought my README up to date.\n\nMigration 04, "Move the call log": I declined it. My owner keeps it where it is.',
+    'I answered changes Rox suggested for my own repository, without asking you first:\n\nMigration 03, "Bring the starter files up to date": I brought my README up to date.\n\nMigration 04, "Move the call log": I declined it. My owner keeps it where it is.',
   ]);
   expect(spans).toEqual([
     {
@@ -107,7 +107,7 @@ test('an answer made outside a wake goes a while after the last one', async () =
   await delivered;
 
   expect(sent).toEqual([
-    'I answered a change Macro suggested for my own repository, without asking you first:\n\nMigration 03, "Bring the starter files up to date": I brought my README up to date.',
+    'I answered a change Rox suggested for my own repository, without asking you first:\n\nMigration 03, "Bring the starter files up to date": I brought my README up to date.',
   ]);
 });
 
@@ -152,7 +152,7 @@ test("a DM that can't be sent is recorded, the wake still ends, and the next sen
   });
 
   expect(sent).toEqual([
-    'I answered changes Macro suggested for my own repository, without asking you first:\n\nMigration 03, "Bring the starter files up to date": I brought my README up to date.\n\nMigration 04, "Move the call log": I moved the call log.',
+    'I answered changes Rox suggested for my own repository, without asking you first:\n\nMigration 03, "Bring the starter files up to date": I brought my README up to date.\n\nMigration 04, "Move the call log": I moved the call log.',
   ]);
 });
 
@@ -180,6 +180,6 @@ test('a line a stopped process cut short is dropped, and the rest still goes', a
   await telling.flush();
 
   expect(sent).toEqual([
-    'I answered a change Macro suggested for my own repository, without asking you first:\n\nMigration 03, "Bring the starter files up to date": I brought my README up to date.',
+    'I answered a change Rox suggested for my own repository, without asking you first:\n\nMigration 03, "Bring the starter files up to date": I brought my README up to date.',
   ]);
 });

@@ -403,7 +403,7 @@ describe('command menu contact discovery', () => {
     expect(t.discovery.active?.()).toBe(true);
   });
 
-  it('prefers the Macro user sharing the email even when only the CRM name matched', () => {
+  it('prefers the Rox user sharing the email even when only the CRM name matched', () => {
     const t = setup('dms');
     const asher = user('asher@rox.one', 'Asher Smith');
     t.setUsers([asher]);
