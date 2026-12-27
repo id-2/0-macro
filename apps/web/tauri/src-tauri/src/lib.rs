@@ -278,6 +278,8 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
     #[cfg(any(target_os = "ios", target_os = "macos"))]
     {
         let on_terminate = |webview: &tauri::Webview<AppRuntime>| {
+            #[cfg(desktop)]
+            desktop::activity::on_document_lost(webview.app_handle(), webview.label());
             tracing::warn!(webview = %webview.label(), "WebContent process terminated; reloading");
             if let Some(state) = webview.try_state::<diagnostics::Diagnostics>() {
                 let _ = state.record_web_content_termination().inspect_err(|error| {
@@ -314,7 +316,13 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             // Paths of files dropped on a window, for uploads from disk.
             .manage(desktop::upload_files::DesktopUploadFiles::default())
             .manage(desktop::kb_local_index::DesktopKbLocalIndexes::default())
+            .on_page_load(|webview, payload| {
+                if matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
+                    desktop::activity::on_document_lost(webview.app_handle(), webview.label());
+                }
+            })
             .on_window_event(|window, event| {
+                desktop::activity::on_window(window.app_handle(), window.label(), event);
                 if let tauri::WindowEvent::DragDrop(event) = event {
                     desktop::upload_files::record_drag_drop(window.app_handle(), event);
                 }
@@ -599,6 +607,9 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             crash_reports::setup(app);
             #[cfg(desktop)]
             {
+                if !recording {
+                    desktop::activity::install(app.handle());
+                }
                 let windows = desktop::main_window::StartupWindows::new(
                     startup_windows,
                     navigation.clone(),
@@ -736,6 +747,8 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             desktop_update::on_exit_requested(app_handle, api)
         }
         RunEvent::Exit => {
+            #[cfg(desktop)]
+            desktop::activity::shutdown(app_handle);
             #[cfg(desktop)]
             if let Some(state) = app_handle.try_state::<desktop::roxd::MacrodState>() {
                 // The daemon also exits on its own when its stdin pipe

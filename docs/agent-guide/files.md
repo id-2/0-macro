@@ -150,11 +150,11 @@ Tap a folder name to open its contents; the expand control reveals child
 folders without leaving the overview. Inside a folder, a path under the header
 controls lists Folders and each ancestor; choosing one opens it. A docked sidebar keeps
 the date-sorted folder list beside the tree. By default the sidebar contains `New file or folder`, `My Files`, `Recent`,
-`Shared with me`, collapsible Favorites, a collapsible Databases section
+`Shared with me`, collapsible Pinned (your favorites), a collapsible Databases section
 listing every database the viewer owns or has been shared, by name (past ten,
 it scrolls within its own height; hidden when there are none), and a
 searchable folder hierarchy.
-Drag the Favorites, Databases, or Folders heading before or after the unnamed
+Drag the Pinned, Databases, or Folders heading before or after the unnamed
 My Files/Recent/Shared group to change their shared local order. The unnamed group
 has no grip or keyboard move control. Reload to verify persistence independently
 of other workspaces.
@@ -293,7 +293,7 @@ search remains available. Right-click any Drive view, the Drive folder overview,
 or a folder at any depth for **Open in new split**, **Open in current split**, and
 **Open fullscreen** (when multiple splits are open). Opening a location in a new
 split clears search and filters in the destination, leaving the original split
-unchanged. Folder menus also offer Favorite/Unfavorite, Mute/Unmute notifications
+unchanged. Folder menus also offer Pin/Unpin, Mute/Unmute notifications
 with the shared timed-mute presets and custom time picker, Duplicate, Copy Link, Copy ID, Share, and
 owner-only Rename, Move to folder, and Delete, matching the folder's row menu in the Drive list.
 **Duplicate** on a folder (also in its "…" menu and row menu) makes "<name> copy"
@@ -623,8 +623,10 @@ existing workspace intact when the flag is off.
   search to **All files**, every owner's files) and dismissible active filter
   chips. Right-clicking a List row or a Grid card opens the item's actions
   menu (the same Soup entity menu in both layouts); right-clicking the empty
-  space around them, outside Trash and Starred, opens the **New** menu's
-  choices, creating in the open folder. Inside a folder the header leads with
+  space around them, outside Trash and Pinned, opens the **New** menu's
+  choices, creating in the open folder. A **New** menu taller than the window
+  shows a fade and an arrow while more choices are below, and pressing the other
+  **New** button switches straight to its menu. Inside a folder the header leads with
   a **Back** control (the pane's Back button, named **Up to <parent>**) that
   opens the parent folder, or My Drive from a top-level folder, and ends with
   **Share** and **Copy Share Link** for the open folder; **Share** opens the
@@ -656,6 +658,11 @@ existing workspace intact when the flag is off.
   read from its own server-filtered page with its own **Load more** (desktop
   List and Grid, and touch); a search in **All** lists one feed sorted into
   the same sections. Each row has a badge naming how it reached the viewer.
+- **Row actions**: hover tints a row, selection adds an accent fill, and the
+  keyboard cursor adds an outline, so the three can show at once. Pin and the
+  "…" menu appear on hover, on keyboard focus, and always on touch. With a row
+  focused, `S` pins or unpins, `X` selects, `J`/`K` move, and `Shift+F10` or the
+  menu key opens the actions menu; closing it returns focus to the list.
 - **Inline editing, Trash, & Undo**: There is no Quick Look or inspector
   pane; open an item to preview it. `Cmd/Ctrl+Shift+N` creates folders
   inline, `F2` renames inline (selecting only the filename stem before the
@@ -663,7 +670,9 @@ existing workspace intact when the flag is off.
   with the typed name: Enter retries, Escape cancels. One that fails after
   Drive moved to another tab or folder, or after its field went away, closes. **Move**, **Rename**, and
   **Move to Trash** record entries in an undo stack (`Cmd/Ctrl+Z` or toast
-  **Undo**). **Starred** (`/app/drive/starred`) lists favorited items. **Trash**
+  **Undo**). **Pinned** (`/app/drive/starred`) lists favorited items: the
+  same ones Home shows as pinned. Folders pinned above the list are favorites
+  too, so they follow the account, not the browser. **Trash**
   (`/app/drive/trash`) supports one-click **Restore**, **Delete forever**, and
   **Empty Trash**, plus a sidebar Trash drop target. It lists trashed documents,
   folders and chats; a trashed database or form comes back only through the

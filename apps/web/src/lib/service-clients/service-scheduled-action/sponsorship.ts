@@ -1,3 +1,5 @@
+import type { ResultError } from '@core/util/result';
+
 export type SponsorshipPauseReason =
   | 'missing_consent'
   | 'scope_changed'
@@ -67,3 +69,51 @@ export type ConfirmSponsorshipRequest = {
 export type RevokeSponsorshipRequest = {
   reason?: string;
 };
+
+export const SPONSORSHIP_ERROR = 'SPONSORSHIP' as const;
+
+/**
+ * A paid run refused because its payer hasn't agreed to it, or no longer
+ * does. `reason` is a `SponsorshipPauseReason`, or a newer server's code this
+ * client doesn't know, whose English `message` still explains it.
+ */
+export type SponsorshipError = ResultError<typeof SPONSORSHIP_ERROR> & {
+  reason: string;
+};
+
+export function isSponsorshipError(error: unknown): error is SponsorshipError {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === SPONSORSHIP_ERROR &&
+    'reason' in error &&
+    typeof error.reason === 'string'
+  );
+}
+
+/** Only the scheduler's sponsorship refusal; other 402s are unrelated. */
+export async function readSponsorshipError(
+  response: Response
+): Promise<SponsorshipError | undefined> {
+  if (response.status !== 402) return;
+  try {
+    const body: unknown = await response.clone().json();
+    if (
+      typeof body === 'object' &&
+      body !== null &&
+      'reason' in body &&
+      typeof body.reason === 'string' &&
+      'error' in body &&
+      typeof body.error === 'string'
+    ) {
+      return {
+        code: SPONSORSHIP_ERROR,
+        reason: body.reason,
+        message: body.error,
+      };
+    }
+  } catch {
+    // A malformed or non-JSON payment response is not a sponsorship refusal.
+  }
+}

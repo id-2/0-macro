@@ -10,7 +10,7 @@ export function SyncStatus(props: { syncing: boolean }) {
         role="status"
         class="flex shrink-0 items-center gap-3 border-b border-edge-muted bg-surface px-4 py-3"
       >
-        <Spinner size="sm" decorative class="text-accent" />
+        <Spinner motion="sync" size="sm" decorative class="text-accent" />
         <div class="flex min-w-0 flex-col gap-0.5">
           <span class="text-sm font-medium text-ink">
             {t('calendar.syncingTitle')}
