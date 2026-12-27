@@ -33,7 +33,6 @@ export type SettingsHubItem = {
   readonly label: string;
   englishLabel: string;
   hotkey: string;
-  slug: string;
   defaultTab: SettingsTab;
   defaultSubTab: string;
   icon: Component<{ class?: string; triggerAnimation?: boolean }>;
@@ -48,7 +47,6 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
     },
     englishLabel: 'Account & Access',
     hotkey: '1',
-    slug: 'account',
     defaultTab: 'Account',
     defaultSubTab: 'profile',
     icon: UserIcon,
@@ -104,7 +102,6 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
     },
     englishLabel: 'Appearance & Navigation',
     hotkey: '2',
-    slug: 'appearance',
     defaultTab: 'Appearance',
     defaultSubTab: 'themes',
     icon: SwatchesIcon,
@@ -146,7 +143,6 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
     },
     englishLabel: 'Notifications',
     hotkey: '3',
-    slug: 'notifications',
     defaultTab: 'Notifications',
     defaultSubTab: 'matrix',
     icon: BellIcon,
@@ -181,7 +177,6 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
     },
     englishLabel: 'Billing & Usage',
     hotkey: '4',
-    slug: 'billing',
     defaultTab: 'Billing',
     defaultSubTab: 'plan',
     icon: CreditCardIcon,
@@ -216,7 +211,6 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
     },
     englishLabel: 'Team & Workspace',
     hotkey: '5',
-    slug: 'team',
     defaultTab: 'Team Members',
     defaultSubTab: 'members',
     icon: UsersThreeIcon,
@@ -265,7 +259,6 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
     },
     englishLabel: 'Email, Calendar & CRM',
     hotkey: '6',
-    slug: 'communications',
     defaultTab: 'Email',
     defaultSubTab: 'accounts',
     icon: TrayIcon,
@@ -328,7 +321,6 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
     },
     englishLabel: 'AI Studio',
     hotkey: '7',
-    slug: 'ai',
     defaultTab: 'Agents',
     defaultSubTab: 'agents',
     icon: AgentIcon,
@@ -371,7 +363,6 @@ export const SETTINGS_HUB_ITEMS: readonly SettingsHubItem[] = [
     },
     englishLabel: 'Integrations & Dev',
     hotkey: '8',
-    slug: 'integrations',
     defaultTab: 'Connected',
     defaultSubTab: 'catalog',
     icon: PlugIcon,
@@ -598,4 +589,22 @@ export function getVisibleSubTabs(
 export function getHubLabel(hub: SettingsHubId): string {
   if (hub === 'admin') return t('settingsNav.hubAdmin');
   return HUB_BY_ID.get(hub)?.label ?? t('settingsNav.settings');
+}
+
+/** The hub tab a key moves to from `index`, or undefined when the key isn't ours. */
+export function hubTabIndexForKey(
+  key: string,
+  index: number,
+  count: number
+): number | undefined {
+  switch (key) {
+    case 'ArrowRight':
+      return (index + 1) % count;
+    case 'ArrowLeft':
+      return (index - 1 + count) % count;
+    case 'Home':
+      return 0;
+    case 'End':
+      return count - 1;
+  }
 }
