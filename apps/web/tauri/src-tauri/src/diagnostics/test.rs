@@ -44,7 +44,7 @@ fn reads_resume_without_duplicates_and_report_evicted_samples() {
 
 #[test]
 fn only_known_webkit_executables_are_classified() {
-    let classify = |path: &str| process_roles::role_for_path(path, "Macro");
+    let classify = |path: &str| process_roles::role_for_path(path, "Rox");
     assert_eq!(
         classify("/System/Library/com.apple.WebKit.WebContent"),
         Some(ProcessRole::WebContent)
@@ -71,28 +71,28 @@ fn chromium_helpers_of_this_app_are_classified_by_process_type() {
     let classify = |helper: &str| {
         process_roles::role_for_path(
             &format!("{CEF_FRAMEWORKS}/{helper}.app/Contents/MacOS/{helper}"),
-            "Macro",
+            "Rox",
         )
     };
     assert_eq!(
-        classify("Macro Helper (Renderer)"),
+        classify("Rox Helper (Renderer)"),
         Some(ProcessRole::WebContent)
     );
-    assert_eq!(classify("Macro Helper (GPU)"), Some(ProcessRole::Gpu));
-    assert_eq!(classify("Macro Helper"), Some(ProcessRole::Utility));
+    assert_eq!(classify("Rox Helper (GPU)"), Some(ProcessRole::Gpu));
+    assert_eq!(classify("Rox Helper"), Some(ProcessRole::Utility));
     assert_eq!(
-        classify("Macro Helper (Plugin)"),
+        classify("Rox Helper (Plugin)"),
         Some(ProcessRole::Utility)
     );
     assert_eq!(
-        classify("Macro Helper (Alerts)"),
+        classify("Rox Helper (Alerts)"),
         Some(ProcessRole::Utility)
     );
 }
 
 #[test]
 fn other_apps_and_the_host_itself_are_not_helpers() {
-    let classify = |path: &str| process_roles::role_for_path(path, "Macro");
+    let classify = |path: &str| process_roles::role_for_path(path, "Rox");
     assert_eq!(
         classify("/Applications/Macro.app/Contents/MacOS/Macro"),
         None

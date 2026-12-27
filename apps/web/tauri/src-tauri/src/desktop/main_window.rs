@@ -66,12 +66,12 @@ pub(crate) fn reveal(app: &AppHandle<AppRuntime>) {
     let handle = app.clone();
     let dispatched = app.run_on_main_thread(move || {
         let Some(windows) = handle.try_state::<StartupWindows>() else {
-            tracing::warn!("startup windows unavailable; cannot reveal Macro");
+            tracing::warn!("startup windows unavailable; cannot reveal Rox");
             return;
         };
         #[cfg(target_os = "macos")]
         if let Err(error) = handle.show() {
-            tracing::warn!(?error, "unable to unhide Macro");
+            tracing::warn!(?error, "unable to unhide Rox");
         }
         for config in &windows.configs {
             let window = match handle.get_webview_window(&config.label) {
@@ -133,6 +133,6 @@ pub(crate) fn hide_instead_of_closing(
     }
     api.prevent_close();
     if let Err(error) = app.hide() {
-        tracing::warn!(?error, label = %window.label(), "unable to hide Macro on window close");
+        tracing::warn!(?error, label = %window.label(), "unable to hide Rox on window close");
     }
 }

@@ -801,7 +801,7 @@ export const elsewhere = {
       surface: 'SX-31',
       fn: ['F-183'],
       state:
-        'Tour steps "Find the signal in your inbox" and "Move faster with shortcuts", with the Macro Mail video',
+        'Tour steps "Find the signal in your inbox" and "Move faster with shortcuts", with the Rox Mail video',
       trigger: 'start the Email tour',
       source: ['src/features/email-view/tour.ts'],
     },

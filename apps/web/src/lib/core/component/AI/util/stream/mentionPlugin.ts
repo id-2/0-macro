@@ -9,7 +9,7 @@ export const MENTION_CLOSE = '</m-document-mention>';
 export const ROX_XML_PREFIX = '<m-';
 const ROX_XML_OPEN_TAG = /^<(m-[a-zA-Z0-9_-]+)>/;
 /*
-  Most inline Macro XML tags are compact. If a held tag grows past this,
+  Most inline Rox XML tags are compact. If a held tag grows past this,
   stop holding so malformed tags and large block payloads do not stay hidden.
 */
 export const MAX_MACRO_XML_LENGTH = 4096;
@@ -93,8 +93,8 @@ export function createMentionBufferPlugin(
   }
 
   /*
-   Release everything held that can no longer become (part of) Macro XML.
-   Only holds from a '<' that is still a viable Macro XML prefix onward.
+   Release everything held that can no longer become (part of) Rox XML.
+   Only holds from a '<' that is still a viable Rox XML prefix onward.
   */
   function drain(): ChatStream[] {
     const out: ChatStream[] = [];

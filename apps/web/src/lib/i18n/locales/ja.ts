@@ -890,11 +890,11 @@ export default {
     personal: '個人',
   },
   bookingPage: {
-    backToMacro: 'Macroに戻る',
+    backToMacro: 'Roxに戻る',
     brandLabel: 'Rox 日程調整',
     brandProduct: '日程調整',
     language: '言語',
-    schedulingByMacro: 'Macroによる日程調整',
+    schedulingByMacro: 'Roxによる日程調整',
     pageLoading: '予約ページを読み込み中…',
     pageUnavailable: 'この予約ページは利用できません。',
     pageUnreachable: 'この予約ページを読み込めませんでした。',
@@ -902,7 +902,7 @@ export default {
     findATime: '都合のよい時間を探す',
     chooseMeeting: '会議を選択',
     noEvents: '現在予約できる予定はありません。',
-    roxCall: 'Macro通話',
+    roxCall: 'Rox通話',
     videoMeeting: 'ビデオ会議',
     meeting: '会議',
     selectedTime: '選択した時間',
@@ -1494,7 +1494,7 @@ export default {
       'Outlookでは既存の予定からTeamsを削除できません。削除するには予定を置き換えてください。ゲストには変更内容を反映した新しい招待が届き、再度返信が必要になります。',
     undoConferenceRemoval: '元に戻す',
     providerDeclinesWarning:
-      'このカレンダーが接続されている間、Macroはバックグラウンドで予定の重複を確認します。送信済みの返信は、この予定を変更しても取り消せません。',
+      'このカレンダーが接続されている間、Roxはバックグラウンドで予定の重複を確認します。送信済みの返信は、この予定を変更しても取り消せません。',
     declineReply: '自動辞退の返信：「{{message}}」',
     discardTitle: '保存していない変更があります',
     discardBody: 'この予定を閉じると、変更は破棄されます。',
@@ -1509,7 +1509,7 @@ export default {
     composerTimeZone: 'タイムゾーン',
     composerUntitledTask: '無題のタスク',
     composerAvailability: '空き状況',
-    roxCall: 'Macro通話',
+    roxCall: 'Rox通話',
     enterStartDate: '開始日を入力してください。',
     enterEndDate: '終了日を入力してください。',
     enterValidStartDate: '有効な開始日を入力してください。',
@@ -1528,7 +1528,7 @@ export default {
       'この時間はカレンダーに不在と表示されます。時間が重なる招待はそのまま残ります。',
     guestEditsRestricted: 'この予定を変更できるのは主催者のみです。',
     macroCallNeedsDuration:
-      'Macro通話を追加する前に、この予定の所要時間を設定してください。',
+      'Rox通話を追加する前に、この予定の所要時間を設定してください。',
     callDetailsNotUpdated:
       '予定は保存されましたが、通話の詳細を更新できませんでした',
     callLinkNotAdded:
@@ -1678,7 +1678,7 @@ export default {
     detailsOutOfOffice: '不在',
     detailsSnapshot:
       '共有された予定の自分用コピーです。主催者が予定を変更しても更新されません。',
-    joinMacroCall: 'Macro通話に参加',
+    joinMacroCall: 'Rox通話に参加',
     joinGoogleMeet: 'Google Meetに参加',
     joinMicrosoftTeams: 'Microsoft Teamsに参加',
     joinMeeting: '会議に参加',
@@ -1785,7 +1785,7 @@ export default {
     outlookInvitationGone: 'この招待はOutlookで利用できなくなりました。',
     loadingOutlookLink: 'Outlookのリンクを読み込み中…',
     sharedEventDetails: '共有された予定の詳細',
-    sharedReadOnly: 'Macroで共有 · 閲覧のみ',
+    sharedReadOnly: 'Roxで共有 · 閲覧のみ',
     teamBusy: 'このチームメンバーの予定ありの時間に含まれます。',
     teamNotBusy:
       'このチームメンバーがアクセスできるカレンダーの予定です。予定ありの時間には含まれません。',

@@ -13,7 +13,7 @@ const held = {
   approvalId: 'approval-1',
   turn: 0,
   serverSlug: 'macro',
-  serverName: 'Macro',
+  serverName: 'Rox',
   toolName: 'ListEmails',
   requestedBy: 'macro|julia@rox.one',
 } satisfies PendingInteraction;

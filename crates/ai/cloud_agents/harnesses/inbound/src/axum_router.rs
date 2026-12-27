@@ -232,7 +232,7 @@ pub async fn approve_pairing_handler<S: HarnessService, Auth: RoxAuthorizationSe
             "refused a harness pairing approval to a program"
         );
         return Err(HarnessesHandlerErr::Forbidden(
-            "An agent's program cannot approve a harness pairing. Tell the user to approve it in Macro, under Settings, Machines.",
+            "An agent's program cannot approve a harness pairing. Tell the user to approve it in Rox, under Settings, Machines.",
         ));
     }
     let harness = state
