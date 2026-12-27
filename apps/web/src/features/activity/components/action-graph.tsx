@@ -430,8 +430,7 @@ function DaySquare(props: {
           level={day.intensity}
           class={cn(
             'block size-full rounded-[3px]',
-            props.selected &&
-              'ring-1 ring-ink ring-offset-1 ring-offset-surface'
+            props.selected && 'ring-1 ring-inset ring-ink'
           )}
           aria-label={label}
           data-activity-day

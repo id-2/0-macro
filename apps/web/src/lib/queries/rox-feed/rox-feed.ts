@@ -165,8 +165,8 @@ function sendPostAction(
     .with({ kind: 'bookmark' }, async ({ itemId }) => ({
       viewerBookmarked: await api.toggleBookmark(itemId),
     }))
-    .exhaustive((unknown: { kind?: unknown }) =>
-      Promise.reject(new Error(`Unknown feed action: ${unknown.kind}`))
+    .exhaustive((unknown) =>
+      Promise.reject(new Error('Unknown feed action', { cause: unknown }))
     );
 }
 
