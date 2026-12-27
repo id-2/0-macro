@@ -57,7 +57,8 @@ source: written
 
 # fix(access): preview only items the caller may read
 
-[#721](https://github.com/macro-inc/macro-internal/pull/721).
+Upstream change #721, commit c8ba26d505. `block-related.ts`, which exists only here,
+now also asks for document names in batches of 100.
 
 ## Symptom
 
