@@ -1,0 +1,147 @@
+import { expect, type Page, type Response, test } from '@playwright/test';
+import { splitContainerSelector } from '../../src/lib/core/dom-selectors';
+import { WRITES_ALLOWED } from './site';
+
+const MENUS = {
+  left: '[data-ui="sidebar-rail"]',
+  top: '[data-ui="top-nav-bar"]',
+} as const;
+
+/** Every message a GraphQL response refuses with, streamed ones included. */
+function graphqlErrors(body: string): string[] {
+  return body.split('\n').flatMap((line) => {
+    try {
+      const { errors } = JSON.parse(line) as {
+        errors?: { message?: string }[];
+      };
+      return (errors ?? []).map(({ message }) => message ?? 'unnamed error');
+    } catch {
+      return [];
+    }
+  });
+}
+
+/** Watches a page from before its first script: crashes and refused data. */
+function watch(page: Page) {
+  const crashes: string[] = [];
+  const refused: string[] = [];
+  const pending: Promise<void>[] = [];
+  let answered = 0;
+
+  async function read(response: Response, pathname: string) {
+    let body: string;
+    try {
+      body = await response.text();
+    } catch {
+      return; // A request the app itself cancelled has no body to read.
+    }
+    if (response.status() !== 200) {
+      refused.push(`${pathname}: HTTP ${response.status()}`);
+    }
+    refused.push(...graphqlErrors(body));
+    answered += 1;
+  }
+
+  page.on('pageerror', (error) => crashes.push(error.message));
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    if (!pathname.includes('/soup/graphql')) return;
+    if (response.request().method() !== 'POST') return;
+    pending.push(read(response, pathname));
+  });
+  return {
+    async expectData() {
+      await expect
+        .poll(() => answered, { message: 'data answers' })
+        .not.toBe(0);
+      await Promise.all(pending);
+      expect(refused, 'refused data requests').toEqual([]);
+    },
+    expectNoCrash() {
+      expect(crashes, 'uncaught errors').toEqual([]);
+    },
+  };
+}
+
+async function openApp(page: Page, path: string) {
+  await page.goto(`/app${path}`);
+  await expect(page.locator(splitContainerSelector).first()).toBeVisible();
+  await expect(page, 'the session was not accepted').not.toHaveURL(
+    /\/app\/(welcome|signup|login)/
+  );
+}
+
+for (const position of ['left', 'top'] as const) {
+  test(`starts with the menu at the ${position} and loads Home`, async ({
+    page,
+  }) => {
+    // The menu's place is kept on the device, so this changes no account.
+    await page.addInitScript((place) => {
+      localStorage.setItem(
+        'macro:sidebar:prefs',
+        JSON.stringify({ version: 3, position: place, density: 'C' })
+      );
+    }, position);
+    const seen = watch(page);
+
+    await openApp(page, '/component/home');
+
+    await expect(page.locator(MENUS[position])).toBeVisible();
+    await expect(
+      page.locator(MENUS[position === 'left' ? 'top' : 'left'])
+    ).toHaveCount(0);
+    await seen.expectData();
+    seen.expectNoCrash();
+  });
+}
+
+test('opens the document list', async ({ page }) => {
+  const seen = watch(page);
+
+  await openApp(page, '/component/documents');
+
+  await expect(page.locator('[data-list-view="documents"]')).toBeVisible();
+  await seen.expectData();
+  seen.expectNoCrash();
+});
+
+test('keeps what is typed into a new document', async ({ page }) => {
+  test.skip(!WRITES_ALLOWED, 'writes data; set SITE_CHECK_WRITES=1');
+  const seen = watch(page);
+  const text = `Site check ${crypto.randomUUID()}`;
+  const created = await page.request.post('/dss/documents/create_markdown', {
+    data: { documentName: 'Site check', markdown: '', skipHistory: true },
+  });
+  expect(created.status()).toBe(200);
+  const { documentId } = (await created.json()) as { documentId: string };
+
+  try {
+    await openApp(page, `/md/${documentId}`);
+    const editor = page.getByRole('textbox', { name: 'Document content' });
+    await editor.click();
+    await page.keyboard.type(text);
+    await expect(editor).toContainText(text);
+
+    // The server has to hold the text before a reload can prove anything.
+    await expect
+      .poll(async () => {
+        const saved = await page.request.get(
+          `/dss/documents/${documentId}/markdown`
+        );
+        return saved.text();
+      })
+      .toContain(text);
+    await page.reload();
+    await expect(editor).toContainText(text);
+    seen.expectNoCrash();
+  } finally {
+    for (const path of ['', '/permanent']) {
+      const removed = await page.request.delete(
+        `/dss/documents/${documentId}${path}`
+      );
+      expect(removed.status(), `delete document ${documentId} by hand`).toBe(
+        200
+      );
+    }
+  }
+});

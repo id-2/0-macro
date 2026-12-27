@@ -44,3 +44,9 @@ controller must perform those admission checks before invoking it. It remains
 inactive until the target and executor have been configured and accepted.
 See the [production release contract](../../docs/guides/production-rox-one.md#10-build-and-deploy)
 for configuration, resource requirements, and recovery.
+
+## Site check
+
+`python3 -m rox_automation.site_check {before,release,rollback}` says whether a
+self-hosted site may be released, works, or was restored. It reads only, unless
+a flag asks for a write. Guide: [site check](../../docs/guides/site-check.md).

@@ -53,11 +53,11 @@ class Site:
                 size = int(self.headers.get("Content-Length") or 0)
                 site.handle(self, self.command, self.path, self.rfile.read(size))
 
-            do_GET = do_POST = do_PUT = do_DELETE = handle_any
+            do_GET = do_OPTIONS = do_POST = do_PUT = do_DELETE = handle_any
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.origin = f"http://127.0.0.1:{self.server.server_port}"
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        threading.Thread(target=self.server.serve_forever, args=(0.01,), daemon=True).start()
 
     def close(self) -> None:
         self.server.shutdown()
@@ -69,7 +69,7 @@ class Site:
         headers = {}
         if origin and (origin in NATIVE | {self.origin} or "cors" in self.faults):
             headers = {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true"}
-        if method != "GET":
+        if method not in ("GET", "OPTIONS"):
             self.writes.append(f"{method} {path}")
 
         def reply(status: int, value: object, kind: str = "application/json") -> None:

@@ -1,7 +1,7 @@
 """Say whether a self-hosted Rox site works before a release, after it, and after a rollback.
 
 Reads only, unless `--write`, `--agent-run` or `--sign-in-code` is given. It never
-deploys, migrates, or changes access. Guide: docs/guides/production-rox-one.md.
+deploys, migrates, or changes access. Guide: docs/guides/site-check.md.
 """
 
 from __future__ import annotations
@@ -283,13 +283,15 @@ def check_app_files(client: Client) -> str:
 
 def check_cross_origin(client: Client) -> str:
     for origin in (FOREIGN_ORIGIN, client.origin, *NATIVE_ORIGINS):
-        headers = client.send("GET", "/auth/health", headers={"Origin": origin}).headers
-        allowed = headers.get("access-control-allow-origin")
-        credentials = headers.get("access-control-allow-credentials") == "true"
-        if origin == FOREIGN_ORIGIN:
-            require(not (credentials and allowed in (origin, "*")), "an unknown site may read signed-in answers")
-        else:
-            require(allowed == origin and credentials, f"{origin} is refused")
+        for method in ("GET", "OPTIONS"):
+            sent = {"Origin": origin, **({"Access-Control-Request-Method": "GET"} if method == "OPTIONS" else {})}
+            headers = client.send(method, "/auth/health", headers=sent, repeat=True).headers
+            allowed = headers.get("access-control-allow-origin")
+            credentials = headers.get("access-control-allow-credentials") == "true"
+            if origin == FOREIGN_ORIGIN:
+                require(not (credentials and allowed in (origin, "*")), "an unknown site may read signed-in answers")
+            else:
+                require(allowed == origin and credentials, f"{origin} is refused ({method})")
     return "own and native apps allowed, unknown sites refused"
 
 

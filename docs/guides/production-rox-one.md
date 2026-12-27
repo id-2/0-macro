@@ -371,6 +371,11 @@ features. Updating source alone does not update an already generated Caddyfile.
 
 ## 11. Required verification
 
+Before a release, after it, and after a rollback, run the
+[site check](site-check.md). It covers what `verify` cannot: services, sign-in,
+Home, documents, Drive, mail, the schema and the owner's access, and it says
+which failure means roll back.
+
 `verify` checks the public index, manifest, version, entry module, cache
 JavaScript/Wasm, and icon bytes against the published artifact. It requires
 the expected MIME types, hashes and sizes, normal HTTPS validation, and no
