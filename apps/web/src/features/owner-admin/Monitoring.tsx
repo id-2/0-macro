@@ -13,6 +13,7 @@ import {
   Switch,
 } from 'solid-js';
 import { OwnerLoading } from './OwnerAdmin';
+import { OwnerTime } from './present';
 import {
   appendTrend,
   createGrafanaDashboards,
@@ -24,14 +25,15 @@ import {
   LOG_TAIL_LINES,
   loadColor,
   type ServerTelemetry,
+  TelemetryNotConnected,
 } from './server-telemetry';
 
 const REFRESH_INTERVAL_MS = 5000;
 const SAVED_NOTICE_MS = 2500;
 
 const PANEL_STYLE: JSX.CSSProperties = {
-  background: '#ffffff',
-  border: '1px solid #e2e8f0',
+  background: 'var(--color-surface)',
+  border: '1px solid var(--color-edge)',
   'border-radius': '10px',
   padding: '16px',
 };
@@ -39,23 +41,23 @@ const PANEL_HEAD_STYLE: JSX.CSSProperties = {
   display: 'flex',
   'justify-content': 'space-between',
   'font-size': '12px',
-  color: '#64748b',
+  color: 'var(--color-ink-muted)',
 };
 const NOTE_STYLE: JSX.CSSProperties = {
   'margin-top': '8px',
   'font-size': '12px',
-  color: '#64748b',
+  color: 'var(--color-ink-muted)',
 };
 const VALUE_STYLE: JSX.CSSProperties = {
-  color: '#0f172a',
+  color: 'var(--color-ink)',
   'font-family': 'monospace',
 };
 const INPUT_STYLE: JSX.CSSProperties = {
-  border: '1px solid #cbd5e1',
+  border: '1px solid var(--color-edge)',
   'border-radius': '8px',
   'font-size': '13px',
-  background: '#ffffff',
-  color: '#0f172a',
+  background: 'var(--color-surface)',
+  color: 'var(--color-ink)',
 };
 
 function toggleStyle(active: boolean): JSX.CSSProperties {
@@ -63,10 +65,11 @@ function toggleStyle(active: boolean): JSX.CSSProperties {
     padding: '7px 14px',
     'border-radius': '8px',
     'font-size': '13px',
-    'font-weight': active ? '600' : '500',
-    border: active ? '1px solid #0f172a' : '1px solid #e2e8f0',
-    background: active ? '#0f172a' : '#ffffff',
-    color: active ? '#ffffff' : '#334155',
+    border: '1px solid var(--color-edge)',
+    background: active
+      ? 'color-mix(in oklch, var(--color-accent) 10%, var(--color-surface))'
+      : 'var(--color-surface)',
+    color: 'var(--color-ink)',
     cursor: 'pointer',
   };
 }
@@ -78,6 +81,8 @@ export function Monitoring() {
   const [tab, setTab] = createSignal<MonitoringTab>('live');
   const [telemetry, setTelemetry] = createSignal<ServerTelemetry>();
   const [error, setError] = createSignal<string>();
+  const [notConnected, setNotConnected] = createSignal(false);
+  const [receivedAt, setReceivedAt] = createSignal<string>();
   const [cpuTrend, setCpuTrend] = createSignal<number[]>([]);
   const [ramTrend, setRamTrend] = createSignal<number[]>([]);
   const [autoRefresh, setAutoRefresh] = createSignal(true);
@@ -87,10 +92,17 @@ export function Monitoring() {
     try {
       const next = await fetchServerTelemetry();
       setTelemetry(next);
+      setReceivedAt(new Date().toISOString());
       setError(undefined);
+      setNotConnected(false);
       setCpuTrend((samples) => appendTrend(samples, next.host.cpu_pct));
       setRamTrend((samples) => appendTrend(samples, next.host.ram.pct));
     } catch (failure) {
+      if (failure instanceof TelemetryNotConnected) {
+        setNotConnected(true);
+        setError(undefined);
+        return;
+      }
       setError(
         failure instanceof Error
           ? failure.message
@@ -102,14 +114,15 @@ export function Monitoring() {
 
   onMount(refresh);
   createEffect(() => {
-    if (!autoRefresh()) return;
+    // Nothing answers here, so a repeat every few seconds only adds noise.
+    if (!autoRefresh() || notConnected()) return;
     const timer = setInterval(refresh, REFRESH_INTERVAL_MS);
     onCleanup(() => clearInterval(timer));
   });
 
   return (
     <section
-      aria-label="Мониторинг и Grafana Cloud"
+      aria-label="Сервер и Grafana"
       class="owner-section owner-stack"
       style={
         tab() === 'grafana' && fullscreen()
@@ -117,7 +130,7 @@ export function Monitoring() {
               position: 'fixed',
               inset: '0',
               'z-index': '60',
-              background: '#f8fafc',
+              background: 'var(--color-surface-1)',
               padding: '20px',
               overflow: 'auto',
             }
@@ -126,10 +139,17 @@ export function Monitoring() {
     >
       <div class="owner-card-head">
         <div>
-          <h2>Мониторинг и Grafana Cloud</h2>
+          <h2>Сервер и Grafana</h2>
           <p class="owner-note">
-            Живая телеметрия сервера rox-prod (europe-west1-b · n4-standard-4),
-            логи 40+ контейнеров и дашборды Grafana Cloud.
+            Нагрузка сервера, контейнеры, их логи и дашборды Grafana Cloud. Что
+            сервисы сделали для людей, смотрите в «Состоянии сервисов».{' '}
+            <Show when={receivedAt()}>
+              {(at) => (
+                <>
+                  Последний ответ сервера: <OwnerTime value={at()} />.
+                </>
+              )}
+            </Show>
           </p>
         </div>
         <div
@@ -146,7 +166,7 @@ export function Monitoring() {
               'align-items': 'center',
               gap: '6px',
               'font-size': '12px',
-              color: '#475569',
+              color: 'var(--color-ink-muted)',
               cursor: 'pointer',
             }}
           >
@@ -155,7 +175,7 @@ export function Monitoring() {
               checked={autoRefresh()}
               onChange={(event) => setAutoRefresh(event.currentTarget.checked)}
             />
-            Авто 5с
+            Обновлять каждые 5 секунд
           </label>
           <Button type="button" variant="secondary" size="sm" onClick={refresh}>
             Обновить
@@ -170,7 +190,7 @@ export function Monitoring() {
           style={toggleStyle(tab() === 'live')}
           onClick={() => setTab('live')}
         >
-          Живой мониторинг сервера
+          Нагрузка сервера
         </button>
         <button
           type="button"
@@ -178,8 +198,15 @@ export function Monitoring() {
           style={toggleStyle(tab() === 'containers')}
           onClick={() => setTab('containers')}
         >
-          Контейнеры и логи ({telemetry()?.summary.running ?? '…'}/
-          {telemetry()?.summary.total ?? '…'})
+          Контейнеры и логи
+          <Show when={telemetry()}>
+            {(current) => (
+              <>
+                {' '}
+                ({current().summary.running} из {current().summary.total})
+              </>
+            )}
+          </Show>
         </button>
         <button
           type="button"
@@ -195,17 +222,29 @@ export function Monitoring() {
         {(message) => (
           <div class="owner-status owner-status-error" role="alert">
             {message()}
+            <Show when={telemetry()}>
+              {' '}
+              Ниже последний полученный ответ, он мог устареть.
+            </Show>
           </div>
         )}
       </Show>
 
       <Switch>
+        <Match when={notConnected() && tab() !== 'grafana'}>
+          <div class="owner-status" role="status">
+            Сервис телеметрии сервера здесь не подключён, поэтому нагрузка и
+            логи неизвестны. Это не означает сбой. Работу почты, календаря и
+            других сервисов показывает раздел «Состояние сервисов», дашборды
+            Grafana доступны на соседней вкладке.
+          </div>
+        </Match>
         <Match when={tab() === 'live'}>
           <Show
             when={telemetry()}
             fallback={
               <Show when={!error()}>
-                <OwnerLoading label="Загружаю живые метрики rox-prod…" />
+                <OwnerLoading label="Загружаю показатели сервера…" />
               </Show>
             }
           >
@@ -252,15 +291,15 @@ function LiveMetrics(props: {
         <LoadCard
           title={`Процессор (${host().cpu_count} vCPU)`}
           percent={host().cpu_pct}
-          note={`Load: ${host().loadavg.join(' / ')}`}
+          note={`Средняя нагрузка за 1, 5 и 15 минут: ${host().loadavg.join(' / ')}`}
         />
         <LoadCard
-          title="Память (DDR5)"
+          title="Память"
           percent={host().ram.pct}
           note={`${host().ram.used_gb} / ${host().ram.total_gb} ГБ (свободно ${host().ram.available_gb} ГБ)`}
         />
         <LoadCard
-          title="Диск (Hyperdisk 3k IOPS)"
+          title="Диск"
           percent={host().disk.pct}
           note={`${host().disk.used_gb} / ${host().disk.total_gb} ГБ (свободно ${host().disk.free_gb} ГБ)`}
         />
@@ -275,16 +314,16 @@ function LiveMetrics(props: {
             style={{
               'margin-top': '8px',
               'font-size': '16px',
-              'font-weight': '600',
-              color: summary().unhealthy === 0 ? '#166534' : '#991b1b',
+              'font-weight': '500',
+              color: 'var(--color-ink)',
             }}
           >
             {summary().unhealthy === 0
-              ? 'Все сервисы здоровы'
-              : `Проблемных: ${summary().unhealthy}`}
+              ? 'Проблемных нет'
+              : `С проблемами: ${summary().unhealthy}`}
           </div>
           <div style={{ ...NOTE_STYLE, 'margin-top': '4px' }}>
-            Аптайм хоста: {host().uptime_hours} ч
+            Сервер работает без перезапуска {host().uptime_hours} ч
           </div>
         </div>
       </div>
@@ -299,23 +338,21 @@ function LiveMetrics(props: {
         <div
           class={`owner-status ${summary().grafana_alloy_up ? 'owner-status-ok' : 'owner-status-error'}`}
         >
-          <strong>Grafana Cloud Alloy:</strong>{' '}
-          {summary().grafana_alloy_up
-            ? 'Стримит OTLP (eu-central-0)'
-            : 'Остановлен'}
+          <strong>Сбор данных для Grafana:</strong>{' '}
+          {summary().grafana_alloy_up ? 'передаёт данные' : 'остановлен'}
         </div>
         <div
           class={`owner-status ${host().private_google_access.ok ? 'owner-status-ok' : 'owner-status-error'}`}
         >
-          <strong>Private Google Access ($0):</strong>{' '}
+          <strong>Внутренний доступ к Google:</strong>{' '}
           {host().private_google_access.resolved_ip}
         </div>
         <div
           class="owner-status"
           classList={{ 'owner-status-ok': summary().drive_worker_gate_up }}
         >
-          <strong>Cloudflare Drive Worker:</strong>{' '}
-          {summary().drive_worker_gate_up ? 'Активен (0 egress)' : 'Выключен'}
+          <strong>Раздача файлов диска:</strong>{' '}
+          {summary().drive_worker_gate_up ? 'включена' : 'выключена'}
         </div>
       </div>
 
@@ -327,12 +364,12 @@ function LiveMetrics(props: {
         }}
       >
         <TrendCard
-          title="Тренд CPU (последние 2 мин)"
+          title="Процессор, последние 2 минуты"
           percent={host().cpu_pct}
           samples={props.cpuTrend}
         />
         <TrendCard
-          title="Тренд RAM (последние 2 мин)"
+          title="Память, последние 2 минуты"
           percent={host().ram.pct}
           samples={props.ramTrend}
         />
@@ -352,7 +389,7 @@ function LoadCard(props: { title: string; percent: number; note: string }) {
         style={{
           'margin-top': '10px',
           height: '8px',
-          background: '#e2e8f0',
+          background: 'var(--color-surface-3)',
           'border-radius': '999px',
           overflow: 'hidden',
         }}
@@ -475,7 +512,7 @@ function ContainerLogs(props: { telemetry: ServerTelemetry | undefined }) {
               'align-items': 'center',
               gap: '5px',
               'font-size': '12px',
-              color: '#475569',
+              color: 'var(--color-ink-muted)',
               cursor: 'pointer',
               'white-space': 'nowrap',
             }}
@@ -492,7 +529,7 @@ function ContainerLogs(props: { telemetry: ServerTelemetry | undefined }) {
           style={{
             'max-height': '540px',
             'overflow-y': 'auto',
-            border: '1px solid #e2e8f0',
+            border: '1px solid var(--color-edge)',
             'border-radius': '8px',
           }}
         >
@@ -513,7 +550,9 @@ function ContainerLogs(props: { telemetry: ServerTelemetry | undefined }) {
                     'text-align': 'left',
                     cursor: 'pointer',
                     background:
-                      selected() === container.name ? '#f1f5f9' : '#ffffff',
+                      selected() === container.name
+                        ? 'var(--color-surface-2)'
+                        : 'var(--color-surface)',
                   }}
                 >
                   <div style={{ 'min-width': '0' }}>
@@ -521,14 +560,19 @@ function ContainerLogs(props: { telemetry: ServerTelemetry | undefined }) {
                       style={{
                         ...VALUE_STYLE,
                         'font-size': '12px',
-                        'font-weight': '600',
+                        'font-weight': '500',
                         overflow: 'hidden',
                         'text-overflow': 'ellipsis',
                       }}
                     >
                       {container.name}
                     </div>
-                    <div style={{ 'font-size': '11px', color: '#64748b' }}>
+                    <div
+                      style={{
+                        'font-size': '11px',
+                        color: 'var(--color-ink-muted)',
+                      }}
+                    >
                       {container.status}
                     </div>
                   </div>
@@ -538,13 +582,15 @@ function ContainerLogs(props: { telemetry: ServerTelemetry | undefined }) {
                       padding: '2px 7px',
                       'border-radius': '999px',
                       'font-size': '11px',
-                      'font-weight': '600',
+                      'font-weight': '500',
                       'flex-shrink': '0',
-                      background: problem ? '#fef2f2' : '#f0fdf4',
-                      color: problem ? '#991b1b' : '#166534',
+                      background: problem
+                        ? 'var(--color-failure-bg)'
+                        : 'var(--color-success-bg)',
+                      color: 'var(--color-ink)',
                       border: problem
-                        ? '1px solid #fca5a5'
-                        : '1px solid #86efac',
+                        ? '1px solid transparent'
+                        : '1px solid transparent',
                     }}
                   >
                     {container.health}
@@ -566,7 +612,7 @@ function ContainerLogs(props: { telemetry: ServerTelemetry | undefined }) {
           }}
         >
           <strong style={{ ...VALUE_STYLE, 'font-size': '12px' }}>
-            {selected() ? `Логи: ${selected()}` : 'Выбери контейнер слева'}
+            {selected() ? `Логи: ${selected()}` : 'Выберите контейнер слева'}
           </strong>
           <Show when={selected()}>
             {(name) => (
@@ -587,8 +633,8 @@ function ContainerLogs(props: { telemetry: ServerTelemetry | undefined }) {
             margin: '0',
             padding: '12px',
             overflow: 'auto',
-            background: '#0f172a',
-            color: '#e2e8f0',
+            background: 'var(--color-surface-2)',
+            color: 'var(--color-ink)',
             'border-radius': '8px',
             'font-family': 'monospace',
             'font-size': '11px',
@@ -598,7 +644,7 @@ function ContainerLogs(props: { telemetry: ServerTelemetry | undefined }) {
           }}
         >
           {logs() ||
-            `Кликни по любому контейнеру слева — последние ${LOG_TAIL_LINES} строк логов откроются здесь без SSH.`}
+            `Выберите контейнер слева, и здесь появятся последние ${LOG_TAIL_LINES} строк его логов.`}
         </pre>
       </div>
     </div>
@@ -683,12 +729,12 @@ function GrafanaDashboards(props: {
                 rel="noopener noreferrer"
                 style={{
                   padding: '6px 10px',
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid var(--color-edge)',
                   'border-radius': '8px',
                   'font-size': '12px',
-                  color: '#0f172a',
+                  color: 'var(--color-ink)',
                   'text-decoration': 'none',
-                  background: '#ffffff',
+                  background: 'var(--color-surface)',
                 }}
               >
                 Открыть в Grafana ↗
@@ -702,7 +748,7 @@ function GrafanaDashboards(props: {
         <input
           type="url"
           aria-label="Ссылка на дашборд"
-          placeholder="Вставь URL дашборда Grafana Cloud (Share → Public dashboard или https://*.grafana.net/...)"
+          placeholder="https://…grafana.net/public-dashboards/…"
           value={link()}
           onInput={(event) => setLink(event.currentTarget.value)}
           onKeyDown={(event) => {
@@ -729,18 +775,18 @@ function GrafanaDashboards(props: {
           >
             <div
               style={{
-                'font-weight': '600',
-                color: '#0f172a',
+                'font-weight': '500',
+                color: 'var(--color-ink)',
                 'margin-bottom': '6px',
               }}
             >
-              Телеметрия rox-prod уже идёт в Grafana Cloud (eu-central-0 ·
-              instance 1973886)
+              Ссылка на дашборд ещё не добавлена
             </div>
             <div class="owner-note">
-              Открой дашборд в Grafana Cloud →{' '}
-              <strong>Share → Public dashboard</strong>, вставь ссылку в поле
-              выше и нажми <strong>Сохранить</strong>.
+              Откройте дашборд в Grafana Cloud, выберите{' '}
+              <strong>Share, Public dashboard</strong>, вставьте ссылку в поле
+              выше и нажмите «Сохранить». Ссылка хранится только в этом
+              браузере.
             </div>
           </div>
         }
@@ -754,9 +800,9 @@ function GrafanaDashboards(props: {
             style={{
               width: '100%',
               height: props.fullscreen ? 'calc(100vh - 180px)' : '620px',
-              border: '1px solid #e2e8f0',
+              border: '1px solid var(--color-edge)',
               'border-radius': '10px',
-              background: '#0f172a',
+              background: 'var(--color-surface-2)',
             }}
           />
         )}

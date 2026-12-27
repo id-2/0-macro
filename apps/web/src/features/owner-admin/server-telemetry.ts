@@ -36,6 +36,10 @@ export type ServerTelemetry = {
 
 export const LOG_TAIL_LINES = 120;
 
+/** The app's own page answered: this deployment has no telemetry service. That
+ *  is a missing source, not a fault of the host. */
+export class TelemetryNotConnected extends Error {}
+
 /**
  * Host telemetry is served next to the app by the production host itself, not
  * by a backend service in this repository. It admits only a signed-in session.
@@ -45,12 +49,15 @@ async function getTelemetry(path: string, failure: string): Promise<unknown> {
     method: 'GET',
     cache: 'no-store',
   });
+  if (response.status === 404) throw new TelemetryNotConnected(failure);
   if (!response.ok) throw new Error(`${failure} (HTTP ${response.status})`);
   try {
     return await response.json();
   } catch {
     // Without the telemetry service the proxy answers with the app's own page.
-    throw new Error(`${failure}: сервис телеметрии не подключён`);
+    throw new TelemetryNotConnected(
+      `${failure}: сервис телеметрии не подключён`
+    );
   }
 }
 
@@ -77,9 +84,9 @@ export function appendTrend(samples: number[], next: number): number[] {
 }
 
 export function loadColor(percent: number): string {
-  if (percent >= 85) return '#dc2626';
-  if (percent >= 70) return '#d97706';
-  return '#16a34a';
+  if (percent >= 85) return 'var(--color-failure)';
+  if (percent >= 70) return 'var(--color-warning)';
+  return 'var(--color-success)';
 }
 
 export function isProblemContainer(container: ServerContainer): boolean {
