@@ -14,7 +14,8 @@ import SlidersIcon from '@icon/system/regular/sliders-horizontal.svg';
 import { ContextMenu } from '@kobalte/core/context-menu';
 import { DropdownMenu } from '@kobalte/core/dropdown-menu';
 import { Dropdown, SingleSelectCheck, ToggleSwitch } from '@ui';
-import { For, type JSX, Suspense } from 'solid-js';
+import { For, type JSX, Show, Suspense } from 'solid-js';
+import { useChannelsView } from '../../../channels-view-context';
 import type {
   ChannelSectionKey,
   ChannelSectionPreferences,
@@ -102,6 +103,7 @@ export function ChannelSectionContextMenu(props: {
 /** Shared personal sort and unread controls for built-in and custom sections. */
 export function ChannelSectionMenuItems(props: { section: ChannelSectionKey }) {
   const rail = useChannelsRail();
+  const { setList } = useChannelsView();
   const preferences = () => rail.sectionPreferences(props.section);
   const options = () => {
     const items: {
@@ -128,6 +130,14 @@ export function ChannelSectionMenuItems(props: { section: ChannelSectionKey }) {
 
   return (
     <>
+      <Show when={props.section === 'direct_messages'}>
+        <MenuGroup>
+          <MenuItem
+            text={t('channelsUi.openContacts')}
+            onClick={() => setList('contacts')}
+          />
+        </MenuGroup>
+      </Show>
       <MenuGroup>
         <ContextMenu.Sub>
           <SubTrigger text={t('channelSections.sort')} />

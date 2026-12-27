@@ -126,4 +126,71 @@ export default {
   importChannelsWithoutHistory: 'Импортировать каналы без истории',
   importChannelsWithoutHistoryDetails:
     'Скопируйте общедоступные каналы и участников. Права администратора Slack не нужны.',
+  closeDialog: 'Закрыть',
+  cancelImport: 'Отменить импорт',
+  back: 'Назад',
+  chooseAnotherArchive: 'Выбрать другой архив',
+  importSelectedChannels: 'Импортировать выбранные каналы ({{count}})',
+  recoverJobReceipt: 'Восстановить данные импорта',
+  finalizeWithSkips: 'Завершить с пропусками',
+  recoveredWithoutArchive:
+    'Ход импорта восстановлен, но без архива: после перезагрузки страницы загрузка не продолжается. Завершите импорт с пропусками, чтобы обработать уже проверенные беседы, или отмените его и начните новый.',
+  previousImports: 'Предыдущие импорты',
+  confirmSourceLabel:
+    'Подтверждаю, что архив относится к рабочей области Slack этой команды, даже если её не удалось определить.',
+  accessTitle: 'Что Rox получит и перенесёт',
+  accessReads: 'Прочитает в Slack',
+  accessReadsDetails:
+    'Список каналов, их названия и описания, участников, их имена и адреса почты.',
+  accessCreates: 'Создаст в Rox',
+  accessCreatesDetails:
+    'Только выбранные вами каналы. До создания вы подтвердите список.',
+  accessLeaves: 'Не перенесёт',
+  accessLeavesDetails:
+    'Историю сообщений, личные сообщения и файлы. История переносится только из экспорта.',
+  accessConsent:
+    'Точный список разрешений Slack покажет перед подключением. Само подключение импорт не запускает.',
+  slackHandoffInput: 'Перенеси мои каналы из Slack в Rox.',
+  filesHeadline: 'Импорт файлов на Диск',
+  filesPitch:
+    'Ваши документы и файлы хранятся на Диске. Импортируйте копии из Notion, Google Drive, Dropbox и других сервисов.',
+  filesAction: 'Импортировать файлы',
+  filesDialogDescription:
+    'Подключите приложение, затем выберите вместе с агентом, что перенести на ваш Диск.',
+  filesDismiss: 'Скрыть импорт файлов',
+  filesAppsLabel: 'Приложения для импорта файлов',
+  tasksHeadline: 'Перенесите свои задачи в Rox',
+  tasksPitch:
+    'Импортируйте задачи из Linear, Jira, Asana, GitHub и других сервисов.',
+  tasksAction: 'Импортировать задачи',
+  tasksDialogDescription:
+    'Подключите приложение, затем выберите вместе с агентом, какие задачи перенести.',
+  tasksDismiss: 'Скрыть импорт задач',
+  tasksAppsLabel: 'Приложения для импорта задач',
+  crmHeadline: 'Перенесите своих клиентов в Rox',
+  crmPitch:
+    'Импортируйте компании и контакты из HubSpot, Salesforce и других сервисов.',
+  crmAction: 'Импортировать клиентов',
+  crmDialogDescription:
+    'Подключите приложение, и агент перенесёт его компании и контакты в вашу CRM.',
+  crmDismiss: 'Скрыть импорт клиентов',
+  crmAppsLabel: 'Приложения для импорта клиентов',
+  channelsDismiss: 'Скрыть импорт из Slack',
+  channelsAppsLabel: 'Приложения для импорта каналов',
+  detailPagesAndWikis: 'Страницы и вики',
+  detailDocsPdfsAndFiles: 'Документы, PDF и файлы',
+  detailFilesAndFolders: 'Файлы и папки',
+  detailSpacesAndPages: 'Пространства и страницы',
+  detailIssues: 'Задачи',
+  detailTasks: 'Задачи',
+  detailCards: 'Карточки',
+  detailItems: 'Элементы',
+  detailCompaniesContactsAndDeals: 'Компании, контакты и сделки',
+  detailCompaniesPeopleAndDeals: 'Компании, люди и сделки',
+  detailAccountsAndContacts: 'Аккаунты и контакты',
+  detailLeadsAndContacts: 'Лиды и контакты',
+  detailRecordsFromABase: 'Записи из базы',
+  detailChannels: 'Каналы',
+  securityNote: 'Данные шифруются при передаче и хранении.',
+  connectFailed: 'Не удалось подключить {{name}}',
 };

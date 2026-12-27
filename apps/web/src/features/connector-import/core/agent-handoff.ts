@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { match } from 'ts-pattern';
 import type { ImportCategoryConfig, ImportProvider } from './providers';
 
@@ -133,7 +134,11 @@ function connectorHandoff(
   provider: ImportProvider
 ): AgentImportHandoff {
   return {
-    input: `Import my most recent ${config.items} from ${provider.name} into ${config.destination}.`,
+    // The user reads and edits this text before sending it.
+    input:
+      config.category === 'channels' && provider.appSlug === 'slack'
+        ? t('connectorImport.slackHandoffInput')
+        : `Import my most recent ${config.items} from ${provider.name} into ${config.destination}.`,
     instructions: [
       `The user started this from Rox's import dialog and has just connected ${provider.name}.`,
       `Use the ${provider.name} connector tools to find their most relevant recent ${config.items}.`,

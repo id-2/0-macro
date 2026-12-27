@@ -81,9 +81,7 @@ export function PendingDirectMessage(props: PendingDirectMessageProps) {
       });
       if (!sent) {
         span.setAttr('channels.send_first_direct_message.outcome', 'failed');
-        throw new Error(
-          'Could not send your message. Your draft has been kept.'
-        );
+        throw new Error(t('channelsUi.sendFailed'));
       }
       span.setAttr('channel.id', sent.channelId);
       span.setAttr('channels.send_first_direct_message.outcome', 'sent');

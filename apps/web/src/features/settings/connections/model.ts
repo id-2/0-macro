@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { Connector, ConnectorStatus } from '@queries/connectors';
 import { Result } from 'neverthrow';
 import { match } from 'ts-pattern';
@@ -17,7 +18,6 @@ export type Capability = {
   id: string;
   provider: ProviderId;
   title: string;
-  outcome: string;
   /** The connection's display name. */
   account: string;
   status: CapabilityStatus;
@@ -68,21 +68,27 @@ export const CURATED_AI: Record<
 > = {
   github: {
     title: 'GitHub',
-    outcome:
-      'Rox AI can answer questions about your repos, pull requests, and issues.',
+    get outcome() {
+      return t('settingsIntegrations.githubAgentDescription');
+    },
   },
   linear: {
     title: 'Linear',
-    outcome:
-      'Rox AI can create, read, and update Linear issues without leaving Rox.',
+    get outcome() {
+      return t('settingsIntegrations.linearDescription');
+    },
   },
   notion: {
     title: 'Notion',
-    outcome: 'Rox AI can search your pages and wikis.',
+    get outcome() {
+      return t('settingsIntegrations.notionDescription');
+    },
   },
   slack: {
     title: 'Slack',
-    outcome: 'Rox AI can search conversations and post updates for you.',
+    get outcome() {
+      return t('settingsIntegrations.slackDescription');
+    },
   },
 };
 
@@ -141,7 +147,6 @@ export function toConnectionsModel(
             id: `${target.slug}-ai`,
             provider: target.slug,
             title: CURATED_AI[target.slug].title,
-            outcome: CURATED_AI[target.slug].outcome,
             account: connector.name,
             status,
             key: connector.key,

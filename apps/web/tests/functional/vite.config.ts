@@ -89,7 +89,12 @@ export default defineConfig(async (environment) => {
             directory,
             'settings-navigation/hub-tabs.html'
           ),
+          ownerAdmin: resolve(directory, 'owner-admin/index.html'),
           workspaceLayouts: resolve(directory, 'workspace-layouts/index.html'),
+          integrationsCatalog: resolve(
+            directory,
+            'integrations-catalog/index.html'
+          ),
           settingsSearchTarget: resolve(
             directory,
             'settings-search-target/index.html'

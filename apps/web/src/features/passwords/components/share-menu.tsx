@@ -10,6 +10,8 @@ export function ShareMenu(props: {
   recipients: PasswordRecipient[];
   recipientsLoading: boolean;
   recipientsError: boolean;
+  /** A personal vault has no one to share with, and says so. */
+  personal?: boolean;
   loadGrants: () => PasswordResult<PasswordGrant[]>;
   onShare: (grants: PasswordGrant[]) => Promise<boolean | undefined>;
 }) {
@@ -135,7 +137,9 @@ export function ShareMenu(props: {
             </Show>
             <Show when={!props.recipientsLoading && matches().length === 0}>
               <p class="p-2 text-xs text-ink-muted">
-                {t('passwords.noRecipients')}
+                {props.personal
+                  ? t('passwords.personalNoSharing')
+                  : t('passwords.noRecipients')}
               </p>
             </Show>
           </div>
