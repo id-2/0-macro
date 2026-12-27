@@ -1,7 +1,7 @@
 import { cn } from '@ui';
-import { For, Show } from 'solid-js';
+import { createEffect, For, on, Show } from 'solid-js';
 import { MachinesRequestBadge } from '../components/machines-request-badge';
-import type { SettingsHubSubTab } from './hub-config';
+import { hubTabIndexForKey, type SettingsHubSubTab } from './hub-config';
 
 type SettingsHubTabsProps = {
   tabs: readonly SettingsHubSubTab[];
@@ -12,21 +12,41 @@ type SettingsHubTabsProps = {
 };
 
 /**
- * Horizontal tab strip for Variant C settings hubs.
- * Supports keyboard ArrowLeft/ArrowRight navigation and horizontal scrolling on mobile.
+ * Horizontal tab strip for Variant C settings hubs. Left, Right, Home and End
+ * select a tab and move focus with it; the shown tab is kept in view.
  */
 export function SettingsHubTabs(props: SettingsHubTabsProps) {
+  let strip: HTMLDivElement | undefined;
+
+  const tabButton = (index: number) =>
+    strip?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[index];
+
   const handleKeyDown = (event: KeyboardEvent, index: number) => {
-    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    const nextIndex = hubTabIndexForKey(event.key, index, props.tabs.length);
+    if (nextIndex === undefined) return;
     event.preventDefault();
-    const delta = event.key === 'ArrowRight' ? 1 : -1;
-    const nextIndex = (index + delta + props.tabs.length) % props.tabs.length;
     const next = props.tabs[nextIndex];
-    if (next) props.onSelect(next.id);
+    if (!next) return;
+    props.onSelect(next.id);
+    tabButton(nextIndex)?.focus();
   };
+
+  createEffect(
+    on(
+      () => props.tabs.findIndex((tab) => tab.id === props.active),
+      (index) =>
+        tabButton(index)?.scrollIntoView?.({
+          block: 'nearest',
+          inline: 'nearest',
+        })
+    )
+  );
 
   return (
     <div
+      ref={strip}
       role="tablist"
       class={cn(
         'flex items-center gap-1 overflow-x-auto border-b border-edge-muted px-12 pt-1 @max-[480px]/settings-page:px-4 touch:px-4',
@@ -47,10 +67,10 @@ export function SettingsHubTabs(props: SettingsHubTabsProps) {
               onClick={() => props.onSelect(tab.id)}
               onKeyDown={(e) => handleKeyDown(e, index())}
               class={cn(
-                'relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm font-medium outline-none transition-colors',
+                'relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-3 py-2.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
                 isActive()
                   ? 'text-ink after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent'
-                  : 'text-ink-muted hover:text-ink focus-visible:text-ink'
+                  : 'text-ink-muted hover:bg-hover hover:text-ink'
               )}
             >
               <span>{tab.label}</span>

@@ -10,6 +10,7 @@ import {
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import {
+  createSearchParams,
   useParams,
   useNavigate as useSplitNavigate,
 } from '@app/lib/split-router';
@@ -77,12 +78,16 @@ import { SettingsTabContent } from './SettingsTabContent';
 import { TeamSidebarAction } from './TeamSidebarAction';
 import { useTeamSettingsGroups } from './teamSettingsGroups';
 import {
-  getHubItem,
   hubSubTabToLegacyTab,
-  resolveHubTarget,
+  resolveSearchResultTarget,
   SETTINGS_HUB_ITEMS,
   type SettingsHubId,
 } from './variant-c/hub-config';
+import {
+  routedHubTarget,
+  settingsHubPath,
+  settingsHubSearch,
+} from './variant-c/hub-route';
 import { SettingsHubContent } from './variant-c/SettingsHubContent';
 import { SettingsSidebarV2 } from './variant-c/SettingsSidebarV2';
 
@@ -145,12 +150,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const splitNavigate = useSplitNavigate();
   const { groups, searchGroups, isAvailable } = useSettingsTabs();
   const variantCEnabled = () => isFeatureEnabled(enableRoxSettingsVariantC);
-  const [searchParams] = useSearchParams();
-  const [hubSubTabOverride, setHubSubTabOverride] = createSignal<{
-    tab: SettingsTab;
-    hub: SettingsHubId;
-    subTab: string;
-  }>();
+  const [hubSearch] = createSearchParams(settingsHubSearch);
   const navGroups = useTeamSettingsGroups(groups);
   // Hotkeys and touch pills follow the visible nav, which hides team pages
   // from people without a team.
@@ -163,17 +163,9 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const outlook = useOutlookAvailable();
   const macroComputers = useRoxComputersRollout();
 
-  const activeHubTarget = createMemo(() => {
-    const legacyTab = activeTabId() ?? 'Account';
-    const rawSubTab = searchParams.tab;
-    const querySubTab = typeof rawSubTab === 'string' ? rawSubTab : undefined;
-    const base = resolveHubTarget(legacyTab, querySubTab);
-    const override = hubSubTabOverride();
-    if (override && override.tab === legacyTab && override.hub === base.hub) {
-      return { hub: override.hub, subTab: override.subTab };
-    }
-    return base;
-  });
+  const activeHubTarget = createMemo(() =>
+    routedHubTarget(activeTabId() ?? 'Account', hubSearch.tab)
+  );
 
   const activeNavigationTab = () =>
     variantCEnabled() ? activeHubTarget().hub : activeTabId();
@@ -193,6 +185,20 @@ export function SettingsPanel(props: SettingsPanelProps) {
       conversationDefaults: conversationDefaults().enabled,
     })
   );
+
+  // The picked search result, while the page or hub section it is on shows.
+  const shownSearchSelection = () => {
+    const result = searchSelection();
+    if (!result) return;
+    if (!variantCEnabled()) {
+      return result.tab === activeTabId() ? result : undefined;
+    }
+    const target = resolveSearchResultTarget(result);
+    const shown = activeHubTarget();
+    return target.hub === shown.hub && target.subTab === shown.subTab
+      ? result
+      : undefined;
+  };
 
   const isItemActive = (tab: SettingsTab) => activeTabId() === tab;
 
@@ -242,7 +248,6 @@ export function SettingsPanel(props: SettingsPanelProps) {
 
   const selectRoutedTab = (tab: SettingsTab) => {
     setSearchSelection(undefined);
-    setHubSubTabOverride(undefined);
     selectTab(tab, (next) => {
       fireAndForget(
         splitNavigate(`/settings/${settingsTabToSlug(next)}`),
@@ -257,14 +262,11 @@ export function SettingsPanel(props: SettingsPanelProps) {
     subTab: string
   ) => {
     setSearchSelection(undefined);
-    setHubSubTabOverride({ tab, hub, subTab });
     selectTab(tab, (next) => {
-      const slug =
-        hub === 'admin'
-          ? 'admin'
-          : (getHubItem(hub)?.slug ?? settingsTabToSlug(next));
-      const query = hub === 'admin' ? '' : `?tab=${encodeURIComponent(subTab)}`;
-      fireAndForget(splitNavigate(`/settings/${slug}${query}`), 'settings');
+      fireAndForget(
+        splitNavigate(settingsHubPath(hub, next, subTab)),
+        'settings'
+      );
     });
   };
 
@@ -296,11 +298,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const content = () => (
     <Show when={activeTabId()}>
       {(tab) => (
-        <SettingsSearchTarget
-          result={
-            searchSelection()?.tab === tab() ? searchSelection() : undefined
-          }
-        >
+        <SettingsSearchTarget result={shownSearchSelection()}>
           <Show
             when={variantCEnabled()}
             fallback={<SettingsTabContent tab={tab()} teamId={params.teamId} />}
@@ -342,11 +340,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
                     <SettingsSidebar
                       groups={navGroups()}
                       results={searchResults()}
-                      selectedResultId={
-                        searchSelection()?.tab === activeTabId()
-                          ? searchSelection()?.id
-                          : undefined
-                      }
+                      selectedResultId={shownSearchSelection()?.id}
                       onSelectResult={(result) => {
                         selectRoutedTab(result.tab);
                         setSearchSelection({ ...result });
@@ -382,11 +376,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
                   <SettingsSidebarV2
                     activeHub={activeHubTarget().hub}
                     results={searchResults()}
-                    selectedResultId={
-                      searchSelection()?.tab === activeTabId()
-                        ? searchSelection()?.id
-                        : undefined
-                    }
+                    selectedResultId={shownSearchSelection()?.id}
                     onSelectResult={(result) => {
                       setSearchSelection({ ...result });
                     }}
