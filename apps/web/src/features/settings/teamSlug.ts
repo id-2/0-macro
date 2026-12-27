@@ -1,3 +1,5 @@
+import { t } from '@app/lib/i18n';
+
 export const TEAM_SLUG_MAX_LENGTH = 20;
 
 export const TEAM_SLUG_ALLOWED_INPUT_REGEX: RegExp = /^[A-Za-z_\- \t\n\f\r]*$/;
@@ -52,17 +54,17 @@ export function normalizeTeamSlugInput(input: string): string {
 
 export function getTeamSlugError(input: string): string | undefined {
   if (!TEAM_SLUG_ALLOWED_INPUT_REGEX.test(input)) {
-    return 'team slug may only contain ASCII letters, spaces, hyphens, and underscores';
+    return t('settingsTeam.slugCharacters');
   }
 
   const normalized = normalizeTeamSlugInput(input);
 
   if (normalized === '' || !TEAM_SLUG_NORMALIZED_REGEX.test(normalized)) {
-    return 'team slug cannot be empty';
+    return t('settingsTeam.slugEmpty');
   }
 
   if (normalized.length > TEAM_SLUG_MAX_LENGTH) {
-    return `team slug cannot be longer than ${TEAM_SLUG_MAX_LENGTH} characters`;
+    return t('settingsTeam.slugTooLong', { max: TEAM_SLUG_MAX_LENGTH });
   }
 
   return undefined;

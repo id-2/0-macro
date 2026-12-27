@@ -1,8 +1,20 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { Billing } from './Billing';
 import { BillingSettingsView } from './components/billing-settings-view';
 import { getBillingState } from './core/billing-state';
+
+beforeAll(() => setInterfaceLanguage('en'));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const mocks = vi.hoisted(() => ({
   teamReady: true,
@@ -42,6 +54,7 @@ vi.mock('@queries/team/teams', () => ({
   }),
 }));
 vi.mock('@queries/auth', () => ({
+  useAiBillingPlansQuery: () => ({ isSuccess: false, isPending: true }),
   useAiBillingSummaryQuery: () => ({
     isSuccess: true,
     data: { tier: 'free', can_manage_billing: true },
@@ -163,7 +176,8 @@ it('offers no Pro card to an annual subscription', () => {
   ));
   expect(screen.queryByRole('button', { name: /Pro$/ })).toBeNull();
   expect(screen.getByRole('button', { name: 'Upgrade to Max' })).toBeTruthy();
-  expect(screen.getByText(/\$200 \/ month, billed annually/)).toBeTruthy();
+  expect(screen.getByText('$200 / month')).toBeTruthy();
+  expect(screen.getAllByText('billed annually').length).toBeGreaterThan(0);
 });
 
 it('shows subscription management rather than replacement plans for a recoverable subscription', () => {
@@ -250,4 +264,53 @@ it('hides a previously confirmed trial after its background refresh fails', () =
   expect(
     screen.getByRole('button', { name: 'Get Pro' }).hasAttribute('disabled')
   ).toBe(true);
+});
+
+it('prices cards from the server catalog, with the full team total', () => {
+  render(() => (
+    <BillingSettingsView
+      state={getBillingState({
+        hasPaid: false,
+        canManageSubscription: true,
+        teamReady: true,
+        teamRole: 'owner',
+        teamPlans: ['premium', 'premium', 'premium'],
+        aiUsageEnabled: true,
+        pending: false,
+        trialEligible: false,
+        summary: { tier: 'free', canManageBilling: true },
+        catalog: {
+          premium: {
+            monthlyCents: 5000,
+            includedAiCents: 1000,
+            purchasable: true,
+          },
+          business: {
+            monthlyCents: 9000,
+            annualPerMonthCents: 7000,
+            includedAiCents: 4000,
+            purchasable: false,
+          },
+        },
+      })}
+      onManage={() => {}}
+      onSelectPlan={() => {}}
+    />
+  ));
+  expect(screen.getByText('Team plan')).toBeTruthy();
+  expect(screen.getByText('$50 per seat / month')).toBeTruthy();
+  expect(screen.getByText('Total $150 a month for 3 seats.')).toBeTruthy();
+  expect(
+    screen.getByText('Total $2,520 a year for 3 seats, charged once.')
+  ).toBeTruthy();
+  expect(
+    screen.getByText('4x more AI usage than Pro, per seat each month')
+  ).toBeTruthy();
+
+  const button = screen.getByRole('button', { name: 'Get Business' });
+  expect(button.hasAttribute('disabled')).toBe(true);
+  const reason = button.getAttribute('aria-describedby');
+  expect(reason && document.getElementById(reason)?.textContent).toBe(
+    "This plan can't be bought right now."
+  );
 });
