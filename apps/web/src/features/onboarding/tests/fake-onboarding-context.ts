@@ -56,6 +56,7 @@ export type FakeOnboardingWorld = {
   inviteOffer: InviteOffer | null;
   trialEligible: boolean;
   existingSubscription: boolean;
+  billingAvailable: boolean;
   planCatalog: AiPlanCatalog;
   /** License refreshes left before the Stripe webhook lands; undefined when none is pending. */
   webhookPollsRemaining: number | undefined;
@@ -129,6 +130,7 @@ export function defaultFakeWorld(): FakeOnboardingWorld {
     inviteOffer: null,
     trialEligible: true,
     existingSubscription: false,
+    billingAvailable: true,
     planCatalog: {
       plans: [
         {
@@ -394,6 +396,7 @@ export function createFakeOnboarding(
       eligibility: () =>
         loadable('trialEligibility', () => world.trialEligible),
       existingSubscription: () => world.existingSubscription,
+      billingAvailable: () => world.billingAvailable,
       managing: () => false,
       manage: async () => {
         call('manageSubscription');

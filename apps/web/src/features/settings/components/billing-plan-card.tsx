@@ -45,6 +45,7 @@ type CardState = Pick<
   | 'aiUsageEnabled'
   | 'pending'
   | 'trialEligible'
+  | 'billingAvailable'
   | 'catalog'
 >;
 
@@ -135,6 +136,9 @@ export function BillingPlanCard(props: {
   const blockedReason = () => {
     if (props.state.catalog?.[props.plan]?.purchasable === false) {
       return t('settingsPlans.reasonUnavailable');
+    }
+    if (!props.state.hasPaid && props.state.billingAvailable === false) {
+      return t('settingsPlans.reasonNoBilling');
     }
     if (props.state.pending) return t('settingsPlans.reasonPending');
     if (

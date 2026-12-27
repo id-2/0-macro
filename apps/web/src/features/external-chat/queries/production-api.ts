@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { staticFileIdEndpoint } from '@core/constant/servers';
 import type { ResultError } from '@core/util/result';
 import { throwOnErr } from '@core/util/result';
@@ -162,19 +163,19 @@ function writeFailure(
       }))
       .with(P.union('disconnected', 'UNAUTHORIZED'), () => ({
         kind: 'refused',
-        reason: 'Connect your WhatsApp in External to send.',
+        reason: t('externalConversation.refusedDisconnected'),
       }))
       .with(P.union('forbidden', 'FORBIDDEN'), () => ({
         kind: 'refused',
-        reason: "Your WhatsApp can't send to this chat.",
+        reason: t('externalConversation.refusedForbidden'),
       }))
       .with(P.union('not_found', 'NOT_FOUND', 'GONE'), () => ({
         kind: 'refused',
-        reason: 'That message or upload is no longer available.',
+        reason: t('externalConversation.refusedGone'),
       }))
       .with('send_expired', () => ({
         kind: 'refused',
-        reason: "WhatsApp wasn't reachable in time, so this wasn't sent.",
+        reason: t('externalConversation.refusedExpired'),
       }))
       .with(
         P.union(
@@ -185,12 +186,12 @@ function writeFailure(
         ),
         () => ({
           kind: 'refused',
-          reason: "This chat can't be in Rox, so nothing was sent.",
+          reason: t('externalConversation.refusedChat'),
         })
       )
       .with(P.union('conflict', 'CONFLICT'), () => ({
         kind: 'refused',
-        reason: 'This conflicts with an earlier WhatsApp request.',
+        reason: t('externalConversation.refusedConflict'),
       }))
       // A code this build doesn't know may have been recorded: retry quietly.
       .exhaustive(() => ({ kind: 'unknown' }))

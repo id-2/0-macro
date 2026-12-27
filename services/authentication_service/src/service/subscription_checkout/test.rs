@@ -292,15 +292,19 @@ async fn eligibility_lookup_failure_does_not_advertise_a_trial() {
 }
 
 #[tokio::test]
-async fn missing_billing_customer_cannot_be_confirmed_trial_eligible() {
+async fn missing_billing_customer_is_answered_without_offering_a_trial() {
     let service = CheckoutService::new(FakeGateway {
         missing_customer: true,
         ..Default::default()
     });
-    assert!(matches!(
-        service.trial_eligibility(&request(true).user_id).await,
-        Err(CheckoutError::MissingCustomer)
-    ));
+    let eligibility = service
+        .trial_eligibility(&request(true).user_id)
+        .await
+        .unwrap();
+    assert!(!eligibility.eligible);
+    assert!(!eligibility.existing_subscription);
+    assert!(!eligibility.billing_available);
+    assert!(service.gateway.created.lock().unwrap().is_empty());
 }
 
 /// Sells every plan but one.

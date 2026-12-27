@@ -2192,7 +2192,7 @@ export type ProfilePictures = {
 
 /**
  * A country a residential exit can be in: one of the ISO 3166-1 countries
- * Macro buys exits in, as its alpha-2 code.
+ * Rox buys exits in, as its alpha-2 code.
  */
 export type ProxyCountry = 'AU' | 'BR' | 'CA' | 'DE' | 'ES' | 'FR' | 'GB' | 'IE' | 'IN' | 'IT' | 'JP' | 'MX' | 'NL' | 'SG' | 'US';
 
@@ -3644,6 +3644,11 @@ export type TooManyPendingLinksResponse = {
  * Whether the authenticated customer can receive the introductory Pro trial.
  */
 export type TrialEligibility = {
+    /**
+     * False when the account has no billing customer: checkout would refuse
+     * it, so no paid plan can be bought until billing is set up.
+     */
+    billingAvailable: boolean;
     /**
      * Confirmed against the same subscription history used during checkout.
      */
@@ -7438,6 +7443,10 @@ export type DeleteUserData = {
 
 export type DeleteUserErrors = {
     401: ErrorResponse;
+    /**
+     * The account is the platform's last administrator
+     */
+    409: HandleErrorResponse;
     500: ErrorResponse;
 };
 

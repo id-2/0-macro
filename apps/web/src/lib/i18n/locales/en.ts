@@ -106,6 +106,7 @@ import extExternalTaskboard from './en/extExternalTaskboard';
 import extensionHost from './en/extension-host';
 import extensions from './en/extensions';
 import externalChat from './en/external-chat';
+import externalConversation from './en/external-conversation';
 import extFactory from './en/extFactory';
 import extFonts from './en/extFonts';
 import extForage from './en/extForage';
@@ -186,6 +187,7 @@ import myBots from './en/my-bots';
 import nav from './en/nav';
 import notificationText from './en/notification-text';
 import notificationsInbox from './en/notifications-inbox';
+import onboardingPlans from './en/onboarding-plans';
 import passwords from './en/passwords';
 import planRaise from './en/plan-raise';
 import prPage from './en/pr-page';
@@ -269,6 +271,7 @@ export default {
   connectorImport,
   channelsUi,
   externalChat,
+  externalConversation,
   feed,
   feedCategories,
   changesView,
@@ -404,6 +407,7 @@ export default {
   settingsNavigation,
   settingsNotifications,
   settingsPaywall,
+  onboardingPlans,
   settingsPlans,
   settingsRelay,
   settingsRoxMailbox,
