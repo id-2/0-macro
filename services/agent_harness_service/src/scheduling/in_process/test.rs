@@ -937,6 +937,7 @@ async fn set_enabled_delete_and_run_now_enforce_permissions_and_map_responses() 
                 resource_type: ExecutionResourceType::Agent,
                 id: "session-42".to_owned(),
             }),
+            run_id: None,
         }));
 
     adapter.delete(&user, id).await.expect("owner can delete");
@@ -1063,6 +1064,7 @@ async fn validation_size_and_timeout_guards_match_http_contract() {
             action_id: id,
             chat_id: Some("w".repeat(MAX_RESPONSE_BYTES + 1024)),
             resource: None,
+            run_id: None,
         }));
     let err = adapter.run_now(&user, id).await.unwrap_err().to_string();
     assert_eq!(err, "Routine response is too large.");
@@ -1519,6 +1521,7 @@ async fn spans_are_emitted_and_strictly_content_free() {
             action_id: id,
             chat_id: None,
             resource: None,
+            run_id: None,
         }));
 
     let config = RoutineConfiguration {
@@ -1819,6 +1822,7 @@ async fn a_dry_run_needs_owner_access_and_names_the_agent() {
             action_id: id,
             chat_id: None,
             resource: None,
+            run_id: None,
         }));
     let started = service.dry_run(&user, id).await.expect("owner may try out");
     assert_eq!(started.routine_id, id);

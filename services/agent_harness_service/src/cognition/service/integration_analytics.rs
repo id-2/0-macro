@@ -7,7 +7,7 @@
 #[cfg(test)]
 mod test;
 
-use integrations_core::models::{ConnectorKey, integration_slug};
+use integrations_core::models::ConnectorKey;
 use integrations_inbound::ConnectorChange;
 use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
@@ -52,7 +52,13 @@ impl IntegrationEvent {
     pub fn of(key: &ConnectorKey) -> Self {
         match key {
             ConnectorKey::App(app) => Self {
-                provider: integration_slug(app.as_str()).to_owned(),
+                // Slack's old slug is the same app. Other legacy ids keep
+                // their own name, so a product stays countable on its own.
+                provider: match app.as_str() {
+                    "slack_v2" => "slack",
+                    slug => slug,
+                }
+                .to_owned(),
                 connection_type: "app",
             },
             ConnectorKey::Server(url) => Self::mcp_server(url.as_str()),
