@@ -11,7 +11,7 @@ mod test;
 use std::path::PathBuf;
 
 use email_service_rpc::api::{
-    DraftAheadOutcome, ExistingMailbox, InboxWindow, IndexCursor, IndexPage, IndexedMessage,
+    AddressDependents, AddressRevocation, DraftAheadOutcome, ExistingMailbox, InboxWindow, IndexCursor, IndexPage, IndexedMessage,
     MailCommand, MailOutcome, MessageList, MessagePage, OverseenMessage,
     RecentInboxMessagesResponse, RecentMailFolder, RecentRead, RoxUserIdStr,
 };
@@ -298,6 +298,27 @@ impl AgentMailboxes for Upstream {
     async fn release(&self, agent: RoxUserIdStr<'static>) -> Result<(), ErrorResponse> {
         self.as_authentication
             .release(agent)
+            .await
+            .map_err(forwarded)
+    }
+
+    async fn address_dependents(
+        &self,
+        agent: RoxUserIdStr<'static>,
+    ) -> Result<AddressDependents, ErrorResponse> {
+        self.as_authentication
+            .address_dependents(agent)
+            .await
+            .map_err(forwarded)
+    }
+
+    async fn revoke(
+        &self,
+        agent: RoxUserIdStr<'static>,
+        revoked_by: RoxUserIdStr<'static>,
+    ) -> Result<AddressRevocation, ErrorResponse> {
+        self.as_authentication
+            .revoke(agent, revoked_by)
             .await
             .map_err(forwarded)
     }
