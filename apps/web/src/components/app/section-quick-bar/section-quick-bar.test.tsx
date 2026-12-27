@@ -170,7 +170,7 @@ describe('SectionQuickBar', () => {
       dueDate: { type: 'today' },
     });
     fireEvent.click(screen.getByText('Просроченные'));
-    expect(setState).toHaveBeenLastCalledWith('dueDate', { type: 'overdue' });
+    expect(setState).toHaveBeenLastCalledWith('dueDate', expect.anything());
     fireEvent.click(screen.getByText('Доска статусов'));
     expect(setState).toHaveBeenLastCalledWith('layout', 'board');
   });

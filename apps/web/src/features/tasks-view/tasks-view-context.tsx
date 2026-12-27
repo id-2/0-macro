@@ -562,8 +562,11 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
             accountChanged ? 'my-tasks' : state.tab,
             DEFAULT_TASK_FACET_SELECTION
           );
-          setState('dueDate', undefined);
-          setState('startDate', undefined);
+          // A destination that names its own dates keeps them.
+          if (accountChanged || !tabSearch.dueDate)
+            setState('dueDate', undefined);
+          if (accountChanged || !tabSearch.startDate)
+            setState('startDate', undefined);
         }
       }
     )

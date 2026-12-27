@@ -245,10 +245,11 @@ describe('project routes in Tasks', () => {
 });
 
 describe.each([
-  ['saved task lists', '/tasks', false],
-  ['saved task details', '/tasks/task-1', false],
-  ['edited saved task lists', '/tasks', true],
-] as const)('leaving %s', (_label, path, edited) => {
+  ['saved task lists', '/tasks', false, false],
+  ['saved task details', '/tasks/task-1', false, false],
+  ['edited saved task lists', '/tasks', true, false],
+  ['saved task lists by a quick action', '/tasks', false, true],
+] as const)('leaving %s', (_label, path, edited, quick) => {
   it.each([
     ['my-tasks', 'priority'],
     ['created-by-me', 'status'],
@@ -369,7 +370,20 @@ describe.each([
         }
         dirtyStates.length = 0;
 
-        view.setTab(tab);
+        const dueToday = tab === 'my-tasks' && quick;
+        if (dueToday) {
+          view.setState('dueDate', {
+            type: 'range',
+            start: '2026-01-01',
+            end: '2026-01-31',
+          });
+          const actions = taskQuickActions(view, { board: true });
+          actions['filter-overdue']?.();
+          expect(view.state.dueDate).toEqual({ type: 'overdue' });
+          expect(view.savedViews?.capture()?.isOk()).toBe(true);
+          dirtyStates.length = 0;
+          actions['filter-today']?.();
+        } else view.setTab(tab);
         await router.settled();
         const selected = tasksTabSearchCodec.parse(
           router.entry(pane)?.location.search?.tasks
@@ -380,7 +394,10 @@ describe.each([
         expect(view.state.tab).toBe(tab);
         expect(view.selectedTask()).toBeUndefined();
         expect(view.state.facets.priority).toBeUndefined();
-        expect(view.state.dueDate).toBeUndefined();
+        expect(view.state.dueDate).toEqual(
+          dueToday ? { type: 'today' } : undefined
+        );
+        expect(selected.value.dueDate).toBe(dueToday ? 'today' : 'any');
         expect(view.state.startDate).toBeUndefined();
         expect(view.state.groupBy).toBe(groupBy);
         expect(dirtyStates).not.toContain(true);
