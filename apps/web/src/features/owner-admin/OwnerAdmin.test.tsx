@@ -11,13 +11,13 @@ import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OwnerAdminClient, OwnerCommand } from './client';
 import { Directory } from './Directory';
+import { OwnerOverview } from './Overview';
 import {
   CommandRunner,
   OwnerAdminProvider,
   OwnerAdminRoot,
   useOwnerAdmin,
 } from './OwnerAdmin';
-import { OwnerOverview } from './Overview';
 import { Services } from './Services';
 import { Usage } from './Usage';
 
