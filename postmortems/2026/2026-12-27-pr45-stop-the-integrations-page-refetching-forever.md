@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 45
 title: "feat(integrations): explain every integration before connecting it"
 date: 2026-12-27
 area: "settings"
@@ -14,7 +14,7 @@ source: written
 
 # Stop the integrations page refetching forever
 
-[#0](https://github.com/rox-one/rox/pull/0).
+[#45](https://github.com/rox-one/rox/pull/45).
 
 ## Symptom
 
