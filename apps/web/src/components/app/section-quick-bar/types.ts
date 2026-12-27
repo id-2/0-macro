@@ -1,20 +1,11 @@
+/** The sections that show the bar. */
 export type SectionQuickId =
-  | 'home'
-  | 'activity'
-  | 'chat'
-  | 'inbox'
-  | 'calendar'
   | 'tasks'
   | 'mail'
-  | 'drive'
-  | 'bases'
   | 'agents'
-  | 'calls'
   | 'crm'
-  | 'contacts'
   | 'reviews'
-  | 'passwords'
-  | 'extensions';
+  | 'passwords';
 
 export type QuickActionTone =
   | 'accent'
@@ -22,6 +13,21 @@ export type QuickActionTone =
   | 'warning'
   | 'failure'
   | 'neutral';
+
+/** What a tile does. Every key has a handler, so no tile does nothing. */
+export type QuickActionKey =
+  | 'new-task'
+  | 'compose'
+  | 'new-agent'
+  | 'view-board'
+  | 'open-pipeline'
+  | 'filter-pending'
+  | 'filter-mine'
+  | 'new-secret'
+  | 'filter-shared';
+
+/** Actions only the section itself can carry out. */
+export type QuickActionHandlers = Partial<Record<QuickActionKey, () => void>>;
 
 export type QuickActionTile = {
   id: string;
@@ -31,8 +37,7 @@ export type QuickActionTile = {
   tone: QuickActionTone;
   /** Optional default enabled state when the user has not customized this section yet. */
   defaultEnabled?: boolean;
-  /** Optional navigation path or action key handled by the host section. */
-  actionKey?: string;
+  actionKey: QuickActionKey;
 };
 
 export type SectionQuickPrefs = {

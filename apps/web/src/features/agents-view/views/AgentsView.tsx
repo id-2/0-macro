@@ -824,6 +824,10 @@ function AgentsWorkspace(props: AgentsViewProps) {
                               <SectionQuickBar
                                 sectionId="agents"
                                 class="shrink-0"
+                                actions={{
+                                  'new-agent': () =>
+                                    openPage('agents', 'agent', 'agents'),
+                                }}
                               />
                               <div class="body">
                                 {/* Integrations shows its own copy; the new

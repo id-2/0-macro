@@ -1355,7 +1355,7 @@ export const enableRoxOverhaulHomeBento = defineFlag({
   default: true,
 });
 
-/** Universal per-section quick widgets / actions bar across all 16 product screens. */
+/** Quick actions bar at the top of the sections in `SECTION_QUICK_ORDER`. */
 export const enableRoxOverhaulSectionQuickBar = defineFlag({
   env: 'ENABLE_ROX_OVERHAUL_SECTION_QUICK_BAR',
   default: true,
