@@ -50,10 +50,9 @@ describe('buildRuntimeSetupPrompt', () => {
     });
 
     expect(prompt).toContain(`curl -fsSL ${MACROD_INSTALL_SH_URL} | sh`);
-    expect(prompt).toContain('https://releases.rox.one/macrod/install.sh');
-    expect(prompt).toContain('macrod service-unit install');
-    expect(prompt).toContain('macrod pair');
-    expect(prompt).toContain('macrod setup-mcp');
+    expect(prompt).toContain('https://github.com/rox-one/rox/releases/latest/download/macrod-install.sh');
+    expect(prompt).toContain('roxd service-unit install');
+    expect(prompt).toContain('roxd setup-mcp');
     expect(prompt).toContain('/macro-rc');
     expect(prompt).toContain('rox_remote_connect');
     expect(prompt).not.toContain('install.ps1');
@@ -69,9 +68,8 @@ describe('buildRuntimeSetupPrompt', () => {
 
     expect(prompt).toContain(`curl -fsSL ${MACROD_INSTALL_SH_URL} | sh`);
     expect(prompt).toContain('systemd');
-    expect(prompt).toContain('macrod service-unit install');
-    expect(prompt).toContain('macrod pair');
-    expect(prompt).toContain('macrod setup-mcp');
+    expect(prompt).toContain('roxd service-unit install');
+    expect(prompt).toContain('roxd setup-mcp');
     expect(prompt).toContain('/macro-rc');
     expect(prompt).toContain('rox_remote_connect');
   });
@@ -83,10 +81,9 @@ describe('buildRuntimeSetupPrompt', () => {
     });
 
     expect(prompt).toContain(`irm ${MACROD_INSTALL_PS1_URL} | iex`);
-    expect(prompt).toContain('https://releases.rox.one/macrod/install.ps1');
-    expect(prompt).toContain('macrod service-unit install');
-    expect(prompt).toContain('macrod pair');
-    expect(prompt).toContain('macrod setup-mcp');
+    expect(prompt).toContain('https://github.com/rox-one/rox/releases/latest/download/macrod-install.ps1');
+    expect(prompt).toContain('roxd service-unit install');
+    expect(prompt).toContain('roxd setup-mcp');
     expect(prompt).toContain('/macro-rc');
     expect(prompt).toContain('rox_remote_connect');
     expect(prompt).not.toContain('install.sh');
@@ -100,10 +97,9 @@ describe('buildRuntimeSetupPrompt', () => {
 
     expect(prompt).toContain('homeManagerModules.macrod');
     expect(prompt).not.toContain('nixosModules.macrod');
-    expect(prompt).toContain('Skip `macrod service-unit install`');
+    expect(prompt).toContain('Skip `roxd service-unit install`');
     expect(prompt).not.toContain(MACROD_INSTALL_SH_URL);
-    expect(prompt).toContain('macrod pair');
-    expect(prompt).toContain('macrod setup-mcp');
+    expect(prompt).toContain('roxd setup-mcp');
     expect(prompt).toContain('/macro-rc');
     expect(prompt).toContain('rox_remote_connect');
   });
@@ -116,10 +112,9 @@ describe('buildRuntimeSetupPrompt', () => {
 
     expect(prompt).toContain('homeManagerModules.macrod');
     expect(prompt).toContain('nixosModules.macrod');
-    expect(prompt).toContain('Skip `macrod service-unit install`');
+    expect(prompt).toContain('Skip `roxd service-unit install`');
     expect(prompt).not.toContain(MACROD_INSTALL_SH_URL);
-    expect(prompt).toContain('macrod pair');
-    expect(prompt).toContain('macrod setup-mcp');
+    expect(prompt).toContain('roxd setup-mcp');
   });
 
   it('normalizes Windows + Nix to the PowerShell installer prompt', () => {

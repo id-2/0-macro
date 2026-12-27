@@ -294,7 +294,7 @@ fn prompts_list_result() -> Value {
 #[must_use]
 pub fn rox_rc_prompt_body(title: Option<&str>) -> String {
     let mut body = String::from(
-        "Call the `rox_remote_connect` tool from the `macrod` MCP server to hook this live session up to Macro.\n\
+        "Call the `rox_remote_connect` tool from the `roxd` MCP server to hook this live session up to Macro.\n\
          - Pass a concise `title` summarizing what we are currently working on.\n\
          - If the tool reports `mcp_bridge` mode (no native transcript), also include a brief `summary` of our conversation so far.\n\
          - Reply immediately with the clickable Macro session URL returned by the tool and a one-line note on whether remote steering is live (`bidirectional`) or `observe_only`.",

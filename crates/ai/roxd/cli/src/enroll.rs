@@ -1,4 +1,4 @@
-//! `macrod enroll`: join a Macro computer (hosted VM) to Macro at first boot.
+//! `roxd enroll`: join a Macro computer (hosted VM) to Macro at first boot.
 //!
 //! The control plane hands the computer one
 //! [`Enrollment`](hosted_runtimes_core::enrollment::Enrollment) in a file.
@@ -78,7 +78,7 @@ impl FromStr for EnrollmentSource {
     }
 }
 
-/// Everything `macrod enroll` accepts.
+/// Everything `roxd enroll` accepts.
 pub struct EnrollOptions {
     /// Where the enrollment JSON comes from.
     pub from: EnrollmentSource,

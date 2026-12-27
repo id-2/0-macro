@@ -337,7 +337,7 @@ fn windows_job(target: &DaemonTarget) -> Job {
         .add_step(upload_step(target))
 }
 
-/// The release tag is compiled in: `macrod --version` prints it and the
+/// The release tag is compiled in: `roxd --version` prints it and the
 /// self-updater compares it with the latest release.
 fn build_step(target: &DaemonTarget, script: &str) -> Step<Run> {
     Step::new("Build daemon")

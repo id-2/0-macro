@@ -239,7 +239,7 @@ impl ConfigSelection {
     /// The command that starts the control panel on this config again.
     pub fn command(&self) -> String {
         match &self.profile {
-            Some(profile) => format!("macrod --profile {profile}"),
+            Some(profile) => format!("roxd --profile {profile}"),
             None => "roxd".to_owned(),
         }
     }
@@ -270,9 +270,7 @@ impl AdoptedFolderConfig {
 #[derive(Debug, thiserror::Error)]
 pub enum AdoptError {
     /// A macrod started with `--config` is serving the folder's file.
-    #[error(
-        "another macrod is running with {path}; stop it first, or run `macrod --config {path}`"
-    )]
+    #[error("another roxd is running with {path}; stop it first, or run `roxd --config {path}`")]
     Served {
         /// The folder's config.
         path: PathBuf,
@@ -407,7 +405,7 @@ pub fn ask_for_profile(
 ) -> std::io::Result<Option<ProfileName>> {
     writeln!(
         output,
-        "Another macrod is already running with {}.",
+        "Another roxd is already running with {}.",
         served.display()
     )?;
     writeln!(
@@ -432,7 +430,7 @@ pub fn ask_for_profile(
     }
 }
 
-/// One config `macrod profiles` lists.
+/// One config `roxd profiles` lists.
 #[derive(Debug, PartialEq, Eq)]
 pub struct ListedConfig {
     /// `None` for the default config.
@@ -506,7 +504,7 @@ fn pairing_of(path: &Path) -> Pairing {
     }
 }
 
-/// `macrod profiles` output: one aligned row per config, under a header.
+/// `roxd profiles` output: one aligned row per config, under a header.
 pub fn render(configs: &[ListedConfig]) -> String {
     let rows: Vec<[String; 4]> = configs
         .iter()

@@ -1,7 +1,7 @@
-//! Daemon lifecycle handling for `macrod mcp` tool calls:
+//! Daemon lifecycle handling for `roxd mcp` tool calls:
 //! - Multi-profile discovery & disambiguation
 //! - Stable per-process session identity fallback for standalone IDE harnesses
-//! - Detached `macrod service --ignore-stdin-eof` auto-start (5 s readiness wait)
+//! - Detached `roxd service --ignore-stdin-eof` auto-start (5 s readiness wait)
 //! - Unpaired machine device-code pairing link + background credential claimer
 //! - Formatting human-readable + structured MCP tool results
 
@@ -32,7 +32,7 @@ use crate::tui::config_form::ConfigForm;
 #[cfg(any(windows, test))]
 use crate::update::versions::{CORE_EXECUTABLE, VERSIONS_DIRECTORY};
 
-/// How long `macrod mcp` waits for an auto-started daemon's IPC socket and
+/// How long `roxd mcp` waits for an auto-started daemon's IPC socket and
 /// gateway connection to become ready before returning.
 const AUTO_START_WAIT: Duration = Duration::from_secs(5);
 
@@ -51,7 +51,7 @@ mod environment {
     }
 }
 
-/// Process-lifetime state shared across MCP tool calls within one `macrod mcp`
+/// Process-lifetime state shared across MCP tool calls within one `roxd mcp`
 /// stdio server invocation.
 pub(crate) struct McpSessionState {
     /// Stable fallback session ID for harnesses that lack both a native
@@ -188,9 +188,7 @@ pub(crate) fn resolve_target_profile(
     let listed = match profiles::list(home) {
         Ok(listed) => listed,
         Err(error) => {
-            return ProfileResolution::Invalid(format!(
-                "could not inspect macrod profiles: {error}"
-            ));
+            return ProfileResolution::Invalid(format!("could not inspect roxd profiles: {error}"));
         }
     };
 
@@ -315,7 +313,7 @@ async fn handle_connect(
             return tool_result_response(
                 id,
                 &format!(
-                    "Multiple macrod profiles are available ({}). Re-run with `profile` set to one of them.",
+                    "Multiple roxd profiles are available ({}). Re-run with `profile` set to one of them.",
                     profiles.join(", ")
                 ),
                 Some(json!({ "available_profiles": profiles })),
@@ -392,13 +390,13 @@ async fn handle_connect_when_daemon_stopped(
         PairedConfigState::Paired(config) => {
             if !auto_start_enabled(&config) {
                 let start_cmd = match &target.profile {
-                    Some(profile) => format!("macrod --profile {profile}"),
+                    Some(profile) => format!("roxd --profile {profile}"),
                     None => "roxd".to_owned(),
                 };
                 return tool_result_response(
                     id,
                     &format!(
-                        "macrod is paired but not running (auto-start is disabled). Start it with `{start_cmd}` (or `macrod service --ignore-stdin-eof`) and run `/macro-rc` again."
+                        "roxd is paired but not running (auto-start is disabled). Start it with `{start_cmd}` (or `roxd service --ignore-stdin-eof`) and run `/macro-rc` again."
                     ),
                     Some(json!({ "daemon_status": DaemonStatus::Stopped })),
                     true,
@@ -411,7 +409,7 @@ async fn handle_connect_when_daemon_stopped(
                 return tool_result_response(
                     id,
                     &format!(
-                        "Attempted to auto-start macrod in the background, but it did not become ready: {reason}. Check {} or start `macrod` manually and try `/macro-rc` again.",
+                        "Attempted to auto-start macrod in the background, but it did not become ready: {reason}. Check {} or start `roxd` manually and try `/macro-rc` again.",
                         log_path.display()
                     ),
                     Some(json!({ "daemon_status": DaemonStatus::Stopped })),
@@ -424,7 +422,7 @@ async fn handle_connect_when_daemon_stopped(
                 Err(error) => tool_result_response(
                     id,
                     &format!(
-                        "macrod auto-started, but the connect request failed: {error}. Try `/macro-rc` again."
+                        "roxd auto-started, but the connect request failed: {error}. Try `/macro-rc` again."
                     ),
                     Some(json!({ "daemon_status": DaemonStatus::AutoStarted })),
                     true,
@@ -437,7 +435,7 @@ async fn handle_connect_when_daemon_stopped(
         PairedConfigState::Invalid(reason) => tool_result_response(
             id,
             &format!(
-                "macrod config at {} is invalid ({reason}). Run `macrod` to repair it and try `/macro-rc` again.",
+                "roxd config at {} is invalid ({reason}). Run `roxd` to repair it and try `/macro-rc` again.",
                 target.config_path.display()
             ),
             None,
@@ -460,7 +458,7 @@ async fn handle_status(
             return tool_result_response(
                 id,
                 &format!(
-                    "Multiple macrod profiles are available ({}). Pass `profile` to check a specific one.",
+                    "Multiple roxd profiles are available ({}). Pass `profile` to check a specific one.",
                     profiles.join(", ")
                 ),
                 Some(json!({ "available_profiles": profiles })),
@@ -522,7 +520,7 @@ async fn handle_disconnect(
             return tool_result_response(
                 id,
                 &format!(
-                    "Multiple macrod profiles are available ({}). Pass `profile` to disconnect from a specific one.",
+                    "Multiple roxd profiles are available ({}). Pass `profile` to disconnect from a specific one.",
                     profiles.join(", ")
                 ),
                 Some(json!({ "available_profiles": profiles })),
@@ -655,12 +653,12 @@ fn format_status_output(id: Value, status: StatusToolOutput) -> Value {
                     .to_owned()
             }
             DaemonStatus::Stopped => {
-                "Not connected to Macro (macrod is paired but not currently running).".to_owned()
+                "Not connected to Macro (roxd is paired but not currently running).".to_owned()
             }
             DaemonStatus::Unpaired => {
                 "Not connected to Macro (macrod is not paired on this machine yet).".to_owned()
             }
-            DaemonStatus::AutoStarted => "macrod auto-started; not yet connected.".to_owned(),
+            DaemonStatus::AutoStarted => "roxd auto-started; not yet connected.".to_owned(),
         }
     };
     let structured = serde_json::to_value(&status).ok();
@@ -735,7 +733,7 @@ async fn mint_pairing_response(
             let expires_at = created.expires_at;
 
             // Keep `pairing_id` and `device_secret` alive in a bounded
-            // background poller inside `macrod mcp` so approving the link
+            // background poller inside `roxd mcp` so approving the link
             // claims and persists credentials automatically (never logging or
             // returning `device_secret`).
             let poll_home = home.clone();
@@ -776,14 +774,14 @@ async fn mint_pairing_response(
         Ok(Err(error)) => tool_result_response(
             id,
             &format!(
-                "Macro is not paired on this machine yet, and starting pairing failed: {error}. Run `macrod` to pair and try `/macro-rc` again."
+                "Macro is not paired on this machine yet, and starting pairing failed: {error}. Run `roxd` to pair and try `/macro-rc` again."
             ),
             Some(json!({ "daemon_status": DaemonStatus::Unpaired })),
             true,
         ),
         Err(_) => tool_result_response(
             id,
-            "Macro is not paired on this machine yet, and contacting Macro to mint a pairing code timed out. Run `macrod` to pair and try `/macro-rc` again.",
+            "Macro is not paired on this machine yet, and contacting Macro to mint a pairing code timed out. Run `roxd` to pair and try `/macro-rc` again.",
             Some(json!({ "daemon_status": DaemonStatus::Unpaired })),
             true,
         ),
@@ -935,7 +933,7 @@ fn persist_claimed_credentials(
 /// Resolve the stable executable path to spawn for auto-starting `macrod`.
 ///
 /// On Windows versioned installs (`<root>\versions\<tag>\macrod-core.exe`),
-/// prefers the stable `<root>\macrod.exe` launcher when present so updates do
+/// prefers the stable `<root>\roxd.exe` launcher when present so updates do
 /// not leave background services pinned to an old version folder.
 pub(crate) fn resolve_daemon_executable(current_exe: &Path) -> PathBuf {
     #[cfg(any(windows, test))]
@@ -951,7 +949,7 @@ pub(crate) fn resolve_daemon_executable(current_exe: &Path) -> PathBuf {
             .is_some_and(|name| name == VERSIONS_DIRECTORY)
         && let Some(install_root) = versions_dir.parent()
     {
-        let launcher = install_root.join("macrod.exe");
+        let launcher = install_root.join("roxd.exe");
         if launcher.is_file() {
             return launcher;
         }
@@ -960,8 +958,8 @@ pub(crate) fn resolve_daemon_executable(current_exe: &Path) -> PathBuf {
 }
 
 /// Reap an auto-started background daemon on a detached OS thread so it never
-/// becomes a `<defunct>` zombie while `macrod mcp` stays alive AND never blocks
-/// `tokio::runtime::Runtime::drop` when `macrod mcp` exits.
+/// becomes a `<defunct>` zombie while `roxd mcp` stays alive AND never blocks
+/// `tokio::runtime::Runtime::drop` when `roxd mcp` exits.
 pub(crate) fn reap_detached_child(mut child: std::process::Child) {
     let _ = std::thread::Builder::new()
         .name("macrod-reap".to_owned())
@@ -1016,7 +1014,7 @@ async fn auto_start_and_wait(home: &MacrodHome, target: &TargetProfile) -> Resul
 
     let mut child = command
         .spawn()
-        .map_err(|error| format!("could not spawn `macrod service`: {error}"))?;
+        .map_err(|error| format!("could not spawn `roxd service`: {error}"))?;
 
     let deadline = Instant::now() + AUTO_START_WAIT;
     let mut socket_up = false;
@@ -1038,7 +1036,7 @@ async fn auto_start_and_wait(home: &MacrodHome, target: &TargetProfile) -> Resul
             _ => {}
         }
         if let Ok(Some(status)) = child.try_wait() {
-            return Err(format!("`macrod service` exited immediately with {status}"));
+            return Err(format!("`roxd service` exited immediately with {status}"));
         }
         tokio::time::sleep(AUTO_START_POLL).await;
     }

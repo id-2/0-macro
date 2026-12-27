@@ -1,4 +1,4 @@
-//! `macrod service` must exit as soon as it fails, even while its embedder
+//! `roxd service` must exit as soon as it fails, even while its embedder
 //! still holds stdin open: the desktop supervisor restarts it only once its
 //! stdout closes, which happens only when the process is gone.
 
@@ -25,14 +25,14 @@ async fn fatal_service_error_exits_with_stdin_held_open() {
             .stderr(Stdio::null())
             .kill_on_drop(true)
             .spawn()
-            .expect("spawn macrod service");
+            .expect("spawn roxd service");
         // Held, never written or closed, like an embedder that is still alive.
         let _stdin = child.stdin.take();
 
         let status = tokio::time::timeout(EXIT_DEADLINE, child.wait())
             .await
-            .expect("macrod service kept running after a fatal error")
-            .expect("wait for macrod service");
+            .expect("roxd service kept running after a fatal error")
+            .expect("wait for roxd service");
         assert_eq!(status.code(), Some(1), "a fatal error exits with status 1");
     }
 }

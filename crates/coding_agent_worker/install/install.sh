@@ -7,4 +7,4 @@
 #
 # keeps working. Options pass through unchanged.
 set -eu
-curl -fsSL https://github.com/macro-inc/macro/releases/latest/download/macrod-install.sh | sh -s -- "$@"
+curl -fsSL https://github.com/rox-one/rox/releases/latest/download/macrod-install.sh | sh -s -- "$@"

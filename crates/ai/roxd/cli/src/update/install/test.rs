@@ -146,6 +146,30 @@ fn swapping_replaces_the_executable_and_leaves_nothing_staged() {
     assert_eq!(still_running, b"old macrod");
 }
 
+/// The program was called `macrod` before; its file keeps that name, so the
+/// shell, the service unit and the MCP configs that point at it still work.
+#[test]
+fn an_installation_under_the_former_name_updates_in_place() {
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::create_dir(directory.path().join("bin")).unwrap();
+    let executable = directory.path().join("bin/macrod");
+    std::fs::write(&executable, b"old").unwrap();
+    let installation = Installation::at(executable.clone());
+    let archive = archive_with("roxd", b"new");
+    let staged = installation
+        .stage(
+            &archive,
+            &checksum_file(&archive, "macrod.tar.gz"),
+            "v2026.10.27.2",
+        )
+        .unwrap();
+
+    installation.swap(&staged).unwrap();
+
+    assert_eq!(std::fs::read(&executable).unwrap(), b"new");
+    assert!(!directory.path().join("bin/roxd").exists());
+}
+
 #[test]
 fn leftovers_from_an_earlier_run_are_removed() {
     let directory = tempfile::tempdir().unwrap();

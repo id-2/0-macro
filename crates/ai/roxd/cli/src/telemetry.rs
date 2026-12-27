@@ -154,7 +154,7 @@ pub(crate) fn install(exporter: Option<Exporter>) -> Telemetry {
 }
 
 /// The provider exporting to `exporter`, or None (with a warning on stderr)
-/// when the exporter can't be built: macrod runs without telemetry rather
+/// when the exporter can't be built: roxd runs without telemetry rather
 /// than fail to start over it.
 fn tracer_provider(
     exporter: Exporter,
@@ -179,9 +179,7 @@ fn tracer_provider(
     let exporter = match exporter {
         Ok(exporter) => exporter,
         Err(error) => {
-            eprintln!(
-                "macrod runs without telemetry: invalid OTLP exporter configuration: {error}"
-            );
+            eprintln!("roxd runs without telemetry: invalid OTLP exporter configuration: {error}");
             return None;
         }
     };

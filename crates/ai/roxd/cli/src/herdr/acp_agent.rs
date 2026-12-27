@@ -1,4 +1,4 @@
-//! `macrod herdr-acp`: an ACP agent whose sessions are live coding-agent TUIs
+//! `roxd herdr-acp`: an ACP agent whose sessions are live coding-agent TUIs
 //! (Claude Code or Codex) in herdr windows.
 //!
 //! All harness-specific logic (transcript folding, path discovery, dialog
@@ -63,7 +63,7 @@ pub(crate) const SUBCOMMAND: &str = "herdr-acp";
 
 const MODEL_CONFIG_ID: &str = "model";
 
-/// Which coding-agent TUI `macrod herdr-acp` runs. Thin CLI wrapper over
+/// Which coding-agent TUI `roxd herdr-acp` runs. Thin CLI wrapper over
 /// [`HarnessKind`].
 #[derive(
     Debug,
@@ -107,7 +107,7 @@ impl TuiAgent {
     }
 }
 
-/// How `macrod herdr-acp` runs its agents.
+/// How `roxd herdr-acp` runs its agents.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct AdapterOptions {
     /// Private storage shared with the dispatcher's repository preparation.
@@ -828,9 +828,10 @@ impl Adapter {
         session: &Arc<Session>,
         text: &str,
     ) -> Result<StopReason, Error> {
-        let herdr = self.herdr.as_ref().ok_or_else(|| {
-            internal_error("macrod herdr-acp needs a macrod started inside herdr")
-        })?;
+        let herdr = self
+            .herdr
+            .as_ref()
+            .ok_or_else(|| internal_error("roxd herdr-acp needs a macrod started inside herdr"))?;
         let cancel = CancellationToken::new();
         *lock(&session.cancel) = Some(cancel.clone());
         let _cancellation = PromptCancellation(&session.cancel);

@@ -130,11 +130,10 @@ test('composes and copies the agent-driven setup prompt across OS, Nix, and cust
 
   const preview = section.getByLabel('Prompt preview');
   await expect(preview).toContainText(
-    'https://releases.rox.one/macrod/install.sh'
+    'https://github.com/rox-one/rox/releases/latest/download/macrod-install.sh'
   );
-  await expect(preview).toContainText('macrod service-unit install');
-  await expect(preview).toContainText('macrod pair');
-  await expect(preview).toContainText('macrod setup-mcp');
+  await expect(preview).toContainText('roxd service-unit install');
+  await expect(preview).toContainText('roxd setup-mcp');
   await expect(preview).toContainText('/macro-rc');
 
   // Switching to Linux + Nix updates the prompt to declarative Nix modules.
@@ -142,12 +141,12 @@ test('composes and copies the agent-driven setup prompt across OS, Nix, and cust
   await section.locator('label', { hasText: 'Nix' }).click();
   await expect(preview).toContainText('homeManagerModules.macrod');
   await expect(preview).toContainText('nixosModules.macrod');
-  await expect(preview).toContainText('Skip `macrod service-unit install`');
+  await expect(preview).toContainText('Skip `roxd service-unit install`');
 
   // Switching to Windows resets Nix to the PowerShell installer.
   await section.locator('label', { hasText: 'Windows' }).click();
   await expect(preview).toContainText(
-    'https://releases.rox.one/macrod/install.ps1'
+    'https://github.com/rox-one/rox/releases/latest/download/macrod-install.ps1'
   );
   await expect(section.getByRole('radio', { name: 'Nix' })).toBeDisabled();
 
@@ -166,7 +165,7 @@ test('composes and copies the agent-driven setup prompt across OS, Nix, and cust
   await section.getByRole('button', { name: 'Copy prompt' }).click();
   await expect(section.locator('[data-copy-feedback=""]')).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toContain('https://releases.rox.one/macrod/install.ps1');
+  expect(copied).toContain('https://github.com/rox-one/rox/releases/latest/download/macrod-install.ps1');
   expect(copied).toContain('Use ~/work as workspace');
 });
 

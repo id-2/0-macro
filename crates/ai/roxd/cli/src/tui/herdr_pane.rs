@@ -1,4 +1,4 @@
-//! `macrod herdr-pane`: one ACP session's live window inside herdr.
+//! `roxd herdr-pane`: one ACP session's live window inside herdr.
 //!
 //! The window attaches to its macrod over the local socket, replays what the
 //! session has done so far, then follows it live: prompts, streamed agent
@@ -245,7 +245,7 @@ impl PaneView {
         self.connected = false;
         self.permission = None;
         self.transcript.entries.push(Entry::Notice {
-            text: "macrod stopped; this window no longer follows the session. ctrl+c closes it."
+            text: "roxd stopped; this window no longer follows the session. ctrl+c closes it."
                 .to_owned(),
             error: true,
         });

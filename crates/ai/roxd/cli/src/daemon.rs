@@ -323,7 +323,7 @@ impl Daemon {
     }
 
     /// Watch receiver for gateway connectivity so Wave 2A can await readiness
-    /// briefly after auto-starting `macrod service --ignore-stdin-eof`.
+    /// briefly after auto-starting `roxd service --ignore-stdin-eof`.
     #[cfg_attr(
         not(test),
         expect(dead_code, reason = "wired to the Wave 2A local IPC server")
@@ -492,7 +492,7 @@ fn start_herdr(config: &mut Config, credentials: &HarnessCredentials) -> Option<
     }
     let herdr = match herdr {
         Ok(herdr) => herdr?,
-        // A `macrod herdr-acp` harness fails startup with this error itself.
+        // A `roxd herdr-acp` harness fails startup with this error itself.
         Err(HcBinMissing) if drives_herdr => return None,
         Err(error) => {
             tracing::error!(error = %error, "herdr-core detected but its windows cannot open");

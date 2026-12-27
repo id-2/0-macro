@@ -1,7 +1,7 @@
 //! Deterministic local caller, multiplexer, git, and transcript probing run by
-//! `macrod mcp` before sending an IPC request to the local `macrod` daemon.
+//! `roxd mcp` before sending an IPC request to the local `macrod` daemon.
 //!
-//! Because `macrod mcp` runs as a stdio child of the coding agent process, it
+//! Because `roxd mcp` runs as a stdio child of the coding agent process, it
 //! inherits the host harness's exact parent PID chain, working directory, and
 //! multiplexer/session environment variables (`HC_TERMINAL_ID`, `CODEX_THREAD_ID`,
 //! `ANTIGRAVITY_CONVERSATION_ID`, `TMUX_PANE`, etc.). All classification and
@@ -101,7 +101,7 @@ pub(crate) struct ProbeOverrides<'a> {
 ///
 /// When neither a native session ID nor a Herdr terminal is detected (e.g.
 /// standalone IDE harnesses such as Cursor, Windsurf, OpenCode, or Gemini CLI),
-/// `fallback_session_id` (stable for the lifetime of this `macrod mcp` stdio
+/// `fallback_session_id` (stable for the lifetime of this `roxd mcp` stdio
 /// process) is attached so double-connect idempotency, status, and disconnect
 /// work identically across all harnesses.
 pub(crate) async fn probe_caller(

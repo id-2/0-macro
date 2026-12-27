@@ -99,8 +99,8 @@ try {
     $env:MACROD_UPDATE_SOURCE = $mirrorUrl
     $env:MACROD_INSTALL_DIR = $installDir
     & $installer --no-service --no-setup-mcp
-    $launcher = Join-Path $installDir 'macrod.exe'
-    Check ((& $launcher --version) -eq "macrod $V1") "install.ps1 installed $V1 from the HTTP mirror"
+    $launcher = Join-Path $installDir 'roxd.exe'
+    Check ((& $launcher --version) -eq "roxd $V1") "install.ps1 installed $V1 from the HTTP mirror"
 
     # macrod keeps ~/.macrod (its config and update log) under HOME when it
     # is set.
@@ -150,7 +150,7 @@ token = "mhns_windows_update_test"
     Wait-For "$V1 to install $V2" { Test-Path (Join-Path $installDir "versions\$V2\macrod-core.exe") } 60
     Check (-not (Test-Path (Join-Path $installDir "versions\$V2.partial"))) "$V2 was committed, not left partial"
     $installedVersion = & (Join-Path $installDir "versions\$V2\macrod-core.exe") --version
-    Check ($installedVersion -eq "macrod $V2") "the installed core is $V2 ($installedVersion)"
+    Check ($installedVersion -eq "roxd $V2") "the installed core is $V2 ($installedVersion)"
     Check (-not $firstLaunch.HasExited) "$V1 keeps running after installing $V2"
     $running = Cores
     Check ($running.Count -eq 1 -and $running[0].ProcessId -eq $v1Core.ProcessId) "the session process is still $V1 (pid $($v1Core.ProcessId)) until the next launch"
@@ -161,7 +161,7 @@ token = "mhns_windows_update_test"
     # The next launch runs v2 and prunes v1.
     Stop-Process -Id $v1Core.ProcessId -Force
     Wait-For "$V1 to exit" { $firstLaunch.HasExited } 30
-    Check ((& $launcher --version) -eq "macrod $V2") "after the update the launcher runs $V2"
+    Check ((& $launcher --version) -eq "roxd $V2") "after the update the launcher runs $V2"
     $secondLaunch = Start-Process -FilePath $launcher -WorkingDirectory $runDir -PassThru
     $processes += $secondLaunch
     Wait-For "the $V2 core to start" { (Cores).Count -eq 1 } 30

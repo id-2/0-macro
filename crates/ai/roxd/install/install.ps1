@@ -1,15 +1,15 @@
 # Install macrod, Macro's agent daemon, on Windows:
 #
-#   irm https://github.com/macro-inc/macro/releases/latest/download/macrod-install.ps1 | iex
+#   irm https://github.com/rox-one/rox/releases/latest/download/macrod-install.ps1 | iex
 #
 # A running macrod downloads updates itself and uses them from its next
 # launch; run this again to update right away.
 #
-# The install folder holds macrod.exe, a launcher that runs the newest
+# The install folder holds roxd.exe, a launcher that runs the newest
 # versions\<tag>\macrod-core.exe. The folder is added to the user PATH once.
 #
 #   MACROD_VERSION       a release tag to install (v2026.10.18.0); default latest
-#   MACROD_INSTALL_DIR   the install folder; default %LOCALAPPDATA%\Programs\macrod
+#   MACROD_INSTALL_DIR   the install folder; default %LOCALAPPDATA%\Programs\roxd
 #   MACROD_UPDATE_SOURCE a mirror (URL or folder) holding latest.json and the
 #                        release archives, instead of GitHub releases
 #   MACROD_NO_SERVICE=1   (--no-service) skip Windows Scheduled Task install
@@ -26,9 +26,9 @@
     [Net.ServicePointManager]::SecurityProtocol =
         [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-    $repo = 'macro-inc/macro'
+    $repo = 'rox-one/rox'
     $installDir = if ($env:MACROD_INSTALL_DIR) { $env:MACROD_INSTALL_DIR }
-        else { Join-Path $env:LOCALAPPDATA 'Programs\macrod' }
+        else { Join-Path $env:LOCALAPPDATA 'Programs\roxd' }
     $version = if ($env:MACROD_VERSION) { $env:MACROD_VERSION } else { 'latest' }
     $source = if ($env:MACROD_UPDATE_SOURCE) { $env:MACROD_UPDATE_SOURCE.TrimEnd('/', '\') } else { $null }
     $installService = -not ($env:MACROD_NO_SERVICE -and $env:MACROD_NO_SERVICE -notin @('0', 'false'))
@@ -88,8 +88,8 @@
         if ($actual -ne $expected) { throw "macrod install: checksum mismatch for $asset" }
 
         Expand-Archive -Path $archive -DestinationPath $work -Force
-        $binary = Join-Path $work 'macrod.exe'
-        # The binary names its own release: `macrod v2026.10.18.0`.
+        $binary = Join-Path $work 'roxd.exe'
+        # The binary names its own release: `roxd v2026.10.18.0`.
         $tag = ((& $binary --version) -split '\s+')[-1]
         if ($tag -notmatch '^v\d') { throw "macrod install: unexpected version '$tag'" }
 
@@ -99,7 +99,7 @@
 
         # The launcher is the same binary. A running launcher cannot be
         # overwritten, but it can be renamed aside; the next install removes it.
-        $launcher = Join-Path $installDir 'macrod.exe'
+        $launcher = Join-Path $installDir 'roxd.exe'
         Remove-Item "$launcher.old" -Force -ErrorAction SilentlyContinue
         if (Test-Path $launcher) {
             Move-Item $launcher "$launcher.old" -Force
@@ -125,7 +125,7 @@
             try {
                 & $launcher setup-mcp --quiet
                 if ($LASTEXITCODE -ne 0) {
-                    Write-Warning "macrod install: MCP setup exited with code $LASTEXITCODE (run 'macrod setup-mcp' later)"
+                    Write-Warning "macrod install: MCP setup exited with code $LASTEXITCODE (run 'roxd setup-mcp' later)"
                     $global:LASTEXITCODE = 0
                 }
             } catch {
@@ -142,7 +142,7 @@
             try {
                 & $launcher service-unit install
                 if ($LASTEXITCODE -ne 0) {
-                    Write-Warning "macrod install: background service setup exited with code $LASTEXITCODE (run 'macrod service-unit install' later)"
+                    Write-Warning "macrod install: background service setup exited with code $LASTEXITCODE (run 'roxd service-unit install' later)"
                     $global:LASTEXITCODE = 0
                 }
             } catch {
@@ -153,7 +153,7 @@
             }
         }
 
-        Write-Host 'Run: macrod'
+        Write-Host 'Run: roxd'
     } finally {
         Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
     }

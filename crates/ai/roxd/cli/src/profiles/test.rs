@@ -128,7 +128,7 @@ fn a_folder_config_becomes_a_profile_named_after_the_folder_when_a_default_exist
     assert!(
         adopted
             .announcement()
-            .ends_with("from now on run `macrod --profile my-project` from any folder")
+            .ends_with("from now on run `roxd --profile my-project` from any folder")
     );
 }
 
@@ -264,7 +264,7 @@ fn the_profile_prompt_takes_the_suggestion_a_valid_name_or_gives_up_at_end_of_in
     assert_eq!(chosen, Some(suggestion.clone()));
     assert_eq!(
         String::from_utf8(output).expect("utf-8"),
-        "Another macrod is already running with /home/someone/.macrod/macrod.toml.\n\
+        "Another roxd is already running with /home/someone/.macrod/macrod.toml.\n\
          Start another machine on this computer under a new profile (Ctrl-C to cancel).\n\
          Profile name [build-box-2]: "
     );

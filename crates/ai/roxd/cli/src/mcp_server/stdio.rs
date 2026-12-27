@@ -1,4 +1,4 @@
-//! Thin async JSON-RPC 2.0 MCP stdio loop for `macrod mcp`.
+//! Thin async JSON-RPC 2.0 MCP stdio loop for `roxd mcp`.
 //!
 //! Reads newline-delimited frames bounded at [`MAX_IPC_FRAME_BYTES`] (256 KiB),
 //! dispatches protocol methods purely via [`macrod_core::mcp::dispatch_jsonrpc_line`],

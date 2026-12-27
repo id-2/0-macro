@@ -261,7 +261,7 @@ describe('createLocalRuntimeSetup', () => {
     const { setup, dispose } = withSetup(
       fakeCapabilities({
         detectAgents: async () => {
-          throw new Error('macrod detect-agents failed: permission denied');
+          throw new Error('roxd detect-agents failed: permission denied');
         },
       })
     );
@@ -271,7 +271,7 @@ describe('createLocalRuntimeSetup', () => {
     expect(setup.state()).toEqual({
       kind: 'failed',
       step: 'detect',
-      message: 'macrod detect-agents failed: permission denied',
+      message: 'roxd detect-agents failed: permission denied',
     });
     dispose();
   });

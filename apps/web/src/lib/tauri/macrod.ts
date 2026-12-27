@@ -36,7 +36,7 @@ export type MacrodSupport = {
   defaultWorkspace: string | null;
 };
 
-/** One installed agent, as reported by `macrod detect-agents`. */
+/** One installed agent, as reported by `roxd detect-agents`. */
 export type MacrodDetectedAgent = {
   /** Stable preset id accepted by {@link macrodStart}, e.g. `claude-code`. */
   id: string;
@@ -46,7 +46,7 @@ export type MacrodDetectedAgent = {
   needs_install: boolean;
 };
 
-/** The service config's state, as reported by `macrod inspect`. */
+/** The service config's state, as reported by `roxd inspect`. */
 export type MacrodInspection = {
   config_path: string;
   exists: boolean;

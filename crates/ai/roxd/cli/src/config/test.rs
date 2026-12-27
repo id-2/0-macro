@@ -224,7 +224,7 @@ fn a_second_lock_on_one_config_is_refused_until_the_first_is_released() {
     assert!(
         error
             .to_string()
-            .contains("another macrod is already running")
+            .contains("another roxd is already running")
     );
 
     drop(held);

@@ -67,7 +67,7 @@ export function SetupField(props: { class?: string; children: JSX.Element }) {
 }
 
 const INSTALL_SCRIPT_BASE =
-  'https://github.com/macro-inc/macro/releases/latest/download';
+  'https://github.com/rox-one/rox/releases/latest/download';
 
 const OS_OPTIONS: readonly TabOption<SetupTargetOs>[] = [
   { value: 'macos', label: 'macOS' },
@@ -288,7 +288,7 @@ export function InstallSteps(props: { children: JSX.Element }) {
         <div aria-hidden="true" class="h-px flex-1 bg-edge-muted" />
       </div>
       <ol aria-label="Machine setup steps" class="list-none">
-        <SetupStep number={1} title="Install macrod">
+        <SetupStep number={1} title="Install roxd">
           <p>On macOS or Linux, run in a terminal:</p>
           <SetupCommand
             prompt="$"
@@ -299,18 +299,18 @@ export function InstallSteps(props: { children: JSX.Element }) {
             prompt=">"
             command={`irm ${INSTALL_SCRIPT_BASE}/macrod-install.ps1 | iex`}
           />
-          <p>Run it again later to update macrod.</p>
+          <p>Run it again later to update roxd.</p>
         </SetupStep>
-        <SetupStep number={2} title="Run macrod">
+        <SetupStep number={2} title="Run roxd">
           <p>
-            Open a terminal in the folder where macrod should keep its
+            Open a terminal in the folder where roxd should keep its
             configuration and run:
           </p>
           <SetupCommand prompt="$" command="roxd" />
           <p>
             Choose your agent, workspace, and access in Quickstart, then select{' '}
             <span class="font-medium text-ink">Create and pair</span>. Keep
-            macrod running.
+            roxd running.
           </p>
         </SetupStep>
         <SetupStep number={3} title="Enter your pairing code">

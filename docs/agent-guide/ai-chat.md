@@ -992,7 +992,7 @@ the shimmer.
   computer** (the same one-click setup) with **Connect a different machine** for
   the steps below; elsewhere it shows them directly.
   **New machine** shows three steps: install macrod with the shown `curl … |
-  sh` (macOS, Linux) or `irm … | iex` (Windows) command, run `macrod` and
+  sh` (macOS, Linux) or `irm … | iex` (Windows) command, run `roxd` and
   configure your agent in Quickstart, then enter your pairing
   code and click **Look up**. Review the request and click **Approve** to connect.
   The setup guide contains configuration and pairing screenshots in that order.

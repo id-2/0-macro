@@ -174,7 +174,7 @@ fn windows_task_xml_uses_utf16_user_id_and_schtasks_args_safely() {
     assert_eq!(format_windows_user_id(Some("DOM"), None), None);
 
     let missing_user = ServiceUnitSpec {
-        macrod_bin: r"C:\Users\demo\AppData\Local\Programs\macrod\macrod.exe".to_owned(),
+        macrod_bin: r"C:\Users\demo\AppData\Local\Programs\macrod\roxd.exe".to_owned(),
         profile: None,
         log_path: None,
         windows_user_id: None,
@@ -185,7 +185,7 @@ fn windows_task_xml_uses_utf16_user_id_and_schtasks_args_safely() {
     );
 
     let spec = ServiceUnitSpec {
-        macrod_bin: r"C:\Users\demo & co\AppData\Local\Programs\macrod\macrod.exe".to_owned(),
+        macrod_bin: r"C:\Users\demo & co\AppData\Local\Programs\macrod\roxd.exe".to_owned(),
         profile: Some(ServiceProfile::try_new("laptop").unwrap()),
         log_path: None,
         windows_user_id: Some(r"CORP&CO\demo<1>".to_owned()),
@@ -207,7 +207,7 @@ fn windows_task_xml_uses_utf16_user_id_and_schtasks_args_safely() {
     assert!(xml.contains("<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>"));
     assert!(xml.contains("<RestartOnFailure>"));
     assert!(xml.contains(
-        r"<Command>C:\Users\demo &amp; co\AppData\Local\Programs\macrod\macrod.exe</Command>"
+        r"<Command>C:\Users\demo &amp; co\AppData\Local\Programs\macrod\roxd.exe</Command>"
     ));
     assert!(xml.contains("<Arguments>service --ignore-stdin-eof --profile laptop</Arguments>"));
 

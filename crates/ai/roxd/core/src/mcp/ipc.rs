@@ -1,4 +1,4 @@
-//! Typed local IPC request/response frames exchanged between `macrod mcp`
+//! Typed local IPC request/response frames exchanged between `roxd mcp`
 //! (the stdio child of a coding agent) and the local `macrod` daemon.
 //!
 //! Framing is strictly newline-delimited UTF-8 JSON bounded by
@@ -17,7 +17,7 @@ use super::{
 };
 use crate::domain::{HarnessKind, NativeSessionId, SteeringTarget, TerminalAddress, WorkdirPath};
 
-/// Request sent from `macrod mcp` to the local `macrod` daemon over IPC.
+/// Request sent from `roxd mcp` to the local `macrod` daemon over IPC.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum IpcRequest {
@@ -77,7 +77,7 @@ pub enum IpcErrorCode {
     Internal,
 }
 
-/// Response returned from the local `macrod` daemon to `macrod mcp`.
+/// Response returned from the local `macrod` daemon to `roxd mcp`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum IpcResponse {

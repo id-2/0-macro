@@ -88,7 +88,7 @@ impl ConnectStatus {
     }
 }
 
-/// Transport used between `macrod mcp` and the local `macrod` daemon.
+/// Transport used between `roxd mcp` and the local `macrod` daemon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum McpTransport {
@@ -104,7 +104,7 @@ impl McpTransport {
     }
 }
 
-/// Lifecycle state of the local `macrod` daemon as seen by `macrod mcp`.
+/// Lifecycle state of the local `macrod` daemon as seen by `roxd mcp`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DaemonStatus {

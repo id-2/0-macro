@@ -374,8 +374,8 @@
       # bundler strips it when placing the binary next to the app executable.
       rustHostTriple = pkgs.stdenv.hostPlatform.rust.rustcTarget;
       installMacrodSidecar = ''
-        install -Dm0755 ${macrodBinary}/bin/macrod \
-          "src-tauri/binaries/macrod-${rustHostTriple}"
+        install -Dm0755 ${macrodBinary}/bin/roxd \
+          "src-tauri/binaries/roxd-${rustHostTriple}"
       '';
 
       frontend = pkgs.stdenvNoCC.mkDerivation {
@@ -932,7 +932,7 @@
           active = true;
           targets = [ "appimage" ];
           useLocalToolsDir = true;
-          externalBin = [ "binaries/macrod" ];
+          externalBin = [ "binaries/roxd" ];
           linux.appimage.bundleMediaFramework = true;
           linux.appimage.files = {
             "/usr/bin/xdg-mime" = "${tauriXdgUtils}/bin/xdg-mime";
@@ -1128,7 +1128,7 @@
         bundle = {
           active = true;
           targets = [ "app" ];
-          externalBin = [ "binaries/macrod" ];
+          externalBin = [ "binaries/roxd" ];
           cef.embed = true;
         };
       };
@@ -1252,10 +1252,10 @@
               rm -rf apps/web/dist
               cp -r ${frontend} apps/web/dist
               printf production > apps/web/tauri/src-tauri/.macro-tauri-env
-              install -Dm0755 ${macrod}/bin/macrod \
-                "apps/web/tauri/desktop-cef/binaries/macrod-${darwinTarget.rustTarget}"
-              install -Dm0755 ${macrod}/bin/macrod \
-                "apps/web/tauri/src-tauri/binaries/macrod-${darwinTarget.rustTarget}"
+              install -Dm0755 ${macrod}/bin/roxd \
+                "apps/web/tauri/desktop-cef/binaries/roxd-${darwinTarget.rustTarget}"
+              install -Dm0755 ${macrod}/bin/roxd \
+                "apps/web/tauri/src-tauri/binaries/roxd-${darwinTarget.rustTarget}"
               cd apps/web/tauri/desktop-cef
             '';
             buildPhaseCargoCommand = ''

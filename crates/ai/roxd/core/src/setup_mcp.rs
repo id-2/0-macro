@@ -28,11 +28,11 @@ use crate::model::HarnessKind;
 mod test;
 
 /// Managed-file header written at line 1 of every Markdown `/macro-rc` skill or
-/// command file installed by `macrod setup-mcp`.
+/// command file installed by `roxd setup-mcp`.
 pub const MARKDOWN_MANAGED_MARKER: &str = "<!-- managed-by: macrod; do not edit -->";
 
 /// Managed-file header written at line 1 of every TOML `/macro-rc` command file
-/// (Gemini CLI) installed by `macrod setup-mcp`.
+/// (Gemini CLI) installed by `roxd setup-mcp`.
 pub const TOML_MANAGED_MARKER: &str = "# managed-by: macrod; do not edit";
 
 /// Current schema version of `~/.macrod/mcp-installs.json`.
@@ -47,7 +47,7 @@ name: macro-rc
 description: Connect this live session to Macro remote control and return a clickable link
 ---
 <!-- managed-by: macrod; do not edit -->
-Call the `rox_remote_connect` tool from the `macrod` MCP server to hook this session up to Macro.
+Call the `rox_remote_connect` tool from the `roxd` MCP server to hook this session up to Macro.
 - Pass a concise `title` summarizing what we are currently working on (and optional `$ARGUMENTS` if provided).
 - If the tool says this harness has no native transcript, also include a brief `summary` of our conversation so far.
 - Reply immediately with the clickable Macro session URL returned by the tool and a one-line note on whether remote steering is live or observe-only.
@@ -57,14 +57,14 @@ const TOML_MACRO_RC_BODY: &str = "\
 # managed-by: macrod; do not edit
 description = \"Connect this live session to Macro remote control and return a clickable link\"
 prompt = \"\"\"
-Call the `rox_remote_connect` tool from the `macrod` MCP server to hook this session up to Macro.
+Call the `rox_remote_connect` tool from the `roxd` MCP server to hook this session up to Macro.
 - Pass a concise `title` summarizing what we are currently working on (and optional `{{args}}` if provided).
 - If the tool says this harness has no native transcript, also include a brief `summary` of our conversation so far.
 - Reply immediately with the clickable Macro session URL returned by the tool and a one-line note on whether remote steering is live or observe-only.
 \"\"\"
 ";
 
-/// The 7 coding-agent harnesses supported by `macrod setup-mcp`.
+/// The 7 coding-agent harnesses supported by `roxd setup-mcp`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum McpHarness {
@@ -872,7 +872,7 @@ fn inspect_codex_toml_config(raw: &str) -> McpConfigState {
 }
 
 /// State manifest stored at `~/.macrod/mcp-installs.json` recording every file
-/// and config key modified by `macrod setup-mcp`.
+/// and config key modified by `roxd setup-mcp`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct McpInstallManifest {
     pub version: u32,
@@ -917,9 +917,9 @@ pub struct LauncherPathInput {
 /// - On Unix: prefers `~/.local/bin/macrod` when present, otherwise falls back
 ///   to `current_exe`, then `"roxd"`.
 /// - On Windows: NEVER returns a versioned `versions/<tag>/macrod-core.exe`
-///   path; rewrites that layout to `<root>/macrod.exe`, otherwise prefers
-///   `%LOCALAPPDATA%\Programs\macrod\macrod.exe` when present, otherwise
-///   `current_exe`, then `"macrod.exe"`.
+///   path; rewrites that layout to `<root>/roxd.exe`, otherwise prefers
+///   `%LOCALAPPDATA%\Programs\roxd\roxd.exe` when present, otherwise
+///   `current_exe`, then `"roxd.exe"`.
 #[must_use]
 pub fn resolve_stable_launcher_path(input: &LauncherPathInput) -> PathBuf {
     if input.is_windows {
@@ -936,7 +936,7 @@ pub fn resolve_stable_launcher_path(input: &LauncherPathInput) -> PathBuf {
         return input
             .current_exe
             .clone()
-            .unwrap_or_else(|| PathBuf::from("macrod.exe"));
+            .unwrap_or_else(|| PathBuf::from("roxd.exe"));
     }
 
     if input.unix_stable_exists
@@ -951,7 +951,7 @@ pub fn resolve_stable_launcher_path(input: &LauncherPathInput) -> PathBuf {
 }
 
 /// If `exe` is `<root>/versions/<tag>/macrod-core.exe` (with `/`, `\`, or mixed
-/// Windows separators), return `<root>/macrod.exe` so configs never pin to an
+/// Windows separators), return `<root>/roxd.exe` so configs never pin to an
 /// ephemeral version folder.
 #[must_use]
 pub fn windows_launcher_from_versioned_core(exe: &Path) -> Option<PathBuf> {
@@ -979,5 +979,5 @@ pub fn windows_launcher_from_versioned_core(exe: &Path) -> Option<PathBuf> {
     } else {
         ""
     };
-    Some(PathBuf::from(format!("{leading}{prefix}{sep}macrod.exe")))
+    Some(PathBuf::from(format!("{leading}{prefix}{sep}roxd.exe")))
 }

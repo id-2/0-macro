@@ -1,4 +1,4 @@
-//! Local MCP stdio server (`macrod mcp`), owner-only local IPC transport,
+//! Local MCP stdio server (`roxd mcp`), owner-only local IPC transport,
 //! deterministic caller/session probing, and daemon auto-start / pairing
 //! lifecycle handling.
 
@@ -20,13 +20,13 @@ use crate::profiles::ProfileName;
 /// Default profile identifier used for `~/.macrod/macrod.toml` (`default.sock`).
 pub(crate) const DEFAULT_PROFILE_NAME: &str = "default";
 
-/// Options passed to `macrod mcp`.
+/// Options passed to `roxd mcp`.
 pub(crate) struct McpOptions {
     /// Optional explicit profile name (`--profile <name>`).
     pub profile: Option<ProfileName>,
 }
 
-/// Entry point for `macrod mcp [--profile <name>]`.
+/// Entry point for `roxd mcp [--profile <name>]`.
 pub(crate) async fn run(options: McpOptions) -> rootcause::Result<()> {
     let profile = options.profile.map(|name| name.as_str().to_owned());
     let session_state = Arc::new(lifecycle::McpSessionState::new());
@@ -119,7 +119,7 @@ pub(crate) fn ipc_endpoint_for_socket_segment(
 }
 
 /// Resolve the `<macrod_dir>/macrod.log` path used when auto-starting a
-/// detached `macrod service --ignore-stdin-eof` daemon.
+/// detached `roxd service --ignore-stdin-eof` daemon.
 pub(crate) fn auto_start_log_path(
     macrod_dir: &Path,
     profile_name: &str,

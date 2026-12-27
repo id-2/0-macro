@@ -1,4 +1,4 @@
-//! Safe, idempotent local MCP harness configuration (`macrod setup-mcp`) and
+//! Safe, idempotent local MCP harness configuration (`roxd setup-mcp`) and
 //! `/macro-rc` command/skill installer across 7 coding harnesses.
 //!
 //! All pure merge, marker, detection, and stable-launcher logic lives in
@@ -45,7 +45,7 @@ mod environment {
     }
 }
 
-/// CLI options for `macrod setup-mcp`.
+/// CLI options for `roxd setup-mcp`.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SetupMcpOptions {
     /// Inspect configured harnesses without modifying any files.
@@ -102,7 +102,7 @@ impl SetupContext {
         let windows_stable_candidate = self
             .windows_local_app_data
             .as_ref()
-            .map(|dir| dir.join("Programs").join("roxd").join("macrod.exe"));
+            .map(|dir| dir.join("Programs").join("roxd").join("roxd.exe"));
         let windows_stable_exists = windows_stable_candidate
             .as_ref()
             .is_some_and(|path| path.is_file());
@@ -217,7 +217,7 @@ impl SetupReport {
     }
 }
 
-/// CLI entry point for `macrod setup-mcp`.
+/// CLI entry point for `roxd setup-mcp`.
 pub(crate) fn run(options: SetupMcpOptions) -> rootcause::Result<()> {
     let ctx = SetupContext::system()?;
     let report = run_in_context(&ctx, &options)?;
@@ -226,7 +226,7 @@ pub(crate) fn run(options: SetupMcpOptions) -> rootcause::Result<()> {
     } else {
         for outcome in &report.outcomes {
             for warning in &outcome.warnings {
-                eprintln!("macrod setup-mcp: {}: {warning}", outcome.harness);
+                eprintln!("roxd setup-mcp: {}: {warning}", outcome.harness);
             }
         }
     }
@@ -237,7 +237,7 @@ pub(crate) fn run(options: SetupMcpOptions) -> rootcause::Result<()> {
 ///
 /// Never runs inside hosted Macro computers (`is_macro_computer()`), when
 /// `[mcp] auto_configure = false`, or when `MACROD_NO_AUTO_CONFIGURE_MCP` is truthy.
-/// Never writes to stdout (safe for `macrod service` JSON protocol, `macrod mcp`
+/// Never writes to stdout (safe for `roxd service` JSON protocol, `roxd mcp`
 /// stdio JSON-RPC, and the TUI).
 pub(crate) fn auto_configure_after_pairing(config: &Config) -> Vec<&'static str> {
     if !auto_configure_enabled(config, computer::is_macro_computer()) {
