@@ -5,6 +5,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use tower_cookies::Cookies;
+use tracing::Instrument;
+use uuid::Uuid;
 use {
     rox_authorization_inbound::AccountHolderOrInternal,
     rox_authorization_inbound::RoxAuthorizationExtractor,
@@ -19,7 +21,7 @@ use crate::api::{
 };
 use crate::service::account_lifecycle::{account_access_by_profile, close_account};
 use crate::service::inference_keys::{InferenceKeyService, OmniRouteCoreClient};
-use crate::service::user::delete_user::UserDeletionGateway;
+use crate::service::user::delete_user::stop_closed_account_work;
 
 use shared_types::response::{ErrorResponse, GenericSuccessResponse};
 
@@ -88,9 +90,7 @@ pub async fn handler(
             (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
         })?;
 
-    // Stop scheduled actions and live agent sessions through the existing
-    // deletion gateway where feasible. Best-effort: an unreachable harness
-    // must not block the closure itself.
+    // Profiles whose scheduled actions and agent sessions stop with the account.
     let users: Vec<RoxUserIdStr<'static>> = match rox_db_client::user::get::get_user_profiles_by_fusionauth_user_id(
         &ctx.db,
         &fusion_auth_user_id,
@@ -112,19 +112,6 @@ pub async fn handler(
             Vec::new()
         }
     };
-    for user in &users {
-        if let Err(error) = ctx
-            .user_deletion
-            .as_ref()
-            .delete_scheduled_actions(user)
-            .await
-        {
-            tracing::warn!(error=?error, %user, "unable to stop scheduled actions during self-delete");
-        }
-        if let Err(error) = ctx.user_deletion.as_ref().delete_agent_sessions(user).await {
-            tracing::warn!(error=?error, %user, "unable to stop agent sessions during self-delete");
-        }
-    }
 
     // Resolve the lifecycle account from the profile link and record the closure.
     // The profile id is the full `macro|<email>` id, matching `account_user_links`.
@@ -143,10 +130,33 @@ pub async fn handler(
             )
                 .into_response()
         })?;
+    // A closed account can't sign in to retry, so once this starts it finishes
+    // even if the person disconnects.
+    tokio::spawn(close_and_stop(ctx.clone(), account_id, users).in_current_span())
+        .await
+        .map_err(|error| {
+            tracing::error!(error=?error, account_id = %account_id, "account closure stopped early");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "unable to close account".to_owned(),
+            )
+                .into_response()
+        })??;
+
+    Ok((StatusCode::OK, Json(GenericSuccessResponse::default())).into_response())
+}
+
+/// Closes the account, revokes its inference keys, then stops its work. Keys go
+/// first because stopping work can take minutes.
+async fn close_and_stop(
+    ctx: ApiContext,
+    account_id: Uuid,
+    users: Vec<RoxUserIdStr<'static>>,
+) -> Result<(), Response> {
     let closed = close_account(&ctx.db, account_id, "self_delete", Some(account_id))
         .await
         .map_err(|e| {
-            tracing::error!(error=?e, user_id, "unable to close account during self-delete");
+            tracing::error!(error=?e, account_id = %account_id, "unable to close account during self-delete");
             (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
         })?;
     tracing::info!(
@@ -156,39 +166,41 @@ pub async fn handler(
         "account closed by self-delete"
     );
 
-    // Revoke every personal inference key in OmniRoute Core. Core's per-key
-    // response is the confirmation and revocation is irreversible, so success
-    // is returned only after this step is recorded. When Core is not
-    // configured there are no keys to revoke.
+    let revoked = revoke_inference_keys(account_id).await;
+    stop_closed_account_work(ctx.user_deletion.as_ref(), &closed, &users).await;
+    revoked
+}
+
+/// Revokes every personal inference key in OmniRoute Core. Core's per-key
+/// response is the confirmation, so success is returned only after this step is
+/// recorded. When Core is not configured there are no keys to revoke.
+async fn revoke_inference_keys(account_id: Uuid) -> Result<(), Response> {
+    let failed = || {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "unable to revoke inference keys".to_owned(),
+        )
+            .into_response()
+    };
     match OmniRouteCoreClient::from_env() {
-        Ok(Some(client)) => {
-            if let Err(e) = InferenceKeyService::new(client)
-                .revoke_all_for_account(account_id)
-                .await
-            {
+        Ok(Some(client)) => InferenceKeyService::new(client)
+            .revoke_all_for_account(account_id)
+            .await
+            .map(|_| ())
+            .map_err(|e| {
                 tracing::error!(error=?e, account_id = %account_id, "unable to revoke inference keys during self-delete");
-                return Err((
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "unable to revoke inference keys".to_owned(),
-                )
-                    .into_response());
-            }
-        }
+                failed()
+            }),
         Ok(None) => {
             tracing::warn!(
                 account_id = %account_id,
                 "OmniRoute Core is not configured; no inference keys to revoke during self-delete"
             );
+            Ok(())
         }
         Err(e) => {
             tracing::error!(error=?e, account_id = %account_id, "unable to build OmniRoute Core client during self-delete");
-            return Err((
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "unable to revoke inference keys".to_owned(),
-            )
-                .into_response());
+            Err(failed())
         }
     }
-
-    Ok((StatusCode::OK, Json(GenericSuccessResponse::default())).into_response())
 }

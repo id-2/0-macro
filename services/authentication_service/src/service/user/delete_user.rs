@@ -7,7 +7,7 @@ use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use crate::service::account_lifecycle::{ErasureReceipt, record_erasure_receipt};
+use crate::service::account_lifecycle::{ClosedAccount, ErasureReceipt, record_erasure_receipt};
 
 /// Receipt outcome recorded into `account_erasure_receipt` when a service step erased its data.
 pub const ERASURE_OUTCOME_ERASED: &str = "erased";
@@ -157,6 +157,27 @@ pub trait UserDeletionGateway: Send + Sync {
     ) -> impl Future<Output = Result<(), Report>> + Send;
     /// Delete the account only after all profiles have been cleaned up.
     fn delete_account(&self, account: &Uuid) -> impl Future<Output = Result<(), Report>> + Send;
+}
+
+/// Stops a closed account's scheduled work and sessions.
+///
+/// Stopping deletes them for good, so it takes the recorded closure: it can't
+/// run for an account that stayed open. A stop that fails is only logged, and
+/// nothing repeats it before the account's data is erased.
+#[tracing::instrument(skip_all, fields(profile_count = users.len(), generation = closed.access_generation))]
+pub async fn stop_closed_account_work(
+    gateway: &impl UserDeletionGateway,
+    closed: &ClosedAccount,
+    users: &[RoxUserIdStr<'static>],
+) {
+    for user in users {
+        if let Err(error) = gateway.delete_scheduled_actions(user).await {
+            tracing::error!(error=?error, "unable to stop scheduled actions at closure");
+        }
+        if let Err(error) = gateway.delete_agent_sessions(user).await {
+            tracing::error!(error=?error, "unable to stop agent sessions at closure");
+        }
+    }
 }
 
 /// Runs the gateway steps in fail-closed order and returns per-service outcomes
