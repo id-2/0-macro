@@ -101,6 +101,7 @@ fn names_claiming_to_be_rox_itself_are_reserved() {
         "Rox Agent",
         "rox-agent",
         "Rox Coder",
+        "Rox Coding Agent",
         "Rox System",
         "Rox Team",
         "Rox Support",
