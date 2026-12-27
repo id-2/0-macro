@@ -2009,10 +2009,10 @@ supported edits and retry behavior.
 
 ## In channels
 
-Mention `@Macro` in any channel message to open an **agent session** — a
+Mention `@Rox` (typing `@macro` finds it too) in any channel message to open an **agent session** — a
 dedicated transcript at `/app/agent/<uuid>` whose replies also stream back into the thread.
-`@cursor` opens a session. Macro Coding Agent (`@coder`) is unavailable in mention
-suggestions. There is only ever one Macro entry in the mention menu.
+`@cursor` opens a session. Rox Coder (`@coder`) is unavailable in mention
+suggestions. There is only ever one Rox entry in the mention menu.
 
 ## Agent sessions
 
@@ -2127,7 +2127,7 @@ and new-conversation inputs and to the mobile **Ask AI** composer. On desktop
 Enter still sends and Shift+Enter inserts a newline. Tapping the model opens a
 bottom sheet listing every model the same way, with a check on the current one
 — pick a row to switch. Models read as names even when the runtime reports
-only ids: Macro Agent's `anthropic/claude-sonnet-5-5` shows as **Sonnet 5.5**. On desktop the
+only ids: Rox Agent's `anthropic/claude-sonnet-5-5` shows as **Sonnet 5.5**. On desktop the
 transcript and composer use the shared channel message width so expanding **Context** only
 grows vertically; your messages are right-aligned bubbles and the model pill
 sits inside the composer's bottom row, before the microphone and Send or Stop. Tap the session title

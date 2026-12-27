@@ -111,7 +111,7 @@ export function KbRecordList() {
       data-testid="kb-record-list-pane"
     >
       {/* Header */}
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-edge-subtle px-3 py-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-edge-muted px-3 py-2">
         <div class="flex min-w-0 items-center gap-2">
           <Button
             size="icon-sm"
@@ -160,7 +160,7 @@ export function KbRecordList() {
       </div>
 
       {/* Search + Sort Bar + Hidden multi-file input */}
-      <div class="flex flex-wrap items-center gap-2 border-b border-edge-subtle px-3 py-2">
+      <div class="flex flex-wrap items-center gap-2 border-b border-edge-muted px-3 py-2">
         <InputGroup class="min-w-48 flex-1">
           <InputGroup.Addon align="inline-start">
             <MagnifyingGlassIcon class="size-3.5 text-ink-muted" />
@@ -207,7 +207,7 @@ export function KbRecordList() {
       </div>
 
       {/* Condensed Dropzone strip + Sortable List */}
-      <div class="border-b border-edge-subtle px-3 py-1.5 text-[11px] text-ink-extra-muted">
+      <div class="border-b border-edge-muted px-3 py-1.5 text-[11px] text-ink-extra-muted">
         {t('kb.listDropzoneHint')}
       </div>
 
@@ -244,7 +244,7 @@ export function KbRecordList() {
           </Match>
 
           <Match when={records().length > 0}>
-            <div class="divide-y divide-edge-subtle">
+            <div class="divide-y divide-edge-muted">
               <For each={records()}>
                 {(item) => {
                   const selected = () => kb.selectedRecordId() === item.id;
@@ -316,7 +316,7 @@ export function KbRecordList() {
                 }
               >
                 <div
-                  class="flex items-center justify-between gap-2 border-t border-edge-subtle bg-surface-subtle px-3 py-2 text-xs text-ink-muted"
+                  class="flex items-center justify-between gap-2 border-t border-edge-muted bg-surface-subtle px-3 py-2 text-xs text-ink-muted"
                   data-testid="kb-load-more-error"
                 >
                   <span>{t('kb.loadError')}</span>
