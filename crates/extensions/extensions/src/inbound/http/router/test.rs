@@ -178,6 +178,28 @@ impl ExtensionLifecycle for FakeLifecycle {
         *self.safe.lock().unwrap() = None;
         Ok(SafeModeState { safe_mode: None })
     }
+    async fn test_bundle(
+        &self,
+        caller: &Caller,
+        package: &str,
+        version: &str,
+    ) -> Result<TestBundleView, PortError> {
+        let set = self.effective(caller).await?;
+        if !set
+            .packages
+            .iter()
+            .any(|enabled| enabled.id == package && enabled.version == version)
+        {
+            return Err(ErrorCode::UnknownPackage.into());
+        }
+        Ok(TestBundleView {
+            package_id: package.to_owned(),
+            version: version.to_owned(),
+            manifest: serde_json::json!({"id": package}),
+            worker_source: "self".to_owned(),
+            worker_sha256: "00".repeat(32),
+        })
+    }
     async fn effective(&self, caller: &Caller) -> Result<EffectiveSet, PortError> {
         let safe = self.safe.lock().unwrap().clone();
         let packages = self
@@ -492,6 +514,7 @@ fn item() -> CatalogItem {
             code: None,
         },
         bot: None,
+        manifest: None,
     }
 }
 fn grant(package: &str) -> PermissionView {
@@ -1068,10 +1091,21 @@ async fn effective_endpoint_returns_enabled_packages_for_human_and_refuses_progr
     assert_eq!(response.body["packages"][0]["id"], KNOWN);
     assert!(!lifecycle.installs.lock().unwrap().is_empty());
 
+    let version = response.body["packages"][0]["version"].as_str().unwrap();
+    let bundle_path = format!("/test-bundles/{KNOWN}/{version}");
+    let bundle = call(&app, "owner", "GET", &bundle_path, serde_json::json!({})).await;
+    assert_eq!(bundle.status, StatusCode::OK);
+    assert_eq!(bundle.cache, "private, no-store");
+    let other = format!("/test-bundles/{KNOWN}/99.0.0");
+    let missing = call(&app, "owner", "GET", &other, serde_json::json!({})).await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+
     for program in ["api", "agent", "routine"] {
-        let refused = call(&app, program, "GET", "/effective", serde_json::json!({})).await;
-        assert_eq!(refused.status, StatusCode::FORBIDDEN, "{program}");
-        assert_eq!(refused.body["code"], "forbidden", "{program}");
+        for path in ["/effective", bundle_path.as_str()] {
+            let refused = call(&app, program, "GET", path, serde_json::json!({})).await;
+            assert_eq!(refused.status, StatusCode::FORBIDDEN, "{program} {path}");
+            assert_eq!(refused.body["code"], "forbidden", "{program} {path}");
+        }
     }
 
     // Safe mode empties the set and keeps the install; only a person leaves it.

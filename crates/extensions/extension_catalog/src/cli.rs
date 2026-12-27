@@ -1,7 +1,8 @@
 //! Curator CLI, reached as `cargo x extensions <command>`.
 //!
 //! Commands: `pack`, `check`, `sign`, `publish`, `revoke`, `verify`, and for the production key
-//! `keygen`, `renew`, `expiry` (`cli/renewal.rs`). Every finding is one
+//! `keygen`, `renew`, `expiry` (`cli/renewal.rs`). `test-catalog` writes a local catalog of the
+//! test bundle (`cli/test_catalog.rs`). Every finding is one
 //! line on stderr, `<code>: <message>`. When several findings exist the command reports all of
 //! them and exits with the lowest non-zero code of their classes. No command reads a private key
 //! from the repository, and a command that fails writes nothing.
@@ -29,6 +30,7 @@ use crate::signature::{CatalogSigningKey, TrustAnchor, ensure_outside_repository
 use crate::verify::{self, PreviousIndex, VerifyContext, find_release};
 
 mod renewal;
+mod test_catalog;
 
 /// `cargo x extensions`.
 #[derive(Debug, Parser)]
@@ -202,6 +204,15 @@ enum Command {
         #[arg(long, default_value_t = 3)]
         within_days: i64,
         /// Time to check against, RFC 3339.
+        #[arg(long)]
+        now: Option<String>,
+    },
+    /// Write a catalog of the test bundle, signed with a fresh `test` key, for a local stack.
+    TestCatalog {
+        /// Directory for the catalog. Must be outside the repository.
+        #[arg(long)]
+        out: PathBuf,
+        /// Time to stamp, RFC 3339. Defaults to the clock.
         #[arg(long)]
         now: Option<String>,
     },
@@ -438,6 +449,7 @@ fn execute(layout: &Layout, command: Command) -> Result<Vec<CatalogError>, Catal
         Command::Expiry { within_days, now } => {
             renewal::expiry(layout, TimeDelta::days(within_days), parse_now(now)?)
         }
+        Command::TestCatalog { out, now } => test_catalog::write(layout, &out, parse_now(now)?),
     }
 }
 

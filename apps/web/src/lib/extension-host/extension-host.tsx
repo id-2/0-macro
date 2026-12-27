@@ -73,6 +73,7 @@ import {
   withLoadMarks,
 } from './primitives/load-marks';
 import { bindBuiltInWorkerEntry } from './sandbox/built-in-worker';
+import { followTestBundle, TEST_BUNDLE_ID } from './sandbox/test-bundle';
 import { initExtensionUiKit } from './ui-kit-bridge';
 import { AdditiveSlot } from './views/extension-slot';
 import { SafeModeBanner } from './views/safe-mode-banner';
@@ -516,6 +517,25 @@ export function ExtensionHostProvider(
     styleSurface: document.documentElement.style,
   });
   onCleanup(() => fireAndForget(host.dispose(), 'extension-host'));
+  followTestBundle({
+    host,
+    effectiveSet: enablement.source.effectiveSet,
+    read: async (version, signal) => {
+      const result = await extensionsClient.testBundle(
+        TEST_BUNDLE_ID,
+        version,
+        signal
+      );
+      if (result.isErr()) throw new Error(result.error.code);
+      return result.value;
+    },
+    reportError: (error) =>
+      Telemetry.error(error, {
+        surface: 'extension',
+        extensionId: TEST_BUNDLE_ID,
+        code: 'CHUNK_LOAD_FAILED',
+      }),
+  });
   const hmr = createExtensionHmrController(host);
   onCleanup(() => hmr.dispose());
   let lastOpenedKey: string | undefined;

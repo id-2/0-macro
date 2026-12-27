@@ -115,11 +115,13 @@ export function bundledManifest(
 const appManifest = bundledManifest(EXTENSION_MANIFESTS);
 
 /** Package messages are registered under `<namespace>.<key>` (contract 4.1). */
-const appPackageText: PackageText = (packageId, key) => {
-  const namespace = appManifest(packageId)?.locales.namespace;
-  if (!namespace) return key;
-  return t(`${namespace}.${key}` as Parameters<typeof t>[0]);
-};
+function manifestText(manifest: HostManifest | undefined, key: string): string {
+  if (!manifest) return key;
+  return t(`${manifest.locales.namespace}.${key}` as Parameters<typeof t>[0]);
+}
+
+const appPackageText: PackageText = (packageId, key) =>
+  manifestText(appManifest(packageId), key);
 
 export type SourceDeps = { text: PackageText; manifest: ManifestLookup };
 
@@ -127,6 +129,18 @@ export const APP_DEPS: SourceDeps = {
   text: appPackageText,
   manifest: appManifest,
 };
+
+/** `deps` that read a package this build lacks from the manifest its row carries. */
+function depsOf(deps: SourceDeps, item: CatalogItemDto): SourceDeps {
+  const { manifest, packageId } = item;
+  if (!manifest) return deps;
+  return {
+    text: (id, key) =>
+      id === packageId ? manifestText(manifest, key) : deps.text(id, key),
+    manifest: (id, version) =>
+      id === packageId ? manifest : deps.manifest(id, version),
+  };
+}
 
 /** Text already in the interface language; `pickText` falls back to `en`. */
 function localized(text: string): LocalizedText {
@@ -224,10 +238,11 @@ function requirementSpecs(
 }
 
 export function toListing(
-  deps: SourceDeps,
+  sourceDeps: SourceDeps,
   item: CatalogItemDto,
   requirements?: readonly PermissionRequirementDto[]
 ): ExtensionListing {
+  const deps = depsOf(sourceDeps, item);
   const manifest = deps.manifest(item.packageId, item.latestVersion);
   const text = (key: string | undefined) =>
     localized(key ? deps.text(item.packageId, key) : '');

@@ -487,6 +487,8 @@ export const storageExcluded = [
   'extensionsSafeMode',
   'extensionsSafeModeEnter',
   'extensionsSafeModeExit',
+  // Web code of a locally signed package, for the app's own sandbox.
+  'extensionsTestBundle',
   'extensionsUpdate',
   'createCollabSurfaceToken',
   'createInstructionsHandler',

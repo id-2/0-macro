@@ -209,7 +209,9 @@ pub fn generate(
         let mut svc_volumes: Vec<dct::Volumes> =
             mounts.iter().cloned().map(dct::Volumes::Simple).collect();
         if svc.compose_name == "document_storage_service" {
-            let ext_dir = repo_root().join("extensions");
+            // Another signed catalog, such as the one `test-catalog` writes.
+            let ext_dir = std::env::var_os("ROX_LOCAL_EXTENSIONS_CATALOG")
+                .map_or_else(|| repo_root().join("extensions"), PathBuf::from);
             if ext_dir.is_dir() {
                 svc_volumes.push(dct::Volumes::Simple(format!(
                     "{}:/app/extensions:ro",

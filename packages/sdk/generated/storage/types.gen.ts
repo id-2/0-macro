@@ -13436,6 +13436,13 @@ export type ExtensionCatalogItem = {
      * i18n key of the one-line summary.
      */
     summaryKey: string;
+    /**
+     * Manifest of the locally signed test bundle, which no app build contains. Absent for every
+     * other package: the app has their manifests.
+     */
+    manifest?: {
+        [key: string]: unknown;
+    } | null;
 };
 
 /**
@@ -14171,6 +14178,34 @@ export type ExtensionSafeModeReason = 'manual' | 'launch' | 'crash_loop' | 'agen
  */
 export type ExtensionSafeModeState = {
     safeMode?: null | ExtensionSafeMode;
+};
+
+/**
+ * Web code of the test bundle, served as data to an app build that does not contain it.
+ */
+export type ExtensionTestBundle = {
+    /**
+     * The published manifest.
+     */
+    manifest: {
+        [key: string]: unknown;
+    };
+    /**
+     * Package id.
+     */
+    packageId: string;
+    /**
+     * Release version.
+     */
+    version: string;
+    /**
+     * Lower-case hex SHA-256 of `workerSource`.
+     */
+    workerSha256: string;
+    /**
+     * JavaScript of the sandbox worker.
+     */
+    workerSource: string;
 };
 
 /**
@@ -44626,6 +44661,30 @@ export type ExtensionsSafeModeExitResponses = {
 };
 
 export type ExtensionsSafeModeExitResponse = ExtensionsSafeModeExitResponses[keyof ExtensionsSafeModeExitResponses];
+
+export type ExtensionsTestBundleData = {
+    body?: never;
+    path: {
+        package: string;
+        version: string;
+    };
+    query?: never;
+    url: '/extensions/test-bundles/{package}/{version}';
+};
+
+export type ExtensionsTestBundleErrors = {
+    403: ExtensionFailure;
+    404: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsTestBundleError = ExtensionsTestBundleErrors[keyof ExtensionsTestBundleErrors];
+
+export type ExtensionsTestBundleResponses = {
+    200: ExtensionTestBundle;
+};
+
+export type ExtensionsTestBundleResponse = ExtensionsTestBundleResponses[keyof ExtensionsTestBundleResponses];
 
 export type ExternalChatsData = {
     body?: never;

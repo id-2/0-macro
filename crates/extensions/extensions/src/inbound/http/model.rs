@@ -134,6 +134,24 @@ pub struct EffectivePackage {
     pub enabled_by_agent: bool,
 }
 
+/// Web code of the test bundle, served as data to an app build that does not contain it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+#[schema(as = ExtensionTestBundle)]
+pub struct TestBundleView {
+    /// Package id.
+    pub package_id: String,
+    /// Release version.
+    pub version: String,
+    /// The published manifest.
+    #[schema(value_type = Object)]
+    pub manifest: serde_json::Value,
+    /// JavaScript of the sandbox worker.
+    pub worker_source: String,
+    /// Lower-case hex SHA-256 of `workerSource`.
+    pub worker_sha256: String,
+}
+
 /// The caller's server-resolved effective set (contract 6.2 & 6.5): team installs win over personal installs,
 /// and packages denied by team policy are excluded.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
@@ -239,6 +257,11 @@ pub struct CatalogItem {
     /// Present for a bot template: installing it makes a bot, not a package of the profile.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bot: Option<BotTemplateCard>,
+    /// Manifest of the locally signed test bundle, which no app build contains. Absent for every
+    /// other package: the app has their manifests.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<Object>)]
+    pub manifest: Option<serde_json::Value>,
 }
 
 /// What the card of a bot template shows.

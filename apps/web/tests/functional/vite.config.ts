@@ -48,6 +48,10 @@ export default defineConfig(async (environment) => {
           crmEmailPrivacy: resolve(directory, 'crm-email-privacy/index.html'),
           emailDraftReply: resolve(directory, 'email-draft-reply/index.html'),
           crmContactEmail: resolve(directory, 'crm-contact-email/index.html'),
+          extensionTestBundle: resolve(
+            directory,
+            'extension-test-bundle/index.html'
+          ),
           pipelineViewSettings: resolve(
             directory,
             'pipeline-view-settings/index.html'

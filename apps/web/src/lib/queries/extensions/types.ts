@@ -10,6 +10,8 @@
  * 404 `not_found`.
  */
 
+import type { HostManifest } from '@app/lib/extension-host/core/types';
+
 /** `ExtensionErrorCode`: the management subset of contract 6.6. */
 export type ExtensionErrorCode =
   | 'not_found'
@@ -69,6 +71,8 @@ export type CatalogItemDto = {
   compatibility: CompatibilityVerdictDto;
   /** Whether the signed index revoked the latest release. */
   revoked: boolean;
+  /** Of the locally signed test bundle only, which no build contains. */
+  manifest?: HostManifest | null;
 };
 
 /** `ExtensionCompatibilityVerdict`. `code` is set when `ok` is false, such as `sdk_too_new`. */
@@ -327,6 +331,16 @@ export type EffectiveSetDto = {
   slotHolders?: Record<string, string>;
   /** The caller's safe mode record; when set, `packages` is empty. */
   safeMode?: SafeModeDto;
+};
+
+/** `ExtensionTestBundle`: web code of the locally signed test bundle. */
+export type TestBundleDto = {
+  packageId: string;
+  version: string;
+  /** The server decoded it against the manifest schema. */
+  manifest: HostManifest;
+  workerSource: string;
+  workerSha256: string;
 };
 
 /** Why safe mode is on. */
