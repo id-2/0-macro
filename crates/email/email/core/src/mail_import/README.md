@@ -76,6 +76,7 @@ occurrence separate.
 `rollback.rs` decides which messages are unchanged; the repository reads the
 facts, applies the decision in batches of 100 and records it per item
 (`removed` or `kept`). Only the item that created a message may remove it, and
+not while a later job that adopted it stands;
 a check constraint rejects an outcome on any other item.
 
 ## Authorization and ownership
