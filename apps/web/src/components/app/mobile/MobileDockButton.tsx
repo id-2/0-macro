@@ -10,12 +10,14 @@ import {
   splitProps,
 } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
+import { SectionMotion } from '../SectionMotion';
 import { unreadDescription } from '../unread-description';
 
 export type MobileDockIcon = Component<{ class?: string }>;
 
 type MobileDockButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   icon: MobileDockIcon;
+  sectionId?: string;
   /** Accessible name for the icon-only button. */
   ariaLabel: string;
   /**
@@ -38,6 +40,7 @@ type MobileDockButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
 export function MobileDockButton(props: MobileDockButtonProps) {
   const [local, rest] = splitProps(props, [
     'icon',
+    'sectionId',
     'ariaLabel',
     'active',
     'unread',
@@ -70,7 +73,14 @@ export function MobileDockButton(props: MobileDockButtonProps) {
           local.iconClass
         )}
       >
-        <Dynamic component={local.icon} />
+        <Show
+          when={local.sectionId}
+          fallback={<Dynamic component={local.icon} />}
+        >
+          <SectionMotion id={local.sectionId}>
+            <Dynamic component={local.icon} />
+          </SectionMotion>
+        </Show>
         <Show when={local.unread}>
           <Show
             when={unreadLabel(local.unreadCount)}

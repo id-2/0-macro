@@ -17,13 +17,14 @@ import {
 } from '@core/mobile/nativeStagedUpload';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { holdAutomaticReload } from '@core/util/reloadForNewerBuild';
-import { Telemetry } from '@rox-one/observability';
 import { type ResultError, ThrownResultError } from '@core/util/result';
+import { beginRoxTransfer } from '@core/util/rox-activity';
 import { cacheSessionGeneration } from '@graphql-cache/session-generation';
 import { cachedUserId } from '@queries/auth/cached-user-id';
 import { refetchSoupEntity } from '@queries/soup/cache';
 import { waitForDocumentContentReady } from '@queries/storage/document-location';
 import { refreshActiveGraphqlFoldersQueries } from '@queries/storage/graphql-folders';
+import { Telemetry } from '@rox-one/observability';
 import {
   DOCUMENT_NAME_TOO_LONG_CODE,
   storageServiceClient,
@@ -75,6 +76,8 @@ export type UploadFileOptions = {
   projectId?: string;
   // hide the upload progress indicator toast
   hideProgressIndicator?: boolean;
+  // An enclosing attachment operation is already tracking this transfer.
+  transferOwner?: 'caller';
   // skip waiting for docx processing before returning success response (i.e. unzipping bom parts or pdf conversion)
   skipWaitForDocxProcessing?: boolean;
   // skip analytics tracking
@@ -94,20 +97,28 @@ export async function upload(
   const progress = options?.hideProgressIndicator
     ? undefined
     : trackUpload(name, getUploadFileSize(file));
+  // Inline attachment chips suppress the toast, not the transfer itself.
+  const finish =
+    options?.transferOwner === 'caller'
+      ? undefined
+      : beginRoxTransfer('upload');
 
   try {
     const result = await uploadWithProgress(file, name, options, progress);
     if (result.type === 'folder') {
-      // The server keeps unpacking the folder after the zip is sent.
+      // The server phase owns its own activity, including after a reload.
+      finish?.();
       fireAndForget(
         result.projectId.finally(() => progress?.done()),
         'file-upload'
       );
     } else {
+      finish?.('success');
       progress?.done();
     }
     return result;
   } catch (error) {
+    finish?.('error');
     progress?.done();
     throw error;
   }
@@ -475,6 +486,8 @@ async function settleFolderUpload(
   const { generation } = follow;
   // A reload resumes the folder, but an automatic one would still interrupt it.
   const releaseReloadHold = holdAutomaticReload();
+  const finish = beginRoxTransfer('upload');
+  let status: 'success' | 'error' | 'cancel' = 'error';
   try {
     const outcome = await Telemetry.span(
       'folder_upload.server',
@@ -494,6 +507,8 @@ async function settleFolderUpload(
       }
     );
     if (follow.userId) forgetPendingFolderUpload(follow.userId, requestId);
+    if (outcome.status === 'completed') status = 'success';
+    else if (outcome.status === 'unknown') status = 'cancel';
     return match(outcome)
       .with({ status: 'completed' }, ({ projectId }) => {
         refreshUploadedFolder(projectId, generation);
@@ -520,6 +535,7 @@ async function settleFolderUpload(
       })
       .exhaustive(() => undefined);
   } finally {
+    finish(status);
     releaseReloadHold();
   }
 }

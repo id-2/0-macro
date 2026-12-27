@@ -1,9 +1,9 @@
 import type { Attachment, AttachmentPreview } from '@core/component/AI/types';
 import { isImageAttachment } from '@core/component/AI/util/attachment';
 import { ImagePreview } from '@core/component/ImagePreview';
+import { RoxMark } from '@core/component/RoxMark';
 import { toast } from '@core/component/Toast/Toast';
 import XIcon from '@icon/system/regular/x.svg';
-import { Spinner } from '@ui/components/Spinner';
 import type { Accessor } from 'solid-js';
 import { createSignal, For, Match, Show, Suspense, Switch } from 'solid-js';
 
@@ -50,12 +50,17 @@ function UploadingAttachment(props: AttachmentPreview) {
     <Switch>
       <Match when={isImageAttachment(props)}>
         <div class="flex flex-col items-center justify-center gap-2 size-15 border border-edge rounded-md bg-surface">
-          <Spinner decorative class="size-4 text-ink-muted" />
+          <RoxMark monochrome state="upload" size={16} class="text-ink-muted" />
         </div>
       </Match>
       <Match when={!isImageAttachment(props)}>
         <div class="flex items-center gap-1 px-1 py-0.5 text-sm cursor-default border border-edge-muted rounded-xs max-w-full min-w-0">
-          <Spinner decorative class="size-4 shrink-0 text-ink-muted" />
+          <RoxMark
+            monochrome
+            state="upload"
+            size={16}
+            class="shrink-0 text-ink-muted"
+          />
           <span class="truncate">{uploadingFilename(props)}</span>
         </div>
       </Match>

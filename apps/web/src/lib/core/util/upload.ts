@@ -416,14 +416,15 @@ async function uploadToDSS(
 }
 
 async function uploadToStatic(
-  file: UploadFile
+  file: UploadFile,
+  transferOwner: DssUploadFileOptions['transferOwner']
 ): Promise<StaticUploadSuccessResult> {
   const name = getFileName(file);
   try {
     // `createStaticUploadFile` is the single static-file path for UploadFile:
     // browser files are PUT from JS; native staged files are PUT from Rust using
     // the staged token and the presigned URL requested inside that helper.
-    const id = await createStaticUploadFile(file);
+    const id = await createStaticUploadFile(file, undefined, transferOwner);
     return {
       name,
       id,
@@ -464,7 +465,10 @@ export async function uploadFile(
     let result: DestinationUploadResult;
     let pending = false;
     if (destination === 'static') {
-      const data = await uploadToStatic(processedFile);
+      const data = await uploadToStatic(
+        processedFile,
+        dssOptions.transferOwner
+      );
       result = {
         destination: 'static',
         ...data,

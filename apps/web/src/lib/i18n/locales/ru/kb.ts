@@ -23,6 +23,18 @@ export default {
   navSmartRules: 'Смарт-правила',
   navManageSmartRules: 'Управление смарт-правилами',
   navAllTagsEmpty: 'Тегов пока нет',
+  navLocalFolders: 'Локальные папки',
+  navAddLocalFolder: 'Индексировать локальную папку',
+  navLocalFoldersEmpty: 'Добавьте папку, чтобы её файлы синхронизировались',
+  navRemoveLocalFolder: 'Больше не индексировать «{{folder}}»',
+  localFolderFileCount: {
+    one: '{{count}} файл',
+    few: '{{count}} файла',
+    many: '{{count}} файлов',
+    other: '{{count}} файла',
+  },
+  localFolderSyncError: 'Не удалось синхронизировать локальную папку.',
+  localFolderSyncing: 'Синхронизация локальных папок…',
   actionCapture: 'Добавить',
   actionUploadFiles: 'Загрузить файлы',
   actionQuickNote: 'Заметка / URL',
@@ -67,8 +79,11 @@ export default {
     other: '{{count}} тегов',
   },
   listSearchPlaceholder: 'Поиск по записям, тексту или rox://kb/…',
+  listSearchLabel: 'Поиск по базе знаний',
   listDropzoneHint:
-    'Перетащите PDF, Markdown, HTML, EML, TXT или изображения во входящие',
+    'Перетащите сюда файлы PDF, Markdown, HTML, EML, TXT, PNG, JPG или WebP, каждый до {{limit}} МБ',
+  listProcessingHint:
+    'Из документов и писем извлекается текст, по нему работает поиск. Изображения сохраняются как есть, текст на них не распознаётся.',
   listSortBy: 'Сортировка',
   listSortDirection: 'Порядок сортировки',
   listSortRank: 'Релевантность',
@@ -86,6 +101,18 @@ export default {
   listEmptyTitle: 'Записей пока нет',
   listEmptyDescription:
     'Добавьте файлы, заметки, письма или веб-страницы, чтобы наполнить коллекцию.',
+  listEmptyInboxTitle: 'Во входящих пусто',
+  listEmptyInboxDescription:
+    'Новые файлы, заметки, письма и веб-страницы попадают сюда, пока вы не разложите их по группам.',
+  listEmptySmartGroupTitle: 'Под условия смарт-группы ничего не подходит',
+  listEmptySmartGroupDescription:
+    'Записи появятся здесь сами, как только подойдут под её условия.',
+  listEmptyTagTitle: 'Нет записей с этим тегом',
+  listEmptyTagDescription: 'Добавьте тег записи на вкладке «Теги».',
+  listNoMatchesTitle: 'Ничего не найдено',
+  listNoMatchesDescription:
+    'В разделе «{{scope}}» нет записей по запросу «{{query}}».',
+  listClearSearch: 'Очистить поиск',
   listCaptureToast: {
     one: 'В базу знаний добавлена {{count}} запись',
     few: 'В базу знаний добавлены {{count}} записи',
@@ -93,9 +120,9 @@ export default {
     other: 'В базу знаний добавлено {{count}} записей',
   },
   listCaptureError: 'Не удалось сохранить файл или заметку.',
-  inspectorNoSelection: 'Выберите запись для просмотра',
-  inspectorNoSelectionDescription:
-    'Просматривайте метаданные, предпросмотр текста, двусторонние ссылки, похожие записи и теги.',
+  sourceCaptureError: 'Не удалось загрузить или прочитать этот источник.',
+  sourceCaptureInvalidUrl:
+    'Введите адрес, который начинается с http:// или https://.',
   inspectorTabsLabel: 'Вкладки инспектора',
   inspectorTabInfo: 'Инфо',
   inspectorTabPreview: 'Просмотр',
@@ -113,6 +140,14 @@ export default {
   inspectorSourceUrlLabel: 'Исходный URL',
   inspectorSourceBlockLabel: 'Цитата из',
   inspectorSourceBlockOpen: 'Открыть источник',
+  captureSourceUpload: 'Загрузка файла',
+  captureSourceDragDrop: 'Перетаскивание',
+  captureSourceQuickCapture: 'Быстрая заметка',
+  captureSourceWebClipper: 'Веб-страница',
+  captureSourceMailForward: 'Письмо',
+  captureSourceShare: 'Меню «Поделиться»',
+  captureSourceMcp: 'Подключённое приложение',
+  captureSourceSeed: 'Пример данных',
   inspectorCreatedLabel: 'Создано',
   inspectorUpdatedLabel: 'Обновлено',
   inspectorMoveGroupPlaceholder: 'Переместить в группу…',
@@ -166,9 +201,19 @@ export default {
   dialogCaptureFileTypeLabel: 'Формат',
   dialogCaptureSourceUrlLabel: 'Исходный URL (необязательно)',
   dialogCaptureSourceUrlPlaceholder: 'https://example.com/article',
+  dialogCaptureSourceUrlHint:
+    'Rox загрузит материал по этому адресу: статью, ленту, пост в X, видео YouTube, статью arXiv или обсуждение Reddit. Название возьмётся из источника.',
+  dialogCaptureTelegramExport: 'Экспорт Telegram',
   dialogCaptureContentLabel: 'Содержимое',
   dialogCaptureContentPlaceholder:
     'Вставьте Markdown, HTML, обычный текст или письмо RFC 5322…',
+  dialogCaptureHintEmpty:
+    'Чтобы добавить запись, укажите URL, вставьте текст или задайте название. По одному URL Rox сам загрузит материал, а вставленный текст сохранит как есть.',
+  dialogCaptureHintNoteWithSource:
+    'Сохранится вставленный текст, а URL останется ссылкой на источник. Сама страница не загружается.',
+  dialogCaptureHintNote: 'Из вставленного текста будет создана запись.',
+  dialogCaptureHintTelegram:
+    'Вставьте в поле «Содержимое» JSON экспорта чата из Telegram. Название и URL не используются.',
   dialogCaptureTagsLabel: 'Теги (через запятую)',
   dialogCaptureTagsPlaceholder: 'исследование, архитектура',
   dialogSmartGroupCreateTitle: 'Новая смарт-группа',

@@ -75,6 +75,7 @@
         dbus
         openssl
         librsvg
+        libayatana-appindicator
         lsb-release
       ];
 

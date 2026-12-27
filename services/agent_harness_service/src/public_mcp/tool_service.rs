@@ -442,16 +442,16 @@ where
         let mut info = ServerConfig::new(capabilities);
         let base_url = self.item_base_url.trim_end_matches('/');
         info.server_info = rmcp::model::Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION"))
-            .with_title("Macro")
+            .with_title("Rox")
             .with_description(
-                "Search, read, and create content across documents, emails, and messages in Macro.",
+                "Search, read, and create content across documents, emails, and messages in Rox.",
             )
             // The same icon the web app's <link rel="icon"> points at, so the
-            // server shows up in MCP clients with the Macro favicon.
+            // server shows up in MCP clients with the Rox favicon.
             .with_icons(vec![
                 Icon::new(format!("{base_url}/app/rox-mark.png"))
-                    .with_mime_type("image/svg+xml")
-                    .with_sizes(vec!["any".to_owned()]),
+                    .with_mime_type("image/png")
+                    .with_sizes(vec!["1024x1024".to_owned()]),
             ]);
         // The direct tools' text. What a caller is told comes from
         // `instructions`, in `initialize` and `discover`, by the caller's mode.

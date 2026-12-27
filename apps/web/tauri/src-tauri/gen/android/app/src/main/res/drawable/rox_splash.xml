@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Center the 96dp tile in the 288dp system splash canvas. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="33.3333%" android:drawable="@drawable/rox_launch_mark" />

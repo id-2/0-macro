@@ -149,6 +149,10 @@ export default defineConfig(async (environment) => {
             directory,
             'settings-navigation/index.html'
           ),
+          settingsHubTabs: resolve(
+            directory,
+            'settings-navigation/hub-tabs.html'
+          ),
           workspaceLayouts: resolve(directory, 'workspace-layouts/index.html'),
           sectionChannelsPicker: resolve(
             directory,

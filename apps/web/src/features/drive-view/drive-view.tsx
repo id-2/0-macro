@@ -13,6 +13,7 @@ import type { TutorialId } from '@app/features/video-tutorials';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import { usePending } from '@app/observability/flow';
+import { usePreference } from '@app/preferences/use-preference';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import {
@@ -36,6 +37,10 @@ import {
 import { markRowNotificationsSeenOnOpen } from '@notifications/mark-row-seen';
 import { useDropDeletedTags } from '@property/tags/drop-deleted-tags';
 import { useTagSets, useTagSetsReady } from '@property/tags/tag-sets-context';
+import {
+  useAddFavoriteMutation,
+  useRemoveFavoriteMutation,
+} from '@queries/favorites/favorites';
 import {
   getGraphqlSoupCacheHost,
   getGraphqlSoupClient,
@@ -78,6 +83,10 @@ import {
   parseDriveListSnapshot,
 } from './primitives/drive-list';
 import { createOptimisticFoldersController } from './primitives/drive-optimistic-folders';
+import {
+  createDrivePinnedFolders,
+  DRIVE_PINNED_FOLDERS_STORAGE_KEY,
+} from './primitives/drive-pinned-folders';
 import {
   createDriveRouteState,
   createDriveViewState,
@@ -206,6 +215,23 @@ function DriveComposition(props: { route: DriveRouteState }) {
         isProjectFoldersEnabled()
       ),
   };
+  const [browserPins, setBrowserPins] = usePreference<string[]>(
+    DRIVE_PINNED_FOLDERS_STORAGE_KEY,
+    { default: [] }
+  );
+  const addFavorite = useAddFavoriteMutation();
+  const removeFavorite = useRemoveFavoriteMutation();
+  const pinnedFolders = createDrivePinnedFolders({
+    folders: sidebar.folders,
+    favorites: rawSidebar.favorites,
+    browserPins,
+    setBrowserPins,
+    add: (entityId) =>
+      addFavorite.mutateAsync({ entityType: 'project', entityId }),
+    remove: (entityId) =>
+      removeFavorite.mutateAsync({ entityType: 'project', entityId }),
+    onError: () => toast.failure(t('drive.pinFailed')),
+  });
   const agents = useDriveAgents(userId, isRedesignEnabled);
   // Rows show their folder's path from the folders the sidebar already holds.
   const knownFolders = createMemo(
@@ -521,6 +547,7 @@ function DriveComposition(props: { route: DriveRouteState }) {
         source,
         list,
         sidebar,
+        pinnedFolders,
         shareProvenance,
         actions,
         tutorials,

@@ -334,7 +334,9 @@ export function DriveRedesignTrash() {
                     <div
                       class={cn(
                         'group/trash-row flex h-11 min-w-0 items-center gap-2 px-3 text-sm transition-colors',
-                        selected() ? 'bg-accent/10' : 'hover:bg-hover/60'
+                        selected()
+                          ? 'bg-accent/10 hover:bg-accent/14'
+                          : 'hover:bg-hover/60'
                       )}
                     >
                       <div class="flex size-5 shrink-0 items-center justify-center">
@@ -374,8 +376,11 @@ export function DriveRedesignTrash() {
                       <div class="flex w-40 shrink-0 items-center justify-end gap-1">
                         <Button
                           variant="secondary"
-                          size="xs"
+                          size="sm"
                           disabled={busy()}
+                          aria-label={t('drive.restoreNamed', {
+                            name: item.name,
+                          })}
                           onClick={() =>
                             fireAndForget(
                               restore([item]),
@@ -391,9 +396,11 @@ export function DriveRedesignTrash() {
                         </Button>
                         <Button
                           variant="ghost"
-                          size="icon-xs"
+                          size="icon-sm"
                           disabled={busy()}
-                          aria-label={t('drive.deleteForever')}
+                          aria-label={t('drive.deleteForeverNamed', {
+                            name: item.name,
+                          })}
                           tooltip={t('drive.deleteForever')}
                           class="text-failure-ink hover:text-failure-ink"
                           onClick={() =>

@@ -1,5 +1,6 @@
-import { updateFavicon } from '@app/util/favicon';
 import { createCrossTabBus } from '@core/cross-tab/cross-tab-bus';
+import { attachFavicon } from '@core/identity/favicon';
+import { observeTransfers } from '@core/util/rox-activity';
 import type { NotificationSource } from '@notifications';
 import { committedThemeAccent } from '@theme/signals/themeSignals';
 import { createEffect, createSignal, onCleanup, onMount } from 'solid-js';
@@ -67,11 +68,20 @@ export function useReactiveFavicon(
     });
   });
 
-  createEffect(() => {
-    updateFavicon(
-      committedThemeAccent(),
-      committedThemeAccent(),
-      showNotificationBadge()
+  onMount(() => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) return;
+    const icon = attachFavicon(link);
+    if (!icon) return;
+    const unsubscribe = observeTransfers(icon.setState);
+    createEffect(() =>
+      icon.setBadge(
+        showNotificationBadge() ? committedThemeAccent() : undefined
+      )
     );
+    onCleanup(() => {
+      unsubscribe();
+      icon.dispose();
+    });
   });
 }

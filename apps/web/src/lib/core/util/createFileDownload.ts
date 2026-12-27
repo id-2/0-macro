@@ -5,6 +5,7 @@ import { exportIosFile, hasIosFileExport } from '@core/mobile/iosFiles';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { isPlatform } from '@core/util/platform';
 import type { ResultError } from '@core/util/result';
+import { beginRoxTransfer } from '@core/util/rox-activity';
 import { downloadFile } from '@filesystem/download';
 import { type Span, Telemetry } from '@rox-one/observability';
 import type { FetchProgress } from '@service-storage/util/fetchPresigned';
@@ -62,7 +63,15 @@ export function createFileDownload(
     controller === request && !request.signal.aborted;
   let selectedId: string | undefined;
   let trace: Span | undefined;
-  const finishTrace = (outcome: string, error?: unknown) => {
+  let finishTransfer: ReturnType<typeof beginRoxTransfer> | undefined;
+  const finishTrace = (
+    outcome: 'canceled' | 'failed' | 'unsupported' | 'handed_off',
+    error?: unknown
+  ) => {
+    if (outcome === 'handed_off') finishTransfer?.('success');
+    else if (outcome === 'canceled') finishTransfer?.('cancel');
+    else finishTransfer?.('error');
+    finishTransfer = undefined;
     if (error !== undefined) trace?.error(error);
     trace?.setAttr('file.outcome', outcome);
     trace?.end();
@@ -110,6 +119,9 @@ export function createFileDownload(
       cancel();
       return;
     }
+    finishTransfer ??= beginRoxTransfer('download');
+    // The native copy is a new phase. Its progress can differ from the fetch.
+    setProgress({ loaded: 0, total: 0 });
     setPhase('saving');
     // A cancelled chooser can be retried with the already prepared bytes.
     trace ??= Telemetry.span('file.download');
@@ -140,7 +152,9 @@ export function createFileDownload(
         } else if (action === 'share' || isPlatform('ios')) {
           await navigator.share({ files: [ready] });
         } else {
-          const { saved } = await downloadFile(ready, ready.name);
+          const { saved } = await downloadFile(ready, ready.name, {
+            trackedByController: true,
+          });
           if (!saved) {
             span.error('Unable to save file');
             if (controller === request) {
@@ -217,6 +231,9 @@ export function createFileDownload(
         return;
       }
       if (!navigator.userActivation?.isActive) {
+        // A ready file waiting for the next tap has no transfer in flight.
+        finishTransfer?.('cancel');
+        finishTransfer = undefined;
         const readyTitle = () =>
           nextAction === 'share'
             ? t('common.fileReadyTapShare')
@@ -312,6 +329,7 @@ export function createFileDownload(
       cancel();
       selectedId = snapshot.id;
       controller = request;
+      finishTransfer = beginRoxTransfer('download');
       setName(snapshot.name);
       setProgress({ loaded: 0, total: 0 });
       setPhase('loading');

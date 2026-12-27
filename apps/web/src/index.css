@@ -310,7 +310,7 @@ body.tauri-ios {
   --color-list-highlighted: var(--color-hover);
   --color-selected: color-mix(in oklch, var(--color-accent) 8%, transparent);
   --color-list-selected: var(--color-selected);
-  --color-list-selected-highlighted: color-mix(in oklch, var(--color-accent) 16%, transparent);
+  --color-list-selected-highlighted: color-mix(in oklch, var(--color-accent) 12%, transparent);
 
   /* Generated compatibility tokens. */
   --color-accent-bg: color-mix(in oklch, var(--color-accent) 8%, transparent);
@@ -580,7 +580,7 @@ body.tauri-ios {
   --color-list-hover: var(--color-hover);
   --color-list-highlighted: var(--color-active);
   --color-list-selected: var(--color-selected);
-  --color-list-selected-highlighted: color-mix(in oklch, var(--color-accent) 16%, transparent);
+  --color-list-selected-highlighted: color-mix(in oklch, var(--color-accent) 12%, transparent);
 
   /* Temporary compatibility aliases while component classes migrate. */
   --color-ink-extra-muted: var(--color-ink-subtle);
@@ -615,15 +615,24 @@ body.tauri-ios {
   --color-email:       var(--color-communication);
 
   /* Font families */
-  /* Apple devices get the system font (SF): `-apple-system` and
-     `BlinkMacSystemFont` only resolve on Apple platforms, so everywhere else
-     falls straight through to the bundled Inter. `system-ui` and "Segoe UI"
-     are deliberately absent so Windows never renders text in Segoe; the Segoe
-     entries at the end are emoji/symbol fallbacks only. */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  /* The bundled Inter leads on every platform, so the weights below look the
+     same everywhere; the Apple system font only stands in while it loads.
+     `system-ui` and "Segoe UI" are deliberately absent so Windows never renders
+     text in Segoe; the Segoe entries at the end are emoji/symbol fallbacks. */
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --font-serif: "Playfair Display Variable", ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
   --font-mono: "Roboto Mono Variable",  monospace;
   --text-xxs: 0.625rem;
+
+  /* Interface weights: text is Inter Light, and each emphasis step sits one
+     below its CSS name, so `font-medium` reads as regular. Text of 12px and
+     under stays regular, where light strokes stop being legible. */
+  --font-weight-normal: 300;
+  --font-weight-medium: 400;
+  --font-weight-semibold: 500;
+  --font-weight-bold: 600;
+  --text-xs--font-weight: 400;
+  --text-xxs--font-weight: 400;
 
   /* Animations */
   --animate-slide-in: slideIn 150ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -817,6 +826,28 @@ body.tauri-ios {
   }
 
   /* Preserve the darker thread rail only on an explicitly dark document. */
+  /* Text on a tinted chip. A hue's own lightness reaches only about 2:1 on a
+     light surface and 3:1 on a mid-gray one, so it is held inside a range that
+     passes 4.5:1. The light theme overrides the range below. */
+  --chip-ink-min: 0.78;
+  --chip-ink-max: 1;
+  --color-accent-ink: oklch(from var(--color-accent) clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h);
+  --color-red-ink: oklch(from var(--color-red) clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h);
+  --color-orange-ink: oklch(from var(--color-orange) clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h);
+  --color-amber-ink: oklch(from var(--color-amber) clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h);
+  --color-yellow-ink: oklch(from var(--color-yellow) clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h);
+  --color-lime-ink: oklch(from var(--color-lime) clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h);
+  --color-green-ink: oklch(from var(--color-green) clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h);
+  --color-teal-ink: oklch(from var(--color-teal) clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h);
+  --color-cyan-ink: oklch(from var(--color-cyan) clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h);
+  --color-blue-ink: oklch(from var(--color-blue) clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h);
+  --color-violet-ink: oklch(from var(--color-violet) clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h);
+  --color-purple-ink: oklch(from var(--color-purple) clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h);
+  --color-pink-ink: oklch(from var(--color-pink) clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h);
+  --color-success-ink: oklch(from var(--color-success) clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h);
+  --color-warning-ink: oklch(from var(--color-warning) clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h);
+  --color-failure-ink: oklch(from var(--color-failure) clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h);
+
   &:is(html):where([data-theme-light='false']) {
     --color-thread-rail: color-mix(in oklch, var(--color-surface) 70%, var(--color-ink));
   }
@@ -851,6 +882,9 @@ body.tauri-ios {
   --button-success-pressed: oklch(from var(--color-success) l c h / 32%);
 
   --button-shadow: 0 2px 1px -1px oklch(0 0 0 / 5%);
+
+  --chip-ink-min: 0;
+  --chip-ink-max: 0.42;
 
   /* Avatar and composer surfaces. */
   --color-avatar-edge: oklch(1 0 0 / 0.4);
@@ -913,23 +947,45 @@ body.tauri-ios {
    default faces; the script's glyphs come from each platform's native UI font
    (macOS, Windows, then Noto on Linux/Android), and `lang` on <html> (set by
    the interface language) picks the right regional Han forms. */
+/* These scripts fall back to system faces, whose light cuts are too thin at
+   interface sizes, so they keep the standard weights. */
+html:is(:lang(ja), :lang(ko), :lang(zh), :lang(hi), :lang(th)) {
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+}
+/* A light stroke is thinner than one pixel on a standard-density screen. */
+@media (max-resolution: 1.4dppx) {
+  html:not(:lang(ja), :lang(ko), :lang(zh), :lang(hi), :lang(th)) {
+    --font-weight-normal: 350;
+  }
+}
+@media (prefers-contrast: more) {
+  html {
+    --font-weight-normal: 400;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+  }
+}
 html:lang(ja) {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", Roboto, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, "Noto Sans CJK JP", "Noto Sans JP", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, Roboto, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, "Noto Sans CJK JP", "Noto Sans JP", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 html:lang(ko) {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", Roboto, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, Roboto, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 html:lang(zh-Hans) {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", Roboto, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, Roboto, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 html:lang(zh-Hant) {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", Roboto, "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, Roboto, "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 html:lang(hi) {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", Roboto, "Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, Roboto, "Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 html:lang(th) {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", Roboto, Thonburi, "Leelawadee UI", "Noto Sans Thai", "Noto Sans Thai UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, Roboto, Thonburi, "Leelawadee UI", "Noto Sans Thai", "Noto Sans Thai UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 
 /* scuffed: might wan to use signals for this */
@@ -1267,6 +1323,7 @@ html[data-theme-light='true'] :is(.glass-input, .elevated-surface) {
 
   body {
     @apply overflow-clip overscroll-none relative m-0 p-0 font-sans text-base optical-auto;
+    font-weight: var(--font-weight-normal);
     font-feature-settings: "dlig" 1, "calt" 1;
     background-color: var(--color-surface);
     -webkit-font-smoothing: antialiased;
@@ -1318,6 +1375,16 @@ html[data-theme-light='true'] :is(.glass-input, .elevated-surface) {
   code {
     @apply font-mono;
   }
+
+  /* `bolder` on light text only reaches 400, which reads as plain text. */
+  :where(b, strong) {
+    font-weight: var(--font-weight-bold);
+  }
+
+  /* The monospace face has no light cut to match. */
+  :where(code, pre, kbd, samp) {
+    font-weight: 400;
+  }
 }
 
 /* One pass, then a rest: the highlight crosses in the first 60% of the
@@ -1354,78 +1421,6 @@ html[data-theme-light='true'] :is(.glass-input, .elevated-surface) {
     animation: none;
     background: none;
     color: var(--color-ink-muted);
-  }
-}
-
-/* One dot of `WorkingDots`: it brightens, then fades back to faint for the
-   rest of its cycle. */
-@keyframes agent-working-dot {
-  0%,
-  70%,
-  100% {
-    opacity: 0.15;
-  }
-  35% {
-    opacity: 1;
-  }
-}
-
-.agent-working-dot {
-  animation: agent-working-dot 1.4s ease-in-out infinite;
-}
-
-/* `WorkingDots` turning a full circle in eighths, so the loop ends where it
-   began and no dot jumps: each 45° step turns for 0.2s, then holds for 0.4s. */
-@keyframes agent-working-twirl {
-  0%,
-  8.5% {
-    transform: rotate(0deg);
-  }
-  12.5%,
-  21% {
-    transform: rotate(45deg);
-  }
-  25%,
-  33.5% {
-    transform: rotate(90deg);
-  }
-  37.5%,
-  46% {
-    transform: rotate(135deg);
-  }
-  50%,
-  58.5% {
-    transform: rotate(180deg);
-  }
-  62.5%,
-  71% {
-    transform: rotate(225deg);
-  }
-  75%,
-  83.5% {
-    transform: rotate(270deg);
-  }
-  87.5%,
-  96% {
-    transform: rotate(315deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-.agent-working-twirl {
-  animation: agent-working-twirl 4.8s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .agent-working-twirl {
-    animation: none;
-  }
-
-  .agent-working-dot {
-    animation: none;
-    opacity: 0.6;
   }
 }
 

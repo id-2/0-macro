@@ -321,7 +321,7 @@ const SCENARIOS: Scenario[] = [
   {
     id: 'one-running',
     title: 'One step running',
-    note: 'One shimmering line with the working dots.',
+    note: 'One shimmering line with the activity mark.',
     parts: [running(SEARCH_DOCS)],
     inFlight: true,
   },

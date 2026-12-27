@@ -3,6 +3,7 @@ import {
   type TurnOffCalendarTarget,
 } from '@app/features/calendar/components/TurnOffCalendarDialog';
 import { formatLocale, t } from '@app/lib/i18n';
+import { RoxMark } from '@core/component/RoxMark';
 import { toast } from '@core/component/Toast/Toast';
 import {
   ENABLE_INBOX_RESYNC,
@@ -17,12 +18,10 @@ import {
 } from '@core/email-link/consent';
 import { fireAndForget } from '@core/util/fireAndForget';
 import GmailIcon from '@icon/gmail-color.svg';
-import { RoxMark } from '@core/component/RoxMark';
 import OutlookIcon from '@icon/outlook-color.svg';
 import ArrowsClockwiseIcon from '@icon/system/regular/arrows-clockwise.svg?component-solid';
 import CalendarSlashIcon from '@icon/system/regular/calendar-slash.svg?component-solid';
 import EnvelopeIcon from '@icon/system/regular/envelope.svg?component-solid';
-import { Telemetry } from '@rox-one/observability';
 import {
   fetchEmailConnectionProviders,
   useImapAvailable,
@@ -37,11 +36,12 @@ import {
   useEmailLinksQuery,
   useRemoveInboxMutation,
 } from '@queries/email/link';
+import { Telemetry } from '@rox-one/observability';
 import type { Link as EmailLink } from '@service-email/generated/schemas/link';
 import type { MailboxIssue } from '@service-email/generated/schemas/mailboxIssue';
 import { SyncStatus } from '@service-email/generated/schemas/syncStatus';
 import type { UserProvider } from '@service-email/generated/schemas/userProvider';
-import { cn, Dialog, Panel, Tooltip } from '@ui';
+import { cn, Dialog, Panel, Spinner, Tooltip } from '@ui';
 import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 import { match } from 'ts-pattern';
 import { ImapMailboxSettings } from './ImapMailboxSettings';
@@ -468,7 +468,12 @@ function BackfillProgressBar(props: { progress: BackfillProgress }) {
   return (
     <div class="flex w-60 max-w-full flex-col gap-2">
       <span class="flex min-h-5 items-center gap-1.5 text-xs text-ink-muted">
-        <ArrowsClockwiseIcon class="size-3 shrink-0 animate-spin" />
+        <RoxMark
+          state="sync"
+          monochrome
+          progress={props.progress.total > 0 ? percent() / 100 : undefined}
+          class="size-4 shrink-0"
+        />
         Backfilling…
       </span>
       <div class="flex flex-wrap items-center gap-x-6 gap-y-1 text-xs text-ink-muted">
@@ -647,7 +652,7 @@ function InboxRow(props: {
                   role="status"
                   class="flex min-h-5 items-center gap-1 text-xs text-ink-muted"
                 >
-                  <ArrowsClockwiseIcon class="size-3 animate-spin" />
+                  <Spinner class="size-3" decorative />
                   {t('emailAccounts.removing')}
                 </span>
               </Show>
@@ -669,7 +674,7 @@ function InboxRow(props: {
                   }}
                 >
                   <Show when={props.link.sync_status === SyncStatus.SYNCING}>
-                    <ArrowsClockwiseIcon class="size-3 animate-spin" />
+                    <Spinner motion="sync" class="size-3" decorative />
                   </Show>
                   {syncStatusLabel(props.link.sync_status)}
                 </span>

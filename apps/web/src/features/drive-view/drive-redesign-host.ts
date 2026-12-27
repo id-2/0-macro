@@ -875,7 +875,7 @@ export function createDriveRedesignHost(options: {
             entityId: favorite.entityId,
           });
         } catch {
-          toast.failure(t('entityActions.toastFavoritesUpdateFailed'));
+          toast.failure(t('drive.pinFailed'));
         }
       },
       duplicateEntities: (entities) =>

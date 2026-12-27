@@ -250,34 +250,54 @@ Quitting (Cmd+Q, the Dock's Quit, an update restart) closes windows without
 asking them, so it still quits and still installs a ready update. Other
 windows, Windows and Linux close as before.
 
-## Desktop app icons
+## App icons and launch screens
 
-Only desktop icons carry the ALPHA badge; iOS and Android icons are unbadged.
-The macOS icon uses the badged artwork in the Icon Composer source
-`icons/macos/Rox.icon`; this artwork is no longer copied from iOS. The macOS-only
-Tauri configuration bundles its compiled `Assets.car` and `Rox.icns`, and
-declares the icon names in the hand-maintained `icons/macos/Info.plist`, which
-the script below does not overwrite. Tahoe uses the icon
-composition; older macOS uses the generated fallback. The artwork has no
-baked-in rounded tile or transparent border for macOS to place inside another
-enclosure.
+Desktop and mobile launchers use the resting R from
+[`../../public/rox-mark.svg`](../../public/rox-mark.svg). Keep the geometric
+path and stroke width in that source. Native launch screens show the same
+96-point or 96-dp tile on graphite as the first web frame. The web view
+owns in-window motion after startup. A web-only update cannot change a launcher icon.
 
-After changing the macOS artwork or composition, regenerate with Xcode 26.2:
+The native desktop status menu and macOS Dock use frames from the same mark.
+Run `bun tooling/rox_identity/desktop.ts --check` from the repository root
+to check the frame packs. Only aggregate counts from the signed-in main
+window cross the activity bridge. They cover sessions observed by that client.
+Hiding the window keeps the status active. Reloading or signing out clears
+the counts until the next report.
+
+Linux uses one frame per state because AppIndicator writes each frame to
+disk. The AppImage bundles Ayatana. If neither supported indicator library
+loads, the desktop starts without a tray. To verify the menu, start a
+download, check its count under Transfers, then reload the main window.
+The old count should disappear and the transfer action should stay disabled
+until the new document connects.
+
+Regenerate all native artwork from this directory with Node 24, Sharp and
+ImageMagick 7. Generated images are checked in. Release builds do not need
+these tools. To use a temporary installation of Sharp, run
 
 ```sh
-bash icons/macos/regenerate.sh
+deps="$(mktemp -d)"
+npm install --prefix "$deps" --no-audit --no-fund sharp@0.35.6
+NODE_PATH="$deps/node_modules" bash icons/regenerate.sh
 ```
 
-The Linux and Windows icons composite the badge from that artwork onto the
-unbadged tile in `icons/app-icon.png`. Regenerate them after either changes:
+- Linux and Windows use the rounded RGBA images and a seven-size ICO.
+- Both macOS bundles use `icons/macos/Rox.icns` and the hand-maintained
+  `CFBundleIconFile` in `icons/macos/Info.plist`. The ICNS includes 1× and
+  2× representations with a transparent margin. Leave the legacy
+  `Assets.car` out of the bundle to prevent it shadowing the new artwork.
+  Xcode 26.2 can preview the Icon Composer source separately with
+  `bash icons/macos/regenerate.sh "$(mktemp -d)"`.
+- iOS uses opaque, full-bleed RGB files for AppIcon. LaunchMark is a
+  separate image set so the storyboard preserves the rounded tile.
+- Android adaptive launchers crop a 108-dp layer to the selected mask.
+  The 43.2-dp mark fits in the 66-dp safe circle. Android 13+ also gets
+  a monochrome mask for themed icons. Push notifications use a larger
+  monochrome vector so the R stays legible at status-bar sizes.
 
-```sh
-bash icons/regenerate.sh
-```
-
-Commit the source and generated files together. They are checked in so desktop
-release builds do not need Icon Composer. Verify Finder and Dock rendering at
-both 1× and 2× display scale on Tahoe, and on a pre-Tahoe Mac.
+Check the Dock on standard and Retina displays, the taskbar at 100% and
+200% scaling, and a cold start in both light and dark mode on each mobile OS.
 
 ## Diagnosing unexpected WebView reloads
 

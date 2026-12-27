@@ -38,9 +38,9 @@ bundle releases it on the App Store.
 Generated workflows (plus a gate job in the web app PR checks) and a
 checked-in `min-native-build.json` enforce this end to end.
 
-Keep the iOS app named `macro` and retain its unbadged icon assets in
-`tauri/src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset`; the Alpha
-icon and app-name branding are Android-only.
+The internal iOS product name stays `macro`. The home screen displays Rox.
+Keep AppIcon opaque and unbadged. Follow the [native artwork guide](../tauri/src-tauri/README.md#app-icons-and-launch-screens)
+to regenerate the icon and launch-screen assets together.
 
 ## The flow for a PR with breaking native changes
 

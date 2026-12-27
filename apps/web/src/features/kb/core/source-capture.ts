@@ -42,3 +42,31 @@ export function detectCaptureSourceKind(
   if (FEED_PATH.test(url.pathname)) return 'feed';
   return 'web_page';
 }
+
+/** What the capture form will do with what is typed so far. */
+export type CaptureScenario =
+  | { kind: 'empty' }
+  /** A URL alone: the server fetches and reads the page. */
+  | { kind: 'fetch'; source: UrlCaptureSourceKind }
+  | { kind: 'invalidUrl' }
+  /** Pasted text with a URL: the text is kept, the URL only names its source. */
+  | { kind: 'noteWithSource' }
+  | { kind: 'note' }
+  | { kind: 'telegram' }
+  | { kind: 'telegramEmpty' };
+
+export function captureScenario(input: {
+  telegram: boolean;
+  url: string;
+  content: string;
+}): CaptureScenario {
+  const hasContent = input.content.trim().length > 0;
+  if (input.telegram) {
+    return { kind: hasContent ? 'telegram' : 'telegramEmpty' };
+  }
+  const hasUrl = input.url.trim().length > 0;
+  if (hasContent) return { kind: hasUrl ? 'noteWithSource' : 'note' };
+  if (!hasUrl) return { kind: 'empty' };
+  const source = detectCaptureSourceKind(input.url);
+  return source ? { kind: 'fetch', source } : { kind: 'invalidUrl' };
+}
