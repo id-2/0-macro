@@ -54,6 +54,8 @@ export type PackView = {
   name: string;
   description: string;
   items: { id: string; name: string; installed: boolean }[];
+  /** False until the profile's extensions are known; nothing is offered before. */
+  known: boolean;
   /** The member the next install plans; none when all are installed. */
   next?: { id: string; name: string };
 };
@@ -343,14 +345,23 @@ export function createExtensionsScreen(
       : undefined;
   });
 
-  const packViews = createMemo(() =>
-    packs().map((pack): PackView => {
+  // Packs need every install of the profile, whatever the catalog is filtered to.
+  const installs = source.catalog(() => {
+    const id = profileId();
+    return id && location.tab() === 'profiles' && packs().length > 0
+      ? { profileId: id, query: '', scope: 'installed' }
+      : undefined;
+  });
+
+  const packViews = createMemo(() => {
+    const installed = installs.data();
+    return packs().map((pack): PackView => {
       const items = pack.packages.map((id) => {
         const card = browse.cards()?.find((c) => c.id === id);
         return {
           id,
           name: card?.name ?? pack.names?.[id] ?? id,
-          installed: card !== undefined && card.state !== 'not-installed',
+          installed: installed?.some((item) => item.listing.id === id) ?? false,
         };
       });
       return {
@@ -358,10 +369,11 @@ export function createExtensionsScreen(
         name: pack.name,
         description: pack.description,
         items,
-        next: items.find((item) => !item.installed),
+        known: installed !== undefined,
+        next: installed && items.find((item) => !item.installed),
       };
-    })
-  );
+    });
+  });
 
   async function recheck(packageId: string) {
     const id = profileId();
@@ -387,7 +399,7 @@ export function createExtensionsScreen(
           ? open.card.name
           : view.t === 'ready'
             ? view.cards.find((card) => card.id === id)?.name
-            : undefined;
+            : packs().find((pack) => pack.names?.[id])?.names?.[id];
       if (name) return { id, name };
       return known?.id === id ? known : { id, name: id };
     }

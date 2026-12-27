@@ -249,7 +249,7 @@ function OwnerFields(props: {
 }) {
   const hasNoTeam = () => props.teams?.length === 0;
   return (
-    <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 items-start">
+    <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
       <div class="flex flex-col items-start gap-2">
         <span class="text-[13px] leading-[18px] font-medium text-ink">
           {t('skills.fieldScopeLabel')}

@@ -424,6 +424,7 @@ function ControlledSkillsWorkspaceHarness(props: {
         }) => {
           await controller.addBinding(params);
           sync();
+          return true;
         }}
         onRemoveBinding={(skillId, bindingId) => {
           void controller.removeBinding(skillId, bindingId).then(sync);

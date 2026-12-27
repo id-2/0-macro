@@ -22,12 +22,13 @@ const LATEST_REVISION = 'latest';
 
 const TARGET_KINDS: SkillBindingTargetKind[] = ['agent', 'routine', 'teammate'];
 
+/** Resolves to whether the binding was saved; the caller reports a failure. */
 export type AddSkillBinding = (params: {
   skillId: string;
   targetKind: SkillBindingTargetKind;
   targetId: string;
   pinnedRevisionId?: string;
-}) => Promise<void>;
+}) => Promise<boolean>;
 
 /** The agents and routines the person can pin a skill to. */
 export type BindingTargets = {
@@ -121,7 +122,7 @@ function BindingRow(props: {
   named: boolean;
   latestVersion: number;
   busy: boolean;
-  onUpdate: () => Promise<void>;
+  onUpdate: () => Promise<boolean>;
   onRemove: () => void;
 }) {
   const shownName = () => props.name ?? props.binding.targetId;
@@ -197,13 +198,14 @@ function AddBindingForm(props: {
     event.preventDefault();
     const id = targetId().trim();
     if (!id || props.busy) return;
-    await props.onAdd({
+    const saved = await props.onAdd({
       skillId: props.detail.id,
       targetKind: kind(),
       targetId: id,
       pinnedRevisionId:
         revisionId() === LATEST_REVISION ? undefined : revisionId(),
     });
+    if (!saved) return;
     setTargetId('');
     setRevisionId(LATEST_REVISION);
   };

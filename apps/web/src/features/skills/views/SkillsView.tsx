@@ -189,8 +189,10 @@ export function SkillsView(props: { initial?: SkillsInitialParams }) {
         targetId: params.targetId,
         pinnedRevisionId: params.pinnedRevisionId ?? null,
       });
+      return true;
     } catch {
       toast.failure(t('skills.bindingError'));
+      return false;
     }
   };
 

@@ -47,11 +47,11 @@ export function ChoiceSelect(props: {
       <Select.Trigger
         aria-label={props['aria-label']}
         class={cn(
-          'flex h-8 w-full items-center justify-between gap-2 rounded-full border border-edge-muted bg-control px-3 text-xs text-ink outline-none hover:bg-hover keyboard:focus-visible:ring-2 keyboard:focus-visible:ring-edge-focus touch:h-11',
+          'flex min-h-8 w-full items-center justify-between gap-2 rounded-2xl border border-edge-muted bg-control px-3 py-1 text-left text-xs text-ink outline-none hover:bg-hover keyboard:focus-visible:ring-2 keyboard:focus-visible:ring-edge-focus touch:min-h-11',
           props.class
         )}
       >
-        <Select.Value<Choice> class="truncate data-placeholder-shown:text-ink-placeholder">
+        <Select.Value<Choice> class="min-w-0 wrap-anywhere data-placeholder-shown:text-ink-placeholder">
           {(state) => state.selectedOption().label}
         </Select.Value>
         <CaretDownIcon class="size-3 shrink-0 text-ink-subtle" />

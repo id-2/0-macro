@@ -137,9 +137,11 @@ export function ProfilesList(props: {
                   <Show
                     when={pack.next}
                     fallback={
-                      <p class="text-xs text-ink-muted">
-                        {t('extensions.packComplete')}
-                      </p>
+                      <Show when={pack.known}>
+                        <p class="text-xs text-ink-muted">
+                          {t('extensions.packComplete')}
+                        </p>
+                      </Show>
                     }
                   >
                     {(next) => (

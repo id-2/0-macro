@@ -26,7 +26,7 @@ export function EditorialCollections(props: {
         type="button"
         size="sm"
         variant="secondary"
-        class="shrink-0 aria-pressed:bg-active touch:h-11"
+        class="shrink-0 touch:h-11"
         aria-pressed={props.selected === undefined}
         onClick={() => props.onSelect(undefined)}
       >
@@ -43,7 +43,7 @@ export function EditorialCollections(props: {
               type="button"
               size="sm"
               variant="secondary"
-              class="shrink-0 aria-pressed:bg-active touch:h-11"
+              class="shrink-0 touch:h-11"
               aria-pressed={active()}
               onClick={() =>
                 props.onSelect(active() ? undefined : collection.id)
