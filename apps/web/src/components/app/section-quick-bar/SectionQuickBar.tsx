@@ -91,7 +91,9 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
         aria-label={`Быстрые действия: ${meta().label}`}
         data-section-quick-bar={props.sectionId}
         class={cn(
-          'relative w-full min-w-0 px-3 pt-2.5 pb-1.5 sm:px-4',
+          // Sized by its own pane: a list beside an open item is far narrower
+          // than the window.
+          '@container/quick relative w-full min-w-0 px-3 pt-2.5 pb-1.5 sm:px-4',
           props.class
         )}
       >
@@ -172,7 +174,7 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
 
         <div
           class={cn(
-            'flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 lg:grid-cols-4'
+            'flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 @md/quick:grid @md/quick:grid-cols-2 @md/quick:overflow-visible @md/quick:pb-0 @4xl/quick:grid-cols-4'
           )}
         >
           <For each={visibleTiles()}>
@@ -186,10 +188,11 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
                   aria-description={tile.description}
                   onClick={() => handlerOf(tile)?.()}
                   class={cn(
-                    'group flex shrink-0 snap-start items-start gap-2.5 rounded-xl border border-edge-muted bg-panel text-left transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:w-auto sm:shrink',
+                    'group flex shrink-0 snap-start items-start gap-2.5 rounded-xl border border-edge-muted bg-panel text-left transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ',
                     props.compact
                       ? 'w-[200px] px-2.5 py-2'
-                      : 'w-[224px] px-3 py-2.5'
+                      : 'w-[224px] px-3 py-2.5',
+                    '@md/quick:w-auto @md/quick:shrink'
                   )}
                 >
                   <span

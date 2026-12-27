@@ -10,7 +10,11 @@ import PlusIcon from '@icon/system/regular/plus.svg';
 import { Button, cn } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
 import { Show } from 'solid-js';
-import { getLeftDensity, getTopDensity } from './density-config';
+import {
+  ACTION_GLYPH_SIZE,
+  getLeftDensity,
+  getTopDensity,
+} from './density-config';
 import { NavGlyph } from './nav-glyph';
 import type {
   SidebarDensity,
@@ -33,10 +37,6 @@ export const SidebarRailCreateButton = (
   const createMenuTarget = tourTarget(APP_TOUR.createMenu);
   const isTop = () => props.placement === 'top';
   const showOverhaul = () => props.overhaul ?? true;
-  const iconSize = () =>
-    isTop()
-      ? getTopDensity(props.density).icon
-      : getLeftDensity(props.density).icon;
   const restSize = () =>
     isTop()
       ? Math.max(28, getTopDensity(props.density).height - 12)
@@ -57,7 +57,7 @@ export const SidebarRailCreateButton = (
       aria-haspopup="dialog"
       aria-expanded={createMenuOpen()}
       data-sidebar-next-create=""
-      data-create-style={showOverhaul() ? 'v2-v5' : 'legacy'}
+      data-create-style={showOverhaul() ? 'outline' : 'legacy'}
       style={
         showOverhaul()
           ? {
@@ -70,12 +70,11 @@ export const SidebarRailCreateButton = (
         'group/create relative shrink-0 items-center justify-center overflow-hidden shadow-none',
         showOverhaul()
           ? [
-              'rounded-xl bg-[var(--color-rail-create-bg)] text-[var(--color-rail-create-ink)]',
-              'hover:rounded-full hover:bg-[var(--color-rail-create-bg)] hover:text-[var(--color-rail-create-ink)] hover:px-2.5',
-              'focus-visible:rounded-full focus-visible:px-2.5',
-              'transition-[border-radius,padding,transform] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]',
-              'active:scale-[0.92] motion-reduce:transition-none motion-reduce:active:scale-100',
-              isTop() ? 'w-auto' : 'w-full max-w-full',
+              'rounded-xl text-[var(--color-rail-ink-muted)]',
+              'hover:bg-[var(--color-rail-hover)] hover:text-[var(--color-rail-ink)]',
+              'focus-visible:text-[var(--color-rail-ink)]',
+              'transition-colors duration-150 motion-reduce:transition-none',
+              isTop() ? 'w-auto px-1.5' : 'w-full max-w-full',
             ]
           : 'size-10'
       )}
@@ -86,13 +85,23 @@ export const SidebarRailCreateButton = (
       }}
     >
       <span class="flex items-center justify-center gap-1.5">
-        <NavGlyph
-          icon={PlusIcon}
-          itemId="create"
-          iconSet={props.iconSet}
-          size={showOverhaul() ? iconSize() : undefined}
-          class="size-5"
-        />
+        {/* The outline marks the one action among the destinations without a
+            filled block of colour. The whole button stays the target. */}
+        <span
+          class={cn(
+            'flex items-center justify-center',
+            showOverhaul() &&
+              'size-7 rounded-lg bg-[var(--color-rail-create-bg)] text-[var(--color-rail-create-ink)] ring-1 ring-inset ring-[var(--color-rail-edge)]'
+          )}
+        >
+          <NavGlyph
+            icon={PlusIcon}
+            itemId="create"
+            iconSet={props.iconSet}
+            size={showOverhaul() ? ACTION_GLYPH_SIZE : undefined}
+            class="size-5"
+          />
+        </span>
         <Show when={showOverhaul() && isTop() && !isIconOnly()}>
           <span
             class={cn(

@@ -19,8 +19,8 @@ import {
 import { openDocument } from '@core/component/LexicalMarkdown/component/core/BlockLink';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { parseInternalAppLink } from '@core/util/roxAppUrl';
 import { openInNewSplitForMention } from '@core/util/openInNewSplit';
+import { parseInternalAppLink } from '@core/util/roxAppUrl';
 import { transformShortIdInUrlPathname } from '@core/util/url';
 import { createCallback } from '@solid-primitives/rootless';
 import { type ParentProps, useContext } from 'solid-js';

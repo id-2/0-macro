@@ -24,6 +24,12 @@ export default {
     '{{stage}} · Working {{active}} · Awaiting approval {{approvals}} · Errors {{errors}} · Queued {{queued}}',
 
   // Destinations
+  roxHome: 'Rox home',
+  account: 'Account',
+  // Rail captions, about 70px wide. Each starts the full name above or below.
+  kbShort: 'Knowledge',
+  reviewsShort: 'Reviews',
+  schedulingShort: 'Scheduling',
   home: 'Home',
   kb: 'Knowledge Base',
   notifications: 'Notifications',
