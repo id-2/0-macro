@@ -1,5 +1,6 @@
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { fetchWithToken } from '@core/util/fetchWithToken';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { throwOnErr } from '@core/util/result';
 import { emailClient } from '@service-email/client';
 import { type QueryClient, queryOptions } from '@tanstack/solid-query';
@@ -52,10 +53,11 @@ export function messageSubjectQueryOptions(
 /**
  * Answers one request. An answer the server took, or one it says is already
  * settled or gone, takes the request off the list; any other failure leaves
- * it there to answer again.
+ * it there to answer again. An approval makes a grant, so that list is read
+ * again.
  */
 export async function answerObjectAccessRequest(
-  queryClient: Pick<QueryClient, 'setQueryData'>,
+  queryClient: Pick<QueryClient, 'invalidateQueries' | 'setQueryData'>,
   scopeKey: string,
   scope: RequestScope,
   requestId: string,
@@ -84,6 +86,13 @@ export async function answerObjectAccessRequest(
       agentRequestKeys.objectAccess(scopeKey).queryKey,
       (open) => open?.filter((request) => request.id !== requestId)
     );
+    if (approve)
+      fireAndForget(
+        queryClient.invalidateQueries({
+          queryKey: agentRequestKeys.objectAccessGrants(scopeKey).queryKey,
+        }),
+        'agent-object-access-grants'
+      );
   }
   return result;
 }

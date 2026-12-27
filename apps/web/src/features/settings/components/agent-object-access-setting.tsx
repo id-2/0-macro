@@ -19,11 +19,16 @@ import {
   setObjectAccessLevel,
 } from '@app/features/agent-requests/queries/object-access-settings';
 import { formatLocale, type TranslationKey, t } from '@app/lib/i18n';
+import { usePending } from '@app/observability/flow';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { useQueryAccount } from '@queries/auth/use-query-account';
 import { useCurrentTeamAgents } from '@queries/team-agents/current-team-agents';
-import { useQuery, useQueryClient } from '@tanstack/solid-query';
+import {
+  type UseQueryResult,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/solid-query';
 import { Button } from '@ui';
 import {
   createMemo,
@@ -96,6 +101,8 @@ function ViewerSetting(props: { scopeKey: string; userId?: string }) {
   const denials = useQuery(() =>
     objectAccessDenialsQueryOptions(props.scopeKey)
   );
+  usePending('settings.agents.access_grants', () => grants.isLoading);
+  usePending('settings.agents.access_denials', () => denials.isLoading);
   return (
     <>
       <Show when={own().length > 0}>
@@ -109,25 +116,31 @@ function ViewerSetting(props: { scopeKey: string; userId?: string }) {
           />
         </SettingsSection>
       </Show>
-      <Show when={grants.isSuccess && grants.data.length > 0}>
+      <Show when={grants.isLoadingError || loaded(grants)?.length}>
         <SettingsSection
           title={t('agentObjectAccess.grantsTitle')}
           description={t('agentObjectAccess.grantsDescription')}
         >
           <SettingsCard>
-            <For each={grants.data}>
+            <Show when={grants.isLoadingError}>
+              <Failed>{t('agentObjectAccess.grantsFailed')}</Failed>
+            </Show>
+            <For each={loaded(grants)}>
               {(grant) => <GrantRow scopeKey={props.scopeKey} grant={grant} />}
             </For>
           </SettingsCard>
         </SettingsSection>
       </Show>
-      <Show when={denials.isSuccess && denials.data.length > 0}>
+      <Show when={denials.isLoadingError || loaded(denials)?.length}>
         <SettingsSection
           title={t('agentObjectAccess.denialsTitle')}
           description={t('agentObjectAccess.denialsDescription')}
         >
           <SettingsCard>
-            <For each={denials.data}>
+            <Show when={denials.isLoadingError}>
+              <Failed>{t('agentObjectAccess.denialsFailed')}</Failed>
+            </Show>
+            <For each={loaded(denials)}>
               {(denial) => (
                 <ObjectRow
                   scopeKey={props.scopeKey}
@@ -143,17 +156,27 @@ function ViewerSetting(props: { scopeKey: string; userId?: string }) {
   );
 }
 
+/** What was read, kept while a later read fails. */
+function loaded<T>(query: UseQueryResult<T>): T | undefined {
+  return query.isPending || query.isLoadingError ? undefined : query.data;
+}
+
+function Failed(props: { children: JSX.Element }) {
+  return <p class="px-4 py-3 text-sm text-negative">{props.children}</p>;
+}
+
 function Levels(props: { scopeKey: string; agentIds: string[] }) {
   const defaults = useQuery(() =>
     objectAccessDefaultsQueryOptions(props.scopeKey)
   );
+  usePending('settings.agents.access_levels', () => defaults.isLoading);
   return (
     <SettingsCard>
       <Show
-        when={defaults.isSuccess && defaults.data}
+        when={loaded(defaults)}
         fallback={
           <Show
-            when={defaults.isError}
+            when={defaults.isLoadingError}
             fallback={
               <SettingsRowsSkeleton
                 label={t('common.loading')}
@@ -162,9 +185,7 @@ function Levels(props: { scopeKey: string; agentIds: string[] }) {
               />
             }
           >
-            <p class="px-4 py-3 text-sm text-negative">
-              {t('agentObjectAccess.levelsFailed')}
-            </p>
+            <Failed>{t('agentObjectAccess.levelsFailed')}</Failed>
           </Show>
         }
       >

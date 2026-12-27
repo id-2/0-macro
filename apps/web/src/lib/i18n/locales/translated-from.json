@@ -10092,6 +10092,8 @@
     "agentObjectAccess.unknownTask": "d32d429930",
     "agentObjectAccess.settled": "8e4311fdfe",
     "agentObjectAccess.answerFailed": "3b30368c39",
+    "agentObjectAccess.grantsFailed": "16a9e82144",
+    "agentObjectAccess.denialsFailed": "69bd5ee8c3",
     "agentObjectAccess.levelsTitle": "8f928555f7",
     "agentObjectAccess.levelsDescription": "bee29533db",
     "agentObjectAccess.agentEmail": "142b85ff15",

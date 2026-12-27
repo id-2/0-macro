@@ -41,10 +41,12 @@ export default {
   grantsTitle: 'Approved for a task',
   grantsDescription:
     'What you let agents read. Each approval works only for its task.',
+  grantsFailed: 'Couldn’t load what you approved.',
   revoke: 'Take back',
   revokeFailed: 'The access wasn’t taken back. Try again.',
   denialsTitle: 'Recently refused',
   denialsDescription: 'What agents tried to open and couldn’t.',
+  denialsFailed: 'Couldn’t load what agents were refused.',
   refusedBelowLevel: 'You keep it from this agent',
   refusedOutsideTask: 'It was approved for another task',
   refusedExternalModel: 'It may not go to an external AI model',
