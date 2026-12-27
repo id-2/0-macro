@@ -20,6 +20,7 @@ const viewer: UserInfoData = {
   userId,
   email: 'reader@example.com',
   name: 'Reader',
+  handle: 'reader',
   permissions: [],
   licenseStatus: 'active',
   tutorialComplete: true,
