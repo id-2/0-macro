@@ -94,7 +94,7 @@ export function createChatController(
 
   /*
    The renderer's parsed editor state for the streaming message's tail text
-   part (set from AssistantMessageParts as it renders). Macro XML buffering
+   part (set from AssistantMessageParts as it renders). Rox XML buffering
    reads the node tree the renderer already built — never parses — to skip
    buffering tags that land in code blocks, where they render literally.
   */

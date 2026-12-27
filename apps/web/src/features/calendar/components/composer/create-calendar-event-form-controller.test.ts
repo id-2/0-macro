@@ -554,7 +554,7 @@ describe('conferencing selection', () => {
     expect(controller.submitValues()?.conference).toBeUndefined();
   });
 
-  it('carries changes between Macro, no link, and Google Meet through submission', () => {
+  it('carries changes between Rox, no link, and Google Meet through submission', () => {
     const controller = controllerFor({ title: 'Planning' });
     controller.setField('conference', 'none');
     expect(controller.submitValues()?.conferenceChoice).toBe('none');
@@ -567,7 +567,7 @@ describe('conferencing selection', () => {
     expect(controller.submitValues()?.conference).toBeUndefined();
   });
 
-  it('clears existing provider conferencing when switching to Macro', () => {
+  it('clears existing provider conferencing when switching to Rox', () => {
     const controller = controllerFor(
       { title: 'Planning', conference: 'google_meet' },
       { isEdit: true }

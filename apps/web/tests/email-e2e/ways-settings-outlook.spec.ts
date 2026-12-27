@@ -68,14 +68,14 @@ test('Connect an Outlook account in Settings › Email connects it and its mail 
   expect(link.provider).toBe('OUTLOOK');
   await expect
     .poll(() => watchedAtProvider(mailbox, 'OUTLOOK', WORK), {
-      message: `Macro never watched ${WORK} at Microsoft`,
+      message: `Rox never watched ${WORK} at Microsoft`,
       timeout: 60_000,
     })
     .toBe(true);
   confirmed('F-002');
   await expect
     .poll(() => subjectsIn(mailbox, link.id), {
-      message: `the mail of ${WORK} never reached Macro`,
+      message: `the mail of ${WORK} never reached Rox`,
       timeout: 60_000,
     })
     .toContain('Budget');

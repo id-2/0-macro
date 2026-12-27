@@ -1,6 +1,6 @@
 ## Apps they connected
 
-Apps outside Macro (Linear, GitHub, Notion and the like) reach a routine only through its Ask AI step, which uses them with its tools; a code step can't. Macro's own email, calendar, channels, documents, tasks and databases are not apps. Use an app only when the request needs it. The owner connected these:
+Apps outside Rox (Linear, GitHub, Notion and the like) reach a routine only through its Ask AI step, which uses them with its tools; a code step can't. Rox's own email, calendar, channels, documents, tasks and databases are not apps. Use an app only when the request needs it. The owner connected these:
 
 {apps}
 

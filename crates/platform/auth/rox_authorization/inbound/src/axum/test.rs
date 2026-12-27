@@ -134,7 +134,7 @@ impl RoxAuthorizationService for FakeAuthorizationService {
                 account_manager: Some(AccountManagerCredential {
                     grant_id: Uuid::nil(),
                     manager_user_id: RoxUserIdStr::parse_from_str("macro|agent@example.com")
-                        .expect("valid Macro user id")
+                        .expect("valid Rox user id")
                         .into_owned(),
                 }),
             }),
@@ -2072,7 +2072,7 @@ fn rox_user_authentication(user_id: &str) -> RoxUserAuthentication {
         agent_via: None,
         routine_id: None,
         artifact_id: None,
-        rox_user_id: RoxUserIdStr::try_from(user_id.to_owned()).expect("valid Macro user ID"),
+        rox_user_id: RoxUserIdStr::try_from(user_id.to_owned()).expect("valid Rox user ID"),
         user_context: user_context(user_id, None),
     }
 }
@@ -2395,7 +2395,7 @@ fn every_credential_origin_has_a_stable_kind() {
     let manager = AccountManagerCredential {
         grant_id: Uuid::nil(),
         manager_user_id: RoxUserIdStr::parse_from_str("macro|agent@example.com")
-            .expect("valid Macro user id")
+            .expect("valid Rox user id")
             .into_owned(),
     };
     assert_eq!(

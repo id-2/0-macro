@@ -81,7 +81,7 @@ uuid_id!(
 );
 uuid_id!(
     TeamId,
-    "Macro team identity, derived from an admin receipt, not request JSON."
+    "Rox team identity, derived from an admin receipt, not request JSON."
 );
 uuid_id!(
     CreateToken,

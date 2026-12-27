@@ -125,7 +125,7 @@ test("the heartbeat's tick never wakes the computer; what acts does", () => {
     expect(wakesComputer(name)).toBe(true);
 });
 
-test('once no Macro computer runs the agent, nothing more is reported', async () => {
+test('once no Rox computer runs the agent, nothing more is reported', async () => {
   const sent: (string | null)[] = [];
   const logged: object[] = [];
   const { tell } = nextWakeReporter({
@@ -147,7 +147,7 @@ test('once no Macro computer runs the agent, nothing more is reported', async ()
   expect(logged).toEqual([
     {
       nextWake: '2026-11-09T09:00:00Z',
-      unrecorded: 'no Macro computer runs it',
+      unrecorded: 'no Rox computer runs it',
     },
   ]);
 });

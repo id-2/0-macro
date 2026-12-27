@@ -37,14 +37,14 @@ type SetupState = {
 
 const PERMISSION: SetupState = {
   title: 'Enable calendar',
-  description: 'Grant calendar access to show your events in Macro.',
+  description: 'Grant calendar access to show your events in Rox.',
   action: 'Grant access',
   // A Gmail inbox the stack links grants its mailbox alone.
   arrange: async () => {},
 };
 const DISABLED: SetupState = {
   title: 'Calendar is off',
-  description: 'Grant calendar access again to show your events in Macro.',
+  description: 'Grant calendar access again to show your events in Rox.',
   action: 'Turn on',
   arrange: turnCalendarOff,
 };

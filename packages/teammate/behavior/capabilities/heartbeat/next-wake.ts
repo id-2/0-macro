@@ -73,7 +73,7 @@ export const nextWakeReporter = ({
       try {
         if (await reportNextWake(at)) return;
         unrecorded = true;
-        await note({ nextWake: at, unrecorded: 'no Macro computer runs it' });
+        await note({ nextWake: at, unrecorded: 'no Rox computer runs it' });
       } catch (error) {
         await note({ nextWake: at, reportFailed: String(error) });
         after(retryMs, () => send(at));

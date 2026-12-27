@@ -250,7 +250,7 @@ impl HostedRepo {
                 other => {
                     tracing::warn!(
                         provider = other,
-                        "replaced a row of a provider Macro no longer runs; its grant is not revoked"
+                        "replaced a row of a provider Rox no longer runs; its grant is not revoked"
                     );
                     None
                 }

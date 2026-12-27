@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import 'quill/dist/quill.snow.css';
 import './SignatureEditor.css';
 import { toast } from '@core/component/Toast/Toast';
@@ -164,7 +165,7 @@ export default function SignatureEditor(props: {
         editor.insertEmbed(at, 'image', staticFileIdEndpoint(id), 'user');
         at += 1;
       } catch {
-        toast.failure('Failed to upload image');
+        toast.failure(t('settingsSignature.imageFailed'));
       }
     }
     if (quill === editor) editor.setSelection(at, 0, 'silent');
@@ -194,7 +195,7 @@ export default function SignatureEditor(props: {
     // Quill still builds the icons/pickers into it and wires the default handlers.
     quill = new Quill(editorEl, {
       theme: 'snow',
-      placeholder: props.placeholder ?? 'Add a signature…',
+      placeholder: props.placeholder ?? t('settingsSignature.placeholder'),
       modules: {
         toolbar: {
           container: toolbarEl,
@@ -274,8 +275,8 @@ export default function SignatureEditor(props: {
     <div class="signature-editor">
       <div ref={toolbarEl}>
         <span class="ql-formats">
-          <Tooltip label="Font" as="span">
-            <select class="ql-font" aria-label="Font">
+          <Tooltip label={t('settingsSignature.font')} as="span">
+            <select class="ql-font" aria-label={t('settingsSignature.font')}>
               <For each={FONT_OPTIONS}>
                 {(font) =>
                   font === false ? <option /> : <option value={font} />
@@ -283,8 +284,11 @@ export default function SignatureEditor(props: {
               </For>
             </select>
           </Tooltip>
-          <Tooltip label="Size" as="span">
-            <select class="ql-size" aria-label="Font size">
+          <Tooltip label={t('settingsSignature.size')} as="span">
+            <select
+              class="ql-size"
+              aria-label={t('settingsSignature.fontSize')}
+            >
               <For each={SIZE_OPTIONS}>
                 {(size) =>
                   size === false ? <option /> : <option value={size} />
@@ -294,32 +298,57 @@ export default function SignatureEditor(props: {
           </Tooltip>
         </span>
         <span class="ql-formats">
-          <ToolbarButton format="bold" label="Bold" shortcut="cmd+b" />
-          <ToolbarButton format="italic" label="Italic" shortcut="cmd+i" />
+          <ToolbarButton
+            format="bold"
+            label={t('settingsSignature.bold')}
+            shortcut="cmd+b"
+          />
+          <ToolbarButton
+            format="italic"
+            label={t('settingsSignature.italic')}
+            shortcut="cmd+i"
+          />
           <ToolbarButton
             format="underline"
-            label="Underline"
+            label={t('settingsSignature.underline')}
             shortcut="cmd+u"
           />
         </span>
         <span class="ql-formats">
-          <Tooltip label="Text color" as="span">
-            <select class="ql-color" aria-label="Text color" />
+          <Tooltip label={t('settingsSignature.textColor')} as="span">
+            <select
+              class="ql-color"
+              aria-label={t('settingsSignature.textColor')}
+            />
           </Tooltip>
-          <Tooltip label="Highlight color" as="span">
-            <select class="ql-background" aria-label="Highlight color" />
+          <Tooltip label={t('settingsSignature.highlightColor')} as="span">
+            <select
+              class="ql-background"
+              aria-label={t('settingsSignature.highlightColor')}
+            />
           </Tooltip>
         </span>
         <span class="ql-formats">
-          <ToolbarButton format="list" value="ordered" label="Numbered list" />
-          <ToolbarButton format="list" value="bullet" label="Bulleted list" />
+          <ToolbarButton
+            format="list"
+            value="ordered"
+            label={t('settingsSignature.numberedList')}
+          />
+          <ToolbarButton
+            format="list"
+            value="bullet"
+            label={t('settingsSignature.bulletedList')}
+          />
         </span>
         <span class="ql-formats">
-          <ToolbarButton format="link" label="Link" />
-          <ToolbarButton format="image" label="Image" />
+          <ToolbarButton format="link" label={t('settingsSignature.link')} />
+          <ToolbarButton format="image" label={t('settingsSignature.image')} />
         </span>
         <span class="ql-formats">
-          <ToolbarButton format="clean" label="Clear formatting" />
+          <ToolbarButton
+            format="clean"
+            label={t('settingsSignature.clearFormatting')}
+          />
         </span>
       </div>
       <div ref={editorEl} />

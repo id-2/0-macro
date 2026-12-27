@@ -132,7 +132,7 @@ async function fillDetails(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('BookingPicker', () => {
-  it('names a Macro call on the booking page', () => {
+  it('names a Rox call on the booking page', () => {
     render(() => (
       <BookingPicker
         profile={profile}

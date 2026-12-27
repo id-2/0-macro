@@ -158,7 +158,7 @@ impl CreateMeetingRequest {
     pub fn validate(self) -> Result<Self, CallError> {
         let title = self
             .title
-            .unwrap_or_else(|| "Macro call".to_string())
+            .unwrap_or_else(|| "Rox call".to_string())
             .trim()
             .to_string();
         if title.is_empty()

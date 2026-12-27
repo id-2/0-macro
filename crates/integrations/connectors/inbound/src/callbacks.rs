@@ -225,8 +225,8 @@ struct ConsentCallbackQuery {
     status: Option<String>,
 }
 
-const CONSENT_CONNECTED: &str = "<!doctype html><meta charset=utf-8><title>Connected</title><p>Connected. You can close this window and return to Macro.</p><script>window.close()</script>";
-const CONSENT_FAILED: &str = "<!doctype html><meta charset=utf-8><title>Not connected</title><p>The connection did not finish. Close this window and try again in Macro.</p>";
+const CONSENT_CONNECTED: &str = "<!doctype html><meta charset=utf-8><title>Connected</title><p>Connected. You can close this window and return to Rox.</p><script>window.close()</script>";
+const CONSENT_FAILED: &str = "<!doctype html><meta charset=utf-8><title>Not connected</title><p>The connection did not finish. Close this window and try again in Rox.</p>";
 
 /// The page the app sends a finished connect tab to. It records nothing:
 /// the app, polling `POST /connectors/{kind}/{id}/complete`, records the

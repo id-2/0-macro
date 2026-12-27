@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useAiUsageLimitState } from '@core/constant/AiUsageLimitState';
 import { DEV_MODE_ENV, LOCAL_ONLY } from '@core/constant/featureFlags';
 import { useSettingsState } from '@core/constant/SettingsState';
@@ -67,7 +68,7 @@ export function Usage() {
           }
         })
         .catch(() => {
-          setStatsError('Unable to reach stats.rox.one. Please try again.');
+          setStatsError(t('settingsUsage.statsUnreachable'));
         })
         .finally(() => setStatsPending(false)),
       'public-stats-me'
@@ -89,14 +90,14 @@ export function Usage() {
       if (!res.ok) {
         setStatsError(
           res.status === 401
-            ? 'Sign in on stats.rox.one to sync visibility.'
-            : 'Failed to update visibility preference.'
+            ? t('settingsUsage.statsSignIn')
+            : t('settingsUsage.statsFailed')
         );
         return;
       }
       setStatsVisibility(next);
     } catch {
-      setStatsError('Unable to reach stats.rox.one. Please try again.');
+      setStatsError(t('settingsUsage.statsUnreachable'));
     } finally {
       setStatsPending(false);
     }

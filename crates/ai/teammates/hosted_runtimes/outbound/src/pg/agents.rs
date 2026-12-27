@@ -148,7 +148,7 @@ impl harnesses_core::ports::ComputerTeamAgents for PgComputerAgents {
         rows.into_iter()
             .map(|row| {
                 let agent = RoxUserIdStr::try_from(row.agent_user_id).map_err(|_| {
-                    PgComputerError::Corrupt("agent_user_id is not a Macro user id".to_owned())
+                    PgComputerError::Corrupt("agent_user_id is not a Rox user id".to_owned())
                 })?;
                 Ok((ComputerId::new_from_uuid(row.id), agent))
             })

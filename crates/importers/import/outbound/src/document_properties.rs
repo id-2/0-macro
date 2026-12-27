@@ -528,7 +528,7 @@ fn log_definition_conflict(document_id: &str, property_name: &str, conflict: Def
             document_id,
             property = %property_name,
             is_system,
-            "skipping imported property whose existing Macro definition has a different type"
+            "skipping imported property whose existing Rox definition has a different type"
         ),
         DefinitionConflict::ReservedSystem { definition_id } => tracing::warn!(
             document_id,

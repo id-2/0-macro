@@ -1,3 +1,4 @@
+import { billingMessage, toPlanCatalog } from '@app/features/paywall/plans';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { t } from '@app/lib/i18n';
 import { TraceFlow } from '@app/observability/flow';
@@ -10,6 +11,7 @@ import { isAgentAccount, tryRoxId } from '@core/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { lazyNamed } from '@core/util/lazyNamed';
 import {
+  useAiBillingPlansQuery,
   useAiBillingSummaryQuery,
   useChangePlanMutation,
   useCreateBillingPortalMutation,
@@ -46,7 +48,9 @@ export function Billing(
 ) {
   if (BillingPreview) {
     return (
-      <Suspense fallback={<SettingsPageSkeleton label="Loading billing" />}>
+      <Suspense
+        fallback={<SettingsPageSkeleton label={t('settingsPlans.loading')} />}
+      >
         <BillingPreview
           renderLive={(controls) => (
             <LiveBilling controls={controls} section={props.section} />
@@ -68,6 +72,7 @@ function LiveBilling(props: {
   const userId = useUserId();
   const team = useCurrentTeamQuery();
   const summary = useAiBillingSummaryQuery();
+  const plans = useAiBillingPlansQuery();
   const macroComputers = useRoxComputersRollout();
   const changePlan = useChangePlanMutation();
   const checkout = useCreateCheckoutSessionMutation();
@@ -131,6 +136,9 @@ function LiveBilling(props: {
           }
         : undefined,
       aiUsageEnabled: true,
+      catalog: queryReadyGate(plans)
+        ? toPlanCatalog(plans.data.plans)
+        : undefined,
       pending: checkout.isPending || changePlan.isPending,
       existingSubscription: queryReadyGate(trialEligibility)
         ? trialEligibility.data.existingSubscription
@@ -165,11 +173,12 @@ function LiveBilling(props: {
       window.location.href = url;
     } catch (error) {
       console.error(error);
-      toast.failure(
-        error instanceof Error
-          ? error.message.replace(/Premium/g, 'Pro')
-          : "Couldn't start checkout. Please try again."
-      );
+      toast.failure(t('settingsPlans.checkoutFailed'), {
+        subtext:
+          error instanceof Error && error.message
+            ? billingMessage(error.message)
+            : t('settingsPlans.tryLater'),
+      });
     }
   };
 
@@ -181,7 +190,7 @@ function LiveBilling(props: {
       toast.success(planChangeMessage(previousTier, plan));
     } catch (error) {
       console.error(error);
-      toast.failure("Couldn't change your plan. Please try again.");
+      toast.failure(t('settingsPlans.changeFailed'));
     }
   };
 
@@ -193,70 +202,78 @@ function LiveBilling(props: {
       window.location.href = url;
     } catch (error) {
       console.error(error);
-      toast.failure("Couldn't open billing management. Please try again.");
+      toast.failure(t('settingsPlans.manageFailed'));
     }
   };
 
+  // Until the summary answers, a paid seat would read as the Free plan.
+  const loading = () => summary.isLoading || team.isLoading;
+
   return (
-    <BillingSettingsView
-      state={state()}
-      section={props.section}
-      controls={props.controls}
-      renewalDate={
-        queryReadyGate(subscriptionStatus)
-          ? (subscriptionStatus.data.renewalDate ?? undefined)
-          : undefined
-      }
-      scheduledChange={
-        queryReadyGate(subscriptionStatus)
-          ? (subscriptionStatus.data.scheduledChange ?? undefined)
-          : undefined
-      }
-      computers={
-        // Flag off: nothing to wait for, so no loading line flashes by.
-        <Show when={macroComputers().enabled}>
-          <Suspense
-            fallback={<p role="status">{t('settingsBilling.loading')}</p>}
-          >
-            <Show
-              when={
-                queryReadyGate(subscriptionStatus)
-                  ? subscriptionStatus.data.billing
-                  : undefined
-              }
+    <Show
+      when={!loading()}
+      fallback={<SettingsPageSkeleton label={t('settingsPlans.loading')} />}
+    >
+      <BillingSettingsView
+        state={state()}
+        section={props.section}
+        controls={props.controls}
+        renewalDate={
+          queryReadyGate(subscriptionStatus)
+            ? (subscriptionStatus.data.renewalDate ?? undefined)
+            : undefined
+        }
+        scheduledChange={
+          queryReadyGate(subscriptionStatus)
+            ? (subscriptionStatus.data.scheduledChange ?? undefined)
+            : undefined
+        }
+        computers={
+          // Flag off: nothing to wait for, so no loading line flashes by.
+          <Show when={macroComputers().enabled}>
+            <Suspense
+              fallback={<p role="status">{t('settingsBilling.loading')}</p>}
             >
-              {(billing) => (
-                <TraceFlow
-                  name="team.billing.breakdown"
-                  attributes={billingAttributes()}
-                >
-                  <TeamBillingBreakdown billing={billing()} />
-                </TraceFlow>
-              )}
-            </Show>
-          </Suspense>
-        </Show>
-      }
-      subscriptionStatusFailed={subscriptionStatus.isError}
-      onRefreshStatus={() =>
-        fireAndForget(subscriptionStatus.refetch(), 'billing-settings')
-      }
-      trialEligibilityFailed={!effectiveHasPaid() && trialEligibility.isError}
-      onRefreshTrialEligibility={() =>
-        fireAndForget(trialEligibility.refetch(), 'billing-settings')
-      }
-      onKeepPlan={(plan) =>
-        fireAndForget(handleChangePlan(plan), 'billing-settings')
-      }
-      onManage={() => fireAndForget(handleManage(), 'billing-settings')}
-      onSelectPlan={(plan, interval) =>
-        fireAndForget(
-          effectiveHasPaid()
-            ? handleChangePlan(plan)
-            : handleCheckout(plan, interval),
-          'billing-settings'
-        )
-      }
-    />
+              <Show
+                when={
+                  queryReadyGate(subscriptionStatus)
+                    ? subscriptionStatus.data.billing
+                    : undefined
+                }
+              >
+                {(billing) => (
+                  <TraceFlow
+                    name="team.billing.breakdown"
+                    attributes={billingAttributes()}
+                  >
+                    <TeamBillingBreakdown billing={billing()} />
+                  </TraceFlow>
+                )}
+              </Show>
+            </Suspense>
+          </Show>
+        }
+        subscriptionStatusFailed={subscriptionStatus.isError}
+        onRefreshStatus={() =>
+          fireAndForget(subscriptionStatus.refetch(), 'billing-settings')
+        }
+        trialEligibilityFailed={!effectiveHasPaid() && trialEligibility.isError}
+        onRefreshTrialEligibility={() =>
+          fireAndForget(trialEligibility.refetch(), 'billing-settings')
+        }
+        onKeepPlan={(plan) =>
+          fireAndForget(handleChangePlan(plan), 'billing-settings')
+        }
+        onManage={() => fireAndForget(handleManage(), 'billing-settings')}
+        onSelectPlan={(plan, interval) =>
+          fireAndForget(
+            effectiveHasPaid()
+              ? handleChangePlan(plan)
+              : handleCheckout(plan, interval),
+            'billing-settings'
+          )
+        }
+      />
+    </Show>
   );
 }
