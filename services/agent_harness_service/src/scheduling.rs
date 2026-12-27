@@ -50,12 +50,14 @@ use scheduled_action_core::dry_run::{DryRuns, RecordedEvents};
 use scheduled_action_core::event_rollout::FlaggedEventRoutines;
 use scheduled_action_core::initiative::{InitiativeSettings, Initiatives};
 use scheduled_action_core::models::CreatedItem;
+use scheduled_action_core::ports::DraftModel;
 use scheduled_action_core::program_runner::ProgramRunner;
 use scheduled_action_core::run_lifecycle::RunLog;
 use scheduled_action_core::run_stops::RunStops;
 use scheduled_action_core::service::ScheduledActionServiceImpl;
 use scheduled_action_core::target_runner::{SessionContinuations, TargetRunner};
 use scheduled_action_core::target_validation::TargetValidation;
+use scheduled_action_core::task_plan::TaskPlans;
 use scheduled_action_core::templates::RoutineTemplateServiceImpl;
 use scheduled_action_core::usage::RoutineUsageServiceImpl;
 use scheduled_action_core::waiting_runs::SessionReplies;
@@ -144,6 +146,8 @@ use {
 use {
     scheduled_action_inbound::draft_router::RoutineDraftRouterState,
     scheduled_action_inbound::draft_router::routine_draft_router,
+    scheduled_action_inbound::task_plan_router::TaskPlanRouterState,
+    scheduled_action_inbound::task_plan_router::task_plan_router,
 };
 use {
     scheduled_action_inbound::suggestion_router::RoutineSuggestionRouterState,
@@ -1463,6 +1467,19 @@ where
         .with_code(code, upgrades)
         .with_sponsorship(Arc::clone(&sponsorship)),
     );
+    let draft_model: Arc<dyn DraftModel> = Arc::new(SponsoredDraftModel::new(
+        routine_drafting::RouterDraftModels {
+            admission: Arc::clone(&ai_admission),
+            recorder: ai_billing_outbound::composition::pg_settling_recorder(
+                db.clone(),
+                teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
+                config.enable_ai_usage_enforcement,
+                config.ai_pricing(),
+                config.settlement_route()?,
+            ),
+        },
+        Arc::new(PgPayerResolver::new(db.clone())),
+    ));
     // AI drafts routines in a hidden session of the in-process Rox agent.
     // Before it starts, a fast call names the items the request refers to and
     // the SDK areas it needs, and the existing name search finds those of
@@ -1491,19 +1508,7 @@ where
             crate::routine_sessions::RoutineConnectedApps::new(Arc::clone(&connectors)),
         ))
         .with_finding(DraftFinding {
-            model: Arc::new(SponsoredDraftModel::new(
-                routine_drafting::RouterDraftModels {
-                    admission: Arc::clone(&ai_admission),
-                    recorder: ai_billing_outbound::composition::pg_settling_recorder(
-                        db.clone(),
-                        teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
-                        config.enable_ai_usage_enforcement,
-                        config.ai_pricing(),
-                        config.settlement_route()?,
-                    ),
-                },
-                Arc::new(PgPayerResolver::new(db.clone())),
-            )),
+            model: Arc::clone(&draft_model),
             names: Arc::new(routine_drafting::SearchNames::new(search)),
         }),
     );
@@ -1803,6 +1808,10 @@ where
         service: drafts,
         authorization_state: authorization_state.clone(),
     };
+    let task_plan_state = TaskPlanRouterState {
+        plans: TaskPlans::new(draft_model),
+        authorization_state: authorization_state.clone(),
+    };
     let draft_job_state = RoutineDraftJobRouterState {
         service: draft_jobs,
         authorization_state: authorization_state.clone(),
@@ -1841,6 +1850,7 @@ where
         .merge(bot_limit_router::<_, ()>(bot_limit_state))
         .merge(initiative_router::<_, ()>(initiative_state))
         .merge(routine_draft_router::<_, _, ()>(draft_state))
+        .merge(task_plan_router::<_, ()>(task_plan_state))
         .merge(routine_draft_job_router::<_, _, ()>(draft_job_state))
         .merge(routine_suggestion_router::<_, _, ()>(suggestion_state))
         .merge(suggestion_router::<_, _, ()>(feed_state))
