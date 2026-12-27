@@ -20,7 +20,7 @@ use ai_admission::bot_limit::BotLimitReached;
 use ai_billing_core::DenyReason;
 use ai_billing_core::admission::{AdmissionFuture, AiAdmissionError, RoutineConsents};
 use anyhow::Result;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, SubsecRound, Utc};
 use futures::future::BoxFuture;
 use routine_program::{RoutineProgram, Step};
 use rox_user_id::user_id::RoxUserIdStr;
@@ -646,6 +646,8 @@ fn consent_covers(scope_digest: &str, action: &ScheduledAction) -> bool {
 
 /// Canonical SHA-256 hex digest binding scope, payer, membership generation,
 /// term, and spending ceiling into an immutable terms version fingerprint.
+/// The term counts to the microsecond, as Postgres stores it, so the digest
+/// taken when confirming matches the one recomputed from the stored terms.
 #[must_use]
 pub fn compute_terms_digest(
     scope_digest: &str,
@@ -656,14 +658,15 @@ pub fn compute_terms_digest(
     term: SponsorshipTerm,
     ceiling_micro_usd: i64,
 ) -> String {
+    let stored = |at: DateTime<Utc>| at.trunc_subsecs(6).to_rfc3339();
     let payload = json!({
         "scope_digest": scope_digest,
         "payer_user_id": payer_user_id,
         "payer_account_id": payer_account_id,
         "membership_generation": membership_generation,
         "team_id": team_id,
-        "term_starts_at": term.starts_at.to_rfc3339(),
-        "term_ends_at": term.ends_at.map(|d| d.to_rfc3339()),
+        "term_starts_at": stored(term.starts_at),
+        "term_ends_at": term.ends_at.map(stored),
         "ceiling_micro_usd": ceiling_micro_usd,
     });
     let encoded = serde_json::to_vec(&payload).unwrap_or_default();

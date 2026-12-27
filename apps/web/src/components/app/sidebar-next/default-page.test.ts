@@ -1,11 +1,17 @@
-import type { RemoteFlag } from '@core/constant/featureFlags';
+import {
+  enableWhatsappLinked,
+  type RemoteFlag,
+} from '@core/constant/featureFlags';
 import { describe, expect, it } from 'vitest';
 import { resolveDefaultPage } from './default-page';
-import { DEFAULT_HIDDEN_IDS } from './use-sidebar-prefs';
+import { DEFAULT_HIDDEN_IDS, type SidebarPrefs } from './use-sidebar-prefs';
 
-const prefs = (order: string[]) => ({
+const prefs = (order: string[]): SidebarPrefs => ({
   hidden: new Set<string>(DEFAULT_HIDDEN_IDS),
   order,
+  position: 'left',
+  density: 'C',
+  iconSet: 'phosphor',
 });
 
 describe('resolveDefaultPage', () => {
@@ -19,7 +25,7 @@ describe('resolveDefaultPage', () => {
 
   it('passes over a top item whose flag is off', () => {
     const answer = (flag: RemoteFlag) =>
-      flag.key === 'enable-whatsapp-linked' ? false : undefined;
+      flag.key === enableWhatsappLinked.key ? false : undefined;
     const page = resolveDefaultPage(
       prefs(['external', 'mail', 'home']),
       answer

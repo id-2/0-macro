@@ -163,7 +163,7 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
           return;
         case 'new-doc':
         case 'upload':
-          runCreateAction('document');
+          runCreateAction('md');
           return;
         case 'new-channel':
         case 'new-dm':

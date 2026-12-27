@@ -1,7 +1,7 @@
 use super::*;
 use crate::event_runs::ConfigurationRevision;
 use crate::models::{ActionKind, RunVisibility};
-use chrono::{Duration, Utc};
+use chrono::{Duration, SubsecRound, Timelike, Utc};
 use entity_kind::EntityAppearance;
 use model_owner::Owner;
 use rox_user_id::user_id::RoxUserIdStr;
@@ -119,6 +119,40 @@ fn evaluate_sponsorship_counts_held_micro_usd_against_the_ceiling() {
         evaluate_sponsorship(&action, Some(&record), &spent_plus_held_over, now).unwrap_err(),
         SponsorshipPauseReason::CeilingReached
     );
+}
+
+/// Postgres stores a consent's term to the microsecond; the clock that
+/// confirmed it is finer.
+#[test]
+fn a_consent_still_holds_once_its_term_is_read_back_from_the_store() {
+    let action = action();
+    let owner = action.owner_user().unwrap().clone();
+    let now = Utc::now();
+    let mut record = record_for(&action, 1_000);
+    record.term = SponsorshipTerm {
+        starts_at: (now - Duration::minutes(1))
+            .with_nanosecond(123_456_789)
+            .unwrap(),
+        ends_at: (now + Duration::days(1)).with_nanosecond(987_654_321),
+    };
+    record.terms_digest = compute_terms_digest(
+        &record.scope_digest,
+        &record.payer_user_id,
+        None,
+        0,
+        None,
+        record.term,
+        record.ceiling_micro_usd,
+    );
+
+    record.term = SponsorshipTerm {
+        starts_at: record.term.starts_at.trunc_subsecs(6),
+        ends_at: record.term.ends_at.map(|at| at.trunc_subsecs(6)),
+    };
+
+    evaluate_sponsorship(&action, Some(&record), &payer(&owner, 0, 0), now)
+        .expect("the consent the owner gave")
+        .expect("a sponsored routine");
 }
 
 /// A routine whose code was checked against `sdk`, as the store holds it.
