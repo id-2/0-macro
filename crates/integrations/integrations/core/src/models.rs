@@ -4,9 +4,9 @@
 //! constructor and cannot be deserialized: the resolver is the only code that
 //! builds them, so holding one is proof that the rules allow its use.
 
-use rox_user_id::user_id::RoxUserIdStr;
 use crate::serving::Notice;
 use crate::source::{Actor, ApiConnection, McpConnection, Provider};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::fmt;
 use std::sync::Arc;
 use url::Url;
@@ -93,7 +93,10 @@ impl ConnectorId {
 /// stored pins, routines, standing approvals, agent session snapshots or
 /// transcripts (chips, events) may carry one. The web app and the SDK keep
 /// a copy of this table.
-pub const LEGACY_PRODUCTS: [(&str, &str); 9] = [
+///
+/// `slack_v2` is the slug Slack was once listed under: saved routines and
+/// pins may still hold it.
+pub const LEGACY_PRODUCTS: [(&str, &str); 10] = [
     ("google_docs", "google"),
     ("google_drive", "google"),
     ("google_sheets", "google"),
@@ -103,6 +106,7 @@ pub const LEGACY_PRODUCTS: [(&str, &str); 9] = [
     ("microsoft_onedrive", "microsoft"),
     ("microsoft_onenote", "microsoft"),
     ("microsoft_sharepoint", "microsoft"),
+    ("slack_v2", "slack"),
 ];
 
 /// The integration id `slug` names: its integration for a legacy product id

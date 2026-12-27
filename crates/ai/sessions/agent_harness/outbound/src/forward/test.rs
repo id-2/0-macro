@@ -288,6 +288,7 @@ fn command_codec_round_trips_every_forwardable_command_and_rejects_internal_only
             None,
         )),
         HarnessCommand::EditQueued {
+            direct_user: true,
             action_id: AgentActionId::mint(),
             prompt: "updated prompt".to_owned(),
             actor: Some(sample_user()),
@@ -761,6 +762,7 @@ async fn two_replica_mtls_happy_path_replica_and_harness_targets_return_real_out
 
     // 2. Replica target: EditQueued and Delete return Completed synchronously!
     let edit = HarnessCommand::EditQueued {
+        direct_user: true,
         action_id: AgentActionId::mint(),
         prompt: "edited".to_owned(),
         actor: Some(sample_user()),

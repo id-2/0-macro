@@ -7,7 +7,7 @@
 #[cfg(test)]
 mod test;
 
-use integrations_core::models::ConnectorKey;
+use integrations_core::models::{ConnectorKey, integration_slug};
 use integrations_inbound::ConnectorChange;
 use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
@@ -52,7 +52,7 @@ impl IntegrationEvent {
     pub fn of(key: &ConnectorKey) -> Self {
         match key {
             ConnectorKey::App(app) => Self {
-                provider: app.as_str().to_owned(),
+                provider: integration_slug(app.as_str()).to_owned(),
                 connection_type: "app",
             },
             ConnectorKey::Server(url) => Self::mcp_server(url.as_str()),
