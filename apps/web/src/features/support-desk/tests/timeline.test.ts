@@ -11,6 +11,7 @@ function message(
   const at = new Date(Date.UTC(2026, 0, 1, 10, minute)).toISOString();
   return {
     id,
+    parent: { type: 'channel', id: 'channel-1' },
     sender_id: sender,
     content: id,
     created_at: at,
@@ -18,6 +19,13 @@ function message(
     attachments: [],
     mentions: [],
     reactions: [],
+    state: {
+      root_id: id,
+      user_id: sender,
+      resolved: false,
+      created_at: at,
+      updated_at: at,
+    },
     thread: { preview: [], reply_count: 0 },
     ...extra,
   };
