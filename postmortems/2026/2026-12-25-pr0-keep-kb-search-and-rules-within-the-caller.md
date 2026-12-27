@@ -41,8 +41,8 @@ asked for nothing.
 
 The search takes the nearest of the records the caller can read and asked for,
 measured exactly instead of through the approximate index, which knows nothing
-of access. An edit of the
-name or the text reads the other before embedding. Only a rule's creator may
+of access. An edit of the name or the text reads the other before embedding.
+Only a rule's creator may
 switch on a rule that starts routines, or change its trigger, schedule, filter
 or actions, or start its routines by running it by hand. A rule starts routines
 only while its creator can edit the database.
