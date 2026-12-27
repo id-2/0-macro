@@ -26,7 +26,8 @@ Keep these files outside the repository, readable only by the operator.
   in it. Prefer a read-only database user; every query also runs in a
   `READ ONLY` transaction.
 - `authEnv` prints one environment variable of the running authentication
-  service. Only `ROX_OWNER_EMAILS` and `ROX_OWNER_ACCOUNT_ID` are read.
+  service. Only `ROX_OWNER_EMAILS`,
+  `ROX_OWNER_ACCOUNT_ID` and `ROX_OWNER_PASSKEY_SHA256` (a hash) are read.
 - `services` replaces the default list of gateway prefixes whose `/health` is
   checked. `ca` names a CA file for a local stack, whose proxy allows every
   origin on purpose; `cross-origin access` is then a warning.
@@ -80,13 +81,17 @@ The stricter owner rule admits an account only when its sign-in address is
 confirmed, and a grant without an account id no longer matches an
 `@rox.one` handle. The `owner access` line applies the rule that is live now
 and the stricter one to the same database and names each account that would
-drop out. Run it while the old version is still live, and again after a
-rollback of the authentication service.
+drop out. After a release the same line applies the stricter rule, and after a
+rollback the older one. Pass the same `--owner-account` each time.
 
 - **The owner's account is refused:** do not release. In the owner console,
   while access still works, grant the account again so that the grant carries
   its account id ([runbook](../runbooks/rox-owner-admin.md)), then repeat the
   check. Do not edit the table by hand.
+- **No owner has a usable passkey:** do not release. Commands in the owner
+  console need one, so nobody could repair access there afterwards. For the
+  account in `ROX_OWNER_ACCOUNT_ID` only the passkey pinned by
+  `ROX_OWNER_PASSKEY_SHA256` counts, when that is set.
 - **Another account drops out:** decide whether it should, before the release.
 
 After the release the owner opens the owner console once. The check does not,
@@ -153,6 +158,7 @@ A database ahead of the restored version is a warning here, not a failure.
 | `sign-in code` | Roll back at once if the code is returned in the answer: anyone could sign in as anyone. |
 | `migrations` | Roll back the services. Never edit an applied migration or the ledger. |
 | `database indexes` | Investigate: build the named index again. |
+| `owner access` | Investigate: nobody, or not the named account, is an owner, or no owner has a passkey. Repair access; a rollback does not. |
 | `extension catalog`, `extension catalog signature` | Investigate. Each version ships its own signed catalog with its own expiry dates, so read the restored version's result before relying on it. |
 | `agent start`, `agent run` | Investigate; a provider outage looks the same. |
 | `… cleanup` | Delete the named item by hand. |

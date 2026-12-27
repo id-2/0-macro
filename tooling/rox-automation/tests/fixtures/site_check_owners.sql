@@ -37,3 +37,7 @@ INSERT INTO owner_platform_admins (email, account_id, revoked_at) VALUES
   ('b2@example.com', NULL, NULL),
   ('b3@example.com', NULL, NULL),
   ('b4@example.com', NULL, NULL);
+
+INSERT INTO webauthn_credentials (id, account_id, credential_id, public_key_cose, revoked_at) VALUES
+  (gen_random_uuid(), '00000000-0000-4000-8000-0000000000a1', 'site-check-1', 'x', NULL),
+  (gen_random_uuid(), '00000000-0000-4000-8000-0000000000a2', 'site-check-2', 'x', now());

@@ -488,7 +488,14 @@ def service_setting(prefix: list[str], name: str) -> str | None:
     return done.stdout.strip()
 
 
-def owner_sql(emails: list[str], owner: uuid.UUID | None) -> str:
+def pinned_key(value: str | None) -> str | None:
+    """Hex of the only passkey the configured owner may use; the server ignores a malformed one too."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{43}", (value or "").strip()):
+        return None
+    return base64.urlsafe_b64decode(value.strip() + "=").hex()
+
+
+def owner_sql(emails: list[str], owner: uuid.UUID | None, pin: str | None = None) -> str:
     """Accounts the owner console admits now, and under the stricter rule.
 
     Stricter: login addresses count only once confirmed, and an unlinked grant
@@ -496,6 +503,7 @@ def owner_sql(emails: list[str], owner: uuid.UUID | None) -> str:
     """
     configured = "ARRAY[" + ", ".join("'" + item.replace("'", "''") + "'" for item in emails) + "]::text[]"
     identity = f"'{owner}'::uuid" if owner else "NULL::uuid"
+    key = f"AND (admitted.id <> {identity} OR sha256(w.public_key_cose) = decode('{pin}', 'hex'))" if owner and pin else ""
     return f"""SELECT to_regclass('public.owner_platform_admins') IS NOT NULL AS has_grants \\gset
 \\if :has_grants
 \\set grants '(SELECT account_id, lower(email) AS email FROM owner_platform_admins WHERE revoked_at IS NULL)'
@@ -527,11 +535,12 @@ WITH eligible AS (
           SELECT email FROM addresses d WHERE d.account_id = e.id AND d.confirmed AND NOT d.handle))) AS after
   FROM eligible e
 )
-SELECT coalesce(jsonb_agg(jsonb_build_object('account', id, 'now', now, 'after', after) ORDER BY id), '[]')
+SELECT coalesce(jsonb_agg(jsonb_build_object('account', id, 'now', now, 'after', after, 'passkey', EXISTS (
+  SELECT 1 FROM webauthn_credentials w WHERE w.account_id = admitted.id AND w.revoked_at IS NULL {key})) ORDER BY id), '[]')
 FROM admitted WHERE now OR after;"""
 
 
-def check_owner(config: dict, owner_account: uuid.UUID | None) -> Result:
+def check_owner(config: dict, owner_account: uuid.UUID | None, phase: str) -> Result:
     if "psql" not in config or "authEnv" not in config:
         raise Blocked("needs psql and authEnv in the configuration")
     raw = service_setting(config["authEnv"], "ROX_OWNER_EMAILS")
@@ -541,21 +550,31 @@ def check_owner(config: dict, owner_account: uuid.UUID | None) -> Result:
         owner = uuid.UUID(service_setting(config["authEnv"], "ROX_OWNER_ACCOUNT_ID") or "")
     except ValueError:
         owner = None
-    rows = query(config["psql"], owner_sql(emails, owner))
-    kept = [row["account"] for row in rows if row["after"]]
-    lost = [row["account"] for row in rows if row["now"] and not row["after"]]
+    pin = pinned_key(service_setting(config["authEnv"], "ROX_OWNER_PASSKEY_SHA256"))
+    return judge_owners(query(config["psql"], owner_sql(emails, owner, pin)), owner_account, phase)
+
+
+def judge_owners(rows: list[dict], owner_account: uuid.UUID | None, phase: str) -> Result:
+    # A restored older version admits by its own rule again.
+    rule, label = ("now", "owner rule") if phase == "rollback" else ("after", "stricter owner rule")
+    kept = {row["account"]: row["passkey"] for row in rows if row[rule]}
+    lost = [row["account"] for row in rows if row["now"] and not row["after"]] if phase == "before" else []
 
     def result(status: str, detail: str) -> Result:
         return Result("owner access", status, detail, rollback=False, condition=True)
 
     if owner_account and str(owner_account) not in kept:
-        return result("fail", f"account {owner_account} is refused by the stricter owner rule")
+        return result("fail", f"account {owner_account} is refused by the {label}")
     if not kept:
-        return result("fail", "the stricter owner rule admits nobody")
+        return result("fail", f"the {label} admits nobody")
+    if not any(kept.values()):
+        return result("fail", f"{len(kept)} owner(s), none with a usable passkey, which owner commands need")
     if lost:
         text = f"{len(kept)} account(s) stay owners; the stricter rule drops {', '.join(lost)}"
         return result("warn" if owner_account else "fail", text)
-    return result("pass", f"{len(kept)} account(s) stay owners under the stricter rule")
+    if owner_account and not kept[str(owner_account)]:
+        return result("warn", f"account {owner_account} is an owner without a passkey; another owner has one")
+    return result("pass", f"{len(kept)} owner(s) under the {label}, {sum(kept.values())} with a passkey")
 
 
 # Checks that write
@@ -770,9 +789,9 @@ def execute(arguments: argparse.Namespace) -> int:
     # Queries still answer without the index, only slowly, so this is no reason to roll back.
     run.add("database indexes", indexes, rollback=False, condition=True)
     run.add("extension catalog signature", lambda: check_signature(source), rollback=False, condition=True)
-    if phase == "before":
-        run.add("owner access", lambda: check_owner(config, arguments.owner_account), rollback=False, condition=True)
-    else:
+    # Access is repaired in the owner console or its settings, not by a rollback.
+    run.add("owner access", lambda: check_owner(config, arguments.owner_account, phase), rollback=False, condition=True)
+    if phase != "before":
         run.add("browser", lambda: check_browser(arguments.browser_report, origin, served))
         writes = ((arguments.write, "document create", lambda: run_writes(run, client)),
                   (arguments.agent_run, "agent start", lambda: run_agent_check(run, client)),
@@ -819,9 +838,9 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--report", type=Path, required=True, help="where to write the JSON report")
         command.add_argument("--session", type=Path, help="Playwright storage state of a signed-in test account (0600)")
         command.add_argument("--wait", type=float, default=120, help="seconds to let services start")
+        command.add_argument("--owner-account", type=uuid.UUID, help="account that must stay an owner")
         if phase == "before":
             command.set_defaults(baseline=None)
-            command.add_argument("--owner-account", type=uuid.UUID, help="account that must stay an owner")
             continue
         command.add_argument("--baseline", type=Path, required=phase == "rollback", help="report written by `before`")
         command.add_argument("--browser-report", type=Path)

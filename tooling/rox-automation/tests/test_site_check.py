@@ -1,6 +1,7 @@
 """The site check against a local stand-in site with one fault injected at a time."""
 
 import base64
+import uuid
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
 import hashlib
@@ -237,8 +238,8 @@ class SiteCheckCase(unittest.TestCase):
                  "checksum": hashlib.sha384((folder / name).read_bytes()).hexdigest()} for name in names]
 
     @staticmethod
-    def owner(account: str, now: bool = True, after: bool = True) -> dict:
-        return {"account": account, "now": now, "after": after}
+    def owner(account: str, now: bool = True, after: bool = True, passkey: bool = True) -> dict:
+        return {"account": account, "now": now, "after": after, "passkey": passkey}
 
     def write_session(self, expires: datetime) -> Path:
         path = self.root / "session.json"
@@ -466,6 +467,30 @@ class BeforeReleaseTests(SiteCheckCase):
             self.state["owners"] = owners
             self.assertEqual(self.run_check("before")[0], 1)
 
+    def test_owners_without_a_passkey_cannot_act_so_the_release_waits(self) -> None:
+        self.state["owners"] = [self.owner(ACCOUNT, passkey=False), self.owner(OTHER, after=False)]
+        code, checks, _ = self.run_check("before", "--owner-account", ACCOUNT)
+        self.assertEqual((code, checks["owner access"]["status"]), (1, "fail"))
+        self.assertIn("passkey", checks["owner access"]["detail"])
+
+        self.state["owners"] = [self.owner(ACCOUNT, passkey=False), self.owner(OTHER)]
+        code, checks, _ = self.run_check("before", "--owner-account", ACCOUNT)
+        self.assertEqual((code, checks["owner access"]["status"]), (0, "warn"))
+
+    def test_after_the_release_and_a_rollback_someone_must_still_be_an_owner(self) -> None:
+        _, _, _ = self.run_check("before")
+        self.state["owners"] = [self.owner(ACCOUNT, after=False)]
+        code, checks, _ = self.release()
+        self.assertEqual((code, checks["owner access"]["status"]), (3, "fail"))
+        # The restored version still follows the older, wider rule.
+        outcome = site_check.judge_owners(self.state["owners"], None, "rollback")
+        self.assertEqual(outcome.status, "pass")
+        self.assertEqual(site_check.judge_owners([], None, "rollback").status, "fail")
+
+    def test_a_malformed_pin_is_ignored_as_the_server_does(self) -> None:
+        for value in (None, "", "short", "!" * 43):
+            self.assertIsNone(site_check.pinned_key(value))
+
     def test_owner_query_uses_the_running_service_settings_and_is_read_only(self) -> None:
         self.state["env"] = {"ROX_OWNER_EMAILS": " O'Neil@Example.com ,bad", "ROX_OWNER_ACCOUNT_ID": ACCOUNT}
         self.run_check("before")
@@ -586,7 +611,10 @@ class RealDatabaseTests(unittest.TestCase):
         sql = site_check.owner_sql(["configured@example.com", "handled@rox.one"], None)
         output = subprocess.run([*self.psql, *site_check.PSQL_FLAGS], text=True, capture_output=True, check=True,
                                 input=f"BEGIN;\n{seed}\n{sql}\nROLLBACK;\n").stdout
-        rows = {row["account"][-2:]: (row["now"], row["after"]) for row in json.loads(output.strip().splitlines()[-1])}
+        found = json.loads(output.strip().splitlines()[-1])
+        # a1 has a live passkey, a2 only a revoked one, b1 none.
+        self.assertEqual({row["account"][-2:] for row in found if row["passkey"]}, {"a1"})
+        rows = {row["account"][-2:]: (row["now"], row["after"]) for row in found}
         self.assertEqual({key: value for key, value in rows.items() if key[0] in "ab"}, {
             "a1": (True, True),    # configured address
             "a2": (True, True),    # handle whose address is configured
@@ -595,6 +623,18 @@ class RealDatabaseTests(unittest.TestCase):
             "a5": (True, False),   # unlinked grant to a handle address
             "a6": (True, False),   # grant to the login address, linked to another account
         })
+
+    def test_the_configured_owner_needs_the_pinned_passkey(self) -> None:
+        seed = (Path(__file__).parent / "fixtures/site_check_owners.sql").read_text()
+        owner = uuid.UUID("00000000-0000-4000-8000-0000000000a1")
+        for key, accepted in ((b"x", True), (b"another key", False)):
+            with self.subTest(accepted=accepted):
+                pin = site_check.pinned_key(base64.urlsafe_b64encode(hashlib.sha256(key).digest()).decode().rstrip("="))
+                sql = site_check.owner_sql([], owner, pin)
+                output = subprocess.run([*self.psql, *site_check.PSQL_FLAGS], text=True, capture_output=True, check=True,
+                                        input=f"BEGIN;\n{seed}\n{sql}\nROLLBACK;\n").stdout
+                rows = {row["account"]: row["passkey"] for row in json.loads(output.strip().splitlines()[-1])}
+                self.assertEqual(rows[str(owner)], accepted)
 
 
 if __name__ == "__main__":
