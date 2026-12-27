@@ -1,6 +1,6 @@
 use super::{AUTO_MODEL, ROUTED_MODELS, advertised_models, display_name, resolve};
 use agent_loop::{GEMINI_4_CARBON, GEMINI_4_NEON};
-use ai_chat_core::models::CHAT_MODELS;
+use ai_chat_core::models::{CHAT_MODELS, FREE_MODEL};
 
 #[test]
 fn advertised_models_lead_with_auto_then_chat_then_routed() {
@@ -37,10 +37,7 @@ fn gemini_4_discovery_requires_a_client_and_paid_access() {
         &enabled[disabled.len()..],
         &[GEMINI_4_NEON, GEMINI_4_CARBON]
     );
-    assert_eq!(
-        ModelAccess::Free.models(&enabled),
-        ["google/gemini-4-hydrogen"]
-    );
+    assert_eq!(ModelAccess::Free.models(&enabled), [FREE_MODEL]);
     assert_eq!(ModelAccess::Paid.models(&enabled), enabled);
 }
 
