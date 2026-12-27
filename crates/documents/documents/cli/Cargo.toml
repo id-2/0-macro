@@ -17,6 +17,7 @@ service_urls = { workspace = true }
 rox_aws_config = {workspace = true, features = ["s3"]}
 rox_db_operator = {workspace = true}
 rox_env = {workspace = true}
+rox_env_var = {workspace = true}
 serde_json = {workspace = true}
 sqlx = {workspace = true, features = ["chrono", "postgres", "runtime-tokio-rustls", "uuid"]}
 sync_service_client = {workspace = true}
@@ -28,7 +29,6 @@ urlencoding = {workspace = true}
 workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
 
 [dev-dependencies]
-rox_env_var = {workspace = true}
 kafka_util = {workspace = true}
 rox_event_broker_core = {workspace = true}
 rox_event_broker_inbound = { workspace = true }

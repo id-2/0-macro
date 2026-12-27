@@ -442,6 +442,7 @@ export class Agent extends RoxEntity<AgentRecord> {
    * Turn a skill on or off for a personal bot, from its next reply. A program
    * may only turn one off: turning it on throws and waits for the owner.
    *
+   * @write
    * @mcp-exclude A built-in skill has no id-only reference an MCP call can pass.
    */
   async setSkill(
