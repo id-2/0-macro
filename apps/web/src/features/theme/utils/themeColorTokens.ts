@@ -123,15 +123,17 @@ export function getDefaultSemanticColorTokens(
     'rail-bg': tokenReference('page'),
     'rail-ink': tokenReference('ink'),
     'rail-ink-muted': tokenReference('ink-subtle'),
-    'rail-hover': tokenReference('hover'),
-    'rail-pressed': tokenReference('active'),
-    'rail-active': tokenReference('surface-2'),
+    // Neutral fills in rising strength: rest, hover, pressed, active.
+    'rail-hover': alphaToken('content-0', 0.05),
+    'rail-pressed': alphaToken('content-0', 0.08),
+    'rail-active': alphaToken('content-0', 0.09),
     'rail-active-ink': tokenReference('ink'),
-    'rail-badge': tokenReference('accent'),
+    // White on the plain accent is about 2.6:1, so the badge is capped darker.
+    'rail-badge': 'oklch(from var(--color-accent) min(l, 0.52) c h)',
     'rail-badge-ink': '#FFFFFF',
-    'rail-create-bg': tokenReference('accent'),
-    'rail-create-ink': '#FFFFFF',
-    'rail-edge': tokenReference('edge'),
+    'rail-create-bg': alphaToken('content-0', 0.05),
+    'rail-create-ink': tokenReference('ink'),
+    'rail-edge': tokenReference('edge-muted'),
   };
 }
 
