@@ -108,6 +108,10 @@ class Site:
 
         if path.startswith("/agent-harness/agent-sessions/0000") and "unrouted-agents" in self.faults:
             return reply(200, "")
+        if path.startswith("/agent-harness/agent-sessions/0000") and "agents-not-found" in self.faults:
+            return reply(404, {"message": "Not found: agent session"})
+        if path.startswith("/agent-harness/agent-sessions/0000") and "proxy-not-found" in self.faults:
+            return reply(404, {"message": "no route"})
         if "expires-midway" in self.faults and path == "/dss/documents":
             return reply(401, {})
         if SECRET not in (request.headers.get("Cookie") or "") and path != "/auth/login/passwordless":
@@ -221,10 +225,11 @@ class SiteCheckCase(unittest.TestCase):
         path.chmod(0o700)
         return path
 
-    def write_index(self, expires: datetime) -> None:
-        path = self.source / site_check.CATALOG_INDEX
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"expiresAt": expires.strftime("%Y-%m-%dT%H:%M:%SZ")}))
+    def write_index(self, expires: datetime, revocations: datetime | None = None) -> None:
+        for name, date in zip(site_check.CATALOG_FILES, (expires, revocations or expires), strict=True):
+            path = self.source / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({"expiresAt": date.strftime("%Y-%m-%dT%H:%M:%SZ")}))
 
     def ledger(self, *names: str) -> list[dict]:
         folder = self.source / site_check.MIGRATIONS
@@ -301,8 +306,15 @@ class ReadOnlyTests(SiteCheckCase):
         self.assertEqual((code, checks["served version"]["status"]), (1, "fail"))
 
     def test_an_empty_answer_from_an_unrouted_agent_service_is_not_health(self) -> None:
-        self.site.faults = {"unrouted-agents"}
-        self.assertEqual(self.release()[1]["service agent-harness"]["status"], "fail")
+        for fault in ("unrouted-agents", "proxy-not-found"):
+            with self.subTest(fault):
+                self.site.faults = {fault}
+                self.assertEqual(self.release()[1]["service agent-harness"]["status"], "fail")
+
+    def test_an_agent_service_that_looks_the_session_up_first_is_healthy(self) -> None:
+        self.site.faults = {"agents-not-found"}
+        code, checks, _ = self.release()
+        self.assertEqual((code, checks["service agent-harness"]["status"]), (0, "pass"))
 
     def test_an_unknown_site_may_not_read_answers_on_a_public_site(self) -> None:
         self.site.faults = {"any-origin"}
@@ -425,6 +437,13 @@ class BeforeReleaseTests(SiteCheckCase):
         self.assertEqual((code, checks["database indexes"]["status"]), (1, "fail"))
         self.assertIn("idx_half_built", checks["database indexes"]["detail"])
         self.assertEqual(self.release()[0], 3)
+
+    def test_an_expired_revocation_list_empties_the_catalog_too(self) -> None:
+        now = datetime.now(timezone.utc)
+        self.write_index(now + timedelta(days=300), revocations=now - timedelta(days=1))
+        code, checks, _ = self.run_check("before")
+        self.assertEqual((code, checks["extension catalog signature"]["status"]), (1, "fail"))
+        self.assertIn("revocations.json", checks["extension catalog signature"]["detail"])
 
     def test_catalog_expiry_warns_and_then_fails(self) -> None:
         now = datetime.now(timezone.utc)

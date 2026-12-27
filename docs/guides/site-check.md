@@ -41,7 +41,9 @@ bunx playwright open --save-storage="$SITE_CHECK_SESSION" "$SITE_CHECK_URL/app"
 ```
 
 Sign in, wait for Home, and close the window. The access token is short-lived;
-when the check reports an expired session, save it again.
+when the check reports an expired session, save it again. Do not write the file
+by hand: a local stack's proxy adds the instance name to the cookie name, and a
+cookie under its usual name is refused with 401.
 
 ## Before the release
 
@@ -151,7 +153,7 @@ A database ahead of the restored version is a warning here, not a failure.
 | `sign-in code` | Roll back at once if the code is returned in the answer: anyone could sign in as anyone. |
 | `migrations` | Roll back the services. Never edit an applied migration or the ledger. |
 | `database indexes` | Investigate: build the named index again. |
-| `extension catalog`, `extension catalog signature` | Investigate; an older version has the same signature problem. |
+| `extension catalog`, `extension catalog signature` | Investigate. Each version ships its own signed catalog with its own expiry dates, so read the restored version's result before relying on it. |
 | `agent start`, `agent run` | Investigate; a provider outage looks the same. |
 | `… cleanup` | Delete the named item by hand. |
 

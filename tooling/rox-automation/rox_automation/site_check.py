@@ -30,7 +30,7 @@ from .frontend_release import Page, ReleaseError, read_json, validate_origin, wr
 from .release import NoRedirects
 
 MIGRATIONS = "crates/rox_db/rox_db_client/migrations"
-CATALOG_INDEX = "extensions/index/index.json"
+CATALOG_FILES = ("extensions/index/index.json", "extensions/index/revocations.json")
 CATALOG_WARNING = timedelta(days=14)
 SERVICES = ("auth", "connection-gateway", "contacts", "dss", "email", "notification", "calendar", "agent-harness")
 NATIVE_ORIGINS = ("tauri://localhost", "http://tauri.localhost", "https://tauri.localhost")
@@ -266,9 +266,11 @@ def check_service(client: Client, service: str) -> str:
     # The web app's fallback page and an unrouted path also answer 200, so the
     # answer has to be the service's own.
     if service == "agent-harness" and not reply.body:
-        # Its health answer is empty; its refusal of a stranger is not.
+        # Its health answer is empty; what it tells a stranger about an unknown
+        # session is not. Some versions look the session up before the sign-in.
         refused = client.send("GET", f"/agent-harness/agent-sessions/{uuid.UUID(int=0)}")
-        require(refused.status == 401, f"200 without a health answer, then HTTP {refused.status} instead of 401")
+        own = refused.status == 401 or refused.status == 404 and b"agent session" in refused.body
+        require(own, f"200 without a health answer, then HTTP {refused.status} that is not its own")
         return "answers"
     require(reply.body.lstrip().startswith((b"healthy", b"{")), f"200 without a health answer ({reply.kind})")
     return "answers"
@@ -458,13 +460,18 @@ def check_indexes(broken: list[str]) -> str:
 
 
 def check_signature(source: Path) -> Result:
-    try:
-        text = read_json(source / CATALOG_INDEX)["expiresAt"]
-        left = datetime.fromisoformat(text.replace("Z", "+00:00")) - datetime.now(timezone.utc)
-    except (KeyError, ValueError, AttributeError, OSError) as error:
-        raise Blocked(f"{CATALOG_INDEX} has no readable expiry date") from error
+    # The server loads the catalog only while both files are valid.
+    dates = []
+    for name in CATALOG_FILES:
+        try:
+            text = read_json(source / name)["expiresAt"]
+            dates.append((datetime.fromisoformat(text.replace("Z", "+00:00")), text, Path(name).name))
+        except (KeyError, ValueError, AttributeError, OSError) as error:
+            raise Blocked(f"{name} has no readable expiry date") from error
+    expires, text, name = min(dates)
+    left = expires - datetime.now(timezone.utc)
     status = "fail" if left <= timedelta(0) else "warn" if left < CATALOG_WARNING else "pass"
-    detail = f"expired {text}; every extension disappears" if status == "fail" else f"valid until {text}, {left.days} day(s) left"
+    detail = f"{name} expired {text}; every extension disappears" if status == "fail" else f"{name} valid until {text}, {left.days} day(s) left"
     return Result("extension catalog signature", status, detail, rollback=False, condition=True)
 
 
