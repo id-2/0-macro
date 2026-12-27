@@ -198,7 +198,7 @@ SELECT
 | `expiring_api_keys` | A key keeps working after its end date. |
 | `expired_manager_access` | Access that ended works again. Narrowed scopes are ignored too. |
 | `owned_statuses` | Every team sees the status names of the others. |
-| `crm_deletions` | The CRM trash list should fail on these rows (read in the code). |
+| `crm_deletions` | `GET /crm/trash` answers 500 for the whole team. No data is lost. |
 | `block_comments` | Discussions with these anchors should fail to load (read in the code). |
 
 The first three are about access. If one is not zero, decide on it before the
