@@ -521,12 +521,8 @@ impl AgentLoop {
 
         // Usage belongs to the model that runs, which a fallback can change.
         let model = served_model.unwrap_or_else(|| self.model.clone());
-        let financial_context = MeteringContext::for_session(
-            self.recorder.clone(),
-            &usage_ctx,
-            &model,
-            self.speed,
-        );
+        let financial_context =
+            MeteringContext::for_session(self.recorder.clone(), &usage_ctx, &model, self.speed);
         Session {
             agent,
             history: Vec::new(),
