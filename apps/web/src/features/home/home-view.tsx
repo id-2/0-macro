@@ -46,6 +46,7 @@ import { formatDistanceToNowStrict } from 'date-fns';
 import { createMemo, For, onMount, Show, Suspense } from 'solid-js';
 import { conversationState } from '../agents-view/core/conversation-state';
 import { HomeBentoView } from './bento/HomeBentoView';
+import { recentListLabels } from './bento/recent-list-labels';
 import type { RecentSessionItem } from './bento/widgets/AskRoxAndSessionsRow';
 import type { DenseWidgetItem } from './bento/widgets/OperationalWidgets';
 import { HomeChatStart } from './components/HomeChatStart';
@@ -490,19 +491,9 @@ function HomeBentoConnected() {
       .slice(0, 8)
   );
 
-  const syncLabel = () => {
-    if (recentSoup.error) return 'Не удалось обновить';
-    return recentSoup.isPending || recentSoup.isFetching
-      ? 'Обновление…'
-      : 'Синхронизировано';
-  };
-  const pendingLabel = () => {
-    if (recentSoup.error && (recentSoup.isPending || !recentSoup.data))
-      return 'Не удалось загрузить';
-    return recentSoup.isPending ? 'Загрузка…' : undefined;
-  };
+  const listLabels = createMemo(() => recentListLabels(recentSoup));
   const workingAgents = createMemo(() =>
-    pendingLabel()
+    listLabels().pending
       ? undefined
       : liveEntities().filter(
           (entity) =>
@@ -515,9 +506,9 @@ function HomeBentoConnected() {
     <HomeBentoView
       statusMetrics={{
         workingAgents: workingAgents(),
-        syncLabel: syncLabel(),
+        syncLabel: listLabels().sync,
       }}
-      pendingLabel={pendingLabel()}
+      pendingLabel={listLabels().pending}
       recentSessions={recentSessions()}
       driveItems={driveItems()}
       chatItems={chatItems()}
@@ -557,7 +548,7 @@ function HomeBentoConnected() {
           when={activityItems().length > 0}
           fallback={
             <div class="py-3 text-[11px] text-ink-extra-muted">
-              {pendingLabel() ?? 'Пока нет активности'}
+              {listLabels().pending ?? 'Пока нет активности'}
             </div>
           }
         >
