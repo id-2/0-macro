@@ -2,14 +2,14 @@ import { t } from '@app/lib/i18n';
 import { StaticMarkdown } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
 import { twoLineClampMarkdownTheme } from '@core/component/LexicalMarkdown/theme';
 import { isMobile } from '@core/mobile/isMobile';
-import CheckIcon from '@icon/system/regular/check.svg';
-import { Button, cn } from '@ui';
+import { cn } from '@ui';
 import { type JSX, Show } from 'solid-js';
 import {
   RowSeparator,
   StackFoldButton,
   UnreadGutter,
 } from './notification-row';
+import { RowDoneButton } from './row-done-button';
 
 export type NotificationStackItemProps = {
   /** The item's element id, for `aria-activedescendant`. */
@@ -47,9 +47,8 @@ export type NotificationStackItemProps = {
  * dot sits just left of its avatar, as the row's does. Choosing it opens that
  * notification. A hairline from its own text separates it from the
  * next; the last one's starts at the row's text, ending the stack, and away from
- * a phone the stack's caret sits above it as Hide. With a pointer, Mark done
- * takes the time's place on hover, as on the row; touch marks it done by
- * swiping it.
+ * a phone the stack's caret sits above it as Hide. Mark done sits
+ * where it does on the row.
  */
 export function NotificationStackItem(props: NotificationStackItemProps) {
   return (
@@ -60,7 +59,7 @@ export function NotificationStackItem(props: NotificationStackItemProps) {
       data-stack-item=""
       data-press-surface
       class={cn(
-        'group/stack-item relative w-full min-w-0 flex-1',
+        'group/done-row relative w-full min-w-0 flex-1',
         // A tap leaves the item focused, which mustn't look chosen on a phone.
         props.highlighted
           ? 'bg-active mobile:bg-transparent'
@@ -89,25 +88,12 @@ export function NotificationStackItem(props: NotificationStackItemProps) {
             >
               {props.by}
             </span>
-            <span class="relative shrink-0">
-              <span class="block text-ink-extra-muted/80 not-touch:group-hover/stack-item:invisible">
-                {props.time}
-              </span>
-              {/* Touch marks done by swiping the item instead. */}
-              <span class="absolute top-1/2 -right-1.5 hidden -translate-y-1/2 not-touch:group-hover/stack-item:block">
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={t('notificationsInbox.markDone')}
-                  tooltip={t('notificationsInbox.markDone')}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    props.onDone();
-                  }}
-                >
-                  <CheckIcon class="size-4" />
-                </Button>
-              </span>
+            <span class="shrink-0 text-ink-extra-muted/80">
+              <RowDoneButton
+                time={props.time}
+                highlighted={props.highlighted}
+                onDone={props.onDone}
+              />
             </span>
           </div>
           <div

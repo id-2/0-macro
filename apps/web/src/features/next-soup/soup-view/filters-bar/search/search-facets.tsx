@@ -10,6 +10,7 @@ import {
   useAssigneePicker,
 } from '@app/features/soup/assignee-picker';
 import { usePosthog } from '@app/lib/analytics/posthog';
+import { type TranslationKey, t } from '@app/lib/i18n';
 import { EntityIcon } from '@core/component/EntityIcon';
 import { UserIcon } from '@core/component/UserIcon';
 import { useQuickAccess } from '@core/context/quickAccess';
@@ -19,6 +20,7 @@ import { tryRoxId } from '@core/user/roxId';
 import { useContactFilterOptions } from '@core/user/use-contact-filter-options';
 import { EntityIcon as EntityIconWithAvatar } from '@entity/extractors/entity-icon';
 import { PropertyValueIcon } from '@property/component/propertyValue/PropertyValueIcon';
+import { PROPERTY_OPTION_IDS } from '@property/identifiers';
 import { createContactResolution } from '@queries/contacts/lookup-query';
 import { useContactDirectoryScope } from '@queries/contacts/use-directory';
 import { type Accessor, createEffect, createMemo, type JSX } from 'solid-js';
@@ -44,41 +46,55 @@ export const SEARCH_INDEX_OPTIONS: {
 }[] = [
   {
     value: 'channels',
-    label: 'Channels',
+    get label() {
+      return t('searchOperators.typeChannel');
+    },
     icon: () => (
       <EntityIcon targetType="channel" size="xs" theme="monochrome" />
     ),
   },
   {
     value: 'document-or-file',
-    label: 'Documents',
+    get label() {
+      return t('searchOperators.typeDoc');
+    },
     icon: () => <EntityIcon targetType="md" size="xs" theme="monochrome" />,
   },
   {
     value: 'task',
-    label: 'Tasks',
+    get label() {
+      return t('searchOperators.typeTask');
+    },
     icon: () => <EntityIcon targetType="task" size="xs" theme="monochrome" />,
   },
   {
     value: 'email',
-    label: 'Email',
+    get label() {
+      return t('searchOperators.typeEmail');
+    },
     icon: () => <EntityIcon targetType="email" size="xs" theme="monochrome" />,
   },
   {
     value: 'calls',
-    label: 'Calls',
+    get label() {
+      return t('searchOperators.typeCall');
+    },
     icon: () => <EntityIcon targetType="call" size="xs" theme="monochrome" />,
   },
   {
     value: 'folders',
-    label: 'Folders',
+    get label() {
+      return t('searchOperators.typeFolder');
+    },
     icon: () => (
       <EntityIcon targetType="project" size="xs" theme="monochrome" />
     ),
   },
   {
     value: 'agent',
-    label: 'Agents',
+    get label() {
+      return t('searchOperators.typeAgent');
+    },
     icon: () => <EntityIcon targetType="chat" size="xs" theme="monochrome" />,
   },
 ];
@@ -90,15 +106,48 @@ export const SEARCH_INDEX_OPTIONS: {
  */
 const CALENDAR_TYPE_OPTION: (typeof SEARCH_INDEX_OPTIONS)[number] = {
   value: 'calendar',
-  label: 'Calendar',
+  get label() {
+    return t('searchOperators.typeCalendar');
+  },
   icon: () => <EntityIcon targetType="calendar" size="xs" theme="monochrome" />,
 };
 
-const CALL_STATUS_LABELS: Record<CallStatus, string> = {
-  ATTENDED: 'Attended',
-  MISSED: 'Missed',
-  UNATTENDED: 'Unattended',
+const CALL_STATUS_LABELS: Record<CallStatus, TranslationKey> = {
+  ATTENDED: 'searchFilters.attended',
+  MISSED: 'viewMenus.missed',
+  UNATTENDED: 'viewMenus.unattended',
 };
+
+const TASK_OPTION_LABELS: Record<string, TranslationKey> = {
+  [PROPERTY_OPTION_IDS.STATUS.NOT_STARTED]: 'viewMenus.notStarted',
+  [PROPERTY_OPTION_IDS.STATUS.IN_PROGRESS]: 'viewMenus.inProgress',
+  [PROPERTY_OPTION_IDS.STATUS.IN_REVIEW]: 'viewMenus.inReview',
+  [PROPERTY_OPTION_IDS.STATUS.COMPLETED]: 'viewMenus.completed',
+  [PROPERTY_OPTION_IDS.STATUS.CANCELED]: 'viewMenus.canceled',
+  [PROPERTY_OPTION_IDS.PRIORITY.URGENT]: 'viewMenus.urgent',
+  [PROPERTY_OPTION_IDS.PRIORITY.HIGH]: 'viewMenus.highPriority',
+  [PROPERTY_OPTION_IDS.PRIORITY.MEDIUM]: 'viewMenus.mediumPriority',
+  [PROPERTY_OPTION_IDS.PRIORITY.LOW]: 'viewMenus.lowPriority',
+};
+
+/** A task option as its chip and picker show it, in the interface language. */
+const taskOption = (option: { id: string; label: string }) => {
+  const label = TASK_OPTION_LABELS[option.id];
+  return {
+    id: option.id,
+    label: label ? t(label) : option.label,
+    icon: optionIcon(option.id),
+  };
+};
+
+/** The kinds Search can narrow to in this workspace. */
+export function useSearchIndexOptions() {
+  const calendarSearchEnabled = useCalendarSearchUiFlag();
+  return () =>
+    calendarSearchEnabled()
+      ? [...SEARCH_INDEX_OPTIONS, CALENDAR_TYPE_OPTION]
+      : SEARCH_INDEX_OPTIONS;
+}
 
 const optionIcon = (optionId: string) => () => (
   <PropertyValueIcon optionId={optionId} class="size-3.5" />
@@ -203,7 +252,8 @@ function usePersonPicker(
         (roxId ? (getShownEmail(roxId) ?? getDisplayName(roxId)) : id);
       return {
         id,
-        label: id === currentUserId() ? `${name} (me)` : name,
+        label:
+          id === currentUserId() ? t('viewMenus.contactMe', { name }) : name,
         icon: () => (
           <UserIcon
             id={id}
@@ -229,7 +279,9 @@ function singleFacet(args: {
   return {
     kind: 'single',
     id: args.id,
-    label: args.label,
+    get label() {
+      return args.label;
+    },
     options: args.options,
     selectedId: args.selectedId,
     onSelect: args.onSelect,
@@ -252,16 +304,24 @@ function multiFacet(args: {
   createSource?: SearchableOptionSourceFactory;
   activeIds: Accessor<string[]>;
   onChange: (ids: string[]) => void;
+  mode?: FacetModeVM;
+  footer?: () => JSX.Element;
 }): Extract<SearchFacetVM, { kind: 'multi' }> {
   return {
     kind: 'multi',
     id: args.id,
-    label: args.label,
+    get label() {
+      return args.label;
+    },
     options: args.options,
     createSource: args.createSource,
     activeIds: args.activeIds,
     onChange: args.onChange,
-    placeholder: args.placeholder,
+    get placeholder() {
+      return args.placeholder;
+    },
+    mode: args.mode,
+    footer: args.footer,
     isDefault: () => args.activeIds().length === 0,
     reset: () => args.onChange([]),
     values: () => {
@@ -318,18 +378,22 @@ export function useSearchFacets(
     }
   });
 
+  const indexOptions = useSearchIndexOptions();
   const typeOptions = createMemo<FacetOption[]>(() => [
-    { id: 'all', label: 'All' },
-    ...[
-      ...SEARCH_INDEX_OPTIONS,
-      ...(calendarSearchEnabled() ? [CALENDAR_TYPE_OPTION] : []),
-    ].map((o) => ({ id: o.value, label: o.label, icon: o.icon })),
+    { id: 'all', label: t('viewMenus.all') },
+    ...indexOptions().map((o) => ({
+      id: o.value,
+      label: o.label,
+      icon: o.icon,
+    })),
   ]);
 
   const buildTypeFacet = () =>
     singleFacet({
       id: 'type',
-      label: 'Type',
+      get label() {
+        return t('viewMenus.type');
+      },
       options: typeOptions(),
       defaultId: 'all',
       selectedId: controller.type,
@@ -338,11 +402,28 @@ export function useSearchFacets(
 
   const importance = singleFacet({
     id: 'importance',
-    label: 'Importance',
+    get label() {
+      return t('emailViews.importance');
+    },
     options: [
-      { id: 'all', label: 'All' },
-      { id: 'signal', label: 'Signal' },
-      { id: 'noise', label: 'Noise' },
+      {
+        id: 'all',
+        get label() {
+          return t('viewMenus.all');
+        },
+      },
+      {
+        id: 'signal',
+        get label() {
+          return t('viewMenus.signal');
+        },
+      },
+      {
+        id: 'noise',
+        get label() {
+          return t('viewMenus.noise');
+        },
+      },
     ],
     defaultId: 'all',
     selectedId: () => {
@@ -357,20 +438,26 @@ export function useSearchFacets(
   const inbox: SearchFacetVM = {
     kind: 'multi',
     id: 'email-inbox',
-    label: 'Inbox',
+    get label() {
+      return t('searchFilters.inbox');
+    },
     options: inboxPicker.options,
     activeIds: inboxPicker.activeIds,
     onChange: (ids) =>
       ids.length ? inboxPicker.onChange(ids) : inboxPicker.reset(),
     onOnly: inboxPicker.selectOnly,
-    placeholder: 'Search inboxes...',
+    get placeholder() {
+      return t('viewMenus.searchInboxes');
+    },
     preserveOrder: true,
     isDefault: inboxPicker.isDefault,
     reset: inboxPicker.reset,
     values: () => {
       const ids = controller.emailInbox();
-      if (ids === undefined) return [{ id: 'all', label: 'All inboxes' }];
-      if (ids.length === 0) return [{ id: 'none', label: 'No inboxes' }];
+      if (ids === undefined)
+        return [{ id: 'all', label: t('viewMenus.allInboxes') }];
+      if (ids.length === 0)
+        return [{ id: 'none', label: t('viewMenus.noInboxes') }];
       const options = inboxPicker.options();
       return ids.map((id) => {
         const option = options.find((o) => o.id === id);
@@ -381,9 +468,15 @@ export function useSearchFacets(
 
   const channelIn = multiFacet({
     id: 'channel-in',
-    label: 'In',
-    neutralLabel: 'All channels',
-    placeholder: 'Search channels...',
+    get label() {
+      return t('searchFilters.in');
+    },
+    get neutralLabel() {
+      return t('searchFilters.allChannels');
+    },
+    get placeholder() {
+      return t('searchFilters.searchChannels');
+    },
     options: channelOptions,
     activeIds: controller.channelIn,
     onChange: controller.setChannelIn,
@@ -391,9 +484,15 @@ export function useSearchFacets(
 
   const channelFrom = multiFacet({
     id: 'channel-from',
-    label: 'From',
-    neutralLabel: 'Anyone',
-    placeholder: 'Search senders...',
+    get label() {
+      return t('searchFilters.from');
+    },
+    get neutralLabel() {
+      return t('searchFilters.anyone');
+    },
+    get placeholder() {
+      return t('searchFilters.searchSenders');
+    },
     options: usePersonPicker(controller.channelFrom),
     createSource: useContactFilterOptions,
     activeIds: controller.channelFrom,
@@ -402,9 +501,15 @@ export function useSearchFacets(
 
   const callIn = multiFacet({
     id: 'call-in',
-    label: 'In',
-    neutralLabel: 'All channels',
-    placeholder: 'Search channels...',
+    get label() {
+      return t('searchFilters.in');
+    },
+    get neutralLabel() {
+      return t('searchFilters.allChannels');
+    },
+    get placeholder() {
+      return t('searchFilters.searchChannels');
+    },
     options: channelOptions,
     activeIds: controller.callIn,
     onChange: controller.setCallIn,
@@ -412,9 +517,15 @@ export function useSearchFacets(
 
   const callFrom = multiFacet({
     id: 'call-from',
-    label: 'From',
-    neutralLabel: 'Anyone',
-    placeholder: 'Search speakers...',
+    get label() {
+      return t('searchFilters.from');
+    },
+    get neutralLabel() {
+      return t('searchFilters.anyone');
+    },
+    get placeholder() {
+      return t('searchFilters.searchSpeakers');
+    },
     options: usePersonPicker(controller.callFrom),
     createSource: useContactFilterOptions,
     activeIds: controller.callFrom,
@@ -423,12 +534,21 @@ export function useSearchFacets(
 
   const callStatus = singleFacet({
     id: 'call-status',
-    label: 'Status',
+    get label() {
+      return t('viewMenus.status');
+    },
     options: [
-      { id: 'all', label: 'All' },
+      {
+        id: 'all',
+        get label() {
+          return t('viewMenus.all');
+        },
+      },
       ...(Object.keys(CALL_STATUS_LABELS) as CallStatus[]).map((status) => ({
         id: status,
-        label: CALL_STATUS_LABELS[status],
+        get label() {
+          return t(CALL_STATUS_LABELS[status]);
+        },
       })),
     ],
     defaultId: 'all',
@@ -439,87 +559,100 @@ export function useSearchFacets(
 
   const taskStatus = multiFacet({
     id: 'task-status',
-    label: 'Status',
-    neutralLabel: 'Any status',
-    placeholder: 'Filter by status...',
-    options: () =>
-      TASK_STATUS_OPTIONS.map((option) => ({
-        ...option,
-        icon: optionIcon(option.id),
-      })),
+    get label() {
+      return t('viewMenus.status');
+    },
+    get neutralLabel() {
+      return t('searchFilters.anyStatus');
+    },
+    get placeholder() {
+      return t('searchFilters.filterByStatus');
+    },
+    options: () => TASK_STATUS_OPTIONS.map(taskOption),
     activeIds: controller.taskStatus,
     onChange: controller.setTaskStatus,
   });
 
   const taskPriority = multiFacet({
     id: 'task-priority',
-    label: 'Priority',
-    neutralLabel: 'Any priority',
-    placeholder: 'Filter by priority...',
-    options: () =>
-      TASK_PRIORITY_OPTIONS.map((option) => ({
-        ...option,
-        icon: optionIcon(option.id),
-      })),
+    get label() {
+      return t('viewMenus.priority');
+    },
+    get neutralLabel() {
+      return t('searchFilters.anyPriority');
+    },
+    get placeholder() {
+      return t('searchFilters.filterByPriority');
+    },
+    options: () => TASK_PRIORITY_OPTIONS.map(taskOption),
     activeIds: controller.taskPriority,
     onChange: controller.setTaskPriority,
   });
 
-  const taskAssignee: SearchFacetVM = {
-    ...multiFacet({
-      id: 'task-assignee',
-      label: 'Assignee',
-      neutralLabel: 'Anyone',
-      placeholder: 'Search assignees...',
-      options: () =>
-        assigneePicker.options().filter((option) => option.id !== NO_ASSIGNEE),
-      activeIds: controller.taskAssignees,
-      onChange: controller.setTaskAssignees,
-    }),
-    options: () =>
-      assigneePicker.options().filter((option) => option.id !== NO_ASSIGNEE),
+  const taskAssignee = multiFacet({
+    id: 'task-assignee',
+    get label() {
+      return t('viewMenus.assignee');
+    },
+    get neutralLabel() {
+      return t('searchFilters.anyone');
+    },
     get placeholder() {
       return assigneePicker.placeholder();
     },
+    options: () =>
+      assigneePicker.options().filter((option) => option.id !== NO_ASSIGNEE),
+    activeIds: controller.taskAssignees,
+    onChange: controller.setTaskAssignees,
     footer: () => <AssigneePickerStatus picker={assigneePicker} />,
-  };
+  });
 
   const taskCreatedBy = multiFacet({
     id: 'task-created-by',
-    label: 'Created by',
-    neutralLabel: 'Anyone',
-    placeholder: 'Search creators...',
+    get label() {
+      return t('viewMenus.createdBy');
+    },
+    get neutralLabel() {
+      return t('searchFilters.anyone');
+    },
+    get placeholder() {
+      return t('viewMenus.searchCreators');
+    },
     options: usePersonPicker(controller.taskCreatedBy),
     createSource: useContactFilterOptions,
     activeIds: controller.taskCreatedBy,
     onChange: controller.setTaskCreatedBy,
   });
 
-  const tags: SearchFacetVM = {
-    ...multiFacet({
-      id: 'tags',
-      label: 'Tags',
-      neutralLabel: 'Any tag',
-      placeholder: 'Filter by tag...',
-      options: tagSource.options,
-      activeIds: () => controller.tags().map((t) => t.value),
-      onChange: (ids) => {
-        const byOption = tagSource.defByOption();
-        controller.setTags(
-          ids.reduce<PropertyFilter[]>((acc, id) => {
-            const propertyId = byOption.get(id);
-            if (propertyId) acc.push({ propertyId, type: 'select', value: id });
-            return acc;
-          }, [])
-        );
-      },
-    }),
+  const tags = multiFacet({
+    id: 'tags',
+    get label() {
+      return t('viewMenus.tags');
+    },
+    get neutralLabel() {
+      return t('searchFilters.anyTag');
+    },
+    get placeholder() {
+      return t('viewMenus.filterByTag');
+    },
+    options: tagSource.options,
+    activeIds: () => controller.tags().map((t) => t.value),
+    onChange: (ids) => {
+      const byOption = tagSource.defByOption();
+      controller.setTags(
+        ids.reduce<PropertyFilter[]>((acc, id) => {
+          const propertyId = byOption.get(id);
+          if (propertyId) acc.push({ propertyId, type: 'select', value: id });
+          return acc;
+        }, [])
+      );
+    },
     mode: {
       value: controller.tagMode,
       onSelect: controller.setTagMode,
       visible: () => controller.tags().length >= 2,
     },
-  };
+  });
 
   // Tags show only where tagging applies (all/documents/tasks/emails/agents/
   // folders), and hidden when the caller has no tags defined.

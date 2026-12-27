@@ -80,6 +80,10 @@ export default defineConfig(async (environment) => {
           homeDashboard: resolve(directory, 'home-dashboard/index.html'),
           prPageLarge: resolve(directory, 'pr-page-large/index.html'),
           changesPaneLarge: resolve(directory, 'changes-pane-large/index.html'),
+          previewAndStageControls: resolve(
+            directory,
+            'preview-and-stage-controls/index.html'
+          ),
           routineTaskPlan: resolve(directory, 'routine-task-plan/index.html'),
           settingsNavigation: resolve(
             directory,

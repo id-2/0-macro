@@ -1,10 +1,11 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { NotificationStack } from '@notifications';
 import {
   getNotificationAgentSender,
   getUniqueAgentSenders,
 } from '@notifications/notification-sender';
 import { cleanup, render } from '@solidjs/testing-library';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NotificationDescription } from '../extractors-notification/notification-description';
 import { NotificationSenderIcon } from '../extractors-notification/notification-sender-icon';
 import type { Notification } from '../types/notification';
@@ -58,6 +59,10 @@ const stackOf = (notifications: Notification[]) =>
     type: 'replied_to_document_comment_thread',
     notifications,
   }) as unknown as NotificationStack;
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
 
 describe('getNotificationAgentSender', () => {
   it('reads the agent name and avatar from comment metadata', () => {
