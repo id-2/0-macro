@@ -6,6 +6,7 @@ import {
   createMemoryHistory,
   createMemoryPaneStore,
   createSplitRouter,
+  type SplitLocation,
 } from '@app/lib/split-router';
 import { paneRoute } from '@app/routes/app-route';
 import {
@@ -21,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   hasSettingsSplit: false,
   otherSplit: false,
   canGoBack: false,
+  settingsLocation: undefined as SplitLocation | undefined,
   updateCurrentEntry: vi.fn(),
   goBackTo: vi.fn(),
   activateSplit: vi.fn(),
@@ -43,7 +45,11 @@ vi.mock('@app/signal/splitLayout', () => ({
         ? [
             {
               id: 'settings-split',
-              content: { type: 'component', id: 'settings' },
+              content: {
+                type: 'component',
+                id: 'settings',
+                entryMetadata: mocks.settingsLocation,
+              },
             },
           ]
         : []),
@@ -98,6 +104,7 @@ beforeEach(() => {
   mocks.hasSettingsSplit = false;
   mocks.otherSplit = false;
   mocks.canGoBack = false;
+  mocks.settingsLocation = undefined;
   setSplitActiveTabId('Account');
 });
 afterEach(cleanup);
@@ -286,6 +293,25 @@ describe('settings entry points', () => {
     expect(mocks.updateCurrentEntry).toHaveBeenCalledTimes(1);
     expect(mocks.activateSplit).toHaveBeenCalledWith('settings-split');
     expect(mocks.openWithSplit).not.toHaveBeenCalled();
+  });
+
+  it('leaves a hub section of its own when its page is opened again', () => {
+    mocks.mobile = false;
+    mocks.hasSettingsSplit = true;
+    const { state } = mountSettings();
+    const route = paneRoute({ id: 'settings', params: { tab: 'appearance' } });
+
+    mocks.settingsLocation = { route };
+    state.openSettings('Appearance');
+    expect(mocks.updateCurrentEntry).not.toHaveBeenCalled();
+
+    mocks.settingsLocation = {
+      route,
+      search: { settings: { tab: ['navigation'] } },
+    };
+    state.openSettings('Appearance');
+    const update = mocks.updateCurrentEntry.mock.calls[0]?.[0];
+    expect(update({}).entryMetadata).toEqual({ route });
   });
 
   it('cancels pending panel focus when the settings owner unmounts', () => {
