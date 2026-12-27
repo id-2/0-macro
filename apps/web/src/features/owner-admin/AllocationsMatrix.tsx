@@ -334,8 +334,8 @@ export function AllocationsMatrix(props: {
       <p class="owner-note">
         Сравните назначенные лимиты с настроенной ёмкостью после буфера.
         Калькулятор учитывает последнюю правку и все сохранённые персональные
-        лимиты, включая аккаунты вне страницы. Лимиты, унаследованные от
-        тарифа, доли пула и временные прибавки в сумму не входят.
+        лимиты, включая аккаунты вне страницы. Лимиты, унаследованные от тарифа,
+        доли пула и временные прибавки в сумму не входят.
       </p>
       <div
         class="owner-row-actions"
@@ -606,10 +606,7 @@ export function AllocationsMatrix(props: {
                 </Show>
               </Show>
               <Show when={cursors().length || matrix.data()?.next_after}>
-                <nav
-                  class="owner-row-actions"
-                  aria-label="Страницы аккаунтов"
-                >
+                <nav class="owner-row-actions" aria-label="Страницы аккаунтов">
                   <Button
                     type="button"
                     size="sm"
