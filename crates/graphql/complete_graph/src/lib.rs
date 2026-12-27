@@ -100,8 +100,9 @@ pub use realtime::{
     agent_session_activity_subscriptions, agent_session_log_subscriptions,
 };
 pub use rox_feed::{
-    AddFeedCommentInput, CreateFeedPostInput, GraphqlFeedComment, GraphqlFeedItem,
-    InMemoryRoxFeedService, PgRoxFeedService, RoxFeedApi, RoxFeedMutationRoot, VoteFeedItemInput,
+    AddFeedCommentInput, CreateFeedPostInput, FeedItemsFilter, GraphqlFeedCategory,
+    GraphqlFeedComment, GraphqlFeedItem, GraphqlFeedReaction, InMemoryRoxFeedService,
+    PgRoxFeedService, RoxFeedApi, RoxFeedMutationRoot, VoteFeedItemInput, list_feed_categories,
     list_feed_comments, list_feed_items,
 };
 pub use schema::{

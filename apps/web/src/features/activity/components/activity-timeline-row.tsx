@@ -1,11 +1,13 @@
+import { t } from '@app/lib/i18n';
 import {
   formatCompactRelativeTimestamp,
   formatDateAndTime,
 } from '@entity/utils/timestamp';
 import type { PropertyDefinitionDomain } from '@property/types';
-import { cn } from '@ui';
+import { cn, Tooltip } from '@ui';
 import { createSignal, type JSX, Show } from 'solid-js';
 import type { EntityDisplay } from '../context/activity-context';
+import { capitalize } from '../core/capitalize';
 import { entryHead, entrySize, type FeedEntry } from '../core/collapse-runs';
 import { describeActionForEntity, describeRun } from '../core/describe-action';
 import type { RailEnds } from '../core/feed-rows';
@@ -17,10 +19,6 @@ import { EntityMention } from './entity-mention';
 import { PropertyChangeText } from './property-change';
 
 const NO_RAIL: RailEnds = { above: false, below: false };
-
-function capitalize(value: string): string {
-  return value.length === 0 ? value : value[0].toUpperCase() + value.slice(1);
-}
 
 // The record keeps its icon and a value's floor of letters (6ch). A name of
 // up to 8 letters is about that wide, so it never truncates instead: a floor
@@ -42,6 +40,54 @@ function Separator() {
   );
 }
 
+/** Enter or Space on the focused line does what a click on it does. */
+function keyboardOpen(
+  label: string | undefined
+): JSX.HTMLAttributes<HTMLDivElement> {
+  if (!label) return {};
+  return {
+    role: 'link',
+    tabIndex: 0,
+    'aria-label': label,
+    onKeyDown: (event) => {
+      if (event.target !== event.currentTarget) return;
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.currentTarget.click();
+    },
+  };
+}
+
+/** The rest of the sentence when the item has a kind but no name to show. */
+function UnnamedEntity(props: {
+  verb: string;
+  connector?: string;
+  typeLabel: string;
+  explained: boolean;
+}) {
+  return (
+    <>
+      <span class="shrink-0 text-ink-muted">{props.verb}</span>
+      <Show when={props.connector}>
+        {(connector) => (
+          <span class="shrink-0 text-ink-muted">{connector()}</span>
+        )}
+      </Show>
+      <span class="shrink-0 text-ink">{props.typeLabel}</span>
+      <Show when={props.explained}>
+        <Tooltip
+          as="span"
+          tabIndex={0}
+          class="min-w-0 truncate text-ink-extra-muted"
+          label={t('activity.unnamedReason')}
+        >
+          ({t('activity.unnamed')})
+        </Tooltip>
+      </Show>
+    </>
+  );
+}
+
 /**
  * Glyph-rail activity line for a single event or a collapsed run. Reads
  * "<actor> <verb> [connector] <entity> [count] · <time>" on one line; long
@@ -50,7 +96,8 @@ function Separator() {
  * icon; `rail` says which connector segments run from it toward the
  * neighbouring rows, so the rows read as one line with a gap around each
  * glyph. Mentions and click-to-open handlers arrive already resolved so this
- * leaf stays presentational. `compact` is the side panel's density;
+ * leaf stays presentational. `openLabel` makes the line a keyboard target
+ * that does what a click does. `compact` is the side panel's density;
  * `propertyValuesBelow` ends a property change at its name, for a caller
  * that lists the values under the line.
  */
@@ -61,10 +108,15 @@ export function ActivityTimelineRow(props: {
   compact?: boolean;
   rail?: RailEnds;
   display?: EntityDisplay;
+  /** The kind of item, said before its name or, without a display, instead of it. */
+  typeLabel?: string;
+  /** Explains that this kind of item never has a name here. */
+  unnamed?: boolean;
   propertyDefinition?: PropertyDefinitionDomain;
   propertyValueLabel?: (raw: unknown) => string | undefined;
   propertyValuesBelow?: boolean;
   rowProps?: JSX.HTMLAttributes<HTMLDivElement>;
+  openLabel?: string;
 }) {
   const showActor = () => props.showActor !== false;
   const actorName = () => props.actorName ?? '';
@@ -138,8 +190,9 @@ export function ActivityTimelineRow(props: {
       </div>
       <div
         {...props.rowProps}
+        {...keyboardOpen(props.openLabel)}
         class={cn(
-          'flex min-w-0 flex-1 items-center whitespace-nowrap rounded-lg hover:bg-hover/30',
+          'flex min-w-0 flex-1 items-center whitespace-nowrap rounded-lg hover:bg-hover/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
           props.compact
             ? 'min-h-8 gap-1 px-1'
             : 'min-h-10 gap-1.5 px-2 touch:min-h-11',
@@ -148,7 +201,11 @@ export function ActivityTimelineRow(props: {
       >
         <Show when={showActor()}>
           <span class="shrink-0 font-medium text-ink">
-            <ActorName name={actorName()} />
+            <ActorName
+              name={
+                actorName() && t('activity.actorPrefix', { name: actorName() })
+              }
+            />
           </span>
         </Show>
         {/* The sentence gives way in order: a property change's name
@@ -168,21 +225,33 @@ export function ActivityTimelineRow(props: {
           <Show
             when={props.display}
             fallback={
-              <span
-                class={cn(
-                  'min-w-0 text-ink-muted',
-                  wraps() ? 'whitespace-normal wrap-anywhere' : 'truncate'
-                )}
+              <Show
+                when={!props.typeLabel || propertyChange()}
+                fallback={
+                  <UnnamedEntity
+                    verb={showActor() ? parts().verb : capitalize(parts().verb)}
+                    connector={parts().connector}
+                    typeLabel={props.typeLabel ?? ''}
+                    explained={props.unnamed === true}
+                  />
+                }
               >
-                <ActionPhrase
-                  action={action()}
-                  count={entrySize(props.entry)}
-                  propertyDefinition={props.propertyDefinition}
-                  propertyValueLabel={props.propertyValueLabel}
-                  propertyValuesBelow={props.propertyValuesBelow}
-                  capitalize={!showActor()}
-                />
-              </span>
+                <span
+                  class={cn(
+                    'min-w-0 text-ink-muted',
+                    wraps() ? 'whitespace-normal wrap-anywhere' : 'truncate'
+                  )}
+                >
+                  <ActionPhrase
+                    action={action()}
+                    count={entrySize(props.entry)}
+                    propertyDefinition={props.propertyDefinition}
+                    propertyValueLabel={props.propertyValueLabel}
+                    propertyValuesBelow={props.propertyValuesBelow}
+                    capitalize={!showActor()}
+                  />
+                </span>
+              </Show>
             }
           >
             {(display) => (
@@ -214,6 +283,13 @@ export function ActivityTimelineRow(props: {
                 <Show when={parts().connector}>
                   {(connector) => (
                     <span class="shrink-0 text-ink-muted">{connector()}</span>
+                  )}
+                </Show>
+                <Show when={props.typeLabel}>
+                  {(label) => (
+                    <span class="sr-only shrink-0 text-ink-extra-muted @2xl/u-list:not-sr-only">
+                      {label()}
+                    </span>
                   )}
                 </Show>
                 <span

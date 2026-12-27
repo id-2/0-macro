@@ -2,6 +2,7 @@ use super::*;
 use async_graphql::{EmptySubscription, Schema};
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
+use sqlx::PgPool;
 
 struct QueryRoot;
 
@@ -13,8 +14,16 @@ impl QueryRoot {
         source_type: Option<String>,
         category_slug: Option<String>,
         limit: Option<i32>,
+        filter: Option<FeedItemsFilter>,
     ) -> async_graphql::Result<Vec<GraphqlFeedItem>> {
-        list_feed_items(ctx, source_type, category_slug, limit).await
+        list_feed_items(ctx, source_type, category_slug, limit, filter).await
+    }
+
+    async fn rox_feed_categories(
+        &self,
+        ctx: &Context<'_>,
+    ) -> async_graphql::Result<Vec<GraphqlFeedCategory>> {
+        list_feed_categories(ctx).await
     }
 
     async fn rox_feed_comments(
@@ -159,8 +168,10 @@ async fn run(schema: &FeedSchema, operation: &str) -> Result<serde_json::Value, 
 }
 
 /// Every operation that names a post.
-fn item_operations(id: &str) -> [String; 4] {
+fn item_operations(id: &str) -> [String; 6] {
     [
+        format!(r#"mutation {{ recordFeedView(itemId: "{id}") }}"#),
+        format!(r#"mutation {{ toggleFeedReaction(itemId: "{id}", emoji: "🔥") {{ id }} }}"#),
         format!(r#"query {{ roxFeedComments(itemId: "{id}") {{ id }} }}"#),
         format!(
             r#"mutation {{ voteFeedItem(input: {{ itemId: "{id}", direction: 1 }}) {{ title }} }}"#
@@ -314,4 +325,233 @@ async fn posts_and_comments_are_signed_with_the_profile_name(pool: PgPool) {
             serde_json::json!([{ "authorName": name }, { "authorName": name }])
         );
     }
+}
+
+/// Adds a post of Rox's editors directly, as the owner's screen would.
+async fn add_curated(pool: &PgPool, title: &str, columns: &str, values: &str) -> Uuid {
+    let id = Uuid::now_v7();
+    sqlx::query(&format!(
+        "INSERT INTO feed_items (id, source_type, source_name, domain, category_group,
+                                 category_slug, title, summary, author_name{columns})
+         VALUES ($1, 'curated', 'Old name', 'example.com', 'topic', 'ai', $2, '', 'Rox'{values})"
+    ))
+    .bind(id)
+    .bind(title)
+    .execute(pool)
+    .await
+    .expect("curated post");
+    id
+}
+
+async fn titles(schema: &FeedSchema, filter: &str) -> Vec<String> {
+    let listed = run(
+        schema,
+        &format!("query {{ roxFeedItems({filter}) {{ title }} }}"),
+    )
+    .await
+    .expect("list");
+    listed["roxFeedItems"]
+        .as_array()
+        .expect("array")
+        .iter()
+        .map(|item| item["title"].as_str().expect("title").to_owned())
+        .collect()
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn each_feed_shows_published_posts_placed_in_it(pool: PgPool) {
+    let svc: Arc<dyn RoxFeedApi> = Arc::new(PgRoxFeedService::new(pool.clone()));
+    let viewer = schema(&svc, Some("alice@example.com"));
+    for (title, columns, values) in [
+        ("everywhere", "", ""),
+        ("own only", ", show_in_all", ", false"),
+        ("combined only", ", show_in_own", ", false"),
+        ("draft", ", status", ", 'draft'"),
+        ("withdrawn", ", status", ", 'unpublished'"),
+        ("archived", ", status", ", 'archived'"),
+    ] {
+        add_curated(&pool, title, columns, values).await;
+    }
+    run(&viewer, &create("user", "")).await.expect("user post");
+
+    for (feed, mut expected) in [
+        ("all", vec!["Release", "combined only", "everywhere"]),
+        ("rox", vec!["own only", "everywhere"]),
+        ("community", vec!["Release"]),
+    ] {
+        let mut seen = titles(&viewer, &format!(r#"filter: {{ feed: "{feed}" }}"#)).await;
+        seen.sort();
+        expected.sort_unstable();
+        assert_eq!(seen, expected, "{feed}");
+    }
+    // A client from before the feeds asks for neither.
+    assert_eq!(titles(&viewer, "limit: 50").await.len(), 3);
+    assert_eq!(
+        run(
+            &viewer,
+            r#"query { roxFeedItems(filter: { feed: "x" }) { id } }"#
+        )
+        .await,
+        Err("INVALID".to_owned())
+    );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn hidden_posts_answer_as_missing(pool: PgPool) {
+    let svc: Arc<dyn RoxFeedApi> = Arc::new(PgRoxFeedService::new(pool.clone()));
+    let viewer = schema(&svc, Some("alice@example.com"));
+    for status in ["'draft'", "'unpublished'", "'archived'"] {
+        let id = add_curated(&pool, "x", ", status", &format!(", {status}")).await;
+        for operation in item_operations(&id.to_string()) {
+            assert_eq!(run(&viewer, &operation).await, Err("NOT_FOUND".to_owned()));
+        }
+    }
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn pages_follow_rank_then_publication_without_gaps_or_repeats(pool: PgPool) {
+    let svc: Arc<dyn RoxFeedApi> = Arc::new(PgRoxFeedService::new(pool.clone()));
+    let viewer = schema(&svc, Some("alice@example.com"));
+    // Equal publication times: only the id tells the middle three apart.
+    for (title, rank, at) in [
+        ("pinned", 5, "2026-01-01"),
+        ("a", 0, "2026-03-01"),
+        ("b", 0, "2026-03-01"),
+        ("c", 0, "2026-03-01"),
+        ("oldest", 0, "2026-02-01"),
+    ] {
+        add_curated(
+            &pool,
+            title,
+            ", rank, published_at",
+            &format!(", {rank}, '{at}'"),
+        )
+        .await;
+    }
+    let mut seen = Vec::new();
+    let mut after = String::new();
+    loop {
+        let page = run(
+            &viewer,
+            &format!(
+                r#"query {{ roxFeedItems(limit: 2, filter: {{ feed: "rox" {after} }}) {{ id title }} }}"#
+            ),
+        )
+        .await
+        .expect("page");
+        let page = page["roxFeedItems"].as_array().expect("array").clone();
+        let Some(last) = page.last() else { break };
+        after = format!(r#", after: {}"#, last["id"]);
+        seen.extend(
+            page.iter()
+                .map(|item| item["title"].as_str().expect("title").to_owned()),
+        );
+    }
+    assert_eq!(seen, ["pinned", "c", "b", "a", "oldest"]);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_post_carries_its_source_and_what_the_viewer_did(pool: PgPool) {
+    let svc: Arc<dyn RoxFeedApi> = Arc::new(PgRoxFeedService::new(pool.clone()));
+    let source = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO feed_sources (id, name, role, description) VALUES ($1, 'New name', 'rox', 'Ours')",
+    )
+    .bind(source)
+    .execute(&pool)
+    .await
+    .expect("source");
+    let id = add_curated(
+        &pool,
+        "x",
+        ", editorial_source_id",
+        &format!(", '{source}'"),
+    )
+    .await;
+    let alice = schema(&svc, Some("alice@example.com"));
+    let bob = schema(&svc, Some("bob@example.com"));
+    for operation in item_operations(&id.to_string()) {
+        run(&alice, &operation).await.expect("operation");
+    }
+    // Opening the post again is not another view.
+    let again = format!(r#"mutation {{ recordFeedView(itemId: "{id}") }}"#);
+    assert_eq!(
+        run(&alice, &again).await.expect("view")["recordFeedView"],
+        1
+    );
+
+    const LIST: &str = "query { roxFeedItems { sourceName sourceRole sourceDescription viewsCount \
+        score viewerVote viewerBookmarked commentsCount reactions { emoji count mine } } }";
+    let post = |mine: bool| {
+        serde_json::json!([{
+            "sourceName": "New name", "sourceRole": "rox", "sourceDescription": "Ours",
+            "viewsCount": 1, "score": 1, "viewerVote": i32::from(mine),
+            "viewerBookmarked": mine, "commentsCount": 1,
+            "reactions": [{ "emoji": "🔥", "count": 1, "mine": mine }],
+        }])
+    };
+    assert_eq!(
+        run(&alice, LIST).await.expect("list")["roxFeedItems"],
+        post(true)
+    );
+    assert_eq!(
+        run(&bob, LIST).await.expect("list")["roxFeedItems"],
+        post(false)
+    );
+    assert_eq!(titles(&alice, "filter: { bookmarked: true }").await, ["x"]);
+    assert!(
+        titles(&bob, "filter: { bookmarked: true }")
+            .await
+            .is_empty()
+    );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_comment_hidden_by_moderation_is_gone_for_everybody(pool: PgPool) {
+    let svc: Arc<dyn RoxFeedApi> = Arc::new(PgRoxFeedService::new(pool.clone()));
+    let author = schema(&svc, Some("alice@example.com"));
+    let id = add_curated(&pool, "x", "", "").await;
+    let [.., comment] = item_operations(&id.to_string());
+    run(&author, &comment).await.expect("comment");
+    sqlx::query("UPDATE feed_comments SET hidden_at = now()")
+        .execute(&pool)
+        .await
+        .expect("hide");
+    let read = run(
+        &author,
+        &format!(
+            r#"query {{ roxFeedComments(itemId: "{id}") {{ id }} roxFeedItems {{ commentsCount }} }}"#
+        ),
+    )
+    .await
+    .expect("read");
+    assert_eq!(read["roxFeedComments"], serde_json::json!([]));
+    assert_eq!(read["roxFeedItems"][0]["commentsCount"], 0);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn posts_are_filed_under_categories_in_use(pool: PgPool) {
+    let svc: Arc<dyn RoxFeedApi> = Arc::new(PgRoxFeedService::new(pool.clone()));
+    let viewer = schema(&svc, Some("alice@example.com"));
+    const CATEGORIES: &str = "query { roxFeedCategories { slug group labelRu } }";
+    let all = run(&viewer, CATEGORIES).await.expect("categories");
+    assert_eq!(
+        all["roxFeedCategories"].as_array().expect("array").len(),
+        40
+    );
+
+    run(&viewer, &create("user", "")).await.expect("in use");
+    assert_eq!(
+        titles(&viewer, r#"filter: { categorySlugs: ["food", "ai"] }"#).await,
+        ["Release"]
+    );
+    assert!(titles(&viewer, r#"categorySlug: "food""#).await.is_empty());
+    sqlx::query("UPDATE feed_categories SET active = false WHERE slug = 'ai'")
+        .execute(&pool)
+        .await
+        .expect("retire");
+    assert_eq!(
+        run(&viewer, &create("user", "")).await,
+        Err("INVALID".to_owned())
+    );
 }

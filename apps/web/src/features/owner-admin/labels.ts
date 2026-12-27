@@ -103,6 +103,7 @@ const AUDIT_ACTIONS = {
   allocations: 'Лимиты аккаунтов',
   team_limits: 'Лимиты команд',
   admins: 'Доступ в эту панель',
+  feed: 'Новостная лента',
 } as const;
 
 /** Actions the server accepts as a journal filter. */

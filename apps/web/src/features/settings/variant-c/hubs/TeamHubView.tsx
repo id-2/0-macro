@@ -1,4 +1,4 @@
-import { useFeedStore } from '@app/features/feed/use-feed-store';
+import { useFeed } from '@app/features/feed/context/feed-context';
 import { t } from '@app/lib/i18n';
 import { useOptionalSplitRouter } from '@app/lib/split-router';
 import {
@@ -49,7 +49,7 @@ type TeamHubViewProps = {
 };
 
 function FeedAndSchedulingPanel() {
-  const feed = useFeedStore();
+  const feed = useFeed();
   const splitRouter = useOptionalSplitRouter();
   const navigate = useNavigate();
   const mobileSettings = useMobileSettings();
@@ -82,8 +82,8 @@ function FeedAndSchedulingPanel() {
                 size="md"
                 label={t('settingsNav.teamFeedShowOnHome')}
                 labelClass="sr-only"
-                checked={feed.state().showOnHome}
-                onChange={(checked) => feed.setShowOnHome(checked)}
+                checked={feed.session().settings.showOnHome}
+                onChange={(checked) => feed.session().setShowOnHome(checked)}
               />
             </SettingsRow>
             <SettingsRow
@@ -92,9 +92,9 @@ function FeedAndSchedulingPanel() {
             >
               <Tabs
                 aria-label={t('settingsNav.teamFeedViewMode')}
-                value={feed.state().viewMode}
+                value={feed.session().settings.viewMode}
                 onChange={(val) =>
-                  feed.setViewMode(val === 'rss' ? 'rss' : 'cards')
+                  feed.session().setViewMode(val === 'rss' ? 'rss' : 'cards')
                 }
                 options={[
                   { value: 'rss', label: t('settingsNav.teamFeedViewRss') },
@@ -104,9 +104,13 @@ function FeedAndSchedulingPanel() {
             </SettingsRow>
             <SettingsRow
               label={t('settingsNav.teamFeedCategories')}
-              description={t('settingsNav.teamFeedCategoriesCount', {
-                count: feed.state().subscribedCategories.length,
-              })}
+              description={
+                feed.session().settings.categories.length > 0
+                  ? t('settingsNav.teamFeedCategoriesCount', {
+                      count: feed.session().settings.categories.length,
+                    })
+                  : t('settingsNav.teamFeedCategoriesAll')
+              }
             >
               <Button
                 variant="secondary"
