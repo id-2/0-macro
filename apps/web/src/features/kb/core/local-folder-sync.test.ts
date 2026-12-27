@@ -37,6 +37,7 @@ function scan(...files: IndexedLocalFile[]): KbLocalFolderScanResult {
       rootPath: '/notes',
       fileCount: files.length,
       scannedAtMs: 1,
+      complete: true,
     },
     deltas: files.map((f) => ({
       kind: 'added',
