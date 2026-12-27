@@ -54,6 +54,15 @@ and each tab keeps its own instance, scroll, and history. Within one tab an
 entity still has one split: opening it again focuses that split, while
 Cmd+click or **Open in new tab** on it opens another instance in a new tab.
 
+**Workspace layouts** saves the open tabs, their splits and split sizes under a
+name, per user, and opens them on any device. Open it from the rail's **More**
+menu or by that name in Cmd+K (not on touch devices). The dialog has a name field with
+**Save**, and one row per layout: the row opens it, its `…` menu offers
+**Replace with current layout**, **Rename**, and **Delete**. Opening one closes
+every open tab, running the active tab's unsaved-changes guards. Where there
+are no tabs (browser, Windows), a layout opens its active tab only, and
+replacing a layout updates that tab and keeps the others.
+
 Deleting a project, document, or task removes it from Back and Forward in
 parked tabs as well as the active tab. A parked split currently showing the
 deleted item returns to its preceding page, or its list when nothing came
@@ -1570,6 +1579,14 @@ Discover is available. Elsewhere, **Show all templates** expands the preview.
 **Use template** opens the editor with the template's
 steps and schedule. **Start fresh** opens a blank editor.
 
+**Preview plan**, beside **Draft it** (also in the touch sheet), shows what AI
+would do before anything is created: the goal and numbered steps, or **One
+question first** with **Continue**, or why it can't be done. **Edit task** goes
+back to the description. **Create routine from plan** drafts a routine and opens
+it with **Enabled** off; it is saved only by **Create routine**. When its steps
+aren't one code step followed by one **Ask AI** step, a toast says that it
+can't be confirmed as a plan.
+
 On touch devices, the floating **Routine** button and the header's **Create
 routine** button open the same AI creation sheet. Describe what should happen
 and when, then choose **Draft it**. Templates are in **Discover**.
@@ -1738,7 +1755,13 @@ routine starts with the sentence it was drafted from, a template's with the
 template's description), then a line with the **Enabled** switch (disabled
 while a run is going or the routine can't run, with the reason in its tooltip
 and, on touch, under the line), **Owned by**
-and **Last run**, with **Compose with agent** at the right end of that line. Below are labelled sections, each on a raised surface:
+and **Last run**, with **Compose with agent** at the right end of that line.
+The owner of a routine that is off, with one code step followed by one **Ask
+AI** step, then sees a **Plan** panel. **Review plan** shows exactly what would
+run, with **Show code**; **Confirm and run once** runs that version one time
+and leaves the routine off. The panel then follows the run to its result, with
+**Open the run**, **All runs** and **Review again**. If the routine changed
+since the plan was shown, it has to be reviewed again. Below are labelled sections, each on a raised surface:
 **Trigger** (with **Next run** at its right) holds the trigger sentences above;
 **Steps** (with the AI calls per run at its right) holds
 the steps (a single **Ask AI** step for routines without other steps; it holds
@@ -2246,6 +2269,11 @@ tasks** and **Open pull requests** switches, then **Auto-archive**: **When its
 pull requests merge** and **When its machine session closes** switches. The
 switches are off by default; each saves on toggle and reverts with a toast if the
 save fails.
+The same page has what agents may read of the viewer's email and documents, each
+section hidden while it has nothing: open access requests with approve and decline;
+**What agents may read**, one select per agent the viewer created and kind of
+object (a failed save keeps the old level and shows a toast); **Approved for a task**
+with **Take back** on each row; and **Recently refused**, the latest 20 refusals.
 
 Home does not bind Delete or Backspace to deleting list items. These keys remain
 available to the open editor (for example, clearing a selected spreadsheet range).

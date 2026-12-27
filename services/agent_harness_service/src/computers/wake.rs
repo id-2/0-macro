@@ -150,6 +150,13 @@ impl<Inner: RuntimeConnections, Waker: DispatchWaker> RuntimeConnections
         self.inner.is_connected(harness)
     }
 
+    fn runtime_online(
+        &self,
+        harness: HarnessId,
+    ) -> impl Future<Output = anyhow::Result<bool>> + Send {
+        self.inner.runtime_online(harness)
+    }
+
     fn connection_of(&self, harness: HarnessId) -> Option<RuntimeConnectionId> {
         self.inner.connection_of(harness)
     }

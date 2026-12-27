@@ -122,8 +122,10 @@ function replayWindow(doc: LoroDoc, from: Frontiers, to: Frontiers) {
   if (concurrent.length !== 1) return;
   const edit = concurrent[0];
   if (edit.peer !== doc.peerIdStr || edit.length > 32768) return;
-  const prior = doc.forkAt(from);
+  // The sync service sends shallow snapshots, and forkAt() throws on those.
+  const prior = doc.fork();
   try {
+    prior.checkout(from);
     return {
       before: uniqueNodes(prior),
       after: uniqueNodes(doc),

@@ -1,6 +1,7 @@
 use super::*;
 use agent_runtime_protocol_core::channel::Channel;
 use agent_runtime_protocol_core::connection::ServerChannel;
+use agent_runtime_protocol_core::schema::executor::{ExecutorRequestPayload, LeaseChannelAddress};
 use {
     agent_runtime_protocol_core::schema::v0::AcpMessage,
     agent_runtime_protocol_core::schema::v0::ToRuntimeMessage,
@@ -15,12 +16,18 @@ fn harness(command: &str) -> Harness {
     }
 }
 
-/// Drain the system events the service side observed, in order.
+fn executor() -> Arc<Mutex<ExecutorEngine>> {
+    Arc::new(Mutex::new(ExecutorEngine::with_defaults("boot-test")))
+}
+
+/// Drain the system events the service side observed, in order. The lease
+/// inventory pushed on every dial is not a system event.
 fn events(mut service: ServerChannel) -> Vec<SystemEvent> {
     let mut seen = Vec::new();
     while let Ok(message) = service.rx.try_recv() {
         match message {
             ToServerMessage::Event { event } => seen.push(event),
+            ToServerMessage::ExecutorEvent(_) => {}
             other => panic!("only system events expected, got {other:?}"),
         }
     }
@@ -33,6 +40,8 @@ async fn unspawnable_harness_reports_failure() {
 
     let error = bridge(
         &harness("macro-no-such-harness-binary"),
+        "harness-test",
+        "conn-1",
         std::path::Path::new("/"),
         runtime,
         None,
@@ -41,6 +50,7 @@ async fn unspawnable_harness_reports_failure() {
         &mut Handoffs::channel().0,
         None,
         &tokio::sync::Notify::new(),
+        executor(),
     )
     .await
     .expect_err("a harness that cannot be spawned must not look like success");
@@ -62,6 +72,8 @@ async fn harness_that_exits_immediately_disconnects() {
     // shutdown path rather than the spawn-failure path above.
     let _ = bridge(
         &harness("true"),
+        "harness-test",
+        "conn-1",
         std::path::Path::new("/"),
         runtime,
         None,
@@ -70,6 +82,7 @@ async fn harness_that_exits_immediately_disconnects() {
         &mut Handoffs::channel().0,
         None,
         &tokio::sync::Notify::new(),
+        executor(),
     )
     .await;
 
@@ -88,6 +101,8 @@ async fn dropped_service_channel_does_not_panic_the_bridge() {
     // a harness failure: nothing was ever spawned.
     let error = bridge(
         &harness("true"),
+        "harness-test",
+        "conn-1",
         std::path::Path::new("/"),
         runtime,
         None,
@@ -96,6 +111,7 @@ async fn dropped_service_channel_does_not_panic_the_bridge() {
         &mut Handoffs::channel().0,
         None,
         &tokio::sync::Notify::new(),
+        executor(),
     )
     .await
     .expect_err("announcing into a closed channel must fail");
@@ -162,6 +178,8 @@ for line in sys.stdin:
     let agents_changed = tokio::sync::Notify::new();
     let bridge = bridge(
         &agent,
+        "harness-test",
+        "conn-1",
         std::path::Path::new("/"),
         runtime,
         None,
@@ -170,6 +188,7 @@ for line in sys.stdin:
         &mut handoffs,
         None,
         &agents_changed,
+        executor(),
     );
     let conversation = async {
         let mut next_answer = async || loop {
@@ -177,7 +196,7 @@ for line in sys.stdin:
                 ToServerMessage::Acp(AcpMessage(frame)) => {
                     break serde_json::to_value(frame).expect("a serializable message");
                 }
-                ToServerMessage::Event { .. } => {}
+                ToServerMessage::Event { .. } | ToServerMessage::ExecutorEvent(_) => {}
                 other => panic!("unexpected message {other:?}"),
             }
         };
@@ -287,6 +306,8 @@ async fn relay_explains_a_host_sandbox_policy_refusal() {
     let agents_changed = tokio::sync::Notify::new();
     let bridge = bridge(
         &agent,
+        "harness-test",
+        "conn-1",
         std::path::Path::new("/"),
         runtime,
         None,
@@ -295,6 +316,7 @@ async fn relay_explains_a_host_sandbox_policy_refusal() {
         &mut handoffs,
         None,
         &agents_changed,
+        executor(),
     );
     let model_calls_read = || std::fs::read_to_string(&model_calls).expect("read the model calls");
     let conversation = async {
@@ -303,7 +325,7 @@ async fn relay_explains_a_host_sandbox_policy_refusal() {
                 ToServerMessage::Acp(AcpMessage(frame)) => {
                     break serde_json::to_value(frame).expect("a serializable message");
                 }
-                ToServerMessage::Event { .. } => {}
+                ToServerMessage::Event { .. } | ToServerMessage::ExecutorEvent(_) => {}
                 other => panic!("unexpected message {other:?}"),
             }
         };
@@ -377,4 +399,88 @@ async fn relay_explains_a_host_sandbox_policy_refusal() {
         () = conversation => {}
         ended = bridge => panic!("the bridge ended early: {ended:?}"),
     }
+}
+
+#[tokio::test]
+async fn a_running_executor_request_does_not_hold_up_the_agent() {
+    let (runtime, service) = Channel::duplex();
+    let ServerChannel {
+        tx: to_bridge,
+        rx: mut from_bridge,
+    } = service;
+    let agent = harness("cat");
+    let mut handoffs = Handoffs::channel().0;
+    let turns = ActiveTurns::default();
+    let agents_changed = tokio::sync::Notify::new();
+    let executor = executor();
+    let bridge = bridge(
+        &agent,
+        "harness-test",
+        "conn-1",
+        std::path::Path::new("/"),
+        runtime,
+        None,
+        &turns,
+        None,
+        &mut handoffs,
+        None,
+        &agents_changed,
+        Arc::clone(&executor),
+    );
+    let (release, released) = std::sync::mpsc::channel::<()>();
+    let conversation = async {
+        while !matches!(
+            from_bridge.recv().await.expect("the bridge is running"),
+            ToServerMessage::Event {
+                event: SystemEvent::AcpReady
+            }
+        ) {}
+        // Stands in for a long checkout: something else holds the engine.
+        let (held, holding) = oneshot::channel();
+        let engine = Arc::clone(&executor);
+        std::thread::spawn(move || {
+            let _engine = engine.lock().expect("the engine");
+            held.send(()).expect("the test is waiting");
+            let _ = released.recv();
+        });
+        holding.await.expect("the engine is held");
+        to_bridge
+            .send(ToRuntimeMessage::ExecutorRequest(Box::new(
+                ExecutorRequest {
+                    request_id: "inventory".to_owned(),
+                    channel: LeaseChannelAddress::new("lease", 1, "harness-test", "conn-1"),
+                    payload: ExecutorRequestPayload::LeaseInventoryRequest,
+                },
+            )))
+            .expect("the bridge is running");
+        // Past a lease sweep, which must not wait for the engine either.
+        tokio::time::sleep(LOCAL_LEASE_SWEEP_INTERVAL + Duration::from_millis(100)).await;
+        to_bridge
+            .send(ToRuntimeMessage::Acp(AcpMessage(
+                serde_json::from_value(serde_json::json!({
+                    "jsonrpc": "2.0", "id": 1, "method": "session/new", "params": {}
+                }))
+                .expect("a valid JSON-RPC message"),
+            )))
+            .expect("the bridge is running");
+        let echoed = from_bridge.recv().await.expect("the bridge is running");
+        assert!(matches!(echoed, ToServerMessage::Acp(_)), "got {echoed:?}");
+
+        release.send(()).expect("the engine is still held");
+        let answered = from_bridge.recv().await.expect("the bridge is running");
+        assert!(
+            matches!(&answered, ToServerMessage::ExecutorResponse(response)
+                if response.request_id == "inventory"),
+            "got {answered:?}"
+        );
+    };
+    let finished = async {
+        tokio::select! {
+            () = conversation => {}
+            ended = bridge => panic!("the bridge ended early: {ended:?}"),
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), finished)
+        .await
+        .expect("the agent answers while the engine is busy");
 }

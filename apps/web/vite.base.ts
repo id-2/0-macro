@@ -316,7 +316,7 @@ type StartupPart = { name: string; rank: number };
  */
 export const STARTUP_PART_CODE_BYTES = 800_000;
 /** Groups available to startup chunks; the plan fails the build if it needs more. */
-const STARTUP_PART_GROUPS = 48;
+const STARTUP_PART_GROUPS = 64;
 
 /** A module being visited and the next of its imports to visit. */
 type ImportFrame = { id: string; imports: readonly string[]; next: number };

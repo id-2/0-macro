@@ -22,9 +22,9 @@ use crate::event_runs::{
 };
 use crate::event_trigger::EventReference;
 use crate::models::{
-    ActionExecutionRecord, AlreadyRunningError, ExecutionResource, ExecutionResult,
-    InProgressExecution, MAX_ACTION_TIME, ResolvedTaskTarget, RoutineAppsError, RunHistory,
-    RunInfo, ScheduledAction, ScheduledActionUpdate,
+    ActionExecutionRecord, ActionPolicyError, AlreadyRunningError, ExecutionResource,
+    ExecutionResult, InProgressExecution, MAX_ACTION_TIME, ResolvedTaskTarget, RoutineAppsError,
+    RunHistory, RunInfo, ScheduledAction, ScheduledActionUpdate,
 };
 use crate::ports::{
     FinishedRoutineRun, RoutineRun, RoutineRunObserver, RunEnd, RunTarget, RunTrigger,
@@ -348,22 +348,18 @@ where
         }
     }
 
-    /// Record that run `run_id` of `action` starts for `firing`.
+    /// Record that run `run_id` of `action` starts under `key`.
     async fn begin(
         &self,
         action_id: Uuid,
-        firing: &RoutineRun<'_>,
+        key: RunKey,
         run_id: Uuid,
         started_at: DateTime<Utc>,
         dry_run: Option<DryRun>,
     ) -> Result<BeginRun> {
         let run = NewRun {
             action_id,
-            // A trial on an event is not that event's run.
-            key: match dry_run {
-                Some(_) => RunKey::Manual(run_id),
-                None => RunKey::of(firing, run_id),
-            },
+            key,
             run_id,
             started_at,
             dry_run,
@@ -739,7 +735,15 @@ where
     Runner: ScheduledAgentRunner,
 {
     async fn execute_action(&self, action: ScheduledAction) -> Result<InProgressExecution> {
-        self.start(action, None).await
+        self.start(action, Start::Now).await
+    }
+
+    async fn execute_confirmed(
+        &self,
+        action: ScheduledAction,
+        confirmation: Uuid,
+    ) -> Result<InProgressExecution> {
+        self.start(action, Start::Confirmed(confirmation)).await
     }
 
     async fn execute_dry_run(
@@ -747,8 +751,17 @@ where
         action: ScheduledAction,
         dry_run: NewDryRun,
     ) -> Result<InProgressExecution> {
-        self.start(action, Some(dry_run)).await
+        self.start(action, Start::Trial(Box::new(dry_run))).await
     }
+}
+
+/// How a run that no event started was asked for.
+enum Start {
+    /// It is due, or its owner started it by hand.
+    Now,
+    Trial(Box<NewDryRun>),
+    /// Its owner confirmed its plan under this id.
+    Confirmed(Uuid),
 }
 
 impl<Rpo, Live, Runner> InProcessExecutor<Rpo, Live, Runner>
@@ -757,13 +770,13 @@ where
     Live: ScheduledActionLiveUpdate,
     Runner: ScheduledAgentRunner,
 {
-    /// Start a run of `action`, a trial when `trial` is given, and return once
-    /// it is prepared.
-    async fn start(
-        &self,
-        action: ScheduledAction,
-        trial: Option<NewDryRun>,
-    ) -> Result<InProgressExecution> {
+    /// Start a run of `action` as `start` asks, and return once it is prepared.
+    async fn start(&self, action: ScheduledAction, start: Start) -> Result<InProgressExecution> {
+        let (trial, confirmation) = match start {
+            Start::Now => (None, None),
+            Start::Trial(trial) => (Some(trial), None),
+            Start::Confirmed(confirmation) => (None, Some(confirmation)),
+        };
         action.owner_user()?;
         anyhow::ensure!(!self.cancellation.is_cancelled(), "executor is stopping");
         let id = action.id.context("persisted action required")?;
@@ -772,7 +785,10 @@ where
         let deadline = start_time + MAX_ACTION_TIME;
         // The claim is fenced to `next_run_at`, so a run started once it is
         // due consumes that firing, whoever started it.
-        let due = action.next_run_at.filter(|at| *at <= start_time);
+        // One its owner confirmed is that confirmation's run and no firing's.
+        let due = action
+            .next_run_at
+            .filter(|at| *at <= start_time && confirmation.is_none());
         let dry_run = match &trial {
             Some(trial) => Some(DryRun {
                 by_person: trial.by_person,
@@ -824,12 +840,23 @@ where
             };
             // Recorded before the firing is consumed: a firing given back is
             // taken over by its next attempt, and one that ran is not run again.
+            let key = match (dry_run, confirmation) {
+                // A trial on an event is not that event's run.
+                (Some(_), _) => RunKey::Manual(token.as_uuid()),
+                (None, Some(confirmation)) => RunKey::Confirmed(confirmation),
+                (None, None) => RunKey::of(&firing, token.as_uuid()),
+            };
             let acted_before = match executor
-                .begin(id, &firing, token.as_uuid(), start_time, dry_run)
+                .begin(id, key, token.as_uuid(), start_time, dry_run)
                 .await
             {
                 Ok(BeginRun::Started) => Vec::new(),
                 Ok(BeginRun::ActedBefore(actions)) => actions,
+                Ok(BeginRun::AlreadyRan) if confirmation.is_some() => {
+                    executor.give_back(id, token).await;
+                    let _ = ready_tx.send(Err(ActionPolicyError::PlanAlreadyRan.into()));
+                    return;
+                }
                 Ok(BeginRun::AlreadyRan) => {
                     // Its time was never moved on; do that now.
                     if let Err(error) = executor.repo.update_next_run_at(&id).await {
@@ -980,7 +1007,7 @@ where
             let begun = self
                 .begin(
                     run.run.pending.action_id,
-                    &RoutineRun::Event(&run.run),
+                    RunKey::of(&RoutineRun::Event(&run.run), run.token.as_uuid()),
                     run.token.as_uuid(),
                     run.started_at,
                     None,

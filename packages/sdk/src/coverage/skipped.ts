@@ -25,6 +25,10 @@ import type { Sdk as StorageSdk } from '../../generated/storage/sdk.gen';
 import type { Sdk as UnfurlSdk } from '../../generated/unfurl/sdk.gen';
 
 export const agentHarnessExcluded = [
+  // A person reads and reviews an agent's result in the app; the server refuses
+  // a program's review.
+  'getAgentSessionEvidence',
+  'reviewAgentSessionEvidence',
   // An agent teammate's own connected apps: called by the teammate runtime
   // (packages/teammate), not by SDK users.
   'callOwnConnectedAppTool',
@@ -78,6 +82,8 @@ export const authExcluded = [
   'createPortalSession',
   'createTeam',
   'createTeamInviteLink',
+  // Named window layouts are an app setting, not SDK surface.
+  'createWorkspaceLayout',
   // An agent's own API key is a credential managed in the app's agent settings.
   'deleteAgentApiKey',
   'deleteCursorApiKey',
@@ -85,6 +91,7 @@ export const authExcluded = [
   'deleteTeam',
   'deleteTeamInviteLink',
   'deleteUser',
+  'deleteWorkspaceLayout',
   'disconnectCodex',
   'enrichGithubPullRequests',
   'generateEmailLink',
@@ -126,6 +133,7 @@ export const authExcluded = [
   'listCodexEnvironments',
   'listCursorModels',
   'listGtmInviteLinks',
+  'listWorkspaceLayouts',
   'listSystemStatusHistory',
   'logout',
   'mergeGithubPullRequest',
@@ -178,6 +186,7 @@ export const authExcluded = [
   'toggleTeamNonAdminInvites',
   'updateAiBillingAutoReload',
   'updateAiBillingOverage',
+  'updateWorkspaceLayout',
   'verifyEmailLink',
   'verifyFusionauthUserEmail',
   'verifyMergeRequest',
@@ -299,6 +308,8 @@ export const emailExcluded = [
   'getMailImport',
   'getMailImportItem',
   'listMailImports',
+  'previewMailImportRollback',
+  'rollbackMailImport',
   'uploadMailImportItem',
   'cancelBackfillGmail',
   'deleteLink',
@@ -367,6 +378,9 @@ export const propertiesBacklog =
 
 export const scheduledActionExcluded = [
   'draftRoutine', // The routine editor's AI drafting; agents use CreateRoutine.
+  'previewTaskPlan', // A person's explicit preview; agents plan in their own turn.
+  'getRoutinePlan', // Shown to the person who confirms it; a program can't.
+  'executeRoutinePlan', // Only a person confirms a plan; agents run with ExecuteScheduledActionNow.
   'startRoutineDraftJob', // The routine editor's background drafting.
   'listRoutineDraftJobs', // The routine editor's background drafting.
   'getRoutineDraftJob', // The routine editor's background drafting.
@@ -487,6 +501,8 @@ export const storageExcluded = [
   'extensionsSafeMode',
   'extensionsSafeModeEnter',
   'extensionsSafeModeExit',
+  // Web code of a locally signed package, for the app's own sandbox.
+  'extensionsTestBundle',
   'extensionsUpdate',
   'createCollabSurfaceToken',
   'createInstructionsHandler',

@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import type { ChannelInputProps } from '@channel/Input/ChannelInput';
-import type { InputHandle, InputSnapshot } from '@channel/Input/types';
+import type { ChannelInputHandle, InputSnapshot } from '@channel/Input/types';
 import { MessageReferenceNavigation } from '@core/messages/message-reference-navigation';
 import {
   useMessageTransport,
@@ -35,12 +35,13 @@ vi.mock('@queries/messages/mutations', () => ({
 vi.mock('@channel/Input', () => ({
   ChannelInput: (props: ChannelInputProps) => {
     mocks.composer = props;
-    const handle: InputHandle = {
+    const handle: ChannelInputHandle = {
       snapshot: mocks.snapshot,
       clear: vi.fn(),
       focus: mocks.focus,
       send: vi.fn(),
       attachFiles: vi.fn(),
+      insertUserMentions: vi.fn(),
       restoreSnapshot: mocks.restore,
     };
     props.onReady?.(handle);

@@ -205,6 +205,17 @@ describe('legacy link mentions', () => {
     }
   );
 
+  it('keeps the saved view a document link names', () => {
+    const documentId = '01a15f1b-5b91-7aa3-885d-7d31fcc5a777';
+    const params = { block_view: `${documentId}/Open tasks` };
+    const query = new URLSearchParams(params);
+    expect(resolveMention(appUrl(`/md/${documentId}?${query}`))).toEqual({
+      id: documentId,
+      block: 'md',
+      params,
+    });
+  });
+
   it('keeps the table and view of a database link opened in the app', () => {
     const databaseId = '01a1d6aa-3b54-72fc-8a19-2f097c4ba71e';
     expect(

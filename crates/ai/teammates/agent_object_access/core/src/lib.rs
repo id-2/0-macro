@@ -4,6 +4,7 @@
 //! model. A person lowers an agent's default per kind, sets one object's
 //! standing level, or approves an agent's request for one task; every
 //! refusal is logged without content. Policy lives in [`policy::decide`].
+pub mod contents;
 pub mod models;
 pub mod policy;
 pub mod ports;

@@ -234,9 +234,13 @@ async fn confirmation_supersedes_prior_confirmed_consent_and_pause_disables_sche
     .expect("confirmed consent should count");
     assert_eq!(confirmed_count, 1);
 
-    repo.pause_paid_runs(action_id, SponsorshipPauseReason::CeilingReached)
-        .await
-        .expect("consent should pause");
+    repo.pause_paid_runs(
+        action_id,
+        Some(second.terms_version),
+        SponsorshipPauseReason::CeilingReached,
+    )
+    .await
+    .expect("consent should pause");
     let (_, latest) = repo
         .load_latest_for_action(action_id)
         .await
@@ -253,6 +257,74 @@ async fn confirmation_supersedes_prior_confirmed_consent_and_pause_disables_sche
         .await
         .expect("schedule enabled flag should load");
     assert!(!enabled);
+}
+
+async fn schedule_enabled(pool: &PgPool, action_id: Uuid) -> bool {
+    sqlx::query_scalar("SELECT enabled FROM scheduled_action WHERE id = $1")
+        .bind(action_id)
+        .fetch_one(pool)
+        .await
+        .expect("schedule enabled flag should load")
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_pause_decided_on_older_terms_leaves_newly_confirmed_ones_running(pool: PgPool) {
+    insert_user(&pool, USER).await;
+    let actions = Arc::new(test_repo(pool.clone()));
+    let action_id = actions
+        .create_action(sample_action(user_owner(USER), "sponsored"), None)
+        .await
+        .expect("action should create")
+        .id
+        .unwrap();
+    let repo = PgSponsorshipRepo::new(pool.clone(), actions);
+
+    // The owner confirms between the check that found the ceiling reached (or
+    // no consent at all) and the pause it asks for.
+    let old = repo
+        .insert_confirmed_consent(consent(action_id, 1_000_000, "digest-1"))
+        .await
+        .expect("first consent should confirm");
+    repo.insert_confirmed_consent(consent(action_id, 2_000_000, "digest-2"))
+        .await
+        .expect("second consent should confirm");
+    for (judged, reason) in [
+        (
+            Some(old.terms_version),
+            SponsorshipPauseReason::CeilingReached,
+        ),
+        (None, SponsorshipPauseReason::MissingConsent),
+    ] {
+        repo.pause_paid_runs(action_id, judged, reason)
+            .await
+            .expect("a late pause should not fail");
+        let (_, latest) = repo
+            .load_latest_for_action(action_id)
+            .await
+            .expect("latest consent should load");
+        let latest = latest.expect("the new consent should be readable");
+        assert_eq!(latest.status, SponsorshipStatus::Confirmed, "{judged:?}");
+        assert_eq!(latest.pause_reason, None, "{judged:?}");
+        assert!(schedule_enabled(&pool, action_id).await, "{judged:?}");
+    }
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_pause_without_any_consent_disables_the_schedule(pool: PgPool) {
+    insert_user(&pool, USER).await;
+    let actions = Arc::new(test_repo(pool.clone()));
+    let action_id = actions
+        .create_action(sample_action(user_owner(USER), "sponsored"), None)
+        .await
+        .expect("action should create")
+        .id
+        .unwrap();
+    assert!(schedule_enabled(&pool, action_id).await);
+    PgSponsorshipRepo::new(pool.clone(), actions)
+        .pause_paid_runs(action_id, None, SponsorshipPauseReason::MissingConsent)
+        .await
+        .expect("the pause should apply");
+    assert!(!schedule_enabled(&pool, action_id).await);
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]

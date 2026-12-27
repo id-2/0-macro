@@ -1167,6 +1167,7 @@ export type CreateImport = {
      * Client-generated UUID. Retrying the same immutable manifest is safe.
      */
     id: string;
+    source?: null | ImportSource;
     target_link_id: string;
 };
 
@@ -1725,7 +1726,11 @@ export type ImportControl = {
 };
 
 export type ImportCounts = {
+    already_present: number;
     failed: number;
+    /**
+     * Occurrences now in the inbox, including `already_present` ones.
+     */
     imported: number;
     imported_bytes: number;
     pending: number;
@@ -1760,7 +1765,27 @@ export type ImportErrorResponse = {
     message: string;
 };
 
+/**
+ * How far one complete snapshot read a source folder.
+ */
+export type ImportFolderCursor = {
+    /**
+     * Opaque digest of the source folder name, never the name itself.
+     */
+    folder: string;
+    /**
+     * Zero when the folder was empty.
+     */
+    last_uid: number;
+    uid_validity: number;
+};
+
 export type ImportItem = {
+    /**
+     * An earlier import of this inbox created the message; this job only
+     * refers to it, so its rollback never touches the message.
+     */
+    already_present: boolean;
     /**
      * A committed occurrence stays imported after its message is deleted.
      * Retrying never recreates it.
@@ -1772,6 +1797,7 @@ export type ImportItem = {
      */
     error?: string | null;
     message_id?: string | null;
+    rollback?: null | ImportRollbackOutcome;
     state: ImportItemState;
     thread_id?: string | null;
 };
@@ -1795,10 +1821,79 @@ export type ImportJob = {
     entries: Array<ImportItem>;
     fallback_received_at: string;
     id: string;
+    /**
+     * Set once a rollback has decided every message this job created.
+     */
+    rolled_back_at?: string | null;
+    source?: null | ImportSource;
     state: ImportState;
     target_link_id: string;
     updated_at: string;
 };
+
+/**
+ * One message a rollback leaves in the inbox.
+ */
+export type ImportKeptMessage = {
+    filename: string;
+    key: string;
+    message_id: string;
+    thread_id: string;
+};
+
+/**
+ * What a rollback decided for one message its job created. Both are final.
+ */
+export type ImportRollbackOutcome = 'removed' | 'kept';
+
+/**
+ * The preview before a rollback and its report afterwards share one shape:
+ * `removable` falls to zero as `removed` grows.
+ */
+export type ImportRollbackReport = {
+    /**
+     * Messages of this job their owner had already deleted.
+     */
+    already_deleted: number;
+    /**
+     * Messages an earlier import created; a rollback never touches them.
+     */
+    already_present: number;
+    job_id: string;
+    kept: Array<ImportKeptMessage>;
+    /**
+     * Untouched messages of this job that a rollback would remove now.
+     */
+    removable: number;
+    removed: number;
+    rolled_back_at?: string | null;
+    target_link_id: string;
+};
+
+/**
+ * The mailbox a complete snapshot came from. A manifest that names its source
+ * takes part in catch-up: occurrences an earlier import of the same inbox
+ * already delivered are adopted instead of being imported twice.
+ */
+export type ImportSource = {
+    cursors: Array<ImportFolderCursor>;
+    /**
+     * Opaque digest of the source account and tag.
+     */
+    key: string;
+    kind: ImportSourceKind;
+    /**
+     * A folder's `UIDVALIDITY` changed, so this snapshot reads the source from
+     * the start under new occurrence keys. Equal bytes in equal folders then
+     * identify what earlier imports already delivered.
+     */
+    reset?: boolean;
+};
+
+/**
+ * The protocol that names a source's occurrences.
+ */
+export type ImportSourceKind = 'imap' | 'gmail';
 
 export type ImportState = 'planned' | 'running' | 'paused' | 'completed' | 'cancelled';
 
@@ -4476,6 +4571,75 @@ export type UploadMailImportItemResponses = {
 };
 
 export type UploadMailImportItemResponse = UploadMailImportItemResponses[keyof UploadMailImportItemResponses];
+
+export type PreviewMailImportRollbackData = {
+    body?: never;
+    path: {
+        /**
+         * Import ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/email/imports/{id}/rollback';
+};
+
+export type PreviewMailImportRollbackErrors = {
+    400: ImportErrorResponse;
+    /**
+     * A signed-in user session is required
+     */
+    401: unknown;
+    /**
+     * The mailbox owner must use an interactive user session
+     */
+    403: unknown;
+    404: ImportErrorResponse;
+    503: ImportErrorResponse;
+};
+
+export type PreviewMailImportRollbackError = PreviewMailImportRollbackErrors[keyof PreviewMailImportRollbackErrors];
+
+export type PreviewMailImportRollbackResponses = {
+    200: ImportRollbackReport;
+};
+
+export type PreviewMailImportRollbackResponse = PreviewMailImportRollbackResponses[keyof PreviewMailImportRollbackResponses];
+
+export type RollbackMailImportData = {
+    body?: never;
+    path: {
+        /**
+         * Import ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/email/imports/{id}/rollback';
+};
+
+export type RollbackMailImportErrors = {
+    400: ImportErrorResponse;
+    /**
+     * A signed-in user session is required
+     */
+    401: unknown;
+    /**
+     * The mailbox owner must use an interactive user session
+     */
+    403: unknown;
+    404: ImportErrorResponse;
+    409: ImportErrorResponse;
+    503: ImportErrorResponse;
+};
+
+export type RollbackMailImportError = RollbackMailImportErrors[keyof RollbackMailImportErrors];
+
+export type RollbackMailImportResponses = {
+    200: ImportRollbackReport;
+};
+
+export type RollbackMailImportResponse = RollbackMailImportResponses[keyof RollbackMailImportResponses];
 
 export type InitUserData = {
     body?: never;

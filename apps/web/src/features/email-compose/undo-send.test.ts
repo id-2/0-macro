@@ -32,7 +32,7 @@ vi.mock('@queries/email/send-queue', () => ({
   EmailSendDeliveryUnconfirmed: class extends Error {
     constructor() {
       super(
-        'Delivery unconfirmed; check your sent mail. We will not resend automatically.'
+        'Delivery unconfirmed; check your sent mail. It may still go out within a day.'
       );
     }
   },
@@ -117,7 +117,7 @@ it.each([
   [new Error('restore failed'), 'Failed to undo send', undefined],
   [
     new EmailSendDeliveryUnconfirmed(),
-    'Delivery unconfirmed; check your sent mail. We will not resend automatically.',
+    'Delivery unconfirmed; check your sent mail. It may still go out within a day.',
     undefined,
   ],
 ])(

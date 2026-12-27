@@ -142,8 +142,7 @@ describe('adding a bot', () => {
     expect(fake.calls.apply).toEqual([]);
 
     fireEvent.click(await button('Add bot'));
-    await waitFor(() => expect(view.openedBots).toHaveLength(1));
-    expect(view.openedBots).toEqual([['bot-2', undefined]]);
+    await waitFor(() => expect(view.openedChats).toEqual(['bot-2']));
     expect(view.announced).toEqual([['Deal Radar', 'inbox-2']]);
     // The consent is for the plan made after the connection.
     expect(fake.calls.consent).toEqual(['sha256:bot-plan-2']);
@@ -169,18 +168,21 @@ describe('adding a bot', () => {
     fireEvent.click(await button('Connect HubSpot'));
     await screen.findByText(/Couldn’t connect HubSpot/);
     fireEvent.click(await button('Add bot'));
-    await waitFor(() => expect(view.openedBots).toHaveLength(1));
+    await waitFor(() => expect(view.openedChats).toHaveLength(1));
   });
 
-  it('names the copy the person has and adds a second one', async () => {
+  it('opens the chat of the bot the person has instead of adding another', async () => {
     const fake = createFakeBots({
-      own: [{ id: 'own-1', name: 'Mail', handle: 'inbox' }],
+      own: ownBots(6),
       installed: [{ botId: 'own-1', templateId: INBOX_ID, withdrawn: false }],
     });
-    open(fake, { packageId: INBOX_ID });
-    await screen.findByText(/You already have this bot: Mail \(@inbox\)/);
-    fireEvent.click(await button('Add bot'));
-    await waitFor(() => expect(fake.own()).toHaveLength(2));
+    const view = open(fake, { packageId: INBOX_ID });
+
+    fireEvent.click(await button('Open the chat with Bot 1'));
+
+    expect(view.openedChats).toEqual(['own-1']);
+    expect(screen.queryByRole('button', { name: 'Add bot' })).toBeNull();
+    expect(fake.calls.apply).toEqual([]);
   });
 
   it('shows how to free a slot instead of the confirmation, and goes on once it is free', async () => {
@@ -206,7 +208,7 @@ describe('adding a bot', () => {
     await screen.findByText(/The bot was not added: The plan expired/);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     fireEvent.click(await button('Add bot'));
-    await waitFor(() => expect(view.openedBots).toHaveLength(1));
+    await waitFor(() => expect(view.openedChats).toHaveLength(1));
     expect(fake.calls.apply).toEqual(['bot-plan-1', 'bot-plan-2']);
   });
 
@@ -218,7 +220,7 @@ describe('adding a bot', () => {
     await screen.findByText(/the bot may already be added/);
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Check' }));
-    await waitFor(() => expect(view.openedBots).toHaveLength(1));
+    await waitFor(() => expect(view.openedChats).toHaveLength(1));
     expect(fake.own()).toHaveLength(1);
     expect(fake.calls.plan).toHaveLength(1);
   });
@@ -229,7 +231,7 @@ describe('adding a bot', () => {
     const view = open(fake);
     fireEvent.click(screen.getByRole('button', { name: 'Add Letter Sorter' }));
     fireEvent.click(await button('Add bot'));
-    await waitFor(() => expect(view.openedBots).toHaveLength(1));
+    await waitFor(() => expect(view.openedChats).toHaveLength(1));
   });
 });
 

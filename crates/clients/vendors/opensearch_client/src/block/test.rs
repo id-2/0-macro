@@ -14,6 +14,50 @@ fn task(node_id: &str) -> IndexedBlock {
     }
 }
 
+#[test]
+fn a_cursor_reads_in_an_order_that_indexing_does_not_change() {
+    let body = search_body(&BlockSearchArgs {
+        after: Some(BlockCursor {
+            document_id: "doc-1".to_owned(),
+            node_id: "n1".to_owned(),
+        }),
+        ..args()
+    })
+    .expect("body");
+    assert_eq!(
+        body["sort"],
+        serde_json::json!([{ "entity_id": "asc" }, { "node_id": "asc" }])
+    );
+    assert_eq!(body["search_after"], serde_json::json!(["doc-1", "n1"]));
+    assert!(
+        search_body(&args())
+            .expect("body")
+            .get("search_after")
+            .is_none()
+    );
+}
+
+#[test]
+fn a_field_condition_can_let_derived_fields_through() {
+    let body = |matches: fn(Vec<String>) -> BlockFieldMatch, or_derived| {
+        search_body(&BlockSearchArgs {
+            fields: vec![BlockFieldFilter {
+                name: "Total".to_owned(),
+                matches: matches(vec!["140".to_owned()]),
+                or_derived,
+            }],
+            ..args()
+        })
+        .expect("body")
+        .to_string()
+    };
+    let derived = r#"{"terms":{"fields.type":["relation","rollup"]}}"#;
+    assert!(body(BlockFieldMatch::AnyOf, true).contains(derived));
+    assert!(!body(BlockFieldMatch::AnyOf, false).contains(derived));
+    // Excluding a value must not exclude every derived field with it.
+    assert!(!body(BlockFieldMatch::NoneOf, true).contains(derived));
+}
+
 fn args() -> BlockSearchArgs {
     BlockSearchArgs {
         user_id: "user-1".to_owned(),
@@ -106,10 +150,12 @@ fn unfinished_tasks_need_the_tag_and_exclude_finished_states() {
             BlockFieldFilter {
                 name: "Состояние".to_owned(),
                 matches: BlockFieldMatch::NoneOf(vec!["done".to_owned()]),
+                or_derived: false,
             },
             BlockFieldFilter {
                 name: "Проект".to_owned(),
                 matches: BlockFieldMatch::AnyOf(vec!["Alpha".to_owned()]),
+                or_derived: false,
             },
         ],
         ..args()

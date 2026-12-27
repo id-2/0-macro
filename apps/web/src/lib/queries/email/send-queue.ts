@@ -178,7 +178,7 @@ export class EmailSendCancellationPending extends Error {
 export class EmailSendDeliveryUnconfirmed extends Error {
   constructor() {
     super(
-      'Delivery unconfirmed; check your sent mail. We will not resend automatically.'
+      'Delivery unconfirmed; check your sent mail. It may still go out within a day.'
     );
     this.name = 'EmailSendDeliveryUnconfirmed';
   }

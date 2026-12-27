@@ -9,6 +9,7 @@ pub mod initiative_router;
 pub mod kafka_consumer;
 pub mod suggestion_router;
 pub mod task_dates;
+pub mod task_plan_router;
 pub mod template_router;
 
 pub mod swagger;

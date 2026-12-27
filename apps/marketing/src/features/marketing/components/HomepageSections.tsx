@@ -37,6 +37,7 @@ import tasksScreen from '../../../assets/homepage/tasks.webp';
 import tasksScreenLight from '../../../assets/homepage/tasks-light.webp';
 import databaseScreen from '../assets/screens/databases-mention-picker.webp';
 import databaseScreenLight from '../assets/screens/databases-mention-picker-light.webp';
+import { PLAN_PRICES } from '../core/plan-catalog';
 import type { TutorialVideoId } from '../core/tutorial-videos';
 import { FeaturePageSection } from './FeaturePage';
 import { HomepageBlog } from './HomepageBlog';
@@ -289,7 +290,7 @@ export function HomepageSections() {
         id="pricing"
         aura="home"
         title="One plan for all your work."
-        description="Start free. Get every module for $40 a seat, including $20 of AI."
+        description={`Start free. Get every module for ${PLAN_PRICES.pro.monthly} a seat, including $20 of AI.`}
         more={<HomepageFeatureDetails title="pricing" path="/pricing" />}
       >
         <ul class="homepage-modules" aria-label="Included modules">

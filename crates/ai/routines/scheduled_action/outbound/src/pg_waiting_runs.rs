@@ -141,6 +141,12 @@ impl WaitingRuns for PgWaitingRuns {
             UPDATE scheduled_action SET claimed = $2
             WHERE claim_token = $1
               AND id = (SELECT action_id FROM scheduled_action_run WHERE run_id = $1)
+              AND NOT EXISTS (
+                  SELECT 1 FROM account_user_links link JOIN accounts account ON account.id = link.account_id
+                  WHERE account.status = 'closed'
+                    AND (link.user_profile_id = scheduled_action.owner
+                         OR link.rox_user_id = (SELECT p.rox_user_id FROM "User" p WHERE p.id = scheduled_action.owner))
+              )
             RETURNING id, owner, name, schedule, kind, timezone, task, claimed, created_at,
                       updated_at, next_run_at, enabled, trigger_type, event_filters,
                       configuration_revision, event_activated_at, trigger_config, run_visibility,
@@ -154,8 +160,9 @@ impl WaitingRuns for PgWaitingRuns {
         .fetch_optional(&mut *tx)
         .await?;
         let Some(action) = action else {
-            // Its claim went stale, or its event was given up. Nothing goes on
-            // with it, and left open it would come up in every pass.
+            // Its claim went stale, its event was given up, or its owner's
+            // account closed. Nothing goes on with it, and left open it would
+            // come up in every pass.
             close_run(&mut tx, run, now).await?;
             tx.commit().await?;
             return Ok(None);

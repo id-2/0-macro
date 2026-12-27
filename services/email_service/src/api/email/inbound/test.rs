@@ -1307,3 +1307,126 @@ async fn pg_outbound_sender_verification_allows_active_owner_and_rejects_suspend
     )
     .await;
 }
+
+fn payload_of(raw_mime: String) -> InboundEmailPayload {
+    InboundEmailPayload {
+        envelope_from: "someone@example.com".to_owned(),
+        envelope_to: "bob@rox.one".to_owned(),
+        message_id: "<raw@example.com>".to_owned(),
+        in_reply_to: None,
+        references: vec![],
+        subject: None,
+        from_header: None,
+        to_headers: vec![],
+        text_body: None,
+        html_body: None,
+        raw_mime: Some(raw_mime),
+        attachments: vec![],
+        received_at_unix: None,
+    }
+}
+
+async fn delivered(payload: InboundEmailPayload) -> StoredInboundMessage {
+    let (store, processor, _, bob_id) = setup_two_mailboxes();
+    processor
+        .process_inbound(payload, 1_760_000_000)
+        .await
+        .unwrap();
+    store.messages_for_account(bob_id).remove(0)
+}
+
+#[tokio::test]
+async fn raw_mail_is_stored_decoded() {
+    // The subject and text are "Привет", the HTML is windows-1251, and the
+    // file holds "file" and is named "кот.txt".
+    let message = delivered(payload_of(
+        concat!(
+            "Subject: =?UTF-8?B?0J/RgNC40LLQtdGC?=\r\n",
+            "Content-Type: multipart/mixed; boundary=\"b\"\r\n\r\n",
+            "--b\r\n",
+            "Content-Type: multipart/alternative; boundary=\"c\"\r\n\r\n",
+            "--c\r\n",
+            "Content-Type: text/plain; charset=utf-8\r\n",
+            "Content-Transfer-Encoding: base64\r\n\r\n",
+            "0J/RgNC40LLQtdGC\r\n",
+            "--c\r\n",
+            "Content-Type: text/html; charset=windows-1251\r\n",
+            "Content-Transfer-Encoding: quoted-printable\r\n\r\n",
+            "<p>=CF=F0=E8=E2=E5=F2=\r\n!</p><script>x()</script>\r\n",
+            "--c--\r\n",
+            "--b\r\n",
+            "Content-Type: text/plain\r\n",
+            "Content-Disposition: attachment; filename*=UTF-8''%D0%BA%D0%BE%D1%82.txt\r\n",
+            "Content-Transfer-Encoding: base64\r\n\r\n",
+            "ZmlsZQ==\r\n",
+            "--b--\r\n",
+        )
+        .to_owned(),
+    ))
+    .await;
+    assert_eq!(message.subject, "Привет");
+    assert_eq!(message.text_body.as_deref(), Some("Привет"));
+    assert_eq!(message.html_body.as_deref(), Some("<p>Привет!</p>"));
+    let [file] = message.attachments.as_slice() else {
+        panic!("one attachment: {:?}", message.attachments);
+    };
+    assert_eq!((file.filename.as_str(), file.size_bytes), ("кот.txt", 4));
+    assert!(!file.is_inline);
+}
+
+#[tokio::test]
+async fn a_subject_copied_from_the_header_is_decoded() {
+    let mut payload = payload_of("\r\ntext".to_owned());
+    payload.subject = Some("=?UTF-8?B?0J/RgNC40LLQtdGC?=".to_owned());
+    assert_eq!(delivered(payload).await.subject, "Привет");
+}
+
+#[tokio::test]
+async fn a_nul_character_does_not_reach_storage() {
+    // The base64 body is "a\0b".
+    let mut payload = payload_of("Content-Transfer-Encoding: base64\r\n\r\nYQBi\r\n".to_owned());
+    payload.html_body = Some("<p>c\0d</p>".to_owned());
+    let message = delivered(payload).await;
+    assert_eq!(message.text_body.as_deref(), Some("ab"));
+    assert_eq!(message.html_body.as_deref(), Some("<p>cd</p>"));
+}
+
+#[tokio::test]
+async fn a_body_with_a_broken_encoding_is_kept() {
+    let message = delivered(payload_of(
+        "Content-Transfer-Encoding: base64\r\n\r\nplain, not base64!\r\n".to_owned(),
+    ))
+    .await;
+    assert_eq!(message.text_body.as_deref(), Some("plain, not base64!"));
+}
+
+/// The payload is a string, so its bytes are UTF-8 even where the letter names
+/// another charset or none.
+#[tokio::test]
+async fn text_that_was_not_encoded_is_kept() {
+    for charset in ["", "; charset=windows-1251", "; charset=us-ascii"] {
+        let raw = format!("Content-Type: text/plain{charset}\r\n\r\nПривет\r\n");
+        let message = delivered(payload_of(raw)).await;
+        assert_eq!(message.text_body.as_deref(), Some("Привет"), "{charset}");
+    }
+    let unnamed = "Content-Transfer-Encoding: base64\r\n\r\n0J/RgNC40LLQtdGC\r\n";
+    let message = delivered(payload_of(unnamed.to_owned())).await;
+    assert_eq!(message.text_body.as_deref(), Some("Привет"));
+}
+
+#[test]
+fn a_letter_too_costly_to_parse_is_kept_as_its_source() {
+    let nested: String = (0..20_000)
+        .map(|level| format!("Content-Type: multipart/mixed; boundary={level}\n\n--{level}\n"))
+        .collect();
+    let flat =
+        "Content-Type: multipart/mixed; boundary=b\n\n".to_owned() + &"--b\n\nx\n".repeat(100_000);
+    let words = format!("Subject: {}\n\ntext", "=?".repeat(500_000));
+    for source in [nested, flat, words] {
+        let parsed = parse_safe_mime(&source).unwrap();
+        assert_eq!(parsed.text_body, Some(source));
+    }
+
+    let dump = "\n".to_owned() + &"-- a removed line\n".repeat(2_000);
+    assert_ne!(parse_safe_mime(&dump).unwrap().text_body, Some(dump));
+}

@@ -171,7 +171,7 @@ export function announceQueuedSend(options: {
       })
       .with({ state: 'unconfirmed' }, () =>
         finish('alert', 'Delivery unconfirmed', {
-          subtext: 'Check your sent mail. We will not resend automatically.',
+          subtext: 'Check your sent mail. It may still go out within a day.',
         })
       )
       .with({ state: 'untracked' }, withdraw)

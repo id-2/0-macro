@@ -12,6 +12,7 @@ mod extensions_broker_calls;
 mod extensions_dispatcher;
 mod extensions_events_scheduler;
 mod extensions_host_calls;
+mod extensions_journal;
 mod extensions_runtime;
 mod external_chat;
 mod imported_channel_updates;

@@ -19,6 +19,7 @@ explain_binary = [
 ]
 
 [dependencies]
+agent_object_access_core = { workspace = true }
 entity_access_db_utils = { workspace = true }
 anyhow = { workspace = true }
 bot_id = { workspace = true }

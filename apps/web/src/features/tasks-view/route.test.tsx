@@ -28,6 +28,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { projectClaim } from '../projects/project-content';
 import type { SavedView } from '../saved-views/core/saved-view';
 import { projectDetailSearch } from './project-detail-search';
+import { taskQuickActions } from './task-quick-actions';
 import { tasksTabSearchCodec } from './tasks-tab-search';
 import {
   type TasksViewContext,
@@ -244,10 +245,11 @@ describe('project routes in Tasks', () => {
 });
 
 describe.each([
-  ['saved task lists', '/tasks', false],
-  ['saved task details', '/tasks/task-1', false],
-  ['edited saved task lists', '/tasks', true],
-] as const)('leaving %s', (_label, path, edited) => {
+  ['saved task lists', '/tasks', false, false],
+  ['saved task details', '/tasks/task-1', false, false],
+  ['edited saved task lists', '/tasks', true, false],
+  ['saved task lists by a quick action', '/tasks', false, true],
+] as const)('leaving %s', (_label, path, edited, quick) => {
   it.each([
     ['my-tasks', 'priority'],
     ['created-by-me', 'status'],
@@ -368,7 +370,20 @@ describe.each([
         }
         dirtyStates.length = 0;
 
-        view.setTab(tab);
+        const dueToday = tab === 'my-tasks' && quick;
+        if (dueToday) {
+          view.setState('dueDate', {
+            type: 'range',
+            start: '2026-01-01',
+            end: '2026-01-31',
+          });
+          const actions = taskQuickActions(view, { board: true });
+          actions['filter-overdue']?.();
+          expect(view.state.dueDate).toEqual({ type: 'overdue' });
+          expect(view.savedViews?.capture()?.isOk()).toBe(true);
+          dirtyStates.length = 0;
+          actions['filter-today']?.();
+        } else view.setTab(tab);
         await router.settled();
         const selected = tasksTabSearchCodec.parse(
           router.entry(pane)?.location.search?.tasks
@@ -379,7 +394,10 @@ describe.each([
         expect(view.state.tab).toBe(tab);
         expect(view.selectedTask()).toBeUndefined();
         expect(view.state.facets.priority).toBeUndefined();
-        expect(view.state.dueDate).toBeUndefined();
+        expect(view.state.dueDate).toEqual(
+          dueToday ? { type: 'today' } : undefined
+        );
+        expect(selected.value.dueDate).toBe(dueToday ? 'today' : 'any');
         expect(view.state.startDate).toBeUndefined();
         expect(view.state.groupBy).toBe(groupBy);
         expect(dirtyStates).not.toContain(true);
@@ -561,4 +579,93 @@ describe('a tree layout URL', () => {
       }
     }
   );
+});
+
+describe('quick actions', () => {
+  it.each([
+    ['/tasks', 'my-tasks'],
+    ['/tasks?s0.tasks.tab=team-tasks', 'team-tasks'],
+  ] as const)('filter the real task list from %s', async (path, tab) => {
+    const { router, dispose } = createRoot((dispose) => ({
+      router: createSplitRouter({
+        routes: {
+          definitions: [{ ...tasksSplitRoute, children: [taskDetailRoute] }],
+          defaultRoute: () => ({
+            matches: [{ id: tasksSplitRoute.id, params: {} }],
+          }),
+        },
+        history: createMemoryHistory(path),
+        paneStore: createMemoryPaneStore(),
+        policy: {
+          placeNewPane: () => ({ insertAt: 0 }),
+          closeAction: () => ({ type: 'keep' }),
+          activate: () => {},
+        },
+      }),
+      dispose,
+    }));
+    let view!: TasksViewContext;
+    const Capture = () => {
+      view = useTasksView();
+      return null;
+    };
+    let unmount = () => {};
+    try {
+      await router.ready;
+      const pane = router.panes()[0]!;
+      ({ unmount } = render(() => (
+        <SplitRouterProvider router={router}>
+          <PaneScope pane={pane}>
+            <TasksViewProvider
+              sourceFactory={() => ({
+                items: () => [],
+                isLoading: () => false,
+                isFetching: () => false,
+                isLoadingMore: () => false,
+                error: () => undefined,
+                refresh: async () => {},
+                hasMore: () => false,
+                loadMore: async () => {},
+                loadMoreGroup: async () => {},
+                sortsSearchResults: false,
+              })}
+            >
+              <Capture />
+            </TasksViewProvider>
+          </PaneScope>
+        </SplitRouterProvider>
+      )));
+      await router.settled();
+      expect(view.state.tab).toBe(tab);
+      const actions = taskQuickActions(view, { board: true });
+      const search = () =>
+        tasksTabSearchCodec.parse(router.entry(pane)?.location.search?.tasks)
+          .value;
+
+      actions['filter-overdue']?.();
+      await router.settled();
+      expect(view.state).toMatchObject({ tab, dueDate: { type: 'overdue' } });
+      expect(search()).toMatchObject({ tab, dueDate: 'overdue' });
+
+      actions['filter-today']?.();
+      await router.settled();
+      expect(view.state).toMatchObject({
+        tab: 'my-tasks',
+        dueDate: { type: 'today' },
+      });
+      expect(search()).toMatchObject({ tab: 'my-tasks', dueDate: 'today' });
+
+      actions['view-board']?.();
+      await router.settled();
+      expect(view.state).toMatchObject({
+        tab: 'my-tasks',
+        layout: 'board',
+        dueDate: { type: 'today' },
+      });
+    } finally {
+      unmount();
+      router.dispose();
+      dispose();
+    }
+  });
 });

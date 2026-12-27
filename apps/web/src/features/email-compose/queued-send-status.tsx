@@ -213,7 +213,7 @@ function ServerSendStatus(props: { row: ServerEmailSend }) {
             : status() === 'FAILED'
               ? sendFailure(props.row.attempt.message)
               : status() === 'DELIVERY_UNCONFIRMED'
-                ? 'Delivery unconfirmed. Check sent mail; we will not resend automatically.'
+                ? 'Delivery unconfirmed. Check sent mail; it may still go out within a day.'
                 : 'Sending'}
           <Show when={props.row.attempt.sendTime}>
             {' · '}
@@ -247,7 +247,7 @@ function SendStatus(props: {
   const label = () => {
     if (!emailSendLocked(props.intent)) return 'Send cancelled';
     if (status() === 'DELIVERY_UNCONFIRMED')
-      return 'Delivery unconfirmed. Your email may already have been sent. Check your sent mail. We will not resend automatically.';
+      return 'Delivery unconfirmed. Your email may already have been sent. Check your sent mail. It may still go out within a day.';
     if (status() === 'FAILED')
       return sendFailure(settledSendAttempt(props.intent)?.message);
     if (props.intent.dispatch?.paused) return props.intent.dispatch.error;

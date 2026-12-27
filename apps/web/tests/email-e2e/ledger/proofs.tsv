@@ -669,7 +669,7 @@ STC-023	The forward's cloud-attachment notice loses its opening words "Linked cl
 STC-024	The Undo toast of an online send reads "Delivering…" instead of "Sending…" in queued-send-notice.ts (offerUndo, both the first offer and the one renewed on acceptance).
 STC-025	The toast for a delivered send reads "Message delivered" instead of "Email sent" in queued-send-notice.ts.
 STC-026	The persistent toast of a failed send is titled "Email not delivered" instead of "Email failed to send" in queued-send-notice.ts.
-STC-027	not shown as the row says (toast: Delivery unconfirmed — Check your sent mail. We will not resend automatically.): its rendering is switched off or changed in src/features/email-compose/primitives/queued-send-notice.ts
+STC-027	not shown as the row says (toast: Delivery unconfirmed — Check your sent mail. It may still go out within a day.): its rendering is switched off or changed in src/features/email-compose/primitives/queued-send-notice.ts
 STC-028	A confirmed cancellation reopens its composer and shows Send cancelled even when the browser cannot read the send status. Renaming the success notice also fails the regular Undo tests.
 STC-029	not shown as the row says (toast: Cancellation pending — Waiting for confirmation): its rendering is switched off or changed in src/features/email-compose/undo-send.ts
 STC-030	not shown as the row says (toast: Too late to undo — Delivery has already started): its rendering is switched off or changed in src/features/email-compose/undo-send.ts
@@ -738,10 +738,10 @@ STC-098	not shown as the row says (Cc/Bcc, From: <address> (or Select sending in
 STC-099	the label "Queued on this device" is changed in src/features/email-compose/queued-send-status.tsx
 STC-101	not shown as the row says (Send cancelled (Restore draft)): its rendering is switched off or changed in src/features/email-compose/queued-send-status.tsx
 STC-102	not shown as the row says (Cancellation pending (Cancel disabled)): its rendering is switched off or changed in src/features/email-compose/queued-send-status.tsx
-STC-103	not shown as the row says (Delivery unconfirmed. Your email may already have been sent. Check your sent mail. We will not resend automatically. (Check status, no Cancel)): its rendering is switched off or changed in src/features/email-compose/queued-send-status.tsx
+STC-103	not shown as the row says (Delivery unconfirmed. Your email may already have been sent. Check your sent mail. It may still go out within a day. (Check status, no Cancel)): its rendering is switched off or changed in src/features/email-compose/queued-send-status.tsx
 STC-104	The queued-sends row of a send that failed on this device reads "Send needs review. Cancel to recover this draft." instead of "Send needs attention. Cancel to recover this draft." in queued-send-status.tsx.
 STC-105	The queued-sends panel hides the FAILED state in queued-send-status.tsx instead of showing "Send failed before delivery. Cancel to recover this draft." on this device and other devices.
-STC-106	not shown as the row says (Delivery unconfirmed. Check sent mail; we will not resend automatically. (Check status)): its rendering is switched off or changed in src/features/email-compose/queued-send-status.tsx
+STC-106	not shown as the row says (Delivery unconfirmed. Check sent mail; it may still go out within a day. (Check status)): its rendering is switched off or changed in src/features/email-compose/queued-send-status.tsx
 STC-107	not shown as the row says (alert under a row: the failure's message (else Unable to cancel the send / Unable to check send status / Could not update delivery status)): its rendering is switched off or changed in src/features/email-compose/queued-send-status.tsx
 STC-108	not shown as the row says ((No subject) as the row title): its rendering is switched off or changed in src/features/email-compose/queued-send-status.tsx
 STC-109	The sign-out dialog's warning for drafts held only on this device is shortened to "<n> draft(s) are not synced." in logout.ts.
@@ -759,7 +759,7 @@ STC-313	not shown as the row says (suggestion menu status: Loading options… / 
 STC-315	not shown as the row says (Drop file(s) to attach): its rendering is switched off or changed in src/features/email-compose/views/reply-input.tsx
 STC-316	not shown as the row says (no trash button in the toolbar): its rendering is switched off or changed in src/features/email-compose/views/compose-toolbar.tsx
 STC-400	not shown as the row says (loading toast: Cancelling send…): its rendering is switched off or changed in src/features/email-compose/undo-send.ts
-STC-401	not shown as the row says (toast: Delivery unconfirmed; check your sent mail. We will not resend automatically.): its rendering is switched off or changed in src/features/email-compose/undo-send.ts
+STC-401	not shown as the row says (toast: Delivery unconfirmed; check your sent mail. It may still go out within a day.): its rendering is switched off or changed in src/features/email-compose/undo-send.ts
 STC-402	The toast of a send made offline reads "Email saved" instead of "Email queued to send" in queued-send-notice.ts.
 STC-403	not shown as the row says (toast: Failed to send email — Files are still uploading): its rendering is switched off or changed in src/features/email-compose/primitives/email-composer.ts
 STC-404	The success toast of Update schedule ("Email rescheduled") is not raised at all: email-send-schedule.ts skips notices.feedback.success for the 'update' action (a first Schedule send still shows "Email scheduled").
@@ -779,7 +779,7 @@ STC-419	not shown as the row says (Scheduled: <date> row, footer Cancel the sche
 STC-420	not shown as the row says (Proposed: <date> row with Discard proposed time, footer The original schedule stays active until Update schedule succeeds.): its rendering is switched off or changed in src/features/email-compose/components/email-date-selector.tsx
 STC-421	not shown as the row says (Cancelling schedule… (footer button, disabled)): its rendering is switched off or changed in src/features/email-compose/components/email-date-selector.tsx
 STC-422	not shown as the row says (Clear time button at the top of the picker): its rendering is switched off or changed in src/features/email-compose/components/email-date-selector.tsx
-STC-423	not shown as the row says (Delivery unconfirmed — This email may already have been sent. Check Sent. We will not resend automatically. — Check status): its rendering is switched off or changed in src/features/email-compose/components/email-schedule-summary.tsx
+STC-423	not shown as the row says (Delivery unconfirmed — This email may already have been sent. Check Sent. It may still go out within a day. — Check status): its rendering is switched off or changed in src/features/email-compose/components/email-schedule-summary.tsx
 STC-424	not shown as the row says (Checking server acceptance): its rendering is switched off or changed in src/features/email-compose/queued-send-status.tsx
 STC-426	The open View saved message disclosure of a failed send shows the recipients but an empty body: the pre that holds the body text renders nothing in queued-send-status.tsx.
 STC-427	not shown as the row says (Load more sends button): its rendering is switched off or changed in src/features/email-compose/queued-send-status.tsx

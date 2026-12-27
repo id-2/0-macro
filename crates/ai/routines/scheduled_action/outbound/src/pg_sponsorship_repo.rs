@@ -315,26 +315,49 @@ impl<B: entity_registry_core::BotFacts + 'static> SponsorshipRepository for PgSp
     fn pause_paid_runs<'a>(
         &'a self,
         action_id: Uuid,
+        judged_terms: Option<i64>,
         reason: SponsorshipPauseReason,
     ) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let mut tx = self.db.begin().await.context("could not begin pause")?;
+            // The consent is locked before the schedule, as in the settlement
+            // trigger, so the two cannot deadlock.
             sqlx::query(
                 r#"UPDATE scheduled_sponsorship_consents
-                   SET status = 'paused', pause_reason = $2, paused_at = now(), updated_at = now()
-                   WHERE action_id = $1 AND status IN ('confirmed', 'paused')"#,
+                   SET status = 'paused', pause_reason = $3, paused_at = now(), updated_at = now()
+                   WHERE action_id = $1 AND terms_version = $2
+                     AND status IN ('confirmed', 'paused')"#,
             )
             .bind(action_id)
+            .bind(judged_terms)
             .bind(reason.code())
             .execute(&mut *tx)
             .await
             .context("could not pause paid runs")?;
-            sqlx::query(DISABLE_SCHEDULE)
-                .bind(action_id)
-                .execute(&mut *tx)
-                .await
-                .context("could not disable the schedule")?;
+            let disabled = sqlx::query(
+                r#"UPDATE scheduled_action SET enabled = false
+                   WHERE id = $1 AND bot_id IS NULL
+                     AND NOT EXISTS (
+                         SELECT 1 FROM scheduled_sponsorship_consents newer
+                         WHERE newer.action_id = $1
+                           AND ($2::bigint IS NULL OR newer.terms_version > $2)
+                     )"#,
+            )
+            .bind(action_id)
+            .bind(judged_terms)
+            .execute(&mut *tx)
+            .await
+            .context("could not disable the schedule")?
+            .rows_affected();
             tx.commit().await.context("could not commit pause")?;
+            if disabled == 0 {
+                tracing::info!(
+                    %action_id,
+                    ?judged_terms,
+                    reason = reason.code(),
+                    "paid runs were not paused: newer terms, or not a user's schedule"
+                );
+            }
             Ok(())
         })
     }

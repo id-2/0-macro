@@ -633,6 +633,31 @@ export type AgentSessionChangesResponse = {
 };
 
 /**
+ * Everything recorded about a session's latest result. Each of the nine
+ * groups is either here or in `missing`.
+ */
+export type AgentSessionEvidenceResponse = {
+    actions?: null | EvidenceActionsDto;
+    /**
+     * Whether the result may be accepted without a person.
+     */
+    autoApprovable: boolean;
+    changes?: null | EvidenceChangesDto;
+    checks?: null | EvidenceChecksDto;
+    integrity?: null | EvidenceIntegrityDto;
+    /**
+     * The groups with nothing to show.
+     */
+    missing: Array<MissingEvidenceDto>;
+    review?: null | EvidenceReviewDto;
+    setup?: null | EvidenceSetupDto;
+    /**
+     * What it amounts to.
+     */
+    verdict: EvidenceVerdictDto;
+};
+
+/**
  * Response body for one session's folded log.
  */
 export type AgentSessionFoldedLogResponse = {
@@ -2404,6 +2429,223 @@ export type EventsOverflowed = {
 };
 
 /**
+ * A kind of recorded workspace action and how often it happened.
+ */
+export type EvidenceActionDto = {
+    /**
+     * The recorded action.
+     */
+    action: string;
+    /**
+     * How often.
+     */
+    count: number;
+    /**
+     * What kind of entity it touched.
+     */
+    entityType: string;
+    /**
+     * The SDK verb behind it, when one is known.
+     */
+    verb?: string | null;
+};
+
+/**
+ * What the agent did in the workspace.
+ */
+export type EvidenceActionsDto = {
+    /**
+     * Counts by verb, action and entity type.
+     */
+    counts: Array<EvidenceActionDto>;
+    /**
+     * The code invocations behind them.
+     */
+    invocations: Array<string>;
+    /**
+     * The session did more than is counted here.
+     */
+    truncated: boolean;
+};
+
+/**
+ * The result: a captured diff between two commits.
+ */
+export type EvidenceChangesDto = {
+    /**
+     * Lines added across all files.
+     */
+    additions: number;
+    /**
+     * The commit it started from.
+     */
+    baseSha?: string | null;
+    /**
+     * The first rule files it changed.
+     */
+    changedRulePaths: Array<string>;
+    /**
+     * Names the result; a review sends it back.
+     */
+    changesetId: string;
+    /**
+     * Lines removed across all files.
+     */
+    deletions: number;
+    /**
+     * The first changed files.
+     */
+    files: Array<EvidenceFileDto>;
+    /**
+     * How many files changed.
+     */
+    filesTotal: number;
+    /**
+     * The commit it ends at.
+     */
+    headSha?: string | null;
+    /**
+     * The repository.
+     */
+    repository?: string | null;
+    /**
+     * Whether it changed the rules it is judged by.
+     */
+    rules: RuleChangesDto;
+};
+
+/**
+ * One check run.
+ */
+export type EvidenceCheckDto = {
+    /**
+     * GitHub's conclusion, once it ended.
+     */
+    conclusion?: string | null;
+    /**
+     * Its name.
+     */
+    name: string;
+    /**
+     * GitHub's status, `completed` once it ended.
+     */
+    status: string;
+};
+
+/**
+ * The check runs of the result's head commit.
+ */
+export type EvidenceChecksDto = {
+    /**
+     * The commit they ran on.
+     */
+    headSha: string;
+    /**
+     * The runs, by name.
+     */
+    runs: Array<EvidenceCheckDto>;
+};
+
+/**
+ * What a reviewer decided.
+ */
+export type EvidenceDecisionDto = 'approved' | 'changes_requested';
+
+/**
+ * One changed file.
+ */
+export type EvidenceFileDto = {
+    /**
+     * Lines added.
+     */
+    additions: number;
+    /**
+     * Lines removed.
+     */
+    deletions: number;
+    /**
+     * What happened to it.
+     */
+    kind: FileChangeKindDto;
+    /**
+     * Its path after the change, or before it for a deletion.
+     */
+    path: string;
+    /**
+     * Where a renamed file came from.
+     */
+    previousPath?: string | null;
+};
+
+/**
+ * A group the card answers for.
+ */
+export type EvidenceGroupDto = 'source' | 'instructions' | 'executor' | 'access' | 'actions' | 'changes' | 'checks' | 'review' | 'integrity';
+
+/**
+ * Whether the log is as it was written.
+ */
+export type EvidenceIntegrityDto = {
+    /**
+     * The first position that did not.
+     */
+    brokenAt?: number | null;
+    /**
+     * Every event verified.
+     */
+    intact: boolean;
+};
+
+/**
+ * The latest decision on this result.
+ */
+export type EvidenceReviewDto = {
+    /**
+     * What they decided.
+     */
+    decision: EvidenceDecisionDto;
+    /**
+     * The user who decided.
+     */
+    reviewer: string;
+};
+
+/**
+ * Who runs the session and on what terms.
+ */
+export type EvidenceSetupDto = {
+    /**
+     * The agent.
+     */
+    agentId: string;
+    /**
+     * The compute tier of its sandbox.
+     */
+    compute: string;
+    /**
+     * The harness that runs it.
+     */
+    harness: string;
+    /**
+     * SHA-256 of its instructions; absent when it was given none.
+     */
+    instructionsSha256?: string | null;
+    /**
+     * The model selected for the session.
+     */
+    model: string;
+    /**
+     * The task it was linked to.
+     */
+    taskId?: string | null;
+};
+
+/**
+ * What the evidence amounts to.
+ */
+export type EvidenceVerdictDto = 'tampered' | 'no_result' | 'outdated' | 'changes_requested' | 'approved' | 'review_required' | 'checks_failed' | 'checks_pending' | 'unverified' | 'checks_passed';
+
+/**
  * A bounded SDK operation observed during execution; not an authorization or write receipt.
  */
 export type ExecutionActivity = {
@@ -3005,6 +3247,25 @@ export type MessageSuggestions = {
 };
 
 /**
+ * A group with nothing to show.
+ */
+export type MissingEvidenceDto = {
+    /**
+     * The group.
+     */
+    group: EvidenceGroupDto;
+    /**
+     * Why.
+     */
+    reason: MissingEvidenceReasonDto;
+};
+
+/**
+ * Why a group has nothing to show.
+ */
+export type MissingEvidenceReasonDto = 'not_recorded' | 'not_supported';
+
+/**
  * Harness names accepted by the model discovery endpoint.
  */
 export type ModelHarnessDto = 'in-memory' | 'cursor' | 'macrod';
@@ -3566,6 +3827,20 @@ export type RetryAgentConversationTurnRequest = {
 };
 
 /**
+ * Request body for `POST /agent-sessions/{session_id}/evidence/review`.
+ */
+export type ReviewAgentSessionEvidenceRequest = {
+    /**
+     * The result the reviewer saw, from `changes.changesetId`.
+     */
+    changesetId: string;
+    /**
+     * The decision.
+     */
+    decision: EvidenceDecisionDto;
+};
+
+/**
  * One atomic user decision against the displayed revision.
  */
 export type ReviewDecision = {
@@ -3705,6 +3980,11 @@ export type RoutineCause = {
 };
 
 export type RoxUserIdStr = string;
+
+/**
+ * Whether the result changed the rules it is judged by.
+ */
+export type RuleChangesDto = 'unchanged' | 'changed' | 'unknown';
 
 /**
  * Named compute tier for a managed sandbox.
@@ -5526,6 +5806,62 @@ export type ControlAgentSessionResponses = {
 };
 
 export type ControlAgentSessionResponse = ControlAgentSessionResponses[keyof ControlAgentSessionResponses];
+
+export type GetAgentSessionEvidenceData = {
+    body?: never;
+    path: {
+        /**
+         * ID of the agent session
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/agent-sessions/{session_id}/evidence';
+};
+
+export type GetAgentSessionEvidenceErrors = {
+    401: string;
+    403: string;
+    500: string;
+};
+
+export type GetAgentSessionEvidenceError = GetAgentSessionEvidenceErrors[keyof GetAgentSessionEvidenceErrors];
+
+export type GetAgentSessionEvidenceResponses = {
+    200: AgentSessionEvidenceResponse;
+};
+
+export type GetAgentSessionEvidenceResponse = GetAgentSessionEvidenceResponses[keyof GetAgentSessionEvidenceResponses];
+
+export type ReviewAgentSessionEvidenceData = {
+    body: ReviewAgentSessionEvidenceRequest;
+    path: {
+        /**
+         * ID of the agent session
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/agent-sessions/{session_id}/evidence/review';
+};
+
+export type ReviewAgentSessionEvidenceErrors = {
+    401: string;
+    403: string;
+    /**
+     * The result changed since it was opened
+     */
+    409: string;
+    500: string;
+};
+
+export type ReviewAgentSessionEvidenceError = ReviewAgentSessionEvidenceErrors[keyof ReviewAgentSessionEvidenceErrors];
+
+export type ReviewAgentSessionEvidenceResponses = {
+    200: AgentSessionEvidenceResponse;
+};
+
+export type ReviewAgentSessionEvidenceResponse = ReviewAgentSessionEvidenceResponses[keyof ReviewAgentSessionEvidenceResponses];
 
 export type GetAgentSessionLogData = {
     body?: never;

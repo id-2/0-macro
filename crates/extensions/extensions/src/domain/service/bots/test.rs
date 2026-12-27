@@ -212,10 +212,66 @@ async fn a_double_click_makes_one_bot() {
 
     assert_eq!(first, second);
     assert_eq!(h.bots.count(), 1);
+}
 
-    // A new plan is a second copy.
-    h.install_bot(&alice).await;
-    assert_eq!(h.bots.count(), 2);
+#[tokio::test]
+async fn installing_again_returns_the_same_bot_as_its_owner_left_it() {
+    let h = harness();
+    let alice = person(ALICE);
+    let bot_id = h.install_bot(&alice).await;
+    h.bots
+        .edit(bot_id, |bot| bot.instructions = "Mine.".to_owned());
+    // The bot takes no other slot, so a full list doesn't stand in the way.
+    for number in 0..5 {
+        h.bots.add(&alice.user_id, &format!("bot-{number}"));
+    }
+
+    let plan = h.plan_bot(&alice).await;
+    assert_eq!(plan.effect.blocked_by, []);
+    let again = h.confirm(&alice, &plan).await;
+
+    assert_eq!(again.application, Application::Applied);
+    assert_eq!(again.bot_id, Some(bot_id));
+    assert!(!again.changed);
+    assert_eq!(h.bots.count(), 6);
+    assert_eq!(h.bots.get(bot_id).contents.instructions, "Mine.");
+
+    // Another person's bot is their own.
+    let bobs = h.install_bot(&person(BOB)).await;
+    assert_ne!(bobs, bot_id);
+    assert_eq!(h.only_bot(&alice).await.bot_id, bot_id);
+    assert_eq!(h.only_bot(&person(BOB)).await.bot_id, bobs);
+}
+
+#[tokio::test]
+async fn a_repeat_that_did_not_commit_keeps_the_bot() {
+    let h = harness();
+    let alice = person(ALICE);
+    let bot_id = h.install_bot(&alice).await;
+    let plan = h.plan_bot(&alice).await;
+    h.consent(plan.plan_id, &plan.digest);
+
+    // The first commit claims the plan, the second one ends the run.
+    h.store.fail_commit_in(2);
+    let failed = h.service.apply(&alice, plan.plan_id, &plan.digest).await;
+    assert!(matches!(failed, Err(LifecycleError::Port(_))));
+    h.clock.advance(Duration::minutes(5));
+    assert_eq!(h.service.recover(Duration::minutes(2)).await.unwrap(), 1);
+
+    assert_eq!(h.only_bot(&alice).await.bot_id, bot_id);
+}
+
+#[tokio::test]
+async fn a_deleted_bot_can_be_installed_again() {
+    let h = harness();
+    let alice = person(ALICE);
+    let deleted = h.install_bot(&alice).await;
+    h.bots.state.lock().unwrap().bots.remove(&deleted);
+
+    let bot_id = h.install_bot(&alice).await;
+
+    assert_ne!(bot_id, deleted);
+    assert_eq!(h.only_bot(&alice).await.bot_id, bot_id);
 }
 
 #[tokio::test]

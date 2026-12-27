@@ -30,6 +30,23 @@ function normalizeStore(value: unknown): SectionQuickStore {
   return DEFAULT_STORE;
 }
 
+/** Saved choices without the tiles that no longer exist. */
+function sectionPrefsIn(
+  store: SectionQuickStore,
+  sectionId: SectionQuickId
+): SectionQuickPrefs {
+  const saved = store.sections[sectionId];
+  const known = new Set(
+    getAllTilesForSection(sectionId).map((tile) => tile.id)
+  );
+  return {
+    enabled: saved?.enabled !== false,
+    tileIds: Array.isArray(saved?.tileIds)
+      ? saved.tileIds.filter((id) => known.has(id))
+      : getDefaultTileIds(sectionId),
+  };
+}
+
 export function useSectionQuickPrefs() {
   const [rawStore, setRawStore] = usePreference<SectionQuickStore>(
     SECTION_QUICK_PREFS_KEY,
@@ -38,42 +55,20 @@ export function useSectionQuickPrefs() {
 
   const store = () => normalizeStore(rawStore());
 
-  const getSectionPrefs = (sectionId: SectionQuickId): SectionQuickPrefs => {
-    const existing = store().sections[sectionId];
-    if (existing) {
-      return {
-        enabled: existing.enabled !== false,
-        tileIds: Array.isArray(existing.tileIds)
-          ? existing.tileIds
-          : getDefaultTileIds(sectionId),
-      };
-    }
-    return {
-      enabled: true,
-      tileIds: getDefaultTileIds(sectionId),
-    };
-  };
+  const getSectionPrefs = (sectionId: SectionQuickId): SectionQuickPrefs =>
+    sectionPrefsIn(store(), sectionId);
 
   const updateSection = (
     sectionId: SectionQuickId,
     updater: (current: SectionQuickPrefs) => SectionQuickPrefs
   ) => {
     setRawStore((prev) => {
-      const currentStore = normalizeStore(prev);
-      const currentSection = currentStore.sections[sectionId] ?? {
-        enabled: true,
-        tileIds: getDefaultTileIds(sectionId),
-      };
+      const current = normalizeStore(prev);
       return {
         version: 1,
         sections: {
-          ...currentStore.sections,
-          [sectionId]: updater({
-            enabled: currentSection.enabled !== false,
-            tileIds: Array.isArray(currentSection.tileIds)
-              ? [...currentSection.tileIds]
-              : getDefaultTileIds(sectionId),
-          }),
+          ...current.sections,
+          [sectionId]: updater(sectionPrefsIn(current, sectionId)),
         },
       };
     });

@@ -72,8 +72,10 @@ pub fn decide(
     need: &Need,
     now: DateTime<Utc>,
 ) -> Decision {
-    let live = || grants.iter().filter(move |grant| grant.is_live(now));
-    let standing = live().find(|grant| grant.task.is_none()).map_or_else(
+    let untasked = grants
+        .iter()
+        .find(|grant| grant.is_live(now) && grant.task.is_none());
+    let standing = untasked.map_or_else(
         || match default {
             Some(default) => Holding {
                 level: default.level,
@@ -88,22 +90,44 @@ pub fn decide(
         },
         Holding::from,
     );
+
+    if standing.allows(need) {
+        return Decision::Allow;
+    }
+    match decide_approved(grants, task, need, now) {
+        Decision::Deny(_) if standing.allows_reading(need) => {
+            Decision::Deny(DenyReason::ExternalModel)
+        }
+        decision => decision,
+    }
+}
+
+/// As [`decide`], from the grants for a task alone: may an agent working on
+/// `task` read what the person approved for it? The standing level has no say:
+/// it covers only what is already shared with the agent, and while the person
+/// set none it is all content, which would outlive the approval.
+pub fn decide_approved(
+    grants: &[Grant],
+    task: Option<Uuid>,
+    need: &Need,
+    now: DateTime<Utc>,
+) -> Decision {
+    let tasked = || {
+        grants
+            .iter()
+            .filter(move |grant| grant.is_live(now) && grant.task.is_some())
+    };
     let for_task = || {
-        live()
-            .filter(move |grant| grant.task.is_some() && grant.task == task)
+        tasked()
+            .filter(move |grant| grant.task == task)
             .map(Holding::from)
     };
 
-    if standing.allows(need) || for_task().any(|holding| holding.allows(need)) {
-        return Decision::Allow;
-    }
-    if standing.allows_reading(need) || for_task().any(|holding| holding.allows_reading(need)) {
-        return Decision::Deny(DenyReason::ExternalModel);
-    }
-    let other_task = live()
-        .filter(|grant| grant.task.is_some() && grant.task != task)
-        .any(|grant| Holding::from(grant).allows_reading(need));
-    if other_task {
+    if for_task().any(|holding| holding.allows(need)) {
+        Decision::Allow
+    } else if for_task().any(|holding| holding.allows_reading(need)) {
+        Decision::Deny(DenyReason::ExternalModel)
+    } else if tasked().any(|grant| Holding::from(grant).allows_reading(need)) {
         Decision::Deny(DenyReason::OutsideTask)
     } else {
         Decision::Deny(DenyReason::BelowLevel)

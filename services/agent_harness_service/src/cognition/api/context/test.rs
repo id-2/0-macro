@@ -185,6 +185,7 @@ pub async fn test_api_context(pool: sqlx::Pool<sqlx::Postgres>) -> std::sync::Ar
         enforcement,
         pricing,
         std::sync::Arc::new(ai_billing_core::admission::NoRoutineRequests),
+        agent_session_outbound::pinned_sessions::pg_pinned_sessions(pool.clone()),
     );
     let recorder =
         ai_usage_outbound::composition::pg_recorder_with_enforcement(pool.clone(), enforcement);

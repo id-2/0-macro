@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    SELECT message.internal_date_ts AS date,\n                           message.has_attachments,\n                           ARRAY(\n                               SELECT label.name::text\n                               FROM email_message_labels labelled\n                               JOIN email_labels label ON label.id = labelled.label_id\n                               WHERE labelled.message_id = message.id\n                               ORDER BY label.name\n                           ) AS \"labels!\"\n                    FROM email_messages message\n                    JOIN email_links link ON link.id = message.link_id\n                    WHERE message.id = $1 AND link.rox_id = $2\n                    ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "date",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 1,
+        "name": "has_attachments",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "labels!",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "e63da2eb64246b0fbc18519354a7527e0b0c30f0c845f5151d0d763baff4f8d3"
+}

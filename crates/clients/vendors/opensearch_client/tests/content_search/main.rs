@@ -24,6 +24,7 @@ mod email_attachments;
 mod email_operators;
 mod entity_kinds;
 mod fixtures;
+mod large_deletes;
 mod oracle;
 mod tag_groups;
 

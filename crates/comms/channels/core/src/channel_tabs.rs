@@ -154,10 +154,9 @@ pub enum ChannelTabError {
     /// Encountered an unrecognized tab kind value.
     #[error("unknown channel tab kind: {0}")]
     InvalidKind(String),
-    /// Underlying database error.
-    #[cfg(feature = "outbound")]
-    #[error(transparent)]
-    Database(#[from] sqlx::Error),
+    /// Persistence failed. The message never carries the cause, which can quote stored data.
+    #[error("channel tabs storage failed")]
+    Internal(rootcause::Report),
 }
 
 /// Validates that an external URL uses `http://` or `https://` with a non-empty host.
@@ -185,6 +184,11 @@ pub fn validate_safe_url(raw: &str) -> Result<String, ChannelTabError> {
 pub fn validate_create_input(
     input: &CreateChannelTabInput,
 ) -> Result<CreateChannelTabInput, ChannelTabError> {
+    // Every channel already has the built-in tabs, and they cannot be deleted.
+    if input.kind.is_builtin() {
+        return Err(ChannelTabError::InvalidKind(input.kind.as_str().to_owned()));
+    }
+
     let title = input.title.trim();
     if title.is_empty() {
         return Err(ChannelTabError::EmptyTitle);
@@ -287,143 +291,6 @@ pub fn reorder_tabs(tabs: &[ChannelTab], ordered_ids: &[Uuid]) -> Vec<ChannelTab
     reordered
 }
 
-#[cfg(feature = "outbound")]
-fn row_to_channel_tab(row: &sqlx::postgres::PgRow) -> Result<ChannelTab, ChannelTabError> {
-    use sqlx::Row;
-
-    let kind_raw: String = row.try_get("kind")?;
-    Ok(ChannelTab {
-        id: row.try_get("id")?,
-        channel_id: row.try_get("channel_id")?,
-        kind: ChannelTabKind::from_kind_str(&kind_raw)?,
-        title: row.try_get("title")?,
-        target_entity_id: row.try_get("target_entity_id")?,
-        target_url: row.try_get("target_url")?,
-        position: row.try_get("position")?,
-        created_by: row.try_get("created_by")?,
-        created_at: row.try_get("created_at")?,
-    })
-}
-
-/// Lists all tabs for a channel ordered by `position ASC, created_at ASC`.
-#[cfg(feature = "outbound")]
-pub async fn list_channel_tabs(
-    pool: &sqlx::PgPool,
-    channel_id: Uuid,
-) -> Result<Vec<ChannelTab>, ChannelTabError> {
-    let rows = sqlx::query(
-        r#"
-        SELECT id, channel_id, kind, title, target_entity_id, target_url, position, created_by, created_at
-        FROM channel_tabs
-        WHERE channel_id = $1
-        ORDER BY position ASC, created_at ASC
-        "#,
-    )
-    .bind(channel_id)
-    .fetch_all(pool)
-    .await?;
-
-    rows.iter().map(row_to_channel_tab).collect()
-}
-
-/// Validates and inserts a new channel tab row.
-#[cfg(feature = "outbound")]
-pub async fn create_channel_tab(
-    pool: &sqlx::PgPool,
-    actor_id: Uuid,
-    input: &CreateChannelTabInput,
-    position: i32,
-) -> Result<ChannelTab, ChannelTabError> {
-    let validated = validate_create_input(input)?;
-    let id = Uuid::new_v4();
-
-    let row = sqlx::query(
-        r#"
-        INSERT INTO channel_tabs (id, channel_id, kind, title, target_entity_id, target_url, position, created_by)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-        RETURNING id, channel_id, kind, title, target_entity_id, target_url, position, created_by, created_at
-        "#,
-    )
-    .bind(id)
-    .bind(validated.channel_id)
-    .bind(validated.kind.as_str())
-    .bind(validated.title)
-    .bind(validated.target_entity_id)
-    .bind(validated.target_url)
-    .bind(position)
-    .bind(actor_id)
-    .fetch_one(pool)
-    .await?;
-
-    row_to_channel_tab(&row)
-}
-
-/// Reorders channel tabs in a transaction while keeping `Chat` pinned at position `0`.
-#[cfg(feature = "outbound")]
-pub async fn reorder_channel_tabs(
-    pool: &sqlx::PgPool,
-    channel_id: Uuid,
-    ordered_ids: &[Uuid],
-) -> Result<Vec<ChannelTab>, ChannelTabError> {
-    let mut tx = pool.begin().await?;
-    let rows = sqlx::query(
-        r#"
-        SELECT id, channel_id, kind, title, target_entity_id, target_url, position, created_by, created_at
-        FROM channel_tabs
-        WHERE channel_id = $1
-        ORDER BY position ASC, created_at ASC
-        "#,
-    )
-    .bind(channel_id)
-    .fetch_all(&mut *tx)
-    .await?;
-
-    let current: Vec<ChannelTab> = rows
-        .iter()
-        .map(row_to_channel_tab)
-        .collect::<Result<_, _>>()?;
-    let next = reorder_tabs(&current, ordered_ids);
-
-    for tab in &next {
-        sqlx::query(
-            r#"
-            UPDATE channel_tabs
-            SET position = $1
-            WHERE id = $2 AND channel_id = $3
-            "#,
-        )
-        .bind(tab.position)
-        .bind(tab.id)
-        .bind(channel_id)
-        .execute(&mut *tx)
-        .await?;
-    }
-
-    tx.commit().await?;
-    Ok(next)
-}
-
-/// Deletes a custom tab inside a channel. Returns `false` if no matching tab exists.
-#[cfg(feature = "outbound")]
-pub async fn delete_channel_tab(
-    pool: &sqlx::PgPool,
-    channel_id: Uuid,
-    tab_id: Uuid,
-) -> Result<bool, ChannelTabError> {
-    let result = sqlx::query(
-        r#"
-        DELETE FROM channel_tabs
-        WHERE id = $1 AND channel_id = $2
-        "#,
-    )
-    .bind(tab_id)
-    .bind(channel_id)
-    .execute(pool)
-    .await?;
-
-    Ok(result.rows_affected() > 0)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -465,7 +332,10 @@ mod tests {
             "https://example.com/has space",
         ] {
             assert!(
-                matches!(validate_safe_url(bad), Err(ChannelTabError::InvalidUrlScheme)),
+                matches!(
+                    validate_safe_url(bad),
+                    Err(ChannelTabError::InvalidUrlScheme)
+                ),
                 "expected InvalidUrlScheme for {bad:?}"
             );
         }
@@ -558,7 +428,10 @@ mod tests {
         ];
 
         // Attempt to put custom and files ahead of chat, include duplicate and unknown IDs, omit tasks.
-        let ordered = reorder_tabs(&tabs, &[custom_id, chat_id, unknown_id, files_id, custom_id]);
+        let ordered = reorder_tabs(
+            &tabs,
+            &[custom_id, chat_id, unknown_id, files_id, custom_id],
+        );
         let ids: Vec<Uuid> = ordered.iter().map(|tab| tab.id).collect();
         let positions: Vec<i32> = ordered.iter().map(|tab| tab.position).collect();
 

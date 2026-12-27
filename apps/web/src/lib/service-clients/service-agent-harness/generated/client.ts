@@ -19,6 +19,7 @@ import type {
   AgentRepositoryBranchesResponse,
   AgentSessionChangesPatchResponse,
   AgentSessionChangesResponse,
+  AgentSessionEvidenceResponse,
   AgentSessionFoldedLogResponse,
   AgentSessionLogResponse,
   AgentSessionQueueResponse,
@@ -96,6 +97,7 @@ import type {
   PullRequestUrls,
   RenameAgentSessionRequest,
   RetryAgentConversationTurnRequest,
+  ReviewAgentSessionEvidenceRequest,
   ReviewDecision,
   ReviewRecord,
   SandboxSizeBody,
@@ -3252,6 +3254,145 @@ export const controlAgentSession = async (
     status: res.status,
     headers: res.headers,
   } as controlAgentSessionResponse;
+};
+
+/**
+ * @summary What is recorded about the session's latest result: what the agent started
+from, what it did, what checked it, who approved it, and whether the record
+was edited.
+ */
+export type getAgentSessionEvidenceResponse200 = {
+  data: AgentSessionEvidenceResponse;
+  status: 200;
+};
+
+export type getAgentSessionEvidenceResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type getAgentSessionEvidenceResponse403 = {
+  data: string;
+  status: 403;
+};
+
+export type getAgentSessionEvidenceResponse500 = {
+  data: string;
+  status: 500;
+};
+
+export type getAgentSessionEvidenceResponseSuccess =
+  getAgentSessionEvidenceResponse200 & {
+    headers: Headers;
+  };
+export type getAgentSessionEvidenceResponseError = (
+  | getAgentSessionEvidenceResponse401
+  | getAgentSessionEvidenceResponse403
+  | getAgentSessionEvidenceResponse500
+) & {
+  headers: Headers;
+};
+
+export type getAgentSessionEvidenceResponse =
+  | getAgentSessionEvidenceResponseSuccess
+  | getAgentSessionEvidenceResponseError;
+
+export const getGetAgentSessionEvidenceUrl = (sessionId: string) => {
+  return `/agent-sessions/${sessionId}/evidence`;
+};
+
+export const getAgentSessionEvidence = async (
+  sessionId: string,
+  options?: RequestInit
+): Promise<getAgentSessionEvidenceResponse> => {
+  const res = await fetch(getGetAgentSessionEvidenceUrl(sessionId), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getAgentSessionEvidenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getAgentSessionEvidenceResponse;
+};
+
+/**
+ * @summary Record a person's decision on the session's latest result.
+ */
+export type reviewAgentSessionEvidenceResponse200 = {
+  data: AgentSessionEvidenceResponse;
+  status: 200;
+};
+
+export type reviewAgentSessionEvidenceResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type reviewAgentSessionEvidenceResponse403 = {
+  data: string;
+  status: 403;
+};
+
+export type reviewAgentSessionEvidenceResponse409 = {
+  data: string;
+  status: 409;
+};
+
+export type reviewAgentSessionEvidenceResponse500 = {
+  data: string;
+  status: 500;
+};
+
+export type reviewAgentSessionEvidenceResponseSuccess =
+  reviewAgentSessionEvidenceResponse200 & {
+    headers: Headers;
+  };
+export type reviewAgentSessionEvidenceResponseError = (
+  | reviewAgentSessionEvidenceResponse401
+  | reviewAgentSessionEvidenceResponse403
+  | reviewAgentSessionEvidenceResponse409
+  | reviewAgentSessionEvidenceResponse500
+) & {
+  headers: Headers;
+};
+
+export type reviewAgentSessionEvidenceResponse =
+  | reviewAgentSessionEvidenceResponseSuccess
+  | reviewAgentSessionEvidenceResponseError;
+
+export const getReviewAgentSessionEvidenceUrl = (sessionId: string) => {
+  return `/agent-sessions/${sessionId}/evidence/review`;
+};
+
+export const reviewAgentSessionEvidence = async (
+  sessionId: string,
+  reviewAgentSessionEvidenceRequest: ReviewAgentSessionEvidenceRequest,
+  options?: RequestInit
+): Promise<reviewAgentSessionEvidenceResponse> => {
+  const res = await fetch(getReviewAgentSessionEvidenceUrl(sessionId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(reviewAgentSessionEvidenceRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: reviewAgentSessionEvidenceResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as reviewAgentSessionEvidenceResponse;
 };
 
 /**

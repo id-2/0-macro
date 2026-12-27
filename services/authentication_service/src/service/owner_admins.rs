@@ -2,6 +2,10 @@
 //! allows admitted owners to view, grant (by email), and revoke access to `/app/owner`
 //! while enforcing last-owner protection so platform access can never be locked out.
 
+pub(crate) mod sources;
+#[cfg(test)]
+mod test;
+
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -28,6 +32,93 @@ pub fn normalize_admin_email(raw: &str) -> Option<String> {
         return None;
     }
     Some(trimmed)
+}
+
+/// The account holding the Rox handle that `email` is the address of.
+async fn handle_account(conn: &mut PgConnection, email: &str) -> Result<Option<Uuid>, ChangeError> {
+    let Some(handle) = email.strip_suffix("@rox.one") else {
+        return Ok(None);
+    };
+    sqlx::query_scalar(
+        "SELECT account_id FROM handles
+         WHERE normalized = $1 AND state = 'active' AND account_id IS NOT NULL",
+    )
+    .bind(handle)
+    .fetch_optional(conn)
+    .await
+    .map_err(ChangeError::Database)
+}
+
+/// The account that signs in with `email`.
+async fn login_account(conn: &mut PgConnection, email: &str) -> Result<Option<Uuid>, ChangeError> {
+    sqlx::query_scalar(
+        "SELECT l.account_id
+         FROM rox_user u
+         JOIN account_user_links l ON l.rox_user_id = u.id
+         WHERE u.email = $1 AND u.signup_confirmed",
+    )
+    .bind(email)
+    .fetch_optional(conn)
+    .await
+    .map_err(ChangeError::Database)
+}
+
+/// A live grant that `email` already has.
+struct LiveGrant {
+    account: Option<Uuid>,
+}
+
+/// The account a grant to `email` opens. Granting again never moves access that is
+/// already in use, even if someone else has claimed the address as a handle since.
+async fn granted_account(
+    conn: &mut PgConnection,
+    email: &str,
+    live: Option<LiveGrant>,
+) -> Result<Option<Uuid>, ChangeError> {
+    let (first, second) = match live {
+        Some(LiveGrant {
+            account: Some(account),
+        }) => return Ok(Some(account)),
+        // An unlinked grant admits whoever signs in with the address.
+        Some(LiveGrant { account: None }) => (
+            login_account(&mut *conn, email).await?,
+            handle_account(conn, email).await?,
+        ),
+        None => (
+            handle_account(&mut *conn, email).await?,
+            login_account(conn, email).await?,
+        ),
+    };
+    Ok(first.or(second))
+}
+
+/// Refuses to take the owner role from `email` unless another owner would be
+/// admitted, by the conditions of `OwnerSession::lock_account`. The caller holds
+/// the owner journal lock, so owners can't change meanwhile.
+async fn keep_an_owner(conn: &mut PgConnection, email: &str) -> Result<(), ChangeError> {
+    let another: bool = sqlx::query_scalar(
+        "SELECT EXISTS (
+             SELECT 1
+             FROM owner_platform_admins o
+             LEFT JOIN rox_user e ON o.account_id IS NULL AND e.email = lower(o.email)
+             JOIN account_user_links l
+               ON (l.account_id = o.account_id OR l.rox_user_id = e.id) AND l.is_primary
+             JOIN \"User\" p
+               ON p.id = l.user_profile_id AND p.rox_user_id = l.rox_user_id AND NOT p.\"isAgent\"
+             JOIN rox_user u ON u.id = l.rox_user_id AND u.signup_confirmed
+             JOIN accounts a ON a.id = l.account_id AND a.status = 'active'
+             WHERE o.role = 'owner' AND o.revoked_at IS NULL AND lower(o.email) <> $1
+         )",
+    )
+    .bind(email)
+    .fetch_one(conn)
+    .await
+    .map_err(ChangeError::Database)?;
+    if another {
+        Ok(())
+    } else {
+        Err(ChangeError::LastOwner)
+    }
 }
 
 pub(crate) async fn read(conn: &mut PgConnection, _query: Value) -> Result<Value, ChangeError> {
@@ -93,6 +184,7 @@ fn default_admin_role() -> String {
 pub(crate) enum Prepared {
     GrantAdmin {
         email: String,
+        account: Option<Uuid>,
         role: String,
         note: String,
     },
@@ -114,7 +206,7 @@ pub(crate) async fn prepare(
             }
             let note: String = note.trim().chars().take(200).collect();
             let existing = sqlx::query(
-                "SELECT admin_id, role, note, revoked_at
+                "SELECT admin_id, account_id, role, note, revoked_at
                  FROM owner_platform_admins
                  WHERE lower(email) = $1 FOR UPDATE",
             )
@@ -123,10 +215,27 @@ pub(crate) async fn prepare(
             .await
             .map_err(ChangeError::Database)?;
 
+            let mut live = None;
+            if let Some(row) = &existing {
+                let current: String = row.try_get("role").map_err(ChangeError::Database)?;
+                let revoked_at: Option<DateTime<Utc>> =
+                    row.try_get("revoked_at").map_err(ChangeError::Database)?;
+                if current == "owner" && revoked_at.is_none() && role != "owner" {
+                    keep_an_owner(conn, &email).await?;
+                }
+                if revoked_at.is_none() {
+                    live = Some(LiveGrant {
+                        account: row.try_get("account_id").map_err(ChangeError::Database)?,
+                    });
+                }
+            }
+            let account = granted_account(conn, &email, live).await?;
+
             let target = deterministic_target_uuid("owner_admin", &email);
             let before = match existing {
                 Some(row) => json!({
                     "email": email,
+                    "account_id": row.try_get::<Option<Uuid>, _>("account_id").map_err(ChangeError::Database)?,
                     "role": row.try_get::<String, _>("role").map_err(ChangeError::Database)?,
                     "note": row.try_get::<String, _>("note").map_err(ChangeError::Database)?,
                     "active": row.try_get::<Option<DateTime<Utc>>, _>("revoked_at").map_err(ChangeError::Database)?.is_none(),
@@ -135,6 +244,7 @@ pub(crate) async fn prepare(
             };
             let after = json!({
                 "email": email,
+                "account_id": account,
                 "role": role,
                 "note": note,
                 "active": true,
@@ -145,7 +255,12 @@ pub(crate) async fn prepare(
                     before,
                     after,
                 },
-                Prepared::GrantAdmin { email, role, note },
+                Prepared::GrantAdmin {
+                    email,
+                    account,
+                    role,
+                    note,
+                },
             ))
         }
         AdminCommand::RevokeAdmin { email } => {
@@ -168,19 +283,7 @@ pub(crate) async fn prepare(
                 return Err(ChangeError::Conflict);
             }
             if role == "owner" {
-                let active_owners: i64 = sqlx::query(
-                    "SELECT COUNT(*)::bigint AS n
-                     FROM owner_platform_admins
-                     WHERE role = 'owner' AND revoked_at IS NULL",
-                )
-                .fetch_one(&mut *conn)
-                .await
-                .map_err(ChangeError::Database)?
-                .try_get("n")
-                .map_err(ChangeError::Database)?;
-                if active_owners <= 1 {
-                    return Err(ChangeError::Forbidden);
-                }
+                keep_an_owner(conn, &email).await?;
             }
             let target = deterministic_target_uuid("owner_admin", &email);
             Ok((
@@ -203,29 +306,18 @@ impl Prepared {
         command_id: Uuid,
     ) -> Result<Value, ChangeError> {
         match self {
-            Prepared::GrantAdmin { email, role, note } => {
-                // Best-effort link to existing account if this email already registered
-                let matched_account: Option<Uuid> = sqlx::query(
-                    r#"SELECT l.account_id
-                       FROM account_user_links l
-                       JOIN rox_user u ON u.id = l.rox_user_id
-                       LEFT JOIN handles h ON h.account_id = l.account_id AND h.state = 'active'
-                       WHERE lower(COALESCE(u.email, '')) = $1
-                          OR lower(COALESCE(h.normalized, '') || '@rox.one') = $1
-                       LIMIT 1"#,
-                )
-                .bind(&email)
-                .fetch_optional(&mut *conn)
-                .await
-                .map_err(ChangeError::Database)?
-                .and_then(|r| r.try_get("account_id").ok());
-
+            Prepared::GrantAdmin {
+                email,
+                account,
+                role,
+                note,
+            } => {
                 sqlx::query(
                     "INSERT INTO owner_platform_admins (
                         email, account_id, role, note, granted_by_account_id, granted_by_command_id, granted_at, revoked_at
                     ) VALUES ($1,$2,$3,$4,$5,$6,now(),NULL)
                     ON CONFLICT ((lower(email))) DO UPDATE SET
-                        account_id = COALESCE(EXCLUDED.account_id, owner_platform_admins.account_id),
+                        account_id = EXCLUDED.account_id,
                         role = EXCLUDED.role,
                         note = EXCLUDED.note,
                         granted_by_account_id = EXCLUDED.granted_by_account_id,
@@ -235,7 +327,7 @@ impl Prepared {
                         revoked_by_command_id = NULL",
                 )
                 .bind(&email)
-                .bind(matched_account)
+                .bind(account)
                 .bind(&role)
                 .bind(&note)
                 .bind(owner)
@@ -247,7 +339,7 @@ impl Prepared {
                 Ok(json!({
                     "email": email,
                     "role": role,
-                    "account_id": matched_account,
+                    "account_id": account,
                     "active": true,
                     "owner_account_id": owner,
                     "command_id": command_id,

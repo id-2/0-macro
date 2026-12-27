@@ -21,6 +21,7 @@ const commonTldLinkifier = new linkify(undefined, {
     'io',
     'me',
     'net',
+    'one',
     'org',
     'shop',
     'site',

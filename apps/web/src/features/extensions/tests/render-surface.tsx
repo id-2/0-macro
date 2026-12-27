@@ -29,6 +29,7 @@ export function renderSurface(
   );
   const opened: string[] = [];
   const openedBots: [string, string | undefined][] = [];
+  const openedChats: string[] = [];
   const announced: [string, string | undefined][] = [];
   const fakeBots = options.fakeBots ?? createFakeBots();
   let operations = 0;
@@ -43,6 +44,7 @@ export function renderSurface(
     openFirstRun: (id) => opened.push(id),
     openConnections: () => undefined,
     openBot: (id, openTab) => openedBots.push([id, openTab]),
+    openBotChat: (id) => openedChats.push(id),
     announceBot: (name, handle) => announced.push([name, handle]),
     restart: () => undefined,
   };
@@ -66,6 +68,7 @@ export function renderSurface(
     search,
     opened,
     openedBots,
+    openedChats,
     announced,
   };
 }

@@ -1,5 +1,9 @@
 import type { RoutineEntity } from '@entity/types/entity';
 import type {
+  ConfirmRoutinePlan,
+  RoutinePlan,
+} from '@service-scheduled-action/generated/schemas';
+import type {
   ConfirmSponsorshipRequest,
   RevokeSponsorshipRequest,
   SponsorshipView,
@@ -10,6 +14,7 @@ import type { ScheduleDraft } from '../core/draft';
 import type { DryRun } from '../core/dry-run';
 import type { HistoryRecord } from '../core/history';
 import type { UnusableItem } from '../core/knobs';
+import type { ConfirmAnswer } from '../core/plan-confirmation';
 import type { RoutineSnapshot } from '../core/routine';
 
 export type RoutineDetailSource = {
@@ -25,6 +30,10 @@ export type RoutineDetailSource = {
   update(draft: ScheduleDraft): Promise<RoutineSnapshot>;
   run(): void;
   runPending: Accessor<boolean>;
+  /** Its plan with a new confirmation; undefined when it couldn't be read. */
+  loadPlan?(): Promise<RoutinePlan | undefined>;
+  /** Run the version of the plan this confirms, once. */
+  confirmPlan?(confirmation: ConfirmRoutinePlan): Promise<ConfirmAnswer>;
   setEnabled(enabled: boolean): void;
   activationPending: Accessor<boolean>;
   duplicate(): void;

@@ -6,8 +6,10 @@ import agentAutoArchive from './en/agent-auto-archive';
 import agentCards from './en/agent-cards';
 import agentControls from './en/agent-controls';
 import agentCreator from './en/agent-creator';
+import agentEvidence from './en/agent-evidence';
 import agentNavigation from './en/agent-navigation';
 import agentNotificationSettings from './en/agent-notification-settings';
+import agentObjectAccess from './en/agent-object-access';
 import agentRequests from './en/agent-requests';
 import agentScreen from './en/agent-screen';
 import agentSetup from './en/agent-setup';
@@ -114,6 +116,7 @@ import extKeepAwake from './en/extKeepAwake';
 import extLinear from './en/extLinear';
 import extMachineFiles from './en/extMachineFiles';
 import extMachinesGlance from './en/extMachinesGlance';
+import extMarkdown from './en/extMarkdown';
 import extNotion from './en/extNotion';
 import extOfficeReadonly from './en/extOfficeReadonly';
 import extOpenDesign from './en/extOpenDesign';
@@ -203,6 +206,7 @@ import suggestions from './en/suggestions';
 import syncedBlock from './en/synced-block';
 import tabs from './en/tabs';
 import taskDates from './en/task-dates';
+import taskPlan from './en/task-plan';
 import teamAgents from './en/team-agents';
 import teamBotLimits from './en/team-bot-limits';
 import teamJoin from './en/team-join';
@@ -213,6 +217,7 @@ import timeTracking from './en/time-tracking';
 import tutorials from './en/tutorials';
 import video from './en/video';
 import viewMenus from './en/view-menus';
+import workspaceLayouts from './en/workspace-layouts';
 export default {
   agentUi,
   channelUi,
@@ -231,6 +236,7 @@ export default {
   agentCards,
   agentControls,
   agentCreator,
+  agentEvidence,
   agentNavigation,
   agentNotificationSettings,
   agentRequests,
@@ -303,6 +309,7 @@ export default {
   extInteractiveAnswers,
   extLinear,
   extMachineFiles,
+  extMarkdown,
   extNotion,
   extOfficeReadonly,
   extOpenDesign,
@@ -357,6 +364,7 @@ export default {
   scheduling,
   searchOperators,
   searchResults,
+  agentObjectAccess,
   settingsAgents,
   settingsBilling,
   settingsDownloads,
@@ -369,6 +377,7 @@ export default {
   skills,
   splitMenu,
   subRoutines,
+  taskPlan,
   suggestions,
   tabs,
   taskDates,
@@ -382,6 +391,7 @@ export default {
   tutorials,
   video,
   viewMenus,
+  workspaceLayouts,
   extAdvisor,
   extAgentAnnotations,
   extAgentCalendar,

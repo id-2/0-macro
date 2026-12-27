@@ -148,9 +148,9 @@ fn absent_ambiguous_or_nil_binding_does_not_enable_owner_access() {
         Some(&format!("{id},{id}")),
         Some(&Uuid::nil().to_string()),
     ] {
-        assert!(configured_owner(input).is_none());
+        assert!(parse_account(input).is_none());
     }
-    assert_eq!(configured_owner(Some(&id.to_string())), Some(id));
+    assert_eq!(parse_account(Some(&id.to_string())), Some(id));
 }
 
 #[test]
@@ -2006,4 +2006,87 @@ async fn failed_result_audit_rolls_back_command_delivery_and_passkey_consumption
             Some("42501")
         );
     }
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn an_unconfirmed_address_does_not_open_the_owner_console(db: PgPool) {
+    let person = Person::create(&db).await;
+    let mut state = OwnerState::new(
+        db.clone(),
+        JwtValidationArgs::new_testing(),
+        None,
+        None,
+        WebAuthnConfig::new(RP, ORIGIN),
+    );
+    state.admins.emails = vec![person.profile.strip_prefix("macro|").unwrap().to_owned()];
+    let mut conn = db.acquire().await.unwrap();
+    assert!(
+        state
+            .admins
+            .admits(&mut conn, person.account)
+            .await
+            .expect("admission lookup")
+    );
+
+    sqlx::query("UPDATE rox_user SET signup_confirmed = false WHERE id = $1")
+        .bind(person.subject)
+        .execute(&db)
+        .await
+        .unwrap();
+    assert!(
+        !state
+            .admins
+            .admits(&mut conn, person.account)
+            .await
+            .expect("admission lookup")
+    );
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn claiming_a_granted_address_later_does_not_open_the_owner_console(db: PgPool) {
+    let person = Person::create(&db).await;
+    let mut state = OwnerState::new(
+        db.clone(),
+        JwtValidationArgs::new_testing(),
+        None,
+        None,
+        WebAuthnConfig::new(RP, ORIGIN),
+    );
+    state.admins.grants = true;
+    let mut conn = db.acquire().await.unwrap();
+    sqlx::query("INSERT INTO owner_platform_admins (email) VALUES ('ada.example@rox.one')")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    let handle = rox_user_id::handle::MailboxHandle::parse("ada.example").unwrap();
+    rox_db_client::user::handles::claim_handle_for_account_in_tx(
+        &mut conn,
+        person.account,
+        &handle,
+        None,
+    )
+    .await
+    .unwrap();
+    assert!(
+        !state
+            .admins
+            .admits(&mut conn, person.account)
+            .await
+            .expect("admission lookup")
+    );
+
+    sqlx::query(
+        "UPDATE owner_platform_admins SET account_id = $1 WHERE email = 'ada.example@rox.one'",
+    )
+    .bind(person.account)
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+    assert!(
+        state
+            .admins
+            .admits(&mut conn, person.account)
+            .await
+            .expect("admission lookup")
+    );
 }

@@ -11,7 +11,7 @@ export type DenseWidgetItem = {
 function DenseWidgetShell(props: {
   testId: string;
   title: string;
-  meta?: string;
+  meta: string;
   onOpen?: () => void;
   children: JSX.Element;
 }) {
@@ -25,11 +25,9 @@ function DenseWidgetShell(props: {
           {props.title}
         </h2>
         <div class="flex shrink-0 items-center gap-2">
-          {props.meta ? (
-            <span class="text-[10px] tabular-nums text-ink-extra-muted">
-              {props.meta}
-            </span>
-          ) : null}
+          <span class="text-[10px] tabular-nums text-ink-extra-muted">
+            {props.meta}
+          </span>
           {props.onOpen ? (
             <button
               type="button"
@@ -89,14 +87,14 @@ function DenseRow(props: DenseWidgetItem) {
 
 function DenseWidgetBody(props: {
   items: DenseWidgetItem[];
-  emptyLabel?: string;
+  emptyLabel: string;
 }) {
   return (
     <Show
       when={props.items.length > 0}
       fallback={
         <div class="flex flex-1 items-center py-2 text-[11px] text-ink-extra-muted">
-          {props.emptyLabel ?? 'Пока нет данных'}
+          {props.emptyLabel}
         </div>
       }
     >
@@ -106,255 +104,118 @@ function DenseWidgetBody(props: {
 }
 
 export type OperationalWidgetProps = {
-  items?: DenseWidgetItem[];
-  meta?: string;
+  items: DenseWidgetItem[];
   emptyLabel?: string;
   onOpen?: () => void;
 };
 
-const DEFAULT_DRIVE_ITEMS: DenseWidgetItem[] = [
-  { label: 'Q1 Product Spec.pdf', detail: '2.4 МБ', badge: 'PDF' },
-  { label: 'Дизайн-система Bento v4', detail: '14м', badge: 'Док' },
-  { label: 'Финансовая модель 2027', detail: '2ч', badge: 'Таблица' },
-  { label: 'Запись демо-сессии', detail: 'вчера', badge: 'Видео' },
-];
-
 export function DrivePinnedWidget(props: OperationalWidgetProps) {
-  const items = () => props.items ?? DEFAULT_DRIVE_ITEMS;
-  const meta = () =>
-    props.meta ??
-    (props.items !== undefined ? String(props.items.length) : '4');
   return (
     <DenseWidgetShell
       testId="drive-pinned-widget"
-      title="Диск · закреплённые"
-      meta={meta()}
+      title="Диск · недавние"
+      meta={String(props.items.length)}
       onOpen={props.onOpen}
     >
       <DenseWidgetBody
-        items={items()}
+        items={props.items}
         emptyLabel={props.emptyLabel ?? 'Нет документов'}
       />
     </DenseWidgetShell>
   );
 }
 
-const DEFAULT_TEAM_CHAT_ITEMS: DenseWidgetItem[] = [
-  { label: '#product-design', detail: '2м', badge: '3' },
-  { label: '#engineering', detail: '11м', badge: '7' },
-  { label: 'Анна Соколова', detail: '25м' },
-  { label: '#release-ops', detail: '1ч' },
-];
-
 export function TeamChatsWidget(props: OperationalWidgetProps) {
-  const items = () => props.items ?? DEFAULT_TEAM_CHAT_ITEMS;
-  const meta = () =>
-    props.meta ??
-    (props.items !== undefined ? String(props.items.length) : '10 нов.');
   return (
     <DenseWidgetShell
       testId="team-chats-widget"
       title="Чаты команды"
-      meta={meta()}
+      meta={String(props.items.length)}
       onOpen={props.onOpen}
     >
       <DenseWidgetBody
-        items={items()}
+        items={props.items}
         emptyLabel={props.emptyLabel ?? 'Нет чатов'}
       />
     </DenseWidgetShell>
   );
 }
 
-const DEFAULT_TASK_ITEMS: DenseWidgetItem[] = [
-  {
-    label: 'Проверить адаптивность Home Bento',
-    detail: 'сегодня',
-    badge: 'P1',
-  },
-  { label: 'Финализировать шорткаты macOS', detail: 'сегодня', badge: 'P2' },
-  { label: 'Отправить апдейт по релизу', detail: 'завтра' },
-  { label: 'Согласовать превью видеоуроков', detail: 'чт' },
-];
-
 export function MyTasksWidget(props: OperationalWidgetProps) {
-  const items = () => props.items ?? DEFAULT_TASK_ITEMS;
-  const meta = () =>
-    props.meta ??
-    (props.items !== undefined ? String(props.items.length) : '4');
   return (
     <DenseWidgetShell
       testId="my-tasks-widget"
-      title="Мои задачи"
-      meta={meta()}
+      title="Задачи · недавние"
+      meta={String(props.items.length)}
       onOpen={props.onOpen}
     >
       <DenseWidgetBody
-        items={items()}
+        items={props.items}
         emptyLabel={props.emptyLabel ?? 'Нет задач'}
       />
     </DenseWidgetShell>
   );
 }
 
-const DEFAULT_AGENTS_MAIL_ITEMS: DenseWidgetItem[] = [
-  { label: 'Rox R1 Max · триаж входящих', detail: '12 писем', badge: 'OK' },
-  { label: 'Агент дайджеста · отчёт готов', detail: '09:00', badge: 'Нов.' },
-  { label: 'Входящее от партнёров', detail: '1ч' },
-  { label: 'Мониторинг CI · все проверки зелёные', detail: '3м' },
-];
-
 export function AgentsMailWidget(props: OperationalWidgetProps) {
-  const items = () => props.items ?? DEFAULT_AGENTS_MAIL_ITEMS;
-  const meta = () =>
-    props.meta ??
-    (props.items !== undefined ? String(props.items.length) : '3 актив.');
   return (
     <DenseWidgetShell
       testId="agents-mail-widget"
       title="Агенты и почта"
-      meta={meta()}
+      meta={String(props.items.length)}
       onOpen={props.onOpen}
     >
       <DenseWidgetBody
-        items={items()}
-        emptyLabel={props.emptyLabel ?? 'Нет активных сессий'}
+        items={props.items}
+        emptyLabel={props.emptyLabel ?? 'Нет сессий и писем'}
       />
     </DenseWidgetShell>
   );
 }
 
-const DEFAULT_PINNED_BASE_ITEMS: DenseWidgetItem[] = [
-  { label: 'Роадмап Q1 2027', detail: '148 записей' },
-  { label: 'База знаний команды', detail: '62 стр.' },
-  { label: 'Реестр экспериментов', detail: '24 актив.' },
-];
-
 export function PinnedBasesWidget(props: OperationalWidgetProps) {
-  const items = () => props.items ?? DEFAULT_PINNED_BASE_ITEMS;
-  const meta = () =>
-    props.meta ??
-    (props.items !== undefined ? String(props.items.length) : '3');
   return (
     <DenseWidgetShell
       testId="pinned-bases-widget"
-      title="Закреплённые базы"
-      meta={meta()}
+      title="Базы · недавние"
+      meta={String(props.items.length)}
       onOpen={props.onOpen}
     >
       <DenseWidgetBody
-        items={items()}
+        items={props.items}
         emptyLabel={props.emptyLabel ?? 'Нет баз данных'}
       />
     </DenseWidgetShell>
   );
 }
 
-const DEFAULT_PR_REVIEW_ITEMS: DenseWidgetItem[] = [
-  { label: 'feat(home): bento v4 layout', detail: 'CI pass', badge: '#412' },
-  {
-    label: 'fix(nav): compact density preset',
-    detail: 'ждет ревью',
-    badge: '#409',
-  },
-  {
-    label: 'docs(shortcuts): update kbd map',
-    detail: 'одобрен',
-    badge: '#405',
-  },
-];
-
-export function PrReviewsWidget(props: OperationalWidgetProps) {
-  const items = () => props.items ?? DEFAULT_PR_REVIEW_ITEMS;
-  const meta = () =>
-    props.meta ??
-    (props.items !== undefined ? String(props.items.length) : '3');
-  return (
-    <DenseWidgetShell
-      testId="pr-reviews-widget"
-      title="Ревью PR"
-      meta={meta()}
-      onOpen={props.onOpen}
-    >
-      <DenseWidgetBody
-        items={items()}
-        emptyLabel={props.emptyLabel ?? 'Нет открытых ревью'}
-      />
-    </DenseWidgetShell>
-  );
-}
-
-const DEFAULT_CRM_ITEMS: DenseWidgetItem[] = [
-  { label: 'Enterprise · 4 сделки', detail: '€84k', badge: 'Переговоры' },
-  { label: 'Growth · 11 сделок', detail: '€42k', badge: 'Демо' },
-  { label: 'Inbound · 19 лидов', detail: '+6 за день' },
-];
-
 export function CrmPipelineWidget(props: OperationalWidgetProps) {
-  const items = () => props.items ?? DEFAULT_CRM_ITEMS;
-  const meta = () =>
-    props.meta ??
-    (props.items !== undefined ? String(props.items.length) : '€126k');
   return (
     <DenseWidgetShell
       testId="crm-pipeline-widget"
-      title="Воронка CRM"
-      meta={meta()}
+      title="CRM · недавние"
+      meta={String(props.items.length)}
       onOpen={props.onOpen}
     >
       <DenseWidgetBody
-        items={items()}
-        emptyLabel={props.emptyLabel ?? 'Нет сделок'}
+        items={props.items}
+        emptyLabel={props.emptyLabel ?? 'Нет компаний и контактов'}
       />
     </DenseWidgetShell>
   );
 }
-
-const DEFAULT_PASSWORD_ITEMS: DenseWidgetItem[] = [
-  { label: 'GitHub Org Admin', detail: '2FA · 18с' },
-  { label: 'Cloudflare Production', detail: 'ключ' },
-  { label: 'Linear Workspace', detail: 'SSO' },
-];
-
-export function PasswordsQuickWidget(props: OperationalWidgetProps) {
-  const items = () => props.items ?? DEFAULT_PASSWORD_ITEMS;
-  const meta = () => props.meta ?? 'Сейф';
-  return (
-    <DenseWidgetShell
-      testId="passwords-quick-widget"
-      title="Пароли"
-      meta={meta()}
-      onOpen={props.onOpen}
-    >
-      <DenseWidgetBody
-        items={items()}
-        emptyLabel={props.emptyLabel ?? 'Нет записей'}
-      />
-    </DenseWidgetShell>
-  );
-}
-
-const DEFAULT_TODAY_CALENDAR_ITEMS: DenseWidgetItem[] = [
-  { label: 'Стендап продукта', detail: '11:00' },
-  { label: 'Дизайн-ревью Bento v4', detail: '14:30' },
-  { label: 'Демо · Rox R1 Max', detail: '18:00', badge: 'Live' },
-];
 
 export function TodayCalendarWidget(props: OperationalWidgetProps) {
-  const items = () => props.items ?? DEFAULT_TODAY_CALENDAR_ITEMS;
-  const meta = () =>
-    props.meta ??
-    (props.items !== undefined ? String(props.items.length) : '3');
   return (
     <DenseWidgetShell
       testId="today-calendar-widget"
-      title="Календарь на сегодня"
-      meta={meta()}
+      title="Встречи и звонки · недавние"
+      meta={String(props.items.length)}
       onOpen={props.onOpen}
     >
       <DenseWidgetBody
-        items={items()}
-        emptyLabel={props.emptyLabel ?? 'На сегодня встреч нет'}
+        items={props.items}
+        emptyLabel={props.emptyLabel ?? 'Нет встреч и звонков'}
       />
     </DenseWidgetShell>
   );

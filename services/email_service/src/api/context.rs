@@ -126,6 +126,7 @@ pub(crate) type MailImportSvc = email_core::mail_import::MailImportService<
     EmailPgRepo,
     crate::outbound::mail_import::ImportMimeParser,
     crate::outbound::mail_import::S3ImportStorage,
+    crate::outbound::mail_import::ImportRemovalEvents<EmailEventBroker>,
 >;
 
 pub(crate) type RecentInboxSvc = email_core::recent_inbox::RecentInboxService<

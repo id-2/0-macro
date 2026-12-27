@@ -6,7 +6,7 @@ version = "0.1.0"
 
 [features]
 default = ["postgres"]
-postgres = ["dep:pgvector", "dep:sqlx"]
+postgres = ["dep:entity_access_outbound", "dep:pgvector", "dep:rox_user_id", "dep:sqlx"]
 s3 = ["dep:aws-sdk-s3"]
 routines = ["dep:routines_core", "dep:rox_user_id"]
 
@@ -17,6 +17,7 @@ aws-sdk-s3 = { workspace = true, optional = true }
 chrono = { workspace = true, features = ["serde"] }
 embedding = { workspace = true }
 entity_access_db_utils = { workspace = true }
+entity_access_outbound = { workspace = true, optional = true }
 hex = { workspace = true }
 kb_capture = { workspace = true, features = ["connectors"] }
 kb_core = { workspace = true }

@@ -1,5 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { TraceFlow, useFlow } from '@app/observability/flow';
+import { useResolvedParam } from '@core/component/ParamsProvider';
 import { useIsAuthenticated, useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { DocumentEntity } from '@entity';
@@ -27,6 +28,7 @@ import { createElementSize } from '@solid-primitives/resize-observer';
 import { Button, Scroll } from '@ui';
 import type { ResultAsync } from 'neverthrow';
 import {
+  batch,
   createEffect,
   createMemo,
   createSignal,
@@ -35,6 +37,8 @@ import {
   Show,
   Suspense,
 } from 'solid-js';
+import { blockViewName } from '../block-view-link';
+import { URL_PARAMS } from '../constants';
 import {
   type MarkdownDocumentContextValue,
   MarkdownDocumentProvider,
@@ -388,6 +392,17 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
   );
   const documentId = getDocumentId();
 
+  // A link to a saved view opens the plan on it, over the whole pane.
+  const linkedView = useResolvedParam(state.params, URL_PARAMS.view);
+  createEffect(() => {
+    const name = blockViewName(linkedView(), documentId);
+    if (!name || kind() !== 'document') return;
+    batch(() => {
+      setExpanded(true);
+      setMd({ requestedView: { name }, outlineOpen: true });
+    });
+  });
+
   const loroManager = createLoroManager(MARKDOWN_LORO_SCHEMA, {
     documentId,
     parentSpan: useFlow().span,
@@ -533,8 +548,10 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
                 canEdit={canWrite()}
                 editor={surface.editor}
                 scrollContainer={surface.scrollContainer}
+                requestedView={md.requestedView}
+                ready={md.locationReady === true}
                 onClose={() => {
-                  setMd('outlineOpen', false);
+                  setMd({ outlineOpen: false, requestedView: undefined });
                   element()?.focus({ preventScroll: true });
                 }}
               />

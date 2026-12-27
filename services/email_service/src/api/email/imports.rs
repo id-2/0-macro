@@ -17,7 +17,7 @@ use email_core::mail_import::{
     ImportError, MAX_IMPORT_MANIFEST_BYTES, MAX_IMPORT_MESSAGE_BYTES,
     models::{
         CreateImport, ImportControl, ImportCursor, ImportItemReceipt, ImportJob, ImportReceiptKind,
-        ImportUploadReceipt,
+        ImportRollbackReport, ImportUploadReceipt,
     },
 };
 use pagination_types::Base64Str;
@@ -31,6 +31,7 @@ pub(crate) fn router() -> Router<ApiContext> {
         .route("/", get(list).post(create))
         .route("/{id}", get(get_job))
         .route("/{id}/control", post(control))
+        .route("/{id}/rollback", get(rollback_preview).post(rollback))
         .layer(DefaultBodyLimit::max(MAX_IMPORT_MANIFEST_BYTES))
         .route(
             "/{id}/items/{key}",
@@ -300,6 +301,68 @@ pub(crate) async fn control(
     Ok(Json(
         ctx.mail_imports
             .control(&authorization.authorization.rox_user_id, id, body.action)
+            .await?,
+    ))
+}
+
+/// Count what a rollback would remove and list what it would keep.
+#[utoipa::path(
+    get, tag = "Mail imports", path = "/email/imports/{id}/rollback", operation_id = "preview_mail_import_rollback",
+    params(("id" = Uuid, Path, description = "Import ID")),
+    responses(
+        (status = 200, body = ImportRollbackReport),
+        (status = 400, body = ImportErrorResponse),
+        (status = 401, description = "A signed-in user session is required"),
+        (status = 403, description = "The mailbox owner must use an interactive user session"),
+        (status = 404, body = ImportErrorResponse),
+        (status = 503, body = ImportErrorResponse)
+    )
+)]
+#[tracing::instrument(skip_all, fields(import_id))]
+pub(crate) async fn rollback_preview(
+    State(ctx): State<ApiContext>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOnly>,
+    headers: HeaderMap,
+    path: Result<Path<Uuid>, PathRejection>,
+) -> Result<Json<ImportRollbackReport>, ImportApiError> {
+    require_owner_session(&authorization.authorization, &headers)?;
+    let Path(id) = path?;
+    tracing::Span::current().record("import_id", tracing::field::display(id));
+    Ok(Json(
+        ctx.mail_imports
+            .rollback_report(&authorization.authorization.rox_user_id, id)
+            .await?,
+    ))
+}
+
+/// Remove the unchanged messages a finished import created. Messages that were
+/// moved, starred, answered or used since stay and are listed. Repeating is safe.
+#[utoipa::path(
+    post, tag = "Mail imports", path = "/email/imports/{id}/rollback", operation_id = "rollback_mail_import",
+    params(("id" = Uuid, Path, description = "Import ID")),
+    responses(
+        (status = 200, body = ImportRollbackReport),
+        (status = 400, body = ImportErrorResponse),
+        (status = 401, description = "A signed-in user session is required"),
+        (status = 403, description = "The mailbox owner must use an interactive user session"),
+        (status = 404, body = ImportErrorResponse),
+        (status = 409, body = ImportErrorResponse),
+        (status = 503, body = ImportErrorResponse)
+    )
+)]
+#[tracing::instrument(skip_all, fields(import_id))]
+pub(crate) async fn rollback(
+    State(ctx): State<ApiContext>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOnly>,
+    headers: HeaderMap,
+    path: Result<Path<Uuid>, PathRejection>,
+) -> Result<Json<ImportRollbackReport>, ImportApiError> {
+    require_owner_session(&authorization.authorization, &headers)?;
+    let Path(id) = path?;
+    tracing::Span::current().record("import_id", tracing::field::display(id));
+    Ok(Json(
+        ctx.mail_imports
+            .rollback(&authorization.authorization.rox_user_id, id)
             .await?,
     ))
 }

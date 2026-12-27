@@ -20,6 +20,7 @@ from .config import Config
 from .deepwiki import DeepWikiClient, synthesize_task_spec
 from .github_client import GitHubClient, GitHubIssue
 from .linear_client import LinearClient, LinearIssue
+from .review_queue import ReviewQueue
 from .security import (
     detect_prompt_injection,
     is_authorized_github_actor,
@@ -58,7 +59,7 @@ class Orchestrator:
     ) -> None:
         self.config = config
         self.started_at = time.time()
-        self.store = store or AutomationStore(config.db_path)
+        self.store = store or AutomationStore(config.db_path, review_sequence=config.review_sequence)
         self.linear = linear or LinearClient(config.linear_api_key)
         self.github = github or GitHubClient(config.github_repo, config.github_token)
         self.slack = slack or SlackClient(config.slack_bot_token, config.slack_app_token)
@@ -69,6 +70,9 @@ class Orchestrator:
             linear=self.linear,
             github=self.github,
             slack=self.slack,
+        )
+        self.review_queue = ReviewQueue(
+            config=config, store=self.store, linear=self.linear, github=self.github, on_released=self.reconcile_once,
         )
         self._spawn_worker_fn = spawn_worker_fn
         self.stop_event = threading.Event()
@@ -354,6 +358,14 @@ class Orchestrator:
         if not self.store.record_event_once(dedup_key, "github_webhook"):
             return 200, {"status": "duplicate"}
 
+        if self.config.review_sequence and self.review_queue.concerns(event_name, payload):
+            # The payload only says that something changed; the verdict is read from GitHub.
+            try:
+                return 200, {"status": self.review_queue.advance()}
+            except Exception:
+                self.store.delete_event(dedup_key)
+                raise
+
         if event_name != "issues" or action not in ("opened", "labeled") or gh_num is None:
             return 200, {"status": "ignored", "reason": f"{event_name}:{action}"}
 
@@ -510,6 +522,10 @@ class Orchestrator:
     def _reconcile_loop(self) -> None:
         while not self.stop_event.wait(self.config.reconcile_interval_seconds):
             try:
+                self.review_queue.advance()
+            except Exception:
+                LOG.warning("Review reconciliation failed")
+            try:
                 n = self.reconcile_once()
                 if n:
                     LOG.info("Reconciler dispatched %d ready issue(s)", n)
@@ -596,10 +612,12 @@ class Orchestrator:
             "slack_poller_enabled": bool(self.config.slack_poll_enabled and self.config.slack_bot_token),
             "slack_poller_last_ok_at": self._slack_poll_last_ok_at,
             "slack_poller_error": self._slack_poll_last_error,
+            "review_step": self.review_queue.health(),
             "stats": self.store.stats(),
         }
 
     def start_background_loops(self) -> None:
+        self.store.mark_interrupted_releases()
         if self.config.slack_socket_enabled and self.config.slack_app_token and self.config.slack_bot_token:
             self.socket_listener = SlackSocketListener(self.slack, self.handle_slack_event, self.stop_event)
             self.socket_listener.start()

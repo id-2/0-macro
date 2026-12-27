@@ -14,6 +14,7 @@ export default {
   newForm: 'New form',
   newDocument: 'New document',
   askMacro: 'Ask Rox',
+  assignAgents: 'Assign agents',
   joinCall: 'Join call',
   startCall: 'Start a call',
   microphone: 'Dictate or record',

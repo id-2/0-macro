@@ -1,5 +1,29 @@
 # AI Chat (Agents)
 
+## Read the Rox activity mark
+
+The lower-right symbol on Home summarizes agent sessions observed in this
+window. Hover or focus Home for the current state and counts when several
+sessions are busy. Agents shows the focused conversation's step when known.
+Each session counts once as active, even if it is streaming many tool events.
+A queued follow-up is counted separately without hiding a running step.
+
+Microphone capture takes priority, followed by pending approvals, recent
+errors and a held remote computer. Two or more running sessions show parallel
+work. A single running session shows its step. Otherwise the mark shows queued
+work, a paused session, workspace sync, the latest result or idle, in that
+order. Tool names and structured commands help distinguish steps such as
+reading and verifying. Unrecognized tools show the generic tool symbol.
+
+An error stays visible for up to 12 seconds and a completion or cancellation
+for 3.5 seconds. Without fresh events, active steps expire after two minutes
+and pending approvals, pauses and queue entries after 30 minutes. Expiry only
+affects the mark. It never changes the actual work or approves a request.
+
+In Settings → Appearance, choose automatic colors or a fixed palette,
+select an X and set the letter motion to hover, loop or static. Reduced
+motion leaves a still symbol that continues to reflect state changes.
+
 ## Delete an agent conversation
 
 Deleting a conversation from its title menu returns its split to the preceding
@@ -2436,6 +2460,16 @@ with at most 40 changed lines (additions + deletions) and collapses larger files
 on desktop and phones. File toggles and **Collapse all / Expand all** override
 these defaults; selecting a file in the tree expands it.
 
+The side panel's **Evidence** section shows once the session has a result. It
+opens with a verdict, then a row for each of nine groups, and a group with
+nothing recorded says so. When the agent changed the rules its result is checked
+by, the files are listed and the verdict is **Needs a person to review it**
+until someone decides; the decision then replaces it. After a capture that
+failed or is still running, the verdict is **There may be a newer result**, and
+an edited record comes before every other verdict. **Approve** and **Request
+changes** show for viewers who can edit the session, except on those two.
+See [the design](../design/agent-result-evidence.md).
+
 An agent's references to changed files in its reply are links: markdown links
 (`[pane.tsx:12](apps/web/src/pane.tsx#L12)`) and inline code that names a changed
 file (`apps/web/src/pane.tsx:12-14`, an absolute checkout path, or a path from a
@@ -2792,8 +2826,11 @@ Bots** ([bots guide](../guides/bots.md)).
   fills the message field), ready automations (**Set up** makes one that is
   off) and ready bots (**View**). One that needs an app shows **Connect**.
 - **Ready-made bots** are in the extensions gallery under **Bots**. **Add bot**
-  makes a separate copy whose automations are all off. Later versions are
-  offered part by part under **Bot updates** and never applied by themselves.
+  makes a bot of the person's own, with all its automations off, and opens the
+  chat with it. A template they have already shows **You have it** and leads to
+  that bot's chat (**View**, then **Open chat**); it makes no second bot. Later
+  versions are offered part by part under **Bot updates** and never applied by
+  themselves.
 - **The model** is chosen by Rox and shown nowhere, including to agents. A
   bot's session has no model picker, and a program that asks for another model
   gets an error or the same model.

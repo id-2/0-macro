@@ -5,6 +5,8 @@ use rox_uuid::generate_uuid_v7;
 
 use super::*;
 
+mod capacity;
+
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_stop_sent_through_postgres_reaches_the_instance_listening(pool: PgPool) {
     let tracker = TaskTracker::new();

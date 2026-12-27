@@ -130,7 +130,7 @@ event.\n\
 `addMacroCall` switches the event to a Macro call in place, so never delete and recreate an \
 event to change its meeting link. It creates the call, adds its join link to the description \
 (and to `location` when no physical location is set), and removes any Google Meet or other \
-conference, in the one update attendees are notified of. The returned event's `macroCallUrl` \
+conference, in the one update attendees are notified of. The returned event's `roxCallUrl` \
 holds the link. An Outlook event's Teams meeting cannot be removed this way, and the call \
 then fails.\n\
 \n\

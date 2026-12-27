@@ -244,7 +244,7 @@ and is the only surface that turns usage billing on.
 ## Public failure contracts
 
 The [shared admission port](../../crates/billing/ai_billing/core/src/admission.rs) returns
-`Denied(DenyReason)`, `RoutineConsent` or sanitized `Unavailable`. Authorization runs first; quota
+`Denied(DenyReason)`, `RoutineConsent`, `ProcessingPinned` or sanitized `Unavailable`. Authorization runs first; quota
 errors are not permission grants and must not disclose another user's quota.
 
 | Result | HTTP status | Stable `code` | Retry semantics |
@@ -254,6 +254,7 @@ errors are not permission grants and must not disclose another user's quota.
 | Spending cap reached | 402 | `ai_overage_limit_reached` | Policy/allowance must change |
 | Overage payment failed | 402 | `ai_overage_payment_failed` | Billing problem must be resolved |
 | A routine's code without its owner's consent | 402 | `routine_consent_required` | The step is recorded as paid and the routine pauses; the owner confirms its spending on its page; no retry |
+| A tool of a session pinned to its model needs other AI | 403 | `processing_pinned` | Not a billing refusal; the user unpins the session's processing first; no retry |
 | Could not validate billing | 503 | `ai_billing_unavailable` | Retry later with bounded backoff; never execute on uncertainty |
 
 The [common HTTP body](../../crates/billing/ai_billing/inbound/src/admission.rs) is
@@ -375,17 +376,18 @@ people and agents appear as hashed ids.
 | `billing.payer.id` | Who is billed, whoever set the call off |
 | `sponsorship.action_id`, `.terms_version`, `.membership_generation` | The consent the call spent under |
 | `sponsorship.invocation_id`, `.hold_id`, `.hold_micro_usd` | The reservation made before sending |
-| `billing.settlement` | `usage_recorded`: its usage went to the recorder, whose row settles any hold (a failed write is logged, and the hold then expires into spend). `released`: it never reached the provider. `hold_kept`: its outcome is unknown, or giving the hold back failed (a warning is logged), so the hold becomes spend when it expires. `no_usage`: the answer reported no usage, or broke first, and nothing was held |
+| `billing.settlement` | `usage_recorded`: its usage went to the recorder, whose row settles any hold (a failed write is logged, and the hold then expires into spend). `released`: it never reached the provider, or the provider answered 429, so the hold was given back. `hold_kept`: its outcome is unknown, or giving the hold back failed (a warning is logged), so the hold becomes spend when it expires. `no_usage`: the answer reported no usage, or broke first, and nothing was held |
 
 The usage row is written under a child `ai_usage.record` span that carries the
 same `sponsorship.hold_id`. A call refused before its hold has no
 `billing.settlement`, and neither has a `credits` call that got no answer.
 
-A caller that hangs up before the request is sent gets its hold back. Once the
-request may have gone out the hold stays, because the provider may bill it. An
-answer that reports no usage, such as a provider's 429, also keeps its hold, so
-repeated refusals can use up a small ceiling for as long as they are held and
-count as spend afterwards. A client's retry is a new call with its own hold.
+A caller that hangs up before the request is sent gets its hold back, and so
+does one the provider answers with 429. Once the request may have gone out, any
+other answer that reports no usage keeps its hold, because the provider may bill
+it: repeated server errors can use up a small ceiling for as long as they are
+held, and count as spend afterwards. A client's retry is a new call with its own
+hold.
 
 ## Limits and operational risks
 

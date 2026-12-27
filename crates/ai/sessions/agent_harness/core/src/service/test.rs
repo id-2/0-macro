@@ -2805,7 +2805,7 @@ async fn a_disconnected_external_session_never_gets_a_sandbox() {
     assert!(
         matches!(
             error,
-            HarnessError::Disconnected(id) if id == session.id,
+            HarnessError::Session(AgentSessionError::Disconnected(id)) if id == session.id,
         ),
         "got {error:?}"
     );
@@ -3314,7 +3314,13 @@ async fn commands_for_a_peer_managed_session_forward_through_redis() {
 #[tokio::test]
 async fn unmanaged_external_session_forwards_to_its_remote_harness() {
     let repo = InMemoryAgentSessionRepo::new();
-    let runtimes = TestConnections::new(MirrorBindings::default(), RuntimeRegistry::new());
+    let runtimes = TestConnections::new(
+        MirrorBindings {
+            online_elsewhere: true,
+            ..MirrorBindings::default()
+        },
+        RuntimeRegistry::new(),
+    );
     let forwarder = RecordingForwarder::default();
     let service = AgentHarnessService::new(
         None,
@@ -3368,6 +3374,73 @@ async fn unmanaged_external_session_forwards_to_its_remote_harness() {
         repo.get(session.id).await.is_ok(),
         "the command did not execute on this replica"
     );
+}
+
+#[tokio::test]
+async fn a_prompt_for_a_runtime_no_replica_holds_is_refused_and_kept() {
+    let repo = InMemoryAgentSessionRepo::new();
+    let runtimes = TestConnections::new(MirrorBindings::default(), RuntimeRegistry::new());
+    let forwarder = RecordingForwarder::default();
+    let service = AgentHarnessService::new(
+        None,
+        AgentSessionServiceImpl::new(
+            repo.clone(),
+            FoldedMessageService::new(repo.clone()),
+            NoOpRealtime,
+            NoOpAgentSessionNameGenerator,
+            Arc::new(NoOpTurnObserver),
+            Arc::new(NoopLifecyclePublisher),
+            ReplicaId::mint(),
+        ),
+        MockContainerManager::new(),
+        AnnouncerMock::new(),
+        runtimes,
+        PromptContextMock::default(),
+        PromptComposerMock::default(),
+        EgressProvisionerMock::new(),
+        forwarder.clone(),
+        KindDefaultPolicies,
+        HarnessDefaultCodingAgents,
+        SessionDefaults {
+            bot_id: BotId::TEST_A,
+            model: "claude".to_owned(),
+            harness: "opencode".to_owned(),
+            repo_url: SessionRepository::parse("https://github.com/macro-inc/macro"),
+        },
+        NoopLifecyclePublisher,
+        crate::pending::PendingCommands::new(),
+        crate::ports::NoopAgentSessionNotifier,
+    )
+    .with_session_funding(admitting_funding());
+    let session = service
+        .open_external_session(open_external_request("/srv/agent"))
+        .await
+        .expect("external session opens without a local runtime");
+
+    let error = service
+        .execute(session.id, HarnessCommand::Deliver(forward_message("more")))
+        .await
+        .expect_err("the runtime is offline");
+
+    assert!(
+        matches!(
+            error,
+            HarnessError::Session(AgentSessionError::Disconnected(id)) if id == session.id
+        ),
+        "got {error:?}"
+    );
+    assert!(
+        forwarder.calls.lock().unwrap().is_empty(),
+        "nobody would have taken the broadcast"
+    );
+    let queued = repo.list_queued_actions(session.id).await.unwrap();
+    assert_eq!(queued.len(), 1, "the prompt waits for its own runtime");
+
+    service
+        .execute(session.id, HarnessCommand::Delete)
+        .await
+        .expect("a session can be deleted while its runtime is offline");
+    assert!(repo.get(session.id).await.is_err());
 }
 
 /// The lifecycle facts the harness publishes, end to end through a live

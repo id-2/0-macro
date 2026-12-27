@@ -614,16 +614,20 @@ pub async fn build(
         )
         .with_enforcement(config.enable_ai_usage_enforcement),
     );
+    let consented = ai_billing_core::admission::RoutineConsentAdmission::new(
+        Arc::new(ai_billing_core::BillingAdmissionService::new(
+            ai_billing.clone(),
+            config.enable_ai_usage_enforcement,
+        )),
+        scheduled_action_outbound::pg_sponsorship_repo::pg_routine_consents(
+            db.clone(),
+            owned_entity_registrar.clone(),
+        ),
+    );
     let admission: Arc<dyn ai_billing_core::AiAdmissionService> =
-        Arc::new(ai_billing_core::admission::RoutineConsentAdmission::new(
-            Arc::new(ai_billing_core::BillingAdmissionService::new(
-                ai_billing.clone(),
-                config.enable_ai_usage_enforcement,
-            )),
-            scheduled_action_outbound::pg_sponsorship_repo::pg_routine_consents(
-                db.clone(),
-                owned_entity_registrar.clone(),
-            ),
+        Arc::new(ai_billing_core::admission::PinnedSessionAdmission::new(
+            Arc::new(consented),
+            agent_session_outbound::pinned_sessions::pg_pinned_sessions(db.clone()),
         ));
     let recorder: Arc<dyn ai_usage_core::UsageRecorder> =
         Arc::new(ai_billing_outbound::SettlingUsageRecorder::new(

@@ -3084,6 +3084,28 @@ export const ruExtensionNamespaces = {
     error_block_too_large: 'Блок превышает допустимый размер.',
     error_upstream_unavailable: 'MCP-сервер Notion сейчас недоступен.',
   },
+  extMarkdown: {
+    card_name: 'Файлы Markdown',
+    card_summary:
+      'Открывает и редактирует файлы Markdown в редакторе Markdown.',
+    card_description:
+      'Открывает файлы Markdown (.markdown, .mdown, .mkd и похожие) из Диска и чата в редакторе Markdown и сохраняет правки в тот же документ с проверкой версии.',
+    help_overview:
+      'Сохранение никогда не затирает более новую версию: если файл сохранили в другом месте, загрузите последнюю версию и повторите правку.',
+    provider_markdown: 'Файл Markdown',
+    perm_documents_read_reason: 'Читать открытый файл Markdown.',
+    perm_documents_write_reason: 'Сохранять ваши правки в файл Markdown.',
+    action_save: 'Сохранить',
+    action_reload: 'Загрузить последнюю версию',
+    status_loading: 'Загружаем файл…',
+    status_load_error: 'Не удалось загрузить файл.',
+    status_saving: 'Сохраняем…',
+    status_saved: 'Сохранено',
+    status_unsaved: 'Есть несохранённые правки',
+    status_error: 'Не удалось сохранить файл.',
+    status_conflict:
+      'Файл сохранили в другом месте. Загрузите последнюю версию и повторите правку.',
+  },
   extOfficeReadonly: {
     card_name: 'Документы Office (только чтение)',
     card_summary:
@@ -5600,6 +5622,8 @@ export const ruExtensionNamespaces = {
     taskCancelled: 'Операция отменена',
     transformHidden: 'Скрыто: {{count}} ({{name}})',
     transformShow: 'Показать',
+    settingsAdminOnly:
+      'Настройки расширения для команды может менять только администратор команды.',
     inspectorSection: 'Расширения',
     composerSourceFailed: '«{{name}}» не отвечает',
     safeModeManual: 'Безопасный режим: расширения отключены',
@@ -5883,6 +5907,8 @@ export const ruExtensionNamespaces = {
     bots_add: 'Добавить',
     bots_addNamed: 'Добавить бота «{{name}}»',
     bots_added: 'Уже есть у вас',
+    bots_view: 'Посмотреть',
+    bots_viewNamed: 'Посмотреть бота «{{name}}»',
     bots_yours: 'Ваши боты из каталога',
     bots_tag: '@{{handle}}',
     bots_withdrawn: 'Убран из каталога',
@@ -5914,11 +5940,12 @@ export const ruExtensionNamespaces = {
       'Пока вам недоступно: не запустится, даже если включить.',
     bots_automationsOff:
       'Сейчас всё это выключено. Каждая автоматизация заработает, только когда вы один раз проверите её пробным запуском в профиле бота и включите.',
-    bots_copy:
-      'Такой бот у вас уже есть: {{bots}}. Можно добавить ещё одного, он будет отдельным.',
+    bots_owned: 'Такой бот у вас уже есть',
+    bots_openChat: 'Открыть чат',
+    bots_openChatNamed: 'Открыть чат с ботом «{{name}}»',
     bots_confirm: 'Добавить бота',
     bots_installing: 'Добавляем бота…',
-    bots_opening: 'Открываем профиль бота…',
+    bots_opening: 'Открываем чат с ботом…',
     bots_ready: 'Бот «{{name}}» готов. Его тег: @{{handle}}.',
     bots_readyUntagged: 'Бот «{{name}}» готов. Его тег указан в профиле.',
     bots_failed: 'Бот не добавлен: {{reason}}',

@@ -1023,7 +1023,14 @@ describe('document block metadata', () => {
     expect(reopened?.config).toEqual(config);
     expect(reopened && blockQueryRequest(reopened.config)).toEqual({
       tags: ['Задача'],
-      fields: [{ name: 'Состояние', op: 'any_of', values: ['В работе'] }],
+      fields: [
+        {
+          name: 'Состояние',
+          op: 'any_of',
+          values: ['В работе'],
+          orDerived: true,
+        },
+      ],
       limit: WORKSPACE_ROW_LIMIT,
     });
   });

@@ -338,6 +338,13 @@ pub trait KbRepository: Send + Sync + 'static {
         rule_id: Uuid,
     ) -> impl Future<Output = Result<KbSmartRuleRunResult, KbError>> + Send;
 
+    /// Whether `user_id` can edit the live database, as Smart Rule changes require.
+    fn can_edit_database(
+        &self,
+        user_id: &str,
+        database_id: Uuid,
+    ) -> impl Future<Output = Result<bool, KbError>> + Send;
+
     /// Claim up to `limit` enabled `scheduled` Smart Rules that are due, moving each
     /// one's next run a full interval ahead so no other replica claims it, and return
     /// `(rule id, creator user id)` pairs to run.

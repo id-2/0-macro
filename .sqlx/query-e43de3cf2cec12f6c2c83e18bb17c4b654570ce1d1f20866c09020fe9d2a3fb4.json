@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT document.owner, document.id\n        FROM \"Document\" document\n        WHERE document.id = ANY($1)\n          AND NOT EXISTS (\n              SELECT 1 FROM document_sub_type\n              WHERE document_sub_type.document_id = document.id\n                AND document_sub_type.sub_type = 'task'\n              OFFSET 0\n          )\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "owner",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "e43de3cf2cec12f6c2c83e18bb17c4b654570ce1d1f20866c09020fe9d2a3fb4"
+}

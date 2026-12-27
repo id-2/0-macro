@@ -203,6 +203,32 @@ impl ActivitySummarizer for CountingSummarizer {
     }
 }
 
+/// A turn's first tool call.
+fn one_step() -> TurnSignal {
+    TurnSignal::Progressed {
+        turn: TurnId(1),
+        action_id: None,
+        phase: Some(agent_fold_core::model::TurnPhase::Working),
+        segments: vec![ProjectedSegment {
+            segment: Segment {
+                index: 0,
+                kind: SegmentKind::Activity,
+                start: 0,
+                end: 1,
+                sealed: false,
+                rows: vec![ActivityRow {
+                    id: "call_0".into(),
+                    label: "Read".into(),
+                    detail: Some("src/main.rs".into()),
+                    status: ActivityStatus::Running,
+                    card: None,
+                }],
+            },
+            text: None,
+        }],
+    }
+}
+
 #[tokio::test]
 async fn the_kill_switch_stops_summaries_before_any_model_call() {
     let id = AgentSessionId::new_from_uuid(rox_uuid::Uuid::from_u128(1));
@@ -229,31 +255,7 @@ async fn the_kill_switch_stops_summaries_before_any_model_call() {
         CancellationToken::new(),
     );
 
-    summaries.signal(
-        id,
-        TurnSignal::Progressed {
-            turn: TurnId(1),
-            action_id: None,
-            phase: Some(agent_fold_core::model::TurnPhase::Working),
-            segments: vec![ProjectedSegment {
-                segment: Segment {
-                    index: 0,
-                    kind: SegmentKind::Activity,
-                    start: 0,
-                    end: 1,
-                    sealed: false,
-                    rows: vec![ActivityRow {
-                        id: "call_0".into(),
-                        label: "Read".into(),
-                        detail: Some("src/main.rs".into()),
-                        status: ActivityStatus::Running,
-                        card: None,
-                    }],
-                },
-                text: None,
-            }],
-        },
-    );
+    summaries.signal(id, one_step());
     tasks.close();
     tasks.wait().await;
 
@@ -287,34 +289,44 @@ async fn summaries_run_while_the_kill_switch_is_off() {
         CancellationToken::new(),
     );
 
-    summaries.signal(
-        id,
-        TurnSignal::Progressed {
-            turn: TurnId(1),
-            action_id: None,
-            phase: Some(agent_fold_core::model::TurnPhase::Working),
-            segments: vec![ProjectedSegment {
-                segment: Segment {
-                    index: 0,
-                    kind: SegmentKind::Activity,
-                    start: 0,
-                    end: 1,
-                    sealed: false,
-                    rows: vec![ActivityRow {
-                        id: "call_0".into(),
-                        label: "Read".into(),
-                        detail: Some("src/main.rs".into()),
-                        status: ActivityStatus::Running,
-                        card: None,
-                    }],
-                },
-                text: None,
-            }],
-        },
-    );
+    summaries.signal(id, one_step());
 
     assert_eq!(called.recv().await, Some(()));
     summaries.session_stopped(id, StopReason::InitializationRefused);
     tasks.close();
     tasks.wait().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_conversation_pinned_during_a_turn_gets_no_further_line() {
+    let id = AgentSessionId::new_from_uuid(rox_uuid::Uuid::from_u128(1));
+    let repo = crate::testing::InMemoryAgentSessionRepo::new();
+    repo.insert_session(crate::testing::test_agent_session(id));
+    let (calls, mut called) = mpsc::unbounded_channel();
+    let (digests, receiver) = watch::channel(Some(digest(1)));
+    let turn = run_turn(
+        repo.clone(),
+        crate::testing::RecordingRealtime::new(),
+        Arc::new(CountingSummarizer(calls)),
+        Arc::new(ai_admission::DisabledAiAdmissionService),
+        None::<Arc<feature_flags_core::fake::FakeFeatureFlags>>,
+        id,
+        TurnId(1),
+        receiver,
+        CancellationToken::new(),
+    );
+    let pinned = async {
+        called.recv().await.expect("the first step is summarized");
+        repo.set_processing_pinned(id, true).await.unwrap();
+        digests.send_replace(Some(digest(2)));
+    };
+    // The turn never ends here: time runs out once every summary it would
+    // have asked for has had its chance.
+    let (ended, ()) = tokio::join!(tokio::time::timeout(Duration::from_secs(60), turn), pinned);
+
+    assert!(ended.is_err());
+    assert!(
+        called.try_recv().is_err(),
+        "a pinned conversation was summarized"
+    );
 }

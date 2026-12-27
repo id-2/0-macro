@@ -1,3 +1,4 @@
+import { roxOverview } from '@core/rox-activity';
 import type {
   SyncRunOutcome,
   SyncRunResult,
@@ -219,7 +220,9 @@ describe('runStreamedSyncUntilDone', () => {
     const fiber = await start(sync(host));
     const signal: AbortSignal = startSyncStream.mock.calls[0]?.[3];
     expect(signal.aborted).toBe(false);
+    expect(roxOverview().stage).toBe('syncing');
     await Effect.runPromise(Fiber.interrupt(fiber));
+    expect(roxOverview().stage).toBe('idle');
     expect(signal.aborted).toBe(true);
     expect(host.stop).toHaveBeenCalledOnce();
     expect(passSpans()).toEqual([
@@ -255,6 +258,7 @@ describe('runStreamedSyncUntilDone', () => {
     const host = fakeHost();
     const fiber = await start(sync(host));
     expect(passes()).toEqual(['first', 'second']);
+    expect(roxOverview().stage).toBe('idle');
     await Effect.runPromise(Fiber.interrupt(fiber));
     await vi.advanceTimersByTimeAsync(60_000);
     expect(passes()).toEqual(['first', 'second']);

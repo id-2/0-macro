@@ -10,6 +10,7 @@ import {
   type BlockName,
   BlockRegistry,
 } from '@core/block';
+import { ENABLE_NEW_DOCUMENT_BLOCKS } from '@core/constant/featureFlags';
 import { shouldUseMobileClipboardImageRecovery } from '@core/mobile/mobileClipboardImageRecovery';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { isValidMacroAppHostname } from '@core/util/roxAppUrl';
@@ -347,7 +348,9 @@ function registerTextPastePlugin(
           }
 
           // A block's permanent link embeds that block as a synced block.
-          const objectId = parseBlockObjectUrl(pastedText);
+          const objectId = ENABLE_NEW_DOCUMENT_BLOCKS
+            ? parseBlockObjectUrl(pastedText)
+            : undefined;
           if (objectId && editor.hasNode(SyncedBlockNode)) {
             const selection = $getSelection();
             if (!$isRangeSelection(selection) || !selection.isCollapsed()) {

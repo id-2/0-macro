@@ -2,7 +2,7 @@ use chrono::{TimeDelta, Utc};
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use uuid::Uuid;
 
-use super::decide;
+use super::{decide, decide_approved};
 use crate::models::{
     AccessLevel, AgentDefault, CharRange, Decision, DenyReason, EmailPart, FragmentSelector, Grant,
     Need, ObjectKind, ObjectRef,
@@ -289,6 +289,49 @@ fn expired_grants_count_for_nothing() {
     let low = default(AccessLevel::Discover, false);
     assert_eq!(
         decide(Some(&low), &[expired], Some(task), &Need::ReadContent, now),
+        Decision::Deny(DenyReason::BelowLevel)
+    );
+}
+
+#[test]
+fn an_approval_is_judged_without_the_standing_level() {
+    let task = Uuid::now_v7();
+    let now = Utc::now();
+    let need = Need::ExternalModel(None);
+    let approved = grant(AccessLevel::ReadContent, None, Some(task), true);
+    let approved_for = |grants: &[Grant], task| decide_approved(grants, task, &need, now);
+
+    assert_eq!(
+        approved_for(std::slice::from_ref(&approved), Some(task)),
+        Decision::Allow
+    );
+    assert_eq!(
+        approved_for(std::slice::from_ref(&approved), None),
+        Decision::Deny(DenyReason::OutsideTask)
+    );
+    let internal = grant(AccessLevel::ReadContent, None, Some(task), false);
+    assert_eq!(
+        approved_for(&[internal], Some(task)),
+        Decision::Deny(DenyReason::ExternalModel)
+    );
+    let expired = Grant {
+        expires_at: Some(now),
+        ..approved
+    };
+    assert_eq!(
+        approved_for(&[expired], Some(task)),
+        Decision::Deny(DenyReason::BelowLevel)
+    );
+    // Neither the level every agent starts with nor one the person set opens
+    // what was only approved.
+    assert_eq!(decide(None, &[], Some(task), &need, now), Decision::Allow);
+    assert_eq!(
+        approved_for(&[], Some(task)),
+        Decision::Deny(DenyReason::BelowLevel)
+    );
+    let standing = grant(AccessLevel::ReadContent, None, None, true);
+    assert_eq!(
+        approved_for(&[standing], Some(task)),
         Decision::Deny(DenyReason::BelowLevel)
     );
 }

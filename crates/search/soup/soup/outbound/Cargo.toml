@@ -9,11 +9,13 @@ ai_tools = ["email_core/ai_tools", "soup_types/schema", "soup_core/ai_tools"]
 
 [dependencies]
 workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
+agent_object_access_core = { workspace = true }
 bot_id = { workspace = true }
 chrono = { workspace = true }
 chrono-tz = { workspace = true }
 cowlike = { workspace = true }
 document_sub_type = { workspace = true, default-features = true }
+entity_access_outbound = { workspace = true }
 entity_kind = { workspace = true }
 filter_ast = { workspace = true }
 grouping_types = { workspace = true }
