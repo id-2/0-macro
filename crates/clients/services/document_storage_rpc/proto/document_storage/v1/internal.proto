@@ -20,7 +20,7 @@ service Search {
 
 message Empty {}
 
-message MacroUser {
+message RoxUser {
   string id = 1;
 }
 
@@ -29,7 +29,7 @@ message MacroUser {
 // ---------------------------------------------------------------------------
 
 message DeleteUserItemsRequest {
-  MacroUser user = 1;
+  RoxUser user = 1;
 }
 
 enum OwnedEntityKind {
@@ -50,7 +50,7 @@ message DeleteTeamPasswordsRequest {
 }
 
 message InitializeStarterDocsRequest {
-  MacroUser acting_user = 1;
+  RoxUser acting_user = 1;
   // A random UUID the caller makes once per signup and repeats on every retry.
   // The starter documents' ids derive from it, so a retry finds the documents
   // an earlier attempt made, and nobody can work an id out from the account.
@@ -327,7 +327,7 @@ message EntityFilters {
 }
 
 message SearchUnifiedRequest {
-  MacroUser acting_user = 1;
+  RoxUser acting_user = 1;
   string query = 2;
   MatchType match_type = 3;
   EntityFilters filters = 4;
@@ -342,7 +342,7 @@ message SearchUnifiedRequest {
 }
 
 message SearchChannelNamesRequest {
-  MacroUser acting_user = 1;
+  RoxUser acting_user = 1;
   string query = 2;
   MatchType match_type = 3;
   optional string cursor = 4;

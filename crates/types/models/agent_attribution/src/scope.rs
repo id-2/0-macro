@@ -612,18 +612,20 @@ impl SessionScope {
     }
 
     /// Whether the scope may have a server fetch a URL the request names,
-    /// such as importing an image from a link. None may: the fetch carries
+    /// such as importing an image from a link. No restricted run may: the fetch carries
     /// whatever the URL holds to a host the caller chooses, as a web fetch
     /// ([`SENDS`]) does. Routes that fetch for one body field among others
     /// check it with [`crate::context::may_fetch_urls`], since a path can't
-    /// tell.
+    /// tell. An MCP client acts for the person who connected it, so it may.
     pub fn allows_url_fetches(self) -> bool {
         match self {
             Self::Generation
             | Self::NoSend
             | Self::DryRun
             | Self::ArtifactView
-            | Self::ArtifactUse => false,
+            | Self::ArtifactUse
+            | Self::PersonalBot => false,
+            Self::Mcp => true,
         }
     }
 }
