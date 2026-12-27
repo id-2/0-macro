@@ -51,6 +51,8 @@ import type {
   SetGithubPullRequestStateResponse,
   TrialEligibility,
   UserQuota,
+  ApplicableHomeLayouts,
+  HomeLayout,
   WorkspaceLayout,
   WorkspaceLayoutPatch,
   WorkspaceLayoutsList,
@@ -563,6 +565,35 @@ export const authServiceClient = {
       `${authHost}/user/workspace-layouts/${encodeURIComponent(id)}`,
       { method: 'DELETE' }
     );
+  },
+  async getHomeLayouts() {
+    return fetchWithAuth<ApplicableHomeLayouts>(
+      `${authHost}/user/home-layout`,
+      { method: 'GET' }
+    );
+  },
+  async savePersonalHomeLayout(layout: HomeLayout) {
+    return fetchWithAuth<HomeLayout>(`${authHost}/user/home-layout`, {
+      method: 'PUT',
+      body: JSON.stringify(layout),
+    });
+  },
+  async deletePersonalHomeLayout() {
+    return fetchWithAuth<EmptyResponse>(`${authHost}/user/home-layout`, {
+      method: 'DELETE',
+    });
+  },
+  /** The default for the caller's team, which they must administer. */
+  async saveTeamHomeLayout(layout: HomeLayout) {
+    return fetchWithAuth<HomeLayout>(`${authHost}/team/home-layout`, {
+      method: 'PUT',
+      body: JSON.stringify(layout),
+    });
+  },
+  async deleteTeamHomeLayout() {
+    return fetchWithAuth<EmptyResponse>(`${authHost}/team/home-layout`, {
+      method: 'DELETE',
+    });
   },
   async getUserNames(args: PostGetNamesRequestBody) {
     return (
