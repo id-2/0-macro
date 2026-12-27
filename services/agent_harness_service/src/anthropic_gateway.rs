@@ -850,14 +850,19 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
         .send()
         .await
         .inspect_err(|error| tracing::warn!(error = ?error, "anthropic request failed"));
-    // Release only when the request provably never went out. Any other error
+    // Release only when the request provably never went out, or was turned
+    // away by a rate or spend limit before the model ran. Any other failure
     // leaves the hold until its expiry, so an unknown outcome still counts.
-    if let Err(error) = &upstream
-        && (error.is_connect() || error.is_builder())
-        && let Some(held) = held.take()
-    {
-        held.never_sent().await;
-    }
+    let unspent = match &upstream {
+        Ok(refused) => refused.status() == StatusCode::TOO_MANY_REQUESTS,
+        Err(error) => error.is_connect() || error.is_builder(),
+    };
+    let released = if unspent && let Some(held) = held.take() {
+        held.unspent().await;
+        true
+    } else {
+        false
+    };
 
     // The notices count as delivered only once a finished answer was handed
     // whole to the caller's connection (not necessarily read by the agent):
@@ -915,7 +920,11 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
                 None => context,
             }
         },
-        held: sponsorship_hold_id.is_some(),
+        without_usage: match (sponsorship_hold_id, released) {
+            (Some(_), _) => Some(Settlement::HoldKept),
+            (None, true) => None,
+            (None, false) => Some(Settlement::NoUsage),
+        },
         model: model.pricing_id(),
         usage: TokenUsage::default(),
         span: span.clone(),
@@ -1234,8 +1243,9 @@ async fn read_limited(upstream: reqwest::Response) -> Result<axum::body::Bytes, 
 struct UsageMeter {
     recorder: Arc<dyn UsageRecorder>,
     context: UsageContext,
-    /// Whether the call holds sponsored budget, which its usage settles.
-    held: bool,
+    /// How the call is left when it reports no usage; `None` when its hold
+    /// was already released, which recorded that.
+    without_usage: Option<Settlement>,
     model: &'static str,
     usage: TokenUsage,
     /// Kept open until the response is finished.
@@ -1278,15 +1288,13 @@ impl Drop for UsageMeter {
         {
             tasks.spawn(async move { wakes.stamp(stamp).await }.instrument(self.span.clone()));
         }
-        match (usage.is_empty(), self.held) {
-            (false, _) => Settlement::UsageRecorded,
-            (true, true) => Settlement::HoldKept,
-            (true, false) => Settlement::NoUsage,
-        }
-        .record_on(&self.span);
         if usage.is_empty() {
+            if let Some(settlement) = self.without_usage {
+                settlement.record_on(&self.span);
+            }
             return;
         }
+        Settlement::UsageRecorded.record_on(&self.span);
         self.recorder.record(
             self.context
                 .clone()

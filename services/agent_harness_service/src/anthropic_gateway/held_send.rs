@@ -1,9 +1,10 @@
 //! A sponsored paid send's hold, from its reservation to its answer.
 //!
-//! The hold is given back only when nothing reached the provider: the caller
-//! hung up before the request went out, or the connection was never made.
-//! Once the request may have gone out its outcome is unknown, so the hold
-//! stays until its usage settles it or it expires into spend.
+//! The hold is given back only when the provider did no work: the caller hung
+//! up before the request went out, the connection was never made, or a rate
+//! limit turned the request away. Otherwise, once the request may have gone
+//! out its outcome is unknown, so the hold stays until its usage settles it or
+//! it expires into spend.
 
 use std::sync::Arc;
 
@@ -20,7 +21,8 @@ pub(super) enum Settlement {
     UsageRecorded,
     /// It reported no usage and had no hold.
     NoUsage,
-    /// It never reached the provider, and its hold was given back.
+    /// It never reached the provider, or was rate limited there, and its hold
+    /// was given back.
     Released,
     /// Its outcome is unknown: the hold stays until it settles or expires.
     HoldKept,
@@ -112,8 +114,9 @@ impl HeldSend {
         self.progress = Progress::Sending;
     }
 
-    /// The request provably never went out: give the hold back.
-    pub(super) async fn never_sent(mut self) {
+    /// The request never went out, or was turned away before any work: give
+    /// the hold back.
+    pub(super) async fn unspent(mut self) {
         self.progress = Progress::HandedOn;
         // On its own task, so a caller that hangs up now can't stop it.
         let _ = self.release().await.inspect_err(
@@ -139,7 +142,7 @@ impl HeldSend {
                     Err(error) => {
                         tracing::warn!(
                             error = ?error,
-                            "could not release sponsorship hold for an unsent request"
+                            "could not release the sponsorship hold of an unspent request"
                         );
                         Settlement::HoldKept
                     }

@@ -2586,21 +2586,60 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
                 .map(|attribute| attribute.value.clone())
         }
 
-        #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
-        async fn its_trace_tells_who_started_it_what_paid_and_how_it_settled(pool: sqlx::PgPool) {
+        /// `request` as sent within a new trace, and that trace's id.
+        fn traced(mut request: HttpRequest<Body>) -> (HttpRequest<Body>, String) {
             opentelemetry::global::set_text_map_propagator(
                 opentelemetry_sdk::propagation::TraceContextPropagator::new(),
             );
-            let crate::test_spans::ExportedSpans { exporter, provider } =
-                crate::test_spans::exported_spans();
-            let ledger = Ledger::open(pool, CEILING).await;
-            let (upstream_url, _) = fake_anthropic().await;
             let trace = uuid::Uuid::now_v7().simple().to_string();
-            let mut request = ledger.bound(brain_request("mak_agent"));
             request.headers_mut().insert(
                 "traceparent",
                 HeaderValue::from_str(&format!("00-{trace}-00f067aa0ba902b7-01")).unwrap(),
             );
+            (request, trace)
+        }
+
+        /// The span called `name` in `trace`, once it is exported.
+        async fn exported(name: &str, trace: &str) -> opentelemetry_sdk::trace::SpanData {
+            let crate::test_spans::ExportedSpans { exporter, provider } =
+                crate::test_spans::exported_spans();
+            eventually(async || {
+                provider.force_flush().unwrap();
+                exporter
+                    .get_finished_spans()
+                    .unwrap()
+                    .into_iter()
+                    .find(|span| {
+                        span.name == name && span.span_context.trace_id().to_string() == trace
+                    })
+            })
+            .await
+        }
+
+        /// A provider that answers every request with `status` and an error.
+        async fn refusing_anthropic(status: StatusCode) -> String {
+            let app = Router::new().fallback(move |_: Request| async move {
+                (
+                    status,
+                    axum::Json(serde_json::json!({
+                        "type": "error",
+                        "error": { "type": "rate_limit_error", "message": "slow down" },
+                    })),
+                )
+            });
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}", listener.local_addr().unwrap());
+            tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+            url
+        }
+
+        #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+        async fn its_trace_tells_who_started_it_what_paid_and_how_it_settled(pool: sqlx::PgPool) {
+            // Before the call, so its spans are exported.
+            crate::test_spans::exported_spans();
+            let ledger = Ledger::open(pool, CEILING).await;
+            let (upstream_url, _) = fake_anthropic().await;
+            let (request, trace) = traced(ledger.bound(brain_request("mak_agent")));
 
             let response = router(ledger.state(&upstream_url))
                 .oneshot(request)
@@ -2616,20 +2655,7 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
                 .fetch_one(&ledger.pool)
                 .await
                 .unwrap();
-            let span = async |name: &str| {
-                eventually(async || {
-                    provider.force_flush().unwrap();
-                    exporter
-                        .get_finished_spans()
-                        .unwrap()
-                        .into_iter()
-                        .find(|span| {
-                            span.name == name && span.span_context.trace_id().to_string() == trace
-                        })
-                })
-                .await
-            };
-            let call = span("anthropic_gateway.messages").await;
+            let call = exported("anthropic_gateway.messages", &trace).await;
             let action = ledger.action.id.unwrap();
             for (key, expected) in [
                 ("billing.initiator.kind", "schedule".to_owned()),
@@ -2650,7 +2676,7 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
             assert!(attribute(&call, "sponsorship.terms_version").is_some());
             assert!(attribute(&call, "sponsorship.membership_generation").is_some());
 
-            let settled = span("ai_usage.record").await;
+            let settled = exported("ai_usage.record", &trace).await;
             assert_eq!(
                 attribute(&settled, "sponsorship.hold_id"),
                 Some(hold.id.to_string().into())
@@ -2770,6 +2796,56 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
             );
             notices.rollback().await.unwrap();
             assert!(seen.lock().unwrap().is_empty());
+        }
+
+        #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+        async fn a_rate_limited_call_gives_its_hold_back(pool: sqlx::PgPool) {
+            crate::test_spans::exported_spans();
+            // Room for one hold, so a kept one would refuse the next call.
+            let ledger = Ledger::open(pool, HOLD).await;
+            let limited_url = refusing_anthropic(StatusCode::TOO_MANY_REQUESTS).await;
+            let (request, trace) = traced(ledger.bound(brain_request("mak_agent")));
+
+            let response = router(ledger.state(&limited_url))
+                .oneshot(request)
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+            to_bytes(response.into_body(), usize::MAX).await.unwrap();
+
+            // Given back before the caller hears, so its retry finds the room.
+            assert_eq!(ledger.books().await, books(0, 0, &["released"], &[]));
+            let call = exported("anthropic_gateway.messages", &trace).await;
+            let settlements: Vec<_> = call
+                .attributes
+                .iter()
+                .filter(|attribute| attribute.key.as_str() == "billing.settlement")
+                .map(|attribute| attribute.value.to_string())
+                .collect();
+            assert_eq!(settlements, ["released"]);
+
+            let (upstream_url, _) = fake_anthropic().await;
+            assert_eq!(ledger.call(&upstream_url).await, StatusCode::OK);
+            ledger
+                .settle_to(books(ANSWER_COST, 0, &["released", "settled"], &[PAYER]))
+                .await;
+        }
+
+        /// A server error may follow work the provider charges for.
+        #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+        async fn a_call_the_provider_fails_keeps_its_hold(pool: sqlx::PgPool) {
+            let ledger = Ledger::open(pool, CEILING).await;
+            let failing_url = refusing_anthropic(StatusCode::INTERNAL_SERVER_ERROR).await;
+
+            assert_eq!(
+                ledger.call(&failing_url).await,
+                StatusCode::INTERNAL_SERVER_ERROR
+            );
+
+            assert_eq!(
+                ledger.books_at_shutdown().await,
+                books(0, HOLD, &["held"], &[])
+            );
         }
 
         /// Once the request may have reached the provider its outcome is
