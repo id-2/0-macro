@@ -76,3 +76,12 @@ test('never cuts a destination in half in a low window', async ({ page }) => {
   await item(page, 'more').click();
   await expect(page.getByRole('menuitem', { name: 'Контакты' })).toBeVisible();
 });
+
+test('keeps help, settings and the account on the top bar', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await open(page, { position: 'top' });
+  for (const id of ['brand', 'help', 'settings', 'account'])
+    await expect(item(page, id)).toBeInViewport({ ratio: 1 });
+});

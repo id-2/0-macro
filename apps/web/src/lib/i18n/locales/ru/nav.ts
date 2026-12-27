@@ -23,6 +23,7 @@ export default {
   roxCounts:
     '{{stage}} · В работе {{active}} · Ждут решения {{approvals}} · Ошибки {{errors}} · В очереди {{queued}}',
 
+  navigation: 'Разделы',
   roxHome: 'Rox, на главную',
   account: 'Аккаунт',
   // Rail captions, about 70px wide. Each starts the full name above or below.

@@ -13,17 +13,23 @@ const DEMO_URL =
 const SUPPORT_EMAIL = 'support@rox.one';
 
 /** The rail's question-mark button: ways to reach the Rox team. */
-export function HelpMenu() {
+export function HelpMenu(props: { placement?: 'left' | 'top' }) {
   const support = createSupportLink();
 
   return (
-    <Dropdown placement="right-end" gutter={6}>
+    <Dropdown
+      placement={props.placement === 'top' ? 'bottom-end' : 'right-end'}
+      gutter={6}
+    >
       <Dropdown.Trigger
         aria-label={t('nav.help')}
         variant="ghost"
         size="icon-md"
         class="size-10 shrink-0 cursor-default rounded-xl"
-        tooltip={{ content: t('nav.help'), placement: 'right' }}
+        tooltip={{
+          content: t('nav.help'),
+          placement: props.placement === 'top' ? 'bottom' : 'right',
+        }}
         draggable={false}
         data-sidebar-next-item="help"
       >

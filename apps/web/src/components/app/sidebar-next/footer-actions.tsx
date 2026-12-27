@@ -35,7 +35,7 @@ const isSettingsActive = () => {
  * page is unavailable. The desktop app is already installed, so it keeps the
  * page in Settings but not on the rail.
  */
-export const DownloadsButton = () => {
+export const DownloadsButton = (props: { placement?: 'left' | 'top' }) => {
   const analytics = useAnalytics();
   const { openSettings, openSettingsInSplit, activeTabId } = useSettingsState();
   const isTabAvailable = useSettingsTabAvailable();
@@ -59,7 +59,10 @@ export const DownloadsButton = () => {
           'size-10 cursor-default rounded-xl',
           isActive() && 'bg-hover text-ink'
         )}
-        tooltip={{ content: t('nav.downloads'), placement: 'right' }}
+        tooltip={{
+          content: t('nav.downloads'),
+          placement: props.placement === 'top' ? 'bottom' : 'right',
+        }}
         draggable={false}
         aria-current={isActive() ? 'page' : undefined}
         data-active={isActive() ? '' : undefined}
@@ -68,6 +71,21 @@ export const DownloadsButton = () => {
       >
         <NavGlyph icon={DownloadIcon} class="size-4.5" />
       </Button>
+    </Show>
+  );
+};
+
+/** A ready app update, wherever the navigation is placed. */
+export const ReadyUpdateButton = () => {
+  const update = useAppUpdate();
+  // Keyed by id: a new update remounts the button, so its popover opens again.
+  return (
+    <Show when={!isTouchDevice() && update()?.id} keyed>
+      {(_id) => (
+        <Show when={update()}>
+          {(current) => <UpdateButton update={current} />}
+        </Show>
+      )}
     </Show>
   );
 };
@@ -81,7 +99,6 @@ export const FooterActions = (props: {
   onMenuOpenChange?: (open: boolean) => void;
 }) => {
   const analytics = useAnalytics();
-  const update = useAppUpdate();
   const { openSettings, openSettingsInSplit, settingsOpen, activeTabId } =
     useSettingsState();
 
@@ -103,14 +120,7 @@ export const FooterActions = (props: {
       <div class="flex w-full flex-col items-center gap-1 empty:hidden">
         <AdditiveSlot slot="sidebar-footer-disclosure" props={{}} />
       </div>
-      {/* Keyed by id: a new update remounts the button, so its popover opens again. */}
-      <Show when={!isTouchDevice() && update()?.id} keyed>
-        {(_id) => (
-          <Show when={update()}>
-            {(current) => <UpdateButton update={current} />}
-          </Show>
-        )}
-      </Show>
+      <ReadyUpdateButton />
       <DownloadsButton />
       <HelpMenu />
       <SidebarOpenInSplitMenu

@@ -33,6 +33,7 @@ import {
   useUserQuotaQuery,
 } from '@queries/auth/user-quota';
 import { useDrivePins } from '@queries/favorites/drive-pins';
+import { queryReadyGate } from '@queries/gate';
 import {
   useHarnessesQuery,
   useHarnessRoundTrip,
@@ -376,7 +377,7 @@ function ConnectedStatusWidget() {
   );
 
   const machines = createMemo<RoxdMachine[] | undefined>(() =>
-    harnesses.isSuccess
+    queryReadyGate(harnesses)
       ? harnesses.data
           .filter(({ access }) => access === 'owner' || access === 'user')
           .map((harness) => ({
@@ -402,7 +403,7 @@ function ConnectedStatusWidget() {
   });
 
   const disk = (): HomeIndicator => {
-    if (!quota.isSuccess) return { failed: quota.isError };
+    if (!queryReadyGate(quota)) return { failed: quota.isError };
     const { quota_bytes, used_bytes = 0, documents } = quota.data;
     if (quota_bytes === undefined) return { failed: true };
     const total = formatStorageBytes(quota_bytes);
@@ -432,7 +433,7 @@ function ConnectedStatusWidget() {
         machines: machines(),
         failed: harnesses.isError,
         delayMs: delayMs(),
-        checkedAt: harnesses.isSuccess
+        checkedAt: queryReadyGate(harnesses)
           ? new Date(harnesses.dataUpdatedAt)
           : undefined,
       }}

@@ -1,21 +1,29 @@
 import { useCalendarPreferences } from '@app/features/calendar/utils/preferences';
 import { useHasActiveChannelsCall } from '@app/features/channels-view/use-has-active-call';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
+import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { SidebarOpenInSplitMenu } from '@components/app/app-sidebar/sidebar';
+import { enableTimeTracking } from '@core/constant/featureFlags';
 import { useSettingsState } from '@core/constant/SettingsState';
-import { hotkeyScopeNeutralAttribute } from '@core/dom-selectors';
+import {
+  appNavigationAttribute,
+  hotkeyScopeNeutralAttribute,
+} from '@core/dom-selectors';
 import { TOKENS } from '@core/hotkey/tokens';
+import { lazyNamed } from '@core/util/lazyNamed';
 import GearFillIcon from '@icon/system/fill/gear-fill.svg';
 import GearIcon from '@icon/system/regular/gear.svg';
 import { Button, cn, pressHandlers } from '@ui';
-import { For, Match, Suspense, Switch } from 'solid-js';
+import { For, Match, Show, Suspense, Switch } from 'solid-js';
 import { useNavigationUnread } from '../use-navigation-unread';
 import { AccountButton } from './account-button';
 import { BrandButton } from './brand-button';
 import { SidebarRailCreateButton } from './create-button';
 import { ACTION_GLYPH_SIZE, getTopDensity } from './density-config';
+import { DownloadsButton, ReadyUpdateButton } from './footer-actions';
+import { HelpMenu } from './help-menu';
 import { ListNav, type ListNavProps } from './list-nav';
 import { MoreMenu } from './more-menu';
 import { NavGlyph } from './nav-glyph';
@@ -25,6 +33,11 @@ import { ReturnToCallButton } from './return-to-call-button';
 import { SearchRailButton } from './search-bar-button';
 import { useNavItemGates } from './use-nav-item-gates';
 import { useSidebarPrefs } from './use-sidebar-prefs';
+
+const RunningTimerRail = lazyNamed(
+  () => import('../../../features/time-tracking/running-timer-indicator'),
+  'RunningTimerRail'
+);
 
 const SETTINGS_CONTENT = { type: 'component', id: 'settings' } as const;
 
@@ -60,6 +73,7 @@ export const TopNavBar = () => {
   const { openSettings, openSettingsInSplit, settingsOpen, activeTabId } =
     useSettingsState();
 
+  const timeTrackingFlag = useFeatureFlag(enableTimeTracking);
   const density = () => prefs().density;
   const iconSet = () => prefs().iconSet;
   const topSpec = () => getTopDensity(density());
@@ -108,7 +122,8 @@ export const TopNavBar = () => {
       {/* Center: Primary navigation items. They scroll when they don't fit;
           the More menu stays outside the scroller so it is always in reach. */}
       <nav
-        aria-label={t('nav.home')}
+        {...appNavigationAttribute}
+        aria-label={t('nav.navigation')}
         data-tauri-drag-region
         class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
@@ -193,6 +208,14 @@ export const TopNavBar = () => {
       {/* Right: Return-to-call, Settings & Profile */}
       <div class="flex shrink-0 items-center gap-1.5">
         <ReturnToCallButton />
+        <Show when={timeTrackingFlag().enabled}>
+          <Suspense fallback={null}>
+            <RunningTimerRail />
+          </Suspense>
+        </Show>
+        <ReadyUpdateButton />
+        <DownloadsButton placement="top" />
+        <HelpMenu placement="top" />
         <SidebarOpenInSplitMenu
           content={() => SETTINGS_CONTENT}
           onOpenCurrentSplit={() => openSettings(currentTab())}
