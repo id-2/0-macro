@@ -516,7 +516,7 @@ fn a_missing_context_field_or_sdk_type_says_where_it_comes_from() {
     );
     assert!(
         class.message.ends_with(
-            "    at main.ts:2:15\n  Rox comes from the SDK: import { Macro } from '@rox-one/sdk';\n"
+            "    at main.ts:2:15\n  Macro comes from the SDK: import { Macro } from '@rox-one/sdk';\n"
         ),
         "{}",
         class.message

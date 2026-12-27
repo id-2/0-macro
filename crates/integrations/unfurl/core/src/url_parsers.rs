@@ -272,7 +272,7 @@ mod tests {
         let url2 = "https://www.notion.so/Macro-Work-Thoughts-e52b32630b2e45fab665b3e5c566cf3b";
         assert_eq!(
             parse_notion_title(url2),
-            Some("Rox Work Thoughts".to_string())
+            Some("Macro Work Thoughts".to_string())
         );
 
         let url3 = "https://www.notion.so/craft-ventures/Craft-Ventures-Operating-Playbooks-9db7bdccfc0f47be96076c122513691c";
@@ -309,7 +309,7 @@ mod tests {
         let url2 = "https://linear.app/macro-eng/issue/M-3421/add-macro-permissions-to-jwt-token";
         assert_eq!(
             parse_linear_title(url2),
-            Some("Add Rox Permissions To Jwt Token".to_string())
+            Some("Add Macro Permissions To Jwt Token".to_string())
         );
 
         assert_eq!(parse_linear_title("https://google.com"), None);

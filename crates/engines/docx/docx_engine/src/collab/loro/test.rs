@@ -104,9 +104,9 @@ fn the_live_document_saves_with_its_edits() {
         .paragraph_texts();
     let edited = texts
         .iter()
-        .position(|text| text.starts_with("Edited in Rox: "))
+        .position(|text| text.starts_with("Edited in Macro: "))
         .expect("the typed text is in the saved file");
-    assert_eq!(texts[edited + 1], "A paragraph added in Rox.");
+    assert_eq!(texts[edited + 1], "A paragraph added in Macro.");
     assert_eq!(texts, state.paragraph_texts());
 
     let again = Document::from_collab_state(&state, 0)
@@ -254,7 +254,7 @@ fn paragraphs_carry_the_ids_peers_gave_them() {
         .iter()
         .find(|paragraph| paragraph.id.as_str() == "fixture-added")
         .expect("the second peer's paragraph is read");
-    assert_eq!(added.text, "A paragraph added in Rox.");
+    assert_eq!(added.text, "A paragraph added in Macro.");
     assert_eq!(
         paragraphs
             .iter()

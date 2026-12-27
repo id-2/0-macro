@@ -144,7 +144,7 @@ fn makes_blank_designs() {
         Some("Hi Rox")
     );
     let layout = text.text_layout.as_ref().unwrap();
-    assert_eq!(layout.glyphs.len(), 8);
+    assert_eq!(layout.glyphs.len(), 6);
     let glyph_blob = layout.glyphs[0].blob.unwrap();
     assert!(
         reopened.blobs.path(glyph_blob).is_some(),

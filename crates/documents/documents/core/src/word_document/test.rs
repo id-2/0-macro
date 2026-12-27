@@ -497,8 +497,8 @@ fn the_room_saves_to_a_docx_with_the_edits_made_in_macro() {
         .unwrap()
         .paragraph_texts()
         .join("\n\n");
-    assert!(text.contains("Edited in Rox: "), "{text}");
-    assert!(text.contains("A paragraph added in Rox."), "{text}");
+    assert!(text.contains("Edited in Macro: "), "{text}");
+    assert!(text.contains("A paragraph added in Macro."), "{text}");
 }
 
 #[test]
@@ -508,9 +508,9 @@ fn the_room_text_is_its_paragraphs_in_order() {
 
     let edited = paragraphs
         .iter()
-        .position(|paragraph| paragraph.starts_with("Edited in Rox: "))
+        .position(|paragraph| paragraph.starts_with("Edited in Macro: "))
         .unwrap();
-    assert_eq!(paragraphs[edited + 1], "A paragraph added in Rox.");
+    assert_eq!(paragraphs[edited + 1], "A paragraph added in Macro.");
 }
 
 #[test]

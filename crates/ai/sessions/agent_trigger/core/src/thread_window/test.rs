@@ -146,7 +146,7 @@ fn a_rendered_transcript_marks_the_agents_own_messages() {
         rendered,
         "[Ada Lovelace] message 0\n\
          [agent 1 (pickle)] message 1\n\
-         [bot (Macro)] message 2\n"
+         [bot (Rox)] message 2\n"
     );
 }
 
@@ -163,7 +163,7 @@ fn a_rendered_transcript_numbers_each_candidate_agent() {
         rendered,
         "[Ada Lovelace] message 0\n\
          [agent 2 (pickle)] message 1\n\
-         [agent 1 (Macro)] message 2\n"
+         [agent 1 (Rox)] message 2\n"
     );
 }
 
