@@ -2,8 +2,8 @@ import type { SoupItemsQuery } from '@queries/soup/items';
 
 type RecentListQuery = Pick<
   SoupItemsQuery,
-  'data' | 'fetchError' | 'error' | 'isPending' | 'isFetching' | 'hasPageData'
->;
+  'fetchError' | 'error' | 'isPending' | 'isFetching' | 'hasPageData'
+> & { readonly data: { entities: readonly unknown[] } | undefined };
 
 /**
  * What Home says about the list its widgets share. `error` leaves out a network
