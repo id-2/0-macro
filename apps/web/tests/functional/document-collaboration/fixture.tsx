@@ -32,6 +32,7 @@ import { EmailLinksContextProvider } from '@core/context/emailLinks';
 import { QuickAccessProvider } from '@core/context/quickAccess/QuickAccessProvider';
 import { UserContextProvider } from '@core/context/user';
 import { useHotKeyRoot } from '@core/hotkey/hotkeys';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { EntityProvider } from '@entity';
 import { staticChannelDirectory } from '@queries/channel/directory';
 import { createLoroManager } from '@rox-one/collaboration/collab/manager';
@@ -124,7 +125,7 @@ function createSession() {
       console.error('document session', error);
     }
   };
-  void load();
+  fireAndForget(load(), 'document-collaboration-fixture');
   return {
     loroManager,
     syncSource: () => source,
