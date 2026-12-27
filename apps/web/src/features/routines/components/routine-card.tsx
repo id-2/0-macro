@@ -1,7 +1,7 @@
 import { t } from '@app/lib/i18n';
 import { Button, cn, ToggleSwitch, Tooltip } from '@ui';
 import { Spinner } from '@ui/components/Spinner';
-import { Match, Show, Switch } from 'solid-js';
+import { Show } from 'solid-js';
 import { match } from 'ts-pattern';
 import { canToggleRoutine } from '../core/routine-menu';
 import type { RoutineRow } from '../core/types';
@@ -29,69 +29,81 @@ function lastRunText(run: NonNullable<RoutineRow['lastRun']>): string {
   return match(run.outcome)
     .with('stopped', () => t('routinesList.stoppedAt', { at: run.at }))
     .with('skipped', () => t('routinesList.skippedAt', { at: run.at }))
-    .with('succeeded', 'nothing', 'running', 'failed', () =>
+    .with('failed', () => t('routinesList.failedAt', { at: run.at }))
+    .with('succeeded', 'nothing', 'running', () =>
       t('routinesList.ran', { at: run.at })
     )
     .exhaustive();
 }
 
+/** On or off, then its latest run; a routine that never ran says so. */
+function RoutineState(props: { row: RoutineRow }) {
+  return (
+    <>
+      <span
+        class={cn(
+          'shrink-0',
+          props.row.enabled ? 'text-success-ink' : 'text-ink-muted'
+        )}
+      >
+        {props.row.enabled ? t('routinesList.on') : t('routinesList.off')}
+      </span>
+      <span aria-hidden="true">·</span>
+      <Show
+        when={props.row.lastRun}
+        fallback={<span class="min-w-0">{t('routinesList.notRunYet')}</span>}
+      >
+        {(run) => (
+          // Above the name's hit area, so hovering it shows the outcome.
+          <Tooltip
+            label={run().reason ?? run().summary}
+            class="relative z-[1] min-w-0"
+          >
+            <span
+              class={cn(
+                'line-clamp-2 min-w-0 wrap-break-word',
+                run().outcome === 'failed' && 'text-failure'
+              )}
+            >
+              {lastRunText(run())}
+              <Show when={run().outcome === 'failed' && run().reason}>
+                {(reason) => ` · ${reason()}`}
+              </Show>
+            </span>
+          </Tooltip>
+        )}
+      </Show>
+      {/* What its runs created opens from its own page. */}
+      <Show when={props.row.children.length > 0}>
+        <span class="shrink-0">
+          {t('subRoutines.count', { count: props.row.children.length })}
+        </span>
+      </Show>
+    </>
+  );
+}
+
 /**
- * One line under the name, the same height in every state: running with
- * Stop, the last run's failure, off, or what starts it and when it last ran.
+ * Under the name: what starts it, then whether it is on and how it last ran, or
+ * its run in progress with Stop. The state wraps rather than hide when it ran.
  */
 function RoutineByline(props: {
   row: RoutineRow;
   stopPending: boolean;
   onStop?: () => void;
 }) {
-  const failed = () =>
-    props.row.lastRun?.outcome === 'failed' ? props.row.lastRun : undefined;
   return (
-    <div class="flex h-4 min-w-0 items-center gap-1.5 text-xs leading-4 text-ink-placeholder">
-      <Switch
-        fallback={
-          <>
-            <Show when={props.row.lastRun}>
-              {(run) => (
-                <span
-                  aria-hidden="true"
-                  class={cn(
-                    'size-1.5 shrink-0 rounded-full',
-                    run().outcome === 'succeeded'
-                      ? 'bg-success'
-                      : 'bg-ink-extra-muted'
-                  )}
-                />
-              )}
-            </Show>
-            <span class="flex min-w-0 items-center gap-1.5">
-              <Tooltip
-                label={props.row.whenDetails ?? props.row.when}
-                class="min-w-0"
-              >
-                <span class="block min-w-0 truncate">{props.row.when}</span>
-              </Tooltip>
-              <span class="shrink-0">
-                <Show
-                  when={props.row.lastRun}
-                  fallback={t('routinesList.notRunYet')}
-                >
-                  {(run) => lastRunText(run())}
-                </Show>
-              </span>
-              {/* What its runs created opens from its own page. */}
-              <Show when={props.row.children.length > 0}>
-                <span class="shrink-0">
-                  {t('subRoutines.count', { count: props.row.children.length })}
-                </span>
-              </Show>
-            </span>
-          </>
-        }
-      >
-        <Match when={props.row.status === 'Running'}>
+    <div class="grid min-w-0 gap-0.5 text-xs leading-4 text-ink-muted">
+      <Tooltip label={props.row.whenDetails ?? props.row.when} class="min-w-0">
+        <span class="block min-w-0 truncate">{props.row.when}</span>
+      </Tooltip>
+      <div class="flex min-h-4 min-w-0 flex-wrap items-center gap-x-1.5">
+        <Show
+          when={props.row.status === 'Running'}
+          fallback={<RoutineState row={props.row} />}
+        >
           <Spinner size="sm" decorative class="size-3 text-blue" />
-          <span class="min-w-0 flex-1 truncate text-ink-muted">
+          <span class="min-w-0 flex-1 truncate">
             {props.stopPending
               ? t('routinesList.stopping')
               : t('routinesList.runningNow')}
@@ -115,48 +127,15 @@ function RoutineByline(props: {
               </Button>
             )}
           </Show>
-        </Match>
-        <Match when={!props.row.enabled}>
-          <span class="flex min-w-0 items-center gap-1.5">
-            <Tooltip
-              label={props.row.whenDetails ?? props.row.when}
-              class="min-w-0"
-            >
-              <span class="block min-w-0 truncate">{props.row.when}</span>
-            </Tooltip>
-            <span class="shrink-0">{t('routinesList.off')}</span>
-          </span>
-        </Match>
-        <Match when={failed()}>
-          {(run) => (
-            <>
-              <span
-                aria-hidden="true"
-                class="size-1.5 shrink-0 rounded-full bg-failure"
-              />
-              {/* Above the name's hit area, so hovering it shows the reason. */}
-              <Tooltip
-                label={run().reason ?? run().summary}
-                class="relative z-[1] min-w-0 max-w-full"
-              >
-                <span class="block min-w-0 truncate text-failure">
-                  {t('routinesList.failedAt', { at: run().at })}
-                  <Show when={run().reason}>
-                    {(reason) => ` · ${reason()}`}
-                  </Show>
-                </span>
-              </Tooltip>
-            </>
-          )}
-        </Match>
-      </Switch>
+        </Show>
+      </div>
     </div>
   );
 }
 
 /**
- * A routine as a compact card of one fixed size: its tile, its name over one
- * line on its state, the "…" menu and switch. Every state keeps that size, so
+ * A routine as a compact card: its tile, its name over two lines on what
+ * starts it and its state, the "…" menu and switch. Every state keeps that size, so
  * a grid of them stays even. Clicking the card opens the routine.
  */
 export function RoutineCard(props: {
@@ -173,7 +152,7 @@ export function RoutineCard(props: {
 }) {
   return (
     // Discover's card surface, so the two pages' cards match.
-    <RoutineSurface class="group/routine-card flex h-20 items-center gap-3 px-3.5">
+    <RoutineSurface class="group/routine-card flex h-full min-h-22 items-center gap-3 px-3.5 py-3">
       <RoutineTile
         appearance={props.row.appearance}
         trigger={props.row.whenKind}

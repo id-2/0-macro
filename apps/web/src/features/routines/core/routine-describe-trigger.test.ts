@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   describeTrigger,
   describeTriggers,
@@ -6,6 +7,9 @@ import {
   triggerKind,
 } from './routine-triggers';
 import { parseRecurringSchedule } from './schedule-language';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const weekly = (daysOfWeek: string[]) => ({
   ...newScheduleTrigger('week'),

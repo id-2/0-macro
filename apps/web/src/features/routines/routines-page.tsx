@@ -2,6 +2,7 @@ import { useViewControlHotkeys } from '@app/components/view-shell';
 import { useWorkspaceDrawerEntry } from '@app/features/agents-view/primitives/drawer-navigation';
 import { openAgentsPage } from '@app/features/agents-view/primitives/open-page';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { t } from '@app/lib/i18n';
 import { createSearchParams } from '@app/lib/split-router';
 import {
   SplitHeaderScope,
@@ -62,7 +63,7 @@ function RoutinesContent() {
     scopeId: panel.splitHotkeyScope,
     enabled: () => panel.isPanelActive() && !selectedId(),
     search: {
-      description: 'Search routines',
+      description: t('routinesUi.searchRoutines'),
       run: () => {
         focusSearch?.();
         return true;
@@ -70,7 +71,9 @@ function RoutinesContent() {
     },
   });
   const source = createRoutineListSource((error) =>
-    toast.alert('Could not update routine', { subtext: getErrorMessage(error) })
+    toast.alert(t('routinesUi.couldNotUpdateRoutine'), {
+      subtext: getErrorMessage(error),
+    })
   );
   const menu = useRoutineRowMenuActions(source, {
     open: (id) => open(id),

@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { validateRoutineApps } from './routine-draft';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const linear = { app_slug: 'linear', server_name: 'Linear' };
 const notion = { app_slug: 'notion', server_name: 'Notion' };
