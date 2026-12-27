@@ -308,7 +308,7 @@ mod approve_pairing_route {
         let body = axum::body::to_bytes(response.into_body(), 1 << 16)
             .await
             .unwrap();
-        assert!(String::from_utf8_lossy(&body).contains("signed in to the Macro app"));
+        assert!(String::from_utf8_lossy(&body).contains("signed in to the Rox app"));
     }
 
     fn approve_with_bypass(header: &str, value: &str) -> Request<Body> {

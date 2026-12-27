@@ -555,19 +555,19 @@ pub enum HarnessError {
     /// only releasing the computer deletes it, and it is never shared with
     /// another team.
     #[error(
-        "This machine is a Macro computer, which belongs to its team. Manage it from Macro computers instead."
+        "This machine is a Rox computer, which belongs to its team. Manage it from Rox computers instead."
     )]
     ComputerHarness,
     /// Only the machine's own owner may turn its permission bypass on; a
     /// team owner may only turn it off.
     #[error(
-        "Only this machine's owner can turn on \"Don't ask before acting\". Ask them to turn it on in Macro, under Settings, Machines."
+        "Only this machine's owner can turn on \"Don't ask before acting\". Ask them to turn it on in Rox, under Settings, Machines."
     )]
     BypassOwnerOnly,
     /// Turning a machine's permission bypass on takes its owner in the Macro
     /// app, never a program or an API key.
     #[error(
-        "Only the machine's owner, signed in to the Macro app, can turn on \"Don't ask before acting\": an agent's program, an API key or the SDK cannot. Ask the owner to turn it on in Macro, under Settings."
+        "Only the machine's owner, signed in to the Rox app, can turn on \"Don't ask before acting\": an agent's program, an API key or the SDK cannot. Ask the owner to turn it on in Rox, under Settings."
     )]
     BypassNeedsPersonInApp,
     /// Repository error.

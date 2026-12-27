@@ -45,6 +45,9 @@ SCOPES: tuple[str, ...] = (
     # Errors a booking page and an event draft show as they are.
     "crates/ai/code_mode/agent_code_mode/core/src/reviews/drafts.rs",
     "crates/calendar/calendar_scheduling/core/src/models.rs",
+    # Refusals about a person's computers, shown as they are.
+    "crates/ai/cloud_agents/harnesses/core/src/ports.rs",
+    "crates/ai/cloud_agents/harnesses/inbound/src/axum_router",
     # The line a call adds to a calendar event.
     "crates/calendar/calendar_events/core/src/meeting_links",
     "crates/calendar/calendar_events/core/src/mutations/test/copy.rs",
