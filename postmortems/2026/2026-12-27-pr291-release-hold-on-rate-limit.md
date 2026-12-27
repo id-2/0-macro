@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 291
 title: "fix(billing): give back a hold when the provider rate limits the call"
 date: 2026-12-27
 area: "billing"
@@ -16,7 +16,7 @@ source: written
 
 # fix(billing): give back a hold when the provider rate limits the call
 
-[#0](https://github.com/id-2/0-macro/pull/0).
+[#291](https://github.com/id-2/0-macro/pull/291).
 
 ## Symptom
 
