@@ -65,7 +65,7 @@ was, its notifications list below it indented to its text, and the other rows
 stay as they are. Each unfolded notification opens that notification:
 its message or reply, its comment, or an agent's turn. A channel invite and an
 email have no message of their own, so they open the channel or the thread.
-A stack stays open as new notifications land. The first line ends with the time. With a pointer, hovering a row hides its time and shows Mark done in its place, as on an unfolded notification, so nothing moves. Touch has no Mark done button. The author is
+A stack stays open as new notifications land. The first line ends with the time. With a pointer, hovering a row hides its time and shows Mark done in its place, as on an unfolded notification, so nothing moves. On touch, Mark done stays beside the time. The keyboard-focused row shows it as a hovered one does. The author is
 the row's actor: a Macro user by first name, an agent by its bot name, or
 **Macro**; a row from outside Macro names its email sender, and GitHub rows
 keep the GitHub login. A row type, author kind, or button this build doesn't
@@ -201,7 +201,8 @@ excluded kinds. **Reset filters** restores all kinds without changing All/Unread
 Choices persist per user; legacy empty selections migrate to all, preserving
 what was visible. The touch sheet keeps Reset and **Show notifications** in its
 footer; Show notifications dismisses the sheet, since changes apply immediately.
-Selections without matching rows show **No notifications match these filters**.
+Selections without matching rows show **No notifications match these filters**. Changing the filter
+shows the loading rows until the new list arrives, never the previous filter's list.
 
 **Display options** (sliders, beside the filter and Clear, desktop only) offers
 **Condensed** and **Notification settings…**. Condensed (kept per user) shows
@@ -543,6 +544,13 @@ shown, and opening its inbox row reopens the computer in Settings → Computers
 like any other computer.
 
 ### Agent sessions
+
+A settled run's row says how it ended: finished, stopped with an error, was
+stopped, ran into a limit, or declined. A run that stopped with an error says
+what to do next instead of the runtime's fixed reply, and offers **Continue**,
+which opens the session at its error with the composer ready. The session's
+side panel keeps the two apart as well: its status says whether it is ready for
+another message, and **Last run** says how the previous one ended.
 
 An agent's finished turns and questions (`agent_session_settled`,
 `agent_session_waiting_for_input`) go to the session's owner and the people
