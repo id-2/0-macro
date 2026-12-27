@@ -355,6 +355,8 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         "email.deleteScheduledDraft",
         // Cancelling the caller's queued mail stops a send.
         "email.cancelAgentMailboxQueuedSend",
+        // Its route refuses every program.
+        "email.rollbackMailImport",
         "email.recoverDraftTransfer",
         "email.addDraftAttachment",
         "email.removeDraftAttachment",
@@ -373,6 +375,8 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         // A user's own notification settings for one channel reach nobody.
         "notification.updateChannelNotificationSettings",
         "notification.resetChannelNotificationSettings",
+        // Splits a task into steps for the caller and saves nothing.
+        "scheduled-action.previewTaskPlan",
         "scheduled-action.dismissRoutineSuggestion",
         "scheduled-action.retireRoutineSuggestion",
         "scheduled-action.suggestRoutine",
