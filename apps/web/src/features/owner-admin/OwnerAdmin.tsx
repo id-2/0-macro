@@ -36,6 +36,7 @@ import {
   type OwnerSudoPreview,
 } from './client';
 import { Directory } from './Directory';
+import { FeedCms } from './feed-cms/FeedCms';
 import { Keys } from './Keys';
 import { Limits } from './Limits';
 import { Monitoring } from './Monitoring';
@@ -64,6 +65,7 @@ export const OWNER_SECTIONS = [
   'spaces',
   'keys',
   'rules',
+  'feed',
   'spend',
   'capacity',
   'services',
@@ -85,6 +87,7 @@ const SECTION_LABELS: Record<OwnerSection, string> = {
   spaces: 'Пространства',
   keys: 'Ключи API',
   rules: 'Правила доступа',
+  feed: 'Новостная лента',
   spend: 'Расход',
   capacity: 'Мощность',
   services: 'Состояние сервисов',
@@ -104,6 +107,7 @@ const OWNER_NAVIGATION: readonly [
   { label: SECTION_LABELS.overview, sections: ['overview'] },
   { label: 'Люди и доступ', sections: ['people', 'keys', 'admins'] },
   { label: 'Команды и компании', sections: ['teams', 'companies', 'spaces'] },
+  { label: SECTION_LABELS.feed, sections: ['feed'] },
   {
     label: 'Тарифы и лимиты',
     sections: ['allocations', 'team_limits', 'rules'],
@@ -1057,6 +1061,7 @@ const SEARCHABLE: readonly OwnerSection[] = [
   'spaces',
   'keys',
   'services',
+  'feed',
 ];
 
 /** Sections that count over the shared period. The others say their own. */
@@ -1350,6 +1355,9 @@ export function OwnerAdminRoot() {
               </Match>
               <Match when={owner.section() === 'rules'}>
                 <Limits />
+              </Match>
+              <Match when={owner.section() === 'feed'}>
+                <FeedCms search={search()} />
               </Match>
               <Match when={owner.section() === 'spend'}>
                 <Usage search={search()} />

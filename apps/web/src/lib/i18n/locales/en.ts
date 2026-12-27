@@ -162,6 +162,8 @@ import extWorkProgress from './en/extWorkProgress';
 import extWorkspaceEditor from './en/extWorkspaceEditor';
 import extWorkspaces from './en/extWorkspaces';
 import extXcode from './en/extXcode';
+import feed from './en/feed';
+import feedCategories from './en/feed-categories';
 import githubConnect from './en/github-connect';
 import home from './en/home';
 import imap from './en/imap';
@@ -250,6 +252,8 @@ export default {
   connectorImport,
   channelsUi,
   externalChat,
+  feed,
+  feedCategories,
   changesView,
   reviewsView,
   accountManager,

@@ -103,6 +103,10 @@ export const entityResolverSchema = {
       targets: ['PasswordItem'],
       argumentPaths: [['itemId'], ['vaultId']],
     },
+    toggleFeedReaction: {
+      targets: ['GraphqlFeedItem'],
+      argumentPaths: [['itemId']],
+    },
     updateEmailThreadLabel: {
       targets: ['GraphqlSoupEmailThread'],
       argumentPaths: [
