@@ -89,6 +89,8 @@ function InlineRoutinePrompt(props: {
 export function RoutineDescribe(props: {
   /** Resolves to an error message, or nothing once the draft is applied. */
   onDescribe(description: string): Promise<string | undefined>;
+  /** Shows what AI would do for the description, before drafting. */
+  onPreview?(description: string): void;
   /** A description to revise, e.g. the one the current draft came from. */
   initialValue?: string;
   /** Why the request in `initialValue` couldn't be drafted. */
@@ -167,7 +169,19 @@ export function RoutineDescribe(props: {
                 onKeyDown={onKeyDown}
               />
             </TextField>
-            <div class="absolute bottom-2.5 right-2.5">
+            <div class="absolute bottom-2.5 right-2.5 flex gap-2">
+              <Show when={props.onPreview}>
+                {(preview) => (
+                  <Button
+                    size="md"
+                    variant="secondary"
+                    disabled={disabled() || !description().trim()}
+                    onClick={() => preview()(description().trim())}
+                  >
+                    {t('taskPlan.preview')}
+                  </Button>
+                )}
+              </Show>
               <Button
                 size="md"
                 variant="primary"

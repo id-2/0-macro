@@ -206,6 +206,7 @@ import suggestions from './en/suggestions';
 import syncedBlock from './en/synced-block';
 import tabs from './en/tabs';
 import taskDates from './en/task-dates';
+import taskPlan from './en/task-plan';
 import teamAgents from './en/team-agents';
 import teamBotLimits from './en/team-bot-limits';
 import teamJoin from './en/team-join';
@@ -376,6 +377,7 @@ export default {
   skills,
   splitMenu,
   subRoutines,
+  taskPlan,
   suggestions,
   tabs,
   taskDates,
