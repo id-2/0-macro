@@ -3049,7 +3049,7 @@ impl CalendarRepository for PgCalendarRepository {
                 FROM email_links link
                 -- Only providers with a calendar: IMAP inboxes have none.
                 WHERE link.rox_id = $1
-                  AND link.provider IN ('GMAIL', 'OUTLOOK')
+                  AND link.provider IN ('GMAIL', 'OUTLOOK', 'ROX')
                 UNION ALL
                 SELECT DISTINCT
                     link.id AS link_id,

@@ -226,7 +226,6 @@ fn missing_forwarded_sources_fail_before_provider_submission() {
     }
 }
 
-<<<<<<< HEAD
 #[test]
 fn strip_bcc_headers_removes_folded_bcc_without_touching_body_or_other_headers() {
     let raw = concat!(
@@ -246,8 +245,8 @@ fn strip_bcc_headers_removes_folded_bcc_without_touching_body_or_other_headers()
     assert!(cleaned.contains("To: Bob <bob@rox.one>\r\n"));
     assert!(cleaned.contains("Cc: Carol <carol@rox.one>\r\n"));
     assert!(cleaned.contains("\r\n\r\nBcc: literal text inside body must stay\r\n"));
-||||||| 969dd62ca1
-=======
+}
+
 #[cfg(feature = "contacts_sync")]
 #[tokio::test]
 async fn record_sent_contacts_publishes_own_and_plus_subaddresses_and_skips_generic() {
@@ -311,7 +310,10 @@ async fn record_sent_contacts_publishes_own_and_plus_subaddresses_and_skips_gene
                 ContactConnection::new(owner.clone(), alice_ops.clone()),
                 ContactConnection::new(owner, bob_tag.clone()),
             ]),
-            Recorded::InboxContacts(inbox_source(&link), vec![alice, own, alice_ops, bob_tag]),
+            Recorded::InboxContacts(
+                inbox_source(&link).expect("Gmail link has a contact list"),
+                vec![alice, own, alice_ops, bob_tag]
+            ),
         ]
     );
 
@@ -319,5 +321,4 @@ async fn record_sent_contacts_publishes_own_and_plus_subaddresses_and_skips_gene
     let failing = RecordingContactLists::failing();
     super::record_sent_contacts(&failing, &link, &message).await;
     assert!(failing.calls().is_empty());
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 }

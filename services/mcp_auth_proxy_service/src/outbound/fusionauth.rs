@@ -33,16 +33,11 @@ const MICROSOFT_IDP_NAME: &str = "microsoft";
 const MICROSOFT_PROMPT: &str = "select_account";
 
 impl FusionAuthOAuthProvider {
-<<<<<<< HEAD
-    /// Creates a provider; tenants that don't offer Google sign-in may omit its IdP.
-||||||| 969dd62ca1
-    /// Creates a provider and resolves the Google identity provider ID.
-=======
     /// Creates a provider and resolves the Google and Microsoft identity
     /// provider IDs. A missing Microsoft provider leaves Microsoft out; any
     /// other failure to look one up fails, so an outage at startup doesn't
     /// quietly drop an option until the next restart.
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+    /// Tenants that don't offer Google sign-in may omit its provider too.
     #[tracing::instrument(skip(client), err)]
     pub async fn new(client: fusionauth::FusionAuthClient) -> anyhow::Result<Self> {
         let google_idp_id = match client

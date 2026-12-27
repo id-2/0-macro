@@ -41,15 +41,8 @@ use super::events::{
     ProjectUploadedMetadata,
 };
 use super::models::{
-<<<<<<< HEAD
-    CreateProjectArgs, EditProjectArgs, ProjectError, ProjectItemKind, ProjectTree,
-||||||| 969dd62ca1
-    CreateProjectArgs, EditProjectArgs, ProjectError, ProjectTree, PurgedProjectTree,
-    RevertDeleteResult, SoftDeleteResult, UploadFolderRepoArgs,
-=======
-    CreateProjectArgs, EditProjectArgs, MAX_FOLDER_DEPTH, ProjectError, ProjectTree,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
-    PurgedProjectTree, RevertDeleteResult, SoftDeleteResult, UploadFolderRepoArgs,
+    CreateProjectArgs, EditProjectArgs, MAX_FOLDER_DEPTH, ProjectError, ProjectItemKind,
+    ProjectTree, PurgedProjectTree, RevertDeleteResult, SoftDeleteResult, UploadFolderRepoArgs,
 };
 use super::ports::{
     BulkUploadRequestPort, FiledItemsUnfiler, ProjectRepo, ProjectSearchIndexer, ProjectService,

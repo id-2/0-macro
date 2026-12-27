@@ -54,14 +54,8 @@ bot_id = { workspace = true }
 channels_inbound = { workspace = true, default-features = false }
 channels_outbound = { workspace = true, default-features = true }
 chrono = { workspace = true }
-<<<<<<< HEAD
 chrono-tz = { workspace = true }
-comms_db_client = { workspace = true }
-||||||| 969dd62ca1
-comms_db_client = { workspace = true }
-=======
 clap = { workspace = true }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 connection_gateway_client = { workspace = true }
 cookie = { workspace = true }
 decode_jwt = { workspace = true }

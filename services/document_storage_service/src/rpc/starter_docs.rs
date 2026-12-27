@@ -124,31 +124,6 @@ async fn resolve_docs_tag(
 #[error("starter document initialization incomplete")]
 pub(crate) struct IncompleteStarterDocs;
 
-<<<<<<< HEAD:services/document_storage_service/src/api/documents/initialize_starter_docs.rs
-/// Creates the user's starter content: the "Rox how to guide" markdown
-/// document plus the starter tasks it links to, records the mention
-/// backlinks between them, and pins the guide to the user's sidebar
-/// favorites. Called by the authentication service when a new user signs up.
-/// Safe to retry: deterministic per-user ids dedupe concurrent duplicate
-/// deliveries, and a create conflict means that document was already seeded.
-#[tracing::instrument(skip(state, user_context), fields(user_id=?user_context.authorization.user.rox_user_id))]
-pub async fn handler(
-    State(state): State<ApiContext>,
-    user_context: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
-) -> Result<Response, Response> {
-||||||| 969dd62ca1:services/document_storage_service/src/api/documents/initialize_starter_docs.rs
-/// Creates the user's starter content — the "Macro how to guide" markdown
-/// document plus the starter tasks it links to — records the mention
-/// backlinks between them, and pins the guide to the user's sidebar
-/// favorites. Called by the authentication service when a new user signs up.
-/// Safe to retry: deterministic per-user ids dedupe concurrent duplicate
-/// deliveries, and a create conflict means that document was already seeded.
-#[tracing::instrument(skip(state, user_context), fields(user_id=?user_context.authorization.user.rox_user_id))]
-pub async fn handler(
-    State(state): State<ApiContext>,
-    user_context: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
-) -> Result<Response, Response> {
-=======
 /// Initialize starter docs for `user_id`, loading their `organization_id` from
 /// RoxDB so bot/favorite access receipts preserve exact organization parity.
 /// Their ids derive from `id_seed` ([`starter_doc_id`]).
@@ -158,7 +133,6 @@ pub(crate) async fn initialize_for_user(
     user_id: &RoxUserIdStr<'_>,
     id_seed: uuid::Uuid,
 ) -> Result<uuid::Uuid, IncompleteStarterDocs> {
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b:services/document_storage_service/src/rpc/starter_docs.rs
     tracing::info!("initialize starter docs");
 
     let organization_id = rox_db_client::user::get::get_user_organization::get_user_organization(

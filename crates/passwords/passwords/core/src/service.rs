@@ -765,8 +765,9 @@ impl PasswordService {
             .await?;
         self.metadata(actor, record).await
     }
-    /// Whether the actor may delete this record: its creator or a current team
-    /// administrator. A member who can view the live item is refused. A member
+    /// Whether the actor may delete this record: whoever [`Self::manages`] it
+    /// (its creator, the owner of the team agent that created it, or a current
+    /// team administrator). A member who can view the live item is refused. A member
     /// who cannot view it gets `false`, and `delete` answers as for a missing
     /// item, so the answer never confirms that somebody else's item exists.
     /// An unfinished create (`committed == false`) is visible to nobody but
@@ -778,9 +779,7 @@ impl PasswordService {
         record: &Record,
         committed: bool,
     ) -> Result<bool, Error> {
-        if record.user_id == actor.user_id
-            || self.repository.is_team_admin(&actor.user_id, team).await?
-        {
+        if self.manages(actor, team, record).await? {
             return Ok(true);
         }
         if committed && !record.deleting && Self::permission(actor, team, record, false) {
@@ -796,18 +795,8 @@ impl PasswordService {
             Ok(record) => record,
             Err(Error::NotFound) => match self.repository.staged(team, item, item.0).await {
                 Ok(record) => {
-<<<<<<< HEAD
                     if !self.may_delete(actor, team, &record, false).await? {
                         return Ok(());
-||||||| 969dd62ca1
-                    if record.user_id != actor.user_id
-                        && !self.repository.is_team_admin(&actor.user_id, team).await?
-                    {
-                        return Err(Error::Forbidden);
-=======
-                    if !self.manages(actor, team, &record).await? {
-                        return Err(Error::Forbidden);
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                     }
                     self.repository.save(&record, None).await?;
                     self.changes.publish(VaultChange::item(team, item));
@@ -818,18 +807,8 @@ impl PasswordService {
             },
             Err(error) => return Err(error),
         };
-<<<<<<< HEAD
         if !self.may_delete(actor, team, &record, true).await? {
             return Ok(());
-||||||| 969dd62ca1
-        if record.user_id != actor.user_id
-            && !self.repository.is_team_admin(&actor.user_id, team).await?
-        {
-            return Err(Error::Forbidden);
-=======
-        if !self.manages(actor, team, &record).await? {
-            return Err(Error::Forbidden);
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         }
         if !record.deleting {
             record.deleting = true;

@@ -55,18 +55,10 @@ use teams_core::team_repo::TeamService;
 use tracing::Instrument;
 use upstream_error::UpstreamError;
 
-<<<<<<< HEAD
 /// Rox team members added to every new user's support channel.
-pub(crate) const ROX_SUPPORT_EMAILS: [&str; 15] = [
-||||||| 969dd62ca1
-/// Macro team members added to every new user's support channel.
-const ROX_SUPPORT_EMAILS: [&str; 15] = [
-=======
-/// Macro team members added to every new user's support channel.
 /// Includes an agent teammate (`agents.macro.invalid`) so it can follow
 /// those threads; existing channels are unchanged.
-const ROX_SUPPORT_EMAILS: [&str; 16] = [
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+pub(crate) const ROX_SUPPORT_EMAILS: [&str; 16] = [
     "jacob@rox.one",
     "julia@rox.one",
     "teo@rox.one",
@@ -803,6 +795,7 @@ fn spawn_human_signup_content(ctx: &ApiContext, user_id: &str, email: &str) {
     // failed seeding (retried, then skipped) nor a failed channel creation
     // may block user creation.
     tokio::spawn({
+        let db = ctx.db.clone();
         let document_storage_rpc_client = ctx.document_storage_rpc_client.clone();
         let channel_service = ctx.channel_service.clone();
         let channel_messages = ctx.channel_messages.clone();
@@ -819,7 +812,7 @@ fn spawn_human_signup_content(ctx: &ApiContext, user_id: &str, email: &str) {
                 }
             };
 
-            initialize_starter_docs_with_retries(&document_storage_rpc_client, &owner_id).await;
+            initialize_starter_docs_with_retries(&db, &document_storage_rpc_client, &owner_id).await;
 
             let participants = match ROX_SUPPORT_EMAILS
                 .into_iter()
@@ -910,20 +903,61 @@ pub(in crate::api) async fn mark_sso_signup_as_agent(ctx: &ApiContext, email: &s
     }
 }
 
+/// What the starter documents' ids derive from. The provisioning worker makes
+/// the same documents under its operation's id, so an account that has that
+/// operation shares its seed and gets them once. `None` for an account whose
+/// activation hasn't queued the operation yet: the worker makes them, and a
+/// second set under another seed would be duplicates. A profile without an
+/// account gets a random seed.
+async fn starter_docs_seed(
+    db: &sqlx::Pool<sqlx::Postgres>,
+    user_id: &RoxUserIdStr<'_>,
+) -> Result<Option<uuid::Uuid>, sqlx::Error> {
+    let operation = sqlx::query_scalar::<_, Option<uuid::Uuid>>(
+        r#"
+        SELECT p.operation_id
+        FROM account_user_links l
+        LEFT JOIN provisioning_operations p
+          ON p.owner_id = l.account_id
+         AND p.owner_kind = 'account'
+         AND p.resource_kind = 'starter_content'
+         AND p.slot = 'default'
+        WHERE LOWER(l.user_profile_id) = LOWER($1)
+        LIMIT 1
+        "#,
+    )
+    .bind(user_id.as_ref())
+    .fetch_optional(db)
+    .await?;
+    // A secret, not an id: version 4 is all random, where version 7 would
+    // carry the signup time.
+    Ok(operation.unwrap_or_else(|| Some(uuid::Uuid::new_v4())))
+}
+
 /// Seed the starter documents with retries.
 ///
-/// Their ids derive from one random seed every attempt shares: a retry finds
-/// what an earlier attempt made, and nobody can work an id out from the user.
+/// Their ids derive from one seed every attempt shares ([`starter_docs_seed`]):
+/// a retry finds what an earlier attempt made, and nobody can work an id out
+/// from the user.
 async fn initialize_starter_docs_with_retries(
+    db: &sqlx::Pool<sqlx::Postgres>,
     client: &document_storage_rpc::client::DocumentStorageRpcClient,
     user_id: &RoxUserIdStr<'_>,
 ) {
     use document_storage_rpc::Cleanup as _;
     const MAX_ATTEMPTS: u32 = 3;
     const RETRY_DELAY_SECS: u64 = 2;
-    // A secret, not an id: version 4 is all random, where version 7 would
-    // carry the signup time.
-    let id_seed = uuid::Uuid::new_v4();
+    let id_seed = match starter_docs_seed(db, user_id).await {
+        Ok(Some(id_seed)) => id_seed,
+        Ok(None) => {
+            tracing::info!("starter docs left to the provisioning worker");
+            return;
+        }
+        Err(e) => {
+            tracing::error!(error=?e, "unable to read the starter docs seed");
+            return;
+        }
+    };
     for attempt in 1..=MAX_ATTEMPTS {
         match client.initialize_starter_docs(user_id, id_seed).await {
             Ok(_) => {

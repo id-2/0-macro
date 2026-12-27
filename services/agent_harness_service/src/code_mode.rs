@@ -243,13 +243,8 @@ impl ExecutionCredentials for RunCredentials {
                 session_id: Some(identity.session.as_uuid()),
                 execution_id: Some(identity.execution.as_uuid()),
                 unattended: None,
-<<<<<<< HEAD
-                egress,
-||||||| 969dd62ca1
-                egress: self.egress.egress(&actor).await,
-=======
                 sdk_language: false,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+                egress,
             },
             acting_user: actor,
         })
@@ -335,13 +330,8 @@ impl UserExecutionCredentials for UserRunCredentials {
             session_id: None,
             execution_id: None,
             unattended: None,
-<<<<<<< HEAD
-            egress,
-||||||| 969dd62ca1
-            egress: self.egress.egress(user).await,
-=======
             sdk_language: false,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+            egress,
         })
     }
 }

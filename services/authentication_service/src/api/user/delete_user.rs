@@ -118,18 +118,12 @@ pub async fn handler(
     let account_id = account_access_by_profile(&ctx.db, user_id)
         .await
         .map_err(|e| {
-<<<<<<< HEAD
-            tracing::error!(error=?e, user_id, "unable to resolve account during self-delete");
-||||||| 969dd62ca1
-            tracing::error!(error=?e, user_id, fusion_auth_user_id, email, "unable to delete user");
-=======
-            tracing::error!(error=?e, fusion_auth_user_id, "unable to delete user");
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+            tracing::error!(error=?e, "unable to resolve account during self-delete");
             (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
         })?
         .map(|access| access.account_id)
         .ok_or_else(|| {
-            tracing::error!(user_id, "no lifecycle account for self-delete");
+            tracing::error!("no lifecycle account for self-delete");
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "unable to resolve account for self-delete".to_owned(),

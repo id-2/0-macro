@@ -464,14 +464,7 @@ fn owners_routes(guest: GuestPeople) -> axum::Router {
     flags.set(
         RoxUserIdStr::parse_from_str(OWNER).unwrap().into_owned(),
         Ok(FlagSnapshot::new([
-<<<<<<< HEAD
-            (TEAMMATE_PEOPLE_FLAG.to_owned(), FlagValue::Boolean(true)),
-||||||| 969dd62ca1
-            (TEAMMATE_PEOPLE_FLAG.to_owned(), FlagValue::Boolean(true)),
-            (AGENT_TEAMMATES_FLAG.to_owned(), FlagValue::Boolean(true)),
-=======
             (TEAMMATE_PEOPLE_FLAG.into(), FlagValue::Boolean(true)),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             (AGENT_TEAMMATES_FLAG.into(), FlagValue::Boolean(true)),
         ])),
     );

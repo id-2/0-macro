@@ -308,15 +308,9 @@ async fn build_auth_proxy(
         sign_in_budgets: Arc::new(sign_in_budgets),
         resources,
         rox_api_tokens: Arc::new(rox_api_tokens),
-<<<<<<< HEAD
-    })
-    .with_connection_evidence(connection_evidence);
-||||||| 969dd62ca1
-    });
-=======
         microsoft_sign_in,
-    })?;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+    })?
+    .with_connection_evidence(connection_evidence);
     Ok((auth_proxy, backfill))
 }
 

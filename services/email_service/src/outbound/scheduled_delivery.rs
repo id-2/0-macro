@@ -4,10 +4,10 @@ use crate::inbound_mail::{
     parse_rox_recipient_handle,
 };
 use crate::outbound::email_api::GmailApi;
+use crate::outbound::inbox_source::inbox_source;
 use crate::outbound::resend_transport::{
     ResendAttachment, ResendEmailPayload, ResendMailTransport,
 };
-use crate::outbound::inbox_source::inbox_source;
 use crate::util::gmail::send::{
     attachment_snapshot::prepare_delivery_attachments, cleanup_draft_attachments,
     generate_email_threading_headers, threading_headers,
@@ -604,14 +604,13 @@ where
         };
         apply_sent_ids(&mut message, ids);
         // Reconciliation loads cleanup metadata only, never attachment bytes.
-<<<<<<< HEAD
         // For Rox, reconcile does not copy draft attachments into `email_attachments`,
         // so skip draft attachment cleanup to avoid orphaning/losing attachment records.
         let attachments = if claim.link.provider == UserProvider::Rox {
             None
         } else {
             Some(
-                email_db_client::attachments::draft::fetch_draft_attachments_by_draft_id(
+                email_attachments_outbound::draft::fetch_draft_attachments_by_draft_id(
                     &self.db,
                     claim.link.id,
                     claim.delivery.schedule.message_id,
@@ -619,21 +618,6 @@ where
                 .await?,
             )
         };
-||||||| 969dd62ca1
-        let attachments = email_db_client::attachments::draft::fetch_draft_attachments_by_draft_id(
-            &self.db,
-            claim.link.id,
-            claim.delivery.schedule.message_id,
-        )
-        .await?;
-=======
-        let attachments = email_attachments_outbound::draft::fetch_draft_attachments_by_draft_id(
-            &self.db,
-            claim.link.id,
-            claim.delivery.schedule.message_id,
-        )
-        .await?;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         Ok(Some(SentDelivery {
             message,
             attachments,
@@ -1279,7 +1263,6 @@ fn apply_sent_ids(message: &mut MessageToSend, sent_ids: SentIds) {
     message.provider_thread_id = Some(sent_ids.provider_thread_id);
 }
 
-<<<<<<< HEAD
 fn bracket_message_id(raw: &str) -> String {
     let bare = raw.trim().trim_matches(['<', '>']);
     format!("<{bare}>")
@@ -1479,14 +1462,14 @@ async fn persist_rox_completion(
     }
 
     let message_ids = vec![message_db_id];
-    email_db_client::labels::insert::insert_message_labels_batch(
+    email_labels_outbound::insert::insert_message_labels_batch(
         &mut **tx,
         &message_ids,
         system_labels::SENT,
         link_id,
     )
     .await?;
-    email_db_client::labels::delete::delete_message_labels_batch(
+    email_labels_outbound::delete::delete_message_labels_batch(
         &mut **tx,
         &message_ids,
         system_labels::DRAFT,
@@ -1494,12 +1477,12 @@ async fn persist_rox_completion(
     )
     .await?;
 
-    email_db_client::threads::update::recompute_thread_metadata(&mut *tx, thread_db_id, link_id)
+    email_threads_outbound::update::recompute_thread_metadata(&mut *tx, thread_db_id, link_id)
         .await?;
-    email_db_client::threads::update::sync_thread_attachment_flags(&mut *tx, thread_db_id).await?;
+    email_threads_outbound::update::sync_thread_attachment_flags(&mut *tx, thread_db_id).await?;
     Ok(())
-||||||| 969dd62ca1
-=======
+}
+
 async fn record_sent_contacts<I: ContactsIngress + ContactListIngress>(
     contacts_ingress: &I,
     link: &Link,
@@ -1538,8 +1521,12 @@ async fn record_sent_contacts<I: ContactsIngress + ContactListIngress>(
                 "failed to enqueue sent-mail contact connections"
             );
         });
+    // A first-party Rox mailbox fills no provider contact list.
+    let Some(source) = inbox_source(link) else {
+        return;
+    };
     let _ = contacts_ingress
-        .record_inbox_contacts(inbox_source(link), recipients)
+        .record_inbox_contacts(source, recipients)
         .await
         .inspect_err(|error| {
             tracing::warn!(
@@ -1548,7 +1535,6 @@ async fn record_sent_contacts<I: ContactsIngress + ContactListIngress>(
                 "failed to record sent-mail inbox contacts"
             );
         });
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 }
 
 #[cfg(test)]

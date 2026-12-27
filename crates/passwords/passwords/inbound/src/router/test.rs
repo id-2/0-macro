@@ -64,7 +64,6 @@ impl RoxAuthorizationService for Authorization {
         Ok(Some(self.authorize("session").await?))
     }
 }
-<<<<<<< HEAD
 struct Disabled;
 impl Availability for Disabled {
     fn require_provider(&self) -> Result<(), Error> {
@@ -84,23 +83,6 @@ impl feature_flags_core::FeatureFlags for NoFlagEvaluation {
 /// The production availability adapter over fakes, with or without provider
 /// configuration. The signed-in fixture user starts without a team.
 fn vault_app(
-||||||| 969dd62ca1
-struct Disabled;
-#[async_trait::async_trait]
-impl Availability for Disabled {
-    async fn require_enabled(&self, _: &Actor) -> Result<(), Error> {
-        self.require_provider()
-    }
-    fn require_provider(&self) -> Result<(), Error> {
-        Err(Error::Unavailable)
-    }
-}
-fn flagged_app(
-    actor_result: Result<feature_flags_core::FlagSnapshot, String>,
-=======
-fn flagged_app(
-    actor_result: Result<feature_flags_core::FlagSnapshot, String>,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     configured: bool,
 ) -> (
     Router,

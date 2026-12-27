@@ -78,7 +78,6 @@ pub async fn handler(
     document_context: Extension<DocumentBasic>,
 ) -> Result<Response, Response> {
     tracing::info!("export document");
-<<<<<<< HEAD
     // A file type only an extension knows has no export here, like a document
     // without a type: the extension exports it.
     if let Some(file_type) = document_context
@@ -86,36 +85,6 @@ pub async fn handler(
         .as_deref()
         .and_then(|file_type| FileType::from_str(file_type).ok())
     {
-        let presigned_url = match file_type {
-            FileType::Docx => match export_docx(&state, &state, access.entity_access_receipt).await
-||||||| 969dd62ca1
-    if let Some(file_type) = document_context.file_type.as_deref() {
-        let file_type = FileType::from_str(file_type).map_err(|e| {
-            tracing::error!(error=?e, "unable to convert file type");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    message: "unable to convert file type".into(),
-                }),
-            )
-                .into_response()
-        })?;
-
-        let presigned_url = match file_type {
-            FileType::Docx => match export_docx(&state, &state, access.entity_access_receipt).await
-=======
-    if let Some(file_type) = document_context.file_type.as_deref() {
-        let file_type = FileType::from_str(file_type).map_err(|e| {
-            tracing::error!(error=?e, "unable to convert file type");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    message: "unable to convert file type".into(),
-                }),
-            )
-                .into_response()
-        })?;
-
         if matches!(file_type, FileType::Docx | FileType::Pptx) {
             match export_live_office_via_runtime(
                 &state,
@@ -123,7 +92,6 @@ pub async fn handler(
                 &document_context.document_id,
             )
             .await
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             {
                 Ok(UnifiedOfficeExport::Ready(presigned_url)) => {
                     return Ok((

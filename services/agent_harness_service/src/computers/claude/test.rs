@@ -276,13 +276,7 @@ fn claude_routes(
         flags.set(
             rox_user_id::user_id::RoxUserIdStr::try_from(user.to_owned()).unwrap(),
             Ok(feature_flags_core::FlagSnapshot::new([(
-<<<<<<< HEAD
-                hosted_runtimes_core::rollout::ENABLE_MACRO_COMPUTERS.into(),
-||||||| 969dd62ca1
-                "enable-macro-computers".into(),
-=======
                 feature_flags_core::flags::ENABLE_MACRO_COMPUTERS.into(),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 feature_flags_core::FlagValue::Boolean(enabled),
             )])),
         );
@@ -815,13 +809,7 @@ async fn claude_sign_in_follows_the_computer_teams_admins_not_its_buyer() {
         flags.set(
             rox_user_id::user_id::RoxUserIdStr::try_from(user.to_owned()).unwrap(),
             Ok(feature_flags_core::FlagSnapshot::new([(
-<<<<<<< HEAD
-                hosted_runtimes_core::rollout::ENABLE_MACRO_COMPUTERS.into(),
-||||||| 969dd62ca1
-                "enable-macro-computers".into(),
-=======
                 feature_flags_core::flags::ENABLE_MACRO_COMPUTERS.into(),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 feature_flags_core::FlagValue::Boolean(true),
             )])),
         );

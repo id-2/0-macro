@@ -258,43 +258,7 @@ fn parse_with_scope(
             None => malformed = true,
         }
     }
-<<<<<<< HEAD
-    let legacy_name = legacy_access_token_cookie_name(env);
-    let mut legacy_cookies: Vec<String> = Vec::new();
-    let mut host_cookies: Vec<String> = Vec::new();
-    for value in headers.get_all(header::COOKIE) {
-        let Ok(value) = value.to_str() else {
-            continue;
-        };
-        for cookie in cookie::Cookie::split_parse_encoded(value).flatten() {
-            let name = cookie.name();
-            if name == ROX_HOST_ACCESS_TOKEN_COOKIE {
-                host_cookies.push(cookie.value_trimmed().to_owned());
-            } else if scope == SessionCookieScope::Domain && name == legacy_name {
-                legacy_cookies.push(cookie.value_trimmed().to_owned());
-            }
-        }
-    }
-    // In `HostOnly` mode, legacy domain-scoped cookies are never trusted.
-    // In `Domain` mode, `__Host-rox-*` cookies are placed last so they always
-    // take precedence over legacy domain cookies regardless of header order.
-    let mut cookies = legacy_cookies;
-    cookies.extend(host_cookies);
-||||||| 969dd62ca1
-    let mut cookies: Vec<String> = Vec::new();
-    for value in headers.get_all(header::COOKIE) {
-        let Ok(value) = value.to_str() else {
-            continue;
-        };
-        for cookie in cookie::Cookie::split_parse_encoded(value).flatten() {
-            if cookie.name() == access_token_cookie_name() {
-                cookies.push(cookie.value_trimmed().to_owned());
-            }
-        }
-    }
-=======
-    let cookies = access_token_cookies(headers);
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+    let cookies = access_token_cookies(headers, env, scope);
     let sources = AccessTokenSources {
         bearer: bearers.first().cloned(),
         cookie: cookies.readable.last().cloned(),
@@ -307,58 +271,71 @@ fn parse_with_scope(
 }
 
 /// Every access-token cookie in every `Cookie` header, split and decoded as
-/// cookie jars do, and whether any pair names it but can't be read as it.
+/// cookie jars do, and whether any pair names one but can't be read as it.
+///
+/// Which names count depends on `scope`. In `HostOnly` mode only the
+/// `__Host-rox-*` cookie does: legacy domain-scoped cookies are never trusted,
+/// readable or not. In `Domain` mode both do, and the `__Host-rox-*` cookies
+/// are placed last so they always take precedence over legacy domain cookies
+/// regardless of header order.
 ///
 /// A header that isn't visible ASCII is still read, lossily: a browser can
 /// send a UTF-8 cookie beside the session's, and skipping the header would
 /// skip the session cookie with it, while a session cookie with such bytes
 /// in its value is a token that fails, not no token.
-fn access_token_cookies(headers: &HeaderMap) -> Cookies {
-    let mut cookies = Cookies {
-        readable: Vec::new(),
-        unreadable: false,
+fn access_token_cookies(
+    headers: &HeaderMap,
+    env: Environment,
+    scope: SessionCookieScope,
+) -> Cookies {
+    let legacy_name =
+        (scope == SessionCookieScope::Domain).then(|| legacy_access_token_cookie_name(env));
+    let names_ours = |name: &str| {
+        name.eq_ignore_ascii_case(ROX_HOST_ACCESS_TOKEN_COOKIE)
+            || legacy_name.is_some_and(|legacy| name.eq_ignore_ascii_case(legacy))
     };
+    let mut legacy_cookies = Vec::new();
+    let mut host_cookies = Vec::new();
+    let mut unreadable = false;
     for value in headers.get_all(header::COOKIE) {
         let value = String::from_utf8_lossy(value.as_bytes());
         for pair in value.split(';') {
-            if pair.trim().is_empty() {
+            let pair = pair.trim();
+            if pair.is_empty() {
                 continue;
             }
-            match cookie::Cookie::parse_encoded(pair.trim()) {
-                Ok(cookie) if cookie.name() == access_token_cookie_name() => {
-                    cookies.readable.push(cookie.value_trimmed().to_owned());
+            match cookie::Cookie::parse_encoded(pair) {
+                Ok(cookie) if cookie.name() == ROX_HOST_ACCESS_TOKEN_COOKIE => {
+                    host_cookies.push(cookie.value_trimmed().to_owned());
+                }
+                Ok(cookie) if Some(cookie.name()) == legacy_name => {
+                    legacy_cookies.push(cookie.value_trimmed().to_owned());
                 }
                 // Decoded already: only its case can keep it from reading.
-                Ok(cookie) => {
-                    if cookie
-                        .name()
-                        .eq_ignore_ascii_case(access_token_cookie_name())
-                    {
-                        cookies.unreadable = true;
-                    }
-                }
-                Err(_) if names_access_token_cookie(pair) => cookies.unreadable = true,
-                Err(_) => {}
+                Ok(cookie) => unreadable |= names_ours(cookie.name()),
+                Err(_) => unreadable |= names_ours(&undecodable_cookie_name(pair)),
             }
         }
     }
-    cookies
+    let mut readable = legacy_cookies;
+    readable.extend(host_cookies);
+    Cookies {
+        readable,
+        unreadable,
+    }
 }
 
-/// Whether one `name=value` pair of a `Cookie` header names the access-token
-/// cookie in any case, percent-encoded or not, whether or not it has a
-/// value that decodes.
-fn names_access_token_cookie(pair: &str) -> bool {
-    let pair = pair.trim();
+/// The name of one trimmed `name=value` pair of a `Cookie` header that
+/// doesn't decode, itself percent-decoded where it can be.
+fn undecodable_cookie_name(pair: &str) -> String {
     let raw_name = match cookie::Cookie::parse(pair) {
         Ok(cookie) => cookie.name().to_owned(),
         // No `=`: the whole pair is the name.
         Err(_) => pair.to_owned(),
     };
-    let name = cookie::Cookie::parse_encoded(format!("{raw_name}="))
+    cookie::Cookie::parse_encoded(format!("{raw_name}="))
         .map(|cookie| cookie.name().to_owned())
-        .unwrap_or(raw_name);
-    name.eq_ignore_ascii_case(access_token_cookie_name())
+        .unwrap_or(raw_name)
 }
 
 /// The credential from every source, the bearers and cookies already read.

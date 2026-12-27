@@ -51,15 +51,14 @@ async fn insert_user_and_key(pool: &PgPool, user_id: &str, email: &str, key: &st
     rox_user_id
 }
 
-<<<<<<< HEAD
-/// Lets `manager_id` act for [`USER_ID`] with `key`.
+/// Lets `manager_id` act for [`USER_ID`] with `key`, claimed just now.
 async fn insert_manager_grant(pool: &PgPool, manager_id: &str, key: &str) -> Uuid {
     let grant_id = Uuid::now_v7();
     sqlx::query!(
         r#"
         INSERT INTO account_manager_grants
-            (id, managed_user_id, manager_user_id, requested_by, status, key_hash)
-        VALUES ($1, $2, $3, 'manager', 'active', $4)
+            (id, managed_user_id, manager_user_id, requested_by, status, key_hash, claimed_at)
+        VALUES ($1, $2, $3, 'manager', 'active', $4, now())
         "#,
         grant_id,
         USER_ID,
@@ -70,8 +69,8 @@ async fn insert_manager_grant(pool: &PgPool, manager_id: &str, key: &str) -> Uui
     .await
     .unwrap();
     grant_id
-||||||| 969dd62ca1
-=======
+}
+
 /// Put `agent` on a new team as its agent teammate, with `person` a member.
 async fn put_on_one_team(pool: &PgPool, agent: &str, person: &str) -> Uuid {
     let team_id = Uuid::now_v7();
@@ -124,7 +123,6 @@ async fn add_agent_teammate(pool: &PgPool, agent: &str, team_id: Uuid, created_b
     .execute(pool)
     .await
     .unwrap();
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
@@ -164,25 +162,6 @@ async fn a_manager_credential_resolves_to_the_managed_account_until_revoked(pool
         "mak_own",
     )
     .await;
-<<<<<<< HEAD
-    let grant_id = insert_manager_grant(&pool, MANAGER_ID, MANAGER_KEY).await;
-||||||| 969dd62ca1
-    let grant_id = Uuid::now_v7();
-    sqlx::query!(
-        r#"
-        INSERT INTO account_manager_grants
-            (id, managed_user_id, manager_user_id, requested_by, status, key_hash)
-        VALUES ($1, $2, $3, 'manager', 'active', $4)
-        "#,
-        grant_id,
-        USER_ID,
-        MANAGER_ID,
-        &hash_user_api_key(MANAGER_KEY)[..],
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
-=======
     let grant_id = Uuid::now_v7();
     sqlx::query!(
         r#"
@@ -199,7 +178,6 @@ async fn a_manager_credential_resolves_to_the_managed_account_until_revoked(pool
     .execute(&pool)
     .await
     .unwrap();
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     let repo = PgUserApiKeyAuthorizationRepo::new(pool.clone());
 
     // Not yet teammates: the credential doesn't resolve.
@@ -269,7 +247,6 @@ async fn a_manager_credential_resolves_to_the_managed_account_until_revoked(pool
     assert!(repo.find_key_owner(MANAGER_KEY).await.unwrap().is_none());
 }
 
-<<<<<<< HEAD
 const AGENT_ID: &str = "macro|manager-agent@agents.macro.invalid";
 const AGENT_MANAGER_KEY: &str = "mak_agent_manager_secret";
 
@@ -283,6 +260,7 @@ async fn agent_managing_the_user(pool: &PgPool) -> PgUserApiKeyAuthorizationRepo
         "mak_agent_own",
     )
     .await;
+    put_on_one_team(pool, AGENT_ID, USER_ID).await;
     insert_manager_grant(pool, AGENT_ID, AGENT_MANAGER_KEY).await;
     PgUserApiKeyAuthorizationRepo::new(pool.clone())
 }
@@ -377,8 +355,9 @@ async fn a_manager_credential_stops_while_one_object_is_kept_from_the_agent(pool
             .await
             .unwrap()
             .is_some()
-||||||| 969dd62ca1
-=======
+    );
+}
+
 /// Inserts a grant from `manager_id` over `USER_ID` with `status`, and no key
 /// of its own; an active one was claimed just now.
 async fn insert_grant(pool: &PgPool, manager_id: &str, status: &str) -> Uuid {
@@ -1268,6 +1247,5 @@ async fn a_single_account_managers_own_account_is_never_acted_for(pool: PgPool) 
             .await
             .unwrap()
             .is_none()
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     );
 }

@@ -61,16 +61,12 @@ agent_approval_events = { workspace = true }
 agent_approvals_core = { workspace = true }
 agent_approvals_inbound = { workspace = true }
 agent_approvals_outbound = { workspace = true }
-<<<<<<< HEAD
 agent_object_access_core = { workspace = true }
 agent_object_access_inbound = { workspace = true }
 agent_object_access_outbound = { workspace = true }
-||||||| 969dd62ca1
-=======
 agent_permissions_core = { workspace = true }
 agent_permissions_inbound = { workspace = true }
 agent_permissions_outbound = { workspace = true }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 async-trait = { workspace = true }
 agent_credentials = { workspace = true, features = ["postgres"] }
 initiative_description = { workspace = true }
@@ -154,7 +150,6 @@ rox_kms = { workspace = true }
 rox_middleware = { workspace = true, features = [
   "cloud_storage",
 ] }
-rox_kms = { workspace = true }
 rox_queues = { workspace = true }
 rox_rpc = { workspace = true }
 rox_sha_count_client = { workspace = true }
@@ -352,18 +347,11 @@ rox_authorization_outbound = {workspace = true, features = ["postgres"], default
 rox_event_broker_core = {workspace = true, default-features = false}
 rox_event_broker_inbound = {workspace = true}
 rox_event_broker_outbound = {workspace = true,  default-features = true}
-<<<<<<< HEAD
 rox_event_topics = {workspace = true}
 kafka_util = {workspace = true}
 rdkafka = {workspace = true}
-connectors_core = { workspace = true }
-connectors_outbound = {workspace = true, features = ["rox_env_var", "providers"], default-features = true}
-||||||| 969dd62ca1
-connectors_outbound = {workspace = true, features = ["rox_env_var", "providers"], default-features = true}
-=======
 integration_catalog = { workspace = true }
 integrations_core = { workspace = true }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 notification_core = {workspace = true, default-features = false}
 notification_inbox_core = {workspace = true, default-features = false}
 notification_inbox_outbound = {workspace = true, default-features = false}

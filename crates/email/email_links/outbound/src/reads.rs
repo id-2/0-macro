@@ -127,9 +127,9 @@ pub(crate) async fn fetch_link_by_rox_id_and_email_address(
 pub async fn fetch_primary_link_by_rox_id(
     pool: &PgPool,
     rox_id: &str,
-) -> anyhow::Result<Option<link::Link>> {
+) -> Result<Option<link::Link>, EmailLinksError> {
     if rox_id.is_empty() {
-        anyhow::bail!("Rox ID cannot be empty");
+        return Err(EmailLinksError::Empty("Rox ID"));
     }
 
     let db_link = sqlx::query_as!(
@@ -238,76 +238,6 @@ pub(crate) async fn fetch_search_inboxes_for_rox_id(
     Ok(inboxes)
 }
 
-<<<<<<< HEAD:crates/email/email_db_client/src/links/get.rs
-/// An accessible inbox plus the per-inbox details the links list endpoint
-/// renders: settings, latest backfill job status, and the self-contact photo.
-#[derive(Debug, Clone)]
-pub struct InboxDetails {
-    pub mailbox_issue: Option<link::MailboxIssue>,
-    /// Messages the IMAP engine could not read; retried by its full scans.
-    pub unreadable_messages: u32,
-    /// Raw saved From name of an IMAP inbox; the email domain validates it.
-    pub sender_name: Option<String>,
-    pub link: link::Link,
-    pub settings: service::settings::Settings,
-    pub latest_backfill_status: Option<service::backfill::BackfillJobStatus>,
-    pub photo_url: Option<String>,
-    /// The provider OAuth scopes recorded for the link's grant. An empty vector
-    /// represents either an absent grant-state row or the initial version-0 state.
-    pub provider_granted_scopes: Vec<String>,
-    /// Whether the user turned the calendar capability off for this inbox.
-    /// Distinguishes a deliberate opt-out from a grant that never carried the
-    /// calendar scopes, which read identically from the scopes alone.
-    pub calendar_disabled: bool,
-    /// Whether the inbox has a calendar account in Macro, i.e. whether there
-    /// is calendar data to remove. Independent of the recorded scopes, which
-    /// stop satisfying the capability check whenever Rox changes the scope
-    /// set it requests.
-    pub has_calendar_data: bool,
-    /// Whether folder discovery found that the provider serves no mailbox
-    /// for the account (Outlook only), so sync is waiting for one.
-    pub mailbox_unavailable: bool,
-    /// Whether the inbox was disconnected and its background deletion has not
-    /// finished yet.
-    pub removing: bool,
-}
-
-||||||| 969dd62ca1:crates/email/email_db_client/src/links/get.rs
-/// An accessible inbox plus the per-inbox details the links list endpoint
-/// renders: settings, latest backfill job status, and the self-contact photo.
-#[derive(Debug, Clone)]
-pub struct InboxDetails {
-    pub mailbox_issue: Option<link::MailboxIssue>,
-    /// Messages the IMAP engine could not read; retried by its full scans.
-    pub unreadable_messages: u32,
-    /// Raw saved From name of an IMAP inbox; the email domain validates it.
-    pub sender_name: Option<String>,
-    pub link: link::Link,
-    pub settings: service::settings::Settings,
-    pub latest_backfill_status: Option<service::backfill::BackfillJobStatus>,
-    pub photo_url: Option<String>,
-    /// The provider OAuth scopes recorded for the link's grant. An empty vector
-    /// represents either an absent grant-state row or the initial version-0 state.
-    pub provider_granted_scopes: Vec<String>,
-    /// Whether the user turned the calendar capability off for this inbox.
-    /// Distinguishes a deliberate opt-out from a grant that never carried the
-    /// calendar scopes, which read identically from the scopes alone.
-    pub calendar_disabled: bool,
-    /// Whether the inbox has a calendar account in Macro, i.e. whether there
-    /// is calendar data to remove. Independent of the recorded scopes, which
-    /// stop satisfying the capability check whenever Macro changes the scope
-    /// set it requests.
-    pub has_calendar_data: bool,
-    /// Whether folder discovery found that the provider serves no mailbox
-    /// for the account (Outlook only), so sync is waiting for one.
-    pub mailbox_unavailable: bool,
-    /// Whether the inbox was disconnected and its background deletion has not
-    /// finished yet.
-    pub removing: bool,
-}
-
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b:crates/email/email_links/outbound/src/reads.rs
 struct DbInboxDetailsRow {
     mailbox_issue: Option<String>,
     sender_name: Option<String>,

@@ -458,11 +458,11 @@ async fn run_backfill_dry_run_discovers_without_publishing() {
         Ok(Some(BackfillLink {
             id: alice_link_id,
             owner: alice.clone(),
-            inbox_source: InboxSource {
+            inbox_source: Some(InboxSource {
                 owner: alice.clone(),
                 link_id: alice_link_id,
                 provider: InboxProvider::Gmail,
-            },
+            }),
         })),
     );
     store.links.insert(
@@ -470,11 +470,11 @@ async fn run_backfill_dry_run_discovers_without_publishing() {
         Ok(Some(BackfillLink {
             id: bob_link_id,
             owner: bob.clone(),
-            inbox_source: InboxSource {
+            inbox_source: Some(InboxSource {
                 owner: bob.clone(),
                 link_id: bob_link_id,
                 provider: InboxProvider::Outlook,
-            },
+            }),
         })),
     );
     store.emails.insert(
@@ -537,11 +537,11 @@ async fn run_backfill_execute_publishes_and_records_partial_failures_without_pan
             Ok(Some(BackfillLink {
                 id: link_id,
                 owner: user.clone(),
-                inbox_source: InboxSource {
+                inbox_source: Some(InboxSource {
                     owner: user.clone(),
                     link_id,
                     provider,
-                },
+                }),
             })),
         );
     }
