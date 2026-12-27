@@ -368,10 +368,6 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         "email.initUser",
         "email.patchSettings",
         "email.putDraftReplySettings",
-        // Mail imports: their routes take only the owner's own session.
-        "email.createMailImport",
-        "email.controlMailImport",
-        "email.uploadMailImportItem",
         // Owner-only folder preferences, like sync/settings above; no mail is sent.
         "email.updateImapMailboxSettings",
         "email.resyncLink",
@@ -398,12 +394,6 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         "storage.setChannelSection",
         "storage.updateChannelSection",
         "scheduled-action.attachSuggestionDraft",
-        // Every extensions route refuses every program.
-        "storage.extensionsRevoke",
-        // Its route takes only a person's own session.
-        "agent-harness.continueAgentArchive",
-        // Keeps the person's old transcripts, for them alone to read.
-        "agent-harness.importAgentSessions",
         // Reads and inference sent as POST.
         "agent-harness.agentSessionsForPullRequest",
         "agent-harness.agentSessionsForPullRequests",
@@ -507,6 +497,8 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
             "/web/",
             "/members/",
             "runtime-presets",
+            "/computers",
+            "team_agents",
         ]
         .iter()
         .any(|word| text.contains(word))
@@ -818,7 +810,6 @@ fn an_artifact_page_deletes_nothing_for_good() {
         "notification.removeUnsubscribeItems",
         "notification.resetChannelNotificationSettings",
         "storage.unblockCrmDomain",
-        "auth.clearTeamRuntimePresets",
         "scheduled-action.unshareScheduledActionTemplate",
         "storage.deleteDatabaseWebhook",
         "storage.deleteWebhook",

@@ -9,6 +9,8 @@
  * in `apps/web/src/features/onboarding/core/plan-comparison.ts`, active
  * routines in `crates/ai/routines/scheduled_action/core/src/routine_limit.rs`,
  * the email footer in `apps/web/src/features/email-compose/core/constants.ts`.
+ * The Free model is `FREE_MODEL` in
+ * `crates/comms/ai_chat/core/src/models/model_access.rs`.
  */
 import { formatUsd } from './format-usd';
 
@@ -116,7 +118,7 @@ export function catalogRow<Id extends string>(
 /** Limits used by both a plan's card and its matrix column. */
 const LIMITS = {
   free: {
-    models: 'Gemini 4 Hydrogen',
+    models: 'Rox R1 Max',
     usage: 'Limited',
     emailAccounts: 'Up to 2',
     storage: '5 GB',

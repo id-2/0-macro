@@ -179,6 +179,23 @@ const SENDS: &[(&str, &str)] = &[
     ("POST", "/harnesses/{id}/claude-sign-out"),
     // A screen ticket is a person's, to watch or drive in their browser.
     ("POST", "/computers/{id}/screen/tickets"),
+    // A team's computers cost money and teammates run on them: a person buys,
+    // stops and gives them up in the app.
+    ("POST", "/team/computers"),
+    ("POST", "/team/computers/{id}/power"),
+    ("POST", "/team/computers/{id}/retry"),
+    ("POST", "/team/computers/{id}/setup-complete"),
+    ("POST", "/team/computers/{id}/release"),
+    // An agent teammate as the whole team sees it, the agent's own change to
+    // itself (`/team_agents/me`) included, and what a team admin sets for it.
+    // Its first report of being online tells its inviter.
+    ("POST", "/team_agents"),
+    ("DELETE", "/team_agents/{id}"),
+    ("POST", "/team_agents/me/online"),
+    ("PATCH", "/team_agents/{id}"),
+    ("PUT", "/team_agents/{id}/voice"),
+    ("PUT", "/team_agents/{id}/browser_country"),
+    ("POST", "/team_agents/{id}/mailbox/revoke"),
     ("PATCH", "/external-chats/{id}/permissions"),
     ("PATCH", "/crm/pipelines/{id}/permissions"),
     ("PATCH", "/databases/{id}/permissions"),

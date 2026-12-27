@@ -7,14 +7,14 @@ import {
   on,
   onCleanup,
 } from 'solid-js';
-import { agentSetupApi, SetupRequestError } from './agent-setup-api';
-import { setupCopy } from './agent-setup-copy';
 import {
   pollAgentSetup,
   type SetupCapability,
   type SetupClient,
   type SetupStatus,
 } from './agent-setup';
+import { agentSetupApi, SetupRequestError } from './agent-setup-api';
+import { setupCopy } from './agent-setup-copy';
 
 type SetupSelection = { client?: SetupClient; capability?: SetupCapability };
 export type AgentSetup = {

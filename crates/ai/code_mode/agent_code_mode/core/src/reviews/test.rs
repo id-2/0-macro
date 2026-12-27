@@ -1346,6 +1346,7 @@ async fn a_view_is_presented_to_the_session_and_nothing_is_saved() {
         views[0].1.view,
         dynamic_ui::View {
             title: Some("Launch".to_owned()),
+            state: None,
             widgets: vec![dynamic_ui::Widget::Md {
                 markdown: "Shipped.".to_owned()
             }],

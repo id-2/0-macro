@@ -19,6 +19,8 @@ export type QuickActionKey =
   | 'new-task'
   | 'compose'
   | 'new-agent'
+  | 'filter-today'
+  | 'filter-overdue'
   | 'view-board'
   | 'open-pipeline'
   | 'filter-pending'

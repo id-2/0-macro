@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   appendTrend,
   dashboardFrameUrl,
+  fetchServerTelemetry,
   filterContainers,
 } from './server-telemetry';
 
@@ -58,4 +59,15 @@ it('keeps the last 24 trend samples', () => {
   const full = Array.from({ length: 24 }, (_, index) => index);
   expect(appendTrend([], 5)).toEqual([5]);
   expect(appendTrend(full, 24)).toEqual([...full.slice(1), 24]);
+});
+
+describe('fetchServerTelemetry', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("explains the app's own page in place of telemetry", async () => {
+    vi.stubGlobal('fetch', async () => new Response('<!doctype html>'));
+    await expect(fetchServerTelemetry()).rejects.toThrow(
+      'сервис телеметрии не подключён'
+    );
+  });
 });

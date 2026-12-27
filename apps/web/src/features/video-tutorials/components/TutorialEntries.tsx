@@ -183,3 +183,35 @@ export function TutorialSidebarItemView(
     </div>
   );
 }
+
+/** A lesson in a list of them: its poster, title and length. */
+export function TutorialCardView(
+  props: Pick<EntryProps, 'title' | 'snippet' | 'length' | 'onOpen'> & {
+    posterUrl: string;
+  }
+) {
+  return (
+    <button
+      type="button"
+      data-tutorial-entry
+      aria-haspopup="dialog"
+      onClick={props.onOpen}
+      class="flex items-center gap-2.5 rounded-lg p-1 text-left transition-colors not-touch:hover:bg-hover/60 focus-visible:outline-2 focus-visible:outline-accent"
+    >
+      <span class="relative aspect-video w-[72px] shrink-0 overflow-hidden rounded-md border border-edge-muted/60">
+        <img src={props.posterUrl} alt="" class="size-full object-cover" />
+        <span class="absolute right-1 bottom-0.5 rounded bg-ink/75 px-1 text-[8px] font-medium tabular-nums text-surface">
+          {props.length}
+        </span>
+      </span>
+      <span class="min-w-0 flex-1">
+        <span class="block truncate text-[11px] font-medium text-ink">
+          {props.title}
+        </span>
+        <span class="block truncate text-[10px] text-ink-extra-muted">
+          {props.snippet}
+        </span>
+      </span>
+    </button>
+  );
+}

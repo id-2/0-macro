@@ -46,7 +46,7 @@ default choice for a Macro user's meeting) or `addConference` (Google Meet or Mi
 A Macro call is created for the user, scheduled to the event's times, and its join link is \
 appended to the event's description so every attendee's invitation carries it; it also \
 becomes the event's `location` unless a physical `location` was supplied. The returned \
-event's `macroCallUrl` holds the link.\n\
+event's `roxCallUrl` holds the link.\n\
 \n\
 Set `eventType` to \"out_of_office\" to mark the user as out of office (e.g. \"mark me out \
 of office Thursday\"). Out-of-office events must land on the user's primary calendar (omit \

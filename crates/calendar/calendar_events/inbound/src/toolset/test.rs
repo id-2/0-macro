@@ -907,7 +907,7 @@ async fn mcp_toolset_accepts_add_macro_call() {
         .unwrap();
 
     assert_eq!(event["eventId"], Uuid::from_u128(7).to_string());
-    assert_eq!(event["macroCallUrl"], MEETING_URL);
+    assert_eq!(event["roxCallUrl"], MEETING_URL);
     assert_eq!(meeting_links.requests.lock().unwrap().len(), 1);
     assert_eq!(mutations.created.lock().unwrap().len(), 1);
 }
