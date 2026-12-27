@@ -213,7 +213,7 @@ export function WorkspaceIntro(props: {
               'var(--onboarding-intro-shadow, inset .5px .5px 1px #ffffff1c, inset -.5px -.5px 1px #0008, 0 1px 1px #131313, 0 4px 10px #0005)',
           }}
         >
-          <RoxMark fit="cover" class="size-full object-cover" />
+          <RoxMark cover state="intro" class="size-full" />
         </button>
       </div>
       <fieldset class="mt-6 w-full max-w-[270px]">

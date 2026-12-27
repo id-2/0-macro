@@ -75,7 +75,7 @@ export const generateImageHandler = createToolRenderer({
                   : 'Image generation failed'
               }
             >
-              <Spinner size="sm" decorative />
+              <Spinner motion="thinking" size="sm" decorative />
               <span>Generating image</span>
             </Show>
           </div>

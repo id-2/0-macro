@@ -1,0 +1,30 @@
+//! Only replace the application image. The notification badge and Dock menu
+//! continue to belong to the existing window and its unread-count hook.
+use objc2::{AnyThread, MainThreadMarker, rc::autoreleasepool};
+use objc2_app_kit::{NSApplication, NSImage, NSWorkspace};
+use objc2_foundation::NSData;
+
+use super::art;
+
+pub(super) fn reduce_motion() -> bool {
+    NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+}
+
+/// Called by the main-thread renderer. Decode only the selected 256px frame,
+/// never the entire animation, and release temporary objects on this tick.
+pub(super) fn paint(state: &str, elapsed: u64) {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    autoreleasepool(|_| {
+        let image = if state == "idle" {
+            None
+        } else {
+            let bytes = NSData::with_bytes(art::dock(state, elapsed));
+            NSImage::initWithData(NSImage::alloc(), &bytes)
+        };
+        // SAFETY: AppKit explicitly accepts nil to restore the bundle image.
+        // The main-thread marker and the retained image live through this call.
+        unsafe { NSApplication::sharedApplication(mtm).setApplicationIconImage(image.as_deref()) };
+    });
+}

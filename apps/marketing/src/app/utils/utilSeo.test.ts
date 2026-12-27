@@ -65,3 +65,11 @@ it('keeps product and article cards image-only and clears homepage video on navi
     ).toBe(seo.image);
   }
 });
+
+it('shows the app name in product titles and leaves articles as written', () => {
+  const page = { description: 'Example', path: '/posts/example' };
+  setPageSeo({ ...page, title: 'Macro Tasks' });
+  expect(document.title).toBe('Rox Tasks');
+  setPageSeo({ ...page, title: 'Acme switches to Macro', keepTitle: true });
+  expect(document.title).toBe('Acme switches to Macro');
+});

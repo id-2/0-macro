@@ -1,0 +1,74 @@
+use super::*;
+use std::collections::BTreeSet;
+
+#[test]
+fn launch_clamps_and_loops_wrap() {
+    let idle = frame_index("idle", 0);
+    assert_eq!(frame_index("intro", 0), idle);
+    assert_ne!(frame_index("intro", INTRO_MS / 2), idle);
+    assert_eq!(frame_index("intro", INTRO_MS), idle);
+    assert_eq!(frame_index("intro", u64::MAX), idle);
+    assert_eq!(frame_index("unknown", 0), idle);
+
+    for (state, duration) in [("running", 3730), ("upload", 1100), ("download", 1100)] {
+        assert_eq!(frame_index(state, 0), frame_index(state, duration));
+        assert_ne!(frame_index(state, 0), frame_index(state, duration / 4));
+        assert_eq!(
+            frame_index(state, u64::MAX),
+            frame_index(state, u64::MAX % duration)
+        );
+    }
+}
+
+#[test]
+fn all_semantic_static_poses_are_distinct() {
+    let mut seen = BTreeSet::new();
+    for state in [
+        "idle", "running", "waiting", "upload", "download", "success", "error",
+    ] {
+        assert!(seen.insert(tray(state, 0)), "{state}");
+    }
+}
+
+#[test]
+fn dock_matches_the_installed_launcher_at_rest() {
+    let installed = include_bytes!("../../../../icons/icon.iconset/icon_256x256.png");
+    assert_eq!(dock("idle", 0), installed);
+    assert_eq!(dock("intro", INTRO_MS), installed);
+}
+
+#[test]
+fn all_generated_frames_fit_the_native_packs() {
+    let mut seen = BTreeSet::new();
+    for (state, (duration, samples)) in [
+        ("intro", tracks::INTRO),
+        ("running", tracks::RUNNING),
+        ("upload", tracks::UPLOAD),
+        ("download", tracks::DOWNLOAD),
+        ("waiting", tracks::WAITING),
+        ("success", tracks::SUCCESS),
+        ("error", tracks::ERROR),
+    ] {
+        for (slot, expected) in samples.iter().enumerate() {
+            let elapsed = (slot as u64 * duration).div_ceil(samples.len() as u64);
+            assert_eq!(frame_index(state, elapsed), *expected);
+            seen.insert(*expected);
+            let png = dock(state, elapsed);
+            assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+            assert_eq!(&png[16..26], &[0, 0, 1, 0, 0, 0, 1, 0, 8, 6]);
+            assert_eq!(tray(state, elapsed).len(), TRAY_BYTES);
+        }
+    }
+
+    assert_eq!(seen.len() + 1, tracks::DOCK_OFFSETS.len());
+    assert_eq!(tracks::DOCK_OFFSETS.last(), Some(&DOCK.len()));
+    assert_eq!(seen.len() * TRAY_BYTES, TRAY.len());
+
+    let template = include_bytes!("template.rgba");
+    assert_eq!(template.len(), TRAY.len());
+    assert!(template.chunks_exact(4).all(|px| px[..3] == [0; 3]));
+    for frame in template.chunks_exact(TRAY_BYTES) {
+        assert!(frame.chunks_exact(4).any(|px| px[3] == 255));
+        assert_eq!(frame[3], 0);
+    }
+}

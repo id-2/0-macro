@@ -15,6 +15,11 @@ vi.mock('@core/component/Toast/Toast', () => ({
 
 import { createInputAttachmentTracker } from '@channel/Input/attachment-tracker';
 import { getNativeStagedUpload } from '@core/mobile/nativeStagedUpload';
+import {
+  observeTransfers,
+  type TransferState,
+  transferCounts,
+} from '@core/util/rox-activity';
 import type { PendingShareFile } from '@macro/tauri';
 import { uploadPendingShareAttachment } from './uploadPendingShareAttachment';
 
@@ -102,6 +107,9 @@ it('preserves document staging metadata instead of uploading an empty placeholde
       isActive: () => true,
     })
   ).toBe('uploaded');
+  expect(uploadFile.mock.calls[0][2]).toMatchObject({
+    transferOwner: 'caller',
+  });
   const uploaded = uploadFile.mock.calls[0][0];
   expect(getNativeStagedUpload(uploaded)).toMatchObject({
     token: file.token,
@@ -139,3 +147,110 @@ it('skips an iOS document without a staged digest instead of failing the share',
     "Can't share manual.pdf from iOS yet"
   );
 });
+
+const documentShare = {
+  ...file,
+  name: 'brief.pdf',
+  mimeType: 'application/pdf',
+};
+const documentResult = {
+  failed: false,
+  destination: 'dss',
+  type: 'document',
+  documentId: 'fixture-pdf',
+  fileType: 'pdf',
+};
+
+it.each([file, documentShare])(
+  'reports one transfer through attachment acceptance for $name',
+  async (shared) => {
+    const tracker = createInputAttachmentTracker();
+    const states: TransferState[] = [];
+    const stop = observeTransfers((state) => states.push(state));
+    uploadFile.mockResolvedValue(documentResult);
+    const options = {
+      file: shared,
+      tracker,
+      isActive: () => true,
+      prepareMedia: makePresignedUrl,
+      uploadPendingShareFile: async () => {},
+    };
+    try {
+      const pending = uploadPendingShareAttachment(options);
+      expect(transferCounts().uploads).toBe(1);
+      expect(await pending).toBe('uploaded');
+      expect(states).toEqual(['upload', 'success']);
+      expect(transferCounts().uploads).toBe(0);
+    } finally {
+      stop();
+    }
+  }
+);
+
+it.each([file, documentShare])(
+  'treats a discarded $name as neutral even on late failure',
+  async (shared) => {
+    const states: TransferState[] = [];
+    const stop = observeTransfers((state) => states.push(state));
+    try {
+      for (const reject of [false, true]) {
+        const tracker = createInputAttachmentTracker();
+        let active = true;
+        const started = Promise.withResolvers<void>();
+        const put = Promise.withResolvers<void>();
+        uploadFile.mockImplementation(async () => {
+          started.resolve();
+          await put.promise;
+          return documentResult;
+        });
+        const result = uploadPendingShareAttachment({
+          file: shared,
+          tracker,
+          isActive: () => active,
+          prepareMedia: makePresignedUrl,
+          uploadPendingShareFile: () => {
+            started.resolve();
+            return put.promise;
+          },
+        });
+        await started.promise;
+        active = false;
+        if (reject) put.reject(new Error('Discarded while uploading'));
+        else put.resolve();
+        expect(await result).toBe('skipped');
+        expect(transferCounts().uploads).toBe(0);
+        expect(tracker.attachments().some((item) => !item.pending)).toBe(false);
+      }
+      expect(states).toEqual(['upload', 'idle', 'upload', 'idle']);
+    } finally {
+      stop();
+    }
+  }
+);
+
+it.each([file, documentShare])(
+  'reports a failed active transfer for $name',
+  async (shared) => {
+    const tracker = createInputAttachmentTracker();
+    const states: TransferState[] = [];
+    const stop = observeTransfers((state) => states.push(state));
+    uploadFile.mockResolvedValue({ failed: true, error: new Error('Offline') });
+    try {
+      expect(
+        await uploadPendingShareAttachment({
+          file: shared,
+          tracker,
+          isActive: () => true,
+          prepareMedia: makePresignedUrl,
+          uploadPendingShareFile: async () => {
+            throw new Error('Offline');
+          },
+        })
+      ).toBe('failed');
+      expect(states).toEqual(['upload', 'error']);
+      expect(tracker.attachments()).toEqual([]);
+    } finally {
+      stop();
+    }
+  }
+);

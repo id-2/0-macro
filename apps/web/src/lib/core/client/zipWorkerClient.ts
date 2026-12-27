@@ -5,6 +5,7 @@ import {
 } from '@core/component/UploadProgress/uploadProgress';
 import { humanFileSize } from '@core/util/humanFileSize';
 import { holdAutomaticReload } from '@core/util/reloadForNewerBuild';
+import { beginRoxTransfer } from '@core/util/rox-activity';
 import { Telemetry } from '@rox-one/observability';
 import { match } from 'ts-pattern';
 import type {
@@ -207,8 +208,15 @@ async function prepareFolder(
 ): Promise<File> {
   const progress = trackUpload(folderName, 0);
   const releaseReloadHold = holdAutomaticReload();
+  const finish = beginRoxTransfer('upload');
   try {
-    return await prepare(progress);
+    const archive = await prepare(progress);
+    // The archive still needs sending. Do not signal upload success here.
+    finish();
+    return archive;
+  } catch (error) {
+    finish('error');
+    throw error;
   } finally {
     progress.done();
     releaseReloadHold();
