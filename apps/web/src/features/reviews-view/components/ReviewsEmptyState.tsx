@@ -27,33 +27,63 @@ export function ReviewsEmptyState(props: {
   githubAccountStatus?: GithubLinkStatus | 'error';
   onClearSearch: () => void;
   onClearFilters: () => void;
+  /** Start the GitHub grant; `reconnect` renews an expired link. */
+  onConnectGithub: (reconnect: boolean) => void;
+  /** Read the GitHub account again after it could not be read. */
+  onRetryGithub: () => void;
 }) {
   const identityCopy = () => {
     const subject = IDENTITY_SUBJECTS[props.scope]();
+    const retry = {
+      label: t('reviewsView.tryAgain'),
+      onClick: props.onRetryGithub,
+    };
     return match(props.githubAccountStatus)
       .with('linked', () => ({
         title: t('reviewsView.identityUnavailableTitle'),
         description: t('reviewsView.identityUnavailableDescription', {
           subject,
         }),
+        action: retry,
       }))
       .with('reauthentication_required', () => ({
         title: t('reviewsView.identityReconnectTitle'),
         description: t('reviewsView.identityReconnectDescription', {
           subject,
         }),
+        action: {
+          label: t('reviewsView.reconnectGithub'),
+          onClick: () => props.onConnectGithub(true),
+        },
       }))
       .with('error', () => ({
         title: t('reviewsView.identityCheckErrorTitle'),
         description: t('reviewsView.identityCheckErrorDescription', {
           subject,
         }),
+        action: retry,
       }))
       .otherwise(() => ({
         title: t('reviewsView.identityConnectTitle'),
         description: t('reviewsView.identityConnectDescription', { subject }),
+        action: {
+          label: t('reviewsView.connectGithub'),
+          onClick: () => props.onConnectGithub(false),
+        },
       }));
   };
+  const notConnected = () =>
+    props.githubAccountStatus !== undefined &&
+    props.githubAccountStatus !== 'linked';
+  const Identity = () => (
+    <EmptyStatePanel
+      centered
+      graphic={GitPullRequestIcon}
+      title={identityCopy().title}
+      description={identityCopy().description}
+      primaryAction={identityCopy().action}
+    />
+  );
 
   return (
     <Switch>
@@ -62,26 +92,10 @@ export function ReviewsEmptyState(props: {
           scopeMatchesViewerGithubId(props.scope) && !props.hasAuthorIdentity
         }
       >
-        <EmptyStatePanel
-          centered
-          graphic={GitPullRequestIcon}
-          title={identityCopy().title}
-          description={identityCopy().description}
-        />
+        <Identity />
       </Match>
-      <Match
-        when={
-          props.scope === 'involving' &&
-          props.githubAccountStatus &&
-          props.githubAccountStatus !== 'linked'
-        }
-      >
-        <EmptyStatePanel
-          centered
-          graphic={GitPullRequestIcon}
-          title={identityCopy().title}
-          description={identityCopy().description}
-        />
+      <Match when={props.scope === 'involving' && notConnected()}>
+        <Identity />
       </Match>
       <Match when={props.search.trim()}>
         <EmptyStatePanel
@@ -108,6 +122,10 @@ export function ReviewsEmptyState(props: {
             onClick: props.onClearFilters,
           }}
         />
+      </Match>
+      {/* Without GitHub nothing here means nothing was read, not none exist. */}
+      <Match when={notConnected()}>
+        <Identity />
       </Match>
       <Match when={props.scope === 'involving'}>
         <EmptyStatePanel
