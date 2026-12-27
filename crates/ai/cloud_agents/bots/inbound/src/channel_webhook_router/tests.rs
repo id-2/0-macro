@@ -1760,6 +1760,18 @@ async fn an_account_managers_key_cannot_create_a_scoped_bot() {
     assert_eq!(service.create_calls.load(Ordering::SeqCst), 1);
 }
 
+/// Holds nothing back, so a refusal in these tests is the router's own.
+impl bots_core::proposals::BotChangeGate for TestBotService {
+    async fn hold_for_owner(
+        &self,
+        _: rox_user_id::user_id::RoxUserIdStr<'static>,
+        _: bots_core::proposals::BotCaller,
+        _: bots_core::proposals::RequestedChange<'_>,
+    ) -> Result<Option<bots_core::proposals::BotProposal>, bots_core::ports::BotError> {
+        Ok(None)
+    }
+}
+
 /// The routes under test never ask for a default bot.
 struct NoDefaultBots;
 

@@ -166,7 +166,7 @@ impl SoupRepo for EmptySoupRepo {
         _: RoxUserIdStr<'a>,
         _: &'a [Uuid],
         _: &'a [Uuid],
-    ) -> Result<HashMap<Uuid, AccessLevel>, Self::Err> {
+    ) -> Result<HashMap<Uuid, agent_object_access_core::models::AccessLevel>, Self::Err> {
         Ok(HashMap::new())
     }
 }

@@ -7990,6 +7990,7 @@ dependencies = [
  "activity_core",
  "agent_correlation_core",
  "agent_correlation_outbound",
+ "agent_object_access_core",
  "agent_runtime_protocol_core",
  "agent_session_core",
  "agent_session_realtime_core",
