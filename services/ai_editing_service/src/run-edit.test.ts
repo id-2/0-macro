@@ -12,6 +12,7 @@ import { createEditingSession, loadSnapshot } from './ai-editing/ai-toolkit';
 import type { DocumentOp } from './ai-editing/editor';
 import { serializeWithXml } from './ai-editing/utils';
 import { runEditSession } from './run-edit';
+import { TurnQueue } from './turn-queue';
 
 const DOC = 'doc-1';
 
@@ -125,9 +126,15 @@ describe('runEditSession', () => {
     const controller = new AbortController();
     const { source, server } = syncService(snapshot, controller.signal);
     const paragraph = await paragraphId(snapshot);
+    const queue = new TurnQueue();
 
     const session = runEditSession({
       source,
+      turn: {
+        take: (holder, waitMs) => queue.take(holder, waitMs),
+        renew: async (holder) => queue.renew(holder),
+        release: async (holder) => queue.release(holder),
+      },
       documentId: DOC,
       prompt: 'add two sentences',
       models: { fast: editingModel() },
@@ -148,5 +155,7 @@ describe('runEditSession', () => {
     const text = JSON.stringify(server.toJSON());
     expect(text).not.toContain('First sentence.');
     expect(text).not.toContain('Second');
+    // The next edit does not have to wait for this one.
+    expect(await queue.take('next', 0)).toBe(true);
   });
 });

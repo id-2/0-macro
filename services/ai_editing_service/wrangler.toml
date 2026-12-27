@@ -29,6 +29,14 @@ database_id = "16d34e99-3bc6-44e4-a287-1ea65183bd28"
 [browser]
 binding = "BROWSER"
 
+[durable_objects]
+bindings = [{ name = "DOCUMENT_TURN", class_name = "DocumentTurn" }]
+
+# Named environments inherit migrations, but not bindings.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DocumentTurn"]
+
 [vars]
 CANVAS_RENDER_URL = "https://rox.one/app/canvas-render.html"
 CANVAS_BROWSER_URL = ""
@@ -46,6 +54,9 @@ AUTH_SERVICE_BASE = "https://gateway.rox.one/auth"
 
 [dev]
 port = 8933
+
+[env.local.durable_objects]
+bindings = [{ name = "DOCUMENT_TURN", class_name = "DocumentTurn" }]
 
 [env.local.vars]
 CANVAS_RENDER_URL = "https://localhost:8090/canvas-render.html"
@@ -66,6 +77,9 @@ database_id = "16d34e99-3bc6-44e4-a287-1ea65183bd28"
 
 [env.dev.browser]
 binding = "BROWSER"
+
+[env.dev.durable_objects]
+bindings = [{ name = "DOCUMENT_TURN", class_name = "DocumentTurn" }]
 
 [env.dev.vars]
 CANVAS_RENDER_URL = "https://dev.rox.one/app/canvas-render.html"
@@ -89,6 +103,9 @@ name = "ai-editing-worker-playground"
 [env.playground.browser]
 binding = "BROWSER"
 
+[env.playground.durable_objects]
+bindings = [{ name = "DOCUMENT_TURN", class_name = "DocumentTurn" }]
+
 [env.playground.vars]
 CANVAS_RENDER_URL = "https://dev.rox.one/app/canvas-render.html"
 CANVAS_BROWSER_URL = ""
@@ -110,6 +127,9 @@ name = "ai-editing-worker"
 
 [env.prod.browser]
 binding = "BROWSER"
+
+[env.prod.durable_objects]
+bindings = [{ name = "DOCUMENT_TURN", class_name = "DocumentTurn" }]
 
 [env.prod.vars]
 CANVAS_RENDER_URL = "https://rox.one/app/canvas-render.html"
