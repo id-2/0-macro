@@ -8,6 +8,7 @@ use rox_feed::{
     FeedComment, FeedCommentView, FeedCommentVisibility, FeedError, FeedItem, FeedSourceType,
     apply_vote, parse_feed_link, sanitize_comment_for_viewer,
 };
+use rox_user_id::{email::ReadEmailParts, user_id::RoxUserIdStr};
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
@@ -119,7 +120,8 @@ impl From<FeedCommentView> for GraphqlFeedComment {
 pub struct CreateFeedPostInput {
     /// Origin type (`curated`, `org`, or `user`).
     pub source_type: String,
-    /// Display source label.
+    /// Display source label. Ignored for a `user` post, which is labelled with
+    /// the author's profile name.
     pub source_name: String,
     /// Category group slug.
     pub category_group: String,
@@ -133,7 +135,8 @@ pub struct CreateFeedPostInput {
     pub url: Option<String>,
     /// Optional media URL.
     pub media_url: Option<String>,
-    /// Author display name.
+    /// Ignored: the server signs with the caller's profile name. Kept because
+    /// deployed clients send it.
     pub author_name: String,
 }
 
@@ -151,7 +154,8 @@ pub struct VoteFeedItemInput {
 pub struct AddFeedCommentInput {
     /// Target feed item identifier.
     pub item_id: ID,
-    /// Author display name.
+    /// Ignored: the server signs with the caller's profile name. Kept because
+    /// deployed clients send it.
     pub author_name: String,
     /// Comment text.
     pub body: String,
@@ -171,10 +175,15 @@ pub trait RoxFeedApi: Send + Sync {
         limit: i64,
     ) -> async_graphql::Result<Vec<FeedItem>>;
 
-    /// Create a new feed item.
+    /// The name `viewer` signs posts and comments with: their profile name, or
+    /// the mailbox part of their address when they set none.
+    async fn signature(&self, viewer: &RoxUserIdStr<'static>) -> async_graphql::Result<String>;
+
+    /// Create a new feed item signed `author_name`.
     async fn create_post(
         &self,
         viewer_id: Uuid,
+        author_name: String,
         input: CreateFeedPostInput,
     ) -> async_graphql::Result<FeedItem>;
 
@@ -273,8 +282,17 @@ fn item_not_found() -> async_graphql::Error {
         .extend_with(|_, ext| ext.set("code", "NOT_FOUND"))
 }
 
+/// The signature of a person without a profile name, as for channel senders.
+fn fallback_signature(viewer: &RoxUserIdStr<'_>) -> String {
+    viewer.email_part().local_part().to_string()
+}
+
 /// Build the post `viewer_id` asked to publish, refusing what they may not.
-fn new_post(viewer_id: Uuid, input: CreateFeedPostInput) -> async_graphql::Result<FeedItem> {
+fn new_post(
+    viewer_id: Uuid,
+    author_name: String,
+    input: CreateFeedPostInput,
+) -> async_graphql::Result<FeedItem> {
     let title = input.title.trim();
     if title.is_empty() {
         return Err(async_graphql::Error::new("post title cannot be empty")
@@ -296,11 +314,16 @@ fn new_post(viewer_id: Uuid, input: CreateFeedPostInput) -> async_graphql::Resul
         .unwrap_or("rox.one")
         .to_owned();
 
+    let source_name = match source_type {
+        FeedSourceType::User => author_name.clone(),
+        FeedSourceType::Org | FeedSourceType::Curated => input.source_name,
+    };
+
     Ok(FeedItem {
         id: Uuid::now_v7(),
         source_type,
         source_id: Some(viewer_id),
-        source_name: input.source_name,
+        source_name,
         domain,
         category_group: input.category_group,
         category_slug: input.category_slug,
@@ -309,7 +332,7 @@ fn new_post(viewer_id: Uuid, input: CreateFeedPostInput) -> async_graphql::Resul
         url: url.map(String::from),
         media_url: media_url.map(String::from),
         author_id: Some(viewer_id),
-        author_name: input.author_name,
+        author_name,
         upvotes: 0,
         downvotes: 0,
         views_count: 0,
@@ -325,15 +348,17 @@ fn parse_uuid(id: &ID, label: &str) -> async_graphql::Result<Uuid> {
     })
 }
 
+/// Resolve the authenticated viewer from GraphQL context.
+fn viewer<'a>(ctx: &Context<'a>) -> async_graphql::Result<&'a RoxUserIdStr<'static>> {
+    ctx.data_opt::<RoxUserIdStr<'static>>().ok_or_else(|| {
+        async_graphql::Error::new("authentication required")
+            .extend_with(|_, ext| ext.set("code", "UNAUTHENTICATED"))
+    })
+}
+
 /// Resolve the authenticated viewer ID from GraphQL context.
 fn viewer_uuid(ctx: &Context<'_>) -> async_graphql::Result<Uuid> {
-    let user_id = ctx
-        .data_opt::<rox_user_id::user_id::RoxUserIdStr<'static>>()
-        .ok_or_else(|| {
-            async_graphql::Error::new("authentication required")
-                .extend_with(|_, ext| ext.set("code", "UNAUTHENTICATED"))
-        })?;
-    let raw: &str = user_id.as_ref();
+    let raw: &str = viewer(ctx)?.as_ref();
     Ok(Uuid::parse_str(raw).unwrap_or_else(|_| Uuid::new_v5(&Uuid::NAMESPACE_OID, raw.as_bytes())))
 }
 
@@ -440,12 +465,32 @@ impl RoxFeedApi for PgRoxFeedService {
         rows.iter().map(row_to_feed_item).collect()
     }
 
+    async fn signature(&self, viewer: &RoxUserIdStr<'static>) -> async_graphql::Result<String> {
+        let name: Option<String> = sqlx::query_scalar(
+            r#"
+            SELECT concat_ws(' ', NULLIF(info.first_name, 'N/A'), NULLIF(info.last_name, 'N/A'))
+            FROM "User" u
+            JOIN rox_user_info info ON info.rox_user_id = u.rox_user_id
+            WHERE u.id = $1
+            "#,
+        )
+        .bind(viewer.as_ref())
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(storage_error)?;
+        Ok(name
+            .map(|name| name.trim().to_owned())
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| fallback_signature(viewer)))
+    }
+
     async fn create_post(
         &self,
         viewer_id: Uuid,
+        author_name: String,
         input: CreateFeedPostInput,
     ) -> async_graphql::Result<FeedItem> {
-        let item = new_post(viewer_id, input)?;
+        let item = new_post(viewer_id, author_name, input)?;
 
         sqlx::query(
             r#"
@@ -723,12 +768,17 @@ impl RoxFeedApi for InMemoryRoxFeedService {
         Ok(filtered)
     }
 
+    async fn signature(&self, viewer: &RoxUserIdStr<'static>) -> async_graphql::Result<String> {
+        Ok(fallback_signature(viewer))
+    }
+
     async fn create_post(
         &self,
         viewer_id: Uuid,
+        author_name: String,
         input: CreateFeedPostInput,
     ) -> async_graphql::Result<FeedItem> {
-        let item = new_post(viewer_id, input)?;
+        let item = new_post(viewer_id, author_name, input)?;
         self.items.lock().expect("items lock").push(item.clone());
         Ok(item)
     }
@@ -867,7 +917,9 @@ impl RoxFeedMutationRoot {
         input: CreateFeedPostInput,
     ) -> async_graphql::Result<GraphqlFeedItem> {
         let viewer_id = viewer_uuid(ctx)?;
-        let item = service(ctx)?.create_post(viewer_id, input).await?;
+        let service = service(ctx)?;
+        let author_name = service.signature(viewer(ctx)?).await?;
+        let item = service.create_post(viewer_id, author_name, input).await?;
         Ok(item.into())
     }
 
@@ -908,8 +960,10 @@ impl RoxFeedMutationRoot {
         let viewer_id = viewer_uuid(ctx)?;
         let iid = parse_uuid(&input.item_id, "feed item")?;
         let visibility = parse_visibility(&input.visibility)?;
-        let view = service(ctx)?
-            .add_comment(viewer_id, iid, input.author_name, input.body, visibility)
+        let service = service(ctx)?;
+        let author_name = service.signature(viewer(ctx)?).await?;
+        let view = service
+            .add_comment(viewer_id, iid, author_name, input.body, visibility)
             .await?;
         Ok(view.into())
     }
