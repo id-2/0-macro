@@ -132,28 +132,9 @@ export type AccessiblePipeline = Pipeline & {
 };
 
 /**
- * A page of what one grant's credential did.
- */
-export type AccountManagerActivity = {
-    /**
-     * Pass as `cursor` for the next page; `null` on the last.
-     */
-    nextCursor?: string | null;
-    /**
-     * Requests the credential made, newest first.
-     */
-    requests: Array<AccountManagerRequestRecord>;
-};
-
-/**
  * A response to a request.
  */
 export type AccountManagerDecision = 'approve' | 'decline';
-
-/**
- * Something that happened to a grant, as recorded in its history.
- */
-export type AccountManagerEventKind = 'requested' | 'approved' | 'declined' | 'claimed' | 'revoked' | 'expired' | 'replaced' | 'renewed' | 'firstUsed';
 
 /**
  * A request for manager access and what became of it.
@@ -218,54 +199,9 @@ export type AccountManagerGrant = {
 };
 
 /**
- * One entry in the history of the caller's grants.
- */
-export type AccountManagerGrantEvent = {
-    /**
-     * The kind of credential the change was made with.
-     */
-    actorCredential: ActorCredential;
-    actorRole?: null | AccountManagerRole;
-    /**
-     * The grant it happened to.
-     */
-    grantId: string;
-    /**
-     * What happened.
-     */
-    kind: AccountManagerEventKind;
-    /**
-     * The manager, while its account exists; `null` once it is deleted.
-     */
-    managerUserId?: string | null;
-    /**
-     * When it happened.
-     */
-    occurredAt: string;
-    /**
-     * For `replaced`: the grant whose claim ended this one.
-     */
-    relatedGrantId?: string | null;
-};
-
-/**
  * Where a grant is in its lifecycle.
  */
 export type AccountManagerGrantStatus = 'pending' | 'approved' | 'declined' | 'active' | 'revoked' | 'expired';
-
-/**
- * A page of the caller's grant history.
- */
-export type AccountManagerHistory = {
-    /**
-     * Events on every grant of the caller's account, newest first.
-     */
-    events: Array<AccountManagerGrantEvent>;
-    /**
-     * Pass as `cursor` for the next page; `null` on the last.
-     */
-    nextCursor?: string | null;
-};
 
 /**
  * Where the caller and one other account stand.
@@ -275,58 +211,9 @@ export type AccountManagerPair = {
 };
 
 /**
- * Who an agent teammate is, so a person can tell it apart from an account
- * that only borrowed its display name. Its address is its mailbox's, which
- * the app reads with every account's name.
- */
-export type AccountManagerProfile = {
-    /**
-     * The account that created the agent, when it still exists.
-     */
-    createdByUserId?: string | null;
-    /**
-     * The team the agent is a teammate on.
-     */
-    teamId: string;
-    /**
-     * That team's name.
-     */
-    teamName: string;
-};
-
-/**
- * One request a manager credential made.
- */
-export type AccountManagerRequestRecord = {
-    /**
-     * The HTTP method.
-     */
-    method: string;
-    /**
-     * When the request was made.
-     */
-    occurredAt: string;
-    /**
-     * The matched route template (`/documents/{id}`), never the URL;
-     * `null` when the request matched no route.
-     */
-    route?: string | null;
-    /**
-     * The response status; `null` when the service didn't report one.
-     */
-    statusCode?: number | null;
-};
-
-/**
  * One side of a grant.
  */
 export type AccountManagerRole = 'managed' | 'manager';
-
-/**
- * One area of the managed account a grant may reach. Each is read and
- * write, except mail, split into reading and sending.
- */
-export type AccountManagerScope = 'mail_read' | 'mail_send' | 'documents' | 'tasks' | 'channels' | 'calendar' | 'databases';
 
 /**
  * The managers of the caller's account.
@@ -476,12 +363,6 @@ export type ActivityRecorded = {
 export type ActivityType = 'view' | 'interact';
 
 /**
- * The kind of credential the account behind a grant change used. Recorded
- * with every grant event; mirrors `rox_authorization`'s credential kinds.
- */
-export type ActorCredential = 'session' | 'rox_api_jwt' | 'scoped_macro_api_jwt' | 'user_api_key' | 'account_manager' | 'bot' | 'harness' | 'internal' | 'system';
-
-/**
  * Request to add a bot to a channel.
  */
 export type AddChannelBotRequest = {
@@ -615,36 +496,6 @@ export type Agent = {
      */
     personal?: boolean;
     stopped_reason?: null | AgentStoppedReason;
-};
-
-/**
- * How an agent teammate takes part in account management.
- *
- * A single-account manager (the default) manages at most one account, and
- * its own account can't be managed. Multiple account management allows
- * both. A single-account manager may manage a multi-account manager's
- * account.
- */
-export type AgentAccountManagement = {
-    /**
-     * The agent teammate.
-     */
-    agentUserId: string;
-    /**
-     * How many accounts the agent manages or has an open request with:
-     * active grants (lapsed ones included, which the other side can renew)
-     * and unexpired pending ones.
-     */
-    managedAccounts: number;
-    /**
-     * How many open grants are on the agent's own account.
-     */
-    managers: number;
-    /**
-     * Whether the agent may manage more than one account and have its own
-     * account managed. Off by default.
-     */
-    multipleAccountManagement: boolean;
 };
 
 /**
@@ -948,229 +799,6 @@ export type AgentMcpServers = {
      * The apps, in the order the agent's author picked them.
      */
     servers: Array<AgentMcpServer>;
-};
-
-/**
- * An agent's policy, for the person it belongs to.
- */
-export type AgentPermissionAgentPolicy = {
-    /**
-     * The agent.
-     */
-    agentId: string;
-    /**
-     * The policy's entries, ordered by target.
-     */
-    entries: Array<AgentPermissionEntry>;
-    /**
-     * The agent this one follows: of the agents sharing the policy, the one
-     * on it longest, when that isn't this agent.
-     */
-    followsAgentId?: string | null;
-    /**
-     * The policy it uses.
-     */
-    policyId: PolicyId;
-    /**
-     * The person's other agents on the same policy.
-     */
-    sharedWith: Array<string>;
-};
-
-/**
- * The vocabulary policies are written in.
- */
-export type AgentPermissionCatalog = {
-    /**
-     * Every entity.
-     */
-    entities: Array<AgentPermissionCatalogEntity>;
-    /**
-     * Every kind, in order.
-     */
-    kinds: Array<AgentPermissionKind>;
-};
-
-/**
- * An entity and its methods, as the catalog lists them.
- */
-export type AgentPermissionCatalogEntity = {
-    /**
-     * What it covers.
-     */
-    description: string;
-    /**
-     * The entity.
-     */
-    entity: EntityName;
-    /**
-     * Its name for people.
-     */
-    label: string;
-    /**
-     * Its methods.
-     */
-    methods: Array<AgentPermissionCatalogMethod>;
-};
-
-/**
- * A method as the catalog lists it.
- */
-export type AgentPermissionCatalogMethod = {
-    /**
-     * Its kind.
-     */
-    kind: AgentPermissionKind;
-    /**
-     * The method key.
-     */
-    method: MethodKey;
-    /**
-     * Its doc comment's first sentence.
-     */
-    summary: string;
-};
-
-/**
- * A stored entry of a policy.
- */
-export type AgentPermissionEntry = {
-    /**
-     * Who set it.
-     */
-    setBy: AgentPermissionSetBy;
-    /**
-     * Its state.
-     */
-    state: AgentPermissionState;
-    /**
-     * What it covers.
-     */
-    target: AgentPermissionTarget;
-    /**
-     * When it was last set.
-     */
-    updatedAt: string;
-};
-
-/**
- * One entry to set.
- */
-export type AgentPermissionEntryChange = {
-    /**
-     * The new state.
-     */
-    state: AgentPermissionState;
-    /**
-     * What to set.
-     */
-    target: AgentPermissionTarget;
-};
-
-/**
- * Entries to set and to clear, applied together.
- */
-export type AgentPermissionEntryChanges = {
-    /**
-     * Targets whose entries to remove.
-     */
-    clear?: Array<AgentPermissionTarget>;
-    /**
-     * Entries to set.
-     */
-    set?: Array<AgentPermissionEntryChange>;
-};
-
-/**
- * Why a request was refused.
- */
-export type AgentPermissionError = {
-    /**
-     * `not_found`, `needs_person`, `would_loosen`, `unknown_target`,
-     * `invalid`, `internal` or `unavailable`.
-     */
-    code: string;
-    /**
-     * What went wrong, for a person.
-     */
-    message: string;
-    /**
-     * For `would_loosen` and `unknown_target`: the targets concerned.
-     */
-    targets?: Array<AgentPermissionTarget> | null;
-};
-
-/**
- * What a method does, from its SDK tag: `@readonly`, `@write`, `@send`, or
- * `@destructive` (deletes, overwrites and cancels).
- */
-export type AgentPermissionKind = 'read' | 'write' | 'send' | 'delete';
-
-/**
- * A policy and its entries.
- */
-export type AgentPermissionPolicy = {
-    /**
-     * Its entries, ordered by target.
-     */
-    entries: Array<AgentPermissionEntry>;
-    /**
-     * The policy.
-     */
-    policyId: PolicyId;
-};
-
-/**
- * Which policy an agent should use: `{ followAgentId }` to share another
- * agent's policy, or `{ own: true }` for its own (a copy of the one it uses
- * now).
- */
-export type AgentPermissionPolicyChoice = {
-    /**
-     * The agent whose policy to share.
-     */
-    followAgentId?: string | null;
-    /**
-     * `true` for a policy of the agent's own.
-     */
-    own?: boolean | null;
-};
-
-/**
- * Who set an entry.
- */
-export type AgentPermissionSetBy = 'person' | 'agent';
-
-/**
- * Whether an agent may call a method. Ordered from loosest to strictest, so
- * `max` is the stricter of two states and an agent may only move up.
- */
-export type AgentPermissionState = 'allow' | 'ask' | 'deny';
-
-/**
- * What a policy entry covers: every method of a kind, every method of one
- * entity and kind, or one method. On the wire `{ kind }`, `{ entity, kind }`
- * or `{ method }`.
- */
-export type AgentPermissionTarget = {
-    /**
-     * The entity.
-     */
-    entity: EntityName;
-    /**
-     * The kind.
-     */
-    kind: AgentPermissionKind;
-} | {
-    /**
-     * The kind.
-     */
-    kind: AgentPermissionKind;
-} | {
-    /**
-     * The method.
-     */
-    method: MethodKey;
 };
 
 /**
@@ -2062,44 +1690,6 @@ export type AppliedOps = {
 };
 
 /**
- * Request body for `POST /documents/{document_id}/office/edits`.
- */
-export type ApplyOfficeEditRequest = {
-    /**
-     * Optional binary assets to pre-stage under the document before entering the CAS retry loop.
-     */
-    mediaUploads?: Array<OfficeEditMediaUpload>;
-    /**
-     * Tagged [`OfficeEditOp`] JSON object (`{"format":"word"|"slides"|"sheets","op":{...}}`).
-     */
-    operation: {
-        [key: string]: unknown;
-    };
-};
-
-/**
- * Response body for `POST /documents/{document_id}/office/edits`.
- */
-export type ApplyOfficeEditResponse = {
-    /**
-     * Office document format.
-     */
-    format: OfficeDocumentFormatDto;
-    /**
-     * Base64-encoded Loro version vector returned by `sync_service`.
-     */
-    revisionBase64: string;
-    /**
-     * OPC part paths touched by the edit operation.
-     */
-    touchedParts: Array<string>;
-    /**
-     * Engine version summary after the edit.
-     */
-    versionSummary: string;
-};
-
-/**
  * A batch of ops for one database, applied in order, in one transaction,
  * together or not at all.
  */
@@ -2256,7 +1846,6 @@ export type ApprovePairingRequest = {
 };
 
 /**
-<<<<<<< HEAD
  * Response from `DELETE /skills/v1/skills/{skill_id}`.
  */
 export type ArchiveRegisteredSkillResponse = {
@@ -2268,318 +1857,6 @@ export type ArchiveRegisteredSkillResponse = {
      * Archived skill UUID.
      */
     skillId: string;
-||||||| 969dd62ca1
-=======
- * What a version declares to Macro before its page runs. It never lists the
- * calls the page makes: those run as the viewer and are limited by the
- * viewer's level, not by a declaration.
- */
-export type ArtifactDeclares = {
-    /**
-     * The artifact's own database, when it keeps data.
-     */
-    database?: string | null;
-    /**
-     * Whether the page asks for model calls billed to the owner.
-     */
-    modelCalls?: boolean;
-    /**
-     * Typed inputs set by whoever embeds the artifact.
-     */
-    props?: {
-        [key: string]: ArtifactPropDeclaration;
-    };
-    /**
-     * Names of the reads the owner shares with everyone who can open it.
-     */
-    shared?: Array<string>;
-};
-
-/**
- * One file read back.
- */
-export type ArtifactFileContentResponse = {
-    /**
-     * Its bytes, base64.
-     */
-    contentBase64: string;
-    /**
-     * The content type it is served with.
-     */
-    contentType: string;
-    /**
-     * Its path.
-     */
-    path: string;
-    /**
-     * Lowercase hex SHA-256.
-     */
-    sha256: string;
-    /**
-     * Size in bytes.
-     */
-    size: number;
-};
-
-/**
- * One file of a save: its bytes, or the hash of bytes an earlier version of
- * this artifact stores.
- */
-export type ArtifactFileInput = {
-    /**
-     * The file's bytes, base64. Give this or `sha256`.
-     */
-    contentBase64?: string | null;
-    /**
-     * Relative path, `/`-separated.
-     */
-    path: string;
-    /**
-     * The SHA-256 of bytes an earlier version stores, to reuse them.
-     */
-    sha256?: string | null;
-};
-
-/**
- * `GET /artifacts/{document_id}/versions/{number}/files`.
- */
-export type ArtifactFilesResponse = {
-    /**
-     * Every file, by path.
-     */
-    files: Array<ArtifactFileContentResponse>;
-    /**
-     * The version read.
-     */
-    version: U32;
-};
-
-/**
- * The page a save describes.
- */
-export type ArtifactPageRequest = {
-    /**
-     * What the version declares.
-     */
-    declares?: ArtifactDeclares;
-    /**
-     * Every file of the version, `index.html` included.
-     */
-    files: Array<ArtifactFileInput>;
-    /**
-     * What changed.
-     */
-    message?: string | null;
-    runtime?: null | ArtifactRuntimeVersion;
-    /**
-     * Entry points other than `index.html`.
-     */
-    scenes?: Array<ArtifactScene>;
-};
-
-/**
- * The type of a property a host sets when it embeds the artifact.
- */
-export type ArtifactPropDeclaration = {
-    type: 'string';
-} | {
-    type: 'number';
-} | {
-    type: 'boolean';
-} | {
-    /**
-     * The entity type, as Macro names it (`project`, `document`, …).
-     */
-    entity_type: string;
-    type: 'entity';
-};
-
-/**
- * Who saved a version.
- */
-export type ArtifactPublisherResponse = {
-    /**
-     * The bot that saved it for them.
-     */
-    botId?: string | null;
-    /**
-     * The person.
-     */
-    userId: string;
-};
-
-/**
- * An artifact and the version it serves.
- */
-export type ArtifactResponse = {
-    /**
-     * The served version.
-     */
-    current: ArtifactVersionResponse;
-    /**
-     * The artifact document.
-     */
-    documentId: string;
-    /**
-     * Its name.
-     */
-    name: string;
-};
-
-/**
- * The runtime contract a version pins. The serving edge injects the stub
- * for exactly this contract, so a page keeps the runtime it was written for
- * after a newer one ships.
- */
-export type ArtifactRuntimeVersion = '1';
-
-/**
- * A named entry point into a version: a page a host can open on its own,
- * such as one screen of a flow.
- */
-export type ArtifactScene = {
-    /**
-     * Slug, unique within the version.
-     */
-    id: string;
-    /**
-     * The HTML file the scene opens.
-     */
-    path: string;
-    /**
-     * What a person sees in the scene picker.
-     */
-    title: string;
-};
-
-/**
- * One stored file of a version. The bytes live once per artifact, under
- * their SHA-256, so a file unchanged across versions is stored once.
- */
-export type ArtifactStoredFile = {
-    /**
-     * The content type it is served with, chosen from its extension.
-     */
-    contentType: string;
-    /**
-     * Lowercase hex SHA-256 of the bytes.
-     */
-    sha256: string;
-    /**
-     * Size in bytes.
-     */
-    size: number;
-};
-
-/**
- * A version with its file table.
- */
-export type ArtifactVersionResponse = {
-    /**
-     * When.
-     */
-    createdAt: string;
-    /**
-     * What it declares.
-     */
-    declares: ArtifactDeclares;
-    /**
-     * Path → stored file.
-     */
-    files: {
-        [key: string]: ArtifactStoredFile;
-    };
-    /**
-     * What changed.
-     */
-    message?: string | null;
-    /**
-     * Its number.
-     */
-    number: U32;
-    /**
-     * Who saved it.
-     */
-    publisher: ArtifactPublisherResponse;
-    /**
-     * The runtime contract it pins.
-     */
-    runtime: ArtifactRuntimeVersion;
-    /**
-     * Entry points other than `index.html`.
-     */
-    scenes: Array<ArtifactScene>;
-};
-
-/**
- * A version in the history.
- */
-export type ArtifactVersionSummaryResponse = {
-    /**
-     * When.
-     */
-    createdAt: string;
-    /**
-     * How many files it holds.
-     */
-    fileCount: number;
-    /**
-     * What changed.
-     */
-    message?: string | null;
-    /**
-     * Its number.
-     */
-    number: U32;
-    /**
-     * Who saved it.
-     */
-    publisher: ArtifactPublisherResponse;
-    /**
-     * Their total size in bytes.
-     */
-    totalSize: number;
-};
-
-/**
- * `GET /artifacts/{document_id}/versions`.
- */
-export type ArtifactVersionsResponse = {
-    /**
-     * Newest first.
-     */
-    versions: Array<ArtifactVersionSummaryResponse>;
-};
-
-/**
- * What a host needs to show a version.
- */
-export type ArtifactViewResponse = {
-    /**
-     * When the token stops working.
-     */
-    expiresAt: string;
-    /**
-     * The frame document to embed.
-     */
-    frameUrl: string;
-    /**
-     * The page the frame loads, carrying the token.
-     */
-    pageUrl: string;
-    /**
-     * The scene opened.
-     */
-    scene?: string | null;
-    /**
-     * The content token, to renew in place before `expiresAt`.
-     */
-    token: string;
-    /**
-     * The version shown.
-     */
-    version: U32;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 };
 
 /**
@@ -3513,12 +2790,6 @@ export type CalculateSpreadsheetRequest = {
      */
     sheetId?: string | null;
 };
-
-/**
- * What a footer calculates over the cells of one column, among the rows
- * the view shows.
- */
-export type Calculation = 'count' | 'unique' | 'sum' | 'average' | 'min' | 'max' | 'countChecked' | 'countUnchecked' | 'percentChecked' | 'percentUnchecked';
 
 /**
  * An attendee on a calendar event.
@@ -7001,61 +6272,6 @@ export type ContactPhoneResponse = {
 };
 
 /**
- * Why a phone write was refused by the rollout, not by the record or access.
- */
-export type ContactPhonesErrorResponse = {
-    /**
-     * A stable code: `contact_phones_unavailable` (phone writes are off) or
-     * `contact_phones_availability_unknown` (try again).
-     */
-    code: string;
-    /**
-     * What happened, for people.
-     */
-    message: string;
-};
-
-/**
- * A person who holds one of another person's addresses.
- */
-export type ContactSharingAddressResponse = {
-    /**
-     * The company they are filed under, if any.
-     */
-    companyId?: string | null;
-    /**
-     * That company's name as listings show it.
-     */
-    companyName?: string | null;
-    /**
-     * Their primary address.
-     */
-    email?: string | null;
-    /**
-     * The person.
-     */
-    id: string;
-    /**
-     * Their name, when they have one.
-     */
-    name?: string | null;
-    /**
-     * The addresses they hold that the person asked about holds too.
-     */
-    sharedAddresses: Array<string>;
-};
-
-/**
- * Response from listing the people who share a person's addresses.
- */
-export type ContactsSharingAddressesResponse = {
-    /**
-     * The people, most recently interacted first.
-     */
-    contacts: Array<ContactSharingAddressResponse>;
-};
-
-/**
  * Source Slack conversation ID (C, G or D prefix); unique only within a source.
  */
 export type ConversationId = string;
@@ -7308,20 +6524,6 @@ export type CreateAgentRequest = {
      * Team owner. Omit for a private, user-owned agent.
      */
     team_id?: string | null;
-};
-
-/**
- * `POST /artifacts`.
- */
-export type CreateArtifactRequest = ArtifactPageRequest & {
-    /**
-     * The artifact's name.
-     */
-    name: string;
-    /**
-     * The folder to file it in.
-     */
-    projectId?: string | null;
 };
 
 /**
@@ -9189,52 +8391,6 @@ export type CrmPreviewsRequest = {
 };
 
 /**
- * Whether the caller could make a record private, and if not, why. It
- * names no one else involved.
- */
-export type CrmPrivateRecordEligibility = 'eligible' | 'inherited' | 'sharedWithOthers' | 'noOwnershipEvidence';
-
-/**
- * Who sees a CRM record.
- */
-export type CrmRecordVisibility = 'team' | 'private';
-
-/**
- * Why a visibility change was refused.
- */
-export type CrmRecordVisibilityErrorResponse = {
-    /**
-     * A stable code: `private_records_unavailable` (private records are off
-     * for the caller, or a program asked), `private_records_availability_unknown`
-     * (that couldn't be checked; try again), or the reason the record can't be
-     * made private: `inherited`, `shared_with_others` or
-     * `no_ownership_evidence`.
-     */
-    code: string;
-    /**
-     * What happened, for people.
-     */
-    message: string;
-};
-
-/**
- * A record's visibility, as the caller may act on it.
- */
-export type CrmRecordVisibilityResponse = {
-    /**
-     * Whether the caller may change any record's visibility: private records
-     * are on for them, and the request is their own, not a program's acting
-     * for them.
-     */
-    authoring: boolean;
-    eligibility?: null | CrmPrivateRecordEligibility;
-    /**
-     * Who sees the record. A person under a private company is private.
-     */
-    visibility: CrmRecordVisibility;
-};
-
-/**
  * One stage in a `PUT /crm/stages` body.
  */
 export type CrmStageInput = {
@@ -9729,104 +8885,6 @@ export type DeleteUnthreadedAnchorResponse = AnchorId & {
 export type DeleteUnthreadedPdfAnchorRequest = {
     anchorType: 'highlight';
     uuid: string;
-};
-
-/**
- * A request to delete records.
- */
-export type DeletionCommand = {
-    /**
-     * Block mail from the preview's domains. Restoring the deletion lifts
-     * the block; once the Trash deletes the records for good it stays.
-     */
-    blockDomains?: boolean;
-    /**
-     * The records the preview named.
-     */
-    records: Array<RemovedRecord>;
-    /**
-     * A key the caller chooses once per deletion: sending the same request
-     * again returns the first deletion instead of deleting twice.
-     */
-    requestKey: string;
-    /**
-     * The preview's revision.
-     */
-    revision: string;
-};
-
-/**
- * What a deletion did.
- */
-export type DeletionOutcome = {
-    /**
-     * Domains it blocked mail from.
-     */
-    blockedDomains: Array<string>;
-    /**
-     * Deleted companies.
-     */
-    companies: Array<string>;
-    /**
-     * Deleted people.
-     */
-    contacts: Array<string>;
-    /**
-     * When the Trash deletes them for good.
-     */
-    purgeAfter: string;
-    /**
-     * The deletion in the Trash.
-     */
-    removalId: string;
-};
-
-/**
- * What deleting records would take.
- */
-export type DeletionPreview = {
-    /**
-     * Companies that would be deleted.
-     */
-    companies: number;
-    /**
-     * People that would be deleted, those of deleted companies included.
-     */
-    contacts: number;
-    /**
-     * Records with a discussion, which waits in the Trash with them.
-     */
-    discussions: number;
-    /**
-     * The companies' domains a deletion could block mail from, so email
-     * sync does not add them again.
-     */
-    domains: Array<string>;
-    /**
-     * Pipelines with an entry for one of them. The entries wait in their
-     * pipelines while the records are in the Trash, and go when it deletes
-     * them for good.
-     */
-    pipelines: number;
-    /**
-     * Send it back with the deletion; a deletion whose records changed
-     * since is refused.
-     */
-    revision: string;
-    /**
-     * Companies email sync created rather than a person.
-     */
-    syncedCompanies: number;
-};
-
-/**
- * The records a deletion would take.
- */
-export type DeletionPreviewRequest = {
-    /**
-     * The companies and people to delete, at most [`MAX_DELETE_RECORDS`].
-     */
-    records: Array<RemovedRecord>;
 };
 
 /**
@@ -10717,20 +9775,6 @@ export type DroppedLinkedin = {
      * The profile.
      */
     url: string;
-};
-
-/**
- * One role a merge drops.
- */
-export type DroppedRole = {
-    /**
-     * The person merged away who had it.
-     */
-    recordId: string;
-    /**
-     * The role.
-     */
-    role: string;
 };
 
 /**
@@ -12442,11 +11486,6 @@ export type EmailAttachmentsReleasedMetadata = {
 export type EmailBlockScope = 'team' | 'personal';
 
 /**
- * Whether a CRM email consent row belongs to a team member's mailbox or a promoted shared inbox.
- */
-export type EmailConsentOwnerKind = 'member' | 'shared';
-
-/**
  * Current mailbox consent without loading domain exclusion lists.
  */
 export type EmailContributionConsent = {
@@ -12472,84 +11511,6 @@ export type EmailContributionConsent = {
  * The scope of an explicitly granted mailbox contribution.
  */
 export type EmailContributionMode = 'all' | 'selected';
-
-/**
- * One domain and its people.
- */
-export type EmailCorrespondentDomain = {
-    /**
-     * Lowercased domain, as CRM keys a company by it.
-     */
-    domain: string;
-    /**
-     * How the member corresponds with the domain.
-     */
-    group: EmailCorrespondentGroup;
-    /**
-     * Latest message with a person at the domain, or with any address when all
-     * are automated.
-     */
-    last_interaction: string;
-    /**
-     * People first, automated addresses last, newest first.
-     */
-    people: Array<EmailCorrespondentPerson>;
-    /**
-     * Addresses found at the domain before the cap.
-     */
-    total_people: number;
-};
-
-/**
- * How the member corresponds with a domain, in display order.
- */
-export type EmailCorrespondentGroup = 'two_way' | 'they_wrote' | 'you_wrote' | 'automated';
-
-/**
- * One address at a domain.
- */
-export type EmailCorrespondentPerson = {
-    /**
-     * Lowercased address.
-     */
-    email: string;
-    /**
-     * Latest message to or from this address in the window.
-     */
-    last_interaction: string;
-    /**
-     * Display name from the latest message that carried one.
-     */
-    name?: string | null;
-};
-
-/**
- * Ranked recent correspondents of one mailbox.
- */
-export type EmailCorrespondents = {
-    /**
-     * Two-way, then they wrote, then you wrote, then automated; newest first in each.
-     */
-    domains: Array<EmailCorrespondentDomain>;
-    /**
-     * The mailbox's own domain and the team's mailbox domains, personal
-     * providers aside: colleagues, left out of the list, and of any search
-     * offered beside it.
-     */
-    internal_domains: Array<string>;
-    /**
-     * Mailbox that was read.
-     */
-    link_id: string;
-    /**
-     * Start of the read window.
-     */
-    since: string;
-    /**
-     * Domains found before the cap.
-     */
-    total_domains: number;
-};
 
 /**
  * Whether a change was initiated by a Macro user action or first observed
@@ -13390,36 +12351,6 @@ export type EmailPrivacyChange = {
 };
 
 /**
- * One connected mailbox owned by the caller, with its CRM sharing state.
- */
-export type EmailPrivacyMailbox = {
-    /**
-     * Whether the caller may enable sharing for this mailbox right now.
-     */
-    can_enable: boolean;
-    /**
-     * Mailbox address.
-     */
-    email_address: string;
-    /**
-     * Whether this mailbox currently shares with the team's CRM.
-     */
-    enabled: boolean;
-    /**
-     * True when this is the member's primary sign-in mailbox.
-     */
-    is_primary: boolean;
-    /**
-     * Exact connection identifier (`email_links.id`).
-     */
-    link_id: string;
-    /**
-     * Current contribution scope (`all` or `selected`).
-     */
-    mode: EmailContributionMode;
-};
-
-/**
  * Full settings by default, or mailbox consent when explicitly requested.
  */
 export type EmailPrivacyResponse = EmailPrivacySettings | EmailContributionConsent;
@@ -14013,11 +12944,6 @@ export type EntityFilters = {
 export type EntityKind = 'USER' | 'DOCUMENT' | 'TASK' | 'COMPANY' | 'CONTACT' | 'CALL_RECORD' | 'CHANNEL' | 'CHAT' | 'PROJECT' | 'THREAD' | 'CALENDAR_EVENT' | 'INITIATIVE';
 
 /**
- * An SDK entity, as the kind table names it, e.g. `crm` or `agent_sessions`.
- */
-export type EntityName = string;
-
-/**
  * A user's permission for an entity, discriminated by entity kind.
  *
  * Items (documents, chats, projects, threads) use access levels.
@@ -14054,22 +12980,6 @@ export type EntityPermissionResponse = {
 } | {
     status: 'no_access';
 };
-
-/**
- * A real `property_definitions` row (custom or system property).
- */
-export type EntityPropertyTarget = {
-    kind: 'property';
-    /**
-     * The target property definition id.
-     */
-    propertyId: string;
-};
-
-/**
- * Live availability of an entity-property column's target property for the viewer.
- */
-export type EntityPropertyTargetStatus = 'available' | 'restricted' | 'deleted';
 
 /**
  * A reference to one Macro entity.
@@ -16529,7 +15439,7 @@ export type FileSystemNodeWithIds = {
  * - ContentType::mime_type() - Gets MIME type for ContentType
  *
  */
-export type FileType = 'docx' | 'pdf' | 'md' | 'spreadsheet' | 'canvas' | 'artifact' | 'coffee' | 'cson' | 'iced' | 'c' | 'i' | 'cpp' | 'cppm' | 'cc' | 'ccm' | 'cxx' | 'cxxm' | 'cplusplus' | 'cplusplusm' | 'hpp' | 'hh' | 'hxx' | 'hplusplus' | 'h' | 'ii' | 'ino' | 'inl' | 'ipp' | 'ixx' | 'tpp' | 'txx' | 'hppin' | 'hin' | 'cu' | 'cuh' | 'cs' | 'csx' | 'cake' | 'css' | 'dart' | 'diff' | 'patch' | 'rej' | 'dockerfile' | 'containerfile' | 'go' | 'handlebars' | 'hbs' | 'hjs' | 'hlsl' | 'hlsli' | 'fx' | 'fxh' | 'vsh' | 'psh' | 'cginc' | 'compute' | 'html' | 'htm' | 'shtml' | 'xhtml' | 'xht' | 'mdoc' | 'jsp' | 'asp' | 'aspx' | 'jshtm' | 'volt' | 'ejs' | 'rhtml' | 'ini' | 'conf' | 'properties' | 'cfg' | 'directory' | 'gitattributes' | 'gitconfig' | 'gitmodules' | 'editorconfig' | 'repo' | 'java' | 'jav' | 'jsx' | 'js' | 'es6' | 'mjs' | 'cjs' | 'pac' | 'json' | 'bowerrc' | 'jscsrc' | 'webmanifest' | 'jsmap' | 'cssmap' | 'tsmap' | 'har' | 'jslintrc' | 'jsonld' | 'geojson' | 'ipynb' | 'vuerc' | 'jsonc' | 'eslintrc' | 'eslintrcjson' | 'jsfmtrc' | 'jshintrc' | 'swcrc' | 'hintrc' | 'babelrc' | 'jsonl' | 'ndjson' | 'codesnippets' | 'jl' | 'jmd' | 'sty' | 'cls' | 'bbx' | 'cbx' | 'tex' | 'ltx' | 'ctx' | 'bib' | 'less' | 'log' | 'lua' | 'mak' | 'mk' | 'mkd' | 'mdwn' | 'mdown' | 'markdown' | 'markdn' | 'mdtxt' | 'mdtext' | 'workbook' | 'm' | 'mm' | 'pl' | 'pm' | 'pod' | 't' | 'psgi' | 'raku' | 'rakumod' | 'rakutest' | 'rakudoc' | 'nqp' | 'p6' | 'pl6' | 'pm6' | 'php' | 'php4' | 'php5' | 'phtml' | 'ctp' | 'ps1' | 'psm1' | 'psd1' | 'pssc' | 'psrc' | 'py' | 'rpy' | 'pyw' | 'cpy' | 'gyp' | 'gypi' | 'pyi' | 'ipy' | 'pyt' | 'r' | 'rhistory' | 'rprofile' | 'rt' | 'cshtml' | 'razor' | 'rb' | 'rbx' | 'rjs' | 'gemspec' | 'rake' | 'ru' | 'erb' | 'podspec' | 'rbi' | 'rs' | 'scss' | 'sass' | 'shader' | 'sh' | 'bash' | 'bashrc' | 'bashaliases' | 'bashprofile' | 'bashlogin' | 'ebuild' | 'eclass' | 'profile' | 'bashlogout' | 'xprofile' | 'xsession' | 'xsessionrc' | 'zsh' | 'zshrc' | 'zprofile' | 'zlogin' | 'zlogout' | 'zshenv' | 'zshtheme' | 'fish' | 'ksh' | 'csh' | 'cshrc' | 'tcshrc' | 'yashrc' | 'yashprofile' | 'sql' | 'dsql' | 'swift' | 'ts' | 'cts' | 'mts' | 'tsx' | 'tsbuildinfo' | 'xml' | 'xsd' | 'ascx' | 'atom' | 'axml' | 'axaml' | 'bpmn' | 'cpt' | 'csl' | 'csproj' | 'csprojuser' | 'dita' | 'ditamap' | 'dtd' | 'ent' | 'mod' | 'dtml' | 'fsproj' | 'fxml' | 'iml' | 'isml' | 'jmx' | 'launch' | 'menu' | 'mxml' | 'nuspec' | 'opml' | 'owl' | 'proj' | 'props' | 'pt' | 'publishsettings' | 'pubxml' | 'pubxmluser' | 'rbxlx' | 'rbxmx' | 'rdf' | 'rng' | 'rss' | 'shproj' | 'storyboard' | 'targets' | 'tld' | 'tmx' | 'vbproj' | 'vbprojuser' | 'vcxproj' | 'vcxprojfilters' | 'wsdl' | 'wxi' | 'wxl' | 'wxs' | 'xaml' | 'xbl' | 'xib' | 'xlf' | 'xliff' | 'xpdl' | 'xul' | 'xoml' | 'xsl' | 'xslt' | 'yaml' | 'yml' | 'eyaml' | 'eyml' | 'cff' | 'yamltmlanguage' | 'yamltmpreferences' | 'yamltmtheme' | 'winget' | 'txt' | 'csv' | 'tsv' | 'jpeg' | 'jpg' | 'png' | 'gif' | 'svg' | 'webp' | 'avif' | 'bmp' | 'ico' | 'tiff' | 'tif' | 'heic' | 'heif' | 'tar' | 'targz' | 'tgz' | 'gz' | 'bz2' | 'tarbz2' | 'tbz2' | 'z' | 'tarz' | 'lz' | 'tarlz' | 'xz' | 'tarxz' | 'txz' | 'lzma' | 'tarlzma' | 'rar' | 'sevenz' | 'zst' | 'tarzst' | 'tzst' | 'zip' | 'exe' | 'msi' | 'dll' | 'bat' | 'cmd' | 'com' | 'appimage' | 'app' | 'bin' | 'deb' | 'rpm' | 'apk' | 'dmg' | 'pkg' | 'crx' | 'xpi' | 'mp3' | 'wav' | 'ogg' | 'flac' | 'aac' | 'm4a' | 'wma' | 'mid' | 'midi' | 'mp4' | 'mkv' | 'webm' | 'avi' | 'mov' | 'wmv' | 'mpg' | 'mpeg' | 'm4v' | 'flv' | 'f4v' | 'threegp' | 'ttf' | 'otf' | 'woff' | 'woff2' | 'eot' | 'rtf' | 'odt' | 'ods' | 'odp' | 'odg' | 'odf' | 'epub' | 'mobi' | 'azw' | 'azw3' | 'djvu' | 'xls' | 'xlsm' | 'ppt' | 'doc' | 'pptx' | 'xlsx' | 'eml' | 'db' | 'sqlite' | 'sqlite3' | 'mdb' | 'accdb' | 'dbf' | 'plist' | 'toml' | 'env' | 'dot' | 'gv' | 'torrent' | 'ics' | 'vcf' | 'ai' | 'eps' | 'ps' | 'dxf' | 'dwg' | 'fig' | 'psd' | 'psb' | 'stl' | 'obj' | 'fbx' | 'blend' | 'dae' | 'threeds' | 'gltf' | 'glb' | 'vhd' | 'vhdx' | 'vmdk' | 'ova' | 'ovf' | 'iso' | 'img' | 'swf';
+export type FileType = 'docx' | 'pdf' | 'md' | 'spreadsheet' | 'canvas' | 'coffee' | 'cson' | 'iced' | 'c' | 'i' | 'cpp' | 'cppm' | 'cc' | 'ccm' | 'cxx' | 'cxxm' | 'cplusplus' | 'cplusplusm' | 'hpp' | 'hh' | 'hxx' | 'hplusplus' | 'h' | 'ii' | 'ino' | 'inl' | 'ipp' | 'ixx' | 'tpp' | 'txx' | 'hppin' | 'hin' | 'cu' | 'cuh' | 'cs' | 'csx' | 'cake' | 'css' | 'dart' | 'diff' | 'patch' | 'rej' | 'dockerfile' | 'containerfile' | 'go' | 'handlebars' | 'hbs' | 'hjs' | 'hlsl' | 'hlsli' | 'fx' | 'fxh' | 'vsh' | 'psh' | 'cginc' | 'compute' | 'html' | 'htm' | 'shtml' | 'xhtml' | 'xht' | 'mdoc' | 'jsp' | 'asp' | 'aspx' | 'jshtm' | 'volt' | 'ejs' | 'rhtml' | 'ini' | 'conf' | 'properties' | 'cfg' | 'directory' | 'gitattributes' | 'gitconfig' | 'gitmodules' | 'editorconfig' | 'repo' | 'java' | 'jav' | 'jsx' | 'js' | 'es6' | 'mjs' | 'cjs' | 'pac' | 'json' | 'bowerrc' | 'jscsrc' | 'webmanifest' | 'jsmap' | 'cssmap' | 'tsmap' | 'har' | 'jslintrc' | 'jsonld' | 'geojson' | 'ipynb' | 'vuerc' | 'jsonc' | 'eslintrc' | 'eslintrcjson' | 'jsfmtrc' | 'jshintrc' | 'swcrc' | 'hintrc' | 'babelrc' | 'jsonl' | 'ndjson' | 'codesnippets' | 'jl' | 'jmd' | 'sty' | 'cls' | 'bbx' | 'cbx' | 'tex' | 'ltx' | 'ctx' | 'bib' | 'less' | 'log' | 'lua' | 'mak' | 'mk' | 'mkd' | 'mdwn' | 'mdown' | 'markdown' | 'markdn' | 'mdtxt' | 'mdtext' | 'workbook' | 'm' | 'mm' | 'pl' | 'pm' | 'pod' | 't' | 'psgi' | 'raku' | 'rakumod' | 'rakutest' | 'rakudoc' | 'nqp' | 'p6' | 'pl6' | 'pm6' | 'php' | 'php4' | 'php5' | 'phtml' | 'ctp' | 'ps1' | 'psm1' | 'psd1' | 'pssc' | 'psrc' | 'py' | 'rpy' | 'pyw' | 'cpy' | 'gyp' | 'gypi' | 'pyi' | 'ipy' | 'pyt' | 'r' | 'rhistory' | 'rprofile' | 'rt' | 'cshtml' | 'razor' | 'rb' | 'rbx' | 'rjs' | 'gemspec' | 'rake' | 'ru' | 'erb' | 'podspec' | 'rbi' | 'rs' | 'scss' | 'sass' | 'shader' | 'sh' | 'bash' | 'bashrc' | 'bashaliases' | 'bashprofile' | 'bashlogin' | 'ebuild' | 'eclass' | 'profile' | 'bashlogout' | 'xprofile' | 'xsession' | 'xsessionrc' | 'zsh' | 'zshrc' | 'zprofile' | 'zlogin' | 'zlogout' | 'zshenv' | 'zshtheme' | 'fish' | 'ksh' | 'csh' | 'cshrc' | 'tcshrc' | 'yashrc' | 'yashprofile' | 'sql' | 'dsql' | 'swift' | 'ts' | 'cts' | 'mts' | 'tsx' | 'tsbuildinfo' | 'xml' | 'xsd' | 'ascx' | 'atom' | 'axml' | 'axaml' | 'bpmn' | 'cpt' | 'csl' | 'csproj' | 'csprojuser' | 'dita' | 'ditamap' | 'dtd' | 'ent' | 'mod' | 'dtml' | 'fsproj' | 'fxml' | 'iml' | 'isml' | 'jmx' | 'launch' | 'menu' | 'mxml' | 'nuspec' | 'opml' | 'owl' | 'proj' | 'props' | 'pt' | 'publishsettings' | 'pubxml' | 'pubxmluser' | 'rbxlx' | 'rbxmx' | 'rdf' | 'rng' | 'rss' | 'shproj' | 'storyboard' | 'targets' | 'tld' | 'tmx' | 'vbproj' | 'vbprojuser' | 'vcxproj' | 'vcxprojfilters' | 'wsdl' | 'wxi' | 'wxl' | 'wxs' | 'xaml' | 'xbl' | 'xib' | 'xlf' | 'xliff' | 'xpdl' | 'xul' | 'xoml' | 'xsl' | 'xslt' | 'yaml' | 'yml' | 'eyaml' | 'eyml' | 'cff' | 'yamltmlanguage' | 'yamltmpreferences' | 'yamltmtheme' | 'winget' | 'txt' | 'csv' | 'tsv' | 'jpeg' | 'jpg' | 'png' | 'gif' | 'svg' | 'webp' | 'avif' | 'bmp' | 'ico' | 'tiff' | 'tif' | 'heic' | 'heif' | 'tar' | 'targz' | 'tgz' | 'gz' | 'bz2' | 'tarbz2' | 'tbz2' | 'z' | 'tarz' | 'lz' | 'tarlz' | 'xz' | 'tarxz' | 'txz' | 'lzma' | 'tarlzma' | 'rar' | 'sevenz' | 'zst' | 'tarzst' | 'tzst' | 'zip' | 'exe' | 'msi' | 'dll' | 'bat' | 'cmd' | 'com' | 'appimage' | 'app' | 'bin' | 'deb' | 'rpm' | 'apk' | 'dmg' | 'pkg' | 'crx' | 'xpi' | 'mp3' | 'wav' | 'ogg' | 'flac' | 'aac' | 'm4a' | 'wma' | 'mid' | 'midi' | 'mp4' | 'mkv' | 'webm' | 'avi' | 'mov' | 'wmv' | 'mpg' | 'mpeg' | 'm4v' | 'flv' | 'f4v' | 'threegp' | 'ttf' | 'otf' | 'woff' | 'woff2' | 'eot' | 'rtf' | 'odt' | 'ods' | 'odp' | 'odg' | 'odf' | 'epub' | 'mobi' | 'azw' | 'azw3' | 'djvu' | 'xls' | 'xlsm' | 'ppt' | 'doc' | 'pptx' | 'xlsx' | 'eml' | 'db' | 'sqlite' | 'sqlite3' | 'mdb' | 'accdb' | 'dbf' | 'plist' | 'toml' | 'env' | 'dot' | 'gv' | 'torrent' | 'ics' | 'vcf' | 'ai' | 'eps' | 'ps' | 'dxf' | 'dwg' | 'fig' | 'psd' | 'psb' | 'stl' | 'obj' | 'fbx' | 'blend' | 'dae' | 'threeds' | 'gltf' | 'glb' | 'vhd' | 'vhdx' | 'vmdk' | 'ova' | 'ovf' | 'iso' | 'img' | 'swf' | 'artifact';
 
 /**
  * Represents a file type update: either set to a specific type or clear to null.
@@ -21946,12 +20856,6 @@ export type MessageTopicEvent = {
 };
 
 /**
- * A method as the program calls it, on its receiver: `tasks.create`,
- * `Task.rename`, `Document.access.grant`.
- */
-export type MethodKey = string;
-
-/**
  * Stable association between a numeric amount and its per-row denomination.
  */
 export type MoneyColumn = {
@@ -22574,50 +21478,6 @@ export type NotificationUpdated = {
 export type NumberOperator = 'is' | 'isNot' | 'greaterThan' | 'greaterThanOrEqual' | 'lessThan' | 'lessThanOrEqual';
 
 /**
- * Wire format identifier for Office documents, preserving `.xlsm` alongside `.xlsx`.
- */
-export type OfficeDocumentFormatDto = 'docx' | 'pptx' | 'xlsx' | 'xlsm';
-
-/**
- * Optional pre-staged binary media payload sent alongside an Office edit operation.
- */
-export type OfficeEditMediaUpload = {
-    /**
-     * Validated MIME content type for the binary payload.
-     */
-    contentType: string;
-    /**
-     * Base64-encoded raw binary bytes.
-     */
-    dataBase64: string;
-    /**
-     * Optional OPC part path hint (for example `/word/media/image1.png`).
-     */
-    partPath?: string | null;
-};
-
-/**
- * Wire outcome enum returned by `POST /documents/{document_id}/office/open`.
- */
-export type OfficeOpenOutcomeDto = 'already_synced' | 'metadata_reconciled' | 'upgraded';
-
-/**
- * Response body for `GET /documents/{document_id}/office/projection`.
- */
-export type OfficeProjectionResponse = {
-    /**
-     * Format engine that produced `projection`.
-     */
-    format: OfficeDocumentFormatDto;
-    /**
-     * Structured format projection (`WordProjection`, `DeckProjection`, or `WorkbookProjection`).
-     */
-    projection: {
-        [key: string]: unknown;
-    };
-};
-
-/**
  * Policy for another active call.
  */
 export type OnOtherCall = 'fail' | 'switch';
@@ -22742,7 +21602,6 @@ export type OpResult = {
 };
 
 /**
-<<<<<<< HEAD
  * How to open a browser's screen.
  */
 export type OpenBotBrowserScreen = {
@@ -22750,28 +21609,6 @@ export type OpenBotBrowserScreen = {
      * Whether to look or also to use it.
      */
     mode: BotBrowserScreenMode;
-||||||| 969dd62ca1
-=======
- * Response body for `POST /documents/{document_id}/office/open`.
- */
-export type OpenOfficeDocumentResponse = {
-    /**
-     * Canonical content location after open (`sync_service`).
-     */
-    contentLocation: DocumentContentLocation;
-    /**
-     * Office document format (preserving `xlsm` for macro-enabled workbooks).
-     */
-    format: OfficeDocumentFormatDto;
-    /**
-     * Upgrade outcome for this open call.
-     */
-    outcome: OfficeOpenOutcomeDto;
-    /**
-     * Number of unique binary asset blobs staged during an `upgraded` transition.
-     */
-    stagedAssets?: number | null;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 };
 
 /**
@@ -25208,11 +24045,6 @@ export type PlannedSessions = {
 };
 
 /**
- * A policy's id.
- */
-export type PolicyId = string;
-
-/**
  * Request body for `POST /channels/activity`.
  */
 export type PostActivityRequest = {
@@ -26759,17 +25591,6 @@ export type PublicTimeEntryChange = {
 };
 
 /**
- * `POST /artifacts/{document_id}/versions`.
- */
-export type PublishArtifactVersionRequest = ArtifactPageRequest & {
-    /**
-     * The version this save was made from: the current one, or the save is
-     * refused with 409.
-     */
-    baseVersion: U32;
-};
-
-/**
  * A versioned query definition.
  */
 export type QueryDefinition = {
@@ -27197,11 +26018,6 @@ export type RemovalErrorResponse = {
      */
     message: string;
 };
-
-/**
- * What put records in the Trash.
- */
-export type RemovalKind = 'mailbox' | 'deletion';
 
 /**
  * What a removal did.
@@ -27633,40 +26449,6 @@ export type ResponseSummary = {
 };
 
 /**
- * `POST /artifacts/{document_id}/versions/{number}/restore`.
- */
-export type RestoreArtifactVersionRequest = {
-    /**
-     * The current version, or the restore is refused with 409.
-     */
-    baseVersion: U32;
-    /**
-     * What the restore says in the history; "Restored version N" when
-     * omitted.
-     */
-    message?: string | null;
-};
-
-/**
- * A record a restore left out.
- */
-export type RestoreConflict = {
-    /**
-     * Why it stayed out.
-     */
-    reason: RestoreConflictReason;
-    /**
-     * The record.
-     */
-    record: RemovedRecord;
-};
-
-/**
- * Why a restore left a record out.
- */
-export type RestoreConflictReason = 'domain_in_use' | 'address_in_use' | 'company_left_out';
-
-/**
  * What a restore did.
  */
 export type RestoreOutcome = {
@@ -27770,23 +26552,6 @@ export type RingStatusResponse = {
 };
 
 /**
- * People merged together whose roles differ. As with a
- * [`LinkedinConflict`], the role of the person who stays is kept (else the
- * first merged person's, by id); the others are dropped and kept in the
- * merge log.
- */
-export type RoleConflict = {
-    /**
-     * The roles dropped, with the person each came from.
-     */
-    dropped: Array<DroppedRole>;
-    /**
-     * The role kept.
-     */
-    kept: string;
-};
-
-/**
  * One row's cells in a [`RowChanges::PerRow`] update.
  */
 export type RowChange = {
@@ -27825,11 +26590,6 @@ export type RowChanges = {
      */
     rows: Array<RowChange>;
 };
-
-/**
- * How tall a table view's rows are.
- */
-export type RowHeight = 'compact' | 'medium' | 'tall';
 
 /**
  * One change of a row, as its history shows it.
@@ -28171,20 +26931,6 @@ export type SaveQueryRequest = {
 };
 
 /**
- * A calculation a table view's footer shows under one column.
- */
-export type SavedCalculation = {
-    /**
-     * What is calculated.
-     */
-    calculation: Calculation;
-    /**
-     * The column calculated over.
-     */
-    column: string;
-};
-
-/**
  * A stored, immutable query. Editing a question saves a new one.
  */
 export type SavedQuery = {
@@ -28446,7 +27192,6 @@ export type SessionStoppedMetadata = {
 };
 
 /**
-<<<<<<< HEAD
  * Request payload for `POST /skills/v1/sessions/{session_id}/unload`.
  */
 export type SessionUnloadSkillCommand = {
@@ -28458,27 +27203,6 @@ export type SessionUnloadSkillCommand = {
      * Skill slug to unload when `skill_id` is omitted.
      */
     slug?: string | null;
-||||||| 969dd62ca1
-=======
- * Request body for changing what a grant reaches.
- */
-export type SetAccountManagerScopesBody = {
-    /**
-     * The scopes the grant reaches from now on. Not empty.
-     */
-    scopes: Array<AccountManagerScope>;
-};
-
-/**
- * Request body for changing an agent teammate's account management.
- */
-export type SetAgentAccountManagementBody = {
-    /**
-     * Whether the agent may manage more than one account and have its own
-     * account managed. Off, it is a single-account manager.
-     */
-    multipleAccountManagement: boolean;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 };
 
 /**
@@ -28618,28 +27342,6 @@ export type SetContactPhonesRequest = {
 };
 
 /**
- * Set a contact's role.
- */
-export type SetContactRoleRequest = {
-    /**
-     * The person's role at their company, such as `Owner`, up to 100
-     * characters. Stored trimmed, with line breaks and repeated spaces
-     * made one space; blank text is refused (400).
-     */
-    role: string;
-};
-
-/**
- * Make a record private, or share it with the team again.
- */
-export type SetCrmRecordVisibilityRequest = {
-    /**
-     * The visibility to give the record.
-     */
-    visibility: CrmRecordVisibility;
-};
-
-/**
  * Direct-grant change. A null level removes only that direct grant.
  */
 export type SetDirectAccess = {
@@ -28741,16 +27443,6 @@ export type SetSkillDescriptionRequest = {
 };
 
 /**
- * Request body for turning account managers on or off for the team.
- */
-export type SetTeamAccountManagersBody = {
-    /**
-     * Whether the team's members may be managed.
-     */
-    enabled: boolean;
-};
-
-/**
  * SHA-256 encoded as exactly 64 lowercase hexadecimal characters.
  */
 export type Sha256Digest = string;
@@ -28837,40 +27529,6 @@ export type SharedExternalChatReference = {
      * Macro user who added the chat and shared it.
      */
     ownerId: string;
-};
-
-/**
- * One promoted shared inbox visible in the team's CRM settings.
- */
-export type SharedInboxPrivacy = {
-    /**
-     * Whether the caller may enroll this shared inbox or edit its rules.
-     */
-    can_manage: boolean;
-    /**
-     * Whether the caller may stop this shared inbox from sharing.
-     */
-    can_stop: boolean;
-    /**
-     * Shared mailbox address.
-     */
-    email_address: string;
-    /**
-     * Whether this shared inbox currently shares with the team's CRM.
-     */
-    enabled: boolean;
-    /**
-     * Whether the caller holds a live `rox_user_links` delegate edge to this inbox.
-     */
-    is_connected: boolean;
-    /**
-     * Exact connection identifier (`email_links.id`).
-     */
-    link_id: string;
-    /**
-     * Current contribution scope (`all` or `selected`).
-     */
-    mode: EmailContributionMode;
 };
 
 /**
@@ -30923,33 +29581,6 @@ export type SoupProperty = {
 };
 
 /**
- * A selected option as a Soup item shows it: enough to draw it without the
- * definition's option list.
- */
-export type SoupSelectedOption = {
-    /**
-     * The option's own color; absent uses its group's.
-     */
-    color?: string | null;
-    /**
-     * Ordering within the definition's options.
-     */
-    display_order: number;
-    /**
-     * The option's group; for Status, its category.
-     */
-    group?: string | null;
-    /**
-     * The option's id.
-     */
-    id: string;
-    /**
-     * The option this catalog copy was made from.
-     */
-    source_option_id?: string | null;
-};
-
-/**
  * A team, listed only by attention feeds: team-scoped notifications (a
  * vault access request) are filed under it, and it has no page of its own.
  * Teams carry no timestamps; attention feeds order by attention time.
@@ -32772,28 +31403,6 @@ export type TaskTimeTotal = {
      * The task's Time logged, in minutes.
      */
     totalMinutes: number;
-};
-
-/**
- * Account managers on a team, as its admins see them.
- */
-export type TeamAccountManagers = {
-    /**
-     * The team's agent teammates and how many accounts each may manage.
-     */
-    agents?: Array<AgentAccountManagement>;
-    /**
-     * Whether the team's members may be managed.
-     */
-    enabled: boolean;
-    /**
-     * The approved and active grants on members' accounts.
-     */
-    grants: Array<AccountManagerGrant>;
-    /**
-     * The team.
-     */
-    teamId: string;
 };
 
 /**
@@ -34800,28 +33409,6 @@ export type UploadId = {
     slackChannelId: ConversationId;
 };
 
-/**
- * Response body for `POST /documents/{document_id}/office/assets`.
- */
-export type UploadOfficeAssetResponse = {
-    /**
-     * Deterministic content-addressed blob reference (`doc:<sha256>`).
-     */
-    blobRef: string;
-    /**
-     * Exact payload length in bytes.
-     */
-    byteLen: number;
-    /**
-     * Stored validated MIME content type.
-     */
-    contentType: string;
-    /**
-     * Verified 64-character lowercase hexadecimal SHA-256 digest.
-     */
-    sha256: string;
-};
-
 export type UpsertUserDocumentViewLocationRequest = {
     location: string;
 };
@@ -35029,17 +33616,6 @@ export type View = {
 };
 
 /**
- * `POST /artifacts/{document_id}/view`.
- */
-export type ViewArtifactRequest = {
-    /**
-     * The scene to open; `index.html` when omitted.
-     */
-    scene?: string | null;
-    version?: null | U32;
-};
-
-/**
  * A change to one view.
  */
 export type ViewChange = {
@@ -35111,35 +33687,6 @@ export type ViewColumn = {
      * at the column's width. Left out, text cells wrap.
      */
     wrap?: boolean;
-};
-
-/**
- * How a table view looks, apart from its columns: shared with everyone who
- * opens the view. Stored apart from the layout, so a client that rebuilds
- * the layout leaves it as it is.
- */
-export type ViewDisplay = {
-    /**
-     * The calculations its footer shows, at most one per column.
-     */
-    calculations?: Array<SavedCalculation>;
-    /**
-     * The columns the view hides.
-     */
-    hiddenColumns?: Array<string>;
-    /**
-     * How many columns stay pinned on the left while the rest scroll,
-     * counted after the row number.
-     */
-    pinnedColumns?: number;
-    /**
-     * How tall its rows are.
-     */
-    rowHeight?: RowHeight;
-    /**
-     * Whether every other row is shaded; the design's default when unset.
-     */
-    stripes?: boolean;
 };
 
 /**
@@ -35902,6 +34449,1456 @@ export type WriteDocumentMarkdownRequest = {
  */
 export type ZOrder = 'front' | 'back' | 'forward' | 'backward';
 
+/**
+ * A page of what one grant's credential did.
+ */
+export type AccountManagerActivity = {
+    /**
+     * Pass as `cursor` for the next page; `null` on the last.
+     */
+    nextCursor?: string | null;
+    /**
+     * Requests the credential made, newest first.
+     */
+    requests: Array<AccountManagerRequestRecord>;
+};
+
+/**
+ * Something that happened to a grant, as recorded in its history.
+ */
+export type AccountManagerEventKind = 'requested' | 'approved' | 'declined' | 'claimed' | 'revoked' | 'expired' | 'replaced' | 'renewed' | 'firstUsed';
+
+/**
+ * One entry in the history of the caller's grants.
+ */
+export type AccountManagerGrantEvent = {
+    /**
+     * The kind of credential the change was made with.
+     */
+    actorCredential: ActorCredential;
+    actorRole?: null | AccountManagerRole;
+    /**
+     * The grant it happened to.
+     */
+    grantId: string;
+    /**
+     * What happened.
+     */
+    kind: AccountManagerEventKind;
+    /**
+     * The manager, while its account exists; `null` once it is deleted.
+     */
+    managerUserId?: string | null;
+    /**
+     * When it happened.
+     */
+    occurredAt: string;
+    /**
+     * For `replaced`: the grant whose claim ended this one.
+     */
+    relatedGrantId?: string | null;
+};
+
+/**
+ * A page of the caller's grant history.
+ */
+export type AccountManagerHistory = {
+    /**
+     * Events on every grant of the caller's account, newest first.
+     */
+    events: Array<AccountManagerGrantEvent>;
+    /**
+     * Pass as `cursor` for the next page; `null` on the last.
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * Who an agent teammate is, so a person can tell it apart from an account
+ * that only borrowed its display name. Its address is its mailbox's, which
+ * the app reads with every account's name.
+ */
+export type AccountManagerProfile = {
+    /**
+     * The account that created the agent, when it still exists.
+     */
+    createdByUserId?: string | null;
+    /**
+     * The team the agent is a teammate on.
+     */
+    teamId: string;
+    /**
+     * That team's name.
+     */
+    teamName: string;
+};
+
+/**
+ * One request a manager credential made.
+ */
+export type AccountManagerRequestRecord = {
+    /**
+     * The HTTP method.
+     */
+    method: string;
+    /**
+     * When the request was made.
+     */
+    occurredAt: string;
+    /**
+     * The matched route template (`/documents/{id}`), never the URL;
+     * `null` when the request matched no route.
+     */
+    route?: string | null;
+    /**
+     * The response status; `null` when the service didn't report one.
+     */
+    statusCode?: number | null;
+};
+
+/**
+ * One area of the managed account a grant may reach. Each is read and
+ * write, except mail, split into reading and sending.
+ */
+export type AccountManagerScope = 'mail_read' | 'mail_send' | 'documents' | 'tasks' | 'channels' | 'calendar' | 'databases';
+
+/**
+ * The kind of credential the account behind a grant change used. Recorded
+ * with every grant event; mirrors `rox_authorization`'s credential kinds.
+ */
+export type ActorCredential = 'session' | 'rox_api_jwt' | 'scoped_macro_api_jwt' | 'user_api_key' | 'account_manager' | 'bot' | 'harness' | 'internal' | 'system';
+
+/**
+ * How an agent teammate takes part in account management.
+ *
+ * A single-account manager (the default) manages at most one account, and
+ * its own account can't be managed. Multiple account management allows
+ * both. A single-account manager may manage a multi-account manager's
+ * account.
+ */
+export type AgentAccountManagement = {
+    /**
+     * The agent teammate.
+     */
+    agentUserId: string;
+    /**
+     * How many accounts the agent manages or has an open request with:
+     * active grants (lapsed ones included, which the other side can renew)
+     * and unexpired pending ones.
+     */
+    managedAccounts: number;
+    /**
+     * How many open grants are on the agent's own account.
+     */
+    managers: number;
+    /**
+     * Whether the agent may manage more than one account and have its own
+     * account managed. Off by default.
+     */
+    multipleAccountManagement: boolean;
+};
+
+/**
+ * An agent's policy, for the person it belongs to.
+ */
+export type AgentPermissionAgentPolicy = {
+    /**
+     * The agent.
+     */
+    agentId: string;
+    /**
+     * The policy's entries, ordered by target.
+     */
+    entries: Array<AgentPermissionEntry>;
+    /**
+     * The agent this one follows: of the agents sharing the policy, the one
+     * on it longest, when that isn't this agent.
+     */
+    followsAgentId?: string | null;
+    /**
+     * The policy it uses.
+     */
+    policyId: PolicyId;
+    /**
+     * The person's other agents on the same policy.
+     */
+    sharedWith: Array<string>;
+};
+
+/**
+ * The vocabulary policies are written in.
+ */
+export type AgentPermissionCatalog = {
+    /**
+     * Every entity.
+     */
+    entities: Array<AgentPermissionCatalogEntity>;
+    /**
+     * Every kind, in order.
+     */
+    kinds: Array<AgentPermissionKind>;
+};
+
+/**
+ * An entity and its methods, as the catalog lists them.
+ */
+export type AgentPermissionCatalogEntity = {
+    /**
+     * What it covers.
+     */
+    description: string;
+    /**
+     * The entity.
+     */
+    entity: EntityName;
+    /**
+     * Its name for people.
+     */
+    label: string;
+    /**
+     * Its methods.
+     */
+    methods: Array<AgentPermissionCatalogMethod>;
+};
+
+/**
+ * A method as the catalog lists it.
+ */
+export type AgentPermissionCatalogMethod = {
+    /**
+     * Its kind.
+     */
+    kind: AgentPermissionKind;
+    /**
+     * The method key.
+     */
+    method: MethodKey;
+    /**
+     * Its doc comment's first sentence.
+     */
+    summary: string;
+};
+
+/**
+ * A stored entry of a policy.
+ */
+export type AgentPermissionEntry = {
+    /**
+     * Who set it.
+     */
+    setBy: AgentPermissionSetBy;
+    /**
+     * Its state.
+     */
+    state: AgentPermissionState;
+    /**
+     * What it covers.
+     */
+    target: AgentPermissionTarget;
+    /**
+     * When it was last set.
+     */
+    updatedAt: string;
+};
+
+/**
+ * One entry to set.
+ */
+export type AgentPermissionEntryChange = {
+    /**
+     * The new state.
+     */
+    state: AgentPermissionState;
+    /**
+     * What to set.
+     */
+    target: AgentPermissionTarget;
+};
+
+/**
+ * Entries to set and to clear, applied together.
+ */
+export type AgentPermissionEntryChanges = {
+    /**
+     * Targets whose entries to remove.
+     */
+    clear?: Array<AgentPermissionTarget>;
+    /**
+     * Entries to set.
+     */
+    set?: Array<AgentPermissionEntryChange>;
+};
+
+/**
+ * Why a request was refused.
+ */
+export type AgentPermissionError = {
+    /**
+     * `not_found`, `needs_person`, `would_loosen`, `unknown_target`,
+     * `invalid`, `internal` or `unavailable`.
+     */
+    code: string;
+    /**
+     * What went wrong, for a person.
+     */
+    message: string;
+    /**
+     * For `would_loosen` and `unknown_target`: the targets concerned.
+     */
+    targets?: Array<AgentPermissionTarget> | null;
+};
+
+/**
+ * What a method does, from its SDK tag: `@readonly`, `@write`, `@send`, or
+ * `@destructive` (deletes, overwrites and cancels).
+ */
+export type AgentPermissionKind = 'read' | 'write' | 'send' | 'delete';
+
+/**
+ * A policy and its entries.
+ */
+export type AgentPermissionPolicy = {
+    /**
+     * Its entries, ordered by target.
+     */
+    entries: Array<AgentPermissionEntry>;
+    /**
+     * The policy.
+     */
+    policyId: PolicyId;
+};
+
+/**
+ * Which policy an agent should use: `{ followAgentId }` to share another
+ * agent's policy, or `{ own: true }` for its own (a copy of the one it uses
+ * now).
+ */
+export type AgentPermissionPolicyChoice = {
+    /**
+     * The agent whose policy to share.
+     */
+    followAgentId?: string | null;
+    /**
+     * `true` for a policy of the agent's own.
+     */
+    own?: boolean | null;
+};
+
+/**
+ * Who set an entry.
+ */
+export type AgentPermissionSetBy = 'person' | 'agent';
+
+/**
+ * Whether an agent may call a method. Ordered from loosest to strictest, so
+ * `max` is the stricter of two states and an agent may only move up.
+ */
+export type AgentPermissionState = 'allow' | 'ask' | 'deny';
+
+/**
+ * What a policy entry covers: every method of a kind, every method of one
+ * entity and kind, or one method. On the wire `{ kind }`, `{ entity, kind }`
+ * or `{ method }`.
+ */
+export type AgentPermissionTarget = {
+    /**
+     * The entity.
+     */
+    entity: EntityName;
+    /**
+     * The kind.
+     */
+    kind: AgentPermissionKind;
+} | {
+    /**
+     * The kind.
+     */
+    kind: AgentPermissionKind;
+} | {
+    /**
+     * The method.
+     */
+    method: MethodKey;
+};
+
+/**
+ * Request body for `POST /documents/{document_id}/office/edits`.
+ */
+export type ApplyOfficeEditRequest = {
+    /**
+     * Optional binary assets to pre-stage under the document before entering the CAS retry loop.
+     */
+    mediaUploads?: Array<OfficeEditMediaUpload>;
+    /**
+     * Tagged [`OfficeEditOp`] JSON object (`{"format":"word"|"slides"|"sheets","op":{...}}`).
+     */
+    operation: {
+        [key: string]: unknown;
+    };
+};
+
+/**
+ * Response body for `POST /documents/{document_id}/office/edits`.
+ */
+export type ApplyOfficeEditResponse = {
+    /**
+     * Office document format.
+     */
+    format: OfficeDocumentFormatDto;
+    /**
+     * Base64-encoded Loro version vector returned by `sync_service`.
+     */
+    revisionBase64: string;
+    /**
+     * OPC part paths touched by the edit operation.
+     */
+    touchedParts: Array<string>;
+    /**
+     * Engine version summary after the edit.
+     */
+    versionSummary: string;
+};
+
+/**
+ * What a version declares to Macro before its page runs. It never lists the
+ * calls the page makes: those run as the viewer and are limited by the
+ * viewer's level, not by a declaration.
+ */
+export type ArtifactDeclares = {
+    /**
+     * The artifact's own database, when it keeps data.
+     */
+    database?: string | null;
+    /**
+     * Whether the page asks for model calls billed to the owner.
+     */
+    modelCalls?: boolean;
+    /**
+     * Typed inputs set by whoever embeds the artifact.
+     */
+    props?: {
+        [key: string]: ArtifactPropDeclaration;
+    };
+    /**
+     * Names of the reads the owner shares with everyone who can open it.
+     */
+    shared?: Array<string>;
+};
+
+/**
+ * One file read back.
+ */
+export type ArtifactFileContentResponse = {
+    /**
+     * Its bytes, base64.
+     */
+    contentBase64: string;
+    /**
+     * The content type it is served with.
+     */
+    contentType: string;
+    /**
+     * Its path.
+     */
+    path: string;
+    /**
+     * Lowercase hex SHA-256.
+     */
+    sha256: string;
+    /**
+     * Size in bytes.
+     */
+    size: number;
+};
+
+/**
+ * One file of a save: its bytes, or the hash of bytes an earlier version of
+ * this artifact stores.
+ */
+export type ArtifactFileInput = {
+    /**
+     * The file's bytes, base64. Give this or `sha256`.
+     */
+    contentBase64?: string | null;
+    /**
+     * Relative path, `/`-separated.
+     */
+    path: string;
+    /**
+     * The SHA-256 of bytes an earlier version stores, to reuse them.
+     */
+    sha256?: string | null;
+};
+
+/**
+ * `GET /artifacts/{document_id}/versions/{number}/files`.
+ */
+export type ArtifactFilesResponse = {
+    /**
+     * Every file, by path.
+     */
+    files: Array<ArtifactFileContentResponse>;
+    /**
+     * The version read.
+     */
+    version: U32;
+};
+
+/**
+ * The page a save describes.
+ */
+export type ArtifactPageRequest = {
+    /**
+     * What the version declares.
+     */
+    declares?: ArtifactDeclares;
+    /**
+     * Every file of the version, `index.html` included.
+     */
+    files: Array<ArtifactFileInput>;
+    /**
+     * What changed.
+     */
+    message?: string | null;
+    runtime?: null | ArtifactRuntimeVersion;
+    /**
+     * Entry points other than `index.html`.
+     */
+    scenes?: Array<ArtifactScene>;
+};
+
+/**
+ * The type of a property a host sets when it embeds the artifact.
+ */
+export type ArtifactPropDeclaration = {
+    type: 'string';
+} | {
+    type: 'number';
+} | {
+    type: 'boolean';
+} | {
+    /**
+     * The entity type, as Macro names it (`project`, `document`, …).
+     */
+    entity_type: string;
+    type: 'entity';
+};
+
+/**
+ * Who saved a version.
+ */
+export type ArtifactPublisherResponse = {
+    /**
+     * The bot that saved it for them.
+     */
+    botId?: string | null;
+    /**
+     * The person.
+     */
+    userId: string;
+};
+
+/**
+ * An artifact and the version it serves.
+ */
+export type ArtifactResponse = {
+    /**
+     * The served version.
+     */
+    current: ArtifactVersionResponse;
+    /**
+     * The artifact document.
+     */
+    documentId: string;
+    /**
+     * Its name.
+     */
+    name: string;
+};
+
+/**
+ * The runtime contract a version pins. The serving edge injects the stub
+ * for exactly this contract, so a page keeps the runtime it was written for
+ * after a newer one ships.
+ */
+export type ArtifactRuntimeVersion = '1';
+
+/**
+ * A named entry point into a version: a page a host can open on its own,
+ * such as one screen of a flow.
+ */
+export type ArtifactScene = {
+    /**
+     * Slug, unique within the version.
+     */
+    id: string;
+    /**
+     * The HTML file the scene opens.
+     */
+    path: string;
+    /**
+     * What a person sees in the scene picker.
+     */
+    title: string;
+};
+
+/**
+ * One stored file of a version. The bytes live once per artifact, under
+ * their SHA-256, so a file unchanged across versions is stored once.
+ */
+export type ArtifactStoredFile = {
+    /**
+     * The content type it is served with, chosen from its extension.
+     */
+    contentType: string;
+    /**
+     * Lowercase hex SHA-256 of the bytes.
+     */
+    sha256: string;
+    /**
+     * Size in bytes.
+     */
+    size: number;
+};
+
+/**
+ * A version with its file table.
+ */
+export type ArtifactVersionResponse = {
+    /**
+     * When.
+     */
+    createdAt: string;
+    /**
+     * What it declares.
+     */
+    declares: ArtifactDeclares;
+    /**
+     * Path → stored file.
+     */
+    files: {
+        [key: string]: ArtifactStoredFile;
+    };
+    /**
+     * What changed.
+     */
+    message?: string | null;
+    /**
+     * Its number.
+     */
+    number: U32;
+    /**
+     * Who saved it.
+     */
+    publisher: ArtifactPublisherResponse;
+    /**
+     * The runtime contract it pins.
+     */
+    runtime: ArtifactRuntimeVersion;
+    /**
+     * Entry points other than `index.html`.
+     */
+    scenes: Array<ArtifactScene>;
+};
+
+/**
+ * A version in the history.
+ */
+export type ArtifactVersionSummaryResponse = {
+    /**
+     * When.
+     */
+    createdAt: string;
+    /**
+     * How many files it holds.
+     */
+    fileCount: number;
+    /**
+     * What changed.
+     */
+    message?: string | null;
+    /**
+     * Its number.
+     */
+    number: U32;
+    /**
+     * Who saved it.
+     */
+    publisher: ArtifactPublisherResponse;
+    /**
+     * Their total size in bytes.
+     */
+    totalSize: number;
+};
+
+/**
+ * `GET /artifacts/{document_id}/versions`.
+ */
+export type ArtifactVersionsResponse = {
+    /**
+     * Newest first.
+     */
+    versions: Array<ArtifactVersionSummaryResponse>;
+};
+
+/**
+ * What a host needs to show a version.
+ */
+export type ArtifactViewResponse = {
+    /**
+     * When the token stops working.
+     */
+    expiresAt: string;
+    /**
+     * The frame document to embed.
+     */
+    frameUrl: string;
+    /**
+     * The page the frame loads, carrying the token.
+     */
+    pageUrl: string;
+    /**
+     * The scene opened.
+     */
+    scene?: string | null;
+    /**
+     * The content token, to renew in place before `expiresAt`.
+     */
+    token: string;
+    /**
+     * The version shown.
+     */
+    version: U32;
+};
+
+/**
+ * What a footer calculates over the cells of one column, among the rows
+ * the view shows.
+ */
+export type Calculation = 'count' | 'unique' | 'sum' | 'average' | 'min' | 'max' | 'countChecked' | 'countUnchecked' | 'percentChecked' | 'percentUnchecked';
+
+/**
+ * Why a phone write was refused by the rollout, not by the record or access.
+ */
+export type ContactPhonesErrorResponse = {
+    /**
+     * A stable code: `contact_phones_unavailable` (phone writes are off) or
+     * `contact_phones_availability_unknown` (try again).
+     */
+    code: string;
+    /**
+     * What happened, for people.
+     */
+    message: string;
+};
+
+/**
+ * A person who holds one of another person's addresses.
+ */
+export type ContactSharingAddressResponse = {
+    /**
+     * The company they are filed under, if any.
+     */
+    companyId?: string | null;
+    /**
+     * That company's name as listings show it.
+     */
+    companyName?: string | null;
+    /**
+     * Their primary address.
+     */
+    email?: string | null;
+    /**
+     * The person.
+     */
+    id: string;
+    /**
+     * Their name, when they have one.
+     */
+    name?: string | null;
+    /**
+     * The addresses they hold that the person asked about holds too.
+     */
+    sharedAddresses: Array<string>;
+};
+
+/**
+ * Response from listing the people who share a person's addresses.
+ */
+export type ContactsSharingAddressesResponse = {
+    /**
+     * The people, most recently interacted first.
+     */
+    contacts: Array<ContactSharingAddressResponse>;
+};
+
+/**
+ * `POST /artifacts`.
+ */
+export type CreateArtifactRequest = ArtifactPageRequest & {
+    /**
+     * The artifact's name.
+     */
+    name: string;
+    /**
+     * The folder to file it in.
+     */
+    projectId?: string | null;
+};
+
+/**
+ * Whether the caller could make a record private, and if not, why. It
+ * names no one else involved.
+ */
+export type CrmPrivateRecordEligibility = 'eligible' | 'inherited' | 'sharedWithOthers' | 'noOwnershipEvidence';
+
+/**
+ * Who sees a CRM record.
+ */
+export type CrmRecordVisibility = 'team' | 'private';
+
+/**
+ * Why a visibility change was refused.
+ */
+export type CrmRecordVisibilityErrorResponse = {
+    /**
+     * A stable code: `private_records_unavailable` (private records are off
+     * for the caller, or a program asked), `private_records_availability_unknown`
+     * (that couldn't be checked; try again), or the reason the record can't be
+     * made private: `inherited`, `shared_with_others` or
+     * `no_ownership_evidence`.
+     */
+    code: string;
+    /**
+     * What happened, for people.
+     */
+    message: string;
+};
+
+/**
+ * A record's visibility, as the caller may act on it.
+ */
+export type CrmRecordVisibilityResponse = {
+    /**
+     * Whether the caller may change any record's visibility: private records
+     * are on for them, and the request is their own, not a program's acting
+     * for them.
+     */
+    authoring: boolean;
+    eligibility?: null | CrmPrivateRecordEligibility;
+    /**
+     * Who sees the record. A person under a private company is private.
+     */
+    visibility: CrmRecordVisibility;
+};
+
+/**
+ * A request to delete records.
+ */
+export type DeletionCommand = {
+    /**
+     * Block mail from the preview's domains. Restoring the deletion lifts
+     * the block; once the Trash deletes the records for good it stays.
+     */
+    blockDomains?: boolean;
+    /**
+     * The records the preview named.
+     */
+    records: Array<RemovedRecord>;
+    /**
+     * A key the caller chooses once per deletion: sending the same request
+     * again returns the first deletion instead of deleting twice.
+     */
+    requestKey: string;
+    /**
+     * The preview's revision.
+     */
+    revision: string;
+};
+
+/**
+ * What a deletion did.
+ */
+export type DeletionOutcome = {
+    /**
+     * Domains it blocked mail from.
+     */
+    blockedDomains: Array<string>;
+    /**
+     * Deleted companies.
+     */
+    companies: Array<string>;
+    /**
+     * Deleted people.
+     */
+    contacts: Array<string>;
+    /**
+     * When the Trash deletes them for good.
+     */
+    purgeAfter: string;
+    /**
+     * The deletion in the Trash.
+     */
+    removalId: string;
+};
+
+/**
+ * What deleting records would take.
+ */
+export type DeletionPreview = {
+    /**
+     * Companies that would be deleted.
+     */
+    companies: number;
+    /**
+     * People that would be deleted, those of deleted companies included.
+     */
+    contacts: number;
+    /**
+     * Records with a discussion, which waits in the Trash with them.
+     */
+    discussions: number;
+    /**
+     * The companies' domains a deletion could block mail from, so email
+     * sync does not add them again.
+     */
+    domains: Array<string>;
+    /**
+     * Pipelines with an entry for one of them. The entries wait in their
+     * pipelines while the records are in the Trash, and go when it deletes
+     * them for good.
+     */
+    pipelines: number;
+    /**
+     * Send it back with the deletion; a deletion whose records changed
+     * since is refused.
+     */
+    revision: string;
+    /**
+     * Companies email sync created rather than a person.
+     */
+    syncedCompanies: number;
+};
+
+/**
+ * The records a deletion would take.
+ */
+export type DeletionPreviewRequest = {
+    /**
+     * The companies and people to delete, at most [`MAX_DELETE_RECORDS`].
+     */
+    records: Array<RemovedRecord>;
+};
+
+/**
+ * One role a merge drops.
+ */
+export type DroppedRole = {
+    /**
+     * The person merged away who had it.
+     */
+    recordId: string;
+    /**
+     * The role.
+     */
+    role: string;
+};
+
+/**
+ * Whether a CRM email consent row belongs to a team member's mailbox or a promoted shared inbox.
+ */
+export type EmailConsentOwnerKind = 'member' | 'shared';
+
+/**
+ * One domain and its people.
+ */
+export type EmailCorrespondentDomain = {
+    /**
+     * Lowercased domain, as CRM keys a company by it.
+     */
+    domain: string;
+    /**
+     * How the member corresponds with the domain.
+     */
+    group: EmailCorrespondentGroup;
+    /**
+     * Latest message with a person at the domain, or with any address when all
+     * are automated.
+     */
+    last_interaction: string;
+    /**
+     * People first, automated addresses last, newest first.
+     */
+    people: Array<EmailCorrespondentPerson>;
+    /**
+     * Addresses found at the domain before the cap.
+     */
+    total_people: number;
+};
+
+/**
+ * How the member corresponds with a domain, in display order.
+ */
+export type EmailCorrespondentGroup = 'two_way' | 'they_wrote' | 'you_wrote' | 'automated';
+
+/**
+ * One address at a domain.
+ */
+export type EmailCorrespondentPerson = {
+    /**
+     * Lowercased address.
+     */
+    email: string;
+    /**
+     * Latest message to or from this address in the window.
+     */
+    last_interaction: string;
+    /**
+     * Display name from the latest message that carried one.
+     */
+    name?: string | null;
+};
+
+/**
+ * Ranked recent correspondents of one mailbox.
+ */
+export type EmailCorrespondents = {
+    /**
+     * Two-way, then they wrote, then you wrote, then automated; newest first in each.
+     */
+    domains: Array<EmailCorrespondentDomain>;
+    /**
+     * The mailbox's own domain and the team's mailbox domains, personal
+     * providers aside: colleagues, left out of the list, and of any search
+     * offered beside it.
+     */
+    internal_domains: Array<string>;
+    /**
+     * Mailbox that was read.
+     */
+    link_id: string;
+    /**
+     * Start of the read window.
+     */
+    since: string;
+    /**
+     * Domains found before the cap.
+     */
+    total_domains: number;
+};
+
+/**
+ * One connected mailbox owned by the caller, with its CRM sharing state.
+ */
+export type EmailPrivacyMailbox = {
+    /**
+     * Whether the caller may enable sharing for this mailbox right now.
+     */
+    can_enable: boolean;
+    /**
+     * Mailbox address.
+     */
+    email_address: string;
+    /**
+     * Whether this mailbox currently shares with the team's CRM.
+     */
+    enabled: boolean;
+    /**
+     * True when this is the member's primary sign-in mailbox.
+     */
+    is_primary: boolean;
+    /**
+     * Exact connection identifier (`email_links.id`).
+     */
+    link_id: string;
+    /**
+     * Current contribution scope (`all` or `selected`).
+     */
+    mode: EmailContributionMode;
+};
+
+/**
+ * An SDK entity, as the kind table names it, e.g. `crm` or `agent_sessions`.
+ */
+export type EntityName = string;
+
+/**
+ * A real `property_definitions` row (custom or system property).
+ */
+export type EntityPropertyTarget = {
+    kind: 'property';
+    /**
+     * The target property definition id.
+     */
+    propertyId: string;
+};
+
+/**
+ * Live availability of an entity-property column's target property for the viewer.
+ */
+export type EntityPropertyTargetStatus = 'available' | 'restricted' | 'deleted';
+
+/**
+ * A method as the program calls it, on its receiver: `tasks.create`,
+ * `Task.rename`, `Document.access.grant`.
+ */
+export type MethodKey = string;
+
+/**
+ * Wire format identifier for Office documents, preserving `.xlsm` alongside `.xlsx`.
+ */
+export type OfficeDocumentFormatDto = 'docx' | 'pptx' | 'xlsx' | 'xlsm';
+
+/**
+ * Optional pre-staged binary media payload sent alongside an Office edit operation.
+ */
+export type OfficeEditMediaUpload = {
+    /**
+     * Validated MIME content type for the binary payload.
+     */
+    contentType: string;
+    /**
+     * Base64-encoded raw binary bytes.
+     */
+    dataBase64: string;
+    /**
+     * Optional OPC part path hint (for example `/word/media/image1.png`).
+     */
+    partPath?: string | null;
+};
+
+/**
+ * Wire outcome enum returned by `POST /documents/{document_id}/office/open`.
+ */
+export type OfficeOpenOutcomeDto = 'already_synced' | 'metadata_reconciled' | 'upgraded';
+
+/**
+ * Response body for `GET /documents/{document_id}/office/projection`.
+ */
+export type OfficeProjectionResponse = {
+    /**
+     * Format engine that produced `projection`.
+     */
+    format: OfficeDocumentFormatDto;
+    /**
+     * Structured format projection (`WordProjection`, `DeckProjection`, or `WorkbookProjection`).
+     */
+    projection: {
+        [key: string]: unknown;
+    };
+};
+
+/**
+ * Response body for `POST /documents/{document_id}/office/open`.
+ */
+export type OpenOfficeDocumentResponse = {
+    /**
+     * Canonical content location after open (`sync_service`).
+     */
+    contentLocation: DocumentContentLocation;
+    /**
+     * Office document format (preserving `xlsm` for macro-enabled workbooks).
+     */
+    format: OfficeDocumentFormatDto;
+    /**
+     * Upgrade outcome for this open call.
+     */
+    outcome: OfficeOpenOutcomeDto;
+    /**
+     * Number of unique binary asset blobs staged during an `upgraded` transition.
+     */
+    stagedAssets?: number | null;
+};
+
+/**
+ * A policy's id.
+ */
+export type PolicyId = string;
+
+/**
+ * `POST /artifacts/{document_id}/versions`.
+ */
+export type PublishArtifactVersionRequest = ArtifactPageRequest & {
+    /**
+     * The version this save was made from: the current one, or the save is
+     * refused with 409.
+     */
+    baseVersion: U32;
+};
+
+/**
+ * What put records in the Trash.
+ */
+export type RemovalKind = 'mailbox' | 'deletion';
+
+/**
+ * `POST /artifacts/{document_id}/versions/{number}/restore`.
+ */
+export type RestoreArtifactVersionRequest = {
+    /**
+     * The current version, or the restore is refused with 409.
+     */
+    baseVersion: U32;
+    /**
+     * What the restore says in the history; "Restored version N" when
+     * omitted.
+     */
+    message?: string | null;
+};
+
+/**
+ * A record a restore left out.
+ */
+export type RestoreConflict = {
+    /**
+     * Why it stayed out.
+     */
+    reason: RestoreConflictReason;
+    /**
+     * The record.
+     */
+    record: RemovedRecord;
+};
+
+/**
+ * Why a restore left a record out.
+ */
+export type RestoreConflictReason = 'domain_in_use' | 'address_in_use' | 'company_left_out';
+
+/**
+ * People merged together whose roles differ. As with a
+ * [`LinkedinConflict`], the role of the person who stays is kept (else the
+ * first merged person's, by id); the others are dropped and kept in the
+ * merge log.
+ */
+export type RoleConflict = {
+    /**
+     * The roles dropped, with the person each came from.
+     */
+    dropped: Array<DroppedRole>;
+    /**
+     * The role kept.
+     */
+    kept: string;
+};
+
+/**
+ * How tall a table view's rows are.
+ */
+export type RowHeight = 'compact' | 'medium' | 'tall';
+
+/**
+ * A calculation a table view's footer shows under one column.
+ */
+export type SavedCalculation = {
+    /**
+     * What is calculated.
+     */
+    calculation: Calculation;
+    /**
+     * The column calculated over.
+     */
+    column: string;
+};
+
+/**
+ * Request body for changing what a grant reaches.
+ */
+export type SetAccountManagerScopesBody = {
+    /**
+     * The scopes the grant reaches from now on. Not empty.
+     */
+    scopes: Array<AccountManagerScope>;
+};
+
+/**
+ * Request body for changing an agent teammate's account management.
+ */
+export type SetAgentAccountManagementBody = {
+    /**
+     * Whether the agent may manage more than one account and have its own
+     * account managed. Off, it is a single-account manager.
+     */
+    multipleAccountManagement: boolean;
+};
+
+/**
+ * Set a contact's role.
+ */
+export type SetContactRoleRequest = {
+    /**
+     * The person's role at their company, such as `Owner`, up to 100
+     * characters. Stored trimmed, with line breaks and repeated spaces
+     * made one space; blank text is refused (400).
+     */
+    role: string;
+};
+
+/**
+ * Make a record private, or share it with the team again.
+ */
+export type SetCrmRecordVisibilityRequest = {
+    /**
+     * The visibility to give the record.
+     */
+    visibility: CrmRecordVisibility;
+};
+
+/**
+ * Request body for turning account managers on or off for the team.
+ */
+export type SetTeamAccountManagersBody = {
+    /**
+     * Whether the team's members may be managed.
+     */
+    enabled: boolean;
+};
+
+/**
+ * One promoted shared inbox visible in the team's CRM settings.
+ */
+export type SharedInboxPrivacy = {
+    /**
+     * Whether the caller may enroll this shared inbox or edit its rules.
+     */
+    can_manage: boolean;
+    /**
+     * Whether the caller may stop this shared inbox from sharing.
+     */
+    can_stop: boolean;
+    /**
+     * Shared mailbox address.
+     */
+    email_address: string;
+    /**
+     * Whether this shared inbox currently shares with the team's CRM.
+     */
+    enabled: boolean;
+    /**
+     * Whether the caller holds a live `rox_user_links` delegate edge to this inbox.
+     */
+    is_connected: boolean;
+    /**
+     * Exact connection identifier (`email_links.id`).
+     */
+    link_id: string;
+    /**
+     * Current contribution scope (`all` or `selected`).
+     */
+    mode: EmailContributionMode;
+};
+
+/**
+ * A selected option as a Soup item shows it: enough to draw it without the
+ * definition's option list.
+ */
+export type SoupSelectedOption = {
+    /**
+     * The option's own color; absent uses its group's.
+     */
+    color?: string | null;
+    /**
+     * Ordering within the definition's options.
+     */
+    display_order: number;
+    /**
+     * The option's group; for Status, its category.
+     */
+    group?: string | null;
+    /**
+     * The option's id.
+     */
+    id: string;
+    /**
+     * The option this catalog copy was made from.
+     */
+    source_option_id?: string | null;
+};
+
+/**
+ * Account managers on a team, as its admins see them.
+ */
+export type TeamAccountManagers = {
+    /**
+     * The team's agent teammates and how many accounts each may manage.
+     */
+    agents?: Array<AgentAccountManagement>;
+    /**
+     * Whether the team's members may be managed.
+     */
+    enabled: boolean;
+    /**
+     * The approved and active grants on members' accounts.
+     */
+    grants: Array<AccountManagerGrant>;
+    /**
+     * The team.
+     */
+    teamId: string;
+};
+
+/**
+ * Response body for `POST /documents/{document_id}/office/assets`.
+ */
+export type UploadOfficeAssetResponse = {
+    /**
+     * Deterministic content-addressed blob reference (`doc:<sha256>`).
+     */
+    blobRef: string;
+    /**
+     * Exact payload length in bytes.
+     */
+    byteLen: number;
+    /**
+     * Stored validated MIME content type.
+     */
+    contentType: string;
+    /**
+     * Verified 64-character lowercase hexadecimal SHA-256 digest.
+     */
+    sha256: string;
+};
+
+/**
+ * `POST /artifacts/{document_id}/view`.
+ */
+export type ViewArtifactRequest = {
+    /**
+     * The scene to open; `index.html` when omitted.
+     */
+    scene?: string | null;
+    version?: null | U32;
+};
+
+/**
+ * How a table view looks, apart from its columns: shared with everyone who
+ * opens the view. Stored apart from the layout, so a client that rebuilds
+ * the layout leaves it as it is.
+ */
+export type ViewDisplay = {
+    /**
+     * The calculations its footer shows, at most one per column.
+     */
+    calculations?: Array<SavedCalculation>;
+    /**
+     * The columns the view hides.
+     */
+    hiddenColumns?: Array<string>;
+    /**
+     * How many columns stay pinned on the left while the rest scroll,
+     * counted after the row number.
+     */
+    pinnedColumns?: number;
+    /**
+     * How tall its rows are.
+     */
+    rowHeight?: RowHeight;
+    /**
+     * Whether every other row is shaded; the design's default when unset.
+     */
+    stripes?: boolean;
+};
+
 export type U32 = number;
 
 export type ListAccountManagersData = {
@@ -35947,136 +35944,6 @@ export type RequestAccountManagerResponses = {
 };
 
 export type RequestAccountManagerResponse = RequestAccountManagerResponses[keyof RequestAccountManagerResponses];
-
-export type GetAgentAccountManagementData = {
-    body?: never;
-    path: {
-        /**
-         * The agent teammate's account (`macro|...`).
-         */
-        agent_id: string;
-    };
-    query?: never;
-    url: '/account-managers/agents/{agent_id}';
-};
-
-export type GetAgentAccountManagementErrors = {
-    401: ErrorResponse;
-    403: ErrorResponse;
-    404: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type GetAgentAccountManagementError = GetAgentAccountManagementErrors[keyof GetAgentAccountManagementErrors];
-
-export type GetAgentAccountManagementResponses = {
-    200: AgentAccountManagement;
-};
-
-export type GetAgentAccountManagementResponse = GetAgentAccountManagementResponses[keyof GetAgentAccountManagementResponses];
-
-export type SetAgentAccountManagementData = {
-    body: SetAgentAccountManagementBody;
-    path: {
-        /**
-         * The agent teammate's account (`macro|...`).
-         */
-        agent_id: string;
-    };
-    query?: never;
-    url: '/account-managers/agents/{agent_id}';
-};
-
-export type SetAgentAccountManagementErrors = {
-    401: ErrorResponse;
-    403: ErrorResponse;
-    404: ErrorResponse;
-    409: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type SetAgentAccountManagementError = SetAgentAccountManagementErrors[keyof SetAgentAccountManagementErrors];
-
-export type SetAgentAccountManagementResponses = {
-    200: AgentAccountManagement;
-};
-
-export type SetAgentAccountManagementResponse = SetAgentAccountManagementResponses[keyof SetAgentAccountManagementResponses];
-
-export type ListAccountManagerHistoryData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * `nextCursor` from the previous page; omit for the newest page.
-         */
-        cursor?: string;
-        /**
-         * How many entries to return, at most 100. Defaults to 50.
-         */
-        limit?: number;
-    };
-    url: '/account-managers/history';
-};
-
-export type ListAccountManagerHistoryErrors = {
-    400: ErrorResponse;
-    401: ErrorResponse;
-    403: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type ListAccountManagerHistoryError = ListAccountManagerHistoryErrors[keyof ListAccountManagerHistoryErrors];
-
-export type ListAccountManagerHistoryResponses = {
-    200: AccountManagerHistory;
-};
-
-export type ListAccountManagerHistoryResponse = ListAccountManagerHistoryResponses[keyof ListAccountManagerHistoryResponses];
-
-export type GetTeamAccountManagersData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/account-managers/team';
-};
-
-export type GetTeamAccountManagersErrors = {
-    401: ErrorResponse;
-    403: ErrorResponse;
-    404: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type GetTeamAccountManagersError = GetTeamAccountManagersErrors[keyof GetTeamAccountManagersErrors];
-
-export type GetTeamAccountManagersResponses = {
-    200: TeamAccountManagers;
-};
-
-export type GetTeamAccountManagersResponse = GetTeamAccountManagersResponses[keyof GetTeamAccountManagersResponses];
-
-export type SetTeamAccountManagersData = {
-    body: SetTeamAccountManagersBody;
-    path?: never;
-    query?: never;
-    url: '/account-managers/team';
-};
-
-export type SetTeamAccountManagersErrors = {
-    401: ErrorResponse;
-    403: ErrorResponse;
-    404: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type SetTeamAccountManagersError = SetTeamAccountManagersErrors[keyof SetTeamAccountManagersErrors];
-
-export type SetTeamAccountManagersResponses = {
-    200: TeamAccountManagers;
-};
-
-export type SetTeamAccountManagersResponse = SetTeamAccountManagersResponses[keyof SetTeamAccountManagersResponses];
 
 export type GetAccountManagerPairData = {
     body?: never;
@@ -36160,99 +36027,6 @@ export type GetAccountManagerGrantResponses = {
 
 export type GetAccountManagerGrantResponse = GetAccountManagerGrantResponses[keyof GetAccountManagerGrantResponses];
 
-export type AcceptAccountManagerGrantData = {
-    body?: never;
-    path: {
-        /**
-         * Grant id.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/account-managers/{id}/accept';
-};
-
-export type AcceptAccountManagerGrantErrors = {
-    401: ErrorResponse;
-    403: ErrorResponse;
-    404: ErrorResponse;
-    409: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type AcceptAccountManagerGrantError = AcceptAccountManagerGrantErrors[keyof AcceptAccountManagerGrantErrors];
-
-export type AcceptAccountManagerGrantResponses = {
-    200: AccountManagerGrant;
-};
-
-export type AcceptAccountManagerGrantResponse = AcceptAccountManagerGrantResponses[keyof AcceptAccountManagerGrantResponses];
-
-export type ListAccountManagerActivityData = {
-    body?: never;
-    path: {
-        /**
-         * Grant id.
-         */
-        id: string;
-    };
-    query?: {
-        /**
-         * `nextCursor` from the previous page; omit for the newest page.
-         */
-        cursor?: string;
-        /**
-         * How many entries to return, at most 100. Defaults to 50.
-         */
-        limit?: number;
-    };
-    url: '/account-managers/{id}/activity';
-};
-
-export type ListAccountManagerActivityErrors = {
-    400: ErrorResponse;
-    401: ErrorResponse;
-    403: ErrorResponse;
-    404: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type ListAccountManagerActivityError = ListAccountManagerActivityErrors[keyof ListAccountManagerActivityErrors];
-
-export type ListAccountManagerActivityResponses = {
-    200: AccountManagerActivity;
-};
-
-export type ListAccountManagerActivityResponse = ListAccountManagerActivityResponses[keyof ListAccountManagerActivityResponses];
-
-export type RenewAccountManagerGrantData = {
-    body?: never;
-    path: {
-        /**
-         * Grant id.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/account-managers/{id}/renewal';
-};
-
-export type RenewAccountManagerGrantErrors = {
-    401: ErrorResponse;
-    403: ErrorResponse;
-    404: ErrorResponse;
-    409: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type RenewAccountManagerGrantError = RenewAccountManagerGrantErrors[keyof RenewAccountManagerGrantErrors];
-
-export type RenewAccountManagerGrantResponses = {
-    200: AccountManagerGrant;
-};
-
-export type RenewAccountManagerGrantResponse = RenewAccountManagerGrantResponses[keyof RenewAccountManagerGrantResponses];
-
 export type RespondToAccountManagerRequestData = {
     body: RespondToAccountManagerRequestBody;
     path: {
@@ -36280,35 +36054,6 @@ export type RespondToAccountManagerRequestResponses = {
 };
 
 export type RespondToAccountManagerRequestResponse = RespondToAccountManagerRequestResponses[keyof RespondToAccountManagerRequestResponses];
-
-export type SetAccountManagerScopesData = {
-    body: SetAccountManagerScopesBody;
-    path: {
-        /**
-         * Grant id.
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/account-managers/{id}/scopes';
-};
-
-export type SetAccountManagerScopesErrors = {
-    400: ErrorResponse;
-    401: ErrorResponse;
-    403: ErrorResponse;
-    404: ErrorResponse;
-    409: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type SetAccountManagerScopesError = SetAccountManagerScopesErrors[keyof SetAccountManagerScopesErrors];
-
-export type SetAccountManagerScopesResponses = {
-    200: AccountManagerGrant;
-};
-
-export type SetAccountManagerScopesResponse = SetAccountManagerScopesResponses[keyof SetAccountManagerScopesResponses];
 
 export type AgentApprovalsAgentRequestData = {
     body: AgentApprovalRequestBody;
@@ -36401,115 +36146,6 @@ export type AgentApprovalsAgentUseResponses = {
 };
 
 export type AgentApprovalsAgentUseResponse = AgentApprovalsAgentUseResponses[keyof AgentApprovalsAgentUseResponses];
-
-export type GetAgentPermissionPolicyData = {
-    body?: never;
-    path: {
-        /**
-         * The agent (bot) id
-         */
-        agent_id: string;
-    };
-    query?: never;
-    url: '/agent-permissions/agents/{agent_id}';
-};
-
-export type GetAgentPermissionPolicyErrors = {
-    /**
-     * Not signed in
-     */
-    401: unknown;
-    404: AgentPermissionError;
-};
-
-export type GetAgentPermissionPolicyError = GetAgentPermissionPolicyErrors[keyof GetAgentPermissionPolicyErrors];
-
-export type GetAgentPermissionPolicyResponses = {
-    200: AgentPermissionAgentPolicy;
-};
-
-export type GetAgentPermissionPolicyResponse = GetAgentPermissionPolicyResponses[keyof GetAgentPermissionPolicyResponses];
-
-export type ChooseAgentPermissionPolicyData = {
-    body: AgentPermissionPolicyChoice;
-    path: {
-        /**
-         * The agent (bot) id
-         */
-        agent_id: string;
-    };
-    query?: never;
-    url: '/agent-permissions/agents/{agent_id}/policy';
-};
-
-export type ChooseAgentPermissionPolicyErrors = {
-    400: AgentPermissionError;
-    /**
-     * Not signed in
-     */
-    401: unknown;
-    403: AgentPermissionError;
-    404: AgentPermissionError;
-};
-
-export type ChooseAgentPermissionPolicyError = ChooseAgentPermissionPolicyErrors[keyof ChooseAgentPermissionPolicyErrors];
-
-export type ChooseAgentPermissionPolicyResponses = {
-    200: AgentPermissionAgentPolicy;
-};
-
-export type ChooseAgentPermissionPolicyResponse = ChooseAgentPermissionPolicyResponses[keyof ChooseAgentPermissionPolicyResponses];
-
-export type GetAgentPermissionCatalogData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/agent-permissions/catalog';
-};
-
-export type GetAgentPermissionCatalogErrors = {
-    /**
-     * Not signed in
-     */
-    401: unknown;
-};
-
-export type GetAgentPermissionCatalogResponses = {
-    200: AgentPermissionCatalog;
-};
-
-export type GetAgentPermissionCatalogResponse = GetAgentPermissionCatalogResponses[keyof GetAgentPermissionCatalogResponses];
-
-export type EditAgentPermissionEntriesData = {
-    body: AgentPermissionEntryChanges;
-    path: {
-        /**
-         * The policy id
-         */
-        policy_id: string;
-    };
-    query?: never;
-    url: '/agent-permissions/policies/{policy_id}/entries';
-};
-
-export type EditAgentPermissionEntriesErrors = {
-    400: AgentPermissionError;
-    /**
-     * Not signed in
-     */
-    401: unknown;
-    403: AgentPermissionError;
-    404: AgentPermissionError;
-    422: AgentPermissionError;
-};
-
-export type EditAgentPermissionEntriesError = EditAgentPermissionEntriesErrors[keyof EditAgentPermissionEntriesErrors];
-
-export type EditAgentPermissionEntriesResponses = {
-    200: AgentPermissionPolicy;
-};
-
-export type EditAgentPermissionEntriesResponse = EditAgentPermissionEntriesResponses[keyof EditAgentPermissionEntriesResponses];
 
 export type AgentApprovalsStateData = {
     body?: never;
@@ -36811,226 +36447,6 @@ export type CreateAnchorResponses = {
 };
 
 export type CreateAnchorResponse = CreateAnchorResponses[keyof CreateAnchorResponses];
-
-export type CreateArtifactData = {
-    body: CreateArtifactRequest;
-    path?: never;
-    query?: never;
-    url: '/artifacts';
-};
-
-export type CreateArtifactErrors = {
-    400: ErrorResponse;
-    401: ErrorResponse;
-    403: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type CreateArtifactError = CreateArtifactErrors[keyof CreateArtifactErrors];
-
-export type CreateArtifactResponses = {
-    201: ArtifactResponse;
-};
-
-export type CreateArtifactResponse = CreateArtifactResponses[keyof CreateArtifactResponses];
-
-export type GetArtifactData = {
-    body?: never;
-    path: {
-        /**
-         * The artifact document
-         */
-        document_id: string;
-    };
-    query?: never;
-    url: '/artifacts/{document_id}';
-};
-
-export type GetArtifactErrors = {
-    401: ErrorResponse;
-    404: ErrorResponse;
-};
-
-export type GetArtifactError = GetArtifactErrors[keyof GetArtifactErrors];
-
-export type GetArtifactResponses = {
-    200: ArtifactResponse;
-};
-
-export type GetArtifactResponse = GetArtifactResponses[keyof GetArtifactResponses];
-
-export type ListArtifactVersionsData = {
-    body?: never;
-    path: {
-        /**
-         * The artifact document
-         */
-        document_id: string;
-    };
-    query?: never;
-    url: '/artifacts/{document_id}/versions';
-};
-
-export type ListArtifactVersionsErrors = {
-    401: ErrorResponse;
-    404: ErrorResponse;
-};
-
-export type ListArtifactVersionsError = ListArtifactVersionsErrors[keyof ListArtifactVersionsErrors];
-
-export type ListArtifactVersionsResponses = {
-    200: ArtifactVersionsResponse;
-};
-
-export type ListArtifactVersionsResponse = ListArtifactVersionsResponses[keyof ListArtifactVersionsResponses];
-
-export type PublishArtifactVersionData = {
-    body: PublishArtifactVersionRequest;
-    path: {
-        /**
-         * The artifact document
-         */
-        document_id: string;
-    };
-    query?: never;
-    url: '/artifacts/{document_id}/versions';
-};
-
-export type PublishArtifactVersionErrors = {
-    400: ErrorResponse;
-    401: ErrorResponse;
-    403: ErrorResponse;
-    404: ErrorResponse;
-    /**
-     * The base version is not the current one
-     */
-    409: ErrorResponse;
-};
-
-export type PublishArtifactVersionError = PublishArtifactVersionErrors[keyof PublishArtifactVersionErrors];
-
-export type PublishArtifactVersionResponses = {
-    201: ArtifactVersionResponse;
-};
-
-export type PublishArtifactVersionResponse = PublishArtifactVersionResponses[keyof PublishArtifactVersionResponses];
-
-export type GetArtifactVersionData = {
-    body?: never;
-    path: {
-        /**
-         * The artifact document
-         */
-        document_id: string;
-        /**
-         * The version number
-         */
-        number: number;
-    };
-    query?: never;
-    url: '/artifacts/{document_id}/versions/{number}';
-};
-
-export type GetArtifactVersionErrors = {
-    401: ErrorResponse;
-    404: ErrorResponse;
-};
-
-export type GetArtifactVersionError = GetArtifactVersionErrors[keyof GetArtifactVersionErrors];
-
-export type GetArtifactVersionResponses = {
-    200: ArtifactVersionResponse;
-};
-
-export type GetArtifactVersionResponse = GetArtifactVersionResponses[keyof GetArtifactVersionResponses];
-
-export type GetArtifactVersionFilesData = {
-    body?: never;
-    path: {
-        /**
-         * The artifact document
-         */
-        document_id: string;
-        /**
-         * The version number
-         */
-        number: number;
-    };
-    query?: never;
-    url: '/artifacts/{document_id}/versions/{number}/files';
-};
-
-export type GetArtifactVersionFilesErrors = {
-    401: ErrorResponse;
-    404: ErrorResponse;
-};
-
-export type GetArtifactVersionFilesError = GetArtifactVersionFilesErrors[keyof GetArtifactVersionFilesErrors];
-
-export type GetArtifactVersionFilesResponses = {
-    200: ArtifactFilesResponse;
-};
-
-export type GetArtifactVersionFilesResponse = GetArtifactVersionFilesResponses[keyof GetArtifactVersionFilesResponses];
-
-export type RestoreArtifactVersionData = {
-    body: RestoreArtifactVersionRequest;
-    path: {
-        /**
-         * The artifact document
-         */
-        document_id: string;
-        /**
-         * The version to restore
-         */
-        number: number;
-    };
-    query?: never;
-    url: '/artifacts/{document_id}/versions/{number}/restore';
-};
-
-export type RestoreArtifactVersionErrors = {
-    401: ErrorResponse;
-    403: ErrorResponse;
-    404: ErrorResponse;
-    /**
-     * The base version is not the current one
-     */
-    409: ErrorResponse;
-};
-
-export type RestoreArtifactVersionError = RestoreArtifactVersionErrors[keyof RestoreArtifactVersionErrors];
-
-export type RestoreArtifactVersionResponses = {
-    201: ArtifactVersionResponse;
-};
-
-export type RestoreArtifactVersionResponse = RestoreArtifactVersionResponses[keyof RestoreArtifactVersionResponses];
-
-export type ViewArtifactData = {
-    body: ViewArtifactRequest;
-    path: {
-        /**
-         * The artifact document
-         */
-        document_id: string;
-    };
-    query?: never;
-    url: '/artifacts/{document_id}/view';
-};
-
-export type ViewArtifactErrors = {
-    401: ErrorResponse;
-    404: ErrorResponse;
-};
-
-export type ViewArtifactError = ViewArtifactErrors[keyof ViewArtifactErrors];
-
-export type ViewArtifactResponses = {
-    200: ArtifactViewResponse;
-};
-
-export type ViewArtifactResponse = ViewArtifactResponses[keyof ViewArtifactResponses];
 
 export type ListBotsData = {
     body?: never;
@@ -41308,75 +40724,6 @@ export type SetCrmCompanyNameResponses = {
 
 export type SetCrmCompanyNameResponse = SetCrmCompanyNameResponses[keyof SetCrmCompanyNameResponses];
 
-export type GetCrmCompanyVisibilityData = {
-    body?: never;
-    path: {
-        /**
-         * The company to read
-         */
-        company_id: string;
-    };
-    query?: never;
-    url: '/crm/companies/{company_id}/visibility';
-};
-
-export type GetCrmCompanyVisibilityErrors = {
-    401: ErrorResponse;
-    403: ErrorResponse;
-    404: ErrorResponse;
-    500: ErrorResponse;
-    /**
-     * Whether private records are on for the caller couldn't be checked (`private_records_availability_unknown`); try again
-     */
-    503: CrmRecordVisibilityErrorResponse;
-};
-
-export type GetCrmCompanyVisibilityError = GetCrmCompanyVisibilityErrors[keyof GetCrmCompanyVisibilityErrors];
-
-export type GetCrmCompanyVisibilityResponses = {
-    200: CrmRecordVisibilityResponse;
-};
-
-export type GetCrmCompanyVisibilityResponse = GetCrmCompanyVisibilityResponses[keyof GetCrmCompanyVisibilityResponses];
-
-export type SetCrmCompanyVisibilityData = {
-    body: SetCrmRecordVisibilityRequest;
-    path: {
-        /**
-         * The company to change
-         */
-        company_id: string;
-    };
-    query?: never;
-    url: '/crm/companies/{company_id}/visibility';
-};
-
-export type SetCrmCompanyVisibilityErrors = {
-    401: ErrorResponse;
-    /**
-     * Private records are off for the caller, or a program asked (`private_records_unavailable`)
-     */
-    403: CrmRecordVisibilityErrorResponse;
-    404: ErrorResponse;
-    /**
-     * The company can't be made private (`shared_with_others`, `no_ownership_evidence`)
-     */
-    409: CrmRecordVisibilityErrorResponse;
-    500: ErrorResponse;
-    /**
-     * Another change to the team's records held the lock, or whether private records are on for the caller couldn't be checked (`private_records_availability_unknown`); try again
-     */
-    503: ErrorResponse;
-};
-
-export type SetCrmCompanyVisibilityError = SetCrmCompanyVisibilityErrors[keyof SetCrmCompanyVisibilityErrors];
-
-export type SetCrmCompanyVisibilityResponses = {
-    200: CrmRecordVisibilityResponse;
-};
-
-export type SetCrmCompanyVisibilityResponse = SetCrmCompanyVisibilityResponses[keyof SetCrmCompanyVisibilityResponses];
-
 export type SearchContactsData = {
     body?: never;
     path?: never;
@@ -41807,154 +41154,6 @@ export type SetCrmContactPhonesResponses = {
 
 export type SetCrmContactPhonesResponse = SetCrmContactPhonesResponses[keyof SetCrmContactPhonesResponses];
 
-export type RemoveCrmContactRoleData = {
-    body?: never;
-    path: {
-        /**
-         * The contact to update
-         */
-        contact_id: string;
-    };
-    query?: never;
-    url: '/crm/contacts/{contact_id}/role';
-};
-
-export type RemoveCrmContactRoleErrors = {
-    401: ErrorResponse;
-    404: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type RemoveCrmContactRoleError = RemoveCrmContactRoleErrors[keyof RemoveCrmContactRoleErrors];
-
-export type RemoveCrmContactRoleResponses = {
-    200: CrmContactResponse;
-};
-
-export type RemoveCrmContactRoleResponse = RemoveCrmContactRoleResponses[keyof RemoveCrmContactRoleResponses];
-
-export type SetCrmContactRoleData = {
-    body: SetContactRoleRequest;
-    path: {
-        /**
-         * The contact to update
-         */
-        contact_id: string;
-    };
-    query?: never;
-    url: '/crm/contacts/{contact_id}/role';
-};
-
-export type SetCrmContactRoleErrors = {
-    400: ErrorResponse;
-    401: ErrorResponse;
-    404: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type SetCrmContactRoleError = SetCrmContactRoleErrors[keyof SetCrmContactRoleErrors];
-
-export type SetCrmContactRoleResponses = {
-    200: CrmContactResponse;
-};
-
-export type SetCrmContactRoleResponse = SetCrmContactRoleResponses[keyof SetCrmContactRoleResponses];
-
-export type ListContactsSharingAddressesData = {
-    body?: never;
-    path: {
-        /**
-         * The CRM contact whose addresses to match
-         */
-        contact_id: string;
-    };
-    query?: never;
-    url: '/crm/contacts/{contact_id}/same-address';
-};
-
-export type ListContactsSharingAddressesErrors = {
-    401: ErrorResponse;
-    404: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type ListContactsSharingAddressesError = ListContactsSharingAddressesErrors[keyof ListContactsSharingAddressesErrors];
-
-export type ListContactsSharingAddressesResponses = {
-    200: ContactsSharingAddressesResponse;
-};
-
-export type ListContactsSharingAddressesResponse = ListContactsSharingAddressesResponses[keyof ListContactsSharingAddressesResponses];
-
-export type GetCrmContactVisibilityData = {
-    body?: never;
-    path: {
-        /**
-         * The contact to read
-         */
-        contact_id: string;
-    };
-    query?: never;
-    url: '/crm/contacts/{contact_id}/visibility';
-};
-
-export type GetCrmContactVisibilityErrors = {
-    401: ErrorResponse;
-    403: ErrorResponse;
-    404: ErrorResponse;
-    500: ErrorResponse;
-    /**
-     * Whether private records are on for the caller couldn't be checked (`private_records_availability_unknown`); try again
-     */
-    503: CrmRecordVisibilityErrorResponse;
-};
-
-export type GetCrmContactVisibilityError = GetCrmContactVisibilityErrors[keyof GetCrmContactVisibilityErrors];
-
-export type GetCrmContactVisibilityResponses = {
-    200: CrmRecordVisibilityResponse;
-};
-
-export type GetCrmContactVisibilityResponse = GetCrmContactVisibilityResponses[keyof GetCrmContactVisibilityResponses];
-
-export type SetCrmContactVisibilityData = {
-    body: SetCrmRecordVisibilityRequest;
-    path: {
-        /**
-         * The contact to change
-         */
-        contact_id: string;
-    };
-    query?: never;
-    url: '/crm/contacts/{contact_id}/visibility';
-};
-
-export type SetCrmContactVisibilityErrors = {
-    401: ErrorResponse;
-    /**
-     * Private records are off for the caller, or a program asked (`private_records_unavailable`)
-     */
-    403: CrmRecordVisibilityErrorResponse;
-    404: ErrorResponse;
-    /**
-     * The person can't change visibility (`inherited`, `shared_with_others`, `no_ownership_evidence`)
-     */
-    409: CrmRecordVisibilityErrorResponse;
-    500: ErrorResponse;
-    /**
-     * Another change to the team's records held the lock, or whether private records are on for the caller couldn't be checked (`private_records_availability_unknown`); try again
-     */
-    503: ErrorResponse;
-};
-
-export type SetCrmContactVisibilityError = SetCrmContactVisibilityErrors[keyof SetCrmContactVisibilityErrors];
-
-export type SetCrmContactVisibilityResponses = {
-    200: CrmRecordVisibilityResponse;
-};
-
-export type SetCrmContactVisibilityResponse = SetCrmContactVisibilityResponses[keyof SetCrmContactVisibilityResponses];
-
 export type GetCrmEmailPrivacyData = {
     body?: never;
     path?: never;
@@ -42032,31 +41231,6 @@ export type UpdateCrmEmailPolicyResponses = {
 };
 
 export type UpdateCrmEmailPolicyResponse = UpdateCrmEmailPolicyResponses[keyof UpdateCrmEmailPolicyResponses];
-
-export type ListCrmEmailCorrespondentsData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Target mailbox (`email_links.id`); omit for the caller's primary mailbox.
-         */
-        link_id?: string | null;
-    };
-    url: '/crm/email-privacy/policy/correspondents';
-};
-
-export type ListCrmEmailCorrespondentsErrors = {
-    /**
-     * The read ran past its deadline; try again
-     */
-    503: unknown;
-};
-
-export type ListCrmEmailCorrespondentsResponses = {
-    200: EmailCorrespondents;
-};
-
-export type ListCrmEmailCorrespondentsResponse = ListCrmEmailCorrespondentsResponses[keyof ListCrmEmailCorrespondentsResponses];
 
 export type ListCrmEmailPolicyHistoryData = {
     body?: never;
@@ -42410,19 +41584,6 @@ export type ListCrmRecordPipelineEntriesResponses = {
 };
 
 export type ListCrmRecordPipelineEntriesResponse = ListCrmRecordPipelineEntriesResponses[keyof ListCrmRecordPipelineEntriesResponses];
-
-export type ListTrashedCrmPipelinesData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/crm/pipelines/trash';
-};
-
-export type ListTrashedCrmPipelinesResponses = {
-    200: Array<AccessiblePipeline>;
-};
-
-export type ListTrashedCrmPipelinesResponse = ListTrashedCrmPipelinesResponses[keyof ListTrashedCrmPipelinesResponses];
 
 export type GetCrmPipelineData = {
     body?: never;
@@ -42848,54 +42009,6 @@ export type PreviewCrmRecordsResponses = {
 
 export type PreviewCrmRecordsResponse = PreviewCrmRecordsResponses[keyof PreviewCrmRecordsResponses];
 
-export type DeleteCrmRecordsData = {
-    body: DeletionCommand;
-    path?: never;
-    query?: never;
-    url: '/crm/record-deletions';
-};
-
-export type DeleteCrmRecordsErrors = {
-    400: RemovalErrorResponse;
-    401: ErrorResponse;
-    403: RemovalErrorResponse;
-    404: RemovalErrorResponse;
-    409: RemovalErrorResponse;
-    422: RemovalErrorResponse;
-    503: ErrorResponse;
-};
-
-export type DeleteCrmRecordsError = DeleteCrmRecordsErrors[keyof DeleteCrmRecordsErrors];
-
-export type DeleteCrmRecordsResponses = {
-    200: DeletionOutcome;
-};
-
-export type DeleteCrmRecordsResponse = DeleteCrmRecordsResponses[keyof DeleteCrmRecordsResponses];
-
-export type PreviewCrmRecordDeletionData = {
-    body: DeletionPreviewRequest;
-    path?: never;
-    query?: never;
-    url: '/crm/record-deletions/preview';
-};
-
-export type PreviewCrmRecordDeletionErrors = {
-    400: RemovalErrorResponse;
-    401: ErrorResponse;
-    403: RemovalErrorResponse;
-    404: RemovalErrorResponse;
-    422: RemovalErrorResponse;
-};
-
-export type PreviewCrmRecordDeletionError = PreviewCrmRecordDeletionErrors[keyof PreviewCrmRecordDeletionErrors];
-
-export type PreviewCrmRecordDeletionResponses = {
-    200: DeletionPreview;
-};
-
-export type PreviewCrmRecordDeletionResponse = PreviewCrmRecordDeletionResponses[keyof PreviewCrmRecordDeletionResponses];
-
 export type GetCrmTeamSettingsData = {
     body?: never;
     path?: never;
@@ -43237,35 +42350,6 @@ export type QueryDatabasesResponses = {
 };
 
 export type QueryDatabasesResponse = QueryDatabasesResponses[keyof QueryDatabasesResponses];
-
-export type ReadDatabasesData = {
-    body: DatabaseQueryRequest;
-    path?: never;
-    query?: never;
-    url: '/databases/query/read';
-};
-
-export type ReadDatabasesErrors = {
-    /**
-     * Not a SELECT, or does not compile
-     */
-    400: ErrorResponse;
-    401: ErrorResponse;
-    403: ErrorResponse;
-    /**
-     * The database is missing or not visible
-     */
-    404: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type ReadDatabasesError = ReadDatabasesErrors[keyof ReadDatabasesErrors];
-
-export type ReadDatabasesResponses = {
-    200: SqlOutcome;
-};
-
-export type ReadDatabasesResponse = ReadDatabasesResponses[keyof ReadDatabasesResponses];
 
 export type EnsureStarterHandlerData = {
     body?: never;
@@ -45473,256 +44557,6 @@ export type WriteDocumentMarkdownResponses = {
 };
 
 export type WriteDocumentMarkdownResponse = WriteDocumentMarkdownResponses[keyof WriteDocumentMarkdownResponses];
-
-export type UploadOfficeAssetData = {
-    /**
-     * Raw binary asset bytes (up to 50 MiB)
-     */
-    body: Blob | File;
-    path: {
-        /**
-         * Document ID
-         */
-        document_id: string;
-    };
-    query?: never;
-    url: '/documents/{document_id}/office/assets';
-};
-
-export type UploadOfficeAssetErrors = {
-    /**
-     * Empty payload, invalid Content-Type, or unsupported document file type
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: unknown;
-    /**
-     * Document edit access denied
-     */
-    403: unknown;
-    /**
-     * Document not found
-     */
-    404: ErrorResponse;
-    /**
-     * Asset exceeds maximum allowed size
-     */
-    413: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type UploadOfficeAssetError = UploadOfficeAssetErrors[keyof UploadOfficeAssetErrors];
-
-export type UploadOfficeAssetResponses = {
-    200: UploadOfficeAssetResponse;
-};
-
-export type UploadOfficeAssetResponse2 = UploadOfficeAssetResponses[keyof UploadOfficeAssetResponses];
-
-export type GetOfficeAssetData = {
-    body?: never;
-    path: {
-        /**
-         * Document ID
-         */
-        document_id: string;
-        /**
-         * 64-character lowercase hex SHA-256 asset digest
-         */
-        blob_id: string;
-    };
-    query?: never;
-    url: '/documents/{document_id}/office/assets/{blob_id}';
-};
-
-export type GetOfficeAssetErrors = {
-    /**
-     * Invalid blob_id or unsupported document file type
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: unknown;
-    /**
-     * Document view access denied
-     */
-    403: unknown;
-    /**
-     * Document or asset not found
-     */
-    404: ErrorResponse;
-    /**
-     * Asset exceeds maximum allowed size
-     */
-    413: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type GetOfficeAssetError = GetOfficeAssetErrors[keyof GetOfficeAssetErrors];
-
-export type GetOfficeAssetResponses = {
-    /**
-     * Verified document-scoped Office asset bytes
-     */
-    200: Blob | File;
-};
-
-export type GetOfficeAssetResponse = GetOfficeAssetResponses[keyof GetOfficeAssetResponses];
-
-export type ApplyOfficeEditData = {
-    body: ApplyOfficeEditRequest;
-    path: {
-        /**
-         * Document ID
-         */
-        document_id: string;
-    };
-    query?: never;
-    url: '/documents/{document_id}/office/edits';
-};
-
-export type ApplyOfficeEditErrors = {
-    /**
-     * Invalid edit operation or unsupported file type
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: unknown;
-    /**
-     * Document edit access denied
-     */
-    403: unknown;
-    /**
-     * Document or legacy archive not found
-     */
-    404: ErrorResponse;
-    /**
-     * Concurrent edit conflict or pending upgrade; retry shortly
-     */
-    409: ErrorResponse;
-    /**
-     * Room state or media upload exceeds size limit
-     */
-    413: ErrorResponse;
-    /**
-     * Legacy archive permanently failed preparation
-     */
-    422: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type ApplyOfficeEditError = ApplyOfficeEditErrors[keyof ApplyOfficeEditErrors];
-
-export type ApplyOfficeEditResponses = {
-    200: ApplyOfficeEditResponse;
-};
-
-export type ApplyOfficeEditResponse2 = ApplyOfficeEditResponses[keyof ApplyOfficeEditResponses];
-
-export type OpenOfficeDocumentData = {
-    body?: never;
-    path: {
-        /**
-         * Document ID
-         */
-        document_id: string;
-    };
-    query?: never;
-    url: '/documents/{document_id}/office/open';
-};
-
-export type OpenOfficeDocumentErrors = {
-    /**
-     * Document is not a supported Office file type
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: unknown;
-    /**
-     * Document view access denied
-     */
-    403: unknown;
-    /**
-     * Document or legacy archive not found
-     */
-    404: ErrorResponse;
-    /**
-     * Legacy archive is still pending or runtime is busy; retry shortly
-     */
-    409: ErrorResponse;
-    /**
-     * Legacy archive permanently failed preparation
-     */
-    422: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type OpenOfficeDocumentError = OpenOfficeDocumentErrors[keyof OpenOfficeDocumentErrors];
-
-export type OpenOfficeDocumentResponses = {
-    200: OpenOfficeDocumentResponse;
-};
-
-export type OpenOfficeDocumentResponse2 = OpenOfficeDocumentResponses[keyof OpenOfficeDocumentResponses];
-
-export type GetOfficeProjectionData = {
-    body?: never;
-    path: {
-        /**
-         * Document ID
-         */
-        document_id: string;
-    };
-    query?: never;
-    url: '/documents/{document_id}/office/projection';
-};
-
-export type GetOfficeProjectionErrors = {
-    /**
-     * Document is not a supported Office file type
-     */
-    400: ErrorResponse;
-    /**
-     * Authentication required
-     */
-    401: unknown;
-    /**
-     * Document view access denied
-     */
-    403: unknown;
-    /**
-     * Document or legacy archive not found
-     */
-    404: ErrorResponse;
-    /**
-     * Legacy archive pending or runtime busy; retry shortly
-     */
-    409: ErrorResponse;
-    /**
-     * Room state exceeds size limit
-     */
-    413: ErrorResponse;
-    /**
-     * Legacy archive permanently failed preparation
-     */
-    422: ErrorResponse;
-    500: ErrorResponse;
-};
-
-export type GetOfficeProjectionError = GetOfficeProjectionErrors[keyof GetOfficeProjectionErrors];
-
-export type GetOfficeProjectionResponses = {
-    200: OfficeProjectionResponse;
-};
-
-export type GetOfficeProjectionResponse = GetOfficeProjectionResponses[keyof GetOfficeProjectionResponses];
 
 export type PermanentlyDeleteDocumentData = {
     body?: never;
@@ -54693,3 +53527,1166 @@ export type WhatsappPasskeyResponses = {
 };
 
 export type WhatsappPasskeyResponse = WhatsappPasskeyResponses[keyof WhatsappPasskeyResponses];
+
+export type GetAgentAccountManagementData = {
+    body?: never;
+    path: {
+        /**
+         * The agent teammate's account (`macro|...`).
+         */
+        agent_id: string;
+    };
+    query?: never;
+    url: '/account-managers/agents/{agent_id}';
+};
+
+export type GetAgentAccountManagementErrors = {
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type GetAgentAccountManagementError = GetAgentAccountManagementErrors[keyof GetAgentAccountManagementErrors];
+
+export type GetAgentAccountManagementResponses = {
+    200: AgentAccountManagement;
+};
+
+export type GetAgentAccountManagementResponse = GetAgentAccountManagementResponses[keyof GetAgentAccountManagementResponses];
+
+export type SetAgentAccountManagementData = {
+    body: SetAgentAccountManagementBody;
+    path: {
+        /**
+         * The agent teammate's account (`macro|...`).
+         */
+        agent_id: string;
+    };
+    query?: never;
+    url: '/account-managers/agents/{agent_id}';
+};
+
+export type SetAgentAccountManagementErrors = {
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SetAgentAccountManagementError = SetAgentAccountManagementErrors[keyof SetAgentAccountManagementErrors];
+
+export type SetAgentAccountManagementResponses = {
+    200: AgentAccountManagement;
+};
+
+export type SetAgentAccountManagementResponse = SetAgentAccountManagementResponses[keyof SetAgentAccountManagementResponses];
+
+export type ListAccountManagerHistoryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * `nextCursor` from the previous page; omit for the newest page.
+         */
+        cursor?: string;
+        /**
+         * How many entries to return, at most 100. Defaults to 50.
+         */
+        limit?: number;
+    };
+    url: '/account-managers/history';
+};
+
+export type ListAccountManagerHistoryErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type ListAccountManagerHistoryError = ListAccountManagerHistoryErrors[keyof ListAccountManagerHistoryErrors];
+
+export type ListAccountManagerHistoryResponses = {
+    200: AccountManagerHistory;
+};
+
+export type ListAccountManagerHistoryResponse = ListAccountManagerHistoryResponses[keyof ListAccountManagerHistoryResponses];
+
+export type GetTeamAccountManagersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/account-managers/team';
+};
+
+export type GetTeamAccountManagersErrors = {
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type GetTeamAccountManagersError = GetTeamAccountManagersErrors[keyof GetTeamAccountManagersErrors];
+
+export type GetTeamAccountManagersResponses = {
+    200: TeamAccountManagers;
+};
+
+export type GetTeamAccountManagersResponse = GetTeamAccountManagersResponses[keyof GetTeamAccountManagersResponses];
+
+export type SetTeamAccountManagersData = {
+    body: SetTeamAccountManagersBody;
+    path?: never;
+    query?: never;
+    url: '/account-managers/team';
+};
+
+export type SetTeamAccountManagersErrors = {
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SetTeamAccountManagersError = SetTeamAccountManagersErrors[keyof SetTeamAccountManagersErrors];
+
+export type SetTeamAccountManagersResponses = {
+    200: TeamAccountManagers;
+};
+
+export type SetTeamAccountManagersResponse = SetTeamAccountManagersResponses[keyof SetTeamAccountManagersResponses];
+
+export type AcceptAccountManagerGrantData = {
+    body?: never;
+    path: {
+        /**
+         * Grant id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/account-managers/{id}/accept';
+};
+
+export type AcceptAccountManagerGrantErrors = {
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type AcceptAccountManagerGrantError = AcceptAccountManagerGrantErrors[keyof AcceptAccountManagerGrantErrors];
+
+export type AcceptAccountManagerGrantResponses = {
+    200: AccountManagerGrant;
+};
+
+export type AcceptAccountManagerGrantResponse = AcceptAccountManagerGrantResponses[keyof AcceptAccountManagerGrantResponses];
+
+export type ListAccountManagerActivityData = {
+    body?: never;
+    path: {
+        /**
+         * Grant id.
+         */
+        id: string;
+    };
+    query?: {
+        /**
+         * `nextCursor` from the previous page; omit for the newest page.
+         */
+        cursor?: string;
+        /**
+         * How many entries to return, at most 100. Defaults to 50.
+         */
+        limit?: number;
+    };
+    url: '/account-managers/{id}/activity';
+};
+
+export type ListAccountManagerActivityErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type ListAccountManagerActivityError = ListAccountManagerActivityErrors[keyof ListAccountManagerActivityErrors];
+
+export type ListAccountManagerActivityResponses = {
+    200: AccountManagerActivity;
+};
+
+export type ListAccountManagerActivityResponse = ListAccountManagerActivityResponses[keyof ListAccountManagerActivityResponses];
+
+export type RenewAccountManagerGrantData = {
+    body?: never;
+    path: {
+        /**
+         * Grant id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/account-managers/{id}/renewal';
+};
+
+export type RenewAccountManagerGrantErrors = {
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type RenewAccountManagerGrantError = RenewAccountManagerGrantErrors[keyof RenewAccountManagerGrantErrors];
+
+export type RenewAccountManagerGrantResponses = {
+    200: AccountManagerGrant;
+};
+
+export type RenewAccountManagerGrantResponse = RenewAccountManagerGrantResponses[keyof RenewAccountManagerGrantResponses];
+
+export type SetAccountManagerScopesData = {
+    body: SetAccountManagerScopesBody;
+    path: {
+        /**
+         * Grant id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/account-managers/{id}/scopes';
+};
+
+export type SetAccountManagerScopesErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SetAccountManagerScopesError = SetAccountManagerScopesErrors[keyof SetAccountManagerScopesErrors];
+
+export type SetAccountManagerScopesResponses = {
+    200: AccountManagerGrant;
+};
+
+export type SetAccountManagerScopesResponse = SetAccountManagerScopesResponses[keyof SetAccountManagerScopesResponses];
+
+export type GetAgentPermissionPolicyData = {
+    body?: never;
+    path: {
+        /**
+         * The agent (bot) id
+         */
+        agent_id: string;
+    };
+    query?: never;
+    url: '/agent-permissions/agents/{agent_id}';
+};
+
+export type GetAgentPermissionPolicyErrors = {
+    /**
+     * Not signed in
+     */
+    401: unknown;
+    404: AgentPermissionError;
+};
+
+export type GetAgentPermissionPolicyError = GetAgentPermissionPolicyErrors[keyof GetAgentPermissionPolicyErrors];
+
+export type GetAgentPermissionPolicyResponses = {
+    200: AgentPermissionAgentPolicy;
+};
+
+export type GetAgentPermissionPolicyResponse = GetAgentPermissionPolicyResponses[keyof GetAgentPermissionPolicyResponses];
+
+export type ChooseAgentPermissionPolicyData = {
+    body: AgentPermissionPolicyChoice;
+    path: {
+        /**
+         * The agent (bot) id
+         */
+        agent_id: string;
+    };
+    query?: never;
+    url: '/agent-permissions/agents/{agent_id}/policy';
+};
+
+export type ChooseAgentPermissionPolicyErrors = {
+    400: AgentPermissionError;
+    /**
+     * Not signed in
+     */
+    401: unknown;
+    403: AgentPermissionError;
+    404: AgentPermissionError;
+};
+
+export type ChooseAgentPermissionPolicyError = ChooseAgentPermissionPolicyErrors[keyof ChooseAgentPermissionPolicyErrors];
+
+export type ChooseAgentPermissionPolicyResponses = {
+    200: AgentPermissionAgentPolicy;
+};
+
+export type ChooseAgentPermissionPolicyResponse = ChooseAgentPermissionPolicyResponses[keyof ChooseAgentPermissionPolicyResponses];
+
+export type GetAgentPermissionCatalogData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/agent-permissions/catalog';
+};
+
+export type GetAgentPermissionCatalogErrors = {
+    /**
+     * Not signed in
+     */
+    401: unknown;
+};
+
+export type GetAgentPermissionCatalogResponses = {
+    200: AgentPermissionCatalog;
+};
+
+export type GetAgentPermissionCatalogResponse = GetAgentPermissionCatalogResponses[keyof GetAgentPermissionCatalogResponses];
+
+export type EditAgentPermissionEntriesData = {
+    body: AgentPermissionEntryChanges;
+    path: {
+        /**
+         * The policy id
+         */
+        policy_id: string;
+    };
+    query?: never;
+    url: '/agent-permissions/policies/{policy_id}/entries';
+};
+
+export type EditAgentPermissionEntriesErrors = {
+    400: AgentPermissionError;
+    /**
+     * Not signed in
+     */
+    401: unknown;
+    403: AgentPermissionError;
+    404: AgentPermissionError;
+    422: AgentPermissionError;
+};
+
+export type EditAgentPermissionEntriesError = EditAgentPermissionEntriesErrors[keyof EditAgentPermissionEntriesErrors];
+
+export type EditAgentPermissionEntriesResponses = {
+    200: AgentPermissionPolicy;
+};
+
+export type EditAgentPermissionEntriesResponse = EditAgentPermissionEntriesResponses[keyof EditAgentPermissionEntriesResponses];
+
+export type CreateArtifactData = {
+    body: CreateArtifactRequest;
+    path?: never;
+    query?: never;
+    url: '/artifacts';
+};
+
+export type CreateArtifactErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type CreateArtifactError = CreateArtifactErrors[keyof CreateArtifactErrors];
+
+export type CreateArtifactResponses = {
+    201: ArtifactResponse;
+};
+
+export type CreateArtifactResponse = CreateArtifactResponses[keyof CreateArtifactResponses];
+
+export type GetArtifactData = {
+    body?: never;
+    path: {
+        /**
+         * The artifact document
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/artifacts/{document_id}';
+};
+
+export type GetArtifactErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+};
+
+export type GetArtifactError = GetArtifactErrors[keyof GetArtifactErrors];
+
+export type GetArtifactResponses = {
+    200: ArtifactResponse;
+};
+
+export type GetArtifactResponse = GetArtifactResponses[keyof GetArtifactResponses];
+
+export type ListArtifactVersionsData = {
+    body?: never;
+    path: {
+        /**
+         * The artifact document
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/artifacts/{document_id}/versions';
+};
+
+export type ListArtifactVersionsErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+};
+
+export type ListArtifactVersionsError = ListArtifactVersionsErrors[keyof ListArtifactVersionsErrors];
+
+export type ListArtifactVersionsResponses = {
+    200: ArtifactVersionsResponse;
+};
+
+export type ListArtifactVersionsResponse = ListArtifactVersionsResponses[keyof ListArtifactVersionsResponses];
+
+export type PublishArtifactVersionData = {
+    body: PublishArtifactVersionRequest;
+    path: {
+        /**
+         * The artifact document
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/artifacts/{document_id}/versions';
+};
+
+export type PublishArtifactVersionErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    /**
+     * The base version is not the current one
+     */
+    409: ErrorResponse;
+};
+
+export type PublishArtifactVersionError = PublishArtifactVersionErrors[keyof PublishArtifactVersionErrors];
+
+export type PublishArtifactVersionResponses = {
+    201: ArtifactVersionResponse;
+};
+
+export type PublishArtifactVersionResponse = PublishArtifactVersionResponses[keyof PublishArtifactVersionResponses];
+
+export type GetArtifactVersionData = {
+    body?: never;
+    path: {
+        /**
+         * The artifact document
+         */
+        document_id: string;
+        /**
+         * The version number
+         */
+        number: number;
+    };
+    query?: never;
+    url: '/artifacts/{document_id}/versions/{number}';
+};
+
+export type GetArtifactVersionErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+};
+
+export type GetArtifactVersionError = GetArtifactVersionErrors[keyof GetArtifactVersionErrors];
+
+export type GetArtifactVersionResponses = {
+    200: ArtifactVersionResponse;
+};
+
+export type GetArtifactVersionResponse = GetArtifactVersionResponses[keyof GetArtifactVersionResponses];
+
+export type GetArtifactVersionFilesData = {
+    body?: never;
+    path: {
+        /**
+         * The artifact document
+         */
+        document_id: string;
+        /**
+         * The version number
+         */
+        number: number;
+    };
+    query?: never;
+    url: '/artifacts/{document_id}/versions/{number}/files';
+};
+
+export type GetArtifactVersionFilesErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+};
+
+export type GetArtifactVersionFilesError = GetArtifactVersionFilesErrors[keyof GetArtifactVersionFilesErrors];
+
+export type GetArtifactVersionFilesResponses = {
+    200: ArtifactFilesResponse;
+};
+
+export type GetArtifactVersionFilesResponse = GetArtifactVersionFilesResponses[keyof GetArtifactVersionFilesResponses];
+
+export type RestoreArtifactVersionData = {
+    body: RestoreArtifactVersionRequest;
+    path: {
+        /**
+         * The artifact document
+         */
+        document_id: string;
+        /**
+         * The version to restore
+         */
+        number: number;
+    };
+    query?: never;
+    url: '/artifacts/{document_id}/versions/{number}/restore';
+};
+
+export type RestoreArtifactVersionErrors = {
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    /**
+     * The base version is not the current one
+     */
+    409: ErrorResponse;
+};
+
+export type RestoreArtifactVersionError = RestoreArtifactVersionErrors[keyof RestoreArtifactVersionErrors];
+
+export type RestoreArtifactVersionResponses = {
+    201: ArtifactVersionResponse;
+};
+
+export type RestoreArtifactVersionResponse = RestoreArtifactVersionResponses[keyof RestoreArtifactVersionResponses];
+
+export type ViewArtifactData = {
+    body: ViewArtifactRequest;
+    path: {
+        /**
+         * The artifact document
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/artifacts/{document_id}/view';
+};
+
+export type ViewArtifactErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+};
+
+export type ViewArtifactError = ViewArtifactErrors[keyof ViewArtifactErrors];
+
+export type ViewArtifactResponses = {
+    200: ArtifactViewResponse;
+};
+
+export type ViewArtifactResponse = ViewArtifactResponses[keyof ViewArtifactResponses];
+
+export type GetCrmCompanyVisibilityData = {
+    body?: never;
+    path: {
+        /**
+         * The company to read
+         */
+        company_id: string;
+    };
+    query?: never;
+    url: '/crm/companies/{company_id}/visibility';
+};
+
+export type GetCrmCompanyVisibilityErrors = {
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+    /**
+     * Whether private records are on for the caller couldn't be checked (`private_records_availability_unknown`); try again
+     */
+    503: CrmRecordVisibilityErrorResponse;
+};
+
+export type GetCrmCompanyVisibilityError = GetCrmCompanyVisibilityErrors[keyof GetCrmCompanyVisibilityErrors];
+
+export type GetCrmCompanyVisibilityResponses = {
+    200: CrmRecordVisibilityResponse;
+};
+
+export type GetCrmCompanyVisibilityResponse = GetCrmCompanyVisibilityResponses[keyof GetCrmCompanyVisibilityResponses];
+
+export type SetCrmCompanyVisibilityData = {
+    body: SetCrmRecordVisibilityRequest;
+    path: {
+        /**
+         * The company to change
+         */
+        company_id: string;
+    };
+    query?: never;
+    url: '/crm/companies/{company_id}/visibility';
+};
+
+export type SetCrmCompanyVisibilityErrors = {
+    401: ErrorResponse;
+    /**
+     * Private records are off for the caller, or a program asked (`private_records_unavailable`)
+     */
+    403: CrmRecordVisibilityErrorResponse;
+    404: ErrorResponse;
+    /**
+     * The company can't be made private (`shared_with_others`, `no_ownership_evidence`)
+     */
+    409: CrmRecordVisibilityErrorResponse;
+    500: ErrorResponse;
+    /**
+     * Another change to the team's records held the lock, or whether private records are on for the caller couldn't be checked (`private_records_availability_unknown`); try again
+     */
+    503: ErrorResponse;
+};
+
+export type SetCrmCompanyVisibilityError = SetCrmCompanyVisibilityErrors[keyof SetCrmCompanyVisibilityErrors];
+
+export type SetCrmCompanyVisibilityResponses = {
+    200: CrmRecordVisibilityResponse;
+};
+
+export type SetCrmCompanyVisibilityResponse = SetCrmCompanyVisibilityResponses[keyof SetCrmCompanyVisibilityResponses];
+
+export type RemoveCrmContactRoleData = {
+    body?: never;
+    path: {
+        /**
+         * The contact to update
+         */
+        contact_id: string;
+    };
+    query?: never;
+    url: '/crm/contacts/{contact_id}/role';
+};
+
+export type RemoveCrmContactRoleErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type RemoveCrmContactRoleError = RemoveCrmContactRoleErrors[keyof RemoveCrmContactRoleErrors];
+
+export type RemoveCrmContactRoleResponses = {
+    200: CrmContactResponse;
+};
+
+export type RemoveCrmContactRoleResponse = RemoveCrmContactRoleResponses[keyof RemoveCrmContactRoleResponses];
+
+export type SetCrmContactRoleData = {
+    body: SetContactRoleRequest;
+    path: {
+        /**
+         * The contact to update
+         */
+        contact_id: string;
+    };
+    query?: never;
+    url: '/crm/contacts/{contact_id}/role';
+};
+
+export type SetCrmContactRoleErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type SetCrmContactRoleError = SetCrmContactRoleErrors[keyof SetCrmContactRoleErrors];
+
+export type SetCrmContactRoleResponses = {
+    200: CrmContactResponse;
+};
+
+export type SetCrmContactRoleResponse = SetCrmContactRoleResponses[keyof SetCrmContactRoleResponses];
+
+export type ListContactsSharingAddressesData = {
+    body?: never;
+    path: {
+        /**
+         * The CRM contact whose addresses to match
+         */
+        contact_id: string;
+    };
+    query?: never;
+    url: '/crm/contacts/{contact_id}/same-address';
+};
+
+export type ListContactsSharingAddressesErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type ListContactsSharingAddressesError = ListContactsSharingAddressesErrors[keyof ListContactsSharingAddressesErrors];
+
+export type ListContactsSharingAddressesResponses = {
+    200: ContactsSharingAddressesResponse;
+};
+
+export type ListContactsSharingAddressesResponse = ListContactsSharingAddressesResponses[keyof ListContactsSharingAddressesResponses];
+
+export type GetCrmContactVisibilityData = {
+    body?: never;
+    path: {
+        /**
+         * The contact to read
+         */
+        contact_id: string;
+    };
+    query?: never;
+    url: '/crm/contacts/{contact_id}/visibility';
+};
+
+export type GetCrmContactVisibilityErrors = {
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+    /**
+     * Whether private records are on for the caller couldn't be checked (`private_records_availability_unknown`); try again
+     */
+    503: CrmRecordVisibilityErrorResponse;
+};
+
+export type GetCrmContactVisibilityError = GetCrmContactVisibilityErrors[keyof GetCrmContactVisibilityErrors];
+
+export type GetCrmContactVisibilityResponses = {
+    200: CrmRecordVisibilityResponse;
+};
+
+export type GetCrmContactVisibilityResponse = GetCrmContactVisibilityResponses[keyof GetCrmContactVisibilityResponses];
+
+export type SetCrmContactVisibilityData = {
+    body: SetCrmRecordVisibilityRequest;
+    path: {
+        /**
+         * The contact to change
+         */
+        contact_id: string;
+    };
+    query?: never;
+    url: '/crm/contacts/{contact_id}/visibility';
+};
+
+export type SetCrmContactVisibilityErrors = {
+    401: ErrorResponse;
+    /**
+     * Private records are off for the caller, or a program asked (`private_records_unavailable`)
+     */
+    403: CrmRecordVisibilityErrorResponse;
+    404: ErrorResponse;
+    /**
+     * The person can't change visibility (`inherited`, `shared_with_others`, `no_ownership_evidence`)
+     */
+    409: CrmRecordVisibilityErrorResponse;
+    500: ErrorResponse;
+    /**
+     * Another change to the team's records held the lock, or whether private records are on for the caller couldn't be checked (`private_records_availability_unknown`); try again
+     */
+    503: ErrorResponse;
+};
+
+export type SetCrmContactVisibilityError = SetCrmContactVisibilityErrors[keyof SetCrmContactVisibilityErrors];
+
+export type SetCrmContactVisibilityResponses = {
+    200: CrmRecordVisibilityResponse;
+};
+
+export type SetCrmContactVisibilityResponse = SetCrmContactVisibilityResponses[keyof SetCrmContactVisibilityResponses];
+
+export type ListCrmEmailCorrespondentsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Target mailbox (`email_links.id`); omit for the caller's primary mailbox.
+         */
+        link_id?: string | null;
+    };
+    url: '/crm/email-privacy/policy/correspondents';
+};
+
+export type ListCrmEmailCorrespondentsErrors = {
+    /**
+     * The read ran past its deadline; try again
+     */
+    503: unknown;
+};
+
+export type ListCrmEmailCorrespondentsResponses = {
+    200: EmailCorrespondents;
+};
+
+export type ListCrmEmailCorrespondentsResponse = ListCrmEmailCorrespondentsResponses[keyof ListCrmEmailCorrespondentsResponses];
+
+export type ListTrashedCrmPipelinesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/crm/pipelines/trash';
+};
+
+export type ListTrashedCrmPipelinesResponses = {
+    200: Array<AccessiblePipeline>;
+};
+
+export type ListTrashedCrmPipelinesResponse = ListTrashedCrmPipelinesResponses[keyof ListTrashedCrmPipelinesResponses];
+
+export type DeleteCrmRecordsData = {
+    body: DeletionCommand;
+    path?: never;
+    query?: never;
+    url: '/crm/record-deletions';
+};
+
+export type DeleteCrmRecordsErrors = {
+    400: RemovalErrorResponse;
+    401: ErrorResponse;
+    403: RemovalErrorResponse;
+    404: RemovalErrorResponse;
+    409: RemovalErrorResponse;
+    422: RemovalErrorResponse;
+    503: ErrorResponse;
+};
+
+export type DeleteCrmRecordsError = DeleteCrmRecordsErrors[keyof DeleteCrmRecordsErrors];
+
+export type DeleteCrmRecordsResponses = {
+    200: DeletionOutcome;
+};
+
+export type DeleteCrmRecordsResponse = DeleteCrmRecordsResponses[keyof DeleteCrmRecordsResponses];
+
+export type PreviewCrmRecordDeletionData = {
+    body: DeletionPreviewRequest;
+    path?: never;
+    query?: never;
+    url: '/crm/record-deletions/preview';
+};
+
+export type PreviewCrmRecordDeletionErrors = {
+    400: RemovalErrorResponse;
+    401: ErrorResponse;
+    403: RemovalErrorResponse;
+    404: RemovalErrorResponse;
+    422: RemovalErrorResponse;
+};
+
+export type PreviewCrmRecordDeletionError = PreviewCrmRecordDeletionErrors[keyof PreviewCrmRecordDeletionErrors];
+
+export type PreviewCrmRecordDeletionResponses = {
+    200: DeletionPreview;
+};
+
+export type PreviewCrmRecordDeletionResponse = PreviewCrmRecordDeletionResponses[keyof PreviewCrmRecordDeletionResponses];
+
+export type ReadDatabasesData = {
+    body: DatabaseQueryRequest;
+    path?: never;
+    query?: never;
+    url: '/databases/query/read';
+};
+
+export type ReadDatabasesErrors = {
+    /**
+     * Not a SELECT, or does not compile
+     */
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    /**
+     * The database is missing or not visible
+     */
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type ReadDatabasesError = ReadDatabasesErrors[keyof ReadDatabasesErrors];
+
+export type ReadDatabasesResponses = {
+    200: SqlOutcome;
+};
+
+export type ReadDatabasesResponse = ReadDatabasesResponses[keyof ReadDatabasesResponses];
+
+export type UploadOfficeAssetData = {
+    /**
+     * Raw binary asset bytes (up to 50 MiB)
+     */
+    body: Blob | File;
+    path: {
+        /**
+         * Document ID
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/documents/{document_id}/office/assets';
+};
+
+export type UploadOfficeAssetErrors = {
+    /**
+     * Empty payload, invalid Content-Type, or unsupported document file type
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Document edit access denied
+     */
+    403: unknown;
+    /**
+     * Document not found
+     */
+    404: ErrorResponse;
+    /**
+     * Asset exceeds maximum allowed size
+     */
+    413: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type UploadOfficeAssetError = UploadOfficeAssetErrors[keyof UploadOfficeAssetErrors];
+
+export type UploadOfficeAssetResponses = {
+    200: UploadOfficeAssetResponse;
+};
+
+export type UploadOfficeAssetResponse2 = UploadOfficeAssetResponses[keyof UploadOfficeAssetResponses];
+
+export type GetOfficeAssetData = {
+    body?: never;
+    path: {
+        /**
+         * Document ID
+         */
+        document_id: string;
+        /**
+         * 64-character lowercase hex SHA-256 asset digest
+         */
+        blob_id: string;
+    };
+    query?: never;
+    url: '/documents/{document_id}/office/assets/{blob_id}';
+};
+
+export type GetOfficeAssetErrors = {
+    /**
+     * Invalid blob_id or unsupported document file type
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Document view access denied
+     */
+    403: unknown;
+    /**
+     * Document or asset not found
+     */
+    404: ErrorResponse;
+    /**
+     * Asset exceeds maximum allowed size
+     */
+    413: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type GetOfficeAssetError = GetOfficeAssetErrors[keyof GetOfficeAssetErrors];
+
+export type GetOfficeAssetResponses = {
+    /**
+     * Verified document-scoped Office asset bytes
+     */
+    200: Blob | File;
+};
+
+export type GetOfficeAssetResponse = GetOfficeAssetResponses[keyof GetOfficeAssetResponses];
+
+export type ApplyOfficeEditData = {
+    body: ApplyOfficeEditRequest;
+    path: {
+        /**
+         * Document ID
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/documents/{document_id}/office/edits';
+};
+
+export type ApplyOfficeEditErrors = {
+    /**
+     * Invalid edit operation or unsupported file type
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Document edit access denied
+     */
+    403: unknown;
+    /**
+     * Document or legacy archive not found
+     */
+    404: ErrorResponse;
+    /**
+     * Concurrent edit conflict or pending upgrade; retry shortly
+     */
+    409: ErrorResponse;
+    /**
+     * Room state or media upload exceeds size limit
+     */
+    413: ErrorResponse;
+    /**
+     * Legacy archive permanently failed preparation
+     */
+    422: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type ApplyOfficeEditError = ApplyOfficeEditErrors[keyof ApplyOfficeEditErrors];
+
+export type ApplyOfficeEditResponses = {
+    200: ApplyOfficeEditResponse;
+};
+
+export type ApplyOfficeEditResponse2 = ApplyOfficeEditResponses[keyof ApplyOfficeEditResponses];
+
+export type OpenOfficeDocumentData = {
+    body?: never;
+    path: {
+        /**
+         * Document ID
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/documents/{document_id}/office/open';
+};
+
+export type OpenOfficeDocumentErrors = {
+    /**
+     * Document is not a supported Office file type
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Document view access denied
+     */
+    403: unknown;
+    /**
+     * Document or legacy archive not found
+     */
+    404: ErrorResponse;
+    /**
+     * Legacy archive is still pending or runtime is busy; retry shortly
+     */
+    409: ErrorResponse;
+    /**
+     * Legacy archive permanently failed preparation
+     */
+    422: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type OpenOfficeDocumentError = OpenOfficeDocumentErrors[keyof OpenOfficeDocumentErrors];
+
+export type OpenOfficeDocumentResponses = {
+    200: OpenOfficeDocumentResponse;
+};
+
+export type OpenOfficeDocumentResponse2 = OpenOfficeDocumentResponses[keyof OpenOfficeDocumentResponses];
+
+export type GetOfficeProjectionData = {
+    body?: never;
+    path: {
+        /**
+         * Document ID
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/documents/{document_id}/office/projection';
+};
+
+export type GetOfficeProjectionErrors = {
+    /**
+     * Document is not a supported Office file type
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Document view access denied
+     */
+    403: unknown;
+    /**
+     * Document or legacy archive not found
+     */
+    404: ErrorResponse;
+    /**
+     * Legacy archive pending or runtime busy; retry shortly
+     */
+    409: ErrorResponse;
+    /**
+     * Room state exceeds size limit
+     */
+    413: ErrorResponse;
+    /**
+     * Legacy archive permanently failed preparation
+     */
+    422: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type GetOfficeProjectionError = GetOfficeProjectionErrors[keyof GetOfficeProjectionErrors];
+
+export type GetOfficeProjectionResponses = {
+    200: OfficeProjectionResponse;
+};
+
+export type GetOfficeProjectionResponse = GetOfficeProjectionResponses[keyof GetOfficeProjectionResponses];

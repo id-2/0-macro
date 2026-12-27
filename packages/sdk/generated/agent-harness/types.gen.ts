@@ -1030,7 +1030,6 @@ export type AiSuggestions = {
 };
 
 /**
-<<<<<<< HEAD
  * Body answering a request.
  */
 export type AnswerActionRequest = {
@@ -1039,12 +1038,6 @@ export type AnswerActionRequest = {
      */
     answer: ActionRequestAnswer;
 };
-||||||| 969dd62ca1
-=======
- * How far an approval reaches.
- */
-export type AllowScope = 'once' | 'session';
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
 /**
  * Request body for answering a held tool call.
@@ -2171,11 +2164,6 @@ export type CredentialRejectedResponse = {
 export type DecisionVia = 'card' | 'chat' | 'inbox';
 
 /**
- * Why an asked program didn't run.
- */
-export type DeclineReason = 'denied' | 'cancelled' | 'expired';
-
-/**
  * HTTP request selecting one provider to probe.
  */
 export type DiscoverAgentCapabilitiesRequest = {
@@ -2681,44 +2669,6 @@ export type ExecutionActivity = {
 export type ExecutionId = string;
 
 /**
- * What the gate decided about a [`CodeModeKind::Permissions`] execution,
- * on its record and receipt. Absent on TypeScript executions and on
- * permission executions that asked nothing, so flag-off records and
- * receipts serialize exactly as on main.
- */
-export type ExecutionPermission = {
-    /**
-     * The denied methods.
-     */
-    methods: Array<GatedMethod>;
-    status: 'blocked';
-} | {
-    /**
-     * The methods asked about.
-     */
-    methods: Array<GatedMethod>;
-    /**
-     * Why.
-     */
-    reason: DeclineReason;
-    status: 'declined';
-} | {
-    /**
-     * Who approved it.
-     */
-    answeredBy?: string | null;
-    /**
-     * The methods asked about.
-     */
-    asked: Array<GatedMethod>;
-    /**
-     * Once or for the session.
-     */
-    scope: AllowScope;
-    status: 'allowed';
-};
-
-/**
  * Durable source and final outcome, with historical bridge calls when present.
  * The full journal is not included in the model's tool result.
  */
@@ -2931,41 +2881,6 @@ export type FeelingPoint = {
  * What happened to a file, on the wire.
  */
 export type FileChangeKindDto = 'added' | 'modified' | 'deleted' | 'renamed';
-
-/**
- * One method a gate decision is about: the catalog's description, its
- * resolved state and where that came from.
- */
-export type GatedMethod = {
-    /**
-     * Its SDK entity; absent for a method the SDK doesn't know.
-     */
-    entity?: string | null;
-    /**
-     * The entity's display name; absent for an unknown method.
-     */
-    entityLabel?: string | null;
-    /**
-     * Its kind; absent for an unknown method.
-     */
-    kind?: string | null;
-    /**
-     * Where the state came from.
-     */
-    level: string;
-    /**
-     * The method key, e.g. `Task.rename`.
-     */
-    method: string;
-    /**
-     * Its resolved state.
-     */
-    state: string;
-    /**
-     * One line on what it does; absent for an unknown method.
-     */
-    summary?: string | null;
-};
 
 /**
  * One end of the compared range.
@@ -4663,6 +4578,89 @@ export type WithAgentSessionId = {
      * The session id.
      */
     id: string;
+};
+
+/**
+ * How far an approval reaches.
+ */
+export type AllowScope = 'once' | 'session';
+
+/**
+ * Why an asked program didn't run.
+ */
+export type DeclineReason = 'denied' | 'cancelled' | 'expired';
+
+/**
+ * What the gate decided about a [`CodeModeKind::Permissions`] execution,
+ * on its record and receipt. Absent on TypeScript executions and on
+ * permission executions that asked nothing, so flag-off records and
+ * receipts serialize exactly as on main.
+ */
+export type ExecutionPermission = {
+    /**
+     * The denied methods.
+     */
+    methods: Array<GatedMethod>;
+    status: 'blocked';
+} | {
+    /**
+     * The methods asked about.
+     */
+    methods: Array<GatedMethod>;
+    /**
+     * Why.
+     */
+    reason: DeclineReason;
+    status: 'declined';
+} | {
+    /**
+     * Who approved it.
+     */
+    answeredBy?: string | null;
+    /**
+     * The methods asked about.
+     */
+    asked: Array<GatedMethod>;
+    /**
+     * Once or for the session.
+     */
+    scope: AllowScope;
+    status: 'allowed';
+};
+
+/**
+ * One method a gate decision is about: the catalog's description, its
+ * resolved state and where that came from.
+ */
+export type GatedMethod = {
+    /**
+     * Its SDK entity; absent for a method the SDK doesn't know.
+     */
+    entity?: string | null;
+    /**
+     * The entity's display name; absent for an unknown method.
+     */
+    entityLabel?: string | null;
+    /**
+     * Its kind; absent for an unknown method.
+     */
+    kind?: string | null;
+    /**
+     * Where the state came from.
+     */
+    level: string;
+    /**
+     * The method key, e.g. `Task.rename`.
+     */
+    method: string;
+    /**
+     * Its resolved state.
+     */
+    state: string;
+    /**
+     * One line on what it does; absent for an unknown method.
+     */
+    summary?: string | null;
 };
 
 export type GetAgentAutoArchivePreferencesData = {
