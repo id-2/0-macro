@@ -37,6 +37,12 @@ export function syncThemeColorMeta(theme: ThemeV3): void {
 }
 
 function CollectionThemePreview(props: { theme: ThemeV3 }) {
+  // Themes from before the coloured rail leave its colours out.
+  const railColor = (
+    token: keyof ThemeV3['colorTokens'],
+    fallback: keyof ThemeV3['colorTokens']
+  ) => props.theme.colorTokens[token] ?? props.theme.colorTokens[fallback];
+
   return (
     <div
       data-theme-light={String(props.theme.mode === 'light')}
@@ -44,7 +50,7 @@ function CollectionThemePreview(props: { theme: ThemeV3 }) {
       style={{
         ...themeCssVars(props.theme),
         '--color-panel': props.theme.colorTokens.panel,
-        background: props.theme.colorTokens['rail-bg'],
+        background: railColor('rail-bg', 'surface-0'),
       }}
     >
       <div class="flex h-full w-full">
@@ -52,26 +58,26 @@ function CollectionThemePreview(props: { theme: ThemeV3 }) {
         <div
           class="flex w-[22%] flex-col items-center gap-1.5 border-r p-1.5"
           style={{
-            background: props.theme.colorTokens['rail-bg'],
-            'border-color': props.theme.colorTokens['rail-edge'],
+            background: railColor('rail-bg', 'surface-0'),
+            'border-color': railColor('rail-edge', 'edge-muted'),
           }}
         >
           <span
             class="size-3 rounded-md"
             style={{
-              background: props.theme.colorTokens['rail-active'],
+              background: railColor('rail-active', 'accent'),
             }}
           />
           <span
             class="size-2 rounded-sm opacity-65"
             style={{
-              background: props.theme.colorTokens['rail-ink'],
+              background: railColor('rail-ink', 'content-2'),
             }}
           />
           <span
             class="mt-auto size-2 rounded-full"
             style={{
-              background: props.theme.colorTokens['rail-badge'],
+              background: railColor('rail-badge', 'accent'),
             }}
           />
         </div>
