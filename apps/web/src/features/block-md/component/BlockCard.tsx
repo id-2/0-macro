@@ -8,6 +8,25 @@ import { BlockReferenceButton } from './BlockReferences';
 import type { OutlineBlock } from './block-outline';
 import type { BlockViewRow } from './block-views';
 
+/** Making a formatter costs far more than using one, and a view of cards formats
+ * hundreds of values. */
+const formatters = new Map<
+  string,
+  { number: Intl.NumberFormat; date: Intl.DateTimeFormat }
+>();
+function fieldFormat() {
+  const locale = formatLocale();
+  let format = formatters.get(locale);
+  if (!format) {
+    format = {
+      number: new Intl.NumberFormat(locale, { maximumSignificantDigits: 17 }),
+      date: new Intl.DateTimeFormat(locale, { timeZone: 'UTC' }),
+    };
+    formatters.set(locale, format);
+  }
+  return format;
+}
+
 export function displayField(row: BlockViewRow, name: string) {
   if (!Object.hasOwn(row.fields, name)) return '';
   const value = row.fields[name];
@@ -18,14 +37,11 @@ export function displayField(row: BlockViewRow, name: string) {
       ? t('markdownEditor.viewYes')
       : t('markdownEditor.viewNo');
   if (type === 'number' && Number.isFinite(Number(value))) {
-    return Number(value).toLocaleString(formatLocale(), {
-      maximumSignificantDigits: 17,
-    });
+    return fieldFormat().number.format(Number(value));
   }
   if (type === 'date') {
     const date = new Date(value);
-    if (Number.isFinite(date.valueOf()))
-      return date.toLocaleDateString(formatLocale(), { timeZone: 'UTC' });
+    if (Number.isFinite(date.valueOf())) return fieldFormat().date.format(date);
   }
   return value;
 }

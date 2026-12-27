@@ -22,7 +22,7 @@ function day(index: number) {
 }
 
 // Ten sections of 100 blocks, with a subheading every ten blocks.
-const rows = Array.from({ length: BLOCKS }, (_, i): BlockViewRow => {
+const blocks = Array.from({ length: BLOCKS }, (_, i): BlockViewRow => {
   const depth = i % 100 === 0 ? 0 : i % 10 === 0 ? 1 : 2;
   return {
     key: `row-${i}`,
@@ -47,7 +47,7 @@ const rows = Array.from({ length: BLOCKS }, (_, i): BlockViewRow => {
   };
 });
 const graph = indexReferences(
-  rows,
+  blocks,
   Array.from({ length: BLOCKS / 2 }, (_, i) => ({
     source: `row-${i * 2}`,
     target: `row-${(i * 7 + 1) % BLOCKS}`,
@@ -55,6 +55,7 @@ const graph = indexReferences(
 );
 
 function Fixture() {
+  const [rows, setRows] = createSignal(blocks);
   const [config, setConfig] = createSignal<BlockViewConfig>({
     ...defaultBlockViewConfig(),
     layout: 'table',
@@ -73,12 +74,39 @@ function Fixture() {
     >
       <div class="flex h-screen w-screen flex-col" data-testid="view">
         <BlockViews
-          rows={rows}
+          rows={rows()}
           config={config()}
           onConfig={setConfig}
           onOpen={() => {}}
+          onField={(row, name, value) =>
+            // Every row object is new after an edit, as in a document.
+            setRows((current) =>
+              current.map((each) =>
+                each.key === row.key
+                  ? { ...each, fields: { ...each.fields, [name]: value } }
+                  : { ...each }
+              )
+            )
+          }
         />
       </div>
+      <button
+        type="button"
+        class="sr-only"
+        onClick={() =>
+          setRows((current) => [
+            ...Array.from({ length: 30 }, (_, i) => ({
+              ...blocks[0],
+              key: `new-${i}`,
+              id: `new-${i}`,
+              text: `Block 90 added ${i}`,
+            })),
+            ...current,
+          ])
+        }
+      >
+        Add blocks above
+      </button>
       <output data-testid="layout" class="sr-only">
         {config().layout}
       </output>

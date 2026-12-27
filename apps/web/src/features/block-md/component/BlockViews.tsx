@@ -493,7 +493,7 @@ function BlockTable(
   );
 }
 
-const PAGE_SIZE = 90;
+const PAGE_SIZE = 60;
 const FIELD_PAGE_SIZE = 24;
 
 export function BlockViews(props: ViewProps) {

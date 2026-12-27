@@ -182,6 +182,7 @@ export default {
   viewNoDateFields:
     'Добавьте блокам свойство с датой, чтобы они появились здесь',
   viewUndated: 'Без даты: {{count}}',
+  viewDayMore: 'Показать ещё: +{{count}}',
   viewPreviousMonth: 'Предыдущий месяц',
   viewNextMonth: 'Следующий месяц',
   viewToday: 'Сегодня',

@@ -44,32 +44,32 @@ Chromium, p95:
 | Typing, 50 ms delay each way, two runs | 23 and 22 ms | met |
 | Remote edit, no added delay, two runs | 115 and 98 ms | met |
 | Remote edit, 50 ms delay each way, two runs | 334 and 332 ms | met |
-| View switch, all layouts | 672 ms | **missed** |
+| View switch before `c0a8f6e5d`, two runs | 645 and 672 ms | **missed** |
+| View switch at `c0a8f6e5d`, four runs | 110 to 118 ms | met |
 | Query at `ad065bb79`, two runs | 19 and 11 ms | met |
 
-The machine's own speed varies: earlier runs of the view switch gave 538 to
-873 ms. The query ran on OpenSearch 3.5.0 without the ICU analysis plugin, with
-`asciifolding` in place of `icu_folding`.
+The machine's own speed varies, so compare runs made close together. The query
+ran on OpenSearch 3.5.0 without the ICU analysis plugin, with `asciifolding` in place
+of `icu_folding`.
 
-View switch by layout, 12 switches to each:
+View switch by layout, 12 switches to each, in the 645 ms run and the third of the four:
 
-| Layout | Median | Slowest |
-| --- | --- | --- |
-| Board | 66 ms | 107 ms |
-| Mind map | 69 ms | 135 ms |
-| Table | 95 ms | 116 ms |
-| Gallery | 154 ms | 209 ms |
-| Outline | 374 ms | 594 ms |
-| Lanes | 394 ms | 672 ms |
-| Calendar | 408 ms | 769 ms |
-| Kanban | 589 ms | 1045 ms |
-| Timeline | 607 ms | 1089 ms |
+| Layout | Median before | Median now | Slowest before | Slowest now |
+| --- | --- | --- | --- | --- |
+| Outline | 378 ms | 27 ms | 450 ms | 39 ms |
+| Timeline | 612 ms | 28 ms | 674 ms | 39 ms |
+| Board | 65 ms | 45 ms | 102 ms | 71 ms |
+| Mind map | 47 ms | 48 ms | 81 ms | 71 ms |
+| Table | 104 ms | 50 ms | 184 ms | 73 ms |
+| Kanban | 610 ms | 62 ms | 954 ms | 82 ms |
+| Lanes | 368 ms | 73 ms | 635 ms | 113 ms |
+| Gallery | 154 ms | 83 ms | 242 ms | 159 ms |
+| Calendar | 399 ms | 99 ms | 457 ms | 146 ms |
 
-The slow five build 10,000 to 17,500 elements per switch. Outline, lanes, calendar
-and timeline draw all 1,000 blocks, each with its own buttons. Kanban draws 450
-cards, up to 90 in a column. Table and gallery draw 90 blocks, and the mind map
-draws all 1,000 as plain nodes. Kanban and timeline also format each number or date
-without reusing a formatter, about 80 and 130 ms per switch in a CPU profile.
+What counts is how many rows a layout builds, and how many the one before it has to
+remove. Outline, lanes, kanban and timeline open with about a screenful per column and
+grow while scrolling (`GrowingRows.tsx`). A calendar day shows five blocks, and table and
+gallery show 60, until more are asked for.
 
 ## Limits
 
@@ -80,3 +80,7 @@ without reusing a formatter, about 80 and 130 ms per switch in a CPU profile.
 - The network delay is added to every message each way. Loss, jitter and
   bandwidth are not simulated.
 - The query is timed at the search client, without the service in front of it.
+- A view that was scrolled far has drawn more rows, so leaving it takes longer than
+  measured here. The browser's own find sees only the rows drawn so far, while the
+  view's search covers every block. Jumping to the end of a long outline or timeline
+  takes several steps, because each jump reaches the end of what is drawn.

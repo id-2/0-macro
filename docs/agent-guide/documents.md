@@ -436,7 +436,10 @@ filter and calculate with the shown value; it cannot be changed by dragging.
 Open **Views** for a table, gallery, kanban, outline, calendar, timeline,
 graph of links, whiteboard, lanes, mind map, pivot or map of the same document. Every layout shows the
 same filtered blocks; switching layouts never changes the text, and a
-property changed in one layout shows in every other. Search includes the entire block text, tags, field names and
+property changed in one layout shows in every other. A long layout draws
+more blocks as you scroll, table and gallery have **Show more**, and a
+calendar day shows five blocks until its **+N** button is pressed. Search
+finds blocks that are not drawn yet. Search includes the entire block text, tags, field names and
 values. Filter by tag or sort and group a table, gallery or kanban.
 
 **Map** places blocks on a map of the world by a **Location** property, written
