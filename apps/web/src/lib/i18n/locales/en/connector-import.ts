@@ -70,10 +70,8 @@ export default {
   localFileProtectionFailed: 'The local file could not be protected.',
   importReceiptRecoveryFailed:
     'The job receipt could not be recovered. Retry with the same import.',
-  finalizationNotConfirmed:
-    'Finalization was not confirmed. Retry or cancel.',
-  cancellationNotConfirmed:
-    'Cancellation was not confirmed. Retry cancel.',
+  finalizationNotConfirmed: 'Finalization was not confirmed. Retry or cancel.',
+  cancellationNotConfirmed: 'Cancellation was not confirmed. Retry cancel.',
   progressRefreshFailed:
     'Progress could not be refreshed. The server import may still be running.',
   slackExport: 'Slack export',
@@ -120,4 +118,32 @@ export default {
   importChannelsWithoutHistory: 'Import channels without history',
   importChannelsWithoutHistoryDetails:
     'Copy public channels and teammates. No Slack admin role needed.',
+  closeDialog: 'Close',
+  cancelImport: 'Cancel import',
+  back: 'Back',
+  chooseAnotherArchive: 'Choose another archive',
+  importSelectedChannels: 'Import selected channels ({{count}})',
+  recoverJobReceipt: 'Recover job receipt',
+  finalizeWithSkips: 'Finalize with skips',
+  recoveredWithoutArchive:
+    'Progress was recovered without the archive, and uploads do not resume after a reload. Finalize with skips to process the verified conversations, or cancel and start a new import.',
+  previousImports: 'Previous imports',
+  confirmSourceLabel:
+    "I confirm this archive belongs to this team's Slack workspace, including when its identity is unknown.",
+  accessTitle: 'What Rox gets and imports',
+  accessReads: 'Reads from Slack',
+  accessReadsDetails:
+    'The list of channels, their names and purposes, members, and members’ names and email addresses.',
+  accessCreates: 'Creates in Rox',
+  accessCreatesDetails:
+    'Only the channels you pick. You confirm the list before anything is created.',
+  accessLeaves: 'Does not import',
+  accessLeavesDetails:
+    'Message history, direct messages and files. History comes only from an export.',
+  accessConsent:
+    'Slack shows the exact permissions before you connect. Connecting does not start an import.',
+  slackHandoffInput: 'Import my Slack channels into Rox.',
+  encryptedNote: 'Encrypted in transit and at rest.',
+  appsToImportFrom: 'Apps to import from',
+  connectFailed: 'Couldn’t connect {{name}}',
 };

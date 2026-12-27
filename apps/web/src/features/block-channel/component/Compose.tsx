@@ -20,9 +20,10 @@ import { useSendMessageToPeople } from '@core/util/channels';
 import { getDestinationFromOptions } from '@core/util/destination';
 import { fireAndForget } from '@core/util/fireAndForget';
 import InfoIcon from '@icon/system/regular/info.svg';
+import PaperPlaneTiltIcon from '@icon/system/regular/paper-plane-tilt.svg';
 import { useCreateChannelMutation } from '@queries/channel/channels';
 import { useGetOrCreateDirectMessageMutation } from '@queries/channel/get-or-create-dm';
-import { createEffect, createMemo, createSignal, on } from 'solid-js';
+import { createEffect, createMemo, createSignal, on, Show } from 'solid-js';
 
 export function ChannelCompose() {
   const [channelName, setChannelName] = createSignal<string>('');
@@ -31,6 +32,13 @@ export function ChannelCompose() {
   const messageRecipients = createMessageRecipients();
   const selectedRecipients = messageRecipients.selected;
   const selectedChannel = messageRecipients.selectedChannel;
+
+  // A typed address no known person has: sending the message emails an invite.
+  const invitedEmails = createMemo(() =>
+    selectedRecipients().flatMap((recipient) =>
+      recipient.kind === 'custom' ? [recipient.data.email] : []
+    )
+  );
 
   const selectedRecipientCount = createMemo(() => selectedRecipients().length);
 
@@ -237,7 +245,27 @@ export function ChannelCompose() {
               triedToSubmit={triedToSubmit}
               focusOnMount
               hideMenuOnEscape
+              inviteExternalEmails
             />
+            <Show when={invitedEmails().length > 0}>
+              <div
+                role="status"
+                class="mt-3 flex items-start gap-3 rounded-md border border-edge-muted bg-ink/3 p-3 text-xs text-ink-muted"
+              >
+                <PaperPlaneTiltIcon
+                  aria-hidden="true"
+                  class="mt-0.5 size-4 shrink-0 text-accent"
+                />
+                <p class="min-w-0 break-words">
+                  <strong class="block font-medium text-ink">
+                    {t('channelsUi.inviteNoticeTitle')}
+                  </strong>
+                  {t('channelsUi.inviteNotice', {
+                    emails: invitedEmails().join(', '),
+                  })}
+                </p>
+              </div>
+            </Show>
             <div class="mt-6 p-3 flex flex-row items-center border border-edge-muted text-ink-placeholder rounded-md">
               <InfoIcon class="shrink-0 size-8 mr-4 fill-edge" />
               <p class="text-xs">{t('channelsUi.composeHint')}</p>

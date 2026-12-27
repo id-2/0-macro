@@ -212,12 +212,8 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
     get dialogDescription() {
       return t('connectorImport.connectSlackDescription');
     },
-    get items() {
-      return t('connectorImport.channels');
-    },
-    get destination() {
-      return `${displayName} ${t('connectorImport.channels')}`;
-    },
+    items: 'channels',
+    destination: `${displayName} channels`,
     providers: [
       {
         appSlug: 'slack',

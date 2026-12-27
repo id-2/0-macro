@@ -115,4 +115,59 @@ export default {
   sort_updated_at: 'По последнему сообщению',
   sort_created_at: 'По дате создания',
   sortList: 'Сортировка: {{name}}',
+  newChannelTitle: 'Новый канал',
+  newChannelInviteTitle: 'Добавьте людей или агентов в канал',
+  newChannelStep: 'Шаг {{step}} из 3',
+  newChannelNameLabel: 'Название канала',
+  newChannelRequired: 'обязательно',
+  newChannelNamePlaceholder: 'Например, «Идеи и пожелания»',
+  newChannelNameHint:
+    'Канал собирает обсуждение одной темы. Выберите название, которое легко найти и понять.',
+  newChannelNameError: 'Введите название канала',
+  newChannelNameNeeded: 'Введите название, чтобы продолжить',
+  newChannelVisibility: 'Кому виден канал',
+  newChannelTeam: 'Команда',
+  newChannelTeamHint:
+    'Любой участник команды может найти канал и присоединиться',
+  newChannelPrivate: 'Закрытый',
+  newChannelPrivateHint: 'Видят и открывают только приглашённые',
+  newChannelTeamLoading:
+    'Данные команды ещё загружаются. Повторите через несколько секунд.',
+  newChannelNoTeam:
+    'Вы пока не состоите в команде. Чтобы продолжить, выберите «Закрытый».',
+  newChannelFailed: 'Не удалось создать канал. Повторите попытку.',
+  newChannelInvitesFailed:
+    'Не удалось завершить настройку канала. Повторите попытку.',
+  newChannelInvitePlaceholder: 'Люди, агенты или адреса почты',
+  newChannelAutoJoin: 'Добавлять участников команды автоматически',
+  newChannelAutoJoinHint:
+    'В канал попадут все нынешние и будущие участники команды.',
+  newChannelNext: 'Далее',
+  newChannelBack: 'Назад',
+  newChannelCreate: 'Создать',
+  newChannelCreating: 'Создаём…',
+  newChannelSaving: 'Сохраняем…',
+  newChannelAdd: 'Добавить',
+  newChannelSkip: 'Пропустить',
+  newChannelOutsideTitle: 'Нужен человек не из вашей команды?',
+  newChannelOutsideHint:
+    'Введите адрес почты и нажмите Enter. Если у человека нет аккаунта Rox, после нажатия «Добавить» ему уйдёт письмо с приглашением.',
+  newChannelDiscoverTitle: 'Канал команды виден всей команде.',
+  newChannelDiscoverHint:
+    'Любой участник может найти его и присоединиться, даже если автоматическое добавление выключено.',
+  newChannelPicture: 'Картинка канала',
+  newChannelPictureHint:
+    'По ней канал легче найти в списке. Лучше подходит квадратная.',
+  newChannelPictureAdd: 'Добавить картинку канала',
+  newChannelPictureChange: 'Изменить картинку канала',
+  newChannelPictureRemove: 'Убрать',
+  newChannelPictureReplace: 'Изменить',
+  newChannelPictureUpload: 'Загрузить',
+  recipientInvite: 'Пригласить',
+  recipientRemove: 'Убрать: {{name}}',
+  recipientSelect: 'Выберите получателей',
+  recipientSelf: 'Нельзя добавить самого себя',
+  inviteNoticeTitle: 'Будет отправлено приглашение по почте',
+  inviteNotice:
+    'Аккаунт Rox не найден: {{emails}}. Когда вы отправите сообщение, оно придёт письмом вместе с приглашением в Rox. До этого ничего не отправляется.',
 };
