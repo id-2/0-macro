@@ -45,9 +45,10 @@ export function OwnerOverview() {
     <section aria-label="Обзор" class="owner-section owner-stack">
       <div class="owner-card-head">
         <div>
-          <h2>Обзор ёмкости</h2>
+          <h2>Мощность и резерв сейчас</h2>
           <p class="owner-note">
-            Текущие окна, выданные лимиты и состояние бесплатного резерва.
+            Состояние на момент снимка, а не за период сводки. У каждого пула
+            своё окно, оно указано в карточке.
           </p>
         </div>
         <Button
@@ -57,7 +58,7 @@ export function OwnerOverview() {
           onClick={supply.refetch}
           disabled={supply.loading()}
         >
-          Обновить
+          Обновить мощность
         </Button>
       </div>
       <Show

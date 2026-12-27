@@ -1,5 +1,6 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { ImportEntity, ImportRun, ImportState } from '@queries/import';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildRows,
   filterRows,
@@ -12,6 +13,8 @@ import {
 vi.mock('@service-connection/websocket', () => ({
   createConnectionWebsocketEffect: vi.fn(),
 }));
+
+beforeEach(() => setInterfaceLanguage('en'));
 
 function entity(overrides: Partial<ImportEntity> = {}): ImportEntity {
   return {
@@ -180,12 +183,12 @@ describe('channel filtering', () => {
 describe('progress labels', () => {
   it('distinguishes active checks, unresolved members and resolved match counts', () => {
     const [row] = buildRows(state([entity()]), 'me');
-    expect(matchLabel(row)).toBe('1 of 10 members is on your team');
+    expect(matchLabel(row)).toBe('On your team: 1 of 10');
     expect(matchLabel({ ...row, memberCount: null })).toBe(
       '1 member on your team'
     );
     expect(matchLabel({ ...row, matched: 0, memberCount: 0 })).toBe(
-      '0 of 0 members are on your team'
+      'On your team: 0 of 0'
     );
     expect(
       matchLabel({ ...row, membersResolved: false, runStatus: 'running' })
@@ -206,10 +209,10 @@ describe('progress labels', () => {
     [0, null, '0 members on your team'],
     [1, null, '1 member on your team'],
     [2, null, '2 members on your team'],
-    [0, 1, '0 of 1 member are on your team'],
-    [1, 1, '1 of 1 member is on your team'],
-    [1, 10, '1 of 10 members is on your team'],
-    [2, 10, '2 of 10 members are on your team'],
+    [0, 1, 'On your team: 0 of 1'],
+    [1, 1, 'On your team: 1 of 1'],
+    [1, 10, 'On your team: 1 of 10'],
+    [2, 10, 'On your team: 2 of 10'],
   ])('labels %s matched members out of %s', (matched, memberCount, label) => {
     const [row] = buildRows(state([entity()]), 'me');
     expect(matchLabel({ ...row, matched, memberCount })).toBe(label);

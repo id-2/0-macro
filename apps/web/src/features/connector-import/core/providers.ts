@@ -36,6 +36,10 @@ type ImportCategoryCopy = {
   /** Sidebar card button and dialog title. */
   action: string;
   dialogDescription: string;
+  /** Accessible name of the sidebar card's close button. */
+  dismissLabel: string;
+  /** Accessible name of the dialog's list of apps. */
+  appsLabel: string;
   /** Plural noun for imported items, as used in agent prompts. */
   items: string;
   /** Where imported items land, as used in agent prompts. */
@@ -46,6 +50,3 @@ export type ImportCategoryConfig = ImportCategoryCopy & {
   category: ImportCategory;
   providers: readonly ImportProvider[];
 };
-
-/** Shown on every card and dialog; grounded in Macro's security page. */
-export const IMPORT_SECURITY_NOTE = 'Encrypted in transit and at rest.';

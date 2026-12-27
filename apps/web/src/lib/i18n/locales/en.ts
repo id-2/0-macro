@@ -42,6 +42,7 @@ import computers from './en/computers';
 import connectorCallback from './en/connector-callback';
 import connectorImport from './en/connector-import';
 import connectorRemoval from './en/connector-removal';
+import contacts from './en/contacts';
 import create from './en/create';
 import crm from './en/crm';
 import crmRecord from './en/crm-record';
@@ -267,6 +268,7 @@ export default {
   connectorCallback,
   connectorRemoval,
   create,
+  contacts,
   crm,
   crmRecord,
   databaseAnswers,

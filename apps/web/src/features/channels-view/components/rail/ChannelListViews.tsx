@@ -1,5 +1,6 @@
 import { ViewSidebar } from '@app/components/view-shell';
 import { DEBUG_SETTING_KEYS, useDebugSetting } from '@app/lib/debugSettings';
+import { t } from '@app/lib/i18n';
 import { useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { createScrollTopFade } from '@core/util/createScrollTopFade';
@@ -96,7 +97,7 @@ export function ExpandedRecents() {
       >
         <RailListSkeleton
           variant="recent"
-          label="Loading conversations"
+          label={t('channelsUi.loadingConversations')}
           count={6}
         />
       </Match>
@@ -158,7 +159,10 @@ export function ExpandedThreads() {
 
   return (
     <ViewSidebar.Content class="h-full overflow-hidden">
-      <ViewSidebar.Nav aria-label="Thread filters" class="shrink-0">
+      <ViewSidebar.Nav
+        aria-label={t('channelsUi.threadFilters')}
+        class="shrink-0"
+      >
         <ViewSidebar.Item
           as="div"
           id={allThreadsDomId()}
@@ -177,16 +181,23 @@ export function ExpandedThreads() {
           <ViewSidebar.Icon>
             <ChatsCircleIcon class="size-4" />
           </ViewSidebar.Icon>
-          <span class="min-w-0 flex-1 truncate">All threads</span>
+          <span class="min-w-0 flex-1 truncate">
+            {t('channelsUi.allThreads')}
+          </span>
         </ViewSidebar.Item>
       </ViewSidebar.Nav>
       <CollapsibleSection.Root open sizing="fill">
         <CollapsibleSection.Header focused={false} focusWithin={false}>
           <span class="flex h-full min-w-0 flex-1 items-center px-2">
-            <span class="min-w-0 truncate">Conversations</span>
+            <span class="min-w-0 truncate">
+              {t('channelsUi.conversations')}
+            </span>
           </span>
           <div data-section-action="" class="flex items-center gap-0.5">
-            <ChannelSortDropdown group="threads" label="Conversations" />
+            <ChannelSortDropdown
+              group="threads"
+              label={t('channelsUi.conversations')}
+            />
             <Show when={isTouchDevice()}>
               <ConversationsCreateMenu />
             </Show>
@@ -203,7 +214,7 @@ export function ExpandedThreads() {
             >
               <RailListSkeleton
                 variant="channel"
-                label="Loading conversations"
+                label={t('channelsUi.loadingConversations')}
                 count={6}
               />
             </Match>
@@ -237,7 +248,7 @@ export function ExpandedThreads() {
             </Match>
             <Match when={true}>
               <div class="px-2 py-2 text-xs text-ink-extra-muted">
-                No conversations
+                {t('channelsUi.noConversations')}
               </div>
             </Match>
           </Switch>
