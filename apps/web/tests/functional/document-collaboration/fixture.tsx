@@ -260,7 +260,7 @@ function DocumentCollaborationFixture() {
     exposeDocument(controls.getLexical(), session, showHistory);
   };
   return (
-    <main class="relative min-h-screen p-6">
+    <main class="relative h-screen overflow-auto p-6">
       <CollabMarkdownEditor
         sourceId={DOCUMENT_ID}
         useBlockBoundary={false}
