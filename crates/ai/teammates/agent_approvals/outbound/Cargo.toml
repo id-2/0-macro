@@ -18,3 +18,4 @@ workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
 
 [dev-dependencies]
 rox_db_migrator = { workspace = true }
+tokio = { workspace = true }
