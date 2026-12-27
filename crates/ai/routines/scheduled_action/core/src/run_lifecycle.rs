@@ -142,7 +142,11 @@ impl RunStatus {
         match refusal {
             Some(AiAdmissionError::Denied(_)) => return Self::LimitReached,
             // Its owner is asked for the consent, as for one denied below.
-            Some(AiAdmissionError::RoutineConsent | AiAdmissionError::Unavailable) => {
+            Some(
+                AiAdmissionError::RoutineConsent
+                | AiAdmissionError::ProcessingPinned
+                | AiAdmissionError::Unavailable,
+            ) => {
                 return Self::Cancelled;
             }
             None => {}

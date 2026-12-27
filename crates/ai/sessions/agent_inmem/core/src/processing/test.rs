@@ -19,10 +19,25 @@ fn helpers_name_every_model_and_recipient_that_reads_the_conversation() {
     let placement = Placement::of(Processing::Helpers, MODEL, false);
 
     let models: Vec<_> = placement.auxiliary.iter().map(|aux| aux.model).collect();
-    assert_eq!(models, [OPENER_MODEL, SUMMARY_MODEL, ROUTING_CLASSIFIER]);
+    assert_eq!(
+        models,
+        [
+            OPENER_MODEL,
+            SUMMARY_MODEL,
+            ROUTING_CLASSIFIER,
+            TITLE_MODEL,
+            ACTIVITY_MODEL
+        ]
+    );
     assert_eq!(
         placement.external_recipients,
-        ["fireworks", "rox", "google", ROUTING_CLASSIFIER]
+        [
+            "fireworks",
+            "rox",
+            "google",
+            ROUTING_CLASSIFIER,
+            "anthropic"
+        ]
     );
 }
 
@@ -31,7 +46,7 @@ fn an_agent_key_has_no_opener_and_summarizes_on_its_own_model() {
     let placement = Placement::of(Processing::Helpers, MODEL, true);
 
     let models: Vec<_> = placement.auxiliary.iter().map(|aux| aux.model).collect();
-    assert_eq!(models, [ROUTING_CLASSIFIER]);
+    assert_eq!(models, [ROUTING_CLASSIFIER, TITLE_MODEL, ACTIVITY_MODEL]);
 }
 
 #[test]

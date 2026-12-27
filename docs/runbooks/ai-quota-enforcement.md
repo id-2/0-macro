@@ -244,7 +244,7 @@ and is the only surface that turns usage billing on.
 ## Public failure contracts
 
 The [shared admission port](../../crates/billing/ai_billing/core/src/admission.rs) returns
-`Denied(DenyReason)`, `RoutineConsent` or sanitized `Unavailable`. Authorization runs first; quota
+`Denied(DenyReason)`, `RoutineConsent`, `ProcessingPinned` or sanitized `Unavailable`. Authorization runs first; quota
 errors are not permission grants and must not disclose another user's quota.
 
 | Result | HTTP status | Stable `code` | Retry semantics |
@@ -254,6 +254,7 @@ errors are not permission grants and must not disclose another user's quota.
 | Spending cap reached | 402 | `ai_overage_limit_reached` | Policy/allowance must change |
 | Overage payment failed | 402 | `ai_overage_payment_failed` | Billing problem must be resolved |
 | A routine's code without its owner's consent | 402 | `routine_consent_required` | The step is recorded as paid and the routine pauses; the owner confirms its spending on its page; no retry |
+| A tool of a session pinned to its model needs other AI | 403 | `processing_pinned` | Not a billing refusal; the user unpins the session's processing first; no retry |
 | Could not validate billing | 503 | `ai_billing_unavailable` | Retry later with bounded backoff; never execute on uncertainty |
 
 The [common HTTP body](../../crates/billing/ai_billing/inbound/src/admission.rs) is

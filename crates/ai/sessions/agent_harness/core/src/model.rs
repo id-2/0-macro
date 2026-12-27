@@ -733,6 +733,32 @@ pub enum HarnessCommand {
 }
 
 impl HarnessCommand {
+    /// Whether the command is lost, and its caller told it ran, if it is
+    /// forwarded to a runtime no replica holds. The rest are repeated from
+    /// durable state: a conversation message from its journal, the background
+    /// ones on the runtime's next dial or sweep.
+    #[must_use]
+    pub const fn lost_without_a_runtime(&self) -> bool {
+        match self {
+            Self::Deliver(_)
+            | Self::EditQueued { .. }
+            | Self::RemoveQueued { .. }
+            | Self::SteerQueued { .. }
+            | Self::SetSandboxSize(_)
+            | Self::PresentTool { .. }
+            | Self::Delete => true,
+            Self::ConversationMessage(_)
+            | Self::Open(_)
+            | Self::DrainNotifications
+            | Self::DispatchWaiting
+            | Self::Turn(_)
+            | Self::SessionStopped { .. }
+            | Self::RuntimeCredential { .. }
+            | Self::ToolApproval(_)
+            | Self::Reattach => false,
+        }
+    }
+
     /// Whether this delivers a sponsored routine prompt whose payer binding
     /// exists only in this process's memory: serializing the command (to
     /// queue or forward it) would silently drop the binding.

@@ -1002,6 +1002,32 @@ async fn retitling_skips_a_session_named_while_it_ran() {
 }
 
 #[tokio::test]
+async fn a_pinned_conversation_is_not_retitled() {
+    let repo = InMemoryAgentSessionRepo::new();
+    let session = test_session();
+    repo.insert_session(test_agent_session(session));
+    repo.set_name_if_default(session, "Investigate Issue")
+        .await
+        .unwrap();
+    repo.set_processing_pinned(session, true).await.unwrap();
+    let tasks = TaskTracker::new();
+
+    spawn_agent_session_retitle(
+        &tasks,
+        repo.clone(),
+        FixedConversation,
+        RenameRealtime::default(),
+        Arc::new(NoopLifecyclePublisher),
+        RetitlingNameGenerator,
+        session,
+    );
+    tasks.close();
+    tasks.wait().await;
+
+    assert_eq!(repo.get(session).await.unwrap().name, "Investigate Issue");
+}
+
+#[tokio::test]
 async fn background_naming_does_not_overwrite_a_manual_name() {
     let repo = InMemoryAgentSessionRepo::new();
     let session = test_session();
@@ -1140,6 +1166,14 @@ impl AgentSessionRepo for BlockingPromptLogs {
 
     async fn set_model(&self, id: AgentSessionId, model: &str) -> Result<()> {
         self.repo.set_model(id, model).await
+    }
+
+    async fn set_processing_pinned(&self, id: AgentSessionId, pinned: bool) -> Result<()> {
+        self.repo.set_processing_pinned(id, pinned).await
+    }
+
+    async fn processing_pinned(&self, id: AgentSessionId) -> Result<bool> {
+        self.repo.processing_pinned(id).await
     }
 
     async fn set_origin(
@@ -3494,6 +3528,7 @@ async fn a_command_span_records_its_wait_for_the_handshake() {
 
 mod initial_model;
 mod owner_binding;
+mod processing_pin;
 mod turn_projection;
 
 /// The live writer's fold says what each appended frame meant for the turn;

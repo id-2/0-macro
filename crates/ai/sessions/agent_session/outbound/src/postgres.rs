@@ -436,6 +436,18 @@ impl TryFrom<AgentSessionRow> for AgentSession {
     }
 }
 
+/// Whether `id` is pinned to its selected model.
+pub(crate) async fn processing_pinned(pool: &PgPool, id: AgentSessionId) -> Result<bool> {
+    sqlx::query_scalar!(
+        "SELECT processing_pinned FROM agent_session WHERE id = $1",
+        id.as_uuid(),
+    )
+    .fetch_optional(pool)
+    .await
+    .context("failed to read whether the agent session is pinned")?
+    .ok_or(AgentSessionError::NotFound(id))
+}
+
 impl<B: BotFacts + 'static> AgentSessionRepo for PgAgentSessionRepo<B> {
     async fn create(&self, params: CreateAgentSessionParams) -> Result<AgentSession> {
         let CreateAgentSessionParams {
@@ -1127,6 +1139,27 @@ impl<B: BotFacts + 'static> AgentSessionRepo for PgAgentSessionRepo<B> {
         .context("failed to persist agent session repository")?;
         tracing::debug!(%id, changed = result.rows_affected() > 0, "agent session repository set");
         Ok(())
+    }
+
+    async fn set_processing_pinned(&self, id: AgentSessionId, pinned: bool) -> Result<()> {
+        sqlx::query!(
+            r#"
+            UPDATE agent_session
+            SET processing_pinned = $2
+            WHERE id = $1
+              AND processing_pinned <> $2
+            "#,
+            id.as_uuid(),
+            pinned,
+        )
+        .execute(&self.pool)
+        .await
+        .context("failed to persist whether the agent session is pinned")?;
+        Ok(())
+    }
+
+    async fn processing_pinned(&self, id: AgentSessionId) -> Result<bool> {
+        processing_pinned(&self.pool, id).await
     }
 
     async fn set_model(&self, id: AgentSessionId, model: &str) -> Result<()> {

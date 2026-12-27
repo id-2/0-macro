@@ -580,6 +580,7 @@ pub async fn run() -> anyhow::Result<()> {
             pool.clone(),
             OwnedEntityRegistrar::new(OwnerGrantPolicy::new(PgBotsRepo::new(pool.clone()))),
         ),
+        agent_session_outbound::pinned_sessions::pg_pinned_sessions(pool.clone()),
     );
     // A personal bot's background run is held to its owner's daily limit for
     // bots, so an exhausted chat allowance does not stop it.
@@ -1330,11 +1331,13 @@ pub async fn run() -> anyhow::Result<()> {
             }),
             time_zones: Arc::clone(&owner_zones),
         }))
-        .with_extension_tools(extensions::inbound::agent_tools::PackageToolSource::new(
-            extension_link.clone(),
-            extension_link,
-        )
-        .with_session_scopes(routine_extension_tools.clone()));
+        .with_extension_tools(
+            extensions::inbound::agent_tools::PackageToolSource::new(
+                extension_link.clone(),
+                extension_link,
+            )
+            .with_session_scopes(routine_extension_tools.clone()),
+        );
     let gemini_4_key = config.gemini_4_api_key();
     if let Some(key) = gemini_4_key {
         let carbon_enabled =

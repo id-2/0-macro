@@ -263,6 +263,7 @@ where
             agent.session.management = tracing::field::Empty,
             agent.session.manager_replica = tracing::field::Empty,
             agent.command.forwarded = tracing::field::Empty,
+            agent.runtime.online = tracing::field::Empty,
         )
     )]
     pub(super) async fn route_then_execute(
@@ -318,6 +319,22 @@ where
                 };
                 if self.runtimes.is_connected(harness) {
                     return self.execute(session_id, command).await;
+                }
+                // A forward is a broadcast: with the runtime offline no
+                // replica takes it, and the caller would hear it ran. Run
+                // here instead, where a prompt is kept in the session's queue
+                // and its sender told the runtime is not connected.
+                if command.lost_without_a_runtime() {
+                    let online = self
+                        .runtimes
+                        .runtime_online(harness)
+                        .await
+                        .map_err(AgentSessionError::Unknown)?;
+                    span.record("agent.runtime.online", online);
+                    if !online {
+                        span.record("agent.command.forwarded", false);
+                        return self.execute(session_id, command).await;
+                    }
                 }
                 if command.carries_sponsorship_binding() {
                     return Err(sponsored_queue_refused());
