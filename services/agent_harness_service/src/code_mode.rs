@@ -248,7 +248,7 @@ impl NativeToolGate for ScopedToolGate {
                         .await
                 }
                 Ok(Some(_)) => Some(format!(
-                    "This session can't use {tool}; it reaches no app outside Macro."
+                    "This session can't use {tool}; it reaches no app outside Rox."
                 )),
                 Err(error) => {
                     tracing::error!(?error, "could not read a session's scope");

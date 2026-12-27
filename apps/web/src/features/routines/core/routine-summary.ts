@@ -1,7 +1,8 @@
+import { t } from '@app/lib/i18n';
 import { codeSteps, type StepDraft } from './routine-steps';
 
 /** How AI takes part in a routine, shown as a chip before what it does. */
-export type WorkChip = 'Ask AI';
+export type WorkChip = string;
 
 /** What a routine does in a line, for its row in the routines list. */
 export type WorkSummary = { chip?: WorkChip; text: string };
@@ -40,7 +41,8 @@ export function summarizeWork(
   steps: StepDraft[] | undefined,
   prompt: string
 ): WorkSummary {
-  if (!steps) return { chip: 'Ask AI', text: instructionsGist(prompt) };
+  if (!steps)
+    return { chip: t('routinesUi.askAiChip'), text: instructionsGist(prompt) };
   const titles = codeSteps(steps)
     .map((step) => step.title.trim())
     .filter(Boolean)
@@ -48,8 +50,8 @@ export function summarizeWork(
   const agent = steps.find((step) => step.kind === 'agent');
   if (agent?.kind === 'agent')
     return {
-      chip: 'Ask AI',
+      chip: t('routinesUi.askAiChip'),
       text: titles || instructionsGist(agent.instructions),
     };
-  return { text: titles || 'No steps' };
+  return { text: titles || t('routinesUi.noStepsYet') };
 }

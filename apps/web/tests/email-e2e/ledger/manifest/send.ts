@@ -1374,7 +1374,7 @@ export const send = {
       surface: 'SC-16',
       fn: ['F-120'],
       state:
-        'Draft synchronization unavailable (Saved on this device; waiting to sync when a local copy exists) — Queued changes are preserved. Update or reload Macro to recover local storage. (Reload)',
+        'Draft synchronization unavailable (Saved on this device; waiting to sync when a local copy exists) — Queued changes are preserved. Update or reload Rox to recover local storage. (Reload)',
       trigger: 'local draft store needs a reload to recover',
       source: ['src/features/email-compose/primitives/draft-sync-status.ts'],
     },
@@ -1556,7 +1556,7 @@ export const send = {
       state:
         'Send failed before delivery. Access to this inbox has changed. Cancel to recover this draft.',
       trigger:
-        'the server reports the attempt FAILED because Outlook refused Macro access to the draft',
+        'the server reports the attempt FAILED because Outlook refused Rox access to the draft',
       source: ['src/features/email-compose/queued-send-status.tsx'],
       providers: ['outlook'],
     },

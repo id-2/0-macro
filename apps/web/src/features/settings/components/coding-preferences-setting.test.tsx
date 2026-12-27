@@ -2,12 +2,13 @@
  * @vitest-environment jsdom
  */
 
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { queryClient } from '@queries/client';
 import { agentHarnessServiceClient } from '@service-agent-harness/client';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { QueryClientProvider } from '@tanstack/solid-query';
 import { err, ok } from 'neverthrow';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CodingPreferencesSetting } from './coding-preferences-setting';
 
 vi.mock('@service-agent-harness/client', () => ({
@@ -24,6 +25,8 @@ vi.mock('@core/component/Toast/Toast', () => ({
 
 // The repository row has its own suite.
 vi.mock('../DefaultRepository', () => ({ DefaultRepository: () => null }));
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 afterEach(() => {
   vi.clearAllMocks();

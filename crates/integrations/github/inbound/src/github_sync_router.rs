@@ -177,7 +177,7 @@ pub struct SyncRedirectParams {
     params(
         ("code" = Option<String>, Query, description = "OAuth authorization code from GitHub"),
         ("installation_id" = Option<String>, Query, description = "GitHub App installation ID"),
-        ("state" = Option<String>, Query, description = "Signed Macro installation context"),
+        ("state" = Option<String>, Query, description = "Signed Rox installation context"),
         ("setup_action" = Option<String>, Query, description = "GitHub setup result: install, update, or request"),
     ),
     responses(

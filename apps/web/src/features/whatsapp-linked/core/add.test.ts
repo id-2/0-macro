@@ -1,7 +1,11 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { ThrownResultError } from '@core/util/result';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { decodeAddRefusal } from '../queries/decode';
 import { addFailureMessage } from './add';
+
+beforeAll(() => setInterfaceLanguage('en'));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 describe('adoption refusals', () => {
   it('reads DSS’s LinkedError codes, keeping its wording for rejected input', () => {

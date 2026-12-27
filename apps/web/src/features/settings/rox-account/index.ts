@@ -2,7 +2,6 @@ export {
   type AccountScopeContextValue,
   AccountScopeProvider,
   type AccountScopeProviderProps,
-  ScopeOwnershipNotice,
   ScopeSwitcher,
   useAccountScope,
   useOptionalAccountScope,

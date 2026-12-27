@@ -250,7 +250,7 @@ test("a static image is read as the agent, through the relay a script's SDK goes
   }
 });
 
-test("a static image Macro won't hand over is tried every way, and says what was tried", async () => {
+test("a static image Rox won't hand over is tried every way, and says what was tried", async () => {
   const relay = startRelay({
     gate: async () => undefined,
     targets: { 'static-files': 'http://127.0.0.1:1' },
@@ -266,10 +266,10 @@ test("a static image Macro won't hand over is tried every way, and says what was
       await fetchAttachment(macro, { type: 'static/image', id: 'i1' }, noEmail)
     ).toEqual({
       kind: 'unreachable',
-      reason: 'the image could not be fetched from Macro',
+      reason: 'the image could not be fetched from Rox',
       tried: [
-        "downloaded it from Macro's file store: the image could not be fetched (502)",
-        "read its record from Macro's file store: the record could not be read (502)",
+        "downloaded it from Rox's file store: the image could not be fetched (502)",
+        "read its record from Rox's file store: the record could not be read (502)",
       ],
     });
   } finally {
@@ -307,7 +307,7 @@ test('an image file is read from its signed URL, up to the cap', async () => {
   ).toEqual({ kind: 'too_large', bytes: downloadLimit + 1 });
 });
 
-test("a file is Macro's extracted text, else the stored file when it is text", async () => {
+test("a file is Rox's extracted text, else the stored file when it is text", async () => {
   const pdf = fakeMacro({ fileType: 'pdf', name: 'q.pdf', extracted: 'Q3' });
   expect(
     await fetchAttachment(
@@ -526,10 +526,10 @@ test('an image that fails once is downloaded again once its record says it is th
     )
   ).toEqual({
     kind: 'unreachable',
-    reason: 'the image could not be fetched from Macro',
+    reason: 'the image could not be fetched from Rox',
     tried: [
-      "downloaded it from Macro's file store: the image could not be fetched (503)",
-      "read its record from Macro's file store: image/png, uploaded",
+      "downloaded it from Rox's file store: the image could not be fetched (503)",
+      "read its record from Rox's file store: image/png, uploaded",
       'downloaded it again: the image could not be fetched (503)',
     ],
   });
@@ -544,10 +544,10 @@ test('an image that fails once is downloaded again once its record says it is th
     )
   ).toEqual({
     kind: 'unreachable',
-    reason: "the image's upload never finished, so Macro has no file to show",
+    reason: "the image's upload never finished, so Rox has no file to show",
     tried: [
-      "downloaded it from Macro's file store: the image could not be fetched (503)",
-      "read its record from Macro's file store: image/png, never finished uploading",
+      "downloaded it from Rox's file store: the image could not be fetched (503)",
+      "read its record from Rox's file store: image/png, never finished uploading",
     ],
   });
   // Nothing to download: no second try.
@@ -560,16 +560,16 @@ test('what could not be fetched is shown as not viewable, with why and what was 
     await viewed(
       {
         kind: 'unreachable',
-        reason: 'the image could not be fetched from Macro',
-        tried: ["downloaded it from Macro's file store: it failed"],
+        reason: 'the image could not be fetched from Rox',
+        tried: ["downloaded it from Rox's file store: it failed"],
       },
       noShrink
     )
   ).toEqual({
     viewed: {
       kind: 'not_viewable',
-      reason: 'the image could not be fetched from Macro',
-      tried: ["downloaded it from Macro's file store: it failed"],
+      reason: 'the image could not be fetched from Rox',
+      tried: ["downloaded it from Rox's file store: it failed"],
     },
     outcome: 'unreachable',
   });

@@ -1424,7 +1424,7 @@ impl notification_core::models::NotificationExtEmail for CalendarEventReminderMe
         notification_core::models::queue_message::EmailContent::new(
             format!("Reminder: {}", title.replace(['\r', '\n'], " ")),
             format!(
-                "<p>{}</p><p>{}</p><p>Calendar reminder from Macro.</p>",
+                "<p>{}</p><p>{}</p><p>Calendar reminder from Rox.</p>",
                 html_escape::encode_text(&title),
                 html_escape::encode_text(&when)
             ),

@@ -2562,7 +2562,7 @@ async fn event_forward_falls_back_to_the_event_file_without_evidence_of_an_outsi
             },
         ),
         (
-            "a snapshot Macro imported",
+            "a snapshot Rox imported",
             exchange.clone(),
             crate::ics::ForwardedCopy {
                 is_snapshot: true,

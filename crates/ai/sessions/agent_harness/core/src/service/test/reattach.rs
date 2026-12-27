@@ -371,7 +371,7 @@ async fn a_dial_restores_only_this_harness_tracked_sessions_from_an_agent_that_l
             {"sessionId": archived.to_string(), "cwd": "/srv/agent", "title": "Old work", "updatedAt": "2026-10-01T10:00:00Z"},
             {"sessionId": elsewhere.to_string(), "cwd": "/srv/agent", "title": "Other laptop", "updatedAt": "2026-11-01T10:00:00Z"},
             {"sessionId": untracked.to_string(), "cwd": "/home/operator", "title": "Started in a terminal", "updatedAt": "2026-11-02T09:00:00Z"},
-            {"sessionId": "claude-local-7f3a", "cwd": "/home/operator/scratch", "title": "Not Macro's", "updatedAt": "2026-10-20T09:00:00Z"},
+            {"sessionId": "claude-local-7f3a", "cwd": "/home/operator/scratch", "title": "Not Rox's", "updatedAt": "2026-10-20T09:00:00Z"},
         ]}),
     );
     let report = reports.recv().await.expect("the dial reports its listing");

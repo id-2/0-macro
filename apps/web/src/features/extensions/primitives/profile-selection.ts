@@ -6,6 +6,8 @@ export type ProfileSelection = {
   profiles: Accessor<ExtensionProfile[]>;
   /** The profile this surface manages: the URL's, else the one sessions use. */
   selected: Accessor<ExtensionProfile | undefined>;
+  /** The profile the person's sessions use now. */
+  inUse: Accessor<ExtensionProfile | undefined>;
   select(profileId: string): void;
   loading: Accessor<boolean>;
 };
@@ -33,6 +35,10 @@ export function createProfileSelection(
   return {
     profiles: () => profiles.data()?.profiles ?? [],
     selected,
+    inUse: () => {
+      const list = profiles.data();
+      return list?.profiles.find((p) => p.id === list.selectedId);
+    },
     select: writeUrlProfile,
     loading: profiles.loading,
   };

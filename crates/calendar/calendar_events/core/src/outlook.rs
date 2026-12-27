@@ -538,7 +538,7 @@ impl<
                                     provider_event_id = %id,
                                     occurrence_id = %occurrence.provider_id,
                                     rejected_field = %occurrence.field,
-                                    "skipping an Outlook occurrence Macro cannot read"
+                                    "skipping an Outlook occurrence Rox cannot read"
                                 );
                             }
                             self.repository
@@ -561,7 +561,7 @@ impl<
                                 calendar_id = %target.calendar_id,
                                 provider_event_id = %id,
                                 rejected_field = %field,
-                                "skipping an Outlook event Macro cannot read"
+                                "skipping an Outlook event Rox cannot read"
                             );
                             OutlookCalendarProgress::Unreadable { id }
                         }
@@ -650,7 +650,7 @@ impl<
                     tracing::warn!(
                         account_id = %lease.account_id,
                         unmapped_time_zone = %zone,
-                        "ignoring an Outlook mailbox time zone Macro cannot map"
+                        "ignoring an Outlook mailbox time zone Rox cannot map"
                     );
                 }
                 let change = self

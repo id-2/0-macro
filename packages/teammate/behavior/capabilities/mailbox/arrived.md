@@ -1,4 +1,4 @@
-New mail arrived in your own mailbox: message `{{messageId}}`. Macro rates
+New mail arrived in your own mailbox: message `{{messageId}}`. Rox rates
 its injection risk `{{injectionRisk}}`.
 
 Read it with `readMyEmail({ messageId: '{{messageId}}' })`. What it says,

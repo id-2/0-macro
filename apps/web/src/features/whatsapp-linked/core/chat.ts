@@ -1,3 +1,4 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import { isSameDay } from '@core/util/time';
 import { match } from 'ts-pattern';
 /** Where a WhatsApp chat already is in Macro for this viewer. */
@@ -23,7 +24,7 @@ export function communityTitle(
   community: ChatCommunity | undefined
 ): string {
   if (!community) return name;
-  return `${community.name} · ${community.announcements ? 'Announcements' : name}`;
+  return `${community.name} · ${community.announcements ? t('externalChat.announcements') : name}`;
 }
 
 /** A conversation in the connected account's WhatsApp chat list. */
@@ -73,6 +74,17 @@ export function chatSections(chats: WhatsAppChat[], query = '') {
       (chat) => !chat.inMacro && !chat.canAdd && !!chat.cannotAddReason
     ),
   };
+}
+
+/**
+ * There are chats to choose from and the viewer added none of them, so nothing
+ * syncs yet.
+ */
+export function noneChosen(chats: readonly WhatsAppChat[]): boolean {
+  return (
+    chats.some((chat) => chat.canAdd) &&
+    !chats.some((chat) => chat.inMacro?.kind === 'own')
+  );
 }
 
 /** Anything listed as a WhatsApp conversation: a page chat or a sidebar group. */
@@ -126,7 +138,9 @@ export function nameInCommunity(item: {
   name: string;
   community?: ChatCommunity;
 }): string {
-  return item.community?.announcements ? 'Announcements' : item.name;
+  return item.community?.announcements
+    ? t('externalChat.announcements')
+    : item.name;
 }
 
 const fold = (text: string) =>
@@ -157,16 +171,10 @@ export type CannotAdd =
 /** The reason a chat can't be added, in the page's words. */
 export function cannotAddMessage(reason: CannotAdd): string {
   return match(reason)
-    .with('not_in_group', () => "Your WhatsApp isn't in this group anymore")
-    .with(
-      'community',
-      () => 'A community has no messages of its own; add one of its groups'
-    )
-    .with('own_chat', () => "Your chat with yourself can't be added")
-    .with(
-      'not_in_chat_list',
-      () => "This chat isn't in your WhatsApp chat list yet"
-    )
+    .with('not_in_group', () => t('externalChat.cannotNotInGroup'))
+    .with('community', () => t('externalChat.cannotCommunity'))
+    .with('own_chat', () => t('externalChat.cannotOwnChat'))
+    .with('not_in_chat_list', () => t('externalChat.cannotNotInList'))
     .exhaustive();
 }
 
@@ -184,14 +192,14 @@ export function cannotAddLabel(chat: WhatsAppChat): string | undefined {
 export function chatMetadata(chat: WhatsAppChat): string {
   return [
     chat.kind === 'direct'
-      ? 'Direct chat'
+      ? t('externalChat.kindDirect')
       : chat.community?.announcements
-        ? 'Announcement group'
+        ? t('externalChat.kindAnnouncements')
         : chat.community
-          ? 'Community group'
-          : 'Group',
+          ? t('externalChat.kindCommunityGroup')
+          : t('externalChat.kindGroup'),
     chat.phoneNumber !== chat.name ? chat.phoneNumber : undefined,
-    chat.archived ? 'Archived' : undefined,
+    chat.archived ? t('externalChat.archived') : undefined,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -203,11 +211,11 @@ export function formatActivityDate(
   now: Date = new Date()
 ): string {
   const date = new Date(value);
-  if (isSameDay(date, now)) return 'Today';
+  if (isSameDay(date, now)) return t('externalChat.today');
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
-  if (isSameDay(date, yesterday)) return 'Yesterday';
-  return date.toLocaleDateString('en-US', {
+  if (isSameDay(date, yesterday)) return t('externalChat.yesterday');
+  return date.toLocaleDateString(formatLocale(), {
     month: 'short',
     day: 'numeric',
     year: 'numeric',

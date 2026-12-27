@@ -21,6 +21,7 @@ import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { t } from '@app/lib/i18n';
 import { AgentReplyLinks } from '@components/app/split-layout/split-router/agent-reply-links';
 import { useSessionActivity } from '@core/agent-session/session-activity';
+import { AGENT_TURN_FAILED_REPLY } from '@core/agent-session/turn-failed-reply';
 import {
   ContextMenuContent,
   ContextMenuTrigger,
@@ -84,16 +85,8 @@ import { TextPart } from './parts/TextPart';
 import { ToolApprovalPart } from './parts/ToolApprovalPart';
 import { ToolCallPart } from './parts/ToolCallPart';
 
-/**
- * What a turn the runtime errored asks of the reader. Every such failure
- * leaves the session usable - the next message starts a fresh turn - so the
- * instruction is the same whatever the runtime said went wrong.
- */
-const TURN_FAILED_REPLY_TEXT =
-  'I ran into an error and stopped before finishing.';
-
 function localizeAgentText(text: string): string {
-  return text.trim() === TURN_FAILED_REPLY_TEXT
+  return text.trim() === AGENT_TURN_FAILED_REPLY
     ? t('common.agentTurnFailedReply')
     : text;
 }

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { ThrownResultError } from '@core/util/result';
@@ -12,9 +13,6 @@ import { Skeleton } from '@ui/components/Skeleton';
 import { createEffect, createSignal, Match, Show, Switch } from 'solid-js';
 import { RuntimeSetupSteps } from './components/runtime-setup-steps';
 import { ChoiceRow, SettingsPage, SettingsSurface } from './primitives';
-
-const PAIRING_ERROR_FALLBACK =
-  'This pairing code is invalid, expired, or already claimed.';
 
 type HarnessShare = 'Private' | 'Team';
 
@@ -66,7 +64,7 @@ export function RuntimePairingPage(props: {
 
   const lookupError = () =>
     committedCode() !== undefined && pairingQuery.isError
-      ? failureMessage(pairingQuery.error, PAIRING_ERROR_FALLBACK)
+      ? failureMessage(pairingQuery.error, t('settingsMachines.pairingInvalid'))
       : undefined;
   const errorMessage = () => approveError() ?? lookupError();
 
@@ -104,17 +102,23 @@ export function RuntimePairingPage(props: {
         teamId: share() === 'Team' ? currentTeamId() : undefined,
       });
       setApproved(true);
-      toast.success('Machine connected');
+      toast.success(t('settingsMachines.machineConnected'));
     } catch (error) {
-      setApproveError(failureMessage(error, PAIRING_ERROR_FALLBACK));
+      setApproveError(
+        failureMessage(error, t('settingsMachines.pairingInvalid'))
+      );
     }
   };
 
   return (
     <SettingsPage
-      title={approved() ? 'Machine connected' : 'New machine'}
+      title={
+        approved()
+          ? t('settingsMachines.machineConnected')
+          : t('settingsMachines.newMachine')
+      }
       showTitleInSheet
-      description="Connect an agent running on your own machine."
+      description={t('settingsMachines.pairingDescription')}
       actions={
         <Button
           variant="ghost"
@@ -123,16 +127,16 @@ export function RuntimePairingPage(props: {
           onClick={props.onClose}
         >
           <ArrowLeftIcon class="size-3 touch:size-6 shrink-0 pointer-events-none" />
-          Back
+          {t('settingsMachines.back')}
         </Button>
       }
     >
-      <section aria-label="New machine">
+      <section aria-label={t('settingsMachines.newMachine')}>
         <SettingsSurface class="@container p-6">
           <Switch>
             <Match when={approved()}>
               <p class="text-sm leading-5 text-ink-muted">
-                Machine connected. macrod will finish pairing automatically.
+                {t('settingsMachines.pairingFinishing')}
               </p>
             </Match>
 
@@ -147,7 +151,7 @@ export function RuntimePairingPage(props: {
                       size="sm"
                       onClick={tryAnotherCode}
                     >
-                      Try another code
+                      {t('settingsMachines.tryAnotherCode')}
                     </Button>
                   </div>
                 </div>
@@ -162,30 +166,34 @@ export function RuntimePairingPage(props: {
                       {pairing().code}
                     </div>
                     <p class="text-xs text-ink-muted">
-                      Confirm this matches the code macrod printed.
+                      {t('settingsMachines.confirmCode')}
                     </p>
                   </div>
 
                   <div class="flex flex-col gap-0.5 text-xs text-ink-muted">
                     <span>
-                      Requested name:{' '}
+                      {t('settingsMachines.requestedName')}{' '}
                       <span class="text-ink">{pairing().requested_name}</span>
                     </span>
                     <Show when={pairing().host}>
                       {(host) => (
                         <span>
-                          Host: <span class="text-ink">{host()}</span>
+                          {t('settingsMachines.host')}{' '}
+                          <span class="text-ink">{host()}</span>
                         </span>
                       )}
                     </Show>
                     <span>
-                      Expires in {expiresInMinutes(pairing().expires_at)}{' '}
-                      minutes
+                      {t('settingsMachines.expiresIn', {
+                        count: expiresInMinutes(pairing().expires_at),
+                      })}
                     </span>
                   </div>
 
                   <label class="flex flex-col gap-1.5">
-                    <span class="text-xs font-medium text-ink">Name</span>
+                    <span class="text-xs font-medium text-ink">
+                      {t('settingsMachines.name')}
+                    </span>
                     <input
                       class="settings-input w-full"
                       value={name()}
@@ -197,24 +205,28 @@ export function RuntimePairingPage(props: {
                   </label>
 
                   <fieldset class="grid grid-cols-1 gap-2 @min-[440px]:grid-cols-2">
-                    <legend class="sr-only">Share</legend>
+                    <legend class="sr-only">
+                      {t('settingsMachines.share')}
+                    </legend>
                     <ChoiceRow
                       name="harness-share"
                       value="private"
                       checked={share() === 'Private'}
-                      title="Private"
-                      description="Only you can run agents on this machine."
+                      title={t('settingsMachines.sharePrivate')}
+                      description={t(
+                        'settingsMachines.sharePrivateDescription'
+                      )}
                       onChange={() => setShare('Private')}
                     />
                     <ChoiceRow
                       name="harness-share"
                       value="team"
                       checked={share() === 'Team'}
-                      title="Team"
+                      title={t('settingsMachines.shareTeam')}
                       description={
                         canShareWithTeam()
-                          ? 'Your team can run agents on this machine.'
-                          : 'Create or join a team before sharing machines.'
+                          ? t('settingsMachines.shareTeamDescription')
+                          : t('settingsMachines.shareTeamUnavailable')
                       }
                       disabled={!canShareWithTeam()}
                       onChange={() => setShare('Team')}
@@ -228,18 +240,15 @@ export function RuntimePairingPage(props: {
                     >
                       <Checkbox.Control />
                       <Checkbox.Label>
-                        Allow bypassing permission requests
+                        {t('settingsMachines.allowBypass')}
                       </Checkbox.Label>
                     </Checkbox>
                     <p class="text-xs text-ink-muted">
-                      When off, every agent on this machine must ask for
-                      permission. You can change this later in Machines.
+                      {t('settingsMachines.bypassOff')}
                     </p>
                     <Show when={allowPermissionBypass()}>
                       <p class="text-xs text-negative" role="alert">
-                        Agents can run commands and edit files on this machine
-                        without approval. Only enable this if you trust everyone
-                        who can create agents on this machine.
+                        {t('settingsMachines.bypassWarning')}
                       </p>
                     </Show>
                   </div>
@@ -248,7 +257,7 @@ export function RuntimePairingPage(props: {
             </Match>
 
             <Match when={committedCode()}>
-              <Skeleton.Root label="Looking up pairing code">
+              <Skeleton.Root label={t('settingsMachines.lookingUp')}>
                 <Skeleton.Text lines={2} size="sm" widths={['1/2', '1/3']} />
               </Skeleton.Root>
             </Match>
@@ -260,7 +269,7 @@ export function RuntimePairingPage(props: {
                     for="harness-pairing-code"
                     class="text-xs font-medium text-ink"
                   >
-                    Pairing code
+                    {t('settingsMachines.pairingCode')}
                   </label>
                   <div class="flex min-w-0 items-center gap-2 rounded-lg border border-edge-muted bg-ink/[0.025] px-3 py-2">
                     <input
@@ -283,8 +292,7 @@ export function RuntimePairingPage(props: {
                     id="harness-pairing-code-help"
                     class="text-xs text-ink-extra-muted"
                   >
-                    Already configured? Press <kbd>p</kbd> in macrod to get a
-                    new code.
+                    {t('settingsMachines.newCodeHelp')}
                   </p>
                 </div>
               </RuntimeSetupSteps>
@@ -299,7 +307,7 @@ export function RuntimePairingPage(props: {
                   size="sm"
                   onClick={props.onClose}
                 >
-                  Done
+                  {t('settingsMachines.done')}
                 </Button>
               </Match>
               <Match when={errorMessage()}>
@@ -309,7 +317,7 @@ export function RuntimePairingPage(props: {
                   size="sm"
                   onClick={props.onClose}
                 >
-                  Close
+                  {t('settingsMachines.close')}
                 </Button>
               </Match>
               <Match when={pairingData()}>
@@ -320,7 +328,7 @@ export function RuntimePairingPage(props: {
                   disabled={approveMutation.isPending}
                   onClick={props.onClose}
                 >
-                  Cancel
+                  {t('settingsMachines.cancel')}
                 </Button>
                 <Button
                   type="button"
@@ -329,7 +337,9 @@ export function RuntimePairingPage(props: {
                   disabled={!canApprove()}
                   onClick={() => fireAndForget(approve(), 'runtime-pairing')}
                 >
-                  {approveMutation.isPending ? 'Approving…' : 'Approve'}
+                  {approveMutation.isPending
+                    ? t('settingsMachines.approving')
+                    : t('settingsMachines.approve')}
                 </Button>
               </Match>
               <Match when={committedCode()}>
@@ -339,7 +349,7 @@ export function RuntimePairingPage(props: {
                   size="sm"
                   onClick={props.onClose}
                 >
-                  Cancel
+                  {t('settingsMachines.cancel')}
                 </Button>
               </Match>
               <Match when>
@@ -349,7 +359,7 @@ export function RuntimePairingPage(props: {
                   size="sm"
                   onClick={props.onClose}
                 >
-                  Cancel
+                  {t('settingsMachines.cancel')}
                 </Button>
                 <Button
                   type="button"
@@ -358,7 +368,7 @@ export function RuntimePairingPage(props: {
                   disabled={codeInput().trim().length === 0}
                   onClick={lookUp}
                 >
-                  Look up
+                  {t('settingsMachines.lookUp')}
                 </Button>
               </Match>
             </Switch>

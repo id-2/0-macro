@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Popover } from '@kobalte/core/popover';
 import { Slider } from '@kobalte/core/slider';
 import { cn, Input, Layer, Select } from '@ui';
@@ -166,7 +167,7 @@ function ChannelSlider(props: {
       aria-label={props.label}
       class="flex items-center gap-3"
     >
-      <span class="w-10 text-xs text-ink-muted">{props.label}</span>
+      <span class="min-w-10 text-xs text-ink-muted">{props.label}</span>
       <Slider.Track
         class="relative h-3 flex-1 rounded-full border border-edge-muted"
         style={{ background: props.gradient() }}
@@ -194,7 +195,7 @@ function HueSlider(props: { h: () => number; onH: (n: number) => void }) {
       step={1}
       value={[props.h()]}
       onChange={(v) => props.onH(v[0] ?? 0)}
-      aria-label="Hue"
+      aria-label={t('settingsAppearance.hue')}
     >
       <Slider.Track
         class="relative h-full w-full rounded-full"
@@ -435,10 +436,12 @@ export function ColorPickerPopover(props: {
                 step={0.01}
                 value={[alpha()]}
                 onChange={(value) => props.onAlpha?.(value[0] ?? 1)}
-                aria-label="Alpha"
+                aria-label={t('settingsAppearance.alpha')}
                 class="flex items-center gap-3"
               >
-                <span class="w-10 text-xs text-ink-muted">Alpha</span>
+                <span class="min-w-10 text-xs text-ink-muted">
+                  {t('settingsAppearance.alpha')}
+                </span>
                 <Slider.Track
                   class="relative h-3 flex-1 rounded-full border border-edge-muted theme-alpha-track"
                   style={{
@@ -461,7 +464,7 @@ export function ColorPickerPopover(props: {
               <Show when={format() === 'rgb'}>
                 <div class="flex flex-col gap-3 rounded-md bg-inset p-3">
                   <ChannelSlider
-                    label="Red"
+                    label={t('settingsAppearance.red')}
                     value={() => rgb().r}
                     min={0}
                     max={255}
@@ -472,7 +475,7 @@ export function ColorPickerPopover(props: {
                     onChange={(value) => setRgbChannel('r', value)}
                   />
                   <ChannelSlider
-                    label="Green"
+                    label={t('settingsAppearance.green')}
                     value={() => rgb().g}
                     min={0}
                     max={255}
@@ -483,7 +486,7 @@ export function ColorPickerPopover(props: {
                     onChange={(value) => setRgbChannel('g', value)}
                   />
                   <ChannelSlider
-                    label="Blue"
+                    label={t('settingsAppearance.blue')}
                     value={() => rgb().b}
                     min={0}
                     max={255}
@@ -499,7 +502,7 @@ export function ColorPickerPopover(props: {
               <Show when={format() === 'hsl'}>
                 <div class="flex flex-col gap-3 rounded-md bg-inset p-3">
                   <ChannelSlider
-                    label="Hue"
+                    label={t('settingsAppearance.hue')}
                     value={hslHue}
                     min={0}
                     max={360}
@@ -509,7 +512,7 @@ export function ColorPickerPopover(props: {
                     onChange={(value) => setHslChannel('h', value)}
                   />
                   <ChannelSlider
-                    label="Sat"
+                    label={t('settingsAppearance.saturation')}
                     value={() => convertedHsl().s}
                     min={0}
                     max={100}
@@ -521,7 +524,7 @@ export function ColorPickerPopover(props: {
                     onChange={(value) => setHslChannel('s', value)}
                   />
                   <ChannelSlider
-                    label="Light"
+                    label={t('settingsAppearance.lightness')}
                     value={() => convertedHsl().l}
                     min={0}
                     max={100}
@@ -543,7 +546,7 @@ export function ColorPickerPopover(props: {
                   onChange={(value) => value && setFormat(value)}
                 >
                   <Select.Trigger
-                    aria-label="Color format"
+                    aria-label={t('settingsAppearance.colorFormat')}
                     class={inputClasses({
                       size: 'md',
                       class: 'w-20 shrink-0 text-xs uppercase',
@@ -566,7 +569,9 @@ export function ColorPickerPopover(props: {
                   value={colorText()}
                   onInput={(e) => setColorTextValue(e.currentTarget.value)}
                   spellcheck={false}
-                  aria-label={`${format().toUpperCase()} color`}
+                  aria-label={t('settingsAppearance.colorIn', {
+                    format: format().toUpperCase(),
+                  })}
                 />
               </div>
               {props.children}

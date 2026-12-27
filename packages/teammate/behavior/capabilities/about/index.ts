@@ -109,7 +109,7 @@ export const myCapabilities = (context: {
 export const aboutModule = module({
   name: 'about',
   summary:
-    'What you are and can do right now (your computer, email, Macro, tasks, connected apps, passwords, models and budget), what you cost and have done lately, and the library of capabilities you wrote yourself.',
+    'What you are and can do right now (your computer, email, Rox, tasks, connected apps, passwords, models and budget), what you cost and have done lately, and the library of capabilities you wrote yourself.',
   file: import.meta.path,
   functions: { aboutMe, myUsage, myCapabilities },
 });

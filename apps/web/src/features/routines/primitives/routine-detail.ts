@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { type Accessor, createEffect, createSignal, on } from 'solid-js';
 import type { RoutineDetailSource } from '../context/routine-sources';
 import { isClaimActive } from '../core/claim';
@@ -14,9 +15,7 @@ import { createRoutineAutosave } from './routine-autosave';
 
 export class RoutineConflictError extends Error {
   constructor() {
-    super(
-      'This routine changed elsewhere. Reload the latest settings before editing.'
-    );
+    super(t('routinesUi.thisRoutineChangedElsewhereReloadTheLatest'));
   }
 }
 export function createRoutineDetail(
@@ -55,7 +54,7 @@ export function createRoutineDetail(
   const autosave = createRoutineAutosave<ScheduleDraft>(async (draft) => {
     const previous = schedule();
     if (!previous || !editableTrigger()) {
-      throw new Error('This routine is no longer editable.');
+      throw new Error(t('routinesUi.thisRoutineIsNoLongerEditable'));
     }
     // A code upgrade changes the configuration but not its revision.
     if (
@@ -149,12 +148,13 @@ export function createRoutineDetail(
   );
 
   const nextRun = () => {
-    if (!isActive() || (isBlocked() && !isRunning())) return 'Paused';
+    if (!isActive() || (isBlocked() && !isRunning()))
+      return t('routinesUi.paused');
     const next = schedule()?.nextRunAt;
     if (next) return formatDateTime(next);
-    if (isRunning()) return 'Running now';
-    if (isCompleted()) return 'No upcoming runs';
-    return 'On the next matching event';
+    if (isRunning()) return t('routinesUi.runningNow');
+    if (isCompleted()) return t('routinesUi.noUpcomingRuns');
+    return t('routinesUi.onTheNextMatchingEvent');
   };
 
   const runDisabled = () => isBlocked() || notReady();

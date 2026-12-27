@@ -1133,8 +1133,7 @@ export default {
     setupPermissionDescription: 'Rox में अपने इवेंट दिखाने के लिए कैलेंडर की पहुँच दें।',
     setupPermissionAction: 'पहुँच दें',
     setupDisabledTitle: 'कैलेंडर बंद है',
-    setupDisabledDescription:
-      'Rox में अपने इवेंट दिखाने के लिए कैलेंडर की पहुँच फिर से दें।',
+    setupDisabledDescription: 'Rox में अपने इवेंट दिखाने के लिए कैलेंडर की पहुँच फिर से दें।',
     setupDisabledAction: 'चालू करें',
     setupReauthTitle: 'कैलेंडर फिर से कनेक्ट करें',
     setupReauthDescription:

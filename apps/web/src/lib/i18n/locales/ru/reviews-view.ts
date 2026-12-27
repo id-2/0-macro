@@ -137,4 +137,29 @@ export default {
   pullRequestViews: 'Представления запросов на слияние',
   morePullRequestsLoadError:
     'Не удалось загрузить остальные запросы на слияние. Повторите попытку ниже.',
-} satisfies Record<string, string>;
+  connectGithub: 'Подключить GitHub',
+  reconnectGithub: 'Подключить GitHub заново',
+  connectGithubFailed:
+    'Не удалось начать подключение GitHub. Повторите попытку.',
+  reconnectGithubFailed:
+    'Не удалось начать повторное подключение GitHub. Повторите попытку.',
+  dismissPromotion: 'Скрыть: {{name}}',
+  linksLoadError: 'Не удалось загрузить связи запросов на слияние',
+  loadMorePullRequests: 'Загрузить ещё',
+  boardLoadMoreError: 'Не удалось загрузить остальные запросы на слияние.',
+  boardNoneLoaded: 'Среди загруженных запросов на слияние подходящих нет',
+  boardNoneLoadedDescription: 'Загружены ещё не все запросы.',
+  boardStages: 'Этапы доски',
+  boardPreviousStage: 'Предыдущий этап',
+  boardNextStage: 'Следующий этап',
+  boardShowStage: 'Показать этап «{{stage}}», запросов на слияние: {{count}}',
+  summary: 'Показаны: {{filters}}',
+  summaryBoardStatus: 'Открытые и слитые',
+  summarySearch: 'поиск «{{query}}»',
+  summaryFilters: {
+    one: 'ещё {{count}} фильтр',
+    few: 'ещё {{count}} фильтра',
+    many: 'ещё {{count}} фильтров',
+    other: 'ещё {{count}} фильтра',
+  },
+};

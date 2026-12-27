@@ -219,7 +219,7 @@ fn instructions_are_a_delimited_section_after_the_standing_prompt() {
         prompt.contains(&format!(
             "{TOOLS}\n<session_instructions>\nbe terse\n</session_instructions>"
         )),
-        "the static Macro prompt sits immediately before session instructions"
+        "the static Rox prompt sits immediately before session instructions"
     );
     assert!(prompt.ends_with(&format!(
         "\n<session_instructions>\nbe terse\n</session_instructions>\n<agent_session>\nThis \
@@ -573,7 +573,7 @@ fn a_whole_reply_is_told_no_opening_line_was_shown_without_splitting_the_cache()
 fn a_custom_agent_with_instructions_gets_no_opening_line() {
     let session = AgentSessionId::new();
     let persona = Some("you can only say grungus");
-    let context = Some("The user opened this agent session from Macro Drive.");
+    let context = Some("The user opened this agent session from Rox Drive.");
     let custom = AgentIdentity {
         bot: bot_id::BotId::TEST_A,
         name: "grungus".to_owned(),
@@ -581,7 +581,7 @@ fn a_custom_agent_with_instructions_gets_no_opening_line() {
     };
     let rox_agent = AgentIdentity {
         bot: bot_id::ROX_NEW_BOT_ID,
-        name: "Macro".to_owned(),
+        name: "Rox".to_owned(),
         handle: "macro".to_owned(),
     };
     let streamed = ReplyDelivery::Streamed;
@@ -1134,7 +1134,7 @@ async fn a_summary_turns_closed_opener_has_no_verdict() {
 #[test]
 fn opener_system_prompt_enforces_suffix_verdict_no_acknowledgements_and_anti_assumption() {
     let speaker = opener::Speaker {
-        agent: "Macro",
+        agent: "Rox",
         model: "Claude Sonnet",
     };
     let turn_one = opener::system_prompt(&speaker, "ExecuteCode, PresentReview", false);
