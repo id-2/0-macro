@@ -996,16 +996,29 @@ available in all channels should refresh there without reloading the channel.
 
 Settings → Integrations is one searchable list
 styled like the Drive and Tasks lists, spanning nearly the full settings page
-width. Rows are separated by faint dividers and have Name (icon, name, an
-`mcp` or `native` badge, and a smaller, fainter second line on what it does in
-Macro or which accounts are connected), Category (tag pills like email tags; several per row, e.g. Email,
-Calendar), Status, and the row's actions. There is one row per integration; custom MCP
+width. Rows are separated by faint dividers and have Name (icon, name, the
+connected accounts, the whole description, and **Details**), Works through
+(**Built into Rox** or **MCP server**, each with its own icon), Status, and the
+row's actions. There is one row per integration; custom MCP
 servers come first, then integrations in use (connected, off, or needing
 attention), then the rest, then the app catalog. The columns follow the list's
-width, so the name keeps room in a split: below an 860px list Category hides;
-below 640px Status hides too and its dot moves beside the name. A name's badges
-wrap under it whenever the name would otherwise show less than 6rem, or less
-than its whole width when it is shorter.
+width: in a narrow list Works through and then Status move under the name.
+Nothing is cut off; long text wraps.
+
+**Details** opens a dialog with the description, the vendor's own text, whose
+connection it is, its access and permissions, what syncs, what history is
+copied, what disconnecting does, and **Connect** when it is not connected. The
+first **Connect** on a row opens the same dialog, so consent starts only from
+there. Closing it returns focus to the button that opened it. The server
+reports no last sync time, and the dialog says so.
+
+Filters under the search are All, Connected, Built in and MCP. A line below them
+says how much of the catalog is shown until the last page is in.
+
+Status tells apart Connected, Off, Not connected, Needs attention, **Checking…**
+(the first read is running) and **Unknown** (the read failed). An Unknown row
+offers no Connect; the page offers Retry. Email rows also say what sync is doing:
+Syncing, Sync off, Sync error, Reconnect required, Mailbox unavailable, Removing.
 
 While the PostHog flag `pipedream-outage-banner` is on (off by default
 everywhere; `VITE_PIPEDREAM_OUTAGE_BANNER=true` forces it locally), the page
@@ -1020,8 +1033,8 @@ flag's payload when it is a non-empty string, else the flag key. It is cleared
 once the flag loads off or with another id, so the next outage shows again.
 Turning the flag off in PostHog removes both without a deploy.
 
-- **Gmail** and **Outlook**: one row each; connected accounts appear as the
-  description. **Connect** (or **Add account** with multi-inbox) starts that
+- **Gmail** and **Outlook**: one row each; connected accounts appear under the
+  name. **Connect** (or **Add account** with multi-inbox) starts that
   provider's flow; Outlook checks availability first. **Manage** opens Email
   settings, where each inbox is managed.
 - **GitHub**: one row for pull request reviews and status and agent tools.
@@ -1043,11 +1056,11 @@ Turning the flag off in PostHog removes both without a deploy.
   from (`importAvailable`).
 
 The search filters every row by name, description and category and also searches
-the catalog. **Add custom** sits beside it. Gmail, Google Calendar and Google
+the catalog. **Add MCP server** sits beside it. Gmail, Google Calendar and Google
 Sheets are hidden from the catalog because Macro syncs email and calendars
 natively. LinkedIn never appears in the catalog or its search: the backend
-hides it. Scrolling toward the end loads the next catalog page; a failed page
-keeps loaded apps and offers Retry.
+hides it. Scrolling toward the end, or **Load more**, loads the next catalog
+page; a failed page keeps loaded apps and offers Retry.
 Every row's status is the server's (`GET /connectors`); the page computes
 none and never says which provider holds a connection. Connect asks the server
 how (`POST /connectors/{key}/connect`) and follows its answer: a consent page
@@ -1073,7 +1086,7 @@ reads as such, with **Reconnect** and, in its menu, **Disconnect** (needed to
 link a different account); disconnecting GitHub (`DELETE /connectors/app/github`)
 unlinks the account.
 The Agents workspace opens this same Integrations page. The list includes featured providers, a searchable catalog,
-and `Add Custom`. Slack is available in production and development from the
+and `Add MCP server`. Slack is available in production and development from the
 featured Slack provider. Connecting Slack here grants tool
 access; channel import is a separate action where the user chooses channels.
 Provider Back returns to the combined integrations overview; navigation
