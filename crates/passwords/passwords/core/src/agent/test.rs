@@ -2136,10 +2136,23 @@ async fn agent_created_item_defaults_to_owner_and_agent_only_and_owner_can_manag
             .await,
         Err(Error::NotFound)
     ));
-    assert!(matches!(
-        vault.service.vault.delete(&teammate, TEAM, item).await,
-        Err(Error::Forbidden)
-    ));
+    // Answered like a delete of a missing item, and nothing is deleted.
+    vault
+        .service
+        .vault
+        .delete(&teammate, TEAM, item)
+        .await
+        .unwrap();
+    assert!(
+        !vault
+            .service
+            .vault
+            .repository
+            .get(TEAM, item)
+            .await
+            .unwrap()
+            .deleting
+    );
 
     // Another agent cannot discover or request the private agent-created item.
     let other_agent = "macro|other-agent@example.test";

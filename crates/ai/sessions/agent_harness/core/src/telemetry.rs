@@ -152,7 +152,7 @@ impl HarnessVariant {
         }
         match normalized.as_str() {
             "in-memory" | "in_memory" | "macro-inmem" | "rox_inmem" | "macro" => Self::RoxInmem,
-            "roxd" | "macrod-herdr" | "macrod-adopted" | "macrod-mcp" => Self::Macrod,
+            "roxd" | "macrod" | "macrod-herdr" | "macrod-adopted" | "macrod-mcp" => Self::Macrod,
             "codex-cloud" | "codex_cloud" => Self::CodexCloud,
             "codex" | "codex-acp" | "codex_acp" => Self::Codex,
             "claude" | "claude-code" | "claude_code" => Self::ClaudeCode,
@@ -620,6 +620,12 @@ impl Default for ClientVersion {
     }
 }
 
+/// The local daemon's product name: `roxd`, or `macrod` as its package and
+/// releases before the rename call it.
+fn is_daemon_product(product: &str) -> bool {
+    product.eq_ignore_ascii_case("roxd") || product.eq_ignore_ascii_case("macrod")
+}
+
 impl ClientVersion {
     /// Fallback when no valid version was presented.
     #[must_use]
@@ -632,7 +638,7 @@ impl ClientVersion {
     pub fn parse(raw: &str) -> Option<Self> {
         let token = raw.split_whitespace().next()?;
         let version = match token.split_once('/') {
-            Some((product, rest)) if product.eq_ignore_ascii_case("roxd") => rest,
+            Some((product, rest)) if is_daemon_product(product) => rest,
             Some(_) => return None,
             None => token,
         };
@@ -645,7 +651,7 @@ impl ClientVersion {
     pub fn parse_user_agent(raw: &str) -> Option<Self> {
         let first = raw.split_whitespace().next()?;
         let (product, rest) = first.split_once('/')?;
-        if !product.eq_ignore_ascii_case("roxd") {
+        if !is_daemon_product(product) {
             return None;
         }
         Self::validate_version_token(rest)

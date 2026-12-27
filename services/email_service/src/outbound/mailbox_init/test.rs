@@ -1370,6 +1370,12 @@ async fn rox_native_mailbox_does_not_consume_free_external_inbox_quota(db: PgPoo
         .await
         .unwrap();
     let paid_outlook_req = attempt(&db, owner.clone()).await;
+    sqlx::query("UPDATE in_progress_user_link SET linked_email = $2 WHERE id = $1")
+        .bind(paid_outlook_req.attempt)
+        .bind(&third_grant.email)
+        .execute(&db)
+        .await
+        .unwrap();
     third_outlook_svc
         .initialize(paid_outlook_req)
         .await

@@ -883,6 +883,7 @@ async fn notification_query_failures_retry_after_the_insert_and_publication_fail
 
 #[tokio::test]
 async fn staff_inbox_notifications_skip_realtime_and_push() {
+    let _staff = rox_user_id::staff::ScopedStaffGrant::grant("macro|staff@rox.one");
     let (mut svc, fake) = setup();
     svc.features.notifications_enabled = true;
     {

@@ -110,6 +110,7 @@ fn signal_mail_pushes_to_every_viewer_under_a_stable_id() {
 
 #[test]
 fn other_inbox_mail_notifies_only_a_staff_inbox_without_push() {
+    let _staff = rox_user_id::staff::ScopedStaffGrant::grant("macro|staff@rox.one");
     let mut context = context();
     context.message.as_mut().unwrap().is_signal = false;
     assert!(notification(&context).is_none());
