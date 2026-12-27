@@ -20,7 +20,8 @@ the shared caller).
 
 Object access requests (`views/object-access-requests.tsx`) are not channel
 events: the page lists the person's open ones, names the agent, object, task
-and expiry, and keeps a request on screen when answering it fails.
+and expiry, and keeps a request on screen when answering it fails. Settings
+shows levels, approvals and refusals from `queries/object-access-settings.ts`.
 
 ## Scope
 

@@ -98,6 +98,12 @@ vi.mock('./components/coding-preferences-setting', () => ({
 vi.mock('./components/conversation-defaults-setting', () => ({
   ConversationDefaultsSetting: () => null,
 }));
+vi.mock('./components/agent-object-access-setting', () => ({
+  AgentObjectAccessSetting: () => null,
+}));
+vi.mock('@app/features/agent-requests/views/object-access-requests', () => ({
+  ObjectAccessRequests: () => null,
+}));
 vi.mock('./components/auto-archive-setting', () => ({
   AutoArchiveSetting: () => null,
 }));

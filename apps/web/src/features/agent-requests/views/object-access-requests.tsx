@@ -1,15 +1,11 @@
 import { type TranslationKey, t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
-import { getDisplayName, tryRoxId } from '@core/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { isCurrentQueryAccount } from '@queries/auth/account-scope';
 import { useQueryAccount } from '@queries/auth/use-query-account';
-import { getBotDisplayName } from '@queries/messages/message-sender';
-import { isAccessiblePreviewItem, useItemPreview } from '@queries/preview';
 import { useQuery, useQueryClient } from '@tanstack/solid-query';
 import { Button, Skeleton } from '@ui';
 import {
-  type Accessor,
   createMemo,
   createSignal,
   For,
@@ -26,8 +22,12 @@ import {
   type ObjectKind,
 } from '../core/object-access';
 import {
+  agentName,
+  useDocumentName,
+  useMessageSubject,
+} from '../primitives/object-names';
+import {
   answerObjectAccessRequest,
-  messageSubjectQueryOptions,
   objectAccessRequestsQueryOptions,
 } from '../queries/object-access-requests';
 
@@ -153,13 +153,10 @@ type RequestProps = {
 };
 
 function EmailRequest(props: RequestProps & { scopeKey: string }) {
-  const subject = useQuery(() =>
-    messageSubjectQueryOptions(props.scopeKey, props.request.objectId)
+  const name = useMessageSubject(
+    () => props.scopeKey,
+    () => props.request.objectId
   );
-  const name = () => {
-    if (subject.isPending || subject.isError) return undefined;
-    return subject.data?.trim() || t('agentObjectAccess.noSubject');
-  };
   return (
     <RequestRow
       request={props.request}
@@ -180,16 +177,6 @@ function DocumentRequest(props: RequestProps) {
   );
 }
 
-/** A document's (or task's) name, once the viewer is known to see it. */
-function useDocumentName(id: Accessor<string>) {
-  const [preview] = useItemPreview(() => ({ id: id(), type: 'document' }));
-  return () => {
-    const item = preview();
-    if (!isAccessiblePreviewItem(item)) return undefined;
-    return item.name.trim() || t('agentObjectAccess.untitled');
-  };
-}
-
 /**
  * One request. It can be approved only once the viewer sees which object it
  * is about; it can always be denied.
@@ -197,10 +184,6 @@ function useDocumentName(id: Accessor<string>) {
 function RequestRow(props: RequestProps & { objectName: string | undefined }) {
   const [busy, setBusy] = createSignal(false);
   const taskName = useDocumentName(() => props.request.taskId);
-  const agentName = () =>
-    getBotDisplayName(props.request.agentId) ||
-    getDisplayName(tryRoxId(props.request.agentId)) ||
-    t('agentObjectAccess.unknownAgent');
   const what = () => {
     const { fragment, level, objectKind } = props.request;
     if (fragment) {
@@ -217,7 +200,9 @@ function RequestRow(props: RequestProps & { objectName: string | undefined }) {
 
   return (
     <li class="flex flex-col gap-1 border-t border-ink/[0.06] pt-2 text-sm">
-      <span class="font-medium text-ink">{agentName()}</span>
+      <span class="font-medium text-ink">
+        {agentName(props.request.agentId)}
+      </span>
       <span class="break-words text-ink">
         {t(KIND[props.request.objectKind])}
         {': '}

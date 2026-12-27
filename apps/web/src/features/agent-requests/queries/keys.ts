@@ -6,5 +6,8 @@ export const agentRequestKeys = createQueryKeys('agentRequests', {
   approval: (scope: string, requestId: string) => [scope, requestId],
   /** The viewer's open object access requests; no team is involved. */
   objectAccess: (scope: string) => [scope],
+  objectAccessDefaults: (scope: string) => [scope],
+  objectAccessGrants: (scope: string) => [scope],
+  objectAccessDenials: (scope: string) => [scope],
   messageSubject: (scope: string, messageId: string) => [scope, messageId],
 });

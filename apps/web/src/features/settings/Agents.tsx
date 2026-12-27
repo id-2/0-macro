@@ -103,6 +103,7 @@ import {
 } from './agentSettingsState';
 import { ConnectorAppPicker } from './ConnectorAppPicker';
 import { CursorConnectPage } from './CursorConnectPage';
+import { AgentObjectAccessSetting } from './components/agent-object-access-setting';
 import { AgentSetupStrips } from './components/agent-setup-strips';
 import { AutoArchiveSetting } from './components/auto-archive-setting';
 import { CodingPreferencesSetting } from './components/coding-preferences-setting';
@@ -559,6 +560,7 @@ export function Agents(props: {
           </section>
 
           <ObjectAccessRequests />
+          <AgentObjectAccessSetting />
           <CodingPreferencesSetting />
           <AutoArchiveSetting />
         </SettingsPage>
