@@ -11,6 +11,8 @@ use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 
+use crate::service::owner_admins::sources::{AdminSources, lock_admins};
+
 #[cfg(test)]
 mod test;
 
@@ -49,6 +51,8 @@ impl ClosureState {
 pub enum LifecycleError {
     #[error("account not found")]
     AccountNotFound,
+    #[error("the account is the platform's last administrator")]
+    LastAdmin,
     #[error("account is not closed")]
     NotClosed,
     #[error("the 30-day restore window has passed")]
@@ -129,7 +133,7 @@ fn parse_closure(row: &sqlx::postgres::PgRow) -> Result<AccountClosure, Lifecycl
 /// Closes the account inside a caller transaction: flips `accounts.status` to
 /// `closed`, advances `access_generation` and records the closure row with a
 /// 30-day restore deadline. Repeated closes return the existing closure.
-pub async fn close_account_in_tx(
+async fn close_account_in_tx(
     conn: &mut PgConnection,
     account_id: Uuid,
     reason: &str,
@@ -228,16 +232,39 @@ pub async fn close_account_in_tx(
     })
 }
 
-/// Closes an account in its own transaction.
+/// What closing does when no other administrator could open the owner console.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LastAdmin {
+    /// Refuse with [`LifecycleError::LastAdmin`]: another one has to be added first.
+    Refuse,
+    /// Close anyway and report it: the person's sign-in is already gone, so
+    /// keeping the account open would not keep the console reachable.
+    Report,
+}
+
+/// Closes an account in its own transaction. Closing can take away an
+/// administrator without going through the owner console, so it holds the
+/// console's lock: of two administrators who close at once, the second is the
+/// last one.
 pub async fn close_account(
     db: &PgPool,
+    admins: &AdminSources,
     account_id: Uuid,
     reason: &str,
     actor_account_id: Option<Uuid>,
+    last_admin: LastAdmin,
 ) -> Result<ClosedAccount, LifecycleError> {
     let mut tx = db.begin().await?;
+    lock_admins(&mut tx).await?;
+    let is_last_admin = admins.is_last_admin(&mut tx, account_id).await?;
+    if is_last_admin && last_admin == LastAdmin::Refuse {
+        return Err(LifecycleError::LastAdmin);
+    }
     let closed = close_account_in_tx(&mut tx, account_id, reason, actor_account_id).await?;
     tx.commit().await?;
+    if is_last_admin {
+        tracing::error!(account_id = %account_id, "the platform's last administrator account closed");
+    }
     Ok(closed)
 }
 

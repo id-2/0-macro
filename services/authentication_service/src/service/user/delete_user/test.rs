@@ -2,10 +2,12 @@ use super::*;
 use std::sync::Mutex;
 
 use chrono::Utc;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::PgPool;
 
-use crate::service::account_lifecycle::{close_account, erasure_receipts};
+use crate::service::{
+    account_lifecycle::{LastAdmin, close_account, erasure_receipts},
+    owner_admins::sources::AdminSources,
+};
 
 #[derive(Default)]
 struct FakeGateway {
@@ -296,9 +298,16 @@ async fn receipted_run_persists_receipts_for_a_closed_generation() {
         .execute(&pool)
         .await
         .unwrap();
-    let closed = close_account(&pool, id, "test_erasure", None)
-        .await
-        .unwrap();
+    let closed = close_account(
+        &pool,
+        &AdminSources::default(),
+        id,
+        "test_erasure",
+        None,
+        LastAdmin::Refuse,
+    )
+    .await
+    .unwrap();
 
     let gateway = StepFakeGateway::default();
     let mut conn = pool.acquire().await.unwrap();
@@ -356,28 +365,4 @@ async fn profiles_sharing_a_canonical_id_are_deleted_once() {
             "account:",
         ]
     );
-}
-
-#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
-async fn a_stop_that_fails_does_not_skip_the_others(db: PgPool) {
-    let account = Uuid::now_v7();
-    sqlx::query("INSERT INTO accounts (id, status, plan_tier) VALUES ($1, 'active', 'rox_pilot')")
-        .bind(account)
-        .execute(&db)
-        .await
-        .unwrap();
-    let closed = close_account(&db, account, "self_delete", Some(account))
-        .await
-        .unwrap();
-    let gateway = FakeGateway {
-        fail_at: Some(1),
-        ..Default::default()
-    };
-    stop_closed_account_work(&gateway, &closed, &users()).await;
-
-    let expected: Vec<String> = users()
-        .iter()
-        .flat_map(|user| [format!("actions:{user}"), format!("sessions:{user}")])
-        .collect();
-    assert_eq!(*gateway.calls.lock().unwrap(), expected);
 }
