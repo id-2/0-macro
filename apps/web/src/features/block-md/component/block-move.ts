@@ -1,6 +1,7 @@
 import { loadMarkdownDocument } from '@app/features/block-md/queries/markdown-document';
 import { $collectNestedGroup } from '@core/component/LexicalMarkdown/plugins/draggable-block/draggableBlockPlugin';
 import { isStateEmpty } from '@core/component/LexicalMarkdown/utils';
+import { holdPageForEdit } from '@core/util/reloadForNewerBuild';
 import { $createListNode, $isListItemNode, $isListNode } from '@lexical/list';
 import {
   fetchDiscussionsOn,
@@ -436,7 +437,7 @@ async function moveBlock(
   } catch {
     return 'failed';
   }
-  let started = false;
+  let releasePage: (() => void) | undefined;
   try {
     if (!target.permissions.canEdit) return 'readonly';
     // Before the block leaves: that detaches its discussions from their marks.
@@ -455,8 +456,9 @@ async function moveBlock(
     } catch {
       return 'failed';
     }
+    // From here the block may be in neither document until the move settles.
+    releasePage = holdPageForEdit();
     editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'started');
-    started = true;
     let taken: TakenBlock | undefined;
     editor.update(
       () => {
@@ -501,23 +503,28 @@ async function moveBlock(
     const [discussionsMoved, results] = await Promise.all([
       placeDiscussions(landed, documentId, toDocumentId, span),
       Promise.all(
-        [...pairs].map(([nodeId, toNodeId]) =>
-          span.run(() =>
-            storageServiceClient.moveDocumentObject({
-              documentId,
-              nodeId,
-              toDocumentId,
-              toNodeId,
-            })
-          )
-        )
+        [...pairs].map(async ([nodeId, toNodeId]) => {
+          const moveLink = () =>
+            span.run(() =>
+              storageServiceClient.moveDocumentObject({
+                documentId,
+                nodeId,
+                toDocumentId,
+                toNodeId,
+              })
+            );
+          // Repeating a move is safe, and its answer may have been lost.
+          const result = await moveLink();
+          return result.isOk() ? result : moveLink();
+        })
       ),
     ]);
     if (!discussionsMoved || landed.length < discussions.length)
       return 'discussion-failed';
     return results.every((result) => result.isOk()) ? 'moved' : 'link-failed';
   } finally {
-    if (started) editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'settled');
+    if (releasePage) editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'settled');
+    releasePage?.();
     target.source.cleanup();
   }
 }

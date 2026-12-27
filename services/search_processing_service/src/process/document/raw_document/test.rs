@@ -533,13 +533,15 @@ async fn a_new_version_of_a_pdf_missing_from_the_index_indexes_its_served_versio
 
     let requests = requests.lock().unwrap().clone();
     let lines: Vec<&str> = requests.iter().map(|(line, _)| line.as_str()).collect();
-    assert_eq!(lines.len(), 4, "{lines:?}");
+    assert_eq!(lines.len(), 5, "{lines:?}");
     assert_eq!(lines[0], "POST /documents/_search");
     assert!(
         lines[1].starts_with(&format!("GET /{BUCKET}/")) && lines[1].ends_with("/document-one/1"),
         "{lines:?}"
     );
-    assert_eq!(lines[3], "POST /documents/_bulk");
+    // The document's tagged blocks go with its old text.
+    assert_eq!(lines[3], "POST /blocks/_delete_by_query");
+    assert_eq!(lines[4], "POST /documents/_bulk");
 }
 
 /// A repair that cannot tell whether the PDF is indexed leaves it to the
