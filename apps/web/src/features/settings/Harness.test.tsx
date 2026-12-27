@@ -1,4 +1,4 @@
-import '@app/lib/i18n/vitest.setup';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 
 const codexAccess = vi.hoisted(() => ({ enabled: true }));
 const teamComputers = vi.hoisted(() => ({ enabled: true }));
@@ -27,7 +27,15 @@ import {
   useQuery,
 } from '@tanstack/solid-query';
 import { Suspense } from 'solid-js';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { computerSetupRequest } from './computers/primitives/setup-request';
 import { Harness } from './Harness';
 import {
@@ -35,6 +43,9 @@ import {
   runtimeShareRequest,
 } from './runtimeSettingsState';
 import { chooseModelOption } from './tests/select-helpers';
+
+beforeAll(() => setInterfaceLanguage('en'));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 vi.mock('@ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@ui')>()),

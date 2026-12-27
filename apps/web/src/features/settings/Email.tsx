@@ -70,7 +70,7 @@ export function useConnectInbox(): (provider?: UserProvider) => void {
       try {
         if (provider === 'OUTLOOK' && !(await outlookAvailable())) {
           span.setAttr('email.link.outcome', 'outlook_unavailable');
-          toast.failure('New Outlook connections are temporarily unavailable.');
+          toast.failure(t('settingsMail.outlookUnavailable'));
           return;
         }
         await span.run(() => startAddInbox({ provider }));
@@ -103,7 +103,7 @@ export function EmailCard(props: { class?: string } = {}) {
 
   const removeInboxMutation = useRemoveInboxMutation({
     onSuccess: (_data, linkId) => clearSignatureState(linkId),
-    onError: () => toast.failure('Failed to remove inbox. Please try again.'),
+    onError: () => toast.failure(t('settingsMail.removeInboxFailed')),
   });
   const [removeTarget, setRemoveTarget] = createSignal<{
     id: string;
@@ -143,19 +143,21 @@ export function EmailCard(props: { class?: string } = {}) {
       (res) => {
         if (res.provider_retry_at) {
           toast.alert(
-            `Paused by your provider until ${PROVIDER_RETRY_FORMAT().format(
-              new Date(res.provider_retry_at)
-            )}`
+            t('settingsMail.pausedUntil', {
+              time: PROVIDER_RETRY_FORMAT().format(
+                new Date(res.provider_retry_at)
+              ),
+            })
           );
           return;
         }
         toast.success(
           res.already_in_progress
-            ? 'Sync already in progress'
-            : 'Re-sync started'
+            ? t('settingsMail.syncAlready')
+            : t('settingsMail.resyncStarted')
         );
       },
-      () => toast.failure('Failed to start re-sync')
+      () => toast.failure(t('settingsMail.resyncFailed'))
     );
     setResyncingIds((prev) => {
       const next = new Set(prev);
@@ -281,14 +283,14 @@ export function EmailCard(props: { class?: string } = {}) {
             icon={<GmailIcon />}
             title={
               hasInbox()
-                ? 'Connect another Google Workspace account'
-                : 'Connect a Google Workspace account'
+                ? t('settingsMail.connectAnotherGoogle')
+                : t('settingsMail.connectGoogle')
             }
-            description="Sync a Gmail or Google Workspace inbox into Rox Email."
+            description={t('settingsMail.connectGoogleDescription')}
           >
             <ConnectAction
-              label="Connect"
-              ariaLabel="Connect a Google Workspace account"
+              label={t('settingsMail.connect')}
+              ariaLabel={t('settingsMail.connectGoogle')}
               onClick={() => onConnectEmail('GMAIL')}
             />
           </IntegrationRow>
@@ -297,13 +299,13 @@ export function EmailCard(props: { class?: string } = {}) {
           <SettingsSurface>
             <IntegrationRow
               icon={<OutlookIcon />}
-              title="Connect an Outlook account"
+              title={t('settingsMail.connectOutlook')}
               badge={<BetaBadge />}
-              description="Sync an Outlook.com or Microsoft 365 inbox into Rox Email."
+              description={t('settingsMail.connectOutlookDescription')}
             >
               <ConnectAction
-                label="Connect"
-                ariaLabel="Connect an Outlook account"
+                label={t('settingsMail.connect')}
+                ariaLabel={t('settingsMail.connectOutlook')}
                 onClick={() => onConnectEmail('OUTLOOK')}
               />
             </IntegrationRow>
@@ -313,13 +315,13 @@ export function EmailCard(props: { class?: string } = {}) {
           <SettingsSurface>
             <IntegrationRow
               icon={<EnvelopeIcon />}
-              title="Connect an IMAP inbox"
+              title={t('settingsMail.connectImap')}
               badge={<BetaBadge />}
-              description="Read incoming mail with IMAP and send with SMTP."
+              description={t('settingsMail.connectImapDescription')}
             >
               <ConnectAction
-                label="Connect"
-                ariaLabel="Connect an IMAP inbox"
+                label={t('settingsMail.connect')}
+                ariaLabel={t('settingsMail.connectImap')}
                 onClick={() => onConnectEmail('IMAP')}
               />
             </IntegrationRow>
@@ -330,7 +332,6 @@ export function EmailCard(props: { class?: string } = {}) {
       <TurnOffCalendarDialog
         target={turnOffCalendarTarget()}
         onClose={() => setTurnOffCalendarTarget(null)}
-        english
       />
 
       <Dialog
@@ -344,38 +345,34 @@ export function EmailCard(props: { class?: string } = {}) {
         <Panel depth={2} class="rounded-xl">
           <Panel.Header class="px-6">
             <Dialog.Title class="text-ink text-sm font-semibold">
-              Remove inbox
+              {t('settingsMail.removeInbox')}
             </Dialog.Title>
           </Panel.Header>
           <Panel.Body class="p-6 font-sans flex flex-col gap-3">
             <Dialog.Description class="text-ink-muted text-sm/tight font-normal">
               <Switch
-                fallback={
-                  <>
-                    Remove access to{' '}
-                    <span class="text-ink">{removeTarget()?.email}</span>? The
-                    inbox and its data stay with its owner.
-                  </>
-                }
+                fallback={t('settingsMail.removeAccessText', {
+                  email: removeTarget()?.email ?? '',
+                })}
               >
                 <Match when={removeTarget()?.isOwn}>
-                  Remove <span class="text-ink">{removeTarget()?.email}</span>?
-                  This clears all of its email data from Rox and cannot be
-                  undone.
+                  {t('settingsMail.removeOwnText', {
+                    email: removeTarget()?.email ?? '',
+                  })}
                 </Match>
                 <Match when={removeTarget()?.lastWithAccess}>
-                  Remove <span class="text-ink">{removeTarget()?.email}</span>?
-                  No one else has access to it, so this clears all of its email
-                  data from Rox and cannot be undone.
+                  {t('settingsMail.removeLastText', {
+                    email: removeTarget()?.email ?? '',
+                  })}
                 </Match>
               </Switch>
             </Dialog.Description>
             <div class="pt-3 justify-end items-center gap-3 inline-flex">
               <Button variant="ghost" onClick={() => setRemoveTarget(null)}>
-                Cancel
+                {t('settingsMail.cancel')}
               </Button>
               <Button variant="secondary" onClick={handleRemoveInbox}>
-                Remove
+                {t('settingsMail.remove')}
               </Button>
             </div>
           </Panel.Body>
@@ -397,7 +394,6 @@ async function outlookAvailable(): Promise<boolean> {
   }
 }
 
-// The Email settings card is not translated yet, so its text stays English.
 const PROVIDER_RETRY_FORMAT = () =>
   new Intl.DateTimeFormat(formatLocale(), {
     dateStyle: 'medium',
@@ -405,14 +401,9 @@ const PROVIDER_RETRY_FORMAT = () =>
   });
 
 function mailboxIssueText(issue: MailboxIssue): string {
-  const generic =
-    'Mailbox sync needs attention. Rox keeps retrying; reconnect the inbox if it continues.';
+  const generic = t('settingsMail.needsAttention');
   return match(issue)
-    .with(
-      'credentials_unreadable',
-      () =>
-        "Rox can't read this mailbox's saved password. Reconnect to continue."
-    )
+    .with('credentials_unreadable', () => t('settingsMail.passwordUnreadable'))
     .with('unknown', () => generic)
     .exhaustive(() => generic);
 }
@@ -427,16 +418,15 @@ function isSyncFailure(status: SyncStatus): boolean {
 
 function syncStatusLabel(status: SyncStatus): string {
   return match(status)
-    .with(SyncStatus.SYNCING, () => 'Syncing…')
-    .with(SyncStatus.UP_TO_DATE, () => 'Up to date')
-    .with(SyncStatus.ERROR, () => 'Error — re-sync')
-    .with(SyncStatus.NEEDS_REAUTH, () => 'Reconnect to resume sync')
-    .with(
-      SyncStatus.MAILBOX_UNAVAILABLE,
-      () => 'No Outlook mailbox for this account'
+    .with(SyncStatus.SYNCING, () => t('settingsMail.syncing'))
+    .with(SyncStatus.UP_TO_DATE, () => t('settingsMail.upToDate'))
+    .with(SyncStatus.ERROR, () => t('settingsMail.syncError'))
+    .with(SyncStatus.NEEDS_REAUTH, () => t('settingsMail.reconnectToSync'))
+    .with(SyncStatus.MAILBOX_UNAVAILABLE, () =>
+      t('settingsMail.noOutlookMailbox')
     )
-    .with(SyncStatus.INACTIVE, () => 'Disabled')
-    .exhaustive(() => 'Unknown sync status');
+    .with(SyncStatus.INACTIVE, () => t('settingsMail.disabled'))
+    .exhaustive(() => t('settingsMail.unknownStatus'));
 }
 
 // Live backfill progress bar. `completed`/`total` are the connection-gateway
@@ -445,12 +435,17 @@ function syncStatusLabel(status: SyncStatus): string {
 // Rough "time left" from the recent backfill rate. Rounds up and bins into
 // s / m / h so the estimate doesn't visibly jitter between progress events.
 function formatEta(seconds: number): string {
-  if (seconds < 60) return `~${Math.max(1, Math.ceil(seconds))}s left`;
+  if (seconds < 60)
+    return t('settingsMail.secondsLeft', {
+      seconds: Math.max(1, Math.ceil(seconds)),
+    });
   const minutes = Math.ceil(seconds / 60);
-  if (minutes < 60) return `~${minutes}m left`;
+  if (minutes < 60) return t('settingsMail.minutesLeft', { minutes });
   const hours = Math.floor(minutes / 60);
   const remMinutes = minutes % 60;
-  return remMinutes > 0 ? `~${hours}h ${remMinutes}m left` : `~${hours}h left`;
+  return remMinutes > 0
+    ? t('settingsMail.hoursMinutesLeft', { hours, minutes: remMinutes })
+    : t('settingsMail.hoursLeft', { hours });
 }
 
 function BackfillProgressBar(props: { progress: BackfillProgress }) {
@@ -474,12 +469,14 @@ function BackfillProgressBar(props: { progress: BackfillProgress }) {
           progress={props.progress.total > 0 ? percent() / 100 : undefined}
           class="size-4 shrink-0"
         />
-        Backfilling…
+        {t('settingsMail.backfilling')}
       </span>
       <div class="flex flex-wrap items-center gap-x-6 gap-y-1 text-xs text-ink-muted">
         <span>
-          {props.progress.completed.toLocaleString()} of{' '}
-          {props.progress.total.toLocaleString()} threads
+          {t('settingsMail.backfillCount', {
+            completed: props.progress.completed.toLocaleString(formatLocale()),
+            total: props.progress.total.toLocaleString(formatLocale()),
+          })}
         </span>
         <Show when={etaLabel()}>{(label) => <span>{label()}</span>}</Show>
       </div>
@@ -514,13 +511,15 @@ function DisabledPrimaryRow(props: { email: string; onEnable: () => void }) {
             <span class="ph-no-capture max-w-full text-sm font-medium truncate text-ink-muted">
               {props.email}
             </span>
-            <Chip label="Primary" />
-            <Chip label="Disabled" />
+            <Chip label={t('settingsMail.primary')} />
+            <Chip label={t('settingsMail.disabled')} />
           </div>
-          <span class="text-xs text-ink-muted">Sync disabled</span>
+          <span class="text-xs text-ink-muted">
+            {t('settingsMail.syncDisabled')}
+          </span>
         </div>
         <Button variant="secondary" size="md" onClick={props.onEnable}>
-          Enable
+          {t('settingsMail.enable')}
         </Button>
       </div>
     </SettingsSurface>
@@ -599,10 +598,10 @@ function InboxRow(props: {
                 {props.link.email_address}
               </span>
               <Show when={props.isPrimary}>
-                <Chip label="Primary" />
+                <Chip label={t('settingsMail.primary')} />
               </Show>
               <Show when={!props.isPrimary && !props.isOwn}>
-                <Chip label="Shared" />
+                <Chip label={t('settingsMail.shared')} />
               </Show>
             </div>
             <div class="flex flex-wrap items-start gap-x-2 gap-y-1">
@@ -612,7 +611,7 @@ function InboxRow(props: {
                   .with('OUTLOOK', () => 'Outlook / Microsoft 365')
                   .with('IMAP', () => 'IMAP / SMTP')
                   .with('ROX', () => 'Rox')
-                  .exhaustive(() => 'Other email')}
+                  .exhaustive(() => t('settingsMail.otherEmail'))}
                 <Show
                   when={
                     props.link.provider !== 'GMAIL' &&
@@ -641,9 +640,7 @@ function InboxRow(props: {
               >
                 {(count) => (
                   <span class="text-xs/5 text-ink-muted">
-                    {count() === 1
-                      ? '1 message could not be read'
-                      : `${count()} messages could not be read`}
+                    {t('settingsMail.unreadable', { count: count() })}
                   </span>
                 )}
               </Show>
@@ -699,9 +696,11 @@ function InboxRow(props: {
                   variant="primary"
                   size="md"
                   onClick={props.onReconnect}
-                  aria-label={`Reconnect ${props.link.email_address}`}
+                  aria-label={t('settingsMail.reconnectFor', {
+                    email: props.link.email_address,
+                  })}
                 >
-                  Reconnect
+                  {t('settingsMail.reconnect')}
                 </Button>
               </Show>
               {/* A delegate can't reconnect an IMAP inbox: the password is the
@@ -714,7 +713,7 @@ function InboxRow(props: {
                 }
               >
                 <span class="text-xs text-ink-muted">
-                  Ask the inbox owner to reconnect.
+                  {t('settingsMail.askOwner')}
                 </span>
               </Show>
               {/* Explicitly enabling calendar also restores mailbox access when
@@ -730,9 +729,11 @@ function InboxRow(props: {
                   variant="secondary"
                   size="md"
                   onClick={props.onEnableCalendar}
-                  aria-label={`Enable calendar for ${props.link.email_address}`}
+                  aria-label={t('settingsMail.enableCalendarFor', {
+                    email: props.link.email_address,
+                  })}
                 >
-                  Enable calendar
+                  {t('settingsMail.enableCalendar')}
                 </Button>
               </Show>
               {/* Only the owner sees this: turning calendar off deletes the
@@ -749,12 +750,14 @@ function InboxRow(props: {
                     props.link.has_calendar_data)
                 }
               >
-                <Tooltip label="Turn off calendar">
+                <Tooltip label={t('settingsMail.turnOffCalendar')}>
                   <Button
                     variant="secondary"
                     size="icon-sm"
                     onClick={props.onTurnOffCalendar}
-                    aria-label={`Turn off calendar for ${props.link.email_address}`}
+                    aria-label={t('settingsMail.turnOffCalendarFor', {
+                      email: props.link.email_address,
+                    })}
                   >
                     <CalendarSlashIcon class="size-4" />
                   </Button>
@@ -768,7 +771,7 @@ function InboxRow(props: {
                 />
               </Show>
               <Show when={ENABLE_INBOX_RESYNC}>
-                <Tooltip label="Force sync">
+                <Tooltip label={t('settingsMail.forceSync')}>
                   <Button
                     variant="secondary"
                     size="icon-sm"
@@ -778,21 +781,25 @@ function InboxRow(props: {
                         props.link.sync_status === SyncStatus.SYNCING)
                     }
                     onClick={props.onResync}
-                    aria-label={`Force sync ${props.link.email_address}`}
+                    aria-label={t('settingsMail.forceSyncFor', {
+                      email: props.link.email_address,
+                    })}
                   >
                     <ArrowsClockwiseIcon class="size-4" />
                   </Button>
                 </Tooltip>
               </Show>
-              <Tooltip label="Remove inbox">
+              <Tooltip label={t('settingsMail.removeInbox')}>
                 <Button
                   variant="ghost"
                   size="md"
                   class={removeLeads() ? '-ml-2' : undefined}
                   onClick={props.onRemove}
-                  aria-label={`Remove ${props.link.email_address}`}
+                  aria-label={t('settingsMail.removeFor', {
+                    email: props.link.email_address,
+                  })}
                 >
-                  Remove
+                  {t('settingsMail.remove')}
                 </Button>
               </Tooltip>
             </div>

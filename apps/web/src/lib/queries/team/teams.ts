@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { useIsAuthenticated, useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -270,12 +271,12 @@ function _useCreateTeamMutation(callbacks?: CreateTeamCallbacks) {
       {
         onSuccess: () => {
           invalidateUserTeams();
-          toast.success('Team created');
+          toast.success(t('settingsTeam.created'));
         },
 
         onError: (error) => {
           console.error('Failed to create team', error);
-          toast.failure('Failed to create team');
+          toast.failure(t('settingsTeam.createFailed'));
         },
       },
       callbacks
@@ -355,7 +356,7 @@ export function usePatchTeamMutation(callbacks?: PatchTeamCallbacks) {
 
         onError: (error) => {
           console.error('Failed to update team', error);
-          toast.failure('Failed to update team');
+          toast.failure(t('settingsTeam.updateFailed'));
         },
       },
       callbacks
@@ -427,7 +428,7 @@ export function useToggleAutoJoinDomainMutation(
           toast.failure(
             isGenericDomainError(error)
               ? error.message
-              : 'Failed to update auto-join'
+              : t('settingsTeam.autoJoinFailed')
           );
         },
       },
@@ -484,7 +485,7 @@ export function useToggleNonAdminInvitesMutation(
 
         onError: (error) => {
           console.error('Failed to toggle member invites', error);
-          toast.failure('Failed to update member invites');
+          toast.failure(t('settingsTeam.memberInvitesFailed'));
         },
       },
       callbacks
@@ -527,12 +528,12 @@ export function useDeleteTeamMutation(callbacks?: DeleteTeamCallbacks) {
 
         onSuccess: () => {
           invalidateUserTeams();
-          toast.success('Team deleted');
+          toast.success(t('settingsTeam.deleted'));
         },
 
         onError: (error, _args, context) => {
           console.error('Failed to delete team', error);
-          toast.failure('Failed to delete team');
+          toast.failure(t('settingsTeam.deleteFailed'));
 
           if (context?.previousTeams) {
             queryClient.setQueryData(
@@ -688,13 +689,15 @@ export function useCreateTeamWithInvitesMutation(
           invalidateUserTeams();
           const hasInvites = invites && invites.length > 0;
           toast.success(
-            hasInvites ? 'Team created and invitations sent' : 'Team created'
+            hasInvites
+              ? t('settingsTeam.createdInvited')
+              : t('settingsTeam.created')
           );
         },
 
         onError: (error, _args, context) => {
           console.error('Failed to create team', error);
-          toast.failure('Failed to create team');
+          toast.failure(t('settingsTeam.createFailed'));
 
           if (context?.previousTeams) {
             queryClient.setQueryData(

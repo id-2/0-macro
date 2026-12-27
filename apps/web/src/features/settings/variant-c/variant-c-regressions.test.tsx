@@ -1,8 +1,14 @@
 import type { SettingsTab } from '@core/constant/SettingsState';
 import type { SettingsTabGroup } from '@core/constant/settingsTabsConfig';
 import { BLOCKABLE_NOTIFICATION_EVENT_TYPES } from '@notifications/notification-event-catalog';
-import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import type { JSX, ParentProps } from 'solid-js';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@solidjs/testing-library';
+import { createSignal, type JSX, type ParentProps } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SettingsSearchResult } from '../core/settings-search';
 import { MobileSettingsSheet } from '../MobileSettingsSheet';
@@ -22,7 +28,9 @@ vi.mock('@queries/notification/type-preferences', () => ({
     isError: false,
     isSuccess: true,
     isPending: false,
-    data: { disabled_types: mocks.disabledTypes },
+    get data() {
+      return { disabled_types: mocks.disabledTypes };
+    },
   }),
   useBatchSetNotificationTypesMutation: () => ({
     mutateAsync: mocks.batchMutateAsync,
@@ -32,6 +40,12 @@ vi.mock('@queries/notification/type-preferences', () => ({
     mutateAsync: vi.fn(),
     isPending: false,
   }),
+}));
+vi.mock('@app/lib/analytics/posthog', () => ({
+  useFeatureFlag: () => () => ({ enabled: true, ready: true }),
+}));
+vi.mock('@queries/computers/computers', () => ({
+  useRoxComputersRollout: () => () => ({ enabled: true, ready: true }),
 }));
 vi.mock('../Notifications', () => ({
   Notifications: (props: { section?: string }) => (
@@ -185,5 +199,42 @@ describe('Variant C regressions', () => {
     expect(changes.some((c) => c.type === 'calendar_event_reminder')).toBe(
       false
     );
+  });
+
+  it('says what a preset covers and undoes exactly what it changed', async () => {
+    const [disabled, setDisabled] = createSignal<string[]>(['new_email']);
+    Object.defineProperty(mocks, 'disabledTypes', {
+      configurable: true,
+      get: disabled,
+      set: setDisabled,
+    });
+    mocks.batchMutateAsync.mockImplementation(
+      async (changes: { type: string; enabled: boolean }[]) => {
+        const next = new Set(disabled());
+        for (const change of changes) {
+          if (change.enabled) next.delete(change.type);
+          else next.add(change.type);
+        }
+        setDisabled([...next]);
+      }
+    );
+    render(() => (
+      <NotificationsHubView subTab="matrix" onSubTabChange={() => {}} />
+    ));
+    expect(
+      document.querySelector('[data-notification-preset="custom"]')
+    ).toBeTruthy();
+
+    fireEvent.click(
+      document.querySelector(
+        '[data-notification-preset="important"]'
+      ) as HTMLButtonElement
+    );
+    const undo = await screen.findByRole('button', { name: 'Отменить' });
+    expect(disabled()).toEqual([]);
+
+    fireEvent.click(undo);
+    await waitFor(() => expect(disabled()).toEqual(['new_email']));
+    expect(screen.queryByRole('button', { name: 'Отменить' })).toBeNull();
   });
 });

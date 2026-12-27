@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import XIcon from '@icon/system/regular/x.svg';
 import { Button, Layer } from '@ui';
 import { ThemeTokenEditor } from './ThemeTokenEditor';
@@ -24,8 +25,8 @@ export function ThemeEditor(props: {
       <div class="mx-3 my-2 flex max-h-[70vh] flex-col gap-3 rounded-xl border border-edge-muted bg-surface px-4 py-4">
         <div class="flex items-center gap-2">
           <Button
-            aria-label="Close editor"
-            tooltip="Close editor"
+            aria-label={t('settingsAppearance.closeEditor')}
+            tooltip={t('settingsAppearance.closeEditor')}
             onClick={props.onClose}
             variant="ghost"
             size="icon-sm"
@@ -37,8 +38,8 @@ export function ThemeEditor(props: {
             value={props.name}
             onInput={(e) => props.onNameChange(e.currentTarget.value)}
             spellcheck={false}
-            placeholder="Theme name"
-            aria-label="Theme name"
+            placeholder={t('settingsAppearance.themeName')}
+            aria-label={t('settingsAppearance.themeName')}
             class="w-40 min-w-0 rounded-md border border-edge-muted bg-transparent px-2 py-1 text-xs text-ink outline-none placeholder:text-ink-placeholder focus:border-accent"
           />
           <div class="flex-1" />
@@ -48,7 +49,7 @@ export function ThemeEditor(props: {
         </div>
         <div class="flex justify-end">
           <Button variant="secondary" size="sm" onClick={props.onSave}>
-            Save theme
+            {t('settingsAppearance.saveTheme')}
           </Button>
         </div>
       </div>

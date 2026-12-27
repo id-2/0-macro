@@ -2,8 +2,8 @@ export default {
   scopeSwitcherLabel: 'Переключатель контекста аккаунта',
   scopePersonal: 'Личное',
   scopeTeam: 'Команда',
-  scopeOwnerPersonal: 'Ресурс: Личное · Плательщик: вы',
-  scopeOwnerTeam: 'Ресурс: {{team}} · Плательщик: {{team}}',
+  scopeSwitcherHint:
+    'Меняет, чьи данные показаны в обзоре, приватности, диске, контактах, ключах и расходе моделей',
   scopeActiveContext: 'Активный контекст: {{scope}}',
   scopeNoTeamHint: 'Вы пока не в команде',
   scopeCreateTeam: 'Создать',

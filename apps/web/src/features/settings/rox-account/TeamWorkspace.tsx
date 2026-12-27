@@ -9,7 +9,6 @@ import {
   SettingsSection,
 } from '../primitives';
 import {
-  ScopeOwnershipNotice,
   useAccountScope,
   useScopedDraft,
   useScopedQuery,
@@ -106,7 +105,6 @@ export function TeamWorkspace() {
     <SettingsPage
       title={t('roxAccount.teamWorkspaceTitle')}
       description={t('roxAccount.teamWorkspaceDescription')}
-      signpost={<ScopeOwnershipNotice />}
     >
       <Show
         when={hasTeam()}

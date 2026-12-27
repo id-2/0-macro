@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { Telemetry } from '@rox-one/observability';
 import { batch, createEffect, on } from 'solid-js';
@@ -45,7 +46,7 @@ export async function exportTheme(themeId?: string): Promise<boolean> {
     return true;
   } catch (error) {
     Telemetry.error(error, { surface: 'theme-export' });
-    toast.failure('Failed to copy theme to clipboard');
+    toast.failure(t('settingsAppearance.toastCopyFailed'));
     return false;
   }
 }
@@ -61,7 +62,7 @@ export async function importThemeFromClipboard(): Promise<void> {
         ? convertThemev2v3(parsed)
         : null;
     if (!imported) {
-      toast.alert('Clipboard does not contain a valid theme.');
+      toast.alert(t('settingsAppearance.toastInvalid'));
       return;
     }
     const id = crypto.randomUUID();
@@ -79,7 +80,7 @@ export async function importThemeFromClipboard(): Promise<void> {
     applyTheme(id);
   } catch (e) {
     console.error('Failed to import theme:', e);
-    toast.alert('Failed to import theme from clipboard.');
+    toast.alert(t('settingsAppearance.toastImportFailed'));
   }
 }
 
@@ -331,7 +332,7 @@ export function deleteTheme(id: string): void {
 export function getLiveTheme(): ThemeV3 {
   return {
     id: '',
-    name: 'Unsaved Theme',
+    name: t('settingsAppearance.unsavedTheme'),
     version: 3,
     mode: liveThemeMode(),
     colorTokens: { ...themeColorTokens() },
@@ -369,8 +370,6 @@ export function ensureMinimalThemeContrast() {
   const lowContrastTheme = Math.abs(content.l - surface.l) < 0.2;
   if (lowContrastTheme) {
     applyTheme(DEFAULT_DARK_THEME);
-    toast.alert(
-      'Tried to load a theme with low contrast, applying a readable theme.'
-    );
+    toast.alert(t('settingsAppearance.toastLowContrast'));
   }
 }

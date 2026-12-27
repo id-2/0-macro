@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useCodexAgentsAccess } from '@core/codex/flag';
 import { toast } from '@core/component/Toast/Toast';
 import { ROX_HARNESS_NAME } from '@core/constant/macroAgent';
@@ -41,8 +42,8 @@ import { useTeamComputers } from './computers/primitives/team-computers';
 import { GetComputerEntry } from './computers/views/get-computer-entry';
 import { RoxComputers } from './computers/views/RoxComputers';
 import {
-  CURSOR_KEY_FORMAT_ERROR,
   CURSOR_KEY_PREFIX,
+  cursorKeyFormatError,
   isCursorApiKey,
 } from './core/cursor-api-key';
 import { HarnessIcon } from './integration-ui';
@@ -141,7 +142,7 @@ export function Harness(
         fireAndForget(invalidateHarnesses(), 'harness-settings');
         return;
       }
-      toast.failure(failureMessage(error, 'Failed to remove machine'));
+      toast.failure(failureMessage(error, t('settingsMachines.removeFailed')));
     } finally {
       setRemoving(false);
     }
@@ -150,17 +151,17 @@ export function Harness(
   const handleSaveCursorApiKey = async () => {
     const apiKey = cursorApiKey().trim();
     if (!isCursorApiKey(apiKey)) {
-      toast.failure(CURSOR_KEY_FORMAT_ERROR);
+      toast.failure(cursorKeyFormatError());
       return;
     }
 
     try {
       await saveCursorApiKey.mutateAsync(apiKey);
       setCursorApiKey('');
-      toast.success('Cursor connected');
+      toast.success(t('settingsMachines.cursorConnected'));
     } catch (error) {
       toast.failure(
-        failureMessage(error, 'Failed to save your Cursor API key')
+        failureMessage(error, t('settingsMachines.cursorSaveFailed'))
       );
     }
   };
@@ -168,9 +169,9 @@ export function Harness(
   const handleDisconnectCursor = async () => {
     if (disconnectCursor.isPending) return;
     const confirmed = await confirmDialog({
-      title: 'Disconnect Cursor?',
-      body: "Remove your Cursor connection from Rox? This removes Rox's copy of the API key but does not revoke it in Cursor.",
-      confirmLabel: 'Disconnect',
+      title: t('settingsMachines.cursorDisconnectTitle'),
+      body: t('settingsMachines.cursorDisconnectBody'),
+      confirmLabel: t('settingsMachines.disconnect'),
       tone: 'danger',
     });
     if (!confirmed || disconnectCursor.isPending) return;
@@ -178,7 +179,9 @@ export function Harness(
       await disconnectCursor.mutateAsync();
       setCursorApiKey('');
     } catch (error) {
-      toast.failure(failureMessage(error, 'Failed to disconnect Cursor'));
+      toast.failure(
+        failureMessage(error, t('settingsMachines.cursorDisconnectFailed'))
+      );
     }
   };
 
@@ -187,10 +190,10 @@ export function Harness(
       <Show when={!pairingDialog()}>
         <SettingsSearchTarget result={highlight()}>
           <SettingsPage
-            title="Machines"
-            description="Providers and machines your agents can run on."
+            title={t('settingsMachines.title')}
+            description={t('settingsMachines.description')}
             onBack={props.onBack}
-            backLabel={props.backLabel ?? 'Agents'}
+            backLabel={props.backLabel ?? t('settingsMachines.backToAgents')}
             actions={
               <Button
                 variant="primary"
@@ -198,7 +201,7 @@ export function Harness(
                 onClick={() => setPairingDialog({})}
               >
                 <PlusIcon class="size-3 touch:size-6 shrink-0 pointer-events-none" />
-                New machine
+                {t('settingsMachines.newMachine')}
               </Button>
             }
           >
@@ -237,7 +240,7 @@ export function Harness(
             <LocalRuntimeCard />
             <div>
               <h2 class="mb-3 px-6 text-sm font-semibold text-ink">
-                Built-in machines
+                {t('settingsMachines.builtInMachines')}
               </h2>
               <SettingsCard inset="wide">
                 <MachineSection>
@@ -250,12 +253,11 @@ export function Harness(
                         {ROX_HARNESS_NAME}
                       </h2>
                       <span class="inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-md bg-success-bg px-2 text-[11px]/none font-medium text-success">
-                        Built in
+                        {t('settingsMachines.builtIn')}
                       </span>
                     </div>
                     <p class="mt-1 text-sm text-ink-muted">
-                      Rox in house fast and powerful agent. Uses official Rox
-                      tools and MCPs to get the job done.
+                      {t('settingsMachines.roxDescription')}
                     </p>
                   </div>
                 </MachineSection>
@@ -271,13 +273,12 @@ export function Harness(
                       </h2>
                       <Show when={cursorRegistered()}>
                         <span class="inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-md bg-success-bg px-2 text-[11px]/none font-medium text-success">
-                          Connected
+                          {t('settingsMachines.connected')}
                         </span>
                       </Show>
                     </div>
                     <p class="mt-1 text-sm text-ink-muted">
-                      Bring your own Cursor subscription to Rox. Manage Cursor
-                      Cloud sessions directly in the app.
+                      {t('settingsMachines.cursorDescription')}
                     </p>
 
                     <Show
@@ -289,12 +290,13 @@ export function Harness(
                         <Show
                           when={cursorStatus.isError}
                           fallback={
-                            <SettingsActionSkeleton label="Loading Cursor connection" />
+                            <SettingsActionSkeleton
+                              label={t('settingsMachines.cursorLoading')}
+                            />
                           }
                         >
                           <p class="mt-4 text-xs text-ink-muted">
-                            Could not load your Cursor connection. Try
-                            refreshing this page.
+                            {t('settingsMachines.cursorLoadFailed')}
                           </p>
                         </Show>
                       }
@@ -307,7 +309,7 @@ export function Harness(
                               for="cursor-harness-api-key"
                               class="text-xs text-ink"
                             >
-                              API key
+                              {t('settingsMachines.apiKey')}
                             </label>
                             <div class="flex items-center gap-2 mobile:flex-col mobile:items-stretch">
                               <ApiKeyInput
@@ -334,12 +336,11 @@ export function Harness(
                                 }
                                 onClick={handleSaveCursorApiKey}
                               >
-                                Save
+                                {t('settingsMachines.save')}
                               </Button>
                             </div>
                             <p class="text-xs text-ink-extra-muted">
-                              Create an API key in Cursor and paste it here. Rox
-                              stores it encrypted.
+                              {t('settingsMachines.cursorKeyHelp')}
                             </p>
                           </div>
                         }
@@ -347,21 +348,18 @@ export function Harness(
                         <div class="mt-4 flex flex-col gap-3">
                           <div class="flex w-full max-w-60 flex-col gap-1.5">
                             <span class="text-xs font-medium text-ink">
-                              Default model
+                              {t('settingsMachines.defaultModel')}
                             </span>
                             <CursorDefaultModel />
                           </div>
                           <p class="text-xs text-ink-extra-muted">
-                            The model new `@cursor` sessions start on.
-                            Recommended models stay up top; everything else is
-                            behind More models.
+                            {t('settingsMachines.cursorModelHelp')}
                           </p>
                         </div>
 
                         <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
                           <p class="flex-1 basis-56 text-xs text-ink-extra-muted">
-                            Disconnecting removes Rox's copy of the key but does
-                            not revoke it in Cursor.
+                            {t('settingsMachines.cursorDisconnectHelp')}
                           </p>
                           <Button
                             type="button"
@@ -371,7 +369,7 @@ export function Harness(
                             disabled={disconnectCursor.isPending}
                             onClick={handleDisconnectCursor}
                           >
-                            Disconnect
+                            {t('settingsMachines.disconnect')}
                           </Button>
                         </div>
                       </Show>
@@ -438,7 +436,7 @@ function HarnessRenameDialog(props: {
       });
       props.onClose();
     } catch (error) {
-      toast.failure(failureMessage(error, 'Failed to rename machine'));
+      toast.failure(failureMessage(error, t('settingsMachines.renameFailed')));
     }
   };
 
@@ -455,7 +453,7 @@ function HarnessRenameDialog(props: {
       <Panel depth={2} class="rounded-xl text-ink">
         <Panel.Header class="px-5 py-3">
           <Dialog.Title class="text-sm font-semibold">
-            Rename machine
+            {t('settingsMachines.renameTitle')}
           </Dialog.Title>
         </Panel.Header>
         <form
@@ -466,7 +464,7 @@ function HarnessRenameDialog(props: {
         >
           <Panel.Body class="flex flex-col gap-1.5 p-5">
             <label for="harness-rename" class="text-xs font-medium text-ink">
-              Name
+              {t('settingsMachines.name')}
             </label>
             <Input
               id="harness-rename"
@@ -485,7 +483,7 @@ function HarnessRenameDialog(props: {
               disabled={patchHarness.isPending}
               onClick={props.onClose}
             >
-              Cancel
+              {t('settingsMachines.cancel')}
             </Button>
             <Button
               type="submit"
@@ -493,7 +491,9 @@ function HarnessRenameDialog(props: {
               size="sm"
               disabled={!canSave()}
             >
-              {patchHarness.isPending ? 'Saving…' : 'Save'}
+              {patchHarness.isPending
+                ? t('settingsMachines.saving')
+                : t('settingsMachines.save')}
             </Button>
           </Panel.Footer>
         </form>
@@ -519,13 +519,12 @@ function HarnessRemoveDialog(props: {
       <Panel depth={2} class="rounded-xl text-ink">
         <Panel.Header class="px-5 py-3">
           <Dialog.Title class="text-sm font-semibold">
-            Remove {props.harnessName}?
+            {t('settingsMachines.removeTitle', { name: props.harnessName })}
           </Dialog.Title>
         </Panel.Header>
         <Panel.Body class="p-5">
           <Dialog.Description class="text-sm leading-5 text-ink-muted">
-            Agents using this machine will stop running until it's reconnected.
-            macrod on it will need to pair again.
+            {t('settingsMachines.removeDescription')}
           </Dialog.Description>
         </Panel.Body>
         <Panel.Footer class="justify-end gap-2 px-5 py-3">
@@ -536,7 +535,7 @@ function HarnessRemoveDialog(props: {
             disabled={props.pending}
             onClick={props.onClose}
           >
-            Cancel
+            {t('settingsMachines.cancel')}
           </Button>
           <Button
             type="button"
@@ -545,7 +544,9 @@ function HarnessRemoveDialog(props: {
             disabled={props.pending}
             onClick={props.onConfirm}
           >
-            {props.pending ? 'Removing…' : 'Remove machine'}
+            {props.pending
+              ? t('settingsMachines.removing')
+              : t('settingsMachines.removeMachine')}
           </Button>
         </Panel.Footer>
       </Panel>

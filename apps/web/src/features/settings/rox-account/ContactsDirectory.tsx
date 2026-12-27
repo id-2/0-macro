@@ -9,7 +9,6 @@ import {
   SettingsSection,
 } from '../primitives';
 import {
-  ScopeOwnershipNotice,
   useAccountScope,
   useScopedDraft,
   useScopedQuery,
@@ -261,12 +260,9 @@ export function ContactsDirectory(props: ContactsDirectoryProps) {
       title={t('roxAccount.contactsTitle')}
       description={t('roxAccount.contactsDescription')}
       signpost={
-        <div class="flex flex-col gap-1">
-          <ScopeOwnershipNotice />
-          <span class="text-xs text-ink-extra-muted">
-            {t('roxAccount.contactsExternalEmailHidden')}
-          </span>
-        </div>
+        <span class="text-xs text-ink-extra-muted">
+          {t('roxAccount.contactsExternalEmailHidden')}
+        </span>
       }
     >
       <Show

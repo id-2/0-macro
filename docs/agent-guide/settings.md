@@ -2,6 +2,31 @@
 
 ## Settings — `/app/settings/<section>`
 
+### Sections, scope and language
+
+The settings sidebar lists eight sections, opened by the digits shown beside
+them: Profile, Appearance, Notifications, Plan, Team, Communications, AI and
+Integrations. Each keeps its pages as tabs under the page's top edge; Left,
+Right, Home and End move between tabs, and a small grey figure on a tab counts
+the settings on it. **Apps and updates** sits in the sidebar's footer.
+**Invite team** shows only while the **Personal / Team** switch is on Team. The
+switch changes what the profile overview, drive, usage, security, contacts, Rox
+Mail and team pages show; other pages are the same in both.
+
+Settings follow the interface language; product names, addresses, plan names
+and code stay as written. Search finds a setting by its English and translated
+names.
+
+**Appearance → Themes and style** puts the built-in themes in a **Light** and a
+**Dark** collection with a search field. The applied theme is checked and says
+so; the theme saved for the other mode says which mode it is for.
+
+**Plan** shows prices, seats, the billing period and the full total from the
+server's plan catalog (`GET /ai-billing/plans`), falling back to the built-in
+prices when it can't load. A disabled plan button says why under it. When the
+trial offer can't be confirmed, for example for an account that has never paid,
+the Pro card explains that nothing was charged and offers a retry.
+
 ### Slack archive import
 
 Temporary message storage recovers closed IndexedDB connections without restarting

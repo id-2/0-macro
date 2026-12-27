@@ -9,7 +9,6 @@ import {
 } from '../primitives';
 import { AccountQuotaSection } from './AccountQuotaSection';
 import {
-  ScopeOwnershipNotice,
   useAccountScope,
   useScopedDraft,
   useScopedQuery,
@@ -83,11 +82,8 @@ export function InferenceUsage(props: InferenceUsageProps) {
       title={t('roxAccount.inferenceUsageTitle')}
       description={t('roxAccount.inferenceUsageDescription')}
       signpost={
-        <div class="flex flex-col gap-1.5">
-          <ScopeOwnershipNotice />
-          <div class="text-xs text-ink-muted">
-            {t('roxAccount.inferenceUsageSeparateBillingNotice')}
-          </div>
+        <div class="text-xs text-ink-muted">
+          {t('roxAccount.inferenceUsageSeparateBillingNotice')}
         </div>
       }
     >
