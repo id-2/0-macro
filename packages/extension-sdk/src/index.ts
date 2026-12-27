@@ -292,7 +292,12 @@ export interface HostData {
     }): Promise<SessionSnapshot[]>;
     /** `sessions.read` */
     plan(sessionId: string): Promise<SessionPlan>;
-    /** `sessions.read`: allowlisted, secret-scrubbed journal projection. */
+    /**
+     * `sessions.read`: allowlisted, secret-scrubbed journal projection, oldest
+     * entry first. Returns the newest `limit` entries (at most 500), or with
+     * `afterEntryId` the ones that follow it. A page may hold fewer; it is
+     * empty only at the end of the journal.
+     */
     journal(
       sessionId: string,
       options?: { afterEntryId?: string; limit?: number }

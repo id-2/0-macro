@@ -36,7 +36,7 @@ use extension_packages::agent_graph::{
 };
 use extension_packages::agent_traces::{
     Host as AgentTracesHost, JournalEntry as TracesJournalEntry,
-    SessionSnapshot as TracesSessionSnapshot, Stored as TracesStored, scrub_text,
+    SessionSnapshot as TracesSessionSnapshot, Stored as TracesStored,
 };
 use extension_packages::work_cost::{
     ModelRate, PricingTable, SessionEdge, TokenUsage, UsageCall, WorkCost, WorkCostCache,
@@ -59,6 +59,8 @@ use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
+
+use crate::extensions_journal::{JournalPage, load_projected_journal, load_trace_journal};
 
 const CSRF_HEADER: &str = "x-rox-extensions";
 const BODY_LIMIT: usize = 512 * 1024;
@@ -1218,7 +1220,8 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
             )
             .await?;
             state.host_calls.verify_proof_current(&proof).await?;
-            let entries = load_projected_journal(&state.pool, sid).await?;
+            let page = JournalPage::from_options(body.args.get(1))?;
+            let entries = load_projected_journal(&state.pool, sid, page).await?;
             serde_json::to_value(entries).map_err(|_| {
                 RuntimeError::new(StatusCode::INTERNAL_SERVER_ERROR, "host_unavailable")
             })?
@@ -1592,341 +1595,6 @@ async fn load_visible_tasks_json(
             }))
         })
         .collect()
-}
-
-fn strip_context_blocks(raw: &str) -> String {
-    let mut s = raw.to_owned();
-    for (open, close) in [
-        ("<macrod-runtime>", "</macrod-runtime>"),
-        ("<m-agent-context>", "</m-agent-context>"),
-    ] {
-        while let (Some(start), Some(end)) = (s.find(open), s.find(close)) {
-            if end + close.len() <= start {
-                break;
-            }
-            s.replace_range(start..end + close.len(), "");
-        }
-    }
-    s.trim().to_owned()
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct ApiProjectedJournalEntry {
-    pub(crate) entry_id: String,
-    pub(crate) at: String,
-    pub(crate) turn: u64,
-    pub(crate) kind: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) tool_call_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) parent_tool_call_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) tool_name: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) status: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) text: Option<String>,
-}
-
-pub(crate) async fn load_projected_journal_raw(
-    pool: &PgPool,
-    session_id: Uuid,
-) -> Result<(Vec<ApiProjectedJournalEntry>, Vec<TracesJournalEntry>), sqlx::Error> {
-    let rows = sqlx::query(
-        "SELECT id, direction, content, created_at
-         FROM agent_session_log
-         WHERE agent_session_id = $1
-         ORDER BY created_at ASC, id ASC
-         LIMIT 500",
-    )
-    .bind(session_id)
-    .fetch_all(pool)
-    .await?;
-
-    let mut api_entries = Vec::new();
-    let mut trace_entries = Vec::new();
-    let mut turn: u64 = 0;
-    let mut prompt_ids: BTreeMap<String, u64> = BTreeMap::new();
-
-    for row in rows {
-        let id: Uuid = row.try_get("id")?;
-        let direction: String = row.try_get("direction")?;
-        let content: Value = row.try_get("content")?;
-        let created_at: DateTime<Utc> = row.try_get("created_at")?;
-        let at_iso = created_at.to_rfc3339();
-        let at_ms = created_at.timestamp_millis();
-
-        let method = content.get("method").and_then(Value::as_str);
-        if direction == "to_runtime" && method == Some("session/prompt") {
-            turn += 1;
-            if let Some(req_id) = content.get("id").and_then(Value::as_str) {
-                prompt_ids.insert(req_id.to_owned(), turn);
-            }
-            let prompt_text = content
-                .pointer("/params/prompt")
-                .and_then(Value::as_array)
-                .map(|parts| {
-                    parts
-                        .iter()
-                        .filter_map(|p| p.get("text").and_then(Value::as_str))
-                        .map(strip_context_blocks)
-                        .filter(|s| !s.is_empty())
-                        .collect::<Vec<_>>()
-                        .join("\n")
-                })
-                .filter(|s| !s.is_empty());
-            let clean = prompt_text.map(|s| scrub_text(&s));
-
-            api_entries.push(ApiProjectedJournalEntry {
-                entry_id: id.to_string(),
-                at: at_iso.clone(),
-                turn,
-                kind: "user_prompt",
-                tool_call_id: None,
-                parent_tool_call_id: None,
-                tool_name: None,
-                status: None,
-                text: clean.clone(),
-            });
-            trace_entries.push(TracesJournalEntry {
-                entry_id: id.to_string(),
-                at_ms,
-                turn,
-                kind: "user_prompt".to_owned(),
-                tool_call_id: None,
-                parent_tool_call_id: None,
-                tool_name: None,
-                status: None,
-                text: clean,
-                error: None,
-                exit_code: None,
-                background: false,
-            });
-            continue;
-        }
-
-        if direction == "to_server" && method == Some("session/update") {
-            let current_turn = turn.max(1);
-            let Some(update) = content.pointer("/params/update") else {
-                continue;
-            };
-            let update_kind = update.get("sessionUpdate").and_then(Value::as_str);
-            match update_kind {
-                Some("agent_message_chunk") => {
-                    let text = update
-                        .pointer("/content/text")
-                        .and_then(Value::as_str)
-                        .map(scrub_text);
-                    api_entries.push(ApiProjectedJournalEntry {
-                        entry_id: id.to_string(),
-                        at: at_iso,
-                        turn: current_turn,
-                        kind: "agent_message",
-                        tool_call_id: None,
-                        parent_tool_call_id: None,
-                        tool_name: None,
-                        status: None,
-                        text: text.clone(),
-                    });
-                    trace_entries.push(TracesJournalEntry {
-                        entry_id: id.to_string(),
-                        at_ms,
-                        turn: current_turn,
-                        kind: "agent_message".to_owned(),
-                        tool_call_id: None,
-                        parent_tool_call_id: None,
-                        tool_name: None,
-                        status: None,
-                        text,
-                        error: None,
-                        exit_code: None,
-                        background: false,
-                    });
-                }
-                Some("agent_thought_chunk") => {
-                    let text = update
-                        .pointer("/content/text")
-                        .and_then(Value::as_str)
-                        .map(scrub_text);
-                    api_entries.push(ApiProjectedJournalEntry {
-                        entry_id: id.to_string(),
-                        at: at_iso,
-                        turn: current_turn,
-                        kind: "agent_thought",
-                        tool_call_id: None,
-                        parent_tool_call_id: None,
-                        tool_name: None,
-                        status: None,
-                        text: text.clone(),
-                    });
-                    trace_entries.push(TracesJournalEntry {
-                        entry_id: id.to_string(),
-                        at_ms,
-                        turn: current_turn,
-                        kind: "agent_thought".to_owned(),
-                        tool_call_id: None,
-                        parent_tool_call_id: None,
-                        tool_name: None,
-                        status: None,
-                        text,
-                        error: None,
-                        exit_code: None,
-                        background: false,
-                    });
-                }
-                Some("tool_call") => {
-                    let tool_call_id = update
-                        .get("toolCallId")
-                        .and_then(Value::as_str)
-                        .map(str::to_owned);
-                    let raw_name = update
-                        .pointer("/_meta/macro/toolName")
-                        .and_then(Value::as_str)
-                        .or_else(|| update.get("title").and_then(Value::as_str))
-                        .unwrap_or("tool");
-                    let tool_name = scrub_text(raw_name);
-                    let status = update
-                        .get("status")
-                        .and_then(Value::as_str)
-                        .unwrap_or("running")
-                        .to_owned();
-                    api_entries.push(ApiProjectedJournalEntry {
-                        entry_id: id.to_string(),
-                        at: at_iso,
-                        turn: current_turn,
-                        kind: "tool_call",
-                        tool_call_id: tool_call_id.clone(),
-                        parent_tool_call_id: None,
-                        tool_name: Some(tool_name.clone()),
-                        status: Some(status.clone()),
-                        text: None,
-                    });
-                    trace_entries.push(TracesJournalEntry {
-                        entry_id: id.to_string(),
-                        at_ms,
-                        turn: current_turn,
-                        kind: "tool_call".to_owned(),
-                        tool_call_id,
-                        parent_tool_call_id: None,
-                        tool_name: Some(tool_name),
-                        status: Some(status),
-                        text: None,
-                        error: None,
-                        exit_code: None,
-                        background: false,
-                    });
-                }
-                Some("tool_call_update") => {
-                    let tool_call_id = update
-                        .get("toolCallId")
-                        .and_then(Value::as_str)
-                        .map(str::to_owned);
-                    let raw_status = update
-                        .get("status")
-                        .and_then(Value::as_str)
-                        .unwrap_or("completed");
-                    let mapped_status = if raw_status.eq_ignore_ascii_case("failed")
-                        || raw_status.eq_ignore_ascii_case("error")
-                    {
-                        "failed".to_owned()
-                    } else if raw_status.eq_ignore_ascii_case("completed") {
-                        "completed".to_owned()
-                    } else {
-                        "running".to_owned()
-                    };
-                    if mapped_status != "running" {
-                        api_entries.push(ApiProjectedJournalEntry {
-                            entry_id: id.to_string(),
-                            at: at_iso,
-                            turn: current_turn,
-                            kind: "tool_result",
-                            tool_call_id: tool_call_id.clone(),
-                            parent_tool_call_id: None,
-                            tool_name: None,
-                            status: Some(mapped_status.clone()),
-                            text: None,
-                        });
-                        trace_entries.push(TracesJournalEntry {
-                            entry_id: id.to_string(),
-                            at_ms,
-                            turn: current_turn,
-                            kind: "tool_result".to_owned(),
-                            tool_call_id,
-                            parent_tool_call_id: None,
-                            tool_name: None,
-                            status: Some(mapped_status),
-                            text: None,
-                            error: None,
-                            exit_code: None,
-                            background: false,
-                        });
-                    }
-                }
-                _ => {}
-            }
-            continue;
-        }
-
-        if direction == "to_server"
-            && let Some(req_id) = content.get("id").and_then(Value::as_str)
-            && let Some(&prompt_turn) = prompt_ids.get(req_id)
-        {
-            let has_error = content.get("error").is_some();
-            let stop_reason = content
-                .pointer("/result/stopReason")
-                .and_then(Value::as_str);
-            if has_error || stop_reason.is_some() {
-                let status = if has_error { "failed" } else { "completed" }.to_owned();
-                let err_text = if has_error {
-                    content
-                        .pointer("/error/data")
-                        .or_else(|| content.pointer("/error/message"))
-                        .and_then(Value::as_str)
-                        .map(scrub_text)
-                } else {
-                    None
-                };
-                api_entries.push(ApiProjectedJournalEntry {
-                    entry_id: id.to_string(),
-                    at: at_iso,
-                    turn: prompt_turn,
-                    kind: "lifecycle",
-                    tool_call_id: None,
-                    parent_tool_call_id: None,
-                    tool_name: None,
-                    status: Some(status.clone()),
-                    text: err_text.clone(),
-                });
-                trace_entries.push(TracesJournalEntry {
-                    entry_id: id.to_string(),
-                    at_ms,
-                    turn: prompt_turn,
-                    kind: "lifecycle".to_owned(),
-                    tool_call_id: None,
-                    parent_tool_call_id: None,
-                    tool_name: None,
-                    status: Some(status),
-                    text: err_text,
-                    error: None,
-                    exit_code: None,
-                    background: false,
-                });
-            }
-        }
-    }
-
-    Ok((api_entries, trace_entries))
-}
-
-pub(crate) async fn load_projected_journal(
-    pool: &PgPool,
-    session_id: Uuid,
-) -> Result<Vec<ApiProjectedJournalEntry>, RuntimeError> {
-    let (entries, _) = load_projected_journal_raw(pool, session_id)
-        .await
-        .map_err(RuntimeError::db)?;
-    Ok(entries)
 }
 
 struct PgWorkCostHost {
@@ -2510,12 +2178,9 @@ impl AgentTracesHost for PgTracesHost {
         let sid = Uuid::parse_str(session_id).map_err(|_| {
             extension_packages::agent_traces::PackageError::new("not_found", "bad uuid")
         })?;
-        let (_, traces) = load_projected_journal_raw(&self.pool, sid)
-            .await
-            .map_err(|_| {
-                extension_packages::agent_traces::PackageError::new("host_unavailable", "db")
-            })?;
-        Ok(traces)
+        load_trace_journal(&self.pool, sid).await.map_err(|_| {
+            extension_packages::agent_traces::PackageError::new("host_unavailable", "db")
+        })
     }
     async fn post_otlp(
         &self,
