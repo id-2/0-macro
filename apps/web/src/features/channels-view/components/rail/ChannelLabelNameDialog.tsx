@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   Button,
@@ -45,9 +46,7 @@ function LabelNameDialog(
       props.onSubmit(name);
     } catch (error) {
       setError(
-        error instanceof Error
-          ? error.message
-          : 'Could not save label. Please try again.'
+        error instanceof Error ? error.message : t('channelsUi.labelSaveFailed')
       );
     } finally {
       setPending(false);
@@ -81,10 +80,10 @@ function LabelNameDialog(
               </Dialog.Description>
             </div>
             <Input
-              aria-label="Label name"
+              aria-label={t('channelsUi.labelName')}
               readOnly={pending()}
               onFocus={(event) => event.currentTarget.select()}
-              placeholder={props.placeholder ?? 'Label name'}
+              placeholder={props.placeholder ?? t('channelsUi.labelName')}
               value={value()}
               maxLength={MAX_LABEL_NAME_LENGTH}
               onInput={(event) => setValue(event.currentTarget.value)}

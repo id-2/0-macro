@@ -1,4 +1,5 @@
 import { useAgentDmRecipients } from '@app/features/agent-dms/agent-dm-recipients';
+import { t } from '@app/lib/i18n';
 import { channelListName } from '@channel/group-chat-name';
 import { buildPostMessageRequest, type InputSnapshot } from '@channel/Input';
 import { DraftComposer } from '@channel/Input/DraftComposer';
@@ -69,10 +70,12 @@ export function ChannelCompose() {
       });
     }
     if (recipients.length === 0) {
-      return 'Draft message';
+      return t('channelsUi.draftMessage');
     } else if (recipients.length === 1) {
       const dmName = dmUserName();
-      return dmName ? `DM with ${dmName}` : 'Draft message';
+      return dmName
+        ? t('channelsUi.dmWith', { name: dmName })
+        : t('channelsUi.draftMessage');
     } else {
       const names = recipients
         .slice(0, 2)
@@ -81,14 +84,14 @@ export function ChannelCompose() {
           if (r.kind === 'user') {
             return getDisplayName(tryRoxId(r.data.id));
           }
-          return r.data.email || 'Unknown';
+          return r.data.email || t('channelsUi.unknownPerson');
         })
         .filter(Boolean);
 
       if (recipients.length > 2) {
-        return `Group chat with ${names.join(', ')}, and others`;
+        return t('channelsUi.groupWithOthers', { names: names.join(', ') });
       } else {
-        return `Group chat with ${names.join(' and ')}`;
+        return t('channelsUi.groupWith', { names: names.join(', ') });
       }
     }
   });
@@ -101,7 +104,7 @@ export function ChannelCompose() {
     const recipients = selectedRecipients();
 
     if (recipients.length === 0) {
-      throw new Error('Please select at least one recipient');
+      throw new Error(t('channelsUi.recipientRequired'));
     }
 
     const destination = getDestinationFromOptions(recipients);
@@ -140,10 +143,7 @@ export function ChannelCompose() {
           referredFrom: 'launcher',
         },
       });
-      if (!sent)
-        throw new Error(
-          'Could not send your message. Your draft has been kept.'
-        );
+      if (!sent) throw new Error(t('channelsUi.sendFailed'));
       return;
     }
     if (
@@ -184,7 +184,9 @@ export function ChannelCompose() {
 
   const placeholder = createMemo(() => {
     const name = channelName() || (selectedChannel() && previewName());
-    return name ? `Send message to ${name}` : 'Send message';
+    return name
+      ? t('channelsUi.sendMessageTo', { name })
+      : t('channelsUi.sendMessage');
   });
 
   return (
@@ -195,7 +197,10 @@ export function ChannelCompose() {
           label={channelName() || previewName()}
           iconType="channel"
           badges={[
-            <SplitHeaderBadge text="draft" tooltip="This is a Draft Message" />,
+            <SplitHeaderBadge
+              text={t('channelsUi.draftBadge')}
+              tooltip={t('channelsUi.draftBadgeHint')}
+            />,
           ]}
         />
       </SplitHeaderLeft>
@@ -226,8 +231,8 @@ export function ChannelCompose() {
               full={messageRecipients.isFull()}
               placeholder={
                 ENABLE_AGENT_DMS
-                  ? 'To: People, agents, channels, or email addresses'
-                  : 'To: Rox users, channels, or email addresses'
+                  ? t('channelsUi.composeTo')
+                  : t('channelsUi.composeToPeople')
               }
               triedToSubmit={triedToSubmit}
               focusOnMount
@@ -235,12 +240,7 @@ export function ChannelCompose() {
             />
             <div class="mt-6 p-3 flex flex-row items-center border border-edge-muted text-ink-placeholder rounded-md">
               <InfoIcon class="shrink-0 size-8 mr-4 fill-edge" />
-              <p class="text-xs">
-                Send a Rox message to anyone. Share your files, tasks, emails;
-                you can <code>@mention</code> anything. If your message
-                recipient is not already a Rox user, they will receive an email
-                letting them know they received a message on Rox.
-              </p>
+              <p class="text-xs">{t('channelsUi.composeHint')}</p>
             </div>
           </div>
         </div>
