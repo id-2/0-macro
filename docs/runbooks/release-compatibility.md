@@ -52,22 +52,31 @@ everything written since the backup is lost.
 
    ```sql
    SELECT count(*) FILTER (WHERE block_reasons <> '{}') AS held_routines,
-          count(*) FILTER (WHERE bot_id IS NOT NULL) AS bot_routines,
+          count(*) FILTER (WHERE EXISTS (
+            SELECT 1 FROM jsonb_path_query(task, '$.**.bot_id') step(bot)
+            JOIN bots b ON b.id::text = lower(step.bot #>> '{}')
+            WHERE b.personal AND b.deleted_at IS NULL)) AS personal_bot_routines,
           count(*) FILTER (WHERE jsonb_path_exists(task, '$.**.tools[*]')) AS tool_routines,
-          (SELECT count(*) FROM bot_action_modes
-            WHERE mode IN ('ask_first', 'hand_over')) AS guarded_actions,
           (SELECT count(*) FROM agent_mailboxes
             WHERE revoked_at IS NOT NULL) AS revoked_addresses
-   FROM scheduled_action;
+   FROM scheduled_action
+   WHERE enabled;
    ```
 
-4. Run the preparation below.
+4. Run the preparation below with `psql -v ON_ERROR_STOP=1`. Without it psql
+   exits with 0 after an error.
 5. Start the old servers **without** their migration step. The old migrator
    stops at migrations it does not know.
 
 The old scheduler looks only at `enabled`. Without the preparation it runs a
-routine whose bot is paused, and it skips "ask first". A routine whose steps
-name `tools` fails each time.
+routine whose bot is paused, and a personal bot acts without asking. "Ask
+first" is the default for everything outside the workspace, so a bot with no
+row in `bot_action_modes` is guarded too. A routine whose steps name `tools`
+fails each time.
+
+The preparation therefore stops every enabled routine that runs a personal
+bot, also one that worked before the release. They stay off until the new
+version is back.
 
 <!-- rollback-prepare -->
 ```sql
@@ -79,9 +88,12 @@ FROM scheduled_action s
 WHERE s.enabled
   AND (s.block_reasons <> '{}'
     OR jsonb_path_exists(s.task, '$.**.tools[*]')
-    OR EXISTS (SELECT 1 FROM bot_action_modes m
-               WHERE m.bot_id = s.bot_id
-                 AND m.mode IN ('ask_first', 'hand_over')));
+    -- Read from the steps: scheduled_action.bot_id is empty for a routine
+    -- with several of them.
+    OR EXISTS (SELECT 1
+               FROM jsonb_path_query(s.task, '$.**.bot_id') step(bot)
+               JOIN bots b ON b.id::text = lower(step.bot #>> '{}')
+               WHERE b.personal AND b.deleted_at IS NULL));
 UPDATE scheduled_action s SET enabled = false
 FROM rollback_held_routines r WHERE r.id = s.id;
 COMMIT;
@@ -96,14 +108,19 @@ old servers: `bots_personal_handle_idx` refuses it. Nothing is saved.
 
 ### Go forward again
 
-Stop the old servers, start the new ones, then:
+Stop the old servers, start the new ones, then run this, also with
+`ON_ERROR_STOP=1`:
 
 <!-- rollback-restore -->
 ```sql
 BEGIN;
 UPDATE scheduled_action s SET enabled = true
 FROM rollback_held_routines r WHERE r.id = s.id;
-ALTER TABLE rollback_held_routines RENAME TO rollback_held_routines_done;
+-- One name per cycle, so a second rollback can be undone too.
+DO $$ BEGIN
+  EXECUTE format('ALTER TABLE rollback_held_routines RENAME TO %I',
+    'rollback_held_routines_' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISS'));
+END $$;
 COMMIT;
 ```
 
