@@ -79,6 +79,7 @@ export function ReviewsEmptyState(props: {
     <EmptyStatePanel
       centered
       graphic={GitPullRequestIcon}
+      graphicClass="size-20"
       title={identityCopy().title}
       description={identityCopy().description}
       primaryAction={identityCopy().action}

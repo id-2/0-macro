@@ -28,7 +28,7 @@ export function RowDoneButton(props: {
           'not-touch:absolute not-touch:top-1/2 not-touch:-right-1.5 not-touch:-translate-y-1/2',
           'touch:-my-3 touch:-mr-2',
           !props.highlighted &&
-            'not-touch:hidden not-touch:group-hover/done-row:block'
+            'not-touch:invisible not-touch:group-hover/done-row:visible'
         )}
       >
         <Button

@@ -22,12 +22,14 @@ const settled = (stopReason: string, excerpt: string | null = null) =>
       content: {
         stopReason,
         excerpt,
+        turn: 1,
+        botId: 'bot-1',
         sessionId: 'session-1',
         sessionName: 'Quarterly plan',
         botName: 'Rox',
       },
     },
-  }) as unknown as UnifiedNotification;
+  }) as UnifiedNotification;
 
 const row = (
   notification: UnifiedNotification,
@@ -37,7 +39,7 @@ const row = (
     id: 'row',
     actions,
     content: { notifications: [notification] },
-  }) as unknown as NotificationInboxRow;
+  }) as NotificationInboxRow;
 
 beforeEach(() => setInterfaceLanguage('en'));
 afterEach(() => setInterfaceLanguage('ru'));
