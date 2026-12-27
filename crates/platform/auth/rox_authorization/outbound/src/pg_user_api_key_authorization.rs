@@ -206,9 +206,12 @@ impl PgUserApiKeyAuthorizationRepo {
             FROM candidate c
             JOIN account_manager_grants g ON g.id = c.id
             JOIN "User" u ON u.id = g.managed_user_id
-<<<<<<< HEAD
-            WHERE g.key_hash = $1
-              AND g.status = 'active'
+            WHERE g.status = 'active'
+              AND COALESCE(g.access_expires_at, g.claimed_at + interval '30 days') > now()
+              AND GREATEST(g.claimed_at, g.last_used_at, g.renewed_at)
+                  > now() - interval '7 days'
+              -- An agent the person keeps any kind of object, or one object, from
+              -- can't act as the person: the credential would reach it anyway.
               AND NOT EXISTS (
                   SELECT 1 FROM agent_object_access_defaults preset
                   WHERE preset.agent_user_id = g.manager_user_id
@@ -226,14 +229,7 @@ impl PgUserApiKeyAuthorizationRepo {
                         standing.level NOT IN ('read_content', 'modify')
                         OR NOT standing.external_model
                     )
-||||||| 969dd62ca1
-            WHERE g.key_hash = $1
-              AND g.status = 'active'
-=======
-            WHERE g.status = 'active'
-              AND COALESCE(g.access_expires_at, g.claimed_at + interval '30 days') > now()
-              AND GREATEST(g.claimed_at, g.last_used_at, g.renewed_at)
-                  > now() - interval '7 days'
+              )
               -- A manager works only while it is an agent teammate on a team
               -- the person is on: leaving the team stops the credential.
               AND EXISTS (
@@ -281,7 +277,6 @@ impl PgUserApiKeyAuthorizationRepo {
                         AND other.managed_user_id <> g.managed_user_id
                         AND other.status = 'active'
                   )
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
               )
             "#,
             &key_hash[..],

@@ -209,17 +209,12 @@ impl ViewerCapabilities {
             };
         }
         if is_organizer || access.attendees.is_empty() {
-<<<<<<< HEAD
-            let is_google = inbox.is_some_and(|inbox| inbox.provider == CalendarProvider::Google);
             let supports_organizer_rsvp = inbox.is_some_and(|inbox| {
                 matches!(
                     inbox.provider,
                     CalendarProvider::Google | CalendarProvider::Rox
                 )
             });
-||||||| 969dd62ca1
-            let is_google = inbox.is_some_and(|inbox| inbox.provider == CalendarProvider::Google);
-=======
             let has_other_guests = inbox.is_some_and(|inbox| {
                 access
                     .attendees
@@ -227,19 +222,12 @@ impl ViewerCapabilities {
                     .any(|attendee| !inbox.matches(&attendee.email))
             });
 
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             return Self {
                 edit_details: true,
                 invite_guests: true,
                 remove_guests: true,
                 set_guest_policy: is_google,
-<<<<<<< HEAD
-                rsvp: is_guest && supports_organizer_rsvp,
-||||||| 969dd62ca1
-                rsvp: is_guest && is_google,
-=======
-                rsvp: is_guest && has_other_guests && is_google,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+                rsvp: is_guest && has_other_guests && supports_organizer_rsvp,
                 organize: true,
             };
         }
@@ -270,7 +258,10 @@ impl ViewerCapabilities {
                 .iter()
                 .any(|attendee| attendee.is_self && attendee.is_organizer);
         let rsvp = if self.organize {
-            self.set_guest_policy && has_self && has_other_guests
+            // `set_guest_policy` marks a Google organizer, who can answer once an
+            // exception adds a guest to a solo series; a Rox organizer keeps the
+            // answer the series resolved.
+            (self.set_guest_policy || self.rsvp) && has_self && has_other_guests
         } else if self_is_organizer {
             self.rsvp && has_self && has_other_guests
         } else {

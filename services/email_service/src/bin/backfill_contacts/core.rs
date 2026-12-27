@@ -43,7 +43,9 @@ pub(crate) enum Outcome {
 pub(crate) struct BackfillLink {
     pub(crate) id: Uuid,
     pub(crate) owner: RoxUserIdStr<'static>,
-    pub(crate) inbox_source: InboxSource,
+    /// The contacts list the inbox fills; `None` for a first-party Rox
+    /// mailbox, which only records contact connections.
+    pub(crate) inbox_source: Option<InboxSource>,
 }
 
 /// Outbound port for reading email links and sent-message contact emails.
@@ -359,9 +361,10 @@ where
                 };
             }
 
-            if let Err(error) = publisher
-                .record_inbox_contacts(link.inbox_source, contacts)
-                .await
+            if let Some(inbox_source) = link.inbox_source
+                && let Err(error) = publisher
+                    .record_inbox_contacts(inbox_source, contacts)
+                    .await
             {
                 return RoxIdResult {
                     rox_id: rox_id.clone(),

@@ -20,57 +20,7 @@ pub(crate) enum DbUserProvider {
     Imap,
 }
 
-<<<<<<< HEAD:crates/email/email_db_client/src/links/types.rs
-impl DbUserProvider {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            DbUserProvider::Gmail => "GMAIL",
-            DbUserProvider::Outlook => "OUTLOOK",
-            DbUserProvider::Rox => "ROX",
-            DbUserProvider::Imap => "IMAP",
-        }
-    }
-}
-
 #[derive(Debug, Clone, sqlx::FromRow)]
-pub struct DbLink {
-    pub id: Uuid,
-    pub rox_id: String,
-    pub fusionauth_user_id: String,
-    pub email_address: String,
-    pub provider: DbUserProvider,
-    pub is_sync_active: bool,
-    pub is_primary: bool,
-    pub needs_reauth: bool,
-    pub last_sync_error_at: Option<DateTime<Utc>>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-||||||| 969dd62ca1:crates/email/email_db_client/src/links/types.rs
-impl DbUserProvider {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            DbUserProvider::Gmail => "GMAIL",
-            DbUserProvider::Outlook => "OUTLOOK",
-            DbUserProvider::Imap => "IMAP",
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct DbLink {
-    pub id: Uuid,
-    pub rox_id: String,
-    pub fusionauth_user_id: String,
-    pub email_address: String,
-    pub provider: DbUserProvider,
-    pub is_sync_active: bool,
-    pub is_primary: bool,
-    pub needs_reauth: bool,
-    pub last_sync_error_at: Option<DateTime<Utc>>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-=======
-#[derive(Debug, Clone)]
 pub(crate) struct DbLink {
     pub(crate) id: Uuid,
     pub(crate) rox_id: String,
@@ -83,7 +33,6 @@ pub(crate) struct DbLink {
     pub(crate) last_sync_error_at: Option<DateTime<Utc>>,
     pub(crate) created_at: DateTime<Utc>,
     pub(crate) updated_at: DateTime<Utc>,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b:crates/email/email_links/outbound/src/types.rs
 }
 
 impl From<email_types::email::service::link::Link> for DbLink {

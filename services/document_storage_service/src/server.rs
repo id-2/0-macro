@@ -1572,6 +1572,10 @@ async fn run_server() -> anyhow::Result<()> {
             .get_connection_manager_lazy(redis::aio::ConnectionManagerConfig::new())
             .context("failed to configure the sync stream budget's redis connection")?,
     };
+    // Calls stay closed to API keys and agents until the flag answers on.
+    let call_service_builder = call_service_builder.with_programmatic_call_gate(
+        call_outbound::programmatic_calls::FlaggedProgrammaticCalls(flags.clone()),
+    );
     let call_service = Arc::new(call_service_builder.with_start_limiter(
         call_inbound::axum_router::RateLimitedCallStarts(call_public_rate_limiter.clone()),
     ));
@@ -4183,7 +4187,14 @@ async fn run_server() -> anyhow::Result<()> {
 const ECS_STOP_TIMEOUT: Duration = Duration::from_secs(40);
 const EVENT_BROKER_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
 
-<<<<<<< HEAD
+// Worst-case RPC drain (20s, overlapping HTTP/sync_sessions and post-HTTP
+// drains) plus the final event-broker flush (10s) leaves 10s of headroom
+// inside ECS's 40s stopTimeout.
+const _: () = assert!(
+    crate::rpc::DRAIN_TIMEOUT.as_secs() + EVENT_BROKER_DRAIN_TIMEOUT.as_secs()
+        < ECS_STOP_TIMEOUT.as_secs()
+);
+
 #[cfg(test)]
 mod extensions_wiring_test {
     use super::*;
@@ -4255,13 +4266,3 @@ mod extensions_wiring_test {
         );
     }
 }
-||||||| 969dd62ca1
-=======
-// Worst-case RPC drain (20s, overlapping HTTP/sync_sessions and post-HTTP
-// drains) plus the final event-broker flush (10s) leaves 10s of headroom
-// inside ECS's 40s stopTimeout.
-const _: () = assert!(
-    crate::rpc::DRAIN_TIMEOUT.as_secs() + EVENT_BROKER_DRAIN_TIMEOUT.as_secs()
-        < ECS_STOP_TIMEOUT.as_secs()
-);
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b

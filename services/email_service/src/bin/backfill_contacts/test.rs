@@ -37,11 +37,11 @@ impl FakeStore {
             BackfillLink {
                 id: link_id,
                 owner: user.clone(),
-                inbox_source: InboxSource {
+                inbox_source: Some(InboxSource {
                     owner: user.clone(),
                     link_id,
                     provider: InboxProvider::Gmail,
-                },
+                }),
             },
         );
         let mut emails = HashMap::new();

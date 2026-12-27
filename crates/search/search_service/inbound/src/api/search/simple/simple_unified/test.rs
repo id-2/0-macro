@@ -715,41 +715,19 @@ fn unreachable_state(lanes: SearchLanes) -> SearchHandlerState<TestSearchAdapter
         api_key_search_buckets: std::sync::Arc::new(FixedBucket::answering(Some(
             rate_limit_core::TokenBucketResult::Taken { remaining: 200 },
         ))),
-<<<<<<< HEAD
         adapters: TestSearchAdapters {
             inner: PgSearchAdapters {
                 authorization: std::marker::PhantomData,
                 crm: UnusedCrmSearch,
                 db: readonly_pool::ReadOnlyPool(pool.clone()),
                 opensearch_client: index,
+                window_indexes: Default::default(),
                 agent_session_search_metadata: std::sync::Arc::new(NoSessions),
                 people_names: std::sync::Arc::new(NoPeople),
                 calendar_event_labels: std::sync::Arc::new(NoLabels),
             },
             withheld: Default::default(),
         },
-||||||| 969dd62ca1
-        adapters: TestSearchAdapters(PgSearchAdapters {
-            authorization: std::marker::PhantomData,
-            crm: UnusedCrmSearch,
-            db: readonly_pool::ReadOnlyPool(pool.clone()),
-            opensearch_client: index,
-            agent_session_search_metadata: std::sync::Arc::new(NoSessions),
-            people_names: std::sync::Arc::new(NoPeople),
-            calendar_event_labels: std::sync::Arc::new(NoLabels),
-        }),
-=======
-        adapters: TestSearchAdapters(PgSearchAdapters {
-            authorization: std::marker::PhantomData,
-            crm: UnusedCrmSearch,
-            db: readonly_pool::ReadOnlyPool(pool.clone()),
-            opensearch_client: index,
-            window_indexes: Default::default(),
-            agent_session_search_metadata: std::sync::Arc::new(NoSessions),
-            people_names: std::sync::Arc::new(NoPeople),
-            calendar_event_labels: std::sync::Arc::new(NoLabels),
-        }),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     }
 }
 

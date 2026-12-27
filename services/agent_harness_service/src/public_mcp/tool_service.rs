@@ -14,26 +14,15 @@ use agent_inmem_core::tool_mode::ToolMode;
 use ai_toolset::ToolCaller;
 use ai_toolset::{AsyncToolCollection, RequestContext, ToolSet};
 use cognition_core::Cognition;
-use mcp_auth_proxy::inbound::middleware::{ChatGptWorker, McpCallerIds};
-use mcp_auth_proxy::inbound::middleware::{CredentialRecheck, McpCallerIds};
+use mcp_auth_proxy::inbound::middleware::{ChatGptWorker, CredentialRecheck, McpCallerIds};
 use rmcp::{
     handler::server::ServerHandler,
     model::{
-<<<<<<< HEAD
-        CacheScope, CallToolResult, ContentBlock, DiscoverResult, GetPromptRequestParams,
-        GetPromptResponse, GetPromptResult, Icon, InitializeRequestParams, InitializeResult,
-        ListPromptsResult, ListToolsResult, PaginatedRequestParams, Prompt, PromptMessage,
-        ProtocolVersion, Role, ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
-||||||| 969dd62ca1
-        CacheScope, CallToolResult, ContentBlock, DiscoverResult, Icon, InitializeRequestParams,
-        InitializeResult, ListToolsResult, PaginatedRequestParams, ProtocolVersion,
-        ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
-=======
         CacheScope, CallToolResult, ContentBlock, CustomRequest, CustomResult, DiscoverResult,
-        ExtensionCapabilities, Icon, InitializeRequestParams, InitializeResult, ListToolsResult,
-        PaginatedRequestParams, ProtocolVersion, ServerCapabilities, ServerConfig, Tool,
-        ToolAnnotations,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+        ExtensionCapabilities, GetPromptRequestParams, GetPromptResponse, GetPromptResult, Icon,
+        InitializeRequestParams, InitializeResult, ListPromptsResult, ListToolsResult,
+        PaginatedRequestParams, Prompt, PromptMessage, ProtocolVersion, Role, ServerCapabilities,
+        ServerConfig, Tool, ToolAnnotations,
     },
 };
 use rox_user_id::user_id::RoxUserIdStr;
@@ -137,12 +126,8 @@ impl<Context> AuthenticatedToolService<Context> {
             static_file_base_url,
             code_mode: None,
             analytics,
-<<<<<<< HEAD
             onboarding: None,
-||||||| 969dd62ca1
-=======
             events: None,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         }
     }
 
@@ -152,7 +137,6 @@ impl<Context> AuthenticatedToolService<Context> {
         self
     }
 
-<<<<<<< HEAD
     pub(super) fn with_onboarding(mut self, onboarding: Arc<OnboardingBridge>) -> Self {
         self.onboarding = Some(onboarding);
         self
@@ -165,15 +149,6 @@ impl<Context> AuthenticatedToolService<Context> {
         onboarding.guidance(&user, &caller).await
     }
 
-    async fn negotiated_instructions(&self, extensions: &rmcp::model::Extensions) -> String {
-        let mut instructions = self.instructions(self.tool_mode(extensions));
-        if let Some(guidance) = self.onboarding_guidance(extensions).await {
-            instructions.push_str("\n\n");
-            instructions.push_str(&guidance);
-        }
-        instructions
-||||||| 969dd62ca1
-=======
     /// Offer MCP Events to every client but ChatGPT's direct connection, for
     /// users it is on for.
     pub fn with_events(mut self, events: Arc<McpEvents>) -> Self {
@@ -220,7 +195,6 @@ impl<Context> AuthenticatedToolService<Context> {
             McpDeliveryProfile::Chatgpt => self.events_allowing(profile, extensions).await,
             McpDeliveryProfile::Mcp => self.events_for(extensions).await,
         }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     }
 
     fn tool_definitions(&self) -> Vec<Tool> {
@@ -274,14 +248,20 @@ impl<Context> AuthenticatedToolService<Context> {
     }
 
     /// The instructions a handshake gets: by the caller's mode, and for a
-    /// managed session on a permissions turn, the SDK language's.
+    /// managed session on a permissions turn, the SDK language's. Onboarding
+    /// guidance follows while the caller's setup is unfinished.
     async fn handshake_instructions(&self, extensions: &rmcp::model::Extensions) -> String {
         let mode = self.tool_mode(extensions);
         let kind = match (mode, &self.code_mode) {
             (ToolMode::Code, Some(code_mode)) => code_mode_kind(code_mode, extensions).await,
             _ => CodeModeKind::TypeScript,
         };
-        self.instructions(mode, kind)
+        let mut instructions = self.instructions(mode, kind);
+        if let Some(guidance) = self.onboarding_guidance(extensions).await {
+            instructions.push_str("\n\n");
+            instructions.push_str(&guidance);
+        }
+        instructions
     }
 
     fn authenticated_user_id(
@@ -454,20 +434,12 @@ where
     Context: Clone + Send + Sync + MarkdownImageResolver + CalledBy + 'static,
 {
     fn get_info(&self) -> ServerConfig {
-<<<<<<< HEAD
-        let mut info = ServerConfig::new(
-            ServerCapabilities::builder()
-                .enable_tools()
-                .enable_prompts()
-                .build(),
-        );
-||||||| 969dd62ca1
-        let mut info = ServerConfig::new(ServerCapabilities::builder().enable_tools().build());
-=======
         // MCP Events is offered per caller, by `info_for`.
-        let capabilities = ServerCapabilities::builder().enable_tools().build();
+        let capabilities = ServerCapabilities::builder()
+            .enable_tools()
+            .enable_prompts()
+            .build();
         let mut info = ServerConfig::new(capabilities);
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         let base_url = self.item_base_url.trim_end_matches('/');
         info.server_info = rmcp::model::Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION"))
             .with_title("Macro")
@@ -508,16 +480,8 @@ where
         if context.peer.peer_info().is_none() {
             context.peer.set_peer_info(request);
         }
-<<<<<<< HEAD
-        let mut info = self.get_info();
-        info.instructions = Some(self.negotiated_instructions(&context.extensions).await);
-||||||| 969dd62ca1
-        let mut info = self.get_info();
-        info.instructions = Some(self.instructions(self.tool_mode(&context.extensions)));
-=======
         let mut info = self.info_for(&context.extensions).await;
         info.instructions = Some(self.handshake_instructions(&context.extensions).await);
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         Ok(info)
     }
 
@@ -554,16 +518,8 @@ where
                 },
             );
         }
-<<<<<<< HEAD
-        let mut info = self.get_info();
-        info.instructions = Some(self.negotiated_instructions(&context.extensions).await);
-||||||| 969dd62ca1
-        let mut info = self.get_info();
-        info.instructions = Some(self.instructions(self.tool_mode(&context.extensions)));
-=======
         let mut info = self.info_for(&context.extensions).await;
         info.instructions = Some(self.handshake_instructions(&context.extensions).await);
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         let mut result =
             DiscoverResult::from_server_info(self.supported_protocol_versions().into_owned(), info);
         // The instructions depend on who is asking (rmcp's default too; kept
@@ -572,7 +528,6 @@ where
         Ok(result)
     }
 
-<<<<<<< HEAD
     async fn list_prompts(
         &self,
         _request: Option<PaginatedRequestParams>,
@@ -609,8 +564,8 @@ where
             text.push_str(&guidance);
         }
         Ok(GetPromptResult::new(vec![PromptMessage::new_text(Role::User, text)]).into())
-||||||| 969dd62ca1
-=======
+    }
+
     async fn on_custom_request(
         &self,
         request: CustomRequest,
@@ -624,7 +579,6 @@ where
                     log_error_response(McpMethod::Custom, error);
                 }
             })
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     }
 
     async fn list_tools(
@@ -699,22 +653,9 @@ where
     ) -> Result<ListToolsResult, rmcp::ErrorData> {
         Self::authenticated_user_id(&context.extensions)?;
         let mode = self.tool_mode(&context.extensions);
-<<<<<<< HEAD
-        let mut tools = if Self::worker_bridge(&context.extensions) {
-            Vec::new()
-        } else {
-            self.tool_definitions_for(mode)
-        };
-        if self.onboarding.is_some()
-            && !matches!(caller(&context.extensions), Ok(ToolCaller::Agent(_)))
-        {
-            let active = self.onboarding_guidance(&context.extensions).await;
-            tools.extend(onboarding::tools(active.as_deref()));
-        }
-||||||| 969dd62ca1
-        let mut tools = self.tool_definitions_for(mode);
-=======
         let mut tools = match (mode, &self.code_mode) {
+            // The Worker forwards onboarding only and has its own tools.
+            _ if Self::worker_bridge(&context.extensions) => Vec::new(),
             // A managed session's permissions turn lists its own ExecuteCode;
             // every other caller lists what it always has.
             (ToolMode::Code, Some(code_mode)) => {
@@ -725,7 +666,12 @@ where
             }
             _ => self.tool_definitions_for(mode),
         };
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+        if self.onboarding.is_some()
+            && !matches!(caller(&context.extensions), Ok(ToolCaller::Agent(_)))
+        {
+            let active = self.onboarding_guidance(&context.extensions).await;
+            tools.extend(onboarding::tools(active.as_deref()));
+        }
         if caller(&context.extensions).is_ok_and(|caller| may_be_chatgpt(&caller)) {
             tools.retain(|tool| !HIDDEN_FROM_CHATGPT.contains(&tool.name.as_ref()));
         }

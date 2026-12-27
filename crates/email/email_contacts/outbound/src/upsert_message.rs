@@ -10,8 +10,9 @@ use email_contacts_core::upsert_message::{self, MessageContactRows};
 use email_types::db;
 use email_types::db::address;
 use email_types::db::contact::ContactPhotoless;
-use sqlx::PgPool;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgExecutor, PgPool};
+use tokio::sync::Mutex;
 
 /// Finds or creates the contacts `addresses_data` names on `link_id`
 /// (see [`email_contacts_core::upsert_message::parse_and_upsert_message_contacts`]).
@@ -26,6 +27,54 @@ pub async fn parse_and_upsert_message_contacts(
         addresses_data,
     )
     .await
+}
+
+/// Uses the caller's connection so address facts can commit atomically with a
+/// message. Callers holding a link row lock must use `FOR NO KEY UPDATE`, which
+/// allows the foreign-key key-share lock taken by concurrent contact inserts.
+/// Contact updates and inserts keep their deterministic lock order.
+pub async fn parse_and_upsert_message_contacts_with_connection(
+    conn: &mut PgConnection,
+    link_id: Uuid,
+    addresses_data: address::ParsedAddresses,
+) -> Result<address::UpsertedRecipients, sqlx::Error> {
+    upsert_message::parse_and_upsert_message_contacts(
+        &ConnectionRows(Mutex::new(conn)),
+        link_id,
+        addresses_data,
+    )
+    .await
+}
+
+/// [`MessageContactRows`] on one borrowed connection: the port takes `&self`,
+/// a statement takes the connection exclusively, and the statements run one
+/// after another, so the lock is never contended.
+struct ConnectionRows<'c>(Mutex<&'c mut PgConnection>);
+
+impl MessageContactRows for ConnectionRows<'_> {
+    type Err = sqlx::Error;
+
+    async fn fetch_contacts_by_emails(
+        &self,
+        link_id: Uuid,
+        emails: &[String],
+    ) -> Result<Vec<address::FetchedAddressId>, sqlx::Error> {
+        fetch_contacts_by_emails(&mut **self.0.lock().await, link_id, emails).await
+    }
+
+    async fn update_missing_contact_names(
+        &self,
+        updates: &[(Uuid, String)],
+    ) -> Result<(), sqlx::Error> {
+        update_missing_contact_names(&mut **self.0.lock().await, updates).await
+    }
+
+    async fn insert_new_contacts(
+        &self,
+        contacts: &[ContactPhotoless],
+    ) -> Result<Vec<address::FetchedAddressId>, sqlx::Error> {
+        insert_new_contacts(&mut **self.0.lock().await, contacts).await
+    }
 }
 
 impl MessageContactRows for PgEmailContacts {
@@ -54,9 +103,9 @@ impl MessageContactRows for PgEmailContacts {
     }
 }
 
-#[tracing::instrument(skip(pool, emails), err)]
+#[tracing::instrument(skip(executor, emails), err)]
 async fn fetch_contacts_by_emails(
-    pool: &PgPool,
+    executor: impl PgExecutor<'_>,
     link_id: Uuid,
     emails: &[String],
 ) -> Result<Vec<address::FetchedAddressId>, sqlx::Error> {
@@ -70,15 +119,15 @@ async fn fetch_contacts_by_emails(
         link_id,
         emails
     )
-    .fetch_all(pool)
+    .fetch_all(executor)
     .await?;
 
     Ok(results)
 }
 
-#[tracing::instrument(skip(pool, updates), err)]
+#[tracing::instrument(skip(executor, updates), err)]
 async fn update_missing_contact_names(
-    pool: &PgPool,
+    executor: impl PgExecutor<'_>,
     updates: &[(Uuid, String)],
 ) -> Result<(), sqlx::Error> {
     // Rows are locked in array order; concurrent messages naming the same contacts must lock
@@ -100,15 +149,15 @@ async fn update_missing_contact_names(
         &ids,
         &names
     )
-    .execute(pool)
+    .execute(executor)
     .await?;
 
     Ok(())
 }
 
-#[tracing::instrument(skip(pool, contacts), err)]
+#[tracing::instrument(skip(executor, contacts), err)]
 async fn insert_new_contacts(
-    pool: &PgPool,
+    executor: impl PgExecutor<'_>,
     contacts: &[ContactPhotoless],
 ) -> Result<Vec<address::FetchedAddressId>, sqlx::Error> {
     // Rows claim their (link_id, email_address) keys in array order; concurrent messages that
@@ -142,7 +191,7 @@ async fn insert_new_contacts(
         &emails,
         &names as _
     )
-    .fetch_all(pool)
+    .fetch_all(executor)
     .await?;
 
     Ok(inserted)

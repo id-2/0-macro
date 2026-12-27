@@ -255,7 +255,6 @@ fn access_token_sources_are_the_first_bearer_and_the_last_cookie() {
     );
 }
 
-<<<<<<< HEAD
 #[test]
 fn host_only_scope_rejects_legacy_domain_cookies_and_accepts_host_prefix() {
     let mut headers = HeaderMap::new();
@@ -321,8 +320,47 @@ fn domain_scope_prioritizes_host_prefix_cookie_over_legacy_regardless_of_order()
         );
         assert_eq!(cred.user_tokens, vec!["host-token", "legacy-token"]);
     }
-||||||| 969dd62ca1
-=======
+}
+
+/// An unreadable cookie is judged by the same scope: one that names the
+/// legacy cookie is nothing in `HostOnly` mode, and one that names the
+/// `__Host-` cookie is refused in either.
+#[test]
+fn unreadable_cookies_follow_the_cookie_scope() {
+    let kind_in = |raw: &str, scope| {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::COOKIE, raw.parse().unwrap());
+        parse_with_scope(&headers, None, Environment::Production, scope)
+            .credential
+            .unwrap()
+            .kind
+    };
+    for (raw, host_only, domain) in [
+        (
+            "macro-access-token=%FF",
+            CredentialKind::None,
+            CredentialKind::UnreadableCookie,
+        ),
+        (
+            "__Host-rox-access-token=%FF",
+            CredentialKind::UnreadableCookie,
+            CredentialKind::UnreadableCookie,
+        ),
+        (
+            "__host-rox-access-token=token",
+            CredentialKind::UnreadableCookie,
+            CredentialKind::UnreadableCookie,
+        ),
+    ] {
+        assert_eq!(
+            kind_in(raw, SessionCookieScope::HostOnly),
+            host_only,
+            "{raw}"
+        );
+        assert_eq!(kind_in(raw, SessionCookieScope::Domain), domain, "{raw}");
+    }
+}
+
 const GRANT: &str = "0193b2a4-7c1e-7d3a-9f00-000000000001";
 const OTHER_GRANT: &str = "0193b2a4-7c1e-7d3a-9f00-000000000002";
 
@@ -541,5 +579,4 @@ fn a_cookie_header_beyond_visible_ascii_is_still_read() {
         "{:?}",
         carried.kind
     );
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 }

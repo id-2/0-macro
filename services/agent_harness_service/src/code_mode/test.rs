@@ -1031,7 +1031,6 @@ async fn a_run_signs_its_sessions_scope_into_its_credential(pool: sqlx::PgPool) 
         (Some(SessionScope::PersonalBot), Some("personal_bot")),
         (None, None),
     ] {
-<<<<<<< HEAD
         let endpoints = SdkEndpoints {
             hosts: ["storage", "unfurl"]
                 .map(|host| (host.to_owned(), String::new()))
@@ -1039,14 +1038,8 @@ async fn a_run_signs_its_sessions_scope_into_its_credential(pool: sqlx::PgPool) 
             ..SdkEndpoints::default()
         };
         let personal = scope == Some(SessionScope::PersonalBot);
-        let run = RunCredentials {
-            egress: EgressRollout::new(None),
-||||||| 969dd62ca1
-        let run = RunCredentials {
-            egress: EgressRollout::new(None),
-=======
         let credentials = RunCredentials {
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+            egress: EgressRollout::new(None),
             signer: RoxApiTokenSigner::new(pool.clone(), "fixture", PRIVATE),
             correlations: agent_correlation_outbound::PgCorrelationRepository(pool.clone()),
             gate: Arc::new(Gate {
@@ -1088,17 +1081,11 @@ async fn a_run_signs_its_sessions_scope_into_its_credential(pool: sqlx::PgPool) 
         )
         .await
         .unwrap();
-<<<<<<< HEAD
-        assert_eq!(signed(&run.token).as_deref(), name, "MCP run {scope:?}");
-        assert_eq!(run.endpoints.hosts.contains_key("unfurl"), !personal);
-        assert_eq!(run.egress == Egress::Proxied, personal);
-||||||| 969dd62ca1
-        assert_eq!(signed(&run.token).as_deref(), name, "MCP run {scope:?}");
-=======
         let (signed_scope, gated) = signed(&run.token);
         assert_eq!(signed_scope.as_deref(), name, "MCP run {scope:?}");
         assert!(!gated, "MCP run {scope:?}");
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+        assert_eq!(run.endpoints.hosts.contains_key("unfurl"), !personal);
+        assert_eq!(run.egress == Egress::Proxied, personal);
     }
 }
 

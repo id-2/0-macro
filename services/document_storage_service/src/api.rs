@@ -86,85 +86,16 @@ pub(crate) async fn setup_and_serve(
     let correlation = agent_correlation_inbound::CorrelationState::new(
         agent_correlation_outbound::PgCorrelationRepository(state.db.clone()),
         state.jwt_validation_args.clone(),
-<<<<<<< HEAD
     )
     .with_program_actions(std::sync::Arc::new(
         bots_outbound::action_modes::BotProgramActions(std::sync::Arc::new(bot_action_modes)),
     ));
-    let app = api_router(state.clone())
-        .layer(axum::middleware::from_fn_with_state(
-            correlation,
-            agent_correlation_inbound::propagate,
-        ))
-        .layer(
-            ServiceBuilder::new()
-                .layer(RoxRequestIdAndTracingLayer::new(Duration::from_millis(200)).into_inner())
-                .layer(axum::middleware::from_fn_with_state(
-                    ServiceNameState {
-                        service_name: VersionedApiServiceName::DocumentStorageService,
-                    },
-                    validate_api_version,
-                ))
-                .layer(
-                    rox_cors::cors_layer_with_headers(vec![
-                        // The vault's CSRF marker under its current name and
-                        // the one clients sent before the rename.
-                        axum::http::HeaderName::from_static("x-rox-passwords"),
-                        axum::http::HeaderName::from_static("x-macro-passwords"),
-                        // CSRF marker of the extension management API.
-                        axum::http::HeaderName::from_static(
-                            extensions::inbound::http::router::CSRF_HEADER,
-                        ),
-                        axum::http::HeaderName::from_static(middleware::crm_access::REQUEST_HEADER),
-                        axum::http::HeaderName::from_static(
-                            complete_graph::MAIL_CACHE_PROFILE_HEADER,
-                        ),
-                    ])
-                    .expose_headers([
-                        axum::http::header::RETRY_AFTER,
-                        axum::http::HeaderName::from_static(middleware::crm_access::HEADER),
-                    ]),
-                )
-                .layer(CompressionLayer::new().gzip(true)),
-||||||| 969dd62ca1
-    );
-    let app = api_router(state.clone())
-        .layer(axum::middleware::from_fn_with_state(
-            correlation,
-            agent_correlation_inbound::propagate,
-        ))
-        .layer(
-            ServiceBuilder::new()
-                .layer(RoxRequestIdAndTracingLayer::new(Duration::from_millis(200)).into_inner())
-                .layer(axum::middleware::from_fn_with_state(
-                    ServiceNameState {
-                        service_name: VersionedApiServiceName::DocumentStorageService,
-                    },
-                    validate_api_version,
-                ))
-                .layer(
-                    rox_cors::cors_layer_with_headers(vec![
-                        axum::http::HeaderName::from_static("x-macro-passwords"),
-                        axum::http::HeaderName::from_static(middleware::crm_access::REQUEST_HEADER),
-                        axum::http::HeaderName::from_static(
-                            complete_graph::MAIL_CACHE_PROFILE_HEADER,
-                        ),
-                    ])
-                    .expose_headers([
-                        axum::http::header::RETRY_AFTER,
-                        axum::http::HeaderName::from_static(middleware::crm_access::HEADER),
-                    ]),
-                )
-                .layer(CompressionLayer::new().gzip(true)),
-=======
-    );
     // Agent-permissions routes exist only for callers with the flag on;
     // everyone else is served the router without them, as before.
     let layered = |agent_permissions: bool| {
         with_service_layers(
             api_router(state.clone(), agent_permissions),
             correlation.clone(),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         )
     };
     let app = split_app(
@@ -217,7 +148,14 @@ fn with_service_layers(
                     validate_api_version,
                 ))
                 .layer(rox_cors::cors_layer_with_headers(vec![
+                    // The vault's CSRF marker under its current name and
+                    // the one clients sent before the rename.
+                    axum::http::HeaderName::from_static("x-rox-passwords"),
                     axum::http::HeaderName::from_static("x-macro-passwords"),
+                    // CSRF marker of the extension management API.
+                    axum::http::HeaderName::from_static(
+                        extensions::inbound::http::router::CSRF_HEADER,
+                    ),
                     // Older app bundles still send the retired CRM access
                     // signal; their preflight must keep passing.
                     axum::http::HeaderName::from_static("x-macro-crm-access-signal"),
@@ -792,7 +730,6 @@ fn api_router(state: ApiContext, agent_permissions: bool) -> Router {
             "/agent-requests/approvals",
             agent_approvals_inbound::router::card_router(state.agent_approvals_state.clone()),
         )
-<<<<<<< HEAD
         .nest(
             "/agent-object-access/agent",
             agent_object_access_inbound::router::agent_router(
@@ -823,23 +760,6 @@ fn api_router(state: ApiContext, agent_permissions: bool) -> Router {
                 state.extensions_dictation_state.clone(),
             ),
         )
-        .layer(axum::middleware::from_fn_with_state(
-            (
-                state.clone(),
-                middleware::crm_access::SignalCache::default(),
-            ),
-            middleware::crm_access::handler,
-        ))
-||||||| 969dd62ca1
-        .layer(axum::middleware::from_fn_with_state(
-            (
-                state.clone(),
-                middleware::crm_access::SignalCache::default(),
-            ),
-            middleware::crm_access::handler,
-        ))
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         .with_state(state);
     mount_routes(
         internal_router,

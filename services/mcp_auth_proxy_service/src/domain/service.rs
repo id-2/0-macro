@@ -307,13 +307,8 @@ where
             served_path,
             resources,
             rox_api_tokens,
-<<<<<<< HEAD
-            connection_evidence: None,
-        }
-||||||| 969dd62ca1
-        }
-=======
             microsoft_sign_in,
+            connection_evidence: None,
         })
     }
 
@@ -327,7 +322,6 @@ where
     /// them there and nowhere else.
     pub fn served_path(&self) -> &str {
         &self.served_path
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     }
 
     /// Install the grant and request evidence recorder on the public broker.

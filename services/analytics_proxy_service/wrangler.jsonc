@@ -22,12 +22,7 @@
     }
   ],
   "vars": {
-<<<<<<< HEAD
     // POSTHOG_HOST and POSTHOG_API_KEY come from the environment, not this file.
-||||||| 969dd62ca1
-    "POSTHOG_HOST": "https://us.i.posthog.com",
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     // Datadog's Cloudflare managed-platform endpoint accepts both OTLP signals.
     // The server-side dd-api-key is injected from a Worker secret. The local
     // pool overrides both origins to its collector via --var.

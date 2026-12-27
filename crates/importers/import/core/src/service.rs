@@ -1013,17 +1013,11 @@ where
     /// that claimed it: a routine step's import is admitted as the routine's.
     fn spawn_import_batch(&self, user: RoxUserIdStr<'static>, rows: Vec<ImportEntity>) {
         let service = self.clone();
-<<<<<<< HEAD
-        tokio::spawn(agent_attribution::context::capture(async move {
-||||||| 969dd62ca1
-        tokio::spawn(async move {
-=======
         // A batch has no id of its own: its job id names it in its span and
         // in the audit of its connector calls.
         let job = Uuid::now_v7().to_string();
         let span = tracing::info_span!("import.batch", job = %job, rows = rows.len());
         let batch = async move {
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             let batch_ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
             let (notion_rows, direct_rows): (Vec<ImportEntity>, Vec<ImportEntity>) = rows
                 .into_iter()
@@ -1090,7 +1084,8 @@ where
                 service.notify(&user).await;
             }
         };
-        tokio::spawn(batch.instrument(span)));
+        // The batch keeps the attribution of the request that claimed it.
+        tokio::spawn(agent_attribution::context::capture(batch).instrument(span));
     }
 }
 

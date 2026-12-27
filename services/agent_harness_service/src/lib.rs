@@ -1248,22 +1248,11 @@ pub async fn run() -> anyhow::Result<()> {
             suggestions_outbound::pg_suggestion_repo::PgSuggestionRepo::new(pool.clone()),
         ),
     });
-<<<<<<< HEAD
     let session_scopes: Arc<dyn code_mode::SessionScopes> =
         Arc::new(action_modes::PersonalBotScopes {
             bots: bots_outbound::action_modes::PgActionModes::new(pool.clone()),
             inner: background_scopes,
         });
-    let public_code_mode = match &code_runner {
-        Some((_, public, _, _)) => Some(public_mcp::PublicCodeMode {
-            service: Arc::new(agent_code_mode_core::UserCodeModeService::new(
-                Arc::new(public.clone()),
-||||||| 969dd62ca1
-    let public_code_mode = match &code_runner {
-        Some((_, public, _, _)) => Some(public_mcp::PublicCodeMode {
-            service: Arc::new(agent_code_mode_core::UserCodeModeService::new(
-                Arc::new(public.clone()),
-=======
     // Agent permissions over the SDK kind table, the policy store and the
     // owner holds; each code runner gets its own gate.
     let permission_parts = code_mode::permissions::permission_parts(
@@ -1278,7 +1267,6 @@ pub async fn run() -> anyhow::Result<()> {
         service: Arc::new(
             agent_code_mode_core::UserCodeModeService::new(
                 Arc::new(public_code_runner.clone()),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 Arc::new(code_mode::UserRunCredentials {
                     correlations: agent_correlation_outbound::PgCorrelationRepository(pool.clone()),
                     signer: RoxApiTokenSigner::new(
@@ -1335,38 +1323,15 @@ pub async fn run() -> anyhow::Result<()> {
         .await?,
         event_broker_tracker.clone(),
         service_shutdown.clone(),
-<<<<<<< HEAD
-        public_code_mode,
+        // Code mode is always offered here; the parameter is optional for
+        // compositions (tests) without it.
+        Some(public_code_mode),
+        mcp_microsoft_sign_in,
         // Without a PostHog key every known agent teammate is served.
         anthropic_gateway::brain::BrainRollout::with_provider(
             agent_credentials::rollout::PgAgentCreators::new(pool.clone()),
             feature_flags.clone(),
         ),
-||||||| 969dd62ca1
-        public_code_mode,
-        feature_flags
-            .clone()
-            .map(|flags| {
-                anthropic_gateway::brain::BrainRollout::new(
-                    agent_credentials::rollout::PgAgentCreators::new(pool.clone()),
-                    flags,
-                )
-            })
-            .unwrap_or_default(),
-=======
-        // Code mode is always offered here; the parameter is optional for
-        // compositions (tests) without it.
-        Some(public_code_mode),
-        mcp_microsoft_sign_in,
-        feature_flags
-            .clone()
-            .map(|flags| {
-                anthropic_gateway::brain::BrainRollout::new(
-                    agent_credentials::rollout::PgAgentCreators::new(pool.clone()),
-                    flags,
-                )
-            })
-            .unwrap_or_default(),
         public_mcp::EventFilterModels {
             admission: admission.clone(),
             recorder: recorder.clone(),
@@ -1374,7 +1339,6 @@ pub async fn run() -> anyhow::Result<()> {
         redis.clone(),
         feature_flags.clone(),
         flag_refresh,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     )
     .await
     .context("failed to compose public MCP")?;
@@ -1593,9 +1557,20 @@ pub async fn run() -> anyhow::Result<()> {
 
     let memory_service =
         agent_tools::memory::build_memory_service(pool.clone(), tool_context.clone());
-<<<<<<< HEAD
+    // A delegating session's runs open through the harness, which is built
+    // from this engine, so the engine gets them late-bound.
+    let (experiment_resolver, deployment_experiments) =
+        build_experiment_resolver(feature_flags.clone());
+    let subagent_runs =
+        Arc::new(agent_session_core::subagent_runs::LateBoundSubagentRuns::default());
+    let subagent_turns = Arc::new(agent_session_core::subagent_runs::SubagentTurnWatch::default());
     let mut inmem_engine = RigTurnEngine::new(memory_service, tool_context.clone())
         .with_gate(owner_tool_gate)
+        .with_experiments(Arc::clone(&experiment_resolver))
+        .with_session_scope_guard(Arc::new(HarnessSessionScopeGuard(Arc::clone(
+            &session_scopes,
+        ))))
+        .with_subagents(subagent_runs.clone())
         .with_extension_context(extension_link.clone())
         .with_bot_contexts(Arc::new(bot_turn_context::BotTurnContexts {
             pool: pool.clone(),
@@ -1616,28 +1591,9 @@ pub async fn run() -> anyhow::Result<()> {
             )
             .with_session_scopes(routine_extension_tools.clone()),
         );
-||||||| 969dd62ca1
-    let mut inmem_engine =
-        RigTurnEngine::new(memory_service, tool_context.clone()).with_gate(owner_tool_gate);
-=======
-    // A delegating session's runs open through the harness, which is built
-    // from this engine, so the engine gets them late-bound.
-    let (experiment_resolver, deployment_experiments) =
-        build_experiment_resolver(feature_flags.clone());
-    let subagent_runs =
-        Arc::new(agent_session_core::subagent_runs::LateBoundSubagentRuns::default());
-    let subagent_turns = Arc::new(agent_session_core::subagent_runs::SubagentTurnWatch::default());
-    let mut inmem_engine = RigTurnEngine::new(memory_service, tool_context.clone())
-        .with_gate(owner_tool_gate)
-        .with_experiments(Arc::clone(&experiment_resolver))
-        .with_session_scope_guard(Arc::new(HarnessSessionScopeGuard(Arc::clone(
-            &session_scopes,
-        ))))
-        .with_subagents(subagent_runs.clone());
     if deployment_experiments.first_delegate_sdk_guidance {
         inmem_engine = inmem_engine.with_subagent_turn_watch(Arc::clone(&subagent_turns));
     }
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     let gemini_4_key = config.gemini_4_api_key();
     if let Some(key) = gemini_4_key {
         let carbon_enabled =
@@ -2788,18 +2744,12 @@ pub async fn run() -> anyhow::Result<()> {
     turn_observer.bind((
         harness.clone(),
         (
-<<<<<<< HEAD
-            (
-                CaptureOnTurnEnd::new(changes.clone(), Arc::clone(&record_evidence) as _),
-                record_evidence,
-            ),
-||||||| 969dd62ca1
-            CaptureOnTurnEnd::new(changes.clone()),
-=======
             Arc::clone(&subagent_turns),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             (
-                CaptureOnTurnEnd::new(changes.clone()),
+                (
+                    CaptureOnTurnEnd::new(changes.clone(), Arc::clone(&record_evidence) as _),
+                    record_evidence,
+                ),
                 (
                     agent_harness_core::runtime_closed::ArchiveOnRuntimeClosed::new(
                         runtime_close_archive,

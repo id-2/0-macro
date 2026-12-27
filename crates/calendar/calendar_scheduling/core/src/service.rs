@@ -279,36 +279,16 @@ impl<R: Repository, C, D: Directory> Service<R, C, D> {
         let host = owner.user_id.as_deref().ok_or(Error::Forbidden)?;
         let accounts = self.calendars.booking_accounts(host).await?;
         for event in changed {
-<<<<<<< HEAD
             let account = match event.email_link_id {
                 Some(email_link_id) => accounts
                     .iter()
                     .find(|account| account.email_link_id == email_link_id)
-                    .ok_or_else(|| {
-                        Error::Invalid(
-                            "Choose one of your connected accounts for this booking link".into(),
-                        )
-                    })?,
+                    .ok_or(SettingsRule::EmailLinkId)?,
                 None => match accounts.first() {
                     Some(account) => account,
                     None => continue,
                 },
             };
-||||||| 969dd62ca1
-            let account = accounts
-                .iter()
-                .find(|account| Some(account.email_link_id) == event.email_link_id)
-                .ok_or_else(|| {
-                    Error::Invalid(
-                        "Choose one of your connected accounts for this booking link".into(),
-                    )
-                })?;
-=======
-            let account = accounts
-                .iter()
-                .find(|account| Some(account.email_link_id) == event.email_link_id)
-                .ok_or(SettingsRule::EmailLinkId)?;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             if event.google_meet && !account.video_meetings {
                 return Err(SettingsRule::VideoMeetings.into());
             }

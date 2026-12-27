@@ -117,142 +117,6 @@ impl<Service: BotService> DirectoryStore for PgDirectoryStore<Service> {
         self.repo
             .get_bot(bot_id)
             .await
-<<<<<<< HEAD
-            .map_err(AgentSessionError::Unknown)?
-        else {
-            return Ok(None);
-        };
-        let (owner_user_id, owner_team_id) = match row.owner {
-            Some(BotOwner::User { user_id }) => {
-                let owner = RoxUserIdStr::try_from(user_id).map_err(|error| {
-                    AgentSessionError::Unknown(anyhow::anyhow!(
-                        "bot has an unparseable owner: {error}"
-                    ))
-                })?;
-                (Some(owner), None)
-            }
-            Some(BotOwner::Team { team_id }) => (None, Some(team_id)),
-            None => (None, None),
-        };
-        let (is_managed, harness_id, managed_profile, selected_channels, personal) =
-            if row.has_agent {
-                let agent = self
-                    .repo
-                    .get_agent(bot)
-                    .await
-                    .map_err(AgentSessionError::Unknown)?;
-                let harness_id = agent.as_ref().and_then(|agent| agent.harness_id);
-                let kind = match &agent {
-                    Some(agent) => AgentKind::for_agent(bot, &agent.harness)
-                        .map_err(|error| AgentSessionError::Unknown(error.into()))?,
-                    None => AgentKind::of(bot),
-                };
-                let is_managed = kind.is_managed();
-                let selected_channels = agent
-                    .as_ref()
-                    .is_some_and(|agent| agent.channel_scope == AgentChannelScope::Selected);
-                let personal = agent.as_ref().is_some_and(|agent| agent.personal);
-                let managed_profile = agent.map(|agent| ManagedAgentProfile {
-                    model: agent.run_model().to_owned(),
-                    harness: agent.harness,
-                    instructions: agent.instructions,
-                    mcp_servers: agent.mcp,
-                });
-                (
-                    is_managed,
-                    harness_id,
-                    managed_profile,
-                    selected_channels,
-                    personal,
-                )
-            } else {
-                (false, None, None, false, false)
-            };
-        let on_team_agent_computer = match harness_id {
-            Some(harness_id) => self
-                .harnesses
-                .harness_team_agent(harness_id)
-                .await
-                .map_err(|error| AgentSessionError::Unknown(error.into()))?
-                .is_some(),
-            None => false,
-        };
-        Ok(Some(BotFacts {
-            has_agent: row.has_agent,
-            is_managed,
-            is_system: row.kind == BotKind::System,
-            owner_user_id,
-            owner_team_id,
-            harness_id,
-            on_team_agent_computer,
-            managed_profile,
-            selected_channels,
-            personal,
-        }))
-||||||| 969dd62ca1
-            .map_err(AgentSessionError::Unknown)?
-        else {
-            return Ok(None);
-        };
-        let (owner_user_id, owner_team_id) = match row.owner {
-            Some(BotOwner::User { user_id }) => {
-                let owner = RoxUserIdStr::try_from(user_id).map_err(|error| {
-                    AgentSessionError::Unknown(anyhow::anyhow!(
-                        "bot has an unparseable owner: {error}"
-                    ))
-                })?;
-                (Some(owner), None)
-            }
-            Some(BotOwner::Team { team_id }) => (None, Some(team_id)),
-            None => (None, None),
-        };
-        let (is_managed, harness_id, managed_profile, selected_channels) = if row.has_agent {
-            let agent = self
-                .repo
-                .get_agent(bot)
-                .await
-                .map_err(AgentSessionError::Unknown)?;
-            let harness_id = agent.as_ref().and_then(|agent| agent.harness_id);
-            let kind = match &agent {
-                Some(agent) => AgentKind::for_agent(bot, &agent.harness)
-                    .map_err(|error| AgentSessionError::Unknown(error.into()))?,
-                None => AgentKind::of(bot),
-            };
-            let is_managed = kind.is_managed();
-            let selected_channels = agent
-                .as_ref()
-                .is_some_and(|agent| agent.channel_scope == AgentChannelScope::Selected);
-            let managed_profile = agent.map(|agent| ManagedAgentProfile {
-                model: agent.default_model,
-                harness: agent.harness,
-                instructions: agent.instructions,
-                mcp_servers: agent.mcp,
-            });
-            (is_managed, harness_id, managed_profile, selected_channels)
-        } else {
-            (false, None, None, false)
-        };
-        let on_team_agent_computer = match harness_id {
-            Some(harness_id) => self
-                .harnesses
-                .harness_team_agent(harness_id)
-                .await
-                .map_err(|error| AgentSessionError::Unknown(error.into()))?
-                .is_some(),
-            None => false,
-        };
-        Ok(Some(BotFacts {
-            has_agent: row.has_agent,
-            is_managed,
-            is_system: row.kind == BotKind::System,
-            owner_user_id,
-            owner_team_id,
-            harness_id,
-            on_team_agent_computer,
-            managed_profile,
-            selected_channels,
-        }))
-=======
             .map_err(AgentSessionError::Unknown)
     }
 
@@ -268,7 +132,6 @@ impl<Service: BotService> DirectoryStore for PgDirectoryStore<Service> {
             .bots_on_harness(harness)
             .await
             .map_err(|error| AgentSessionError::Unknown(error.into()))
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     }
 
     async fn user_has_team(
@@ -500,28 +363,36 @@ impl<Store: DirectoryStore> BotDirectory for PgBotDirectory<Store> {
             Some(BotOwner::Team { team_id }) => (None, Some(team_id)),
             None => (None, None),
         };
-        let (is_managed, harness_id, managed_profile, selected_channels) = if row.has_agent {
-            let agent = self.store.get_agent(bot).await?;
-            let harness_id = agent.as_ref().and_then(|agent| agent.harness_id);
-            let kind = match &agent {
-                Some(agent) => AgentKind::for_agent(bot, &agent.harness)
-                    .map_err(|error| AgentSessionError::Unknown(error.into()))?,
-                None => AgentKind::of(bot),
+        let (is_managed, harness_id, managed_profile, selected_channels, personal) =
+            if row.has_agent {
+                let agent = self.store.get_agent(bot).await?;
+                let harness_id = agent.as_ref().and_then(|agent| agent.harness_id);
+                let kind = match &agent {
+                    Some(agent) => AgentKind::for_agent(bot, &agent.harness)
+                        .map_err(|error| AgentSessionError::Unknown(error.into()))?,
+                    None => AgentKind::of(bot),
+                };
+                let is_managed = kind.is_managed();
+                let selected_channels = agent
+                    .as_ref()
+                    .is_some_and(|agent| agent.channel_scope == AgentChannelScope::Selected);
+                let personal = agent.as_ref().is_some_and(|agent| agent.personal);
+                let managed_profile = agent.map(|agent| ManagedAgentProfile {
+                    model: agent.run_model().to_owned(),
+                    harness: agent.harness,
+                    instructions: agent.instructions,
+                    mcp_servers: agent.mcp,
+                });
+                (
+                    is_managed,
+                    harness_id,
+                    managed_profile,
+                    selected_channels,
+                    personal,
+                )
+            } else {
+                (false, None, None, false, false)
             };
-            let is_managed = kind.is_managed();
-            let selected_channels = agent
-                .as_ref()
-                .is_some_and(|agent| agent.channel_scope == AgentChannelScope::Selected);
-            let managed_profile = agent.map(|agent| ManagedAgentProfile {
-                model: agent.default_model,
-                harness: agent.harness,
-                instructions: agent.instructions,
-                mcp_servers: agent.mcp,
-            });
-            (is_managed, harness_id, managed_profile, selected_channels)
-        } else {
-            (false, None, None, false)
-        };
         let on_team_agent_computer = match harness_id {
             Some(harness_id) => self.store.harness_team_agent(harness_id).await?.is_some(),
             None => false,
@@ -536,6 +407,7 @@ impl<Store: DirectoryStore> BotDirectory for PgBotDirectory<Store> {
             on_team_agent_computer,
             managed_profile,
             selected_channels,
+            personal,
         }))
     }
 

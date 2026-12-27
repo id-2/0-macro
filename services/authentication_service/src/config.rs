@@ -408,30 +408,6 @@ impl Config {
         self.account_link_state_key().map(drop)
     }
 
-<<<<<<< HEAD
-    /// The PostHog project key, when one is configured. A blank value counts
-    /// as none, so a deployment can switch PostHog off where its environment
-    /// file is shared with services that require a key.
-    pub(crate) fn posthog_api_key(&self) -> Option<&str> {
-        nonblank_value(self.posthog_api_key.value())
-    }
-
-    /// The PostHog ingestion origin, when one is configured. A blank value
-    /// counts as none: there is no company default.
-    pub(crate) fn posthog_host(&self) -> Option<&str> {
-        nonblank_value(self.posthog_host.value())
-    }
-
-||||||| 969dd62ca1
-    /// The PostHog project key, when one is configured. A blank value counts
-    /// as none, so a deployment can switch PostHog off where its environment
-    /// file is shared with services that require a key.
-    pub(crate) fn posthog_api_key(&self) -> Option<&str> {
-        nonblank_value(self.posthog_api_key.value())
-    }
-
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     /// Resolves Microsoft credentials, enforcing that all values are configured together.
     pub(crate) fn microsoft_credentials(&self) -> anyhow::Result<Option<MicrosoftCredentials>> {
         resolve_microsoft_credentials(

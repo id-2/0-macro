@@ -222,15 +222,6 @@ impl Config {
     pub fn from_env() -> anyhow::Result<Self> {
         rox_config::ConfigLoader::load::<Config>().context("failed to load config")
     }
-<<<<<<< HEAD
-
-    /// The PostHog project key, when one is configured. A blank value counts
-    /// as none.
-    pub fn posthog_api_key(&self) -> Option<&str> {
-        self.posthog_api_key
-            .value()
-            .filter(|value| !value.trim().is_empty())
-    }
 
     /// The Resend API key, when one is configured. A blank value counts as none.
     pub fn resend_api_key(&self) -> Option<&str> {
@@ -247,15 +238,4 @@ impl Config {
             .filter(|value| !value.is_empty())
             .unwrap_or("https://api.resend.com")
     }
-||||||| 969dd62ca1
-
-    /// The PostHog project key, when one is configured. A blank value counts
-    /// as none.
-    pub fn posthog_api_key(&self) -> Option<&str> {
-        self.posthog_api_key
-            .value()
-            .filter(|value| !value.trim().is_empty())
-    }
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 }

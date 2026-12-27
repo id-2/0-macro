@@ -384,90 +384,8 @@ async fn delete_user(
         "loaded user info for profiles"
     );
 
-<<<<<<< HEAD
     // RoxCache deletion (sessions must stop at closure and at erasure).
     spawn_redis_session_clear(&ctx, user_ids.clone());
-
-    // Remove user from organization channels
-    tokio::spawn(
-        {
-            let db = ctx.db.clone();
-            let user_infos = user_infos.clone();
-            async move {
-                for user_info in user_infos {
-                    let user_id = user_info.id.clone();
-                    // TODO: create delete user endpoint in comms service and handle removing this user and
-                    // deleting all of their channels. Keep the messages for now.
-                    let Some(org_id) = user_info.organization_id else {
-                        tracing::info!(user_id, "user has no organization; no organization channels to leave");
-                        continue;
-                    };
-                    match remove_user_from_org_channels(&db, &user_id, org_id as i64).await {
-                        Ok(channel_count) => {
-                            tracing::info!(user_id, organization_id = org_id, channel_count, "removed user from organization channels");
-                        }
-                        Err(err) => {
-                            tracing::error!(error=?err, user_id, organization_id = org_id, "unable to remove user from org channels");
-||||||| 969dd62ca1
-    // RoxCache deletion
-    tokio::spawn(
-        {
-            let redis_client = ctx.rox_cache_client.clone();
-            let user_ids = user_ids.clone();
-            async move {
-                for user_id in user_ids {
-                    match redis_client.delete_user(&user_id).await {
-                        Ok(_) => tracing::info!(user_id, "deleted user session from cache"),
-                        Err(e) => {
-                            tracing::error!(error=?e, user_id, "unable to delete user from redis");
-                        }
-                    }
-                }
-            }
-        }
-        .in_current_span(),
-    );
-
-    // Remove user from organization channels
-    tokio::spawn(
-        {
-            let db = ctx.db.clone();
-            let user_infos = user_infos.clone();
-            async move {
-                for user_info in user_infos {
-                    let user_id = user_info.id.clone();
-                    // TODO: create delete user endpoint in comms service and handle removing this user and
-                    // deleting all of their channels. Keep the messages for now.
-                    let Some(org_id) = user_info.organization_id else {
-                        tracing::info!(user_id, "user has no organization; no organization channels to leave");
-                        continue;
-                    };
-                    match remove_user_from_org_channels(&db, &user_id, org_id as i64).await {
-                        Ok(channel_count) => {
-                            tracing::info!(user_id, organization_id = org_id, channel_count, "removed user from organization channels");
-                        }
-                        Err(err) => {
-                            tracing::error!(error=?err, user_id, organization_id = org_id, "unable to remove user from org channels");
-=======
-    // RoxCache deletion
-    tokio::spawn(
-        {
-            let redis_client = ctx.rox_cache_client.clone();
-            let user_ids = user_ids.clone();
-            async move {
-                for user_id in user_ids {
-                    match redis_client.delete_user(&user_id).await {
-                        Ok(_) => tracing::info!("deleted user session from cache"),
-                        Err(e) => {
-                            tracing::error!(error=?e, "unable to delete user from redis");
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
-                        }
-                    }
-                }
-            }
-        }
-        .in_current_span(),
-    );
 
     // Delete user notifications directly from the database
     // TODO: technically we should be calling into the notification service here
@@ -587,7 +505,6 @@ async fn delete_user(
 
     Ok(())
 }
-<<<<<<< HEAD
 
 /// Clears cached sessions for the profiles in the background. Best-effort:
 /// delivery is not receipted and a failure never blocks closure or erasure.
@@ -598,9 +515,9 @@ fn spawn_redis_session_clear(ctx: &ApiContext, user_ids: Vec<String>) {
             async move {
                 for user_id in user_ids {
                     match redis_client.delete_user(&user_id).await {
-                        Ok(_) => tracing::info!(user_id, "deleted user session from cache"),
+                        Ok(_) => tracing::info!("deleted user session from cache"),
                         Err(e) => {
-                            tracing::error!(error=?e, user_id, "unable to delete user from redis");
+                            tracing::error!(error=?e, "unable to delete user from redis");
                         }
                     }
                 }
@@ -769,54 +686,3 @@ mod test {
         );
     }
 }
-
-/// Removes a user from all organization channels.
-///
-/// Returns the number of organization channels the user was removed from.
-async fn remove_user_from_org_channels(
-    db: &Pool<Postgres>,
-    user_id: &str,
-    org_id: i64,
-) -> anyhow::Result<usize> {
-    let org_channels = get_org_channels(db, &org_id).await?;
-
-    for channel in org_channels.iter() {
-        remove_participant(
-            db,
-            RemoveParticipantOptions {
-                channel_id: &channel.id,
-                user_id,
-            },
-        )
-        .await?;
-    }
-
-    Ok(org_channels.len())
-}
-||||||| 969dd62ca1
-
-/// Removes a user from all organization channels.
-///
-/// Returns the number of organization channels the user was removed from.
-async fn remove_user_from_org_channels(
-    db: &Pool<Postgres>,
-    user_id: &str,
-    org_id: i64,
-) -> anyhow::Result<usize> {
-    let org_channels = get_org_channels(db, &org_id).await?;
-
-    for channel in org_channels.iter() {
-        remove_participant(
-            db,
-            RemoveParticipantOptions {
-                channel_id: &channel.id,
-                user_id,
-            },
-        )
-        .await?;
-    }
-
-    Ok(org_channels.len())
-}
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b

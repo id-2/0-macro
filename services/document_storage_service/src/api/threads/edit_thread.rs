@@ -118,27 +118,7 @@ pub async fn edit_thread_handler(
     }
 
     if let Some(share_permission) = req.share_permission {
-<<<<<<< HEAD
-        edit_thread_share_permission(
-            &ctx.db,
-            &thread_id,
-||||||| 969dd62ca1
-        let mut tx = ctx.db.begin().await.map_err(|e| {
-            tracing::error!(error=?e, "unable to edit thread");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    message: "unable to edit thread".into(),
-                }),
-            )
-                .into_response()
-        })?;
-
-        edit_thread_permission(
-            &mut tx,
-            &rox_uuid::string_to_uuid(&thread_id).unwrap(),
-=======
-        let thread_uuid = rox_uuid::string_to_uuid(&thread_id).map_err(|_| {
+        rox_uuid::string_to_uuid(&thread_id).map_err(|_| {
             (
                 StatusCode::BAD_REQUEST,
                 Json(ErrorResponse {
@@ -162,21 +142,9 @@ pub async fn edit_thread_handler(
                     .into_response()
             })?;
 
-        let mut tx = ctx.db.begin().await.map_err(|e| {
-            tracing::error!(error=?e, "unable to edit thread");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    message: "unable to edit thread".into(),
-                }),
-            )
-                .into_response()
-        })?;
-
-        edit_thread_permission(
-            &mut tx,
-            &thread_uuid,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+        edit_thread_share_permission(
+            &ctx.db,
+            &thread_id,
             &thread_context.share_permission_id,
             &share_permission,
             &user.authorization.user.rox_user_id,

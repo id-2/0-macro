@@ -49,65 +49,6 @@ fn skips_unparseable_primaries_keeping_valid_ones() {
 }
 
 #[test]
-<<<<<<< HEAD
-fn staff_recipients_are_split_onto_the_apns_path() {
-    let _grant = rox_user_id::staff::ScopedStaffGrant::grant("macro|staff@rox.one");
-
-    let (staff, customers) = partition_email_push_recipients(HashSet::from([
-        id("macro|staff@rox.one"),
-        id("macro|staff+notify@rox.one"),
-        id("macro|unregistered@rox.one"),
-        id("macro|user@example.com"),
-    ]));
-
-    assert_eq!(staff, HashSet::from([id("macro|staff@rox.one")]));
-    assert_eq!(
-        customers,
-        HashSet::from([
-            id("macro|staff+notify@rox.one"),
-            id("macro|unregistered@rox.one"),
-            id("macro|user@example.com"),
-        ])
-    );
-}
-
-#[test]
-fn customer_only_recipients_do_not_take_the_apns_path() {
-    let (staff, customers) =
-        partition_email_push_recipients(HashSet::from([id("macro|user@example.com")]));
-
-    assert!(staff.is_empty());
-    assert_eq!(customers, HashSet::from([id("macro|user@example.com")]));
-}
-
-#[test]
-||||||| 969dd62ca1
-fn staff_recipients_are_split_onto_the_apns_path() {
-    let (staff, customers) = partition_email_push_recipients(HashSet::from([
-        id("macro|staff@rox.one"),
-        id("macro|staff+notify@rox.one"),
-        id("macro|user@example.com"),
-    ]));
-
-    assert_eq!(
-        staff,
-        HashSet::from([id("macro|staff@rox.one"), id("macro|staff+notify@rox.one"),])
-    );
-    assert_eq!(customers, HashSet::from([id("macro|user@example.com")]));
-}
-
-#[test]
-fn customer_only_recipients_do_not_take_the_apns_path() {
-    let (staff, customers) =
-        partition_email_push_recipients(HashSet::from([id("macro|user@example.com")]));
-
-    assert!(staff.is_empty());
-    assert_eq!(customers, HashSet::from([id("macro|user@example.com")]));
-}
-
-#[test]
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 fn signal_filter_requires_importance_and_unshared() {
     let thread_id = Uuid::nil();
     match signal_filter(thread_id) {

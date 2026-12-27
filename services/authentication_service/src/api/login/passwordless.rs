@@ -4,8 +4,8 @@ use axum::{
     http::{HeaderMap, StatusCode, header::USER_AGENT},
     response::{IntoResponse, Response},
 };
-use maud::html;
 use chrono::Utc;
+use maud::html;
 use rox_cache_client::RoxCache;
 use rox_middleware::tracking::ClientIp;
 use tracing::Instrument;
@@ -220,7 +220,6 @@ pub async fn handler(
                             signup_forbidden_response()
                         })?;
 
-<<<<<<< HEAD
                 let handle = req.handle.as_deref().ok_or_else(|| {
                     (StatusCode::BAD_REQUEST, "handle is required for signup").into_response()
                 })?;
@@ -239,8 +238,7 @@ pub async fn handler(
                     })?
                 {
                     return Err((StatusCode::CONFLICT, "handle is already taken").into_response());
-||||||| 969dd62ca1
-=======
+                }
                 // Every request that gets this far would make an account, and
                 // per-address and per-IP limits see each one once: count them
                 // across the service and refuse new addresses while they run
@@ -251,7 +249,6 @@ pub async fn handler(
                         .is_refused()
                 {
                     return Err(email_code_signup_paused_response());
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
                 }
 
                 let mut signup_data = email_code_signup_data(req.is_agent);
@@ -295,98 +292,10 @@ pub async fn handler(
     // The referral code rides in the code's state: an account this request
     // created is referred only once the code proves the address
     // (`GET /oauth/passwordless/{code}`).
-<<<<<<< HEAD
-    let code = ctx
-        .auth_client
-        .start_passwordless_login(
-            &lowercase_email,
-            &req.redirect_uri,
-            req.referral_code.as_deref(),
-        )
-        .await
-        .map_err(|e| {
-            tracing::error!(error=?e, "unable to start passwordless login");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "unable to perform passwordless login",
-            )
-                .into_response()
-        })?;
-
-    // Save the passwordless login code to the users email to tie the code to an account
-    ctx.rox_cache_client
-        .set_passwordless_login_code(&lowercase_email, &code)
-        .await.map_err(|e| {
-            tracing::error!(error=?e, email=%lowercase_email, "unable to set passwordless login code");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "unable to set passwordless login code",
-            )
-                .into_response()
-        })?;
-
-    // Send the login code through the configured email transport (SES in
-    // dev/prod, SMTP when configured) instead of FusionAuth's mailer.
-    let subject = format!("Ваш код для входа в Rox: {}", code.as_str());
-    let html = render_passwordless_email_html(&lowercase_email, code.as_str());
-
-    ctx.ses_client
-        .send_email(OTP_EMAIL_FROM, &lowercase_email, &subject, &html)
-        .await
-        .map_err(|e| {
-            tracing::error!(error=?e, email=%lowercase_email, "unable to send passwordless login");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "unable to perform passwordless login",
-            )
-                .into_response()
-        })?;
-||||||| 969dd62ca1
-    let code = ctx
-        .auth_client
-        .start_passwordless_login(
-            &lowercase_email,
-            &req.redirect_uri,
-            req.referral_code.as_deref(),
-        )
-        .await
-        .map_err(|e| {
-            tracing::error!(error=?e, "unable to start passwordless login");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "unable to perform passwordless login",
-            )
-                .into_response()
-        })?;
-
-    // Save the passwordless login code to the users email to tie the code to an account
-    ctx.rox_cache_client
-        .set_passwordless_login_code(&lowercase_email, &code)
-        .await.map_err(|e| {
-            tracing::error!(error=?e, email=%lowercase_email, "unable to set passwordless login code");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "unable to set passwordless login code",
-            )
-                .into_response()
-        })?;
-
-    // Send passwordless login
-    ctx.auth_client
-        .send_passwordless_login(&code)
-        .await
-        .map_err(|e| {
-            tracing::error!(error=?e, "unable to send passwordless login");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "unable to perform passwordless login",
-            )
-                .into_response()
-        })?;
-=======
     let code = send_code(
         &ctx.auth_client,
         &ctx.rox_cache_client,
+        ctx.ses_client.as_ref(),
         &lowercase_email,
         &req.redirect_uri,
         req.referral_code.as_deref(),
@@ -402,7 +311,6 @@ pub async fn handler(
         };
         (StatusCode::INTERNAL_SERVER_ERROR, message).into_response()
     })?;
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
     // Hand the code back only when explicitly compiled for local/dev tooling
     // that needs to complete passwordless login without reading the email.
@@ -429,7 +337,24 @@ enum SendCodeError {
     #[error("unable to set passwordless login code")]
     Store(#[source] anyhow::Error),
     #[error("unable to send passwordless login")]
-    Send(#[source] FusionAuthClientError),
+    Send(#[source] anyhow::Error),
+}
+
+/// Emails a sign-in code.
+pub(crate) trait SignInCodeMailer: Sync {
+    fn send_code(&self, email: &str, code: &str)
+    -> impl Future<Output = anyhow::Result<()>> + Send;
+}
+
+/// Rox's own message through the configured email transport (SES in dev and
+/// prod, SMTP when configured), not FusionAuth's mailer.
+impl SignInCodeMailer for ses_client::Ses {
+    async fn send_code(&self, email: &str, code: &str) -> anyhow::Result<()> {
+        let subject = format!("Ваш код для входа в Rox: {code}");
+        let html = render_passwordless_email_html(email, code);
+        self.send_email(OTP_EMAIL_FROM, email, &subject, &html)
+            .await
+    }
 }
 
 /// Starts a code for an address that has an account, ties it to the address,
@@ -437,6 +362,7 @@ enum SendCodeError {
 async fn send_code(
     auth_client: &FusionAuthClient,
     codes: &RoxCache,
+    mailer: &impl SignInCodeMailer,
     email: &str,
     redirect_uri: &str,
     referral_code: Option<&str>,
@@ -449,8 +375,8 @@ async fn send_code(
         .set_passwordless_login_code(email, &code)
         .await
         .map_err(SendCodeError::Store)?;
-    auth_client
-        .send_passwordless_login(&code)
+    mailer
+        .send_code(email, &code)
         .await
         .map_err(SendCodeError::Send)?;
     Ok(code)
@@ -491,6 +417,7 @@ impl ExistingAccountCodeError {
 async fn send_code_if_account_exists(
     auth_client: &FusionAuthClient,
     codes: &RoxCache,
+    mailer: &impl SignInCodeMailer,
     email: &str,
     redirect_uri: &str,
     referral_code: Option<&str>,
@@ -500,7 +427,15 @@ async fn send_code_if_account_exists(
         Err(FusionAuthClientError::UserDoesNotExist) => return Ok(ExistingAccountCode::NoAccount),
         Err(e) => return Err(ExistingAccountCodeError::Lookup(e)),
     }
-    send_code(auth_client, codes, email, redirect_uri, referral_code).await?;
+    send_code(
+        auth_client,
+        codes,
+        mailer,
+        email,
+        redirect_uri,
+        referral_code,
+    )
+    .await?;
     Ok(ExistingAccountCode::Sent)
 }
 
@@ -517,6 +452,7 @@ fn spawn_code_for_existing_account(ctx: ApiContext, email: String, req: Password
             match send_code_if_account_exists(
                 &ctx.auth_client,
                 &ctx.rox_cache_client,
+                ctx.ses_client.as_ref(),
                 &email,
                 &req.redirect_uri,
                 req.referral_code.as_deref(),
@@ -572,4 +508,6 @@ mod tests {
         assert!(!html.contains("/919513"));
     }
 }
+
+#[cfg(test)]
 mod test;

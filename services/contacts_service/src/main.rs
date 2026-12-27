@@ -46,10 +46,6 @@ use {
     rox_authorization_outbound::RoxAuthJwtValidator,
 };
 
-<<<<<<< HEAD
-/// PostHog's US origin, used when `POSTHOG_HOST` is unset.
-const DEFAULT_POSTHOG_HOST: &str = "https://us.i.posthog.com";
-
 struct ContactsSocialAuthResolver<Auth> {
     authorization_state: RoxAuthorizationState<Auth>,
     db: sqlx::PgPool,
@@ -97,12 +93,6 @@ where
     }
 }
 
-||||||| 969dd62ca1
-/// PostHog's US origin, used when `POSTHOG_HOST` is unset.
-const DEFAULT_POSTHOG_HOST: &str = "https://us.i.posthog.com";
-
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 async fn connect_to_database(config: &Config) -> anyhow::Result<sqlx::PgPool> {
     let (min_connections, max_connections): (u32, u32) = match config.environment {
         Environment::Production => (5, 30),

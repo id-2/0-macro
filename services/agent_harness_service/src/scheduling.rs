@@ -29,11 +29,11 @@ use {
 };
 mod bot_limit_notices;
 pub mod config;
+pub mod in_process;
 mod initiative;
 mod missing_apps;
 mod readers;
 mod release_notice;
-pub mod in_process;
 mod routine_analytics;
 mod routine_drafting;
 mod routine_run_notifications;
@@ -1221,12 +1221,11 @@ where
     .with_admission(Arc::clone(&ai_admission))
     .with_sponsorship(Arc::clone(&sponsorship))
     .with_observer(Arc::new((
-<<<<<<< HEAD
         (
             routine_analytics::RoutineAnalytics(
                 agent_harness_service::product_analytics::ProductAnalytics::new(
                     config.posthog_api_key.value(),
-                    config.posthog_host.value(),
+                    service_urls::PosthogUrl::new()?,
                     environment,
                     &db,
                 ),
@@ -1240,21 +1239,6 @@ where
                     routines: Arc::new(bot_routines.clone()),
                     tracker: lifecycle.executions.clone(),
                 },
-||||||| 969dd62ca1
-        routine_analytics::RoutineAnalytics(
-            agent_harness_service::product_analytics::ProductAnalytics::new(
-                config.posthog_api_key.value(),
-                config.posthog_host.value(),
-                environment,
-                &db,
-=======
-        routine_analytics::RoutineAnalytics(
-            agent_harness_service::product_analytics::ProductAnalytics::new(
-                config.posthog_api_key.value(),
-                service_urls::PosthogUrl::new()?,
-                environment,
-                &db,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             ),
         ),
         (
@@ -1331,58 +1315,9 @@ where
     drop(execution_rx);
 
     let conditions = classifier.map(|classifier| ConditionGate::new(event_content, classifier));
-<<<<<<< HEAD
-    let routine_flags = config
-        .posthog_api_key
-        .value()
-        .map(|key| {
-            feature_flags_outbound::posthog::PostHogFeatureFlags::new(
-                config
-                    .posthog_host
-                    .value()
-                    .unwrap_or("https://us.i.posthog.com"),
-                key.to_owned(),
-                Duration::from_secs(3),
-                config.environment,
-            )
-        })
-        .transpose()
-        .map_err(|error| anyhow::anyhow!("invalid routine feature flag configuration: {error}"))?;
-    // Event routines are on unless PostHog answers `false` for the owner;
-    // without PostHog every owner has them, so the event intake below starts
-    // on every host. `email.labeled`, `task.due` and `task.starting` are on in
-    // development until PostHog has their flags. Sub-routines are on without
-    // their flag only locally: a shared environment rolls out over replicas,
-    // and one older than sub-routines refuses a task holding them.
-    let in_development = matches!(
-||||||| 969dd62ca1
-    let routine_flags = config
-        .posthog_api_key
-        .value()
-        .map(|key| {
-            feature_flags_outbound::posthog::PostHogFeatureFlags::new(
-                config
-                    .posthog_host
-                    .value()
-                    .unwrap_or("https://us.i.posthog.com"),
-                key.to_owned(),
-                Duration::from_secs(3),
-                config.environment,
-            )
-        })
-        .transpose()
-        .map_err(|error| anyhow::anyhow!("invalid routine feature flag configuration: {error}"))?;
-    // Event routines follow each owner's PostHog flag; without PostHog no one has it.
-    // `email.labeled`, `task.due` and `task.starting` are on in development
-    // until PostHog has their flags. Sub-routines are on without their flag
-    // only locally: a shared environment rolls out over replicas, and one
-    // older than sub-routines refuses a task holding them.
-    let in_development = matches!(
-=======
     let flag_settings = feature_flags_outbound::FlagSettings::new(
         config.feature_flags_source,
         config.feature_flags_refresh_secs,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
         config.environment,
     )
     .map_err(|error| anyhow::anyhow!("invalid feature flag configuration: {error}"))?;
@@ -1395,7 +1330,10 @@ where
         Duration::from_secs(3),
     )
     .map_err(|error| anyhow::anyhow!("invalid routine feature flag configuration: {error}"))?;
-    // Event routines follow each owner's flag; with PostHog and no key no one has it.
+    // Event routines are on unless the flag source answers `false` for the
+    // owner; without a flag source every owner has them, so the event intake
+    // below starts on every host. The label, task date and sub-routine
+    // triggers follow their own flags and stay off without a flag source.
     // Hosted dev reads the trigger flags' `dev` values from feature-flags.json.
     let event_routines = routine_flags.clone().map(FlaggedEventRoutines::new);
     let event_dispatch = EventDispatchService::new(
@@ -1529,7 +1467,7 @@ where
                 teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
                 config.enable_ai_usage_enforcement,
                 config.ai_pricing(),
-                config.settlement_route()?,
+                config.settlement_route(auth_rpc_client.clone()),
             ),
         },
         Arc::new(PgPayerResolver::new(db.clone())),
@@ -1562,31 +1500,7 @@ where
             crate::routine_sessions::RoutineConnectedApps::new(Arc::clone(&connectors)),
         ))
         .with_finding(DraftFinding {
-<<<<<<< HEAD
             model: Arc::clone(&draft_model),
-||||||| 969dd62ca1
-            model: Arc::new(routine_drafting::RouterDraftModels {
-                admission: Arc::clone(&ai_admission),
-                recorder: ai_billing_outbound::composition::pg_settling_recorder(
-                    db.clone(),
-                    teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
-                    config.enable_ai_usage_enforcement,
-                    config.ai_pricing(),
-                    config.settlement_route()?,
-                ),
-            }),
-=======
-            model: Arc::new(routine_drafting::RouterDraftModels {
-                admission: Arc::clone(&ai_admission),
-                recorder: ai_billing_outbound::composition::pg_settling_recorder(
-                    db.clone(),
-                    teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
-                    config.enable_ai_usage_enforcement,
-                    config.ai_pricing(),
-                    config.settlement_route(auth_rpc_client.clone()),
-                ),
-            }),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
             names: Arc::new(routine_drafting::SearchNames::new(search)),
         }),
     );
@@ -1891,7 +1805,9 @@ where
         service: draft_jobs,
         authorization_state: authorization_state.clone(),
     };
-<<<<<<< HEAD
+    let routine_service: Arc<dyn routines_core::RoutineService> = Arc::new(
+        in_process::InProcessRoutineService::new(Arc::clone(&service), Arc::clone(&access)),
+    );
     let bot_limit_state = BotLimitRouterState {
         limits: bot_limits,
         authorization_state: authorization_state.clone(),
@@ -1913,11 +1829,6 @@ where
             Arc::clone(&service),
             access.as_ref().clone(),
         )),
-||||||| 969dd62ca1
-=======
-    let routine_service: Arc<dyn routines_core::RoutineService> = Arc::new(
-        in_process::InProcessRoutineService::new(Arc::clone(&service), Arc::clone(&access)),
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     );
     let state = ScheduledActionRouterState {
         service,
@@ -1945,7 +1856,6 @@ where
         );
     Ok(SchedulingRuntime {
         router,
-<<<<<<< HEAD
         waiting_runs,
         initiatives,
         result_chats,
@@ -1954,12 +1864,7 @@ where
         sponsorship,
         binding_signer,
         sponsored_runs,
-||||||| 969dd62ca1
-    Ok(SchedulingRuntime { router, lifecycle })
-=======
         routine_service,
-        lifecycle,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
     })
 }
 

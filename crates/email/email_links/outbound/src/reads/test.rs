@@ -1,20 +1,7 @@
-<<<<<<< HEAD:crates/email/email_db_client/src/links/get/test.rs
-use crate::links::get::{
-    InboxDetails, SearchInbox, fetch_inbox_details_for_rox_id, fetch_inboxes_for_rox_id,
-    fetch_link_by_email, fetch_link_by_rox_id_and_email_address, fetch_owned_link_for_message,
-    fetch_owned_link_for_thread, fetch_primary_link_by_rox_id, fetch_readable_owned_inboxes,
-    fetch_search_inboxes_for_rox_id,
-||||||| 969dd62ca1:crates/email/email_db_client/src/links/get/test.rs
-use crate::links::get::{
-    InboxDetails, SearchInbox, fetch_inbox_details_for_rox_id, fetch_inboxes_for_rox_id,
-    fetch_link_by_email, fetch_link_by_rox_id_and_email_address, fetch_owned_link_for_message,
-    fetch_owned_link_for_thread, fetch_readable_owned_inboxes, fetch_search_inboxes_for_rox_id,
-=======
 use crate::reads::{
     fetch_inbox_details_for_rox_id, fetch_inboxes_for_rox_id, fetch_link_by_email,
     fetch_link_by_rox_id_and_email_address, fetch_owned_link_for_message,
-    fetch_readable_owned_inboxes, fetch_search_inboxes_for_rox_id,
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b:crates/email/email_links/outbound/src/reads/test.rs
+    fetch_primary_link_by_rox_id, fetch_readable_owned_inboxes, fetch_search_inboxes_for_rox_id,
 };
 use email_links_core::models::{InboxDetails, SearchInbox};
 use email_types::email::db;
@@ -823,6 +810,25 @@ async fn fetch_link_by_email_none_when_mailbox_unconnected(
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn fetch_link_by_rox_id_and_email_address_picks_own_inbox_not_newest(
+    pool: Pool<Postgres>,
+) -> Result<(), rootcause::Report> {
+    // A user with two inboxes under one rox_id: the lookup must resolve the
+    // inbox at the asked address, not the newest link.
+    insert_user(&pool, CHILD, "sharedbox@corp.test").await;
+    let (own_link, _, _) =
+        insert_inbox_with_thread_and_message(&pool, CHILD, "sharedbox@corp.test").await;
+    let (other_link, _, _) =
+        insert_inbox_with_thread_and_message(&pool, CHILD, "other@corp.test").await;
+    assert_ne!(own_link, other_link);
+
+    let found = fetch_link_by_rox_id_and_email_address(&pool, CHILD, "sharedbox@corp.test").await?;
+    assert_eq!(found.map(|l| l.id), Some(own_link));
+
+    Ok(())
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn fetch_primary_link_uses_first_party_address_not_legacy_user_id(
     pool: Pool<Postgres>,
 ) -> Result<(), rootcause::Report> {
@@ -846,30 +852,6 @@ async fn fetch_primary_link_uses_first_party_address_not_legacy_user_id(
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
-<<<<<<< HEAD:crates/email/email_db_client/src/links/get/test.rs
-async fn fetch_primary_link_ignores_external_imports(pool: Pool<Postgres>) -> anyhow::Result<()> {
-||||||| 969dd62ca1:crates/email/email_db_client/src/links/get/test.rs
-async fn fetch_link_by_rox_id_and_email_address_is_case_insensitive(
-    pool: Pool<Postgres>,
-) -> anyhow::Result<()> {
-    // The rox_id email is always lowercased, but a stored email_address may
-    // preserve its original casing — the match must still succeed.
-    insert_user(&pool, CHILD, "sharedbox@corp.test").await;
-    let (link_id, _, _) =
-        insert_inbox_with_thread_and_message(&pool, CHILD, "SharedBox@Corp.Test").await;
-
-    let found = fetch_link_by_rox_id_and_email_address(&pool, CHILD, "sharedbox@corp.test").await?;
-    assert_eq!(found.map(|l| l.id), Some(link_id));
-
-    Ok(())
-}
-
-#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
-async fn fetch_link_by_rox_id_and_email_address_none_when_no_match(
-    pool: Pool<Postgres>,
-) -> anyhow::Result<()> {
-    // Macro_id has a link, but none whose address matches the rox_id email.
-=======
 async fn fetch_link_by_rox_id_and_email_address_is_case_insensitive(
     pool: Pool<Postgres>,
 ) -> Result<(), rootcause::Report> {
@@ -890,7 +872,19 @@ async fn fetch_link_by_rox_id_and_email_address_none_when_no_match(
     pool: Pool<Postgres>,
 ) -> Result<(), rootcause::Report> {
     // Macro_id has a link, but none whose address matches the rox_id email.
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b:crates/email/email_links/outbound/src/reads/test.rs
+    insert_user(&pool, CHILD, "sharedbox@corp.test").await;
+    insert_inbox_with_thread_and_message(&pool, CHILD, "delegated@corp.test").await;
+
+    let found = fetch_link_by_rox_id_and_email_address(&pool, CHILD, "sharedbox@corp.test").await?;
+    assert!(found.is_none());
+
+    Ok(())
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn fetch_primary_link_ignores_external_imports(
+    pool: Pool<Postgres>,
+) -> Result<(), rootcause::Report> {
     insert_user(&pool, CHILD, "sharedbox@corp.test").await;
     insert_inbox_with_thread_and_message(&pool, CHILD, "delegated@corp.test").await;
 
