@@ -405,6 +405,7 @@ dependencies = [
  "agent_approval_events",
  "async-trait",
  "chrono",
+ "proptest",
  "rox_user_id",
  "serde",
  "thiserror 2.0.18",
