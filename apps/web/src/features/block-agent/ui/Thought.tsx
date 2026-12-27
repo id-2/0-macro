@@ -3,8 +3,8 @@
  * (`@core/component/AI/component/message/ThinkingBlock.tsx`): a bare,
  * borderless row — a "Thinking"/"Thought" label that shimmers while this
  * thought is still the tail of an open turn, then a caret on hover —
- * expanding to the reasoning text. While live it leads with the working
- * dots, where `WorkingLine` had them. Earlier thoughts settle the moment the
+ * expanding to the reasoning text. While live it leads with the same
+ * mark that `WorkingLine` used. Earlier thoughts settle the moment the
  * next part arrives, the same rule production chat uses for `ThinkingBlock`.
  */
 

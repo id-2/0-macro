@@ -45,7 +45,7 @@ export function FeedRssList(props: FeedRssListProps) {
     ).length;
 
   return (
-    <div class="divide-y divide-border/70" data-testid="feed-rss-list">
+    <div class="divide-y divide-edge-muted" data-testid="feed-rss-list">
       <Show
         when={props.items.length > 0}
         fallback={

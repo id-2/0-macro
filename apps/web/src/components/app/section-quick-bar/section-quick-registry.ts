@@ -159,7 +159,7 @@ export const SECTION_QUICK_TILES: Record<SectionQuickId, QuickActionTile[]> = {
     {
       id: 'passwords-shared',
       title: 'Общие доступы',
-      description: 'Пароли, выданные команде по проектам',
+      description: 'Записи, открытые команде или выбранным людям',
       icon: 'users',
       tone: 'neutral',
       actionKey: 'filter-shared',

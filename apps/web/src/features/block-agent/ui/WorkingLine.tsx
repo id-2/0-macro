@@ -2,8 +2,8 @@
  * The tail of an open turn that has produced nothing to read yet.
  *
  * A sibling of `Thought`, deliberately shaped differently. This row has
- * nothing to expand, so it is not a control at all: the working dots lead,
- * and a live `Thought` keeps them in the same place so the label does not
+ * nothing to expand, so it is not a control at all: the activity mark leads,
+ * and a live `Thought` keeps it in the same place so the label does not
  * shift sideways once reasoning arrives and the row becomes one.
  *
  * The label is the caller's: it says what the session is doing (`Sending`,

@@ -127,6 +127,7 @@ const RECORDING_ASKING_CONSENT: CallRecordingSettings = CallRecordingSettings {
 
 fn egress_config() -> EgressS3Config {
     EgressS3Config {
+        endpoint: None,
         bucket: "recordings".to_string(),
         region: "us-east-1".to_string(),
         access_key: "access-key".to_string(),

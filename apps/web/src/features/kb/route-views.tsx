@@ -1,5 +1,3 @@
-import { ViewSkeleton } from '@app/components/view-shell/ViewSkeleton';
-import { t } from '@app/lib/i18n';
 import {
   AppView,
   withAuth,
@@ -7,16 +5,8 @@ import {
 import { useLocation } from '@solidjs/router';
 import { createMemo } from 'solid-js';
 import type { KbInitialParams } from './context/KbContext';
+import { KbViewSkeleton } from './kb-view-skeleton';
 import { KbView } from './views/KbView';
-
-function KbViewSkeleton() {
-  return (
-    <ViewSkeleton.Sidebar
-      title={t('kb.title')}
-      createLabel={t('kb.actionQuickNote')}
-    />
-  );
-}
 
 export const KbRouteView = withAuth<KbInitialParams>((props) => {
   const location = useLocation();

@@ -6,6 +6,7 @@
 import { MarkdownTextarea } from '@core/component/LexicalMarkdown/component/core/MarkdownTextarea';
 import { editorStateAsMarkdown } from '@core/component/LexicalMarkdown/utils';
 import type { DocumentProviderProps } from '@rox-one/extension-sdk';
+import { Button } from '@rox-one/extension-sdk/ui';
 import type { LexicalEditor } from 'lexical';
 import { createEffect, createResource, createSignal, Show } from 'solid-js';
 import { decodeStoredText, splitStoredText } from './stored-text';
@@ -99,24 +100,26 @@ export function MarkdownEditor(props: DocumentProviderProps) {
           <Show when={shown() && readFailed()}>{t('status_load_error')}</Show>
         </span>
         <Show when={status() === 'conflict' || readFailed()}>
-          <button
+          <Button
             type="button"
-            class="underline"
+            variant="secondary"
+            size="sm"
             disabled={loaded.loading}
             onClick={reload}
           >
             {t('action_reload')}
-          </button>
+          </Button>
         </Show>
         <Show when={editable()}>
-          <button
+          <Button
             type="button"
-            class="font-medium underline disabled:opacity-50"
+            variant="primary"
+            size="sm"
             disabled={!dirty() || status() === 'saving' || loaded.loading}
             onClick={() => void save()}
           >
             {t('action_save')}
-          </button>
+          </Button>
         </Show>
       </div>
       <Show

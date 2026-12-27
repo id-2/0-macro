@@ -1,6 +1,6 @@
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { DatabaseEntity } from '@entity';
-import { useFavoritesData } from '@queries/favorites/favorites';
+import { useDrivePins } from '@queries/favorites/drive-pins';
 import {
   QUICK_ACCESS_FEED_OPTIONS,
   useSoupItemsQuery,
@@ -20,25 +20,9 @@ export function createDriveSidebarSource(): DriveSidebarSource {
     retryFolders: async () => {
       await folders.refetch({ requestPolicy: 'network-only' });
     },
-    favorites: createSidebarFavorites(),
+    favorites: useDrivePins().pins,
     ...createSidebarDatabases(),
   };
-}
-
-function createSidebarFavorites() {
-  const favoritesData = useFavoritesData();
-  return createMemo(() =>
-    (favoritesData()?.favorites ?? [])
-      .filter(
-        (favorite) =>
-          favorite.entityType === 'project' ||
-          favorite.entityType === 'database' ||
-          favorite.entityType === 'form' ||
-          (favorite.entityType === 'document' &&
-            favorite.documentSubType !== 'task')
-      )
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-  );
 }
 
 function createSidebarDatabases() {

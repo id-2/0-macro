@@ -188,6 +188,18 @@ export function RoutineDetailView(props: {
     !isActive() &&
     Boolean(props.source.loadPlan) &&
     hasPlanSteps(schedule()?.draft);
+  let paymentConsent: HTMLElement | undefined;
+  /** Every paid run is refused until its payer agrees. */
+  const paymentMissing = () => {
+    const view = props.source.sponsorship?.();
+    return Boolean(
+      view?.requiresPaidSponsorship && view.status !== 'confirmed'
+    );
+  };
+  const showPayment = () => {
+    paymentConsent?.scrollIntoView({ block: 'center' });
+    paymentConsent?.focus({ preventScroll: true });
+  };
   const back = () => props.onBack();
   const prompt = () => {
     const draft = state();
@@ -515,6 +527,7 @@ export function RoutineDetailView(props: {
                   outdated={plan.outdated()}
                   run={plan.run()}
                   disabled={runDisabled()}
+                  onShowPayment={paymentMissing() ? showPayment : undefined}
                   onReview={plan.review}
                   onConfirm={plan.confirm}
                   onClose={plan.close}
@@ -548,6 +561,7 @@ export function RoutineDetailView(props: {
               >
                 {(view) => (
                   <RoutineSponsorshipConsent
+                    ref={paymentConsent}
                     view={view()}
                     pending={props.source.sponsorshipPending?.() ?? false}
                     onConfirm={(body) =>

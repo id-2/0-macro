@@ -79,6 +79,10 @@ where
                 .patch(patch_thread::<A, Auth>)
                 .delete(delete_thread::<A, Auth>),
         )
+        .route(
+            "/{parent_type}/{parent_id}/threads/{id}/move",
+            post(move_thread::<A, Auth>),
+        )
         .route("/{parent_type}/{parent_id}/typing", post(typing::<A, Auth>))
         .route(
             "/{parent_type}/{parent_id}/legacy/{legacy_id}",
@@ -476,6 +480,37 @@ where
             .service
             .patch_thread(
                 receipt(state.access.as_ref(), &user, &path).await?,
+                path_id(&path)?,
+                input,
+            )
+            .await?,
+    ))
+}
+
+#[utoipa::path(operation_id = "entity_message_move_thread", post, path = "/messages/{parent_type}/{parent_id}/threads/{id}/move", params(("parent_type" = String, Path), ("parent_id" = String, Path), ("id" = Uuid, Path)), request_body = ThreadMove, responses((status = 200, body = ThreadState)))]
+/// Move a document discussion to the document its marked text moved to.
+pub async fn move_thread<A, Auth>(
+    State(state): State<MessagesRouterState<A, Auth>>,
+    user: RoxAuthorizationExtractor<Auth, AnyPrincipal>,
+    Path(path): Path<ParentPath>,
+    Json(input): Json<ThreadMove>,
+) -> Result<Json<ThreadState>, MessageHttpError>
+where
+    A: EntityAccessService,
+    Auth: RoxAuthorizationService,
+{
+    let target = ParentPath {
+        parent_type: "document".to_owned(),
+        parent_id: input.document_id.clone(),
+        id: None,
+        legacy_id: None,
+    };
+    Ok(Json(
+        state
+            .service
+            .move_thread(
+                receipt(state.access.as_ref(), &user, &path).await?,
+                receipt(state.access.as_ref(), &user, &target).await?,
                 path_id(&path)?,
                 input,
             )

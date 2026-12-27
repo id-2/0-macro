@@ -153,7 +153,7 @@ export default {
   codingAgentDescription:
     'Публикует интерактивную карточку, которую можно открыть в живой сессии и наблюдать за работой агента в репозитории.',
   chatAgentDescription:
-    'Отвечает в ветке так же, как человек — например, как @macro.',
+    'Отвечает в ветке так же, как человек — например, как @rox.',
   permissionRequests: 'Запросы разрешений',
   alwaysPrompt: 'Всегда спрашивать',
   alwaysPromptDescription:
@@ -176,7 +176,7 @@ export default {
   channels: 'Каналы',
   channelsDescription:
     'Выберите, доступен ли этот агент везде или только в определённых каналах.',
-  allChannelsDescription: 'Агента можно упоминать в любом канале, как @macro.',
+  allChannelsDescription: 'Агента можно упоминать в любом канале, как @rox.',
   specificChannels: 'Выбранные каналы',
   specificChannelsDescription:
     'Использовать этого агента смогут только участники выбранных каналов.',

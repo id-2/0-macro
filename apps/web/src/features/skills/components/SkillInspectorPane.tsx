@@ -4,16 +4,10 @@ import type {
   RegisteredSkillDetail,
   SkillBindingTargetKind,
 } from '@service-storage/skills';
-import {
-  Badge,
-  Button,
-  CopyButton,
-  EmptyStatePanel,
-  Input,
-  ToggleSwitch,
-} from '@ui';
+import { Badge, Button, EmptyStatePanel, Input, ToggleSwitch } from '@ui';
 import { createSignal, For, Show } from 'solid-js';
 import { isReadOnlySkillScope, shortSha256 } from '../core/skills-catalog';
+import { CopyDigestButton } from './CopyDigestButton';
 import { scopeLabel } from './SkillCatalogPane';
 import { SkillMarkdownPreview } from './SkillMarkdownPreview';
 
@@ -89,7 +83,7 @@ export function SkillInspectorPane(props: {
       >
         {(detail) => (
           <>
-            <header class="flex flex-col gap-3 border-b border-edge-subtle px-5 py-4">
+            <header class="flex flex-col gap-3 border-b border-edge-muted px-5 py-4">
               <div class="flex items-center justify-between gap-2 lg:hidden">
                 <Button
                   size="sm"
@@ -196,13 +190,10 @@ export function SkillInspectorPane(props: {
                     <span>
                       sha256:{shortSha256(detail().latestContentSha256, 12)}
                     </span>
-                    <CopyButton
-                      value={detail().latestContentSha256}
-                      aria-label={t('skills.copyDigestLabel')}
-                    />
+                    <CopyDigestButton digest={detail().latestContentSha256} />
                   </div>
                 </div>
-                <div class="rounded-xl border border-edge-subtle bg-surface p-4">
+                <div class="rounded-xl border border-edge-muted bg-surface p-4">
                   <SkillMarkdownPreview
                     markdownBody={detail().latestMarkdownBody}
                   />
@@ -217,7 +208,7 @@ export function SkillInspectorPane(props: {
                   {t('skills.sectionBindings')}
                 </h3>
 
-                <div class="space-y-3 rounded-xl border border-edge-subtle bg-surface p-4">
+                <div class="space-y-3 rounded-xl border border-edge-muted bg-surface p-4">
                   <Show
                     when={detail().bindings.length > 0}
                     fallback={
@@ -226,7 +217,7 @@ export function SkillInspectorPane(props: {
                       </p>
                     }
                   >
-                    <ul class="divide-y divide-edge-subtle">
+                    <ul class="divide-y divide-edge-muted">
                       <For each={detail().bindings}>
                         {(binding) => (
                           <li class="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
@@ -264,7 +255,7 @@ export function SkillInspectorPane(props: {
                   </Show>
 
                   <form
-                    class="grid grid-cols-1 gap-2 border-t border-edge-subtle pt-3 sm:grid-cols-[120px_1fr_140px_auto]"
+                    class="grid grid-cols-1 gap-2 border-t border-edge-muted pt-3 sm:grid-cols-[120px_1fr_140px_auto]"
                     onSubmit={(e) => void handleAddBinding(e, detail().id)}
                   >
                     <select
@@ -338,7 +329,7 @@ export function SkillInspectorPane(props: {
                 >
                   {t('skills.sectionRevisions')}
                 </h3>
-                <ul class="divide-y divide-edge-subtle rounded-xl border border-edge-subtle bg-surface px-4 py-2">
+                <ul class="divide-y divide-edge-muted rounded-xl border border-edge-muted bg-surface px-4 py-2">
                   <For each={detail().revisions}>
                     {(revision) => (
                       <li class="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
@@ -365,10 +356,7 @@ export function SkillInspectorPane(props: {
                           <span>
                             sha256:{shortSha256(revision.contentSha256, 12)}
                           </span>
-                          <CopyButton
-                            value={revision.contentSha256}
-                            aria-label={t('skills.copyDigestLabel')}
-                          />
+                          <CopyDigestButton digest={revision.contentSha256} />
                         </div>
                       </li>
                     )}

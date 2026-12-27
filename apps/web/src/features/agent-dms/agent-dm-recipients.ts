@@ -1,3 +1,4 @@
+import { ROX_AGENT_HANDLE } from '@core/constant/macroAgent';
 import { ROX_NEW_BOT_ID } from '@core/constant/macroNew';
 import { useUserId } from '@core/context/user';
 import { type CombinedRecipientItem, recipientEntityMapper } from '@core/user';
@@ -18,7 +19,7 @@ export function useAgentDmRecipients() {
       recipientEntityMapper('agent')({
         id: ROX_NEW_BOT_ID,
         name: 'Rox',
-        handle: 'macro',
+        handle: ROX_AGENT_HANDLE,
         description: 'Your private conversation with Rox',
       }),
       ...visibleAgents

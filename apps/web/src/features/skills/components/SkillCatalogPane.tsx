@@ -59,7 +59,7 @@ export function SkillCatalogPane(props: {
 }) {
   return (
     <div class="flex h-full min-h-0 flex-col bg-surface">
-      <header class="flex flex-col gap-3 border-b border-edge-subtle px-4 py-3">
+      <header class="flex flex-col gap-3 border-b border-edge-muted px-4 py-3">
         <div class="flex items-center justify-between gap-2">
           <div>
             <h1 class="text-base font-semibold text-ink">
@@ -137,7 +137,7 @@ export function SkillCatalogPane(props: {
                           'rounded-xl border p-3 transition-colors',
                           isSelected()
                             ? 'border-edge bg-surface-subtle'
-                            : 'border-edge-subtle bg-surface hover:border-edge'
+                            : 'border-edge-muted bg-surface hover:border-edge'
                         )}
                         data-testid={`skill-card-${skill.slug}`}
                       >

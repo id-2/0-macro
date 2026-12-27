@@ -5,6 +5,7 @@ export type HomeWidgetId =
   | 'shortcuts'
   | 'video-lessons'
   | 'drive-pinned'
+  | 'drive-recent'
   | 'team-chats'
   | 'my-tasks'
   | 'agents-mail'
@@ -28,4 +29,29 @@ export type HomeLayoutPrefs = {
   widgets: HomeWidgetConfig[];
   activeDockPanel: HomeDockPanel;
   showActivityToggle: boolean;
+};
+
+/** A row of a list widget. */
+export type HomeListItem = {
+  id: string;
+  label: string;
+  detail?: string;
+  badge?: string;
+  onClick?: () => void;
+};
+
+/**
+ * What a list widget knows about its list. `ready` with no items is an
+ * answer: there is nothing. The other two states never say that.
+ */
+export type HomeListStatus = 'loading' | 'error' | 'ready';
+
+export type HomeListState = {
+  status: HomeListStatus;
+  items: readonly HomeListItem[];
+  /** The rows are the last saved ones: refreshing them failed. */
+  stale?: boolean;
+  /** When the server last answered, once it has since Home opened. */
+  checkedAt?: Date;
+  retry?: () => void;
 };

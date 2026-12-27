@@ -113,7 +113,7 @@ describe('resolvePreviewAuthor', () => {
       resolvePreviewAuthor({ owner: ROX_AGENT_PRINCIPAL_ID }, resolveUser)
     ).toEqual({
       kind: 'text',
-      text: 'Macro',
+      text: 'Rox',
     });
   });
 

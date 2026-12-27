@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { recipientEntityMapper, type WithCustomUserInput } from '@core/user';
 import {
   cleanup,
@@ -132,13 +133,19 @@ describe('RecipientSelector remove buttons', () => {
     input.focus();
     await user.tab({ shift: true });
     expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Remove cat@example.com' })
+      screen.getByRole('button', {
+        name: t('channelsUi.recipientRemove', { name: 'cat@example.com' }),
+      })
     );
     await user.keyboard('{Enter}');
     expect(emails()).toEqual(['ann@example.com', 'bob@example.com']);
     expect(document.activeElement).toBe(input);
 
-    screen.getByRole('button', { name: 'Remove ann@example.com' }).focus();
+    screen
+      .getByRole('button', {
+        name: t('channelsUi.recipientRemove', { name: 'ann@example.com' }),
+      })
+      .focus();
     await user.keyboard(' ');
     expect(emails()).toEqual(['bob@example.com']);
     expect(document.activeElement).toBe(input);
@@ -170,7 +177,11 @@ describe('RecipientSelector remove buttons', () => {
         option.kind === 'user' ? option.data.name : option.kind
       );
 
-    screen.getByRole('button', { name: 'Remove cat' }).focus();
+    screen
+      .getByRole('button', {
+        name: t('channelsUi.recipientRemove', { name: 'cat' }),
+      })
+      .focus();
     await user.keyboard('{Enter}');
     expect(names()).toEqual(['ann', 'bob']);
     // Back in the field, which lists suggestions again.
@@ -179,7 +190,9 @@ describe('RecipientSelector remove buttons', () => {
     await user.tab({ shift: true });
     expect(names()).toEqual(['ann', 'bob']);
     expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Remove bob' })
+      screen.getByRole('button', {
+        name: t('channelsUi.recipientRemove', { name: 'bob' }),
+      })
     );
     await nextFrame();
   });
