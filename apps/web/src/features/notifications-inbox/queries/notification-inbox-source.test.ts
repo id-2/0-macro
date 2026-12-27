@@ -81,6 +81,24 @@ describe('createNotificationInboxSource', () => {
     });
   });
 
+  it('drops the rows of the last filter until the next ones load', async () => {
+    vi.useFakeTimers();
+    const [scope, setScope] = createSignal<InboxScope>({
+      rowTypes: ALL_INBOX_ROW_TYPES,
+      allKinds: true,
+    });
+    const { fake, feed, rowIds } = setup({}, scope);
+    await flush();
+    fake.queries[0].resolve(inboxPage([docA, docB]));
+    await flush();
+    expect(rowIds()).toHaveLength(3);
+
+    setScope({ rowTypes: ['email'] });
+    await flush();
+    expect(feed.rows()).toBeUndefined();
+    expect(feed.isLoading()).toBe(true);
+  });
+
   it('shows nothing and stops reads when None replaces a loaded or pending scope', async () => {
     vi.useFakeTimers();
     const [scope, setScope] = createSignal<InboxScope>({

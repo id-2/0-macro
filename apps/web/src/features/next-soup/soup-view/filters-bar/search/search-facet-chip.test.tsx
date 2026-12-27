@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -20,6 +21,7 @@ vi.mock('virtua/solid', () => ({
 
 let motionStyles: HTMLStyleElement;
 beforeEach(() => {
+  setInterfaceLanguage('en');
   motionStyles = document.createElement('style');
   motionStyles.textContent =
     '* { transition-duration: 0s; animation-name: none; }';
@@ -121,19 +123,19 @@ it.each([
       },
     ]);
     render(() => (
-      <div aria-label="Search filters">
+      <div data-search-filters>
         <For each={facets()}>
           {(facet) => <SearchFacetChip facet={facet} />}
         </For>
       </div>
     ));
-    const clear = screen.getByRole('button', { name: 'Clear Tags filter' });
+    const clear = screen.getByRole('button', { name: 'Remove Tags filter' });
     clear.focus();
 
     fireEvent.click(clear, { detail });
 
     expect(
-      screen.queryByRole('button', { name: 'Clear Tags filter' })
+      screen.queryByRole('button', { name: 'Remove Tags filter' })
     ).toBeNull();
     await Promise.resolve();
     const value = screen.getByRole('button', { name: 'Change Tags filter' });
@@ -160,11 +162,11 @@ it('after clearing Type from the keyboard, which rebuilds the row, focus is on T
   const [facets, setFacets] = createSignal<SearchFacetVM[]>([]);
   setFacets([type(false, () => setFacets([type(true, vi.fn()), tags()]))]);
   render(() => (
-    <div aria-label="Search filters">
+    <div data-search-filters>
       <For each={facets()}>{(facet) => <SearchFacetChip facet={facet} />}</For>
     </div>
   ));
-  const clear = screen.getByRole('button', { name: 'Clear Type filter' });
+  const clear = screen.getByRole('button', { name: 'Remove Type filter' });
   clear.focus();
 
   fireEvent.click(clear, { detail: 0 });
@@ -193,7 +195,7 @@ it('after picking a type from the keyboard, which rebuilds the row, focus is on 
     }) satisfies SearchFacetVM;
   const [facets, setFacets] = createSignal<SearchFacetVM[]>([type('all')]);
   render(() => (
-    <div aria-label="Search filters">
+    <div data-search-filters>
       <For each={facets()}>{(facet) => <SearchFacetChip facet={facet} />}</For>
     </div>
   ));

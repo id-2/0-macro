@@ -21,9 +21,9 @@ import {
   isWithNotification,
   type SearchLocation,
 } from '@entity';
-import { Telemetry } from '@rox-one/observability';
 import { openSingleStackNotification } from '@notifications';
 import { markRowNotificationsSeenOnOpen } from '@notifications/mark-row-seen';
+import { Telemetry } from '@rox-one/observability';
 import { type Accessor, onCleanup } from 'solid-js';
 import type { VirtualizerHandle } from 'virtua/solid';
 import type { SoupState } from '../create-soup-state';

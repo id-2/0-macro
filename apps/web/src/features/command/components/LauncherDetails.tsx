@@ -2,7 +2,14 @@ import { WorkspaceTexture } from '@app/components/WorkspaceTexture';
 import { t } from '@app/lib/i18n';
 import { ENTITY_ICON_CONFIGS } from '@core/component/EntityIcon';
 import { cn, Hotkey } from '@ui';
-import { createEffect, createUniqueId, For, on, Show } from 'solid-js';
+import {
+  createEffect,
+  createSignal,
+  createUniqueId,
+  For,
+  on,
+  Show,
+} from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import {
   type CreateMenuSection,
@@ -11,6 +18,11 @@ import {
 } from '../core/create-menu-details';
 import type { CreatableBlock } from '../types';
 
+/**
+ * The option list beside a pane that describes one option. Pointing at a row
+ * previews it in the pane; only the keyboard, focus or a click moves the
+ * selection, so Enter and the footer's button keep the option they name.
+ */
 export function LauncherDetails(props: {
   sections: CreateMenuSection[];
   items: CreatableBlock[];
@@ -26,6 +38,15 @@ export function LauncherDetails(props: {
   const textureId = createUniqueId();
   let list: HTMLDivElement | undefined;
   const selected = () => props.items[props.selectedIndex];
+  const [hovered, setHovered] = createSignal<CreatableBlock>();
+  /** The row under the pointer, unless it is the selected one. */
+  const preview = () => {
+    const item = hovered();
+    return item !== selected() && item && props.items.includes(item)
+      ? item
+      : undefined;
+  };
+  const described = () => preview() ?? selected();
   const shortcut = (item: CreatableBlock) =>
     Array.isArray(item.hotkey) ? item.hotkey[0] : item.hotkey;
 
@@ -43,6 +64,13 @@ export function LauncherDetails(props: {
             ?.scrollIntoView({ block: 'nearest' });
         }
       }
+    )
+  );
+
+  // Moving the selection takes the pane back from a pointer left at rest.
+  createEffect(
+    on([() => props.selectedIndex, () => props.items], () =>
+      setHovered(undefined)
     )
   );
 
@@ -69,6 +97,7 @@ export function LauncherDetails(props: {
           role="listbox"
           aria-label={t('create.createOptions')}
           class="w-[38%] min-w-0 shrink-0 overflow-y-auto p-2 sm:w-64"
+          onPointerLeave={() => setHovered(undefined)}
         >
           <For each={props.sections}>
             {(section, sectionIndex) => (
@@ -90,14 +119,15 @@ export function LauncherDetails(props: {
                       aria-selected={props.selectedIndex === index()}
                       tabindex={-1}
                       class={cn(
-                        'flex h-8 w-full scroll-m-2 items-center gap-2.5 rounded-lg px-2.5 text-left outline-none transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none',
+                        'flex min-h-8 w-full scroll-m-2 items-center gap-2.5 rounded-lg px-2.5 py-1 text-left outline-none transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none',
                         props.selectedIndex === index()
                           ? 'bg-ink/[0.07] text-ink'
-                          : 'text-ink-muted'
+                          : 'text-ink-muted hover:bg-ink/[0.03]'
                       )}
                       onPointerMove={(event) => {
+                        if (event.pointerType === 'touch') return;
                         if (event.movementX || event.movementY)
-                          props.onSelect(index());
+                          setHovered(() => item);
                       }}
                       onFocus={() => props.onSelect(index())}
                       onClick={() => props.onChoose(item)}
@@ -112,10 +142,7 @@ export function LauncherDetails(props: {
                       >
                         <Dynamic component={item.icon} />
                       </span>
-                      <span
-                        class="min-w-0 flex-1 truncate text-[13px] font-medium"
-                        title={item.label}
-                      >
+                      <span class="min-w-0 flex-1 text-[13px] font-medium leading-4 wrap-break-word">
                         {item.label}
                       </span>
                       <Show when={props.showHotkeys}>
@@ -136,7 +163,7 @@ export function LauncherDetails(props: {
         <div
           class={cn(
             'relative isolate min-w-0 flex-1 overflow-hidden light-mode:text-ink',
-            ENTITY_ICON_CONFIGS[selected()?.blockName ?? 'default'].foreground,
+            ENTITY_ICON_CONFIGS[described()?.blockName ?? 'default'].foreground,
             props.detailsLeft
               ? 'border-r border-edge-divider'
               : 'border-l border-edge-divider'
@@ -154,7 +181,15 @@ export function LauncherDetails(props: {
             <WorkspaceTexture accent="currentColor" filterId={textureId} />
           </div>
           <div class="relative h-full overflow-y-auto">
-            <Show when={selected()}>
+            <Show when={preview()}>
+              <p
+                data-create-preview
+                class="pointer-events-none absolute inset-x-0 top-0 px-5 pt-4 text-center text-xs text-ink-extra-muted"
+              >
+                {t('create.previewHint')}
+              </p>
+            </Show>
+            <Show when={described()}>
               {(item) => (
                 <section
                   aria-label={t('create.itemDetails', { label: item().label })}

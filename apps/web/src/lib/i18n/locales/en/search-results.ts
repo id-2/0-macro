@@ -1,9 +1,29 @@
 export default {
+  // The Search view: its name, field, start screen and filtered states.
+  viewTitle: 'Search',
+  placeholder: 'Search Rox, @mention people',
+  askAi: 'Ask AI',
+  startTitle: 'Search all of Rox',
+  startDescription:
+    'Find messages, documents, tasks, mail, calls and folders you have access to. Type a few words, or start with a type.',
+  startTypes: 'Search only in',
+  startCommandMenu: 'Press {{key}} to jump to anything or run a command.',
+  waitsTitle: 'Add a word to search for',
+  filteredHint:
+    'Filters narrow this search. Try a different query or search without them.',
+  withoutFilters: 'Search without filters',
+  noFilterMatches: 'Nothing matches the filters',
+  noFilterMatchesHint: 'Clear the filters, or type what you are looking for.',
+  noFilterMatchesAdjust:
+    'Try adjusting or clearing your filters to see more results.',
+  clearFilters: 'Clear filters',
+  searchIn: 'Search {{name}}',
   // Section headings in a list's search results.
   featuredResults: 'Featured Results',
   bestMatches: 'Best Matches',
   moreResults: 'More Results',
   searching: 'Searching...',
+  loadingItems: 'Loading items',
   loadingMore: 'Loading more...',
   clearSearch: 'Clear search',
   goToResults: 'Go to results',
@@ -17,6 +37,7 @@ export default {
   },
   // The Search view's state when a typed search lists nothing.
   noResultsFor: 'No results for “{{query}}”',
+  noResults: 'No results',
   documentation: 'Documentation',
   noResultsHint:
     'Search across messages, documents, tasks, and more. Try a different query or broaden your filters.',

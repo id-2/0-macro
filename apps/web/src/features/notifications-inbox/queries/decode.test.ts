@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { isWithNotification } from '@entity/types/notification';
 import type {
   NotificationInboxActorKind,
@@ -5,7 +6,7 @@ import type {
   NotificationInboxRowActionKind,
   NotificationInboxRowType,
 } from '@service-storage/graphql/generated/graphql';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ALL_INBOX_ROW_TYPES } from '../core/inbox-filters';
 import { describeInboxCard } from '../primitives/describe-row';
 import { rowEntity } from '../primitives/row-entity';
@@ -77,6 +78,10 @@ const threadRowEntry = () =>
       },
     ],
   }) as unknown as NotificationInboxEntryFieldsFragment;
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
 
 describe('toInboxGroup', () => {
   it('gives a row’s entity the accessor that navigation helpers read', () => {
