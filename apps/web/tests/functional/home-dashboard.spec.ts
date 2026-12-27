@@ -100,7 +100,10 @@ test('sets the team layout and goes on following it', async ({ page }) => {
   await openHome(page, 1280, server);
   await customize(page).click();
   await expect(page.getByText('Сейчас у вас стандартная')).toBeVisible();
-  await page.getByRole('checkbox', { name: 'Мои задачи' }).press('Space');
+  await page
+    .getByRole('checkbox', { name: 'Мои задачи' })
+    .first()
+    .press('Space');
   await page
     .getByRole('button', { name: 'Сделать раскладкой команды' })
     .click();
