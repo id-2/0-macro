@@ -174,7 +174,7 @@ async fn share_link_enable_writes_one_audit_and_repeated_enable_does_not_duplica
     pool: Pool<Postgres>,
 ) {
     migrate_for_test(&pool).await;
-    sqlx::raw_sql(include_str!("../../../fixtures/projects_test_data.sql"))
+    sqlx::raw_sql(include_str!("../../fixtures/projects_test_data.sql"))
         .execute(&pool)
         .await
         .unwrap();
@@ -227,7 +227,7 @@ async fn share_link_enable_writes_one_audit_and_repeated_enable_does_not_duplica
 #[sqlx::test(migrations = false)]
 async fn concurrent_first_enable_writes_only_one_audit(pool: Pool<Postgres>) {
     migrate_for_test(&pool).await;
-    sqlx::raw_sql(include_str!("../../../fixtures/projects_test_data.sql"))
+    sqlx::raw_sql(include_str!("../../fixtures/projects_test_data.sql"))
         .execute(&pool)
         .await
         .unwrap();
@@ -1429,6 +1429,7 @@ async fn a_scoped_session_cant_file_a_folder_in_a_shared_one(
         assert_refused(repo.create_project(create_in(ROOT_ID)).await);
         assert_refused(
             repo.edit_project(EditProjectArgs {
+                actor_id: None,
                 project_id: OWNER_ONLY_ID.to_owned(),
                 name: None,
                 update_parent: true,
@@ -1516,6 +1517,7 @@ async fn soft_delete_detaches_nested_project_backing_folder_and_rename_syncs_ini
     // Renaming the backing folder syncs `initiative.name`.
     let renamed = repo
         .edit_project(EditProjectArgs {
+            actor_id: None,
             project_id: backing.id.clone(),
             name: Some("Client Portal v2".to_owned()),
             update_parent: false,
