@@ -8,6 +8,7 @@ import {
   type Root,
   type ThreadId,
 } from '@core/comments/commentType';
+import { setDocumentCommenting } from '@core/component/LexicalMarkdown/collaboration/workspace-presence';
 import {
   isWrapperWithIds,
   LexicalWrapperContext,
@@ -27,9 +28,6 @@ import {
 } from '@core/messages/scroll-to-rendered-target';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { onElementConnect } from '@core/util/onElementConnect';
-import type { LoroManager } from '@rox-one/collaboration/collab/manager';
-import type { CommentNode } from '@rox-one/lexical-core';
-import { Telemetry } from '@rox-one/observability';
 import {
   useMessageLink,
   useMessageRootsQuery,
@@ -37,6 +35,9 @@ import {
 import { usePatchThreadMutation } from '@queries/messages/mutations';
 import { hasPostedComment } from '@queries/messages/posted-comment';
 import { onThreadStateUpdated } from '@queries/messages/sync';
+import type { LoroManager } from '@rox-one/collaboration/collab/manager';
+import type { CommentNode } from '@rox-one/lexical-core';
+import { Telemetry } from '@rox-one/observability';
 import type { MessageThread } from '@service-storage/messages';
 import {
   $getNodeByKey,
@@ -341,6 +342,12 @@ export const MessageCommentsProvider: VoidComponent<{
       setMarks(markId, undefined);
     }
   };
+
+  // Others see this user as commenting while a thread or a new comment is open.
+  createEffect(() =>
+    setDocumentCommenting(editor, activeCommentThreadSignal() != null)
+  );
+  onCleanup(() => setDocumentCommenting(editor, false));
 
   // Remove the temporary draft comment when the active thread is cleared
   createEffect(() => {

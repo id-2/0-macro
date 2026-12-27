@@ -1,8 +1,8 @@
 {
-  "manifestVersion": "0.1",
+  "manifestVersion": "0.2",
   "id": "rox.git-worktrees",
   "publisher": { "id": "rox", "name": "Rox" },
-  "version": "0.1.3",
+  "version": "0.2.0",
   "display": {
     "nameKey": "card_name",
     "summaryKey": "card_summary",
@@ -60,6 +60,15 @@
       "tool": "enter-worktree",
       "render": "component",
       "handler": "worktreeCard"
+    },
+    {
+      "kind": "panel",
+      "id": "worktree-pool-panel",
+      "titleKey": "panel_worktree_pool",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "git-branch",
+      "handler": "worktreePoolPanel"
     },
     {
       "kind": "settingsPage",

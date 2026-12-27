@@ -13,8 +13,11 @@ import { satsumaTheme } from './satsuma';
 import { spiritTheme } from './spirit';
 import { voidTheme } from './void';
 
-// Ordered for the theme picker: dark themes first (led by Macro Dark), then
-// light themes (led by Macro Light).
+export type { RoxThemeCollectionMeta } from './rox-collections';
+export { ROX_EXTENDED_THEMES, ROX_THEME_COLLECTIONS } from './rox-collections';
+
+// Ordered for the theme picker: dark themes first (led by Rox Dark), then
+// light themes (led by Rox Light).
 export const DEFAULT_THEMES = [
   macroDarkTheme,
   macroGruvboxTheme,

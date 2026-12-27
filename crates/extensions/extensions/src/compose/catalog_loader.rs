@@ -9,10 +9,12 @@
 //!   is never loaded.
 //! - In local development (`allow_test_domain = true`), `trust/test-trust-root.json` and
 //!   [`TrustDomain::Test`] are accepted, and `include_control` may optionally add
-//!   `rox.control-package` without leaking it into the default 50-package catalog. An expired
+//!   `rox.control-package` without leaking it into the default catalog. An expired
 //!   [`TrustDomain::Test`] document still loads, with a warning.
 //! - Every release, from the index or the local control package, is `Incompatible` with
-//!   `sdk_too_old` or `sdk_too_new` when its `compatibility.sdk` range leaves out this build's SDK.
+//!   `sdk_too_old` or `sdk_too_new` when its `compatibility.sdk` range leaves out this build's SDK,
+//!   `capability_unavailable` when `compatibility.requires` names a host feature this build lacks,
+//!   and `schema_invalid` when `compatibility.manifestFormat` is newer than this build reads.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -28,7 +30,10 @@ use extension_catalog::model::{
 };
 use extension_catalog::signature::TrustAnchor;
 use extension_catalog::verify::{VerifyContext, verify_signed_index, verify_signed_revocations};
-use extension_manifest::{Compatibility, ProblemCode, SemVer, SemVerRange, check_sdk_fit};
+use extension_manifest::{
+    BotTemplate, Compatibility, ExtensionManifest, HostApi, ProblemCode, SemVer, SemVerRange,
+    Setting, check_api_fit,
+};
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -38,7 +43,7 @@ use super::{BuiltinCatalog, BundledRelease, PackageCatalogMeta};
 use crate::domain::authority::capability::{Capability, CapabilityStatus, ObjectKind, Scope};
 use crate::domain::authority::ids::TeamId;
 use crate::domain::models::{
-    Admission, ErrorCode, PackageId, ReleaseFacts, RequestedPermission, Version,
+    Admission, ErrorCode, PackageId, PartId, ReleaseFacts, RequestedPermission, Version,
 };
 use crate::domain::slot_holders::{SlotClaim, slot_claims};
 
@@ -187,18 +192,40 @@ fn revocation_reason_str(reason: RevocationReason) -> &'static str {
     }
 }
 
-/// `Allowed`, or `Incompatible` with `sdk_too_old` or `sdk_too_new` when `range` leaves out the
-/// SDK of this build. Every source (the signed index and the local control package) goes
-/// through here, so no client loads a release built for another SDK.
-fn sdk_admission(range: &SemVerRange) -> Admission {
-    match check_sdk_fit(range, &SemVer::sdk()) {
+/// `Allowed`, or `Incompatible` with the first code [`check_api_fit`] reports against `host`:
+/// `schema_invalid` for a manifest format it does not read, `capability_unavailable` for a
+/// required feature it lacks, `sdk_too_old` or `sdk_too_new`. Every source (the signed index and
+/// the local control package) goes through here, so no client loads a release built for another
+/// extension API.
+fn api_admission<S: AsRef<str>>(
+    sdk: &SemVerRange,
+    manifest_format: Option<u32>,
+    requires: impl IntoIterator<Item = S>,
+    host: &HostApi,
+) -> Admission {
+    match check_api_fit(sdk, manifest_format, requires, host).first() {
         None => Admission::Allowed,
         Some(problem) => Admission::Incompatible(match problem.code {
             ProblemCode::SdkTooOld => ErrorCode::SdkTooOld,
-            // `check_sdk_fit` reports only the two SDK codes.
-            _ => ErrorCode::SdkTooNew,
+            ProblemCode::SdkTooNew => ErrorCode::SdkTooNew,
+            ProblemCode::CapabilityUnavailable => ErrorCode::CapabilityUnavailable,
+            // `check_api_fit` reports `schema_invalid` only for the manifest format.
+            _ => ErrorCode::SchemaInvalid,
         }),
     }
+}
+
+/// [`api_admission`] of one signed index release.
+fn index_admission(
+    compatibility: &extension_catalog::model::Compatibility,
+    host: &HostApi,
+) -> Result<Admission, CatalogLoadError> {
+    Ok(api_admission(
+        &sdk_range(&compatibility.sdk)?,
+        compatibility.manifest_format,
+        &compatibility.requires,
+        host,
+    ))
 }
 
 fn sdk_range(
@@ -283,7 +310,7 @@ fn default_scope_for_capability(package_id: &str, capability: Capability) -> Opt
             object: ObjectKind::AgentSession,
             ids: BTreeSet::new(),
         },
-        Capability::MessagesWrite => Scope::Entities {
+        Capability::MessagesRead | Capability::MessagesWrite => Scope::Entities {
             object: ObjectKind::Channel,
             ids: BTreeSet::new(),
         },
@@ -301,8 +328,7 @@ fn default_scope_for_capability(package_id: &str, capability: Capability) -> Opt
             operations: BTreeSet::new(),
         },
         Capability::CatalogPropose => Scope::CuratorQueue,
-        Capability::MessagesRead
-        | Capability::FilesRead
+        Capability::FilesRead
         | Capability::FilesWrite
         | Capability::NetworkPublish
         | Capability::ProcessLaunch
@@ -371,14 +397,79 @@ fn manifest_tool_entries(manifest: &serde_json::Value) -> Vec<ToolEntry> {
         .unwrap_or_default()
 }
 
-/// What [`load_manifest_facts`] reads from one manifest.
-type ManifestFacts = (u32, Vec<SlotClaim>, AgentContextDecl, Vec<ToolEntry>);
+/// Default settings object collected from every setting declaration in `manifest`.
+fn extract_default_settings(manifest: &ExtensionManifest) -> serde_json::Value {
+    let mut defaults = serde_json::Map::new();
+    for setting in &manifest.settings {
+        let (key, value) = match setting {
+            Setting::Boolean { key, default, .. } => {
+                (key.as_str(), serde_json::Value::Bool(*default))
+            }
+            Setting::String { key, default, .. } => {
+                (key.as_str(), serde_json::Value::String(default.clone()))
+            }
+            Setting::Number { key, default, .. } => {
+                let Some(num) = serde_json::Number::from_f64(*default) else {
+                    continue;
+                };
+                (key.as_str(), serde_json::Value::Number(num))
+            }
+            Setting::Enum { key, default, .. } => (
+                key.as_str(),
+                serde_json::Value::String(default.as_str().to_owned()),
+            ),
+            Setting::Json { key, default, .. } => (key.as_str(), default.clone()),
+        };
+        defaults.insert(key.to_owned(), value);
+    }
+    serde_json::Value::Object(defaults)
+}
 
-/// Rail panels, exclusive slot claims and agent context of each manifest version on disk for `package_id`: `<id>/rox-extension.json`
-/// and `<id>/previous/<version>/rox-extension.json`. A manifest for another package is skipped.
+/// What [`load_manifest_facts`] reads from one manifest.
+struct ManifestFacts {
+    rail_panels: u32,
+    slot_claims: Vec<SlotClaim>,
+    agent_context: AgentContextDecl,
+    bot_template: Option<BotTemplate>,
+    tool_entries: Vec<ToolEntry>,
+    data_version: u32,
+    settings_schema_version: u32,
+    default_settings: serde_json::Value,
+    parts: BTreeSet<PartId>,
+}
+
+/// Rail panels, slot claims, agent context, bot template, agent tools, and release metadata of each
+/// manifest version on disk for `package_id`: `<id>/rox-extension.json` (or
+/// `catalog/bots/<id>/rox-extension.json` for a bot template, falling back to
+/// `<parent>/apps/web/src/extensions/<id>/rox-extension.json` in dev checkouts) and
+/// `<id>/previous/<version>/rox-extension.json`. A manifest for another package is skipped.
 fn load_manifest_facts(dir: &Path, package_id: &str) -> BTreeMap<String, ManifestFacts> {
     let package_dir = dir.join(package_id);
-    let mut paths = vec![package_dir.join("rox-extension.json")];
+    let primary_manifest = package_dir.join("rox-extension.json");
+    let bot_manifest = dir
+        .join("catalog/bots")
+        .join(package_id)
+        .join("rox-extension.json");
+    let mut paths = Vec::new();
+    if primary_manifest.is_file() {
+        paths.push(primary_manifest);
+    } else if bot_manifest.is_file() {
+        paths.push(bot_manifest);
+    } else if let Some(dev_manifest) = dir
+        .parent()
+        .map(|parent| {
+            parent
+                .join("apps")
+                .join("web")
+                .join("src")
+                .join("extensions")
+                .join(package_id)
+                .join("rox-extension.json")
+        })
+        .filter(|path| path.is_file())
+    {
+        paths.push(dev_manifest);
+    }
     if let Ok(entries) = std::fs::read_dir(package_dir.join("previous")) {
         paths.extend(
             entries
@@ -386,7 +477,7 @@ fn load_manifest_facts(dir: &Path, package_id: &str) -> BTreeMap<String, Manifes
                 .map(|entry| entry.path().join("rox-extension.json")),
         );
     }
-    let mut counts = BTreeMap::new();
+    let mut facts_by_version = BTreeMap::new();
     for path in paths {
         let Ok(bytes) = std::fs::read(&path) else {
             continue;
@@ -397,19 +488,49 @@ fn load_manifest_facts(dir: &Path, package_id: &str) -> BTreeMap<String, Manifes
         if manifest.get("id").and_then(serde_json::Value::as_str) != Some(package_id) {
             continue;
         }
-        if let Some(version) = manifest.get("version").and_then(serde_json::Value::as_str) {
-            counts.insert(
-                version.to_owned(),
-                (
-                    count_rail_panels(&manifest),
-                    manifest_slot_claims(&manifest),
-                    AgentContextDecl::of_manifest_value(&manifest),
-                    manifest_tool_entries(&manifest),
-                ),
-            );
-        }
+        let Some(version) = manifest.get("version").and_then(serde_json::Value::as_str) else {
+            continue;
+        };
+        let facts = match extension_manifest::decode_manifest(&manifest) {
+            Ok(decoded) => {
+                let parts = decoded
+                    .parts
+                    .iter()
+                    .filter_map(|part| PartId::parse(part.id.as_str()).ok())
+                    .collect();
+                ManifestFacts {
+                    rail_panels: count_rail_panels(&manifest),
+                    slot_claims: slot_claims(&decoded),
+                    agent_context: AgentContextDecl::of_manifest_value(&manifest),
+                    bot_template: decoded.bot_template.clone(),
+                    tool_entries: tool_entries(&decoded),
+                    data_version: decoded.data_version,
+                    // ExtensionManifest does not define a settingsSchemaVersion field yet.
+                    settings_schema_version: 1,
+                    default_settings: extract_default_settings(&decoded),
+                    parts,
+                }
+            }
+            Err(problems) => {
+                if manifest.get("botTemplate").is_some() {
+                    tracing::error!(?problems, "a bot template does not decode");
+                }
+                ManifestFacts {
+                    rail_panels: count_rail_panels(&manifest),
+                    slot_claims: Vec::new(),
+                    agent_context: AgentContextDecl::of_manifest_value(&manifest),
+                    bot_template: None,
+                    tool_entries: Vec::new(),
+                    data_version: 1,
+                    settings_schema_version: 1,
+                    default_settings: serde_json::json!({}),
+                    parts: BTreeSet::new(),
+                }
+            }
+        };
+        facts_by_version.insert(version.to_owned(), facts);
     }
-    counts
+    facts_by_version
 }
 
 /// Convert declared capability strings into valid `RequestedPermission` entries for install plans.
@@ -533,6 +654,7 @@ fn catalog_from_verified(
         let mut rail_panels = BTreeMap::new();
         let mut slot_claims = BTreeMap::new();
         let mut agent_context = BTreeMap::new();
+        let mut bot_templates = BTreeMap::new();
         let mut tool_entries_by_version = BTreeMap::new();
 
         for (idx, entry) in package.releases.iter().enumerate() {
@@ -553,7 +675,7 @@ fn catalog_from_verified(
             } else if entry.content_hash.is_placeholder() {
                 Admission::NotBundled
             } else {
-                sdk_admission(&sdk_range(&entry.compatibility.sdk)?)
+                index_admission(&entry.compatibility, &HostApi::current())?
             };
 
             let release_permissions = if entry.permissions.is_empty() {
@@ -565,12 +687,24 @@ fn catalog_from_verified(
                 build_requested_permissions(&package.id, &release_permissions);
 
             declared_permissions.insert(version.clone(), release_permissions);
-            if let Some((count, claims, agent, tools)) = manifest_rail_panels.get(&entry.version) {
-                rail_panels.insert(version.clone(), *count);
-                slot_claims.insert(version.clone(), claims.clone());
-                agent_context.insert(version.clone(), agent.clone());
-                tool_entries_by_version.insert(version.clone(), tools.clone());
-            }
+            let (data_version, settings_schema_version, default_settings, parts) =
+                if let Some(facts) = manifest_rail_panels.get(&entry.version) {
+                    rail_panels.insert(version.clone(), facts.rail_panels);
+                    slot_claims.insert(version.clone(), facts.slot_claims.clone());
+                    agent_context.insert(version.clone(), facts.agent_context.clone());
+                    if let Some(template) = &facts.bot_template {
+                        bot_templates.insert(version.clone(), template.clone());
+                    }
+                    tool_entries_by_version.insert(version.clone(), facts.tool_entries.clone());
+                    (
+                        facts.data_version,
+                        facts.settings_schema_version,
+                        facts.default_settings.clone(),
+                        facts.parts.clone(),
+                    )
+                } else {
+                    (1, 1, serde_json::json!({}), BTreeSet::new())
+                };
             dependencies.insert(
                 version.clone(),
                 entry
@@ -585,10 +719,10 @@ fn catalog_from_verified(
                     package_id: package_id.clone(),
                     version,
                     admission,
-                    data_version: 1,
-                    settings_schema_version: 1,
-                    default_settings: serde_json::json!({}),
-                    parts: BTreeSet::new(),
+                    data_version,
+                    settings_schema_version,
+                    default_settings,
+                    parts,
                     restart: None,
                     requested_permissions,
                     published_at: Some(entry.published_at),
@@ -610,6 +744,7 @@ fn catalog_from_verified(
                 rail_panels,
                 slot_claims,
                 agent_context,
+                bot_templates,
                 tool_entries: tool_entries_by_version,
             },
         );
@@ -723,7 +858,16 @@ fn load_control_package(
         facts: ReleaseFacts {
             package_id: package_id.clone(),
             version,
-            admission: sdk_admission(&manifest.compatibility.sdk),
+            admission: api_admission(
+                &manifest.compatibility.sdk,
+                manifest.compatibility.manifest_format,
+                manifest
+                    .compatibility
+                    .requires
+                    .iter()
+                    .map(|feature| feature.as_str()),
+                &HostApi::current(),
+            ),
             data_version: 1,
             settings_schema_version: 1,
             default_settings: serde_json::Value::Object(default_settings),
@@ -746,6 +890,7 @@ fn load_control_package(
         rail_panels,
         slot_claims,
         agent_context,
+        bot_templates: BTreeMap::new(),
         tool_entries: tool_entries_by_version,
     };
 
@@ -857,8 +1002,9 @@ mod test {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../extensions")
     }
 
+    /// While the committed catalog and the key that signed it are valid.
     fn valid_now() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 12, 17, 0, 0, 0).unwrap()
+        Utc.with_ymd_and_hms(2026, 12, 22, 0, 0, 0).unwrap()
     }
 
     fn test_options(include_control: bool) -> CatalogLoadOptions {
@@ -962,13 +1108,17 @@ mod test {
         .unwrap()
     }
 
-    fn set_sdk(index: &mut Index, package: &str, version: &str, min: &str, below: &str) {
-        let release = index
+    fn release_mut<'a>(index: &'a mut Index, package: &str, version: &str) -> &'a mut ReleaseEntry {
+        index
             .packages
             .iter_mut()
             .find(|entry| entry.id == package)
             .and_then(|entry| entry.releases.iter_mut().find(|rel| rel.version == version))
-            .unwrap_or_else(|| panic!("{package}@{version} is in the index"));
+            .unwrap_or_else(|| panic!("{package}@{version} is in the index"))
+    }
+
+    fn set_sdk(index: &mut Index, package: &str, version: &str, min: &str, below: &str) {
+        let release = release_mut(index, package, version);
         release.compatibility.sdk.min = min.to_owned();
         release.compatibility.sdk.below = below.to_owned();
     }
@@ -988,7 +1138,7 @@ mod test {
         control["compatibility"]["sdk"] = serde_json::json!({ "min": "0.3.0", "below": "0.4.0" });
         let dir = resigned_catalog(
             |index| {
-                set_sdk(index, "rox.team-tasks", "0.1.3", "0.2.1", "0.3.0");
+                set_sdk(index, "rox.team-tasks", "0.1.3", "0.3.0", "0.4.0");
                 set_sdk(index, "rox.side-chat", "0.1.3", "0.1.0", "0.2.0");
             },
             &control,
@@ -1017,20 +1167,134 @@ mod test {
     }
 
     #[test]
+    fn a_release_needing_a_missing_feature_or_a_newer_format_is_incompatible_from_every_source() {
+        let mut control = control_manifest();
+        control["compatibility"]["requires"] = serde_json::json!(["aFutureFeature"]);
+        let dir = resigned_catalog(
+            |index| {
+                release_mut(index, "rox.team-tasks", "0.1.3")
+                    .compatibility
+                    .requires = vec!["aFutureFeature".to_owned()];
+                release_mut(index, "rox.side-chat", "0.1.3")
+                    .compatibility
+                    .manifest_format = Some(2);
+                release_mut(index, "rox.side-chat", "0.1.2")
+                    .compatibility
+                    .manifest_format = Some(1);
+            },
+            &control,
+        );
+        let catalog =
+            BuiltinCatalog::from_repo_extensions_dir_at(&dir, test_options(true), valid_now());
+        let _ = std::fs::remove_dir_all(&dir);
+        let catalog = catalog.expect("re-signed catalog verifies");
+
+        assert_eq!(
+            admission_of(&catalog, "rox.team-tasks", "0.1.3"),
+            Admission::Incompatible(ErrorCode::CapabilityUnavailable)
+        );
+        assert_eq!(
+            admission_of(&catalog, "rox.control-package", "0.1.0"),
+            Admission::Incompatible(ErrorCode::CapabilityUnavailable)
+        );
+        assert_eq!(
+            admission_of(&catalog, "rox.side-chat", "0.1.3"),
+            Admission::Incompatible(ErrorCode::SchemaInvalid)
+        );
+        assert_eq!(
+            admission_of(&catalog, "rox.side-chat", "0.1.2"),
+            Admission::Allowed
+        );
+    }
+
+    #[test]
+    fn the_unchanged_signed_index_stays_compatible_on_a_host_with_document_providers() {
+        let dir = repo_extensions_dir();
+        let bytes = std::fs::read(dir.join("index/index.json")).unwrap();
+        let index: Index = from_json(&bytes, "index").unwrap();
+        // The new optional fields leave every signed byte where it was.
+        assert_eq!(
+            extension_catalog::canonical::to_canonical_json(&index).unwrap(),
+            bytes
+        );
+        let catalog =
+            BuiltinCatalog::from_repo_extensions_dir_at(&dir, test_options(false), valid_now())
+                .expect("signed catalog verifies");
+
+        let mut documents_host = HostApi::current();
+        documents_host
+            .features
+            .insert("documentProvider".to_owned());
+        let mut extensions = 0;
+        for release in catalog.releases().iter().filter(|release| release.current) {
+            let facts = &release.facts;
+            let entry = index
+                .packages
+                .iter()
+                .find(|package| package.id == facts.package_id.as_str())
+                .and_then(|package| {
+                    package
+                        .releases
+                        .iter()
+                        .find(|entry| entry.version == facts.version.as_str())
+                })
+                .unwrap();
+            assert_eq!(
+                facts.admission,
+                Admission::Allowed,
+                "{}@{}",
+                facts.package_id,
+                facts.version
+            );
+            for host in [HostApi::current(), documents_host.clone()] {
+                assert_eq!(
+                    index_admission(&entry.compatibility, &host).unwrap(),
+                    Admission::Allowed,
+                    "{}@{}",
+                    facts.package_id,
+                    facts.version
+                );
+            }
+            if !facts.package_id.as_str().starts_with("rox.bots.") {
+                extensions += 1;
+            }
+        }
+        assert_eq!(extensions, 97);
+    }
+
+    #[test]
     fn releases_built_for_sdk_0_1_are_incompatible_and_the_new_pair_is_allowed() {
-        let catalog = BuiltinCatalog::from_repo_extensions_dir_at(
-            &repo_extensions_dir(),
-            test_options(true),
-            valid_now(),
+        let dir = repo_extensions_dir();
+        let index: Index = from_json(
+            &std::fs::read(dir.join("index/index.json")).expect("index.json"),
+            "index.json",
         )
-        .expect("signed catalog verifies");
+        .expect("parse index.json");
+        let sdk_0_1_releases: BTreeSet<(String, String)> = index
+            .packages
+            .iter()
+            .flat_map(|pkg| {
+                pkg.releases
+                    .iter()
+                    .filter(|rel| rel.compatibility.sdk.below == "0.2.0")
+                    .map(|rel| (pkg.id.clone(), rel.version.clone()))
+            })
+            .collect();
+
+        let catalog =
+            BuiltinCatalog::from_repo_extensions_dir_at(&dir, test_options(true), valid_now())
+                .expect("signed catalog verifies");
 
         for release in catalog.releases() {
             let facts = &release.facts;
-            let expected = match facts.version.as_str() {
-                "0.1.0" if facts.package_id.as_str() == "rox.control-package" => Admission::Allowed,
-                "0.1.0" | "0.1.1" => Admission::Incompatible(ErrorCode::SdkTooNew),
-                _ => Admission::Allowed,
+            let key = (
+                facts.package_id.as_str().to_owned(),
+                facts.version.as_str().to_owned(),
+            );
+            let expected = if sdk_0_1_releases.contains(&key) {
+                Admission::Incompatible(ErrorCode::SdkTooNew)
+            } else {
+                Admission::Allowed
             };
             assert_eq!(
                 facts.admission, expected,
@@ -1041,7 +1305,7 @@ mod test {
     }
 
     #[test]
-    fn loads_all_50_signed_packages_with_both_versions_and_excludes_control_by_default() {
+    fn loads_every_signed_package_with_its_versions_and_excludes_control_by_default() {
         let catalog = BuiltinCatalog::from_repo_extensions_dir_at(
             &repo_extensions_dir(),
             CatalogLoadOptions {
@@ -1051,14 +1315,17 @@ mod test {
             },
             valid_now(),
         )
-        .expect("signed 50-package catalog must verify cleanly");
+        .expect("signed catalog must verify cleanly");
 
         let current_count = catalog.releases().iter().filter(|rel| rel.current).count();
-        assert_eq!(current_count, 50, "expected exactly 50 published packages");
+        assert_eq!(
+            current_count, 121,
+            "expected exactly 50 curated, 24 bots, and 47 Wave 2 extensions"
+        );
         assert_eq!(
             catalog.releases().len(),
-            200,
-            "expected 0.1.0 to 0.1.3 for all 50 packages"
+            298,
+            "expected 298 published releases across 121 packages"
         );
 
         let control = PackageId::parse("rox.control-package").unwrap();
@@ -1071,11 +1338,11 @@ mod test {
         let current = catalog
             .current_of(&board)
             .expect("rox.activity-board present");
-        assert_eq!(current.version.as_str(), "0.1.3");
+        assert_eq!(current.version.as_str(), "0.2.0");
         assert_eq!(current.admission, Admission::Allowed);
         assert_eq!(
             catalog.versions_of(&board),
-            vec!["0.1.3", "0.1.2", "0.1.1", "0.1.0"]
+            vec!["0.2.0", "0.1.3", "0.1.2", "0.1.1", "0.1.0"]
         );
         assert!(
             catalog
@@ -1102,7 +1369,7 @@ mod test {
             },
             valid_now(),
         )
-        .expect("signed 50-package catalog must verify cleanly");
+        .expect("signed catalog must verify cleanly");
 
         let tasks = PackageId::parse("rox.team-tasks").unwrap();
         let tasks_current = catalog.current_of(&tasks).expect("rox.team-tasks present");
@@ -1152,7 +1419,7 @@ mod test {
             },
             valid_now(),
         )
-        .expect("signed 50-package catalog must verify cleanly");
+        .expect("signed catalog must verify cleanly");
 
         let cases = [
             (
@@ -1214,7 +1481,7 @@ mod test {
         .expect("catalog with control package must load in test domain");
 
         let current_count = catalog.releases().iter().filter(|rel| rel.current).count();
-        assert_eq!(current_count, 51);
+        assert_eq!(current_count, 122);
         let control = PackageId::parse("rox.control-package").unwrap();
         assert_eq!(
             catalog.current_of(&control).unwrap().version.as_str(),
@@ -1437,7 +1704,7 @@ mod test {
     }
 
     #[test]
-    fn production_mode_loads_all_50_repo_packages_and_excludes_control() {
+    fn production_mode_loads_every_repo_package_and_excludes_control() {
         for now in [valid_now(), Utc::now()] {
             let catalog = BuiltinCatalog::from_repo_extensions_dir_at(
                 &repo_extensions_dir(),
@@ -1449,8 +1716,16 @@ mod test {
                 now,
             )
             .expect("committed production catalog must verify in non-local mode");
-            assert_eq!(catalog.package_count(), 50);
-            assert_eq!(catalog.releases().len(), 200);
+            assert_eq!(catalog.package_count(), 121);
+            assert_eq!(catalog.releases().len(), 298);
+            let installable_bots = catalog
+                .releases()
+                .iter()
+                .map(|release| &release.facts)
+                .filter(|facts| facts.admission == Admission::Allowed)
+                .filter_map(|facts| catalog.bot_template_of(&facts.package_id, &facts.version))
+                .count();
+            assert_eq!(installable_bots, 24);
             let control = PackageId::parse("rox.control-package").unwrap();
             assert!(
                 catalog.current_of(&control).is_none(),

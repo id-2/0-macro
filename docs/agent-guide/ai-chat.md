@@ -509,6 +509,9 @@ remain usable. Wait for named conversation buttons before selecting a session;
 the placeholders are decorative and cannot be focused. Reduced motion disables
 the shimmer.
 
+- The Agents sidebar starts with the viewer's own bots, **My bots**, then
+  **External agents**: see [My bots](#my-bots).
+
 - On desktop the Agents sidebar lists the agent teammates the viewer owns (their
   creator while still on the team, else the team's owner) in an
   **Agents** section above the conversation lists (behind
@@ -1403,8 +1406,9 @@ toast.
 
 ### Agent API keys
 
-An agent that runs **In Macro** on an Anthropic or OpenAI model can have its own
-API key, set in the agent editor under its model: **Anthropic API key** or
+A team's agent that runs **In Macro** on an Anthropic or OpenAI model can have its
+own API key ([own bots](#my-bots) can't: Rox chooses and pays for their model; a
+key saved before is unused and can be removed), set in the agent editor under its model: **Anthropic API key** or
 **OpenAI API key** (the shared `ApiKeyInput`, which shows a saved key only as
 `sk-ant-••••`). Whoever may edit the agent may set or **Remove** its key; a
 saved key is never shown again, and removing it does not revoke it at the
@@ -1415,14 +1419,12 @@ provider. The key is saved after the agent (`PUT /auth/agents/{id}/api-key`).
   (`ai_usage.agent_api_key_id`). Such turns skip the quick opening line, which
   runs on Macro's model; tools that call models and context summaries still
   run on Macro's keys and count.
-- Only the agent's own sessions spend its key: the owner's for a personal
-  agent, a current member's for a team agent. Anyone else's session of it
-  runs on their Macro usage.
+- Only a current team member's sessions spend the key. Anyone else's session of
+  the agent runs on their Macro usage.
 - The session's model list is the key's provider's models, whatever the
   person's plan, and another provider's model cannot be picked.
 - Keys are part of the Premium and Max plans (and enterprise teams), checked
-  against the agent's owner: a personal agent's owner, or a team agent's team
-  payer. On Free the field is disabled with a note; a key saved before a
+  against the team's payer. On Free the field is disabled with a note; a key saved before a
   downgrade stays (and can be removed) but the agent runs on Macro usage.
 - A key stops counting while the agent no longer fits it (moved to another
   provider's model or another harness); the editor says the saved key isn't
@@ -2733,6 +2735,34 @@ contracts and test coverage.
 Routine model/agent pickers retain model-only selection: they do not offer effort
 choices, because routine targets do not save an effort setting.
 
+### Message options
+
+The sliders button (**Options**) next to the model selector opens a panel above
+the input in new chats, open sessions, split views, and the phone composer's
+drawer. It adds instructions and an answer format (Text, Table, JSON, Report)
+to the message as text. **Add context** opens the `@` menu. Opening or closing
+the panel keeps the typed text and attachments.
+The preview shows exactly what Send delivers, as text and as the JSON action;
+a closed panel lists active options as chips whose × removes them. Options
+apply to one message and clear after it is sent; in an open session, **Use for
+next messages in this chat** keeps them. Each chat keeps its own options beside
+its draft, so they survive a reload, never follow you to another chat, and are
+removed on logout. A message sent while the agent works joins the queue with
+its options already in the text. Options never change the session's model,
+effort, or the agent's permissions, tools, or budget; **Open agent settings**
+opens the agent editor on the current agent when you manage it.
+
+The panel offers four built-in templates: **Compare options** (documents or
+links → a table and a recommendation), **Analyse a document** (a PDF or
+document → conclusions citing the section or page where possible), **Extract
+data** (an email or document → `field: value` lines) and **Review changes**
+(code or a diff → issues, consequences and recommendations). Picking one fills
+the instructions in the interface language and the answer format, and names
+the context that suits it. Fields you have not edited are replaced straight
+away; before replacing instructions or a format you changed, the panel asks.
+Templates never change the typed message or its attachments, and hold no user
+content: they are static text in `request-builder/core/templates.ts`.
+
 ## Reading skills
 
 Agents in Macro and connected MCP harnesses can discover saved skill documents
@@ -2744,6 +2774,81 @@ also be passed directly to `ReadSkill`. Code-mode agents get the same through th
 SDK instead: `macro.documents.skills({ query })` lists or searches skills,
 built-ins included (cognition `GET /skills`), and each result's
 `skill.content()` reads its instructions (`GET /skills/{id}` for built-ins).
+
+## My bots
+
+A person's own bots are private agents in Rox's built-in runtime. Everyone gets
+one at sign-up, or when they first open Chat or Agents without one, and can
+have six in all. "My bots" are not the token bots of **Settings → Developer →
+Bots** ([bots guide](../guides/bots.md)).
+
+- **Where they are.** The Agents sidebar starts with **My bots** (name, `@tag`
+  or **Paused**), then **External agents**: private agents in Cursor, Codex or on
+  a machine, which have no profile and do not count toward the six. Chat shows
+  the same bots as circles above its lists ([channels.md](channels.md#my-bots-in-chat)).
+  A row or a circle opens the bot's chat; the row's sliders button opens its
+  profile at `/app/bots/<botId>/<tab>`.
+- **An empty chat** offers **Where to start**: ready requests (**Insert** only
+  fills the message field), ready automations (**Set up** makes one that is
+  off) and ready bots (**View**). One that needs an app shows **Connect**.
+- **Ready-made bots** are in the extensions gallery under **Bots**. **Add bot**
+  makes a separate copy whose automations are all off. Later versions are
+  offered part by part under **Bot updates** and never applied by themselves.
+- **The model** is chosen by Rox and shown nowhere, including to agents. A
+  bot's session has no model picker, and a program that asks for another model
+  gets an error or the same model.
+- **Only its owner** starts a chat with a bot or writes in one, also in a shared
+  channel or session. Others who may edit a shared session can only stop it.
+
+The profile's tabs:
+
+- **Activity**: what waits for the owner (**Approve** / **Reject**, for exactly
+  the content shown, within 24 hours), what is in progress, what finished with
+  its steps, and what the bot did outside the workspace.
+- **Schedule**: a day or a week in three lanes (**On schedule**, **One-off**,
+  **On event**), what is on hold and why, and the likely spend.
+- **Memory**: **Only this bot** and **Shared with all your bots**. Each entry is
+  edited or deleted on its own.
+- **Connections**: which connected apps the bot may use, and in which channels
+  its owner can mention it.
+- **Spend**: today against the daily limit, spend by automation with its
+  priority, and the bot's own caps for a day and for one run.
+- **Settings**: name, picture, instructions, skills, **What it does on its
+  own**, standing permissions, pause and delete.
+
+**What it does on its own** has a mode for each type of action: **Do it**, **Do
+it if I asked**, **Ask me first**, **Leave it to me**. A new bot reads and
+changes the owner's own items by itself and asks before anything else. With
+**Do it if I asked**, mail, messages, events and sharing go only to the owner
+themselves; for anybody else the bot still asks. In every mode it asks before it
+starts or steers another agent, session or chat, before it creates, changes or
+copies a skill, and, in work the owner did not start, before it opens a web page
+on a site the automation's trial did not open. Changing passwords, paying and deleting for good are left to the owner in every
+mode. A mode, a pause and a cap apply from the bot's next action; instructions
+and skills from its next reply. **Act on a website** is listed already, but no
+bot can open a browser yet.
+
+**Only the owner gives a bot more.** When the bot, or any program or agent,
+asks to change its instructions or profile, create another bot, turn on a skill
+or an automation, or add the bot to a channel, nothing changes: a card in the
+bot's chat shows **Now** and **Proposed** with **Apply** and **Reject**. It
+waits seven days, and does not apply once the owner changed the same thing. A
+program can always give a bot less: pause it, turn a skill or an automation off,
+choose a stricter mode. It cannot resume a bot or delete one.
+
+**Automations** are routines bound to a bot. One made by the bot or from the
+gallery is off until the owner opens it, runs **Try it out** (it does all its
+work and sends nothing) and turns it on. Turning it on allows what the trial
+showed without asking again. After three failures in a row it stops until the
+owner resumes it. Background runs share a daily limit for all the owner's bots,
+$50 unless an administrator changed it: at 80% ordinary automations stop, at
+100% important ones too. Talking to a bot uses the ordinary chat limit.
+
+**Ask the bot about itself** ("what may you do without asking?", "what do you
+remember?", "what did you spend today?"). It answers with the values the tabs
+show, except its model. `ListAgents` gives a personal bot's pause, modes, skills
+and waiting proposals under `personalSettings`, and `macro.agents.list()` the
+same under `settings`.
 
 ## Configuring agents from a conversation
 
@@ -2760,6 +2865,11 @@ sessions opened afterwards; running sessions keep the instructions they started
 with. Both tools render as expandable rows in chat, agent sessions, and channel
 replies; the profile fields (name, handle, description, picture) stay with
 `ConfigureBot`.
+
+Team agents and private agents outside Rox change at once. For one of the
+user's [own bots](#my-bots) both tools, and `Agent.update()`, change nothing: the
+agent reports that the change waits for the user in that bot's chat, and must
+not try another way. Verify that the instructions stay the same until **Apply**.
 
 The chat's **Read skill** tool row expands to show the full instructions. When
 verifying this flow, invoke a saved skill by name, confirm the agent reads it,

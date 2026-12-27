@@ -1,0 +1,154 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.animation",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "sparkles",
+    "categories": ["media", "diagrams"]
+  },
+  "listing": {
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "animation-studio"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extAnimation",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "slot",
+      "id": "scene-directive",
+      "titleKey": "slot_directive_title",
+      "slot": "message-directive",
+      "mode": "exclusive",
+      "qualifiers": ["scene"],
+      "handler": "renderSceneDirective"
+    },
+    {
+      "kind": "panel",
+      "id": "animation-studio",
+      "titleKey": "panel_title",
+      "placement": "split",
+      "icon": "sparkles",
+      "handler": "animationStudioPanel"
+    },
+    {
+      "kind": "agentTool",
+      "id": "validate",
+      "titleKey": "tool_validate_title",
+      "description": "Validate a .scene.json step-based explainer diagram payload and return structured diagnostics, node/edge/step counts, and the inline ::scene directive.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sceneJson": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 65536
+          },
+          "file": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 960
+          }
+        },
+        "required": ["sceneJson"],
+        "additionalProperties": false
+      },
+      "requires": ["messages.read"],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 5000,
+        "maxResultBytes": 32768
+      },
+      "handler": "toolValidate"
+    },
+    {
+      "kind": "agentTool",
+      "id": "export-html",
+      "titleKey": "tool_export_html_title",
+      "description": "Export a validated .scene.json explainer diagram as a self-contained, zero-CDN standalone HTML document with strict CSP and HTML escaping.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sceneJson": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 65536
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 160
+          }
+        },
+        "required": ["sceneJson"],
+        "additionalProperties": false
+      },
+      "requires": ["messages.read"],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 5000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolExportHtml"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "messages.read",
+      "reasonKey": "perm_messages_read_reason",
+      "scope": {
+        "kind": "entities",
+        "objectTypes": ["message"]
+      }
+    }
+  ],
+  "settings": [
+    {
+      "type": "number",
+      "key": "step-duration-ms",
+      "labelKey": "setting_step_duration_label",
+      "descriptionKey": "setting_step_duration_help",
+      "min": 500,
+      "max": 10000,
+      "default": 2000
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

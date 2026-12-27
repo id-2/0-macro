@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO bot_action_modes (bot_id, action_type, mode, user_id)\n            VALUES ($1, $2, $3, $4)\n            ON CONFLICT (bot_id, action_type) DO UPDATE\n            SET mode = EXCLUDED.mode, user_id = EXCLUDED.user_id, updated_at = now()\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d361fc1f91be8b0cd04655a100863dc9db7fb8f38df5bb0c1215598d9d532aee"
+}

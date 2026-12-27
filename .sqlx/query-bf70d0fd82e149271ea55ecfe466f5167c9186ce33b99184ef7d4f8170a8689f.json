@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM bot_browser_sites WHERE bot_id = $1 AND site = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bf70d0fd82e149271ea55ecfe466f5167c9186ce33b99184ef7d4f8170a8689f"
+}

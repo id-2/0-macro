@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT send_state, send_attempts FROM agent_mailbox_messages WHERE send_key = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "send_state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "send_attempts",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "9bb10b4284a61eda6167e526addc69dbcf6f5e909347559cc869a6f9620a6471"
+}

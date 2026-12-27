@@ -22,6 +22,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  type JSX,
   Match,
   on,
   onCleanup,
@@ -914,7 +915,11 @@ function ExpandedBrowse() {
   );
 }
 
-export function ExpandedChannelsRail(props: { search: ChannelRailSearch }) {
+export function ExpandedChannelsRail(props: {
+  search: ChannelRailSearch;
+  /** Above the lists, out of their scroll; a search takes its place. */
+  top?: JSX.Element;
+}) {
   const rail = useChannelsRail();
   const listTarget = tourTarget(CHANNELS_TOUR.list);
 
@@ -922,6 +927,7 @@ export function ExpandedChannelsRail(props: { search: ChannelRailSearch }) {
     <>
       <ExpandedHeader search={props.search} />
       <ChannelsLiveCallsSidebar />
+      <Show when={!props.search.isOpen()}>{props.top}</Show>
       <div
         ref={(element) => {
           rail.registerRootRef(element);

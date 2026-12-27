@@ -256,7 +256,21 @@ impl AgentMailboxReader for Mail {
             address: None,
             notice: None,
             setup: TeamAgentMailboxSetup::Pending,
+            revoked_at: None,
         })
+    }
+    async fn dependents(
+        &self,
+        _: &RoxUserIdStr<'_>,
+    ) -> Result<crate::oversight::TeamAgentMailboxDependents, TeamAgentError> {
+        unreachable!("the control plane never revokes")
+    }
+    async fn revoke(
+        &self,
+        _: &RoxUserIdStr<'_>,
+        _: &RoxUserIdStr<'_>,
+    ) -> Result<Option<crate::oversight::TeamAgentMailboxRevocation>, TeamAgentError> {
+        unreachable!("the control plane never revokes")
     }
     async fn messages(
         &self,

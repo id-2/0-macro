@@ -69,6 +69,9 @@ pub struct ToolEntry {
     pub requires: Vec<String>,
     /// Upper bound of `data` in bytes.
     pub max_result_bytes: usize,
+    /// How long the handler may run: the manifest's `limits.timeoutMs`, at
+    /// most [`HANDLER_TIMEOUT`].
+    pub timeout: Duration,
     /// Server code, when this build has it.
     pub handler: Option<Arc<dyn PackageToolHandler>>,
 }
@@ -143,6 +146,12 @@ pub fn tool_entries(manifest: &ExtensionManifest) -> Vec<ToolEntry> {
                         usize::try_from(bytes)
                             .unwrap_or(DEFAULT_MAX_RESULT_BYTES)
                             .min(DEFAULT_MAX_RESULT_BYTES)
+                    }),
+                timeout: tool
+                    .limits
+                    .and_then(|limits| limits.timeout_ms)
+                    .map_or(HANDLER_TIMEOUT, |ms| {
+                        Duration::from_millis(u64::from(ms)).min(HANDLER_TIMEOUT)
                     }),
                 handler: None,
             })
@@ -329,13 +338,12 @@ impl ToolDispatcher {
         registration: &PackageToolRegistration,
         call: HandlerCall<'_>,
     ) -> Result<PackageToolResult, ManagementError> {
-        let handler = self
-            .entry(registration)?
+        let entry = self.entry(registration)?;
+        let handler = entry
             .handler
             .clone()
             .ok_or_else(|| ManagementError::new(ErrorCode::HandlerMissing, "No handler."))?;
-        match tokio::time::timeout(self.timeout.unwrap_or(HANDLER_TIMEOUT), handler.call(call))
-            .await
+        match tokio::time::timeout(self.timeout.unwrap_or(entry.timeout), handler.call(call)).await
         {
             Ok(Ok(result)) => Ok(result),
             Ok(Err(code)) => Err(ManagementError::new(

@@ -252,12 +252,6 @@ export type BookingEventType = {
      */
     location: string;
     /**
-     * Generate a Macro call and attach its join link when someone books.
-     * Mutually exclusive with Google Meet. Omitted on links saved before
-     * Macro calls were a booking option, which keep their previous conference.
-     */
-    roxCall?: boolean;
-    /**
      * Host assignment policy.
      */
     mode: SchedulingMode;
@@ -273,6 +267,12 @@ export type BookingEventType = {
      * Hold bookings for host approval.
      */
     requiresConfirmation: boolean;
+    /**
+     * Generate a Macro call and attach its join link when someone books.
+     * Mutually exclusive with Google Meet. Omitted on links saved before
+     * Macro calls were a booking option, which keep their previous conference.
+     */
+    roxCall?: boolean;
     /**
      * Referenced availability schedule.
      */
@@ -406,14 +406,6 @@ export type BookingLinkEvent = {
      */
     location: string;
     /**
-     * Attach a Macro call when someone books. A join link is created for that
-     * booking and written onto the calendar invitation. Mutually exclusive
-     * with `googleMeet`. Set it when the user wants a Macro call; omit or false when
-     * the link should use Google Meet or no video. False is omitted so drafts
-     * saved before this field still round-trip unchanged.
-     */
-    roxCall?: boolean;
-    /**
      * Host assignment policy.
      */
     mode: SchedulingMode;
@@ -429,6 +421,14 @@ export type BookingLinkEvent = {
      * Hold bookings for host approval.
      */
     requiresConfirmation: boolean;
+    /**
+     * Attach a Macro call when someone books. A join link is created for that
+     * booking and written onto the calendar invitation. Mutually exclusive
+     * with `googleMeet`. Set it when the user wants a Macro call; omit or false when
+     * the link should use Google Meet or no video. False is omitted so drafts
+     * saved before this field still round-trip unchanged.
+     */
+    roxCall?: boolean;
     /**
      * Unique link segment within a profile.
      */
@@ -1185,18 +1185,18 @@ export type CreateCalendarEventRequest = {
      * Optional location label.
      */
     location?: string | null;
-    /**
-     * Mint a Macro call and write its join link into the description and
-     * location before creating the event, so the invitation carries it.
-     * Cannot be combined with `conference`.
-     */
-    roxCall?: boolean;
     outOfOffice?: null | OutOfOfficeProperties;
     /**
      * Raw RFC 5545 recurrence properties (`RRULE`, `RDATE`, `EXDATE`).
      */
     recurrenceLines?: Array<string>;
     reminders?: null | EventReminders;
+    /**
+     * Mint a Macro call and write its join link into the description and
+     * location before creating the event, so the invitation carries it.
+     * Cannot be combined with `conference`.
+     */
+    roxCall?: boolean;
     /**
      * Timed or all-day shape.
      */
@@ -1719,13 +1719,6 @@ export type UpdateCalendarEventRequest = {
      * Replacement location; an empty string clears it.
      */
     location?: string | null;
-    /**
-     * Switch the event to a Macro call in this write: mint one, write its
-     * join link into the description and location, and detach any provider
-     * conference. An event already holding a Macro call keeps it. Cannot be
-     * combined with `conference`.
-     */
-    roxCall?: boolean;
     outOfOffice?: null | OutOfOfficeProperties;
     /**
      * Original-start key of the occurrence the update targets.
@@ -1736,6 +1729,13 @@ export type UpdateCalendarEventRequest = {
      */
     recurrenceLines?: Array<string> | null;
     reminders?: null | EventReminders;
+    /**
+     * Switch the event to a Macro call in this write: mint one, write its
+     * join link into the description and location, and detach any provider
+     * conference. An event already holding a Macro call keeps it. Cannot be
+     * combined with `conference`.
+     */
+    roxCall?: boolean;
     scope?: null | CalendarUpdateScopeParam;
     time?: null | EventTime;
     /**

@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT browser.id, browser.bot_id,\n               browser.reserved_micros - browser.charged_micros AS \"left!\"\n        FROM bot_browser_sessions AS browser\n        WHERE browser.user_id = $1 AND browser.finished_at IS NULL AND browser.id <> $2\n          AND browser.reserved_micros > browser.charged_micros\n          AND NOT EXISTS (\n              SELECT 1 FROM scheduled_action_run AS run\n              WHERE run.run_id = browser.run_id AND run.finished_at IS NULL\n                AND run.waiting_until IS NULL\n                AND COALESCE(run.resumed_at, run.started_at) > $3\n          )\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "bot_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "left!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "1add781a4530320b5928750baffe5f9075a785a522845842daa8edb6438fa665"
+}

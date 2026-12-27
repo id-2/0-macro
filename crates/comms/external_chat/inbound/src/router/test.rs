@@ -117,6 +117,20 @@ fn an_agents_program_sends_only_with_the_users_quoted_approval() {
     );
 }
 
+/// What a personal bot's owner allowed takes the place of a quoted approval,
+/// for that request alone.
+#[tokio::test]
+async fn a_message_its_owner_allowed_needs_no_quote() {
+    use agent_attribution::context::with_owner_allowed;
+    let send = async || {
+        let headers = axum::http::HeaderMap::new();
+        let agent = rox_authorization_core::models::CredentialAttribution::Agent;
+        refuse_unconfirmed_program_send(agent, &headers, None).is_ok()
+    };
+    assert!(with_owner_allowed(true, send()).await);
+    assert!(!with_owner_allowed(false, send()).await);
+}
+
 #[test]
 fn a_refused_program_send_says_how_to_proceed() {
     let response = ApiError(ExternalChatError::ConfirmationRequired).into_response();

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.evolve",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Evolve knowledge",
+        "summary": "External wiki, rule overlays, and candidate queue."
+      },
+      "ru": {
+        "name": "База знаний Evolve",
+        "summary": "Внешняя вики, наложения правил и очередь кандидатов."
+      }
+    },
+    "icon": "layers",
+    "categories": [
+      "agents",
+      "knowledge"
+    ]
+  }
+}

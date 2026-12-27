@@ -1,0 +1,135 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.agent-checklists",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "check-square",
+    "categories": [
+      "agents",
+      "productivity"
+    ]
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extAgentChecklists",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "checklists-panel",
+      "titleKey": "panel_checklists_title",
+      "placement": "side-panel",
+      "objectTypes": [
+        "agent-session",
+        "task"
+      ],
+      "icon": "check-square",
+      "handler": "checklistsPanel"
+    },
+    {
+      "kind": "slot",
+      "id": "checklist-footer",
+      "titleKey": "slot_footer_title",
+      "slot": "chat-message-footer",
+      "mode": "additive",
+      "handler": "checklistFooter"
+    },
+    {
+      "kind": "agentTool",
+      "id": "update",
+      "titleKey": "tool_update_title",
+      "description": "Add, toggle, remove, or list checklist items attached to a session or task.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "list",
+              "add",
+              "toggle",
+              "remove"
+            ]
+          },
+          "scopeId": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "itemId": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 240
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action",
+          "scopeId"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "messages.read"
+      ],
+      "alwaysListed": false,
+      "limits": {
+        "timeoutMs": 5000,
+        "maxResultBytes": 32768
+      },
+      "handler": "toolUpdateChecklist"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "messages.read",
+      "reasonKey": "perm_messages_read_reason",
+      "scope": {
+        "kind": "team"
+      }
+    }
+  ],
+  "limits": {
+    "storageBytes": 262144
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

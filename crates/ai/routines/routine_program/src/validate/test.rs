@@ -34,6 +34,36 @@ fn a_routine_hands_off_to_at_most_one_agent() {
 }
 
 #[test]
+fn agent_steps_name_only_extension_tools() {
+    let with_tools = |tools: serde_json::Value| {
+        validate(json!([{ "type": "agent", "model": "m", "instructions": "x", "tools": tools }]))
+    };
+    with_tools(json!(["ext__acme_reports__weekly_summary", "ext__glossary__lookup"])).unwrap();
+    for bad in [
+        "SendEmail",
+        "ext__",
+        "ext__acme",
+        "ext____tool",
+        "ext__Acme__tool",
+        "ext__acme__a__b",
+    ] {
+        assert_eq!(
+            with_tools(json!([bad])),
+            Err(ProgramError::InvalidTool(bad.to_owned())),
+            "{bad}"
+        );
+    }
+    assert_eq!(
+        with_tools(json!(["ext__acme__tool", "ext__acme__tool"])),
+        Err(ProgramError::InvalidTool("ext__acme__tool".to_owned()))
+    );
+    let many: Vec<String> = (0..=MAX_STEP_TOOLS)
+        .map(|i| format!("ext__acme__tool_{i}"))
+        .collect();
+    assert_eq!(with_tools(json!(many)), Err(ProgramError::TooManyTools));
+}
+
+#[test]
 fn structural_limits_are_enforced() {
     assert_eq!(validate(json!([])), Err(ProgramError::Empty));
     assert_eq!(

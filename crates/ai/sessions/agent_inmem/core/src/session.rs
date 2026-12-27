@@ -263,12 +263,18 @@ pub struct Summarizing {
 pub struct SessionState {
     /// The ACP session id minted by `session/new`, `None` until then.
     pub acp_session_id: Option<SessionId>,
-    /// Model id turns run on; `session/set_config_option` moves it.
+    /// Model id turns run on; `session/set_config_option` moves it, unless
+    /// `fixed_model` names it.
     pub model: String,
+    /// The model Rox chose, which nobody changes or is told: a personal bot's.
+    pub fixed_model: Option<&'static str>,
     /// Reasoning effort applied to subsequent turns.
     pub reasoning_effort: ReasoningEffort,
     /// Inference speed applied to subsequent turns.
     pub speed: agent_loop::ModelSpeed,
+    /// Which models may read the conversation; a pinned session keeps
+    /// `model` until it is unpinned.
+    pub processing: crate::processing::Processing,
     /// Who this agent is, snapshotted from the session's bot at attach.
     pub identity: Option<AgentIdentity>,
     /// Instructions every turn runs under, snapshotted from the session row
@@ -291,8 +297,10 @@ impl SessionState {
         Self {
             acp_session_id: None,
             model,
+            fixed_model: None,
             reasoning_effort: ReasoningEffort::default(),
             speed: agent_loop::ModelSpeed::Standard,
+            processing: crate::processing::Processing::Helpers,
             identity: None,
             instructions: None,
             history: Vec::new(),

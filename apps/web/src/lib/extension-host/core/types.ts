@@ -54,9 +54,11 @@ export const CONTRIBUTION_KINDS = [
   'slot',
   'contentTransform',
   'composerSource',
+  'documentProvider',
   'agentSkill',
   'agentInstructions',
   'mcpServer',
+  'theme',
 ] as const satisfies readonly SdkContributionKind[];
 
 export type ContributionKind = (typeof CONTRIBUTION_KINDS)[number];
@@ -121,6 +123,7 @@ export type HostManifest = Pick<
   | 'settings'
   | 'license'
   | 'source'
+  | 'limits'
 >;
 
 /** Manifest field names `HostManifest` keeps. The entry generator copies exactly these. */
@@ -142,6 +145,7 @@ export const HOST_MANIFEST_FIELDS = [
   'settings',
   'license',
   'source',
+  'limits',
 ] as const satisfies readonly (keyof HostManifest)[];
 
 /** Default export of `apps/web/src/extensions/<id>/index.ts`, built by `defineExtension`. */
@@ -162,7 +166,8 @@ export type RuntimeExtensionEntry = ExtensionEntry & {
 };
 
 /** A workspace object reference the host mints. Packages never build one from an id. */
-export type ObjectRef = SdkObjectRef;
+export type ObjectRef<T extends SdkObjectType = SdkObjectType> =
+  SdkObjectRef<T>;
 
 export type ExtensionRuntimeState =
   | 'disabled'

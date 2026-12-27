@@ -284,6 +284,7 @@ async fn each_harness_gets_only_internal_tools_and_writes_only_its_session() {
                 code_mode: None,
                 cognition: None,
                 reviews: Arc::new(OnceLock::new()),
+                program_approvals: None,
                 gate: Arc::new(agent_inmem_core::tool_gate::UngatedNativeTools),
                 app_url: "https://rox.one".into(),
             },

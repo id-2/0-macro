@@ -35,11 +35,11 @@ pub async fn build_destination_map<U: ProjectUploadUrlPort>(
     let mut destinations = S3DestinationMap::new();
 
     for document in documents {
+        // A type only an extension knows is stored like any file.
         let file_type = document
             .file_type
             .as_deref()
-            .map(FileType::from_str)
-            .transpose()?;
+            .and_then(|file_type| FileType::from_str(file_type).ok());
         let sha = document.sha.clone().context("document needs a sha")?;
 
         if file_type == Some(FileType::Docx) {

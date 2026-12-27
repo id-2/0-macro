@@ -41,6 +41,16 @@ export default {
   ui_no_active_side:
     'Run /side on a conversation message to open a side branch.',
   ui_diag_ok: 'Side conversation is healthy.',
+  ui_source_transcript: 'Main transcript',
+  ui_side_transcript: 'Side branch transcript',
+  ui_transcript_empty: 'No transcript entries loaded yet.',
+  ui_start_branch: 'Branch conversation',
+  ui_copied_turns: '{{count}} turns copied',
+  ui_read_only_notice: 'Read-only: sessions.write is needed to send replies.',
+  ui_save_settings: 'Save',
+  error_transcript_failed: 'Could not load conversation transcript.',
+  error_reply_failed: 'Could not send reply to side conversation.',
+  error_settings_save_failed: 'Could not save side conversation settings.',
   error_no_turn: 'This conversation has no messages to branch from.',
   error_side_source:
     'A side conversation cannot start another side conversation.',

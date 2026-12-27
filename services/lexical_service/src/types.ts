@@ -4,6 +4,17 @@ export type SearchableNode = {
   content: string;
   /** Raw JSON content */
   rawContent: string;
+  /** The node's blocks, itself included, that carry tags or fields */
+  blocks: SearchableBlock[];
+};
+
+/** A block with its `blockTag-*` and `blockField-*` records, as stored. */
+export type SearchableBlock = {
+  nodeId: string;
+  type: string;
+  /** The block's own text */
+  text: string;
+  records: Record<string, string>;
 };
 
 export type CognitionNode = {

@@ -300,6 +300,54 @@ fn channel_message_from(bot: BotId, sender: ChannelSender<'static>) -> AgentTrig
     }))
 }
 
+/// What another agent wrote for a person is a program's prompt; what the
+/// person wrote is theirs.
+#[test]
+fn a_prompt_says_whether_a_person_or_an_agent_wrote_it() {
+    use agent_session_core::model::PrompterKind;
+    let by_agent = |mut event: ChannelMessagePostedMetadata| {
+        event.sender = ChannelSender::new_from_bot(BotId::TEST_B);
+        event.triggered_by = Some(user().as_ref().to_owned());
+        event
+    };
+    let theirs = message(ChannelSender::new_from_user(user()));
+    for (message, prompter) in [
+        (theirs.clone(), PrompterKind::User),
+        (by_agent(theirs), PrompterKind::Program),
+    ] {
+        let existing = AgentTriggerTopicEvent::Existing(ExistingAgentSessionEvent::Channel(
+            ChannelEventMetadata {
+                bot_id: BotId::TEST_A,
+                session_id: AgentSessionId::TEST_A,
+                kind: ThreadMessageKind::MentionThread,
+                message: message.clone(),
+                context: None,
+            },
+        ));
+        let RoutedTrigger::Command(_, HarnessCommand::Deliver(deliver)) =
+            route_agent_trigger(existing, runtime(AgentKind::InMemory), &links()).unwrap()
+        else {
+            panic!("an existing-session event should deliver");
+        };
+        assert_eq!(deliver.prompter, prompter);
+        assert_eq!(deliver.actor, Some(user()));
+
+        let new = AgentTriggerTopicEvent::New(NewAgentSessionEvent::TopLevelMentioned(
+            AgentBotMentionedEvent {
+                bot_id: BotId::TEST_A,
+                message,
+                context: None,
+            },
+        ));
+        let RoutedTrigger::Command(_, HarnessCommand::Open(open)) =
+            route_agent_trigger(new, runtime(AgentKind::InMemory), &links()).unwrap()
+        else {
+            panic!("a new-session event should open");
+        };
+        assert_eq!(open.origin.prompter(), prompter);
+    }
+}
+
 /// Document triggers arrive in the parent-aware shape and route on their
 /// document parent, opening and announcing like a channel mention would.
 #[test]

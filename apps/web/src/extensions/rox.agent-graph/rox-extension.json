@@ -1,37 +1,77 @@
 {
-  "manifestVersion": "0.1",
+  "manifestVersion": "0.2",
   "id": "rox.agent-graph",
-  "publisher": { "id": "rox", "name": "Rox" },
-  "version": "0.1.3",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.2.0",
   "display": {
     "nameKey": "card_name",
     "summaryKey": "card_summary",
     "descriptionKey": "card_description",
     "helpKey": "help_overview",
     "icon": "git-fork",
-    "categories": ["agents", "observability"]
+    "categories": [
+      "agents",
+      "observability"
+    ]
   },
   "listing": {
     "taskKey": "listing_task",
     "exampleKey": "listing_example",
-    "capabilityKeys": ["cap_live_graph", "cap_jump_source", "cap_visibility_filter"],
-    "keywordKeys": ["keyword_graph", "keyword_subagents", "keyword_lineage"],
-    "firstRun": { "labelKey": "listing_first_run", "panel": "agent-graph-overview" }
+    "capabilityKeys": [
+      "cap_live_graph",
+      "cap_jump_source",
+      "cap_visibility_filter"
+    ],
+    "keywordKeys": [
+      "keyword_graph",
+      "keyword_subagents",
+      "keyword_lineage"
+    ],
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "agent-graph-overview"
+    }
   },
   "compatibility": {
-    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
-    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
   },
-  "platforms": ["web", "desktop"],
-  "locales": { "namespace": "extAgentGraph", "supported": ["en", "ru"] },
-  "execution": { "kind": "bundled", "web": true, "server": true },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extAgentGraph",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
   "contributions": [
     {
       "kind": "panel",
       "id": "agent-graph",
       "titleKey": "panel_graph",
       "placement": "side-panel",
-      "objectTypes": ["agent-session", "task", "document"],
+      "objectTypes": [
+        "agent-session",
+        "task",
+        "document"
+      ],
       "icon": "git-fork",
       "handler": "agentGraphPanel"
     },
@@ -47,7 +87,10 @@
       "kind": "objectAction",
       "id": "open-graph",
       "titleKey": "action_open_graph",
-      "objectTypes": ["agent-session", "task"],
+      "objectTypes": [
+        "agent-session",
+        "task"
+      ],
       "selection": "single",
       "icon": "git-fork",
       "handler": "openGraphAction"
@@ -56,7 +99,10 @@
       "kind": "command",
       "id": "open-agent-graph",
       "titleKey": "command_open_graph",
-      "keywordKeys": ["keyword_graph", "keyword_subagents"],
+      "keywordKeys": [
+        "keyword_graph",
+        "keyword_subagents"
+      ],
       "handler": "openGraphCommand"
     },
     {
@@ -68,7 +114,9 @@
     {
       "kind": "eventHandler",
       "id": "graph-live-sync",
-      "events": ["session.updated"],
+      "events": [
+        "session.updated"
+      ],
       "runsOn": "web",
       "handler": "onSessionUpdated"
     },
@@ -87,8 +135,14 @@
     }
   ],
   "permissions": [
-    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" },
-    { "capability": "tasks.read", "reasonKey": "perm_tasks_read_reason" }
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
+    {
+      "capability": "tasks.read",
+      "reasonKey": "perm_tasks_read_reason"
+    }
   ],
   "settings": [
     {
@@ -124,8 +178,14 @@
       "labelKey": "setting_color-by_label",
       "descriptionKey": "setting_color-by_help",
       "options": [
-        { "value": "type", "labelKey": "setting_color-by_type" },
-        { "value": "status", "labelKey": "setting_color-by_status" }
+        {
+          "value": "type",
+          "labelKey": "setting_color-by_type"
+        },
+        {
+          "value": "status",
+          "labelKey": "setting_color-by_status"
+        }
       ],
       "default": "type"
     }

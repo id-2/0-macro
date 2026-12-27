@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT run.run_id\n            FROM scheduled_action_run AS run\n            JOIN scheduled_action AS routine ON routine.id = run.action_id\n            WHERE routine.id = $1 AND routine.owner = $2 AND routine.bot_id IS NOT NULL\n              AND run.status = 'completed'\n            ORDER BY run.started_at DESC\n            LIMIT $3\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ed231f973605b1cac86ed24490fb8b6932530c951627da100ee30ae6bf2973e6"
+}

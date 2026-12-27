@@ -4,12 +4,12 @@ use axum::{
     extract::{DefaultBodyLimit, FromRef, Query, State, rejection::JsonRejection},
     http::{StatusCode, header},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{get, patch, post},
 };
 use chrono::NaiveDate;
 pub use memory_core::models::ImportExplicitMemoryRequest;
 use memory_core::{
-    MemoryError, MemoryService,
+    BotMemoryService, MemoryError, MemoryService,
     models::{
         ActivityReports, ExplicitMemory, ImportExplicitMemoryResponse,
         MAX_IMPORT_MEMORY_BODY_BYTES, MemoryEdit,
@@ -30,6 +30,8 @@ use {
     rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
+/// Memory as separate entries: the user's general memory and an agent's own.
+pub mod entries;
 #[cfg(test)]
 mod test;
 
@@ -91,7 +93,7 @@ impl<T, Auth, L: Clone> FromRef<MemoryRouterState<T, Auth, L>> for MemoryImportR
 
 pub fn memory_router<T, Auth, L, S>(state: MemoryRouterState<T, Auth, L>) -> Router<S>
 where
-    T: MemoryService + Send + Sync + 'static,
+    T: MemoryService + BotMemoryService,
     Auth: RoxAuthorizationService,
     L: RateLimitPort + Clone,
     S: Send + Sync + Clone + 'static,
@@ -106,6 +108,16 @@ where
         .route(
             "/memory/activity",
             get(get_user_activity_handler::<T, Auth>),
+        )
+        .route(
+            "/memory/entries",
+            get(entries::list_memory_entries_handler::<T, Auth>)
+                .post(entries::create_memory_entry_handler::<T, Auth>),
+        )
+        .route(
+            "/memory/entries/{id}",
+            patch(entries::update_memory_entry_handler::<T, Auth>)
+                .delete(entries::delete_memory_entry_handler::<T, Auth>),
         )
         .route(
             "/memory/import",
@@ -406,6 +418,7 @@ fn memory_error_response(error: MemoryError) -> Response {
         | MemoryError::InvalidImportBatch
         | MemoryError::InvalidDate => StatusCode::BAD_REQUEST,
         MemoryError::Forbidden | MemoryError::ImportRunUnavailable => StatusCode::FORBIDDEN,
+        MemoryError::NoBotMemory | MemoryError::EntryNotFound => StatusCode::NOT_FOUND,
         MemoryError::Rejected(_) => StatusCode::UNPROCESSABLE_ENTITY,
         MemoryError::ReviewUnavailable => StatusCode::SERVICE_UNAVAILABLE,
         MemoryError::AgentError(_)

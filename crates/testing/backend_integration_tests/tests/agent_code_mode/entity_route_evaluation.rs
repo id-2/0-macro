@@ -190,9 +190,14 @@ async fn entity_route_evaluation() {
         (0, 0, 0, 0, 0);
     for (prompt, expected) in PROMPTS {
         for run in 0..RUNS {
-            let ranking =
-                documentation_for_task(&owner, prompt, Some(&cognition), &CancellationToken::new())
-                    .await;
+            let ranking = documentation_for_task(
+                &owner,
+                prompt,
+                Some(&cognition),
+                &CancellationToken::new(),
+                agent_code_mode_core::CodeFor::Anyone,
+            )
+            .await;
             assert_eq!(ranking.status, SelectionStatus::Selected, "{prompt}");
             let loaded: Vec<&str> = ranking
                 .entities

@@ -11,7 +11,7 @@ use agent_runtime_protocol_core::action::AgentAction;
 
 use super::model::{
     AgentKind, AgentRuntimeConfig, AnnounceOrigin, AnnouncePrompt, DeliverAction, HarnessCommand,
-    MentionOrigin, OpenSession, SessionOrigin, StaticFileLinks, TaskAssignmentOrigin,
+    MentionOrigin, OpenSession, SessionOrigin, StaticFileLinks, TaskAssignmentOrigin, prompter_of,
 };
 
 /// What one trigger event asks this deployment to do.
@@ -175,6 +175,7 @@ pub fn route_agent_trigger(
                 return Err(Skipped::Unrecognized);
             };
             let sender = message.invoking_user();
+            let prompter = prompter_of(message.sender.as_bot().is_some());
             let origin = AnnounceOrigin {
                 reply_placement: Default::default(),
                 reuse_origin_message: false,
@@ -193,6 +194,7 @@ pub fn route_agent_trigger(
                     session_id,
                     HarnessCommand::Deliver(DeliverAction {
                         context,
+                        prompter,
                         ..DeliverAction::prompt(
                             AgentAction::prompt_with_attachments(message.content, attachments),
                             sender.clone(),

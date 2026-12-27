@@ -349,6 +349,7 @@ impl OneBotDirectory {
                 on_team_agent_computer: false,
                 managed_profile: None,
                 selected_channels: false,
+                personal: false,
             },
         }
     }
@@ -372,6 +373,7 @@ impl OneBotDirectory {
                     mcp_servers: Default::default(),
                 }),
                 selected_channels: false,
+                personal: false,
             },
         }
     }
@@ -394,6 +396,7 @@ impl OneBotDirectory {
                     mcp_servers: Default::default(),
                 }),
                 selected_channels: false,
+                personal: false,
             },
         }
     }
@@ -416,6 +419,7 @@ impl OneBotDirectory {
                     mcp_servers: Default::default(),
                 }),
                 selected_channels: true,
+                personal: false,
             },
         }
     }
@@ -433,6 +437,7 @@ impl OneBotDirectory {
                 on_team_agent_computer: false,
                 managed_profile: None,
                 selected_channels: false,
+                personal: false,
             },
         }
     }
@@ -452,6 +457,7 @@ impl OneBotDirectory {
                 on_team_agent_computer: false,
                 managed_profile: None,
                 selected_channels: false,
+                personal: false,
             },
         }
     }
@@ -641,6 +647,13 @@ impl AgentSessionNotificationRecipient for RecordingControls {
         &self,
         _: AgentSessionId,
     ) -> agent_session_core::error::Result<Option<harness_id::HarnessId>> {
+        unreachable!()
+    }
+
+    async fn runs_personal_bot(
+        &self,
+        _: AgentSessionId,
+    ) -> agent_session_core::error::Result<bool> {
         unreachable!()
     }
     async fn delete_user_sessions(
@@ -1788,6 +1801,7 @@ mod agent_defaults;
 mod coding_preferences;
 mod log_credentials;
 mod owned_purge;
+mod personal_bots;
 mod read;
 mod task;
 mod updates;

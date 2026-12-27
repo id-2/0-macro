@@ -18,6 +18,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_inmem_core::processing::OPENER_MODEL;
 use agent_loop::types::{AssistantMessagePart, ChatMessage, ChatMessageContent, Role};
 use agent_loop::{AgentError, AgentLoop, Message, ReasoningEffort, StreamPart};
 use ai_toolset::AsyncToolCollection;
@@ -26,10 +27,6 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument as _;
 use {ai_usage_core::UsageContext, ai_usage_core::UsageRecorder};
-
-/// Fast Rox gateway model used to write the opening line without depending on
-/// external third-party provider keys.
-pub(super) const MODEL: &str = "rox/rox-r1-max";
 
 /// How long the turn waits for the opener's first deliverable text (on turn 1)
 /// or full short line (on follow-ups). Past it, the turn's own model is close
@@ -91,7 +88,7 @@ pub(super) fn spawn(
     tokio::spawn(
         agent_loop::MeteringContext::carry(metering, async move {
             let agent_loop = AgentLoop::new(recorder)
-                .with_model(MODEL)
+                .with_model(OPENER_MODEL)
                 .with_reasoning_effort(ReasoningEffort::None)
                 .with_max_tokens(MAX_TOKENS)
                 .with_genai_telemetry(false);

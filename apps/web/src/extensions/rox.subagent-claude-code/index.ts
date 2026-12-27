@@ -12,7 +12,7 @@ import {
 import { isValidClaudeExecutable, requestCancelDelegation } from './model';
 import { closeRefresh, openRefresh, publishRefresh } from './refresh';
 import manifest from './rox-extension.json';
-import { DelegationCard, SettingsPage } from './views';
+import { DelegationCard, ProviderIconSlot, SettingsPage } from './views';
 
 let lastSessionId: string | undefined;
 
@@ -46,6 +46,7 @@ async function onSessionUpdated(
 export default defineExtension(manifest as unknown as ExtensionManifest, {
   handlers: {
     delegationCard: DelegationCard as Handler,
+    providerIconSlot: ProviderIconSlot as Handler,
     cancelDelegation,
     settingsPage: SettingsPage,
     onSessionUpdated: onSessionUpdated as Handler,

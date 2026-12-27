@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action_run AS run\n            SET status = 'running', resumed_at = $2, waiting_until = NULL, waiting_state = NULL\n            FROM scheduled_action_run AS before\n            WHERE run.run_id = $1 AND before.run_id = run.run_id\n              AND run.waiting_until IS NOT NULL AND run.finished_at IS NULL\n            RETURNING run.started_at, before.resumed_at, run.stop_requested_at,\n                      before.waiting_state AS \"so_far: Json<RunSoFar>\",\n                      (SELECT bot_id FROM agent_session WHERE id = run.run_id) AS agent\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 1,
+        "name": "resumed_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "stop_requested_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "so_far: Json<RunSoFar>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 4,
+        "name": "agent",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "e841e285ff2e41125f1b18d857e3d6d997cf0242678ced95a580c79812b9927b"
+}

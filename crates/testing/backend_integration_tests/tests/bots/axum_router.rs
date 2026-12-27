@@ -8,9 +8,11 @@ use bots_core::{
         Agent, AuthenticatedBot, Bot, BotChannel, BotChannelListCaller, BotChannelType, BotKind,
         BotOwner, BotOwnerProfile, BotToken, CreateAgentRequest, CreateBotRequest,
         CreateBotTokenRequest, CreateBotTokenResponse, CreateChannelScopedBotRequest,
-        CreateChannelScopedBotResponse, PatchAgentRequest, PatchBotRequest, UpdateAgentRequest,
+        CreateChannelScopedBotResponse, DefaultBotState, DefaultBotStatus, PatchAgentRequest,
+        PatchBotRequest, UpdateAgentRequest,
     },
-    ports::{BotError, BotService},
+    ports::{BotError, BotService, DefaultBots},
+    proposals::{BotCaller, BotChangeGate, BotProposal, RequestedChange},
     service::BotServiceImpl,
 };
 use bots_inbound::axum_router::{BotsRouterState, bots_router};
@@ -55,6 +57,8 @@ use {
     rox_authorization_inbound::BOT_SCOPE_HEADER, rox_authorization_inbound::BOT_TOKEN_HEADER,
     rox_authorization_inbound::RoxAuthorizationState,
 };
+
+mod program_changes;
 
 const DEFAULT_BEARER_TOKEN: &str = "macro|bot-admin@example.com";
 const INVALID_BEARER_TOKEN: &str = "invalid";
@@ -129,6 +133,17 @@ impl TestBotService {
             TestBotMode::Ok => Ok(()),
             TestBotMode::Unauthorized => Err(BotError::Unauthorized),
         }
+    }
+}
+
+impl BotChangeGate for TestBotService {
+    async fn hold_for_owner(
+        &self,
+        _user: RoxUserIdStr<'static>,
+        _caller: BotCaller,
+        _change: RequestedChange<'_>,
+    ) -> Result<Option<BotProposal>, BotError> {
+        Ok(None)
     }
 }
 
@@ -266,10 +281,21 @@ impl BotService for TestBotService {
         Ok(self.bot_channels.clone())
     }
 
-    async fn list_channel_bots(&self, _channel_id: Uuid) -> Result<Vec<Bot>, BotError> {
+    async fn list_channel_bots(
+        &self,
+        _channel_id: Uuid,
+    ) -> Result<Vec<bots_core::models::ChannelBot>, BotError> {
         self.list_channel_bots_calls.fetch_add(1, Ordering::SeqCst);
         self.result()?;
-        Ok(self.channel_bots.clone())
+        Ok(self
+            .channel_bots
+            .iter()
+            .cloned()
+            .map(|bot| bots_core::models::ChannelBot {
+                bot,
+                personal: true,
+            })
+            .collect())
     }
 
     async fn create_token(
@@ -340,6 +366,28 @@ impl BotService for TestBotService {
         _token: &str,
     ) -> Result<AuthenticatedBot, BotError> {
         unimplemented!()
+    }
+}
+
+/// The bot the default-bot route answers with while it is being created.
+const CREATING_BOT_ID: BotId = BotId::new_from_uuid(Uuid::from_u128(7));
+
+/// Creates a default bot for [`DEFAULT_BEARER_TOKEN`] and nobody else.
+struct TestDefaultBots;
+
+#[async_trait::async_trait]
+impl DefaultBots for TestDefaultBots {
+    async fn ensure_default_bot(
+        &self,
+        user_id: RoxUserIdStr<'static>,
+    ) -> Result<DefaultBotStatus, BotError> {
+        if user_id.as_ref() != DEFAULT_BEARER_TOKEN {
+            return Err(BotError::Unauthorized);
+        }
+        Ok(DefaultBotStatus {
+            state: DefaultBotState::Creating,
+            bot_id: Some(CREATING_BOT_ID),
+        })
     }
 }
 
@@ -557,6 +605,7 @@ async fn attach_default_bearer(mut request: Request<Body>) -> Request<Body> {
 fn router_without_credentials(service: TestBotService, role: EntityParticipantRole) -> Router {
     bots_router(BotsRouterState::new(
         service,
+        Arc::new(TestDefaultBots),
         TestAccessService::new(role),
         authorization_state(),
     ))
@@ -577,6 +626,7 @@ fn real_router(pool: PgPool, user_id: &str) -> Router {
     let bearer_token = user_id.to_string();
     bots_router(BotsRouterState::new(
         bot_service,
+        Arc::new(TestDefaultBots),
         access_service,
         authorization_state(),
     ))
@@ -704,6 +754,7 @@ fn sample_self_bot(bot_id: BotId) -> Bot {
 fn bot_router(service: TestBotService, bot_id: BotId) -> Router {
     bots_router(BotsRouterState::new(
         service,
+        Arc::new(TestDefaultBots),
         TestAccessService::new(EntityParticipantRole::Member),
         authorization_state_with_bot(bot_id),
     ))
@@ -788,9 +839,10 @@ async fn channel_member_can_list_channel_bots() {
     let body = axum::body::to_bytes(response.into_body(), usize::MAX)
         .await
         .unwrap();
-    let bots: Vec<Bot> = serde_json::from_slice(&body).unwrap();
+    let bots: Vec<bots_core::models::ChannelBot> = serde_json::from_slice(&body).unwrap();
     assert_eq!(bots.len(), 1);
-    assert_eq!(bots[0].id, bot.id);
+    assert_eq!(bots[0].bot.id, bot.id);
+    assert!(bots[0].personal);
     assert_eq!(service.list_channel_bots_calls.load(Ordering::SeqCst), 1);
 }
 
@@ -1307,7 +1359,7 @@ async fn patching_an_agent_changes_only_the_fields_sent(pool: PgPool) -> anyhow:
                     serde_json::json!({
                         "name": "Web maintainer",
                         "handle": "web-maintainer",
-                        "harness": "in-memory",
+                        "harness": "cursor",
                         "instructions": "Owns acme/web.",
                         "channel_scope": "all",
                         "default_model": "claude-sonnet",
@@ -1344,7 +1396,7 @@ async fn patching_an_agent_changes_only_the_fields_sent(pool: PgPool) -> anyhow:
         serde_json::from_slice(&axum::body::to_bytes(patched.into_body(), 1 << 20).await?)?;
     assert_eq!(patched["instructions"], "Ship small diffs.");
     assert_eq!(patched["default_model"], "claude-sonnet");
-    assert_eq!(patched["harness"], "in-memory");
+    assert_eq!(patched["harness"], "cursor");
     assert_eq!(patched["is_coding"], true);
     assert_eq!(patched["auto_accept_permissions"], true);
     assert_eq!(patched["channel_scope"], "all");
@@ -1366,6 +1418,109 @@ async fn patching_an_agent_changes_only_the_fields_sent(pool: PgPool) -> anyhow:
     assert_eq!(flat_channels.status(), StatusCode::UNPROCESSABLE_ENTITY);
 
     Ok(())
+}
+
+fn json_request(method: &str, uri: &str, body: serde_json::Value) -> Request<Body> {
+    Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap()
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_personal_bots_model_is_neither_chosen_nor_shown(pool: PgPool) -> anyhow::Result<()> {
+    const OWNER_ID: &str = "macro|personal-owner@example.com";
+    insert_user(&pool, OWNER_ID).await?;
+    let router = real_router(pool, OWNER_ID);
+    let form = |name: &str, handle: &str| {
+        serde_json::json!({
+            "name": name,
+            "handle": handle,
+            "harness": "in-memory",
+            "instructions": "Reads my mail.",
+            "channel_scope": "all",
+            "default_model": "claude-sonnet",
+            "is_coding": false,
+        })
+    };
+
+    let created = router
+        .clone()
+        .oneshot(json_request("POST", "/agents", form("Почта", "mail")))
+        .await?;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    let created = response_json(created).await;
+    assert_eq!(created["bot"]["name"], "Почта");
+    assert_eq!(created["personal"], true);
+    assert_eq!(created["is_default"], false);
+    let agent = format!("/agents/{}", created["bot"]["id"].as_str().unwrap());
+
+    let taken = router
+        .clone()
+        .oneshot(json_request("POST", "/agents", form("Second", "Mail")))
+        .await?;
+    assert_eq!(taken.status(), StatusCode::CONFLICT);
+    let reserved = router
+        .clone()
+        .oneshot(json_request("POST", "/agents", form("Second", "cursor")))
+        .await?;
+    assert_eq!(reserved.status(), StatusCode::BAD_REQUEST);
+
+    let patched = router
+        .clone()
+        .oneshot(json_request(
+            "PATCH",
+            &agent,
+            serde_json::json!({ "default_model": "claude-opus" }),
+        ))
+        .await?;
+    assert_eq!(patched.status(), StatusCode::BAD_REQUEST);
+    let replaced = router
+        .clone()
+        .oneshot(json_request("PUT", &agent, form("Mail", "mail")))
+        .await?;
+    assert_eq!(replaced.status(), StatusCode::OK);
+    assert_eq!(response_json(replaced).await["bot"]["name"], "Mail");
+
+    let listed = router
+        .oneshot(json_request("GET", "/agents", serde_json::Value::Null))
+        .await?;
+    let listed = response_json(listed).await;
+    assert_eq!(listed.as_array().unwrap().len(), 1);
+    assert_eq!(listed[0]["default_model"], serde_json::Value::Null);
+    let everything = listed.to_string();
+    assert!(!everything.contains("claude") && !everything.contains("gpt"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn asking_for_the_default_bot_reports_how_far_it_has_come() {
+    let service = TestBotService::new(TestBotMode::Ok);
+    let request = || {
+        Request::builder()
+            .method("POST")
+            .uri("/bots/default")
+            .body(Body::empty())
+            .unwrap()
+    };
+
+    let anonymous = router_without_credentials(service.clone(), EntityParticipantRole::Member)
+        .oneshot(request())
+        .await
+        .unwrap();
+    assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
+
+    let creating = router(service, EntityParticipantRole::Member)
+        .oneshot(request())
+        .await
+        .unwrap();
+    assert_eq!(creating.status(), StatusCode::OK);
+    assert_eq!(
+        response_json(creating).await,
+        serde_json::json!({ "state": "creating", "bot_id": CREATING_BOT_ID })
+    );
 }
 
 fn mint_request(bot_id: BotId, bearer: &str) -> Request<Body> {

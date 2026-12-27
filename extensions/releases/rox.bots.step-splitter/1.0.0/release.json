@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "11d95692148abf4bf5235e05f4dfe86cc73c74ceec0497eda397038dbbb96810",
+    "size": 6279,
+    "unpackedSize": 9431
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:49ccb54a47d5a0f18bfb7c8fd890fac4f07e2fb1e48e996b615e30f7433dd199",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-step-splitter.json",
+      "sha256": "92b458fc76bf8fa9f52c208f390976f507a82778c22ab9aebeed26c1fb39b805",
+      "size": 239
+    },
+    {
+      "path": "locale/ru/ext-bots-step-splitter.json",
+      "sha256": "f333dcb3d9043f247e147048cf06e8ca16d823f6433c8baed114dbf2250ed975",
+      "size": 393
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "ebced6b8f3cd4cc99af86a12e72cf7ab4e2d2f0baaf96507a96991b321f8630f",
+      "size": 8799
+    }
+  ],
+  "id": "rox.bots.step-splitter",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

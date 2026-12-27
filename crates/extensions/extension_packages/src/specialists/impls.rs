@@ -157,6 +157,100 @@ impl Specialists {
         Ok(sp)
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub fn update(
+        store: &mut MemorySpecialistStore,
+        profile_id: &str,
+        id: &str,
+        name: Option<&str>,
+        role: Option<&str>,
+        instructions: Option<&str>,
+        memory: Option<&str>,
+        settings_json: Option<&str>,
+        expected_revision: Option<u64>,
+    ) -> Result<Specialist, SpecialistErr> {
+        let mut catalog = Self::load(store, profile_id);
+        let sp = catalog
+            .specialists
+            .iter_mut()
+            .find(|s| s.id == id)
+            .ok_or_else(|| SpecialistErr::new("NOT_FOUND", "specialist not found"))?;
+        if let Some(expected) = expected_revision
+            && sp.revision != expected
+        {
+            return Err(SpecialistErr::new(
+                "STATE_CONFLICT",
+                "stale expectedRevision",
+            ));
+        }
+        if let Some(next_name) = name {
+            let trimmed = next_name.trim();
+            if trimmed.is_empty() {
+                return Err(SpecialistErr::new(
+                    "INVALID_INPUT",
+                    "specialist name cannot be empty",
+                ));
+            }
+            sp.name = trimmed.to_owned();
+        }
+        if let Some(next_role) = role {
+            sp.role = next_role.trim().to_owned();
+        }
+        if let Some(next_instructions) = instructions {
+            if next_instructions.chars().count() > MAX_INSTRUCTIONS_CHARS {
+                return Err(SpecialistErr::new(
+                    "INVALID_INPUT",
+                    "instructions exceed 4096 characters",
+                ));
+            }
+            sp.instructions = next_instructions.to_owned();
+        }
+        if let Some(next_memory) = memory {
+            if next_memory.chars().count() > MAX_MEMORY_CHARS {
+                return Err(SpecialistErr::new(
+                    "MEMORY_FULL",
+                    "memory exceeds 3000 characters",
+                ));
+            }
+            sp.memory = next_memory.to_owned();
+        }
+        if let Some(raw) = settings_json {
+            if raw.len() > MAX_SETTINGS_JSON_CHARS {
+                return Err(SpecialistErr::new(
+                    "SETTINGS_INVALID_JSON",
+                    "settings JSON too large",
+                ));
+            }
+            let parsed: Value = serde_json::from_str(raw)
+                .map_err(|_| SpecialistErr::new("SETTINGS_INVALID_JSON", "invalid JSON"))?;
+            if !parsed.is_object() {
+                return Err(SpecialistErr::new(
+                    "SETTINGS_INVALID_JSON",
+                    "settings must be a JSON object",
+                ));
+            }
+            sp.settings_json = raw.to_owned();
+        }
+        sp.memory_hash = state_hash(&sp.memory, &sp.settings_json);
+        sp.revision += 1;
+        let updated = sp.clone();
+        Self::save(store, profile_id, &catalog);
+        Ok(updated)
+    }
+
+    pub fn delete(store: &mut MemorySpecialistStore, profile_id: &str, id: &str) -> bool {
+        let mut catalog = Self::load(store, profile_id);
+        let before = catalog.specialists.len();
+        catalog.specialists.retain(|s| s.id != id);
+        if catalog.specialists.len() == before {
+            return false;
+        }
+        catalog.project_links.retain(|l| l.specialist_id != id);
+        catalog.session_bindings.retain(|b| b.specialist_id != id);
+        Self::save(store, profile_id, &catalog);
+        true
+    }
+
     pub fn link_project(
         store: &mut MemorySpecialistStore,
         profile_id: &str,

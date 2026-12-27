@@ -5,17 +5,23 @@ import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import { Button, Dropdown, Tabs, TextField } from '@ui';
 import { createEffect, For, Match, Show, Suspense, Switch } from 'solid-js';
 import { EditorialCollections } from '../components/editorial-collections';
+import { EnterSafeModeButton } from '../components/enter-safe-mode-button';
 import {
   actionLabel,
   actionName,
   errorText,
   secondaryLabel,
 } from '../components/labels';
+import { PlacesSwitcher } from '../components/places-switcher';
 import { ProfilePicker } from '../components/profile-picker';
 import { StateBadge } from '../components/state-badge';
 import { TemporaryBadge } from '../components/temporary-badge';
+import { ThemeSelector } from '../components/theme-selector';
 import type { ExtensionsTab } from '../core/route';
 import type { ExtensionsScreen } from '../primitives/screen';
+import { BotTemplateInstall } from './shared/bot-template-install';
+import { BotUpdatesList, onlyBotUpdates } from './shared/bot-updates';
+import { BotsTab } from './shared/bots-tab';
 import { CatalogResults } from './shared/catalog-results';
 import { ChangeDialog } from './shared/change-dialog';
 import { EnabledSwitch } from './shared/enabled-switch';
@@ -30,6 +36,7 @@ const PluginGuide = lazyNamed(
 
 const TAB_KEYS = {
   browse: 'extensions.tabBrowse',
+  bots: 'extensions.tabBots',
   installed: 'extensions.tabInstalled',
   updates: 'extensions.tabUpdates',
   profiles: 'extensions.tabProfiles',
@@ -130,11 +137,15 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
           onChange={(value) => screen().setTab(value)}
         />
         <div class="ml-auto flex min-w-0 flex-wrap items-center gap-3">
-          <ProfilePicker
-            profiles={screen().profile.profiles()}
-            selectedId={screen().profile.selected()?.id}
-            onSelect={(id) => screen().profile.select(id)}
-          />
+          {/* A bot is the person's own, so the Bots tab has no profile. */}
+          <Show when={tab() !== 'bots'}>
+            <ProfilePicker
+              profiles={screen().profile.profiles()}
+              selectedId={screen().profile.selected()?.id}
+              onSelect={(id) => screen().profile.select(id)}
+            />
+          </Show>
+          <EnterSafeModeButton />
           <Show when={tab() !== 'profiles' && tab() !== 'guide'}>
             <TextField
               class="w-64 max-w-full"
@@ -161,6 +172,12 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
       </header>
       <main class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         <Switch>
+          <Match when={tab() === 'bots' && screen().location.packageId()}>
+            <BotTemplateInstall screen={screen()} />
+          </Match>
+          <Match when={tab() === 'bots'}>
+            <BotsTab screen={screen()} columns="grid" />
+          </Match>
           <Match when={screen().location.packageId()}>
             <Switch>
               <Match when={screen().detail().t === 'loading'}>
@@ -286,6 +303,11 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
                       revoke={screen().revoke}
                       checking={screen().checking()}
                       suspended={screen().isSuspended(view().card.id)}
+                      contributionToggles={screen().contributionToggles()}
+                      busyContributionId={screen().busyContributionId()}
+                      onToggleContribution={(id, disabled) =>
+                        screen().setContributionToggle(id, disabled)
+                      }
                       onRollback={() =>
                         screen().runSecondary(view().card, 'rollback')
                       }
@@ -311,10 +333,34 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
               profiles={screen().profile.profiles()}
               selectedId={screen().profile.selected()?.id}
               inUseId={undefined}
+              packs={screen().packs()}
+              busyPackId={screen().busyPackId()}
               onManage={(id) => {
                 screen().profile.select(id);
                 screen().setTab('installed');
               }}
+              onInstallPack={(packId) => screen().installPack(packId)}
+              themeSlot={
+                <ThemeSelector
+                  active={screen().activeTheme()}
+                  options={[]}
+                  busy={screen().busyTheme()}
+                  onSelect={(option) =>
+                    screen().setActiveTheme({
+                      packageId: option.packageId,
+                      themeId: option.themeId,
+                      tokens: option.tokens,
+                    })
+                  }
+                  onReset={() =>
+                    screen().setActiveTheme({
+                      packageId: null,
+                      themeId: null,
+                      tokens: screen().activeTheme()?.tokens ?? {},
+                    })
+                  }
+                />
+              }
             />
           </Match>
           <Match when={tab() === 'guide'}>
@@ -335,15 +381,29 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
                 onSelect={(id) => screen().setCollection(id)}
               />
             </Show>
-            <CatalogResults
-              view={screen().browse.view()}
-              tab={tab()}
-              busyPackageId={busyPackage(screen())}
-              onOpen={(id) => screen().openPackage(id)}
-              onAction={(card) => screen().runPrimary(card)}
-              onRetry={() => screen().browse.retry()}
-              columns="grid"
-            />
+            <Show when={tab() === 'installed'}>
+              <PlacesSwitcher
+                entries={screen().slotHolders()}
+                busyKey={screen().busySlotKey()}
+                onChange={(slotId, qualifier, choice) =>
+                  screen().setSlotHolder(slotId, qualifier, choice)
+                }
+              />
+            </Show>
+            <Show when={tab() === 'updates'}>
+              <BotUpdatesList screen={screen()} />
+            </Show>
+            <Show when={!onlyBotUpdates(screen())}>
+              <CatalogResults
+                view={screen().browse.view()}
+                tab={tab()}
+                busyPackageId={busyPackage(screen())}
+                onOpen={(id) => screen().openPackage(id)}
+                onAction={(card) => screen().runPrimary(card)}
+                onRetry={() => screen().browse.retry()}
+                columns="grid"
+              />
+            </Show>
           </Match>
         </Switch>
       </main>

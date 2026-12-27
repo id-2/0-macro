@@ -1,0 +1,75 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "584106726da76386e05dd87bc30eea11bbac7a766355afef6fc10a49357203de",
+    "size": 15286,
+    "unpackedSize": 61693
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:d77c0cdd148ac4bed70bcb2c448160fcc2afeee81622c175d3fbea758da3bf64",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extAgentBrowser.ts",
+      "sha256": "695e75690ca564a803d3aa3a871d6808240a821d14529bb59e933a3fdd6ce79b",
+      "size": 3830
+    },
+    {
+      "path": "locale/ru/ext-agent-browser.json",
+      "sha256": "a3de90f654a9aa4b4281b09709aaf5a91abc583e85cd6bbf1534a14d12753355",
+      "size": 5960
+    },
+    {
+      "path": "web/agent-browser.test.tsx",
+      "sha256": "04e57391d1a9afefe24f1e59b289374b7cb5b094cf7a41187e3f423595979f21",
+      "size": 12402
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "3af36a156fcae6b29de78bf2d46b1aaa98d01578a0729b8bb4f7a16d6cdeebfc",
+      "size": 3123
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "35c1f86e03c0b3aa8721e4627d54f50f3b423cce98c66bb293440fa2df280d82",
+      "size": 8517
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "4e8c169dc38b15116900d6a06aa172fefb8e8ba4a30ec513eaf29e15af96c1c5",
+      "size": 10171
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "28789999665d7738b8deb84dd2a7577179d28bf6305d4ea9fb95813514ed3bd7",
+      "size": 17690
+    }
+  ],
+  "id": "rox.agent-browser",
+  "permissions": [
+    "computer.control",
+    "files.write",
+    "network.connect",
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "bbe050927722f8854b3689cf1540b300e6d479276da10ae374b4aa3e6cbc81bf",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.2.0"
+}

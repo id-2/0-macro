@@ -20,6 +20,6 @@ pub use axum::{
     RoxAuthorizationState, USER_API_KEY_HEADER, UserBotOrHarness, UserBotOrHarnessAuthorization,
     UserBotOrHarnessEntity, UserOnly, UserOrBot, UserOrBotAuthorization, UserOrBotEntity,
     UserOrInternal, UserOrInternalAuthorization, UserOrInternalCaller, UserOrInternalEntity,
-    UserOrInternalService, UserOrInternalServiceAuthorization, is_agent_run, is_program_run,
-    request_is_program, rewrite_program_json,
+    UserOrInternalService, UserOrInternalServiceAuthorization, is_agent_run, is_in_person,
+    is_program_run, request_is_program, rewrite_program_json,
 };

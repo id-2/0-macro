@@ -75,6 +75,18 @@ export const semanticTokens = [
   'task-status-completed',
   'task-status-canceled',
   'chrome',
+  'rail-bg',
+  'rail-ink',
+  'rail-ink-muted',
+  'rail-hover',
+  'rail-pressed',
+  'rail-active',
+  'rail-active-ink',
+  'rail-badge',
+  'rail-badge-ink',
+  'rail-create-bg',
+  'rail-create-ink',
+  'rail-edge',
 ] as const;
 export type SemanticToken = (typeof semanticTokens)[number];
 
@@ -99,6 +111,13 @@ export type ThemeV2 = {
   colorTokens?: ThemeColorTokens;
 };
 
+export type ThemeCollectionId =
+  | 'core'
+  | 'monochrome'
+  | 'accessibility'
+  | 'signature'
+  | 'classic';
+
 /** Token-only theme format. Legacy ramps and depth are generated compatibility
  * state and are deliberately not persisted. */
 export type ThemeV3 = {
@@ -106,6 +125,7 @@ export type ThemeV3 = {
   name: string;
   version: 3;
   mode: ThemeColorMode;
+  collection?: ThemeCollectionId;
   colorTokens: ThemeColorTokens;
 };
 

@@ -5,6 +5,9 @@ use agent_code_mode_core::{
     reviews::*,
     ui_commands::{OpenInApp, UiCommandOutcome, UiCommandService},
 };
+use agent_session_core::{
+    error::AgentSessionError, model::AgentSessionId, ports::PersonalBotSessions,
+};
 use axum::{
     Json, Router,
     body::Bytes,
@@ -25,7 +28,7 @@ use {
     rox_authorization_core::ports::RoxAuthorizationService, rox_authorization_inbound::ActingUser,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOnly,
-    rox_authorization_inbound::is_program_run,
+    rox_authorization_inbound::is_in_person, rox_authorization_inbound::is_program_run,
 };
 
 /// Dependencies for the read-only browser API.
@@ -34,6 +37,7 @@ pub struct CodeExecutionRouterState<Access, Auth> {
     reviews: ReviewService,
     connected_apps: ConnectedAppService,
     ui_commands: UiCommandService,
+    sessions: Arc<dyn PersonalBotSessions>,
     entity_access: Arc<Access>,
     authorization: RoxAuthorizationState<Auth>,
 }
@@ -45,6 +49,7 @@ impl<Access, Auth> CodeExecutionRouterState<Access, Auth> {
         reviews: ReviewService,
         connected_apps: ConnectedAppService,
         ui_commands: UiCommandService,
+        sessions: Arc<dyn PersonalBotSessions>,
         entity_access: Arc<Access>,
         authorization: RoxAuthorizationState<Auth>,
     ) -> Self {
@@ -53,6 +58,7 @@ impl<Access, Auth> CodeExecutionRouterState<Access, Auth> {
             reviews,
             connected_apps,
             ui_commands,
+            sessions,
             entity_access,
             authorization,
         }
@@ -66,6 +72,7 @@ impl<Access, Auth> Clone for CodeExecutionRouterState<Access, Auth> {
             reviews: self.reviews.clone(),
             connected_apps: self.connected_apps.clone(),
             ui_commands: self.ui_commands.clone(),
+            sessions: self.sessions.clone(),
             entity_access: self.entity_access.clone(),
             authorization: self.authorization.clone(),
         }
@@ -307,6 +314,25 @@ fn decode_user_decision(
     decode(body).map_err(CodeExecutionApiError)
 }
 
+/// A personal bot's review is decided by its owner in person; other agents'
+/// take an API key too.
+async fn ensure_may_decide(
+    sessions: &dyn PersonalBotSessions,
+    session: Uuid,
+    in_person: bool,
+) -> Result<(), CodeExecutionApiError> {
+    sessions
+        .ensure_may_answer(AgentSessionId::new_from_uuid(session), in_person)
+        .await
+        .map_err(|error| {
+            CodeExecutionApiError(match error {
+                AgentSessionError::Forbidden => CodeModeError::Forbidden,
+                AgentSessionError::NotFound(_) => CodeModeError::NotFound,
+                error => CodeModeError::Storage(error.into()),
+            })
+        })
+}
+
 #[utoipa::path(post, path = "/agent-sessions/{session_id}/reviews/{review_id}", tag = "agent-sessions", operation_id = "decide_session_review", params(("session_id" = Uuid, Path), ("review_id" = Uuid, Path)), request_body = ReviewDecision, responses((status = 200, body = ReviewRecord), (status = 403), (status = 409)))]
 /// Save edits or atomically claim the exact draft revision the user submitted.
 pub async fn decide_review<Access: EntityAccessService, Auth: RoxAuthorizationService>(
@@ -314,10 +340,16 @@ pub async fn decide_review<Access: EntityAccessService, Auth: RoxAuthorizationSe
     caller: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
     State(state): State<CodeExecutionRouterState<Access, Auth>>,
-    Path((_session, id)): Path<(Uuid, Uuid)>,
+    Path((session, id)): Path<(Uuid, Uuid)>,
     body: Bytes,
 ) -> Result<Json<ReviewRecord>, CodeExecutionApiError> {
     let decision = decode_user_decision(caller.authorization.attribution(), &headers, &body)?;
+    ensure_may_decide(
+        state.sessions.as_ref(),
+        session,
+        is_in_person(&caller.authorization, &headers),
+    )
+    .await?;
     state
         .reviews
         .decide(

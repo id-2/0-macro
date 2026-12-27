@@ -26,9 +26,10 @@ use agent_inmem_core::agent::{AgentState, serve};
 use agent_inmem_core::engine::{AgentIdentity, ReplyDelivery, TurnEngine};
 use agent_inmem_core::gemini_replay::GeminiReplayStore;
 use agent_inmem_core::mcp::DynMcpToolConnector;
+use agent_inmem_core::processing::Processing;
 use agent_inmem_core::replay::{
-    FrameSource, replay_history_with_gemini, replay_reasoning_effort, replay_request_ids,
-    replay_speed,
+    FrameSource, replay_history_with_gemini, replay_processing, replay_reasoning_effort,
+    replay_request_ids, replay_speed,
 };
 use agent_inmem_core::session::{HistoryEntry, SessionState, SessionStore, Summarizing};
 
@@ -49,6 +50,9 @@ pub struct SessionFacts {
     pub delivery: ReplyDelivery,
     /// Model id stamped on the session row.
     pub model: String,
+    /// The model Rox chose for the session's bot, a personal one. It runs on
+    /// this whatever the row says.
+    pub fixed_model: Option<&'static str>,
     /// The bot's display name and `@` handle, folded into every turn's
     /// system prompt so the model knows who it is. Looked up from the
     /// session's bot at attach; `None` only in tests that do not name one.
@@ -304,6 +308,7 @@ impl InMemAgentManager {
             && live.model == rebuilt.model
             && live.reasoning_effort == rebuilt.reasoning_effort
             && live.speed == rebuilt.speed
+            && live.processing == rebuilt.processing
             && live.identity == rebuilt.identity
             && live.instructions == rebuilt.instructions
             && model_history(&live.history) == model_history(&rebuilt.history))
@@ -331,8 +336,21 @@ fn rebuilt_state(
         agent_loop::GeminiReplay,
     >,
 ) -> SessionState {
+    // A pinned session resumes on the model its confirmed pin named, even
+    // when the session row was not updated after it.
+    let (processing, pinned_model) = replay_processing(&frames);
     // The session resumes on this model, so its settings carry over to it.
-    let model = current_model(&facts.model, CHAT_MODELS);
+    let stored = match (processing, pinned_model.as_deref(), facts.fixed_model) {
+        (Processing::Pinned, Some(model), None) => model,
+        _ => facts.fixed_model.unwrap_or(&facts.model),
+    };
+    // A bot whose model Rox chose cannot be pinned.
+    let processing = if facts.fixed_model.is_some() {
+        Processing::Helpers
+    } else {
+        processing
+    };
+    let model = current_model(stored, CHAT_MODELS);
     let restored_effort = replay_reasoning_effort(&frames);
     let reasoning_effort =
         if agent_loop::ReasoningEffort::supported(model).contains(&restored_effort) {
@@ -348,9 +366,11 @@ fn rebuilt_state(
     };
     SessionState {
         acp_session_id: facts.acp_session_id.clone(),
-        model: facts.model.clone(),
+        model: stored.to_owned(),
+        fixed_model: facts.fixed_model,
         reasoning_effort,
         speed,
+        processing,
         identity: facts.identity.clone(),
         instructions: facts.instructions.clone(),
         history: replay_history_with_gemini(frames, replays),

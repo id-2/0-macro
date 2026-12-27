@@ -1,8 +1,8 @@
 {
-  "manifestVersion": "0.1",
+  "manifestVersion": "0.2",
   "id": "rox.ext.linear",
   "publisher": { "id": "rox", "name": "Rox" },
-  "version": "0.1.3",
+  "version": "0.2.0",
   "display": {
     "nameKey": "card_name",
     "summaryKey": "card_summary",
@@ -12,7 +12,7 @@
     "categories": ["connections", "tasks"]
   },
   "listing": {
-    "firstRun": { "labelKey": "listing_first_run", "command": "open-issue" }
+    "firstRun": { "labelKey": "listing_first_run", "panel": "linear-browser" }
   },
   "compatibility": {
     "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
@@ -24,11 +24,27 @@
   "remoteMcp": [
     {
       "connection": "linear",
-      "readTools": ["get_issue", "list_issues", "search_issues"],
-      "writeTools": []
+      "readTools": [
+        "get_issue",
+        "list_issues",
+        "search_issues",
+        "get_team_context",
+        "list_projects",
+        "get_cycle",
+        "run_view"
+      ],
+      "writeTools": ["create_comment", "update_issue"]
     }
   ],
   "contributions": [
+    {
+      "kind": "panel",
+      "id": "linear-browser",
+      "titleKey": "panel_browser",
+      "placement": "rail",
+      "icon": "layers",
+      "handler": "linearBrowserPanel"
+    },
     {
       "kind": "agentTool",
       "id": "find-issue",
@@ -48,6 +64,210 @@
       "alwaysListed": true,
       "limits": { "timeoutMs": 15000, "maxResultBytes": 32768 },
       "handler": "toolFindIssue"
+    },
+    {
+      "kind": "agentTool",
+      "id": "team-context",
+      "titleKey": "tool_team_context_title",
+      "description": "Read Linear team context including workflow states and team metadata through the connected official Linear MCP server.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "teamKey": { "type": "string", "minLength": 1, "maxLength": 32 }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["connections.use"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 32768 },
+      "handler": "toolTeamContext"
+    },
+    {
+      "kind": "agentTool",
+      "id": "search-issues",
+      "titleKey": "tool_search_issues_title",
+      "description": "Search Linear issues by keyword and optional team key through the connected official Linear MCP server.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "teamKey": { "type": "string", "minLength": 1, "maxLength": 32 },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      },
+      "requires": ["connections.use"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolSearchIssues"
+    },
+    {
+      "kind": "agentTool",
+      "id": "list-issues",
+      "titleKey": "tool_list_issues_title",
+      "description": "List Linear issues filtered by team key, state, assignee, or cycle id.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "teamKey": { "type": "string", "minLength": 1, "maxLength": 32 },
+          "state": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "assignee": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "cycleId": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["connections.use"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolListIssues"
+    },
+    {
+      "kind": "agentTool",
+      "id": "list-projects",
+      "titleKey": "tool_list_projects_title",
+      "description": "List Linear projects visible to the connected account, optionally filtered by team key.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "teamKey": { "type": "string", "minLength": 1, "maxLength": 32 },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["connections.use"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolListProjects"
+    },
+    {
+      "kind": "agentTool",
+      "id": "get-cycle",
+      "titleKey": "tool_get_cycle_title",
+      "description": "Fetch details and optional issues for one Linear cycle by cycle id.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cycleId": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "includeIssues": { "type": "boolean" }
+        },
+        "required": ["cycleId"],
+        "additionalProperties": false
+      },
+      "requires": ["connections.use"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolGetCycle"
+    },
+    {
+      "kind": "agentTool",
+      "id": "run-view",
+      "titleKey": "tool_run_view_title",
+      "description": "Run a saved Linear custom view by view id and return matching issues.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "viewId": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+        },
+        "required": ["viewId"],
+        "additionalProperties": false
+      },
+      "requires": ["connections.use"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolRunView"
+    },
+    {
+      "kind": "agentTool",
+      "id": "comment-issue",
+      "titleKey": "tool_comment_issue_title",
+      "description": "Add a comment to a Linear issue through the allowlisted official Linear MCP write tool.",
+      "hint": "write",
+      "idempotent": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "key": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]{0,9}-[1-9][0-9]{0,6}$" },
+          "body": { "type": "string", "minLength": 1, "maxLength": 4000 }
+        },
+        "required": ["key", "body"],
+        "additionalProperties": false
+      },
+      "requires": ["connections.use"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 32768 },
+      "handler": "toolCommentIssue"
+    },
+    {
+      "kind": "agentTool",
+      "id": "update-issue",
+      "titleKey": "tool_update_issue_title",
+      "description": "Update a Linear issue state and/or assignee through the allowlisted official Linear MCP write tool.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "key": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]{0,9}-[1-9][0-9]{0,6}$" },
+          "state": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "assignee": { "type": "string", "minLength": 1, "maxLength": 120 }
+        },
+        "required": ["key"],
+        "additionalProperties": false
+      },
+      "requires": ["connections.use"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 32768 },
+      "handler": "toolUpdateIssue"
+    },
+    {
+      "kind": "agentTool",
+      "id": "bind-thread",
+      "titleKey": "tool_bind_thread_title",
+      "description": "Bind an agent thread/session to a Linear issue key inside extension-scoped storage.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "key": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]{0,9}-[1-9][0-9]{0,6}$" },
+          "sessionId": { "type": "string", "minLength": 1, "maxLength": 128 }
+        },
+        "required": ["key"],
+        "additionalProperties": false
+      },
+      "requires": ["connections.use", "sessions.read"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 16384 },
+      "handler": "toolBindThread"
+    },
+    {
+      "kind": "agentTool",
+      "id": "record-thread-work",
+      "titleKey": "tool_record_thread_work_title",
+      "description": "Append a bounded progress entry for the active agent thread in extension-scoped storage.",
+      "hint": "write",
+      "idempotent": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "key": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]{0,9}-[1-9][0-9]{0,6}$" },
+          "status": { "enum": ["started", "in_progress", "blocked", "completed", "note"] },
+          "summary": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        },
+        "required": ["summary"],
+        "additionalProperties": false
+      },
+      "requires": ["connections.use", "sessions.read"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 32768 },
+      "handler": "toolRecordThreadWork"
     },
     {
       "kind": "chatCard",

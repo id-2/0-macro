@@ -1,3 +1,8 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import type { InputAttachmentData } from '@channel/Input/types';
 import { CURSOR_MODELS } from '@core/component/AI/constant/cursor-models.fixture';
 import { Model } from '@core/component/AI/constant/model';
@@ -26,7 +31,15 @@ import {
   onCleanup,
   onMount,
 } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import {
   type ConversationDefault,
   type ConversationDefaults,
@@ -2919,6 +2932,47 @@ describe('agent-led new conversation', () => {
       })
     );
     expect(send.mock.lastCall?.[0]).not.toHaveProperty('modelFallback');
+  });
+
+  it('neither shows nor sends a model for a personal bot, not even a kept one', () => {
+    setInterfaceLanguage(Language.en);
+    onTestFinished(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
+    mocks.recentIds = ['my-bot'];
+    localStorage.setItem(
+      'agents-view-kept-model-v2:user',
+      JSON.stringify({ 'my-bot': 'openai/gpt-5.6' })
+    );
+    const send = page(
+      true,
+      [
+        {
+          bot: { id: 'my-bot', name: 'Assistant', handle: 'assistant' },
+          harness: 'in-memory',
+          default_model: null,
+          personal: true,
+        },
+      ],
+      false,
+      [],
+      'chat'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    const started = send.mock.lastCall?.[0];
+    expect(started.botId).toBe('my-bot');
+    expect(started).not.toHaveProperty('modelOverride');
+    expect(started.effortOverride).toBeUndefined();
+
+    const trigger = screen.getByRole('button', {
+      name: 'Choose an agent or model',
+    });
+    expect(trigger.textContent).toBe('Assistant');
+    fireEvent.click(trigger);
+    // Only the agent itself: no row for its model.
+    expect(
+      within(screen.getByRole('dialog'))
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+    ).toEqual(['Assistant']);
   });
 
   it('forgets retired kept models only after a complete catalog arrives', () => {

@@ -16,6 +16,8 @@
 use std::collections::BTreeMap;
 
 use agent_attribution::context::RoutineRun;
+use ai_admission::bot_limit::BotLimitReached;
+use ai_billing_core::DenyReason;
 use ai_billing_core::admission::{AdmissionFuture, AiAdmissionError, RoutineConsents};
 use anyhow::Result;
 use chrono::{DateTime, Utc};
@@ -31,6 +33,7 @@ use utoipa::ToSchema;
 use crate::code_check::{with_paid_step, without_check};
 use crate::event_trigger::{ActionTrigger, RoutineTrigger};
 use crate::models::{ActionPolicyError, ResolvedTaskTarget, ScheduledAction};
+use crate::run_lifecycle::RunHalted;
 
 pub mod binding;
 #[cfg(test)]
@@ -590,7 +593,7 @@ pub fn summarize_trigger(trigger: &ActionTrigger) -> SponsorshipTriggerSummary {
     }
 }
 
-fn canonicalize_json(value: &Value) -> Value {
+pub(crate) fn canonicalize_json(value: &Value) -> Value {
     match value {
         Value::Object(map) => {
             let mut sorted = BTreeMap::new();
@@ -927,14 +930,15 @@ pub trait ScheduledSponsorshipGate: Send + Sync + 'static {
 
     /// Check that `action_id` may spend at this moment, for a paid call that
     /// its code step at `step` among all its steps is making. Unlike the other
-    /// checks it never answers that no consent is needed: the code is
-    /// spending, whatever its check found. On failure it records the step as
-    /// paid and pauses paid runs, so the owner is asked for consent.
+    /// checks it never answers that the code is free: it is spending, whatever
+    /// its check found. `None` only for a personal bot's routine, which its
+    /// owner's daily limit pays for. On failure it records the step as paid and
+    /// pauses paid runs, so the owner is asked for consent.
     fn authorize_spending(
         &self,
         action_id: Uuid,
         step: Option<u16>,
-    ) -> BoxFuture<'_, Result<SponsorshipGrant>>;
+    ) -> BoxFuture<'_, Result<Option<SponsorshipGrant>>>;
 
     /// Re-check immutable terms version, current persisted scope, payer, and
     /// membership generation before each new paid send. Pauses paid runs on failure.
@@ -1014,6 +1018,9 @@ impl RoutineConsents for SponsoredRoutines {
                 Err(error) if error.downcast_ref::<SponsorshipDenied>().is_some() => {
                     Err(AiAdmissionError::RoutineConsent)
                 }
+                Err(error) if error.is::<BotLimitReached>() || error.is::<RunHalted>() => {
+                    Err(AiAdmissionError::Denied(DenyReason::OverageLimitReached))
+                }
                 Err(error) => {
                     tracing::error!(error = ?error, %routine_id, "could not read routine consent");
                     Err(AiAdmissionError::Unavailable)
@@ -1052,7 +1059,7 @@ impl ScheduledSponsorshipGate for DisabledSponsorshipGate {
         &self,
         _action_id: Uuid,
         _step: Option<u16>,
-    ) -> BoxFuture<'_, Result<SponsorshipGrant>> {
+    ) -> BoxFuture<'_, Result<Option<SponsorshipGrant>>> {
         Box::pin(async { anyhow::bail!("this host enforces no routine consents") })
     }
 
@@ -1283,13 +1290,13 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
         &self,
         action_id: Uuid,
         step: Option<u16>,
-    ) -> BoxFuture<'_, Result<SponsorshipGrant>> {
+    ) -> BoxFuture<'_, Result<Option<SponsorshipGrant>>> {
         Box::pin(async move {
             let (Some(action), latest) = self.repo.load_latest_for_action(action_id).await? else {
                 return Err(SponsorshipDenied::from(SponsorshipPauseReason::MissingConsent).into());
             };
             if let Some(grant) = self.evaluate_live(&action, None).await? {
-                return Ok(grant);
+                return Ok(Some(grant));
             }
 
             // Its last check found nothing paid: the call is hidden from the
@@ -1301,7 +1308,7 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
                 .resolve_payer_context(action.owner_user()?, Some(action_id), since)
                 .await?;
             let reason = match evaluate_consent(&action, latest.as_ref(), &payer, Utc::now()) {
-                Ok(grant) => return Ok(grant),
+                Ok(grant) => return Ok(Some(grant)),
                 Err(reason) => reason,
             };
 

@@ -213,6 +213,26 @@ const ROX_TOOLS: Record<RoxToolName, Wording | null> = {
   UploadFile: (whose) => `upload a file to ${whose} workspace`,
   WebFetch: null,
   WebSearch: null,
+  SearchExtensions: null,
+  ReadExtension: (whose) => `read ${whose} extensions`,
+  ReadExtensionHealth: (whose) => `check ${whose} extensions`,
+  ReadExtensionSurfaces: (whose) => `read what ${whose} extensions may change`,
+  ListProfileExtensions: (whose) => `list ${whose} extensions`,
+  PlanExtensionChange: (whose) => `plan a change to ${whose} extensions`,
+  ApplyExtensionChange: (whose) => `change ${whose} extensions`,
+  RevokeExtensionPermissions: (whose) =>
+    `take permissions back from ${whose} extensions`,
+  DeleteExtensionData: (whose) => `delete data of ${whose} extensions`,
+  SetExtensionSafeMode: (whose) => `switch safe mode of ${whose} extensions`,
+  kb_create: (whose) => `add a record to ${whose} knowledge base`,
+  kb_get: (whose) => `read ${whose} knowledge base`,
+  kb_search: (whose) => `search ${whose} knowledge base`,
+  kb_smartgroup_run: (whose) => `read ${whose} knowledge base`,
+  kb_tag: (whose) => `tag records in ${whose} knowledge base`,
+  skills_list: (whose) => `list ${whose} skills`,
+  skills_load: (whose) => `load a skill into ${whose} session`,
+  skills_read: (whose) => `read ${whose} skills`,
+  skills_unload: (whose) => `take a skill out of ${whose} session`,
 };
 
 function isMacroTool(tool: string): tool is RoxToolName {

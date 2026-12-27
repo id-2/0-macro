@@ -1,0 +1,37 @@
+// Namespace `extAutoresearch`: package `rox.autoresearch`.
+export default {
+  card_name: 'Autoresearch',
+  card_summary: 'Measured optimization studies and PR harvest builder.',
+  card_description:
+    'Track iterative optimization experiments with metric charts, keep/discard/revert verdicts, pause and resume controls, and pull request harvest summaries.',
+  help_overview:
+    'Review the metric trend chart, pause or resume study execution, mark trial verdicts, and generate a harvest PR summary from kept experiments.',
+  panel_study: 'Autoresearch study',
+  tool_propose_title: 'Propose study trial',
+  tool_evidence_title: 'Study evidence',
+  tool_harvest_title: 'Harvest study PR summary',
+  perm_sessions_read_reason:
+    'Read study sessions and experiment measurement results.',
+  status_running: 'Running',
+  status_paused: 'Paused',
+  action_pause: 'Pause study',
+  action_resume: 'Resume study',
+  action_harvest: 'Build PR summary',
+  action_keep: 'Keep',
+  action_discard: 'Discard',
+  action_revert: 'Revert',
+  verdict_keep: 'Keep',
+  verdict_discard: 'Discard',
+  verdict_revert: 'Revert',
+  chart_title: 'Study metric trend',
+  label_baseline: 'Baseline',
+  label_best: 'Best kept',
+  label_harvest_heading: 'Harvest PR summary',
+  empty_trials: 'No experiment trials recorded yet.',
+  aria_study_panel: 'Autoresearch study panel',
+  aria_harvest_summary: 'Harvest pull request summary',
+  toast_paused: 'Study paused',
+  toast_resumed: 'Study resumed',
+  toast_harvest_ready: 'Harvest PR summary built',
+  diag_missing_sessions_read: 'Permission sessions.read is revoked.',
+};

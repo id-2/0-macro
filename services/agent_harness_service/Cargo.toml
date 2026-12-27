@@ -209,6 +209,7 @@ agent_preview_outbound = {workspace = true, default-features = false}
 agent_session_realtime_outbound = {workspace = true, default-features = false}
 agent_trigger_core = {workspace = true, features = ["admission"], default-features = false}
 agent_trigger_outbound = {workspace = true,  default-features = false}
+ai_admission = {workspace = true, features = ["postgres"], default-features = false}
 ai_billing_core = {workspace = true,  default-features = false}
 ai_billing_inbound = {workspace = true, default-features = false}
 ai_billing_outbound = {workspace = true, features = ["pg-admission"], default-features = false}
@@ -221,6 +222,7 @@ ai_usage_core = {workspace = true, default-features = false}
 ai_usage_inbound = {workspace = true, default-features = false}
 ai_usage_outbound = {workspace = true, default-features = false}
 bots_core = {workspace = true,  default-features = true}
+bots_inbound = {workspace = true, default-features = false}
 bots_outbound = {workspace = true,  default-features = true}
 call_core = {workspace = true,  default-features = false}
 call_inbound = {workspace = true,  default-features = false}
@@ -317,6 +319,8 @@ suggestions_outbound = {workspace = true, default-features = false}
 suggestion_generation_core = {workspace = true, default-features = false}
 suggestion_generation_inbound = {workspace = true, default-features = false}
 suggestion_generation_outbound = {workspace = true, default-features = false}
+skills_core = {workspace = true, default-features = false}
+skills_outbound = {workspace = true, default-features = false}
 skills_inbound = {workspace = true, features = ["ai_tools"], default-features = true}
 soup_core = {workspace = true,  default-features = false}
 soup_outbound = {workspace = true,  default-features = false}

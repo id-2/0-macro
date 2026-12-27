@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.xcode",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Xcode Builds",
+        "summary": "Trigger Xcode builds and inspect xcresult diagnostics and test failures."
+      },
+      "ru": {
+        "name": "Сборки Xcode",
+        "summary": "Запуск сборок Xcode и просмотр диагностики и падений тестов из xcresult."
+      }
+    },
+    "icon": "terminal",
+    "categories": [
+      "developer",
+      "builds"
+    ]
+  }
+}

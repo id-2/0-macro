@@ -770,6 +770,212 @@ async fn scoped_prompt_options_override_only_one_actual_engine_request() {
     );
 }
 
+/// Records the reasoning effort each turn ran at, keyed by its prompt, and
+/// holds a turn whose prompt is "hang" until it is cancelled.
+#[derive(Default)]
+struct EffortEngine(std::sync::Mutex<Vec<(String, agent_loop::ReasoningEffort)>>);
+
+impl EffortEngine {
+    fn turns(&self) -> Vec<(String, agent_loop::ReasoningEffort)> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+impl TurnEngine for EffortEngine {
+    fn supported_models(&self) -> &[&str] {
+        crate::testing::TEST_MODELS
+    }
+
+    fn run_turn(
+        &self,
+        request: TurnRequest,
+    ) -> tokio::sync::mpsc::Receiver<Result<StreamPart, agent_loop::AgentError>> {
+        let prompt = request
+            .messages
+            .last()
+            .map(|message| message.content.message_text_with_tools())
+            .unwrap_or_default();
+        self.0
+            .lock()
+            .unwrap()
+            .push((prompt.clone(), request.reasoning_effort));
+        let (parts, receiver) = tokio::sync::mpsc::channel(1);
+        tokio::spawn(async move {
+            if prompt == "hang" {
+                request.cancel.cancelled().await;
+            }
+            drop(parts);
+        });
+        receiver
+    }
+}
+
+fn high_effort_prompt(session: &SessionId, text: &str) -> PromptRequest {
+    text_prompt(session, text).meta(serde_json::Map::from_iter([(
+        "roxTurnOptions".into(),
+        serde_json::json!({"reasoningEffort": "high"}),
+    )]))
+}
+
+async fn choose_low_effort(connection: &ConnectionTo<Agent>, session: &SessionId) {
+    connection
+        .send_request(SetSessionConfigOptionRequest::new(
+            session.clone(),
+            REASONING_EFFORT_CONFIG_ID,
+            SessionConfigValueId::new("low"),
+        ))
+        .block_task()
+        .await
+        .unwrap();
+}
+
+/// Wait until `count` prompts are underway and not cancelled.
+async fn until_prompts_wait(state: &AgentState, count: usize) {
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while state
+            .active_cancel
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|cancel| !cancel.is_cancelled())
+            .count()
+            < count
+        {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn a_cancelled_turn_takes_its_one_turn_option_with_it() {
+    let engine = Arc::new(EffortEngine::default());
+    with_admission(
+        Arc::clone(&engine),
+        Arc::new(DisabledAiAdmissionService),
+        async |connection, session, state| {
+            choose_low_effort(&connection, &session).await;
+            // Cancelled while it runs.
+            let running = connection.send_request(high_effort_prompt(&session, "hang"));
+            tokio::time::timeout(Duration::from_secs(5), async {
+                while engine.turns().is_empty() {
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await
+            .unwrap();
+            connection
+                .send_notification(CancelNotification::new(session.clone()))
+                .unwrap();
+            let running = tokio::time::timeout(Duration::from_secs(5), running.block_task());
+            assert_eq!(
+                running.await.unwrap().unwrap().stop_reason,
+                StopReason::Cancelled
+            );
+            // Cancelled while it waits for the turn ahead of it.
+            let turn_ahead = state.turn_lock.lock().await;
+            let waiting = connection.send_request(high_effort_prompt(&session, "waiting"));
+            until_prompts_wait(&state, 1).await;
+            connection
+                .send_notification(CancelNotification::new(session.clone()))
+                .unwrap();
+            let waiting = tokio::time::timeout(Duration::from_secs(5), waiting.block_task());
+            assert_eq!(
+                waiting.await.unwrap().unwrap().stop_reason,
+                StopReason::Cancelled
+            );
+            drop(turn_ahead);
+            connection
+                .send_request(text_prompt(&session, "after"))
+                .block_task()
+                .await
+                .unwrap();
+        },
+    )
+    .await;
+
+    assert_eq!(
+        engine.turns(),
+        [
+            ("hang".to_owned(), agent_loop::ReasoningEffort::High),
+            ("after".to_owned(), agent_loop::ReasoningEffort::Low),
+        ]
+    );
+}
+
+/// Two tabs on one session send at once: each turn runs with only the option
+/// its own prompt carried.
+#[tokio::test]
+async fn prompts_sent_together_each_keep_only_their_own_option() {
+    let engine = Arc::new(EffortEngine::default());
+    with_admission(
+        Arc::clone(&engine),
+        Arc::new(DisabledAiAdmissionService),
+        async |connection, session, state| {
+            choose_low_effort(&connection, &session).await;
+            let turn_ahead = state.turn_lock.lock().await;
+            let first = connection.send_request(high_effort_prompt(&session, "from one tab"));
+            let second = connection.send_request(text_prompt(&session, "from another tab"));
+            until_prompts_wait(&state, 2).await;
+            drop(turn_ahead);
+            let (first, second) = tokio::join!(first.block_task(), second.block_task());
+            first.unwrap();
+            second.unwrap();
+        },
+    )
+    .await;
+
+    let mut turns = engine.turns();
+    turns.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(
+        turns,
+        [
+            (
+                "from another tab".to_owned(),
+                agent_loop::ReasoningEffort::Low
+            ),
+            ("from one tab".to_owned(), agent_loop::ReasoningEffort::High),
+        ]
+    );
+}
+
+/// The option is checked when its turn runs, against the model it runs on:
+/// a model change while the prompt waited refuses it rather than dropping or
+/// widening it, and the next prompt is unaffected.
+#[tokio::test]
+async fn a_one_turn_option_is_checked_against_the_model_its_turn_runs_on() {
+    let engine = Arc::new(EffortEngine::default());
+    with_admission(
+        Arc::clone(&engine),
+        Arc::new(DisabledAiAdmissionService),
+        async |connection, session, state| {
+            let turn_ahead = state.turn_lock.lock().await;
+            let careful = connection.send_request(high_effort_prompt(&session, "careful"));
+            until_prompts_wait(&state, 1).await;
+            state.set_model("other-model".to_owned());
+            drop(turn_ahead);
+            let error = careful.block_task().await.unwrap_err();
+            assert!(
+                format!("{error:?}")
+                    .contains("does not support the requested one-turn reasoning effort"),
+                "{error:?}"
+            );
+            connection
+                .send_request(text_prompt(&session, "plain"))
+                .block_task()
+                .await
+                .unwrap();
+        },
+    )
+    .await;
+
+    assert_eq!(
+        engine.turns(),
+        [("plain".to_owned(), agent_loop::ReasoningEffort::Default)]
+    );
+}
+
 #[tokio::test]
 async fn new_session_advertises_its_slash_commands() {
     let (notifications, _config_options, ()) = with_agent(
@@ -1428,7 +1634,7 @@ async fn a_long_conversation_is_summarized_in_the_background_while_its_message_r
     );
     let summaries = engine.summaries.requests();
     assert_eq!(summaries.len(), 1);
-    assert_eq!(summaries[0].model, compaction::SUMMARY_MODEL);
+    assert_eq!(summaries[0].model, crate::processing::SUMMARY_MODEL);
     assert_eq!(summaries[0].purpose, TurnPurpose::Summary);
     assert!(summaries[0].messages[0].contains(&big(36_000)));
     assert!(
@@ -1740,7 +1946,7 @@ async fn images_count_toward_the_context_and_are_each_read_for_the_summary() {
     let reads = engine.reads.requests();
     assert_eq!(reads.len(), 36, "one read per image the summary covers");
     assert!(reads.iter().all(|read| read.images.len() == 1
-        && read.model == compaction::SUMMARY_MODEL
+        && read.model == crate::processing::SUMMARY_MODEL
         && read.purpose == TurnPurpose::Summary));
     let summaries = engine.summaries.requests();
     assert_eq!(summaries.len(), 1);
@@ -3176,6 +3382,7 @@ async fn ask_without_form_support_explains_instead_of_asking() {
 }
 
 mod model_selection;
+mod processing;
 mod telemetry;
 
 #[tokio::test]
@@ -3193,8 +3400,8 @@ async fn effort_is_validated_and_model_changes_return_complete_options() {
             .expect("Sonnet accepts max");
         assert_eq!(
             selected.config_options.len(),
-            2,
-            "effort response retains model control"
+            3,
+            "effort response retains model and processing control"
         );
         let changed = connection
             .send_request(SetSessionConfigOptionRequest::new(
@@ -3207,7 +3414,7 @@ async fn effort_is_validated_and_model_changes_return_complete_options() {
             .expect("model accepted");
         assert_eq!(
             changed.config_options.len(),
-            1,
+            2,
             "unsupported model removes effort control"
         );
         assert!(

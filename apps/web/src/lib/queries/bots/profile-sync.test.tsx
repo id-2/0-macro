@@ -124,6 +124,11 @@ describe('handleBotProfileChanged', () => {
     ).toBe(true);
     expect(
       testQueryClient.getQueryData(botProfileKeys.detail(RELEASE_BOT).queryKey)
-    ).toEqual({ name: 'Shipper', avatarUrl: undefined, deleted: false });
+    ).toEqual({
+      name: 'Shipper',
+      avatarUrl: undefined,
+      deleted: false,
+      ownedByUser: true,
+    });
   });
 });

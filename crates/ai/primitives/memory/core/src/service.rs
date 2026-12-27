@@ -6,9 +6,9 @@ use std::{collections::HashSet, sync::Arc};
 use tracing::Instrument;
 
 pub struct MemoryServiceImpl<R> {
-    repo: R,
+    pub(crate) repo: R,
     generator: Arc<dyn MemoryGenerator>,
-    judge: Arc<dyn MemoryJudge>,
+    pub(crate) judge: Arc<dyn MemoryJudge>,
     teams: Arc<dyn MemoryTeams>,
     activity: Arc<dyn MemoryActivity>,
 }
@@ -207,7 +207,7 @@ fn merge_import(
                     let next_size = size + usize::from(size != 0) + line.len();
                     if seen.contains(&key) {
                         (Duplicate, None)
-                    } else if next_size > MAX_EXPLICIT_MEMORY_BYTES {
+                    } else if next_size > MAX_MEMORY_BYTES {
                         (Rejected, Some(MemoryImportReason::Capacity))
                     } else {
                         seen.insert(key);

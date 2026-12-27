@@ -19,6 +19,10 @@ use opensearch_types::OpenSearchEntityType;
 pub enum OpensearchOperation {
     SearchChannel,
     SearchUnified,
+    SearchBlocks,
+    UpsertBlocks,
+    DeleteStaleBlocks,
+    DeleteBlocks,
     UpsertDocument,
     UpsertParentDocument,
     BulkUpsertSingleChunk,

@@ -2,16 +2,19 @@
 //! the manifest alone and no host fact. A problem names where it is and what
 //! belongs there, never what the manifest holds.
 
+use crate::bot_template;
 use crate::capability::{Capability, ScopeBound};
 use crate::contribution::{
-    AgentWhen, BACKGROUND_TASK_SECONDS, ChatCardRender, Contribution, EVENTS,
-    MAX_ADVISOR_TIMEOUT_MS, MAX_AGENT_INSTRUCTIONS_BYTES, MAX_AGENT_SKILL_BYTES,
+    AgentWhen, BACKGROUND_TASK_SECONDS, ChatCardRender, Contribution, DocumentCapability, EVENTS,
+    HandlerSide, MAX_ADVISOR_TIMEOUT_MS, MAX_AGENT_INSTRUCTIONS_BYTES, MAX_AGENT_SKILL_BYTES,
     MAX_AGENT_SKILL_DESCRIPTION_BYTES, MAX_AGENT_SKILL_NAME_BYTES, MAX_ALWAYS_LISTED,
     MAX_TOOL_NAME_LEN, PanelPlacement, RunsOn, model_tool_name,
 };
 use crate::manifest::{Execution, ExtensionManifest, Limits, Setting, SourceKind, host_limits};
 use crate::problem::{Problem, ProblemCode};
 use crate::surface::MAX_TRANSFORM_OPS;
+use crate::validate::check_manifest_format;
+use crate::version::{DOCUMENT_CREATE_FEATURE, DOCUMENT_PROVIDER_FEATURE, TASK_RUNS_FEATURE};
 use lazy_regex::regex_captures;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -42,6 +45,16 @@ pub fn decode_manifest_bytes(bytes: &[u8]) -> Result<ExtensionManifest, Vec<Prob
 /// `schema_invalid`, `id_namespace_mismatch`, `compat_range_empty`, and
 /// `capability_unknown` for a capability name outside the vocabulary.
 pub fn decode_manifest(value: &Value) -> Result<ExtensionManifest, Vec<Problem>> {
+    // A newer format may hold members this build does not know, so its number
+    // is read first: the author learns the format is the problem.
+    if let Some(format) = value
+        .pointer("/compatibility/manifestFormat")
+        .and_then(Value::as_u64)
+        && let Some(problem) =
+            check_manifest_format(Some(u32::try_from(format).unwrap_or(u32::MAX)))
+    {
+        return Err(vec![problem]);
+    }
     let manifest: ExtensionManifest = serde_path_to_error::deserialize(value).map_err(|error| {
         let path = error.path().to_string();
         let message = error.into_inner().to_string();
@@ -213,6 +226,9 @@ fn check_shape(manifest: &ExtensionManifest) -> Vec<Problem> {
     check_remote_mcp(&mut found, manifest);
     check_settings(&mut found, manifest);
     check_limits(&mut found, manifest.limits.as_ref());
+    if let Some(template) = &manifest.bot_template {
+        found.0.extend(bot_template::check(manifest, template));
+    }
 
     if manifest.source.kind == SourceKind::Adaptation && manifest.source.upstream.is_none() {
         found.schema("source.upstream", "is required for an adaptation");
@@ -270,7 +286,7 @@ fn check_first_run(
 }
 
 fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
-    if manifest.contributions.is_empty() {
+    if manifest.contributions.is_empty() && manifest.bot_template.is_none() {
         found.schema("contributions", "should have at least 1 entry");
     }
     let (web, server) = match manifest.execution {
@@ -433,12 +449,19 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
                 always_listed += usize::from(tool.always_listed);
             }
             Contribution::BackgroundTask {
+                runs_on,
                 every_seconds,
                 requires,
                 ..
             } => {
-                if !BACKGROUND_TASK_SECONDS.contains(every_seconds) {
-                    found.schema(format!("{place}.everySeconds"), "should be 60 to 86400");
+                match (runs_on, every_seconds) {
+                    (Some(HandlerSide::Web), Some(_)) => found.schema(
+                        format!("{place}.everySeconds"),
+                        "is not allowed on a web task, which runs on demand",
+                    ),
+                    (Some(HandlerSide::Web), None) => {}
+                    (_, Some(seconds)) if BACKGROUND_TASK_SECONDS.contains(seconds) => {}
+                    _ => found.schema(format!("{place}.everySeconds"), "should be 60 to 86400"),
                 }
                 unique(found, &format!("{place}.requires"), requires.iter());
             }
@@ -495,10 +518,7 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
                 ..
             } => {
                 if *mode != slot.mode() {
-                    found.schema(
-                        format!("{place}.mode"),
-                        "should be the mode the slot fixes",
-                    );
+                    found.schema(format!("{place}.mode"), "should be the mode the slot fixes");
                 }
                 if handler.is_some() == view.is_some() {
                     found.schema(&place, "should have exactly one of handler or view");
@@ -513,7 +533,7 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
                 if !slot.takes_qualifiers() && !qualifiers.is_empty() {
                     found.schema(
                         format!("{place}.qualifiers"),
-                        "is allowed only for chat-code-block, document-preview and tool-result-view",
+                        "is allowed only for chat-code-block, document-preview, tool-result-view, message-directive, pending-interaction and provider-icon",
                     );
                 }
                 unique(found, &format!("{place}.qualifiers"), qualifiers.iter());
@@ -533,18 +553,33 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
                 when,
                 ..
             } => {
-                bounded(found, &format!("{place}.name"), name, MAX_AGENT_SKILL_NAME_BYTES);
+                bounded(
+                    found,
+                    &format!("{place}.name"),
+                    name,
+                    MAX_AGENT_SKILL_NAME_BYTES,
+                );
                 bounded(
                     found,
                     &format!("{place}.description"),
                     description,
                     MAX_AGENT_SKILL_DESCRIPTION_BYTES,
                 );
-                bounded(found, &format!("{place}.markdown"), markdown, MAX_AGENT_SKILL_BYTES);
+                bounded(
+                    found,
+                    &format!("{place}.markdown"),
+                    markdown,
+                    MAX_AGENT_SKILL_BYTES,
+                );
                 check_when(found, &place, when);
             }
             Contribution::AgentInstructions { text, when, .. } => {
-                bounded(found, &format!("{place}.text"), text, MAX_AGENT_INSTRUCTIONS_BYTES);
+                bounded(
+                    found,
+                    &format!("{place}.text"),
+                    text,
+                    MAX_AGENT_INSTRUCTIONS_BYTES,
+                );
                 check_when(found, &place, when);
             }
             Contribution::McpServer {
@@ -568,12 +603,96 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
                 }
                 check_when(found, &place, when);
             }
+            Contribution::DocumentProvider {
+                formats,
+                capabilities,
+                agent_tools,
+                ..
+            } => {
+                if formats.is_empty() {
+                    found.schema(format!("{place}.formats"), "should have at least 1 entry");
+                }
+                unique(
+                    found,
+                    &format!("{place}.formats"),
+                    formats.iter().map(|format| &format.file_type),
+                );
+                for (format_index, format) in formats.iter().enumerate() {
+                    if format.version == 0 {
+                        found.schema(
+                            format!("{place}.formats[{format_index}].version"),
+                            "should be 1 or more",
+                        );
+                    }
+                }
+                unique(found, &format!("{place}.capabilities"), capabilities.iter());
+                if !capabilities.iter().any(|capability| {
+                    matches!(
+                        capability,
+                        DocumentCapability::Preview | DocumentCapability::Edit
+                    )
+                }) {
+                    found.schema(
+                        format!("{place}.capabilities"),
+                        "should include preview or edit",
+                    );
+                }
+                if capabilities.contains(&DocumentCapability::AgentTools) == agent_tools.is_empty()
+                {
+                    found.schema(
+                        format!("{place}.agentTools"),
+                        "should list agent tools exactly when capabilities include agentTools",
+                    );
+                }
+                unique(found, &format!("{place}.agentTools"), agent_tools.iter());
+            }
             Contribution::SidebarGroup { .. }
             | Contribution::ComposerSource { .. }
             | Contribution::Command { .. }
             | Contribution::SettingsPage { .. }
-            | Contribution::ExecutorAdapter { .. } => {}
+            | Contribution::ExecutorAdapter { .. }
+            | Contribution::Theme { .. } => {}
         }
+    }
+    let requires_feature = |feature: &str| {
+        manifest
+            .compatibility
+            .requires
+            .iter()
+            .any(|required| required.as_str() == feature)
+    };
+    let provides_documents = manifest
+        .contributions
+        .iter()
+        .any(|contribution| matches!(contribution, Contribution::DocumentProvider { .. }));
+    if provides_documents && !requires_feature(DOCUMENT_PROVIDER_FEATURE) {
+        found.schema(
+            "compatibility.requires",
+            "should include documentProvider: a contribution is a documentProvider",
+        );
+    }
+    let creates_documents = manifest.contributions.iter().any(|contribution| {
+        matches!(
+            contribution,
+            Contribution::DocumentProvider { capabilities, .. }
+                if capabilities.contains(&DocumentCapability::Create)
+        )
+    });
+    if creates_documents && !requires_feature(DOCUMENT_CREATE_FEATURE) {
+        found.schema(
+            "compatibility.requires",
+            "should include documentCreate: a documentProvider declares create",
+        );
+    }
+    let runs_web_tasks = manifest.contributions.iter().any(|contribution| {
+        matches!(contribution, Contribution::BackgroundTask { .. })
+            && contribution.runs_on() == RunsOn::Web
+    });
+    if runs_web_tasks && !requires_feature(TASK_RUNS_FEATURE) {
+        found.schema(
+            "compatibility.requires",
+            "should include taskRuns: a backgroundTask runs on the web",
+        );
     }
     if always_listed > MAX_ALWAYS_LISTED {
         found.schema(
@@ -591,11 +710,26 @@ fn bounded(found: &mut Found, place: &str, text: &str, max: usize) {
 }
 
 fn check_when(found: &mut Found, place: &str, when: &AgentWhen) {
-    if when.projects.iter().any(|project| project.trim().is_empty()) {
-        found.schema(format!("{place}.when.projects"), "should not hold an empty id");
+    if when
+        .projects
+        .iter()
+        .any(|project| project.trim().is_empty())
+    {
+        found.schema(
+            format!("{place}.when.projects"),
+            "should not hold an empty id",
+        );
     }
-    unique(found, &format!("{place}.when.projects"), when.projects.iter());
-    unique(found, &format!("{place}.when.providers"), when.providers.iter());
+    unique(
+        found,
+        &format!("{place}.when.projects"),
+        when.projects.iter(),
+    );
+    unique(
+        found,
+        &format!("{place}.when.providers"),
+        when.providers.iter(),
+    );
 }
 
 /// An absolute `https` address with a host and no user part.

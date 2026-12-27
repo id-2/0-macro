@@ -5,13 +5,14 @@ use super::{
     model::*,
     ports::{Caller, ErrorCode, ExtensionAuthority, ExtensionLifecycle, PortError},
 };
+use crate::domain::bot_template::TemplateBot;
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, FromRef, Path, Query, State},
     http::{HeaderValue, StatusCode, header::CACHE_CONTROL},
     middleware::{Next, from_fn, map_response},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{get, post, put},
 };
 use rox_authorization_core::{models::CredentialAttribution, ports::RoxAuthorizationService};
 use rox_authorization_inbound::{RoxAuthorizationExtractor, RoxAuthorizationState, UserOnly};
@@ -24,6 +25,8 @@ pub const CSRF_HEADER: &str = "x-rox-extensions";
 const BODY_LIMIT: usize = 64 * 1024;
 /// Longest accepted package id, digest or capability name.
 const MAX_TOKEN_LEN: usize = 128;
+/// Most bot parts one update may name: every automation, the instructions and the skills.
+const MAX_BOT_PARTS: usize = extension_manifest::MAX_TEMPLATE_AUTOMATIONS + 2;
 
 /// Composition-owned services and the shared credential boundary.
 pub struct ExtensionRouterState<A> {
@@ -60,6 +63,8 @@ pub fn router<A: RoxAuthorizationService, T: Send + Sync + 'static>(
         .route("/effective", get(effective::<A>))
         .route("/safe-mode", get(safe_mode::<A>).post(enter_safe_mode::<A>))
         .route("/safe-mode/exit", post(exit_safe_mode::<A>))
+        .route("/bots", get(template_bots::<A>))
+        .route("/bots/{bot}/update", post(update_template_bot::<A>))
         .route("/profiles", get(profiles::<A>))
         .route("/profiles/{profile}/plans", post(plan::<A>))
         .route(
@@ -96,6 +101,28 @@ pub fn router<A: RoxAuthorizationService, T: Send + Sync + 'static>(
             post(revoke::<A>),
         )
         .route("/profiles/{profile}/diagnostics", get(diagnostics::<A>))
+        .route(
+            "/profiles/{profile}/diagnostics/reports",
+            post(record_health_report::<A>),
+        )
+        .route(
+            "/profiles/{profile}/slot-holders",
+            get(slot_holders::<A>).put(set_slot_holder::<A>),
+        )
+        .route("/packs", get(packs::<A>))
+        .route("/profiles/{profile}/packs/plan", post(plan_pack::<A>))
+        .route(
+            "/profiles/{profile}/theme",
+            get(active_theme::<A>).put(set_active_theme::<A>),
+        )
+        .route(
+            "/profiles/{profile}/packages/{package}/contributions",
+            get(contribution_toggles::<A>),
+        )
+        .route(
+            "/profiles/{profile}/packages/{package}/contributions/{contribution}",
+            put(set_contribution_toggle::<A>),
+        )
         .route("/profiles/{profile}/audit", get(audit::<A>))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(from_fn(csrf))
@@ -226,6 +253,7 @@ impl ApiError {
             | RoxTooOld
             | RoxTooNew
             | PlatformUnsupported
+            | BotLimitReached
             | Cancelled => (StatusCode::CONFLICT, code),
         }
     }
@@ -377,6 +405,37 @@ pub async fn exit_safe_mode<A: RoxAuthorizationService>(
 ) -> Result<Json<SafeModeState>, ApiError> {
     let caller = caller(user, ErrorCode::ProgramCannotConsent)?;
     Ok(Json(state.lifecycle.exit_safe_mode(&caller).await?))
+}
+
+#[utoipa::path(operation_id = "extensions_bots", get, path = "/extensions/bots", responses((status = 200, body = Vec<TemplateBot>), (status = 403, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// List the caller's bots made from templates, with the parts a newer template release offers.
+#[tracing::instrument(skip_all, err, name = "extensions.bots", fields(count = tracing::field::Empty))]
+pub async fn template_bots<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+) -> Result<Json<Vec<TemplateBot>>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    let bots = state.lifecycle.template_bots(&caller).await?;
+    tracing::Span::current().record("count", bots.len());
+    Ok(Json(bots))
+}
+
+#[utoipa::path(operation_id = "extensions_bot_update", post, path = "/extensions/bots/{bot}/update", params(("bot" = Uuid, Path), ("X-Rox-Extensions" = String, Header, description = "Required CSRF header; send 1")), request_body = BotUpdateRequest, responses((status = 204), (status = 400, body = Failure), (status = 403, body = Failure), (status = 404, body = Failure), (status = 409, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Take the chosen parts of a newer template release into a bot. Programs get `program_cannot_consent`.
+#[tracing::instrument(skip_all, err, name = "extensions.bot_update", fields(bot_id = %bot, parts = body.parts.len()))]
+pub async fn update_template_bot<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path(bot): Path<Uuid>,
+    Json(body): Json<BotUpdateRequest>,
+) -> Result<StatusCode, ApiError> {
+    let caller = caller(user, ErrorCode::ProgramCannotConsent)?;
+    check(valid_token(&body.version) && body.parts.len() <= MAX_BOT_PARTS)?;
+    state
+        .lifecycle
+        .update_template_bot(&caller, bot, body)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[utoipa::path(operation_id = "extensions_profiles", get, path = "/extensions/profiles", responses((status = 200, body = Vec<ProfileView>), (status = 403, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
@@ -669,6 +728,212 @@ pub async fn audit<A: RoxAuthorizationService>(
     span.record("limit", limit);
     span.record("count", page.entries.len());
     Ok(Json(page))
+}
+
+/// List exclusive slot holders and human overrides for `profile` (U14).
+#[tracing::instrument(skip_all, err, name = "extensions.slot_holders", fields(profile_id = %profile))]
+pub async fn slot_holders<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path(profile): Path<Uuid>,
+) -> Result<Json<Vec<SlotHolderEntry>>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    require(
+        &*state.lifecycle,
+        &*state.authority,
+        &caller,
+        profile,
+        Need::Read,
+    )
+    .await?;
+    Ok(Json(state.lifecycle.slot_holders(&caller, profile).await?))
+}
+
+/// Save one human exclusive-slot override for `profile` (U14).
+#[tracing::instrument(skip_all, err, name = "extensions.set_slot_holder", fields(profile_id = %profile, slot_id = %body.slot_id))]
+pub async fn set_slot_holder<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path(profile): Path<Uuid>,
+    Json(body): Json<SetSlotHolderRequest>,
+) -> Result<Json<SlotHolderEntry>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    check(
+        valid_token(&body.slot_id)
+            && (body.qualifier.is_empty() || valid_token(&body.qualifier))
+            && valid_token(&body.choice),
+    )?;
+    require(
+        &*state.lifecycle,
+        &*state.authority,
+        &caller,
+        profile,
+        Need::Manage,
+    )
+    .await?;
+    Ok(Json(
+        state
+            .lifecycle
+            .set_slot_holder(&caller, profile, body)
+            .await?,
+    ))
+}
+
+/// Record a contribution health or timing report for `profile` (U17).
+#[tracing::instrument(skip_all, err, name = "extensions.record_health_report", fields(profile_id = %profile, package_id = %body.package_id))]
+pub async fn record_health_report<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path(profile): Path<Uuid>,
+    Json(body): Json<HealthReportInput>,
+) -> Result<StatusCode, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    check(valid_token(&body.package_id) && valid_token(&body.contribution_id))?;
+    require(
+        &*state.lifecycle,
+        &*state.authority,
+        &caller,
+        profile,
+        Need::Manage,
+    )
+    .await?;
+    state
+        .lifecycle
+        .record_health_report(&caller, profile, body)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// List curated extension packs (U19).
+#[tracing::instrument(skip_all, err, name = "extensions.packs")]
+pub async fn packs<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+) -> Result<Json<Vec<PackView>>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    Ok(Json(state.lifecycle.packs(&caller).await?))
+}
+
+/// Build an atomic install and reverse rollback plan for a pack (U19).
+#[tracing::instrument(skip_all, err, name = "extensions.plan_pack", fields(profile_id = %profile, pack_id = %body.pack_id))]
+pub async fn plan_pack<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path(profile): Path<Uuid>,
+    Json(body): Json<PackPlanRequest>,
+) -> Result<Json<PackPlanView>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    check(valid_token(&body.pack_id))?;
+    require(
+        &*state.lifecycle,
+        &*state.authority,
+        &caller,
+        profile,
+        Need::Manage,
+    )
+    .await?;
+    Ok(Json(
+        state.lifecycle.plan_pack(&caller, profile, body).await?,
+    ))
+}
+
+/// Read the active theme selected for `profile` (U20).
+#[tracing::instrument(skip_all, err, name = "extensions.active_theme", fields(profile_id = %profile))]
+pub async fn active_theme<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path(profile): Path<Uuid>,
+) -> Result<Json<Option<ActiveThemeView>>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    require(
+        &*state.lifecycle,
+        &*state.authority,
+        &caller,
+        profile,
+        Need::Read,
+    )
+    .await?;
+    Ok(Json(state.lifecycle.active_theme(&caller, profile).await?))
+}
+
+/// Validate (WCAG `>= 4.5:1`) and persist or clear the active theme for `profile` (U20).
+#[tracing::instrument(skip_all, err, name = "extensions.set_active_theme", fields(profile_id = %profile))]
+pub async fn set_active_theme<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path(profile): Path<Uuid>,
+    Json(body): Json<SetActiveThemeRequest>,
+) -> Result<Json<Option<ActiveThemeView>>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    check(
+        body.package_id.as_deref().is_none_or(valid_token)
+            && body.theme_id.as_deref().is_none_or(valid_token),
+    )?;
+    require(
+        &*state.lifecycle,
+        &*state.authority,
+        &caller,
+        profile,
+        Need::Manage,
+    )
+    .await?;
+    Ok(Json(
+        state
+            .lifecycle
+            .set_active_theme(&caller, profile, body)
+            .await?,
+    ))
+}
+
+/// List per-contribution disable flags for one installed package (U26).
+#[tracing::instrument(skip_all, err, name = "extensions.contribution_toggles", fields(profile_id = %profile, package_id = %package))]
+pub async fn contribution_toggles<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path((profile, package)): Path<(Uuid, String)>,
+) -> Result<Json<Vec<ContributionToggleView>>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    check(valid_token(&package))?;
+    require(
+        &*state.lifecycle,
+        &*state.authority,
+        &caller,
+        profile,
+        Need::Read,
+    )
+    .await?;
+    Ok(Json(
+        state
+            .lifecycle
+            .contribution_toggles(&caller, profile, &package)
+            .await?,
+    ))
+}
+
+/// Persist the disable toggle for one contribution of an installed package (U26).
+#[tracing::instrument(skip_all, err, name = "extensions.set_contribution_toggle", fields(profile_id = %profile, package_id = %package, contribution_id = %contribution))]
+pub async fn set_contribution_toggle<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path((profile, package, contribution)): Path<(Uuid, String, String)>,
+    Json(body): Json<SetContributionToggleRequest>,
+) -> Result<Json<ContributionToggleView>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    check(valid_token(&package) && valid_token(&contribution))?;
+    require(
+        &*state.lifecycle,
+        &*state.authority,
+        &caller,
+        profile,
+        Need::Manage,
+    )
+    .await?;
+    Ok(Json(
+        state
+            .lifecycle
+            .set_contribution_toggle(&caller, profile, &package, &contribution, body.disabled)
+            .await?,
+    ))
 }
 
 #[cfg(test)]

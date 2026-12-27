@@ -25,6 +25,8 @@ pub struct TriggerInput {
     pub posted: MessagePostedMetadata,
     /// The channel's type, when the source event carried it.
     pub channel_type: Option<ChannelType>,
+    /// Whether the owner of the personal bot that posted it approved the post.
+    pub owner_approved: bool,
 }
 
 /// Channel facts a channel-parent trigger event still carries for consumers
@@ -96,6 +98,22 @@ where
 {
     tracing::Span::current().record("macro.event.type", "message.posted");
     let posted = &input.posted;
+
+    // The other agent would act with the owner's access and none of the limits
+    // the owner set for their bot. This also holds for what no question came
+    // before: the bot's own answer in a thread, and a post an agent there is
+    // judged to be asked by.
+    if !input.owner_approved
+        && let Some(bot) = posted.sender.as_bot()
+        && trigger.is_personal_bot(bot.bot_id()).await?
+    {
+        tracing::info!(
+            message_id = %posted.message_id,
+            bot_id = %bot.bot_id(),
+            "a personal bot's post starts no other agent without its owner's approval"
+        );
+        return Ok(());
+    }
 
     let decisions = trigger.evaluate(posted).await?;
     tracing::info!(

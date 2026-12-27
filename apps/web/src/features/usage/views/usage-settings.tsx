@@ -304,6 +304,79 @@ export function UsageSettingsView(props: { context: UsageContext }) {
           )}
         </Show>
       </fieldset>
+      <Show when={props.context.publicStats}>
+        {(stats) => (
+          <SettingsSection
+            title="Public inference stats (stats.rox.one)"
+            description="Your @username is shown on the public leaderboard by default. Hiding it keeps your rank and totals masked as hidden; Rox admins always see the real handle."
+          >
+            <SettingsCard>
+              <SettingsRow
+                label="Show my @username on the leaderboard"
+                description={
+                  stats().visibility() === 'public'
+                    ? 'Visible: your @username and public profile link appear on stats.rox.one.'
+                    : 'Hidden: public visitors see a masked profile; only you and Rox admins see your @username.'
+                }
+              >
+                <Button
+                  variant={
+                    stats().visibility() === 'public' ? 'secondary' : 'primary'
+                  }
+                  size="sm"
+                  disabled={stats().pending()}
+                  onClick={() => void stats().toggleVisibility()}
+                >
+                  {stats().visibility() === 'public'
+                    ? 'Hide username'
+                    : 'Show username'}
+                </Button>
+              </SettingsRow>
+              <Show when={stats().error()}>
+                {(err) => (
+                  <p role="alert" class="px-6 pb-3 text-xs text-failure">
+                    {err()}
+                  </p>
+                )}
+              </Show>
+              <SettingsRow
+                label="Observability and Statistics"
+                description="Models, harness savings, errors, and session traces."
+              >
+                <div class="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={stats().openStatsPortal}
+                  >
+                    Open stats.rox.one
+                  </Button>
+                  <Show when={stats().handle()}>
+                    {(handle) => (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={stats().openMyProfile}
+                      >
+                        My profile (@{handle()})
+                      </Button>
+                    )}
+                  </Show>
+                  <Show when={stats().isOwner()}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={stats().openAdminStudio}
+                    >
+                      Admin Studio
+                    </Button>
+                  </Show>
+                </div>
+              </SettingsRow>
+            </SettingsCard>
+          </SettingsSection>
+        )}
+      </Show>
       <Show when={props.context.developer}>
         {(developer) => (
           <SettingsSection

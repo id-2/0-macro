@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.lead-greeter",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Lead Greeter",
+        "summary": "Meets a new enquiry: finds out who wrote and prepares the first reply."
+      },
+      "ru": {
+        "name": "Первый ответ",
+        "summary": "Встречает новое обращение: выясняет, кто пишет, и готовит первый ответ."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "sales"
+    ]
+  }
+}

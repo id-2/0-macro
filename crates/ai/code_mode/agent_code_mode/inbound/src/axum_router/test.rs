@@ -107,3 +107,40 @@ fn a_rate_limited_connected_app_is_too_many_requests_with_retry_after() {
         "Retry-After rounds up to whole seconds"
     );
 }
+
+/// Stands in for the sessions of a personal bot, or of any other agent.
+struct Sessions {
+    personal: bool,
+}
+
+impl PersonalBotSessions for Sessions {
+    fn ensure_may_answer(
+        &self,
+        _: AgentSessionId,
+        in_person: bool,
+    ) -> std::pin::Pin<Box<dyn Future<Output = agent_session_core::error::Result<()>> + Send + '_>>
+    {
+        Box::pin(async move {
+            if self.personal && !in_person {
+                return Err(AgentSessionError::Forbidden);
+            }
+            Ok(())
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_personal_bots_review_is_decided_by_its_owner_in_person() {
+    for (personal, in_person, decides) in [
+        (true, true, true),
+        (true, false, false),
+        (false, false, true),
+    ] {
+        let checked =
+            ensure_may_decide(&Sessions { personal }, Uuid::from_u128(1), in_person).await;
+        assert_eq!(checked.is_ok(), decides, "{personal} {in_person}");
+        if let Err(refused) = checked {
+            assert_eq!(refused.into_response().status(), StatusCode::FORBIDDEN);
+        }
+    }
+}

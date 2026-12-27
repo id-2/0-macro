@@ -1,11 +1,11 @@
 {
-  "manifestVersion": "0.1",
+  "manifestVersion": "0.2",
   "id": "rox.interactive-answers",
   "publisher": {
     "id": "rox",
     "name": "Rox"
   },
-  "version": "0.1.3",
+  "version": "0.2.0",
   "display": {
     "nameKey": "card_name",
     "summaryKey": "card_summary",
@@ -47,7 +47,7 @@
       "kind": "agentTool",
       "id": "present",
       "titleKey": "tool_present_title",
-      "description": "Answer the person with an interactive card instead of a long text: a view of md, chart, choice and container widgets. Send data only: markdown without HTML, images or non-https links; a chart as labels plus series of numbers, one per label; at most one choice, whose answer arrives once as the next input of this session. At most 24 widgets, 64 KiB. The result holds the card id and the card's text version.",
+      "description": "Answer the person with an interactive card instead of a long text: a view of declarative widgets (md, metric, table, progress, gauge, callout, tabs, details, steps, code, diff, keyValue, badge, divider, button, input, select, toggle, slider, image, segmentedBar, sparkline, chart, choice, container) with optional reactive state. Send data only: markdown without HTML, images or non-https links; https-only image and button urls; at most one choice, whose answer arrives once as the next input of this session. At most 24 widgets, 64 KiB. The result holds the card id and the card's text version.",
       "hint": "readonly",
       "idempotent": true,
       "inputSchema": {
@@ -55,11 +55,14 @@
         "properties": {
           "view": {
             "type": "object",
-            "description": "{ title?, widgets: Widget[] }. Widget: { type: \"md\", markdown } | { type: \"chart\", chart: \"bar\" | \"line\", title?, labels: string[1..50], series: { name, values: number[] }[1..8], unit? } | { type: \"choice\", choiceId: ^[a-z0-9][a-z0-9-]{0,63}$, prompt, options: { value: ^[A-Za-z0-9_-]{1,64}$, label, description? }[2..12], multiple? } | { type: \"container\", direction?: \"row\" | \"col\", title?, children: Widget[] }",
+            "description": "{ title?, state?: Record<string, boolean|number|string|string[]>, widgets: Widget[] }. Supports md, metric, table, progress, gauge, callout, tabs, details, steps, code, diff, keyValue, badge, divider, button, input, select, toggle, slider, image (https only), segmentedBar, sparkline, chart, choice and container.",
             "properties": {
               "title": {
                 "type": "string",
                 "maxLength": 200
+              },
+              "state": {
+                "type": "object"
               },
               "widgets": {
                 "type": "array",
@@ -119,9 +122,39 @@
         ],
         "additionalProperties": false
       }
+    },
+    {
+      "kind": "slot",
+      "id": "message-directive",
+      "titleKey": "slot_message_directive_title",
+      "slot": "message-directive",
+      "mode": "exclusive",
+      "qualifiers": [
+        "callout",
+        "metric",
+        "badge",
+        "progress",
+        "gauge",
+        "divider",
+        "key-value",
+        "steps",
+        "card",
+        "choice"
+      ],
+      "handler": "renderMessageDirective"
     }
   ],
   "permissions": [
+    {
+      "capability": "messages.read",
+      "reasonKey": "perm_messages_read_reason",
+      "scope": {
+        "kind": "entities",
+        "objectTypes": [
+          "message"
+        ]
+      }
+    },
     {
       "capability": "sessions.read",
       "reasonKey": "perm_sessions_read_reason",

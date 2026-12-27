@@ -229,6 +229,38 @@ const SETTINGS: Setting[] = [
     keywords: 'hover hints help',
   },
   {
+    tab: 'Appearance',
+    title: 'Navigation and sidebar rail',
+    target: 'Navigation',
+    keywords:
+      'sidebar rail top left density order rune icons navigation навигация рельс',
+  },
+  {
+    tab: 'Appearance',
+    title: 'Section quick bars',
+    target: 'Quick bars',
+    keywords: 'quickbar quick bar strip actions metrics быстрые панели',
+  },
+  {
+    tab: 'Team',
+    title: 'Rox news feed',
+    target: 'Rox feed',
+    keywords: 'feed rss cards categories home news лента новости',
+  },
+  {
+    tab: 'Team',
+    title: 'Public scheduling',
+    target: 'Scheduling',
+    keywords:
+      'booking links availability public page запись встречи расписание',
+  },
+  {
+    tab: 'Harness',
+    title: 'Codex Cloud',
+    target: 'Codex Cloud',
+    keywords: 'openai chatgpt codex cloud sessions provider провайдер',
+  },
+  {
     tab: 'Notifications',
     title: 'Notification delivery',
     target: 'Delivery',

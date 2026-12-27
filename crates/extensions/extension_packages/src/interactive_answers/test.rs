@@ -155,7 +155,7 @@ fn malformed_and_oversized_views_are_refused() {
         ),
         (
             json!({ "view": { "widgets": [{ "type": "cards", "items": [{ "type": "document", "id": "d" }] }] } }),
-            "view.widgets[0] should be md, chart, choice or container".to_owned(),
+            "view.widgets[0] should be a declarative widget, not a workspace entity widget".to_owned(),
         ),
         (
             json!({ "view": { "widgets": [{ "type": "chart", "kind": "bar", "title": "Comparison", "labels": ["a", "b"], "series": [{ "name": "n", "values": [1] }] }] } }),
@@ -189,6 +189,38 @@ fn a_switched_off_widget_is_refused() {
     );
     let no_choice = json!({ "view": { "widgets": [{ "type": "md", "markdown": "ok" }] } });
     assert!(present("call-5", &no_choice, &settings).is_ok());
+}
+
+/// Declarative widgets pass validation, while submitChoice respects allow-choices
+/// and non-https images are refused.
+#[test]
+fn declarative_widgets_are_allowed_and_policy_checked() {
+    let settings = CardSettings::default();
+    let view = json!({
+        "view": {
+            "state": { "seats": 5.0 },
+            "widgets": [
+                { "type": "metric", "label": "Seats", "value": "5", "bind": "seats" },
+                { "type": "callout", "title": "Note", "body": "Ready", "tone": "good" },
+                { "type": "tabs", "items": [{ "value": "a", "label": "A", "children": [{ "type": "badge", "text": "ok" }] }] },
+                { "type": "button", "label": "Go", "action": { "kind": "submitChoice", "choiceId": "go", "values": ["yes"] } }
+            ]
+        }
+    });
+    assert!(present("call-7", &view, &settings).is_ok());
+
+    let no_choices = CardSettings {
+        allow_charts: true,
+        allow_choices: false,
+    };
+    let refused = present("call-7", &view, &no_choices).expect_err("submitChoice is off");
+    assert_eq!(refused.code, ToolErrorCode::PolicyDenied);
+
+    let bad_image = json!({
+        "view": { "widgets": [{ "type": "image", "url": "http://example.com/x.png", "alt": "x" }] }
+    });
+    let refused_img = present("call-8", &bad_image, &settings).expect_err("http image refused");
+    assert_eq!(refused_img.code, ToolErrorCode::InvalidInput);
 }
 
 /// The model text never exceeds the host's cut and ends on a character.

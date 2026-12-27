@@ -9,11 +9,7 @@
  * own session on assignment (task_assignment.rs:71-86), which would make two
  * runs. The session links to the task through `agent_session.task_id`.
  */
-import type {
-  Host,
-  ObjectRef,
-  SessionSnapshot,
-} from '@rox-one/extension-sdk';
+import type { Host, ObjectRef, SessionSnapshot } from '@rox-one/extension-sdk';
 import { ExtensionHostError, teamTasksHost } from './host-ports';
 
 export type DelegationPreset = {
@@ -23,15 +19,83 @@ export type DelegationPreset = {
 };
 
 export const PRESETS_KEY = 'delegation-presets';
+export const PRESETS_STORAGE_KEY = 'presets/delegation';
 export const ADVANCE_KEY = 'advance-status-on-delegate';
+export const MAX_PRESETS = 20;
+export const MAX_PRESET_NAME_LENGTH = 60;
+export const MAX_PRESET_INSTRUCTIONS_LENGTH = 4000;
 
 /** Statuses that advance to `in progress` on delegation (upstream rule). */
 const ADVANCING = new Set(['backlog', 'todo', 'not started']);
 const IN_PROGRESS = 'in progress';
 
+function isValidPreset(value: unknown): value is DelegationPreset {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.name === 'string' &&
+    candidate.name.trim().length > 0 &&
+    typeof candidate.agentId === 'string' &&
+    candidate.agentId.trim().length > 0
+  );
+}
+
+export function normalizePresets(raw: unknown): DelegationPreset[] {
+  if (!Array.isArray(raw)) return [];
+  const result: DelegationPreset[] = [];
+  for (const item of raw) {
+    if (!isValidPreset(item)) continue;
+    const instructions =
+      typeof item.instructions === 'string' &&
+      item.instructions.trim().length > 0
+        ? item.instructions.trim().slice(0, MAX_PRESET_INSTRUCTIONS_LENGTH)
+        : undefined;
+    result.push({
+      name: item.name.trim().slice(0, MAX_PRESET_NAME_LENGTH),
+      agentId: item.agentId.trim(),
+      ...(instructions ? { instructions } : {}),
+    });
+    if (result.length >= MAX_PRESETS) break;
+  }
+  return result;
+}
+
 export function presetsOf(host: Host): DelegationPreset[] {
   const value = host.settings.get<DelegationPreset[]>(PRESETS_KEY);
-  return Array.isArray(value) ? value : [];
+  return normalizePresets(value);
+}
+
+export async function loadStoredPresets(
+  host: Host
+): Promise<DelegationPreset[] | undefined> {
+  try {
+    const entry =
+      await host.storage.get<DelegationPreset[]>(PRESETS_STORAGE_KEY);
+    if (!entry) return undefined;
+    return normalizePresets(entry.value);
+  } catch {
+    return undefined;
+  }
+}
+
+export async function saveStoredPresets(
+  host: Host,
+  presets: readonly DelegationPreset[]
+): Promise<DelegationPreset[]> {
+  const normalized = normalizePresets(presets);
+  await host.storage.set(PRESETS_STORAGE_KEY, normalized);
+  try {
+    await host.settings.set(PRESETS_KEY, normalized);
+  } catch {
+    // Package storage remains the source of truth when settings are read-only.
+  }
+  return normalized;
+}
+
+export async function resolvePresets(host: Host): Promise<DelegationPreset[]> {
+  const stored = await loadStoredPresets(host);
+  if (stored !== undefined) return stored;
+  return presetsOf(host);
 }
 
 export function buildSeedPrompt(
@@ -58,7 +122,8 @@ export async function delegate(
   presetName: string,
   key: string
 ): Promise<SessionSnapshot> {
-  const preset = presetsOf(host).find((p) => p.name === presetName);
+  const presets = await resolvePresets(host);
+  const preset = presets.find((p) => p.name === presetName);
   if (!preset) throw new ExtensionHostError('preset_not_found');
   const current = await host.data.tasks.get(task.id);
   const session = await host.data.sessions.start({

@@ -1,0 +1,86 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.skills-pstack",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "layers",
+    "categories": ["agents", "developer-tools"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extSkillsPstack", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": false },
+  "contributions": [
+    {
+      "kind": "agentSkill",
+      "id": "architect",
+      "titleKey": "skill_architect_title",
+      "name": "architect",
+      "description": "Sketch data shapes, module boundaries, and public signatures before implementing non-trivial changes.",
+      "markdown": "# Architect\n\nDefine minimal, durable interfaces before writing implementation logic.\n\n## Steps\n1. Model core types and invariants first so edge cases become unrepresentable.\n2. Draw module boundaries separating pure domain rules from I/O adapters.\n3. List public signatures, failure modes, and rollback constraints.\n4. Confirm how each module will be verified without brittle internal mocks.\n\n## Guardrail\nPrefer reusing existing repository seams over introducing new abstraction layers."
+    },
+    {
+      "kind": "agentSkill",
+      "id": "diagnosing-bugs",
+      "titleKey": "skill_diagnosing_bugs_title",
+      "name": "diagnosing-bugs",
+      "description": "Reproduce failures, isolate root causes with direct evidence, and apply targeted fixes with regression checks.",
+      "markdown": "# Diagnosing Bugs\n\nTrace observed symptoms to their root cause before modifying code.\n\n## Workflow\n1. Capture the exact reproduction command, input, and error output.\n2. Narrow the failing boundary using logs, bisecting, or focused assertions.\n3. State one falsifiable hypothesis at a time and test it directly.\n4. Fix the root cause rather than silencing symptoms with defensive fallbacks.\n5. Re-run the failing case and adjacent checks to verify recovery."
+    },
+    {
+      "kind": "agentSkill",
+      "id": "code-review",
+      "titleKey": "skill_code_review_title",
+      "name": "code-review",
+      "description": "Audit a diff for correctness, spec fidelity, security boundaries, and unnecessary complexity.",
+      "markdown": "# Code Review\n\nEvaluate changes across two independent passes before landing.\n\n## Pass 1: Spec Fidelity\nCheck that every requested behavior is implemented, edge cases are handled, and unrelated edits are avoided.\n\n## Pass 2: Standards and Safety\nLook for boundary validation gaps, race conditions, resource leaks, missing cleanup, and overly shallow wrappers.\n\n## Findings\nReport actionable items ordered by severity with file path, line reference, concrete failure scenario, and minimal fix."
+    },
+    {
+      "kind": "agentSkill",
+      "id": "blast-radius",
+      "titleKey": "skill_blast_radius_title",
+      "name": "blast-radius",
+      "description": "Map downstream callers, shared contracts, and subtle regressions beyond the immediate diff before shipping.",
+      "markdown": "# Blast Radius\n\nAssess what a change can affect outside the edited lines.\n\n## Checklist\n1. Search all callers, serializers, schemas, and generated artifacts touching modified symbols.\n2. Check backward compatibility for persisted state, configs, and public APIs.\n3. Identify one key safety invariant and verify it with a real command or test.\n4. Flag areas lacking automated coverage and note manual verification steps."
+    },
+    {
+      "kind": "agentSkill",
+      "id": "figure-it-out",
+      "titleKey": "skill_figure_it_out_title",
+      "name": "figure-it-out",
+      "description": "Structure ambiguous multi-phase investigations into an auditable hypothesis-and-evidence playbook.",
+      "markdown": "# Figure It Out\n\nTurn an open-ended or risky engineering problem into traceable execution steps.\n\n## Playbook\n1. Define the measurable outcome, hard constraints, and safe rollback point.\n2. Break work into small verifiable experiments ordered by risk and information gain.\n3. Record each hypothesis, command run, observed result, and decision taken.\n4. Re-evaluate the premise whenever two consecutive attempts fail the same check."
+    },
+    {
+      "kind": "agentInstructions",
+      "id": "pack-instructions",
+      "titleKey": "instructions_pack_title",
+      "text": "For high-leverage engineering tasks, sketch interfaces before coding (architect), prove root causes before patching (diagnosing-bugs), review diffs for spec and safety (code-review), map downstream impact (blast-radius), and log hypotheses on ambiguous work (figure-it-out). User-authored skills take precedence on name collisions."
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    }
+  ],
+  "permissions": [],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "compact-list",
+      "labelKey": "setting_compact-list_label",
+      "default": false
+    }
+  ],
+  "license": "MIT",
+  "source": { "kind": "original" }
+}

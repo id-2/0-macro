@@ -10,6 +10,8 @@ import type {
   Capability,
   Host,
   HostData,
+  HostDocuments,
+  HostTasks,
   ObjectRef,
   Settings,
   SettingValue,
@@ -31,11 +33,24 @@ import { HostCallError } from './host-call-error';
 
 export { HostCallError } from './host-call-error';
 
-/** Opens `target` in a split next to the pane of `beside`. */
+/**
+ * Opens `target` in a split next to the pane of `beside`. `signal` is the
+ * package's activation signal: an opener that awaits must not open once it aborts.
+ */
 export type SplitOpener = (
   target: ObjectRef,
-  beside: ObjectRef
+  beside: ObjectRef,
+  signal: AbortSignal
 ) => void | Promise<void>;
+
+/**
+ * Creates a document of `fileType` holding `bytes`, as the person: the app's
+ * upload path. `signal` is the package's activation signal.
+ */
+export type DocumentCreator = (
+  request: { name: string; fileType: string; bytes: Uint8Array },
+  signal: AbortSignal
+) => Promise<ObjectRef<'document'>>;
 
 export type PackageHostInput = {
   manifest: Pick<HostManifest, 'id' | 'version' | 'permissions' | 'settings'>;
@@ -49,6 +64,10 @@ export type PackageHostInput = {
   translate: (key: string, params?: Record<string, string | number>) => string;
   open: (contributionId: string, target?: ObjectRef) => Promise<void>;
   openBeside?: SplitOpener;
+  /** `Host.documents.create` (host feature `documentCreate`). */
+  createDocument?: DocumentCreator;
+  /** The file types the package's `documentProvider`s declare with `create`. */
+  createsFileTypes?: readonly string[];
   toast?: (text: string) => void;
   log?: (
     level: 'info' | 'warn' | 'error',
@@ -62,6 +81,8 @@ export type PackageHostInput = {
   saveSetting?: (key: string, value: SettingValue) => Promise<void>;
   /** Registers a disposer on the activation scope. */
   onDispose: (key: string, dispose: Disposer) => void;
+  /** On-demand `backgroundTask` runs of this package (host feature `taskRuns`). */
+  tasks?: HostTasks;
 };
 
 function unavailable(): never {
@@ -186,9 +207,37 @@ export function createPackageHost(input: PackageHostInput): Host {
     if (!input.openBeside) throw new HostCallError('host_unavailable');
     await input.openBeside(
       { type: target.type, id: target.id, title: target.title },
-      { type: beside.type, id: beside.id, title: beside.title }
+      { type: beside.type, id: beside.id, title: beside.title },
+      scope.context.signal
     );
   };
+  const createsFileTypes = new Set(input.createsFileTypes ?? []);
+  const createDocument = input.createDocument;
+  const documents: HostDocuments | undefined =
+    createDocument && createsFileTypes.size > 0
+      ? {
+          create: async (request) => {
+            if (scope.context.signal.aborted) {
+              throw new HostCallError('deactivated');
+            }
+            if (!hasCapability(scope, 'documents.write')) {
+              throw new HostCallError('permission_denied', 'documents.write');
+            }
+            const name = request.name.trim();
+            if (
+              !name ||
+              !createsFileTypes.has(request.fileType) ||
+              !(request.bytes instanceof Uint8Array)
+            ) {
+              throw new HostCallError('invalid_input');
+            }
+            return createDocument(
+              { name, fileType: request.fileType, bytes: request.bytes },
+              scope.context.signal
+            );
+          },
+        }
+      : undefined;
   return {
     context,
     ui: {
@@ -208,5 +257,7 @@ export function createPackageHost(input: PackageHostInput): Host {
     },
     settings: manifestSettings(input, scope),
     log: { info: log('info'), warn: log('warn'), error: log('error') },
+    tasks: input.tasks,
+    documents,
   };
 }

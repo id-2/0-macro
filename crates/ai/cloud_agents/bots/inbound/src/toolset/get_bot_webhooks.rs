@@ -11,6 +11,7 @@ use async_trait::async_trait;
 use bots_core::{
     models::{BotChannelListCaller, BotId},
     ports::BotService,
+    proposals::BotChangeGate,
 };
 use entity_access_core::ports::EntityAccessService;
 use schemars::JsonSchema;
@@ -55,7 +56,7 @@ impl ToolAnnotated for GetBotWebhooks {
 #[async_trait]
 impl<Svc, AccessSvc> AsyncTool<BotToolContext<Svc, AccessSvc>> for GetBotWebhooks
 where
-    Svc: BotService,
+    Svc: BotService + BotChangeGate,
     AccessSvc: EntityAccessService,
 {
     type Output = GetBotWebhooksResponse;

@@ -6,16 +6,41 @@
 
 import type {
   AgendaEvent_Serialize,
+  ButtonAction,
+  ButtonTone,
   CardItemType,
+  ControlOption,
+  DiffMode,
   EntityRef,
+  KeyValueEntry,
   Query_Serialize,
+  SegmentPart_Serialize,
+  StateValue,
+  StepItem_Serialize,
+  StepStatus,
+  TabPanel_Serialize,
   TagNode_Serialize,
+  Tone,
   View_Serialize,
   Widget_Serialize,
 } from './generated/types';
 
-export type { CardItemType, EntityRef };
+export type {
+  ButtonAction,
+  ButtonTone,
+  CardItemType,
+  ControlOption,
+  DiffMode,
+  EntityRef,
+  KeyValueEntry,
+  StateValue,
+  StepStatus,
+  Tone,
+};
 export type AgendaEvent = AgendaEvent_Serialize;
+export type SegmentPart = SegmentPart_Serialize;
+export type StepItem = StepItem_Serialize;
+export type TabPanel = TabPanel_Serialize;
 export type TagNode = TagNode_Serialize;
 export type Query = Query_Serialize;
 export type View = View_Serialize;

@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action\n            SET claimed = $1, claim_token = $4, updated_at = now()\n            WHERE id = $2\n              AND configuration_revision = $5\n              AND bot_id IS NOT NULL\n              AND block_reasons <@ ARRAY[$6]\n              AND (claimed IS NULL OR claimed < $3)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Uuid",
+        "Timestamptz",
+        "Uuid",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bbe3ab89b68f7bdcf558469aa6cbe2f53ad1745355720ef06d3f2f7c3a8299a4"
+}

@@ -92,6 +92,7 @@ mod ios_app_store_release;
 mod ios_preview;
 mod ios_release_drift;
 mod ios_release_watch;
+mod mail_tests;
 mod main_tests;
 mod migrate_rox_db;
 mod native_check_label;
@@ -360,6 +361,11 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
         slug: "cloud_storage_tests",
         file_name: "cloud_storage_tests.yml",
         render_yaml: || render_on_github(cloud_storage_tests::cloud_storage_tests)(),
+    },
+    WorkflowFile {
+        slug: "mail_tests",
+        file_name: "mail_tests.yml",
+        render_yaml: || render_on_github(mail_tests::mail_tests)(),
     },
     WorkflowFile {
         slug: "code_check_conventions",

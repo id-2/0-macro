@@ -10,5 +10,6 @@ The outbound adapters behind the core's ports: storage, queues and external clie
 - `activity_summarizer`: Nemotron-backed live activity summaries.
 - `connection_gateway_realtime`: Streaming a live session's log to a channel's viewers.
 - `broker_lifecycle_publisher`: Publishing lifecycle facts to the event broker.
+- `bot_runs`: Stops and archives a paused or deleted personal bot's sessions.
 - `notifications`: Durable system notifications.
 - `runtime_sessions`: Runtime session reconciliation lookups.

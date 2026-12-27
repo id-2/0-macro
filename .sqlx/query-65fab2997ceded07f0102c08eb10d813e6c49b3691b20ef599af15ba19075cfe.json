@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT routine_run_id AS \"run_id!\",\n                   ROUND(COALESCE(SUM(COALESCE(total::float8,\n                       input_tokens::float8 / 1000000.0 * $2::float8\n                       + output_tokens::float8 / 1000000.0 * $3::float8\n                       + cache_read_input_tokens::float8 / 1000000.0 * $4::float8\n                       + cache_write_input_tokens::float8 / 1000000.0 * $5::float8\n                   )), 0) * 1000000)::bigint AS \"cost_micros!\"\n            FROM ai_usage\n            WHERE routine_run_id = ANY($1)\n              AND feature = 'bot_background' AND agent_api_key_id IS NULL\n            GROUP BY routine_run_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "cost_micros!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Float8",
+        "Float8",
+        "Float8",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      true,
+      null
+    ]
+  },
+  "hash": "65fab2997ceded07f0102c08eb10d813e6c49b3691b20ef599af15ba19075cfe"
+}

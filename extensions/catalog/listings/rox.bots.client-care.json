@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.client-care",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Client Care",
+        "summary": "Reminds you about clients you have not talked to for a while and suggests a good reason to write."
+      },
+      "ru": {
+        "name": "После сделки",
+        "summary": "Напоминает о клиентах, с которыми вы давно не общались, и предлагает хороший повод написать."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "sales"
+    ]
+  }
+}

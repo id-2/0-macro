@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.animation",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Scene Animation Studio",
+        "summary": "Validate, play, and export .scene.json step-based explainer diagrams."
+      },
+      "ru": {
+        "name": "Студия анимации сцен",
+        "summary": "Проверка, воспроизведение и экспорт пошаговых схем .scene.json."
+      }
+    },
+    "icon": "sparkles",
+    "categories": [
+      "media",
+      "diagrams"
+    ]
+  }
+}

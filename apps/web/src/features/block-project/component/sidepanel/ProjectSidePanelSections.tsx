@@ -3,6 +3,7 @@ import {
   EntityPropertiesSection,
   EntityTagsSection,
 } from '@app/features/property/side-panel/properties';
+import { ExtensionSidePanelSections } from '@app/lib/extension-host/views/extension-side-panel-sections';
 import { SidePanel } from '@components/app/side-panel';
 import { EntityMetadata } from '@components/app/side-panel/EntityMetadata';
 import { useBlockId } from '@core/block';
@@ -53,6 +54,9 @@ export function ProjectSidePanelSections() {
         entityId={projectId}
         entityType="PROJECT"
         order={40}
+      />
+      <ExtensionSidePanelSections
+        object={{ type: 'project', id: projectId, title: projectName() ?? '' }}
       />
     </>
   );

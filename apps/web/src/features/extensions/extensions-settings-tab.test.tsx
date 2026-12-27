@@ -14,6 +14,7 @@ import {
 import { createRoot, createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExtensionsSettingsTab } from './extensions-settings-tab';
+import { createFakeBots } from './tests/fake-bots';
 import { createFakeExtensionsService } from './tests/fake-source';
 import { AGENT_GRAPH_ID, installState } from './tests/fixtures';
 
@@ -49,7 +50,16 @@ vi.mock('@core/util/platform', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getPlatform: () => 'web',
 }));
-vi.mock('@queries/extensions/client', () => ({ extensionsClient: {} }));
+vi.mock('@queries/extensions/client', () => ({
+  extensionsClient: {},
+  documentStorageTransport: vi.fn(),
+}));
+vi.mock('@app/features/bot-profile/open-bot-profile', () => ({
+  useOpenBotProfile: () => vi.fn(),
+}));
+vi.mock('./queries/bots', () => ({
+  createBotsSource: () => createFakeBots().bots,
+}));
 vi.mock('./queries/source', () => ({
   createExtensionsSource: () => mocks.service!.source,
 }));

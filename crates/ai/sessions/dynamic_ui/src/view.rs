@@ -1,12 +1,13 @@
 //! The view and its widgets. A field these types do not name is ignored, so a
 //! view keeps decoding when the model adds one.
 
-use crate::chart::{ChartKind, ChartSeries, MAX_CHART_LABELS, MAX_CHART_SERIES};
+use crate::chart::{ChartKind, ChartSeries, ChartValue, MAX_CHART_LABELS, MAX_CHART_SERIES};
 use crate::query::Query;
 use nutype::nutype;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use std::collections::BTreeMap;
 
 /// A top-level composed view: a flex column of widgets.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
@@ -14,7 +15,130 @@ pub struct View {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[specta(optional, type = String)]
     pub title: Option<String>,
+    /// Optional initial values for reactive state bindings referenced by widgets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional, type = BTreeMap<String, StateValue>)]
+    pub state: Option<BTreeMap<String, StateValue>>,
     pub widgets: Vec<Widget>,
+}
+
+/// A scalar or string-list value stored in `View.state` and set by controls.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+#[serde(untagged)]
+pub enum StateValue {
+    Bool(bool),
+    Number(
+        #[schemars(with = "f64")]
+        #[specta(type = f64)]
+        ChartValue,
+    ),
+    String(String),
+    Strings(Vec<String>),
+}
+
+/// Semantic visual tone used across status, callout, metric and progress widgets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum Tone {
+    Neutral,
+    Good,
+    Warn,
+    Bad,
+    Info,
+}
+
+/// Visual emphasis for a declarative button widget.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ButtonTone {
+    Primary,
+    Secondary,
+    Outline,
+    Ghost,
+    Danger,
+}
+
+/// Layout mode for a unified diff widget.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum DiffMode {
+    Unified,
+    Split,
+}
+
+/// Completion state for one step inside a steps widget.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum StepStatus {
+    Pending,
+    Current,
+    Done,
+    Blocked,
+}
+
+/// One step in a steps widget.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+pub struct StepItem {
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional, type = String)]
+    pub detail: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional, type = StepStatus)]
+    pub status: Option<StepStatus>,
+}
+
+/// One tab and its nested widgets inside a tabs widget.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+pub struct TabPanel {
+    pub value: String,
+    pub label: String,
+    pub children: Vec<Widget>,
+}
+
+/// One label/value row inside a keyValue widget.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+pub struct KeyValueEntry {
+    pub key: String,
+    pub value: String,
+}
+
+/// One option inside a select widget.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+pub struct ControlOption {
+    pub value: String,
+    pub label: String,
+}
+
+/// One segment inside a segmentedBar widget.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+pub struct SegmentPart {
+    pub label: String,
+    #[schemars(with = "f64")]
+    #[specta(type = f64)]
+    pub value: ChartValue,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional, type = Tone)]
+    pub tone: Option<Tone>,
+}
+
+/// Declarative action executed when a button widget is pressed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ButtonAction {
+    SetState {
+        key: String,
+        value: StateValue,
+    },
+    ResetState,
+    #[serde(rename_all = "camelCase")]
+    SubmitChoice {
+        choice_id: String,
+        values: Vec<String>,
+    },
+    OpenUrl {
+        url: String,
+    },
 }
 
 /// One block of a view. Layout is order-driven; nesting is achieved with the
@@ -165,6 +289,253 @@ pub enum Widget {
         #[specta(optional, type = String)]
         title: Option<String>,
         children: Vec<Widget>,
+    },
+    /// A single highlighted key figure with optional delta, note and state binding.
+    Metric {
+        label: String,
+        value: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        delta: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        note: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = Tone)]
+        tone: Option<Tone>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        bind: Option<String>,
+    },
+    /// A structured table of plain-text cells.
+    Table {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        title: Option<String>,
+        #[schemars(length(min = 1, max = 20))]
+        columns: Vec<String>,
+        #[schemars(length(max = 200))]
+        rows: Vec<Vec<String>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        caption: Option<String>,
+    },
+    /// A horizontal progress bar with optional max (default 100) and state binding.
+    Progress {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        label: Option<String>,
+        #[schemars(with = "f64")]
+        #[specta(type = f64)]
+        value: ChartValue,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Option<f64>")]
+        #[specta(optional, type = f64)]
+        max: Option<ChartValue>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = Tone)]
+        tone: Option<Tone>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        bind: Option<String>,
+    },
+    /// A circular meter showing a value within a min..max range (default 0..100).
+    Gauge {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        label: Option<String>,
+        #[schemars(with = "f64")]
+        #[specta(type = f64)]
+        value: ChartValue,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Option<f64>")]
+        #[specta(optional, type = f64)]
+        min: Option<ChartValue>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Option<f64>")]
+        #[specta(optional, type = f64)]
+        max: Option<ChartValue>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        unit: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = Tone)]
+        tone: Option<Tone>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        bind: Option<String>,
+    },
+    /// An emphasized notice box with an optional title and semantic tone.
+    Callout {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        title: Option<String>,
+        body: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = Tone)]
+        tone: Option<Tone>,
+    },
+    /// Tabbed panels holding nested widgets, optionally bound to a state key.
+    Tabs {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        title: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        active: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        bind: Option<String>,
+        #[schemars(length(min = 1, max = 12))]
+        items: Vec<TabPanel>,
+    },
+    /// A collapsible disclosure section holding nested widgets.
+    Details {
+        summary: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = bool)]
+        open: Option<bool>,
+        children: Vec<Widget>,
+    },
+    /// A numbered sequence of steps with status indicators.
+    Steps {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        title: Option<String>,
+        #[schemars(length(min = 1, max = 30))]
+        items: Vec<StepItem>,
+    },
+    /// A read-only source code block with an optional language and title.
+    Code {
+        code: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        language: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        title: Option<String>,
+    },
+    /// A declarative unified diff viewer block.
+    Diff {
+        patch: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        path: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = DiffMode)]
+        style: Option<DiffMode>,
+    },
+    /// A compact list of key/value pairs.
+    KeyValue {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        title: Option<String>,
+        #[schemars(length(min = 1, max = 60))]
+        entries: Vec<KeyValueEntry>,
+    },
+    /// A short non-interactive status pill.
+    Badge {
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = Tone)]
+        tone: Option<Tone>,
+    },
+    /// A horizontal visual divider with an optional label.
+    Divider {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        label: Option<String>,
+    },
+    /// A button that performs a declarative state, choice, or https link action.
+    Button {
+        label: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = ButtonTone)]
+        variant: Option<ButtonTone>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = ButtonAction)]
+        action: Option<ButtonAction>,
+    },
+    /// A text input bound to a key in `View.state`.
+    Input {
+        bind: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        label: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        placeholder: Option<String>,
+    },
+    /// A select dropdown bound to a key in `View.state`.
+    Select {
+        bind: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        label: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        placeholder: Option<String>,
+        #[schemars(length(min = 1, max = 50))]
+        options: Vec<ControlOption>,
+    },
+    /// A boolean switch bound to a key in `View.state`.
+    Toggle {
+        bind: String,
+        label: String,
+    },
+    /// A numeric range slider bound to a key in `View.state`.
+    Slider {
+        bind: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        label: Option<String>,
+        #[schemars(with = "f64")]
+        #[specta(type = f64)]
+        min: ChartValue,
+        #[schemars(with = "f64")]
+        #[specta(type = f64)]
+        max: ChartValue,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Option<f64>")]
+        #[specta(optional, type = f64)]
+        step: Option<ChartValue>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        unit: Option<String>,
+    },
+    /// An https-only image with alt text and an optional caption.
+    Image {
+        url: String,
+        alt: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        caption: Option<String>,
+    },
+    /// A proportional horizontal bar split into labeled parts.
+    SegmentedBar {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        title: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        unit: Option<String>,
+        #[schemars(length(min = 1, max = 12))]
+        parts: Vec<SegmentPart>,
+    },
+    /// A compact inline trend line for a short numeric series.
+    Sparkline {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        label: Option<String>,
+        #[schemars(with = "Vec<f64>", length(min = 2, max = 120))]
+        #[specta(type = Vec<f64>)]
+        values: Vec<ChartValue>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = Tone)]
+        tone: Option<Tone>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        unit: Option<String>,
     },
 }
 

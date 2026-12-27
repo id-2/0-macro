@@ -46,14 +46,17 @@ pub const PROGRAM_SEND_REFUSAL: &str = "An agent's program cannot send email wit
 /// Refuse a send from an agent's program (see [`is_agent_run`]) that does
 /// not quote the user's approval. A person in the app sends from the
 /// composer, which is their confirmation; a route that takes no
-/// `confirmation` refuses every program.
+/// `confirmation` refuses every program. A personal bot whose owner allowed
+/// this very request ([`agent_attribution::context::owner_allowed`]) needs no
+/// quote.
 pub fn refuse_program_send(
     attribution: CredentialAttribution,
     headers: &HeaderMap,
     confirmation: Option<&str>,
 ) -> Result<(), SendMessageError> {
     let confirmed = confirmation.is_some_and(|quote| !quote.trim().is_empty());
-    if is_agent_run(attribution, headers) && !confirmed {
+    let allowed = confirmed || agent_attribution::context::owner_allowed();
+    if is_agent_run(attribution, headers) && !allowed {
         return Err(SendMessageError::ConfirmationRequired);
     }
     Ok(())

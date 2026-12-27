@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO bot_spend_cap AS cap (bot_id, daily_cap_micros, run_cap_micros)\n            SELECT bot.id, $4, $6\n            FROM bots AS bot\n            WHERE bot.id = $1 AND bot.owner_user_id = $2\n              AND bot.personal AND bot.deleted_at IS NULL\n            ON CONFLICT (bot_id) DO UPDATE\n            SET daily_cap_micros = CASE WHEN $3 THEN $4 ELSE cap.daily_cap_micros END,\n                run_cap_micros = CASE WHEN $5 THEN $6 ELSE cap.run_cap_micros END,\n                updated_at = now()\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bool",
+        "Int8",
+        "Bool",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "95f43c578d0b288b9aedaa7720a87cb7043e27347ecf9d36098b6f2bf24930a4"
+}

@@ -14,7 +14,7 @@ use {
     rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
 };
 
-/// Retrieves the name of a particular user.
+/// Retrieves the caller's own name, with their job title.
 #[utoipa::path(
         get,
         path = "/user/name",

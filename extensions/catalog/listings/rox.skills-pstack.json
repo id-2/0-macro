@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.skills-pstack",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Engineering Practice Skills",
+        "summary": "Five original architecture, debugging, code review, blast-radius, and investigation skills for agents."
+      },
+      "ru": {
+        "name": "Навыки инженерной практики",
+        "summary": "Пять оригинальных навыков для агентов: архитектура, отладка, ревью кода, радиус влияния и расследование."
+      }
+    },
+    "icon": "layers",
+    "categories": [
+      "agents",
+      "developer-tools"
+    ]
+  }
+}

@@ -114,7 +114,10 @@ fn journaled_skills_ride_with_the_request_that_loaded_them() {
 
 #[test]
 fn a_switched_off_skill_leaves_the_context_but_is_not_routed_again() {
-    let journal = state(vec![journaled(1, Some(0), false), journaled(2, Some(1), true)]);
+    let journal = state(vec![
+        journaled(1, Some(0), false),
+        journaled(2, Some(1), true),
+    ]);
 
     assert_eq!(ids(&routed_skills(&journal, &[])), [(1, 2)]);
     assert!(loaded_ids(&journal).contains(&Uuid::from_u128(1)));
@@ -135,7 +138,10 @@ fn a_session_keeps_its_newest_routed_skills_past_the_limit() {
 
 #[test]
 fn this_turns_routing_score_is_kept() {
-    let journal = state(vec![journaled(1, Some(0), true), journaled(2, Some(1), true)]);
+    let journal = state(vec![
+        journaled(1, Some(0), true),
+        journaled(2, Some(1), true),
+    ]);
     let mut now = skill(2);
     now.score = 0.85;
 

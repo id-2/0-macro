@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action_run SET status = 'cancelled', finished_at = $3\n            WHERE action_id = $1 AND run_key <> $2 AND finished_at IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1251254e46e5bbab7d8243a93e7d2e228ebe7f7a07e692c88dfa5b50d7576f46"
+}

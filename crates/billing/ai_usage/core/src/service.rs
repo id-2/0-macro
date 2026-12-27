@@ -117,6 +117,7 @@ where
             agent_api_key_id: event.agent_api_key_id,
             agent_session_id: event.agent_session_id,
             agent_user_id: event.agent_user_id,
+            bot_id: event.bot_id,
             routine: event.routine,
             sponsorship_hold_id: event.sponsorship_hold_id,
             cost,

@@ -94,13 +94,13 @@ use {
     kb_outbound::pg_kb_repo::PgKbRepo,
 };
 use {
+    rox_event_broker_core::RoxEventBrokerService,
+    rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher,
+};
+use {
     skills_registry_core::service::SkillsRegistryServiceImpl,
     skills_registry_inbound::axum_router::SkillsRegistryRouterState,
     skills_registry_outbound::pg_skills_repo::PgSkillsRegistryRepo,
-};
-use {
-    rox_event_broker_core::RoxEventBrokerService,
-    rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher,
 };
 use {
     user_api_key_core::service::UserApiKeyServiceImpl,
@@ -636,6 +636,17 @@ pub(crate) type DssBotService = BotServiceImpl<
 /// Type alias for the bots router state.
 pub(crate) type DssBotsState =
     BotsRouterState<DssBotService, EntityAccessService, AuthorizationService>;
+pub(crate) type DssBotChangesState =
+    bots_inbound::axum_router::BotChangesRouterState<AuthorizationService>;
+pub(crate) type DssBotBrowserAccessState = bots_inbound::browser_access::BrowserAccessRouterState<
+    bots_outbound::browser_access::PgBrowserAccess,
+    AuthorizationService,
+>;
+pub(crate) type DssBotBrowserScreensState =
+    bots_inbound::browser_screens::BrowserScreensRouterState<
+        bots_outbound::browser_access::PgBrowserAccess,
+        AuthorizationService,
+    >;
 
 /// Type alias for the harnesses service wired into DSS.
 pub(crate) type DssHarnessService = harnesses_core::service::HarnessServiceImpl<
@@ -1137,6 +1148,11 @@ pub(crate) struct ApiContext {
         passwords_inbound::agent_router::AgentRouterState<AuthorizationService>,
     pub agent_approvals_state:
         agent_approvals_inbound::router::ApprovalRouterState<AuthorizationService>,
+    /// Graded agent access to people's objects: agent requests and owner answers.
+    pub agent_object_access_state: agent_object_access_inbound::router::AccessRouterState<
+        AuthorizationService,
+        agent_object_access_outbound::PgAccessRepository,
+    >,
     /// Extension management API state: lifecycle and authority ports plus the shared credential boundary.
     pub extensions_state:
         extensions::inbound::http::router::ExtensionRouterState<AuthorizationService>,
@@ -1290,6 +1306,9 @@ pub(crate) struct ApiContext {
     /// the channels router (starter-doc seeding records mention backlinks).
     pub channel_service: Arc<DssChannelService>,
     pub bots_state: DssBotsState,
+    pub bot_changes_state: DssBotChangesState,
+    pub bot_browser_access_state: DssBotBrowserAccessState,
+    pub bot_browser_screens_state: DssBotBrowserScreensState,
     pub harnesses_state: DssHarnessesState,
     pub channel_bot_webhook_state: DssChannelBotWebhookState,
     pub call_state: DssCallState,

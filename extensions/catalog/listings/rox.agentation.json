@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.agentation",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "UI Feedback Queue",
+        "summary": "Collect, triage, reply to, and resolve visual UI annotations with component context."
+      },
+      "ru": {
+        "name": "Очередь правок UI",
+        "summary": "Сбор, разбор, ответы и закрытие визуальных аннотаций UI с контекстом компонента."
+      }
+    },
+    "icon": "bug",
+    "categories": [
+      "agents",
+      "feedback"
+    ]
+  }
+}

@@ -24,10 +24,7 @@ export type ContributionSchemaSpec = {
   readonly schema: string;
 };
 
-/**
- * Exhaustive schema summary keyed by `ContributionKind`. Adding a new
- * contribution kind to `extension_manifest` without an entry here breaks `tsc`.
- */
+/** Exhaustive schema summary keyed by `ContributionKind`. */
 export const CONTRIBUTION_KIND_SCHEMAS: Record<
   ContributionKind,
   ContributionSchemaSpec
@@ -105,6 +102,11 @@ export const CONTRIBUTION_KIND_SCHEMAS: Record<
     schema:
       '{ kind: "composerSource", id, titleKey, role: "mention" | "slash" | "plus" | "banner", handler }',
   },
+  documentProvider: {
+    label: 'Document Provider',
+    schema:
+      '{ kind: "documentProvider", id, titleKey, formats: { fileType, version }[], capabilities: ("preview" | "edit" | "create" | "import" | "export" | "templates" | "agentTools")[], agentTools?: LocalId[], handler } — needs compatibility.requires ["documentProvider"] and documents.read; edit/create/import need documents.write',
+  },
   agentSkill: {
     label: 'Agent Skill',
     schema:
@@ -119,6 +121,11 @@ export const CONTRIBUTION_KIND_SCHEMAS: Record<
     label: 'MCP Server',
     schema:
       '{ kind: "mcpServer", id, titleKey, url: "https://...", connection, when?: AgentWhen }',
+  },
+  theme: {
+    label: 'Theme',
+    schema:
+      '{ kind: "theme", id, labelKey, appearance: "light" | "dark", tokens: Record<"--rox-*", string> }',
   },
 };
 
@@ -171,6 +178,8 @@ export function PluginGuide() {
 
   const report = () => buildSurfacesReportForAgent(effectiveQuery.data);
   const holderEntries = () => Object.entries(report().slotHolders);
+  const contributionItems = () => surfacesCatalog.contributionKinds;
+  const slotItems = () => surfacesCatalog.slots;
 
   const copyForAgent = async () => {
     if (copyStatus() === 'copying') return;
@@ -251,10 +260,12 @@ export function PluginGuide() {
       <Switch>
         <Match when={section() === 'contributions'}>
           <div class="flex flex-col gap-3" data-guide-panel="contributions">
-            <For each={surfacesCatalog.contributionKinds}>
+            <For each={contributionItems()}>
               {(item) => {
                 const spec = () =>
-                  CONTRIBUTION_KIND_SCHEMAS[item.kind as ContributionKind];
+                  CONTRIBUTION_KIND_SCHEMAS[
+                    item.kind as ContributionKind | 'theme'
+                  ];
                 return (
                   <article
                     class="flex flex-col gap-2 rounded-lg border border-edge-muted p-3"
@@ -288,7 +299,7 @@ export function PluginGuide() {
 
         <Match when={section() === 'slots'}>
           <div class="flex flex-col gap-3" data-guide-panel="slots">
-            <For each={surfacesCatalog.slots}>
+            <For each={slotItems()}>
               {(slot) => {
                 const holder = () => report().slotHolders[slot.id];
                 return (

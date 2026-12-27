@@ -86,6 +86,8 @@ pub struct TaskAssignment {
     /// The agent invocation the source event names, which says which session
     /// an agent assigned from.
     pub correlation: Option<Uuid>,
+    /// Whether the owner of the personal bot that made it approved it.
+    pub owner_approved: bool,
 }
 
 impl TaskAssignment {
@@ -121,6 +123,7 @@ impl TaskAssignment {
             actor,
             bots,
             correlation,
+            owner_approved: false,
         })
     }
 }
@@ -206,9 +209,18 @@ where
     People: PeopleDirectory,
     Lineage: SessionLineageRepo,
 {
-    let admission = fanout
-        .admit(assignment.origin.clone(), assignment.correlation)
-        .await?;
+    let mut origin = assignment.origin.clone();
+    let personal_bot = match origin.acting_agent().map(|agent| agent.bot) {
+        Some(bot) => trigger.is_personal_bot(bot).await?.then_some(bot),
+        None => {
+            let bot = fanout.personal_bot(assignment.correlation).await?;
+            if let Some(bot) = bot {
+                made_by_agent(&mut origin, bot, &assignment.actor);
+            }
+            bot
+        }
+    };
+    let admission = fanout.admit(origin, assignment.correlation).await?;
     for &bot_id in &assignment.bots {
         let Some(invocation) = trigger
             .authorize_task_assignment(
@@ -226,6 +238,21 @@ where
             .assignment_has_session(discussion_id, bot_id)
             .await?
         {
+            continue;
+        }
+        // The other agent has the owner's access and none of the limits the
+        // owner set for their bot, so only their approval starts it. Said in
+        // the discussion for the same reason as below.
+        if personal_bot.is_some_and(|by| by != bot_id) && !assignment.owner_approved {
+            assignment_discussion(
+                assignment,
+                bot_id,
+                discussion_id,
+                invocation.access().clone(),
+                messages,
+                NOT_APPROVED_REPLY.to_owned(),
+            )
+            .await?;
             continue;
         }
         let attributed = match &admission {
@@ -393,6 +420,24 @@ fn task_reference(parent: &MessageParent, title: &str) -> String {
     .replace('>', "\\u003e");
     format!("<m-document-mention>{task_reference}</m-document-mention>")
 }
+
+/// Name `bot`, acting for `user`, as who made the assignment.
+fn made_by_agent(origin: &mut TriggerOrigin, bot: BotId, user: &RoxUserIdStr<'static>) {
+    if let TriggerOrigin::TaskAssigned { by, .. } | TriggerOrigin::ProjectInherited { by, .. } =
+        origin
+    {
+        *by = Caller::Agent(AgentActor {
+            bot,
+            on_behalf_of: user.clone(),
+            lineage: Lineage::Unattributed,
+        });
+    }
+}
+
+/// What the agent says instead when a personal bot assigned it on its own.
+const NOT_APPROVED_REPLY: &str = "I didn't start on this task: a personal bot assigned it to me \
+    without its owner's approval. To start it, the owner can mention me here, or remove me from \
+    the task's assignees and add me again.";
 
 /// What the agent says instead when the assignment came from a chain of agent
 /// runs an agent teammate started that is already as deep as allowed.

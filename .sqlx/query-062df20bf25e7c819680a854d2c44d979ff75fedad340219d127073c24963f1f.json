@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT user_id, renamed AS \"renamed: Json<Vec<Renamed>>\"\n        FROM personal_bot_release_notices WHERE sent_at IS NULL\n        ORDER BY user_id LIMIT $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "renamed: Json<Vec<Renamed>>",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "062df20bf25e7c819680a854d2c44d979ff75fedad340219d127073c24963f1f"
+}

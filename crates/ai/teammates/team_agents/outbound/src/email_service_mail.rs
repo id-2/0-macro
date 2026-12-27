@@ -1,13 +1,16 @@
-//! An agent's mailbox, read only, through email_service's internal routes:
-//! what the agent's team admins see of it. Never makes a mailbox.
+//! An agent's mailbox through email_service's internal routes: what the
+//! agent's team admins see of it, and the revoke of its address they
+//! confirm. Never makes a mailbox.
 
 use std::time::Duration;
 
 use agent_mailbox_core::models::{
-    IndexPage, IndexedMessage, MessageList, OverseenMailMessage, SendState,
+    AddressDependents, AddressRevocation, IndexPage, IndexedMessage, MessageList,
+    OverseenMailMessage, SendState,
 };
 use agent_mailbox_core::wire::{
     AgentMailboxErrorBody, AgentMailboxErrorCode, ExistingAgentMailboxResponse,
+    RevokeAgentMailboxRequest,
 };
 use rootcause::{Report, prelude::ResultExt};
 use rox_auth::constant::INTERNAL_API_KEY_HEADER;
@@ -17,9 +20,11 @@ use service_urls::EmailServiceUrl;
 use team_agents_core::{
     models::TeamAgentError,
     oversight::{
-        AgentMailboxReader, MailList, MailPageRequest, TeamAgentMail, TeamAgentMailCursor,
+        AgentMailboxReader, MailList, MailPageRequest, TeamAgentDependentExpectation,
+        TeamAgentDependentRoutine, TeamAgentDependentSend, TeamAgentMail, TeamAgentMailCursor,
         TeamAgentMailDirection, TeamAgentMailEntry, TeamAgentMailIndexPage, TeamAgentMailSendState,
-        TeamAgentMailbox, TeamAgentMailboxFailure, TeamAgentMailboxSetup,
+        TeamAgentMailbox, TeamAgentMailboxDependents, TeamAgentMailboxFailure,
+        TeamAgentMailboxRevocation, TeamAgentMailboxSetup,
     },
 };
 
@@ -53,25 +58,31 @@ impl EmailServiceMailReader {
 }
 
 impl EmailServiceMailReader {
-    /// GET `path` under the agent's internal mailbox route, with trace
-    /// context and the internal key.
+    /// `path` under the agent's internal mailbox route.
+    fn url(&self, agent: &RoxUserIdStr<'_>, path: &str) -> String {
+        format!(
+            "{}/internal/agent-mailboxes/user/{}{path}",
+            self.base_url,
+            urlencoding::encode(agent.as_ref())
+        )
+    }
+
+    /// GET `path` under the agent's internal mailbox route.
     async fn read(
         &self,
         agent: &RoxUserIdStr<'_>,
         path: &str,
         query: &[(&str, String)],
     ) -> Result<reqwest::Response, Report> {
-        let url = format!(
-            "{}/internal/agent-mailboxes/user/{}{path}",
-            self.base_url,
-            urlencoding::encode(agent.as_ref())
-        );
+        self.send(self.client.get(self.url(agent, path)).query(query))
+            .await
+    }
+
+    /// Send `request` with trace context and the internal key.
+    async fn send(&self, request: reqwest::RequestBuilder) -> Result<reqwest::Response, Report> {
         let mut trace_headers = reqwest::header::HeaderMap::new();
         rox_tower_layers::inject_trace_headers(&mut trace_headers);
-        let response = self
-            .client
-            .get(url)
-            .query(query)
+        let response = request
             .headers(trace_headers)
             .header(INTERNAL_API_KEY_HEADER, &self.internal_key)
             .send()
@@ -194,6 +205,7 @@ impl AgentMailboxReader for EmailServiceMailReader {
             address: mailbox.address,
             notice: mailbox.notice,
             setup: setup(mailbox.setup),
+            revoked_at: mailbox.revoked_at,
         })
     }
 
@@ -352,6 +364,109 @@ impl AgentMailboxReader for EmailServiceMailReader {
             .map_err(TeamAgentError::MailUnavailable)?;
         Ok(Some(entry(message)))
     }
+
+    #[tracing::instrument(
+        name = "agent_mailbox.read_request",
+        skip_all,
+        fields(operation = "dependents", http.status = tracing::field::Empty),
+        err
+    )]
+    async fn dependents(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+    ) -> Result<TeamAgentMailboxDependents, TeamAgentError> {
+        let response = self
+            .read(agent, "/dependents", &[])
+            .await
+            .map_err(TeamAgentError::MailUnavailable)?;
+        let found: AddressDependents = Self::json(response)
+            .await
+            .map_err(TeamAgentError::MailUnavailable)?;
+        Ok(dependents(found))
+    }
+
+    #[tracing::instrument(
+        name = "agent_mailbox.revoke_request",
+        skip_all,
+        fields(http.status = tracing::field::Empty),
+        err
+    )]
+    async fn revoke(
+        &self,
+        agent: &RoxUserIdStr<'_>,
+        revoked_by: &RoxUserIdStr<'_>,
+    ) -> Result<Option<TeamAgentMailboxRevocation>, TeamAgentError> {
+        let response = self
+            .send(
+                self.client
+                    .post(self.url(agent, "/revoke"))
+                    .json(&RevokeAgentMailboxRequest {
+                        revoked_by: revoked_by.as_ref().to_owned(),
+                    }),
+            )
+            .await
+            .map_err(TeamAgentError::MailUnavailable)?;
+        if !response.status().is_success() {
+            let code = Self::refusal(response)
+                .await
+                .map_err(TeamAgentError::MailUnavailable)?;
+            return match code {
+                AgentMailboxErrorCode::NotFound => Ok(None),
+                other => Err(TeamAgentError::MailUnavailable(rootcause::report!(
+                    "email_service refused an agent mailbox revoke: {other}"
+                ))),
+            };
+        }
+        let revocation: AddressRevocation = Self::json(response)
+            .await
+            .map_err(TeamAgentError::MailUnavailable)?;
+        Ok(Some(TeamAgentMailboxRevocation {
+            revoked_at: revocation.revoked_at,
+            failed_sends: revocation.failed_sends,
+        }))
+    }
+}
+
+fn send_state(state: SendState) -> TeamAgentMailSendState {
+    match state {
+        SendState::Queued => TeamAgentMailSendState::Queued,
+        SendState::Sending => TeamAgentMailSendState::Sending,
+        SendState::Sent => TeamAgentMailSendState::Sent,
+        SendState::Failed => TeamAgentMailSendState::Failed,
+    }
+}
+
+fn dependents(dependents: AddressDependents) -> TeamAgentMailboxDependents {
+    TeamAgentMailboxDependents {
+        queued_sends: dependents
+            .queued_sends
+            .into_iter()
+            .map(|send| TeamAgentDependentSend {
+                id: send.id.0,
+                subject: send.subject,
+                recipients: send.recipients,
+                send_state: send_state(send.send_state),
+                send_at: send.send_at,
+            })
+            .collect(),
+        expectations: dependents
+            .expectations
+            .into_iter()
+            .map(|expectation| TeamAgentDependentExpectation {
+                from_domain: expectation.from_domain,
+                until: expectation.until,
+            })
+            .collect(),
+        routines: dependents
+            .routines
+            .into_iter()
+            .map(|routine| TeamAgentDependentRoutine {
+                id: routine.id,
+                name: routine.name,
+                enabled: routine.enabled,
+            })
+            .collect(),
+    }
 }
 
 fn direction(direction: agent_mailbox_core::models::MessageDirection) -> TeamAgentMailDirection {
@@ -375,12 +490,7 @@ fn entry(message: IndexedMessage) -> TeamAgentMailEntry {
         text_body: message.text_body,
         at: message.at,
         injection_risk: message.injection_risk,
-        send_state: message.send_state.map(|state| match state {
-            SendState::Queued => TeamAgentMailSendState::Queued,
-            SendState::Sending => TeamAgentMailSendState::Sending,
-            SendState::Sent => TeamAgentMailSendState::Sent,
-            SendState::Failed => TeamAgentMailSendState::Failed,
-        }),
+        send_state: message.send_state.map(send_state),
         send_at: message.send_at,
     }
 }

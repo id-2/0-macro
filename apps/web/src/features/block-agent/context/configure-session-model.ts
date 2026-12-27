@@ -48,7 +48,11 @@ export function sessionConfigReported(
   });
 }
 
-/** Confirm the selected model, then validate effort against its runtime snapshot. */
+/**
+ * Confirm the selected model, then validate a setting that rides it (effort,
+ * speed, or where the conversation is processed) against its runtime
+ * snapshot.
+ */
 export async function configureSessionModel(
   session: Pick<
     AgentSession,
@@ -68,20 +72,23 @@ export async function configureSessionModel(
   }
   if (!effort) return;
   const options = (await session.snapshot()).metadata.configOptions;
-  const candidate = options.find((option) => option.id === 'speed');
+  const thoughtLevel = effortConfigOption(options);
+  const candidate = options.find((option) => option.id === effort.configId);
   const option =
-    effort.configId === 'speed'
-      ? candidate?.type === 'select'
+    thoughtLevel?.id === effort.configId
+      ? thoughtLevel
+      : candidate?.type === 'select'
         ? candidate
-        : undefined
-      : effortConfigOption(options);
+        : undefined;
   if (
     option?.id !== effort.configId ||
     !option.options.some((choice) => choice.value === effort.value)
   ) {
-    throw new Error(
-      `The selected model no longer supports this ${effort.configId === 'speed' ? 'speed' : 'effort'}.`
-    );
+    const setting =
+      effort.configId === 'speed' || effort.configId === 'processing'
+        ? effort.configId
+        : 'effort';
+    throw new Error(`The selected model no longer supports this ${setting}.`);
   }
   if (option.currentValue === effort.value) return;
   await confirmSessionControl(session, {

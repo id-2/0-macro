@@ -339,12 +339,14 @@ async fn snapshots_and_operations_round_trip(pool: PgPool) {
             capabilities: None,
             settings: None,
             ttl: None,
+            bot: None,
         }],
         PlanEffect {
             profile_kind: ProfileKind::Personal,
             steps: Vec::new(),
             permission_diff: Vec::new(),
             blocked_by: Vec::new(),
+            bot: None,
         },
         ConsentNeed::NotRequired,
         now,
@@ -523,6 +525,14 @@ impl Catalog for TwoReleases {
             if version.as_str() == "1.0.0" { 1 } else { 2 },
         )))
     }
+
+    async fn bot_template(
+        &self,
+        _: &PackageId,
+        _: &Version,
+    ) -> Result<Option<extension_manifest::BotTemplate>, PortError> {
+        Ok(None)
+    }
 }
 
 struct Host;
@@ -582,6 +592,7 @@ async fn lifecycle_runs_on_postgres(pool: PgPool) {
                         capabilities: None,
                         settings: None,
                         ttl: None,
+                        bot: None,
                     }],
                 )
                 .await

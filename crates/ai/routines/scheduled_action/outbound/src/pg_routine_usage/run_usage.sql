@@ -1,6 +1,7 @@
 -- What each of a page of a routine's runs spent, by source, feature, model
--- and step. Stamped rows are found by run; Ask AI turns, which carry no
--- routine, by the run's session (its id), in time order, with turns more
+-- and step. Stamped rows are found by run, the Ask AI turns of a user-owned
+-- bot (feature 'bot_background') among them; other Ask AI turns carry no
+-- routine and are found by the run's session (its id), in time order, with turns more
 -- than 30 seconds after the run ended marked as follow-up chat. Each path
 -- reads at most a budget of rows per run, so a run whose groups on one path
 -- add up to more than the budget was read in part; the session is read
@@ -36,6 +37,7 @@ WITH runs AS MATERIALIZED (
             SELECT CASE
                        WHEN u.feature IN ('routine_condition', 'automation') THEN 'condition'
                        WHEN u.feature = 'routine_code_upgrade' THEN 'sdk_upgrade'
+                       WHEN u.feature = 'bot_background' THEN 'ask_ai'
                        ELSE 'code'
                    END AS source,
                    u.feature, u.model, u.routine_step AS step, u.created_at, u.count_usage,

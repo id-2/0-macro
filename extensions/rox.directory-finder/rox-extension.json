@@ -1,0 +1,120 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.directory-finder",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "folder",
+    "categories": ["files", "desktop"]
+  },
+  "listing": {
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "command": "reveal"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extDirectoryFinder",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": false
+  },
+  "contributions": [
+    {
+      "kind": "objectAction",
+      "id": "reveal-in-finder",
+      "titleKey": "action_reveal_in_finder",
+      "objectTypes": ["project", "file"],
+      "selection": "single",
+      "icon": "folder",
+      "handler": "revealInFinderAction"
+    },
+    {
+      "kind": "slot",
+      "id": "finder-pane-action",
+      "titleKey": "slot_finder_pane_action",
+      "slot": "pane-header-action",
+      "mode": "additive",
+      "objectTypes": ["project", "file"],
+      "handler": "finderPaneActionSlot"
+    },
+    {
+      "kind": "command",
+      "id": "reveal",
+      "titleKey": "command_reveal",
+      "handler": "revealCommand"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "projects.read",
+      "reasonKey": "perm_projects_read_reason",
+      "scope": {
+        "kind": "entities",
+        "objectTypes": ["project"]
+      }
+    },
+    {
+      "capability": "attachments.read",
+      "reasonKey": "perm_attachments_read_reason",
+      "scope": {
+        "kind": "entities",
+        "objectTypes": ["file"]
+      }
+    },
+    {
+      "capability": "files.read",
+      "reasonKey": "perm_files_read_reason",
+      "optional": true,
+      "scope": {
+        "kind": "pathPrefix"
+      }
+    }
+  ],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "copy-path-fallback",
+      "labelKey": "setting_copy-path-fallback_label",
+      "descriptionKey": "setting_copy-path-fallback_help",
+      "default": true
+    },
+    {
+      "type": "boolean",
+      "key": "prefer-parent-dir",
+      "labelKey": "setting_prefer-parent-dir_label",
+      "default": true
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

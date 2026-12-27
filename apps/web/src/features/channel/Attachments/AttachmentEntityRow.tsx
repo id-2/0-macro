@@ -1,3 +1,4 @@
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { UserIcon } from '@core/component/UserIcon';
 import type { DateValue } from '@core/util/date';
 import { Entity, type EntityData } from '@entity';
@@ -28,6 +29,13 @@ export function AttachmentEntityRow(props: {
           </div>
         )}
       </Show>
+      <div class="flex shrink-0 gap-1 empty:hidden">
+        <AdditiveSlot
+          slot="entity-row-badge"
+          objectType="file"
+          props={{ target: { type: 'file', id: props.entity.id, title: '' } }}
+        />
+      </div>
       <span class="text-xs text-ink-extra-muted font-light shrink-0">
         <Entity.Timestamp
           entity={props.entity}

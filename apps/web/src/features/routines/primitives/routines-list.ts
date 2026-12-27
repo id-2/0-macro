@@ -2,7 +2,7 @@ import { formatRelativeDate } from '@core/util/time';
 import { type Accessor, createMemo } from 'solid-js';
 import type { RoutineListSource } from '../context/routine-sources';
 import { isClaimActive } from '../core/claim';
-import type { RoutineSnapshot } from '../core/routine';
+import { awaitsDryRun, type RoutineSnapshot } from '../core/routine';
 import { summarizeWork } from '../core/routine-summary';
 import {
   describeTrigger,
@@ -115,6 +115,7 @@ export function createRoutineRows(
             ? 'Active'
             : 'Paused',
       enabled: routine.enabled,
+      untried: awaitsDryRun(routine),
       editable: routine.ownerId === userId(),
       pausedByParent: routine.parent?.pausedByParent ?? false,
     };

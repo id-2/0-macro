@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE scheduled_action_event_run\n        SET event_context = event_context #- '{github,payload}'\n        WHERE action_id = $1 AND claim_token = $2 AND event_context #> '{github,payload}' IS NOT NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5a61de3f7fd27c59b60e83ad094df3f324515b8dfd3c356ef567b8508aab65ea"
+}

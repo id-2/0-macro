@@ -2837,6 +2837,7 @@
           "doc",
           "pptx",
           "xlsx",
+          "eml",
           "db",
           "sqlite",
           "sqlite3",

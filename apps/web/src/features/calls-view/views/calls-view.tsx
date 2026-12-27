@@ -5,6 +5,11 @@ import {
 } from '@app/components/view-shell';
 import { MobileListLayout } from '@app/components/view-shell/MobileListLayout';
 import { useInlinePreviewLayout } from '@app/components/view-shell/use-inline-preview-layout';
+import { useCalendarSources } from '@app/features/calendar/hooks/use-calendar-sources';
+import { useCalendarPreferences } from '@app/features/calendar/utils/preferences';
+import { runCreateAction } from '@app/features/command/Launcher';
+import { createCallSidebarClock } from '@app/features/meetings/primitives/call-sidebar';
+import { useUpcomingCalendarEventsSource } from '@app/features/meetings/queries/upcoming-calendar-events';
 import { getViewPreset } from '@app/features/next-soup/sidebar/soup-filter-presets';
 import { SoupRowMetadataProvider } from '@app/features/next-soup/soup-view/soup-row-metadata-provider';
 import { SoupView } from '@app/features/next-soup/soup-view/soup-view';
@@ -19,14 +24,29 @@ import {
   useParams,
 } from '@app/lib/split-router';
 import { callsCallRoute, callsRoute } from '@app/routes/routes';
+import { navigateToSidebarView } from '@components/app/app-sidebar/sidebar';
+import { useSplitLayout } from '@components/app/split-layout/layout';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { SplitPanel } from '@components/app/split-panel';
+import {
+  enableRoxOverhaulCalls,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
+import { useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { Skeleton } from '@ui';
-import { onMount, Suspense } from 'solid-js';
+import { createMemo, onMount, Show, Suspense } from 'solid-js';
+import {
+  type CallsQuickActionId,
+  CallsQuickActionsPanel,
+} from '../components/CallsQuickActionsPanel';
 import { CallsHeader } from '../components/calls-header';
 import { CallsSidebar } from '../components/calls-sidebar';
+import {
+  type UpcomingMeeting,
+  UpcomingMeetingCard,
+} from '../components/UpcomingMeetingCard';
 
 /**
  * Calls list. Desktop navigates and filters from a sidebar; touch keeps the
@@ -34,12 +54,86 @@ import { CallsSidebar } from '../components/calls-sidebar';
  */
 export function CallsView() {
   const preset = getViewPreset('calls');
+  const overhaulEnabled = () => isFeatureEnabled(enableRoxOverhaulCalls);
   const panel = useSplitPanelOrThrow();
   const inlinePreviewLayout = useInlinePreviewLayout();
   onMount(() => panel.handle.updateMeta?.({ splitPanelLayout: 'composable' }));
   const params = useParams<{ callId?: string }>();
   const navigate = useNavigate();
   const history = usePaneHistory();
+  const layout = useSplitLayout();
+  const userId = useUserId();
+  const now = createCallSidebarClock();
+  const { sourceById } = useCalendarSources();
+  const [calendarPreferences] = useCalendarPreferences();
+  const hiddenSourceIds = createMemo(
+    () => new Set(calendarPreferences.hiddenSourceIds)
+  );
+  const upcoming = useUpcomingCalendarEventsSource({
+    userId,
+    sourceById,
+    isSourceVisible: (sourceId) => !hiddenSourceIds().has(sourceId),
+    now,
+  });
+  const nextUpcomingEvent = createMemo(
+    () => upcoming.events().find((event) => event.isMeeting) ?? null
+  );
+  const featuredMeeting = createMemo<UpcomingMeeting | null>(() => {
+    const event = nextUpcomingEvent();
+    if (!event) return null;
+    const startMs = Date.parse(
+      event.allDay ? `${event.start}T00:00:00` : event.start
+    );
+    const endMs = Date.parse(
+      event.allDay ? `${event.end}T00:00:00` : event.end
+    );
+    const timeFormatter = new Intl.DateTimeFormat(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const timeRange =
+      event.allDay || !Number.isFinite(startMs) || !Number.isFinite(endMs)
+        ? 'Весь день'
+        : `${timeFormatter.format(new Date(startMs))} – ${timeFormatter.format(new Date(endMs))}`;
+    const startsInMinutes = Number.isFinite(startMs)
+      ? Math.max(0, Math.round((startMs - now().getTime()) / 60_000))
+      : undefined;
+    return {
+      id: event.id,
+      title: event.title || 'Встреча',
+      timeRange,
+      startsInMinutes,
+      attendeeCount: 2,
+      aiNotesEnabled: true,
+    };
+  });
+  const handleQuickAction = (actionId: CallsQuickActionId) => {
+    switch (actionId) {
+      case 'schedule':
+        navigateToSidebarView({
+          viewId: 'calendar',
+          shiftKey: false,
+          openWithSplit: layout.openWithSplit,
+          referredFrom: 'sidebar',
+        });
+        return;
+      case 'new-meeting':
+      case 'join-by-code':
+      case 'share-screen':
+        runCreateAction('call');
+        return;
+      default:
+        openList();
+    }
+  };
+  const handleJoinMeeting = (meeting: UpcomingMeeting) => {
+    const matched = upcoming.events().find((ev) => ev.id === meeting.id);
+    if (matched?.url && /^https?:\/\//i.test(matched.url)) {
+      window.open(matched.url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    runCreateAction('call');
+  };
   const openList = () => {
     if (!params.callId) return;
     const snapshot = history();
@@ -88,7 +182,27 @@ export function CallsView() {
         );
         return true;
       }}
-      listStart={<TutorialRow tutorial="calls" />}
+      listStart={
+        <>
+          <Show when={overhaulEnabled()}>
+            <div
+              data-calls-overhaul="true"
+              class="grid grid-cols-1 gap-3 px-3 pt-3 pb-2 sm:px-4 lg:grid-cols-12"
+            >
+              <div class="lg:col-span-5">
+                <CallsQuickActionsPanel onAction={handleQuickAction} />
+              </div>
+              <div class="lg:col-span-7">
+                <UpcomingMeetingCard
+                  meeting={featuredMeeting()}
+                  onJoin={handleJoinMeeting}
+                />
+              </div>
+            </div>
+          </Show>
+          <TutorialRow tutorial="calls" />
+        </>
+      }
       renderContent={(rows) => (
         <CollectionPanes
           hasDetail={!!params.callId}

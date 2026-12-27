@@ -2,7 +2,18 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/cancel_stuck_cloud_storage_deploys.rs
 name: Cancel Stuck Cloud Storage Deploys
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      max-age-minutes:
+        description: Cancel active runs older than this many minutes
+        required: false
+        type: string
+        default: '90'
+      dry-run:
+        description: Log what would be cancelled without doing it
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   actions: write

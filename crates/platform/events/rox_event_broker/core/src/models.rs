@@ -32,7 +32,7 @@ pub trait TopicEvent: EventAccess + Serialize + DeserializeOwned + Send + Sync {
 /// The envelope carries broker-agnostic information that is useful to downstream
 /// consumers. The topic-specific event enum is flattened so the wire shape stays:
 /// `event_id`, `schema_version`, `event_type`, and `metadata`, plus
-/// `agent_correlation_id` and `routine_id` only when set.
+/// `agent_correlation_id`, `routine_id` and `owner_approved` only when set.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Event<E> {
     /// Unique identifier for this event instance.
@@ -49,6 +49,10 @@ pub struct Event<E> {
     /// so an older consumer accepts a future vocabulary value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_verb: Option<String>,
+    /// Whether a personal bot caused this event by something its owner
+    /// approved. Without it such an event starts no other agent.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub owner_approved: bool,
     /// Version of the event payload schema.
     pub schema_version: u8,
     /// Topic-specific event variant and strongly typed metadata.
@@ -80,6 +84,7 @@ impl<E: TopicEvent> Event<E> {
             agent_correlation_id: agent_attribution::context::current(),
             routine_id: agent_attribution::context::current_routine(),
             agent_verb: agent_attribution::context::current_verb().map(|verb| verb.to_string()),
+            owner_approved: agent_attribution::context::owner_approved(),
             schema_version,
             event,
         }

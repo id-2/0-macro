@@ -51,6 +51,7 @@ use agent_session_core::events::{
     AgentSessionLifecycleEvent, CommandFailure, CommandRejectedMetadata,
 };
 use ai_billing_core::AiAdmissionError;
+use ai_billing_core::admission::in_session;
 use ai_usage_core::AiFeature;
 
 impl<
@@ -135,6 +136,23 @@ where
         Err(AgentSessionError::NoRuntimeAccess(reason).into())
     }
 
+    /// Why a waiting entry may not run as it dispatches, or `None` when it
+    /// may. Its one-turn options are held again to what acceptance required:
+    /// a person typed the prompt into the session itself.
+    pub(super) async fn dispatch_refusal(
+        &self,
+        session_id: AgentSessionId,
+        entry: &QueuedEntry,
+    ) -> Result<Option<String>> {
+        if matches!(&entry.action, AgentAction::Prompt(prompt) if prompt.turn_options.is_some())
+            && entry.direct_prompter().is_none()
+        {
+            return Ok(Some(ONE_TURN_OPTIONS_REFUSAL.to_owned()));
+        }
+        self.runtime_refusal(session_id, &entry.action, entry.actor.as_ref())
+            .await
+    }
+
     /// Why a prompt may not run on the session's registered runtime, or
     /// `None` when it may (or the session runs elsewhere).
     pub(super) async fn runtime_refusal(
@@ -153,9 +171,7 @@ where
                 || actor.is_none()
                 || actor != session.owner_id.as_user())
         {
-            return Ok(Some(
-                "Only the owner of a built-in agent session can use one-turn options.".to_owned(),
-            ));
+            return Ok(Some(ONE_TURN_OPTIONS_REFUSAL.to_owned()));
         }
         if kind != AgentKind::External {
             return Ok(None);
@@ -253,8 +269,13 @@ where
             return Ok(());
         }
         // Never use the actor or a system fallback for a missing user owner.
-        self.admit_agent_session(session.bot_id, session.owner_user()?)
-            .await
+        // Said to be this session's: a personal bot's run is admitted by its
+        // owner's daily limit, not their chat allowance.
+        in_session(
+            session.id.as_uuid(),
+            self.admit_agent_session(session.bot_id, session.owner_user()?),
+        )
+        .await
     }
 
     /// The routine that fired background work, if any. The [`TriggerOrigin`]
@@ -352,10 +373,13 @@ where
         actor: Option<&RoxUserIdStr<'static>>,
         context: Option<&TriggerContext>,
     ) -> Result<()> {
-        if let Some(routine_id) = Self::background_routine_id(context) {
-            return self.admit_background(session, routine_id).await;
-        }
-        self.admit_manual(session, actor).await
+        in_session(session.id.as_uuid(), async {
+            if let Some(routine_id) = Self::background_routine_id(context) {
+                return self.admit_background(session, routine_id).await;
+            }
+            self.admit_manual(session, actor).await
+        })
+        .await
     }
 
     /// Admit one session's turn under an explicit execution identity: the
@@ -541,6 +565,9 @@ fn refusal_message_id(session_id: AgentSessionId, action_id: AgentActionId) -> r
         format!("{session_id}:{action_id}").as_bytes(),
     )
 }
+
+const ONE_TURN_OPTIONS_REFUSAL: &str =
+    "Only the owner of a built-in agent session can use one-turn options.";
 
 /// What the person prompting is told. A resident stops when its owner loses
 /// access, whoever prompts it; a coding agent needs its prompter to have it.

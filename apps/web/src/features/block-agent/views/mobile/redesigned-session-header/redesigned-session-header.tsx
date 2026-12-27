@@ -8,7 +8,6 @@ import { t } from '@app/lib/i18n';
 import { MobileHeader } from '@components/app/mobile-header/mobile-header';
 import { SplitFileMenu } from '@components/app/split-layout/components/SplitFileMenu';
 import { useSplitLayout } from '@components/app/split-layout/layout';
-import { ProviderIcon } from '@core/component/AI/component/ProviderIcon';
 import { BlockLiveIndicators } from '@core/component/LiveIndicators';
 import { toast } from '@core/component/Toast/Toast';
 import { writeClipboardData } from '@core/util/dataTransfer';
@@ -16,6 +15,7 @@ import { openExternalUrl } from '@core/util/url';
 import type { AgentSessionResponse } from '@service-agent-harness/generated/schemas';
 import { Show } from 'solid-js';
 import type { AgentSessionHeaderState } from '../../../component/agent-session-header';
+import { SessionModelIcon } from '../../../component/SessionModelIcon';
 import { useAgentSession } from '../../../context/AgentSessionContext';
 import { sessionActionGroups } from '../../../core/session-action-groups';
 
@@ -25,7 +25,7 @@ export function MobileAgentSessionHeader(props: {
   header: AgentSessionHeaderState;
   onDelete?: (id: string) => void;
 }) {
-  const { sessionId, metadata } = useAgentSession();
+  const { sessionId } = useAgentSession();
   const layout = useSplitLayout();
   const codeSource = createSessionCodeDetailsSource(
     sessionId,
@@ -92,15 +92,7 @@ export function MobileAgentSessionHeader(props: {
           weight="normal"
           label={props.header.title()}
           icon={
-            <Show
-              when={details()}
-              fallback={
-                <ProviderIcon
-                  model={metadata()?.model ?? props.session?.model}
-                  class="size-4 shrink-0"
-                />
-              }
-            >
+            <Show when={details()} fallback={<SessionModelIcon />}>
               {(code) => (
                 <CodeDetailsRoot details={code()} actions={actions}>
                   <CodeDetailsTrigger class="-mx-2 size-9" />

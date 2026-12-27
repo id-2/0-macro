@@ -6,9 +6,10 @@
 use std::num::NonZeroU8;
 use std::sync::Arc;
 
-use agent_correlation_core::CorrelationRepository;
+use agent_correlation_core::{CorrelationRepository, SessionScope};
 use agent_session_core::error::Result as AgentResult;
 use agent_session_core::lineage::{ActingSession, SessionLineageRepo};
+use bot_id::BotId;
 use rox_uuid::Uuid;
 use trigger_context::TriggerOrigin;
 use trigger_context::origin::Root;
@@ -108,6 +109,22 @@ impl<Lineage: SessionLineageRepo> FanoutGuard<Lineage> {
             return Ok(None);
         };
         self.lineage.acting_session(found.session_id).await
+    }
+
+    /// The personal bot whose code made the write `correlation` came with.
+    /// Such a write names only the bot's owner as its actor.
+    pub async fn personal_bot(&self, correlation: Option<Uuid>) -> AgentResult<Option<BotId>> {
+        let Some(correlation) = correlation else {
+            return Ok(None);
+        };
+        let found = self
+            .correlations
+            .find(correlation)
+            .await
+            .map_err(anyhow::Error::from)?;
+        Ok(found
+            .filter(|found| found.scope == Some(SessionScope::PersonalBot))
+            .map(|found| BotId::new_from_uuid(found.agent_id)))
     }
 
     /// Name the session an acting agent ran in. `correlation` is the agent
@@ -227,7 +244,8 @@ impl<Lineage: SessionLineageRepo> FanoutGuard<Lineage> {
 
     /// The invocation a task's move into a project should carry on to the
     /// assignments it inherits: `correlation` when it names a session in a
-    /// teammate's chain, so the sessions those start are counted in it.
+    /// teammate's chain, so the sessions those start are counted in it, and
+    /// when it is a personal bot's, so they wait for its owner's approval.
     /// Other agents' moves keep inheriting as a plain write.
     #[tracing::instrument(
         name = "agent.fanout.project_hop",
@@ -235,10 +253,10 @@ impl<Lineage: SessionLineageRepo> FanoutGuard<Lineage> {
         skip_all,
         fields(agent.fanout.teammate = tracing::field::Empty)
     )]
-    pub async fn teammate_invocation(
-        &self,
-        correlation: Option<Uuid>,
-    ) -> AgentResult<Option<Uuid>> {
+    pub async fn held_invocation(&self, correlation: Option<Uuid>) -> AgentResult<Option<Uuid>> {
+        if self.personal_bot(correlation).await?.is_some() {
+            return Ok(correlation);
+        }
         let Some(correlation) = correlation else {
             return Ok(None);
         };

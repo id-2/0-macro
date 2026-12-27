@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            DELETE FROM document_object\n            WHERE document_id = $1 AND node_id = $2 AND id <> $3\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "feb8758ac3654d2f4a806128eb236166993c8b12239d277bca5785274492e453"
+}

@@ -58,6 +58,7 @@ use super::{
 
 #[cfg(feature = "ai_tools")]
 mod design_files;
+mod document_objects;
 #[cfg(feature = "ai_tools")]
 mod presentation;
 mod sync_content;
@@ -169,6 +170,8 @@ struct FakeDocumentService {
     upload_url: Mutex<Option<String>>,
     /// The file type documents report; PDF when unset.
     file_type: Mutex<Option<FileType>>,
+    /// A document that reports itself deleted.
+    deleted_document: Mutex<Option<String>>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -288,7 +291,8 @@ impl DocumentService for FakeDocumentService {
             branched_from_version_id: None,
             document_family_id: None,
             project_id: None,
-            deleted_at: None,
+            deleted_at: (self.deleted_document.lock().unwrap().as_deref() == Some(document_id))
+                .then(chrono::Utc::now),
         })
     }
 
@@ -1252,8 +1256,11 @@ fn test_state(
         service: document_service.clone(),
         access_service: Arc::new(access_service.clone()),
         authorization_state: RoxAuthorizationState::new(Arc::new(authorization_service.clone())),
-        pool,
+        pool: pool.clone(),
         task_dedup_service: Arc::new(UnexpectedTaskDedup),
+        document_objects: Arc::new(
+            documents_outbound::pg_document_objects::PgDocumentObjects::new(pool.clone()),
+        ),
         lexical_client,
         creator,
         #[cfg(feature = "ai_tools")]

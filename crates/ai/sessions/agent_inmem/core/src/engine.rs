@@ -92,6 +92,9 @@ pub struct TurnRequest {
     /// usage already admitted. Only `SessionFunding` makes one, so no turn
     /// runs unadmitted or charges the allowance of an agent on its key.
     pub funding: TurnFunding,
+    /// Which models may read the conversation: a pinned turn hands it to no
+    /// helper model or classifier.
+    pub processing: crate::processing::Processing,
 }
 
 /// Whether a model call answers the user or condenses their conversation.

@@ -73,8 +73,6 @@ async fn main() -> anyhow::Result<()> {
 
     smoke_test_lok(&config.lok_path)?;
 
-    let aws_config = rox_aws_config::get_macro_aws_config().await;
-
     let db = PgPoolOptions::new()
         .min_connections(1)
         .max_connections(5)
@@ -121,7 +119,9 @@ async fn main() -> anyhow::Result<()> {
             config.queue_wait_time_seconds,
         );
         let s3_client = s3_client.clone();
-        let lambda_client = lambda_client::Lambda::new(aws_sdk_lambda::Client::new(&aws_config));
+        let lambda_client = lambda_client::Lambda::new(aws_sdk_lambda::Client::new(
+            &rox_aws_config::lambda_config().await,
+        ));
 
         anyhow::ensure!(
             (1..=10).contains(&config.queue_max_messages),

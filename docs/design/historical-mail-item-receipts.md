@@ -1,10 +1,19 @@
-# Historical import item receipts — follow-up proposal
+# Historical import item receipts
 
-Status: design draft only. None of the normalization, item-read API, or compact
-upload responses described below are implemented by this document. The current
-upload endpoint still returns a complete `ImportJob`. List pagination and the
-message/thread ID constraint are independent changes and must not be described
-as fixing upload complexity.
+Status: implemented. The service stores a frozen entry per occurrence, serves
+`GET /email/imports/{id}/items/{key}`, and returns an `ImportItemReceipt` from
+`PUT /email/imports/{id}/items/{key}?receipt=item` without assembling the job
+report. The browser and `tooling/mail_archive/rox_import.py` both opt in,
+recover a lost reply with one item read, and read the complete job once when a
+run ends.
+
+The wire contract differs from the text below in one deliberate way: a PUT
+without `?receipt=item` still returns the complete `ImportJob`, so clients
+that predate compact receipts keep completing jobs. Remove that legacy body
+only once no supported client depends on it. List pagination and the
+message/thread ID constraint are independent changes and must not be
+described as fixing upload complexity. The rest of this document is the
+original rationale.
 
 ## Why this is a separate change
 

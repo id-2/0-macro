@@ -1,6 +1,7 @@
 //! Distinct session origins for mentions and task assignments.
 
 use agent_runtime_protocol_core::action::{AgentAction, PromptAttachment};
+use agent_session_core::model::PrompterKind;
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
 use trigger_context::{TriggerContext, TriggerOrigin};
@@ -9,6 +10,16 @@ use super::{AnnounceOrigin, ReplyPlacement};
 
 #[cfg(test)]
 mod test;
+
+/// Whose prompt it is that an agent's action, or a person's own, caused.
+#[must_use]
+pub fn prompter_of(by_agent: bool) -> PrompterKind {
+    if by_agent {
+        PrompterKind::Program
+    } else {
+        PrompterKind::User
+    }
+}
 
 /// Where a mention happened.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -107,6 +118,12 @@ impl SessionOrigin {
             Self::Mention(origin) => &origin.trigger_origin,
             Self::TaskAssignment(origin) => &origin.trigger_origin,
         }
+    }
+
+    /// Whose words the first prompt is: the person's who mentioned or assigned
+    /// the agent, or a program's when another agent did it for them.
+    pub fn prompter(&self) -> PrompterKind {
+        prompter_of(self.trigger_origin().acting_agent().is_some())
     }
 
     /// The origin's kind, as a telemetry label.

@@ -355,3 +355,340 @@ pub fn validate_remote_cwd(remote_cwd: &str, prefix: &str) -> AdapterResult<()> 
         ))
     }
 }
+
+/// Configuration for [`OpenSshBackend`], failing closed on missing pins or allowlists.
+#[derive(Debug, Clone)]
+pub struct OpenSshConfig {
+    /// Local `ssh` executable path (defaults to `ssh`).
+    pub ssh_binary: std::path::PathBuf,
+    /// Local `ssh-keygen` executable path used to verify pinned host keys.
+    pub ssh_keygen_binary: std::path::PathBuf,
+    /// Explicit host alias allowlist; empty refuses every connection.
+    pub allowed_hosts: Vec<String>,
+    /// Path to a pinned `known_hosts` file containing verified host keys.
+    pub pinned_known_hosts_file: std::path::PathBuf,
+    /// Expected lowercase hex SHA-256 host key fingerprint per allowed host alias.
+    pub pinned_host_fingerprints: HashMap<String, String>,
+    /// Connection timeout in seconds (clamped `1..=60`).
+    pub connect_timeout_secs: u64,
+}
+
+impl OpenSshConfig {
+    /// Create a fail-closed config backed by `pinned_known_hosts_file`.
+    #[must_use]
+    pub fn new(pinned_known_hosts_file: std::path::PathBuf) -> Self {
+        Self {
+            ssh_binary: std::path::PathBuf::from("ssh"),
+            ssh_keygen_binary: std::path::PathBuf::from("ssh-keygen"),
+            allowed_hosts: Vec::new(),
+            pinned_known_hosts_file,
+            pinned_host_fingerprints: HashMap::new(),
+            connect_timeout_secs: 10,
+        }
+    }
+}
+
+/// Real OS-backed OpenSSH backend enforcing strict host-key pinning, host
+/// allowlists, batch mode, and zero silent local fallback on failure.
+pub struct OpenSshBackend {
+    config: OpenSshConfig,
+    connected: HashMap<String, String>,
+}
+
+impl OpenSshBackend {
+    /// Create a new hardened OpenSSH backend.
+    #[must_use]
+    pub fn new(config: OpenSshConfig) -> Self {
+        Self {
+            config,
+            connected: HashMap::new(),
+        }
+    }
+
+    /// Borrow the active configuration.
+    #[must_use]
+    pub fn config(&self) -> &OpenSshConfig {
+        &self.config
+    }
+
+    /// Quote a single token safely for POSIX remote shell command transport.
+    fn posix_single_quote(arg: &str) -> AdapterResult<String> {
+        if arg.contains('\0') {
+            return Err((
+                ExecutorErrorCode::InvalidInput,
+                "ssh argument contains NUL byte".to_owned(),
+            ));
+        }
+        let mut out = String::with_capacity(arg.len() + 2);
+        out.push('\'');
+        for ch in arg.chars() {
+            if ch == '\'' {
+                out.push_str("'\\''");
+            } else {
+                out.push(ch);
+            }
+        }
+        out.push('\'');
+        Ok(out)
+    }
+
+    /// Verify `host_alias` appears in `pinned_known_hosts_file` and return its
+    /// lowercase hex SHA-256 fingerprint.
+    fn verify_pinned_host_key(&self, host_alias: &str) -> AdapterResult<String> {
+        if !self.config.pinned_known_hosts_file.is_file() {
+            return Err((
+                ExecutorErrorCode::ExecutorUnavailable,
+                format!(
+                    "pinned known_hosts file '{}' does not exist",
+                    self.config.pinned_known_hosts_file.display()
+                ),
+            ));
+        }
+        let expected_hex = self
+            .config
+            .pinned_host_fingerprints
+            .get(host_alias)
+            .map(|s| s.to_ascii_lowercase())
+            .ok_or_else(|| {
+                (
+                    ExecutorErrorCode::InstanceUnverifiable,
+                    format!("no pinned host key fingerprint configured for '{host_alias}'"),
+                )
+            })?;
+
+        let output = std::process::Command::new(&self.config.ssh_keygen_binary)
+            .arg("-l")
+            .arg("-E")
+            .arg("sha256")
+            .arg("-f")
+            .arg(&self.config.pinned_known_hosts_file)
+            .arg("-F")
+            .arg(host_alias)
+            .output()
+            .map_err(|err| {
+                (
+                    ExecutorErrorCode::ExecutorUnavailable,
+                    format!("failed running ssh-keygen for host-key pin check: {err}"),
+                )
+            })?;
+
+        if !output.status.success() {
+            return Err((
+                ExecutorErrorCode::InstanceUnverifiable,
+                format!("host '{host_alias}' is not present in pinned known_hosts"),
+            ));
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        for line in stdout.lines() {
+            if let Some(token) = line.split_whitespace().find(|t| t.starts_with("SHA256:")) {
+                let encoded = token.trim_start_matches("SHA256:");
+                if let Ok(bytes) = base64::engine::general_purpose::STANDARD_NO_PAD.decode(encoded)
+                {
+                    let observed_hex = hex::encode(bytes);
+                    if observed_hex == expected_hex {
+                        return Ok(observed_hex);
+                    }
+                }
+            }
+        }
+        Err((
+            ExecutorErrorCode::InstanceUnverifiable,
+            format!("pinned known_hosts fingerprint for '{host_alias}' did not match expected pin"),
+        ))
+    }
+
+    fn read_capped<R: std::io::Read + Send + 'static>(
+        stream: R,
+    ) -> std::thread::JoinHandle<Vec<u8>> {
+        std::thread::spawn(move || {
+            let mut out = Vec::new();
+            let _ = std::io::Read::read_to_end(
+                &mut stream.take(MAX_EXECUTOR_CHUNK_BYTES as u64),
+                &mut out,
+            );
+            out
+        })
+    }
+}
+
+impl SshBackend for OpenSshBackend {
+    fn connect(&mut self, session_id: &str, host_alias: &str) -> AdapterResult<String> {
+        validate_host_alias(host_alias)?;
+        if !self.config.allowed_hosts.iter().any(|h| h == host_alias) {
+            return Err((
+                ExecutorErrorCode::PermissionDenied,
+                format!("ssh host '{host_alias}' is not in the explicit allowlist"),
+            ));
+        }
+        let verified_hex = self.verify_pinned_host_key(host_alias)?;
+        self.connected
+            .insert(session_id.to_owned(), host_alias.to_owned());
+        Ok(verified_hex)
+    }
+
+    fn is_connected(&self, session_id: &str) -> bool {
+        self.connected.contains_key(session_id)
+    }
+
+    fn exec_remote(
+        &mut self,
+        session_id: &str,
+        remote_cwd: &str,
+        argv: &[String],
+        timeout_ms: u64,
+    ) -> AdapterResult<RemoteExecResult> {
+        let Some(host_alias) = self.connected.get(session_id).cloned() else {
+            return Err((
+                ExecutorErrorCode::HostUnavailable,
+                "ssh transport disconnected; refusing local fallback".to_owned(),
+            ));
+        };
+        if argv.is_empty() {
+            return Err((
+                ExecutorErrorCode::InvalidInput,
+                "ssh exec argv must not be empty".to_owned(),
+            ));
+        }
+
+        let quoted_cwd = Self::posix_single_quote(remote_cwd)?;
+        let mut quoted_argv = Vec::with_capacity(argv.len());
+        for arg in argv {
+            quoted_argv.push(Self::posix_single_quote(arg)?);
+        }
+        let remote_cmd = format!("cd -- {quoted_cwd} && exec {}", quoted_argv.join(" "));
+        let connect_timeout = self.config.connect_timeout_secs.clamp(1, 60);
+
+        let mut child = std::process::Command::new(&self.config.ssh_binary)
+            .arg("-o")
+            .arg("BatchMode=yes")
+            .arg("-o")
+            .arg("StrictHostKeyChecking=yes")
+            .arg("-o")
+            .arg(format!(
+                "UserKnownHostsFile={}",
+                self.config.pinned_known_hosts_file.display()
+            ))
+            .arg("-o")
+            .arg("GlobalKnownHostsFile=/dev/null")
+            .arg("-o")
+            .arg("ClearAllForwardings=yes")
+            .arg("-o")
+            .arg("ForwardAgent=no")
+            .arg("-o")
+            .arg(format!("ConnectTimeout={connect_timeout}"))
+            .arg("-T")
+            .arg("--")
+            .arg(&host_alias)
+            .arg(&remote_cmd)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .map_err(|err| {
+                self.connected.remove(session_id);
+                (
+                    ExecutorErrorCode::HostUnavailable,
+                    format!("failed spawning ssh client (no local fallback): {err}"),
+                )
+            })?;
+
+        let stdout_handle = child.stdout.take().map(Self::read_capped);
+        let stderr_handle = child.stderr.take().map(Self::read_capped);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms);
+
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break status,
+                Ok(None) if std::time::Instant::now() >= deadline => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    self.connected.remove(session_id);
+                    return Err((
+                        ExecutorErrorCode::HostUnavailable,
+                        "ssh remote command timed out; local fallback is forbidden".to_owned(),
+                    ));
+                }
+                Ok(None) => std::thread::sleep(std::time::Duration::from_millis(20)),
+                Err(err) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    self.connected.remove(session_id);
+                    return Err((
+                        ExecutorErrorCode::HostUnavailable,
+                        format!("failed waiting on ssh process: {err}"),
+                    ));
+                }
+            }
+        };
+
+        let stdout = stdout_handle
+            .and_then(|h| h.join().ok())
+            .unwrap_or_default();
+        let stderr = stderr_handle
+            .and_then(|h| h.join().ok())
+            .unwrap_or_default();
+        let exit_code = status.code().unwrap_or(255);
+        if exit_code == 255 {
+            self.connected.remove(session_id);
+            let msg = String::from_utf8_lossy(&stderr).trim().to_owned();
+            return Err((
+                ExecutorErrorCode::HostUnavailable,
+                if msg.is_empty() {
+                    "ssh transport error (exit 255); local fallback is forbidden".to_owned()
+                } else {
+                    msg
+                },
+            ));
+        }
+
+        Ok(RemoteExecResult {
+            exit_code,
+            stdout,
+            stderr,
+        })
+    }
+
+    fn disconnect(&mut self, session_id: &str) {
+        self.connected.remove(session_id);
+    }
+}
+
+#[cfg(test)]
+mod openssh_tests {
+    use super::*;
+
+    #[test]
+    fn openssh_refuses_unlisted_hosts_and_missing_known_hosts() {
+        let missing_kh = std::path::PathBuf::from("/nonexistent/known_hosts_xyz");
+        let mut backend = OpenSshBackend::new(OpenSshConfig::new(missing_kh.clone()));
+        let err = backend
+            .connect("s1", "build-box")
+            .expect_err("empty allowlist must fail");
+        assert_eq!(err.0, ExecutorErrorCode::PermissionDenied);
+
+        let mut cfg = OpenSshConfig::new(missing_kh);
+        cfg.allowed_hosts.push("build-box".to_owned());
+        let mut backend = OpenSshBackend::new(cfg);
+        let err = backend
+            .connect("s1", "build-box")
+            .expect_err("missing known_hosts must fail closed");
+        assert_eq!(err.0, ExecutorErrorCode::ExecutorUnavailable);
+    }
+
+    #[test]
+    fn openssh_exec_without_connection_never_falls_back_locally() {
+        let mut backend =
+            OpenSshBackend::new(OpenSshConfig::new(std::path::PathBuf::from("/dev/null")));
+        let err = backend
+            .exec_remote("missing", "/tmp", &["echo".to_owned(), "hi".to_owned()], 5000)
+            .expect_err("unconnected exec must refuse");
+        assert_eq!(err.0, ExecutorErrorCode::HostUnavailable);
+    }
+
+    #[test]
+    fn openssh_quotes_single_quotes_safely() {
+        let quoted = OpenSshBackend::posix_single_quote("a'b;rm -rf /").expect("quoted");
+        assert_eq!(quoted, "'a'\\''b;rm -rf /'");
+    }
+}

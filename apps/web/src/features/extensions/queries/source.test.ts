@@ -13,6 +13,8 @@ import {
   toDetails,
   toInstallState,
   toListing,
+  toOutcome,
+  toSummaries,
 } from './source';
 
 function serverCatalogItem(
@@ -189,5 +191,94 @@ describe('extensions source compatibility', () => {
       version: '0.1.3',
       compatible: false,
     });
+  });
+});
+
+describe('extensions source and bot templates', () => {
+  it('keeps bot templates out of the package lists', () => {
+    const template = {
+      ...serverCatalogItem('rox.bots.letter-sorter'),
+      bot: { name: { en: 'Letter Sorter', ru: 'Разборщик писем' } },
+    };
+    const summaries = toSummaries(
+      APP_DEPS,
+      {
+        page: {
+          items: [template, serverCatalogItem('rox.agent-graph')],
+          total: 2,
+          shown: 2,
+        },
+        health: [],
+      },
+      { profileId: 'p1', query: '', scope: 'all' }
+    );
+    expect(summaries.map(({ listing }) => listing.id)).toEqual([
+      'rox.agent-graph',
+    ]);
+  });
+
+  it('sends the language and zone of a new bot and reads its preview', async () => {
+    const preview = {
+      name: 'Letter Sorter',
+      description: 'Sorts new mail.',
+      handle: 'letter-sorter',
+      connections: [],
+      automations: [],
+    };
+    const send = vi.fn(async () =>
+      ok({
+        planId: 'plan-1',
+        profileId: 'p1',
+        digest: 'sha256:1',
+        changes: [],
+        consent: 'required',
+        expiresAt: '2026-12-21T12:00:00Z',
+        effect: {
+          newDependencies: [],
+          dependentsAffected: [],
+          permissionsAdded: [],
+          permissionsRemoved: [],
+          widens: false,
+          blastRadius: {
+            profileKind: 'personal',
+            membersAffected: 0,
+            agentsAffected: 0,
+            computersAffected: 0,
+          },
+          restart: 'none',
+          removalConsequences: [],
+          policyDecisions: [],
+          blockedBy: [],
+          bot: preview,
+        },
+      })
+    );
+    const change = {
+      kind: 'install' as const,
+      packageId: 'rox.bots.letter-sorter',
+      bot: { locale: 'ru' as const, timezone: 'Europe/Moscow' },
+    };
+    const plan = await createExtensionsSource(
+      createExtensionsClient(send)
+    ).plan('p1', [change]);
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { changes: [change] } })
+    );
+    expect(plan._unsafeUnwrap().effect.bot).toEqual(preview);
+  });
+
+  it('names the created bot in the outcome', () => {
+    expect(
+      toOutcome({
+        planId: 'plan-1',
+        application: 'applied',
+        changed: true,
+        code: null,
+        restored: null,
+        restart: 'none',
+        activeVersion: null,
+        botId: 'bot-1',
+      }).botId
+    ).toBe('bot-1');
   });
 });

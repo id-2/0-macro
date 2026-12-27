@@ -1,0 +1,71 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "f948af5cf05cb246c6bbce59daf282f1a8d209e6c06d0c612766b5f79775f7a6",
+    "size": 6860,
+    "unpackedSize": 23097
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:e04a5083efb667e4ac4c62ed22b5c326f35f545712ea10a01202330462db07a5",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extAgentCalendar.ts",
+      "sha256": "db016200d156f41237a3e50bdc33cd7e87139c5f0f2b8d1a66bde008c7f46d6d",
+      "size": 1204
+    },
+    {
+      "path": "locale/ru/ext-agent-calendar.json",
+      "sha256": "2c68381afaf2140d3ff37c5494db91b3e224b1a098bfcd5bea34af6699c64fcf",
+      "size": 1698
+    },
+    {
+      "path": "web/agent-calendar.test.tsx",
+      "sha256": "520ac130ef03951faf1baf7ad6f138e96128f9a7d1bcf73c9535471977242bb9",
+      "size": 5997
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "6a1e75f76e490985248eb21209eb45f63d717a749f884326bcf3e5ff3d2b520e",
+      "size": 651
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "a8c368790e134a94e71f37958787fe6c793022db0f097709ba54388d96535c79",
+      "size": 6265
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "d18685c35003eba5f0a0923716047cd7ac793d6d2f26de36644f08840ba7214f",
+      "size": 2046
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "481af0eff98339b924308b9cdc46910e40797904cff39cdc5edf1736393a2c51",
+      "size": 5236
+    }
+  ],
+  "id": "rox.agent-calendar",
+  "permissions": [
+    "sessions.read"
+  ],
+  "permissionsSha256": "304d97a743e68379549ba6edd70fc998bbfb71241d9783ab16fd99770a5f983c",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

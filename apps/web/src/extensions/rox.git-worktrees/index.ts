@@ -6,7 +6,11 @@ import {
 } from '@rox-one/extension-sdk';
 import { sharedWorktreeRegistry } from './model';
 import manifest from './rox-extension.json';
-import { GitWorktreesSettingsPage, WorktreeResultCard } from './views';
+import {
+  GitWorktreesSettingsPage,
+  WorktreePoolPanel,
+  WorktreeResultCard,
+} from './views';
 
 const activeDisposers = new Set<Dispose>();
 let activeProfileId: string | null = null;
@@ -18,6 +22,7 @@ export function activeListenerCount(): number {
 export default defineExtension(manifest as unknown as ExtensionManifest, {
   handlers: {
     worktreeCard: WorktreeResultCard as never,
+    worktreePoolPanel: WorktreePoolPanel,
     settingsPage: GitWorktreesSettingsPage,
   },
   activate(host: Host) {

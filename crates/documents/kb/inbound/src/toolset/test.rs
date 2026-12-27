@@ -50,7 +50,9 @@ async fn mcp_kb_toolset_executes_all_five_tools_and_denies_cross_workspace_acces
 
     let svc = Arc::new(KbServiceImpl::in_memory(PgKbRepo::new(pool)));
     let ctx = KbToolContext::new(svc.clone());
-    let tools = kb_toolset::<KbServiceImpl<PgKbRepo, InMemoryKbBlobStore, NoopKbEmbedder, InMemoryKbRoutineRunner>>();
+    let tools = kb_toolset::<
+        KbServiceImpl<PgKbRepo, InMemoryKbBlobStore, NoopKbEmbedder, InMemoryKbRoutineRunner>,
+    >();
 
     assert!(tools.tools.contains_key("kb_search"));
     assert!(tools.tools.contains_key("kb_get"));

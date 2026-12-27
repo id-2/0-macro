@@ -1,7 +1,7 @@
 //! Acceptance, negative and cleanup tests for `rox.github-agent` (B04),
 //! verified against a local HTTP/1.1 wire-protocol GitHub REST contract server.
 
-use super::http::{format_http_request, parse_http_response};
+use super::http::loopback_test_http::{format_http_request, parse_http_response};
 use super::*;
 use serde_json::Value;
 use serde_json::json;
@@ -100,7 +100,7 @@ struct MockGithubServer {
 impl MockGithubServer {
     fn start() -> Self {
         Self {
-            base_url: "http://127.0.0.1:18084".to_owned(),
+            base_url: "https://api.github.com".to_owned(),
             requests: Arc::new(Mutex::new(Vec::new())),
         }
     }
@@ -293,4 +293,43 @@ fn b04_cleanup_revoked_repo_purged_immediately_and_delete_data_empties_store() {
     // Previous 0.1.0 rollback entry works on same store contract.
     assert_eq!(previous::VERSION, "0.1.0");
     assert_eq!(previous::GithubAgentV010::HANDLERS, GithubAgent::HANDLERS);
+}
+
+#[test]
+fn b04_security_rejects_non_https_ssrf_and_reports_unavailable_tls_transport() {
+    for blocked in [
+        "http://api.github.com/repos/acme/app/issues",
+        "ftp://api.github.com/repos/acme/app/issues",
+        "https://user:pass@api.example.com/repos/acme/app/issues",
+        "https://127.0.0.1/repos/acme/app/issues",
+        "https://localhost/repos/acme/app/issues",
+        "https://10.0.0.1/repos/acme/app/issues",
+        "https://172.16.0.1/repos/acme/app/issues",
+        "https://192.168.1.1/repos/acme/app/issues",
+        "https://169.254.169.254/latest/meta-data/",
+        "https://[::1]/repos/acme/app/issues",
+        "https://[::ffff:127.0.0.1]/repos/acme/app/issues",
+        "https://metadata.google.internal/computeMetadata/v1/",
+        "https://2130706433/repos/acme/app/issues",
+    ] {
+        assert!(
+            validate_https_url(blocked).is_err(),
+            "expected URL to be rejected: {blocked}"
+        );
+    }
+
+    assert_eq!(
+        validate_https_url("https://api.github.com/repos/acme/app/issues").unwrap(),
+        "api.github.com"
+    );
+
+    let err = UnavailableTlsTransport
+        .send(HttpRequest {
+            method: "GET".to_owned(),
+            url: "https://api.github.com/repos/acme/app/issues".to_owned(),
+            headers: std::collections::BTreeMap::new(),
+            body: None,
+        })
+        .unwrap_err();
+    assert_eq!(err.code, "tls_transport_unavailable");
 }

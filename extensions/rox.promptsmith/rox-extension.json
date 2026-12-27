@@ -1,0 +1,109 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.promptsmith",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "sparkles",
+    "categories": [
+      "chat",
+      "productivity"
+    ]
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extPromptsmith",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "slot",
+      "id": "promptsmith-accessory",
+      "titleKey": "slot_accessory_title",
+      "slot": "composer-accessory",
+      "mode": "additive",
+      "handler": "promptsmithAccessory"
+    },
+    {
+      "kind": "agentTool",
+      "id": "refine",
+      "titleKey": "tool_refine_title",
+      "description": "Analyze a draft prompt for vagueness, missing acceptance criteria, and ambiguous scope, then return a tightened rewrite with a unified diff.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "concise",
+              "technical",
+              "structured",
+              "strict"
+            ]
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "messages.read"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 3000,
+        "maxResultBytes": 32768
+      },
+      "handler": "toolRefine"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "messages.read",
+      "reasonKey": "perm_messages_read_reason",
+      "scope": {
+        "kind": "team"
+      }
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

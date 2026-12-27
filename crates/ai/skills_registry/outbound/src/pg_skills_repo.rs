@@ -534,9 +534,7 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
         let detail = fetch_skill_detail_tx(&mut tx, &record.created_by, record.skill_id)
             .await?
             .ok_or_else(|| {
-                SkillRegistryError::Internal(anyhow::anyhow!(
-                    "failed to read newly inserted skill"
-                ))
+                SkillRegistryError::Internal(anyhow::anyhow!("failed to read newly inserted skill"))
             })?;
         tx.commit().await.map_err(map_db_error)?;
         Ok(detail)

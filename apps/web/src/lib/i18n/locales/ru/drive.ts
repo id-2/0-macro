@@ -226,6 +226,7 @@ export default {
   openInNewSplit: 'Открыть в панели',
   openFolder: 'Открыть папку',
   openInProjects: 'Открыть в «Проектах»',
+  readAsBook: 'Читать как книгу',
   openInDrive: 'Открыть на Диске',
   projectModeLabel: 'Представление проекта',
   projectModeFiles: 'Файлы',

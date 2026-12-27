@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.css-snippets",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "CSS Token Snippets",
+        "summary": "Toggleable safe CSS custom-property snippets for chat radius, spacing density, borders, and code blocks."
+      },
+      "ru": {
+        "name": "CSS-сниппеты токенов",
+        "summary": "Переключаемые безопасные сниппеты CSS-переменных для скругления, плотности отступов, рамок и блоков кода в чате."
+      }
+    },
+    "icon": "code",
+    "categories": [
+      "appearance",
+      "chat"
+    ]
+  }
+}

@@ -1,24 +1,27 @@
 //! Unit tests for [`SkillsRegistryServiceImpl`] domain invariants.
 
+use bot_id::BotId;
+use skills_core::service::test::FakeSkillSets;
 use uuid::Uuid;
 
 use crate::{
     models::{
         CreateRegisteredSkillCommand, CreateSkillBindingCommand, ListRegisteredSkillsQuery,
-        SessionLoadSkillCommand,
-        SessionUnloadSkillCommand, SkillBindingTargetKind, SkillRegistryError, SkillScopeKind,
-        ToggleRegisteredSkillCommand, UpdateRegisteredSkillCommand, compute_markdown_sha256,
+        SessionLoadSkillCommand, SessionUnloadSkillCommand, SkillBindingTargetKind,
+        SkillRegistryError, SkillScopeKind, ToggleRegisteredSkillCommand,
+        UpdateRegisteredSkillCommand, compute_markdown_sha256,
     },
     ports::SkillsRegistryService,
     service::SkillsRegistryServiceImpl,
     testing::InMemorySkillsRepo,
 };
+
 #[tokio::test]
 async fn seeds_starter_catalog_and_supports_forking_into_personal_and_team_scopes() {
     let repo = InMemorySkillsRepo::default();
     let team_id = Uuid::now_v7();
     repo.add_team_member("user-a", team_id);
-    let svc = SkillsRegistryServiceImpl::new(repo);
+    let svc = SkillsRegistryServiceImpl::new(repo, FakeSkillSets::empty());
 
     let catalog = svc
         .list_skills("user-a", ListRegisteredSkillsQuery::default())
@@ -115,7 +118,7 @@ async fn appends_immutable_sha256_revisions_and_enforces_digest_pinned_bindings(
         "routine-daily-digest",
     );
     repo.add_binding_target("user-a", SkillBindingTargetKind::Agent, "agent-responder");
-    let svc = SkillsRegistryServiceImpl::new(repo.clone());
+    let svc = SkillsRegistryServiceImpl::new(repo.clone(), FakeSkillSets::empty());
 
     let v1_body = "---\nowner: ops\n---\n# Incident Review\nStep 1: gather logs.";
     let created = svc
@@ -140,7 +143,8 @@ async fn appends_immutable_sha256_revisions_and_enforces_digest_pinned_bindings(
     assert_eq!(created.latest_frontmatter_json["owner"], "ops");
 
     // Publish v2 markdown instructions: rev 1 must stay untouched and rev 2 appended.
-    let v2_body = "---\nowner: ops\n---\n# Incident Review v2\nStep 1: gather logs.\nStep 2: timeline.";
+    let v2_body =
+        "---\nowner: ops\n---\n# Incident Review v2\nStep 1: gather logs.\nStep 2: timeline.";
     let updated = svc
         .update_skill(
             "user-a",
@@ -233,13 +237,16 @@ async fn appends_immutable_sha256_revisions_and_enforces_digest_pinned_bindings(
         "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
     );
     let tampered_read = svc.get_skill("user-a", created.id).await;
-    assert!(matches!(tampered_read, Err(SkillRegistryError::Conflict(_))));
+    assert!(matches!(
+        tampered_read,
+        Err(SkillRegistryError::Conflict(_))
+    ));
 }
 
 #[tokio::test]
 async fn resolves_durable_session_load_unload_reload_and_live_runtime_toggle() {
     let repo = InMemorySkillsRepo::default();
-    let svc = SkillsRegistryServiceImpl::new(repo);
+    let svc = SkillsRegistryServiceImpl::new(repo, FakeSkillSets::empty());
 
     let custom = svc
         .create_skill(
@@ -376,7 +383,7 @@ async fn imports_drive_skill_documents_once_keeping_their_ids() {
             description: "Use for the Friday report".to_string(),
         },
     );
-    let svc = SkillsRegistryServiceImpl::new(repo);
+    let svc = SkillsRegistryServiceImpl::new(repo, FakeSkillSets::empty());
 
     let pending = svc
         .list_unimported_legacy_skills("user-a")
@@ -391,9 +398,13 @@ async fn imports_drive_skill_documents_once_keeping_their_ids() {
     );
 
     for _ in 0..2 {
-        svc.import_legacy_skill("user-a", pending[0].clone(), "# Weekly\nSummarize.".to_string())
-            .await
-            .expect("import is idempotent");
+        svc.import_legacy_skill(
+            "user-a",
+            pending[0].clone(),
+            "# Weekly\nSummarize.".to_string(),
+        )
+        .await
+        .expect("import is idempotent");
     }
     assert!(
         svc.list_unimported_legacy_skills("user-a")
@@ -410,4 +421,149 @@ async fn imports_drive_skill_documents_once_keeping_their_ids() {
         svc.read_runtime_skill("user-b", document_id).await,
         Err(SkillRegistryError::NotFound)
     ));
+}
+
+#[tokio::test]
+async fn a_bot_gets_nothing_of_a_skill_its_owner_turned_off() {
+    let bot = BotId::TEST_A;
+    let target = bot.as_uuid().to_string();
+    let repo = InMemorySkillsRepo::default();
+    repo.add_binding_target("user-a", SkillBindingTargetKind::Agent, &target);
+    let sets = FakeSkillSets::owning(&[bot]);
+    let owner = SkillsRegistryServiceImpl::new(repo, sets.clone());
+    let create = |title: &str| CreateRegisteredSkillCommand {
+        title: Some(title.to_owned()),
+        markdown_body: Some(format!("# {title}\n")),
+        ..Default::default()
+    };
+    let off = owner
+        .create_skill("user-a", create("Deploy"))
+        .await
+        .unwrap()
+        .id;
+    let on = owner
+        .create_skill("user-a", create("Review"))
+        .await
+        .unwrap()
+        .id;
+    for skill_id in [off, on] {
+        owner
+            .create_binding(
+                "user-a",
+                CreateSkillBindingCommand {
+                    target_kind: SkillBindingTargetKind::Agent,
+                    target_id: target.clone(),
+                    skill_id,
+                    pinned_revision_id: None,
+                    expected_sha256: None,
+                },
+            )
+            .await
+            .unwrap();
+    }
+    // Both were loaded before the owner turned one off.
+    owner
+        .record_routed_session_skills("user-a", "session", 0, &[off, on])
+        .await
+        .unwrap();
+    sets.store(bot, off, false);
+
+    let acting = owner.for_bot(bot);
+    let listed = acting
+        .list_skills("user-a", ListRegisteredSkillsQuery::default())
+        .await
+        .unwrap();
+    let routable = acting.list_routable_skills("user-a", 256).await.unwrap();
+    let session = acting
+        .get_session_skills("user-a", "session")
+        .await
+        .unwrap();
+    let rerouted = acting
+        .record_routed_session_skills("user-a", "session", 1, &[off])
+        .await
+        .unwrap();
+    let bound = acting
+        .resolve_bound_skills("user-a", SkillBindingTargetKind::Agent, &target)
+        .await
+        .unwrap();
+    assert!(listed.items.iter().all(|skill| skill.id != off));
+    assert!(listed.items.iter().any(|skill| skill.id == on));
+    assert!(routable.iter().all(|skill| skill.id != off));
+    for state in [session, rerouted] {
+        assert_eq!(state.loaded_skills.len(), 1);
+        assert_eq!(state.effective_skills[0].skill_id, on);
+        assert!(state.journal.iter().all(|entry| entry.skill_id != off));
+    }
+    assert_eq!(bound.len(), 1);
+    assert_eq!(bound[0].skill_id, on);
+
+    // Neither its id, its slug nor a copy of it gives the bot its text.
+    let load = |skill_id, slug: Option<&str>| SessionLoadSkillCommand {
+        skill_id,
+        slug: slug.map(str::to_owned),
+        revision_id: None,
+    };
+    let refused = [
+        acting.get_skill("user-a", off).await.err(),
+        acting
+            .get_skill_by_id_or_slug("user-a", "deploy")
+            .await
+            .err(),
+        acting.read_runtime_skill("user-a", off).await.err(),
+        acting
+            .load_session_skill("user-a", "session", load(Some(off), None))
+            .await
+            .err(),
+        acting
+            .load_session_skill("user-a", "session", load(None, Some("deploy")))
+            .await
+            .err(),
+        acting
+            .create_skill(
+                "user-a",
+                CreateRegisteredSkillCommand {
+                    fork_from_skill_id: Some(off),
+                    ..Default::default()
+                },
+            )
+            .await
+            .err(),
+    ];
+    for refusal in refused {
+        assert!(matches!(refusal, Some(SkillRegistryError::Forbidden(_))));
+    }
+
+    // The owner, their other bots and Rox itself keep it.
+    for other in [
+        owner.for_bot(BotId::TEST_B),
+        owner.for_bot(bot_id::ROX_NEW_BOT_ID),
+        owner,
+    ] {
+        assert!(other.get_skill("user-a", off).await.is_ok());
+        let state = other.get_session_skills("user-a", "session").await.unwrap();
+        assert_eq!(state.loaded_skills.len(), 2);
+    }
+}
+
+#[tokio::test]
+async fn an_unreadable_skill_set_gives_a_bot_no_skills() {
+    let owner =
+        SkillsRegistryServiceImpl::new(InMemorySkillsRepo::default(), FakeSkillSets::unavailable());
+    let bot = owner.for_bot(BotId::TEST_A);
+
+    assert!(matches!(
+        bot.list_routable_skills("user-a", 256).await,
+        Err(SkillRegistryError::Internal(_))
+    ));
+    assert!(matches!(
+        bot.get_session_skills("user-a", "session").await,
+        Err(SkillRegistryError::Internal(_))
+    ));
+    assert!(
+        !owner
+            .list_routable_skills("user-a", 256)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }

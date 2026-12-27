@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import type {
   CreateImport,
+  ImportItemReceipt,
   ImportJob,
 } from '../../src/lib/service-clients/service-email/generated/schemas';
 
@@ -139,6 +140,18 @@ for (const width of [390, 1280]) {
       let failFirstPlan = true;
       const uploads: { key: string; bytes: Buffer }[] = [];
       let failFirstUpload = true;
+      const itemReads: string[] = [];
+      let jobReads = 0;
+      const receiptFor = (
+        current: ImportJob,
+        key: string
+      ): ImportItemReceipt => ({
+        job_id: current.id,
+        target_link_id: current.target_link_id,
+        job_state: current.state,
+        item: current.entries.find((item) => item.entry.key === key)!,
+        updated_at: current.updated_at,
+      });
       const summarize = (value: ImportJob): ImportJob => ({
         ...value,
         counts: {
@@ -206,9 +219,22 @@ for (const width of [390, 1280]) {
           if (action === 'pause') state = 'paused';
           if (action === 'cancel') state = 'cancelled';
           job = { ...job, state };
+        } else if (
+          request.method() === 'GET' &&
+          path.includes('/items/') &&
+          job
+        ) {
+          const key = path.split('/').at(-1)!;
+          itemReads.push(key);
+          await route.fulfill({ json: receiptFor(job, key) });
+          return;
         } else if (request.method() === 'PUT' && job) {
           const key = path.split('/').at(-1)!;
           const bytes = request.postDataBuffer()!;
+          // Like the app's email client, the fixture opts in to compact receipts.
+          expect(new URL(request.url()).searchParams.get('receipt')).toBe(
+            'item'
+          );
           uploads.push({ key, bytes });
           if (failFirstUpload) {
             failFirstUpload = false;
@@ -237,6 +263,10 @@ for (const width of [390, 1280]) {
             ),
           });
           if (job.counts.pending === 0) job = { ...job, state: 'completed' };
+          await route.fulfill({ json: receiptFor(job, key) });
+          return;
+        } else if (request.method() === 'GET' && path !== '/email/imports') {
+          jobReads++;
         }
         await route.fulfill({
           json:
@@ -320,6 +350,10 @@ for (const width of [390, 1280]) {
         page.getByText('1 imported · 0 failed · 1 remaining')
       ).toBeVisible();
       expect(uploads).toHaveLength(2);
+      // The failed reply is reconciled by reading that one item, without
+      // resending bytes; the full job is read once when the run ends.
+      expect(itemReads).toEqual([uploads[0].key]);
+      await expect.poll(() => jobReads).toBe(1);
       await page
         .getByRole('button', { name: 'Refresh', exact: true })
         .first()

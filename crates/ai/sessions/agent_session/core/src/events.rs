@@ -162,7 +162,8 @@ pub struct InFlightTurnSummary {
 pub struct SessionOpenedMetadata {
     /// The session.
     pub identity: SessionIdentity,
-    /// Model slug the session runs with.
+    /// Model slug the session runs with. Empty for a personal bot, whose model
+    /// Rox chooses.
     pub model: String,
     /// Harness slug the session runs on.
     pub harness: String,

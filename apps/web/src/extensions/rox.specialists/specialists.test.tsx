@@ -1,9 +1,17 @@
 import {
   createTestHost,
+  ExtensionError,
   type ExtensionManifest,
   type Host,
 } from '@rox-one/extension-sdk/testing';
-import { describe, expect, it } from 'vitest';
+import {
+  type ExtensionUiKit,
+  registerExtensionUiKit,
+  resetExtensionUiKit,
+} from '@rox-one/extension-sdk/ui';
+import { fireEvent, render, waitFor } from '@solidjs/testing-library';
+import { createContext, For, type JSX, Show, useContext } from 'solid-js';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import mod, { activeListenerCount } from './index';
 import prevMod from './previous/index';
 import prevManifest from './previous/rox-extension.json';
@@ -18,9 +26,12 @@ import {
   listSpecialistSessions,
   loadCatalog,
   readBoundSpecialistState,
+  SPECIALIST_AGENT_INSTRUCTIONS_TEXT,
   type SpecialistError,
   updateBoundSpecialistState,
+  updateSpecialist,
 } from './specialists';
+import { SpecialistHeaderBadge, SpecialistsRail } from './views';
 
 function webOnlyManifest(raw: unknown): ExtensionManifest {
   const m = structuredClone(raw) as ExtensionManifest;
@@ -36,6 +47,255 @@ function webOnlyManifest(raw: unknown): ExtensionManifest {
   };
 }
 
+function installTestUiKit(): string[] {
+  const toasts: string[] = [];
+  const TextFieldCtx = createContext<{
+    value: () => string;
+    onChange?: (v: string) => void;
+  }>({ value: () => '' });
+
+  const makeBox =
+    () =>
+    (p: {
+      children?: JSX.Element;
+      'data-testid'?: string;
+      'data-specialist-id'?: string;
+      'data-active'?: string;
+      'data-ext-panel'?: string;
+    }) => (
+      <div
+        data-testid={p['data-testid']}
+        data-specialist-id={p['data-specialist-id']}
+        data-active={p['data-active']}
+        data-ext-panel={p['data-ext-panel']}
+      >
+        {p.children}
+      </div>
+    );
+  const Panel = Object.assign(makeBox(), {
+    Header: makeBox(),
+    Toolbar: makeBox(),
+    Body: makeBox(),
+    Footer: makeBox(),
+  });
+  const Card = Object.assign(makeBox(), {
+    Header: makeBox(),
+    Body: makeBox(),
+    Footer: makeBox(),
+  });
+  const TextField = Object.assign(
+    (p: {
+      value?: string;
+      onChange?: (v: string) => void;
+      children?: JSX.Element;
+    }) => (
+      <TextFieldCtx.Provider
+        value={{ value: () => p.value ?? '', onChange: p.onChange }}
+      >
+        <div>{p.children}</div>
+      </TextFieldCtx.Provider>
+    ),
+    {
+      Label: (p: { children?: JSX.Element }) => <span>{p.children}</span>,
+      Description: (p: { children?: JSX.Element }) => <span>{p.children}</span>,
+      Input: (p: { 'data-testid'?: string; type?: string }) => {
+        const ctx = useContext(TextFieldCtx);
+        return (
+          <input
+            type={p.type ?? 'text'}
+            data-testid={p['data-testid']}
+            value={ctx.value()}
+            onInput={(e) => ctx.onChange?.(e.currentTarget.value)}
+          />
+        );
+      },
+      TextArea: (p: { 'data-testid'?: string; rows?: number }) => {
+        const ctx = useContext(TextFieldCtx);
+        return (
+          <textarea
+            rows={p.rows}
+            data-testid={p['data-testid']}
+            value={ctx.value()}
+            onInput={(e) => ctx.onChange?.(e.currentTarget.value)}
+          />
+        );
+      },
+    }
+  );
+  const Dialog = Object.assign(
+    (p: { open?: boolean; children?: JSX.Element }) => (
+      <Show when={p.open}>
+        <div role="dialog">{p.children}</div>
+      </Show>
+    ),
+    {
+      Title: (p: { children?: JSX.Element }) => <h3>{p.children}</h3>,
+      Footer: makeBox(),
+    }
+  );
+  const Select = Object.assign(
+    (p: {
+      'aria-label'?: string;
+      options: readonly { value: string; label: string }[];
+      value?: { value: string; label: string };
+      onChange?: (opt: { value: string; label: string } | null) => void;
+    }) => (
+      <select
+        aria-label={p['aria-label']}
+        value={p.value?.value ?? ''}
+        onChange={(e) => {
+          const found = p.options.find(
+            (opt) => opt.value === e.currentTarget.value
+          );
+          p.onChange?.(found ?? null);
+        }}
+      >
+        <For each={p.options}>
+          {(opt) => <option value={opt.value}>{opt.label}</option>}
+        </For>
+      </select>
+    ),
+    {
+      Trigger: makeBox(),
+      Value: () => null,
+      Icon: () => null,
+      Content: makeBox(),
+      Listbox: () => null,
+    }
+  );
+
+  const kit = {
+    Card,
+    Panel,
+    Button: (p: {
+      children?: JSX.Element;
+      onClick?: () => void;
+      disabled?: boolean;
+      'data-testid'?: string;
+    }) => (
+      <button
+        type="button"
+        disabled={p.disabled}
+        data-testid={p['data-testid']}
+        onClick={p.onClick}
+      >
+        {p.children}
+      </button>
+    ),
+    Input: (p: {
+      value?: string;
+      placeholder?: string;
+      'aria-label'?: string;
+      'data-testid'?: string;
+      onInput?: (e: Event & { currentTarget: HTMLInputElement }) => void;
+    }) => (
+      <input
+        value={p.value ?? ''}
+        placeholder={p.placeholder}
+        aria-label={p['aria-label']}
+        data-testid={p['data-testid']}
+        onInput={p.onInput}
+      />
+    ),
+    TextField,
+    Select,
+    ToggleSwitch: (p: {
+      label?: string;
+      checked?: boolean;
+      onChange?: (checked: boolean) => void;
+    }) => (
+      <label>
+        <input
+          type="checkbox"
+          checked={Boolean(p.checked)}
+          onChange={(e) => p.onChange?.(e.currentTarget.checked)}
+        />
+        {p.label}
+      </label>
+    ),
+    Tabs: (p: {
+      options: readonly { value: string; label: string }[];
+      value?: string;
+      onChange: (value: string) => void;
+    }) => (
+      <div role="tablist">
+        <For each={p.options}>
+          {(opt) => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={p.value === opt.value}
+              onClick={() => p.onChange(opt.value)}
+            >
+              {opt.label}
+            </button>
+          )}
+        </For>
+      </div>
+    ),
+    Dialog,
+    ConfirmDialog: (p: {
+      open: boolean;
+      title: JSX.Element;
+      body?: JSX.Element;
+      confirmLabel?: JSX.Element;
+      cancelLabel?: JSX.Element;
+      onConfirm: () => void;
+      onOpenChange: (open: boolean) => void;
+    }) => (
+      <Show when={p.open}>
+        <div role="alertdialog">
+          <h3>{p.title}</h3>
+          <p>{p.body}</p>
+          <button type="button" onClick={() => p.onOpenChange(false)}>
+            {p.cancelLabel}
+          </button>
+          <button type="button" onClick={p.onConfirm}>
+            {p.confirmLabel}
+          </button>
+        </div>
+      </Show>
+    ),
+    Badge: (p: { children?: JSX.Element }) => <span>{p.children}</span>,
+    CountBadge: (p: { count: number }) => <span>{p.count}</span>,
+    EmptyStatePanel: (p: {
+      title?: string;
+      description?: JSX.Element;
+      primaryAction?: { label: string; onClick: () => void };
+    }) => (
+      <div>
+        <h4>{p.title}</h4>
+        <p>{p.description}</p>
+        <Show when={p.primaryAction}>
+          {(action) => (
+            <button type="button" onClick={action().onClick}>
+              {action().label}
+            </button>
+          )}
+        </Show>
+      </div>
+    ),
+    toast: {
+      success: (msg: string) => {
+        toasts.push(`ok:${msg}`);
+      },
+      failure: (msg: string) => {
+        toasts.push(`err:${msg}`);
+      },
+      alert: () => undefined,
+      loading: () => undefined,
+      promise: (v: unknown) => v,
+      embed: () => undefined,
+      custom: () => undefined,
+      dismiss: () => undefined,
+      isNewest: () => false,
+    },
+  } as unknown as ExtensionUiKit;
+
+  registerExtensionUiKit(kit);
+  return toasts;
+}
+
 function makeHost(
   profileId: string,
   backing: Map<string, { value: unknown; revision: number }>
@@ -43,7 +303,7 @@ function makeHost(
   return {
     context: {
       packageId: 'rox.specialists',
-      version: '0.1.1',
+      version: '0.1.3',
       profileId,
       installId: 'inst-1',
       locale: 'en',
@@ -59,8 +319,15 @@ function makeHost(
     storage: {
       get: async <T = unknown>(k: string) =>
         backing.get(k) as { value: T; revision: number } | undefined,
-      set: async (k, v) => {
-        const rev = (backing.get(k)?.revision ?? 0) + 1;
+      set: async (k, v, opts) => {
+        const current = backing.get(k);
+        if (
+          opts?.ifRevision !== undefined &&
+          (current?.revision ?? 0) !== opts.ifRevision
+        ) {
+          throw new ExtensionError('invalid_input');
+        }
+        const rev = (current?.revision ?? 0) + 1;
         backing.set(k, { value: structuredClone(v), revision: rev });
         return { revision: rev };
       },
@@ -83,7 +350,15 @@ function makeHost(
 }
 
 describe('B16 rox.specialists (clean-room)', () => {
-  it('acceptance §9: switching 2 specialists across 2 projects keeps histories, project roles, prompt, and memory strictly isolated', async () => {
+  beforeEach(() => {
+    installTestUiKit();
+  });
+
+  afterEach(() => {
+    resetExtensionUiKit();
+  });
+
+  it('acceptance: switching 2 specialists across 2 projects keeps histories, project roles, prompt, and memory strictly isolated', async () => {
     const backing = new Map<string, { value: unknown; revision: number }>();
     const host = makeHost('profile-1', backing);
 
@@ -105,7 +380,6 @@ describe('B16 rox.specialists (clean-room)', () => {
     await bindSession(host, 'spec-a', 'session-a1', 'project-x');
     await bindSession(host, 'spec-b', 'session-b1', 'project-y');
 
-    // Append fact F1 to A's personal memory
     await updateBoundSpecialistState(host, 'session-a1', {
       appendMemory: 'F1: Use read replicas for analytics.',
     });
@@ -124,19 +398,83 @@ describe('B16 rox.specialists (clean-room)', () => {
       listSpecialistProjects(catalog, 'spec-b').map((p) => p.projectId)
     ).toEqual(['project-y']);
 
-    // Read state for B sees NO fact F1
     const stateB = await readBoundSpecialistState(host, 'session-b1');
     expect(stateB.specialistId).toBe('spec-b');
     expect(stateB.memory).not.toContain('F1');
 
-    // Prompt contribution for B contains ONLY B's identity and never leaks A's memory
     const promptB = buildPromptContribution(catalog, 'session-b1');
     expect(promptB).toContain('Frontend Designer');
     expect(promptB).not.toContain('Backend Architect');
     expect(promptB).not.toContain('F1');
   });
 
-  it('negative: foreign specialistId in args is ignored, duplicate project owner is rejected, stale hash writes nothing', async () => {
+  it('ui: SpecialistsRail works from ComponentProps, creates/edits/deletes specialists, and renders header badge slot', async () => {
+    const backing = new Map<string, { value: unknown; revision: number }>();
+    const host = makeHost('profile-1', backing);
+
+    const rail = render(() => SpecialistsRail({ host }));
+    fireEvent.click(rail.getByTestId('specialist-new-btn'));
+    fireEvent.input(rail.getByTestId('specialist-new-name'), {
+      target: { value: 'Release Captain' },
+    });
+    fireEvent.input(rail.getByTestId('specialist-new-role'), {
+      target: { value: 'Release ops' },
+    });
+    fireEvent.input(rail.getByTestId('specialist-new-instructions'), {
+      target: { value: 'Verify rollback checks before shipping.' },
+    });
+    fireEvent.click(rail.getByTestId('specialist-create-submit'));
+
+    await waitFor(async () => {
+      expect((await loadCatalog(host)).specialists).toHaveLength(1);
+    });
+    const created = (await loadCatalog(host)).specialists[0]!;
+    await bindSession(host, created.id, 'sess-live');
+
+    const badge = render(() =>
+      SpecialistHeaderBadge({
+        host,
+        slot: 'thread-header-row',
+        props: { conversation: 'agent', conversationId: 'sess-live' },
+      })
+    );
+    expect(
+      (await badge.findByTestId('specialist-header-badge')).textContent
+    ).toContain('Release Captain');
+    badge.unmount();
+
+    const unboundBadge = render(() =>
+      SpecialistHeaderBadge({
+        host,
+        slot: 'thread-header-row',
+        props: { conversation: 'agent', conversationId: 'sess-other' },
+      })
+    );
+    expect(unboundBadge.queryByTestId('specialist-header-badge')).toBeNull();
+    unboundBadge.unmount();
+
+    fireEvent.click(rail.getByRole('tab', { name: 'ui_tab_memory' }));
+    fireEvent.input(rail.getByTestId('specialist-edit-memory'), {
+      target: { value: 'Always run smoke checks.' },
+    });
+    fireEvent.click(rail.getByTestId('specialist-save-btn'));
+    await waitFor(async () => {
+      const updated = (await loadCatalog(host)).specialists[0]!;
+      expect(updated.memory).toBe('Always run smoke checks.');
+      expect(updated.revision).toBe(2);
+    });
+
+    await expect(
+      updateSpecialist(host, created.id, {
+        name: 'Stale',
+        expectedRevision: 1,
+      })
+    ).rejects.toMatchObject({ code: 'STATE_CONFLICT' });
+
+    rail.unmount();
+  });
+
+  it('negative: foreign specialistId in args is ignored, duplicate project owner is rejected, stale hash writes nothing, instructions fit budget', async () => {
     const backing = new Map<string, { value: unknown; revision: number }>();
     const host = makeHost('profile-1', backing);
 
@@ -155,20 +493,17 @@ describe('B16 rox.specialists (clean-room)', () => {
     await linkProject(host, 'spec-a', 'project-x', 'owner');
     await bindSession(host, 'spec-a', 'session-a1', 'project-x');
 
-    // Foreign specialistId passed in arguments is ignored; host resolves spec-a from session-a1
     const res = await readBoundSpecialistState(host, 'session-a1', {
       specialistId: 'spec-b',
     });
     expect(res.specialistId).toBe('spec-a');
 
-    // Second owner on project-x rejected
     await expect(
       linkProject(host, 'spec-b', 'project-x', 'owner')
     ).rejects.toMatchObject({
       code: 'PROJECT_ALREADY_OWNED',
     } satisfies Partial<SpecialistError>);
 
-    // Stale hash returns STATE_CONFLICT and writes nothing
     await expect(
       updateBoundSpecialistState(host, 'session-a1', {
         replaceMemory: 'rogue overwrite',
@@ -179,12 +514,15 @@ describe('B16 rox.specialists (clean-room)', () => {
       ''
     );
 
-    // Invalid JSON settings rejected
     await expect(
       updateBoundSpecialistState(host, 'session-a1', {
         settingsJson: '[1,2,3]',
       })
     ).rejects.toMatchObject({ code: 'SETTINGS_INVALID_JSON' });
+
+    expect(
+      new TextEncoder().encode(SPECIALIST_AGENT_INSTRUCTIONS_TEXT).length
+    ).toBeLessThanOrEqual(2048);
   });
 
   it('cleanup & diagnose: disabling restores standard nav (0 registrations/listeners), data preserved, deleteData clears, 0.1.0 rollback works', async () => {
@@ -200,7 +538,6 @@ describe('B16 rox.specialists (clean-room)', () => {
     expect(activeListenerCount()).toBe(0);
     expect(Object.values(th.registrations()).every((n) => n === 0)).toBe(true);
 
-    // Data persists across disable; deleteData clears all records
     const backing = new Map<string, { value: unknown; revision: number }>();
     const host = makeHost('profile-1', backing);
     await createSpecialist(host, {
@@ -213,7 +550,6 @@ describe('B16 rox.specialists (clean-room)', () => {
     expect(await deleteAllSpecialistsData(host)).toBe(1);
     expect((await loadCatalog(host)).specialists).toHaveLength(0);
 
-    // Diagnose detects revoked sessions.read
     const noPermHost: Host = {
       ...host,
       permissions: { has: () => false, onChange: () => () => {} },
@@ -222,7 +558,6 @@ describe('B16 rox.specialists (clean-room)', () => {
       { code: 'permission_revoked', messageKey: 'diag_missing_sessions_read' },
     ]);
 
-    // Rollback to 0.1.0
     const thPrev = createTestHost({
       manifest: webOnlyManifest(prevManifest),
       module: prevMod,

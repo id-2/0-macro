@@ -300,6 +300,14 @@ jobs:
               || echo "::warning::Could not save cargo metadata to the remote cache"
           fi
 
+          # A caller's suite (`Mail Tests`) always tests its own packages as well.
+          if [ -n "${SUITE_PACKAGES:-}" ] && [ "$packages" != all ]; then
+            if [ "$packages" = none ]; then
+              packages=""
+            fi
+            packages="$(printf '%s %s\n' "$packages" "$SUITE_PACKAGES" | tr ' ' '\n' | grep -v '^$' | sort -u | paste -sd' ' -)"
+          fi
+
           # One package list drives both clippy and tests, so a clippy.toml edit can
           # only skip tests when nothing else selected a package.
           if [ "$clippy_config_changed" = true ]; then

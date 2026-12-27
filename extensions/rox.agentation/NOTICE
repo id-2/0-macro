@@ -1,0 +1,8 @@
+# Notices for `rox.agentation`
+
+`rox.agentation` is a clean-room Rox extension package (source kind: `original`, license: `MIT`).
+Implemented natively using Rox SDK and UI components with no copied third-party source code.
+
+| Package | License | Attribution |
+| --- | --- | --- |
+| `rox.agentation` | `MIT` | Original Rox implementation (clean-room) |

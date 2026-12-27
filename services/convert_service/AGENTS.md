@@ -38,6 +38,9 @@ documents with LibreOfficeKit, synchronously over HTTP or from SQS
   `POST /internal/backfill/docx` and `{"document_ids": [...]}` (1 to 100),
   never `limit`/`offset`. Backfill env: [helpers/README.md](helpers/README.md).
 
+- `LOCAL_LAMBDA_URL` sends job updates to `services/websocket_service` where
+  there is no Lambda.
+
 ## Checks
 
 - `cargo test -p convert_service` (`SQLX_OFFLINE` unset).

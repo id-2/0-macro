@@ -3,6 +3,7 @@ import type { BookingLinkDraft } from '../../sdk/generated/calendar/types.gen';
 import type { Document } from '../../sdk/src/entities/documents/document';
 import { Macro } from '../../sdk/src/macro';
 import { generateAdapters, planRequest } from '../scripts/openapi';
+import { policyReport } from '../scripts/policy';
 import { runOperation } from './call';
 import { catalog, handleClasses } from './generated/catalog';
 import {
@@ -77,18 +78,20 @@ describe('Document.content consumer contract', () => {
     return { macro, requests, operationOptions };
   }
 
-  test.each([
-    '# Notes',
-    '',
-  ])('reads the SDK text as-is without exporting (%j)', async (text) => {
-    expectTypeOf<Document['content']>().toEqualTypeOf<() => Promise<string>>();
-    const { macro, requests } = consumer(() => Response.json({ text }));
-    const result: string = await macro.documents.byId(id).content();
-    expect(result).toBe(text);
-    expect(requests).toEqual([
-      { method: 'GET', url: textURL, body: undefined },
-    ]);
-  });
+  test.each(['# Notes', ''])(
+    'reads the SDK text as-is without exporting (%j)',
+    async (text) => {
+      expectTypeOf<Document['content']>().toEqualTypeOf<
+        () => Promise<string>
+      >();
+      const { macro, requests } = consumer(() => Response.json({ text }));
+      const result: string = await macro.documents.byId(id).content();
+      expect(result).toBe(text);
+      expect(requests).toEqual([
+        { method: 'GET', url: textURL, body: undefined },
+      ]);
+    }
+  );
 
   test('allows the null-text export and signed download only after confirmation', async () => {
     const authorizations: (string | null)[] = [];
@@ -785,7 +788,11 @@ describe('reviewed SDK reads', () => {
       'EmailThread.calendarInvitations',
       'EmailThread.readReceipts',
       'ExternalChat.messageAttachments',
+      'Link.settingsOperations',
       'Routine.history',
+      'Routine.runCosts',
+      'crm.emailPrivacy.settings',
+      'meetings.active',
     ]) {
       expect(assessPolicy(operation(name)), name).toMatchObject({
         decision: 'confirm',
@@ -800,6 +807,96 @@ describe('reviewed SDK reads', () => {
       reason: 'mapped',
       effects: ['document.read'],
     });
+  });
+
+  test.each([
+    ['Channel.myAccessRequest', 'access.readRequests', 'allow'],
+    ['Form.sharePermissions', 'access.readSharing', 'allow'],
+    ['bots.me', 'agent.list', 'allow'],
+    ['agents.coding', 'agent.readSettings', 'allow'],
+    ['calendar.booking.settings', 'calendar.readBookingSettings', 'allow'],
+    ['calls.active', 'call.readActive', 'allow'],
+    ['meetings.list', 'call.readMeetingLinks', 'confirm'],
+    ['channels.labels.list', 'channel.readLabels', 'allow'],
+    ['crm.emailPrivacy.get', 'crm.readEmailPrivacy', 'confirm'],
+    ['crm.stages', 'crm.readSettings', 'allow'],
+    ['databases.list', 'database.list', 'allow'],
+    ['email.filters', 'email.readFilters', 'confirm'],
+    ['EmailMessage.operationStatus', 'email.readOperationStatus', 'allow'],
+    ['email.labels', 'email.readSettings', 'allow'],
+    ['harnesses.list', 'harness.list', 'allow'],
+    ['initiatives.summaries', 'initiative.list', 'allow'],
+    ['notifications.preferences', 'notification.readSettings', 'allow'],
+    ['agents.dailyLimit', 'routine.readLimits', 'allow'],
+    ['Routine.template', 'routine.readTemplate', 'allow'],
+    ['agentSessions.codingPreferences', 'session.readPreferences', 'allow'],
+    ['Team.members', 'team.read', 'allow'],
+    ['time.timer', 'time.readTimer', 'allow'],
+    ['users.me', 'user.readSelf', 'allow'],
+  ])('%s is a reviewed %s read that resolves to %s', (name, kind, decision) => {
+    expect(assessPolicy(operation(name))).toEqual({
+      decision,
+      reason: 'mapped',
+      effects: [kind],
+    });
+  });
+
+  test('reads that initialize server state stay unmapped', () => {
+    for (const name of [
+      'calendar.booking.links',
+      'crm.pipelines.list',
+      'crm.pipelines.listWithFields',
+    ])
+      expect(assessPolicy(operation(name)), name).toEqual({
+        decision: 'deny',
+        reason: 'unmapped',
+        effects: [],
+      });
+  });
+
+  test('a meeting list grant alone does not disclose invitation tokens', async () => {
+    const { macro, requests } = macroAnswering(() =>
+      Response.json({ meetings: [] })
+    );
+    const op = operation('meetings.list');
+    const result = await runOperation({
+      macro,
+      catalog,
+      classes: handleClasses,
+      validators,
+      operation: op,
+      input: {},
+      policy: { mode: 'enforce', operations: [op.name] },
+    });
+    expect(result.structuredContent).toMatchObject({
+      error: { code: 'forbidden' },
+    });
+    expect(requests).toEqual([]);
+  });
+
+  test('the summary counts every branch without naming operations', () => {
+    const operations = [
+      operation('Document.shortId'),
+      operation('Contact.readPhones'),
+      operation('Document.content'),
+      { ...operation('Document.delete'), shadowEffects: null },
+      operation('Document.favorite'),
+    ];
+    const report = policyReport(operations, ['--summary']);
+    expect(report).toEqual({
+      version: 1,
+      mode: 'shadow',
+      summary: {
+        operations: 5,
+        status: { mapped: 3, unmapped: 1, stale: 1 },
+        decisions: { allow: 1, confirm: 2, deny: 2 },
+        reasons: { conditional: 1, mapped: 2, stale: 1, unmapped: 1 },
+      },
+    });
+    expect(JSON.stringify(report)).not.toMatch(/Document|Contact/);
+    expect(() => policyReport(operations, ['--summary', '{}'])).toThrow(
+      /--summary alone/
+    );
   });
 
   test('an operation grant alone does not disclose phone numbers', async () => {

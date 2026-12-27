@@ -46,12 +46,18 @@ pub struct Attribution {
     /// Display verb the SDK sent with a validated correlation. Display only;
     /// it is dropped whenever there is no correlation.
     pub verb: Option<AgentVerb>,
+    /// Whether the owner of a personal bot approved exactly this work (see
+    /// [`owner_approved`]).
+    pub owner_approved: bool,
 }
 
 tokio::task_local! {
     static ATTRIBUTION: Attribution;
     /// Set once the request being handled refused a sharing change.
     static SHARING_REFUSED: Arc<AtomicBool>;
+    /// Whether the owner allowed the request being handled (see
+    /// [`owner_allowed`]).
+    static OWNER_ALLOWED: bool;
     /// Set while the work files items privately (see [`filing_privately`]).
     static PRIVATE_FILING: ();
 }
@@ -77,6 +83,38 @@ pub fn current_session() -> Option<Uuid> {
 /// `current_session` is not.
 pub fn current_scope() -> Option<SessionScope> {
     attribution().scope
+}
+
+/// Whether the request being handled is a personal bot's that its owner
+/// allowed: by approving exactly this, by a standing grant that covers its
+/// recipients, or by their mode for it. It is set only at the request's
+/// boundary, after the check, so a route that asks a program for the user's
+/// confirmation takes this in its place.
+pub fn owner_allowed() -> bool {
+    OWNER_ALLOWED.try_with(|allowed| *allowed).unwrap_or(false)
+}
+
+/// Handle a request whose owner allowed it, or not (see [`owner_allowed`]).
+pub async fn with_owner_allowed<F: Future>(allowed: bool, handling: F) -> F::Output {
+    OWNER_ALLOWED.scope(allowed, handling).await
+}
+
+/// Whether a personal bot's owner approved exactly the work being done, a
+/// request of its code or a tool call. A mode or a standing grant is no such
+/// approval. Events keep it, so whoever starts another agent for the bot can
+/// tell that its owner said yes.
+pub fn owner_approved() -> bool {
+    attribution().owner_approved
+}
+
+/// Do the work of a personal bot's call that its owner approved, or not (see
+/// [`owner_approved`]).
+pub async fn with_owner_approval<F: Future>(approved: bool, work: F) -> F::Output {
+    let attribution = Attribution {
+        owner_approved: approved,
+        ..attribution()
+    };
+    scope_attribution(attribution, work).await
 }
 
 /// A request that changes who an item is shared with, refused to the scope

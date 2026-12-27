@@ -1,6 +1,7 @@
 import type { NotionImportReport } from '@service-cognition/import';
 import { describe, expect, it } from 'vitest';
 import {
+  applyMailImportReceipt,
   MAX_ARCHIVE_BYTES,
   MAX_EML_BYTES,
   MAX_EML_FILES,
@@ -309,5 +310,90 @@ describe('historical mail import planning', () => {
       pending: 2,
       bytes: 48,
     });
+  });
+
+  it('applies a receipt only to its own occurrence of the opened job', () => {
+    const job: MailImportJob = {
+      id: 'job',
+      targetLinkId: 'archive',
+      state: 'running',
+      createdAt: '2026-12-14T12:00:00Z',
+      fallbackReceivedAt: '2026-12-14T12:00:00Z',
+      // Identical bytes keep separate occurrence keys.
+      items: ['first', 'second'].map((key) => ({
+        key,
+        filename: 'same.eml',
+        sha256: 'a'.repeat(64),
+        size: 12,
+        state: 'pending' as const,
+        deleted: false,
+      })),
+    };
+    const receipt = {
+      jobId: 'job',
+      targetLinkId: 'archive',
+      state: 'running' as const,
+      item: {
+        ...job.items[1],
+        state: 'imported' as const,
+        threadId: 'thread',
+      },
+    };
+    expect(applyMailImportReceipt(job, receipt)).toEqual({
+      ...job,
+      items: [job.items[0], receipt.item],
+    });
+    expect(
+      applyMailImportReceipt(job, { ...receipt, state: 'completed' })?.state
+    ).toBe('completed');
+    for (const foreign of [
+      { ...receipt, jobId: 'another-job' },
+      { ...receipt, targetLinkId: 'another-inbox' },
+      { ...receipt, item: { ...receipt.item, key: 'unknown' } },
+      { ...receipt, item: { ...receipt.item, sha256: 'b'.repeat(64) } },
+      { ...receipt, item: { ...receipt.item, size: 13 } },
+      { ...receipt, item: { ...receipt.item, filename: 'other.eml' } },
+    ])
+      expect(applyMailImportReceipt(job, foreign)).toBeUndefined();
+  });
+
+  it('never lets a late receipt reopen a finished job or settled occurrence', () => {
+    const imported = {
+      key: 'first',
+      filename: 'first.eml',
+      sha256: 'a'.repeat(64),
+      size: 12,
+      state: 'imported' as const,
+      threadId: 'thread',
+      deleted: true,
+    };
+    const job: MailImportJob = {
+      id: 'job',
+      targetLinkId: 'archive',
+      state: 'completed',
+      createdAt: '2026-12-14T12:00:00Z',
+      fallbackReceivedAt: '2026-12-14T12:00:00Z',
+      items: [imported],
+    };
+    const late = applyMailImportReceipt(job, {
+      jobId: 'job',
+      targetLinkId: 'archive',
+      state: 'running',
+      item: {
+        ...imported,
+        state: 'pending',
+        threadId: undefined,
+        deleted: false,
+      },
+    });
+    expect(late).toEqual(job);
+    expect(
+      applyMailImportReceipt(job, {
+        jobId: 'job',
+        targetLinkId: 'archive',
+        state: 'running',
+        item: { ...imported, deleted: false },
+      })?.items[0].deleted
+    ).toBe(true);
   });
 });

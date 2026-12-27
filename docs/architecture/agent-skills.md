@@ -27,6 +27,45 @@ not …"), stored in `skill_description` (one row per skill document, at most
 - Skills made before descriptions existed have no row and route on their
   name alone, at a higher bar (below).
 
+## Which skills a bot may use
+
+A user's bot uses its owner's skills, except those turned off for it. The
+`bot_skill_set` table holds one row per bot and skill (`bot_id`, `skill_id`,
+`enabled`, `updated_at`), by the skill's registry id, which its revisions share
+and an imported Drive skill keeps from its document; a skill with no row works
+for the bot as it does for its owner. System and extension skills can be turned
+off too. A registry binding cannot say this: it pins a skill *to* an agent, and
+an agent without one still uses every skill of its owner.
+
+Two services apply the set, each through its `for_bot`:
+
+- `SkillServiceImpl`: automatic loading, `ListSkills`, `SearchSkills`,
+  `ReadSkill`, and `GET /skills` and `GET /skills/{id}` behind the SDK.
+- `SkillsRegistryServiceImpl`: the `skills_*` tools and `/skills/v1`, by id or
+  slug, including loading a skill into a session and copying it; what a session
+  loaded earlier; and the skills bound to the bot or to a routine it runs.
+
+Reading a skill that is off is refused; it is left out of everything else, so a
+skill loaded earlier stops being sent from the next turn, and one that is bound
+stays bound but is not sent. When the set cannot be read, the bot gets no
+skills. The bot is the session's own (`ToolServiceContext::with_actor`) or the
+one the caller's credential is signed for, never a request argument.
+
+A Drive skill is also a document, so a personal bot could open one by its id. Its
+owner's action modes refuse that (`ActionModes::with_turned_off_skills`): a read
+that names a skill turned off for the bot, by a tool of its session or a request
+of its code to document storage, answers `skill_turned_off`. Search results and
+listings may still show such a document. Other agents' document access does not
+go by their set.
+
+- `GET /bots/{bot_id}/skills` lists what the owner turned on or off.
+- `PUT /bots/{bot_id}/skills/{skill_id}` with `{"enabled": bool}` changes one.
+  A program (`is_program_run`, or a bot's or harness's credential) may only
+  turn a skill off; turning one on is refused with `enable_needs_owner`.
+
+Both answer 404 unless `bots.owner_user_id` is the caller, so team bots have
+no set.
+
 ## Loading skills a request needs
 
 Behind the `auto-skills` PostHog flag, `agent_inmem` routes each
@@ -36,7 +75,8 @@ conversation turn before it runs, in the same join as memory and SDK docs:
 turn ─┬─ memory, SDK docs, auto model ...
       └─ skills_core::selection::select_skills
            list ≤256 of the user's enabled registry skills, newest first,
-             with descriptions; skip ones this session loaded or the request @mentions
+             with descriptions, without those turned off for the bot; skip ones
+             this session loaded or the request @mentions
            ceil(n/32) parallel Jev calls (≤8): "Would skill X help? <description>"
            1 s deadline; a late or failed call loses only its own skills, and
              when none answers nothing loads and the turn runs as usual

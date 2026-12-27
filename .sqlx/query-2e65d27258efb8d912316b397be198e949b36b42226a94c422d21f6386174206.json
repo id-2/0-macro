@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT EXISTS (\n            SELECT 1\n            FROM default_bots d\n            INNER JOIN bots b ON b.id = d.bot_id\n            WHERE d.bot_id = $1\n              AND d.user_id = b.owner_user_id\n              AND b.personal\n        ) AS \"is_default!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is_default!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2e65d27258efb8d912316b397be198e949b36b42226a94c422d21f6386174206"
+}

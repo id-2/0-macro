@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.provider-antigravity",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Antigravity provider",
+        "summary": "Antigravity ACP provider with quota windows and compaction."
+      },
+      "ru": {
+        "name": "Провайдер Antigravity",
+        "summary": "Провайдер Antigravity ACP с окнами квот и сжатием контекста."
+      }
+    },
+    "icon": "sparkles",
+    "categories": [
+      "agents",
+      "developer-tools"
+    ]
+  }
+}

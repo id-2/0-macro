@@ -12,10 +12,10 @@ use uuid::Uuid;
 
 use super::events::{EVENT_NAMES, EventEnvelope, PackageEvent, is_subscribable, is_well_formed};
 use super::management::{
-    ApplyExtensionChange, DeleteExtensionData, ExtensionAgentToolContext, ListProfileExtensions,
-    MANAGEMENT_TOOLS, PlanExtensionChange, ReadExtension, ReadExtensionHealth,
-    ReadExtensionSurfaces, RevokeExtensionPermissions, SearchExtensions, SetExtensionSafeMode,
-    management_toolset,
+    ApplyExtensionChange, DeleteExtensionData, DraftExtension, ExtensionAgentToolContext,
+    ListProfileExtensions, MANAGEMENT_TOOLS, PlanExtensionChange, ReadExtension,
+    ReadExtensionHealth, ReadExtensionSurfaces, RevokeExtensionPermissions, SearchExtensions,
+    SetExtensionSafeMode, management_toolset,
 };
 use super::package_tools::{
     ExtensionToolSet, MAX_RESULT_TEXT_BYTES, PackageToolSource, cut, package_tool_name,
@@ -490,6 +490,7 @@ fn every_management_tool_declares_its_contract_class() {
         <RevokeExtensionPermissions as ToolAnnotated>::ANNOTATIONS.kind,
         <DeleteExtensionData as ToolAnnotated>::ANNOTATIONS.kind,
         <SetExtensionSafeMode as ToolAnnotated>::ANNOTATIONS.kind,
+        <DraftExtension as ToolAnnotated>::ANNOTATIONS.kind,
     ];
     let expected: Vec<ToolKind> = MANAGEMENT_TOOLS.iter().map(|(_, kind)| *kind).collect();
     assert_eq!(declared.to_vec(), expected);
@@ -506,6 +507,10 @@ fn every_management_tool_declares_its_contract_class() {
         ToolKind::Additive
     );
     assert_eq!(
+        <DraftExtension as ToolAnnotated>::ANNOTATIONS.kind,
+        ToolKind::Additive
+    );
+    assert_eq!(
         expected
             .iter()
             .filter(|kind| **kind == ToolKind::Destructive)
@@ -516,7 +521,7 @@ fn every_management_tool_declares_its_contract_class() {
     for (name, _) in MANAGEMENT_TOOLS {
         assert!(toolset.tools.contains_key(name), "{name} is not registered");
     }
-    assert_eq!(toolset.tools.len(), 10);
+    assert_eq!(toolset.tools.len(), 11);
 }
 
 #[tokio::test]
@@ -864,6 +869,48 @@ async fn disable_leaves_zero_tools_and_reenable_lists_one_again() {
     assert_eq!(fake.handler_runs(), 1);
 }
 
+/// A session scope answered from a fixed table.
+struct Scopes(Result<super::SessionToolScope, ManagementError>);
+
+#[async_trait::async_trait]
+impl super::SessionToolScopes for Scopes {
+    async fn scope(
+        &self,
+        _session_id: uuid::Uuid,
+    ) -> Result<super::SessionToolScope, ManagementError> {
+        self.0.clone()
+    }
+}
+
+#[tokio::test]
+async fn a_scoped_session_is_offered_only_the_tools_it_names() {
+    use super::SessionToolScope::{All, Only};
+    let (fake, _) = Fake::with_install(owner());
+    let session = Some(uuid::Uuid::now_v7());
+    let offered = |scope| {
+        PackageToolSource::new(fake.management(), fake.decision())
+            .with_session_scopes(Arc::new(Scopes(scope)))
+    };
+    let named = offered(Ok(Only([TOOL_NAME.to_owned()].into())))
+        .for_turn(owner(), session)
+        .await
+        .unwrap();
+    assert_eq!(named.names().collect::<Vec<_>>(), vec![TOOL_NAME]);
+    assert!(
+        offered(Ok(All))
+            .for_turn(owner(), session)
+            .await
+            .is_some()
+    );
+    for scope in [
+        Ok(Only(Default::default())),
+        Ok(Only(["ext__other__tool".to_owned()].into())),
+        Err(ManagementError::new(codes::HOST_UNAVAILABLE, "down")),
+    ] {
+        assert!(offered(scope).for_turn(owner(), session).await.is_none());
+    }
+}
+
 #[tokio::test]
 async fn cancelled_turn_runs_no_handler() {
     let (fake, _) = Fake::with_install(owner());
@@ -1147,14 +1194,17 @@ async fn link_forwards_surfaces_and_safe_mode_end_to_end() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(surfaces["catalog"]["sdkVersion"], "0.2.0");
-    assert_eq!(surfaces["catalog"]["slots"].as_array().unwrap().len(), 19);
+    assert_eq!(
+        surfaces["catalog"]["sdkVersion"],
+        extension_manifest::SDK_VERSION
+    );
+    assert_eq!(surfaces["catalog"]["slots"].as_array().unwrap().len(), 27);
     assert_eq!(
         surfaces["catalog"]["contributionKinds"]
             .as_array()
             .unwrap()
             .len(),
-        18
+        20
     );
     assert_eq!(
         surfaces["slotHolders"]["chat-code-block"],

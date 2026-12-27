@@ -1,3 +1,4 @@
+import { SectionQuickBar } from '@app/components/app/section-quick-bar/SectionQuickBar';
 import { ViewShell } from '@app/components/view-shell';
 import { useInlinePreviewLayout } from '@app/components/view-shell/use-inline-preview-layout';
 import { startPendingSession } from '@app/features/block-agent/context/pending-session';
@@ -677,7 +678,9 @@ function AgentsWorkspace(props: AgentsViewProps) {
       onFilterChange={listView.setSelected}
       onClearFilters={listView.clear}
       onGroupingChange={listView.setGrouping}
-      activePage={props.archiveId ? 'archived' : selected() ? undefined : page()}
+      activePage={
+        props.archiveId ? 'archived' : selected() ? undefined : page()
+      }
       importedArchives={importedArchiveSearch()}
       onCreateRoutine={() =>
         layout.popoverSplit({ type: 'component', id: 'routine-compose' })
@@ -768,7 +771,7 @@ function AgentsWorkspace(props: AgentsViewProps) {
             </Switch>
           </ViewShell.Aside>
 
-        <ViewShell.Main class="overflow-hidden">
+          <ViewShell.Main class="overflow-hidden">
             <Show
               when={
                 (props.archiveId || page() === 'archived') && !props.dmChannelId
@@ -818,6 +821,10 @@ function AgentsWorkspace(props: AgentsViewProps) {
                                   }
                                 />
                               </Show>
+                              <SectionQuickBar
+                                sectionId="agents"
+                                class="shrink-0"
+                              />
                               <div class="body">
                                 {/* Integrations shows its own copy; the new
                                     conversation page puts it above the

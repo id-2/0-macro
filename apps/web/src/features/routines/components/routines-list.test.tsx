@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -5,7 +6,15 @@ import {
   screen,
   within,
 } from '@solidjs/testing-library';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { featuredTemplates } from '../core/routine-templates';
 import type { RoutineRow } from '../core/types';
 import { TEST_CATALOG } from '../tests/catalog';
@@ -37,6 +46,12 @@ vi.mock('@core/mobile/isTouchDevice', () => ({
   isTouchDevice: () => device.touch,
 }));
 
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 afterEach(() => {
   cleanup();
   device.touch = false;

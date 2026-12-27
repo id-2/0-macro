@@ -534,6 +534,9 @@ pub enum TeamAgentError {
     /// The message is not in the agent's mailbox, or it has none.
     #[error("no such message in the agent's mailbox")]
     MessageNotFound,
+    /// The agent has no mail address yet, so there is none to revoke.
+    #[error("the agent has no mail address")]
+    NoMailAddress,
     /// The agent's mailbox could not be read.
     #[error("the agent's mail is unavailable right now")]
     MailUnavailable(rootcause::Report),

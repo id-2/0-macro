@@ -17,14 +17,34 @@ import type { RawUpdate } from './shared';
 /** The default timeout for a user's awareness is 10 seconds */
 const DEFAULT_AWARENESS_TIMEOUT = 10_000;
 
+/**
+ * What a peer is doing in the document. A person reads, edits or comments; an
+ * agent edits, or thinks while it holds the document between edits.
+ */
+export const PEER_ACTIVITIES = [
+  'reading',
+  'editing',
+  'commenting',
+  'thinking',
+] as const;
+export type PeerActivity = (typeof PEER_ACTIVITIES)[number];
+
+/** Narrows an activity read off the wire; peers may send anything. */
+export function isPeerActivity(value: unknown): value is PeerActivity {
+  return PEER_ACTIVITIES.includes(value as PeerActivity);
+}
+
 type PeerAwarenessRaw<EncodedSelection extends Value = Value> = {
   user: { userId: string | undefined; color: string; peerId: PeerID };
   selection: EncodedSelection | undefined;
+  /** Absent from peers that never publish one. */
+  activity?: PeerActivity;
 };
 
 export type PeerAwareness<DecodedSelection> = {
   user: { userId: string | undefined; color: string; peerId: PeerID };
   selection: DecodedSelection | undefined;
+  activity?: PeerActivity;
 };
 
 /**
@@ -74,6 +94,18 @@ export type Awareness<DecodedSelection> = {
   getEncodedLocalAwareness: () => RawUpdate;
 };
 
+/** An awareness that also publishes what the local peer is doing. */
+export type ActivityAwareness<DecodedSelection> =
+  Awareness<DecodedSelection> & {
+    /**
+     * Publishes the local peer's activity. Republishing the same value keeps
+     * the peer present for others past the awareness timeout.
+     */
+    updateLocalActivity: (activity: PeerActivity) => void;
+    /** Drops the local selection while keeping the peer present. */
+    clearLocalSelection: () => void;
+  };
+
 /** Creates a new awareness object
  * that keeps track of each peer's "awareness" within the document
  * The awareness is defined by a selection, which stores arbitrary information
@@ -95,13 +127,14 @@ export function createAwareness<
   options?: {
     timeout?: number;
   }
-): Awareness<DecodedSelection> {
+): ActivityAwareness<DecodedSelection> {
   // Initialize the ephemeral store
   // By default, each peer awareness will timeout after 5 seconds of inactivity
   const store = new EphemeralStore<
     Record<string, PeerAwarenessRaw<EncodedSelection> | undefined>
   >(options?.timeout ?? DEFAULT_AWARENESS_TIMEOUT);
   let disposed = false;
+  let activity: PeerActivity | undefined;
   if (getOwner())
     onCleanup(() =>
       queueMicrotask(() => {
@@ -136,23 +169,37 @@ export function createAwareness<
     []
   );
 
+  // Peers republish unchanged state to stay present; skip decoding and
+  // notifying readers when nothing they would see has changed.
+  let shownRemote: [string, PeerAwarenessRaw<EncodedSelection>][] = [];
   const updateRemoteAwarenessSignal = () => {
-    const allStates = store.getAllStates();
-
-    const remoteAwareness: PeerAwareness<DecodedSelection>[] = Object.entries(
-      allStates
-    )
-      .filter(([id, awareness]) => {
+    const next = Object.entries(store.getAllStates()).filter(
+      (entry): entry is [string, PeerAwarenessRaw<EncodedSelection>] => {
+        const [id, awareness] = entry;
         return (
           peerId !== id && !!awareness && awareness?.selection !== undefined
         );
-      })
-      .map(([id, awareness]) => {
-        return [id, decodeAwareness(awareness, selectionCodec)];
-      })
-      .map(([_, awareness]) => awareness as PeerAwareness<DecodedSelection>);
+      }
+    );
+    if (
+      next.length === shownRemote.length &&
+      next.every(
+        ([id, awareness], i) =>
+          shownRemote[i][0] === id && sameValue(shownRemote[i][1], awareness)
+      )
+    )
+      return;
+    shownRemote = next;
 
-    setRemote(remoteAwareness);
+    setRemote(
+      next.map(
+        ([, awareness]) =>
+          decodeAwareness(
+            awareness,
+            selectionCodec
+          ) as PeerAwareness<DecodedSelection>
+      )
+    );
   };
 
   /** Update the local awareness signal with the vaue from the store */
@@ -192,10 +239,29 @@ export function createAwareness<
       {
         user: currAwareness.user,
         selection: selection,
+        activity: id === peerId ? activity : undefined,
       },
       selectionCodec
     );
     store.set(id, newAwareness);
+  };
+
+  const clearLocalSelection = () => {
+    if (disposed) return;
+    const current = store.get(peerId);
+    if (current?.selection == null) return;
+    store.set(peerId, { ...current, selection: undefined });
+  };
+
+  const updateLocalActivity = (next: PeerActivity) => {
+    if (disposed) return;
+    activity = next;
+    // Keep the encoded selection as it is: only the activity changes.
+    const current = store.get(peerId) ?? {
+      user: untrack(local).user,
+      selection: undefined,
+    };
+    store.set(peerId, { ...current, activity: next });
   };
 
   const updateLocalAwareness = (selection: DecodedSelection | undefined) => {
@@ -239,7 +305,32 @@ export function createAwareness<
     updateRemoteAwareness,
     importRemoteAwareness,
     getEncodedLocalAwareness,
+    updateLocalActivity,
+    clearLocalSelection,
   };
+}
+
+/** Structural equality for awareness values: plain objects, arrays, bytes and scalars. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a instanceof Uint8Array || b instanceof Uint8Array)
+    return (
+      a instanceof Uint8Array &&
+      b instanceof Uint8Array &&
+      a.length === b.length &&
+      a.every((byte, i) => byte === b[i])
+    );
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) =>
+      sameValue(
+        (a as Record<string, unknown>)[key],
+        (b as Record<string, unknown>)[key]
+      )
+    )
+  );
 }
 
 /** Decodes an awareness object from a raw update */
@@ -251,10 +342,14 @@ function decodeAwareness<EncodedSelection extends Value, DecodedSelection>(
     return undefined;
   }
 
+  const activity = isPeerActivity(awareness.activity)
+    ? awareness.activity
+    : undefined;
   if (!awareness.selection) {
     return {
       user: awareness.user,
       selection: undefined,
+      activity,
     };
   }
   const encodedSelection = awareness.selection;
@@ -262,6 +357,7 @@ function decodeAwareness<EncodedSelection extends Value, DecodedSelection>(
   return {
     user: awareness.user,
     selection: codec.decode(encodedSelection),
+    activity,
   };
 }
 
@@ -279,6 +375,7 @@ function encodeAwareness<DecodedSelection extends Value>(
     return {
       user: awareness.user,
       selection: undefined,
+      activity: awareness.activity,
     };
   }
 
@@ -287,6 +384,7 @@ function encodeAwareness<DecodedSelection extends Value>(
   return {
     user: awareness.user,
     selection: encodedSelection,
+    activity: awareness.activity,
   };
 }
 

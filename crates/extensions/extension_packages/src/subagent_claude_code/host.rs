@@ -33,6 +33,29 @@ pub struct ProviderCliRequest {
     pub dispose_grace_ms: u32,
 }
 
+/// Kind of structured, stderr-free stream event surfaced from `roxd` CLI output.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProviderStreamKind {
+    Init,
+    Message,
+    Tool,
+    Approval,
+    Result,
+    Status,
+}
+
+/// One bounded stream log entry for live UI rendering (zero stderr, zero secrets).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderStreamEvent {
+    pub seq: u64,
+    pub kind: ProviderStreamKind,
+    pub text: String,
+    pub phase: Option<String>,
+    pub at_ms: u64,
+}
+
 /// Outcome returned by the `provider-cli` (`claude`) executor adapter.
 /// Note: child stderr stays strictly inside executor logs and is NEVER
 /// surfaced in `stdout_lines` or tool results.
@@ -45,6 +68,30 @@ pub struct ProviderCliOutcome {
     pub cancelled: bool,
     pub auth_failed: bool,
     pub stderr_logged_bytes: usize,
+}
+
+/// Trait implemented by an attached `roxd` provider CLI executor or test double.
+#[allow(async_fn_in_trait)]
+pub trait ProviderCliExecutor {
+    async fn run(&self, request: ProviderCliRequest) -> Result<ProviderCliOutcome, PackageError>;
+    async fn cancel(&self, delegation_id: &str) -> Result<bool, PackageError>;
+}
+
+/// Honest detached fallback used when no `roxd` executor is attached.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DetachedProviderCliExecutor;
+
+impl ProviderCliExecutor for DetachedProviderCliExecutor {
+    async fn run(&self, _request: ProviderCliRequest) -> Result<ProviderCliOutcome, PackageError> {
+        Err(PackageError::new(
+            "EXECUTOR_UNAVAILABLE",
+            "no roxd provider-cli executor attached",
+        ))
+    }
+
+    async fn cancel(&self, _delegation_id: &str) -> Result<bool, PackageError> {
+        Ok(false)
+    }
 }
 
 #[allow(async_fn_in_trait)]
@@ -69,6 +116,15 @@ pub trait Host {
     ) -> Result<ProviderCliOutcome, PackageError>;
     async fn cancel_provider_cli(&self, delegation_id: &str) -> Result<bool, PackageError>;
     async fn active_delegations(&self) -> Result<Vec<String>, PackageError>;
+
+    /// Optional live stream callback for `roxd` streaming consumers.
+    async fn emit_stream_event(
+        &self,
+        _delegation_id: &str,
+        _event: &ProviderStreamEvent,
+    ) -> Result<(), PackageError> {
+        Ok(())
+    }
 
     fn setting(&self, key: &str) -> Option<Value>;
     fn now_ms(&self) -> u64;

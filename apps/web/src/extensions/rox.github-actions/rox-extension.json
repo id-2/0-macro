@@ -1,0 +1,176 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.github-actions",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "activity",
+    "categories": ["development", "monitoring"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extGithubActions",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "actions-panel",
+      "titleKey": "panel_actions",
+      "placement": "split",
+      "icon": "activity",
+      "handler": "actionsPanel"
+    },
+    {
+      "kind": "slot",
+      "id": "actions-thread-row",
+      "titleKey": "slot_thread_row",
+      "slot": "thread-header-row",
+      "mode": "additive",
+      "handler": "actionsThreadRow"
+    },
+    {
+      "kind": "agentTool",
+      "id": "list-runs",
+      "titleKey": "tool_list_runs_title",
+      "description": "List recent GitHub Actions workflow runs and job matrix statuses for an allowed owner/repo over HTTPS api.github.com.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "repo": { "type": "string", "minLength": 3, "maxLength": 120 },
+          "branch": { "type": "string", "maxLength": 128 },
+          "status": {
+            "enum": ["all", "queued", "in_progress", "completed"]
+          },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+        },
+        "required": ["repo"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolListRuns"
+    },
+    {
+      "kind": "agentTool",
+      "id": "rerun",
+      "titleKey": "tool_rerun_title",
+      "description": "Trigger a rerun of a GitHub Actions workflow run for an owner/repo over HTTPS api.github.com.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "repo": { "type": "string", "minLength": 3, "maxLength": 120 },
+          "runId": { "type": "integer", "minimum": 1 },
+          "failedJobsOnly": { "type": "boolean" }
+        },
+        "required": ["repo", "runId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 16384 },
+      "handler": "toolRerun"
+    },
+    {
+      "kind": "agentTool",
+      "id": "cancel",
+      "titleKey": "tool_cancel_title",
+      "description": "Cancel an active GitHub Actions workflow run for an owner/repo over HTTPS api.github.com.",
+      "hint": "destructive",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "repo": { "type": "string", "minLength": 3, "maxLength": 120 },
+          "runId": { "type": "integer", "minimum": 1 }
+        },
+        "required": ["repo", "runId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 16384 },
+      "handler": "toolCancel"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": { "kind": "team" }
+    },
+    {
+      "capability": "connections.use",
+      "reasonKey": "perm_connections_use_reason",
+      "optional": true,
+      "scope": { "kind": "connection" }
+    },
+    {
+      "capability": "secrets.use",
+      "reasonKey": "perm_secrets_use_reason",
+      "optional": true,
+      "scope": {
+        "kind": "secretOperation",
+        "allowedHosts": ["api.github.com"],
+        "operations": ["read"]
+      }
+    },
+    {
+      "capability": "network.connect",
+      "reasonKey": "perm_network_connect_reason",
+      "optional": true,
+      "scope": {
+        "kind": "hosts",
+        "patterns": ["api.github.com"]
+      }
+    }
+  ],
+  "settings": [
+    {
+      "type": "string",
+      "key": "default-repo",
+      "labelKey": "setting_default_repo_label",
+      "maxLength": 120,
+      "default": ""
+    },
+    {
+      "type": "number",
+      "key": "max-runs",
+      "labelKey": "setting_max_runs_label",
+      "min": 5,
+      "max": 100,
+      "default": 25
+    },
+    {
+      "type": "boolean",
+      "key": "auto-refresh",
+      "labelKey": "setting_auto_refresh_label",
+      "default": true
+    }
+  ],
+  "limits": {
+    "callsPerMinute": 60
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

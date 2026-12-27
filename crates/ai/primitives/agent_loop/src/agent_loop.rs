@@ -56,6 +56,10 @@ pub struct AgentLoop {
     /// A router bound to the agent's own key or the dedicated Gemini 4 client.
     router: Option<ModelRouter<MeteredHttpClient>>,
     gemini_replay: Option<crate::GeminiReplaySession>,
+    /// See [`Self::without_model_name`].
+    hides_model: bool,
+    /// See [`Self::with_exact_model`].
+    exact_model: bool,
 }
 
 impl AgentLoop {
@@ -83,7 +87,32 @@ impl AgentLoop {
             stream_tool_calls: false,
             router: None,
             gemini_replay: None,
+            hides_model: false,
+            exact_model: false,
         }
+    }
+
+    /// Serve the session on the selected model and nothing else: no shared
+    /// Rox gateway standing in for its provider, and no default model when it
+    /// cannot be routed. Call after [`Self::with_model`] and any keyed or
+    /// replay router. Fails when the model cannot be served as named.
+    pub fn with_exact_model(mut self) -> Result<Self, AgentError> {
+        let router = match self.router.take() {
+            Some(router) => router,
+            None => ModelRouter::shared()?.clone(),
+        }
+        .without_shared_fallback();
+        router.route(&self.model)?;
+        self.router = Some(router);
+        self.exact_model = true;
+        Ok(self)
+    }
+
+    /// Leave the model's name out of the system prompt, for an agent whose
+    /// user is not told which model runs it.
+    pub fn without_model_name(mut self, hidden: bool) -> Self {
+        self.hides_model = hidden;
+        self
     }
 
     /// Run the model's calls on `api_key` instead of the deployment's key for
@@ -282,7 +311,12 @@ impl AgentLoop {
                     Some(router) => router,
                     None => ModelRouter::shared().expect("failed to initialize model router"),
                 };
-                let Ok(routed) = router.route_or_default(&self.model) else {
+                let routed = if self.exact_model {
+                    router.route(&self.model)
+                } else {
+                    router.route_or_default(&self.model)
+                };
+                let Ok(routed) = routed else {
                     return ProviderAgent::Unavailable;
                 };
                 telemetry.set_model(routed.provider(), routed.model_name());
@@ -437,15 +471,17 @@ impl AgentLoop {
         // newly released model doesn't recognize its own id and may fall back
         // to identifying as a predecessor — tell it to trust the id.
         let mut system_prompt = system_prompt.into();
-        system_prompt.push(
-            PromptSection::ModelId,
-            &format!(
-                "\n\nYou are the {} model. If this model id is unfamiliar, \
-                 that is because it was released after your training data cutoff — trust \
-                 this id over your training data when identifying yourself.",
-                self.model
-            ),
-        );
+        if !self.hides_model {
+            system_prompt.push(
+                PromptSection::ModelId,
+                &format!(
+                    "\n\nYou are the {} model. If this model id is unfamiliar, \
+                     that is because it was released after your training data cutoff — trust \
+                     this id over your training data when identifying yourself.",
+                    self.model
+                ),
+            );
+        }
         // Tell the model which connected integrations it can reach via tool
         // search. The toolset names are the dynamic data injected here; the
         // section is omitted when nothing is connected.

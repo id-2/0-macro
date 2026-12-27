@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT id\n        FROM bots\n        WHERE owner_user_id = $1\n          AND personal\n          AND deleted_at IS NULL\n        ORDER BY created_at ASC, id ASC\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0835d1ce4879c5ab1d9a55c5e83ffb0b9e962d32a1413f138d3f7b75017c0451"
+}

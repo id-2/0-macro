@@ -1,10 +1,11 @@
 // Per-activation live graph store & preference storage for `rox.agent-graph`.
 //
 // Graph nodes live in memory only for the duration of an activation and are
-// discarded on deactivate. View preferences live in `host.storage` under
-// `prefs/view` so they survive disable/re-enable and are cleared by `deletePackageData`.
+// discarded on deactivate. View preferences and editable project areas live in
+// `host.storage` under `prefs/` so they survive disable/re-enable and are
+// cleared together by `deletePackageData`.
 
-import type { Host, ObjectRef } from '@rox-one/extension-sdk';
+import type { Host, ObjectRef, SessionSnapshot } from '@rox-one/extension-sdk';
 import type { GraphNode } from './layout';
 import {
   applyGraphEvent,
@@ -17,11 +18,19 @@ import {
 } from './reducer';
 
 export const VIEW_PREFS_KEY = 'prefs/view';
+export const PROJECT_AREAS_KEY = 'prefs/project-areas';
 
 export interface ViewPreferences {
   readonly colorBy: 'type' | 'status';
   readonly activeOnly: boolean;
   readonly collapsedIds: readonly string[];
+}
+
+export interface ProjectArea {
+  readonly id: string;
+  readonly name: string;
+  readonly description?: string;
+  readonly nodeIds: readonly string[];
 }
 
 export const DEFAULT_VIEW_PREFS: ViewPreferences = {
@@ -119,7 +128,50 @@ export async function saveViewPreferences(
   await host.storage.set(VIEW_PREFS_KEY, prefs);
 }
 
-/** Clears all package-owned preference keys on explicit `delete-data`. */
+function normalizeProjectAreas(raw: unknown): ProjectArea[] {
+  if (!Array.isArray(raw)) return [];
+  const areas: ProjectArea[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null) continue;
+    const obj = item as Record<string, unknown>;
+    if (typeof obj.id !== 'string' || obj.id.trim().length === 0) continue;
+    if (typeof obj.name !== 'string' || obj.name.trim().length === 0) continue;
+    const description =
+      typeof obj.description === 'string' && obj.description.trim().length > 0
+        ? obj.description.trim()
+        : undefined;
+    const nodeIds = Array.isArray(obj.nodeIds)
+      ? obj.nodeIds.filter((id): id is string => typeof id === 'string')
+      : [];
+    areas.push({
+      id: obj.id.trim(),
+      name: obj.name.trim(),
+      ...(description ? { description } : {}),
+      nodeIds: [...new Set(nodeIds)],
+    });
+  }
+  return areas;
+}
+
+export async function loadProjectAreas(host: Host): Promise<ProjectArea[]> {
+  try {
+    const stored = await host.storage.get<ProjectArea[]>(PROJECT_AREAS_KEY);
+    return normalizeProjectAreas(stored?.value);
+  } catch {
+    return [];
+  }
+}
+
+export async function saveProjectAreas(
+  host: Host,
+  areas: readonly ProjectArea[]
+): Promise<ProjectArea[]> {
+  const normalized = normalizeProjectAreas(areas);
+  await host.storage.set(PROJECT_AREAS_KEY, normalized);
+  return normalized;
+}
+
+/** Clears all package-owned preference keys (including project areas) on explicit `delete-data`. */
 export async function deletePackageData(host: Host): Promise<number> {
   const keys = await host.storage.list({ prefix: 'prefs/' });
   for (const key of keys) {
@@ -151,6 +203,48 @@ function normalizeGraphStatus(raw?: string): GraphEvent['status'] {
   }
 }
 
+function sessionLabel(host: Host, session: SessionSnapshot): string {
+  const rawTitle = session.ref.title ?? session.ref.id;
+  return host.context.locale === 'ru' && rawTitle === 'Agent Session'
+    ? 'Сессия агента'
+    : rawTitle;
+}
+
+function ingestSessionSnapshot(
+  hub: LiveGraphHub,
+  host: Host,
+  session: SessionSnapshot,
+  visibleSessions: ReadonlySet<string>,
+  visibility: VisibilityPolicy
+): void {
+  const label = sessionLabel(host, session);
+  let status = normalizeGraphStatus(session.status);
+  if (
+    status === 'idle' &&
+    hub.state.nodes.get(session.ref.id)?.status === 'running'
+  ) {
+    status = 'done';
+  }
+  const parentId = session.actingSessionId;
+  const safeParentSessionId =
+    parentId && visibleSessions.has(parentId) ? parentId : undefined;
+  hub.ingest(
+    {
+      eventId: `hydrate-session:${session.ref.id}:${status}:${label}:${safeParentSessionId ?? ''}`,
+      kind: safeParentSessionId ? 'session.delegated' : 'session.started',
+      occurredAt:
+        (session as { createdAt?: string }).createdAt ??
+        new Date().toISOString(),
+      sessionId: session.ref.id,
+      parentSessionId: safeParentSessionId,
+      taskId: session.taskId,
+      label,
+      status,
+    },
+    visibility
+  );
+}
+
 export async function hydrateGraphFromHost(
   host: Host,
   scopeSessionId?: string
@@ -170,37 +264,19 @@ export async function hydrateGraphFromHost(
 
   try {
     const listFn = host.data?.sessions?.list;
+    const listedSessions: SessionSnapshot[] = [];
     if (listFn) {
       const sessions = await listFn({ limit: 50 });
       if (host.context.signal.aborted) return;
-      for (const s of sessions) {
-        visibleSessions.add(s.ref.id);
-        const rawTitle = s.ref.title ?? s.ref.id;
-        const label =
-          host.context.locale === 'ru' && rawTitle === 'Agent Session'
-            ? 'Сессия агента'
-            : rawTitle;
-        let status = normalizeGraphStatus(s.status);
-        if (
-          status === 'idle' &&
-          hub.state.nodes.get(s.ref.id)?.status === 'running'
-        ) {
-          status = 'done';
+      if (Array.isArray(sessions)) {
+        // Collect visibility set first so parent/child session edges survive arbitrary order.
+        for (const s of sessions) {
+          visibleSessions.add(s.ref.id);
+          listedSessions.push(s);
         }
-        hub.ingest(
-          {
-            eventId: `hydrate-session:${s.ref.id}:${status}:${label}`,
-            kind: 'session.started',
-            occurredAt:
-              (s as { createdAt?: string }).createdAt ??
-              new Date().toISOString(),
-            sessionId: s.ref.id,
-            taskId: s.taskId,
-            label,
-            status,
-          },
-          visibility
-        );
+        for (const s of listedSessions) {
+          ingestSessionSnapshot(hub, host, s, visibleSessions, visibility);
+        }
       }
     }
 
@@ -209,32 +285,29 @@ export async function hydrateGraphFromHost(
         const current = await host.data.sessions.get(scopeSessionId);
         if (host.context.signal.aborted) return;
         visibleSessions.add(current.ref.id);
-        const rawTitle = current.ref.title ?? current.ref.id;
-        const label =
-          host.context.locale === 'ru' && rawTitle === 'Agent Session'
-            ? 'Сессия агента'
-            : rawTitle;
-        let status = normalizeGraphStatus(current.status);
         if (
-          status === 'idle' &&
-          hub.state.nodes.get(current.ref.id)?.status === 'running'
+          current.actingSessionId &&
+          !visibleSessions.has(current.actingSessionId)
         ) {
-          status = 'done';
+          try {
+            const parent = await host.data.sessions.get(
+              current.actingSessionId
+            );
+            if (!host.context.signal.aborted) {
+              visibleSessions.add(parent.ref.id);
+              ingestSessionSnapshot(
+                hub,
+                host,
+                parent,
+                visibleSessions,
+                visibility
+              );
+            }
+          } catch {
+            // Hidden parent stays omitted without dropping the visible child.
+          }
         }
-        hub.ingest(
-          {
-            eventId: `hydrate-session:${current.ref.id}:${status}:${label}`,
-            kind: 'session.started',
-            occurredAt:
-              (current as { createdAt?: string }).createdAt ??
-              new Date().toISOString(),
-            sessionId: current.ref.id,
-            taskId: current.taskId,
-            label,
-            status,
-          },
-          visibility
-        );
+        ingestSessionSnapshot(hub, host, current, visibleSessions, visibility);
       }
       if (host.data?.sessions?.journal) {
         const journal = await host.data.sessions.journal(scopeSessionId);

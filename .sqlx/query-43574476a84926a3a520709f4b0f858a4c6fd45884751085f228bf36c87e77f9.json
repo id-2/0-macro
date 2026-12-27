@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO bot_deletions (bot_id, user_id)\n        SELECT b.id, b.owner_user_id\n        FROM bots b\n        WHERE b.id = ANY($1)\n          AND b.owner_user_id IS NOT NULL\n          AND (\n              b.has_agent\n              OR EXISTS (SELECT 1 FROM agent_configs a WHERE a.bot_id = b.id)\n          )\n        ON CONFLICT (bot_id) DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "43574476a84926a3a520709f4b0f858a4c6fd45884751085f228bf36c87e77f9"
+}

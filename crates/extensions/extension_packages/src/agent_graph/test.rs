@@ -186,3 +186,61 @@ fn revoked_permission_refuses_event_and_delete_data_clears_storage() {
     assert_eq!(removed, 1);
     assert!(block_on(host.storage_get("prefs/view")).unwrap().is_none());
 }
+
+#[test]
+fn preserves_real_title_over_placeholder_and_links_parent_session_edges() {
+    let mut host = FakeHost::new();
+    host.sessions.insert(
+        "parent".to_owned(),
+        SessionSnapshot {
+            id: "parent".to_owned(),
+            title: "Plan".to_owned(),
+            status: "running".to_owned(),
+            task_id: None,
+            parent_session_id: None,
+        },
+    );
+    host.sessions.insert(
+        "child".to_owned(),
+        SessionSnapshot {
+            id: "child".to_owned(),
+            title: "Subtask".to_owned(),
+            status: "running".to_owned(),
+            task_id: None,
+            parent_session_id: Some("parent".to_owned()),
+        },
+    );
+    let open_parent = EventDelivery {
+        event_id: "ev-p".to_owned(),
+        name: "session.opened".to_owned(),
+        occurred_at: "2026-12-11T00:00:00Z".to_owned(),
+        payload: json!({ "sessionId": "parent" }),
+    };
+    let open_child = EventDelivery {
+        event_id: "ev-c".to_owned(),
+        name: "session.opened".to_owned(),
+        occurred_at: "2026-12-11T00:00:01Z".to_owned(),
+        payload: json!({ "sessionId": "child" }),
+    };
+    assert!(block_on(AgentGraph::on_event(&host, open_parent)).unwrap());
+    assert!(block_on(AgentGraph::on_event(&host, open_child)).unwrap());
+
+    // A later generic placeholder title must not overwrite the shorter real title.
+    host.sessions.get_mut("parent").unwrap().title = "Agent Session".to_owned();
+    let turn = EventDelivery {
+        event_id: "ev-p-turn".to_owned(),
+        name: "session.turn-finished".to_owned(),
+        occurred_at: "2026-12-11T00:00:02Z".to_owned(),
+        payload: json!({ "sessionId": "parent" }),
+    };
+    assert!(block_on(AgentGraph::on_event(&host, turn)).unwrap());
+
+    let snap = block_on(load_snapshot(&host)).unwrap();
+    assert_eq!(snap.edges.len(), 1);
+    assert_eq!(snap.edges[0].from, "parent");
+    assert_eq!(snap.edges[0].to, "child");
+    assert_eq!(
+        snap.nodes.iter().find(|n| n.id == "parent").unwrap().label,
+        "Plan"
+    );
+}

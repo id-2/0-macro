@@ -42,7 +42,9 @@ fn sdk_string_literals_lists_a_string_union_aliases_values() {
         vec!["ascending", "descending"]
     );
     // Generated with double quotes.
-    assert!(sdk_string_literals("RunStatus").is_some());
+    assert!(sdk_string_literals("GenerationStatus").is_some());
+    // Two services each have their own.
+    assert_eq!(sdk_string_literals("RunStatus"), None);
     assert_eq!(sdk_string_literals("SearchNamespace"), None);
     assert_eq!(sdk_string_literals("NoSuchType"), None);
 }

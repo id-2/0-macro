@@ -25,6 +25,16 @@ export function isMacroHarness(harness: string | null | undefined): boolean {
   return !!harness && CHAT_HARNESSES.has(harness);
 }
 
+/** Whether a session runs somebody's personal bot: any agent of a person's own
+ *  on Macro's own harness is one. Only its owner may prompt or answer it, and
+ *  its model is Rox's choice, shown to nobody. */
+export function isPersonalBotSession(
+  session: { harness: string } | undefined,
+  bot: { ownedByUser?: boolean } | null | undefined
+): boolean {
+  return bot?.ownedByUser === true && isMacroHarness(session?.harness);
+}
+
 export function isCoderHarness(harness: string | null | undefined): boolean {
   if (!harness) return false;
   return !CHAT_HARNESSES.has(harness);

@@ -10,6 +10,7 @@ agent_loop = { workspace = true }
 agent_prompts = { workspace = true }
 anyhow = { workspace = true }
 async-trait = { workspace = true }
+bot_id = { workspace = true }
 chrono = { workspace = true }
 rox_user_id = { workspace = true }
 rox_uuid = { workspace = true }
@@ -21,3 +22,6 @@ thiserror = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 utoipa = { workspace = true }
+
+[dev-dependencies]
+bot_id = { workspace = true, features = ["test-utils"] }

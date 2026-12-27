@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.time-finder",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Time Finder",
+        "summary": "Finds a time that suits everyone and prepares the invitation."
+      },
+      "ru": {
+        "name": "Свободное окно",
+        "summary": "Находит время, которое подходит всем, и готовит приглашение."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "calendar"
+    ]
+  }
+}

@@ -11,7 +11,12 @@ import {
 } from '@rox-one/extension-sdk';
 import { closeRefresh, openRefresh, publishRefresh } from './refresh';
 import manifest from './rox-extension.json';
-import { ReviewCard, ReviewPanel, SettingsPage } from './views';
+import {
+  ApprovalDetailSlot,
+  ReviewCard,
+  ReviewPanel,
+  SettingsPage,
+} from './views';
 
 async function onSessionUpdated(
   _host: Host,
@@ -27,6 +32,7 @@ export default defineExtension(manifest as unknown as ExtensionManifest, {
     reviewCard: ReviewCard as Handler,
     reviewPanel: ReviewPanel,
     settingsPage: SettingsPage,
+    approvalDetailSlot: ApprovalDetailSlot as Handler,
     onSessionUpdated: onSessionUpdated as Handler,
   },
   activate() {

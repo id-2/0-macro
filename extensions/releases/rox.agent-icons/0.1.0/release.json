@@ -1,0 +1,69 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "ce9bb541a81fe46d86e4f6113bc497136b9b2a30857252e1f31b65ded807338c",
+    "size": 6565,
+    "unpackedSize": 23225
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:e8642421b315fe7190cfb99cff9ddc311d4e1929bbd9b5fa97b8f5b80273330e",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extAgentIcons.ts",
+      "sha256": "104e150295e4957bb38cfb36b6e2fa390fd9750d805dc1091fc896fbb0e91f4d",
+      "size": 1288
+    },
+    {
+      "path": "locale/ru/ext-agent-icons.json",
+      "sha256": "94863cc77b846995f9e5a200e6a2a138433445b6fd7c93683f79cf63bdc40197",
+      "size": 1987
+    },
+    {
+      "path": "web/agent-icons.test.tsx",
+      "sha256": "2c7aa24c73e07a717528015027d4a44e8c9969d6263f003da94386aaaae8ad53",
+      "size": 6315
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "5bcd599dbeae0cbbca2cc6bc05585790fd56d678c1a2bcdbdf852af331c7ba59",
+      "size": 405
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "b9e9c81d0c6c81e4acc375faeb556f08ec31af16345c6327cf5382cbd52c313a",
+      "size": 2674
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "a4a3b908574ae8df128d9252acf98324bcb1a402642f4816ef2a2f94194209fb",
+      "size": 2124
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "55830528559c36fb041f969b6141fe668daa9ae630c47963cabaf14373891935",
+      "size": 8432
+    }
+  ],
+  "id": "rox.agent-icons",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

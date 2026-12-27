@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    SELECT id FROM scheduled_action\n                    WHERE owner = $1 AND bot_id IS NOT NULL\n                      AND ($2::text IS NULL OR bot_priority = $2)\n                    ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "18e638c4403e1cd15c9def93e40d41d63fc402268703682fa1b84a190e149693"
+}

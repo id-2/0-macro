@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE scheduled_action_run\n        SET status = CASE WHEN waiting_until IS NULL THEN 'cancelled' ELSE 'expired' END,\n            finished_at = $2, waiting_until = NULL, waiting_state = NULL\n        WHERE run_id = $1 AND finished_at IS NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e9637ee634dfce64c941e66d7032a332761bdeecc6f9bf1dc5be1e32607f92f7"
+}

@@ -47,6 +47,7 @@ pub fn parse_markdown_legacy(content: &str) -> anyhow::Result<Vec<MarkdownParseR
                                 node_id: id.to_string(),
                                 content: search_text.to_string(),
                                 raw_content: child.to_string(),
+                                blocks: None,
                             });
                         }
                     }

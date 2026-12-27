@@ -40,7 +40,12 @@ import { isMobile } from '../mobile/isMobile';
 import { isNativeMobilePlatform } from '../mobile/isNativeMobilePlatform';
 import { isTouchDevice } from '../mobile/isTouchDevice';
 import { getPlatform, isPlatform } from '../util/platform';
-import { DEV_MODE_ENV, ENABLE_EMAIL } from './featureFlags';
+import {
+  DEV_MODE_ENV,
+  ENABLE_EMAIL,
+  enableRoxSettingsVariantC,
+  isFeatureEnabled,
+} from './featureFlags';
 import { PERMISSION_IDS } from './permissions';
 import type { SettingsTab } from './SettingsState';
 
@@ -538,6 +543,10 @@ SETTINGS_SLUG_TO_TAB.set('connections', 'Connected');
 SETTINGS_SLUG_TO_TAB.set('agent-connections', 'Connected');
 // Team connections (Slack export, GitHub App) moved into Integrations.
 SETTINGS_SLUG_TO_TAB.set('team-connections', 'Connected');
+// Variant C flat hub aliases.
+SETTINGS_SLUG_TO_TAB.set('communications', 'Email');
+SETTINGS_SLUG_TO_TAB.set('ai', 'Agents');
+SETTINGS_SLUG_TO_TAB.set('integrations', 'Connected');
 
 /**
  * The old Mobile App and Desktop App pages: their installed-version details
@@ -624,7 +633,7 @@ export const useSettingsTabAvailable = () => {
       // Touch hides the Agents sidebar that lists Routines on desktop, so
       // phones and tablets reach the list here, beside Agents.
       case 'Routines':
-        return isTouchDevice();
+        return isTouchDevice() || isFeatureEnabled(enableRoxSettingsVariantC);
       case 'Bots':
         return true;
       case 'Mobile':

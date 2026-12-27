@@ -445,8 +445,7 @@ pub(crate) enum BindingRefusal {
 }
 
 /// A brain call of an agent with an open sponsored run, without a binding.
-const UNBOUND_DURING_SPONSORED_RUN: &str =
-    "this agent is running a sponsored scheduled step: its brain calls must carry that run's binding";
+const UNBOUND_DURING_SPONSORED_RUN: &str = "this agent is running a sponsored scheduled step: its brain calls must carry that run's binding";
 /// A binding that does not verify, or names another agent's or a closed run.
 const INVALID_BINDING: &str = "the sponsorship binding is not valid for this agent's open run";
 /// A binding on a route that cannot hold and bill a sponsored run's payer.
@@ -535,7 +534,12 @@ impl SponsorshipBindings {
             .signer
             .verify(binding)
             .map_err(|_| BindingRefusal::Refused(INVALID_BINDING))?;
-        if !self.brains.bots(&caller.user_id).await?.contains(&claims.bot_id) {
+        if !self
+            .brains
+            .bots(&caller.user_id)
+            .await?
+            .contains(&claims.bot_id)
+        {
             return Err(BindingRefusal::Refused(INVALID_BINDING));
         }
         let run = self
@@ -557,7 +561,11 @@ impl SponsorshipBindings {
             .await
         {
             Ok(Some(grant)) => grant,
-            Ok(None) => return Err(BindingRefusal::Denied(SponsorshipPauseReason::MissingConsent)),
+            Ok(None) => {
+                return Err(BindingRefusal::Denied(
+                    SponsorshipPauseReason::MissingConsent,
+                ));
+            }
             Err(error) => {
                 return Err(match error.downcast_ref::<SponsorshipDenied>() {
                     Some(denied) => BindingRefusal::Denied(denied.reason),

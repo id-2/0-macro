@@ -47,6 +47,16 @@ where
             .await
             .map_err(|error| AgentSessionError::Unknown(error.into()))
     }
+
+    async fn is_personal(&self, bot_id: BotId) -> Result<Option<bool>> {
+        if bot_id::is_system_bot(bot_id) {
+            return Ok(Some(false));
+        }
+        self.repo
+            .is_personal(bot_id)
+            .await
+            .map_err(|error| AgentSessionError::Unknown(error.into()))
+    }
 }
 
 impl<Repo> TeamMembershipLookup for BotRepoAgentLookup<Repo>

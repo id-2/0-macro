@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.theme-liquid-glass",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Liquid Glass Themes",
+        "summary": "Light and dark frosted-inspired themes built on solid-fallback Rox tokens with verified WCAG AA contrast."
+      },
+      "ru": {
+        "name": "Темы Liquid Glass",
+        "summary": "Светлая и темная темы с эффектом матового стекла на базе сплошных резервных токенов Rox и проверенного контраста WCAG AA."
+      }
+    },
+    "icon": "palette",
+    "categories": [
+      "appearance"
+    ]
+  }
+}

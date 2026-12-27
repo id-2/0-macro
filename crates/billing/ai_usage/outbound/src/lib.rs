@@ -7,10 +7,12 @@
 pub mod composition;
 /// Startup flags read from the process environment.
 pub mod config;
+pub mod pg_bot_spend;
 pub mod pg_financial_usage_repo;
 pub mod pg_tracking_repo;
 pub mod pg_usage_repo;
 pub mod usage_changes;
 
+pub use pg_bot_spend::PgBotSpend;
 pub use pg_financial_usage_repo::PgFinancialUsageRepo;
 pub use pg_usage_repo::PgUsageRepo;

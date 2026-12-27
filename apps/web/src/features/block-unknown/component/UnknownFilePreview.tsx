@@ -1,4 +1,7 @@
-import { ExclusiveSlot } from '@app/lib/extension-host/views/extension-slot';
+import {
+  ExclusiveSlot,
+  normalizeDocumentPreviewQualifier,
+} from '@app/lib/extension-host/views/extension-slot';
 import { lazyNamed } from '@core/util/lazyNamed';
 import { useQuery } from '@tanstack/solid-query';
 import { Match, Show, Suspense, Switch } from 'solid-js';
@@ -18,20 +21,12 @@ function resolveDocumentType(
   file: TextPreviewFile | undefined,
   fileName: string
 ): string {
-  const fromType = file?.fileType?.trim().toLowerCase();
-  if (fromType && fromType !== 'unknown') {
-    return fromType.replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
-  }
-  const dot = fileName.lastIndexOf('.');
-  if (dot >= 0 && dot < fileName.length - 1) {
-    return fileName
-      .slice(dot + 1)
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9-]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-  }
-  return 'unknown';
+  const fromType = file?.fileType
+    ? normalizeDocumentPreviewQualifier(file.fileType)
+    : undefined;
+  if (fromType) return fromType;
+  const fromName = normalizeDocumentPreviewQualifier(fileName);
+  return fromName ?? 'unknown';
 }
 
 /**

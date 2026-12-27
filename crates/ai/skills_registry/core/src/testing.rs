@@ -128,8 +128,7 @@ impl InMemorySkillsRepo {
         user_id: &str,
         skill: &StoredSkill,
     ) -> (bool, Option<Uuid>) {
-        if let Some((enabled, pinned, _)) =
-            state.user_toggles.get(&(user_id.to_string(), skill.id))
+        if let Some((enabled, pinned, _)) = state.user_toggles.get(&(user_id.to_string(), skill.id))
         {
             return (*enabled, *pinned);
         }

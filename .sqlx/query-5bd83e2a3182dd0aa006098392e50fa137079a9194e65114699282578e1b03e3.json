@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE agent_object_access_grants\n            SET revoked_at = $5\n            WHERE agent_user_id = $1 AND user_id = $2 AND object_kind = $3 AND object_id = $4\n              AND task_id IS NULL AND revoked_at IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5bd83e2a3182dd0aa006098392e50fa137079a9194e65114699282578e1b03e3"
+}

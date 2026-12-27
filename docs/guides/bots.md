@@ -5,6 +5,9 @@ relay. It posts to channels under its own name. This guide creates one in the
 app, then uses it from TypeScript with
 [`@rox-one/sdk`](https://sdk.macro.com).
 
+This is not about **My bots**, the assistants everyone has in Chat and Agents:
+see [My bots](../agent-guide/ai-chat.md#my-bots) and, from code, [below](#my-bots-from-code).
+
 ## 1. Create the bot
 
 Open **Settings → Developer → Bots** and click **Create bot**.
@@ -82,6 +85,38 @@ the token in `x-macro-bot-token` and `x-macro-bot-scope: user`. Add
 `channel.send(text, { silent: true })` does the same on any credential, and
 `task.comment(text, { silent: true })` comments on a task, document, initiative
 or CRM record without notifying anyone.
+
+## My bots from code
+
+"My bots" are the user's own agents, so the SDK reaches them as
+`macro.agents`, not `macro.bots`. In `macro.agents.list()` they are the ones
+with `personal`, and each comes with its pause, action modes, skills and waiting
+proposals.
+
+```ts
+const bots = [];
+for (const agent of await macro.agents.list()) {
+  if (await agent.personal()) bots.push(agent);
+}
+const [bot] = bots;
+
+await bot.actionModes(); // what it does on its own
+await bot.memory(); // what it noted for itself
+await bot.pause();
+```
+
+An agent's program (ExecuteCode, a routine) may read all of it and give a bot
+less: pause it, turn a skill off, choose a stricter mode, take a site off its
+browser's list. Anything that gives it more waits for the user:
+
+- `agent.update(...)`, `agent.setSkill(skill, true)` and turning on one of its
+  routines throw `RoxForbiddenError`. Nothing changed, and the message says that
+  a proposal waits in the bot's chat. Tell the user; do not retry.
+- `agent.resume()`, a freer action mode and higher caps are refused and leave no
+  proposal: the user does them in the bot's profile.
+
+An API key is held to the same: it may be in a program's hands, so only you,
+signed in to the app, are the owner of your bots.
 
 ## What a bot can do
 

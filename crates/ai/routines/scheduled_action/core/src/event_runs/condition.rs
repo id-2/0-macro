@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use ai_usage_core::{AiFeature, RoutineUsage, UsageContext};
+use ai_usage_core::UsageContext;
 use jev_classifier_core::{Probability, YesNoClassifier, YesNoQuestion};
 use rootcause::Report;
 use rox_user_id::user_id::RoxUserIdStr;
@@ -56,7 +56,7 @@ pub trait EventConditionCheck: Send + Sync + 'static {
         owner: &RoxUserIdStr<'static>,
         run: &AuthorizedEventRun,
         conditions: &[YesNoQuestion],
-        usage: RoutineUsage,
+        usage: UsageContext,
     ) -> impl Future<Output = Result<ConditionVerdict, ConditionError>> + Send;
 }
 
@@ -69,7 +69,7 @@ impl EventConditionCheck for NoConditionCheck {
         _: &RoxUserIdStr<'static>,
         _: &AuthorizedEventRun,
         _: &[YesNoQuestion],
-        _: RoutineUsage,
+        _: UsageContext,
     ) -> Result<ConditionVerdict, ConditionError> {
         Err(ConditionError::Unconfigured)
     }
@@ -82,7 +82,7 @@ impl<T: EventConditionCheck> EventConditionCheck for Option<T> {
         owner: &RoxUserIdStr<'static>,
         run: &AuthorizedEventRun,
         conditions: &[YesNoQuestion],
-        usage: RoutineUsage,
+        usage: UsageContext,
     ) -> Result<ConditionVerdict, ConditionError> {
         match self {
             Some(check) => check.check(owner, run, conditions, usage).await,
@@ -110,7 +110,7 @@ impl<R, C> ConditionGate<R, C> {
 impl<R: EventContentReader, C: YesNoClassifier> EventConditionCheck for ConditionGate<R, C> {
     #[tracing::instrument(name = "routine.condition", skip_all, fields(
         action_id = %run.pending.action_id,
-        run_id = ?usage.run_id,
+        run_id = ?usage.routine.and_then(|routine| routine.run_id),
         event_name = run.pending.event.event_name().as_str(),
         conditions = conditions.len(),
         probability = tracing::field::Empty,
@@ -120,16 +120,14 @@ impl<R: EventContentReader, C: YesNoClassifier> EventConditionCheck for Conditio
         owner: &RoxUserIdStr<'static>,
         run: &AuthorizedEventRun,
         conditions: &[YesNoQuestion],
-        usage: RoutineUsage,
+        usage: UsageContext,
     ) -> Result<ConditionVerdict, ConditionError> {
         let input = self
             .content
             .read(owner, run)
             .await
             .map_err(ConditionError::Transient)?;
-        let usage = UsageContext::new(AiFeature::RoutineCondition, owner.clone())
-            .with_entity(Some(run.pending.action_id))
-            .with_routine(Some(usage));
+        let usage = usage.with_entity(Some(run.pending.action_id));
         let probabilities = self
             .classifier
             .classify(usage, &input, conditions)

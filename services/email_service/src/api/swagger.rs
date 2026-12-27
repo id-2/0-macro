@@ -78,6 +78,7 @@ use {
         email::imports::create,
         email::imports::list,
         email::imports::get_job,
+        email::imports::get_item,
         email::imports::control,
         email::imports::upload,
         agent_mailbox_inbound::axum_router::get_own_mailbox,

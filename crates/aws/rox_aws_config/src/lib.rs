@@ -38,6 +38,13 @@ maybe_env_var! {
     pub struct LocalS3SecretAccessKey;
 }
 
+maybe_env_var! {
+    /// Optional endpoint for Lambda invocations. A local stack has no Lambda,
+    /// so a service that stands in for one names itself here.
+    #[derive(Clone)]
+    pub struct LocalLambdaUrl;
+}
+
 /// The self-hosted storage's own key pair, when both halves are set.
 fn local_s3_key_pair() -> Option<(String, String)> {
     key_pair(
@@ -107,6 +114,15 @@ pub async fn get_macro_aws_config() -> aws_config::SdkConfig {
             .region("us-east-1")
             .load()
             .await
+    }
+}
+
+/// The config for a Lambda client: `LOCAL_LAMBDA_URL`, when set, wins over
+/// `LOCAL_AWS_URL`.
+pub async fn lambda_config() -> aws_config::SdkConfig {
+    match LocalLambdaUrl::new() {
+        Some(url) => local_aws_config(url.as_ref()).await,
+        None => get_macro_aws_config().await,
     }
 }
 

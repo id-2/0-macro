@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.letter-sorter",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Letter Sorter",
+        "summary": "Sorts new mail into what needs an answer today, what can wait and what needs nothing."
+      },
+      "ru": {
+        "name": "Разборщик писем",
+        "summary": "Раскладывает новую почту: что требует ответа сегодня, что подождёт, а что можно не открывать."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "mail"
+    ]
+  }
+}

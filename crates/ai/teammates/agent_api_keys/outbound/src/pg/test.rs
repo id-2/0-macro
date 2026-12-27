@@ -67,7 +67,9 @@ async fn a_stored_key_carries_the_agent_as_configured_now(pool: PgPool) -> anyho
         stored.agent.owner,
         AgentOwner::User(RoxUserIdStr::try_from(OWNER.to_owned())?)
     );
-    assert_eq!(stored.agent.model, "anthropic/claude-sonnet-5-5");
+    // A user's in-memory agent is a personal bot: it runs on the server's
+    // model, not on the one stored.
+    assert_eq!(stored.agent.model, PERSONAL_BOT_MODEL);
     assert_eq!(stored.agent.harness, "in-memory");
 
     sqlx::query!("UPDATE bots SET deleted_at = NOW() WHERE id = $1", bot_id)

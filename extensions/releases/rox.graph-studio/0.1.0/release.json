@@ -1,0 +1,71 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "0a17d0de54ffab2d62d6c003750abd5405dae46131d26e4bdb625a8c95c76b46",
+    "size": 11436,
+    "unpackedSize": 43337
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:5f6530b3fe0d605a549412407d34a437f3f98f41a043d7366149ec79537ec234",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extGraphStudio.ts",
+      "sha256": "69377589425fe6262ce1bbcd84c94220347814588342a34f734321ecc9977958",
+      "size": 2350
+    },
+    {
+      "path": "locale/ru/ext-graph-studio.json",
+      "sha256": "533d881a79eb0545cefbd9a3ac5ccb554860428f6018959dc4e7904628c39841",
+      "size": 3590
+    },
+    {
+      "path": "web/graph-studio.test.tsx",
+      "sha256": "0c85fda8feb7c632395f685802f550c34df22a99c5a83b21c4cecb68e01e1269",
+      "size": 7403
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "9d256c76f3df37cd84840beed669dfe0f18d05ea7e8b66ac6181bc2d176652f6",
+      "size": 755
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "df981d977fd6a9a49bbe6132d755cbe846f20eed76d173353460a04a1b986b50",
+      "size": 9258
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "5ba324f85e45cc05d6f60e673ce809ba62f8a901d82a66d2cbcff29628c0d950",
+      "size": 3601
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "8bf0304c871a17a6cf4c1ce6fde9f3d731121756ff33438216082332e2483087",
+      "size": 16380
+    }
+  ],
+  "id": "rox.graph-studio",
+  "permissions": [
+    "sessions.read"
+  ],
+  "permissionsSha256": "304d97a743e68379549ba6edd70fc998bbfb71241d9783ab16fd99770a5f983c",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

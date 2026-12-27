@@ -32,6 +32,8 @@ export type RoutineRow = {
     reason?: string;
   };
   status: 'Active' | 'Paused' | 'Running' | 'Completed';
+  /** Its owner has to try it out before turning it on. */
+  untried?: boolean;
   editable: boolean;
   enabled: boolean;
   /** The routines its runs created that still have work to do, newest first. */

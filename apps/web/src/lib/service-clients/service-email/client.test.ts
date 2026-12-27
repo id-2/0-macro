@@ -55,6 +55,27 @@ it('scopes settings polling to the inbox and adds the email host once', async ()
   );
 });
 
+it('opts mail import uploads in to compact receipts and reads one item', async () => {
+  fetchWithToken.mockResolvedValue(ok({}));
+  const signal = new AbortController().signal;
+  const file = new File(['mime'], 'message.eml');
+  await emailClient.uploadMailImportItem('job/1', 'key 1', file, signal);
+  expect(fetchWithToken).toHaveBeenLastCalledWith(
+    'https://gateway.example/email/email/imports/job%2F1/items/key%201?receipt=item',
+    expect.objectContaining({
+      method: 'PUT',
+      body: file,
+      signal,
+      personalSession: true,
+    })
+  );
+  await emailClient.getMailImportItem('job/1', 'key 1', signal);
+  expect(fetchWithToken).toHaveBeenLastCalledWith(
+    'https://gateway.example/email/email/imports/job%2F1/items/key%201',
+    { signal, personalSession: true }
+  );
+});
+
 async function initFailure(status: number, body: string) {
   fetchWithToken.mockResolvedValue(ok({ link_id: 'link-1' }));
   await emailClient.init({ linkId: 'attempt-1' });

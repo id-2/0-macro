@@ -18,6 +18,7 @@ describe('mayContainText', () => {
     expect(mayContainText('env')).toBe(true);
     expect(mayContainText('ics')).toBe(true);
     expect(mayContainText('vcf')).toBe(true);
+    expect(mayContainText('toml')).toBe(true);
   });
 
   it('never downloads a file of a known binary type', () => {

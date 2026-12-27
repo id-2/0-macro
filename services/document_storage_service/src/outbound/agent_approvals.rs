@@ -1,8 +1,9 @@
-//! What approvals need from other domains: agent teammate admission from
+//! What approvals and graded agent access need from other domains: agent teammate admission from
 //! `team_agents`, and current channel participants, both read fresh on every
 //! call.
 use agent_approvals_core::ports::{ApprovalAgent, ApprovalAgents, ApprovalChannels, ApprovalError};
 use agent_credentials::AgentCreators;
+use agent_object_access_core::ports::{AccessError, AgentOwners};
 use hosted_runtimes_core::agent::ComputerAgents;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use sqlx::PgPool;
@@ -38,6 +39,28 @@ impl<Accounts: AgentAccounts, Computers: ComputerAgents, Creators: AgentCreators
         };
         tracing::Span::current().record("admitted", agent.is_some());
         Ok(agent)
+    }
+}
+
+#[async_trait::async_trait]
+impl<
+    Accounts: AgentAccounts + 'static,
+    Computers: ComputerAgents + 'static,
+    Creators: AgentCreators + 'static,
+> AgentOwners for AdmittedApprovalAgents<Accounts, Computers, Creators>
+{
+    #[tracing::instrument(name = "agent_object_access.admit", skip_all, err, fields(admitted = tracing::field::Empty))]
+    async fn responsible_human(
+        &self,
+        user: &RoxUserIdStr<'_>,
+    ) -> Result<Option<RoxUserIdStr<'static>>, AccessError> {
+        let owner = match self.admission.resolve(user).await {
+            Ok(Some(agent)) => Some(agent.responsible_human_user_id),
+            Ok(None) | Err(AdmissionError::NotAdmitted(_)) => None,
+            Err(AdmissionError::Unavailable) => return Err(AccessError::Unavailable),
+        };
+        tracing::Span::current().record("admitted", owner.is_some());
+        Ok(owner)
     }
 }
 

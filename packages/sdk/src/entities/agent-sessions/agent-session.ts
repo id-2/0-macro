@@ -410,7 +410,10 @@ export class AgentSession extends FavoritableEntity<AgentSessionResponse> {
   /** When the session was archived (RFC 3339), or `undefined` while it is not. */
   readonly archivedAt = this.field('archivedAt');
 
-  /** The model currently configured for the session. */
+  /**
+   * The model currently configured for the session. `undefined` for a personal
+   * bot's session: Rox chooses that model.
+   */
   readonly model = this.field('model');
 
   /** The agent harness implementation serving the session. */

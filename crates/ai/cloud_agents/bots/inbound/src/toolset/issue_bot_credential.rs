@@ -5,7 +5,7 @@ use ai_toolset::{
     AsyncTool, RequestContext, ServiceContext, ToolAnnotated, ToolAnnotations, ToolResult,
 };
 use async_trait::async_trait;
-use bots_core::{models::BotId, ports::BotService};
+use bots_core::{models::BotId, ports::BotService, proposals::BotChangeGate};
 use chrono::{DateTime, Utc};
 use entity_access_core::ports::EntityAccessService;
 use schemars::JsonSchema;
@@ -58,7 +58,7 @@ impl ToolAnnotated for IssueBotCredential {
 #[async_trait]
 impl<Svc, AccessSvc> AsyncTool<BotToolContext<Svc, AccessSvc>> for IssueBotCredential
 where
-    Svc: BotService,
+    Svc: BotService + BotChangeGate,
     AccessSvc: EntityAccessService,
 {
     type Output = IssueBotCredentialResponse;

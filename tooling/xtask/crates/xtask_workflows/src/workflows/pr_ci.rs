@@ -39,16 +39,16 @@ use crate::workflows::actions::{
     CallCheckGenerated, CallCheckNodeModulesNix, CallCheckTauriLockfiles,
     CallCheckTeammateRuntimeVersion, CallCodeCheckAnalyticsProxy, CallCodeCheckCloudStorage,
     CallCodeCheckConventions, CallCodeCheckInfra, CallCodeCheckRepository,
-    CallCodeCheckTranscription, CallDesktopCheck, CallObservabilityAws, CallObservabilityCluster,
-    CallObservabilityImage, CallSdkCheck, CallTestMacroBoxVm, CallTestMacrodUpdate,
-    CallWebAppCheckMain, DornyPathsFilter,
+    CallCodeCheckTranscription, CallDesktopCheck, CallMailTests, CallObservabilityAws,
+    CallObservabilityCluster, CallObservabilityImage, CallSdkCheck, CallTestMacroBoxVm,
+    CallTestMacrodUpdate, CallWebAppCheckMain, DornyPathsFilter,
 };
 use crate::workflows::{
     cargo_deny, cargo_workspace_dependency_check, check_deploy_nix_sources, check_generated,
     check_node_modules_nix, check_tauri_lockfiles, check_teammate_runtime_version,
     code_check_analytics_proxy, code_check_conventions, code_check_infra, code_check_transcription,
-    desktop_check, observability_aws, observability_cluster, observability_image, runners,
-    sdk_check, steps, test_macro_box_vm, test_macrod_update,
+    desktop_check, mail_tests, observability_aws, observability_cluster, observability_image,
+    runners, sdk_check, steps, test_macro_box_vm, test_macrod_update,
 };
 
 #[cfg(test)]
@@ -113,6 +113,14 @@ const CALLS: &[Call] = &[
         name: "Cloud Storage",
         workflow: || CallCodeCheckCloudStorage::new().job().inherit_secrets(),
         paths: None,
+        gating: true,
+    },
+    // The only Rust tests a pull request runs; the rest wait for `Main Tests`.
+    Call {
+        id: "mail-tests",
+        name: "Mail tests",
+        workflow: || CallMailTests::new().job(),
+        paths: Some(mail_tests::PATHS),
         gating: true,
     },
     Call {

@@ -26,7 +26,7 @@ asking. Omit to always prompt. */
   channel_ids?: string[];
   /** Whether the agent is global or channel-specific. */
   channel_scope: AgentChannelScope;
-  /** Model selected specifically for this agent. */
+  /** Model selected specifically for this agent. Ignored for a personal bot. */
   default_model: string;
   /** Optional description. */
   description?: CreateAgentRequestDescription;

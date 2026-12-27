@@ -1,14 +1,16 @@
 //! Domain ports defining repository and service boundaries for the standalone Skills service.
 
 use std::future::Future;
+
+use bot_id::BotId;
 use uuid::Uuid;
 
 use super::{
     models::{
         ArchiveRegisteredSkillResponse, BoundSkill, CreateRegisteredSkillCommand,
-        CreateSkillBindingCommand, LegacySkillDocument, RoutableSkill, RuntimeSkillContent,
-        DeleteSkillBindingResponse, ListRegisteredSkillsQuery, ListRegisteredSkillsResponse,
-        ListSkillBindingsQuery, ListSkillBindingsResponse, RegisteredSkillDetail,
+        CreateSkillBindingCommand, DeleteSkillBindingResponse, LegacySkillDocument,
+        ListRegisteredSkillsQuery, ListRegisteredSkillsResponse, ListSkillBindingsQuery,
+        ListSkillBindingsResponse, RegisteredSkillDetail, RoutableSkill, RuntimeSkillContent,
         SessionLoadSkillCommand, SessionUnloadSkillCommand, SkillBindingRecord,
         SkillBindingTargetKind, SkillRegistryError, SkillRevisionRecord, SkillScopeKind,
         SkillSessionAction, SkillSessionJournalEntry, SkillSessionState,
@@ -276,6 +278,14 @@ pub trait SkillsRegistryRepository: Send + Sync + 'static {
 
 /// Application service boundary exposed to HTTP (`/skills/v1`) and MCP (`skills_*`) inbound adapters.
 pub trait SkillsRegistryService: Send + Sync + 'static {
+    /// The same registry as `bot` may use it: a skill its owner turned off for
+    /// it is not listed, loaded, routed to or bound, and reading it is refused.
+    /// `bot` must come from the server's own session or a verified credential.
+    #[must_use]
+    fn for_bot(&self, bot: BotId) -> Self
+    where
+        Self: Sized;
+
     /// List merged starter, personal, team, and extension skills visible to `user_id`.
     fn list_skills(
         &self,

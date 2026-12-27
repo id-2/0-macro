@@ -9,8 +9,18 @@ extension can be enabled, and the service still starts.
 
 | Document | Validity | Renewal |
 |---|---|---|
-| `revocations.json` | 7 days | daily job, once within 4 days of expiry |
-| `index.json` | 30 days | same run as the revocation list |
+| `revocations.json` | 180 days | daily job, once within 4 days of expiry |
+| `index.json` | 360 days | same run as the revocation list |
+
+The committed catalog is signed with these. `renew` without
+`--index-valid-days` and `--revocations-valid-days` gives 30 and 7 days, and so
+does the daily job. A longer validity needs fewer renewals and deploys, but an
+instance that is never updated also trusts its old revocation list for longer.
+A new revocation does not wait for the expiry: it takes effect with the next
+deploy.
+
+The index holds the 50 extensions and the 24 bot templates
+(`extensions/catalog/bots`).
 
 The CLI is `cargo run -p extension_catalog --features cli --bin extension-catalog -- <command>`,
 run from the repository root. Below, `catalog` stands for it.
@@ -36,10 +46,20 @@ run from the repository root. Below, `catalog` stands for it.
    first renewal with a production key moves it to `production`. It never
    moves back.
 
+## The production roots
+
+`roots.json` lists two production keys. The first, `fc75cdb1ba5f622c`, is
+revoked: its private key is lost, so nobody can renew with it, and a copy that
+turned up later must not be able to sign a catalog. `9561d8beaae6fea7` is
+active and signs the current catalog. The secret
+`EXTENSIONS_CATALOG_SIGNING_KEY` must hold the active key, or the daily job
+can't renew.
+
 ## Renew by hand
 
 ```sh
-catalog renew --signing-key-file /path/outside/repo/production-key.json
+catalog renew --signing-key-file /path/outside/repo/production-key.json \
+  --index-valid-days 360 --revocations-valid-days 180
 catalog verify
 ```
 

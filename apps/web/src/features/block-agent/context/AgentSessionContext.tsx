@@ -40,6 +40,13 @@ export type AgentSessionState = {
   session: Accessor<AgentSessionResponse | undefined>;
   /** The bot the session runs as, absent until the fold is acquired. */
   bot: Accessor<SessionBot | undefined>;
+  /** The session runs somebody's personal bot. */
+  personalBot: Accessor<boolean>;
+  /** The model to show for the session; none for a personal bot, whose model is
+   *  Rox's choice. */
+  shownModel: Accessor<string | undefined>;
+  /** That bot is somebody else's, so all the viewer may do is stop it. */
+  ownerOnly: Accessor<boolean>;
   /** The fold's session metadata (title, model, turn, …), followed live. */
   metadata: Accessor<SessionMetadata | undefined>;
   /** The folded transcript, ordered by turn, live-following the session. */

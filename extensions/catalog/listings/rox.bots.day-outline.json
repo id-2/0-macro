@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.day-outline",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Day Outline",
+        "summary": "Makes a realistic plan for the day from your meetings, tasks and mail."
+      },
+      "ru": {
+        "name": "План дня",
+        "summary": "Составляет выполнимый план дня из встреч, задач и писем."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "personal"
+    ]
+  }
+}

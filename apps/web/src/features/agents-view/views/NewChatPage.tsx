@@ -1,5 +1,7 @@
 import { promptActionOf } from '@app/features/block-agent/component/prompt-action';
 import { createRecentAgentSelections } from '@app/features/block-agent/context/recent-agent-selections';
+import { draftAfterFailedSend } from '@app/features/block-agent/primitives/session-composer-draft';
+import { EmptyBotChat } from '@app/features/bot-profile/scenarios/empty-bot-chat';
 import { requestRuntimeAccess } from '@app/features/runtime-sharing/core/request-access';
 import { interfaceLanguage, t } from '@app/lib/i18n';
 import {
@@ -56,8 +58,13 @@ import { AgentUpdatesStack } from '../../agent-updates/views/AgentUpdatesStack';
 import {
   type EffortChoice,
   effortConfigOption,
+  PINNED_PROCESSING,
+  processingConfigOption,
   selectConfigOption,
 } from '../../block-agent/state/session-config';
+import { ProcessingPlacement } from '../../block-agent/ui/ProcessingPlacement';
+import { requestOptionsKey } from '../../request-builder/request-options-draft';
+import { requestAgentDetail } from '../../settings/agentSettingsState';
 import { createChatUsage } from '../../usage/chat-usage';
 import { ChatComposer } from '../components/ChatComposer';
 import type { SelectorDefaultsState } from '../components/unified-model-selector/root';
@@ -77,6 +84,7 @@ import {
 } from '../core/mode';
 import { defaultBranchFor, sameRepository } from '../core/repository';
 import {
+  isPersonalBot,
   ROX_PERSONA_ID,
   type RosterAgent,
   rosterAgentForMention,
@@ -119,6 +127,8 @@ export type StartConversation = {
   modelFallback?: boolean;
   effortOverride?: { configId: string; value: string };
   speedOverride?: { configId: string; value: string };
+  /** Pins the conversation to the selected model before the first prompt. */
+  processingOverride?: { configId: string; value: string };
   onDelivered?: () => void;
   onFailure?: () => void;
 };
@@ -373,7 +383,8 @@ export function NewChatPage(props: {
    */
   const composerSelection = createMemo(() => {
     const agent = selected();
-    if (!agent) return;
+    // A model kept for it before it became a personal bot is not sent either.
+    if (!agent || isPersonalBot(agent)) return;
     const custom = agent.id !== ROX_PERSONA_ID;
     const applied = appliedDefault();
     const kept = custom && !applied ? keptModels().model(agent.id) : undefined;
@@ -403,6 +414,7 @@ export function NewChatPage(props: {
   );
   const capabilityTarget = () => {
     const agent = selected();
+    if (isPersonalBot(agent)) return undefined;
     const harness =
       agent?.harness === 'macro-inmem' ? 'in-memory' : agent?.harness;
     if (harness !== 'in-memory' && harness !== 'cursor') return undefined;
@@ -438,6 +450,46 @@ export function NewChatPage(props: {
       configId: tiers.option.id,
       value: resolveSpeed(preferredSpeed(), tiers.offered),
     };
+  };
+  /** Where Macro's agent processes the selected model's conversation. Auto
+   * mode reads the prompt to choose an agent first, so it offers no pin. */
+  const processingOption = () =>
+    !auto() && capabilityTarget()?.harness === 'in-memory'
+      ? processingConfigOption(
+          capabilities.isSuccess ? capabilities.data.configOptions : []
+        )
+      : undefined;
+  const [pinProcessing, setPinProcessing] = createSignal(false);
+  /** Pinning, confirmed before the first prompt while the model offers it. */
+  const processingOverride = () => {
+    const option = processingOption();
+    return pinProcessing() &&
+      option?.options.some((choice) => choice.value === PINNED_PROCESSING)
+      ? { configId: option.id, value: PINNED_PROCESSING }
+      : undefined;
+  };
+  /** What the user reads before the run: the placement the choice leads to. */
+  const placementNotice = () => {
+    const option = processingOption();
+    if (!option) return;
+    const value = processingOverride()?.value ?? option.currentValue;
+    const description =
+      option.options.find((choice) => choice.value === value)?.description ??
+      option.description;
+    if (!description) return;
+    return (
+      <ProcessingPlacement
+        description={description}
+        pinned={pinProcessing()}
+        canToggle={
+          pinProcessing() ||
+          option.options.some((choice) => choice.value === PINNED_PROCESSING)
+        }
+        changing={false}
+        disabled={false}
+        onToggle={() => setPinProcessing(!pinProcessing())}
+      />
+    );
   };
   /** The last effort picked for the selected runtime and model, while it is still offered. */
   const selectedEffort = () => {
@@ -573,6 +625,15 @@ export function NewChatPage(props: {
       userId()
     )
   );
+  // The Options panel's choices sit beside the same draft, per account.
+  const optionsKey = () => {
+    const identity = userId();
+    return identity
+      ? requestOptionsKey(
+          `${props.attachmentsKey ?? NEW_CONVERSATION_ATTACHMENTS_KEY}:${encodeURIComponent(identity)}`
+        )
+      : undefined;
+  };
   const attachFiles = (files: File[]) =>
     fireAndForget(
       uploadInputAttachments({
@@ -656,12 +717,28 @@ export function NewChatPage(props: {
       : modelChannel(model);
     const inMemory =
       persona.harness === 'macro-inmem' || persona.harness === 'in-memory';
+    // A pin the selected model does not offer yet (its settings still
+    // loading, or it cannot be pinned) never quietly starts unpinned.
+    if (
+      inMemory &&
+      !coder &&
+      !auto() &&
+      pinProcessing() &&
+      !processingOverride()
+    ) {
+      if (!draft()) setDraft(prompt);
+      toast.failure(
+        'This model cannot be pinned yet. Wait for its settings or allow helper models.'
+      );
+      return;
+    }
     const submittedTracker = attachmentTracker();
     const submittedUserId = userId();
     props.onStart({
       prompt,
       onFailure: () => {
-        if (userId() === submittedUserId && !draft()) setDraft(prompt);
+        if (userId() === submittedUserId)
+          setDraft(draftAfterFailedSend(draft(), prompt));
       },
       ...(attachments.length > 0
         ? {
@@ -688,6 +765,9 @@ export function NewChatPage(props: {
       effortOverride: coder ? undefined : effortOverride(),
       ...(inMemory && speedOverride()
         ? { speedOverride: speedOverride() }
+        : {}),
+      ...(inMemory && !coder && !auto() && processingOverride()
+        ? { processingOverride: processingOverride() }
         : {}),
     });
     // Clear only the one-shot choices; account-scoped kept models and effort
@@ -782,6 +862,16 @@ export function NewChatPage(props: {
     setDraft(
       `${draft().trim()}${draft().trim() ? '\n\n' : ''}${mention}\nAbout this update: `
     );
+    focusInput?.();
+  };
+  /** The selected agent when it is a personal bot and answers this chat. */
+  const personalBot = () => {
+    if (props.homeLayout || mode() !== 'chat') return;
+    const agent = selected();
+    return isPersonalBot(agent) ? agent?.persisted?.bot : undefined;
+  };
+  const insertText = (text: string) => {
+    setDraft([draft().trim(), text].filter(Boolean).join('\n\n'));
     focusInput?.();
   };
   const restoreInputFocus = (event: Event) => {
@@ -1158,6 +1248,13 @@ export function NewChatPage(props: {
           : undefined
       }
       onSend={send}
+      optionsKey={optionsKey()}
+      onOpenAgentSettings={() => {
+        // The editor opens on the selected agent when the viewer manages it.
+        const botId = selected()?.botId;
+        if (botId) requestAgentDetail(botId);
+        openSettings('Agents');
+      }}
       onMentionUser={selectMentionedAgent}
       modelName={catalogModelLabel(
         composerModelOverride(),
@@ -1182,6 +1279,7 @@ export function NewChatPage(props: {
       fallback={
         <>
           {usage.notice()}
+          {placementNotice()}
           {composer()}
         </>
       }
@@ -1223,6 +1321,7 @@ export function NewChatPage(props: {
               class="agents-view-portal agents-scope touch:px-(--mobile-chrome-gutter) pointer-events-auto min-w-0"
             >
               {usage.notice()}
+              {placementNotice()}
               {composer()}
             </div>
           </FloatRegionOrInline>
@@ -1237,6 +1336,13 @@ export function NewChatPage(props: {
             )}
           </Show>
           {props.belowComposer}
+          <Show when={personalBot()}>
+            {(bot) => (
+              <div class="mt-4 touch:px-(--mobile-chrome-gutter) touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+1rem)]">
+                <EmptyBotChat botId={bot().id} onInsert={insertText} />
+              </div>
+            )}
+          </Show>
           <Show
             when={
               props.showUpdates &&

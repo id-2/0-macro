@@ -47,6 +47,6 @@ export class ApiKeyNamespace {
    * @write
    */
   async tokenForEmail(email: string) {
-    return unwrap(await this.client.auth.macroApiToken({ query: { email } }));
+    return unwrap(await this.client.auth.roxApiToken({ query: { email } }));
   }
 }

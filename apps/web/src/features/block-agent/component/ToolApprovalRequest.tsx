@@ -1,4 +1,7 @@
-import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
+import {
+  AdditiveSlot,
+  ExclusiveSlot,
+} from '@app/lib/extension-host/views/extension-slot';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { ToolApprovalAnswerDto } from '@service-agent-harness/generated/schemas';
 import { useOptionalAgentSession } from '../context/AgentSessionContext';
@@ -55,6 +58,18 @@ export function ToolApprovalRequest(props: { request: HeldToolApproval }) {
         onApproveAlways={() => answer('approve_and_remember')}
         onDeny={() => answer('deny')}
         onCancel={() => answer('cancel')}
+      />
+      <ExclusiveSlot
+        slot="pending-interaction"
+        qualifier="tool-approval"
+        props={{
+          sessionId: session?.session()?.id,
+          requestId: props.request.approvalId,
+          kind: 'tool-approval',
+          toolName: props.request.toolName,
+          summary: action(),
+        }}
+        builtin={() => null}
       />
       <AdditiveSlot
         slot="approval-detail"

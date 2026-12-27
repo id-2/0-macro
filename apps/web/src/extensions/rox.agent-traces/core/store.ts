@@ -65,6 +65,47 @@ export function getSessionTurns(sessionId: string): Turn[] {
   return inMemoryTurns.get(sessionId) ?? [];
 }
 
+export function listTrackedSessionIds(): string[] {
+  return [...inMemoryTurns.keys()].sort((a, b) => a.localeCompare(b));
+}
+
+export function getTrackedSessionSummaries(
+  now = Date.now()
+): CachedSessionTotals[] {
+  const summaries: CachedSessionTotals[] = [];
+  for (const sessionId of listTrackedSessionIds()) {
+    const turns = inMemoryTurns.get(sessionId) ?? [];
+    const totals = sessionTotals(turns, now);
+    summaries.push({
+      sessionId,
+      turns: totals.turns,
+      activeMs: totals.activeMs,
+      toolCalls: totals.toolCalls,
+      subagents: totals.subagents,
+      errors: totals.errors,
+      updatedAt:
+        totals.lastTurnAt !== null
+          ? new Date(totals.lastTurnAt).toISOString()
+          : new Date(now).toISOString(),
+    });
+  }
+  return summaries;
+}
+
+export async function loadCachedSessionSummaries(
+  host: Host
+): Promise<CachedSessionTotals[]> {
+  const keys = await host.storage.list({ prefix: 'cache/' });
+  const rows: CachedSessionTotals[] = [];
+  for (const key of keys) {
+    const stored = await host.storage.get<CachedSessionTotals>(key);
+    if (stored?.value && typeof stored.value.sessionId === 'string') {
+      rows.push(stored.value);
+    }
+  }
+  return rows.sort((a, b) => a.sessionId.localeCompare(b.sessionId));
+}
+
 function toSpanKind(raw?: string): SpanKind | undefined {
   switch (raw) {
     case 'command':

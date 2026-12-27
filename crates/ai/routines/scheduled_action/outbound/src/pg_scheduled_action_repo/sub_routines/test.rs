@@ -412,3 +412,38 @@ async fn an_update_records_the_run_that_spawned_a_sub_routine_again(pool: PgPool
         .unwrap();
     assert_eq!(top.sub_routine, None);
 }
+
+/// It ran with its parent's consent, and may not outlive it.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_bots_sub_routine_kept_on_its_own_waits_to_be_tried_out(pool: PgPool) {
+    use crate::pg_bot_routines::test::{bots_routine, insert_agent};
+    insert_user(&pool, USER_A).await;
+    let bot = insert_agent(&pool, USER_A, "mail", "in-memory").await;
+    let parent = bots_routine(&pool, USER_A, bot, &[]).await.id.unwrap();
+    let repo = test_repo(pool.clone());
+    let mut kept = Vec::new();
+    for bot in [
+        Some(scheduled_action_core::block_reasons::BotRoutine::new(bot)),
+        None,
+    ] {
+        let child = ScheduledAction {
+            bot,
+            sub_routine: Some(SubRoutine {
+                parent_id: parent,
+                created_by_run_id: rox_uuid::generate_uuid_v7(),
+                key: None,
+                paused_by_parent: false,
+            }),
+            ..sample_action(user_owner(USER_A), "child")
+        };
+        let id = repo.create_action(child, None).await.unwrap().id.unwrap();
+        kept.push(repo.detach(&id).await.unwrap().unwrap());
+    }
+
+    assert!(!kept[0].enabled);
+    assert_eq!(
+        kept[0].bot.as_ref().unwrap().block_reasons,
+        [BlockReason::AwaitingDryRun]
+    );
+    assert!(kept[1].enabled && kept[1].bot.is_none());
+}

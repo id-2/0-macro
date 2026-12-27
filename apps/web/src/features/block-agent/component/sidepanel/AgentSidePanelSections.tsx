@@ -42,10 +42,11 @@ import {
 } from '../compose-agent-session-options';
 
 export function AgentSidePanelSections() {
-  const { sessionId, session, bot, metadata, messages } = useAgentSession();
+  const state = useAgentSession();
+  const { sessionId, session, bot, metadata, messages } = state;
 
   const shownModel = () => {
-    const model = metadata()?.model ?? session()?.model;
+    const model = state.shownModel();
     return model && shownSessionModel(model, session()?.harness);
   };
   const plan = createMemo(() => latestPlan(messages()));

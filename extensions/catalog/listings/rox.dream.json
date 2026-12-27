@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.dream",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Dream memory",
+        "summary": "Memory consolidation dry-runs and backup restore."
+      },
+      "ru": {
+        "name": "Консолидация Dream",
+        "summary": "Пробная консолидация памяти и восстановление из копий."
+      }
+    },
+    "icon": "brain",
+    "categories": [
+      "agents",
+      "knowledge"
+    ]
+  }
+}

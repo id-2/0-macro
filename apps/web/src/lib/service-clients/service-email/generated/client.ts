@@ -65,6 +65,7 @@ import type {
   ImapSuggestion,
   ImportControl,
   ImportErrorResponse,
+  ImportItemReceipt,
   ImportJob,
   InitConflictResponse,
   InitErrorCodeResponse,
@@ -116,6 +117,7 @@ import type {
   UpdateThreadProjectRequest,
   UpdateThreadProjectResponse,
   UpdateThreadStateRequest,
+  UploadMailImportItemParams,
   UpsertEmailFilterRequest,
   UpsertEmailFilterResponse,
   UpsertScheduledMessageParams,
@@ -3401,6 +3403,86 @@ export const controlMailImport = async (
 };
 
 /**
+ * @summary Read one durable occurrence without downloading the rest of its manifest.
+ */
+export type getMailImportItemResponse200 = {
+  data: ImportItemReceipt;
+  status: 200;
+};
+
+export type getMailImportItemResponse400 = {
+  data: ImportErrorResponse;
+  status: 400;
+};
+
+export type getMailImportItemResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getMailImportItemResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type getMailImportItemResponse404 = {
+  data: ImportErrorResponse;
+  status: 404;
+};
+
+export type getMailImportItemResponse409 = {
+  data: ImportErrorResponse;
+  status: 409;
+};
+
+export type getMailImportItemResponse503 = {
+  data: ImportErrorResponse;
+  status: 503;
+};
+
+export type getMailImportItemResponseSuccess = getMailImportItemResponse200 & {
+  headers: Headers;
+};
+export type getMailImportItemResponseError = (
+  | getMailImportItemResponse400
+  | getMailImportItemResponse401
+  | getMailImportItemResponse403
+  | getMailImportItemResponse404
+  | getMailImportItemResponse409
+  | getMailImportItemResponse503
+) & {
+  headers: Headers;
+};
+
+export type getMailImportItemResponse =
+  | getMailImportItemResponseSuccess
+  | getMailImportItemResponseError;
+
+export const getGetMailImportItemUrl = (id: string, key: string) => {
+  return `/email/imports/${id}/items/${key}`;
+};
+
+export const getMailImportItem = async (
+  id: string,
+  key: string,
+  options?: RequestInit
+): Promise<getMailImportItemResponse> => {
+  const res = await fetch(getGetMailImportItemUrl(id, key), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getMailImportItemResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getMailImportItemResponse;
+};
+
+/**
  * @summary Upload one exact RFC 822 occurrence. Retries use its immutable manifest key.
  */
 export type uploadMailImportItemResponse200 = {
@@ -3463,17 +3545,34 @@ export type uploadMailImportItemResponse =
   | uploadMailImportItemResponseSuccess
   | uploadMailImportItemResponseError;
 
-export const getUploadMailImportItemUrl = (id: string, key: string) => {
-  return `/email/imports/${id}/items/${key}`;
+export const getUploadMailImportItemUrl = (
+  id: string,
+  key: string,
+  params?: UploadMailImportItemParams
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/email/imports/${id}/items/${key}?${stringifiedParams}`
+    : `/email/imports/${id}/items/${key}`;
 };
 
 export const uploadMailImportItem = async (
   id: string,
   key: string,
   emlFile: EmlFile,
+  params?: UploadMailImportItemParams,
   options?: RequestInit
 ): Promise<uploadMailImportItemResponse> => {
-  const res = await fetch(getUploadMailImportItemUrl(id, key), {
+  const res = await fetch(getUploadMailImportItemUrl(id, key, params), {
     ...options,
     method: 'PUT',
     headers: {

@@ -1,3 +1,4 @@
+import { SectionQuickBar } from '@app/components/app/section-quick-bar/SectionQuickBar';
 import type { EntityDetailNavigationOptions } from '@app/components/entity-detail/entity-detail-target';
 import {
   CollectionPanes,
@@ -207,6 +208,7 @@ function TasksViewRoot() {
       <TasksHeader focusSearchResults={() => listElement()?.focus()} />
       <ViewTour tour={tasksTour} actions={<ImportLinearAction />} />
       <ViewShell.Content class="flex flex-col">
+        <SectionQuickBar sectionId="tasks" class="shrink-0" />
         <Show
           when={savedViewReady()}
           fallback={

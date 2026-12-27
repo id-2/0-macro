@@ -1,7 +1,7 @@
 # memory
 
-Composed AI memory: private explicit preferences, privacy-reviewed professional
-profiles, and daily activity rolled into calendar weeks, months and a long-term summary.
+Composed AI memory: private explicit preferences, each user-owned agent's own
+entries, privacy-reviewed professional profiles, and daily activity rolled into calendar weeks, months and a long-term summary.
 Legacy `memory` rows stay private and are never copied into shared profiles. `ai_tools`
 composes it (`ai_tools/src/memory.rs`) and hosts the one-user CLI
 (`cargo run -p agent_tools --bin memory`); this crate never depends on `ai_tools`.
@@ -22,6 +22,9 @@ Design: [composed memory](../../../../docs/architecture/composed-memory.md). Lay
   sensitive-information rules.
 - Explicit edits need a current revision, use one-based lines, and are never made by
   generation; deletion works even when older content would fail review.
+- An agent's own memory (`bot_memory_entries`) is keyed by the agent the server
+  authenticated, never by an argument. Bots are soft-deleted: clear their entries with
+  `BotMemoryRepo::delete_all_for_bot`.
 - Reads enroll a user for daily generation but never launch it. Current memberships
   decide shared profile and activity access on every request.
 - Daily reports are immutable; weeks and months rebuild from dailies (UTC weeks start

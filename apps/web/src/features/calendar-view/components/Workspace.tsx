@@ -23,6 +23,10 @@ import {
   useSplitPanelOrThrow,
 } from '@components/app/split-layout/layoutUtils';
 import { SplitPanel } from '@components/app/split-panel';
+import {
+  enableRoxOverhaulCalendar,
+  isFeatureEnabled,
+} from '@core/constant/featureFlags';
 import { isMobile } from '@core/mobile/isMobile';
 import { createElementSize } from '@solid-primitives/resize-observer';
 import { Layer } from '@ui';
@@ -58,6 +62,7 @@ import { CalendarComposerHost } from '../views/composer/CalendarComposerHost';
 import { MobileCalendarGridAxis } from '../views/mobile/calendar-grid-axis';
 import { SelectedCalendarEvent } from '../views/SelectedCalendarEvent';
 import { CalendarGridColumn } from './CalendarGridColumn';
+import { type CalendarMode, CalendarModePanel } from './CalendarModeTabs';
 import { CalendarSidebar } from './CalendarSidebar';
 import { Header } from './Header';
 import { Page } from './Page';
@@ -95,9 +100,14 @@ function CalendarPeriodPage(props: {
   );
 }
 
-function CalendarPages() {
+function CalendarPages(props: {
+  mode?: Accessor<CalendarMode>;
+  onModeChange?: (mode: CalendarMode) => void;
+}) {
   const calendarView = useCalendarView();
   const calendarPager = useCalendarPager();
+  const overhaulEnabled = () => isFeatureEnabled(enableRoxOverhaulCalendar);
+  const activeMode = (): CalendarMode => props.mode?.() ?? 'calendar';
   const fixedTimeAxis = () =>
     isMobile() && calendarPager.periodView() !== 'dayGridMonth';
 
@@ -166,11 +176,12 @@ function CalendarPages() {
       <CalendarPagePreloads />
       <div
         ref={setViewport}
+        data-calendar-overhaul={overhaulEnabled() ? 'true' : undefined}
         class="relative flex min-w-0 min-h-0 flex-1 overflow-hidden"
         role="region"
         aria-label={t('calendar.periods')}
       >
-        <Show when={fixedTimeAxis()}>
+        <Show when={fixedTimeAxis() && activeMode() === 'calendar'}>
           <MobileCalendarGridAxis
             root={() => calendarPager.activePage()?.element()}
             viewport={viewport}
@@ -178,7 +189,11 @@ function CalendarPages() {
           />
         </Show>
         <SnapPager.Viewport
-          class="size-full min-w-0 min-h-0"
+          class={
+            overhaulEnabled() && activeMode() !== 'calendar'
+              ? 'hidden'
+              : 'size-full min-w-0 min-h-0'
+          }
           style={{
             width: fixedTimeAxis()
               ? 'calc(100% - var(--calendar-phone-axis-width))'
@@ -197,6 +212,12 @@ function CalendarPages() {
             )}
           </StagedCalendarPages>
         </SnapPager.Viewport>
+        <Show when={overhaulEnabled() && activeMode() !== 'calendar'}>
+          <CalendarModePanel
+            mode={activeMode() as Exclude<CalendarMode, 'calendar'>}
+            onBackToCalendar={() => props.onModeChange?.('calendar')}
+          />
+        </Show>
         <Show when={viewport()}>
           {(boundary) => (
             <SelectedCalendarEvent
@@ -217,6 +238,8 @@ function CalendarPages() {
 
 function CalendarPageContent(props: {
   gridPager: Accessor<CalendarPagerContextValue | undefined>;
+  mode?: Accessor<CalendarMode>;
+  onModeChange?: (mode: CalendarMode) => void;
 }) {
   const calendar = useCalendarView();
   return (
@@ -243,7 +266,10 @@ function CalendarPageContent(props: {
           {(pager) => (
             <CalendarPagerValueProvider value={pager()}>
               <SnapPager.Root controller={pager().pager}>
-                <CalendarPages />
+                <CalendarPages
+                  mode={props.mode}
+                  onModeChange={props.onModeChange}
+                />
               </SnapPager.Root>
             </CalendarPagerValueProvider>
           )}
@@ -257,6 +283,8 @@ function WorkspaceContent(props: {
   headerLeading?: JSX.Element;
   gridPager: Accessor<CalendarPagerContextValue | undefined>;
   claimPreviewNavigation: ReturnType<typeof createComposerPreviewNavigation>;
+  mode?: Accessor<CalendarMode>;
+  onModeChange?: (mode: CalendarMode) => void;
 }) {
   const panel = useSplitPanelOrThrow();
   const composerHost = useCalendarComposerHost();
@@ -288,10 +316,19 @@ function WorkspaceContent(props: {
     <Switch>
       <Match when={panel.isInlinePreview}>
         <div class="flex size-full min-h-0 min-w-0 flex-col">
-          <Header presentation="preview" leading={props.headerLeading} />
+          <Header
+            presentation="preview"
+            leading={props.headerLeading}
+            mode={props.mode}
+            onModeChange={props.onModeChange}
+          />
           <main class="flex min-h-0 flex-1">
             <CalendarComposerDock />
-            <CalendarPageContent gridPager={props.gridPager} />
+            <CalendarPageContent
+              gridPager={props.gridPager}
+              mode={props.mode}
+              onModeChange={props.onModeChange}
+            />
           </main>
         </div>
       </Match>
@@ -316,10 +353,18 @@ function WorkspaceContent(props: {
                   <CalendarSidebar />
                 </ViewShell.Aside>
                 <ViewShell.Main class="relative">
-                  <Header presentation="workspace" />
+                  <Header
+                    presentation="workspace"
+                    mode={props.mode}
+                    onModeChange={props.onModeChange}
+                  />
                   <ViewTour tour={calendarTour} />
                   <ViewShell.Content class="flex min-h-0 flex-1">
-                    <CalendarPageContent gridPager={props.gridPager} />
+                    <CalendarPageContent
+                      gridPager={props.gridPager}
+                      mode={props.mode}
+                      onModeChange={props.onModeChange}
+                    />
                   </ViewShell.Content>
                 </ViewShell.Main>
               </ViewShell.Root>
@@ -334,6 +379,8 @@ function WorkspaceContent(props: {
 export function Workspace(props: {
   headerLeading?: JSX.Element;
   recovery?: ComposerRecovery;
+  mode?: Accessor<CalendarMode>;
+  onModeChange?: (mode: CalendarMode) => void;
 }) {
   const calendarView = useCalendarView();
   const panel = useSplitPanelOrThrow();
@@ -387,6 +434,8 @@ export function Workspace(props: {
               headerLeading={props.headerLeading}
               gridPager={active.gridPager}
               claimPreviewNavigation={claimPreviewNavigation}
+              mode={props.mode}
+              onModeChange={props.onModeChange}
             />
           )}
         </CalendarWorkspaceNavigation>

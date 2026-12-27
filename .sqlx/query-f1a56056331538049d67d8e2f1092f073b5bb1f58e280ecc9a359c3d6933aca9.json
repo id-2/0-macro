@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE scheduled_action SET consecutive_failures = consecutive_failures + 1\n        WHERE id = $1 AND bot_id IS NOT NULL\n        RETURNING consecutive_failures\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "consecutive_failures",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f1a56056331538049d67d8e2f1092f073b5bb1f58e280ecc9a359c3d6933aca9"
+}

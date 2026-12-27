@@ -6,6 +6,7 @@ use serde_json::json;
 
 use super::super::test_support::*;
 use super::*;
+use ai_usage_core::AiFeature;
 
 pub struct Content(pub Result<Value, &'static str>);
 
@@ -69,8 +70,8 @@ fn authorized() -> AuthorizedEventRun {
     AuthorizedEventRun::prepare(pending, &configuration, access).unwrap()
 }
 
-fn usage() -> RoutineUsage {
-    configuration().usage(super::super::ClaimToken::generate())
+fn usage() -> UsageContext {
+    configuration().condition_usage(user(), super::super::ClaimToken::generate())
 }
 
 fn questions(texts: &[&str]) -> Vec<YesNoQuestion> {
@@ -88,14 +89,15 @@ async fn any_yes_meets_the_conditions_and_bills_the_owner() {
         classifier.clone(),
     );
     let run = authorized();
-    let routine = usage();
+    let run_usage = usage();
+    let routine = run_usage.routine;
 
     let verdict = gate
         .check(
             &user(),
             &run,
             &questions(&["Invoice?", "Receipt?"]),
-            routine,
+            run_usage,
         )
         .await
         .unwrap();
@@ -110,7 +112,8 @@ async fn any_yes_meets_the_conditions_and_bills_the_owner() {
     assert_eq!(usage.user, user());
     assert_eq!(usage.entity, Some(run.pending.action_id));
     // Recorded against the run it decides.
-    assert_eq!(usage.routine, Some(routine));
+    assert!(routine.is_some());
+    assert_eq!(usage.routine, routine);
     assert_eq!(input, &json!({ "title": "Q3 invoice" }));
     assert_eq!(asked, &questions(&["Invoice?", "Receipt?"]));
 }
@@ -182,4 +185,35 @@ async fn classifier_errors_keep_their_retryability() {
             "{error:?}"
         );
     }
+}
+
+/// It decides whether the bot works, before there is a run: without this it
+/// would be spent from the owner's chat allowance and pass both limits by.
+#[tokio::test]
+async fn a_bots_condition_is_its_background_work() {
+    let classifier = Classifier::answering(&[1.0]);
+    let gate = ConditionGate::new(Arc::new(Content(Ok(json!({})))), classifier.clone());
+    let bot = bot_id::ROX_NEW_BOT_ID;
+    let run = super::super::ClaimToken::generate();
+    let configuration = super::super::EventActionConfiguration {
+        bot: Some(bot),
+        ..configuration()
+    };
+
+    gate.check(
+        &user(),
+        &authorized(),
+        &questions(&["A?"]),
+        configuration.condition_usage(user(), run),
+    )
+    .await
+    .unwrap();
+
+    let calls = classifier.calls.lock().unwrap();
+    let usage = &calls[0].0;
+    assert_eq!(usage.feature, AiFeature::BotBackground);
+    assert_eq!(usage.bot_id, Some(bot.as_uuid()));
+    let routine = usage.routine.unwrap();
+    assert_eq!(routine.routine_id, configuration.action_id);
+    assert_eq!(routine.run_id, Some(run.as_uuid()));
 }

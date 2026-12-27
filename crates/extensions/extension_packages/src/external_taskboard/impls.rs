@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 
 pub use super::adapters::{FetchOutcome, SyncError, fetch_all_pages};
 pub use super::http::{
-    HttpRequest, HttpResponse, HttpTransport, TcpHttpTransport, extract_host, host_matches_pattern,
-    validate_jira_origin,
+    HttpRequest, HttpResponse, HttpTransport, HttpsOnlyTransport, UnavailableTlsTransport,
+    extract_host, host_matches_pattern, send_https, validate_https_url, validate_jira_origin,
 };
 pub use super::model::{
     BoardColumns, ProjectBinding, StatusCategory, SyncState, SyncStatus, TrackerKind, WorkItem,
@@ -45,9 +45,6 @@ impl PackageError {
 pub trait TaskboardHost {
     fn now_ms(&self) -> i64;
     fn granted_hosts(&self) -> BTreeSet<String>;
-    fn allow_local_http_contract_tests(&self) -> bool {
-        false
-    }
     fn max_pages_per_sync(&self) -> usize {
         20
     }
@@ -76,7 +73,7 @@ impl ExternalTaskboard {
         let now = host.now_ms();
         let granted = host.granted_hosts();
 
-        if binding.source == TrackerKind::Jira && !host.allow_local_http_contract_tests() {
+        if binding.source == TrackerKind::Jira {
             validate_jira_origin(&binding.base_url)?;
         }
 

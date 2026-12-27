@@ -1,3 +1,4 @@
+import { SectionQuickBar } from '@app/components/app/section-quick-bar/SectionQuickBar';
 import {
   asideCollapsedPreferenceKey,
   CollectionPanes,
@@ -594,6 +595,7 @@ export function CrmWorkspaceView(props: {
               </Suspense>
             </Show>
             <MobileListLayout header={mobileHeader()}>
+              <SectionQuickBar sectionId="crm" class="shrink-0" />
               <Show
                 when={canAccess() || !!pipelineId()}
                 fallback={

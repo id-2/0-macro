@@ -37,7 +37,7 @@ fn closed_enums_round_trip() {
             serde_json::json!(code.as_str())
         );
     }
-    assert_eq!(ErrorCode::ALL.len(), 66, "contract 6.6 lists 66 codes");
+    assert_eq!(ErrorCode::ALL.len(), 67, "contract 6.6 lists 67 codes");
     for phase in OperationPhase::ALL {
         assert_eq!(OperationPhase::parse(phase.as_str()), Some(*phase));
     }
@@ -59,12 +59,14 @@ fn plan(revision: u64) -> Plan {
             capabilities: None,
             settings: None,
             ttl: None,
+            bot: None,
         }],
         PlanEffect {
             profile_kind: ProfileKind::Personal,
             steps: Vec::new(),
             permission_diff: Vec::new(),
             blocked_by: Vec::new(),
+            bot: None,
         },
         ConsentNeed::NotRequired,
         Utc.with_ymd_and_hms(2026, 12, 11, 9, 10, 0).unwrap(),

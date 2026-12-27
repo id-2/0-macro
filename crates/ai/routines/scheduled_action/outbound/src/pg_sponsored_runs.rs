@@ -42,11 +42,21 @@ impl PgSponsoredRuns {
 impl SponsoredRuns for PgSponsoredRuns {
     fn open<'a>(&'a self, run: &'a SponsoredRun) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            sqlx::query(
+            // A run that waited for its owner opens again for its next turn,
+            // under the terms it was first opened with.
+            let opened = sqlx::query(
                 r#"INSERT INTO scheduled_sponsorship_runs (
                        run_id, scheduled_action_id, bot_id, payer_user_id,
                        terms_version, membership_generation, expires_at
-                   ) VALUES ($1, $2, $3, $4, $5, $6, $7)"#,
+                   ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+                   ON CONFLICT (run_id) DO UPDATE
+                   SET opened_at = now(), expires_at = EXCLUDED.expires_at, closed_at = NULL
+                   WHERE scheduled_sponsorship_runs.scheduled_action_id = EXCLUDED.scheduled_action_id
+                     AND scheduled_sponsorship_runs.bot_id = EXCLUDED.bot_id
+                     AND scheduled_sponsorship_runs.payer_user_id = EXCLUDED.payer_user_id
+                     AND scheduled_sponsorship_runs.terms_version = EXCLUDED.terms_version
+                     AND scheduled_sponsorship_runs.membership_generation
+                         = EXCLUDED.membership_generation"#,
             )
             .bind(run.run_id)
             .bind(run.scheduled_action_id)
@@ -58,6 +68,10 @@ impl SponsoredRuns for PgSponsoredRuns {
             .execute(&self.db)
             .await
             .context("could not open the sponsored run")?;
+            anyhow::ensure!(
+                opened.rows_affected() == 1,
+                "the sponsored run was opened under other terms"
+            );
             Ok(())
         })
     }
@@ -153,6 +167,18 @@ mod test {
         runs.close(run.run_id).await.expect("close run");
         assert_eq!(runs.open_for_bot(bot).await.unwrap(), None);
         assert_eq!(runs.get(run.run_id).await.unwrap(), None);
+
+        // It waited for its owner and goes on, at nobody else's cost.
+        let elsewhere = SponsoredRun {
+            payer: "macro|other@rox.one".to_owned(),
+            ..run.clone()
+        };
+        runs.open(&elsewhere).await.unwrap_err();
+        assert_eq!(runs.get(run.run_id).await.unwrap(), None);
+        run.expires_at += Duration::minutes(5);
+        runs.open(&run).await.expect("open the run again");
+        assert_eq!(runs.open_for_bot(bot).await.unwrap(), Some(run.clone()));
+        runs.close(run.run_id).await.expect("close run");
 
         run.run_id = Uuid::now_v7();
         run.expires_at = Utc::now().trunc_subsecs(6) - Duration::seconds(1);

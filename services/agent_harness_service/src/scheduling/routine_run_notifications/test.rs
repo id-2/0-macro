@@ -9,12 +9,15 @@ use serde_json::json;
 use {notification_core::models::Notification, notification_core::models::SendNotificationRequest};
 use {scheduled_action_core::ports::RunTarget, scheduled_action_core::ports::RunTrigger};
 
+use super::super::readers::test::Reading;
 use super::*;
 
 const OWNER: &str = "macro|owner@example.com";
 
 #[derive(Default)]
-struct CapturingIngress(Mutex<Vec<serde_json::Value>>);
+pub(in crate::scheduling) struct CapturingIngress(
+    pub(in crate::scheduling) Mutex<Vec<serde_json::Value>>,
+);
 
 impl NotificationIngress for CapturingIngress {
     async fn send_notification<
@@ -30,6 +33,36 @@ impl NotificationIngress for CapturingIngress {
             .unwrap()
             .push(serde_json::to_value(&req).expect("request serializes"));
         Ok(None)
+    }
+}
+
+fn notifications(
+    ingress: &Arc<CapturingIngress>,
+    tracker: &TaskTracker,
+    wording: Wording,
+) -> RoutineRunNotifications<CapturingIngress> {
+    RoutineRunNotifications::new(
+        Arc::clone(ingress),
+        Arc::new(Reading(wording)),
+        tracker.clone(),
+    )
+}
+
+fn finished() -> FinishedRoutineRun {
+    FinishedRoutineRun {
+        owner: RoxUserIdStr::parse_from_str(OWNER).unwrap(),
+        routine_id: uuid::Uuid::nil(),
+        run_id: uuid::Uuid::from_u128(7),
+        bot: Some(bot_id::ROX_NEW_BOT_ID),
+        routine_name: "Morning brief".to_string(),
+        parent_name: None,
+        trigger: RunTrigger::Scheduled,
+        target: RunTarget::Agent,
+        end: RunEnd::Succeeded,
+        error: None,
+        duration: chrono::Duration::seconds(3),
+        apps_to_connect: Vec::new(),
+        dry_run: false,
     }
 }
 
@@ -52,23 +85,86 @@ async fn sent_with(
 ) -> Vec<serde_json::Value> {
     let ingress = Arc::new(CapturingIngress::default());
     let tracker = TaskTracker::new();
-    let notifications = RoutineRunNotifications::new(Arc::clone(&ingress), tracker.clone());
+    let notifications = notifications(&ingress, &tracker, Wording::English);
 
     notifications.run_finished(FinishedRoutineRun {
-        owner: RoxUserIdStr::parse_from_str(OWNER).unwrap(),
-        routine_id: uuid::Uuid::nil(),
-        routine_name: "Morning brief".to_string(),
         parent_name: parent.map(str::to_owned),
-        trigger: RunTrigger::Scheduled,
-        target: RunTarget::Agent,
         end,
-        duration: chrono::Duration::seconds(3),
         apps_to_connect,
+        ..finished()
     });
     tracker.close();
     tracker.wait().await;
 
     ingress.0.lock().unwrap().clone()
+}
+
+/// The owner is told at once that a run waits for them, on their phone too:
+/// it goes no further without them. The notice is from the bot and opens the
+/// session that asked. A trial, which they watch, sends nothing.
+#[tokio::test]
+async fn a_run_that_waits_asks_its_owner_and_a_trial_is_silent() {
+    let ingress = Arc::new(CapturingIngress::default());
+    let tracker = TaskTracker::new();
+    let notifications = notifications(&ingress, &tracker, Wording::English);
+    let run_id = uuid::Uuid::from_u128(7);
+    let owner = RoxUserIdStr::parse_from_str(OWNER).unwrap();
+
+    notifications.run_finished(FinishedRoutineRun {
+        dry_run: true,
+        ..finished()
+    });
+    notifications.run_waits(WaitingRoutineRun {
+        owner,
+        routine_id: uuid::Uuid::nil(),
+        routine_name: "Morning brief".to_string(),
+        run_id,
+        bot: Some(bot_id::ROX_NEW_BOT_ID),
+    });
+    tracker.close();
+    tracker.wait().await;
+
+    let sent = ingress.0.lock().unwrap();
+    assert_eq!(sent.len(), 1);
+    let request = &sent[0]["req"];
+    assert_eq!(request["recipient_ids"], json!([OWNER]));
+    assert_eq!(request["notification"]["tag"], "ping");
+    assert_eq!(request["notification"]["content"]["agent"]["name"], "Max");
+    let entity = &request["notification_entity"];
+    assert_eq!(entity["entity_id"], json!(run_id));
+    assert_ne!(sent[0]["build_apns"], json!(null));
+}
+
+/// One message in place of the run's own, with what to do about it.
+#[tokio::test]
+async fn an_automation_that_stopped_says_why_in_its_owners_language() {
+    for (wording, says) in [
+        (
+            Wording::English,
+            "Morning brief stopped after 3 failed runs in a row. Last error: the mailbox is \
+             away. Fix it, then resume the automation.",
+        ),
+        (
+            Wording::Russian,
+            "Автоматизация «Morning brief» остановлена: 3 неудачных запуска подряд. Последняя \
+             ошибка: the mailbox is away. Устраните причину и возобновите автоматизацию.",
+        ),
+    ] {
+        let ingress = Arc::new(CapturingIngress::default());
+        let tracker = TaskTracker::new();
+        let failed = FinishedRoutineRun {
+            end: RunEnd::Failed,
+            ..finished()
+        };
+        notifications(&ingress, &tracker, wording)
+            .stopped_after_failures(failed, "the mailbox is away.".to_owned());
+        tracker.close();
+        tracker.wait().await;
+
+        let sent = ingress.0.lock().unwrap();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0]["req"]["notification"]["content"]["body"], says);
+    }
 }
 
 #[tokio::test]

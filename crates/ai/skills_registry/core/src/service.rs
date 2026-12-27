@@ -3,21 +3,23 @@
 #[cfg(test)]
 mod test;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
+use bot_id::BotId;
+use skills_core::ports::BotSkillSetRepo;
 use tokio::sync::OnceCell;
 use uuid::Uuid;
 
 use super::{
     models::{
-        ActiveSessionSkill, ArchiveRegisteredSkillResponse, BoundSkill, LegacySkillDocument, CreateRegisteredSkillCommand,
-        CreateSkillBindingCommand, DeleteSkillBindingResponse, ListRegisteredSkillsQuery,
-        ListRegisteredSkillsResponse, ListSkillBindingsQuery, ListSkillBindingsResponse,
-        MAX_SKILL_DESCRIPTION_CHARS, MAX_SKILL_MARKDOWN_BYTES, MAX_SKILL_TAGS,
-        MAX_SKILL_TITLE_CHARS, RegisteredSkillDetail, RoutableSkill, RuntimeSkillContent,
-        SessionLoadSkillCommand, SkillBindingTargetKind,
-        SessionUnloadSkillCommand, SkillBindingRecord, SkillRegistryError, SkillScopeKind,
+        ActiveSessionSkill, ArchiveRegisteredSkillResponse, BoundSkill,
+        CreateRegisteredSkillCommand, CreateSkillBindingCommand, DeleteSkillBindingResponse,
+        LegacySkillDocument, ListRegisteredSkillsQuery, ListRegisteredSkillsResponse,
+        ListSkillBindingsQuery, ListSkillBindingsResponse, MAX_SKILL_DESCRIPTION_CHARS,
+        MAX_SKILL_MARKDOWN_BYTES, MAX_SKILL_TAGS, MAX_SKILL_TITLE_CHARS, RegisteredSkillDetail,
+        RoutableSkill, RuntimeSkillContent, SessionLoadSkillCommand, SessionUnloadSkillCommand,
+        SkillBindingRecord, SkillBindingTargetKind, SkillRegistryError, SkillScopeKind,
         SkillSessionAction, SkillSessionState, ToggleRegisteredSkillCommand,
         ToggleRegisteredSkillResponse, UpdateRegisteredSkillCommand, compute_markdown_sha256,
         extract_frontmatter_json, normalize_skill_slug, verify_markdown_sha256,
@@ -39,15 +41,22 @@ pub struct SkillsRegistryServiceImpl<R> {
     starter_seeds: Arc<Vec<StarterSkillSeed>>,
     /// Set once this process has seeded the built-in catalog.
     seeded: Arc<OnceCell<()>>,
+    /// The skills each bot's owner turned off for it.
+    skill_sets: Arc<dyn BotSkillSetRepo>,
+    /// The bot whose skill set limits this service.
+    acting: Option<BotId>,
 }
 
 impl<R> SkillsRegistryServiceImpl<R> {
-    /// Construct a new domain service backed by `repo` and the built-in first-party starter catalog.
-    pub fn new(repo: R) -> Self {
+    /// Construct a new domain service backed by `repo`, the built-in first-party starter catalog,
+    /// and the skill sets that limit it once it serves a bot.
+    pub fn new(repo: R, skill_sets: Arc<dyn BotSkillSetRepo>) -> Self {
         Self {
             repo,
             starter_seeds: Arc::new(builtin_starter_skills()),
             seeded: Arc::new(OnceCell::new()),
+            skill_sets,
+            acting: None,
         }
     }
 }
@@ -215,6 +224,56 @@ impl<R: SkillsRegistryRepository> SkillsRegistryServiceImpl<R> {
             .map(|_| ())
     }
 
+    /// The skills turned off for the acting bot. A failed read is an error,
+    /// never an empty set: the bot must not get back what its owner took away.
+    async fn turned_off(&self) -> Result<HashSet<Uuid>, SkillRegistryError> {
+        let Some(bot) = self.acting else {
+            return Ok(HashSet::new());
+        };
+        self.skill_sets
+            .turned_off(bot)
+            .await
+            .map_err(|error| SkillRegistryError::Internal(error.into()))
+    }
+
+    async fn refuse_turned_off(&self, skill_id: Uuid) -> Result<(), SkillRegistryError> {
+        if self.turned_off().await?.contains(&skill_id) {
+            return Err(SkillRegistryError::Forbidden(
+                "this skill is turned off for this agent; its owner can turn it on".to_string(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// The detail of a skill the caller, and the acting bot, may use.
+    async fn usable_skill(
+        &self,
+        user_id: &str,
+        skill_id: Uuid,
+    ) -> Result<RegisteredSkillDetail, SkillRegistryError> {
+        self.refuse_turned_off(skill_id).await?;
+        self.repo
+            .get_skill_detail(user_id, skill_id)
+            .await?
+            .ok_or(SkillRegistryError::NotFound)
+    }
+
+    /// A session's state from its journal, without the skills turned off
+    /// since they were loaded.
+    async fn session_state(
+        &self,
+        user_id: &str,
+        session_id: &str,
+    ) -> Result<SkillSessionState, SkillRegistryError> {
+        let turned_off = self.turned_off().await?;
+        let mut rows = self
+            .repo
+            .list_session_journal_rows(user_id, session_id)
+            .await?;
+        rows.retain(|row| !turned_off.contains(&row.entry.skill_id));
+        fold_session_journal(session_id, rows)
+    }
+
     async fn resolve_skill_id_from_id_or_slug(
         &self,
         user_id: &str,
@@ -270,7 +329,14 @@ impl<R: SkillsRegistryRepository> SkillsRegistryServiceImpl<R> {
     }
 }
 
-impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServiceImpl<R> {
+impl<R: SkillsRegistryRepository + Clone> SkillsRegistryService for SkillsRegistryServiceImpl<R> {
+    fn for_bot(&self, bot: BotId) -> Self {
+        let mut service = self.clone();
+        // First-party bots have no owner to choose their skills.
+        service.acting = (!bot_id::is_system_bot(bot)).then_some(bot);
+        service
+    }
+
     async fn list_skills(
         &self,
         user_id: &str,
@@ -287,7 +353,10 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
             .take()
             .map(|t| t.trim().to_ascii_lowercase())
             .filter(|t| !t.is_empty());
-        self.repo.list_skills(user_id, &query).await
+        let mut listed = self.repo.list_skills(user_id, &query).await?;
+        let turned_off = self.turned_off().await?;
+        listed.items.retain(|skill| !turned_off.contains(&skill.id));
+        Ok(listed)
     }
 
     async fn create_skill(
@@ -325,12 +394,7 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
         };
 
         let forked_source = if let Some(source_id) = cmd.fork_from_skill_id {
-            Some(
-                self.repo
-                    .get_skill_detail(user_id, source_id)
-                    .await?
-                    .ok_or(SkillRegistryError::NotFound)?,
-            )
+            Some(self.usable_skill(user_id, source_id).await?)
         } else {
             None
         };
@@ -392,8 +456,7 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
             skill_id: Uuid::now_v7(),
             slug,
             scope_kind: target_scope,
-            owner_user_id: (target_scope == SkillScopeKind::Personal)
-                .then(|| user_id.to_string()),
+            owner_user_id: (target_scope == SkillScopeKind::Personal).then(|| user_id.to_string()),
             owner_team_id: (target_scope == SkillScopeKind::Team)
                 .then_some(cmd.owner_team_id)
                 .flatten(),
@@ -425,11 +488,7 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
         skill_id: Uuid,
     ) -> Result<RegisteredSkillDetail, SkillRegistryError> {
         self.ensure_seeded().await?;
-        let detail = self
-            .repo
-            .get_skill_detail(user_id, skill_id)
-            .await?
-            .ok_or(SkillRegistryError::NotFound)?;
+        let detail = self.usable_skill(user_id, skill_id).await?;
         verify_markdown_sha256(&detail.latest_markdown_body, &detail.latest_content_sha256)?;
         Ok(detail)
     }
@@ -453,11 +512,7 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
         cmd: UpdateRegisteredSkillCommand,
     ) -> Result<RegisteredSkillDetail, SkillRegistryError> {
         self.ensure_seeded().await?;
-        let existing = self
-            .repo
-            .get_skill_detail(user_id, skill_id)
-            .await?
-            .ok_or(SkillRegistryError::NotFound)?;
+        let existing = self.usable_skill(user_id, skill_id).await?;
         if existing.archived_at.is_some() {
             return Err(SkillRegistryError::Conflict(
                 "cannot update an archived skill".to_string(),
@@ -543,11 +598,7 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
         skill_id: Uuid,
     ) -> Result<ArchiveRegisteredSkillResponse, SkillRegistryError> {
         self.ensure_seeded().await?;
-        let existing = self
-            .repo
-            .get_skill_detail(user_id, skill_id)
-            .await?
-            .ok_or(SkillRegistryError::NotFound)?;
+        let existing = self.usable_skill(user_id, skill_id).await?;
         self.authorize_skill_mutation(user_id, &existing).await?;
         let res = self.repo.archive_skill(user_id, skill_id).await?;
         tracing::info!(
@@ -565,11 +616,7 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
         cmd: ToggleRegisteredSkillCommand,
     ) -> Result<ToggleRegisteredSkillResponse, SkillRegistryError> {
         self.ensure_seeded().await?;
-        let detail = self
-            .repo
-            .get_skill_detail(user_id, skill_id)
-            .await?
-            .ok_or(SkillRegistryError::NotFound)?;
+        let detail = self.usable_skill(user_id, skill_id).await?;
         if detail.archived_at.is_some() {
             return Err(SkillRegistryError::Conflict(
                 "cannot toggle an archived skill".to_string(),
@@ -645,11 +692,7 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
         {
             return Err(SkillRegistryError::NotFound);
         }
-        let detail = self
-            .repo
-            .get_skill_detail(user_id, cmd.skill_id)
-            .await?
-            .ok_or(SkillRegistryError::NotFound)?;
+        let detail = self.usable_skill(user_id, cmd.skill_id).await?;
         if detail.archived_at.is_some() {
             return Err(SkillRegistryError::Conflict(
                 "cannot bind an archived skill".to_string(),
@@ -667,7 +710,8 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
                 )
             })?;
 
-        let verified_sha = verify_markdown_sha256(&revision.markdown_body, &revision.content_sha256)?;
+        let verified_sha =
+            verify_markdown_sha256(&revision.markdown_body, &revision.content_sha256)?;
         if let Some(expected_sha) = cmd.expected_sha256.as_deref() {
             verify_markdown_sha256(&revision.markdown_body, expected_sha)?;
         }
@@ -723,11 +767,7 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
     ) -> Result<SkillSessionState, SkillRegistryError> {
         self.ensure_seeded().await?;
         let clean_session_id = validate_non_empty_trimmed(session_id, "sessionId", 255)?;
-        let rows = self
-            .repo
-            .list_session_journal_rows(user_id, &clean_session_id)
-            .await?;
-        fold_session_journal(&clean_session_id, rows)
+        self.session_state(user_id, &clean_session_id).await
     }
 
     async fn load_session_skill(
@@ -741,11 +781,7 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
         let skill_id = self
             .resolve_skill_id_from_id_or_slug(user_id, cmd.skill_id, cmd.slug.as_deref())
             .await?;
-        let detail = self
-            .repo
-            .get_skill_detail(user_id, skill_id)
-            .await?
-            .ok_or(SkillRegistryError::NotFound)?;
+        let detail = self.usable_skill(user_id, skill_id).await?;
         if detail.archived_at.is_some() {
             return Err(SkillRegistryError::Conflict(
                 "cannot load an archived skill into a session".to_string(),
@@ -778,11 +814,7 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
             )
             .await?;
 
-        let rows = self
-            .repo
-            .list_session_journal_rows(user_id, &clean_session_id)
-            .await?;
-        fold_session_journal(&clean_session_id, rows)
+        self.session_state(user_id, &clean_session_id).await
     }
 
     async fn unload_session_skill(
@@ -796,17 +828,9 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
         let skill_id = self
             .resolve_skill_id_from_id_or_slug(user_id, cmd.skill_id, cmd.slug.as_deref())
             .await?;
-        let detail = self
-            .repo
-            .get_skill_detail(user_id, skill_id)
-            .await?
-            .ok_or(SkillRegistryError::NotFound)?;
+        let detail = self.usable_skill(user_id, skill_id).await?;
 
-        let current_rows = self
-            .repo
-            .list_session_journal_rows(user_id, &clean_session_id)
-            .await?;
-        let current_state = fold_session_journal(&clean_session_id, current_rows)?;
+        let current_state = self.session_state(user_id, &clean_session_id).await?;
         let revision_id = current_state
             .loaded_skills
             .iter()
@@ -825,11 +849,7 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
             )
             .await?;
 
-        let rows = self
-            .repo
-            .list_session_journal_rows(user_id, &clean_session_id)
-            .await?;
-        fold_session_journal(&clean_session_id, rows)
+        self.session_state(user_id, &clean_session_id).await
     }
 
     async fn list_routable_skills(
@@ -838,9 +858,13 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
         limit: u16,
     ) -> Result<Vec<RoutableSkill>, SkillRegistryError> {
         self.ensure_seeded().await?;
-        self.repo
+        let mut routable = self
+            .repo
             .list_routable_skills(user_id, i64::from(limit.max(1)))
-            .await
+            .await?;
+        let turned_off = self.turned_off().await?;
+        routable.retain(|skill| !turned_off.contains(&skill.id));
+        Ok(routable)
     }
 
     async fn read_runtime_skill(
@@ -849,6 +873,7 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
         skill_id: Uuid,
     ) -> Result<RuntimeSkillContent, SkillRegistryError> {
         self.ensure_seeded().await?;
+        self.refuse_turned_off(skill_id).await?;
         let stored = self
             .repo
             .get_runtime_skill(user_id, skill_id)
@@ -870,7 +895,8 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
         let request_index = i32::try_from(request_index).map_err(|_| {
             SkillRegistryError::BadRequest("requestIndex is out of range".to_string())
         })?;
-        for skill_id in skill_ids {
+        let turned_off = self.turned_off().await?;
+        for skill_id in skill_ids.iter().filter(|id| !turned_off.contains(id)) {
             let Some(stored) = self.repo.get_runtime_skill(user_id, *skill_id).await? else {
                 // Archived or no longer visible since it was routed.
                 continue;
@@ -887,11 +913,7 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
                 )
                 .await?;
         }
-        let rows = self
-            .repo
-            .list_session_journal_rows(user_id, &clean_session_id)
-            .await?;
-        fold_session_journal(&clean_session_id, rows)
+        self.session_state(user_id, &clean_session_id).await
     }
 
     async fn resolve_bound_skills(
@@ -906,8 +928,12 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
             .repo
             .list_bound_skills(user_id, target_kind, &target_id)
             .await?;
+        let turned_off = self.turned_off().await?;
         let mut bound = Vec::with_capacity(stored.len());
         for row in stored {
+            if turned_off.contains(&row.skill.skill_id) {
+                continue;
+            }
             // The revision row and the binding's pin must both match the body;
             // a skill that does not is left out rather than run unverified.
             let verified = verify_markdown_sha256(&row.skill.markdown_body, &row.content_sha256)
@@ -944,7 +970,12 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
         markdown_body: String,
     ) -> Result<(), SkillRegistryError> {
         self.ensure_seeded().await?;
-        let title: String = document.title.trim().chars().take(MAX_SKILL_TITLE_CHARS).collect();
+        let title: String = document
+            .title
+            .trim()
+            .chars()
+            .take(MAX_SKILL_TITLE_CHARS)
+            .collect();
         let title = if title.is_empty() {
             "Imported skill".to_string()
         } else {
@@ -963,7 +994,10 @@ impl<R: SkillsRegistryRepository> SkillsRegistryService for SkillsRegistryServic
         let base_slug = normalize_skill_slug(&title).unwrap_or_else(|_| "skill".to_string());
         // A personal skill may already use the title's slug; the second try
         // adds the document id so the import still lands.
-        for slug in [base_slug.clone(), format!("{base_slug}-{}", &id_suffix[..8])] {
+        for slug in [
+            base_slug.clone(),
+            format!("{base_slug}-{}", &id_suffix[..8]),
+        ] {
             let record = NewSkillRecord {
                 skill_id: document.document_id,
                 slug,

@@ -15,12 +15,13 @@ pub async fn get_user_name(db: &sqlx::PgPool, rox_user_id: &str) -> anyhow::Resu
                 u.rox_user_id,
                 mui.first_name as "first_name?",
                 mui.last_name as "last_name?",
+                mui.title as "title?",
                 BOOL_OR(u."isAgent") as "is_agent!",
                 BOOL_OR(u."deactivatedAt" IS NOT NULL) as "deactivated!"
             FROM "User" u
             LEFT JOIN rox_user_info mui ON mui.rox_user_id = u.rox_user_id
             WHERE u.rox_user_id = $1
-            GROUP BY u.rox_user_id, mui.first_name, mui.last_name
+            GROUP BY u.rox_user_id, mui.first_name, mui.last_name, mui.title
         "#,
         &rox_user_id
     )
@@ -32,6 +33,7 @@ pub async fn get_user_name(db: &sqlx::PgPool, rox_user_id: &str) -> anyhow::Resu
         status: AccountStatus::from_deactivated(row.deactivated),
         // The address to show is authentication_service's to decide.
         email: None,
+        title: row.title,
     })
     .fetch_optional(db)
     .await?;
@@ -46,6 +48,7 @@ pub async fn get_user_name(db: &sqlx::PgPool, rox_user_id: &str) -> anyhow::Resu
         is_agent: false,
         status: AccountStatus::Active,
         email: None,
+        title: None,
     }))
 }
 
@@ -77,6 +80,7 @@ pub async fn get_user_names(
         is_agent: row.is_agent,
         status: AccountStatus::from_deactivated(row.deactivated),
         email: None,
+        title: None,
     })
     .fetch_all(db)
     .await?;
@@ -105,6 +109,7 @@ pub async fn get_user_names_with_email(
         is_agent: row.is_agent,
         status: AccountStatus::from_deactivated(row.deactivated),
         email: None,
+        title: None,
     })
     .fetch_all(db)
     .await?;

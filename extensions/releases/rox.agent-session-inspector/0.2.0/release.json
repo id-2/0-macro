@@ -1,0 +1,86 @@
+{
+  "archive": {
+    "fileCount": 10,
+    "format": "tar.gz",
+    "sha256": "fa99af48992b6602620a810d50477fe321859607389155669c28a439b4ba1c57",
+    "size": 21000,
+    "unpackedSize": 91918
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:a3a3c5b8376c24b3faa2c19204ea97017be586dd9b732b7a52b3a8e73c03b39e",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extAgentSessionInspector.ts",
+      "sha256": "41dd5681529ed939963b7a8179c3d31798ae7e5c3fe03a16c0fcc95bc8606cac",
+      "size": 4867
+    },
+    {
+      "path": "locale/ru/ext-agent-session-inspector.json",
+      "sha256": "d07925b2809306c424a4d50129f4c8cc5d1a1c0a0bc8da13f97bd53b13f3d5d8",
+      "size": 7251
+    },
+    {
+      "path": "web/core/export.ts",
+      "sha256": "cd886a678f5ba2757677e8c3adaa41c9a73e2809979b9e81987c4c2811091e6c",
+      "size": 1191
+    },
+    {
+      "path": "web/core/model.ts",
+      "sha256": "fdfa75d6efad3ab353c50a6da0aaadba1f65a35a0cf17a9a9065f7e836b5e5cc",
+      "size": 10829
+    },
+    {
+      "path": "web/core/redact.ts",
+      "sha256": "1cb482696f6f79422d2c1dbb06c1802a16758dc0c42ff1dcb5842bb681715f80",
+      "size": 4939
+    },
+    {
+      "path": "web/core/store.ts",
+      "sha256": "8bedb31d188671971b8b017ec4723de35d8eb7beab1072df7341ce4281c44272",
+      "size": 2972
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "42ad4d9429d166cc12d4475997a369cda7cbd1ede6dcf48bb4e5164cd700f291",
+      "size": 2623
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "553f521de7f6d318fd3dacd16741eb4142894e64b5b3422ad3b05d2afd601d8c",
+      "size": 4469
+    },
+    {
+      "path": "web/session-inspector.test.tsx",
+      "sha256": "2ac96ed90b0fe4b8fa0de787d7d45eb3f87963cdd87e8c0bfcd5faa95e4b6f17",
+      "size": 15638
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "5d6dc0dbfafac193c7570b7aec433f7306cffb9e43b82dd6048c21f25c3bb174",
+      "size": 37139
+    }
+  ],
+  "id": "rox.agent-session-inspector",
+  "permissions": [
+    "sessions.read"
+  ],
+  "permissionsSha256": "304d97a743e68379549ba6edd70fc998bbfb71241d9783ab16fd99770a5f983c",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.2.0"
+}

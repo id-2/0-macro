@@ -4,11 +4,19 @@
 import {
   defineExtension,
   type ExtensionManifest,
+  type Handler,
   type Host,
 } from '@rox-one/extension-sdk';
 import { isValidSecretRef } from './model';
 import manifest from './rox-extension.json';
-import { LimitsPanel, SettingsPage } from './views';
+import {
+  LimitsFooterDisclosure,
+  LimitsHeaderPill,
+  LimitsPanel,
+  SettingsPage,
+} from './views';
+
+export { LimitsFooterDisclosure, LimitsHeaderPill };
 
 const listeners = new Set<() => void>();
 
@@ -24,6 +32,8 @@ export function activeListenerCount(): number {
 export default defineExtension(manifest as unknown as ExtensionManifest, {
   handlers: {
     limitsPanel: LimitsPanel,
+    limitsFooterDisclosure: LimitsFooterDisclosure as Handler,
+    limitsHeaderPill: LimitsHeaderPill as Handler,
     refreshLimits,
     settingsPage: SettingsPage,
   },

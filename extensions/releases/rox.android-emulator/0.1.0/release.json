@@ -1,0 +1,72 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "1a57e7fb5090d1b6b20453cb96c3c9a16e60aac6a30abcebf50083bef9b03914",
+    "size": 8733,
+    "unpackedSize": 34364
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:c735a2c40b4473ef813d8b93e72f94c214578f47a3e83af6fed2ecb13d8f1012",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extAndroidEmulator.ts",
+      "sha256": "81fbdd103cf5a068cae3099e0c33524449e82bc4970c6beccf2d8bc9bd8657ad",
+      "size": 2551
+    },
+    {
+      "path": "locale/ru/ext-android-emulator.json",
+      "sha256": "6c30d49c14a24e87c36804f5c87943c55f15ce3570bce39a6d34ec314fab1d93",
+      "size": 3630
+    },
+    {
+      "path": "web/android-emulator.test.tsx",
+      "sha256": "96b0fa4b9d7de3b8ae6da02ee8fb5dc9858e7bb9750d4c837fb022cf2b6e18e9",
+      "size": 6367
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "74457adb6e7e587c234417917b45ccc1721211ea9d44a16bd9e3af0fa5e04e24",
+      "size": 561
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "95f13eb2cd4069edfbd30137503c753bda1159a53b3b6a249511eb17144ef810",
+      "size": 5239
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "abe59eb9b8e971d71ce59e18ea1aedbbfeaa8422030d9e2878412f889be6bc88",
+      "size": 5282
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "34da048767045cd38b1bcb95c5073ca09604fe8f4b9e6f796543c05d5c4d9e19",
+      "size": 10734
+    }
+  ],
+  "id": "rox.android-emulator",
+  "permissions": [
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

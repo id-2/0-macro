@@ -27,9 +27,10 @@ instead of Macro's allowance (crate doc in `src/lib.rs`). Layers: [`core`](core/
 - Never cache a decrypted key or a plan answer across turns: `usable_key` is called per
   turn. A turn's background summaries run on that turn's `TurnFunding`, so they may finish
   on its key shortly after it ends.
-- A key counts only while the agent is in-memory, its model's provider is the key's, and
-  its owner's plan includes keys. Otherwise the agent runs on Macro usage and the key stays
-  stored (shown and removable).
+- A key counts only while the agent is a team's, in-memory, its model's provider is the
+  key's, and the team's plan includes keys. A person's in-memory agent is their personal
+  bot, which runs on Rox's model and allowance. Otherwise the agent runs on Macro usage
+  and the key stays stored (shown and removable).
 - Admit agent session work only through `SessionFunding` (ast-grep
   `rust-agent-session-funding-admits`, `rust-agent-session-runtimes-hold-no-admission`,
   `rust-session-funding-built-by-hosts`). Only `agent_harness_service`'s composition root

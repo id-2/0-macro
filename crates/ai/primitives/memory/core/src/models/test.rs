@@ -119,3 +119,28 @@ fn month_uses_full_weeks_and_uncovered_days_once() {
         .collect();
     assert_eq!(selected, ["first day", "whole week", "last day"]);
 }
+
+#[test]
+fn general_memory_entries_keep_the_lines_that_edits_address() {
+    let memory = ExplicitMemory {
+        content: "Be concise\n\nUse Rust".into(),
+        revision: 4,
+    };
+
+    let entries = GeneralMemoryEntries::from(memory);
+
+    assert_eq!(entries.revision, 4);
+    assert_eq!(
+        entries.entries,
+        [
+            GeneralMemoryEntry {
+                line: 1,
+                content: "Be concise".into()
+            },
+            GeneralMemoryEntry {
+                line: 3,
+                content: "Use Rust".into()
+            },
+        ]
+    );
+}

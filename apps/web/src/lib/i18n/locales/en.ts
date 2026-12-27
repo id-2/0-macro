@@ -1,4 +1,5 @@
 import accountManager from './en/account-manager';
+import actionFields from './en/action-fields';
 import activity from './en/activity';
 import agentAssignee from './en/agent-assignee';
 import agentAutoArchive from './en/agent-auto-archive';
@@ -10,23 +11,34 @@ import agentNotificationSettings from './en/agent-notification-settings';
 import agentRequests from './en/agent-requests';
 import agentScreen from './en/agent-screen';
 import agentSetup from './en/agent-setup';
+import agentUi from './en/agent-ui';
 import agentWork from './en/agent-work';
 import aiToolRows from './en/ai-tool-rows';
 import aiUsage from './en/ai-usage';
 import appearance from './en/appearance';
 import bookingPage from './en/booking-page';
+import botBrowser from './en/bot-browser';
+import botProfile from './en/bot-profile';
+import botProposals from './en/bot-proposals';
+import botScenarios from './en/bot-scenarios';
+import botSchedule from './en/bot-schedule';
+import botSpend from './en/bot-spend';
 import calendar from './en/calendar';
 import calendarPrompt from './en/calendar-prompt';
 import calls from './en/calls';
+import changesView from './en/changes-view';
 import channelComposer from './en/channel-composer';
 import channelLabels from './en/channel-labels';
 import channelNotificationStacks from './en/channel-notification-stacks';
 import channelSections from './en/channel-sections';
+import channelUi from './en/channel-ui';
+import channelsUi from './en/channels-ui';
 import commandMenu from './en/command-menu';
 import commands from './en/commands';
 import common from './en/common';
 import computers from './en/computers';
 import connectorCallback from './en/connector-callback';
+import connectorImport from './en/connector-import';
 import connectorRemoval from './en/connector-removal';
 import create from './en/create';
 import crm from './en/crm';
@@ -48,11 +60,23 @@ import extInteractiveAnswers from './en/ext-interactive-answers';
 import extTeamTasks from './en/ext-team-tasks';
 import extActionReview from './en/extActionReview';
 import extActivityBoard from './en/extActivityBoard';
+import extAdvisor from './en/extAdvisor';
+import extAgentAnnotations from './en/extAgentAnnotations';
+import extAgentation from './en/extAgentation';
 import extAgentBrowser from './en/extAgentBrowser';
+import extAgentCalendar from './en/extAgentCalendar';
+import extAgentChecklists from './en/extAgentChecklists';
 import extAgentGraph from './en/extAgentGraph';
+import extAgentIcons from './en/extAgentIcons';
 import extAgentSessionInspector from './en/extAgentSessionInspector';
 import extAgentTerminals from './en/extAgentTerminals';
 import extAgentTraces from './en/extAgentTraces';
+import extAndroidEmulator from './en/extAndroidEmulator';
+import extAnimation from './en/extAnimation';
+import extArtifacts from './en/extArtifacts';
+import extAutomationGroups from './en/extAutomationGroups';
+import extAutoresearch from './en/extAutoresearch';
+import extBranchGraph from './en/extBranchGraph';
 import extCatalogSources from './en/extCatalogSources';
 import extChatStyling from './en/extChatStyling';
 import extComputerControl from './en/extComputerControl';
@@ -63,39 +87,76 @@ import extConnectorTencentMeeting from './en/extConnectorTencentMeeting';
 import extConnectorWecom from './en/extConnectorWecom';
 import extConversationGroups from './en/extConversationGroups';
 import extConversationTitles from './en/extConversationTitles';
+import extCssSnippets from './en/extCssSnippets';
 import extDeepseekChatImport from './en/extDeepseekChatImport';
+import extDirectoryFinder from './en/extDirectoryFinder';
+import extDocReview from './en/extDocReview';
+import extDream from './en/extDream';
+import extEnvironmentModalSandbox from './en/extEnvironmentModalSandbox';
+import extEvolve from './en/extEvolve';
 import extExternalTaskboard from './en/extExternalTaskboard';
 import extensionHost from './en/extension-host';
 import extensions from './en/extensions';
+import externalChat from './en/external-chat';
+import extFactory from './en/extFactory';
+import extFonts from './en/extFonts';
+import extForage from './en/extForage';
+import extGithubActions from './en/extGithubActions';
 import extGithubAgent from './en/extGithubAgent';
 import extGitlabMergeRequests from './en/extGitlabMergeRequests';
 import extGitWorktrees from './en/extGitWorktrees';
+import extGraphStudio from './en/extGraphStudio';
+import extHarness from './en/extHarness';
 import extImBots from './en/extImBots';
+import extIosSimulator from './en/extIosSimulator';
+import extJsonlViewer from './en/extJsonlViewer';
+import extKeepAwake from './en/extKeepAwake';
 import extLinear from './en/extLinear';
 import extMachineFiles from './en/extMachineFiles';
+import extMachinesGlance from './en/extMachinesGlance';
 import extNotion from './en/extNotion';
 import extOfficeReadonly from './en/extOfficeReadonly';
+import extOpenDesign from './en/extOpenDesign';
+import extOpenspecReview from './en/extOpenspecReview';
+import extParquetViewer from './en/extParquetViewer';
+import extPostgresViewer from './en/extPostgresViewer';
 import extProjectMemory from './en/extProjectMemory';
+import extPromptLibrary from './en/extPromptLibrary';
+import extPromptsmith from './en/extPromptsmith';
+import extProviderAntigravity from './en/extProviderAntigravity';
+import extProviderFreehand from './en/extProviderFreehand';
 import extProviderLimits from './en/extProviderLimits';
+import extProviderPi from './en/extProviderPi';
 import extRalphLoops from './en/extRalphLoops';
 import extReadAloud from './en/extReadAloud';
+import extReferences from './en/extReferences';
 import extRussianGlossary from './en/extRussianGlossary';
+import extScheduledSend from './en/extScheduledSend';
 import extSessionCollab from './en/extSessionCollab';
 import extSessionEnvironment from './en/extSessionEnvironment';
 import extSessionHandoff from './en/extSessionHandoff';
 import extSessionResume from './en/extSessionResume';
 import extSessionSearch from './en/extSessionSearch';
 import extSharedNotes from './en/extSharedNotes';
+import extSharedWorktree from './en/extSharedWorktree';
 import extSideChat from './en/extSideChat';
+import extSkillsMattPocock from './en/extSkillsMattPocock';
+import extSkillsPstack from './en/extSkillsPstack';
 import extSpecialists from './en/extSpecialists';
+import extSqliteViewer from './en/extSqliteViewer';
 import extSubagentClaudeCode from './en/extSubagentClaudeCode';
 import extSubagentCodex from './en/extSubagentCodex';
 import extTencentDocs from './en/extTencentDocs';
 import extThemeCheck from './en/extThemeCheck';
+import extThemeLiquidGlass from './en/extThemeLiquidGlass';
+import extThemeOceanDark from './en/extThemeOceanDark';
+import extThreadStatusBadges from './en/extThreadStatusBadges';
 import extVoiceInput from './en/extVoiceInput';
 import extWorkCost from './en/extWorkCost';
 import extWorkProgress from './en/extWorkProgress';
 import extWorkspaceEditor from './en/extWorkspaceEditor';
+import extWorkspaces from './en/extWorkspaces';
+import extXcode from './en/extXcode';
 import githubConnect from './en/github-connect';
 import imap from './en/imap';
 import importJobs from './en/import-jobs';
@@ -105,18 +166,22 @@ import mailImport from './en/mail-import';
 import markdownEditor from './en/markdown-editor';
 import messageActions from './en/message-actions';
 import mobile from './en/mobile';
+import myBots from './en/my-bots';
 import nav from './en/nav';
 import notificationsInbox from './en/notifications-inbox';
 import passwords from './en/passwords';
 import planRaise from './en/plan-raise';
 import prPage from './en/pr-page';
 import promptBlock from './en/prompt-block';
+import reviewsView from './en/reviews-view';
+import routineCatalog from './en/routine-catalog';
 import routineDrafts from './en/routine-drafts';
 import routineFilters from './en/routine-filters';
 import routineMenu from './en/routine-menu';
 import routineSuggestions from './en/routine-suggestions';
 import routineTemplates from './en/routine-templates';
 import routinesList from './en/routines-list';
+import routinesUi from './en/routines-ui';
 import roxAccount from './en/rox-account';
 import runtimeSharing from './en/runtime-sharing';
 import scheduling from './en/scheduling';
@@ -135,9 +200,11 @@ import skills from './en/skills';
 import splitMenu from './en/split-menu';
 import subRoutines from './en/sub-routines';
 import suggestions from './en/suggestions';
+import syncedBlock from './en/synced-block';
 import tabs from './en/tabs';
 import taskDates from './en/task-dates';
 import teamAgents from './en/team-agents';
+import teamBotLimits from './en/team-bot-limits';
 import teamJoin from './en/team-join';
 import teamMembers from './en/team-members';
 import teammatePeople from './en/teammate-people';
@@ -146,16 +213,6 @@ import timeTracking from './en/time-tracking';
 import tutorials from './en/tutorials';
 import video from './en/video';
 import viewMenus from './en/view-menus';
-
-import reviewsView from './en/reviews-view';
-import changesView from './en/changes-view';
-import externalChat from './en/external-chat';
-import channelsUi from './en/channels-ui';
-import connectorImport from './en/connector-import';
-import routineCatalog from './en/routine-catalog';
-import routinesUi from './en/routines-ui';
-import channelUi from './en/channel-ui';
-import agentUi from './en/agent-ui';
 export default {
   agentUi,
   channelUi,
@@ -167,6 +224,7 @@ export default {
   changesView,
   reviewsView,
   accountManager,
+  actionFields,
   activity,
   agentAssignee,
   agentAutoArchive,
@@ -183,6 +241,12 @@ export default {
   aiUsage,
   appearance,
   bookingPage,
+  botBrowser,
+  botProfile,
+  botProposals,
+  botScenarios,
+  botSchedule,
+  botSpend,
   calendar,
   calendarPrompt,
   calls,
@@ -241,6 +305,7 @@ export default {
   extMachineFiles,
   extNotion,
   extOfficeReadonly,
+  extOpenDesign,
   extProjectMemory,
   extProviderLimits,
   extRalphLoops,
@@ -273,7 +338,9 @@ export default {
   markdownEditor,
   messageActions,
   mobile,
+  myBots,
   nav,
+  syncedBlock,
   notificationsInbox,
   passwords,
   planRaise,
@@ -306,6 +373,7 @@ export default {
   tabs,
   taskDates,
   teamAgents,
+  teamBotLimits,
   teamJoin,
   teamMembers,
   teammatePeople,
@@ -314,4 +382,51 @@ export default {
   tutorials,
   video,
   viewMenus,
+  extAdvisor,
+  extAgentAnnotations,
+  extAgentCalendar,
+  extAgentChecklists,
+  extAgentIcons,
+  extAgentation,
+  extAndroidEmulator,
+  extAnimation,
+  extArtifacts,
+  extAutomationGroups,
+  extAutoresearch,
+  extBranchGraph,
+  extCssSnippets,
+  extDirectoryFinder,
+  extDocReview,
+  extDream,
+  extEnvironmentModalSandbox,
+  extEvolve,
+  extFactory,
+  extFonts,
+  extForage,
+  extGithubActions,
+  extGraphStudio,
+  extHarness,
+  extIosSimulator,
+  extJsonlViewer,
+  extKeepAwake,
+  extMachinesGlance,
+  extOpenspecReview,
+  extParquetViewer,
+  extPostgresViewer,
+  extPromptLibrary,
+  extPromptsmith,
+  extProviderAntigravity,
+  extProviderFreehand,
+  extProviderPi,
+  extReferences,
+  extScheduledSend,
+  extSharedWorktree,
+  extSkillsMattPocock,
+  extSkillsPstack,
+  extSqliteViewer,
+  extThemeLiquidGlass,
+  extThemeOceanDark,
+  extThreadStatusBadges,
+  extWorkspaces,
+  extXcode,
 };

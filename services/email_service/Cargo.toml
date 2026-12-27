@@ -211,6 +211,8 @@ workspace-hack = { version = "0.1", path = "../../crates/workspace_hack" }
 agent_attribution = {workspace = true}
 agent_correlation_inbound = {workspace = true, default-features = false}
 agent_correlation_outbound = {workspace = true, default-features = false}
+bots_outbound = {workspace = true, default-features = false}
+scheduled_action_outbound = {workspace = true, default-features = false}
 calendar_events_core = {workspace = true, features = ["gateway-refresh", "schema", "postgres"], default-features = false}
 calendar_events_inbound = {workspace = true, features = ["gateway-refresh", "postgres"], default-features = false}
 calendar_events_outbound = {workspace = true, features = ["gateway-refresh", "google", "postgres"], default-features = false}

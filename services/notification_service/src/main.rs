@@ -409,7 +409,12 @@ pub async fn main() -> anyhow::Result<()> {
     api::setup_and_serve(
         ApiContext {
             correlation: agent_correlation_inbound::CorrelationState::new(
-        agent_correlation_outbound::PgCorrelationRepository(db.clone()), jwt_args),
+        agent_correlation_outbound::PgCorrelationRepository(db.clone()), jwt_args)
+            .with_program_actions(bots_outbound::action_modes::program_actions(
+                &db,
+                Arc::new(scheduled_action_outbound::PgBotSessions::new(db.clone())),
+                Arc::new(scheduled_action_outbound::pg_run_log::PgRunLog::new(db.clone())),
+            )),
             item_preferences: ::notification_core::item_preferences::ItemNotificationPreferenceService::new(
                 ::notification_outbound::item_preferences::PgItemNotificationPreferenceRepository(db.clone()),
             ),

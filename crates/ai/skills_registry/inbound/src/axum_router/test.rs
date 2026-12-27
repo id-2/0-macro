@@ -20,6 +20,8 @@ use serde_json::{Value, json};
 use tower::ServiceExt as _;
 use uuid::Uuid;
 
+use bot_id::BotId;
+use skills_core::service::test::FakeSkillSets;
 use skills_registry_core::{
     models::SkillBindingTargetKind, service::SkillsRegistryServiceImpl,
     starter_catalog::builtin_starter_skills, testing::InMemorySkillsRepo,
@@ -28,6 +30,8 @@ use skills_registry_core::{
 use super::{SkillsRegistryRouterState, skills_registry_router};
 
 const TOKEN_USER_A: &str = "skills-test-token-a";
+/// Signed for user A's bot [`BotId::TEST_A`].
+const TOKEN_BOT_OF_A: &str = "skills-test-token-bot-of-a";
 const USER_A: &str = "macro|skills-router-a@rox.one";
 
 #[derive(Clone, Default)]
@@ -51,6 +55,11 @@ impl RoxAuthorizationService for FakeAuthorizationService {
         &self,
         jwt: &str,
     ) -> Result<ValidatedCredential, Report<RoxAuthorizationError>> {
+        if jwt == TOKEN_BOT_OF_A {
+            let mut credential = ValidatedCredential::session(self.authorize(TOKEN_USER_A).await?);
+            credential.identity.agent_id = Some(BotId::TEST_A);
+            return Ok(credential);
+        }
         self.authorize(jwt).await.map(ValidatedCredential::session)
     }
 
@@ -64,9 +73,13 @@ impl RoxAuthorizationService for FakeAuthorizationService {
 }
 
 fn build_test_router() -> axum::Router {
+    router_with(FakeSkillSets::empty())
+}
+
+fn router_with(sets: Arc<FakeSkillSets>) -> axum::Router {
     let repo = InMemorySkillsRepo::default();
     repo.add_binding_target(USER_A, SkillBindingTargetKind::Agent, "agent-alpha");
-    let svc = Arc::new(SkillsRegistryServiceImpl::new(repo));
+    let svc = Arc::new(SkillsRegistryServiceImpl::new(repo, sets));
     let auth_state = RoxAuthorizationState::new(Arc::new(FakeAuthorizationService));
     skills_registry_router(SkillsRegistryRouterState::new(svc, auth_state))
 }
@@ -78,9 +91,19 @@ async fn send_json(
     auth: bool,
     payload: Option<Value>,
 ) -> (StatusCode, Value) {
+    send_as(app, method, uri, auth.then_some(TOKEN_USER_A), payload).await
+}
+
+async fn send_as(
+    app: &axum::Router,
+    method: Method,
+    uri: &str,
+    token: Option<&str>,
+    payload: Option<Value>,
+) -> (StatusCode, Value) {
     let mut builder = Request::builder().method(method).uri(uri);
-    if auth {
-        builder = builder.header(AUTHORIZATION, format!("Bearer {TOKEN_USER_A}"));
+    if let Some(token) = token {
+        builder = builder.header(AUTHORIZATION, format!("Bearer {token}"));
     }
     let body = if let Some(json_body) = payload {
         builder = builder.header(CONTENT_TYPE, "application/json");
@@ -326,5 +349,34 @@ fn openapi_spec_exposes_all_skills_v1_operations() {
     if let Ok(out_path) = std::env::var("DUMP_SKILLS_OPENAPI_TO") {
         let json = doc.to_pretty_json().expect("serialize skills openapi");
         std::fs::write(&out_path, format!("{json}\n")).expect("write skills openapi");
+    }
+}
+
+#[tokio::test]
+async fn a_bots_request_gets_no_skill_turned_off_for_it() {
+    let off = builtin_starter_skills()[0].clone();
+    let sets = FakeSkillSets::owning(&[BotId::TEST_A]);
+    sets.store(BotId::TEST_A, off.skill_id, false);
+    let app = router_with(sets);
+    let skill = format!("/skills/{}", off.skill_id);
+    let all = builtin_starter_skills().len();
+
+    for (token, listed, read) in [
+        (TOKEN_BOT_OF_A, all - 1, StatusCode::FORBIDDEN),
+        (TOKEN_USER_A, all, StatusCode::OK),
+    ] {
+        let (_, list) = send_as(&app, Method::GET, "/skills", Some(token), None).await;
+        let (status, _) = send_as(&app, Method::GET, &skill, Some(token), None).await;
+        let (loaded, _) = send_as(
+            &app,
+            Method::POST,
+            "/sessions/session-1/load",
+            Some(token),
+            Some(json!({ "slug": off.slug })),
+        )
+        .await;
+        assert_eq!(list["items"].as_array().unwrap().len(), listed);
+        assert_eq!(status, read);
+        assert_eq!(loaded, read);
     }
 }

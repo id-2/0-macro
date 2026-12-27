@@ -4,7 +4,10 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
 pub use super::diff::{DiffFragment, extract_diff_fragment};
-pub use super::http::{GithubClient, HttpRequest, HttpResponse, HttpTransport, TcpHttpTransport};
+pub use super::http::{
+    GithubClient, HttpRequest, HttpResponse, HttpTransport, HttpsOnlyTransport,
+    UnavailableTlsTransport, send_https, validate_https_url,
+};
 pub use super::store::{CachedItem, ItemKind, ItemLink, MemoryStore, StoragePort};
 
 pub const PACKAGE_ID: &str = "rox.github-agent";

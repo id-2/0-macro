@@ -40,6 +40,8 @@ export type TeamAgentMailboxSetup = {
 export type TeamAgentMailbox = {
   address: string | null;
   notice: string | null;
+  /** When a team admin revoked the address; null while it is active. */
+  revokedAt: string | null;
   setup: TeamAgentMailboxSetup;
   messages: TeamAgentMailRow[];
 };
@@ -79,6 +81,7 @@ export function teamAgentMailbox(
   return {
     address: first.address,
     notice: first.notice,
+    revokedAt: dateTime(first.revokedAt),
     setup: {
       state: first.setup.state,
       reason: first.setup.reason,

@@ -1,4 +1,5 @@
 pub mod ai;
+pub mod blocks;
 pub mod docx;
 pub mod fig;
 pub mod markdown;

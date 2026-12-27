@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal, type JSX } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -760,4 +761,21 @@ it('hides private context in the queue and preserves it when editing', () => {
     'queued-context',
     prefix + 'Updated request'
   );
+});
+
+it('says who queued a prompt in the interface language', () => {
+  const items = [
+    {
+      actionId: 'first',
+      kind: 'prompt' as const,
+      prompt: 'Queued request',
+      queuedBy: 'Ada',
+    },
+  ];
+  setInterfaceLanguage('ru');
+  render(() => (
+    <QueuedPrompts items={items} onEdit={vi.fn()} onRemove={vi.fn()} disabled />
+  ));
+  expect(screen.getByText('В очереди от Ada')).toBeTruthy();
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
 });

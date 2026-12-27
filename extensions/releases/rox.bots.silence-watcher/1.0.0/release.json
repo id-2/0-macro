@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "3327c4d5cb97f1e48f5e88ef955b5c036c13bb870c1351a1f1ae1b79ed2d4ff0",
+    "size": 5707,
+    "unpackedSize": 8991
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:80a409d4de166b4d1a1f6f18b293ed414273e35849877c3bf6412b9f98fa2149",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-silence-watcher.json",
+      "sha256": "492b26e5ef8dc789f5bb83acb54be61a450bda57ffb2df0f6f58e5c4eca16325",
+      "size": 235
+    },
+    {
+      "path": "locale/ru/ext-bots-silence-watcher.json",
+      "sha256": "78307927b6c6ab2fa87f0aed7b6f1ae1eba96c3328fe05e7ebeb5cdad02f28c0",
+      "size": 404
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "c8128db1118a9dfad03ceea46a97a268e5dfb0adb3a48e818b0285f10b9ec5d4",
+      "size": 8352
+    }
+  ],
+  "id": "rox.bots.silence-watcher",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action_run\n            SET status = $2, finished_at = $3, waiting_until = NULL, waiting_state = NULL\n            WHERE run_id = $1 AND finished_at IS NULL\n            RETURNING action_id, dry_run, dry_run_by_person, dry_run_definition\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "action_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "dry_run",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "dry_run_by_person",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "dry_run_definition",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "2a79e3bf50957fbd364f9fd7d143369e6a24b33ffc2470add2243af7ead95f81"
+}

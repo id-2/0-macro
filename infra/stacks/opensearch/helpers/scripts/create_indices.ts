@@ -3,6 +3,8 @@ import { client } from '../client';
 import {
   AGENT_SESSIONS_ALIAS,
   AGENT_SESSIONS_INDEX,
+  BLOCKS_ALIAS,
+  BLOCKS_INDEX,
   CALENDAR_EVENTS_ALIAS,
   CALENDAR_EVENTS_INDEX,
   CALL_RECORDS_ALIAS,
@@ -573,6 +575,40 @@ const DOCUMENT_BODY = {
 // have no content to chunk, so no join field. Access control follows the
 // documents pattern — only `owner_id` is indexed; the caller's accessible
 // project ids are resolved from Postgres at query time.
+// `blocks_v1` is flat: one doc per block of a markdown document that carries
+// tags or fields, `_id` = `{document id}:{node id}`, routed by document id.
+// Access mirrors the documents index: `entity_id` (the document) and
+// `owner_id`. `fields` is nested so one field's name and value match
+// together. A 1s refresh keeps a saved block query within seconds of an edit.
+const BLOCKS_BODY = {
+  settings: {
+    ...SHARD_SETTINGS,
+    ...SLOWLOG_SETTINGS,
+    refresh_interval: '1s',
+  },
+  mappings: {
+    dynamic: 'false',
+    properties: {
+      entity_id: { type: 'keyword' },
+      owner_id: { type: 'keyword' },
+      document_name: { type: 'keyword', ignore_above: 256 },
+      node_id: { type: 'keyword' },
+      kind: { type: 'keyword' },
+      text: { type: 'text' },
+      tags: { type: 'keyword' },
+      fields: {
+        type: 'nested',
+        properties: {
+          name: { type: 'keyword' },
+          type: { type: 'keyword' },
+          value: { type: 'keyword', ignore_above: 2048 },
+        },
+      },
+      updated_at: { type: 'date', format: 'epoch_millis' },
+    },
+  },
+};
+
 const PROJECTS_BODY = {
   settings: {
     ...SHARD_SETTINGS,
@@ -1186,6 +1222,7 @@ export const INDEX_SPECS: CreateIndexArgs[] = [
     aliasName: CALENDAR_EVENTS_ALIAS,
     body: CALENDAR_EVENTS_BODY,
   },
+  { indexName: BLOCKS_INDEX, aliasName: BLOCKS_ALIAS, body: BLOCKS_BODY },
 ];
 
 /**

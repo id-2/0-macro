@@ -13,10 +13,12 @@ mod idle_release;
 mod notifications;
 mod owned_purge;
 mod permission_refresh;
+mod personal_bots;
 mod presentation;
 mod quota;
 mod runtime_access;
 mod runtime_credential;
+mod turn_options;
 mod user_cleanup;
 mod warm;
 

@@ -1,3 +1,4 @@
+import { SectionQuickBar } from '@app/components/app/section-quick-bar/SectionQuickBar';
 import {
   SearchBar,
   useViewControlHotkeys,
@@ -414,7 +415,8 @@ function ReviewsRoot() {
           </Show>
         </ViewShell.Header>
       </Show>
-      <ViewShell.Content>
+      <ViewShell.Content class="flex flex-col">
+        <SectionQuickBar sectionId="reviews" class="shrink-0" />
         <Show
           when={boardVisible()}
           fallback={

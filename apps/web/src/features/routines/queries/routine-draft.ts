@@ -227,8 +227,14 @@ function buildAgentTask(draft: ScheduleDraft): AgentTask {
 function buildTask(draft: ScheduleDraft): RoutineTask {
   const [only, ...rest] = draft.steps ?? [];
   // A routine that is only an agent saves in the simple form, however its
-  // step was added; only a program can define sub-routines.
-  if (only?.kind === 'agent' && !rest.length && !draft.subRoutines?.length)
+  // step was added; only a program can define sub-routines or name a step's
+  // extension tools.
+  if (
+    only?.kind === 'agent' &&
+    !only.tools?.length &&
+    !rest.length &&
+    !draft.subRoutines?.length
+  )
     return buildAgentTask({
       ...draft,
       prompt: only.instructions,

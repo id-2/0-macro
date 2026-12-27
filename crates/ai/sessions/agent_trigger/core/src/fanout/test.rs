@@ -8,12 +8,32 @@ use trigger_context::origin::{AgentActor, Caller, Lineage};
 
 /// Agent invocations and the sessions they ran in.
 #[derive(Default)]
-pub(crate) struct Invocations(HashMap<Uuid, Uuid>);
+pub(crate) struct Invocations(HashMap<Uuid, Correlation>);
 
 impl Invocations {
     /// One invocation, run in `session`.
     pub(crate) fn of(correlation: Uuid, session: Uuid) -> Self {
-        Self(HashMap::from([(correlation, session)]))
+        Self::one(correlation, session, Uuid::nil(), None)
+    }
+
+    /// One invocation of the code of the personal bot `bot`.
+    pub(crate) fn of_personal(correlation: Uuid, bot: BotId) -> Self {
+        let scope = Some(SessionScope::PersonalBot);
+        Self::one(correlation, Uuid::now_v7(), bot.as_uuid(), scope)
+    }
+
+    fn one(
+        correlation: Uuid,
+        session_id: Uuid,
+        agent_id: Uuid,
+        scope: Option<SessionScope>,
+    ) -> Self {
+        let found = Correlation {
+            session_id,
+            agent_id,
+            scope,
+        };
+        Self(HashMap::from([(correlation, found)]))
     }
 }
 
@@ -29,11 +49,7 @@ impl CorrelationRepository for Invocations {
     }
 
     async fn find(&self, id: Uuid) -> Result<Option<Correlation>, CorrelationError> {
-        Ok(self.0.get(&id).map(|&session_id| Correlation {
-            session_id,
-            agent_id: Uuid::nil(),
-            scope: None,
-        }))
+        Ok(self.0.get(&id).copied())
     }
 }
 
@@ -203,11 +219,21 @@ async fn a_teammate_s_own_action_and_an_unattributed_agent_for_it_start() {
 }
 
 #[tokio::test]
-async fn a_project_move_carries_only_a_teammate_chain_s_invocation() {
+async fn a_project_move_carries_a_teammate_chain_s_and_a_personal_bot_s_invocation() {
+    let correlation = Uuid::now_v7();
+    let personal = Invocations::of_personal(correlation, BotId::TEST_A);
+    assert_eq!(
+        guard(personal, MockSessionLineageRepo::new())
+            .held_invocation(Some(correlation))
+            .await
+            .unwrap(),
+        Some(correlation)
+    );
+
     let (invocations, lineage, correlation) = acting_at(1, true);
     assert_eq!(
         guard(invocations, lineage)
-            .teammate_invocation(Some(correlation))
+            .held_invocation(Some(correlation))
             .await
             .unwrap(),
         Some(correlation)
@@ -216,7 +242,7 @@ async fn a_project_move_carries_only_a_teammate_chain_s_invocation() {
     let (invocations, lineage, correlation) = acting_at(1, false);
     assert_eq!(
         guard(invocations, lineage)
-            .teammate_invocation(Some(correlation))
+            .held_invocation(Some(correlation))
             .await
             .unwrap(),
         None
@@ -224,7 +250,7 @@ async fn a_project_move_carries_only_a_teammate_chain_s_invocation() {
 
     assert_eq!(
         guard(Invocations::default(), MockSessionLineageRepo::new())
-            .teammate_invocation(None)
+            .held_invocation(None)
             .await
             .unwrap(),
         None

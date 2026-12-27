@@ -127,6 +127,18 @@ export default {
   agentComposerReadOnlyPlaceholder:
     'У вас доступ к этой сессии только для чтения',
   agentStopFailed: 'Не удалось остановить агента',
+  agentOwnerOnlyLabel: 'Кто может писать этому боту',
+  agentOwnerOnly:
+    'Писать этому боту может только {{owner}}: бот работает с доступом владельца. Пока он работает, вы можете его остановить.',
+  agentStop: 'Остановить',
+  agentQueued: 'В очереди',
+  agentQueuedBy: 'В очереди от {{name}}',
+  agentQueuedCount: 'В очереди: {{count}}',
+  channelsSearch: 'Найти каналы…',
+  channelsRemove: 'Убрать {{name}}',
+  channelsNone: 'Нет доступных каналов',
+  agentWaitsForOwner: 'Ждёт ответа владельца',
+  agentOwnerAnswers: 'Ответить может только владелец этого бота.',
   agentTurnFailedBanner:
     'В сессии произошла ошибка. Отправьте ещё одно сообщение, чтобы продолжить',
   agentTurnFailedReply:

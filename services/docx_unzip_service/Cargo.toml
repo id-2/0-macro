@@ -35,9 +35,11 @@ redis = { workspace = true, features = [
 ] }
 s3_client = { workspace = true }
 serde = { workspace = true }
+serde_json = { workspace = true }
 sha2 = { workspace = true }
 sqlx = { workspace = true }
 sqs_client = { workspace = true, default-features = true }
+sqs_worker = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 tracing-opentelemetry = { workspace = true }
@@ -46,4 +48,12 @@ zip = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../crates/workspace_hack" }
 rox_env_var = { workspace = true }
 rox_queues = { workspace = true }
+
+[[bin]]
+name = "docx_unzip_handler"
+path = "src/main.rs"
+
+[[bin]]
+name = "docx_unzip_local_worker"
+path = "src/bin/local_worker.rs"
 

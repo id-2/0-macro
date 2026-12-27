@@ -7,6 +7,7 @@
 
 import type { ExtensionApplication } from './extensionApplication';
 import type { ExtensionApplyOutcomeActiveVersion } from './extensionApplyOutcomeActiveVersion';
+import type { ExtensionApplyOutcomeBotId } from './extensionApplyOutcomeBotId';
 import type { ExtensionApplyOutcomeCode } from './extensionApplyOutcomeCode';
 import type { ExtensionApplyOutcomeRestored } from './extensionApplyOutcomeRestored';
 import type { ExtensionRestartScope } from './extensionRestartScope';
@@ -19,6 +20,8 @@ export interface ExtensionApplyOutcome {
   activeVersion?: ExtensionApplyOutcomeActiveVersion;
   /** Result class. */
   application: ExtensionApplication;
+  /** The bot the operation created. */
+  botId?: ExtensionApplyOutcomeBotId;
   /** False when the state already equalled the request. */
   changed: boolean;
   /** Code for `refused` and `failed`, such as `activation_failed`. */

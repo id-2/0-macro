@@ -21,6 +21,7 @@ fn every_ask_ai_step_is_a_valid_routine() {
             model: Some("model".to_owned()),
             agent: None,
             instructions: routine.instructions.to_owned(),
+            tools: Vec::new(),
         })])
         .validate()
         .unwrap_or_else(|error| panic!("{}: {error}", routine.key));

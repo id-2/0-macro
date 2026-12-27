@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AgentMailboxResponseNotice } from './agentMailboxResponseNotice';
+import type { AgentMailboxResponseRevokedAt } from './agentMailboxResponseRevokedAt';
 import type { VendorMode } from './vendorMode';
 
 /**
@@ -15,6 +16,9 @@ export interface AgentMailboxResponse {
   address: string;
   /** `"fake vendor, not live"` when a fake provider serves this deployment. */
   notice?: AgentMailboxResponseNotice;
+  /** When the address was revoked: its mail stays readable, but it sends
+nothing and takes no new mail. Absent while it is active. */
+  revokedAt?: AgentMailboxResponseRevokedAt;
   /** Whether the provider behind it is real. */
   vendorMode: VendorMode;
 }

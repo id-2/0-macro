@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 pub use super::catalog::{DEFAULT_CATALOG_MAX_CHARS, build_catalog};
 pub use super::safety::check_content_safety;
 pub use super::store::{
-    MemoryHistoryEntry, MemoryKind, MemoryRecord, MemorySource, ProjectMemoryStore,
+    MemoryHistoryEntry, MemoryKind, MemoryRecord, MemorySource, ProjectMemoryStore, SearchHit,
 };
 
 pub const PACKAGE_ID: &str = "rox.project-memory";
@@ -115,11 +115,13 @@ impl ProjectMemory {
             .unwrap_or_else(|| host.default_max_results().clamp(1, 100));
 
         // Always uses host-established `project_id`; ignores any `projectId` in `input`.
-        let hits = host.store().search(project_id, query, kind, limit);
+        let ranked = host.store().search_ranked(project_id, query, kind, limit);
+        let records: Vec<MemoryRecord> = ranked.iter().map(|hit| hit.record.clone()).collect();
         Ok(json!({
             "projectId": project_id,
-            "count": hits.len(),
-            "records": hits,
+            "count": records.len(),
+            "records": records,
+            "ranked": ranked,
         }))
     }
 
@@ -181,6 +183,10 @@ impl ProjectMemory {
         check_content_safety(name)?;
         check_content_safety(summary)?;
         check_content_safety(details)?;
+        check_content_safety(source_ref)?;
+        for tag in &tags {
+            check_content_safety(tag)?;
+        }
 
         let source = MemorySource {
             kind: "message".to_owned(),

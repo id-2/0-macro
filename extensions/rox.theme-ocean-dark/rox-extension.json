@@ -1,0 +1,60 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.theme-ocean-dark",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "palette",
+    "categories": ["appearance"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extThemeOceanDark", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": false },
+  "contributions": [
+    {
+      "kind": "theme",
+      "id": "ocean-dark",
+      "labelKey": "theme_ocean_dark_label",
+      "appearance": "dark",
+      "tokens": {
+        "--rox-surface-0": "#061621",
+        "--rox-surface-1": "#0a2130",
+        "--rox-surface-2": "#102c3f",
+        "--rox-surface-3": "#17384f",
+        "--rox-content-0": "#e6f4f9",
+        "--rox-content-1": "#c2e0ea",
+        "--rox-content-muted": "#8bb5c7",
+        "--rox-edge": "#2c5a73",
+        "--rox-edge-muted": "#1b4054",
+        "--rox-accent": "#2dc4d6",
+        "--rox-accent-fg": "#031b21",
+        "--rox-input": "#081c29",
+        "--rox-input-fg": "#e6f4f9",
+        "--rox-message": "#0e293a",
+        "--rox-message-fg": "#e6f4f9",
+        "--rox-inline-code": "#123145",
+        "--rox-success": "#5ce0a8",
+        "--rox-warning": "#f2c166",
+        "--rox-failure": "#ff8c94"
+      }
+    },
+    {
+      "kind": "settingsPage",
+      "id": "preview",
+      "titleKey": "panel_preview",
+      "handler": "previewPage"
+    }
+  ],
+  "permissions": [],
+  "settings": [],
+  "license": "MIT",
+  "source": { "kind": "original" }
+}

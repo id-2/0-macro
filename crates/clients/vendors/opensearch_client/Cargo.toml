@@ -13,6 +13,13 @@ name = "content_search"
 path = "tests/content_search/main.rs"
 test = false
 
+# Times a block query over 100,000 seeded blocks; needs the same OpenSearch
+# as `content_search`, so it runs only with `--test block_query_bench`.
+[[test]]
+name = "block_query_bench"
+path = "tests/block_query_bench.rs"
+test = false
+
 [dev-dependencies]
 bytes = { workspace = true }
 hyper = { workspace = true, features = ["http2", "server"] }

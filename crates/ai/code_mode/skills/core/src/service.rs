@@ -4,13 +4,18 @@
 #[doc(hidden)]
 pub mod test;
 
+mod skill_set;
+
 use std::sync::Arc;
 
+use bot_id::BotId;
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
 
 use crate::model::{ExtensionSkill, SkillContent, SkillError, SkillMatchType, SkillSummary};
-use crate::ports::{ExtensionSkillSource, SkillCatalog, SkillReader, SkillService};
+use crate::ports::{
+    BotSkillSetRepo, ExtensionSkillSource, SkillCatalog, SkillReader, SkillService,
+};
 
 /// Maximum number of skills returned from a single listing.
 const LIST_LIMIT: u16 = 100;
@@ -25,6 +30,20 @@ pub struct SkillServiceImpl<C, R> {
     catalog: C,
     legacy_reader: R,
     extensions: ExtensionSkills,
+    skill_sets: SkillSets,
+}
+
+/// Every bot's skill set, and the bot whose set limits this service.
+#[derive(Clone)]
+struct SkillSets {
+    repo: Arc<dyn BotSkillSetRepo>,
+    acting: Option<BotId>,
+}
+
+impl std::fmt::Debug for SkillSets {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("SkillSets").field(&self.acting).finish()
+    }
 }
 
 /// The second source of skills, when the host composes the extension platform.
@@ -40,13 +59,18 @@ impl std::fmt::Debug for ExtensionSkills {
 }
 
 impl<C, R> SkillServiceImpl<C, R> {
-    /// Create a skill service over the registry and the Drive document reader
-    /// that imports legacy skill documents.
-    pub fn new(catalog: C, legacy_reader: R) -> Self {
+    /// Create a skill service over the registry, the Drive document reader
+    /// that imports legacy skill documents, and the skill sets that limit it
+    /// once it serves a bot.
+    pub fn new(catalog: C, legacy_reader: R, skill_sets: Arc<dyn BotSkillSetRepo>) -> Self {
         Self {
             catalog,
             legacy_reader,
             extensions: ExtensionSkills::default(),
+            skill_sets: SkillSets {
+                repo: skill_sets,
+                acting: None,
+            },
         }
     }
 
@@ -116,6 +140,37 @@ impl<C: SkillCatalog, R: SkillReader> SkillServiceImpl<C, R> {
     ) -> Result<Vec<SkillSummary>, SkillError> {
         self.import_legacy_skills(user_id).await;
         self.catalog.list_skills(user_id, limit).await
+    }
+
+    /// The skill `user_id` can read under this id, whatever any bot's skill
+    /// set says.
+    async fn find_skill(
+        &self,
+        user_id: &RoxUserIdStr<'_>,
+        document_id: uuid::Uuid,
+    ) -> Result<SkillContent, SkillError> {
+        if let Some(skill) = self.catalog.read_skill(user_id, document_id).await? {
+            return Ok(skill);
+        }
+        if let Some(skill) = self
+            .extension_skills(user_id)
+            .await
+            .into_iter()
+            .find(|skill| skill.id == document_id)
+        {
+            return Ok(SkillContent {
+                document_id,
+                name: skill.name,
+                content: skill.markdown,
+            });
+        }
+        // An id from before the registry: the Drive document it names is
+        // imported under that id, then read like any other skill.
+        self.import_legacy_skills(user_id).await;
+        self.catalog
+            .read_skill(user_id, document_id)
+            .await?
+            .ok_or(SkillError::NotASkill)
     }
 }
 
@@ -189,28 +244,10 @@ impl<C: SkillCatalog, R: SkillReader> SkillService for SkillServiceImpl<C, R> {
         user_id: &RoxUserIdStr<'_>,
         document_id: uuid::Uuid,
     ) -> Result<SkillContent, SkillError> {
-        if let Some(skill) = self.catalog.read_skill(user_id, document_id).await? {
-            return Ok(skill);
+        if self.acting_turned_off().await?.contains(&document_id) {
+            return Err(SkillError::TurnedOff);
         }
-        if let Some(skill) = self
-            .extension_skills(user_id)
-            .await
-            .into_iter()
-            .find(|skill| skill.id == document_id)
-        {
-            return Ok(SkillContent {
-                document_id,
-                name: skill.name,
-                content: skill.markdown,
-            });
-        }
-        // An id from before the registry: the Drive document it names is
-        // imported under that id, then read like any other skill.
-        self.import_legacy_skills(user_id).await;
-        self.catalog
-            .read_skill(user_id, document_id)
-            .await?
-            .ok_or(SkillError::NotASkill)
+        self.find_skill(user_id, document_id).await
     }
 
     #[tracing::instrument(skip(self), err)]
@@ -238,6 +275,7 @@ impl<C: SkillCatalog, R: SkillReader> SkillService for SkillServiceImpl<C, R> {
             .filter(|skill| name_matches(&skill.name, query, match_type))
             .collect();
         skills.extend(found_extension);
+        self.leave_out_turned_off(&mut skills).await?;
         sort_most_recently_updated_first(&mut skills);
         Ok(skills)
     }
@@ -253,6 +291,7 @@ impl<C: SkillCatalog, R: SkillReader> SkillService for SkillServiceImpl<C, R> {
             .map(extension_summary)
             .collect();
         skills.extend(listed);
+        self.leave_out_turned_off(&mut skills).await?;
         sort_most_recently_updated_first(&mut skills);
         Ok(skills)
     }
@@ -263,6 +302,7 @@ impl<C: SkillCatalog, R: SkillReader> SkillService for SkillServiceImpl<C, R> {
         user_id: &RoxUserIdStr<'_>,
     ) -> Result<Vec<SkillSummary>, SkillError> {
         let mut skills = self.registry_skills(user_id, ROUTABLE_LIMIT).await?;
+        self.leave_out_turned_off(&mut skills).await?;
         sort_most_recently_updated_first(&mut skills);
         Ok(skills)
     }

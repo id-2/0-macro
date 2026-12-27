@@ -15,6 +15,7 @@ use documents_core::ports::editing::EditingWorkerService;
 use entity_access_core::models::{AccessError, EditAccessLevel, EntityType, ViewAccessLevel};
 use entity_access_core::ports::EntityAccessService;
 use extensions::compose::Platform;
+use extensions::domain::authority::decide::Authorized;
 use extensions::domain::authority::ids::PackageId;
 use extensions::domain::authority::model::{Actor, ActorKind, AuthorityError};
 use extensions::domain::authority::model_call::{
@@ -250,6 +251,104 @@ pub(crate) struct HostCallBackends {
 }
 
 impl HostCallBackends {
+    /// Re-check that a broker-minted [`Authorized`] proof is still current before a host effect.
+    pub(crate) async fn verify_proof_current(
+        &self,
+        proof: &Authorized,
+    ) -> Result<(), RuntimeError> {
+        let current = self
+            .platform
+            .broker()
+            .is_current(proof)
+            .await
+            .map_err(|_| RuntimeError::new(StatusCode::SERVICE_UNAVAILABLE, "host_unavailable"))?;
+        if !current {
+            return Err(RuntimeError {
+                status: StatusCode::FORBIDDEN,
+                code: "permission_revoked",
+                capability: Some(proof.capability().as_str().to_owned()),
+            });
+        }
+        Ok(())
+    }
+
+    /// `documents.read` guarded by a broker-minted [`Authorized`] proof.
+    pub(crate) async fn read_document_authorized(
+        &self,
+        proof: &Authorized,
+        user: &RoxUserIdStr<'static>,
+        document_id: &str,
+    ) -> Result<Value, RuntimeError> {
+        self.verify_proof_current(proof).await?;
+        self.workspace.read_document(user, document_id).await
+    }
+
+    /// `documents.write` guarded by a broker-minted [`Authorized`] proof.
+    pub(crate) async fn write_document_authorized(
+        &self,
+        proof: &Authorized,
+        user: &RoxUserIdStr<'static>,
+        document_id: &str,
+        expected_revision: &str,
+        markdown: &str,
+    ) -> Result<Value, RuntimeError> {
+        self.verify_proof_current(proof).await?;
+        self.workspace
+            .write_document(user, document_id, expected_revision, markdown)
+            .await
+    }
+
+    /// `tasks.update` guarded by a broker-minted [`Authorized`] proof.
+    pub(crate) async fn set_task_status_authorized(
+        &self,
+        proof: &Authorized,
+        user: &RoxUserIdStr<'static>,
+        task_id: &str,
+        status: StatusOption,
+    ) -> Result<(), RuntimeError> {
+        self.verify_proof_current(proof).await?;
+        self.workspace.set_task_status(user, task_id, status).await
+    }
+
+    /// `messages.post` guarded by a broker-minted [`Authorized`] proof.
+    pub(crate) async fn post_message_authorized(
+        &self,
+        proof: &Authorized,
+        user: &RoxUserIdStr<'static>,
+        channel_id: Uuid,
+        message_id: Uuid,
+        markdown: String,
+    ) -> Result<(), RuntimeError> {
+        self.verify_proof_current(proof).await?;
+        self.workspace
+            .post_message(user, channel_id, message_id, markdown)
+            .await
+    }
+
+    /// `model.complete` guarded by a pre-checked [`Authorized`] proof in addition to the
+    /// mediator's own broker check.
+    pub(crate) async fn complete_model_with_proof(
+        &self,
+        pool: &PgPool,
+        proof: &Authorized,
+        user: RoxUserIdStr<'static>,
+        package_id: &str,
+        session_id: Uuid,
+        prompt: String,
+        max_response_bytes: Option<usize>,
+    ) -> Result<String, RuntimeError> {
+        self.verify_proof_current(proof).await?;
+        self.complete_model(
+            pool,
+            user,
+            package_id,
+            session_id,
+            prompt,
+            max_response_bytes,
+        )
+        .await
+    }
+
     /// `model.complete`: the broker authorizes `model.call` for the session,
     /// then the session's model answers within the manifest's limits.
     #[tracing::instrument(skip_all, fields(session_id = %session_id, prompt_len = prompt.len()), err(Debug))]
@@ -399,9 +498,7 @@ fn markdown_error(error: DocumentMarkdownError) -> RuntimeError {
     match error {
         DocumentMarkdownError::Document(error) => document_error(error),
         // The document changed since the caller read it: nothing was written.
-        DocumentMarkdownError::Conflict => {
-            RuntimeError::new(StatusCode::CONFLICT, "invalid_input")
-        }
+        DocumentMarkdownError::Conflict => RuntimeError::new(StatusCode::CONFLICT, "invalid_input"),
         other => {
             tracing::warn!(error = ?other, "extension document body call failed");
             RuntimeError::new(StatusCode::SERVICE_UNAVAILABLE, "host_unavailable")
@@ -434,9 +531,18 @@ mod test {
 
     #[test]
     fn task_status_accepts_the_spellings_packages_send() {
-        assert_eq!(parse_task_status("in progress"), Some(StatusOption::InProgress));
-        assert_eq!(parse_task_status("In Progress"), Some(StatusOption::InProgress));
-        assert_eq!(parse_task_status("not-started"), Some(StatusOption::NotStarted));
+        assert_eq!(
+            parse_task_status("in progress"),
+            Some(StatusOption::InProgress)
+        );
+        assert_eq!(
+            parse_task_status("In Progress"),
+            Some(StatusOption::InProgress)
+        );
+        assert_eq!(
+            parse_task_status("not-started"),
+            Some(StatusOption::NotStarted)
+        );
         assert_eq!(parse_task_status("open"), None);
     }
 

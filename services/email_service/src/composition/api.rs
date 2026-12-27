@@ -615,9 +615,16 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
             Some(config.internal_api_key.to_string()),
         )),
         correlation: agent_correlation_inbound::CorrelationState::new(
-            agent_correlation_outbound::PgCorrelationRepository(db),
+            agent_correlation_outbound::PgCorrelationRepository(db.clone()),
             jwt_args,
-        ),
+        )
+        .with_program_actions(bots_outbound::action_modes::program_actions(
+            &db,
+            Arc::new(scheduled_action_outbound::PgBotSessions::new(db.clone())),
+            Arc::new(scheduled_action_outbound::pg_run_log::PgRunLog::new(
+                db.clone(),
+            )),
+        )),
         internal_api_key: config.internal_api_key.clone(),
         config: Arc::new(config),
         authorization_state: authorization_state.clone(),

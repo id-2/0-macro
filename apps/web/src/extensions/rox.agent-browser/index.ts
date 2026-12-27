@@ -15,7 +15,11 @@ import {
   revokeAllSessions,
 } from './model';
 import manifest from './rox-extension.json';
-import { BrowserPreviewCard, SettingsPage } from './views';
+import {
+  BrowserPreviewCard,
+  BrowserToolbarAction,
+  SettingsPage,
+} from './views';
 
 const activeListeners = new Set<() => void>();
 
@@ -69,6 +73,7 @@ export function activeListenerCount(): number {
 export default defineExtension(manifest as unknown as ExtensionManifest, {
   handlers: {
     browserPreviewCard: BrowserPreviewCard as Handler,
+    browserToolbarAction: BrowserToolbarAction as Handler,
     revokeControl: revokeControl as Handler,
     takeOver: takeOver as Handler,
     revokeAll,

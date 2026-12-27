@@ -1,0 +1,273 @@
+import type { Host } from '@rox-one/extension-sdk';
+import {
+  type ExtensionUiKit,
+  registerExtensionUiKit,
+  resetExtensionUiKit,
+} from '@rox-one/extension-sdk/ui';
+import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import { For, type JSX } from 'solid-js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  computeGraphLayout,
+  DEFAULT_GRAPH,
+  validateWorkflowGraph,
+} from './model';
+import { StudioPanel } from './views';
+
+function makeTestKit(): ExtensionUiKit {
+  const box = (props: {
+    children?: JSX.Element;
+    class?: string;
+    role?: string;
+    'data-testid'?: string;
+    'aria-label'?: string;
+  }) => (
+    <div
+      class={props.class}
+      role={props.role as JSX.AriaAttributes['role']}
+      data-testid={props['data-testid']}
+      aria-label={props['aria-label']}
+    >
+      {props.children}
+    </div>
+  );
+  const Panel = Object.assign(box, {
+    Header: box,
+    Toolbar: box,
+    Body: box,
+  });
+  const Card = Object.assign(box, {
+    Header: box,
+    Body: box,
+    Title: box,
+    Description: box,
+  });
+  return {
+    Card,
+    Panel,
+    Surface: box,
+    Button: (props: {
+      children?: JSX.Element;
+      disabled?: boolean;
+      'data-testid'?: string;
+      onClick?: () => void;
+    }) => (
+      <button
+        type="button"
+        disabled={props.disabled}
+        data-testid={props['data-testid']}
+        onClick={() => props.onClick?.()}
+      >
+        {props.children}
+      </button>
+    ),
+    ButtonGroup: Object.assign(box, { Button: box, Divider: box }),
+    Input: (props: {
+      value?: string;
+      placeholder?: string;
+      'aria-label'?: string;
+      onInput?: (
+        event: InputEvent & { currentTarget: HTMLInputElement }
+      ) => void;
+    }) => (
+      <input
+        value={props.value ?? ''}
+        placeholder={props.placeholder}
+        aria-label={props['aria-label']}
+        onInput={(event) => props.onInput?.(event)}
+      />
+    ),
+    InputGroup: box,
+    TextField: box,
+    Select: (props: {
+      options?: Array<{ value: string; label: string }>;
+      'aria-label'?: string;
+      onChange?: (opt: { value: string; label: string } | null) => void;
+    }) => (
+      <select
+        aria-label={props['aria-label']}
+        onChange={(event) => {
+          const found =
+            props.options?.find(
+              (item) => item.value === event.currentTarget.value
+            ) ?? null;
+          props.onChange?.(found);
+        }}
+      >
+        <For each={props.options}>
+          {(opt) => <option value={opt.value}>{opt.label}</option>}
+        </For>
+      </select>
+    ),
+    Checkbox: box,
+    ToggleSwitch: box,
+    Slider: box,
+    Tabs: (props: {
+      options?: Array<{ value: string; label: string }>;
+      onChange?: (value: string) => void;
+    }) => (
+      <div>
+        <For each={props.options}>
+          {(opt) => (
+            <button type="button" onClick={() => props.onChange?.(opt.value)}>
+              {opt.label}
+            </button>
+          )}
+        </For>
+      </div>
+    ),
+    TabSelector: box,
+    Dialog: Object.assign(box, { Title: box, Description: box, Footer: box }),
+    ConfirmDialog: box,
+    Dropdown: box,
+    Tooltip: box,
+    HoverCard: box,
+    Badge: (props: { children?: JSX.Element; 'data-testid'?: string }) => (
+      <span data-testid={props['data-testid']}>{props.children}</span>
+    ),
+    CountBadge: (props: { count?: number }) => <span>{props.count}</span>,
+    ProgressRing: box,
+    ProgressPill: (props: { label?: string }) => <span>{props.label}</span>,
+    Spinner: box,
+    Skeleton: {},
+    EmptyStatePanel: (props: { description?: string }) => (
+      <div>{props.description}</div>
+    ),
+    FileTree: {},
+    ColorPicker: {},
+    DatePicker: box,
+    CommandMenuShell: box,
+    ViewShell: box,
+    SplitPanel: box,
+    DiffView: {},
+    QueryChart: box,
+    Kanban: box,
+    Gantt: {},
+    CodeMirror: box,
+    LexicalMarkdown: box,
+    toast: {
+      success: vi.fn(),
+      failure: vi.fn(),
+      alert: vi.fn(),
+      loading: vi.fn(),
+      promise: (v: unknown) => v,
+      embed: vi.fn(),
+      custom: vi.fn(),
+      dismiss: vi.fn(),
+      isNewest: () => false,
+    },
+  };
+}
+
+function makeHost(): Host {
+  const store = new Map<string, unknown>();
+  return {
+    ui: {
+      t: (key: string, params?: Record<string, string | number>) => {
+        if (!params) return key;
+        return Object.entries(params).reduce(
+          (acc, [k, v]) => acc.replace(`{{${k}}}`, String(v)),
+          key
+        );
+      },
+      toast: vi.fn(),
+      open: vi.fn(),
+      confirm: vi.fn(async () => true),
+      prompt: vi.fn(async () => null),
+    },
+    permissions: {
+      has: () => true,
+      request: async () => true,
+      onChange: () => () => {},
+    },
+    storage: {
+      get: async <T,>(key: string) =>
+        store.has(key)
+          ? { value: store.get(key) as T, revision: 1 }
+          : undefined,
+      set: async (key: string, value: unknown) => {
+        store.set(key, value);
+        return 1;
+      },
+      delete: async (key: string) => {
+        store.delete(key);
+      },
+      list: async () => [...store.keys()],
+    },
+    settings: {
+      get: () => undefined,
+      set: async () => {},
+      onChange: () => () => {},
+    },
+    data: {},
+    log: {
+      debug: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+    },
+  } as unknown as Host;
+}
+
+beforeEach(() => {
+  registerExtensionUiKit(makeTestKit());
+});
+
+afterEach(() => {
+  cleanup();
+  resetExtensionUiKit();
+});
+
+describe('rox.graph-studio', () => {
+  it('validates acyclic reachable graphs and detects cycles and unreachable nodes', () => {
+    expect(validateWorkflowGraph(DEFAULT_GRAPH).valid).toBe(true);
+
+    const cyclic = {
+      ...DEFAULT_GRAPH,
+      edges: [...DEFAULT_GRAPH.edges, { from: 'n-approve', to: 'n-build' }],
+    };
+    const cyclicResult = validateWorkflowGraph(cyclic);
+    expect(cyclicResult.valid).toBe(false);
+    expect(cyclicResult.issues.some((i) => i.code === 'cycle')).toBe(true);
+
+    const disconnected = {
+      ...DEFAULT_GRAPH,
+      nodes: [
+        ...DEFAULT_GRAPH.nodes,
+        { id: 'n-orphan', label: 'Orphan', kind: 'step' as const },
+      ],
+    };
+    const orphanResult = validateWorkflowGraph(disconnected);
+    expect(orphanResult.valid).toBe(false);
+    expect(
+      orphanResult.issues.some(
+        (i) => i.code === 'unreachable' && i.nodeIds.includes('n-orphan')
+      )
+    ).toBe(true);
+
+    const layout = computeGraphLayout(DEFAULT_GRAPH);
+    expect(layout.nodes).toHaveLength(4);
+    expect(layout.edges).toHaveLength(3);
+  });
+
+  it('renders SVG diagram, adds a node, and queues a run into the timeline', async () => {
+    const host = makeHost();
+    render(() => <StudioPanel host={host} />);
+
+    expect(screen.getByTestId('graph-svg-canvas')).toBeTruthy();
+    expect(screen.getByTestId('graph-validation-badge').textContent).toBe(
+      'status_valid'
+    );
+
+    fireEvent.input(screen.getByLabelText('label_node_title'), {
+      target: { value: 'Deploy check' },
+    });
+    fireEvent.click(screen.getByTestId('graph-add-node'));
+    await Promise.resolve();
+
+    expect(screen.getByTestId('graph-validation-errors')).toBeTruthy();
+    expect(
+      (screen.getByTestId('graph-run-button') as HTMLButtonElement).disabled
+    ).toBe(true);
+  });
+});

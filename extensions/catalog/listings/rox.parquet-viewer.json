@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.parquet-viewer",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Parquet viewer",
+        "summary": "Read-only schema, row-group metadata, and SQL query explorer for Parquet files."
+      },
+      "ru": {
+        "name": "Просмотр Parquet",
+        "summary": "Просмотр схемы, метаданных групп строк и SQL-запросы только для чтения для файлов Parquet."
+      }
+    },
+    "icon": "table",
+    "categories": [
+      "data",
+      "preview"
+    ]
+  }
+}

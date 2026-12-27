@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.jsonl-viewer",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "JSONL viewer",
+        "summary": "Read-only schema inference, line diagnostics, and SQL explorer for JSONL and NDJSON files."
+      },
+      "ru": {
+        "name": "Просмотр JSONL",
+        "summary": "Вывод схемы, диагностика строк и SQL-запросы только для чтения для файлов JSONL и NDJSON."
+      }
+    },
+    "icon": "list-tree",
+    "categories": [
+      "data",
+      "preview"
+    ]
+  }
+}

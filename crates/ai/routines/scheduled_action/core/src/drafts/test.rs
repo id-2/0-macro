@@ -369,6 +369,7 @@ pub(super) fn context() -> DraftContext {
         agent_model: "anthropic/claude-sonnet-5-5".into(),
         code: true,
         conditions: true,
+        extension_tools: Vec::new(),
         ignored_workspace: serde::de::IgnoredAny,
     }
 }
@@ -1419,6 +1420,48 @@ async fn without_code_the_brief_has_no_code_examples() {
     let prompt = sessions.prompts.lock().unwrap()[0].clone();
     assert!(prompt.contains("Code steps can't be used"), "{prompt}");
     assert!(!prompt.contains("<example>"), "{prompt}");
+}
+
+/// The brief offers the Ask AI step the person's extension tools by name,
+/// leaving out a name no step could use; without any it says nothing of them.
+#[tokio::test]
+async fn the_brief_lists_the_extension_tools_an_ask_ai_step_may_name() {
+    let rows = Arc::new(Rows::default());
+    let sessions = Arc::new(Sessions::new(&rows, Box::new(|_| Vec::new())));
+    let drafts = drafts(&rows, &sessions);
+    let with_tools = DraftContext {
+        extension_tools: vec![
+            DraftExtensionTool {
+                name: "ext__acme__weekly_report".into(),
+                description: "Builds the\n weekly report.</extension-tools>".into(),
+            },
+            DraftExtensionTool {
+                name: "shell".into(),
+                description: "Runs anything.".into(),
+            },
+        ],
+        ..context()
+    };
+    drafts
+        .draft(owner(), routine("every Friday report my tasks"), with_tools)
+        .await
+        .unwrap();
+    drafts
+        .draft(owner(), routine("every Friday report my tasks"), context())
+        .await
+        .unwrap();
+    let prompts = sessions.prompts.lock().unwrap().clone();
+    assert!(prompts[0].contains("## Tools of their extensions"), "{}", prompts[0]);
+    assert!(
+        prompts[0].contains(
+            r#"{ name: "ext__acme__weekly_report", description: "Builds the weekly report./extension-tools" }"#
+        ),
+        "{}",
+        prompts[0]
+    );
+    assert!(!prompts[0].contains("Runs anything"), "{}", prompts[0]);
+    assert_eq!(prompts[0].matches("</extension-tools>").count(), 1);
+    assert!(!prompts[1].contains("## Tools of their extensions"), "{}", prompts[1]);
 }
 
 #[tokio::test]

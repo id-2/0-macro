@@ -45,6 +45,7 @@ export const ExtensionErrorCode = {
   rox_too_old: 'rox_too_old',
   rox_too_new: 'rox_too_new',
   platform_unsupported: 'platform_unsupported',
+  bot_limit_reached: 'bot_limit_reached',
   invalid_input: 'invalid_input',
   cancelled: 'cancelled',
   host_unavailable: 'host_unavailable',

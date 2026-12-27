@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "cdf3efe570a8488266caddd4f54a3a1920eb7686f4524d719bb546a453eedc71",
+    "size": 6252,
+    "unpackedSize": 9699
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:77d29d2ff13552a05db60904821869bc47219017d4d0f0514b02748f945a9f5c",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-client-care.json",
+      "sha256": "af69ef28af11236a9ff0bf2c1af598bdbcf799361efa4d7ecd19d28ce0a837f4",
+      "size": 275
+    },
+    {
+      "path": "locale/ru/ext-bots-client-care.json",
+      "sha256": "860b62079164a029e2e63d11bb2e8d6912aa603e7053efdd9ba965a7c6acc3a2",
+      "size": 429
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "a3192473d5f53a2cca714f62cec1deb1d74016580de25259b773a4d380acfa4b",
+      "size": 8995
+    }
+  ],
+  "id": "rox.bots.client-care",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

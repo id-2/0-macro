@@ -6,9 +6,17 @@ version = "0.1.0"
 
 [dependencies]
 workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
+anyhow = { workspace = true }
+bot_id = { workspace = true, features = ["sqlx"] }
 entity_access_core = { workspace = true, default-features = false }
+futures = { workspace = true }
 lexical_client = { workspace = true }
 rox_user_id = { workspace = true }
 skills_core = { workspace = true, default-features = false }
 skills_registry_core = { workspace = true }
+sqlx = { workspace = true }
 uuid = { workspace = true }
+
+[dev-dependencies]
+rox_db_migrator = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

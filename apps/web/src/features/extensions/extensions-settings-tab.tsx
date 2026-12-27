@@ -1,15 +1,21 @@
+import { useOpenBotProfile } from '@app/features/bot-profile/open-bot-profile';
 import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extension-host-context';
 import { launchPackageFirstRun } from '@app/lib/extension-host/extension-host';
 import { interfaceLanguage, t } from '@app/lib/i18n';
+import { toast } from '@core/component/Toast/Toast';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { getPlatform } from '@core/util/platform';
-import { extensionsClient } from '@queries/extensions/client';
+import {
+  documentStorageTransport,
+  extensionsClient,
+} from '@queries/extensions/client';
 import { type as osType } from '@tauri-apps/plugin-os';
 import { createSignal, Suspense } from 'solid-js';
 import { ExtensionsProvider } from './context/extensions-context';
 import type { ExtensionsSearch, ExtensionsTab } from './core/route';
 import type { ExtensionPlatform } from './core/types';
 import { ExtensionsRoot } from './extensions-root';
+import { createBotsSource } from './queries/bots';
 import { createExtensionsSource } from './queries/source';
 
 function devicePlatform(): ExtensionPlatform {
@@ -30,9 +36,11 @@ export function ExtensionsSettingsTab() {
   const [search, setSearch] = createSignal<ExtensionsSearch>({});
   const { selectTab, closeSettings } = useSettingsState();
   const extensionHost = useOptionalExtensionHost();
+  const openBot = useOpenBotProfile();
 
   const capabilities = {
     source: createExtensionsSource(extensionsClient),
+    bots: createBotsSource(extensionsClient, documentStorageTransport),
     language: interfaceLanguage,
     device: devicePlatform(),
     newOperationId: () => crypto.randomUUID(),
@@ -71,6 +79,13 @@ export function ExtensionsSettingsTab() {
               setPackageId(id);
             },
             openConnections: () => selectTab('Connected'),
+            announceBot: (name, handle) =>
+              toast.success(
+                handle
+                  ? t('extensions.bots_ready', { name, handle })
+                  : t('extensions.bots_readyUntagged', { name })
+              ),
+            openBot,
             restart: () => window.location.reload(),
             isSuspended: (id) =>
               extensionHost?.health(id)?.state === 'suspended',

@@ -217,6 +217,43 @@ describe('combined model and effort selection', () => {
   });
 });
 
+describe('pinning where the conversation is processed', () => {
+  const processing = (values: string[]): SessionConfigOption => ({
+    id: 'processing',
+    name: 'Processing',
+    description: null,
+    type: 'select',
+    category: null,
+    currentValue: 'helpers',
+    options: values.map((value) => ({
+      value,
+      name: value,
+      description: null,
+      group: null,
+    })),
+  });
+  const pin = { configId: 'processing', value: 'pinned' };
+
+  it('pins the confirmed model before the caller sends a prompt', async () => {
+    const f = fixture();
+    f.snapshot.metadata.configOptions.push(processing(['helpers', 'pinned']));
+    const result = configureSessionModel(f.session, 'old', pin);
+    await flush();
+    expect(f.issue.mock.calls).toEqual([[{ type: 'setConfigOption', ...pin }]]);
+    f.confirm(1);
+    await result;
+  });
+
+  it('refuses to start when the model cannot be pinned', async () => {
+    const f = fixture();
+    f.snapshot.metadata.configOptions.push(processing(['helpers']));
+    await expect(configureSessionModel(f.session, 'old', pin)).rejects.toThrow(
+      'no longer supports this processing'
+    );
+    expect(f.issue).not.toHaveBeenCalled();
+  });
+});
+
 it('confirms speed independently of reasoning effort before the caller sends a prompt', async () => {
   const f = fixture();
   f.snapshot.metadata.configOptions.push({

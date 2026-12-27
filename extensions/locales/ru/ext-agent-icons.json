@@ -1,0 +1,23 @@
+{
+  "card_name": "Пользовательские иконки агентов",
+  "card_summary": "Геометрические встроенные SVG-бейджи для пользовательских провайдеров ACP, Claude, Codex и Gemini.",
+  "card_description": "Заменяет слоты иконок пользовательских провайдеров легкими геометрическими SVG-бейджами на семантических CSS-токенах Rox. Внешние изображения не загружаются.",
+  "help_overview": "Настройте стиль бейджа, размер значка и подпись с коротким кодом. Отключение возвращает встроенные иконки провайдеров.",
+  "slot_provider_icons_title": "Пользовательские SVG-бейджи провайдеров",
+  "panel_settings": "Пользовательские иконки агентов",
+  "setting_badge-style_label": "Стиль бейджа",
+  "setting_badge-style_outlined": "Контурный",
+  "setting_badge-style_filled": "Залитый акцент",
+  "setting_badge-style_minimal": "Минимальный",
+  "setting_show-label_label": "Показывать короткий код провайдера",
+  "setting_icon-size_label": "Размер иконки",
+  "setting_icon-size_sm": "Маленький",
+  "setting_icon-size_md": "Средний",
+  "setting_icon-size_lg": "Большой",
+  "provider_acp_custom": "ACP Пользовательский",
+  "provider_claude_custom": "Claude Пользовательский",
+  "provider_codex_custom": "Codex Пользовательский",
+  "provider_gemini_custom": "Gemini Пользовательский",
+  "provider_unknown_custom": "Пользовательский провайдер",
+  "ui_preview_heading": "Предпросмотр бейджей провайдеров"
+}

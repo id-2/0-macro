@@ -29,6 +29,18 @@ fn a_program_cannot_send_without_the_users_quoted_approval() {
     assert!(refuse_program_send(CredentialAttribution::Person, &browser, None).is_ok());
 }
 
+/// What a personal bot's owner allowed takes the place of a quoted approval,
+/// for that request alone.
+#[tokio::test]
+async fn an_email_its_owner_allowed_needs_no_quote() {
+    use agent_attribution::context::with_owner_allowed;
+    let send =
+        async || refuse_program_send(CredentialAttribution::Agent, &HeaderMap::new(), None).is_ok();
+    assert!(with_owner_allowed(true, send()).await);
+    assert!(!with_owner_allowed(false, send()).await);
+    assert!(!send().await);
+}
+
 /// Owner routines send email on a schedule: a signed owner routine token is
 /// not refused here, even from a code step whose runtime marks every request
 /// as code execution; an agent's token is, header or not.

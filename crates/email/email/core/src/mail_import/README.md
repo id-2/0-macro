@@ -18,11 +18,23 @@ to 1000. The delimiter preflight is conservative: a text body with more than
 1024 lines starting `--` is rejected too. Header bounds use the first blank line,
 including archives whose headers and body use different line endings. The
 part-count and decoded-attachment budgets apply only to archive uploads; IMAP
-sync keeps its existing depth limit and parsing behavior. Folders are validated source-path
-provenance. This stage does not create or
-rename destination folders, preserve a provider's conversation grouping, or
-provision a mail host. Existing first-party sending, incoming delivery and
-local message actions remain available through their normal paths.
+sync keeps its existing depth limit and parsing behavior.
+
+Folders are validated destination paths, reconstructed in the commit
+transaction ([design](../../../../../../docs/design/mail-import-sources.md)).
+`Inbox` (any ASCII case), `Sent` and `Drafts` attach the mailbox's system
+labels; `Archive` means All Mail only. Every other path becomes a user label
+with the same `/`-separated name, created when missing and reused when present,
+so one message can carry several labels and nested folders keep their tree. A
+path equal to another system label ID (`TRASH`, `SPAM`, `UNREAD`, `STARRED`,
+`IMPORTANT`, `CATEGORY_*`) or longer than the 255-character label name remains
+provenance only; manifests are not rejected for it, so earlier jobs stay
+resumable, and the CLI refuses such paths when planning a new job. Mail from
+Sent is marked sent. A source draft gets the Drafts label without the sendable
+draft state. This stage does not rename existing
+folders, preserve a provider's conversation grouping, or provision a mail host.
+Existing first-party sending, incoming delivery and local message actions
+remain available through their normal paths.
 
 The manifest's received date wins. Manifest dates reject sub-microsecond
 precision because PostgreSQL stores microseconds; the original MIME is unchanged.
@@ -110,10 +122,12 @@ scanning existing rows and validated in a separate migration, preserving normal
 reads and writes during the validation scan. The complete pair remains after
 message deletion; no receipt foreign key can erase those tombstones.
 
-Upload responses still contain the complete job. Pagination does not reduce
-repeated manifest and ledger assembly during a large upload. The coordinated
-[item-receipt follow-up](../../../../../../docs/design/historical-mail-item-receipts.md)
-covers that separate API, storage and client change.
+An upload with `?receipt=item` returns one `ImportItemReceipt` (job ID,
+target, job state, the item and `updated_at`) and never assembles the job
+report; `GET /email/imports/{id}/items/{key}` returns the same shape for one
+occurrence after a lost reply. Without the opt-in, an upload still returns the
+complete job for older clients. See
+[item receipts](../../../../../../docs/design/historical-mail-item-receipts.md).
 
 ## Validation boundaries
 

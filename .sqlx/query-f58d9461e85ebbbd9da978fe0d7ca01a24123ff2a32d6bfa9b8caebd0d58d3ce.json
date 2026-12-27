@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT NULLIF(CONCAT_WS(' ',\n                NULLIF(info.first_name, 'N/A'),\n                NULLIF(info.last_name, 'N/A')\n            ), '') AS name\n            FROM bots b\n            JOIN \"User\" owner ON owner.id = b.owner_user_id\n            JOIN rox_user_info info ON info.rox_user_id = owner.rox_user_id\n            WHERE b.id = $1 AND b.personal\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f58d9461e85ebbbd9da978fe0d7ca01a24123ff2a32d6bfa9b8caebd0d58d3ce"
+}

@@ -1,0 +1,78 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                p.id, p.bot_id, p.proposed_by, p.change, p.previous, p.subject,\n                p.object_version, p.status, p.created_at, p.expires_at\n            FROM bot_change_proposals p\n            WHERE p.user_id = $1\n              AND p.status = 'pending'\n              AND p.expires_at > now()\n              AND (\n                  $2::uuid IS NULL\n                  OR p.bot_id = $2\n                  OR p.proposed_by = $2\n                  -- A new bot asked for outside any personal bot's work has no\n                  -- chat of its own to wait in.\n                  OR (\n                      p.bot_id IS NULL\n                      AND NOT EXISTS (\n                          SELECT 1\n                          FROM bots b\n                          WHERE b.id = p.proposed_by\n                            AND b.owner_user_id = $1\n                            AND b.personal\n                            AND b.deleted_at IS NULL\n                      )\n                  )\n              )\n            ORDER BY p.created_at DESC, p.id DESC\n            LIMIT $3\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "bot_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "proposed_by",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "change",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 4,
+        "name": "previous",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 5,
+        "name": "subject",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "object_version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "ea01e80989b4f334e7971fb1fa942439c175b8fe69f2f7f93837d0d70a50968a"
+}

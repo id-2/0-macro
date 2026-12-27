@@ -64,6 +64,22 @@ pub enum SlotId {
     SessionRowStatus,
     /// A button in a session row of the sidebar.
     SessionRowAction,
+    /// The renderer of a standalone `::name{attr="val"}` message directive, per directive name.
+    MessageDirective,
+    /// The renderer of a unified diff view.
+    DiffRenderer,
+    /// An action control in the preview/browser toolbar.
+    BrowserToolbarAction,
+    /// The renderer of a pending approval or interaction, per interaction kind.
+    PendingInteraction,
+    /// A disclosure section in the outer sidebar footer.
+    SidebarFooterDisclosure,
+    /// The icon of an AI provider, per provider id.
+    ProviderIcon,
+    /// An additive row strip in an agent or channel thread header.
+    ThreadHeaderRow,
+    /// An additive menu control beside the composer Send button.
+    ComposerSendMenu,
 }
 
 /// Whether many packages fill a place side by side or one holds it.
@@ -77,7 +93,7 @@ pub enum SlotMode {
 }
 
 impl SlotId {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 27] = [
         Self::ObjectHeaderBadge,
         Self::EntityRowBadge,
         Self::PaneHeaderAction,
@@ -97,6 +113,14 @@ impl SlotId {
         Self::SettingsSection,
         Self::SessionRowStatus,
         Self::SessionRowAction,
+        Self::MessageDirective,
+        Self::DiffRenderer,
+        Self::BrowserToolbarAction,
+        Self::PendingInteraction,
+        Self::SidebarFooterDisclosure,
+        Self::ProviderIcon,
+        Self::ThreadHeaderRow,
+        Self::ComposerSendMenu,
     ];
 
     /// The wire name.
@@ -121,6 +145,14 @@ impl SlotId {
             Self::SettingsSection => "settings-section",
             Self::SessionRowStatus => "session-row-status",
             Self::SessionRowAction => "session-row-action",
+            Self::MessageDirective => "message-directive",
+            Self::DiffRenderer => "diff-renderer",
+            Self::BrowserToolbarAction => "browser-toolbar-action",
+            Self::PendingInteraction => "pending-interaction",
+            Self::SidebarFooterDisclosure => "sidebar-footer-disclosure",
+            Self::ProviderIcon => "provider-icon",
+            Self::ThreadHeaderRow => "thread-header-row",
+            Self::ComposerSendMenu => "composer-send-menu",
         }
     }
 
@@ -130,7 +162,11 @@ impl SlotId {
             Self::ChatCodeBlock
             | Self::DocumentPreview
             | Self::TaskCard
-            | Self::ToolResultView => SlotMode::Exclusive,
+            | Self::ToolResultView
+            | Self::MessageDirective
+            | Self::DiffRenderer
+            | Self::PendingInteraction
+            | Self::ProviderIcon => SlotMode::Exclusive,
             _ => SlotMode::Additive,
         }
     }
@@ -144,10 +180,13 @@ impl SlotId {
             | Self::ComposerAccessory
             | Self::ChatMessageAction
             | Self::ChatMessageMeta
-            | Self::ToolResultView => &[Capability::MessagesRead],
-            Self::ApprovalDetail | Self::SessionRowStatus | Self::SessionRowAction => {
-                &[Capability::SessionsRead]
-            }
+            | Self::ToolResultView
+            | Self::MessageDirective => &[Capability::MessagesRead],
+            Self::ApprovalDetail
+            | Self::SessionRowStatus
+            | Self::SessionRowAction
+            | Self::PendingInteraction
+            | Self::ThreadHeaderRow => &[Capability::SessionsRead],
             Self::DocumentPreview => &[Capability::DocumentsRead],
             Self::TaskCard => &[Capability::TasksRead],
             Self::ObjectHeaderBadge
@@ -157,7 +196,12 @@ impl SlotId {
             | Self::StatusBarItem
             | Self::AppOverlay
             | Self::HomeSection
-            | Self::SettingsSection => &[],
+            | Self::SettingsSection
+            | Self::DiffRenderer
+            | Self::BrowserToolbarAction
+            | Self::SidebarFooterDisclosure
+            | Self::ProviderIcon
+            | Self::ComposerSendMenu => &[],
         }
     }
 
@@ -173,13 +217,52 @@ impl SlotId {
     }
 
     /// True when a contribution may narrow the place by qualifier: the
-    /// language of a code block, the type of a document, the name of a tool.
+    /// language of a code block, the type or extension of a document, the name
+    /// of a tool, a message directive, an interaction kind, or a provider id.
     pub fn takes_qualifiers(self) -> bool {
         matches!(
             self,
-            Self::ChatCodeBlock | Self::DocumentPreview | Self::ToolResultView
+            Self::ChatCodeBlock
+                | Self::DocumentPreview
+                | Self::ToolResultView
+                | Self::MessageDirective
+                | Self::PendingInteraction
+                | Self::ProviderIcon
         )
     }
+}
+
+/// Normalize a `document-preview` `fileOpener` value (such as `.sqlite`,
+/// `.parquet`, `.jsonl`, `.sql`, `.docx`, `.pdf`, or a filename) into a
+/// manifest qualifier slug.
+pub fn normalize_document_preview_qualifier(raw: &str) -> Option<String> {
+    let trimmed = raw.trim().to_ascii_lowercase();
+    if trimmed.is_empty()
+        || trimmed.contains("..")
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+    {
+        return None;
+    }
+    let ext = if let Some(stripped) = trimmed.strip_prefix('.') {
+        stripped
+    } else if let Some((_, after_dot)) = trimmed.rsplit_once('.') {
+        after_dot
+    } else {
+        trimmed.as_str()
+    };
+    let normalized: String = ext
+        .chars()
+        .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' })
+        .collect();
+    let normalized = normalized.trim_matches('-');
+    if normalized.is_empty() || normalized.len() > 48 || normalized == "unknown" {
+        return None;
+    }
+    if !normalized.as_bytes()[0].is_ascii_lowercase() {
+        return None;
+    }
+    Some(normalized.to_owned())
 }
 
 /// The capability that reads one object type.

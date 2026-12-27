@@ -23,6 +23,11 @@ pub enum SessionScope {
     /// run does, and changes nothing. A name of its own, so a later change for
     /// artifacts leaves dry runs alone.
     ArtifactView,
+    /// Code a personal bot runs. On its own it only reads and stores files
+    /// nobody else sees; every other request goes to the owner's action modes,
+    /// which a service asks before it handles the request. A service that
+    /// can't ask them refuses it.
+    PersonalBot,
     /// An artifact's page used by someone with "Can use" or above: it changes
     /// the person's own items as a run that sends nothing does, but reaches
     /// nobody and deletes nothing for good. A name of its own, so a later
@@ -124,6 +129,7 @@ const SENDS: &[(&str, &str)] = &[
     ("POST", "/external-chats/{id}/messages/attachments"),
     ("POST", "/user_notifications/send"),
     ("POST", "/agent-sessions"),
+    ("POST", "/agent-sessions/archives/{id}/continue"),
     ("POST", "/agent-sessions/warm"),
     ("POST", "/agent-sessions/{id}/app-connections"),
     ("POST", "/agent-sessions/{id}/control"),
@@ -145,6 +151,25 @@ const SENDS: &[(&str, &str)] = &[
     ("DELETE", "/bots/{id}"),
     ("POST", "/bots/{id}/tokens"),
     ("DELETE", "/bots/{id}/tokens/{id}"),
+    // What a personal bot may do, spend and reach, and its owner's answers.
+    ("POST", "/bots/default"),
+    ("POST", "/bots/{id}/pause"),
+    ("POST", "/bots/{id}/resume"),
+    ("POST", "/bots/{id}/proposals"),
+    ("POST", "/bots/proposals/{id}/apply"),
+    ("POST", "/bots/proposals/{id}/reject"),
+    ("PUT", "/bots/{id}/skills/{id}"),
+    ("PUT", "/bots/{id}/action-modes/{type}"),
+    ("DELETE", "/bots/{id}/action-grants/{id}"),
+    ("POST", "/bots/{id}/action-requests/{id}"),
+    ("PUT", "/bots/{id}/browser/sites/{site}"),
+    ("DELETE", "/bots/{id}/browser/sites/{site}"),
+    ("DELETE", "/bots/{id}/browser/logins/{site}"),
+    ("DELETE", "/bots/{id}/browser/sessions/{id}"),
+    ("PUT", "/bots/{id}/browser/sessions/{id}/presence"),
+    ("POST", "/bots/{id}/browser/sessions/{id}/screen"),
+    ("POST", "/bots/{id}/browser/sessions/{id}/takeover"),
+    ("POST", "/bots/{id}/browser/sessions/{id}/handback"),
     ("POST", "/harness-pairings/{id}/approve"),
     ("PATCH", "/harnesses/{id}"),
     ("DELETE", "/harnesses/{id}"),
@@ -154,6 +179,13 @@ const SENDS: &[(&str, &str)] = &[
     ("POST", "/harnesses/{id}/claude-sign-out"),
     // A screen ticket is a person's, to watch or drive in their browser.
     ("POST", "/computers/{id}/screen/tickets"),
+    // A team's computers cost money and teammates run on them: a person buys,
+    // stops and gives them up in the app.
+    ("POST", "/team/computers"),
+    ("POST", "/team/computers/{id}/power"),
+    ("POST", "/team/computers/{id}/retry"),
+    ("POST", "/team/computers/{id}/setup-complete"),
+    ("POST", "/team/computers/{id}/release"),
     ("PATCH", "/external-chats/{id}/permissions"),
     ("PATCH", "/crm/pipelines/{id}/permissions"),
     ("PATCH", "/databases/{id}/permissions"),
@@ -211,6 +243,15 @@ const SENDS: &[(&str, &str)] = &[
     ("POST", "/webhook/webhooks/{id}/validate"),
     ("POST", "/web/fetch"),
     ("POST", "/web/search"),
+    // Fetches the address it is given, as a web fetch does.
+    ("POST", "/kb/v1/capture"),
+    // A smart rule starts a routine, now or whenever a record matches.
+    ("POST", "/kb/v1/smart-rules"),
+    ("PATCH", "/kb/v1/smart-rules/{id}"),
+    ("POST", "/kb/v1/smart-rules/{id}/run"),
+    // Instructions for an agent, routine or session that acts later.
+    ("POST", "/skills/v1/bindings"),
+    ("POST", "/skills/v1/sessions/{id}/load"),
     ("POST", "/team/invite"),
     ("POST", "/team/invite-link"),
     ("POST", "/team/domain-notice"),
@@ -221,6 +262,12 @@ const SENDS: &[(&str, &str)] = &[
     ("POST", "/scheduled-actions/spawn"),
     ("PUT", "/scheduled-actions/{id}"),
     ("PUT", "/scheduled-actions/{id}/enabled"),
+    ("PUT", "/scheduled-actions/initiative/bots/{id}"),
+    ("PUT", "/scheduled-actions/bot-limit/bots/{id}"),
+    ("PUT", "/scheduled-actions/{id}/preferences"),
+    ("POST", "/scheduled-actions/{id}/sponsorship/confirm"),
+    ("POST", "/scheduled-actions/{id}/sponsorship/revoke"),
+    ("POST", "/scheduled-actions/{id}/dry-run"),
     ("POST", "/scheduled-actions/{id}/execute"),
     ("PUT", "/scheduled-actions/{id}/template"),
     ("POST", "/scheduled-actions/{id}/template/activate"),
@@ -258,7 +305,7 @@ const SENDS: &[(&str, &str)] = &[
 /// Deletes that can't be undone in Macro: purging an item from the trash, and
 /// deleting what a person keeps that has no trash to restore it from (files,
 /// initiatives, call records, collaborative surfaces, agent sessions,
-/// routines, passwords and their one-time codes, property definitions, saved
+/// routines, a bot's memory, passwords and their one-time codes, property definitions, saved
 /// views, task and project templates, time entries and planned sessions,
 /// drafts, messages, external chats,
 /// connected inboxes, stored API keys and Codex sign-ins, the team's CRM
@@ -294,6 +341,7 @@ const PERMANENT_DELETES: &[(&str, &str)] = &[
     ("DELETE", "/saved_views/definitions/{id}"),
     ("DELETE", "/kb/v1/smart-groups/{id}"),
     ("DELETE", "/kb/v1/smart-rules/{id}"),
+    ("DELETE", "/memory/entries/{id}"),
     ("DELETE", "/skills/v1/skills/{skill_id}"),
     ("DELETE", "/skills/v1/bindings/{binding_id}"),
     ("DELETE", "/task_templates/{id}"),
@@ -392,6 +440,9 @@ pub const POST_READS: &[(&str, &str)] = &[
     ("POST", "/projects/preview"),
 ];
 
+/// Storing a file: it stays with its uploader until something else shares it.
+const FILE_UPLOADS: &[(&str, &str)] = &[("PUT", "/api/file"), ("POST", "/api/file")];
+
 /// These endpoints either reveal administrative data or create authority the
 /// MCP credential must not delegate. AccountHolderOrInternal independently
 /// guards the endpoints that issue account credentials.
@@ -428,6 +479,7 @@ impl SessionScope {
             Self::DryRun => "dry_run",
             Self::ArtifactView => "artifact_view",
             Self::ArtifactUse => "artifact_use",
+            Self::PersonalBot => "personal_bot",
             Self::Mcp => "mcp",
         }
     }
@@ -440,6 +492,7 @@ impl SessionScope {
             "dry_run" => Some(Self::DryRun),
             "artifact_view" => Some(Self::ArtifactView),
             "artifact_use" => Some(Self::ArtifactUse),
+            "personal_bot" => Some(Self::PersonalBot),
             "mcp" => Some(Self::Mcp),
             _ => None,
         }
@@ -500,6 +553,9 @@ impl SessionScope {
                     && !listed(TEAM_MEMBERSHIP_CHANGES, method, path)
             }
             Self::DryRun | Self::ArtifactView => listed(POST_READS, method, path),
+            Self::PersonalBot => {
+                listed(POST_READS, method, path) || listed(FILE_UPLOADS, method, path)
+            }
             Self::Mcp => true,
         }
     }
@@ -514,7 +570,8 @@ impl SessionScope {
             | Self::NoSend
             | Self::DryRun
             | Self::ArtifactView
-            | Self::ArtifactUse => false,
+            | Self::ArtifactUse
+            | Self::PersonalBot => false,
             Self::Mcp => true,
         }
     }
@@ -586,6 +643,12 @@ const SERVICE_PREFIXES: &[&str] = &[
     "/scheduled-action",
     "/unfurl",
 ];
+
+/// `text` with its percent-encoding undone, as routers undo it in a path. A
+/// sequence that is no text stands for one unreadable character.
+pub fn percent_decoded(text: &str) -> String {
+    String::from_utf8_lossy(&urlencoding::decode_binary(text.as_bytes())).into_owned()
+}
 
 /// Whether `path` is `template`'s SDK path, alone or under one service
 /// prefix, then alone or under one API version (`/v1`: document storage,

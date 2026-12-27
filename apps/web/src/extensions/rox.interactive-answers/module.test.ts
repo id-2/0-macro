@@ -1,6 +1,7 @@
 import type { ExtensionManifest } from '@rox-one/extension-sdk';
 import { createTestHost } from '@rox-one/extension-sdk/testing';
 import { describe, expect, it } from 'vitest';
+import { parseSafeDirective } from './directive';
 import module from './index';
 import manifestJson from './rox-extension.json';
 
@@ -20,11 +21,12 @@ function liveCount(counts: Record<string, number>) {
 }
 
 describe('rox.interactive-answers', () => {
-  it('registers its tool and card on activate and nothing after disable', async () => {
+  it('registers its tool, card and message-directive slot on activate and nothing after disable', async () => {
     const host = createTestHost({ manifest, module: testModule });
     await host.activate();
     expect(host.registrations().agentTool).toBe(1);
     expect(host.registrations().chatCard).toBe(1);
+    expect(host.registrations().slot).toBe(1);
     await host.deactivate();
     expect(host.state).toBe('disabled');
     expect(liveCount(host.registrations())).toBe(0);
@@ -45,6 +47,7 @@ describe('rox.interactive-answers', () => {
     await host.activate();
     expect(host.registrations().chatCard).toBe(1);
     expect(host.registrations().agentTool).toBe(1);
+    expect(host.registrations().slot).toBe(1);
   });
 
   it('deactivates when sessions.read, which its tool requires, is revoked', async () => {
@@ -59,7 +62,7 @@ describe('rox.interactive-answers', () => {
     const host = createTestHost({
       manifest,
       module: testModule,
-      granted: ['sessions.read'],
+      granted: ['sessions.read', 'messages.read'],
     });
     await host.activate();
     expect(host.state).toBe('active');
@@ -74,5 +77,46 @@ describe('rox.interactive-answers', () => {
       { code: 'permission_revoked', messageKey: 'error_permission_revoked' },
     ]);
     expect(host.calls()).toEqual([]);
+  });
+
+  it('parses safe declarative directives and blocks non-https card urls', () => {
+    expect(
+      parseSafeDirective({
+        name: 'callout',
+        attrs: { title: 'Note', body: 'Ready', tone: 'good' },
+        raw: '::callout{title="Note" body="Ready" tone="good"}',
+      })
+    ).toEqual({
+      kind: 'callout',
+      title: 'Note',
+      body: 'Ready',
+      tone: 'good',
+    });
+
+    expect(
+      parseSafeDirective({
+        name: 'card',
+        attrs: { title: 'Unsafe', url: 'javascript:alert(1)' },
+        raw: '::card{title="Unsafe" url="javascript:alert(1)"}',
+      })
+    ).toEqual({
+      kind: 'card',
+      title: 'Unsafe',
+      body: undefined,
+      url: undefined,
+      blockedUrl: true,
+    });
+
+    expect(
+      parseSafeDirective({
+        name: 'unknown',
+        attrs: {},
+        raw: '::unknown{}',
+      })
+    ).toEqual({
+      kind: 'fallback',
+      name: 'unknown',
+      raw: '::unknown{}',
+    });
   });
 });

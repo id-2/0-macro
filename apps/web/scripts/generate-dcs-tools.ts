@@ -154,13 +154,17 @@ async function generateSchemasFile(schema: FrontendSchemas) {
 
 async function generateToolTypesFile(schema: FrontendSchemas) {
   const properties: Record<string, unknown> = {};
-  for (const key of Object.keys(schema.$defs)) {
+  const $defs: Record<string, JsonObject> = {};
+  for (const [key, def] of Object.entries(schema.$defs)) {
     properties[key] = { $ref: `#/$defs/${key}` };
+    // A type is named by its title, and a tool's title can be its wire name
+    // (`kb_tag`); tool.ts refers to both by the definition's key.
+    $defs[key] = { ...def, title: key };
   }
 
   const code = await compile(
     {
-      $defs: schema.$defs,
+      $defs,
       type: 'object',
       properties,
       additionalProperties: false,

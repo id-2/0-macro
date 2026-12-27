@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE bot_template_origin\n           SET template_version = $2, instructions_digest = $3, skills_digest = $4,\n               automation_digests = $5, updated_at = now()\n           WHERE bot_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b1b3ab1ba1780274527c5822016afcef023f5a449475a7edbdcc1ecc3e17dcc8"
+}

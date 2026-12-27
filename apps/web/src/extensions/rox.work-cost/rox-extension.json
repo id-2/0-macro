@@ -1,33 +1,63 @@
 {
-  "manifestVersion": "0.1",
+  "manifestVersion": "0.2",
   "id": "rox.work-cost",
-  "publisher": { "id": "rox", "name": "Rox" },
-  "version": "0.1.3",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.2.0",
   "display": {
     "nameKey": "card_name",
     "summaryKey": "card_summary",
     "descriptionKey": "card_description",
     "helpKey": "help_overview",
     "icon": "coins",
-    "categories": ["agents", "reporting"]
+    "categories": [
+      "agents",
+      "reporting"
+    ]
   },
   "listing": {
-    "firstRun": { "labelKey": "listing_first_run", "panel": "cost-panel" }
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "cost-panel"
+    }
   },
   "compatibility": {
-    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
-    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
   },
-  "platforms": ["web", "desktop"],
-  "locales": { "namespace": "extWorkCost", "supported": ["en", "ru"] },
-  "execution": { "kind": "bundled", "web": true, "server": true },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extWorkCost",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
   "contributions": [
     {
       "kind": "panel",
       "id": "cost-panel",
       "titleKey": "panel_cost",
       "placement": "side-panel",
-      "objectTypes": ["agent-session"],
+      "objectTypes": [
+        "agent-session"
+      ],
       "icon": "coins",
       "handler": "workCostPanel"
     },
@@ -42,7 +72,9 @@
       "kind": "objectAction",
       "id": "show-cost",
       "titleKey": "action_show_cost",
-      "objectTypes": ["agent-session"],
+      "objectTypes": [
+        "agent-session"
+      ],
       "selection": "single",
       "icon": "coins",
       "handler": "showCost"
@@ -63,43 +95,87 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "sessionId": { "type": "string", "minLength": 1, "maxLength": 120 },
-          "includeChildren": { "type": "boolean" }
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "includeChildren": {
+            "type": "boolean"
+          }
         },
-        "required": ["sessionId"],
+        "required": [
+          "sessionId"
+        ],
         "additionalProperties": false
       },
-      "requires": ["sessions.read"],
+      "requires": [
+        "sessions.read"
+      ],
       "alwaysListed": true,
-      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
       "handler": "toolCostStatus"
     },
     {
       "kind": "eventHandler",
       "id": "cost-refresh",
-      "events": ["session.turn-finished"],
+      "events": [
+        "session.turn-finished"
+      ],
       "runsOn": "server",
       "handler": "onTurnFinished"
     },
     {
       "kind": "eventHandler",
       "id": "cost-web-refresh",
-      "events": ["session.updated"],
+      "events": [
+        "session.updated"
+      ],
       "runsOn": "web",
       "handler": "onSessionUpdated"
+    },
+    {
+      "kind": "slot",
+      "id": "work-cost-header-chip",
+      "titleKey": "aria_header_chip",
+      "slot": "thread-header-row",
+      "mode": "additive",
+      "handler": "workCostHeaderChip"
+    },
+    {
+      "kind": "composerSource",
+      "id": "work-cost-banner",
+      "titleKey": "label_open_cost_panel",
+      "role": "banner",
+      "handler": "workCostBannerSource"
     }
   ],
   "permissions": [
     {
       "capability": "sessions.read",
       "reasonKey": "perm_sessions_read_reason",
-      "scope": { "kind": "team" }
+      "scope": {
+        "kind": "team"
+      }
     },
     {
       "capability": "profile.read",
       "reasonKey": "perm_profile_read_reason",
       "optional": true,
-      "scope": { "kind": "team" }
+      "scope": {
+        "kind": "team"
+      }
+    },
+    {
+      "capability": "usage.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "optional": true,
+      "scope": {
+        "kind": "team"
+      }
     }
   ],
   "settings": [
@@ -114,8 +190,14 @@
       "key": "chip-shows",
       "labelKey": "setting_chip-shows_label",
       "options": [
-        { "value": "total-and-last-step", "labelKey": "setting_chip-shows_total_step" },
-        { "value": "total", "labelKey": "setting_chip-shows_total" }
+        {
+          "value": "total-and-last-step",
+          "labelKey": "setting_chip-shows_total_step"
+        },
+        {
+          "value": "total",
+          "labelKey": "setting_chip-shows_total"
+        }
       ],
       "default": "total-and-last-step"
     },
@@ -124,9 +206,18 @@
       "key": "display-currency",
       "labelKey": "setting_display-currency_label",
       "options": [
-        { "value": "usd", "labelKey": "currency_usd" },
-        { "value": "rub", "labelKey": "currency_rub" },
-        { "value": "eur", "labelKey": "currency_eur" }
+        {
+          "value": "usd",
+          "labelKey": "currency_usd"
+        },
+        {
+          "value": "rub",
+          "labelKey": "currency_rub"
+        },
+        {
+          "value": "eur",
+          "labelKey": "currency_eur"
+        }
       ],
       "default": "usd"
     },

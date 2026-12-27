@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "3e8ab955cb153ca07c533423e7976349a3db33cc0f2fbbfc375f4e9ff2828456",
+    "size": 6322,
+    "unpackedSize": 9954
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:69c31491c7f70557cf56ab4eed7735126f3f88627adc541b8f5bab3a6d6bac22",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-calendar-keeper.json",
+      "sha256": "088c14519966ece81d5735c6328ba14c24fb89ad8f9c49f3b773552128332297",
+      "size": 247
+    },
+    {
+      "path": "locale/ru/ext-bots-calendar-keeper.json",
+      "sha256": "a90b9fbd21ef9db4c4faca4fa514c5f7832ebae68529a8e07c3a7890f4e9e6f2",
+      "size": 362
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "5a7adc7698fb6e47ed1707e04fba7c78e3ac3cbf7372b319eb6812a477977c1e",
+      "size": 9345
+    }
+  ],
+  "id": "rox.bots.calendar-keeper",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

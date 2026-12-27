@@ -1,4 +1,5 @@
 import { PermissionCard } from '@app/features/agent-interactions/components/PermissionCard';
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { PendingPermission } from '@service-agent-fold/generated/types';
 import { useOptionalAgentSession } from '../context/AgentSessionContext';
@@ -35,6 +36,9 @@ export function PermissionRequest(props: { request: PendingPermission }) {
       detail={detail()}
       options={props.request.options}
       canAnswer={session?.interactions.canAnswer() === true}
+      waitingFor={
+        session?.ownerOnly() ? t('common.agentOwnerAnswers') : undefined
+      }
       disabled={session?.interactions.answering(identity())}
       onSelect={(optionId) =>
         fireAndForget(

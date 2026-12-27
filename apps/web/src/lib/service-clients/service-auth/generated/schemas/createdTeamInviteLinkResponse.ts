@@ -4,12 +4,22 @@
  * authentication_service
  * OpenAPI spec version: 0.1.0
  */
+import type { CreatedTeamInviteLinkResponseGeneration } from './createdTeamInviteLinkResponseGeneration';
+import type { CreatedTeamInviteLinkResponseHandle } from './createdTeamInviteLinkResponseHandle';
+import type { CreatedTeamInviteLinkResponseInviteUrl } from './createdTeamInviteLinkResponseInviteUrl';
 import type { TeamInviteLinkToken } from './teamInviteLinkToken';
 
 /**
  * A newly created team invite link.
  */
 export interface CreatedTeamInviteLinkResponse {
+  /** Newly minted v2 link generation number, when present. */
+  generation?: CreatedTeamInviteLinkResponseGeneration;
+  /** Active team `@handle` bound to the invite link, when present. */
+  handle?: CreatedTeamInviteLinkResponseHandle;
+  /** Canonical v2 invite URL (`https://rox.one/@{handle}/join/{code}`),
+when the team has an active `@handle`. */
+  invite_url?: CreatedTeamInviteLinkResponseInviteUrl;
   /** The new link's token. Any previous link stops working. */
   token: TeamInviteLinkToken;
 }

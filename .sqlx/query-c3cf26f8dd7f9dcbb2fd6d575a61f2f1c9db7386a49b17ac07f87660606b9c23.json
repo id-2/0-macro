@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT bot.id, cap.daily_cap_micros AS \"daily_cap_micros?\",\n                   cap.run_cap_micros AS \"run_cap_micros?\"\n            FROM bots AS bot\n            LEFT JOIN bot_spend_cap AS cap ON cap.bot_id = bot.id\n            WHERE bot.owner_user_id = $1 AND bot.personal AND bot.deleted_at IS NULL\n            ORDER BY bot.id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "daily_cap_micros?",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "run_cap_micros?",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "c3cf26f8dd7f9dcbb2fd6d575a61f2f1c9db7386a49b17ac07f87660606b9c23"
+}

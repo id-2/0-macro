@@ -1,0 +1,191 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.autoresearch",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "flask-conical",
+    "categories": [
+      "agents",
+      "research"
+    ]
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extAutoresearch",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "study-panel",
+      "titleKey": "panel_study",
+      "placement": "split",
+      "icon": "flask-conical",
+      "handler": "studyPanel"
+    },
+    {
+      "kind": "agentTool",
+      "id": "propose",
+      "titleKey": "tool_propose_title",
+      "description": "Propose an optimization hypothesis for an autoresearch study and record its measured metric value and verdict.",
+      "hint": "write",
+      "idempotent": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "studyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "metricValue": {
+            "type": "number"
+          },
+          "verdict": {
+            "enum": [
+              "keep",
+              "discard",
+              "revert"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "studyId",
+          "title",
+          "metricValue"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "sessions.read"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolPropose"
+    },
+    {
+      "kind": "agentTool",
+      "id": "evidence",
+      "titleKey": "tool_evidence_title",
+      "description": "Read the ordered trial metrics, baseline delta, and keep/discard/revert verdicts for an optimization study.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "studyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "verdictFilter": {
+            "enum": [
+              "all",
+              "keep",
+              "discard",
+              "revert"
+            ]
+          }
+        },
+        "required": [
+          "studyId"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "sessions.read"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolEvidence"
+    },
+    {
+      "kind": "agentTool",
+      "id": "harvest",
+      "titleKey": "tool_harvest_title",
+      "description": "Build a pull request harvest summary from the promoted keep trials of an optimization study.",
+      "hint": "write",
+      "idempotent": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "studyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "branchName": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "studyId"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "sessions.read"
+      ],
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolHarvest"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

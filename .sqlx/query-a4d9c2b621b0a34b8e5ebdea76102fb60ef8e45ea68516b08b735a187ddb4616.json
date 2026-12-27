@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT team_id FROM team_user\n        WHERE user_id = $1 AND team_role IN ('owner', 'admin')\n        FOR SHARE\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "team_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a4d9c2b621b0a34b8e5ebdea76102fb60ef8e45ea68516b08b735a187ddb4616"
+}

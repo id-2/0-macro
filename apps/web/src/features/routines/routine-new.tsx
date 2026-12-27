@@ -23,6 +23,7 @@ import {
 import { RoutineCreatedItem } from './routine-created-item';
 import { onRoutineDraftStarted } from './routine-draft-start';
 import { RoutineExecutionPicker } from './routine-execution-picker';
+import { RoutineExtensionTools } from './routine-extension-tools';
 import { RoutinePromptEditor } from './routine-prompt-editor';
 import { createRoutineStepAuthor } from './routine-step-author';
 import { useChangeSubRoutineIcon } from './routine-sub-routine-icon';
@@ -83,6 +84,7 @@ export function RoutineNew(props: {
             slots={{
               PromptEditor: RoutinePromptEditor,
               ExecutionPicker: RoutineExecutionPicker,
+              ExtensionTools: RoutineExtensionTools,
               Triggers: RoutineTriggers,
               Apps: RoutineApps,
               ConnectApp: RoutineConnectApp,

@@ -3,6 +3,7 @@ import { TraceFlow, useFlow } from '@app/observability/flow';
 import { useIsAuthenticated, useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { DocumentEntity } from '@entity';
+import SidebarSimple from '@icon/system/regular/sidebar-simple.svg';
 import {
   createLoroManager,
   type LoroManager,
@@ -23,7 +24,7 @@ import {
 import { MARKDOWN_LORO_SCHEMA } from '@rox-one/lexical-core/markdown-loro-schema';
 import type { Span } from '@rox-one/observability';
 import { createElementSize } from '@solid-primitives/resize-observer';
-import { Scroll } from '@ui';
+import { Button, Scroll } from '@ui';
 import type { ResultAsync } from 'neverthrow';
 import {
   createEffect,
@@ -43,6 +44,9 @@ import {
   createMarkdownDocumentState,
   type MarkdownDocumentState,
 } from '../context/markdown-document-state';
+import { GuideNavigation } from '../guide/GuideNavigation';
+import { GuidePager } from '../guide/GuidePager';
+import { useGuideLayout } from '../guide-mode';
 import { HistoryProvider, useHistory } from '../history/HistoryContext';
 import { HistoryWorkspace } from '../history/HistoryWorkspace';
 import { stampLoroSnapshotState } from '../observability';
@@ -302,7 +306,19 @@ function useMarkdownSnapshotIngest(
 export type MarkdownDocumentContentProps = MarkdownSnapshotIngestOptions & {
   hotkeyScope?: string;
   autoFocus?: boolean;
+  /** The folder this document is read in as a book, if any. */
+  bookFolderId?: string;
 };
+
+/** Width of the guide layout's contents column (the reference's 248px). */
+const GUIDE_NAV_WIDTH = 248;
+/**
+ * The narrowest pane that docks the contents beside the full 768px reading
+ * column and its 24px side padding; narrower panes open the contents over the
+ * text from a button so the column keeps its room. Margin notes move beside
+ * the text only where the rest of the pane also fits their column.
+ */
+const GUIDE_DOCK_MIN_WIDTH = GUIDE_NAV_WIDTH + 768 + 48;
 
 export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
   const {
@@ -330,6 +346,18 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
     signedIn() === true &&
     !!viewer();
   const split = () => !!outline() && wide() && !expanded();
+  // The block outline takes the left of the pane while it is open; the guide
+  // contents return when it closes.
+  const guide = useGuideLayout();
+  const guideActive = () => guide() && !outline();
+  const guideDocked = () =>
+    guideActive() && (size.width ?? 0) >= GUIDE_DOCK_MIN_WIDTH;
+  const [guideOverlay, setGuideOverlay] = createSignal(false);
+  let guideToggle: HTMLButtonElement | undefined;
+  const closeGuideOverlay = (returnFocus: HTMLElement | undefined) => {
+    setGuideOverlay(false);
+    returnFocus?.focus({ preventScroll: true });
+  };
   const outline = createMemo(
     () => {
       if (kind() !== 'document' || !md.outlineOpen) return;
@@ -378,7 +406,12 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
                 'margin-left': paneWidth() + 'px',
                 width: `calc(100% - ${paneWidth()}px)`,
               }
-            : {}
+            : guideDocked()
+              ? {
+                  'margin-left': GUIDE_NAV_WIDTH + 'px',
+                  width: `calc(100% - ${GUIDE_NAV_WIDTH}px)`,
+                }
+              : {}
         }
         class="relative"
         scrollRef={(element) => {
@@ -392,6 +425,7 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
             editor={kind() === 'document' ? md.editor : undefined}
             scrollContainer={md.scrollContainer}
             canEdit={kind() === 'document' && canWrite()}
+            guide={guideActive()}
           >
             <Suspense fallback={<MarkdownSkeleton />}>
               <TraceFlow name="doc.editor">
@@ -404,8 +438,78 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
               </TraceFlow>
             </Suspense>
           </MarginReader>
+          <Show when={guideActive() && props.bookFolderId}>
+            {(folderId) => (
+              <GuidePager folderId={folderId()} documentId={documentId} />
+            )}
+          </Show>
         </div>
       </Scroll>
+      <Show when={guideActive()}>
+        <Show
+          when={guideDocked()}
+          fallback={
+            <>
+              <Button
+                ref={(button: HTMLButtonElement) => {
+                  guideToggle = button;
+                }}
+                variant="ghost"
+                size="icon-md"
+                class="absolute left-2 top-2 z-2"
+                aria-label={t('markdownEditor.guideOpenNavigation')}
+                tooltip={t('markdownEditor.guideOpenNavigation')}
+                aria-expanded={guideOverlay()}
+                onClick={() => setGuideOverlay((open) => !open)}
+              >
+                <SidebarSimple />
+              </Button>
+              <Show when={guideOverlay()}>
+                <aside
+                  ref={(aside) =>
+                    // Move focus into the contents once they are rendered, or
+                    // onto the panel while they load, so Escape works at once.
+                    queueMicrotask(() =>
+                      (
+                        aside.querySelector<HTMLElement>('input, button') ??
+                        aside
+                      ).focus({ preventScroll: true })
+                    )
+                  }
+                  tabIndex={-1}
+                  class="absolute inset-y-0 left-0 z-3 max-w-[85%] border-r border-edge-muted bg-panel shadow-lg"
+                  style={{ width: GUIDE_NAV_WIDTH + 'px' }}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Escape') return;
+                    event.stopPropagation();
+                    closeGuideOverlay(guideToggle);
+                  }}
+                >
+                  <GuideNavigation
+                    documentId={documentId}
+                    folderId={props.bookFolderId ?? ''}
+                    editor={md.editor}
+                    scrollContainer={md.scrollContainer}
+                    onNavigate={() => closeGuideOverlay(element())}
+                  />
+                </aside>
+              </Show>
+            </>
+          }
+        >
+          <aside
+            class="absolute inset-y-0 left-0 z-1 border-r border-edge-muted"
+            style={{ width: GUIDE_NAV_WIDTH + 'px' }}
+          >
+            <GuideNavigation
+              documentId={documentId}
+              folderId={props.bookFolderId ?? ''}
+              editor={md.editor}
+              scrollContainer={md.scrollContainer}
+            />
+          </aside>
+        </Show>
+      </Show>
       <Show when={outline()} keyed>
         {(surface) => (
           <div

@@ -21,6 +21,7 @@ fn completion(
         agent_session_id: None,
         agent_user_id: None,
         routine: None,
+        bot_id: None,
         sponsorship_hold_id: None,
         cost: Usage {
             amount: UsageAmount::Tokens {
@@ -420,6 +421,7 @@ async fn priced_cache_tokens_count_through_the_stored_total(pool: PgPool) {
                 agent_session_id: None,
                 agent_user_id: None,
                 routine: None,
+                bot_id: None,
                 sponsorship_hold_id: None,
                 cost: Usage {
                     amount,
@@ -470,6 +472,7 @@ async fn unpriced_cache_tokens_fall_back_to_the_opus_5_cache_rates(pool: PgPool)
                 agent_session_id: None,
                 agent_user_id: None,
                 routine: None,
+                bot_id: None,
                 sponsorship_hold_id: None,
                 cost: Usage {
                     amount: UsageAmount::Tokens {

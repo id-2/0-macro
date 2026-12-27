@@ -1,6 +1,7 @@
 import type { PartialDictionary } from '../dictionary';
 import { ruExtensionNamespaces } from './extensions/ru';
 import accountManager from './ru/account-manager';
+import actionFields from './ru/action-fields';
 import activity from './ru/activity';
 import agentAssignee from './ru/agent-assignee';
 import agentAutoArchive from './ru/agent-auto-archive';
@@ -18,6 +19,12 @@ import aiToolRows from './ru/ai-tool-rows';
 import aiUsage from './ru/ai-usage';
 import appearance from './ru/appearance';
 import bookingPage from './ru/booking-page';
+import botBrowser from './ru/bot-browser';
+import botProfile from './ru/bot-profile';
+import botProposals from './ru/bot-proposals';
+import botScenarios from './ru/bot-scenarios';
+import botSchedule from './ru/bot-schedule';
+import botSpend from './ru/bot-spend';
 import calendar from './ru/calendar';
 import calendarPrompt from './ru/calendar-prompt';
 import calls from './ru/calls';
@@ -59,6 +66,7 @@ import mailImport from './ru/mail-import';
 import markdownEditor from './ru/markdown-editor';
 import messageActions from './ru/message-actions';
 import mobile from './ru/mobile';
+import myBots from './ru/my-bots';
 import nav from './ru/nav';
 import notificationsInbox from './ru/notifications-inbox';
 import passwords from './ru/passwords';
@@ -92,9 +100,11 @@ import skills from './ru/skills';
 import splitMenu from './ru/split-menu';
 import subRoutines from './ru/sub-routines';
 import suggestions from './ru/suggestions';
+import syncedBlock from './ru/synced-block';
 import tabs from './ru/tabs';
 import taskDates from './ru/task-dates';
 import teamAgents from './ru/team-agents';
+import teamBotLimits from './ru/team-bot-limits';
 import teamJoin from './ru/team-join';
 import teamMembers from './ru/team-members';
 import teammatePeople from './ru/teammate-people';
@@ -114,6 +124,7 @@ export default {
   changesView,
   reviewsView,
   accountManager,
+  actionFields,
   activity,
   agentAssignee,
   agentAutoArchive,
@@ -130,6 +141,12 @@ export default {
   aiUsage,
   appearance,
   bookingPage,
+  botProposals,
+  botBrowser,
+  botProfile,
+  botScenarios,
+  botSchedule,
+  botSpend,
   calendar,
   calendarPrompt,
   calls,
@@ -166,7 +183,9 @@ export default {
   markdownEditor,
   messageActions,
   mobile,
+  myBots,
   nav,
+  syncedBlock,
   notificationsInbox,
   passwords,
   planRaise,
@@ -199,6 +218,7 @@ export default {
   tabs,
   taskDates,
   teamAgents,
+  teamBotLimits,
   teamJoin,
   teammatePeople,
   teammateSidebar,

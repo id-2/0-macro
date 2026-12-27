@@ -25,7 +25,7 @@ use trigger_context::TriggerContext;
 mod current_time;
 pub use current_time::CurrentTime;
 mod session_origin;
-pub use session_origin::{MentionOrigin, SessionOrigin, TaskAssignmentOrigin};
+pub use session_origin::{MentionOrigin, SessionOrigin, TaskAssignmentOrigin, prompter_of};
 mod coding_preferences;
 pub use coding_preferences::{
     CREATE_TASKS_INSTRUCTIONS, OPEN_PULL_REQUESTS_INSTRUCTIONS, with_coding_preferences,

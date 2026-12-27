@@ -1,0 +1,173 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.agent-annotations",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "pin",
+    "categories": ["browser", "feedback"]
+  },
+  "listing": {
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "annotations-panel"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extAgentAnnotations",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "slot",
+      "id": "annotations-toolbar",
+      "titleKey": "slot_toolbar_title",
+      "slot": "browser-toolbar-action",
+      "mode": "additive",
+      "handler": "annotationsToolbar"
+    },
+    {
+      "kind": "panel",
+      "id": "annotations-panel",
+      "titleKey": "panel_title",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "pin",
+      "handler": "annotationsPanel"
+    },
+    {
+      "kind": "agentTool",
+      "id": "create-annotation",
+      "titleKey": "tool_create_title",
+      "description": "Create a browser element annotation pin with a validated CSS selector, comment, severity, and optional tags.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "targetUrl": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "selector": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "comment": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "severity": {
+            "enum": ["info", "warning", "critical"]
+          },
+          "tags": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 48
+            }
+          }
+        },
+        "required": ["targetUrl", "selector", "comment"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 5000,
+        "maxResultBytes": 16384
+      },
+      "handler": "toolCreateAnnotation"
+    },
+    {
+      "kind": "agentTool",
+      "id": "update-comment",
+      "titleKey": "tool_update_comment_title",
+      "description": "Update the comment text or status of an existing browser element annotation pin.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "annotationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "comment": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "status": {
+            "enum": ["open", "resolved"]
+          }
+        },
+        "required": ["annotationId", "comment"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 5000,
+        "maxResultBytes": 16384
+      },
+      "handler": "toolUpdateComment"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": {
+        "kind": "entities",
+        "objectTypes": ["agent-session"]
+      }
+    }
+  ],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "default-severity",
+      "labelKey": "setting_default_severity_label",
+      "descriptionKey": "setting_default_severity_help",
+      "options": [
+        { "value": "info", "labelKey": "severity_info" },
+        { "value": "warning", "labelKey": "severity_warning" },
+        { "value": "critical", "labelKey": "severity_critical" }
+      ],
+      "default": "info"
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

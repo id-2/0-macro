@@ -1,11 +1,15 @@
-import { displayName } from '@core/constant/brand';
 import { useOpenAgentDm } from '@app/features/agent-dms/open-agent-dm';
 import {
   type AgentKind,
   isCoderHarness,
   isMacroHarness,
 } from '@app/features/agents-view/core/agent-kind';
+import {
+  MAX_PERSONAL_BOTS,
+  myBots,
+} from '@app/features/agents-view/core/my-bots';
 import { AGENTS_TOUR } from '@app/features/agents-view/tour';
+import { useOpenBotProfile } from '@app/features/bot-profile/open-bot-profile';
 import { t } from '@app/lib/i18n';
 import { useSplitBackInterceptor } from '@components/app/split-layout/back-interceptor';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
@@ -19,18 +23,17 @@ import {
   catalogModelLabel,
   modelLabel,
 } from '@core/component/AI/constant/model-label';
+import { RoxMark } from '@core/component/RoxMark';
 import { toast } from '@core/component/Toast/Toast';
+import { displayName } from '@core/constant/brand';
 import { ENABLE_AGENT_DMS } from '@core/constant/featureFlags';
-import {
-  ROX_AGENT_BOT_ID,
-  ROX_HARNESS_NAME,
-} from '@core/constant/macroAgent';
+import { ROX_AGENT_BOT_ID, ROX_HARNESS_NAME } from '@core/constant/macroAgent';
 import { ROX_NEW_BOT_ID } from '@core/constant/macroNew';
 import { useChannelDirectory } from '@core/context/channels';
 import { useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { RoxMark } from '@core/component/RoxMark';
+import { thrownResultErrorHasCode } from '@core/util/result';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import ChatIcon from '@icon/system/regular/chat-circle.svg';
 import PencilIcon from '@icon/system/regular/pencil-simple.svg';
@@ -68,6 +71,11 @@ import {
   useIsTeamOwner,
 } from '@queries/team/teams';
 import type { AgentModelDto } from '@service-agent-harness/generated/schemas/agentModelDto';
+import {
+  BOT_LIMIT_REACHED,
+  HANDLE_RESERVED,
+  HANDLE_TAKEN,
+} from '@service-storage/client';
 import type { AgentMcpServer } from '@service-storage/generated/schemas/agentMcpServer';
 import type { AgentMcpServers } from '@service-storage/generated/schemas/agentMcpServers';
 import { useSearchParams } from '@solidjs/router';
@@ -134,7 +142,8 @@ type AgentSummary = {
   instructions: string;
   /** "In Rox", "In Cursor", … for the row's subtitle. */
   whereItRuns: string;
-  defaultModel: string;
+  /** Absent for a personal bot: Rox chooses its model. */
+  defaultModel?: string;
   channelSummary: string;
   share: AgentShare;
   persistedAgent?: AgentWithHarnessId;
@@ -185,6 +194,17 @@ function shareLabel(share: AgentShare): string {
     : t('settingsAgents.sharePrivate');
 }
 
+/** Why an agent was not saved, when the person can change something about it. */
+function saveProblem(error: unknown): string | undefined {
+  if (thrownResultErrorHasCode(error, BOT_LIMIT_REACHED))
+    return t('settingsAgents.botLimitReached');
+  if (thrownResultErrorHasCode(error, HANDLE_TAKEN))
+    return t('settingsAgents.tagTaken');
+  if (thrownResultErrorHasCode(error, HANDLE_RESERVED))
+    return t('settingsAgents.tagReserved');
+  return undefined;
+}
+
 /** Settings page for viewing and creating persistent agents. */
 export function Agents(props: {
   createKind?: AgentKind;
@@ -221,6 +241,12 @@ export function Agents(props: {
   };
   const [editingAgent, setEditingAgent] = createSignal<AgentWithHarnessId>();
   const [deletingAgent, setDeletingAgent] = createSignal<AgentWithHarnessId>();
+  const openBotProfile = useOpenBotProfile();
+  // A personal bot is changed, paused and deleted in its own profile.
+  const editAgent = (agent: AgentWithHarnessId) => {
+    if (agent.personal) openBotProfile(agent.bot.id, 'settings');
+    else setEditingAgent(agent);
+  };
   const channelDirectory = useChannelDirectory();
   const currentUserId = useUserId();
   const agentsQuery = useAgentsQuery();
@@ -314,6 +340,9 @@ export function Agents(props: {
     (agentsQuery.isSuccess ? agentsQuery.data : []).filter((agent) =>
       canManageAgent(agent.bot, currentUserId(), currentTeamId())
     );
+  const personalBotsFull = () =>
+    agentsQuery.isSuccess &&
+    myBots(agentsQuery.data, currentUserId()).length >= MAX_PERSONAL_BOTS;
   // Only a runtime's own catalog says which model its `default` resolves to,
   // so load the catalogs of runtimes that have an agent on `default`.
   const defaultModelHarnesses = createMemo(() =>
@@ -370,7 +399,7 @@ export function Agents(props: {
       );
       if (agent?.editable && agent.persistedAgent) {
         setCreating(false);
-        setEditingAgent(agent.persistedAgent);
+        editAgent(agent.persistedAgent);
       }
       consumeAgentSettingsRequest(request.id);
     })
@@ -379,16 +408,17 @@ export function Agents(props: {
   const createAgent = async (agent: CreateAgentParams) => {
     try {
       const created = await createAgentMutation.mutateAsync(agent);
-      return created.bot.id;
-    } catch {
-      toast.failure(t('settingsAgents.createFailed'));
-      return undefined;
+      return { id: created.bot.id };
+    } catch (error) {
+      const problem = saveProblem(error);
+      if (!problem) toast.failure(t('settingsAgents.createFailed'));
+      return { problem };
     }
   };
 
   const updateAgent = async (agent: CreateAgentParams) => {
     const current = editingAgent();
-    if (!current) return undefined;
+    if (!current) return {};
 
     try {
       await updateAgentMutation.mutateAsync({
@@ -398,10 +428,11 @@ export function Agents(props: {
           ? { description: current.bot.description }
           : {}),
       });
-      return current.bot.id;
-    } catch {
-      toast.failure(t('settingsAgents.updateFailed'));
-      return undefined;
+      return { id: current.bot.id };
+    } catch (error) {
+      const problem = saveProblem(error);
+      if (!problem) toast.failure(t('settingsAgents.updateFailed'));
+      return { problem };
     }
   };
 
@@ -469,6 +500,13 @@ export function Agents(props: {
                   {t('settingsAgents.addAgent')}
                 </Button>
               </div>
+              <Show when={personalBotsFull()}>
+                <p role="note" class="text-sm leading-relaxed text-ink-muted">
+                  {t('settingsAgents.botLimitNote', {
+                    count: MAX_PERSONAL_BOTS,
+                  })}
+                </p>
+              </Show>
               <SettingsCard>
                 <For each={[...teamAgents(), ...privateAgents()]}>
                   {(agent) => (
@@ -486,11 +524,14 @@ export function Agents(props: {
                       messagePending={agentDm?.pending()}
                       onEdit={
                         agent.editable && agent.persistedAgent
-                          ? () => setEditingAgent(agent.persistedAgent)
+                          ? () =>
+                              agent.persistedAgent &&
+                              editAgent(agent.persistedAgent)
                           : undefined
                       }
                       onDelete={
                         agent.persistedAgent &&
+                        !agent.persistedAgent.personal &&
                         canDeleteAgent(agent.persistedAgent)
                           ? () => setDeletingAgent(agent.persistedAgent)
                           : undefined
@@ -529,6 +570,7 @@ export function Agents(props: {
           currentTeamId={currentTeamId()}
           canShareWithTeam={canShareWithTeam()}
           canMakePrivate
+          personalBotsFull={personalBotsFull()}
           pending={createAgentMutation.isPending}
           onClose={closeCreateAgent}
           onSave={createAgent}
@@ -542,6 +584,7 @@ export function Agents(props: {
             currentTeamId={currentTeamId()}
             canShareWithTeam={canShareWithTeam()}
             canMakePrivate={canMakePrivate(agent)}
+            personalBotsFull={personalBotsFull()}
             pending={updateAgentMutation.isPending}
             onClose={() => setEditingAgent(undefined)}
             onSave={updateAgent}
@@ -585,6 +628,14 @@ function summarizeAgent(
             count: agent.channel_ids.length,
           });
 
+  const modelId = savedModelId(agent);
+  const defaultModel = () => {
+    if (modelId === undefined) return undefined;
+    if (modelId === DEFAULT_HARNESS_MODEL)
+      return catalogModelLabel(modelId, catalogFor(harnessKey));
+    return MODEL_PRETTYNAME[modelId as Model] ?? modelId;
+  };
+
   return {
     id: agent.bot.id,
     name: agent.bot.name,
@@ -592,11 +643,7 @@ function summarizeAgent(
     avatarUrl: agent.bot.avatar_url ?? undefined,
     instructions: agent.instructions,
     whereItRuns: whereItRunsLabel(harnessKey, harness),
-    defaultModel:
-      agent.default_model === DEFAULT_HARNESS_MODEL
-        ? catalogModelLabel(agent.default_model, catalogFor(harnessKey))
-        : (MODEL_PRETTYNAME[savedModelId(agent) as Model] ??
-          savedModelId(agent)),
+    defaultModel: defaultModel(),
     channelSummary,
     share: agent.bot.owner?.type === 'team' ? 'Team' : 'Private',
     persistedAgent: agent,
@@ -604,9 +651,11 @@ function summarizeAgent(
   };
 }
 
-/** An agent's saved model. A Macro agent saved on a retired model runs on its
- * replacement, so it is shown and edited as that replacement. */
-function savedModelId(agent: AgentWithHarnessId): string {
+/** An agent's saved model; none for a personal bot, whose model Rox chooses. A
+ * Macro agent saved on a retired model runs on its replacement, so it is shown
+ * and edited as that replacement. */
+function savedModelId(agent: AgentWithHarnessId): string | undefined {
+  if (!agent.default_model) return undefined;
   const harness = agent.harness_id ?? agent.harness;
   return isMacroHarness(harness)
     ? currentModelId(agent.default_model)
@@ -649,8 +698,13 @@ function AgentRow(props: {
           </span>
         </div>
         <p class="mt-0.5 text-xs text-ink-extra-muted">
-          {props.agent.whereItRuns} · {props.agent.defaultModel} ·{' '}
-          {props.agent.channelSummary}
+          {[
+            props.agent.whereItRuns,
+            props.agent.defaultModel,
+            props.agent.channelSummary,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </p>
       </div>
       <div class="flex shrink-0 items-center gap-1">
@@ -796,10 +850,15 @@ function AgentEditorPage(props: {
   currentTeamId?: string;
   canShareWithTeam: boolean;
   canMakePrivate: boolean;
+  /** The viewer has as many personal bots as one person can. */
+  personalBotsFull: boolean;
   pending: boolean;
   onClose: () => void;
-  /** Saves the agent, resolving to its id, or `undefined` when it failed. */
-  onSave: (agent: CreateAgentParams) => Promise<string | undefined>;
+  /** Saves the agent, resolving to its id. Without one it failed, for the
+   *  `problem` when it is one the person can solve. */
+  onSave: (
+    agent: CreateAgentParams
+  ) => Promise<{ id?: string; problem?: string }>;
   onDelete?: () => void;
 }) {
   const [name, setName] = createSignal(props.agent?.bot.name ?? '');
@@ -856,7 +915,7 @@ function AgentEditorPage(props: {
     return data.models[0]?.id ?? '';
   };
   const [defaultModelId, setDefaultModelId] = createSignal(
-    props.agent ? savedModelId(props.agent) : ''
+    (props.agent && savedModelId(props.agent)) ?? ''
   );
   const selectedDefaultModelId = () =>
     defaultModelId() || preferredModelId(harnessId());
@@ -912,6 +971,16 @@ function AgentEditorPage(props: {
   const [share, setShare] = createSignal<AgentShare>(
     props.agent?.bot.owner?.type === 'team' ? 'Team' : 'Private'
   );
+  // A private agent that runs in Rox becomes a personal bot, whose model Rox
+  // chooses.
+  const isPersonalBot = () =>
+    share() === 'Private' && isMacroHarness(harnessId());
+  /** Saving would make one personal bot more than the person can have. */
+  const hasNoRoom = () =>
+    isPersonalBot() && props.personalBotsFull && !props.agent?.personal;
+  const [refusal, setRefusal] = createSignal<string>();
+  const problem = () =>
+    hasNoRoom() ? t('settingsAgents.botLimitReached') : refusal();
   const connections = useConnectors();
   const [mcp, setMcp] = createSignal<AgentMcpServers>(
     props.agent?.mcp ?? { scope: 'owner_connections' }
@@ -1108,7 +1177,7 @@ function AgentEditorPage(props: {
   const [apiKeyDraft, setApiKeyDraft] = createSignal('');
   const [removingApiKey, setRemovingApiKey] = createSignal(false);
   const keyProvider = () =>
-    harnessId() === IN_MEMORY_HARNESS.id
+    harnessId() === IN_MEMORY_HARNESS.id && !isPersonalBot()
       ? apiKeyProviderOf(selectedDefaultModelId())
       : undefined;
   // A new agent has no id yet, so its query stays disabled; read the data
@@ -1231,6 +1300,28 @@ function AgentEditorPage(props: {
       )}
     </Show>
   );
+  const unusedKeyNotice = () => (
+    <Show when={!keyProvider() ? savedApiKey() : undefined}>
+      {(saved) => (
+        <div class="mt-3 flex items-center justify-between gap-3 text-xs text-ink-muted">
+          <span>
+            {t('settingsAgents.unusedSavedKey', {
+              provider: apiKeyProviderName(saved().provider),
+            })}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy()}
+            onClick={() => setRemovingApiKey(true)}
+          >
+            {t('settingsAgents.removeKey')}
+          </Button>
+        </div>
+      )}
+    </Show>
+  );
   // Saved after the agent, which a new agent needs an id from first.
   const saveApiKey = async (agentId: string) => {
     const draft = apiKeyDraft().trim();
@@ -1286,8 +1377,10 @@ function AgentEditorPage(props: {
     !busy() &&
     name().trim().length > 0 &&
     tag().trim().length > 0 &&
-    selectedHarness() !== undefined &&
-    selectedDefaultModelId().length > 0 &&
+    !hasNoRoom() &&
+    (isPersonalBot() ||
+      (selectedHarness() !== undefined &&
+        selectedDefaultModelId().length > 0)) &&
     (channelMode() === 'all' || selectedChannelIds().length > 0) &&
     (mcp().scope === 'owner_connections' || selectedMcpServers().length > 0) &&
     (share() === 'Private' ? props.canMakePrivate : props.canShareWithTeam);
@@ -1304,6 +1397,7 @@ function AgentEditorPage(props: {
     if (!canCreate()) return;
 
     const harness = selectedHarness();
+    setRefusal(undefined);
     const saved = await props.onSave({
       avatarUrl: avatarUrl(),
       channelIds: channelMode() === 'all' ? [] : selectedChannelIds(),
@@ -1312,7 +1406,7 @@ function AgentEditorPage(props: {
       handle: slugAgentTag(tag()),
       // Registered roxd harnesses send the 'roxd' slug plus their uuid;
       // built-ins keep sending their own slug with no harness id.
-      harness: harness?.kind === 'roxd' ? 'roxd' : (harness?.id ?? ''),
+      harness: harness?.kind === 'roxd' ? 'roxd' : (harness?.id ?? harnessId()),
       harnessId: harness?.kind === 'roxd' ? harness.id : undefined,
       name: name().trim(),
       instructions: instructions().trim(),
@@ -1323,8 +1417,11 @@ function AgentEditorPage(props: {
       autoAcceptPermissions: autoAcceptPermissions(),
       isCoding: isCoding(),
     });
-    if (!saved) return;
-    await saveApiKey(saved);
+    if (!saved.id) {
+      setRefusal(saved.problem);
+      return;
+    }
+    await saveApiKey(saved.id);
     close();
   };
 
@@ -1517,10 +1614,13 @@ function AgentEditorPage(props: {
                     checked={harnessId() === IN_MEMORY_HARNESS.id}
                     onSelect={() => handleHarnessChange(IN_MEMORY_HARNESS.id)}
                   >
-                    <div class="flex flex-col gap-3">
-                      {modelField()}
-                      {apiKeyField()}
-                    </div>
+                    {/* Not a Show: with nothing to set there is no room for it either. */}
+                    {!isPersonalBot() && (
+                      <div class="flex flex-col gap-3">
+                        {modelField()}
+                        {apiKeyField()}
+                      </div>
+                    )}
                   </WhereItRunsOption>
                   <WhereItRunsOption
                     value="cursor"
@@ -1607,26 +1707,7 @@ function AgentEditorPage(props: {
                     onSelect={handleHarnessChange}
                   />
                 </fieldset>
-                <Show when={!keyProvider() ? savedApiKey() : undefined}>
-                  {(saved) => (
-                    <div class="mt-3 flex items-center justify-between gap-3 text-xs text-ink-muted">
-                      <span>
-                        {t('settingsAgents.unusedSavedKey', {
-                          provider: apiKeyProviderName(saved().provider),
-                        })}
-                      </span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy()}
-                        onClick={() => setRemovingApiKey(true)}
-                      >
-                        {t('settingsAgents.removeKey')}
-                      </Button>
-                    </div>
-                  )}
-                </Show>
+                {unusedKeyNotice()}
               </AgentFormSection>
 
               <AgentFormSection
@@ -1842,6 +1923,13 @@ function AgentEditorPage(props: {
               </AgentFormSection>
             </form>
             <div class="mt-6 flex flex-wrap items-center gap-2 border-t border-edge-muted pt-4">
+              <Show when={problem()}>
+                {(message) => (
+                  <p role="alert" class="basis-full text-sm text-failure">
+                    {message()}
+                  </p>
+                )}
+              </Show>
               <Show when={props.onDelete}>
                 {(onDelete) => (
                   <Button

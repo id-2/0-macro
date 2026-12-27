@@ -219,6 +219,7 @@ fn broker_change(kind: crate::domain::models::ChangeKind) -> crate::domain::mode
         capabilities: None,
         settings: None,
         ttl: None,
+        bot: None,
     }
 }
 

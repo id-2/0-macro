@@ -31,7 +31,31 @@ import {
   type SandboxUiNode,
   type SandboxViewActionRequest,
   type SerializedSandboxError,
+  validateSandboxUiNode,
   type WorkerToHostMessage,
+} from './protocol';
+
+export {
+  isSafeSandboxImageSrc,
+  isSafeSandboxLinkHref,
+  SANDBOX_ICON_NAMES,
+  SANDBOX_MAX_CODE_LENGTH,
+  SANDBOX_UI_NODE_KINDS,
+  type SandboxChartMark,
+  type SandboxChartPoint,
+  type SandboxChartSeries,
+  type SandboxDiffFile,
+  type SandboxDiffFileKind,
+  type SandboxIconName,
+  type SandboxListItem,
+  type SandboxSelectOption,
+  type SandboxStepItem,
+  type SandboxStepStatus,
+  type SandboxTabItem,
+  type SandboxTableCell,
+  type SandboxTableColumn,
+  type SandboxTimelineItem,
+  validateSandboxUiNode,
 } from './protocol';
 
 export class WorkerExtensionError extends Error implements CallError {
@@ -660,31 +684,44 @@ export function exposeWorkerExtension(
     signal: AbortSignal
   ): Promise<SandboxUiNode> => {
     const typed = definition.views?.[handlerName];
-    if (typed) return typed(session.host, view, signal);
-    const generic = definition.handlers?.[handlerName] as
-      | ((props: Record<string, unknown>) => unknown)
-      | undefined;
-    if (!generic) throw new WorkerExtensionError('not_found');
-    if (view.surface === 'slot') {
-      return (await generic({
-        host: session.host,
-        slot: view.slot,
-        props: view.slotProps,
-        target: view.target,
-      })) as SandboxUiNode;
+    let rawNode: unknown;
+    if (typed) {
+      rawNode = await typed(session.host, view, signal);
+    } else {
+      const generic = definition.handlers?.[handlerName] as
+        | ((props: Record<string, unknown>) => unknown)
+        | undefined;
+      if (!generic) throw new WorkerExtensionError('not_found');
+      if (view.surface === 'slot') {
+        rawNode = await generic({
+          host: session.host,
+          slot: view.slot,
+          props: view.slotProps,
+          target: view.target,
+        });
+      } else if (view.surface === 'chatCard') {
+        rawNode = await generic({
+          host: session.host,
+          callId: view.callId,
+          result: view.result,
+          target: view.target,
+        });
+      } else {
+        rawNode = await generic({
+          host: session.host,
+          target: view.target,
+        });
+      }
     }
-    if (view.surface === 'chatCard') {
-      return (await generic({
-        host: session.host,
-        callId: view.callId,
-        result: view.result,
-        target: view.target,
-      })) as SandboxUiNode;
+    const validated = validateSandboxUiNode(rawNode);
+    if (!validated.ok) {
+      throw new WorkerExtensionError(
+        'invalid_input',
+        undefined,
+        validated.reason
+      );
     }
-    return (await generic({
-      host: session.host,
-      target: view.target,
-    })) as SandboxUiNode;
+    return validated.node;
   };
 
   const invokeSidebarGroup = async (

@@ -20,7 +20,7 @@ use serde_json::Value;
 use utoipa::ToSchema;
 
 use super::event_trigger::ActionTrigger;
-use super::models::{ActionConfiguration, ActionPolicyError, Requester, ScheduledAction};
+use super::models::{ActionConfiguration, ActionPolicyError, RunCaller, ScheduledAction};
 use super::nul_characters::holds_nul;
 use super::ports::{RoutineTemplateRepo, RoutineTemplateService, ScheduledActionService};
 
@@ -273,8 +273,9 @@ where
         principal: &CreationPrincipal,
         template_id: Uuid,
         input: ActionConfiguration,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
     ) -> Result<ScheduledAction> {
+        let caller: RunCaller = caller.into();
         self.require_sharing(principal.user()).await?;
         let template = self
             .templates
@@ -282,13 +283,7 @@ where
             .await?
             .ok_or(ActionPolicyError::NotFound)?;
         self.actions
-            .create_action_from_template(
-                principal,
-                input,
-                template_id,
-                template.appearance,
-                requester,
-            )
+            .create_action_from_template(principal, input, template_id, template.appearance, caller)
             .await
     }
 }

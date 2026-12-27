@@ -69,7 +69,8 @@ fn failure_of(error: &AgentMailboxError) -> ProvisionFailure {
         | AgentMailboxError::NotFound
         | AgentMailboxError::NotInChannel
         | AgentMailboxError::QueueFull
-        | AgentMailboxError::TooManyExpectations => ProvisionFailure::Rejected,
+        | AgentMailboxError::TooManyExpectations
+        | AgentMailboxError::AddressRevoked => ProvisionFailure::Rejected,
         AgentMailboxError::KeyRefused => ProvisionFailure::KeyRefused,
         AgentMailboxError::NotAnAgent => ProvisionFailure::TeammatesOff,
         AgentMailboxError::Internal(_) => ProvisionFailure::Internal,
@@ -108,10 +109,11 @@ where
         let made = self.ensure(agent).await;
         self.settle(agent, made.as_ref().map(|_| ()).map_err(failure_of))
             .await?;
-        let (_, provisioned) = made?;
+        let (mailbox, provisioned) = made?;
         Ok(MailboxAddress {
             address: provisioned.address,
             vendor_mode: self.vendor_mode,
+            revoked_at: mailbox.revoked_at,
         })
     }
 

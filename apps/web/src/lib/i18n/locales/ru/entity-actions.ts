@@ -430,6 +430,8 @@ export default {
   },
   turnOnWideMode: 'Включить широкий режим',
   turnOffWideMode: 'Выключить широкий режим',
+  turnOnGuideMode: 'Включить режим чтения',
+  turnOffGuideMode: 'Выключить режим чтения',
   showHtmlCode: 'Показать код',
   showHtmlRendered: 'Показать результат',
 };

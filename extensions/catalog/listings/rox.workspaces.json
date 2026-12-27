@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.workspaces",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Workspaces",
+        "summary": "Switch between multi-repo workspaces with branch, dirty, ahead/behind badges, and safe sync previews."
+      },
+      "ru": {
+        "name": "Рабочие пространства",
+        "summary": "Переключатель мульти-репозиториев с метками веток, dirty, ahead/behind и безопасным предпросмотром синхронизации."
+      }
+    },
+    "icon": "folder-tree",
+    "categories": [
+      "git",
+      "development"
+    ]
+  }
+}

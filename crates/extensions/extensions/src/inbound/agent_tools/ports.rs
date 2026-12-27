@@ -333,6 +333,30 @@ pub struct RegistrationCounts {
     pub executor_adapters: u32,
 }
 
+/// Summary of the most recent crash or render error report for one install (U17).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CrashReportSummary {
+    /// Contribution id where the error occurred.
+    pub contribution_id: String,
+    /// Short error summary.
+    pub error_message: String,
+    /// RFC 3339 timestamp of the report.
+    pub occurred_at: String,
+}
+
+/// Directed dependency edge status for one install (U13/U17).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DependencyEdgeView {
+    /// Target package id.
+    pub to_package: String,
+    /// Whether the dependency is optional.
+    pub optional: bool,
+    /// Whether the dependency is currently installed and enabled.
+    pub satisfied: bool,
+}
+
 /// One health record (section 14), codes only.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -343,6 +367,12 @@ pub struct HealthRecord {
     pub package_id: String,
     /// Row state.
     pub state: String,
+    /// Durable state stored in Postgres (`installed`, `needs_attention`, `removed`).
+    #[serde(default)]
+    pub saved_state: String,
+    /// Live activation state (`active`, `disabled`, `waiting_dependency`, `failed`, `suspended`).
+    #[serde(default)]
+    pub activation_state: String,
     /// Enabled flag.
     pub enabled: bool,
     /// `ok`, `degraded` or `failed`.
@@ -350,6 +380,18 @@ pub struct HealthRecord {
     /// Code of the last error, if any.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_error_code: Option<ErrorCode>,
+    /// Last recorded activation duration in milliseconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activation_ms: Option<u32>,
+    /// Last recorded bundle chunk size in bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chunk_bytes: Option<u64>,
+    /// Most recent crash or render error report, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_crash_report: Option<CrashReportSummary>,
+    /// Dependency edges and whether each is currently satisfied.
+    #[serde(default)]
+    pub dependency_edges: Vec<DependencyEdgeView>,
     /// Registration counts.
     pub registrations: RegistrationCounts,
 }
@@ -864,6 +906,46 @@ pub trait ExtensionManagement: Send + Sync + 'static {
             "Extensions are not available here.",
         ))
     }
+
+    /// Persist a personal declarative-only extension draft (U18).
+    /// Enforces `<= 5` drafts, `<= 24h` TTL, declarative-only manifest, and preview consent.
+    async fn draft(
+        &self,
+        _caller: &Caller,
+        _request: DraftExtensionRequest,
+    ) -> Result<DraftExtensionOutcome, ManagementError> {
+        Err(ManagementError::new(
+            codes::HOST_UNAVAILABLE,
+            "Extension drafts are not available here.",
+        ))
+    }
+}
+
+/// Request to create a personal declarative extension draft (U18).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DraftExtensionRequest {
+    /// Declarative-only manifest JSON (`execution.kind = "declarative"`, no `handler` fields).
+    pub manifest: serde_json::Value,
+    /// Lifetime in hours (`1..=24`; defaults to 24).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ttl_hours: Option<i64>,
+    /// Must be true: the user consented to preview this declarative draft.
+    pub preview_consent: bool,
+}
+
+/// Result of creating a personal declarative extension draft (U18).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftExtensionOutcome {
+    /// Draft id.
+    pub draft_id: Uuid,
+    /// Package id from the validated manifest.
+    pub package_id: String,
+    /// RFC 3339 expiry instant.
+    pub expires_at: String,
+    /// Always true: drafts contain no executable code.
+    pub declarative_only: bool,
 }
 
 /// Query of `ReadExtensionSurfaces`.

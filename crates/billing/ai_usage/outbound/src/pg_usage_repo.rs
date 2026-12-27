@@ -9,7 +9,7 @@ use ai_usage_core::{
     UsageError, UsageRepo, normalize_model_id,
 };
 use rox_user_id::user_id::RoxUserIdStr;
-use sqlx::PgPool;
+use sqlx::{PgExecutor, PgPool};
 
 /// Postgres-backed [`UsageRepo`].
 #[derive(Clone)]
@@ -22,10 +22,15 @@ impl PgUsageRepo {
     pub fn new(inner: PgPool) -> Self {
         PgUsageRepo { inner }
     }
-}
 
-impl UsageRepo for PgUsageRepo {
-    async fn insert_usage(&self, usage: &CompletionUsage, count_usage: bool) -> Result<()> {
+    /// Persist a completion row through `db`, such as a transaction that also
+    /// records that it was charged. Unlike [`UsageRepo::insert_usage`] it
+    /// announces nothing, so it is for usage that counts toward no quota.
+    pub async fn insert_usage_in(
+        db: impl PgExecutor<'_>,
+        usage: &CompletionUsage,
+        count_usage: bool,
+    ) -> Result<()> {
         let id = rox_uuid::generate_uuid_v7();
         let (
             input_tokens,
@@ -118,11 +123,12 @@ impl UsageRepo for PgUsageRepo {
                 price_per_million_cache_read, price_per_million_cache_write,
                 price_per_audio_minute, price_per_provider_credit, total,
                 count_usage, agent_api_key_id, agent_session_id, agent_user_id,
-                routine_id, routine_root_id, routine_run_id, routine_step, sponsorship_hold_id
+                routine_id, routine_root_id, routine_run_id, routine_step, sponsorship_hold_id,
+                bot_id
             )
             VALUES (
                 $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
-                $19, $20, $21, $22, $23, $24, $25, $26, $27
+                $19, $20, $21, $22, $23, $24, $25, $26, $27, $28
             )
             "#,
             id,
@@ -157,10 +163,19 @@ impl UsageRepo for PgUsageRepo {
                 .transpose()
                 .map_err(|error| UsageError::Other(error.into()))?,
             usage.sponsorship_hold_id,
+            usage.bot_id,
         )
-        .execute(&self.inner)
+        .execute(db)
         .await
         .map_err(db_error)?;
+
+        Ok(())
+    }
+}
+
+impl UsageRepo for PgUsageRepo {
+    async fn insert_usage(&self, usage: &CompletionUsage, count_usage: bool) -> Result<()> {
+        Self::insert_usage_in(&self.inner, usage, count_usage).await?;
 
         if count_usage {
             // The row committed. The announcement never fails or delays the
@@ -307,6 +322,7 @@ impl UsageRepo for PgUsageRepo {
                 agent_api_key_id,
                 agent_session_id,
                 agent_user_id,
+                bot_id,
                 model,
                 input_tokens,
                 output_tokens,
@@ -375,6 +391,7 @@ impl UsageRepo for PgUsageRepo {
                         .map(RoxUserIdStr::try_from)
                         .transpose()
                         .map_err(|e| UsageError::Other(anyhow::anyhow!("invalid agent id: {e}")))?,
+                    bot_id: r.bot_id,
                     // The admin report doesn't show it; routine usage is read
                     // by the routine's own queries.
                     routine: None,

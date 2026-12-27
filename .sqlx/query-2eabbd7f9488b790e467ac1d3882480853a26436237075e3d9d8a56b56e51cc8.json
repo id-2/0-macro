@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE agent_mailbox_messages AS message\n            SET send_state = CASE WHEN mailbox.revoked_at IS NULL THEN 'queued' ELSE 'failed' END,\n                send_at = CASE WHEN mailbox.revoked_at IS NULL THEN $3::timestamptz END,\n                send_attempts = $4,\n                send_error = CASE WHEN mailbox.revoked_at IS NULL THEN NULL ELSE $5 END\n            FROM agent_mailboxes AS mailbox\n            WHERE mailbox.user_id = message.user_id\n              AND message.provider_mailbox_id = $1 AND message.message_id = $2\n              AND message.send_state = 'sending'\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2eabbd7f9488b790e467ac1d3882480853a26436237075e3d9d8a56b56e51cc8"
+}

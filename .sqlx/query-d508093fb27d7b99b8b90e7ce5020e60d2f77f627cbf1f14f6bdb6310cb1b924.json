@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE agent_mailbox_messages\n            SET send_state = 'failed', send_at = NULL, send_error = $2\n            WHERE user_id = $1 AND send_state = 'queued'\n            RETURNING message_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d508093fb27d7b99b8b90e7ce5020e60d2f77f627cbf1f14f6bdb6310cb1b924"
+}

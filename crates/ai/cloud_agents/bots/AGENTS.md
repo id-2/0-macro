@@ -35,4 +35,4 @@ Sessions and channel triggers live in `crates/ai/sessions/agent_session` and
 - A new surface or audience that shows a bot's name or picture must be added to
   `bot_audience`, or those viewers miss live updates.
 
-Docs: [bots guide](../../../../docs/guides/bots.md).
+Docs: [rules for personal bots](../../../../docs/architecture/personal-bots.md), [bots guide](../../../../docs/guides/bots.md).

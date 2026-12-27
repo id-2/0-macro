@@ -4,6 +4,7 @@ import type {
 } from '../../../generated/cognition/types.gen';
 import { unwrap } from '../../utils';
 import type { RoxClient } from '../../utils/client';
+import { MemoryEntry, readMemoryEntries } from './entry';
 
 export type { ExplicitMemory, MemoryEdit };
 
@@ -18,6 +19,10 @@ export type { ExplicitMemory, MemoryEdit };
  * edits address one-based lines and must carry the revision you read. A
  * stale revision fails with 409 and changes nothing; read again and reconcile
  * before retrying. Private or sensitive additions are rejected with 422.
+ *
+ * One of the user's own bots also has entries only it reads: `own()` and
+ * `remember()`. Keep there what it needs for its work, and here what the user
+ * wants every bot to know.
  */
 export class MemoryNamespace {
   constructor(private readonly client: RoxClient) {}
@@ -75,6 +80,34 @@ export class MemoryNamespace {
       await this.client.cognition.editExplicitMemory({
         body: { edit, revision },
       }),
+    );
+  }
+
+  /**
+   * What the calling bot noted for itself, oldest first; `undefined` when the
+   * caller is not one of the user's own bots. Another bot's entries are
+   * {@link Agent.memory}.
+   *
+   * @readonly
+   */
+  async own(): Promise<MemoryEntry[] | undefined> {
+    return readMemoryEntries(this.client);
+  }
+
+  /**
+   * Save one line to the calling bot's own memory. Only the user's own bots
+   * have one: any other caller is refused with 403. Saving what it already
+   * remembers returns that entry.
+   *
+   * @write
+   * @idempotent
+   */
+  async remember(content: string): Promise<MemoryEntry> {
+    return new MemoryEntry(
+      this.client,
+      unwrap(
+        await this.client.cognition.createMemoryEntry({ body: { content } }),
+      ),
     );
   }
 }

@@ -388,7 +388,14 @@ async fn main() -> anyhow::Result<()> {
         correlation: agent_correlation_inbound::CorrelationState::new(
             agent_correlation_outbound::PgCorrelationRepository(db.clone()),
             jwt_args,
-        ),
+        )
+        .with_program_actions(bots_outbound::action_modes::program_actions(
+            &db,
+            Arc::new(scheduled_action_outbound::PgBotSessions::new(db.clone())),
+            Arc::new(scheduled_action_outbound::pg_run_log::PgRunLog::new(
+                db.clone(),
+            )),
+        )),
         config: Arc::new(config),
         authorization_state,
         calendar_service,

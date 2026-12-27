@@ -1,0 +1,196 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.forage",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "globe",
+    "categories": [
+      "research",
+      "web"
+    ]
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extForage",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "forage-panel",
+      "titleKey": "panel_forage",
+      "placement": "split",
+      "icon": "globe",
+      "handler": "foragePanel"
+    },
+    {
+      "kind": "slot",
+      "id": "forage-cite-directive",
+      "titleKey": "slot_forage_cite_title",
+      "slot": "message-directive",
+      "mode": "exclusive",
+      "qualifiers": [
+        "forage-cite"
+      ],
+      "handler": "renderForageCiteDirective"
+    },
+    {
+      "kind": "agentTool",
+      "id": "search",
+      "titleKey": "tool_search_title",
+      "description": "Search primary sources and return ranked HTTPS candidates for snapshot capture.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "network.connect"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 15000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolSearch"
+    },
+    {
+      "kind": "agentTool",
+      "id": "fetch",
+      "titleKey": "tool_fetch_title",
+      "description": "Fetch an HTTPS primary source into an immutable snapshot with a content hash.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "network.connect"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 15000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolFetch"
+    },
+    {
+      "kind": "agentTool",
+      "id": "diff",
+      "titleKey": "tool_diff_title",
+      "description": "Compute a unified diff between two immutable snapshots captured by Forage.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "beforeSnapshotId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "afterSnapshotId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "beforeSnapshotId",
+          "afterSnapshotId"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "documents.read"
+      ],
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolDiff"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "messages.read",
+      "reasonKey": "perm_messages_read_reason"
+    },
+    {
+      "capability": "documents.read",
+      "reasonKey": "perm_documents_read_reason"
+    },
+    {
+      "capability": "network.connect",
+      "reasonKey": "perm_network_connect_reason",
+      "scope": {
+        "kind": "hosts",
+        "patterns": [
+          "docs.rs",
+          "developer.mozilla.org",
+          "github.com"
+        ]
+      }
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

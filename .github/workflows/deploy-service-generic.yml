@@ -2,7 +2,55 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/deploy_service_generic.rs
 name: Deploy Service (Generic)
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      service:
+        description: Select the service to deploy
+        required: true
+        type: choice
+        options:
+          - agent-harness-service
+          - agent-schedule-service
+          - authentication-service
+          - bulk-upload
+          - calendar-service
+          - connection-gateway
+          - contacts-service
+          - convert-service
+          - deleted-item-poller
+          - dlp-handler
+          - document-cognition-service
+          - document-storage
+          - document-storage-bucket-integrations
+          - document-storage-service
+          - document-text-extractor
+          - email-service
+          - email-suppression
+          - image-proxy-service
+          - lambda-aggregate-frecency
+          - lexical-service
+          - link-sharing
+          - mcp-server
+          - notification-service
+          - organization-retention
+          - search-freshness-probe
+          - search-processing-service
+          - search-upload
+          - static-file-service
+          - unfurl-service
+          - whatsapp-session-service
+          - opensearch
+          - search-event-queue
+          - search-text-extractor-queue
+          - kafka-cluster
+      environment:
+        description: The environment to deploy to
+        required: true
+        type: choice
+        options:
+          - dev
+          - prod
+        default: dev
 
 jobs:
   deploy:

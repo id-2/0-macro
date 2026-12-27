@@ -263,7 +263,7 @@ function CalendarDisplaySettingsSection() {
   );
 }
 
-export function CalendarSettings() {
+export function CalendarSettings(props: { hideCountdown?: boolean } = {}) {
   return (
     <SettingsPage
       title={t('settingsNav.tabCalendar')}
@@ -272,7 +272,9 @@ export function CalendarSettings() {
       <CalendarConnectionSettings />
       <CalendarDisplaySettingsSection />
       <CalendarTimeZoneSettings />
-      <NextMeetingCountdownSetting />
+      <Show when={!props.hideCountdown}>
+        <NextMeetingCountdownSetting />
+      </Show>
       <CalendarTeamSettings />
     </SettingsPage>
   );

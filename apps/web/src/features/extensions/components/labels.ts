@@ -153,6 +153,7 @@ const ERROR_KEYS: Record<string, TranslationKey> = {
   health_check_failed: 'extensions.error_health_check_failed',
   restore_failed: 'extensions.error_restore_failed',
   idempotency_key_reused: 'extensions.error_idempotency_key_reused',
+  bot_limit_reached: 'extensions.error_bot_limit_reached',
   unreachable: 'extensions.error_unreachable',
   invalid_response: 'extensions.error_invalid_response',
 };

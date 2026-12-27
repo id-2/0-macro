@@ -36,6 +36,50 @@ fn every_program_counts_as_a_program_run() {
     assert!(!is_program_run(CredentialAttribution::Person, &browser));
 }
 
+/// Any other credential of the person's may be in a program's hands, so it is
+/// not them in person even when nothing marks a program.
+#[test]
+fn only_the_persons_own_session_without_a_program_is_in_person() {
+    use rox_authorization_core::models::{AccountManagerCredential, CredentialOrigin};
+    use rox_user_id::user_id::RoxUserIdStr;
+
+    let person = || RoxUserIdStr::try_from("macro|person@example.com".to_owned()).unwrap();
+    let user = |origin| RoxUserAuthentication {
+        origin,
+        agent_id: None,
+        agent_via: None,
+        routine_id: None,
+        artifact_id: None,
+        rox_user_id: person(),
+        user_context: Default::default(),
+    };
+    let browser = HeaderMap::new();
+    let mut program = HeaderMap::new();
+    program.insert(CODE_EXECUTION_HEADER, "1".parse().unwrap());
+
+    let session = user(CredentialOrigin::Session);
+    assert!(is_in_person(&session, &browser));
+    assert!(!is_in_person(&session, &program));
+    let mut routine = session;
+    routine.routine_id = Some(uuid::Uuid::nil());
+    assert!(!is_in_person(&routine, &browser));
+
+    for origin in [
+        CredentialOrigin::RoxApiJwt,
+        CredentialOrigin::ScopedMacroApiJwt,
+        CredentialOrigin::UserApiKey,
+        CredentialOrigin::AccountManager(AccountManagerCredential {
+            grant_id: uuid::Uuid::nil(),
+            manager_user_id: person(),
+        }),
+        CredentialOrigin::Bot,
+        CredentialOrigin::Harness,
+        CredentialOrigin::Internal,
+    ] {
+        assert!(!is_in_person(&user(origin.clone()), &browser), "{origin:?}");
+    }
+}
+
 /// An artifact's page runs code its editor wrote as the person viewing it, so
 /// every refusal for programs applies to it, the ones that only ask a program
 /// to confirm included.

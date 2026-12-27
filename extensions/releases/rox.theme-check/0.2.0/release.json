@@ -1,0 +1,86 @@
+{
+  "archive": {
+    "fileCount": 10,
+    "format": "tar.gz",
+    "sha256": "429eda63d13cf12ff9c8387dfee5ed7add8e14c831ed95d75140b8764e4ee74d",
+    "size": 16303,
+    "unpackedSize": 64402
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:ff5e1147d3bfbc99177a9de48a09e6ab08967740d64bbb93847ce8a3ceb9ba35",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extThemeCheck.ts",
+      "sha256": "60f67541b86a70e0bf813b88c0b7742fcca4a5ab2ac2761db1b36065cecd8232",
+      "size": 3037
+    },
+    {
+      "path": "locale/ru/ext-theme-check.json",
+      "sha256": "fe6b8eff012a3916bad5a978549db1a2c33de48f384b21baff66cf78b5efba41",
+      "size": 4555
+    },
+    {
+      "path": "web/contrast.ts",
+      "sha256": "c1f81901449e46c01274a7413338adef3437a8fc1d98fbb35fa4e2c86c391c0a",
+      "size": 14838
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "384d500e3ed4dd26e14d8dd5a79379aa01eb184e7949acbc538441f92e209e39",
+      "size": 1673
+    },
+    {
+      "path": "web/preview-controller.ts",
+      "sha256": "2564d45ad66c5689e80f322cdf93004668f98388ddae04e59937a771ffbdeee4",
+      "size": 2740
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "c713ad54c52720e56b2ee2b62afebb0edbd4421f8c9899dcb93553ca2dcd458c",
+      "size": 2406
+    },
+    {
+      "path": "web/theme-check.test.tsx",
+      "sha256": "3f0082656efdf454fb70a297bd5e6c4f28f9be5b203906a0d213d8f553bc1e3b",
+      "size": 11150
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "8ba91fd75345f1679cbbe5179c74d7a83866c524c4d52a3500fa96e6bfda6b8d",
+      "size": 23625
+    },
+    {
+      "path": "web/worker-definition.ts",
+      "sha256": "70e69c5b2d5463f58b23df7f70b27cad56e4861bfc7249da14bc5bc57778a5da",
+      "size": 216
+    },
+    {
+      "path": "web/worker.ts",
+      "sha256": "6d750c4dcd0fe4af61f7558e89c7d562cf88abee820c7e3e0789da4a4b448371",
+      "size": 162
+    }
+  ],
+  "id": "rox.theme-check",
+  "permissions": [
+    "profile.read"
+  ],
+  "permissionsSha256": "95fb9d8575ccef112fbf46e0b046cbd311a70ddf0b931445c779a2690bb6bd1c",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.2.0"
+}

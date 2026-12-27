@@ -33,8 +33,9 @@ pub struct SessionConversation {
     pub archived_at: Option<chrono::DateTime<chrono::Utc>>,
     /// Configured runtime.
     pub harness: String,
-    /// Selected model.
-    pub model: String,
+    /// Selected model. Absent for a personal bot, whose model Rox chooses.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
     /// Last runtime status.
     pub status: String,
     /// What opened the session: who or what started it, and what it is about.
@@ -106,7 +107,12 @@ impl<R: AgentSessionRepo + AgentSessionLogRepo> SessionReader<R> {
         let session = self.repo.get(session_id).await?;
         let log = AgentSessionLogRepo::list_by_session(&self.repo, session_id).await?;
         let messages = fold(log.into_iter().map(|entry| entry.entry));
-        Ok(conversation(&session, messages, turn))
+        let bot = self.repo.session_bot(session.bot_id).await?;
+        let mut conversation = conversation(&session, messages, turn);
+        if bot.personal_owner.is_some() {
+            conversation.model = None;
+        }
+        Ok(conversation)
     }
 }
 
@@ -154,7 +160,7 @@ fn conversation(
         archived_by: session.archived.map(|archive| archive.by),
         archived_at: session.archived.map(|archive| archive.at),
         harness: session.harness.clone(),
-        model: session.model.clone(),
+        model: Some(session.model.clone()),
         origin: session.origin.clone(),
         status: match &session.status {
             super::model::SessionStatus::Event(event) => event.as_str().to_string(),

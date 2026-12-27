@@ -63,8 +63,8 @@ pub trait KeyPlans: Send + Sync + 'static {
 ///
 /// A key counts only while the agent is an in-memory agent whose model's
 /// provider matches the key, its owner's plan includes keys, and the session
-/// is its owner's: the person's own for a personal agent, a current member's
-/// for a team agent. Otherwise the agent runs on Macro usage as if it had
+/// is a current member's of the team that owns it. A personal bot never has
+/// one: Rox chooses its model and pays for it. Otherwise the agent runs on Macro usage as if it had
 /// none, so nobody else spends a person's or a team's key.
 #[async_trait::async_trait]
 pub trait AgentKeys: Send + Sync + 'static {

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.thread-status-badges",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Thread status badges",
+        "summary": "Show needs-you, blocked, waiting-dep, running, and done badges on sessions."
+      },
+      "ru": {
+        "name": "Бейджи статусов тредов",
+        "summary": "Показывайте бейджи needs-you, blocked, waiting-dep, running и done на сессиях."
+      }
+    },
+    "icon": "bookmark",
+    "categories": [
+      "agents",
+      "productivity"
+    ]
+  }
+}

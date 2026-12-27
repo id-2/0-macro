@@ -9,6 +9,7 @@ import type { AgentSessionResponseArchivedAt } from './agentSessionResponseArchi
 import type { AgentSessionResponseArchivedBy } from './agentSessionResponseArchivedBy';
 import type { AgentSessionResponseExternal } from './agentSessionResponseExternal';
 import type { AgentSessionResponseInstructions } from './agentSessionResponseInstructions';
+import type { AgentSessionResponseModel } from './agentSessionResponseModel';
 import type { AgentSessionResponseOriginatingMessageId } from './agentSessionResponseOriginatingMessageId';
 import type { AgentSessionResponsePullRequestUrl } from './agentSessionResponsePullRequestUrl';
 import type { AgentSessionResponseRepoUrl } from './agentSessionResponseRepoUrl';
@@ -47,8 +48,8 @@ creator owns the session, so a create response always says so. */
   /** Instructions the session's runtime works under, when any were stated
 at creation. Absent otherwise, so existing payloads are unchanged. */
   instructions?: AgentSessionResponseInstructions;
-  /** Model slug. */
-  model: string;
+  /** Model slug. Absent for a personal bot, whose model Rox chooses. */
+  model?: AgentSessionResponseModel;
   /** When the session was last modified. */
   modifiedAt: string;
   /** User-facing session name. */
@@ -74,7 +75,7 @@ payloads are unchanged. */
   sandboxSize: SandboxSize;
   /** The session's status. */
   status: SessionStatusDto;
-  /** The Macro task the session was linked to. */
+  /** The Rox task the session was linked to. */
   taskId?: AgentSessionResponseTaskId;
   /** The channel `thread_id` lives in, when the session was spawned from a
 channel thread. Derived from `thread_parent`. */

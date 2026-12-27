@@ -1,0 +1,8 @@
+# Notices for `rox.ios-simulator`
+
+`rox.ios-simulator` is a clean-room Rox extension package (source kind: `original`, license: `MIT`).
+Implemented natively using Rox SDK and UI components with no copied third-party source code.
+
+| Package | License | Attribution |
+| --- | --- | --- |
+| `rox.ios-simulator` | `MIT` | Original Rox implementation (clean-room) |

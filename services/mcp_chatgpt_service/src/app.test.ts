@@ -286,6 +286,7 @@ describe('createHandler', () => {
         'mcp.policy.version': '2',
         'mcp.policy.decision': 'allow',
         'mcp.policy.reason': 'mapped',
+        'mcp.policy.profiles': 'none',
         'mcp.policy.effects': 'access.readPermission',
       });
       expect(shadow.fields['mcp.outcome']).toBe('ok');
@@ -323,6 +324,7 @@ describe('createHandler', () => {
         'mcp.policy.version': '2',
         'mcp.policy.decision': 'confirm',
         'mcp.policy.reason': 'mapped',
+        'mcp.policy.profiles': 'none',
         'mcp.policy.effects': 'document.purge',
         'mcp.outcome': 'forbidden',
       });
@@ -346,6 +348,35 @@ describe('createHandler', () => {
       );
       expect(fields['mcp.outcome']).toBe('invalid');
       expect(fields).not.toHaveProperty(['mcp.policy.decision']);
+    });
+
+    test('a setup tool call records its outcome next to the shadow decision', async () => {
+      const call = rpc(
+        'tools/call',
+        { name: 'rox_onboarding_status', arguments: {} },
+        'user-token'
+      );
+      const { handle, fields } = capture('entity', 'shadow');
+      await handle(call.clone());
+      expect(fields).toEqual({
+        'mcp.tool': 'rox_onboarding_status',
+        'mcp.policy.mode': 'shadow',
+        'mcp.policy.version': '2',
+        'mcp.policy.decision': 'deny',
+        'mcp.policy.reason': 'unmapped',
+        'mcp.policy.profiles': 'none',
+        'mcp.outcome': 'ok',
+      });
+
+      vi.stubGlobal('fetch', async (input: Request | string, init?: RequestInit) => {
+        const { method } = await new Request(input, init).json() as { method: string };
+        return method === 'tools/call'
+          ? new Response(null, { status: 401 })
+          : Response.json({ jsonrpc: '2.0', id: 1, result: { messages: [] } });
+      });
+      const signedOut = capture('entity', 'shadow');
+      await signedOut.handle(call);
+      expect(signedOut.fields['mcp.outcome']).toBe('forbidden');
     });
   });
 
@@ -714,6 +745,45 @@ describe('operation profiles', () => {
     expect((await call(purge)).isError).toBeUndefined();
     expect(fields['mcp.policy.decision']).toBe('confirm');
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test('shadow names the profile revision without its approval key', async () => {
+    stubRoxFetch(async () => Response.json({}));
+    async function revision(entries: object[]) {
+      const { call, fields } = setup(entries, 'method', 'shadow');
+      await call(purge);
+      return fields['mcp.policy.profiles'];
+    }
+    const base = await revision([profile]);
+    expect(base).toMatch(/^[0-9a-f]{12}$/);
+    expect(
+      await revision([{ ...profile, approval: { channel, key: btoa('t'.repeat(32)) } }])
+    ).toBe(base);
+    expect(
+      await revision([{ ...profile, operations: ['Document.delete'] }])
+    ).not.toBe(base);
+  });
+
+  test('shadow predicts a setup tool the way enforce runs it', async () => {
+    const status = { name: 'rox_onboarding_status', arguments: {} };
+    const listed = { ...profile, operations: ['rox_onboarding_status'] };
+    const enforce = setup([listed]);
+    expect((await enforce.call(status)).isError).toBeUndefined();
+    expect(await enforce.call(status, other)).toMatchObject(forbidden);
+
+    const shadow = setup([listed], 'entity', 'shadow');
+    await shadow.call(status);
+    expect(shadow.fields).toMatchObject({
+      'mcp.policy.decision': 'allow',
+      'mcp.policy.reason': 'profile',
+      'mcp.outcome': 'ok',
+    });
+    await shadow.call(status, other);
+    expect(shadow.fields).toMatchObject({
+      'mcp.policy.decision': 'deny',
+      'mcp.policy.reason': 'profile',
+      'mcp.outcome': 'ok',
+    });
   });
 
   test('restricts individual branches and refuses unconfigured confirmations', async () => {

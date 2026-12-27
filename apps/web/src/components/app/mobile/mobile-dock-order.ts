@@ -15,6 +15,25 @@ export function normalizeDockOrder(
   return [...new Set([...saved.filter((id) => known.has(id)), ...defaults])];
 }
 
+/**
+ * Sync the desktop sidebar's shared custom order onto mobile dock defaults.
+ * Home stays pinned at index 0 when present; unknown ids are ignored and
+ * newly added default views are appended in their catalog order.
+ */
+export function applySharedSidebarOrder(
+  sidebarOrder: readonly string[],
+  defaults: readonly string[]
+): string[] {
+  if (sidebarOrder.length === 0) return [...defaults];
+  const normalized = normalizeDockOrder(sidebarOrder, defaults);
+  const homeIndex = normalized.indexOf('home');
+  if (homeIndex > 0) {
+    normalized.splice(homeIndex, 1);
+    normalized.unshift('home');
+  }
+  return normalized;
+}
+
 export function createMobileDockOrder(
   userId: string | undefined,
   defaults: readonly string[]

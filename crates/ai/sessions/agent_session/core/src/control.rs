@@ -18,6 +18,9 @@ pub enum ControlPrincipal {
     Program,
     /// A bot, daemon, or internal service, possibly forwarding a user's request.
     Runtime(Option<RoxUserIdStr<'static>>),
+    /// The same at a personal bot, where no forwarded prompt counts as the
+    /// owner's own words.
+    RuntimeAtPersonalBot(Option<RoxUserIdStr<'static>>),
 }
 
 impl ControlPrincipal {
@@ -27,12 +30,25 @@ impl ControlPrincipal {
         matches!(self, Self::User)
     }
 
+    /// This principal at a personal bot, when it isn't the owner in person: an
+    /// API key too is a program there. It may prompt, but starts no turn the
+    /// owner asked for and answers nothing for them.
+    #[must_use]
+    pub fn at_personal_bot(self) -> Self {
+        match self {
+            Self::User | Self::Program => Self::Program,
+            Self::Runtime(actor) | Self::RuntimeAtPersonalBot(actor) => {
+                Self::RuntimeAtPersonalBot(actor)
+            }
+        }
+    }
+
     /// Whose words a prompt from this principal are: a program's, or a
     /// person's (a runtime forwards a person's).
     #[must_use]
     pub fn prompter(&self) -> super::model::PrompterKind {
         match self {
-            Self::Program => super::model::PrompterKind::Program,
+            Self::Program | Self::RuntimeAtPersonalBot(_) => super::model::PrompterKind::Program,
             Self::User | Self::Runtime(_) => super::model::PrompterKind::User,
         }
     }
@@ -47,8 +63,12 @@ impl ControlPrincipal {
     pub fn admit_client(&self, client: Option<UiClientId>) -> Result<Option<UiClientId>> {
         match (self, client) {
             (Self::User, client) => Ok(client),
-            (Self::Program, _) | (Self::Runtime(_), None) => Ok(None),
-            (Self::Runtime(_), Some(_)) => Err(AgentSessionError::Forbidden),
+            (Self::Program, _) | (Self::Runtime(_) | Self::RuntimeAtPersonalBot(_), None) => {
+                Ok(None)
+            }
+            (Self::Runtime(_) | Self::RuntimeAtPersonalBot(_), Some(_)) => {
+                Err(AgentSessionError::Forbidden)
+            }
         }
     }
 }
@@ -105,7 +125,9 @@ impl ControlEvent {
                     .map_err(|_| AgentSessionError::Forbidden)?
                     .clone(),
             ),
-            ControlPrincipal::Runtime(actor) => actor,
+            ControlPrincipal::Runtime(actor) | ControlPrincipal::RuntimeAtPersonalBot(actor) => {
+                actor
+            }
         };
         Ok(Self {
             action,

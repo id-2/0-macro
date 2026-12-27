@@ -7,7 +7,7 @@ import { $isHeadingNode } from '@lexical/rich-text';
 import { $getRoot, type LexicalEditor } from 'lexical';
 import { type Accessor, createEffect, createSignal, onCleanup } from 'solid-js';
 
-type OutlineHeading = {
+export type OutlineHeading = {
   key: string;
   level: number;
   text: string;
@@ -146,34 +146,23 @@ export function scrollToMarkdownBlock(
   return true;
 }
 
-export function MarkdownOutline(props: {
+/**
+ * The keys of the headings whose sections overlap the scroll container's
+ * viewport, refreshed on scroll, resize and editor updates.
+ */
+export function createVisibleHeadingKeys(props: {
   editor: Accessor<LexicalEditor | undefined>;
-  outline: MarkdownOutlineState;
-  portalMount: Accessor<HTMLElement>;
   scrollContainer: Accessor<HTMLElement | undefined>;
-}) {
+  headings: Accessor<OutlineHeading[]>;
+}): Accessor<Set<string>> {
   const [visibleHeadingKeys, setVisibleHeadingKeys] = createSignal<Set<string>>(
     new Set()
   );
-  const [viewportCenter, setViewportCenter] = createSignal(0);
-
-  createEffect(() => {
-    const scrollContainer = props.scrollContainer();
-    if (!scrollContainer) return;
-
-    const syncViewportCenter = () => {
-      setViewportCenter(scrollContainer.clientHeight / 2);
-    };
-    const resizeObserver = new ResizeObserver(syncViewportCenter);
-    syncViewportCenter();
-    resizeObserver.observe(scrollContainer);
-    onCleanup(() => resizeObserver.disconnect());
-  });
 
   createEffect(() => {
     const editor = props.editor();
     const scrollContainer = props.scrollContainer();
-    const currentHeadings = props.outline.headings();
+    const currentHeadings = props.headings();
     if (!editor || !scrollContainer) return;
 
     let frame: number | undefined;
@@ -241,6 +230,35 @@ export function MarkdownOutline(props: {
       window.removeEventListener('resize', queueViewportSync);
       if (frame !== undefined) cancelAnimationFrame(frame);
     });
+  });
+
+  return visibleHeadingKeys;
+}
+
+export function MarkdownOutline(props: {
+  editor: Accessor<LexicalEditor | undefined>;
+  outline: MarkdownOutlineState;
+  portalMount: Accessor<HTMLElement>;
+  scrollContainer: Accessor<HTMLElement | undefined>;
+}) {
+  const visibleHeadingKeys = createVisibleHeadingKeys({
+    editor: props.editor,
+    scrollContainer: props.scrollContainer,
+    headings: props.outline.headings,
+  });
+  const [viewportCenter, setViewportCenter] = createSignal(0);
+
+  createEffect(() => {
+    const scrollContainer = props.scrollContainer();
+    if (!scrollContainer) return;
+
+    const syncViewportCenter = () => {
+      setViewportCenter(scrollContainer.clientHeight / 2);
+    };
+    const resizeObserver = new ResizeObserver(syncViewportCenter);
+    syncViewportCenter();
+    resizeObserver.observe(scrollContainer);
+    onCleanup(() => resizeObserver.disconnect());
   });
 
   return (

@@ -6,7 +6,9 @@ import SparkleIcon from '@icon/system/regular/sparkle.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import { Button, cn } from '@ui';
 import { createSignal, For, Match, Show, Switch } from 'solid-js';
+import { Dynamic } from 'solid-js/web';
 import { match } from 'ts-pattern';
+import type { ResultLinks } from '../context/routine-slots';
 import type {
   CallStatus,
   CodeActsAs,
@@ -14,7 +16,12 @@ import type {
   HistoryRecord,
   HistoryStep,
 } from '../core/history';
-import { failedStep, type RunOutcome, runOutcome } from '../core/step-history';
+import {
+  failedStep,
+  type RunOutcome,
+  runOutcome,
+  runResultLinks,
+} from '../core/step-history';
 
 const CODE_ACTS_AS_LABEL: Record<CodeActsAs, string> = {
   owner: 'Code acted as you',
@@ -202,8 +209,14 @@ export function RunDetail(props: {
   onOpenConversation?: () => void;
   /** Opens a routine the run created. */
   onOpenRoutine?: (id: string) => void;
+  /** Items the run's code handed back, which the app can open; none without it. */
+  results?: ResultLinks;
 }) {
   const steps = () => props.record.steps ?? [];
+  const results = () => {
+    const links = props.results;
+    return links ? runResultLinks(props.record, links.isItem) : [];
+  };
   // A run can fail outside its steps, e.g. while preparing its agent.
   const unexplained = () =>
     props.record.success === false &&
@@ -296,6 +309,22 @@ export function RunDetail(props: {
             </ul>
           </section>
         )}
+      </Show>
+      <Show when={results().length > 0}>
+        <section aria-label={t('routineMenu.runResults')} class="grid gap-1.5">
+          <h3 class="text-xs font-medium text-ink-muted">
+            {t('routineMenu.runResults')}
+          </h3>
+          <ul class="flex flex-wrap gap-1.5">
+            <For each={results()}>
+              {(url) => (
+                <li class="min-w-0">
+                  <Dynamic component={props.results?.Link} url={url} />
+                </li>
+              )}
+            </For>
+          </ul>
+        </section>
       </Show>
       <Show when={unexplained()}>
         {(message) => (

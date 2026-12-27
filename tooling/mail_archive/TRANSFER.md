@@ -323,11 +323,19 @@ The historical import API accepts at most 1,000 occurrences, 2 GiB total and
 32 MiB per message per job. Use separate, explicitly reviewed archive batches
 for larger sources. A job preserves exact RFC 822 bytes and decoded attachments,
 the received date to PostgreSQL microsecond precision, read/starred flags,
-and source folder paths as provenance. Finer source date precision is refused
-before an API write, while the original MIME header stays untouched.
-It creates read-only history in All Mail. Source folders do not become a new
-folder tree; draft, sent, deleted and custom keywords are not applied. The plan
-lists those keywords in `unapplied_keywords`, and keeps the source metadata.
+and source folder paths. Finer source date precision is refused before an API
+write, while the original MIME header stays untouched. Source folders become
+the target's folders: `Inbox` (any ASCII case), `Sent` and `Drafts` are the
+mailbox's system folders, `Archive` is All Mail only, and every other path is a
+label with the same name, so one message can carry several labels and nested
+folders keep their tree. A path equal to another system label ID (`TRASH`,
+`SPAM`, `UNREAD`, `STARRED`, `IMPORTANT`, `CATEGORY_*`) or longer than 255
+characters is refused when a new plan is made; map it to another name in the
+source step. An already saved plan stays resumable, and the service keeps such
+a path as provenance only. Mail from Sent is marked sent. A source draft lands
+in Drafts but never becomes sendable. Draft, sent, deleted and custom keywords are
+not applied as flags. The plan lists those keywords in `unapplied_keywords`,
+and keeps the source metadata.
 
 Create and review an offline plan. No target discovery or authentication occurs
 during this command. `--api` is the email service base URL; deployments that
@@ -367,27 +375,28 @@ archive, plan and credential arguments. Cancellation retains accepted mail;
 it never performs a destructive rollback. A completed occurrence that the user
 subsequently deleted is reported as `deleted_after_import`, never recreated.
 
-Uploads and reconciliation share the compact `ImportItemReceipt` contract:
-`PUT` and `GET /email/imports/{job}/items/{key}` return `job_id`,
-`target_link_id`, `job_state`, one `item`, and `updated_at`. The client checks
-the job, target, occurrence key and all frozen entry metadata before merging
-that item. It does not use the timestamp to order receipts. A lost PUT reply
-causes one item GET, without retransmitting the message. If that GET still
-reports pending, a later invocation with the same plan can resume it.
+The client opts in to a compact `ImportItemReceipt` on uploads with
+`PUT /email/imports/{job}/items/{key}?receipt=item`. On servers that support
+compact receipts, this PUT and `GET /email/imports/{job}/items/{key}` return
+`job_id`, `target_link_id`, `job_state`, one `item`, and `updated_at`. The client
+checks the job, target, occurrence key and all frozen entry metadata before
+merging that item. It does not use the timestamp to order receipts. A lost PUT
+reply causes one item GET, without retransmitting the message. If that GET
+still reports pending, a later invocation with the same plan can resume it.
 
 The complete manifest is validated after create/get/control, not on every
 occurrence. After uploads, the client refreshes the full job once and verifies
 that authoritative report. A non-running state in any item receipt stops new
 uploads immediately, including when another device completed the remaining
-items. A final refresh never restarts uploads. No full job GET is used for
-each upload or reconciliation; complete reports at start, an optional control
-transition and the final boundary are the remaining linear-sized reads.
+items. A final refresh never restarts uploads. With compact receipts, complete
+reports at start, an optional control transition and the final boundary are
+the only linear-sized reads.
 
-Until the compact-receipt server endpoints land, the client also accepts the
-full `ImportJob` response on `PUT /email/imports/{job}/items/{key}` and falls
-back to `GET /email/imports/{job}` when `GET /email/imports/{job}/items/{key}`
-returns `404` or `405`. Saved plans keep their existing IDs, digests and
-format; source IMAP/JMAP behavior is unchanged.
+An older server ignores `?receipt=item` and returns the full `ImportJob` on
+PUT. The client still accepts that reply and falls back to
+`GET /email/imports/{job}` if the keyed GET returns `404` or `405`. A PUT
+without the opt-in still requests the full report. Saved plans keep their
+existing IDs, digests and format; source IMAP/JMAP behavior is unchanged.
 
 Verification downloads each original through the normal
 `/email/messages/{id}/eml` endpoint and compares its byte count and SHA-256.
@@ -450,7 +459,9 @@ source_metadata invalid_plan
 >>> rejected = subprocess.run([sys.executable, "-B", rox_import.__file__, "apply", str(root / "unopened-archive.db"), str(root / "bad-keywords.json"), "--credentials", str(root / "unopened-credentials.json")], capture_output=True, text=True, check=False)
 >>> rejected.returncode, json.loads(rejected.stdout), rejected.stderr
 (1, {'ok': False, 'error': 'invalid_plan'}, '')
->>> class Target:
+>>> from urllib.parse import urlsplit
+>>> class Target(rox_import.RoxClient):
+...     item_get_error = None
 ...     def __init__(self, value):
 ...         self.base = value["api"]
 ...         self.manifest = value["manifest"]
@@ -468,20 +479,30 @@ source_metadata invalid_plan
 ...         return copy.deepcopy(self.state)
 ...     def receipt(self, key):
 ...         return {"job_id": self.state["id"], "target_link_id": self.state["target_link_id"], "job_state": self.state["state"], "item": copy.deepcopy(self.rows[key]), "updated_at": self.state["updated_at"]}
-...     def item(self, manifest, key):
-...         self.item_gets += 1
-...         return self.receipt(key)
 ...     def control(self, manifest, action):
 ...         self.state["state"] = {"start": "running", "pause": "paused", "resume": "running", "cancel": "cancelled"}[action]
 ...         return copy.deepcopy(self.state)
 ...     def request(self, method, url, body=None, **options):
+...         parts = urlsplit(url)
+...         assert parts[:2] == urlsplit(self.base)[:2] and not parts.fragment
+...         expected_query = "receipt=item" if method == "PUT" else ""
+...         assert parts.query == expected_query, f"{method} expected query {expected_query!r}, got {parts.query!r}"
 ...         if method == "POST":
+...             assert parts.path == "/email/imports"
 ...             return copy.deepcopy(self.state)
-...         if method == "GET":
+...         if method == "GET" and parts.path.startswith("/email/messages/"):
 ...             self.eml_gets += 1
 ...             return self.bytes
-...         key = url.rsplit("/", 1)[-1]
+...         prefix = f"/email/imports/{self.manifest['id']}/items/"
+...         assert parts.path.startswith(prefix)
+...         key = parts.path.removeprefix(prefix)
 ...         item = self.rows[key]
+...         if method == "GET":
+...             self.item_gets += 1
+...             if self.item_get_error:
+...                 raise TransferError(self.item_get_error)
+...             return self.receipt(key)
+...         assert method == "PUT"
 ...         self.puts += 1
 ...         if len(body) != item["entry"]["size"] or archive.digest(body) != item["entry"]["sha256"]:
 ...             raise TransferError("content_mismatch")
@@ -548,6 +569,14 @@ manifest_changed
 ... except TransferError as error:
 ...     print(error)
 unsupported_date_precision
+>>> reserved = copy.deepcopy(saved["source_rows"])
+>>> reserved[0]["mailboxes"] = ["TRASH"]
+>>> frozen = rox_import.manifest_from_rows(reserved, saved["manifest"]["target_link_id"], saved["manifest"]["id"], saved["manifest"]["fallback_received_at"])
+>>> try:
+...     rox_import.check_new_folders(frozen)
+... except TransferError as error:
+...     print(error)
+reserved_folder_name
 
 ```
 
@@ -672,25 +701,27 @@ cancelled {'pending': 1, 'verified': 1} 1 1
 >>> class FullJobTarget(Target):
 ...     def receipt(self, key):
 ...         return copy.deepcopy(self.state)
-...     def item(self, manifest, key):
-...         self.item_gets += 1
-...         raise TransferError("http_405")
->>> full_target = FullJobTarget(saved)
->>> rox_import.execute(root / "archive.db", saved, full_target)["counts"]
-{'verified': 2}
->>> full_target.puts, full_target.item_gets, full_target.job_gets, full_target.eml_gets
-(2, 1, 2, 2)
+>>> for missing_item in ("http_404", "http_405"):
+...     full_target = FullJobTarget(saved)
+...     full_target.item_get_error = missing_item
+...     report = rox_import.execute(root / "archive.db", saved, full_target)
+...     print(missing_item, report["counts"], full_target.puts, full_target.item_gets, full_target.job_gets, full_target.eml_gets)
+http_404 {'verified': 2} 2 1 2 2
+http_405 {'verified': 2} 2 1 2 2
 >>> class PendingErrorTarget(Target):
 ...     def request(self, method, url, body=None, **options):
 ...         if method == "PUT" and self.puts == 0:
 ...             self.puts += 1
-...             raise TransferError("http_503")
+...             raise TransferError(self.put_error)
 ...         return super().request(method, url, body, **options)
->>> pending_target = PendingErrorTarget(saved)
->>> pending_target.lose_reply = False
->>> pending_report = rox_import.execute(root / "archive.db", saved, pending_target)
->>> pending_report["counts"], pending_report["items"][0]["error"]
-({'pending': 1, 'verified': 1}, 'http_503')
+>>> for put_error in ("http_409", "http_503"):
+...     pending_target = PendingErrorTarget(saved)
+...     pending_target.lose_reply = False
+...     pending_target.put_error = put_error
+...     pending_report = rox_import.execute(root / "archive.db", saved, pending_target)
+...     print(pending_report["counts"], pending_report["items"][0]["error"], pending_target.puts, pending_target.item_gets, pending_target.job_gets)
+{'pending': 1, 'verified': 1} http_409 2 1 1
+{'pending': 1, 'verified': 1} http_503 2 1 1
 >>> for bad_api in ("https://mail-api.example.invalid?", "https://mail-api.example.invalid#"):
 ...     try:
 ...         rox_import.endpoint(bad_api)
@@ -753,14 +784,8 @@ storage. Fixture report assemblies must not be reported as database report
 assemblies or as end-to-end service performance. PostgreSQL plans and actual
 HTTP acceptance remain separate evidence.
 
-### Production HTTP acceptance and server receipt status
+### Production HTTP acceptance
 
-Live `email_service` HTTP-to-object-storage end-to-end acceptance tests and
-the server-side compact `ImportItemReceipt` routes (`PUT` and
-`GET /email/imports/{id}/items/{key}`) are not part of this CLI change and
-are tracked as the companion server follow-up in
-`docs/design/historical-mail-item-receipts.md`. While `email_service` returns a
-full `ImportJob` from `PUT /email/imports/{id}/items/{key}` and omits the
-per-item `GET` route, `rox_import.py` validates that full `ImportJob` reply and
-falls back to `GET /email/imports/{id}` on `404` or `405` during lost-reply
-reconciliation.
+The local client checks do not establish live `email_service`
+HTTP-to-object-storage acceptance. See
+`docs/design/historical-mail-item-receipts.md` for the companion server work.

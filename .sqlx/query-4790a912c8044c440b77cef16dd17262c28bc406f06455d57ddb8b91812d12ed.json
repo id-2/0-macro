@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO bot_browser_access (bot_id) VALUES ($1)\n        ON CONFLICT (bot_id) DO UPDATE SET revision = bot_browser_access.revision\n        RETURNING revision\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "revision",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4790a912c8044c440b77cef16dd17262c28bc406f06455d57ddb8b91812d12ed"
+}

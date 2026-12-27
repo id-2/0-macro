@@ -266,6 +266,7 @@ function TeamInvites() {
   const userInvitesQuery = useUserInvitesQuery();
   const joinTeamMutation = useJoinTeamMutation();
   const rejectMutation = useRejectInvitationMutation();
+  const [showCreateModal, setShowCreateModal] = createSignal(false);
 
   const invites = () => userInvitesQuery.data?.invites ?? [];
   // The invite being confirmed: asking first reads billing and may open a
@@ -292,7 +293,19 @@ function TeamInvites() {
     rejectMutation.variables?.teamInviteId === inviteId;
 
   return (
-    <SettingsPage title="Team">
+    <SettingsPage
+      title="Team"
+      actions={
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => setShowCreateModal(true)}
+        >
+          <PlusIcon class="size-4" />
+          Create a team instead
+        </Button>
+      }
+    >
       <Show when={invites().length > 0}>
         <SettingsSection
           title="Invitations"
@@ -315,11 +328,17 @@ function TeamInvites() {
           </SettingsCard>
         </SettingsSection>
       </Show>
+      <Show when={showCreateModal()}>
+        <CreateTeamDialog
+          open={showCreateModal()}
+          onClose={() => setShowCreateModal(false)}
+        />
+      </Show>
     </SettingsPage>
   );
 }
 
-const TEAM_NAME_MAX_LENGTH = 50;
+export const TEAM_NAME_MAX_LENGTH = 50;
 
 export const teamNameSchema = z
   .string()
@@ -718,11 +737,14 @@ export function InviteToTeamDialog(props: {
             >
               <Show
                 when={inviteToTeamMutation.isPending}
-                fallback={
-                  invites().length > 1
-                    ? `Send ${invites().length} invites`
-                    : 'Send invite'
-                }
+                fallback={(() => {
+                  const nonEmptyCount = invites().filter((v) =>
+                    v.email.trim()
+                  ).length;
+                  return nonEmptyCount > 1
+                    ? `Send ${nonEmptyCount} invites`
+                    : 'Send invite';
+                })()}
               >
                 <Spinner size="sm" decorative />
               </Show>

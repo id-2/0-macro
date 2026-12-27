@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.ios-simulator",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "iOS Simulator",
+        "summary": "Inspect iOS Simulator devices, appearance, rotation, and human takeover controls."
+      },
+      "ru": {
+        "name": "Симулятор iOS",
+        "summary": "Управление устройствами iOS Simulator, темой, ориентацией и блокировкой перехвата."
+      }
+    },
+    "icon": "monitor",
+    "categories": [
+      "developer",
+      "mobile"
+    ]
+  }
+}

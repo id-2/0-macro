@@ -89,6 +89,17 @@ export function AgentSessionRow(props: {
           </span>
           {props.trailing}
           <AdditiveSlot
+            slot="entity-row-badge"
+            objectType="agent-session"
+            props={{
+              target: {
+                type: 'agent-session',
+                id: props.id,
+                title: props.title,
+              },
+            }}
+          />
+          <AdditiveSlot
             slot="session-row-status"
             props={{ sessionId: props.id, state: props.state }}
           />

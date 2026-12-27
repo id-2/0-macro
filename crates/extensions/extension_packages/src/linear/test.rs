@@ -221,6 +221,92 @@ fn start_linear_contract_server() -> LocalMcpServer {
         .tool("create_issue", "Create a Linear issue", Some(false), |_| {
             ContractToolResponse::ok(json!({ "created": true }))
         })
+        .tool(
+            "get_team_context",
+            "Fetch Linear team context",
+            Some(true),
+            |args| {
+                ContractToolResponse::ok(json!({
+                    "team": { "key": args.get("teamKey").and_then(Value::as_str).unwrap_or("ENG"), "name": "Engineering" },
+                    "states": ["Backlog", "Todo", "In Progress", "In Review", "Done"],
+                    "url": "https://linear.app/acme/team/ENG"
+                }))
+            },
+        )
+        .tool(
+            "search_issues",
+            "Search Linear issues",
+            Some(true),
+            |args| {
+                ContractToolResponse::ok(json!({
+                    "issues": [{
+                        "key": "ENG-1",
+                        "title": format!("Match for {}", args.get("query").and_then(Value::as_str).unwrap_or("")),
+                        "state": "In Progress",
+                        "assignee": "Alice",
+                        "url": "https://linear.app/acme/issue/ENG-1"
+                    }]
+                }))
+            },
+        )
+        .tool("list_issues", "List Linear issues", Some(true), |_| {
+            ContractToolResponse::ok(json!({
+                "issues": [{
+                    "key": "ENG-2",
+                    "title": "Add audit log",
+                    "state": "Todo",
+                    "assignee": "Bob",
+                    "url": "https://linear.app/acme/issue/ENG-2"
+                }]
+            }))
+        })
+        .tool("list_projects", "List Linear projects", Some(true), |_| {
+            ContractToolResponse::ok(json!({
+                "projects": [{
+                    "id": "proj-1",
+                    "name": "Core Parity",
+                    "state": "started",
+                    "url": "https://linear.app/acme/project/core-parity"
+                }]
+            }))
+        })
+        .tool("get_cycle", "Get Linear cycle", Some(true), |args| {
+            ContractToolResponse::ok(json!({
+                "id": args.get("cycleId").and_then(Value::as_str).unwrap_or("cyc-1"),
+                "name": "Cycle 42",
+                "issues": [{ "key": "ENG-1", "title": "Fix login" }]
+            }))
+        })
+        .tool("run_view", "Run Linear saved view", Some(true), |args| {
+            ContractToolResponse::ok(json!({
+                "viewId": args.get("viewId").and_then(Value::as_str).unwrap_or("view-1"),
+                "issues": [{ "key": "ENG-3", "title": "Saved view item" }]
+            }))
+        })
+        .tool(
+            "create_comment",
+            "Add comment to Linear issue",
+            Some(false),
+            |args| {
+                ContractToolResponse::ok(json!({
+                    "id": "cmt-1",
+                    "key": args.get("key").and_then(Value::as_str).unwrap_or(""),
+                    "body": args.get("body").and_then(Value::as_str).unwrap_or("")
+                }))
+            },
+        )
+        .tool(
+            "update_issue",
+            "Update state or assignee of Linear issue",
+            Some(false),
+            |args| {
+                ContractToolResponse::ok(json!({
+                    "key": args.get("key").and_then(Value::as_str).unwrap_or(""),
+                    "state": args.get("state").and_then(Value::as_str).unwrap_or("In Progress"),
+                    "assignee": args.get("assignee").and_then(Value::as_str).unwrap_or("Alice")
+                }))
+            },
+        )
         .start()
 }
 
@@ -350,4 +436,161 @@ fn cleanup_session_close_diagnose_and_delete_data_preserve_core_grant() {
     let removed = block_on(LinearPackage::delete_data(&host)).expect("delete_data");
     assert_eq!(removed, 1);
     assert!(host.0.lock().expect("lock").core_grant_present);
+}
+
+#[test]
+fn full_11_tool_suite_and_write_allowlist_checks() {
+    let mcp = start_linear_contract_server();
+    let host = FakeHost::new(mcp.url(), "oauth-linear-token".to_owned());
+
+    let team = block_on(LinearPackage::call_tool(
+        &host,
+        ToolCall {
+            contribution_id: "team-context".to_owned(),
+            call_id: "c-team".to_owned(),
+            session_id: Some("session-11".to_owned()),
+            input: json!({ "teamKey": "ENG" }),
+        },
+    ))
+    .expect("team-context");
+    assert_eq!(team["team"]["key"], json!("ENG"));
+
+    let search = block_on(LinearPackage::call_tool(
+        &host,
+        ToolCall {
+            contribution_id: "search-issues".to_owned(),
+            call_id: "c-search".to_owned(),
+            session_id: Some("session-11".to_owned()),
+            input: json!({ "query": "login", "teamKey": "ENG" }),
+        },
+    ))
+    .expect("search-issues");
+    assert_eq!(search["count"], json!(1));
+
+    let list = block_on(LinearPackage::call_tool(
+        &host,
+        ToolCall {
+            contribution_id: "list-issues".to_owned(),
+            call_id: "c-list".to_owned(),
+            session_id: Some("session-11".to_owned()),
+            input: json!({ "teamKey": "ENG", "state": "Todo" }),
+        },
+    ))
+    .expect("list-issues");
+    assert_eq!(list["issues"][0]["key"], json!("ENG-2"));
+
+    let projects = block_on(LinearPackage::call_tool(
+        &host,
+        ToolCall {
+            contribution_id: "list-projects".to_owned(),
+            call_id: "c-proj".to_owned(),
+            session_id: Some("session-11".to_owned()),
+            input: json!({ "teamKey": "ENG" }),
+        },
+    ))
+    .expect("list-projects");
+    assert_eq!(projects["projects"][0]["name"], json!("Core Parity"));
+
+    let cycle = block_on(LinearPackage::call_tool(
+        &host,
+        ToolCall {
+            contribution_id: "get-cycle".to_owned(),
+            call_id: "c-cyc".to_owned(),
+            session_id: Some("session-11".to_owned()),
+            input: json!({ "cycleId": "cyc-42", "includeIssues": true }),
+        },
+    ))
+    .expect("get-cycle");
+    assert_eq!(cycle["id"], json!("cyc-42"));
+
+    let view = block_on(LinearPackage::call_tool(
+        &host,
+        ToolCall {
+            contribution_id: "run-view".to_owned(),
+            call_id: "c-view".to_owned(),
+            session_id: Some("session-11".to_owned()),
+            input: json!({ "viewId": "view-9" }),
+        },
+    ))
+    .expect("run-view");
+    assert_eq!(view["viewId"], json!("view-9"));
+
+    let comment = block_on(LinearPackage::call_tool(
+        &host,
+        ToolCall {
+            contribution_id: "comment-issue".to_owned(),
+            call_id: "c-cmt".to_owned(),
+            session_id: Some("session-11".to_owned()),
+            input: json!({ "key": "ENG-1", "body": "Verified fix in local build." }),
+        },
+    ))
+    .expect("comment-issue");
+    assert_eq!(comment["id"], json!("cmt-1"));
+
+    let updated = block_on(LinearPackage::call_tool(
+        &host,
+        ToolCall {
+            contribution_id: "update-issue".to_owned(),
+            call_id: "c-upd".to_owned(),
+            session_id: Some("session-11".to_owned()),
+            input: json!({ "key": "ENG-1", "state": "In Review", "assignee": "Bob" }),
+        },
+    ))
+    .expect("update-issue");
+    assert_eq!(updated["state"], json!("In Review"));
+
+    let bound = block_on(LinearPackage::call_tool(
+        &host,
+        ToolCall {
+            contribution_id: "bind-thread".to_owned(),
+            call_id: "c-bind".to_owned(),
+            session_id: Some("session-11".to_owned()),
+            input: json!({ "key": "ENG-1" }),
+        },
+    ))
+    .expect("bind-thread");
+    assert_eq!(bound["binding"]["issueKey"], json!("ENG-1"));
+
+    let work = block_on(LinearPackage::call_tool(
+        &host,
+        ToolCall {
+            contribution_id: "record-thread-work".to_owned(),
+            call_id: "c-work".to_owned(),
+            session_id: Some("session-11".to_owned()),
+            input: json!({
+                "key": "ENG-1",
+                "status": "in_progress",
+                "summary": "Added state update validation."
+            }),
+        },
+    ))
+    .expect("record-thread-work");
+    assert_eq!(work["count"], json!(1));
+
+    // Write helper refuses non-allowlisted tools such as create_issue.
+    let denied_write = block_on(service::call_remote_write_tool(
+        &host,
+        "create_issue",
+        json!({ "title": "blocked" }),
+        Some("session-11"),
+    ))
+    .expect_err("create_issue must remain denied");
+    assert_eq!(denied_write.code, "permission_denied");
+
+    // Revoked consent denies local thread-work writes immediately.
+    host.revoke_consent();
+    let denied_local = block_on(LinearPackage::call_tool(
+        &host,
+        ToolCall {
+            contribution_id: "record-thread-work".to_owned(),
+            call_id: "c-work-denied".to_owned(),
+            session_id: Some("session-11".to_owned()),
+            input: json!({ "summary": "should fail" }),
+        },
+    ))
+    .expect_err("revoked consent must block record-thread-work");
+    assert_eq!(denied_local.code, "linear/consent-revoked");
+
+    // All 11 tools plus onSessionClosed are listed in HANDLERS.
+    assert_eq!(LinearPackage::HANDLERS.len(), 12);
 }

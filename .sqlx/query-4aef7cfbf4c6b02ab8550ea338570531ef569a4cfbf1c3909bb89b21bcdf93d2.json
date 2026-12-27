@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE bots\n            SET paused_by = CASE WHEN paused_at IS NULL THEN $2 ELSE paused_by END,\n                paused_by_bot_id = CASE WHEN paused_at IS NULL THEN $3 ELSE paused_by_bot_id END,\n                paused_at = COALESCE(paused_at, now())\n            WHERE id = $1\n              AND deleted_at IS NULL\n            RETURNING paused_at, paused_by, paused_by_bot_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "paused_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 1,
+        "name": "paused_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "paused_by_bot_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "4aef7cfbf4c6b02ab8550ea338570531ef569a4cfbf1c3909bb89b21bcdf93d2"
+}

@@ -146,6 +146,218 @@ pub trait QuotaHost {
     ) -> Result<(u16, String), PackageError>;
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CollectorKind {
+    Runtime,
+    ApiBalance,
+    HeaderRateLimit,
+    ManualSnapshot,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderCollectorSpec {
+    pub provider: String,
+    pub kind: CollectorKind,
+    pub default_window: WindowKind,
+    pub requires_secret_ref: bool,
+    pub allowed_host: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RateLimitHeaderSample {
+    pub provider: String,
+    pub headers: Vec<(String, String)>,
+    pub observed_at: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuotaAggregateSummary {
+    pub total: usize,
+    pub normal: usize,
+    pub warn: usize,
+    pub critical: usize,
+    pub unknown: usize,
+    pub errors: usize,
+}
+
+/// Default supported collector descriptors across runtimes, API balances, and header feeds.
+pub fn default_collector_specs() -> Vec<ProviderCollectorSpec> {
+    vec![
+        ProviderCollectorSpec {
+            provider: "claude-code".to_owned(),
+            kind: CollectorKind::Runtime,
+            default_window: WindowKind::Weekly,
+            requires_secret_ref: false,
+            allowed_host: None,
+        },
+        ProviderCollectorSpec {
+            provider: "codex".to_owned(),
+            kind: CollectorKind::Runtime,
+            default_window: WindowKind::Weekly,
+            requires_secret_ref: false,
+            allowed_host: None,
+        },
+        ProviderCollectorSpec {
+            provider: "deepseek".to_owned(),
+            kind: CollectorKind::ApiBalance,
+            default_window: WindowKind::Custom,
+            requires_secret_ref: true,
+            allowed_host: Some(DEEPSEEK_BALANCE_HOST.to_owned()),
+        },
+        ProviderCollectorSpec {
+            provider: "openai".to_owned(),
+            kind: CollectorKind::HeaderRateLimit,
+            default_window: WindowKind::Daily,
+            requires_secret_ref: false,
+            allowed_host: Some("api.openai.com".to_owned()),
+        },
+        ProviderCollectorSpec {
+            provider: "anthropic".to_owned(),
+            kind: CollectorKind::HeaderRateLimit,
+            default_window: WindowKind::FiveHour,
+            requires_secret_ref: false,
+            allowed_host: Some("api.anthropic.com".to_owned()),
+        },
+    ]
+}
+
+fn find_header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case(name))
+        .map(|(_, v)| v.trim())
+        .filter(|v| !v.is_empty())
+}
+
+fn parse_pos_f64(raw: Option<&str>) -> Option<f64> {
+    let val = raw?.parse::<f64>().ok()?;
+    (val.is_finite() && val > 0.0).then_some(val)
+}
+
+fn parse_non_neg_f64(raw: Option<&str>) -> Option<f64> {
+    let val = raw?.parse::<f64>().ok()?;
+    (val.is_finite() && val >= 0.0).then_some(val)
+}
+
+/// Parses OpenAI (`x-ratelimit-*`) and Anthropic (`anthropic-ratelimit-*`) response headers.
+/// Missing or zero limits yield `ReadingStatus::Unknown` rather than fabricating zeroes.
+pub fn parse_rate_limit_headers(sample: &RateLimitHeaderSample, warn_at: u8) -> ProviderReading {
+    let req_limit = parse_pos_f64(find_header(&sample.headers, "x-ratelimit-limit-requests"))
+        .or_else(|| {
+            parse_pos_f64(find_header(
+                &sample.headers,
+                "anthropic-ratelimit-requests-limit",
+            ))
+        });
+    let req_rem = parse_non_neg_f64(find_header(
+        &sample.headers,
+        "x-ratelimit-remaining-requests",
+    ))
+    .or_else(|| {
+        parse_non_neg_f64(find_header(
+            &sample.headers,
+            "anthropic-ratelimit-requests-remaining",
+        ))
+    });
+    let req_reset = find_header(&sample.headers, "x-ratelimit-reset-requests")
+        .or_else(|| find_header(&sample.headers, "anthropic-ratelimit-requests-reset"))
+        .map(str::to_owned);
+
+    let tok_limit = parse_pos_f64(find_header(&sample.headers, "x-ratelimit-limit-tokens"))
+        .or_else(|| {
+            parse_pos_f64(find_header(
+                &sample.headers,
+                "anthropic-ratelimit-tokens-limit",
+            ))
+        });
+    let tok_rem = parse_non_neg_f64(find_header(&sample.headers, "x-ratelimit-remaining-tokens"))
+        .or_else(|| {
+            parse_non_neg_f64(find_header(
+                &sample.headers,
+                "anthropic-ratelimit-tokens-remaining",
+            ))
+        });
+    let tok_reset = find_header(&sample.headers, "x-ratelimit-reset-tokens")
+        .or_else(|| find_header(&sample.headers, "anthropic-ratelimit-tokens-reset"))
+        .map(str::to_owned);
+
+    let mut windows = Vec::new();
+    if let (Some(limit), Some(rem)) = (req_limit, req_rem) {
+        let rem_pct = ((rem / limit).clamp(0.0, 1.0) * 100.0).round() as u8;
+        windows.push(QuotaWindow {
+            kind: WindowKind::FiveHour,
+            remaining_percent: Some(rem_pct),
+            used_percent: Some(100u8.saturating_sub(rem_pct)),
+            resets_at: req_reset.clone(),
+        });
+    }
+    if let (Some(limit), Some(rem)) = (tok_limit, tok_rem) {
+        let rem_pct = ((rem / limit).clamp(0.0, 1.0) * 100.0).round() as u8;
+        windows.push(QuotaWindow {
+            kind: WindowKind::Daily,
+            remaining_percent: Some(rem_pct),
+            used_percent: Some(100u8.saturating_sub(rem_pct)),
+            resets_at: tok_reset.clone(),
+        });
+    }
+
+    if windows.is_empty() {
+        return ProviderReading {
+            provider: sample.provider.clone(),
+            status: ReadingStatus::Unknown,
+            level: QuotaLevel::Unknown,
+            source: "headers".to_owned(),
+            windows: vec![QuotaWindow {
+                kind: WindowKind::Custom,
+                remaining_percent: None,
+                used_percent: None,
+                resets_at: req_reset.or(tok_reset),
+            }],
+            last_updated_at: Some(sample.observed_at.clone()),
+            error_code: None,
+        };
+    }
+
+    let worst_used = windows
+        .iter()
+        .filter_map(|w| w.used_percent)
+        .max()
+        .unwrap_or(0);
+    ProviderReading {
+        provider: sample.provider.clone(),
+        status: ReadingStatus::Ok,
+        level: classify_level(Some(worst_used), warn_at),
+        source: "headers".to_owned(),
+        windows,
+        last_updated_at: Some(sample.observed_at.clone()),
+        error_code: None,
+    }
+}
+
+/// Counts providers per quota level without averaging percentages across providers.
+pub fn summarize_readings(readings: &[ProviderReading]) -> QuotaAggregateSummary {
+    let mut summary = QuotaAggregateSummary {
+        total: readings.len(),
+        ..QuotaAggregateSummary::default()
+    };
+    for reading in readings {
+        if reading.error_code.is_some() {
+            summary.errors += 1;
+        }
+        match reading.level {
+            QuotaLevel::Normal => summary.normal += 1,
+            QuotaLevel::Warn => summary.warn += 1,
+            QuotaLevel::Critical => summary.critical += 1,
+            QuotaLevel::Unknown => summary.unknown += 1,
+        }
+    }
+    summary
+}
+
 pub fn classify_level(used_percent: Option<u8>, warn_at: u8) -> QuotaLevel {
     match used_percent {
         None => QuotaLevel::Unknown,

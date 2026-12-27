@@ -59,12 +59,6 @@ account. `googleMeet` needs an account whose `videoMeetings` is true. */
   intervalMinutes: number;
   /** Meeting location. */
   location: string;
-  /** Attach a Macro call when someone books. A join link is created for that
-booking and written onto the calendar invitation. Mutually exclusive
-with `googleMeet`. Set it when the user wants a Macro call; omit or false when
-the link should use Google Meet or no video. False is omitted so drafts
-saved before this field still round-trip unchanged. */
-  roxCall?: boolean;
   /** Host assignment policy. */
   mode: SchedulingMode;
   /**
@@ -76,6 +70,12 @@ saved before this field still round-trip unchanged. */
   questions: BookingQuestion[];
   /** Hold bookings for host approval. */
   requiresConfirmation: boolean;
+  /** Attach a Macro call when someone books. A join link is created for that
+booking and written onto the calendar invitation. Mutually exclusive
+with `googleMeet`. Set it when the user wants a Macro call; omit or false when
+the link should use Google Meet or no video. False is omitted so drafts
+saved before this field still round-trip unchanged. */
+  roxCall?: boolean;
   /** Unique link segment within a profile. */
   slug: string;
   /** Public title. */

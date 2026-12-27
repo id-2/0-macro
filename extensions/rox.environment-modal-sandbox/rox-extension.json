@@ -1,0 +1,207 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.environment-modal-sandbox",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "server",
+    "categories": ["agents", "development"]
+  },
+  "listing": {
+    "taskKey": "listing_task",
+    "exampleKey": "listing_example",
+    "capabilityKeys": [
+      "listing_cap_lifecycle",
+      "listing_cap_snapshots",
+      "listing_cap_secret_ref"
+    ],
+    "keywordKeys": ["kw_modal", "kw_sandbox", "kw_cloud"],
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "modal-panel"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extEnvironmentModalSandbox",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "modal-panel",
+      "titleKey": "panel_modal_sandbox",
+      "placement": "split",
+      "icon": "server",
+      "handler": "modalPanel"
+    },
+    {
+      "kind": "executorAdapter",
+      "id": "modal-adapter",
+      "titleKey": "adapter_modal_title",
+      "scheme": "modal-sandbox",
+      "handler": "adapterModal"
+    },
+    {
+      "kind": "agentTool",
+      "id": "create",
+      "titleKey": "tool_create_title",
+      "description": "Create a Modal cloud sandbox using an opaque secret_ref credential reference only. Raw API keys or tokens are always rejected and never logged or echoed. Fails closed when no runtime executor is attached.",
+      "hint": "write",
+      "openWorld": true,
+      "alwaysListed": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "image": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "secretRef": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128
+          },
+          "idleTimeoutSecs": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 3600
+          }
+        },
+        "required": ["label", "secretRef"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": {
+        "timeoutMs": 30000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolCreate"
+    },
+    {
+      "kind": "agentTool",
+      "id": "snapshot",
+      "titleKey": "tool_snapshot_title",
+      "description": "Capture a named snapshot of an existing Modal cloud sandbox using an opaque secret_ref credential reference only. Fails closed when no runtime executor is attached.",
+      "hint": "write",
+      "openWorld": true,
+      "alwaysListed": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sandboxId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "snapshotLabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "secretRef": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128
+          }
+        },
+        "required": ["sandboxId", "snapshotLabel", "secretRef"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": {
+        "timeoutMs": 30000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolSnapshot"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
+    {
+      "capability": "network.connect",
+      "optional": true,
+      "scope": {
+        "kind": "hosts",
+        "patterns": ["api.modal.com"]
+      },
+      "reasonKey": "perm_network_connect_reason"
+    },
+    {
+      "capability": "secrets.use",
+      "optional": true,
+      "scope": {
+        "kind": "secretOperation",
+        "allowedHosts": ["api.modal.com"],
+        "operations": ["invoke"]
+      },
+      "reasonKey": "perm_secrets_use_reason"
+    }
+  ],
+  "settings": [
+    {
+      "type": "string",
+      "key": "modal-secret-ref",
+      "labelKey": "setting_secret_ref_label",
+      "descriptionKey": "setting_secret_ref_help",
+      "maxLength": 128,
+      "default": ""
+    },
+    {
+      "type": "string",
+      "key": "default-image",
+      "labelKey": "setting_image_label",
+      "descriptionKey": "setting_image_help",
+      "maxLength": 128,
+      "default": "debian-slim"
+    },
+    {
+      "type": "number",
+      "key": "idle-timeout-secs",
+      "labelKey": "setting_idle_timeout_label",
+      "descriptionKey": "setting_idle_timeout_help",
+      "min": 60,
+      "max": 3600,
+      "default": 600
+    }
+  ],
+  "limits": {
+    "callsPerMinute": 60,
+    "storageBytes": 2097152
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

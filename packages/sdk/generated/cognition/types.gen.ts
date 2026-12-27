@@ -56,6 +56,60 @@ export type AdvanceAgentOnboarding = {
 };
 
 /**
+ * Whether an agent is available everywhere or only in selected channels.
+ */
+export type AgentChannelScope = 'all' | 'selected';
+
+/**
+ * Where an agent can be mentioned: everywhere its owner can use it, or
+ * exactly the listed channels.
+ */
+export type AgentChannelSelection = {
+    /**
+     * Selected channels. Must be non-empty only for `selected` scope.
+     */
+    channel_ids?: Array<string>;
+    /**
+     * Whether the agent is global or channel-specific.
+     */
+    channel_scope: AgentChannelScope;
+};
+
+/**
+ * One Pipedream app an agent lists under [`AgentMcpServers::Selected`].
+ *
+ * Only the catalog identity is stored. Whether a given person has connected
+ * the app is theirs, resolved at call time by the egress proxy, never here.
+ */
+export type AgentMcpServer = {
+    /**
+     * Pipedream app slug, e.g. `linear`.
+     */
+    app_slug: string;
+    /**
+     * Display name, e.g. `Linear`.
+     */
+    server_name: string;
+};
+
+/**
+ * Which Pipedream MCP servers an agent's sessions are handed.
+ *
+ * One value for the whole choice, so a selection can never travel without
+ * its scope or a scope without its selection. Serialized with a `scope` tag,
+ * which the generated TypeScript sees as a discriminated union.
+ */
+export type AgentMcpServers = {
+    scope: 'owner_connections';
+} | {
+    scope: 'selected';
+    /**
+     * The apps, in the order the agent's author picked them.
+     */
+    servers: Array<AgentMcpServer>;
+};
+
+/**
  * Ordered import milestones, each explicitly completed or skipped.
  */
 export type AgentOnboardingAdvanceStep = 'memory' | 'history' | 'connections' | 'workspace' | 'complete';
@@ -128,7 +182,7 @@ export type AgentOnboardingStep = 'connect' | 'prompt' | 'memory' | 'history' | 
  * Everything we use AI for. The wire / DB form of each variant is its
  * `snake_case` name.
  */
-export type AiFeature = 'chat' | 'memory' | 'automation' | 'dynamic_completions_api' | 'chat_rename' | 'call_summary' | 'channel_bot' | 'ai_projection' | 'ai_editing' | 'import' | 'agent_session' | 'agent_repository_choice' | 'agent_mode_choice' | 'agent_activity_summary' | 'dictation' | 'image_generation' | 'email_focus' | 'web_search' | 'non_billable_agent_session' | 'routine_condition' | 'routine_code_upgrade' | 'email_draft_reply' | 'email_draft_reply_free';
+export type AiFeature = 'chat' | 'memory' | 'automation' | 'dynamic_completions_api' | 'chat_rename' | 'call_summary' | 'channel_bot' | 'ai_projection' | 'ai_editing' | 'import' | 'agent_session' | 'agent_repository_choice' | 'agent_mode_choice' | 'agent_activity_summary' | 'dictation' | 'image_generation' | 'email_focus' | 'web_search' | 'non_billable_agent_session' | 'routine_condition' | 'routine_code_upgrade' | 'email_draft_reply' | 'email_draft_reply_free' | 'bot_background';
 
 export type ApplyAgentOnboardingWorkspaceRequest = {
     overview?: null | StarterOverview;
@@ -295,6 +349,210 @@ export type BatchDecisionResponse = {
      * Keys whose request failed or missed the deadline.
      */
     unanswered: Array<string>;
+};
+
+/**
+ * What one automation's runs spent, its sub-routines' included.
+ */
+export type BotAutomationSpend = {
+    /**
+     * The automation. It may be deleted by now.
+     */
+    automationId: string;
+    /**
+     * Runs that spent anything.
+     */
+    runs: number;
+    /**
+     * Their spend.
+     */
+    spend: SpendTotals;
+};
+
+/**
+ * How a route answers a program that asked for a change only the bot's owner
+ * can make. Nothing changed; the change waits as a proposal.
+ */
+export type BotChangeProposed = {
+    /**
+     * What happened and what to do next.
+     */
+    message: string;
+    /**
+     * The proposal the owner can apply or reject.
+     */
+    proposal: BotProposal;
+};
+
+/**
+ * The parts of a personal bot a proposal changes; an absent one stays as it
+ * is. Its model and runtime are not among them: Rox chooses those.
+ */
+export type BotEdit = {
+    /**
+     * Whether its sessions approve permission requests without asking.
+     */
+    auto_accept_permissions?: boolean | null;
+    /**
+     * Avatar URL. Empty for none.
+     */
+    avatar_url?: string | null;
+    channels?: null | AgentChannelSelection;
+    /**
+     * Description. Empty for none.
+     */
+    description?: string | null;
+    /**
+     * Mention handle.
+     */
+    handle?: string | null;
+    /**
+     * Instructions, whole.
+     */
+    instructions?: string | null;
+    /**
+     * Whether it works in a repository.
+     */
+    is_coding?: boolean | null;
+    mcp?: null | AgentMcpServers;
+    /**
+     * Display name.
+     */
+    name?: string | null;
+};
+
+export type BotId = string;
+
+/**
+ * One thing an agent remembers.
+ */
+export type BotMemoryEntry = {
+    /**
+     * One line of text.
+     */
+    content: string;
+    /**
+     * When the agent first saved the entry.
+     */
+    createdAt: string;
+    /**
+     * The entry's id.
+     */
+    id: string;
+    /**
+     * The agent session whose turn wrote the content, when known.
+     */
+    sourceSessionId?: string | null;
+    /**
+     * When the agent or its owner last changed it.
+     */
+    updatedAt: string;
+};
+
+/**
+ * A change waiting for, or answered by, the owner of the bot.
+ */
+export type BotProposal = {
+    bot_id?: null | BotId;
+    /**
+     * The change.
+     */
+    change: ProposedChange;
+    /**
+     * When it was proposed.
+     */
+    created_at: string;
+    /**
+     * When it can no longer be applied.
+     */
+    expires_at: string;
+    /**
+     * Proposal id.
+     */
+    id: string;
+    previous?: null | BotEdit;
+    proposed_by?: null | BotId;
+    /**
+     * What became of it.
+     */
+    status: ProposalStatus;
+    /**
+     * The name of the skill, routine or channel the change is about.
+     */
+    subject?: string | null;
+};
+
+/**
+ * Which of a bot's routines stop first as its owner's daily limit runs out.
+ */
+export type BotRoutinePriority = 'normal' | 'important';
+
+/**
+ * One skill turned on or off for a bot.
+ */
+export type BotSkillEntry = {
+    /**
+     * Whether the bot may use the skill.
+     */
+    enabled: boolean;
+    /**
+     * The skill's id, as `GET /skills` returns it.
+     */
+    skillId: string;
+    /**
+     * When this last changed.
+     */
+    updatedAt: string;
+};
+
+/**
+ * A bot's skill set.
+ */
+export type BotSkillsResponse = {
+    /**
+     * Skills turned on or off for the bot. A skill that is not here is on.
+     */
+    skills: Array<BotSkillEntry>;
+};
+
+/**
+ * What the bot spent on one UTC day.
+ */
+export type BotSpendDay = {
+    /**
+     * Its automations' runs, which count toward the daily limit for bots.
+     */
+    background: SpendTotals;
+    /**
+     * Conversations with it, which don't.
+     */
+    conversation: SpendTotals;
+    /**
+     * The day.
+     */
+    day: string;
+};
+
+/**
+ * What one bot spent over the days asked for.
+ */
+export type BotSpendReport = {
+    /**
+     * Automations that spent anything over all those days, dearest first.
+     */
+    automations: Array<BotAutomationSpend>;
+    /**
+     * Days with spend, oldest first.
+     */
+    days: Array<BotSpendDay>;
+    /**
+     * Start of the first day: midnight UTC.
+     */
+    from: string;
+    /**
+     * When it was read, the end of what is counted.
+     */
+    until: string;
 };
 
 /**
@@ -1202,7 +1460,7 @@ export type FeatureUsage = {
  * - ContentType::mime_type() - Gets MIME type for ContentType
  *
  */
-export type FileType = 'docx' | 'pdf' | 'md' | 'spreadsheet' | 'canvas' | 'coffee' | 'cson' | 'iced' | 'c' | 'i' | 'cpp' | 'cppm' | 'cc' | 'ccm' | 'cxx' | 'cxxm' | 'cplusplus' | 'cplusplusm' | 'hpp' | 'hh' | 'hxx' | 'hplusplus' | 'h' | 'ii' | 'ino' | 'inl' | 'ipp' | 'ixx' | 'tpp' | 'txx' | 'hppin' | 'hin' | 'cu' | 'cuh' | 'cs' | 'csx' | 'cake' | 'css' | 'dart' | 'diff' | 'patch' | 'rej' | 'dockerfile' | 'containerfile' | 'go' | 'handlebars' | 'hbs' | 'hjs' | 'hlsl' | 'hlsli' | 'fx' | 'fxh' | 'vsh' | 'psh' | 'cginc' | 'compute' | 'html' | 'htm' | 'shtml' | 'xhtml' | 'xht' | 'mdoc' | 'jsp' | 'asp' | 'aspx' | 'jshtm' | 'volt' | 'ejs' | 'rhtml' | 'ini' | 'conf' | 'properties' | 'cfg' | 'directory' | 'gitattributes' | 'gitconfig' | 'gitmodules' | 'editorconfig' | 'repo' | 'java' | 'jav' | 'jsx' | 'js' | 'es6' | 'mjs' | 'cjs' | 'pac' | 'json' | 'bowerrc' | 'jscsrc' | 'webmanifest' | 'jsmap' | 'cssmap' | 'tsmap' | 'har' | 'jslintrc' | 'jsonld' | 'geojson' | 'ipynb' | 'vuerc' | 'jsonc' | 'eslintrc' | 'eslintrcjson' | 'jsfmtrc' | 'jshintrc' | 'swcrc' | 'hintrc' | 'babelrc' | 'jsonl' | 'ndjson' | 'codesnippets' | 'jl' | 'jmd' | 'sty' | 'cls' | 'bbx' | 'cbx' | 'tex' | 'ltx' | 'ctx' | 'bib' | 'less' | 'log' | 'lua' | 'mak' | 'mk' | 'mkd' | 'mdwn' | 'mdown' | 'markdown' | 'markdn' | 'mdtxt' | 'mdtext' | 'workbook' | 'm' | 'mm' | 'pl' | 'pm' | 'pod' | 't' | 'psgi' | 'raku' | 'rakumod' | 'rakutest' | 'rakudoc' | 'nqp' | 'p6' | 'pl6' | 'pm6' | 'php' | 'php4' | 'php5' | 'phtml' | 'ctp' | 'ps1' | 'psm1' | 'psd1' | 'pssc' | 'psrc' | 'py' | 'rpy' | 'pyw' | 'cpy' | 'gyp' | 'gypi' | 'pyi' | 'ipy' | 'pyt' | 'r' | 'rhistory' | 'rprofile' | 'rt' | 'cshtml' | 'razor' | 'rb' | 'rbx' | 'rjs' | 'gemspec' | 'rake' | 'ru' | 'erb' | 'podspec' | 'rbi' | 'rs' | 'scss' | 'sass' | 'shader' | 'sh' | 'bash' | 'bashrc' | 'bashaliases' | 'bashprofile' | 'bashlogin' | 'ebuild' | 'eclass' | 'profile' | 'bashlogout' | 'xprofile' | 'xsession' | 'xsessionrc' | 'zsh' | 'zshrc' | 'zprofile' | 'zlogin' | 'zlogout' | 'zshenv' | 'zshtheme' | 'fish' | 'ksh' | 'csh' | 'cshrc' | 'tcshrc' | 'yashrc' | 'yashprofile' | 'sql' | 'dsql' | 'swift' | 'ts' | 'cts' | 'mts' | 'tsx' | 'tsbuildinfo' | 'xml' | 'xsd' | 'ascx' | 'atom' | 'axml' | 'axaml' | 'bpmn' | 'cpt' | 'csl' | 'csproj' | 'csprojuser' | 'dita' | 'ditamap' | 'dtd' | 'ent' | 'mod' | 'dtml' | 'fsproj' | 'fxml' | 'iml' | 'isml' | 'jmx' | 'launch' | 'menu' | 'mxml' | 'nuspec' | 'opml' | 'owl' | 'proj' | 'props' | 'pt' | 'publishsettings' | 'pubxml' | 'pubxmluser' | 'rbxlx' | 'rbxmx' | 'rdf' | 'rng' | 'rss' | 'shproj' | 'storyboard' | 'targets' | 'tld' | 'tmx' | 'vbproj' | 'vbprojuser' | 'vcxproj' | 'vcxprojfilters' | 'wsdl' | 'wxi' | 'wxl' | 'wxs' | 'xaml' | 'xbl' | 'xib' | 'xlf' | 'xliff' | 'xpdl' | 'xul' | 'xoml' | 'xsl' | 'xslt' | 'yaml' | 'yml' | 'eyaml' | 'eyml' | 'cff' | 'yamltmlanguage' | 'yamltmpreferences' | 'yamltmtheme' | 'winget' | 'txt' | 'csv' | 'tsv' | 'jpeg' | 'jpg' | 'png' | 'gif' | 'svg' | 'webp' | 'avif' | 'bmp' | 'ico' | 'tiff' | 'tif' | 'heic' | 'heif' | 'tar' | 'targz' | 'tgz' | 'gz' | 'bz2' | 'tarbz2' | 'tbz2' | 'z' | 'tarz' | 'lz' | 'tarlz' | 'xz' | 'tarxz' | 'txz' | 'lzma' | 'tarlzma' | 'rar' | 'sevenz' | 'zst' | 'tarzst' | 'tzst' | 'zip' | 'exe' | 'msi' | 'dll' | 'bat' | 'cmd' | 'com' | 'appimage' | 'app' | 'bin' | 'deb' | 'rpm' | 'apk' | 'dmg' | 'pkg' | 'crx' | 'xpi' | 'mp3' | 'wav' | 'ogg' | 'flac' | 'aac' | 'm4a' | 'wma' | 'mid' | 'midi' | 'mp4' | 'mkv' | 'webm' | 'avi' | 'mov' | 'wmv' | 'mpg' | 'mpeg' | 'm4v' | 'flv' | 'f4v' | 'threegp' | 'ttf' | 'otf' | 'woff' | 'woff2' | 'eot' | 'rtf' | 'odt' | 'ods' | 'odp' | 'odg' | 'odf' | 'epub' | 'mobi' | 'azw' | 'azw3' | 'djvu' | 'xls' | 'xlsm' | 'ppt' | 'doc' | 'pptx' | 'xlsx' | 'db' | 'sqlite' | 'sqlite3' | 'mdb' | 'accdb' | 'dbf' | 'plist' | 'toml' | 'env' | 'dot' | 'gv' | 'torrent' | 'ics' | 'vcf' | 'ai' | 'eps' | 'ps' | 'dxf' | 'dwg' | 'fig' | 'psd' | 'psb' | 'stl' | 'obj' | 'fbx' | 'blend' | 'dae' | 'threeds' | 'gltf' | 'glb' | 'vhd' | 'vhdx' | 'vmdk' | 'ova' | 'ovf' | 'iso' | 'img' | 'swf';
+export type FileType = 'docx' | 'pdf' | 'md' | 'spreadsheet' | 'canvas' | 'coffee' | 'cson' | 'iced' | 'c' | 'i' | 'cpp' | 'cppm' | 'cc' | 'ccm' | 'cxx' | 'cxxm' | 'cplusplus' | 'cplusplusm' | 'hpp' | 'hh' | 'hxx' | 'hplusplus' | 'h' | 'ii' | 'ino' | 'inl' | 'ipp' | 'ixx' | 'tpp' | 'txx' | 'hppin' | 'hin' | 'cu' | 'cuh' | 'cs' | 'csx' | 'cake' | 'css' | 'dart' | 'diff' | 'patch' | 'rej' | 'dockerfile' | 'containerfile' | 'go' | 'handlebars' | 'hbs' | 'hjs' | 'hlsl' | 'hlsli' | 'fx' | 'fxh' | 'vsh' | 'psh' | 'cginc' | 'compute' | 'html' | 'htm' | 'shtml' | 'xhtml' | 'xht' | 'mdoc' | 'jsp' | 'asp' | 'aspx' | 'jshtm' | 'volt' | 'ejs' | 'rhtml' | 'ini' | 'conf' | 'properties' | 'cfg' | 'directory' | 'gitattributes' | 'gitconfig' | 'gitmodules' | 'editorconfig' | 'repo' | 'java' | 'jav' | 'jsx' | 'js' | 'es6' | 'mjs' | 'cjs' | 'pac' | 'json' | 'bowerrc' | 'jscsrc' | 'webmanifest' | 'jsmap' | 'cssmap' | 'tsmap' | 'har' | 'jslintrc' | 'jsonld' | 'geojson' | 'ipynb' | 'vuerc' | 'jsonc' | 'eslintrc' | 'eslintrcjson' | 'jsfmtrc' | 'jshintrc' | 'swcrc' | 'hintrc' | 'babelrc' | 'jsonl' | 'ndjson' | 'codesnippets' | 'jl' | 'jmd' | 'sty' | 'cls' | 'bbx' | 'cbx' | 'tex' | 'ltx' | 'ctx' | 'bib' | 'less' | 'log' | 'lua' | 'mak' | 'mk' | 'mkd' | 'mdwn' | 'mdown' | 'markdown' | 'markdn' | 'mdtxt' | 'mdtext' | 'workbook' | 'm' | 'mm' | 'pl' | 'pm' | 'pod' | 't' | 'psgi' | 'raku' | 'rakumod' | 'rakutest' | 'rakudoc' | 'nqp' | 'p6' | 'pl6' | 'pm6' | 'php' | 'php4' | 'php5' | 'phtml' | 'ctp' | 'ps1' | 'psm1' | 'psd1' | 'pssc' | 'psrc' | 'py' | 'rpy' | 'pyw' | 'cpy' | 'gyp' | 'gypi' | 'pyi' | 'ipy' | 'pyt' | 'r' | 'rhistory' | 'rprofile' | 'rt' | 'cshtml' | 'razor' | 'rb' | 'rbx' | 'rjs' | 'gemspec' | 'rake' | 'ru' | 'erb' | 'podspec' | 'rbi' | 'rs' | 'scss' | 'sass' | 'shader' | 'sh' | 'bash' | 'bashrc' | 'bashaliases' | 'bashprofile' | 'bashlogin' | 'ebuild' | 'eclass' | 'profile' | 'bashlogout' | 'xprofile' | 'xsession' | 'xsessionrc' | 'zsh' | 'zshrc' | 'zprofile' | 'zlogin' | 'zlogout' | 'zshenv' | 'zshtheme' | 'fish' | 'ksh' | 'csh' | 'cshrc' | 'tcshrc' | 'yashrc' | 'yashprofile' | 'sql' | 'dsql' | 'swift' | 'ts' | 'cts' | 'mts' | 'tsx' | 'tsbuildinfo' | 'xml' | 'xsd' | 'ascx' | 'atom' | 'axml' | 'axaml' | 'bpmn' | 'cpt' | 'csl' | 'csproj' | 'csprojuser' | 'dita' | 'ditamap' | 'dtd' | 'ent' | 'mod' | 'dtml' | 'fsproj' | 'fxml' | 'iml' | 'isml' | 'jmx' | 'launch' | 'menu' | 'mxml' | 'nuspec' | 'opml' | 'owl' | 'proj' | 'props' | 'pt' | 'publishsettings' | 'pubxml' | 'pubxmluser' | 'rbxlx' | 'rbxmx' | 'rdf' | 'rng' | 'rss' | 'shproj' | 'storyboard' | 'targets' | 'tld' | 'tmx' | 'vbproj' | 'vbprojuser' | 'vcxproj' | 'vcxprojfilters' | 'wsdl' | 'wxi' | 'wxl' | 'wxs' | 'xaml' | 'xbl' | 'xib' | 'xlf' | 'xliff' | 'xpdl' | 'xul' | 'xoml' | 'xsl' | 'xslt' | 'yaml' | 'yml' | 'eyaml' | 'eyml' | 'cff' | 'yamltmlanguage' | 'yamltmpreferences' | 'yamltmtheme' | 'winget' | 'txt' | 'csv' | 'tsv' | 'jpeg' | 'jpg' | 'png' | 'gif' | 'svg' | 'webp' | 'avif' | 'bmp' | 'ico' | 'tiff' | 'tif' | 'heic' | 'heif' | 'tar' | 'targz' | 'tgz' | 'gz' | 'bz2' | 'tarbz2' | 'tbz2' | 'z' | 'tarz' | 'lz' | 'tarlz' | 'xz' | 'tarxz' | 'txz' | 'lzma' | 'tarlzma' | 'rar' | 'sevenz' | 'zst' | 'tarzst' | 'tzst' | 'zip' | 'exe' | 'msi' | 'dll' | 'bat' | 'cmd' | 'com' | 'appimage' | 'app' | 'bin' | 'deb' | 'rpm' | 'apk' | 'dmg' | 'pkg' | 'crx' | 'xpi' | 'mp3' | 'wav' | 'ogg' | 'flac' | 'aac' | 'm4a' | 'wma' | 'mid' | 'midi' | 'mp4' | 'mkv' | 'webm' | 'avi' | 'mov' | 'wmv' | 'mpg' | 'mpeg' | 'm4v' | 'flv' | 'f4v' | 'threegp' | 'ttf' | 'otf' | 'woff' | 'woff2' | 'eot' | 'rtf' | 'odt' | 'ods' | 'odp' | 'odg' | 'odf' | 'epub' | 'mobi' | 'azw' | 'azw3' | 'djvu' | 'xls' | 'xlsm' | 'ppt' | 'doc' | 'pptx' | 'xlsx' | 'eml' | 'db' | 'sqlite' | 'sqlite3' | 'mdb' | 'accdb' | 'dbf' | 'plist' | 'toml' | 'env' | 'dot' | 'gv' | 'torrent' | 'ics' | 'vcf' | 'ai' | 'eps' | 'ps' | 'dxf' | 'dwg' | 'fig' | 'psd' | 'psb' | 'stl' | 'obj' | 'fbx' | 'blend' | 'dae' | 'threeds' | 'gltf' | 'glb' | 'vhd' | 'vhdx' | 'vmdk' | 'ova' | 'ovf' | 'iso' | 'img' | 'swf';
 
 /**
  * Where the connector sent the browser back after a connect, as the web
@@ -1230,7 +1488,35 @@ export type FinishConnectRequest = {
 /**
  * A `provider/model` id every user may request without professional features.
  */
-export type FreeTierModel = 'google/gemini-4-hydrogen';
+export type FreeTierModel = 'rox/rox-r1-max';
+
+/**
+ * The user's general memory as entries, all at one revision.
+ */
+export type GeneralMemoryEntries = {
+    /**
+     * The nonempty lines in order.
+     */
+    entries: Array<GeneralMemoryEntry>;
+    /**
+     * The revision an edit of any of these lines must carry.
+     */
+    revision: number;
+};
+
+/**
+ * One nonempty line of the user's general memory.
+ */
+export type GeneralMemoryEntry = {
+    /**
+     * The line's text.
+     */
+    content: string;
+    /**
+     * Its one-based line, which edits address.
+     */
+    line: number;
+};
 
 /**
  * Shape of the generated image.
@@ -1690,6 +1976,32 @@ export type MemoryEdit = {
     line: number;
 };
 
+/**
+ * Both memories an agent works with, entry by entry.
+ */
+export type MemoryEntriesResponse = {
+    /**
+     * The agent's own entries, oldest first; null when no agent was named or
+     * the calling agent has no memory of its own.
+     */
+    bot?: Array<BotMemoryEntry> | null;
+    /**
+     * The user's general memory, which every agent of theirs reads. Edit a
+     * line through `PATCH /memory/explicit` with this revision.
+     */
+    general: GeneralMemoryEntries;
+};
+
+/**
+ * The content of a memory entry.
+ */
+export type MemoryEntryRequest = {
+    /**
+     * One nonempty line.
+     */
+    content: string;
+};
+
 export type MemoryErrorBody = {
     /**
      * Error description.
@@ -1765,6 +2077,48 @@ export type NewMessageAttachment = {
     attachmentId: string;
     attachmentType: AttachmentType;
     messageId: string;
+};
+
+/**
+ * A personal bot to create.
+ */
+export type NewPersonalBot = {
+    /**
+     * Whether its sessions approve permission requests without asking.
+     */
+    auto_accept_permissions?: boolean | null;
+    /**
+     * Avatar URL.
+     */
+    avatar_url?: string | null;
+    /**
+     * Where the bot can be mentioned.
+     */
+    channels: AgentChannelSelection;
+    /**
+     * Description.
+     */
+    description?: string | null;
+    /**
+     * Mention handle.
+     */
+    handle: string;
+    /**
+     * Instructions.
+     */
+    instructions: string;
+    /**
+     * Whether it works in a repository.
+     */
+    is_coding: boolean;
+    /**
+     * Which connected apps its sessions get.
+     */
+    mcp: AgentMcpServers;
+    /**
+     * Display name.
+     */
+    name: string;
 };
 
 /**
@@ -2355,6 +2709,48 @@ export type Price = {
 };
 
 /**
+ * What became of a proposal.
+ */
+export type ProposalStatus = 'pending' | 'applied' | 'rejected' | 'stale' | 'expired';
+
+/**
+ * A change to a personal bot waiting for its owner.
+ */
+export type ProposedChange = (BotEdit & {
+    kind: 'edit_bot';
+}) | (NewPersonalBot & {
+    kind: 'create_bot';
+}) | {
+    /**
+     * The channel.
+     */
+    channel_id: string;
+    kind: 'join_channel';
+} | {
+    kind: 'enable_skill';
+    /**
+     * The skill.
+     */
+    skill_id: string;
+} | {
+    kind: 'enable_routine';
+    /**
+     * The routine.
+     */
+    routine_id: string;
+} | {
+    kind: 'set_routine_priority';
+    /**
+     * Its new priority.
+     */
+    priority: BotRoutinePriority;
+    /**
+     * The routine.
+     */
+    routine_id: string;
+};
+
+/**
  * Response from [`ReadActivity`].
  */
 export type ReadActivityResponse = {
@@ -2506,6 +2902,16 @@ export type SendChatMessageResponse = {
      * The stream ID that will receive the response chunks (same as message_id)
      */
     stream_id: string;
+};
+
+/**
+ * Whether the bot may use the skill.
+ */
+export type SetBotSkillRequest = {
+    /**
+     * `true` turns the skill on, which only the owner in person may do.
+     */
+    enabled: boolean;
 };
 
 /**
@@ -2686,6 +3092,36 @@ export type SlackParticipant = {
      * Display name or Slack handle.
      */
     name: string;
+};
+
+/**
+ * Spend and tokens summed over some AI calls.
+ */
+export type SpendTotals = {
+    /**
+     * Input tokens read from a prompt cache.
+     */
+    cacheReadTokens: number;
+    /**
+     * Input tokens written to a prompt cache.
+     */
+    cacheWriteTokens: number;
+    /**
+     * Recorded AI calls: model calls, searches and other metered requests.
+     */
+    calls: number;
+    /**
+     * Provider cost, in micro-dollars.
+     */
+    costMicros: number;
+    /**
+     * Input tokens neither read from nor written to a prompt cache.
+     */
+    inputTokens: number;
+    /**
+     * Output tokens.
+     */
+    outputTokens: number;
 };
 
 export type StartAgentOnboarding = {
@@ -3476,6 +3912,137 @@ export type GetChatsForAttachmentHandlerResponses = {
 };
 
 export type GetChatsForAttachmentHandlerResponse = GetChatsForAttachmentHandlerResponses[keyof GetChatsForAttachmentHandlerResponses];
+
+export type GetBotSpendData = {
+    body?: never;
+    path: {
+        /**
+         * ID of one of the caller's bots
+         */
+        bot_id: string;
+    };
+    query?: {
+        /**
+         * How many UTC days, today included; 1 to 31, only today when absent.
+         */
+        days?: number;
+    };
+    url: '/bot-spend/{bot_id}';
+};
+
+export type GetBotSpendErrors = {
+    /**
+     * Too many days, or none
+     */
+    400: ErrorBody;
+    /**
+     * Not signed in
+     */
+    401: unknown;
+    /**
+     * Internal server error
+     */
+    500: ErrorBody;
+};
+
+export type GetBotSpendError = GetBotSpendErrors[keyof GetBotSpendErrors];
+
+export type GetBotSpendResponses = {
+    /**
+     * Empty for a bot that spent nothing, or isn't the caller's
+     */
+    200: BotSpendReport;
+};
+
+export type GetBotSpendResponse = GetBotSpendResponses[keyof GetBotSpendResponses];
+
+export type ListBotSkillsData = {
+    body?: never;
+    path: {
+        /**
+         * The bot's id
+         */
+        bot_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/skills';
+};
+
+export type ListBotSkillsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * The caller owns no such bot
+     */
+    404: SkillErrorBody;
+    /**
+     * Reading failed
+     */
+    500: SkillErrorBody;
+};
+
+export type ListBotSkillsError = ListBotSkillsErrors[keyof ListBotSkillsErrors];
+
+export type ListBotSkillsResponses = {
+    /**
+     * The bot's skill set; a skill not listed is on
+     */
+    200: BotSkillsResponse;
+};
+
+export type ListBotSkillsResponse = ListBotSkillsResponses[keyof ListBotSkillsResponses];
+
+export type SetBotSkillData = {
+    body: SetBotSkillRequest;
+    path: {
+        /**
+         * The bot's id
+         */
+        bot_id: string;
+        /**
+         * The skill's id
+         */
+        skill_id: string;
+    };
+    query?: never;
+    url: '/bots/{bot_id}/skills/{skill_id}';
+};
+
+export type SetBotSkillErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * A program asked to turn a skill on: nothing changed, and the change waits for the bot's owner
+     */
+    403: BotChangeProposed;
+    /**
+     * The caller owns no such bot or can view no such skill
+     */
+    404: SkillErrorBody;
+    /**
+     * Saving failed
+     */
+    500: SkillErrorBody;
+    /**
+     * Access check unavailable
+     */
+    503: SkillErrorBody;
+};
+
+export type SetBotSkillError = SetBotSkillErrors[keyof SetBotSkillErrors];
+
+export type SetBotSkillResponses = {
+    /**
+     * The skill is now on or off for the bot
+     */
+    200: BotSkillEntry;
+};
+
+export type SetBotSkillResponse = SetBotSkillResponses[keyof SetBotSkillResponses];
 
 export type CreateConfirmedCalendarEventData = {
     /**
@@ -4812,6 +5379,174 @@ export type GetUserActivityResponses = {
 
 export type GetUserActivityResponse = GetUserActivityResponses[keyof GetUserActivityResponses];
 
+export type ListMemoryEntriesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * One of the caller's agents. Ignored when an agent calls, which always
+         * lists its own memory.
+         */
+        botId?: string;
+    };
+    url: '/memory/entries';
+};
+
+export type ListMemoryEntriesErrors = {
+    /**
+     * The named agent is not the caller's own
+     */
+    404: MemoryErrorBody;
+    /**
+     * Internal server error
+     */
+    500: MemoryErrorBody;
+};
+
+export type ListMemoryEntriesError = ListMemoryEntriesErrors[keyof ListMemoryEntriesErrors];
+
+export type ListMemoryEntriesResponses = {
+    /**
+     * Both memories as entries
+     */
+    200: MemoryEntriesResponse;
+};
+
+export type ListMemoryEntriesResponse = ListMemoryEntriesResponses[keyof ListMemoryEntriesResponses];
+
+export type CreateMemoryEntryData = {
+    body: MemoryEntryRequest;
+    path?: never;
+    query?: never;
+    url: '/memory/entries';
+};
+
+export type CreateMemoryEntryErrors = {
+    /**
+     * Invalid content, or the memory is full
+     */
+    400: MemoryErrorBody;
+    /**
+     * The caller is not an agent
+     */
+    403: MemoryErrorBody;
+    /**
+     * The agent has no memory of its own
+     */
+    404: MemoryErrorBody;
+    /**
+     * Rejected by privacy review
+     */
+    422: MemoryErrorBody;
+    /**
+     * Internal server error
+     */
+    500: MemoryErrorBody;
+    /**
+     * Privacy review is unavailable; nothing was saved
+     */
+    503: MemoryErrorBody;
+};
+
+export type CreateMemoryEntryError = CreateMemoryEntryErrors[keyof CreateMemoryEntryErrors];
+
+export type CreateMemoryEntryResponses = {
+    /**
+     * The saved entry
+     */
+    200: BotMemoryEntry;
+};
+
+export type CreateMemoryEntryResponse = CreateMemoryEntryResponses[keyof CreateMemoryEntryResponses];
+
+export type DeleteMemoryEntryData = {
+    body?: never;
+    path: {
+        /**
+         * The entry's id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/memory/entries/{id}';
+};
+
+export type DeleteMemoryEntryErrors = {
+    /**
+     * The credential can't change an agent's memory
+     */
+    403: MemoryErrorBody;
+    /**
+     * The entry does not exist for this caller
+     */
+    404: MemoryErrorBody;
+    /**
+     * Internal server error
+     */
+    500: MemoryErrorBody;
+};
+
+export type DeleteMemoryEntryError = DeleteMemoryEntryErrors[keyof DeleteMemoryEntryErrors];
+
+export type DeleteMemoryEntryResponses = {
+    /**
+     * The entry is deleted
+     */
+    204: void;
+};
+
+export type DeleteMemoryEntryResponse = DeleteMemoryEntryResponses[keyof DeleteMemoryEntryResponses];
+
+export type UpdateMemoryEntryData = {
+    body: MemoryEntryRequest;
+    path: {
+        /**
+         * The entry's id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/memory/entries/{id}';
+};
+
+export type UpdateMemoryEntryErrors = {
+    /**
+     * Invalid content, or the memory is full
+     */
+    400: MemoryErrorBody;
+    /**
+     * The credential can't change an agent's memory
+     */
+    403: MemoryErrorBody;
+    /**
+     * The entry does not exist for this caller
+     */
+    404: MemoryErrorBody;
+    /**
+     * Rejected by privacy review
+     */
+    422: MemoryErrorBody;
+    /**
+     * Internal server error
+     */
+    500: MemoryErrorBody;
+    /**
+     * Privacy review is unavailable; nothing was saved
+     */
+    503: MemoryErrorBody;
+};
+
+export type UpdateMemoryEntryError = UpdateMemoryEntryErrors[keyof UpdateMemoryEntryErrors];
+
+export type UpdateMemoryEntryResponses = {
+    /**
+     * The edited entry
+     */
+    200: BotMemoryEntry;
+};
+
+export type UpdateMemoryEntryResponse = UpdateMemoryEntryResponses[keyof UpdateMemoryEntryResponses];
+
 export type ReadExplicitMemoryData = {
     body?: never;
     path?: never;
@@ -5401,6 +6136,10 @@ export type ReadSkillErrors = {
      * Unauthorized
      */
     401: unknown;
+    /**
+     * The skill is turned off for the calling agent
+     */
+    403: SkillErrorBody;
     /**
      * No skill the caller can view has this id
      */

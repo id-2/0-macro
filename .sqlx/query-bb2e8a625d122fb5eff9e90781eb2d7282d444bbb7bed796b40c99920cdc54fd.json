@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action_event_run\n            SET state = 'pending', claim_token = NULL, started_at = NULL, deadline = NULL,\n                finished_at = NULL, outcome = NULL, condition_met = TRUE\n            WHERE action_id = $1 AND claim_token = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bb2e8a625d122fb5eff9e90781eb2d7282d444bbb7bed796b40c99920cdc54fd"
+}

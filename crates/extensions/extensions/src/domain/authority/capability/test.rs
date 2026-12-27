@@ -25,7 +25,7 @@ fn twenty_four_capabilities_are_enforced_in_v0_2() {
         .count();
     assert_eq!(
         (Capability::ALL.len(), enforced, executor, reserved),
-        (34, 24, 3, 7)
+        (34, 25, 3, 6)
     );
 }
 

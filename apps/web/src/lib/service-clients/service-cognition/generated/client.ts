@@ -16,6 +16,11 @@ import type {
   ApplyAgentOnboardingWorkspaceResponse,
   BatchDecisionRequest,
   BatchDecisionResponse,
+  BotChangeProposed,
+  BotMemoryEntry,
+  BotSkillEntry,
+  BotSkillsResponse,
+  BotSpendReport,
   BrowseConnectorCatalogParams,
   CallToolRequest,
   CallToolResponse,
@@ -50,6 +55,7 @@ import type {
   GenericErrorResponse,
   GetBatchPreviewRequest,
   GetBatchPreviewResponse,
+  GetBotSpendParams,
   GetChatPermissionsResponse,
   GetChatResponse,
   GetChatsForAttachmentResponse,
@@ -64,7 +70,10 @@ import type {
   ImportSource,
   LatestChatExport,
   ListImportEntitiesParams,
+  ListMemoryEntriesParams,
   ListSkillsParams,
+  MemoryEntriesResponse,
+  MemoryEntryRequest,
   MemoryErrorBody,
   MemoryResponse,
   NotionImportReport,
@@ -82,6 +91,7 @@ import type {
   SendChatMessageResponse,
   SendConfirmedEmail200,
   SendConfirmedEmailBody,
+  SetBotSkillRequest,
   SetPricingRequest,
   SkillContentResponse,
   SkillErrorBody,
@@ -364,6 +374,222 @@ export const getChatsForAttachmentHandler = async (
     status: res.status,
     headers: res.headers,
   } as getChatsForAttachmentHandlerResponse;
+};
+
+/**
+ * @summary What one of the caller's bots spent by day and by automation.
+ */
+export type getBotSpendResponse200 = {
+  data: BotSpendReport;
+  status: 200;
+};
+
+export type getBotSpendResponse400 = {
+  data: ErrorBody;
+  status: 400;
+};
+
+export type getBotSpendResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getBotSpendResponse500 = {
+  data: ErrorBody;
+  status: 500;
+};
+
+export type getBotSpendResponseSuccess = getBotSpendResponse200 & {
+  headers: Headers;
+};
+export type getBotSpendResponseError = (
+  | getBotSpendResponse400
+  | getBotSpendResponse401
+  | getBotSpendResponse500
+) & {
+  headers: Headers;
+};
+
+export type getBotSpendResponse =
+  | getBotSpendResponseSuccess
+  | getBotSpendResponseError;
+
+export const getGetBotSpendUrl = (
+  botId: string,
+  params?: GetBotSpendParams
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/bot-spend/${botId}?${stringifiedParams}`
+    : `/bot-spend/${botId}`;
+};
+
+export const getBotSpend = async (
+  botId: string,
+  params?: GetBotSpendParams,
+  options?: RequestInit
+): Promise<getBotSpendResponse> => {
+  const res = await fetch(getGetBotSpendUrl(botId, params), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getBotSpendResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getBotSpendResponse;
+};
+
+/**
+ * @summary List the skills turned on or off for one of the caller's bots.
+ */
+export type listBotSkillsResponse200 = {
+  data: BotSkillsResponse;
+  status: 200;
+};
+
+export type listBotSkillsResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type listBotSkillsResponse404 = {
+  data: SkillErrorBody;
+  status: 404;
+};
+
+export type listBotSkillsResponse500 = {
+  data: SkillErrorBody;
+  status: 500;
+};
+
+export type listBotSkillsResponseSuccess = listBotSkillsResponse200 & {
+  headers: Headers;
+};
+export type listBotSkillsResponseError = (
+  | listBotSkillsResponse401
+  | listBotSkillsResponse404
+  | listBotSkillsResponse500
+) & {
+  headers: Headers;
+};
+
+export type listBotSkillsResponse =
+  | listBotSkillsResponseSuccess
+  | listBotSkillsResponseError;
+
+export const getListBotSkillsUrl = (botId: string) => {
+  return `/bots/${botId}/skills`;
+};
+
+export const listBotSkills = async (
+  botId: string,
+  options?: RequestInit
+): Promise<listBotSkillsResponse> => {
+  const res = await fetch(getListBotSkillsUrl(botId), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listBotSkillsResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listBotSkillsResponse;
+};
+
+/**
+ * @summary Turn one skill on or off for one of the caller's bots. An agent's program
+may only turn skills off.
+ */
+export type setBotSkillResponse200 = {
+  data: BotSkillEntry;
+  status: 200;
+};
+
+export type setBotSkillResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type setBotSkillResponse403 = {
+  data: BotChangeProposed;
+  status: 403;
+};
+
+export type setBotSkillResponse404 = {
+  data: SkillErrorBody;
+  status: 404;
+};
+
+export type setBotSkillResponse500 = {
+  data: SkillErrorBody;
+  status: 500;
+};
+
+export type setBotSkillResponse503 = {
+  data: SkillErrorBody;
+  status: 503;
+};
+
+export type setBotSkillResponseSuccess = setBotSkillResponse200 & {
+  headers: Headers;
+};
+export type setBotSkillResponseError = (
+  | setBotSkillResponse401
+  | setBotSkillResponse403
+  | setBotSkillResponse404
+  | setBotSkillResponse500
+  | setBotSkillResponse503
+) & {
+  headers: Headers;
+};
+
+export type setBotSkillResponse =
+  | setBotSkillResponseSuccess
+  | setBotSkillResponseError;
+
+export const getSetBotSkillUrl = (botId: string, skillId: string) => {
+  return `/bots/${botId}/skills/${skillId}`;
+};
+
+export const setBotSkill = async (
+  botId: string,
+  skillId: string,
+  setBotSkillRequest: SetBotSkillRequest,
+  options?: RequestInit
+): Promise<setBotSkillResponse> => {
+  const res = await fetch(getSetBotSkillUrl(botId, skillId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(setBotSkillRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setBotSkillResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as setBotSkillResponse;
 };
 
 /**
@@ -3186,6 +3412,301 @@ export const getUserActivity = async (
 };
 
 /**
+ * @summary List the caller's general memory and one agent's own memory as entries.
+ */
+export type listMemoryEntriesResponse200 = {
+  data: MemoryEntriesResponse;
+  status: 200;
+};
+
+export type listMemoryEntriesResponse404 = {
+  data: MemoryErrorBody;
+  status: 404;
+};
+
+export type listMemoryEntriesResponse500 = {
+  data: MemoryErrorBody;
+  status: 500;
+};
+
+export type listMemoryEntriesResponseSuccess = listMemoryEntriesResponse200 & {
+  headers: Headers;
+};
+export type listMemoryEntriesResponseError = (
+  | listMemoryEntriesResponse404
+  | listMemoryEntriesResponse500
+) & {
+  headers: Headers;
+};
+
+export type listMemoryEntriesResponse =
+  | listMemoryEntriesResponseSuccess
+  | listMemoryEntriesResponseError;
+
+export const getListMemoryEntriesUrl = (params?: ListMemoryEntriesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/memory/entries?${stringifiedParams}`
+    : `/memory/entries`;
+};
+
+export const listMemoryEntries = async (
+  params?: ListMemoryEntriesParams,
+  options?: RequestInit
+): Promise<listMemoryEntriesResponse> => {
+  const res = await fetch(getListMemoryEntriesUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listMemoryEntriesResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listMemoryEntriesResponse;
+};
+
+/**
+ * Only an agent may call this; the entry goes to the agent its credential
+signs. Saving content it already remembers returns the existing entry.
+ * @summary Save an entry to the calling agent's own memory.
+ */
+export type createMemoryEntryResponse200 = {
+  data: BotMemoryEntry;
+  status: 200;
+};
+
+export type createMemoryEntryResponse400 = {
+  data: MemoryErrorBody;
+  status: 400;
+};
+
+export type createMemoryEntryResponse403 = {
+  data: MemoryErrorBody;
+  status: 403;
+};
+
+export type createMemoryEntryResponse404 = {
+  data: MemoryErrorBody;
+  status: 404;
+};
+
+export type createMemoryEntryResponse422 = {
+  data: MemoryErrorBody;
+  status: 422;
+};
+
+export type createMemoryEntryResponse500 = {
+  data: MemoryErrorBody;
+  status: 500;
+};
+
+export type createMemoryEntryResponse503 = {
+  data: MemoryErrorBody;
+  status: 503;
+};
+
+export type createMemoryEntryResponseSuccess = createMemoryEntryResponse200 & {
+  headers: Headers;
+};
+export type createMemoryEntryResponseError = (
+  | createMemoryEntryResponse400
+  | createMemoryEntryResponse403
+  | createMemoryEntryResponse404
+  | createMemoryEntryResponse422
+  | createMemoryEntryResponse500
+  | createMemoryEntryResponse503
+) & {
+  headers: Headers;
+};
+
+export type createMemoryEntryResponse =
+  | createMemoryEntryResponseSuccess
+  | createMemoryEntryResponseError;
+
+export const getCreateMemoryEntryUrl = () => {
+  return `/memory/entries`;
+};
+
+export const createMemoryEntry = async (
+  memoryEntryRequest: MemoryEntryRequest,
+  options?: RequestInit
+): Promise<createMemoryEntryResponse> => {
+  const res = await fetch(getCreateMemoryEntryUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(memoryEntryRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createMemoryEntryResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as createMemoryEntryResponse;
+};
+
+/**
+ * The owner may delete any of their agents' entries, an agent only its own.
+ * @summary Delete one entry from an agent's own memory.
+ */
+export type deleteMemoryEntryResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteMemoryEntryResponse403 = {
+  data: MemoryErrorBody;
+  status: 403;
+};
+
+export type deleteMemoryEntryResponse404 = {
+  data: MemoryErrorBody;
+  status: 404;
+};
+
+export type deleteMemoryEntryResponse500 = {
+  data: MemoryErrorBody;
+  status: 500;
+};
+
+export type deleteMemoryEntryResponseSuccess = deleteMemoryEntryResponse204 & {
+  headers: Headers;
+};
+export type deleteMemoryEntryResponseError = (
+  | deleteMemoryEntryResponse403
+  | deleteMemoryEntryResponse404
+  | deleteMemoryEntryResponse500
+) & {
+  headers: Headers;
+};
+
+export type deleteMemoryEntryResponse =
+  | deleteMemoryEntryResponseSuccess
+  | deleteMemoryEntryResponseError;
+
+export const getDeleteMemoryEntryUrl = (id: string) => {
+  return `/memory/entries/${id}`;
+};
+
+export const deleteMemoryEntry = async (
+  id: string,
+  options?: RequestInit
+): Promise<deleteMemoryEntryResponse> => {
+  const res = await fetch(getDeleteMemoryEntryUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteMemoryEntryResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as deleteMemoryEntryResponse;
+};
+
+/**
+ * The owner may edit any of their agents' entries, an agent only its own.
+ * @summary Replace the content of one entry in an agent's own memory.
+ */
+export type updateMemoryEntryResponse200 = {
+  data: BotMemoryEntry;
+  status: 200;
+};
+
+export type updateMemoryEntryResponse400 = {
+  data: MemoryErrorBody;
+  status: 400;
+};
+
+export type updateMemoryEntryResponse403 = {
+  data: MemoryErrorBody;
+  status: 403;
+};
+
+export type updateMemoryEntryResponse404 = {
+  data: MemoryErrorBody;
+  status: 404;
+};
+
+export type updateMemoryEntryResponse422 = {
+  data: MemoryErrorBody;
+  status: 422;
+};
+
+export type updateMemoryEntryResponse500 = {
+  data: MemoryErrorBody;
+  status: 500;
+};
+
+export type updateMemoryEntryResponse503 = {
+  data: MemoryErrorBody;
+  status: 503;
+};
+
+export type updateMemoryEntryResponseSuccess = updateMemoryEntryResponse200 & {
+  headers: Headers;
+};
+export type updateMemoryEntryResponseError = (
+  | updateMemoryEntryResponse400
+  | updateMemoryEntryResponse403
+  | updateMemoryEntryResponse404
+  | updateMemoryEntryResponse422
+  | updateMemoryEntryResponse500
+  | updateMemoryEntryResponse503
+) & {
+  headers: Headers;
+};
+
+export type updateMemoryEntryResponse =
+  | updateMemoryEntryResponseSuccess
+  | updateMemoryEntryResponseError;
+
+export const getUpdateMemoryEntryUrl = (id: string) => {
+  return `/memory/entries/${id}`;
+};
+
+export const updateMemoryEntry = async (
+  id: string,
+  memoryEntryRequest: MemoryEntryRequest,
+  options?: RequestInit
+): Promise<updateMemoryEntryResponse> => {
+  const res = await fetch(getUpdateMemoryEntryUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(memoryEntryRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateMemoryEntryResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as updateMemoryEntryResponse;
+};
+
+/**
  * Content is newline-separated; edits address one-based lines.
  * @summary Read the caller's private explicit memory and its revision.
  */
@@ -4509,6 +5030,11 @@ export type readSkillResponse401 = {
   status: 401;
 };
 
+export type readSkillResponse403 = {
+  data: SkillErrorBody;
+  status: 403;
+};
+
 export type readSkillResponse404 = {
   data: SkillErrorBody;
   status: 404;
@@ -4529,6 +5055,7 @@ export type readSkillResponseSuccess = readSkillResponse200 & {
 };
 export type readSkillResponseError = (
   | readSkillResponse401
+  | readSkillResponse403
   | readSkillResponse404
   | readSkillResponse500
   | readSkillResponse503

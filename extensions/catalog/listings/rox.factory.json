@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.factory",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Software factory",
+        "summary": "Specialist Kanban board and PR verdict log."
+      },
+      "ru": {
+        "name": "Фабрика разработки",
+        "summary": "Канбан-доска ролей специалистов и журнал вердиктов по PR."
+      }
+    },
+    "icon": "kanban",
+    "categories": [
+      "agents",
+      "tasks"
+    ]
+  }
+}

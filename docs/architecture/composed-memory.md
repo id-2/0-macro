@@ -22,6 +22,42 @@ Cognition serves the same operations over HTTP for the SDK (`macro.memory.read()
 code-mode agent tokens, and act as that user. A stale revision answers 409 and a
 rejected addition 422. Code mode hides the three tools in favour of the SDK.
 
+## An agent's own memory
+
+An agent that a user owns also has a memory no other agent can read, stored as
+one row per entry in `bot_memory_entries`. An entry holds one line of text, the
+agent session whose turn wrote it, and its times. Team agents and the built-in
+ones have none. The agent saves entries on its own judgment; the rule that
+general memory changes only when the user asks is unchanged. Entries pass the
+same sensitive-information review as general memory, and one agent's entries
+together stay under 32 KB.
+
+The server decides which agent is asking, and no argument can name another:
+
+- `ReadMemory` and `UpdateMemory` take a `scope`: `general` (the default) or
+  `own`. `own` reaches the agent the host runs the tools as
+  (`ToolServiceContext::with_actor`). It is edited by line like general memory;
+  its revision is a digest of the entries, and new lines go to the end.
+- `GET /memory/entries` lists general memory line by line and one agent's
+  entries. The owner names the agent with `botId`; an agent always gets its own,
+  from the `agent_id` its token signs.
+- `POST /memory/entries` saves an entry and admits only an agent.
+  `PATCH` and `DELETE /memory/entries/{id}` admit the owner for any of their
+  agents' entries and an agent for its own. Other programs, such as an
+  artifact's page, reach no agent's memory. General lines are edited through
+  `PATCH /memory/explicit` with the listed revision.
+
+The own memory is not part of the composed context yet: `get_memory` returns
+only the sections described above. A dry run's credential signs the `dry_run`
+scope, which refuses these writes over HTTP; tools running in the process carry
+no such scope.
+
+Agents are soft-deleted, so the foreign key does not clear their entries.
+`BotMemoryRepo::delete_all_for_bot` does, and a deleted agent's memory can no
+longer be read or written even before that runs.
+
+## Activity and generation
+
 `GetUserActivity` reads a bounded date interval for the caller or a current
 teammate, including reviewed professional history from before they joined the
 same team. Team associations record generation provenance; they do not restrict

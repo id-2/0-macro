@@ -1,11 +1,14 @@
 use crate::executor_adapters::files::FilesConfinement;
 use crate::executor_adapters::{ExecutorError, ExecutorErrorCode};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use regex::RegexBuilder;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
+use std::fs::{self, Metadata, OpenOptions};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 /// Handler names exported by this server module.
 pub const HANDLERS: &[&str] = &["toolWorkspaceFiles", "workspaceFilesAdapter"];
@@ -15,6 +18,161 @@ pub const MAX_TREE_ENTRIES: usize = 40_000;
 pub const MAX_SEARCH_HITS: usize = 2_000;
 pub const MAX_SEARCH_FILES: usize = 500;
 pub const REGEX_DEADLINE_MS: u64 = 3_000;
+pub const MAX_LIST_DEPTH: u8 = 3;
+pub const MAX_EXECUTOR_CHUNK_BYTES: usize = 262_144;
+pub const MAX_LEASE_SEARCH_RESULTS: u32 = 500;
+
+/// Kind of filesystem entry matching `roxd` Contract 17.2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FileEntryKind {
+    File,
+    Directory,
+    Symlink,
+}
+
+/// Metadata entry matching `roxd` Contract 17.2 `FileEntryInfo`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileEntryInfo {
+    pub name: String,
+    pub kind: FileEntryKind,
+    pub size: u64,
+    pub modified_at_ms: u64,
+    pub revision: String,
+}
+
+/// Search match matching `roxd` Contract 17.2 `FileSearchMatch`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileSearchMatch {
+    pub path: String,
+    pub line: u32,
+    pub text: String,
+}
+
+/// Files lease request matching `roxd` Contract 17.2 `FilesRequest`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "camelCase")]
+pub enum FilesLeaseRequest {
+    #[serde(rename_all = "camelCase")]
+    List { path: String, depth: u8 },
+    #[serde(rename_all = "camelCase")]
+    Stat { path: String },
+    #[serde(rename_all = "camelCase")]
+    Read {
+        path: String,
+        offset: u64,
+        length: u32,
+    },
+    #[serde(rename_all = "camelCase")]
+    Write {
+        path: String,
+        chunk_base64: String,
+        seq: u64,
+        last: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        if_revision: Option<String>,
+    },
+    #[serde(rename_all = "camelCase")]
+    Rename { from: String, to: String },
+    #[serde(rename_all = "camelCase")]
+    MakeDir { path: String },
+    #[serde(rename_all = "camelCase")]
+    Search {
+        path: String,
+        query: String,
+        max_results: u32,
+    },
+}
+
+/// Files lease response matching `roxd` Contract 17.2 `FilesResponse`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "result", rename_all = "camelCase")]
+pub enum FilesLeaseResponse {
+    #[serde(rename_all = "camelCase")]
+    Entries {
+        entries: Vec<FileEntryInfo>,
+    },
+    #[serde(rename_all = "camelCase")]
+    Stat {
+        entry: FileEntryInfo,
+    },
+    #[serde(rename_all = "camelCase")]
+    Chunk {
+        data_base64: String,
+        seq: u64,
+        last: bool,
+        revision: String,
+    },
+    #[serde(rename_all = "camelCase")]
+    Written {
+        revision: String,
+    },
+    Done,
+    #[serde(rename_all = "camelCase")]
+    Matches {
+        matches: Vec<FileSearchMatch>,
+    },
+}
+
+/// Computes the `roxd` Contract 17.2 optimistic revision token `<mtime_ns>-<size>`.
+pub fn compute_file_revision(meta: &Metadata) -> String {
+    let mtime_ns = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_nanos());
+    format!("{mtime_ns}-{}", meta.len())
+}
+
+fn metadata_to_entry_info(root_real: &Path, path: &Path, meta: &Metadata) -> FileEntryInfo {
+    let rel = path
+        .strip_prefix(root_real)
+        .unwrap_or(path)
+        .to_string_lossy()
+        .replace('\\', "/");
+    let kind = if meta.file_type().is_symlink() {
+        FileEntryKind::Symlink
+    } else if meta.is_dir() {
+        FileEntryKind::Directory
+    } else {
+        FileEntryKind::File
+    };
+    let modified_at_ms = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_millis() as u64);
+    FileEntryInfo {
+        name: rel,
+        kind,
+        size: if kind == FileEntryKind::Directory {
+            0
+        } else {
+            meta.len()
+        },
+        modified_at_ms,
+        revision: compute_file_revision(meta),
+    }
+}
+
+fn split_parent_and_name(rel_path: &str) -> Result<(String, String), ExecutorError> {
+    let normalized = rel_path.replace('\\', "/");
+    let trimmed = normalized.trim_start_matches("./");
+    if trimmed.is_empty() || trimmed.starts_with('/') || trimmed.contains('\0') {
+        return Err(ExecutorError::new(
+            ExecutorErrorCode::InvalidName,
+            "path must be a non-empty relative path inside the workspace",
+        ));
+    }
+    let Some((parent, name)) = trimmed.rsplit_once('/') else {
+        FilesConfinement::validate_name(trimmed)?;
+        return Ok((String::new(), trimmed.to_owned()));
+    };
+    FilesConfinement::validate_name(name)?;
+    Ok((parent.to_owned(), name.to_owned()))
+}
 
 /// One node in the workspace file tree.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,6 +276,7 @@ pub struct WorkspaceEditorService {
     config: EditorConfig,
     search_cache: BTreeMap<String, CachedFile>,
     saved_tabs_kv: BTreeMap<String, Vec<String>>,
+    pending_writes: BTreeMap<String, (u64, Vec<u8>)>,
     enabled: bool,
 }
 
@@ -132,6 +291,7 @@ impl WorkspaceEditorService {
             config,
             search_cache: BTreeMap::new(),
             saved_tabs_kv: BTreeMap::new(),
+            pending_writes: BTreeMap::new(),
             enabled: true,
         })
     }
@@ -477,10 +637,401 @@ impl WorkspaceEditorService {
         }
     }
 
+    /// Executes a `roxd` Contract 17.2 file lease request strictly inside workspace confinement.
+    pub fn execute_files_lease(
+        &mut self,
+        request: FilesLeaseRequest,
+        has_files_read: bool,
+        has_files_write: bool,
+    ) -> Result<FilesLeaseResponse, ExecutorError> {
+        if !self.enabled {
+            return Err(ExecutorError::new(
+                ExecutorErrorCode::GrantRevoked,
+                "extension is disabled",
+            ));
+        }
+        match request {
+            FilesLeaseRequest::List { path, depth } => {
+                if !has_files_read {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::PermissionDenied,
+                        "files.read permission is required",
+                    ));
+                }
+                if depth == 0 || depth > MAX_LIST_DEPTH {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        format!("list depth must be between 1 and {MAX_LIST_DEPTH}"),
+                    ));
+                }
+                let start_dir = self.confinement.resolve_existing_dir("list", &path)?;
+                let root_real = self.confinement.root().to_path_buf();
+                let mut entries = Vec::new();
+                self.collect_lease_entries(&root_real, &start_dir, depth, &mut entries)?;
+                entries.sort_by(|a, b| a.name.cmp(&b.name));
+                Ok(FilesLeaseResponse::Entries { entries })
+            }
+            FilesLeaseRequest::Stat { path } => {
+                if !has_files_read {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::PermissionDenied,
+                        "files.read permission is required",
+                    ));
+                }
+                let target = self.confinement.resolve_existing("stat", &path)?;
+                let meta = fs::symlink_metadata(&target).map_err(|err| {
+                    ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        format!("stat failed: {err}"),
+                    )
+                })?;
+                let entry = metadata_to_entry_info(self.confinement.root(), &target, &meta);
+                Ok(FilesLeaseResponse::Stat { entry })
+            }
+            FilesLeaseRequest::Read {
+                path,
+                offset,
+                length,
+            } => {
+                if !has_files_read {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::PermissionDenied,
+                        "files.read permission is required",
+                    ));
+                }
+                let bounded_len = (length as usize).min(MAX_EXECUTOR_CHUNK_BYTES);
+                let target = self.confinement.resolve_existing("read", &path)?;
+                let meta = fs::metadata(&target).map_err(|err| {
+                    ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        format!("stat failed: {err}"),
+                    )
+                })?;
+                if !meta.is_file() {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        "read target is not a regular file",
+                    ));
+                }
+                let revision = compute_file_revision(&meta);
+                let mut file = fs::File::open(&target).map_err(|err| {
+                    ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        format!("open failed: {err}"),
+                    )
+                })?;
+                file.seek(SeekFrom::Start(offset)).map_err(|err| {
+                    ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        format!("seek failed: {err}"),
+                    )
+                })?;
+                let mut buf = vec![0u8; bounded_len];
+                let n = file.read(&mut buf).map_err(|err| {
+                    ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        format!("read failed: {err}"),
+                    )
+                })?;
+                buf.truncate(n);
+                let last = offset.saturating_add(n as u64) >= meta.len();
+                Ok(FilesLeaseResponse::Chunk {
+                    data_base64: BASE64.encode(&buf),
+                    seq: 0,
+                    last,
+                    revision,
+                })
+            }
+            FilesLeaseRequest::Write {
+                path,
+                chunk_base64,
+                seq,
+                last,
+                if_revision,
+            } => {
+                if !has_files_write {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::PermissionDenied,
+                        "files.write permission is required",
+                    ));
+                }
+                let (parent_rel, child_name) = split_parent_and_name(&path)?;
+                let target = self
+                    .confinement
+                    .resolve_new("write", &parent_rel, &child_name)?;
+                let raw = BASE64.decode(chunk_base64.as_bytes()).map_err(|_| {
+                    ExecutorError::new(ExecutorErrorCode::InvalidInput, "invalid base64 chunk")
+                })?;
+                if raw.len() > MAX_EXECUTOR_CHUNK_BYTES {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::TooLarge,
+                        format!("chunk exceeds {MAX_EXECUTOR_CHUNK_BYTES} bytes"),
+                    ));
+                }
+                let next_seq = if seq == 0 {
+                    self.pending_writes.insert(path.clone(), (1, raw));
+                    1
+                } else {
+                    let Some(entry) = self.pending_writes.get_mut(&path) else {
+                        return Err(ExecutorError::new(
+                            ExecutorErrorCode::InvalidInput,
+                            "unexpected non-zero chunk seq without initial chunk",
+                        ));
+                    };
+                    if entry.0 != seq {
+                        return Err(ExecutorError::new(
+                            ExecutorErrorCode::InvalidInput,
+                            format!("expected chunk seq {}, got {seq}", entry.0),
+                        ));
+                    }
+                    entry.1.extend_from_slice(&raw);
+                    entry.0 += 1;
+                    entry.0
+                };
+                if !last {
+                    return Ok(FilesLeaseResponse::Written {
+                        revision: format!("pending-{next_seq}"),
+                    });
+                }
+                let (_, completed) = self.pending_writes.remove(&path).unwrap_or((0, Vec::new()));
+                if completed.len() > MAX_EDIT_BYTES {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::TooLarge,
+                        "file exceeds 4 MiB edit limit",
+                    ));
+                }
+                if let Some(expected_rev) = if_revision {
+                    match fs::metadata(&target) {
+                        Ok(current_meta) => {
+                            let actual_rev = compute_file_revision(&current_meta);
+                            if actual_rev != expected_rev {
+                                return Err(ExecutorError::new(
+                                    ExecutorErrorCode::RevisionConflict,
+                                    format!(
+                                        "revision mismatch: expected {expected_rev}, found {actual_rev}"
+                                    ),
+                                ));
+                            }
+                        }
+                        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                            if !expected_rev.is_empty() && expected_rev != "none" {
+                                return Err(ExecutorError::new(
+                                    ExecutorErrorCode::RevisionConflict,
+                                    format!(
+                                        "revision mismatch: expected {expected_rev}, file missing"
+                                    ),
+                                ));
+                            }
+                        }
+                        Err(err) => {
+                            return Err(ExecutorError::new(
+                                ExecutorErrorCode::InvalidInput,
+                                format!("stat failed: {err}"),
+                            ));
+                        }
+                    }
+                }
+                let parent = target.parent().unwrap_or_else(|| self.confinement.root());
+                let tmp_path = parent.join(format!(".{child_name}.rox-lease-tmp"));
+                {
+                    let mut tmp_file = OpenOptions::new()
+                        .write(true)
+                        .create(true)
+                        .truncate(true)
+                        .open(&tmp_path)
+                        .map_err(|err| {
+                            ExecutorError::new(
+                                ExecutorErrorCode::InvalidInput,
+                                format!("write failed: {err}"),
+                            )
+                        })?;
+                    tmp_file.write_all(&completed).map_err(|err| {
+                        ExecutorError::new(
+                            ExecutorErrorCode::InvalidInput,
+                            format!("write failed: {err}"),
+                        )
+                    })?;
+                    tmp_file.sync_all().map_err(|err| {
+                        ExecutorError::new(
+                            ExecutorErrorCode::InvalidInput,
+                            format!("sync failed: {err}"),
+                        )
+                    })?;
+                }
+                fs::rename(&tmp_path, &target).map_err(|err| {
+                    let _ = fs::remove_file(&tmp_path);
+                    ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        format!("commit failed: {err}"),
+                    )
+                })?;
+                let new_meta = fs::metadata(&target).map_err(|err| {
+                    ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        format!("stat failed: {err}"),
+                    )
+                })?;
+                if let Ok(text) = std::str::from_utf8(&completed) {
+                    self.search_cache.insert(
+                        path,
+                        CachedFile {
+                            size: completed.len() as u64,
+                            text: text.to_owned(),
+                        },
+                    );
+                }
+                Ok(FilesLeaseResponse::Written {
+                    revision: compute_file_revision(&new_meta),
+                })
+            }
+            FilesLeaseRequest::Rename { from, to } => {
+                if !has_files_write {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::PermissionDenied,
+                        "files.write permission is required",
+                    ));
+                }
+                let src = self.confinement.resolve_existing("rename", &from)?;
+                let (dst_parent, dst_name) = split_parent_and_name(&to)?;
+                let dst = self
+                    .confinement
+                    .resolve_new("rename", &dst_parent, &dst_name)?;
+                if src == self.confinement.root() || dst == self.confinement.root() {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::PathEscape,
+                        "cannot rename the workspace root itself",
+                    ));
+                }
+                fs::rename(&src, &dst).map_err(|err| {
+                    ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        format!("rename failed: {err}"),
+                    )
+                })?;
+                Ok(FilesLeaseResponse::Done)
+            }
+            FilesLeaseRequest::MakeDir { path } => {
+                if !has_files_write {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::PermissionDenied,
+                        "files.write permission is required",
+                    ));
+                }
+                let (parent_rel, dir_name) = split_parent_and_name(&path)?;
+                let target = self
+                    .confinement
+                    .resolve_new("make_dir", &parent_rel, &dir_name)?;
+                fs::create_dir(&target).map_err(|err| {
+                    ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        format!("mkdir failed: {err}"),
+                    )
+                })?;
+                let created = fs::canonicalize(&target).map_err(|err| {
+                    ExecutorError::new(
+                        ExecutorErrorCode::PathEscape,
+                        format!("created dir check failed: {err}"),
+                    )
+                })?;
+                self.confinement.assert_inside(&created)?;
+                Ok(FilesLeaseResponse::Done)
+            }
+            FilesLeaseRequest::Search {
+                path,
+                query,
+                max_results,
+            } => {
+                if query.is_empty() {
+                    return Err(ExecutorError::new(
+                        ExecutorErrorCode::InvalidInput,
+                        "search query must not be empty",
+                    ));
+                }
+                let limit = max_results.clamp(1, MAX_LEASE_SEARCH_RESULTS) as usize;
+                let prefix = path.trim_start_matches("./").trim_end_matches('/');
+                let result = self.search_text(&query, false, has_files_read)?;
+                let matches = result
+                    .hits
+                    .into_iter()
+                    .filter(|hit| {
+                        prefix.is_empty()
+                            || prefix == "."
+                            || hit.path == prefix
+                            || hit.path.starts_with(&format!("{prefix}/"))
+                    })
+                    .take(limit)
+                    .map(|hit| FileSearchMatch {
+                        path: hit.path,
+                        line: hit.line as u32,
+                        text: hit.snippet,
+                    })
+                    .collect();
+                Ok(FilesLeaseResponse::Matches { matches })
+            }
+        }
+    }
+
+    fn collect_lease_entries(
+        &self,
+        root_real: &Path,
+        dir: &Path,
+        remaining_depth: u8,
+        out: &mut Vec<FileEntryInfo>,
+    ) -> Result<(), ExecutorError> {
+        if remaining_depth == 0 || out.len() >= MAX_TREE_ENTRIES {
+            return Ok(());
+        }
+        let entries = fs::read_dir(dir).map_err(|err| {
+            ExecutorError::new(
+                ExecutorErrorCode::InvalidInput,
+                format!("read_dir failed: {err}"),
+            )
+        })?;
+        for item in entries {
+            if out.len() >= MAX_TREE_ENTRIES {
+                break;
+            }
+            let item = item.map_err(|err| {
+                ExecutorError::new(
+                    ExecutorErrorCode::InvalidInput,
+                    format!("dir entry error: {err}"),
+                )
+            })?;
+            let name = item.file_name().to_string_lossy().into_owned();
+            if !self.config.show_hidden && name.starts_with('.') {
+                continue;
+            }
+            let path = item.path();
+            let meta = fs::symlink_metadata(&path).map_err(|err| {
+                ExecutorError::new(
+                    ExecutorErrorCode::InvalidInput,
+                    format!("stat failed: {err}"),
+                )
+            })?;
+            let is_symlink = meta.file_type().is_symlink();
+            if is_symlink {
+                match fs::canonicalize(&path) {
+                    Ok(target) if self.confinement.assert_inside(&target).is_ok() => {}
+                    _ => continue,
+                }
+            }
+            let is_dir = meta.is_dir();
+            if is_dir && self.config.excluded_directories.contains(&name) {
+                continue;
+            }
+            out.push(metadata_to_entry_info(root_real, &path, &meta));
+            if is_dir && !is_symlink && remaining_depth > 1 {
+                self.collect_lease_entries(root_real, &path, remaining_depth - 1, out)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Disables the editor: drops in-memory search cache; keeps saved tab list for re-enable.
     pub fn disable(&mut self) {
         self.enabled = false;
         self.search_cache.clear();
+        self.pending_writes.clear();
     }
 
     pub fn enable(&mut self) {

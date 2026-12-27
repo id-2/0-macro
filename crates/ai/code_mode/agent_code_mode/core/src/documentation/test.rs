@@ -65,6 +65,7 @@ async fn one_bounded_request_expands_only_selected_entities() {
         Some(&service),
         Guidance::Inline,
         &CancellationToken::new(),
+        CodeFor::Anyone,
     )
     .await
     .render();
@@ -99,6 +100,7 @@ async fn errors_and_absent_provider_retain_catalog() {
         None,
         Guidance::Inline,
         &CancellationToken::new(),
+        CodeFor::Anyone,
     )
     .await
     .render();
@@ -111,7 +113,8 @@ async fn errors_and_absent_provider_retain_catalog() {
             },
             Some(&classifier),
             Guidance::Inline,
-            &CancellationToken::new()
+            &CancellationToken::new(),
+            CodeFor::Anyone
         )
         .await
         .render(),
@@ -136,6 +139,7 @@ async fn deadline_and_cancellation_fall_back_without_waiting_for_provider() {
         None,
         Guidance::Inline,
         &CancellationToken::new(),
+        CodeFor::Anyone,
     )
     .await
     .render();
@@ -150,6 +154,7 @@ async fn deadline_and_cancellation_fall_back_without_waiting_for_provider() {
             Some(&classifier),
             Guidance::Inline,
             &CancellationToken::new(),
+            CodeFor::Anyone,
         ),
     )
     .await
@@ -169,6 +174,7 @@ async fn deadline_and_cancellation_fall_back_without_waiting_for_provider() {
             Some(&classifier),
             Guidance::Inline,
             &cancel,
+            CodeFor::Anyone,
         ),
     )
     .await
@@ -191,6 +197,7 @@ async fn task_documentation_returns_every_relevant_entity_within_budget() {
         "summarize my recent documents",
         Some(&classifier),
         &CancellationToken::new(),
+        CodeFor::Anyone,
     )
     .await;
     assert_eq!(result.status, SelectionStatus::Selected);
@@ -227,6 +234,7 @@ async fn task_documentation_stays_within_budget_and_names_omissions() {
         "everything",
         Some(&classifier),
         &CancellationToken::new(),
+        CodeFor::Anyone,
     )
     .await;
     let bytes: usize = result
@@ -244,7 +252,14 @@ async fn task_documentation_stays_within_budget_and_names_omissions() {
 
 #[tokio::test]
 async fn task_documentation_reports_why_nothing_was_selected() {
-    let result = documentation_for_task(&user(), "anything", None, &CancellationToken::new()).await;
+    let result = documentation_for_task(
+        &user(),
+        "anything",
+        None,
+        &CancellationToken::new(),
+        CodeFor::Anyone,
+    )
+    .await;
     assert_eq!(result.status, SelectionStatus::Unconfigured);
     assert!(result.entities.is_empty());
     let classifier: Arc<dyn Cognition> = Arc::new(Classifier {
@@ -258,6 +273,7 @@ async fn task_documentation_reports_why_nothing_was_selected() {
         "anything",
         Some(&classifier),
         &CancellationToken::new(),
+        CodeFor::Anyone,
     )
     .await;
     assert_eq!(result.status, SelectionStatus::ProviderError);
@@ -315,6 +331,7 @@ async fn routed_turns_bring_each_selected_entitys_guidance_with_its_index() {
         Some(&classifier),
         Guidance::Selected,
         &CancellationToken::new(),
+        CodeFor::Anyone,
     )
     .await
     .render();
@@ -390,6 +407,7 @@ async fn entities_past_the_first_32_route_in_another_parallel_call() {
         Some(&service),
         Guidance::Inline,
         &CancellationToken::new(),
+        CodeFor::Anyone,
     )
     .await
     .render();
@@ -475,6 +493,7 @@ async fn a_routed_routine_request_brings_the_compose_routines_skill() {
         Some(&classifier),
         Guidance::Selected,
         &CancellationToken::new(),
+        CodeFor::Anyone,
     )
     .await
     .render();
@@ -591,6 +610,7 @@ async fn a_follow_up_keeps_the_previous_requests_entities() {
         Some(&classifier),
         Guidance::Inline,
         &CancellationToken::new(),
+        CodeFor::Anyone,
     )
     .await
     .render();

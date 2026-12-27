@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT message_id, subject, to_addresses, cc_addresses,\n                send_state AS \"send_state!\", send_at\n            FROM agent_mailbox_messages\n            WHERE user_id = $1 AND send_state IN ('queued', 'sending')\n            ORDER BY send_at, message_id\n            LIMIT $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "subject",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "to_addresses",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 3,
+        "name": "cc_addresses",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 4,
+        "name": "send_state!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "send_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "8ab707c3186f2a7d338ad61d5dfbebb586f245fa346dbfa22e657210ebfeaf73"
+}

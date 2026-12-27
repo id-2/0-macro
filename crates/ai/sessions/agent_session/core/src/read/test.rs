@@ -4,6 +4,36 @@ use agent_fold_core::testing::{TURN, parse_log_as};
 use entity_access_core::models::{AccessLevel, Entity, EntityPermission};
 use rox_user_id::user_id::RoxUserIdStr;
 
+fn view_receipt(session: AgentSessionId) -> EntityAccessReceipt<ViewAccessLevel> {
+    EntityAccessReceipt::try_new_authenticated_user(
+        RoxUserIdStr::try_from_email("viewer@example.com").expect("viewer"),
+        Entity {
+            entity_id: session.to_string(),
+            entity_type: EntityType::AgentSession,
+        },
+        EntityPermission::AccessLevel {
+            access_level: AccessLevel::View,
+        },
+    )
+    .expect("view receipt")
+}
+
+#[tokio::test]
+async fn a_personal_bots_conversation_names_no_model() {
+    let repo = InMemoryAgentSessionRepo::new();
+    let session = test_agent_session(AgentSessionId::TEST_A);
+    let (bot, model) = (session.bot_id, session.model.clone());
+    repo.insert_session(session);
+    let reader = SessionReader::new(repo.clone());
+    let read = || reader.read(view_receipt(AgentSessionId::TEST_A), None);
+
+    assert_eq!(read().await.expect("conversation").model, Some(model));
+
+    let owner = RoxUserIdStr::try_from_email("owner@example.com").expect("owner");
+    repo.make_personal(bot, owner);
+    assert_eq!(read().await.expect("conversation").model, None);
+}
+
 #[tokio::test]
 async fn reads_only_the_authorized_session_and_folds_streamed_chunks() {
     let repo = InMemoryAgentSessionRepo::new();
@@ -14,19 +44,8 @@ async fn reads_only_the_authorized_session_and_folds_streamed_chunks() {
         AgentSessionId::TEST_B,
         &TURN.replace("list the examples", "PRIVATE OTHER SESSION"),
     ));
-    let access = EntityAccessReceipt::try_new_authenticated_user(
-        RoxUserIdStr::try_from_email("viewer@example.com").expect("viewer"),
-        Entity {
-            entity_id: session.to_string(),
-            entity_type: EntityType::AgentSession,
-        },
-        EntityPermission::AccessLevel {
-            access_level: AccessLevel::View,
-        },
-    )
-    .expect("view receipt");
     let result = SessionReader::new(repo)
-        .read(access, None)
+        .read(view_receipt(session), None)
         .await
         .expect("conversation");
     assert_eq!(result.messages.len(), 2);

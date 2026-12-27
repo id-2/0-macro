@@ -7,11 +7,12 @@ use agent_attribution::{
     context::{Attribution, RoutineRun, SharingRefused},
     scope::{SessionScope, SignedScope},
 };
+use agent_correlation_core::program_actions::ProgramActions;
 use agent_correlation_core::{Correlation, CorrelationError, CorrelationRepository, validate};
 use axum::{
     Json,
     extract::{FromRef, FromRequestParts, Request, State},
-    http::{StatusCode, request::Parts},
+    http::{HeaderMap, StatusCode, request::Parts},
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -25,6 +26,9 @@ use std::sync::Arc;
 use tracing::Instrument;
 use uuid::Uuid;
 
+mod program_actions;
+use program_actions::Allowed;
+
 /// Resources used exclusively for verifying optional attribution.
 #[derive(Clone)]
 pub struct CorrelationState {
@@ -32,6 +36,9 @@ pub struct CorrelationState {
     pub jwt: JwtValidationArgs,
     /// Primary-database mapping lookup.
     pub repository: Arc<dyn CorrelationRepository>,
+    /// What personal bots' programs may do. Without it their credentials only
+    /// read.
+    pub program_actions: Option<Arc<dyn ProgramActions>>,
 }
 
 impl CorrelationState {
@@ -41,7 +48,15 @@ impl CorrelationState {
         Self {
             jwt,
             repository: Arc::new(repository),
+            program_actions: None,
         }
+    }
+
+    /// Ask `actions` about every request a personal bot's program makes.
+    #[must_use]
+    pub fn with_program_actions(mut self, actions: Arc<dyn ProgramActions>) -> Self {
+        self.program_actions = Some(actions);
+        self
     }
 }
 
@@ -68,7 +83,7 @@ where
             return Err(CorrelationRejection(CorrelationError::OutOfScope));
         }
         let id = correlation.map(|(id, _)| id);
-        Ok(Self(id, id.and_then(|_| sdk_verb(parts))))
+        Ok(Self(id, id.and_then(|_| sdk_verb(&parts.headers))))
     }
 }
 
@@ -132,16 +147,18 @@ fn verified_api_tokens(
 }
 
 /// The narrower of two scopes: the reads-only ones (a routine dry run's, a
-/// page's at "Can view") are narrowest, then a generation session's, then a
-/// page's at "Can use", then a run's that sends nothing.
+/// page's at "Can view") are narrowest, then a personal bot's, a generation
+/// session's, a page's at "Can use", a run's that sends nothing, and a
+/// connected MCP client's.
 fn narrowest(first: Option<SessionScope>, second: Option<SessionScope>) -> Option<SessionScope> {
     let rank = |scope: SessionScope| match scope {
         SessionScope::DryRun => 0,
         SessionScope::ArtifactView => 1,
-        SessionScope::Generation => 2,
-        SessionScope::ArtifactUse => 3,
-        SessionScope::NoSend => 4,
-        SessionScope::Mcp => 5,
+        SessionScope::PersonalBot => 2,
+        SessionScope::Generation => 3,
+        SessionScope::ArtifactUse => 4,
+        SessionScope::NoSend => 5,
+        SessionScope::Mcp => 6,
     };
     match (first, second) {
         (Some(first), Some(second)) => Some(if rank(second) < rank(first) {
@@ -212,9 +229,8 @@ fn checked_signed_scope(
 
 /// The SDK's display verb. Callers read it only after the correlation that
 /// makes it meaningful has been validated; an unknown value is absent.
-fn sdk_verb(parts: &Parts) -> Option<agent_attribution::AgentVerb> {
-    parts
-        .headers
+fn sdk_verb(headers: &HeaderMap) -> Option<agent_attribution::AgentVerb> {
+    headers
         .get("x-macro-sdk-verb")
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.parse().ok())
@@ -325,9 +341,16 @@ async fn propagate_request(
     let program = token.as_ref().is_some_and(|token| {
         token.agent_id.is_some() || token.routine_id.is_some() || token.artifact_id.is_some()
     });
-    let signed = match checked_signed_scope(token.as_ref(), &parts) {
-        Ok(signed) => signed,
-        Err(rejection) => return rejection.into_response(),
+    // A personal bot's request goes to its owner's action modes below, where
+    // this service can ask them; elsewhere it is held to the scope's list.
+    let asks =
+        |scope: SessionScope| scope == SessionScope::PersonalBot && state.program_actions.is_some();
+    let signed = match token.as_ref().map(signed_scope) {
+        Some(signed) if signed.known().is_some_and(asks) => signed,
+        _ => match checked_signed_scope(token.as_ref(), &parts) {
+            Ok(signed) => signed,
+            Err(rejection) => return rejection.into_response(),
+        },
     };
     let correlation = match accept_correlation(&state, token.as_ref()).await {
         Ok(correlation) => correlation,
@@ -338,6 +361,7 @@ async fn propagate_request(
     // scope, so this refuses only a credential that doesn't sign one.
     if let Some((id, correlation)) = correlation
         && let Some(scope) = correlation.scope
+        && !asks(scope)
         && !scope.allows(parts.method.as_str(), parts.uri.path())
     {
         tracing::warn!(
@@ -349,6 +373,24 @@ async fn propagate_request(
         );
         return CorrelationRejection(CorrelationError::OutOfScope).into_response();
     }
+    let stored_scope = correlation.and_then(|(_, correlation)| correlation.scope);
+    let (request, allowed) = match &state.program_actions {
+        Some(actions)
+            if signed.known() == Some(SessionScope::PersonalBot)
+                || stored_scope == Some(SessionScope::PersonalBot) =>
+        {
+            // The modes are those of the session's bot, so a credential that
+            // names no session has none.
+            let Some((_, Correlation { session_id, .. })) = correlation else {
+                return CorrelationRejection(CorrelationError::OutOfScope).into_response();
+            };
+            match program_actions::review(actions.as_ref(), session_id, parts, body).await {
+                Ok((request, allowed)) => (request, Some(allowed)),
+                Err(answer) => return answer,
+            }
+        }
+        _ => (Request::from_parts(parts, body), None),
+    };
     let correlation_id = correlation.map(|(id, _)| id);
     let artifact_id = token.as_ref().and_then(|token| token.artifact_id);
     // Handlers read the scope stored with the correlation, else the one the
@@ -368,16 +410,18 @@ async fn propagate_request(
             }),
         program,
         session_id: correlation.map(|(_, correlation)| correlation.session_id),
-        scope: narrowest(
-            correlation
-                .and_then(|(_, correlation)| correlation.scope)
-                .or(signed.known()),
-            others_scope,
-        ),
-        verb: correlation_id.and_then(|_| sdk_verb(&parts)),
+        scope: match allowed {
+            // The owner allowed this very request.
+            Some(Allowed::AsOwner { .. }) => others_scope,
+            _ => narrowest(stored_scope.or(signed.known()), others_scope),
+        },
+        verb: correlation_id.and_then(|_| sdk_verb(request.headers())),
+        owner_approved: allowed == Some(Allowed::AsOwner { approved: true }),
     };
-    let handling = answer_sharing_refusals(next.run(Request::from_parts(parts, body)));
-    agent_attribution::context::scope_attribution(attribution, handling)
+    let as_owner = matches!(allowed, Some(Allowed::AsOwner { .. }));
+    let handling = answer_sharing_refusals(next.run(request));
+    let handling = agent_attribution::context::scope_attribution(attribution, handling);
+    agent_attribution::context::with_owner_allowed(as_owner, handling)
         .instrument(tracing::info_span!(
             "agent_sdk_request",
             agent_correlation_id = correlation_id.map(|id| id.to_string()),

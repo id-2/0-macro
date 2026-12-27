@@ -292,12 +292,15 @@ async fn uploads_exact_bytes_with_checksums_principal_and_project() {
 }
 
 #[tokio::test]
-async fn preserves_unknown_extensions_and_leaves_conversion_to_the_pipeline() {
-    for (name, expected_name, expected_type) in [
-        ("archive.custom", "archive.custom", None),
-        ("README", "README", None),
-        ("report.docx", "report", Some(FileType::Docx)),
-        ("notes.md", "notes", Some(FileType::Md)),
+async fn keeps_unknown_extensions_as_provider_file_types() {
+    for (name, expected_name, expected_type, expected_extension) in [
+        ("archive.custom", "archive", None, Some("custom")),
+        ("Pitch.ODDECK", "Pitch", None, Some("oddeck")),
+        ("a.b c", "a.b c", None, None),
+        (".hidden", ".hidden", None, None),
+        ("README", "README", None, None),
+        ("report.docx", "report", Some(FileType::Docx), None),
+        ("notes.md", "notes", Some(FileType::Md), None),
     ] {
         let service = Arc::new(RecordingService::default());
         let uploader = Arc::new(RecordingUploader::default());
@@ -307,8 +310,13 @@ async fn preserves_unknown_extensions_and_leaves_conversion_to_the_pipeline() {
             .await
             .unwrap();
         let creates = service.creates.lock().unwrap();
-        assert_eq!(creates[0].1.document_name, expected_name);
-        assert_eq!(creates[0].1.file_type, expected_type);
+        assert_eq!(creates[0].1.document_name, expected_name, "{name}");
+        assert_eq!(creates[0].1.file_type, expected_type, "{name}");
+        assert_eq!(
+            creates[0].1.extension_file_type.as_deref(),
+            expected_extension,
+            "{name}"
+        );
     }
 }
 

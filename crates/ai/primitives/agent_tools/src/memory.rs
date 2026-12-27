@@ -159,6 +159,8 @@ pub fn build_memory_tool_context(
         recorder,
     };
     ToolMemoryContext {
+        actor: None,
+        session: None,
         service: Arc::new(MemoryServiceImpl::new(
             PgMemoryRepo::new(pool.clone()),
             Arc::new(generator),

@@ -16,5 +16,9 @@ injection to the agent harness. Design: `docs/architecture/agent-skills.md`. Lay
   `SystemSkill.content()`; change both surfaces together.
 - `select_skills` (`core/src/selection.rs`) is the Jev router that loads the
   skills a request needs (`agent.skill_selection` span).
+- Which skills a bot may use (`bot_skill_set`) is applied by
+  `BotSkillSetService::for_bot`. A new way to list or read skills must go
+  through a service scoped to the acting bot, taken from the session or the
+  credential.
 - Descriptions come from `documents` (`skill_descriptions`); system skills have
   none.

@@ -30,6 +30,17 @@ export function effortConfigOption(
   return selectConfigOption(options, 'thought_level', 'reasoning_effort');
 }
 
+/** The value that keeps a session's conversation on its selected model. */
+export const PINNED_PROCESSING = 'pinned';
+
+/** Where the runtime processes the conversation, and whether it is pinned to
+ * the selected model. Only runtimes that enforce pinning report it. */
+export function processingConfigOption(
+  options: readonly SessionConfigOption[]
+): SelectSessionConfigOption | undefined {
+  return selectConfigOption(options, 'processing', 'processing');
+}
+
 /** Opaque harness setting selected alongside a model. */
 export type EffortSelection = { configId: string; value: string };
 export type EffortChoice = EffortSelection & { name: string };

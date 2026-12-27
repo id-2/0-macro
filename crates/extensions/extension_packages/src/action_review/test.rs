@@ -299,3 +299,56 @@ fn cleanup_disable_aborts_inflight_and_delete_data_wipes_audit_rows() {
     assert!(deleted >= 2);
     assert!(host.storage.borrow().is_empty());
 }
+
+#[test]
+fn advisor_rules_narrow_monotonically_and_reject_invalid_rules() {
+    let host = FakeHost::new(Ok(r#"{"risk":"low","decision":"allow"}"#));
+    let invalid = AdvisorRule {
+        id: "bad-1".to_owned(),
+        tool_pattern: "write_*".to_owned(),
+        risk_level: RiskLevel::High,
+        action: AdvisorRuleAction::Hold,
+        enabled: true,
+        reason: "   ".to_owned(),
+    };
+    assert!(block_on(ActionReview::save_rules(&host, &[invalid])).is_err());
+
+    let hold_rule = AdvisorRule {
+        id: "rule-1".to_owned(),
+        tool_pattern: "write_*".to_owned(),
+        risk_level: RiskLevel::High,
+        action: AdvisorRuleAction::Hold,
+        enabled: true,
+        reason: "require confirmation for writes".to_owned(),
+    };
+    block_on(ActionReview::save_rules(&host, &[hold_rule])).unwrap();
+
+    let pending = PendingToolCall {
+        call_id: "call-rule-1".to_owned(),
+        session_id: "sess-11".to_owned(),
+        tool_name: "write_file".to_owned(),
+        effect_class: ToolEffectClass::Write,
+        arguments: json!({ "path": "a.txt" }),
+        user_request: "Edit".to_owned(),
+    };
+
+    let on_run = block_on(ActionReview::review_before_tool_call(
+        &host,
+        &pending,
+        HostVerdict::Run,
+    ))
+    .unwrap();
+    assert_eq!(on_run.effective_verdict, EffectiveVerdict::Prompt);
+    assert!(matches!(
+        on_run.advisor_outcome,
+        AdvisoryOutcome::Hold { ref code, .. } if code == "action_review/rule-hold"
+    ));
+
+    let on_refuse = block_on(ActionReview::review_before_tool_call(
+        &host,
+        &pending,
+        HostVerdict::Refuse,
+    ))
+    .unwrap();
+    assert_eq!(on_refuse.effective_verdict, EffectiveVerdict::Refuse);
+}

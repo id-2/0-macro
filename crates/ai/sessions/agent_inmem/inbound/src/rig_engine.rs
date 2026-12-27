@@ -33,22 +33,30 @@ use agent_tools::user_tool_review::{
 use agent_tools::{DeferredToolSet, ToolServiceContext};
 use ai_toolset::{AsyncToolCollection, ToolSet as AiToolSet};
 use axum::extract::FromRef;
+use extensions::inbound::agent_tools::ports::{
+    Caller as ExtensionCaller, ExtensionManagement, PackageAgentContext, PackageMcpServer,
+};
 use extensions::inbound::agent_tools::{PackageToolSource, WithPackageTools};
 use futures::FutureExt as _;
 use memory_core::MemoryService;
 use model_owner::Owner;
 use rox_user_id::user_id::RoxUserIdStr;
+use skills_core::selection::LoadedSkill;
+use skills_registry_core::ports::SkillsRegistryService as _;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument as _;
 
 use crate::ask_user::{AskUser, AskUserContext};
 use agent_inmem_core::auto_model::{AutoModelSelector, DefaultAutoModel, JevAutoModel};
+use agent_inmem_core::bot_context::{BotContext, BotContexts, NoBotContexts, SessionStates};
 use agent_inmem_core::engine::{AgentIdentity, ReplyDelivery, TurnEngine, TurnRequest};
 use agent_inmem_core::entity_routing::{EntityRoutingPolicy, NoEntityRouting};
+use agent_inmem_core::processing::OPENER_MODEL;
 use agent_inmem_core::skill_routing::{NoSkillRouting, SkillRoutingPolicy};
-use skills_registry_core::ports::SkillsRegistryService as _;
-use agent_inmem_core::tool_gate::{NativeToolGate, NativeToolVerdict, UngatedNativeTools};
+use agent_inmem_core::tool_gate::{
+    EXECUTE_CODE_TOOL, NativeToolGate, NativeToolVerdict, UngatedNativeTools,
+};
 use agent_inmem_core::turn_docs::SessionDocs;
 
 #[path = "rig_engine/opener.rs"]
@@ -76,6 +84,24 @@ const EAGER_INTERNAL_MCP_TOOLS: &[&str] = &[
     "mcp__rox_internal__ReadCodeDocs",
 ];
 
+/// Per-profile byte ceiling matching `extension_manifest::MAX_PROFILE_INSTRUCTIONS_BYTES`.
+const MAX_EXTENSION_INSTRUCTIONS_BYTES: usize = 8 * 1024;
+
+/// Optional hook for attaching allow-listed extension `mcpServer` entries to a turn.
+pub trait ExtensionMcpAttacher: Send + Sync {
+    /// Returns whether `connection` is admitted by the host manifest `remoteMcp` allowlist.
+    fn is_connection_allowed(&self, package_id: &str, connection: &str) -> bool;
+
+    /// Attaches validated extension MCP servers to the turn's remote MCP toolset.
+    fn attach<'a>(
+        &'a self,
+        user_id: &'a RoxUserIdStr<'static>,
+        session_id: agent_session_core::model::AgentSessionId,
+        servers: &'a [PackageMcpServer],
+        existing: Option<mcp_toolset::RemoteMcpToolSet>,
+    ) -> Pin<Box<dyn Future<Output = Option<mcp_toolset::RemoteMcpToolSet>> + Send + 'a>>;
+}
+
 /// [`TurnEngine`] backed by [`agent_loop::AgentLoop`] and
 /// [`agent_tools::tools_for_agent_code_mode`].
 pub struct RigTurnEngine<Memory> {
@@ -85,10 +111,16 @@ pub struct RigTurnEngine<Memory> {
     skill_routing: Arc<dyn SkillRoutingPolicy>,
     session_docs: Arc<SessionDocs>,
     entity_routing: Arc<dyn EntityRoutingPolicy>,
+    bot_contexts: Arc<dyn BotContexts>,
+    session_states: Arc<SessionStates>,
     tool_context: ToolServiceContext,
     gate: Arc<dyn NativeToolGate>,
     /// Lists the owner's extension package tools per turn; `None` offers none.
     extension_tools: Option<PackageToolSource>,
+    /// Loads the owner's extension instructions, skills, and MCP servers per turn.
+    extension_context: Option<Arc<dyn ExtensionManagement>>,
+    /// Attaches allow-listed extension MCP servers to a turn when configured.
+    extension_mcp_attacher: Option<Arc<dyn ExtensionMcpAttacher>>,
     gemini_4_client: Option<Gemini4Client>,
     supported_models: Vec<&'static str>,
 }
@@ -109,9 +141,13 @@ impl<Memory: MemoryService> RigTurnEngine<Memory> {
             skill_routing: Arc::new(NoSkillRouting),
             session_docs: Arc::new(SessionDocs::default()),
             entity_routing: Arc::new(NoEntityRouting),
+            bot_contexts: Arc::new(NoBotContexts),
+            session_states: Arc::new(SessionStates::default()),
             tool_context,
             gate: Arc::new(UngatedNativeTools),
             extension_tools: None,
+            extension_context: None,
+            extension_mcp_attacher: None,
             gemini_4_client: None,
             supported_models: agent_inmem_core::models::advertised_models(&[]),
         }
@@ -132,6 +168,20 @@ impl<Memory: MemoryService> RigTurnEngine<Memory> {
         self
     }
 
+    /// Load enabled extension instructions and MCP server declarations per turn.
+    #[must_use]
+    pub fn with_extension_context(mut self, management: Arc<dyn ExtensionManagement>) -> Self {
+        self.extension_context = Some(management);
+        self
+    }
+
+    /// Attach validated extension `mcpServer` entries through `attacher`.
+    #[must_use]
+    pub fn with_extension_mcp_attacher(mut self, attacher: Arc<dyn ExtensionMcpAttacher>) -> Self {
+        self.extension_mcp_attacher = Some(attacher);
+        self
+    }
+
     /// Offer Gemini 4 in the paid Macro model catalog using its dedicated client.
     #[must_use]
     pub fn with_gemini_4_client(mut self, client: Gemini4Client) -> Self {
@@ -144,6 +194,13 @@ impl<Memory: MemoryService> RigTurnEngine<Memory> {
     #[must_use]
     pub fn with_skill_routing(mut self, policy: Arc<dyn SkillRoutingPolicy>) -> Self {
         self.skill_routing = policy;
+        self
+    }
+
+    /// Tell personal bots about themselves and their owners before each turn.
+    #[must_use]
+    pub fn with_bot_contexts(mut self, contexts: Arc<dyn BotContexts>) -> Self {
+        self.bot_contexts = contexts;
         self
     }
 
@@ -187,6 +244,29 @@ impl<Context> GatedToolSet<Context> {
                 .and_then(|remote| remote.server_of(tool_name))
                 != Some(agent_inmem_core::mcp::ROX_INTERNAL_MCP_NAME)
     }
+
+    /// Why a remote MCP tool may not be called now. The gate may hold the
+    /// call for the owner, so the turn waits on them and a cancelled one
+    /// gives up.
+    async fn refuse_remote(
+        &self,
+        cancel: &CancellationToken,
+        tool_name: &str,
+        arguments: &serde_json::Value,
+    ) -> Option<String> {
+        let server = self
+            .remote
+            .as_ref()
+            .and_then(|remote| remote.server_of(tool_name));
+        let _waiting = self.awaiting.begin();
+        tokio::select! {
+            biased;
+            _ = cancel.cancelled() => Some(TURN_CANCELLED.to_owned()),
+            refusal = self
+                .gate
+                .refuse_remote_mcp(self.session, server, tool_name, arguments) => refusal,
+        }
+    }
 }
 
 impl<Context> AiToolSet<Context> for GatedToolSet<Context>
@@ -202,8 +282,11 @@ where
     ) -> ai_toolset::ToolCallFuture<'a> {
         Box::pin(async move {
             let mut request_context = request_context;
+            let mut approved = false;
             if self.reaches_remote_server(tool_name)
-                && let Some(reason) = self.gate.refuse_remote_mcp(self.session, tool_name).await
+                && let Some(reason) = self
+                    .refuse_remote(&request_context.cancel, tool_name, json)
+                    .await
             {
                 return Ok(Err(ai_toolset::ToolCallError {
                     internal_error: anyhow::anyhow!("{tool_name} was refused before dispatch"),
@@ -233,12 +316,17 @@ where
                     )
                     .await
                 };
+                approved = matches!(verdict, NativeToolVerdict::RunApproved(_));
                 match verdict {
-                    NativeToolVerdict::RunAs(user) if spends_owner_access => {
+                    NativeToolVerdict::RunAs(user) | NativeToolVerdict::RunApproved(user)
+                        if spends_owner_access =>
+                    {
                         request_context.user_id = user;
                     }
                     // An identity-free tool takes no account to run as.
-                    NativeToolVerdict::RunAs(_) | NativeToolVerdict::Run => {}
+                    NativeToolVerdict::RunAs(_)
+                    | NativeToolVerdict::RunApproved(_)
+                    | NativeToolVerdict::Run => {}
                     NativeToolVerdict::Refuse(reason) => {
                         return Ok(Err(ai_toolset::ToolCallError {
                             internal_error: anyhow::anyhow!("{tool_name} was not approved"),
@@ -265,9 +353,15 @@ where
             if request_context.cancel.is_cancelled() {
                 return Ok(Err(cancelled_call(tool_name)));
             }
-            self.tools
-                .dispatch_tool_call(context, request_context, tool_name, &arguments)
-                .await
+            let runs_program = !native
+                && !self.reaches_remote_server(tool_name)
+                && tool_name.ends_with(EXECUTE_CODE_TOOL);
+            let _waiting = (runs_program && self.gate.programs_wait_for_owner(self.session).await)
+                .then(|| self.awaiting.begin());
+            let call =
+                self.tools
+                    .dispatch_tool_call(context, request_context, tool_name, &arguments);
+            agent_attribution::context::with_owner_approval(approved, call).await
         })
     }
 
@@ -444,9 +538,13 @@ impl<Memory: MemoryService> TurnEngine for RigTurnEngine<Memory> {
         let skill_routing = Arc::clone(&self.skill_routing);
         let session_docs = Arc::clone(&self.session_docs);
         let entity_routing = Arc::clone(&self.entity_routing);
+        let bot_contexts = Arc::clone(&self.bot_contexts);
+        let session_states = Arc::clone(&self.session_states);
         let tool_context = self.tool_context.clone();
         let gate = Arc::clone(&self.gate);
         let extension_tools = self.extension_tools.clone();
+        let extension_context = self.extension_context.clone();
+        let extension_mcp_attacher = self.extension_mcp_attacher.clone();
         let gemini_4_client = self.gemini_4_client.clone();
         let metering = agent_loop::MeteringContext::current();
         // A turn whose content is withheld keeps it withheld in its task.
@@ -491,6 +589,8 @@ impl<Memory: MemoryService> TurnEngine for RigTurnEngine<Memory> {
                 let routing = TurnRouting {
                     routes,
                     docs: &session_docs,
+                    bots: bot_contexts.as_ref(),
+                    states: &session_states,
                     entities: entities_routed,
                     gemini_4_client: gemini_4_client.as_ref(),
                 };
@@ -501,6 +601,8 @@ impl<Memory: MemoryService> TurnEngine for RigTurnEngine<Memory> {
                     tool_context,
                     gate,
                     extension_tools,
+                    extension_context,
+                    extension_mcp_attacher,
                     request,
                     &parts,
                 ));
@@ -557,45 +659,76 @@ async fn select_auto_model(
     }
 }
 
-// Only conversation turns load skills; summaries read no instructions.
+// Only conversation turns load skills; summaries read no instructions. The
+// routing classifier reads the request, so a pinned session routes none.
 async fn routes_skills(policy: &dyn SkillRoutingPolicy, request: &TurnRequest) -> bool {
     let Owner::User(owner) = &request.owner else {
         return false;
     };
     request.purpose == agent_inmem_core::engine::TurnPurpose::Conversation
+        && request.processing.allows_helpers()
         && policy.routes(owner).await
 }
 
-// Only a user's conversation turns route SDK entities; summaries read none.
+// Only a user's conversation turns route SDK entities; summaries read none,
+// and neither does a pinned session, whose request no classifier reads.
 async fn routes_entities(policy: &dyn EntityRoutingPolicy, request: &TurnRequest) -> bool {
     let Owner::User(owner) = &request.owner else {
         return false;
     };
     request.purpose == agent_inmem_core::engine::TurnPurpose::Conversation
+        && request.processing.allows_helpers()
         && policy.routes(owner).await
 }
 
 /// What a turn loads on its own: the user's skills (what its session has
-/// loaded already lives in the skills registry's journal), and the SDK areas
-/// its request needs.
+/// loaded already lives in the skills registry's journal), the SDK areas its
+/// request needs, and what a personal bot is told.
 struct TurnRouting<'a> {
     gemini_4_client: Option<&'a Gemini4Client>,
     routes: bool,
     docs: &'a SessionDocs,
+    bots: &'a dyn BotContexts,
+    states: &'a SessionStates,
     entities: bool,
+}
+
+/// The skills the session's bot may use, or all of the owner's for Rox.
+fn session_skill_context(
+    context: &ToolServiceContext,
+    identity: Option<&AgentIdentity>,
+) -> agent_tools::ToolSkillToolContext {
+    let skills = context.skill_tool_context.clone();
+    match identity {
+        Some(identity) => skills.with_actor(identity.bot),
+        None => skills,
+    }
+}
+
+/// The skills registry as the session's bot may use it, or in full for Rox.
+fn session_skill_registry(
+    context: &ToolServiceContext,
+    identity: Option<&AgentIdentity>,
+) -> agent_tools::ToolSkillsRegistryToolContext {
+    let registry = context.skills_registry_tool_context.clone();
+    match identity {
+        Some(identity) => registry.with_actor(identity.bot),
+        None => registry,
+    }
 }
 
 /// Route the turn's request to the user's skills. Boxed: the skill service's
 /// listing future is deep enough to overflow the turn's own future type.
 fn select_skills<'a>(
     context: &'a ToolServiceContext,
+    skills: &'a agent_tools::ToolSkillToolContext,
     owner: &'a RoxUserIdStr<'static>,
     request: cognition_core::RoutingRequest<'a>,
     already_loaded: &'a [uuid::Uuid],
     cancel: &'a CancellationToken,
 ) -> Pin<Box<dyn Future<Output = skills_core::selection::SkillSelection> + Send + 'a>> {
     Box::pin(skills_core::selection::select_skills(
-        context.skill_tool_context.service.as_ref(),
+        skills.service.as_ref(),
         context.cognition_tool_context.service.as_ref(),
         owner,
         request,
@@ -608,18 +741,21 @@ fn select_skills<'a>(
 /// loaded it. What the session loaded earlier comes from the skills
 /// registry's durable journal, so it survives restarts and is not routed
 /// again; the skills this request routes to are journaled under its index.
+/// A skill turned off for the session's bot is out of effect at once.
 /// Boxed for the same reason as [`select_skills`].
 fn session_skills<'a>(
     context: &'a ToolServiceContext,
+    identity: Option<&'a AgentIdentity>,
     owner: &'a RoxUserIdStr<'static>,
     session: agent_session_core::model::AgentSessionId,
     request: cognition_core::RoutingRequest<'a>,
     request_index: usize,
     cancel: &'a CancellationToken,
-) -> Pin<Box<dyn Future<Output = Vec<(usize, skills_core::selection::LoadedSkill)>> + Send + 'a>> {
+) -> Pin<Box<dyn Future<Output = Vec<(usize, LoadedSkill)>> + Send + 'a>> {
     use agent_inmem_core::skill_routing::{loaded_ids, routed_skills};
     Box::pin(async move {
-        let registry = context.skills_registry_tool_context.service.as_ref();
+        let skills = session_skill_context(context, identity);
+        let registry = session_skill_registry(context, identity).service;
         let user = owner.to_string();
         let session = session.as_uuid().to_string();
         let journaled = registry
@@ -630,7 +766,7 @@ fn session_skills<'a>(
             })
             .ok();
         let already = journaled.as_ref().map(loaded_ids).unwrap_or_default();
-        let selection = select_skills(context, owner, request, &already, cancel).await;
+        let selection = select_skills(context, &skills, owner, request, &already, cancel).await;
         if selection.loaded.is_empty() {
             return journaled
                 .map(|state| routed_skills(&state, &[]))
@@ -643,9 +779,11 @@ fn session_skills<'a>(
                     .record_routed_session_skills(&user, &session, index, &ids)
                     .await
             }
-            Err(_) => Err(skills_registry_core::models::SkillRegistryError::BadRequest(
-                "requestIndex is out of range".to_owned(),
-            )),
+            Err(_) => Err(
+                skills_registry_core::models::SkillRegistryError::BadRequest(
+                    "requestIndex is out of range".to_owned(),
+                ),
+            ),
         };
         match recorded {
             Ok(state) => routed_skills(&state, &selection.loaded),
@@ -679,8 +817,7 @@ fn bound_skills<'a>(
 ) -> Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
     Box::pin(async move {
         let identity = identity?;
-        let bound = context
-            .skills_registry_tool_context
+        let bound = session_skill_registry(context, Some(identity))
             .service
             .resolve_bound_skills(
                 &owner.to_string(),
@@ -724,6 +861,8 @@ async fn drive_turn(
     base_context: ToolServiceContext,
     gate: Arc<dyn NativeToolGate>,
     extension_tools: Option<PackageToolSource>,
+    extension_context: Option<Arc<dyn ExtensionManagement>>,
+    extension_mcp_attacher: Option<Arc<dyn ExtensionMcpAttacher>>,
     request: TurnRequest,
     parts: &mpsc::Sender<Result<StreamPart, AgentError>>,
 ) -> Result<(), AgentError> {
@@ -746,8 +885,16 @@ async fn drive_turn(
         user_input,
         reviewer,
         funding,
+        processing,
     } = request;
     let started = tokio::time::Instant::now();
+    // A pinned session hands the conversation to no helper model or
+    // classifier: only the turn's own model reads it.
+    let cognition = base_context
+        .cognition_tool_context
+        .service
+        .as_ref()
+        .filter(|_| processing.allows_helpers());
 
     // A turn runs as a person: tools act with the owner's identity, the
     // memory is theirs, and usage is billed to them. A session owned by
@@ -781,14 +928,25 @@ async fn drive_turn(
     // key pays for goes without one; so does a reply read only once it is
     // finished, which gains nothing from it, and a custom agent's session
     // with instructions, which the fast model never reads (`opens_replies`).
-    let opening = should_open_turn(
-        summarizing,
-        &model,
-        funding.agent_key().is_some(),
-        delivery,
-        identity.as_ref(),
-        instructions.as_deref(),
-    );
+    // Nor does a personal bot's turn: that model is told which model the bot
+    // runs on, which its owner isn't, and none of the bot's rules.
+    let personal_bot = match identity.as_ref().filter(|_| !summarizing) {
+        Some(identity) if !bot_id::is_system_bot(identity.bot) => {
+            let personal = routing.bots.is_personal(session_id).await;
+            personal.then_some(identity.bot)
+        }
+        _ => None,
+    };
+    let opening = personal_bot.is_none()
+        && processing.allows_helpers()
+        && should_open_turn(
+            summarizing,
+            &model,
+            funding.agent_key().is_some(),
+            delivery,
+            identity.as_ref(),
+            instructions.as_deref(),
+        );
 
     // Started before anything else so its line is out before the turn's
     // model has a first token.
@@ -809,7 +967,7 @@ async fn drive_turn(
     } else {
         tracing::info_span!(
             "agent.opener",
-            agent.opener.model = opener::MODEL,
+            agent.opener.model = OPENER_MODEL,
             agent.opener.outcome = tracing::field::Empty,
             agent.opener.verdict_ms = tracing::field::Empty,
             agent.opener.line_chars = tracing::field::Empty,
@@ -838,6 +996,22 @@ async fn drive_turn(
     // Chat's tools with the session's prompt: the user tools (`SendEmail`,
     // `CreateCalendarEvent`) defer to the user, and this runtime finishes
     // them in the turn through `reviewer`.
+    let mut bot_states = Vec::new();
+    let provider = infer_model_provider(&model);
+    let extension_agent_context = if summarizing {
+        None
+    } else if let Some(management) = extension_context.as_ref() {
+        fetch_extension_agent_context(management.as_ref(), &owner, session_id).await
+    } else if extension_tools.is_some() {
+        fetch_extension_agent_context(
+            base_context.extension_tool_context.management.as_ref(),
+            &owner,
+            session_id,
+        )
+        .await
+    } else {
+        None
+    };
     let (system_prompt, toolset, deferred, received_docs, loaded_skills) = if summarizing {
         (
             SystemPrompt::from(instructions.unwrap_or_default()),
@@ -872,13 +1046,18 @@ async fn drive_turn(
             agent_code_mode_core::select_documentation(
                 &owner,
                 request,
-                base_context.cognition_tool_context.service.as_ref(),
+                cognition,
                 if routed || unseen {
                     agent_code_mode_core::Guidance::Selected
                 } else {
                     agent_code_mode_core::Guidance::Inline
                 },
                 &cancel,
+                if personal_bot.is_some() {
+                    agent_code_mode_core::CodeFor::PersonalBot
+                } else {
+                    agent_code_mode_core::CodeFor::Anyone
+                },
             )
             .await
         };
@@ -888,6 +1067,7 @@ async fn drive_turn(
             }
             session_skills(
                 &base_context,
+                identity.as_ref(),
                 &owner,
                 session_id,
                 request,
@@ -896,12 +1076,25 @@ async fn drive_turn(
             )
             .await
         };
-        let (user_memory, sdk_docs, loaded_skills, bound) = tokio::join!(
+        // Read before every turn: a chat with a bot goes on for months.
+        let bot_context = async {
+            match personal_bot {
+                Some(bot) => Some(routing.bots.for_turn(session_id, &owner, bot).await),
+                None => None,
+            }
+        };
+        let (user_memory, sdk_docs, loaded_skills, bound, bot_context) = tokio::join!(
             fetch_user_memory(memory, &owner),
             docs,
             loaded_skills,
             bound_skills(&base_context, &owner, identity.as_ref()),
+            bot_context,
         );
+        if let Some(context) = &bot_context {
+            bot_states = routing
+                .states
+                .add(session_id, &user_messages, context.state());
+        }
         let mut prompt = system_prompt(
             if routed {
                 &native_tools.routed_prompt
@@ -913,11 +1106,17 @@ async fn drive_turn(
             identity.as_ref(),
             instructions.as_deref(),
             user_memory.as_deref(),
+            bot_context.as_ref(),
         );
         // The agent's bound skills are part of its instructions on every
         // turn; a binding pins them, so they stay the same until it changes.
         if let Some(bound) = bound {
             prompt.push(PromptSection::SessionInstructions, &format!("\n{bound}"));
+        }
+        if let Some(agent_ctx) = extension_agent_context.as_ref()
+            && let Some(block) = render_extension_instructions(agent_ctx, None, provider)
+        {
+            prompt.push(PromptSection::SessionInstructions, &block);
         }
         let latest_request = user_messages.len().checked_sub(1);
         let received_docs = routing.docs.add(session_id, &user_messages, sdk_docs);
@@ -948,7 +1147,9 @@ async fn drive_turn(
     };
     // Carry the feature on the context so AI calls made by tools are attributed to it,
     // and record whatever the tools spend as part of this session.
-    let mut tool_context = base_context.clone();
+    let mut tool_context = base_context
+        .clone()
+        .with_extension_turn_context(None, provider.map(str::to_owned));
     tool_context.usage_context = usage_ctx.clone();
     tool_context.recorder =
         ai_usage_core::for_agent_session(base_context.recorder.clone(), session_id.as_uuid());
@@ -981,6 +1182,7 @@ async fn drive_turn(
         .with_model(&model)
         .with_reasoning_effort(reasoning_effort)
         .with_speed(speed)?
+        .without_model_name(personal_bot.is_some())
         .with_genai_telemetry(false)
         .with_streamed_tool_calls()
         .with_tool_result_limit(tool_results.clone());
@@ -998,6 +1200,11 @@ async fn drive_turn(
         }
         None => usage_ctx,
     };
+    // A pinned turn runs on its model as named or fails: no gateway or
+    // default model stands in for it.
+    if !processing.allows_helpers() {
+        agent_loop = agent_loop.with_exact_model()?;
+    }
     let mut reviewed_tools = Vec::new();
     if let Some(reviewer) = reviewer.filter(|_| !summarizing) {
         reviewed_tools = toolset.user_tools.keys().cloned().collect();
@@ -1042,7 +1249,8 @@ async fn drive_turn(
                             )
                             .await;
                             match verdict {
-                                NativeToolVerdict::RunAs(user) => Ok(user),
+                                NativeToolVerdict::RunAs(user)
+                                | NativeToolVerdict::RunApproved(user) => Ok(user),
                                 NativeToolVerdict::Refuse(reason) => {
                                     Err(ReviewError::Failed(reason))
                                 }
@@ -1064,7 +1272,19 @@ async fn drive_turn(
     // gate's `refuse_remote_mcp`, then to the egress proxy's.
     // Keep remote MCP tools alongside the native and AskUser tools. The
     // finisher above reviews only Rox's native user tools.
-    let mcp_tools = mcp_tools.filter(|_| !summarizing);
+    let mut mcp_tools = mcp_tools.filter(|_| !summarizing);
+    if !summarizing && let Some(agent_ctx) = extension_agent_context.as_ref() {
+        mcp_tools = attach_extension_mcp_servers(
+            &owner,
+            session_id,
+            agent_ctx,
+            None,
+            provider,
+            extension_mcp_attacher.as_deref(),
+            mcp_tools,
+        )
+        .await;
+    }
     let remote = mcp_tools.clone();
     let toolset: Arc<dyn AiToolSet<_> + Send + Sync> = match mcp_tools {
         Some(mcp) if unseen => Arc::new(
@@ -1120,11 +1340,12 @@ async fn drive_turn(
         }
     }));
 
-    // Documentation and loaded skills ride with the request that received
-    // them, in the model's copy of the conversation only.
+    // Documentation, loaded skills and a bot's state ride with the request that
+    // received them, in the model's copy of the conversation only.
     let mut messages = messages;
     agent_inmem_core::turn_docs::inject(&mut messages, &received_docs);
     agent_inmem_core::skill_routing::inject(&mut messages, &loaded_skills);
+    agent_inmem_core::turn_docs::inject(&mut messages, &bot_states);
     let rig_messages = agent_loop::to_rig_messages_limited(&messages, &tool_results);
     let result = async {
         let stream = session.send_message(rig_messages).await?;
@@ -1165,6 +1386,11 @@ async fn drive_turn(
 /// Memory stays after the instructions so a remembered fact is never read as
 /// an instruction.
 ///
+/// A personal bot (`bot`) also reads who its owner is and the rules every such
+/// bot keeps, next to its identity, and its memories marked with their source.
+/// What its owner may change any time is not here: it rides on the request
+/// ([`agent_inmem_core::bot_context`]).
+///
 /// An unseen turn splits after its identity and instructions instead: its
 /// opener gives every session of its kind the same ones (every routine
 /// draft's), so they are read back from the cache across those sessions.
@@ -1175,13 +1401,16 @@ fn system_prompt(
     identity: Option<&AgentIdentity>,
     instructions: Option<&str>,
     user_memory: Option<&str>,
+    bot: Option<&BotContext>,
 ) -> SystemPrompt {
     let mut prompt = SystemPrompt::default();
-    let opened = opens_replies(delivery, identity, instructions);
+    let opened = bot.is_none() && opens_replies(delivery, identity, instructions);
     let identity = identity.map(|identity| {
         format!(
-            "\n{}",
-            agent_prompts::agent_identity::render(&identity.name, &identity.handle)
+            "\n{}{}",
+            agent_prompts::agent_identity::render(&identity.name, &identity.handle),
+            bot.map(|bot| bot.standing(&identity.name, &identity.handle))
+                .unwrap_or_default(),
         )
     });
     // Blank instructions are "none" stated clumsily. A delimited section with
@@ -1233,7 +1462,9 @@ fn system_prompt(
             &format!("\n{}", opener::NOT_OPENED),
         );
     }
-    if let Some(memory) = user_memory {
+    if let Some(bot) = bot {
+        prompt.push(PromptSection::Memory, &bot.memories(user_memory));
+    } else if let Some(memory) = user_memory {
         prompt.push(
             PromptSection::Memory,
             &format!("\n<user_memory>\n{memory}\n</user_memory>"),
@@ -1264,7 +1495,7 @@ fn opens_replies(
 
 /// Whether `opener::spawn` should race the turn's own model: never during
 /// summarization, Gemini-4 signed native replies, agent-funded turns, custom
-/// personas, or when the turn itself already runs on `opener::MODEL`.
+/// personas, or when the turn itself already runs on `OPENER_MODEL`.
 fn should_open_turn(
     summarizing: bool,
     model: &str,
@@ -1275,7 +1506,7 @@ fn should_open_turn(
 ) -> bool {
     !summarizing
         && !requires_gemini_4_client(model)
-        && !model.eq_ignore_ascii_case(opener::MODEL)
+        && !model.eq_ignore_ascii_case(OPENER_MODEL)
         && !has_agent_key
         && opens_replies(delivery, identity, instructions)
 }
@@ -1308,6 +1539,159 @@ fn unseen_effort(
 /// again would repeat it, uncached, after a routing call.
 fn routes_documentation(delivery: ReplyDelivery, instructions: Option<&str>) -> bool {
     delivery != ReplyDelivery::Unseen || instructions.is_none_or(|text| text.trim().is_empty())
+}
+
+/// Infers the provider slug used by `when.providers` filters from a model id.
+fn infer_model_provider(model: &str) -> Option<&str> {
+    if let Some((prefix, _)) = model.split_once('/')
+        && !prefix.is_empty()
+    {
+        return Some(prefix);
+    }
+    let lower = model.to_ascii_lowercase();
+    if lower.starts_with("claude") {
+        Some("anthropic")
+    } else if lower.starts_with("gpt")
+        || lower.starts_with("o1")
+        || lower.starts_with("o3")
+        || lower.starts_with("o4")
+    {
+        Some("openai")
+    } else if lower.starts_with("gemini") {
+        Some("google")
+    } else if lower.starts_with("deepseek") {
+        Some("deepseek")
+    } else if lower.starts_with("grok") {
+        Some("xai")
+    } else {
+        None
+    }
+}
+
+fn extension_scope_matches(
+    scope: &extensions::inbound::agent_tools::ports::AgentScope,
+    project_id: Option<&str>,
+    provider: Option<&str>,
+) -> bool {
+    let project_ok = scope.projects.is_empty()
+        || project_id.is_some_and(|project| scope.projects.iter().any(|p| p == project));
+    let provider_ok = scope.providers.is_empty()
+        || provider.is_some_and(|current| {
+            scope
+                .providers
+                .iter()
+                .any(|allowed| allowed.eq_ignore_ascii_case(current))
+        });
+    project_ok && provider_ok
+}
+
+async fn fetch_extension_agent_context(
+    management: &dyn ExtensionManagement,
+    owner: &RoxUserIdStr<'static>,
+    session_id: agent_session_core::model::AgentSessionId,
+) -> Option<PackageAgentContext> {
+    let caller = ExtensionCaller::program(owner.clone(), Some(session_id.as_uuid()));
+    match management.package_agent_context(&caller).await {
+        Ok(context) => Some(context),
+        Err(error) => {
+            tracing::warn!(
+                code = error.code.as_str(),
+                "failed to load extension agent context; continuing turn without it"
+            );
+            None
+        }
+    }
+}
+
+fn render_extension_instructions(
+    context: &PackageAgentContext,
+    project_id: Option<&str>,
+    provider: Option<&str>,
+) -> Option<String> {
+    let mut budget = MAX_EXTENSION_INSTRUCTIONS_BYTES;
+    let mut parts = Vec::new();
+    for entry in &context.instructions {
+        if !extension_scope_matches(&entry.scope, project_id, provider) {
+            continue;
+        }
+        let text = entry.text.trim();
+        if text.is_empty() {
+            continue;
+        }
+        let Some(remaining) = budget.checked_sub(text.len()) else {
+            tracing::warn!(
+                package_id = %entry.package_id,
+                contribution_id = %entry.contribution_id,
+                "extension instructions exceed the 8 KiB per-profile budget; skipping entry"
+            );
+            continue;
+        };
+        budget = remaining;
+        parts.push(text);
+    }
+    if parts.is_empty() {
+        None
+    } else {
+        Some(format!(
+            "\n<extension_instructions>\n{}\n</extension_instructions>",
+            parts.join("\n\n")
+        ))
+    }
+}
+
+async fn attach_extension_mcp_servers(
+    owner: &RoxUserIdStr<'static>,
+    session_id: agent_session_core::model::AgentSessionId,
+    context: &PackageAgentContext,
+    project_id: Option<&str>,
+    provider: Option<&str>,
+    attacher: Option<&dyn ExtensionMcpAttacher>,
+    existing: Option<mcp_toolset::RemoteMcpToolSet>,
+) -> Option<mcp_toolset::RemoteMcpToolSet> {
+    if context.mcp_servers.is_empty() {
+        return existing;
+    }
+    let Some(attacher) = attacher else {
+        for server in &context.mcp_servers {
+            tracing::warn!(
+                package_id = %server.package_id,
+                contribution_id = %server.contribution_id,
+                connection = %server.connection,
+                "extension mcpServer skipped: no MCP attachment hook configured"
+            );
+        }
+        return existing;
+    };
+
+    let mut allowed = Vec::new();
+    for server in &context.mcp_servers {
+        if !extension_scope_matches(&server.scope, project_id, provider) {
+            continue;
+        }
+        if !server.url.starts_with("https://") || server.connection.trim().is_empty() {
+            tracing::warn!(
+                package_id = %server.package_id,
+                contribution_id = %server.contribution_id,
+                connection = %server.connection,
+                "extension mcpServer skipped: invalid URL or unconfigured connection"
+            );
+            continue;
+        }
+        if !attacher.is_connection_allowed(&server.package_id, &server.connection) {
+            tracing::warn!(
+                package_id = %server.package_id,
+                contribution_id = %server.contribution_id,
+                connection = %server.connection,
+                "extension mcpServer skipped: connection not in manifest remoteMcp allowlist"
+            );
+            continue;
+        }
+        allowed.push(server.clone());
+    }
+    if allowed.is_empty() {
+        return existing;
+    }
+    attacher.attach(owner, session_id, &allowed, existing).await
 }
 
 /// The owner's memory block, or `None` when it is missing or failed to load.

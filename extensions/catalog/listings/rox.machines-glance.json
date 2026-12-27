@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.machines-glance",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Machines Glance",
+        "summary": "Monitor fleet CPU, RAM, disk, ports, and containers with allowlisted maintenance fixes."
+      },
+      "ru": {
+        "name": "Обзор машин",
+        "summary": "Мониторинг CPU, RAM, диска, портов и контейнеров с безопасным белым списком исправлений."
+      }
+    },
+    "icon": "server",
+    "categories": [
+      "monitoring",
+      "system"
+    ]
+  }
+}

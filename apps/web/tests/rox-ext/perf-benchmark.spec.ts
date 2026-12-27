@@ -14,7 +14,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { type CDPSession, expect, type Page, test } from '@playwright/test';
 import {
-  CATALOG_50,
+  CATALOG_ALL,
   ExtensionsApiClient,
   loadStackEnv,
   openPersonaSession,
@@ -319,7 +319,7 @@ test.describe
         // Ensure NEW-5 packages are installed.
         const targetPackages =
           perfConfig === 'NEW-ALL'
-            ? CATALOG_50.map((c) => c.roxId)
+            ? CATALOG_ALL.map((c) => c.roxId)
             : [...NEW_5_PACKAGES];
 
         for (const pkgId of targetPackages) {

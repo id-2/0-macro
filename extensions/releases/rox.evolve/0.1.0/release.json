@@ -1,0 +1,72 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "0400b89924f636a169840c6fc45cae0899323b534005ccf1d5dd4625b3b1743e",
+    "size": 6820,
+    "unpackedSize": 24678
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:61519858456549303c8951824c4708fbd05d994847ba2c0d7ebef26d22e1c053",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extEvolve.ts",
+      "sha256": "c29bab96769a2ba47cd84805163ac7b296b371cc9e1deb499df533c2a20274ce",
+      "size": 1591
+    },
+    {
+      "path": "locale/ru/ext-evolve.json",
+      "sha256": "9a53a3d18c384f86e23bee4ebe3a86bd778bd1336333d1cbbbc931d13017c2df",
+      "size": 2290
+    },
+    {
+      "path": "web/evolve.test.tsx",
+      "sha256": "894946e22f852d75c33364decfb247354dfeb10014155ba65490f541b96295e2",
+      "size": 4996
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "13801d1e24912243369444eb5a35fc8bedd1686c912fe14968bd6ab6bfb28126",
+      "size": 950
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "bd312665924e374ea0f2267397dbabff5375e351c6dc6b673c1c9a0973a9b295",
+      "size": 2928
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "6da8f34bd497757cf900075abad665c08d7f1cf05aa3ab4860b16b2f7c5101fa",
+      "size": 4301
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "994cfc9e56370f154db13e9c84b2862586b2b3f9f429aeaec97203dcd8c76c39",
+      "size": 7622
+    }
+  ],
+  "id": "rox.evolve",
+  "permissions": [
+    "memory.read",
+    "memory.write"
+  ],
+  "permissionsSha256": "ca603812f4965f24ebbf19f8a4548b7cfbbe211d7c3d2843ec756ba504375b39",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

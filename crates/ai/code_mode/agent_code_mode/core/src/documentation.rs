@@ -98,6 +98,31 @@ pub fn sdk_documentation() -> &'static [SdkDocumentation] {
     &GENERATED.entities
 }
 
+/// Whose code the documentation is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CodeFor {
+    /// Any agent's, routine's or person's.
+    Anyone,
+    /// A personal bot's, which gets no host that opens any address it is
+    /// given.
+    PersonalBot,
+}
+
+/// Entities served by hosts a personal bot's code doesn't get.
+const WITHHELD_FROM_PERSONAL_BOTS: [&str; 1] = ["unfurls"];
+
+impl CodeFor {
+    /// The entities its code can use.
+    pub fn entities(self) -> Vec<&'static SdkDocumentation> {
+        sdk_documentation()
+            .iter()
+            .filter(|doc| {
+                self == Self::Anyone || !WITHHELD_FROM_PERSONAL_BOTS.contains(&doc.name.as_str())
+            })
+            .collect()
+    }
+}
+
 /// The reference for one symbol an entity index or another reference names.
 pub fn symbol_reference(symbol: &str) -> Option<&'static str> {
     GENERATED.symbols.get(symbol).map(String::as_str)
@@ -266,7 +291,7 @@ impl Ranking<'_> {
 async fn rank_entities<'a>(
     user: &RoxUserIdStr<'static>,
     request: RoutingRequest<'_>,
-    docs: &'a [SdkDocumentation],
+    docs: &[&'a SdkDocumentation],
     cognition: Option<&Arc<dyn Cognition>>,
     deadline: Duration,
     cancel: &CancellationToken,
@@ -306,7 +331,7 @@ async fn rank_entities<'a>(
         .iter()
         .zip(decision.answers)
         .filter_map(|(doc, answer)| match answer {
-            Answer::Probability(score) if score.is_finite() && score >= 0.5 => Some((score, doc)),
+            Answer::Probability(score) if score.is_finite() && score >= 0.5 => Some((score, *doc)),
             Answer::Probability(_) | Answer::Failed | Answer::TimedOut => None,
         })
         .collect();
@@ -408,19 +433,20 @@ pub async fn select_documentation(
     cognition: Option<&Arc<dyn Cognition>>,
     guidance: Guidance,
     cancel: &CancellationToken,
+    code_for: CodeFor,
 ) -> SelectedDocumentation {
-    let docs = sdk_documentation();
+    let docs = code_for.entities();
     let mut catalog = String::from(
         "Use the real Macro SDK in ExecuteCode. Entity indexes below list each class, method and type by symbol, with method signatures. Read the symbols a program needs with ReadCodeDocs for their parameters, options and return types, all together in one call, unless their reference is already in context. Use DescribeCodeTools for the index of an entity not loaded here.\nAvailable entities:\n",
     );
-    for doc in docs {
+    for doc in &docs {
         catalog.push_str(&format!("{}: {}\n", doc.name, doc.description));
     }
     let started = tokio::time::Instant::now();
     let ranking = rank_entities(
         user,
         request,
-        docs,
+        &docs,
         cognition,
         Duration::from_millis(1000),
         cancel,
@@ -476,8 +502,9 @@ pub async fn documentation_for_task(
     task: &str,
     cognition: Option<&Arc<dyn Cognition>>,
     cancel: &CancellationToken,
+    code_for: CodeFor,
 ) -> TaskDocumentation {
-    let docs = sdk_documentation();
+    let docs = code_for.entities();
     // The agent is waiting on this call, unlike the per-turn prompt path.
     let ranking = rank_entities(
         user,
@@ -485,7 +512,7 @@ pub async fn documentation_for_task(
             latest: task,
             previous: None,
         },
-        docs,
+        &docs,
         cognition,
         Duration::from_secs(5),
         cancel,

@@ -1,0 +1,287 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.doc-review",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "file-text",
+    "categories": [
+      "documents",
+      "review"
+    ]
+  },
+  "listing": {
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "doc-review-panel"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extDocReview",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "doc-review-panel",
+      "titleKey": "panel_doc_review",
+      "placement": "side-panel",
+      "objectTypes": [
+        "document",
+        "file"
+      ],
+      "icon": "file-text",
+      "handler": "docReviewPanel"
+    },
+    {
+      "kind": "slot",
+      "id": "doc-review-action",
+      "titleKey": "slot_doc_review_action",
+      "slot": "pane-header-action",
+      "mode": "additive",
+      "objectTypes": [
+        "document",
+        "file"
+      ],
+      "handler": "docReviewAction"
+    },
+    {
+      "kind": "agentTool",
+      "id": "list-comments",
+      "titleKey": "tool_list_comments_title",
+      "description": "List anchored review comments for a document across markdown, PDF, DOCX, PPTX, XLSX, and HTML formats with optional status and format filters.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "status": {
+            "enum": [
+              "open",
+              "resolved",
+              "all"
+            ]
+          },
+          "format": {
+            "enum": [
+              "md",
+              "pdf",
+              "docx",
+              "pptx",
+              "xlsx",
+              "html"
+            ]
+          }
+        },
+        "required": [
+          "documentId"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "documents.read"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolListComments"
+    },
+    {
+      "kind": "agentTool",
+      "id": "resolve-comment",
+      "titleKey": "tool_resolve_comment_title",
+      "description": "Reply to, resolve, or reopen an anchored document review comment with optional optimistic revision checking.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "commentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "action": {
+            "enum": [
+              "reply",
+              "resolve",
+              "reopen"
+            ]
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 8192
+          },
+          "authorId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "ifRevision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "documentId",
+          "commentId",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "documents.read",
+        "documents.write"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 32768
+      },
+      "handler": "toolResolveComment"
+    },
+    {
+      "kind": "agentTool",
+      "id": "export-review",
+      "titleKey": "tool_export_review_title",
+      "description": "Export anchored document review comments and replies as a structured markdown or JSON summary.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "format": {
+            "enum": [
+              "markdown",
+              "json"
+            ]
+          },
+          "status": {
+            "enum": [
+              "open",
+              "resolved",
+              "all"
+            ]
+          }
+        },
+        "required": [
+          "documentId"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "documents.read"
+      ],
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolExportReview"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "documents.read",
+      "reasonKey": "perm_documents_read_reason",
+      "scope": {
+        "kind": "team"
+      }
+    },
+    {
+      "capability": "documents.write",
+      "reasonKey": "perm_documents_write_reason",
+      "scope": {
+        "kind": "team"
+      }
+    },
+    {
+      "capability": "attachments.read",
+      "reasonKey": "perm_attachments_read_reason",
+      "scope": {
+        "kind": "team"
+      }
+    }
+  ],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "default-export-format",
+      "labelKey": "setting_default-export-format_label",
+      "descriptionKey": "setting_default-export-format_help",
+      "options": [
+        {
+          "value": "markdown",
+          "labelKey": "setting_export_format_markdown"
+        },
+        {
+          "value": "json",
+          "labelKey": "setting_export_format_json"
+        }
+      ],
+      "default": "markdown"
+    },
+    {
+      "type": "number",
+      "key": "max-import-bytes",
+      "labelKey": "setting_max-import-bytes_label",
+      "descriptionKey": "setting_max-import-bytes_help",
+      "min": 1024,
+      "max": 262144,
+      "default": 131072
+    }
+  ],
+  "limits": {
+    "callsPerMinute": 120,
+    "storageBytes": 2097152
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

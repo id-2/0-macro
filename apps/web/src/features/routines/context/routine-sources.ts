@@ -7,6 +7,7 @@ import type {
 import type { Accessor } from 'solid-js';
 import type { CodeReview } from '../core/code-review';
 import type { ScheduleDraft } from '../core/draft';
+import type { DryRun } from '../core/dry-run';
 import type { HistoryRecord } from '../core/history';
 import type { UnusableItem } from '../core/knobs';
 import type { RoutineSnapshot } from '../core/routine';
@@ -49,6 +50,10 @@ export type RoutineDetailSource = {
   /** Make this sub-routine the owner's own: it stops following its parent. */
   keepAsOwn(): void;
   keepAsOwnPending: Accessor<boolean>;
+  /** Its latest trial, for a personal bot's routine its owner looks at. */
+  dryRun?: Accessor<DryRun | undefined>;
+  startDryRun?(): void;
+  dryRunPending?: Accessor<boolean>;
   /** Payment sponsorship state and consent controls in the owner's session. */
   sponsorship?: Accessor<SponsorshipView | undefined>;
   confirmSponsorship?(body: ConfirmSponsorshipRequest): Promise<void>;

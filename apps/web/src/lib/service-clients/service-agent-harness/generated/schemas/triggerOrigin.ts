@@ -7,9 +7,9 @@
 import type { TriggerOriginOneOf } from './triggerOriginOneOf';
 import type { TriggerOriginOneOfFive } from './triggerOriginOneOfFive';
 import type { TriggerOriginOneOfNine } from './triggerOriginOneOfNine';
-import type { TriggerOriginOneOfOnefive } from './triggerOriginOneOfOnefive';
+import type { TriggerOriginOneOfOnefour } from './triggerOriginOneOfOnefour';
 import type { TriggerOriginOneOfOneone } from './triggerOriginOneOfOneone';
-import type { TriggerOriginOneOfOnethree } from './triggerOriginOneOfOnethree';
+import type { TriggerOriginOneOfOnesix } from './triggerOriginOneOfOnesix';
 import type { TriggerOriginOneOfSeven } from './triggerOriginOneOfSeven';
 import type { TriggerOriginOneOfThree } from './triggerOriginOneOfThree';
 
@@ -23,5 +23,5 @@ export type TriggerOrigin =
   | TriggerOriginOneOfSeven
   | TriggerOriginOneOfNine
   | TriggerOriginOneOfOneone
-  | TriggerOriginOneOfOnethree
-  | TriggerOriginOneOfOnefive;
+  | TriggerOriginOneOfOnefour
+  | TriggerOriginOneOfOnesix;

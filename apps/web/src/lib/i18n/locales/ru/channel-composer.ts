@@ -1,5 +1,9 @@
 export default {
   addToMessage: 'Добавить к сообщению',
+  shareWith: 'Введите @, чтобы поделиться: {{name}}',
+  share: 'Введите @, чтобы поделиться',
+  messageBot: 'Сообщение: {{name}}',
+  messageAgent: 'Сообщение агенту',
   mention: 'Упомянуть',
   formatText: 'Форматировать текст',
   attachFiles: 'Прикрепить файлы',

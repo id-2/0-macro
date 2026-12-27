@@ -11,6 +11,7 @@ agent_prompts = { workspace = true }
 ai_toolset = { workspace = true }
 anyhow = { workspace = true }
 async-trait = { workspace = true }
+bot_id = { workspace = true }
 chrono = { workspace = true }
 futures = { workspace = true }
 rox_env = { workspace = true }
@@ -33,4 +34,5 @@ jev_classifier_core = {workspace = true, default-features = false}
 jev_classifier_outbound = {workspace = true, default-features = false}
 
 [dev-dependencies]
+bot_id = { workspace = true, features = ["test-utils"] }
 rox_db_migrator = { workspace = true }

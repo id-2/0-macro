@@ -47,6 +47,7 @@ import { PullRequestMentionNode } from './nodes/PullRequestMentionNode';
 import { ReplyTargetNode } from './nodes/ReplyTargetNode';
 import { SearchMatchNode } from './nodes/SearchMatchNode';
 import { SnapshotNode } from './nodes/SnapshotNode';
+import { SyncedBlockNode } from './nodes/SyncedBlockNode';
 import { TagMentionNode } from './nodes/TagMentionNode';
 import { TaskListNode } from './nodes/TaskListNode';
 import { ThemeMentionNode } from './nodes/ThemeMentionNode';
@@ -89,6 +90,7 @@ export const SupportedNodeTypes = [
   LineBreakNode,
   DocumentMentionNode,
   DocumentCardNode,
+  SyncedBlockNode,
   PasteNode,
   UserMentionNode,
   ContactMentionNode,
@@ -173,9 +175,9 @@ export const RegisteredNodesByType: { [K in EditorType]: ValidNode[] } = {
   'markdown-sync': [...SupportedNodeTypes],
   // Chat carries URL images (GIFs); uploaded media still goes as attachments,
   // and the Image/Video slash actions need VideoNode, so they stay hidden.
-  chat: exclude([VideoNode]),
+  chat: exclude([VideoNode, SyncedBlockNode]),
   // Calendar descriptions are provider-supplied HTML from anyone who can write
   // the event, so the editor must not carry a node that renders raw markup.
-  calendar: exclude([HtmlRenderNode, ImageNode, VideoNode]),
+  calendar: exclude([HtmlRenderNode, ImageNode, VideoNode, SyncedBlockNode]),
   title: [ParagraphNode, TextNode, InlineSearchNode],
 } as const;

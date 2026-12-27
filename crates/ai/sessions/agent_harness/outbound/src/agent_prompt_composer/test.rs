@@ -85,6 +85,7 @@ async fn the_trigger_reaches_the_lexical_service_beside_the_people() {
                 name: "pickle".to_owned(),
                 handle: "pickle".to_owned(),
                 avatar_url: None,
+                personal_owner: None,
             }),
             Some(&PromptPeople {
                 owner: owner.clone(),

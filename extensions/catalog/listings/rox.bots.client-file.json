@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.client-file",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Client File",
+        "summary": "Puts everything you know about a client on one page before you talk to them."
+      },
+      "ru": {
+        "name": "Досье клиента",
+        "summary": "Собирает на одной странице всё, что вы знаете о клиенте, перед разговором с ним."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "sales"
+    ]
+  }
+}

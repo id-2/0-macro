@@ -1,6 +1,6 @@
 //! Current parent capabilities and local delivery for built-in message agents.
 use async_trait::async_trait;
-use channel_bots_core::ports::ConversationAccess;
+use channel_bots_core::ports::{ConversationAccess, PersonalBots};
 use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 use {
@@ -55,23 +55,45 @@ impl<A: EntityAccessService> ConversationAccess for EntityAccessConversation<A> 
 /// and external agents consume, for channel and document posts alike.
 ///
 /// Attributed bot posts and completed replies enter the same trigger path as
-/// human posts; the detector bounds agent chains with the hop limit.
+/// human posts; the detector bounds agent chains with the hop limit. A personal
+/// bot's post enters it only when the bot's owner approved the post: the
+/// responder has the owner's access and none of the bot's limits.
 #[derive(Clone)]
 pub struct LocalBotPublisher {
     triggers: tokio::sync::mpsc::UnboundedSender<MessagePostedMetadata>,
+    bots: Arc<dyn PersonalBots>,
 }
 
 impl LocalBotPublisher {
     /// Attach the built-in responder to common message delivery.
-    pub fn new(triggers: tokio::sync::mpsc::UnboundedSender<MessagePostedMetadata>) -> Self {
-        Self { triggers }
+    pub fn new(
+        triggers: tokio::sync::mpsc::UnboundedSender<MessagePostedMetadata>,
+        bots: Arc<dyn PersonalBots>,
+    ) -> Self {
+        Self { triggers, bots }
+    }
+
+    /// Whether `candidate` is for the responder to look at.
+    async fn may_trigger(
+        &self,
+        candidate: &MessagePostedMetadata,
+    ) -> Result<bool, rootcause::Report> {
+        if candidate.invoking_user().is_none() {
+            return Ok(false);
+        }
+        match candidate.sender.as_bot() {
+            Some(bot) if !agent_attribution::context::owner_approved() => {
+                Ok(!self.bots.is_personal(bot.bot_id()).await?)
+            }
+            _ => Ok(true),
+        }
     }
 }
 
 impl MessageEventPublisher for LocalBotPublisher {
     async fn publish(&self, event: MessageEvent) -> Result<(), rootcause::Report> {
         if let Some(candidate) = event.agent_trigger()
-            && candidate.invoking_user().is_some()
+            && self.may_trigger(&candidate).await?
         {
             self.triggers
                 .send(candidate)

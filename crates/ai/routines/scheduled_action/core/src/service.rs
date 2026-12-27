@@ -46,9 +46,16 @@ use super::sponsorship::{
     requires_paid_sponsorship,
 };
 
+pub mod bot_binding;
+mod dry_runs;
 mod sub_routines;
+use super::block_reasons::{BlockReason, OwnerDecision, RoutinePreferences};
 use super::run_stops::RunStops;
 use super::target_validation::{ModelOnlyTargets, keep_inputs, require_explicit_selection};
+use bot_binding::{
+    Actor, BotStores, Consent, RoutineChange, changed_binding, needs_owner, new_binding,
+    refuse_model,
+};
 use sub_routines::check_definitions;
 
 #[cfg(any(test, feature = "test-utils"))]
@@ -92,6 +99,12 @@ pub struct ScheduledActionServiceImpl<
     plans: Plans,
     /// Payment sponsorship consent gate for paid background runs.
     sponsorship: Arc<dyn ScheduledSponsorshipGate>,
+    /// Which agents are personal bots, and their routines' bot side.
+    bots: Option<BotStores>,
+    /// How bots' routines are tried out before they are switched on.
+    dry_runs: Option<super::dry_run::DryRuns>,
+    /// The daily limit that stops bots' routines.
+    limits: Option<Arc<super::bot_limits::BotLimitKeeper>>,
 }
 
 /// Composition without plan lookups: every owner gets the Free routine
@@ -155,6 +168,9 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants> ScheduledActionServiceImpl<Rpo, Exe,
             stops: RunStops::default(),
             plans: FreePlans,
             sponsorship: Arc::new(DisabledSponsorshipGate),
+            bots: None,
+            dry_runs: None,
+            limits: None,
         }
     }
 }
@@ -185,6 +201,9 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             stops: self.stops,
             plans: self.plans,
             sponsorship: self.sponsorship,
+            bots: self.bots,
+            dry_runs: self.dry_runs,
+            limits: self.limits,
         }
     }
 
@@ -212,6 +231,9 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             stops: self.stops,
             plans: self.plans,
             sponsorship: self.sponsorship,
+            bots: self.bots,
+            dry_runs: self.dry_runs,
+            limits: self.limits,
         }
     }
 
@@ -239,6 +261,9 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             stops: self.stops,
             plans: self.plans,
             sponsorship: self.sponsorship,
+            bots: self.bots,
+            dry_runs: self.dry_runs,
+            limits: self.limits,
         }
     }
 
@@ -267,6 +292,9 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             stops: self.stops,
             plans: self.plans,
             sponsorship: self.sponsorship,
+            bots: self.bots,
+            dry_runs: self.dry_runs,
+            limits: self.limits,
         }
     }
 
@@ -294,6 +322,9 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             stops: self.stops,
             plans,
             sponsorship: self.sponsorship,
+            bots: self.bots,
+            dry_runs: self.dry_runs,
+            limits: self.limits,
         }
     }
 
@@ -354,6 +385,23 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         receipt: &EntityAccessReceipt<T>,
     ) -> Result<ScheduledAction> {
         granted_action(self.repo.as_ref(), receipt).await
+    }
+
+    /// The routine whose payment `requester` asks about: its owner's alone, and
+    /// theirs in person when it runs a personal bot.
+    async fn payers_action(
+        &self,
+        receipt: &EntityAccessReceipt<OwnerAccessLevel>,
+        requester: Requester,
+    ) -> Result<ScheduledAction> {
+        if requester == Requester::Program {
+            return Err(ActionPolicyError::SponsorshipSessionRequired.into());
+        }
+        let action = self.load_granted(receipt).await?;
+        if requester != Requester::Person && self.runs_personal_bot(&action).await? {
+            return Err(ActionPolicyError::SponsorshipSessionRequired.into());
+        }
+        Ok(action)
     }
 
     /// Delete `action` and hand its removal to the dispatcher. The permit is
@@ -533,7 +581,8 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         appearance: EntityAppearance,
         suggestion_id: Option<Uuid>,
         sub_routine: Option<SubRoutine>,
-        requester: Requester,
+        actor: Actor,
+        consent: Consent,
         checked: Option<&serde_json::Value>,
     ) -> Result<ScheduledAction>
     where
@@ -543,7 +592,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         Rollout: EventRoutineRollout,
         Plans: RoutinePlans,
     {
-        if requester == Requester::Program && writes_as_owner(&input.task) {
+        if !actor.speaks_for_owner() && writes_as_owner(&input.task) {
             return Err(ActionPolicyError::OwnerIdentityNeedsPerson.into());
         }
         refuse_nul(&input)?;
@@ -552,6 +601,14 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             owner_type: owner.owner_type(),
         })?;
         let mut input = input;
+        let bot = self
+            .bot_of_task(owner_user, &input.task, None, consent)
+            .await?;
+        if bot.is_some() {
+            refuse_model(actor, &input.task, consent)?;
+        }
+        let (bot, enabled) = new_binding(actor, bot, input.enabled, consent)?;
+        input.enabled = enabled;
         // An agent's pick stands in for the default, or a template's look.
         let appearance = match input.appearance.take() {
             Some(pick) => {
@@ -602,11 +659,12 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             suggestion_id,
             description,
             sub_routine,
+            bot,
         };
         let activation = self.activation_limit(false, &action).await?;
         let mut created = self.repo.create_action(action, activation).await?;
-        if self.sponsorship.is_enforced() && requires_paid_sponsorship(&created) && created.enabled
-        {
+        self.take_limit_reasons(&mut created).await?;
+        if self.sponsorship.is_enforced() && needs_sponsorship(&created) && created.enabled {
             self.sponsorship.handle_scope_change(&created).await?;
             created.enabled = false;
         }
@@ -647,6 +705,9 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             self.check_conditions(&input.trigger),
             self.targets.validate_task(&input.task, owner).await,
             check_definitions(&input.task).map_err(anyhow::Error::from),
+            self.bot_of_task(owner, &input.task, None, Consent::Needed)
+                .await
+                .map(|_| ()),
         ];
         for result in found {
             if let Err(error) = result {
@@ -804,7 +865,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         &self,
         action: ScheduledAction,
         input: ActionConfiguration,
-        requester: Requester,
+        actor: Actor,
     ) -> Result<ScheduledAction>
     where
         Rpo: SubRoutines,
@@ -815,7 +876,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         Rollout: EventRoutineRollout,
         Plans: RoutinePlans,
     {
-        if requester == Requester::Program
+        if !actor.speaks_for_owner()
             && writes_as_owner(&input.task)
             && (!writes_as_owner(&action.task)
                 || !same_task(&action.task, &named_steps(&input.task))
@@ -826,11 +887,21 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         }
         let was_enabled = action.enabled;
         // Switching a paid schedule on without a grant must fail loudly, not
-        // silently park it disabled: the owner has to confirm sponsorship.
+        // silently park it disabled: the owner has to confirm sponsorship. A
+        // bot's routine needs none.
         if self.sponsorship.is_enforced()
             && !was_enabled
             && input.enabled
             && requires_paid_sponsorship(&action)
+            && self
+                .bot_of_task(
+                    action.owner_user()?,
+                    &input.task,
+                    Some(&action),
+                    Consent::Needed,
+                )
+                .await?
+                .is_none()
             && let Err(error) = self.sponsorship.authorize_queue_start(&action).await
         {
             if let Some(denied) = error.downcast_ref::<SponsorshipDenied>() {
@@ -842,9 +913,11 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         // replaces the task whole, so it never inherits them.
         let mut input = input;
         input.task = keep_inputs(&action.task, std::mem::take(&mut input.task));
-        let updated = self.replace_one(action, input, false, None).await?;
+        let updated = self
+            .replace_one(action, input, false, None, actor, Consent::Needed)
+            .await?;
         if updated.sub_routine.is_none() && updated.enabled != was_enabled {
-            self.follow_parent(&updated, requester).await;
+            self.follow_parent(&updated, actor).await;
         }
         Ok(updated)
     }
@@ -936,6 +1009,8 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         mut input: ActionConfiguration,
         with_parent: bool,
         spawned_by: Option<Uuid>,
+        actor: Actor,
+        consent: Consent,
     ) -> Result<ScheduledAction>
     where
         Targets: TaskTargetValidator,
@@ -962,6 +1037,40 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             || action.run_visibility != input.run_visibility
             || action.description != input.description.trim();
         let disable_only = !input.enabled && !configuration_changed;
+        let change = RoutineChange {
+            work: trigger_changed || !same_task(&action.task, &input.task),
+            enables: !action.enabled && input.enabled,
+        };
+        // One that belongs to no bot but asks one among other steps is held to
+        // its owner too, or a program could tell the bot what to do through it.
+        // Steps an old row left unnamed are no change, so it can be switched off.
+        let retold = trigger_changed || !same_task(&named_steps(&action.task), &input.task);
+        if (retold || change.enables)
+            && consent == Consent::Needed
+            && action.bot.is_none()
+            && !actor.is_person()
+            && self.runs_personal_bot(&action).await?
+        {
+            return Err(needs_owner(if change.enables {
+                OwnerDecision::EnableRoutine
+            } else {
+                OwnerDecision::ChangeRoutine
+            }));
+        }
+        if !disable_only {
+            let bot = self
+                .bot_of_task(action.owner_user()?, &input.task, Some(&action), consent)
+                .await?;
+            if bot.is_some() && change.work {
+                refuse_model(actor, &input.task, consent)?;
+            }
+            action.bot = changed_binding(actor, action.bot.take(), bot, change, consent)?;
+            // What it does now is off until its owner tries it out and
+            // switches it on.
+            if change.work && action.bot.is_some() && consent == Consent::Needed {
+                input.enabled = false;
+            }
+        }
         // A rollout gate must not prevent an owner from stopping an existing
         // event action. Deletion, history and explicit manual runs also remain available.
         if !disable_only {
@@ -1047,11 +1156,42 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             return Err(error);
         }
         let activation = self.activation_limit(was_active, &action).await?;
+        // A program that changes its sub-routine leaves it on, so what its
+        // owner allowed the old one ends first, or it would do that unasked.
+        if change.work && consent == Consent::WithParent {
+            self.end_permissions(&action).await?;
+        }
+        // Before it is on: a routine that is on without what its owner allowed
+        // would ask them, one that isn't on does nothing with it. Only the
+        // owner in person allows anything: one a program switches back on with
+        // its parent has what it had.
+        if change.enables && action.enabled && actor.is_person() {
+            self.allow_what_was_tried(&action).await?;
+        }
         let mut updated = self
             .repo
             .update_action(action, activation, spawned_by)
             .await?;
-        if self.sponsorship.is_enforced() {
+        if actor.is_person()
+            && (change.work || change.enables)
+            && let Some(bot) = &mut updated.bot
+        {
+            bot.block_reasons
+                .retain(|reason| *reason != BlockReason::Failures);
+            self.forgive_failures(&updated).await?;
+        }
+        // It is off and has to be tried out again, and switching it on replaces
+        // what it may do, so a failure only leaves permissions nothing can use.
+        if change.work
+            && consent == Consent::Needed
+            && let Err(error) = self.end_permissions(&updated).await
+        {
+            tracing::error!(?error, action_id = ?updated.id, "could not end a changed routine's permissions");
+        }
+        if change.work || change.enables {
+            self.take_limit_reasons(&mut updated).await?;
+        }
+        if self.sponsorship.is_enforced() && updated.bot.is_none() {
             self.sponsorship.handle_scope_change(&updated).await?;
             if requires_paid_sponsorship(&updated)
                 && (compute_scope_digest(&updated) != old_scope_digest || updated.enabled)
@@ -1067,6 +1207,13 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             .map_err(|e| anyhow::anyhow!("failed to dispatch update event: {e}"))?;
         Ok(updated)
     }
+}
+
+/// Whether `action` runs only while its owner agreed to pay for it. A personal
+/// bot's routine is held to its owner's daily limit instead, by the gate its
+/// runs pass ([`crate::bot_limits::BotLimitGate`]).
+fn needs_sponsorship(action: &ScheduledAction) -> bool {
+    action.bot.is_none() && requires_paid_sponsorship(action)
 }
 
 /// The routine a receipt names, when the receipt's user owns it.
@@ -1376,7 +1523,8 @@ where
             EntityAppearance::default(),
             None,
             None,
-            Requester::Program,
+            Actor::Program,
+            Consent::Needed,
             None,
         )
         .await
@@ -1402,10 +1550,11 @@ where
             span.record("routine.create.outcome", "refused_owner_identity");
             return Err(ActionPolicyError::OwnerIdentityNeedsPerson.into());
         }
+        let actor = self.creator(principal, caller).await?;
         let saved = match self.creating_run(principal, caller).await? {
             Some(run) => {
                 sub_routines::record_creating_run(&span, &run);
-                self.create_sub_routine(principal, input, run, key, caller.requester, None)
+                self.create_sub_routine(principal, input, run, key, actor, None)
                     .await
             }
             None if key.is_some() => Err(ActionPolicyError::KeyOutsideRun.into()),
@@ -1417,7 +1566,8 @@ where
                     EntityAppearance::default(),
                     None,
                     None,
-                    caller.requester,
+                    actor,
+                    Consent::Needed,
                     None,
                 )
                 .await
@@ -1496,8 +1646,9 @@ where
         input: ActionConfiguration,
         template_id: Uuid,
         appearance: EntityAppearance,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
     ) -> Result<ScheduledAction> {
+        let actor = self.creator(principal, caller.into()).await?;
         self.create(
             principal,
             input,
@@ -1505,7 +1656,8 @@ where
             appearance,
             None,
             None,
-            requester,
+            actor,
+            Consent::Needed,
             None,
         )
         .await
@@ -1516,8 +1668,9 @@ where
         principal: &CreationPrincipal,
         input: ActionConfiguration,
         suggestion_id: Uuid,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
     ) -> Result<ScheduledAction> {
+        let actor = self.creator(principal, caller.into()).await?;
         let created = self
             .create(
                 principal,
@@ -1526,7 +1679,8 @@ where
                 EntityAppearance::default(),
                 Some(suggestion_id),
                 None,
-                requester,
+                actor,
+                Consent::Needed,
                 None,
             )
             .await?;
@@ -1587,15 +1741,16 @@ where
         &self,
         receipt: EntityAccessReceipt<EditAccessLevel>,
         input: ActionConfigurationUpdate,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
     ) -> Result<ScheduledAction> {
         let action = self.load_granted(&receipt).await?;
+        let actor = self.actor(action.owner_user()?, caller.into()).await?;
         let mut input = input.into_configuration(&action);
         let pick = input.appearance.take();
         if let Some(pick) = &pick {
             check_pick(pick)?;
         }
-        let mut updated = self.replace_configuration(action, input, requester).await?;
+        let mut updated = self.replace_configuration(action, input, actor).await?;
         // Only an agent acting for the owner picks the look of their routine.
         let for_owner = receipt
             .acting_user_id()
@@ -1637,10 +1792,32 @@ where
         &self,
         receipt: EntityAccessReceipt<EditAccessLevel>,
         enabled: bool,
-        requester: Requester,
+        caller: impl Into<RunCaller> + Send,
     ) -> Result<ScheduledAction> {
-        let action = self.load_granted(&receipt).await?;
+        let mut action = self.load_granted(&receipt).await?;
+        let actor = self.actor(action.owner_user()?, caller.into()).await?;
         if action.enabled == enabled {
+            let stopped = action
+                .bot
+                .as_ref()
+                .is_some_and(|bot| bot.is_blocked_by(BlockReason::Failures));
+            // Switching on a routine that failures stopped resumes it.
+            if !enabled || !stopped {
+                return Ok(action);
+            }
+            if !actor.is_person() {
+                return Err(needs_owner(OwnerDecision::ResumeRoutine));
+            }
+            self.forgive_failures(&action).await?;
+            if let Some(id) = action.id
+                && let Some(resumed) = self.repo.get_action(&id).await?
+            {
+                action = resumed;
+            }
+            self.dispatcher_tx
+                .send(DispatchEvent::Update(action.clone()))
+                .await
+                .map_err(|e| anyhow::anyhow!("failed to dispatch update event: {e}"))?;
             return Ok(action);
         }
         let input = ActionConfiguration {
@@ -1653,7 +1830,19 @@ where
             description: action.description.clone(),
             appearance: None,
         };
-        self.replace_configuration(action, input, requester).await
+        self.replace_configuration(action, input, actor).await
+    }
+
+    #[tracing::instrument(name = "routine.set_preferences", skip_all, err)]
+    async fn set_preferences(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        preferences: RoutinePreferences,
+        caller: impl Into<RunCaller> + Send,
+    ) -> Result<ScheduledAction> {
+        let action = self.load_granted(&receipt).await?;
+        let actor = self.actor(action.owner_user()?, caller.into()).await?;
+        self.change_preferences(action, preferences, actor).await
     }
 
     async fn delete_action(&self, receipt: EntityAccessReceipt<OwnerAccessLevel>) -> Result<()> {
@@ -1667,11 +1856,39 @@ where
     async fn execute_action_now(
         &self,
         receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        caller: impl Into<RunCaller> + Send,
     ) -> Result<InProgressExecution> {
         let action = self.load_granted(&receipt).await?;
-        action.owner_user()?;
+        let actor = self.actor(action.owner_user()?, caller.into()).await?;
+        if actor == Actor::Credential && self.runs_personal_bot(&action).await? {
+            return Err(needs_owner(OwnerDecision::RunRoutine));
+        }
+        if let Some(bot) = &action.bot
+            && !bot.block_reasons.is_empty()
+        {
+            return Err(ActionPolicyError::Blocked(bot.block_reasons.clone()).into());
+        }
         // Manual execution deliberately has no event reference or event-run ID.
         self.executor.execute_action(action).await
+    }
+
+    #[tracing::instrument(name = "routine.dry_run", skip_all, err)]
+    async fn execute_dry_run(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        caller: impl Into<RunCaller> + Send,
+    ) -> Result<InProgressExecution> {
+        let action = self.load_granted(&receipt).await?;
+        let actor = self.actor(action.owner_user()?, caller.into()).await?;
+        self.try_out(action, actor).await
+    }
+
+    async fn latest_dry_run(
+        &self,
+        receipt: EntityAccessReceipt<ViewAccessLevel>,
+    ) -> Result<Option<super::dry_run::DryRunView>> {
+        let action = self.load_granted(&receipt).await?;
+        self.last_trial(&action).await
     }
 
     #[tracing::instrument(name = "routine.stop", skip_all, err, fields(action_id = tracing::field::Empty, running = tracing::field::Empty))]
@@ -1734,10 +1951,7 @@ where
         receipt: EntityAccessReceipt<OwnerAccessLevel>,
         requester: Requester,
     ) -> Result<SponsorshipView> {
-        if requester != Requester::Person {
-            return Err(ActionPolicyError::SponsorshipSessionRequired.into());
-        }
-        let action = self.load_granted(&receipt).await?;
+        let action = self.payers_action(&receipt, requester).await?;
         self.sponsorship.view_sponsorship(&action).await
     }
 
@@ -1747,10 +1961,7 @@ where
         requester: Requester,
         request: ConfirmSponsorshipRequest,
     ) -> Result<SponsorshipView> {
-        if requester != Requester::Person {
-            return Err(ActionPolicyError::SponsorshipSessionRequired.into());
-        }
-        let action = self.load_granted(&receipt).await?;
+        let action = self.payers_action(&receipt, requester).await?;
         let acting_user = receipt
             .acting_user_id()
             .ok_or(ActionPolicyError::SponsorshipSessionRequired)?
@@ -1766,10 +1977,7 @@ where
         requester: Requester,
         request: RevokeSponsorshipRequest,
     ) -> Result<SponsorshipView> {
-        if requester != Requester::Person {
-            return Err(ActionPolicyError::SponsorshipSessionRequired.into());
-        }
-        let action = self.load_granted(&receipt).await?;
+        let action = self.payers_action(&receipt, requester).await?;
         let acting_user = receipt
             .acting_user_id()
             .ok_or(ActionPolicyError::SponsorshipSessionRequired)?

@@ -14,7 +14,7 @@ use axum::{
     routing::{delete, get, post},
 };
 use model_error_response::ErrorResponse;
-use rox_authorization_core::ports::RoxAuthorizationService;
+use rox_authorization_core::{models::RoxUserAuthentication, ports::RoxAuthorizationService};
 use rox_authorization_inbound::{RoxAuthorizationExtractor, RoxAuthorizationState, UserOrInternal};
 use uuid::Uuid;
 
@@ -56,6 +56,15 @@ where
         Self {
             service,
             authorization_state,
+        }
+    }
+
+    /// The registry as the caller may use it: without the skills turned off
+    /// for the bot its token is signed for, or in full for the user.
+    fn service_for(&self, caller: &RoxUserAuthentication) -> Arc<S> {
+        match caller.agent_id {
+            Some(bot) => Arc::new(self.service.for_bot(bot)),
+            None => self.service.clone(),
         }
     }
 }
@@ -200,7 +209,7 @@ where
     Auth: RoxAuthorizationService,
 {
     let res = state
-        .service
+        .service_for(&user.authorization.user)
         .list_skills(user.authorization.user.rox_user_id.as_ref(), query)
         .await?;
     Ok(Json(res))
@@ -233,11 +242,9 @@ where
     S: SkillsRegistryService,
     Auth: RoxAuthorizationService,
 {
-    refuse_sharing(
-        body.scope_kind == Some(SkillScopeKind::Team) || body.owner_team_id.is_some(),
-    )?;
+    refuse_sharing(body.scope_kind == Some(SkillScopeKind::Team) || body.owner_team_id.is_some())?;
     let res = state
-        .service
+        .service_for(&user.authorization.user)
         .create_skill(user.authorization.user.rox_user_id.as_ref(), body)
         .await?;
     Ok(Json(res))
@@ -271,7 +278,7 @@ where
     Auth: RoxAuthorizationService,
 {
     let res = state
-        .service
+        .service_for(&user.authorization.user)
         .get_skill(user.authorization.user.rox_user_id.as_ref(), skill_id)
         .await?;
     Ok(Json(res))
@@ -309,12 +316,8 @@ where
     Auth: RoxAuthorizationService,
 {
     let res = state
-        .service
-        .update_skill(
-            user.authorization.user.rox_user_id.as_ref(),
-            skill_id,
-            body,
-        )
+        .service_for(&user.authorization.user)
+        .update_skill(user.authorization.user.rox_user_id.as_ref(), skill_id, body)
         .await?;
     Ok(Json(res))
 }
@@ -347,7 +350,7 @@ where
     Auth: RoxAuthorizationService,
 {
     let res = state
-        .service
+        .service_for(&user.authorization.user)
         .archive_skill(user.authorization.user.rox_user_id.as_ref(), skill_id)
         .await?;
     Ok(Json(res))
@@ -386,12 +389,8 @@ where
 {
     refuse_sharing(body.team_id.is_some())?;
     let res = state
-        .service
-        .toggle_skill(
-            user.authorization.user.rox_user_id.as_ref(),
-            skill_id,
-            body,
-        )
+        .service_for(&user.authorization.user)
+        .toggle_skill(user.authorization.user.rox_user_id.as_ref(), skill_id, body)
         .await?;
     Ok(Json(res))
 }
@@ -420,7 +419,7 @@ where
     Auth: RoxAuthorizationService,
 {
     let res = state
-        .service
+        .service_for(&user.authorization.user)
         .list_bindings(user.authorization.user.rox_user_id.as_ref(), query)
         .await?;
     Ok(Json(res))
@@ -453,7 +452,7 @@ where
     Auth: RoxAuthorizationService,
 {
     let res = state
-        .service
+        .service_for(&user.authorization.user)
         .create_binding(user.authorization.user.rox_user_id.as_ref(), body)
         .await?;
     Ok(Json(res))
@@ -486,7 +485,7 @@ where
     Auth: RoxAuthorizationService,
 {
     let res = state
-        .service
+        .service_for(&user.authorization.user)
         .delete_binding(user.authorization.user.rox_user_id.as_ref(), binding_id)
         .await?;
     Ok(Json(res))
@@ -519,7 +518,7 @@ where
     Auth: RoxAuthorizationService,
 {
     let res = state
-        .service
+        .service_for(&user.authorization.user)
         .get_session_skills(user.authorization.user.rox_user_id.as_ref(), &session_id)
         .await?;
     Ok(Json(res))
@@ -556,7 +555,7 @@ where
     Auth: RoxAuthorizationService,
 {
     let res = state
-        .service
+        .service_for(&user.authorization.user)
         .load_session_skill(
             user.authorization.user.rox_user_id.as_ref(),
             &session_id,
@@ -596,7 +595,7 @@ where
     Auth: RoxAuthorizationService,
 {
     let res = state
-        .service
+        .service_for(&user.authorization.user)
         .unload_session_skill(
             user.authorization.user.rox_user_id.as_ref(),
             &session_id,

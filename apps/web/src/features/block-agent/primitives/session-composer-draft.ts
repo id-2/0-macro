@@ -6,6 +6,11 @@
  * restores what was about to be sent. A session id that arrives after the
  * composer mounts (the create is still on the wire) takes over the text and
  * files already in the box.
+ *
+ * A prompt refused after it left the box comes back through `restoreFailed`.
+ * A composer that unmounted meanwhile restores into the stored draft instead
+ * of its own stale copy, so whatever a newer composer for the session kept
+ * there stays.
  */
 
 import { createInputAttachmentTracker } from '@channel/Input/attachment-tracker';
@@ -19,8 +24,17 @@ import {
   createEffect,
   createSignal,
   on,
+  onCleanup,
   untrack,
 } from 'solid-js';
+
+/**
+ * The draft to show after a prompt failed to send: the failed prompt comes
+ * back, and anything typed since it was sent stays in front of it.
+ */
+export function draftAfterFailedSend(current: string, failed: string): string {
+  return current.trim().length > 0 ? `${current}\n\n${failed}` : failed;
+}
 
 export function agentSessionDraftKey(sessionId: string) {
   return createPersistenceKey(`input-value-agent-session:${sessionId}`, 0);
@@ -108,6 +122,10 @@ export function createSessionComposerDraft(
   const [text, setText] = createSignal(stored ?? seed ?? '');
   if (!stored && seed) writeDraft(startingId, seed);
   let currentId = startingId;
+  let disposed = false;
+  onCleanup(() => {
+    disposed = true;
+  });
 
   const setDraft = (value: string) => {
     setText(value);
@@ -134,18 +152,30 @@ export function createSessionComposerDraft(
     )
   );
 
-  return { draft: text, setDraft };
+  const restoreFailed = (prompt: string) => {
+    const current = disposed ? (readDraft(currentId) ?? '') : untrack(text);
+    setDraft(draftAfterFailedSend(current, prompt));
+  };
+
+  return { draft: text, setDraft, restoreFailed };
 }
 
 /** Files waiting to be sent into this session. Uploads still in flight are not kept. */
 export function createSessionAttachmentTracker(
   sessionId: Accessor<string | undefined>
-): InputAttachmentTracker {
+): InputAttachmentTracker & {
+  /** Puts back the files of a prompt that failed to send, once each. */
+  restoreFailed: (attachments: InputAttachmentData[]) => void;
+} {
   const startingId = untrack(sessionId);
   const tracker = createInputAttachmentTracker({
     initialAttachments: readAttachments(startingId),
   });
   let currentId = startingId;
+  let disposed = false;
+  onCleanup(() => {
+    disposed = true;
+  });
 
   const persist = () => writeAttachments(currentId, tracker.attachments());
 
@@ -191,6 +221,23 @@ export function createSessionAttachmentTracker(
     },
     clearAttachments: () => {
       tracker.clearAttachments();
+      persist();
+    },
+    restoreFailed: (attachments) => {
+      if (disposed) {
+        const stored = readAttachments(currentId);
+        const present = new Set(stored.map((attachment) => attachment.id));
+        writeAttachments(currentId, [
+          ...stored,
+          ...attachments.filter((attachment) => !present.has(attachment.id)),
+        ]);
+        return;
+      }
+      const present = new Set(
+        tracker.attachments().map((attachment) => attachment.id)
+      );
+      for (const attachment of attachments)
+        if (!present.has(attachment.id)) tracker.addAttachment(attachment);
       persist();
     },
   };

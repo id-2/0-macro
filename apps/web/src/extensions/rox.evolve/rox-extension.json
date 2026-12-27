@@ -1,0 +1,198 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.evolve",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "layers",
+    "categories": [
+      "agents",
+      "knowledge"
+    ]
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extEvolve",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "evolve-panel",
+      "titleKey": "panel_evolve",
+      "placement": "split",
+      "icon": "layers",
+      "handler": "evolvePanel"
+    },
+    {
+      "kind": "agentTool",
+      "id": "recall",
+      "titleKey": "tool_recall_title",
+      "description": "Search the external knowledge wiki and active rule overlays with provenance tags.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "kind": {
+            "enum": [
+              "all",
+              "wiki",
+              "rule"
+            ]
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "memory.read"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolRecall"
+    },
+    {
+      "kind": "agentTool",
+      "id": "record",
+      "titleKey": "tool_record_title",
+      "description": "Queue a new external knowledge or rule overlay candidate with provenance metadata for review.",
+      "hint": "write",
+      "idempotent": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "kind": {
+            "enum": [
+              "wiki",
+              "rule"
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "provenance": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "summary",
+          "provenance"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "memory.read",
+        "memory.write"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolRecord"
+    },
+    {
+      "kind": "agentTool",
+      "id": "closeout",
+      "titleKey": "tool_closeout_title",
+      "description": "Apply approve, reject, or defer decisions to pending evolve candidates during session closeout.",
+      "hint": "write",
+      "idempotent": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "candidateId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "decision": {
+            "enum": [
+              "approved",
+              "rejected",
+              "deferred"
+            ]
+          }
+        },
+        "required": [
+          "candidateId",
+          "decision"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "memory.read",
+        "memory.write"
+      ],
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolCloseout"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "memory.read",
+      "reasonKey": "perm_memory_read_reason"
+    },
+    {
+      "capability": "memory.write",
+      "reasonKey": "perm_memory_write_reason"
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

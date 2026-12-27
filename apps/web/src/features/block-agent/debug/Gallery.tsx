@@ -255,7 +255,9 @@ function QueuedInFlightDemo() {
       />
       <AgentInput
         busy
-        onSend={() => setNote('Typed text still sends as a new queued prompt.')}
+        onSend={() => {
+          setNote('Typed text still sends as a new queued prompt.');
+        }}
         onStop={() =>
           setNote('Stop ends the turn so the queue drains, oldest first.')
         }

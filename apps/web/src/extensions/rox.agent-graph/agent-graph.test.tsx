@@ -8,15 +8,18 @@ import type {
 import { createTestHost, fixtureRef } from '@rox-one/extension-sdk/testing';
 import { render } from '@solidjs/testing-library';
 import { describe, expect, it, vi } from 'vitest';
-import { layoutGraph } from './core/layout';
+import { computeFitTransform, layoutGraph } from './core/layout';
 import { type GraphEvent, reduceGraphEvents } from './core/reducer';
 import {
   deletePackageData,
   getGraphHub,
   hydrateGraphFromHost,
   listenerCount,
+  loadProjectAreas,
   openGraphHub,
   openNodeSource,
+  PROJECT_AREAS_KEY,
+  saveProjectAreas,
   saveViewPreferences,
   VIEW_PREFS_KEY,
 } from './core/store';
@@ -769,5 +772,115 @@ describe('B09 rox.agent-graph', () => {
         .snapshot({ canViewSession: (id) => id === uuid })
         .nodes.find((n) => n.id === uuid)?.label
     ).toBe(title);
+  });
+
+  it('hydrates parent/child edges from actingSessionId and persists project areas under prefs/', async () => {
+    const hub = openGraphHub();
+    const storage = new Map<string, unknown>();
+    const host = {
+      context: {
+        packageId: 'rox.agent-graph',
+        version: '0.1.3',
+        profileId: 'p',
+        installId: 'i',
+        locale: 'en',
+        signal: new AbortController().signal,
+      },
+      ui: {
+        open: async () => {},
+        openBeside: async () => {},
+        toast: () => {},
+        t: (k: string) => k,
+      },
+      data: {
+        sessions: {
+          list: async () => [
+            {
+              ref: {
+                type: 'agent-session',
+                id: 'child-1',
+                title: 'Child Run',
+              },
+              status: 'running',
+              actingSessionId: 'parent-1',
+            },
+            {
+              ref: {
+                type: 'agent-session',
+                id: 'parent-1',
+                title: 'Parent Run',
+              },
+              status: 'running',
+            },
+            {
+              ref: {
+                type: 'agent-session',
+                id: 'orphan-visible',
+                title: 'Visible Child',
+              },
+              status: 'running',
+              actingSessionId: 'hidden-parent',
+            },
+          ],
+        },
+      },
+      storage: {
+        get: async (k: string) =>
+          storage.has(k) ? { value: storage.get(k), revision: 1 } : undefined,
+        set: async (k: string, v: unknown) => {
+          storage.set(k, v);
+          return { revision: 1 };
+        },
+        delete: async (k: string) => {
+          storage.delete(k);
+        },
+        list: async ({ prefix = '' } = {}) =>
+          [...storage.keys()].filter((k) => k.startsWith(prefix)),
+      },
+      permissions: { has: () => true, onChange: () => () => {} },
+      settings: {
+        get: () => 'type' as never,
+        set: async () => {},
+        onChange: () => () => {},
+      },
+      log: { info: () => {}, warn: () => {}, error: () => {} },
+    } as unknown as Host;
+
+    await hydrateGraphFromHost(host);
+    const snap = hub.snapshot();
+    expect(
+      snap.edges.some((e) => e.from === 'parent-1' && e.to === 'child-1')
+    ).toBe(true);
+    expect(snap.nodes.some((n) => n.id === 'orphan-visible')).toBe(true);
+    expect(snap.nodes.some((n) => n.id === 'hidden-parent')).toBe(false);
+
+    const view = render(() => AgentGraphPanel({ host }));
+    expect(
+      view.container.querySelector('[data-svg-node-id="parent-1"]')
+    ).not.toBeNull();
+    expect(
+      view.container.querySelector('[data-edge-id="parent-1->child-1"]')
+    ).not.toBeNull();
+    expect(
+      view.container.querySelectorAll('button, input, select, textarea').length
+    ).toBe(0);
+    view.unmount();
+
+    const fit = computeFitTransform({ width: 1200, height: 600 }, 600, 400);
+    expect(fit.zoom).toBeGreaterThanOrEqual(0.35);
+    expect(fit.zoom).toBeLessThanOrEqual(1.5);
+
+    await saveProjectAreas(host, [
+      {
+        id: 'area-core',
+        name: 'Core Runtime',
+        description: 'Main agent loops',
+        nodeIds: ['parent-1', 'child-1'],
+      },
+    ]);
+    expect(storage.has(PROJECT_AREAS_KEY)).toBe(true);
+    expect((await loadProjectAreas(host))[0]?.name).toBe('Core Runtime');
+    expect(await deletePackageData(host)).toBe(1);
+    expect(storage.size).toBe(0);
   });
 });

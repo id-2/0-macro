@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.sqlite-viewer",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "SQLite viewer",
+        "summary": "Read-only schema inspector and SQL query explorer for SQLite database files."
+      },
+      "ru": {
+        "name": "Просмотр SQLite",
+        "summary": "Просмотр схемы и SQL-запросы только для чтения для файлов баз данных SQLite."
+      }
+    },
+    "icon": "table",
+    "categories": [
+      "data",
+      "preview"
+    ]
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "0c5fd5b52fecc1d575dfd584a217418f916573ba4a6aa1650639870788078418",
+    "size": 7891,
+    "unpackedSize": 25320
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:f952096efe12ec77aa7c169ca2318dd6207b29ca3ae70dea0b73b18677e0c21c",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extSkillsPstack.ts",
+      "sha256": "228a7f227c98338a59c7c1cb8db84e1020f2c65a439cb1290e293bc4fa370a9f",
+      "size": 1606
+    },
+    {
+      "path": "locale/ru/ext-skills-pstack.json",
+      "sha256": "139004fe2161ebb1a1d80caf50bd9df9fe3f07bbde884e8c01e0b70432aee6af",
+      "size": 2408
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "70405ab7324cb36ccfec614df92a2abcc1851384bdcd628303ed649d9e8551c7",
+      "size": 349
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "fe702e8790185ea8e2f6b7419356ccc5f85fb875d191fbcbec039446caec927a",
+      "size": 1775
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "d2b9e29780a8b509b386252b0594a28603c79bfac2f3fcbd339ba6530e544cc5",
+      "size": 5334
+    },
+    {
+      "path": "web/skills-pstack.test.tsx",
+      "sha256": "c450125e6aea56aa4d56dcb8114e7b1c7f26f86c1fdef0053a1183bdbf1b40ab",
+      "size": 6551
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "cd9b480f279e81257ef9465b593e5e4d8fa7ce615c6d620f12e6c899963d40a6",
+      "size": 7297
+    }
+  ],
+  "id": "rox.skills-pstack",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

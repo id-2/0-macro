@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { keyBytes } from './person-tokens';
 
@@ -52,6 +53,24 @@ function parseProfiles(value: string, ctx: z.RefinementCtx) {
   return z.NEVER;
 }
 
+/** The `EFFECT_POLICY_PROFILES` secret, parsed. */
+export const PROFILES = z.string().transform(parseProfiles);
+
+/**
+ * A short digest naming a set of profiles, recorded on shadow decisions so a
+ * measurement covers one revision. Approval keys are left out; bearer hashes
+ * are digests already.
+ */
+export function profilesRevision(profiles: ReadonlyMap<string, Profile>) {
+  const shape = [...profiles.values()].map((entry) => [
+    entry.bearerHash,
+    entry.operations,
+    entry.effects ?? null,
+    entry.approval?.channel ?? null,
+  ]);
+  return createHash('sha256').update(JSON.stringify(shape)).digest('hex').slice(0, 12);
+}
+
 const CONFIG = z
   .object({
     /** `deployment.environment` on exported spans. */
@@ -66,7 +85,7 @@ const CONFIG = z
     TOOL_GROUPING: z.enum(['entity', 'method']),
     /** Policy is opt-in. Only the Worker may supply profiles. */
     EFFECT_POLICY_MODE: z.enum(['off', 'shadow', 'enforce']).default('off'),
-    EFFECT_POLICY_PROFILES: z.string().transform(parseProfiles).optional(),
+    EFFECT_POLICY_PROFILES: PROFILES.optional(),
     /** Local only: service hosts of a named local stack, as JSON. */
     ROX_HOSTS: z
       .string()

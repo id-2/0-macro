@@ -38,7 +38,11 @@ import { CreateChannelModal } from '@channel/CreateChannelModal';
 import { GoToHotkeys } from '@components/app/app-sidebar/sidebar';
 import { registerMailtoComposerHandler } from '@components/app/mailtoComposerHandler';
 import { SidebarRail } from '@components/app/sidebar-next/sidebar-rail';
-import { SidebarPrefsProvider } from '@components/app/sidebar-next/use-sidebar-prefs';
+import { TopNavBar } from '@components/app/sidebar-next/top-nav-bar';
+import {
+  SidebarPrefsProvider,
+  useSidebarPrefs,
+} from '@components/app/sidebar-next/use-sidebar-prefs';
 import { ViewSwitcher } from '@components/app/sidebar-next/view-switcher';
 import {
   isSidebarVisible,
@@ -49,8 +53,10 @@ import { UserCardDrawer } from '@core/component/UserCardDrawer';
 import { useAiUsageLimitState } from '@core/constant/AiUsageLimitState';
 import {
   enableCalendarTimeZoneSetting,
+  enableRoxOverhaulNav,
   enableTimeTracking,
   enableWhatsappLinked,
+  isFeatureEnabled,
 } from '@core/constant/featureFlags';
 import { usePaywallState } from '@core/constant/PaywallState';
 import { attachGlobalDOMScope } from '@core/hotkey/hotkeys';
@@ -247,6 +253,44 @@ const RunningTimerBanner = lazyNamed(
   'RunningTimerBanner'
 );
 
+function NavigationChromeShell(props: {
+  children: ParentProps['children'];
+  paddingLeft: string;
+  paddingRight: string;
+  suppressSafeTop: boolean;
+}) {
+  const { prefs } = useSidebarPrefs();
+  const useTopNav = () =>
+    !isTouchDevice() &&
+    isSidebarVisible() &&
+    isFeatureEnabled(enableRoxOverhaulNav) &&
+    prefs().position === 'top';
+
+  return (
+    <div
+      class={cn('min-h-0 flex-1 flex', useTopNav() ? 'flex-col' : 'flex-row')}
+      style={{
+        'padding-left': props.paddingLeft,
+        'padding-right': props.paddingRight,
+      }}
+      classList={{ 'touch:[--safe-top:0px]': props.suppressSafeTop }}
+    >
+      <ViewSwitcherContext.Provider value={ViewSwitcher}>
+        <Show when={isSidebarVisible()}>
+          <Show when={useTopNav()} fallback={<SidebarRail />}>
+            <TopNavBar />
+          </Show>
+        </Show>
+        <PageContent>
+          {/* Route loading must not detach the chrome or mobile
+              navigation; the route draws its own loading state. */}
+          <Suspense>{props.children}</Suspense>
+        </PageContent>
+      </ViewSwitcherContext.Provider>
+    </div>
+  );
+}
+
 export function AppChrome(props: ParentProps) {
   const isAuthenticated = useIsAuthenticated();
   const navigationEdge = useNativeNavigationEdge();
@@ -345,30 +389,18 @@ export function AppChrome(props: ParentProps) {
         )}
       </Show>
       {/* The banner already sits below the status bar on touch devices. */}
-      <div
-        class="min-h-0 flex-1 flex"
-        style={{
-          'padding-left': navigationInset('left'),
-          'padding-right': navigationInset('right'),
-        }}
-        classList={{ 'touch:[--safe-top:0px]': systemStatus() !== undefined }}
-      >
-        <ItemDndProvider>
-          {/* The rail and each view's switcher share the rail preferences. */}
-          <SidebarPrefsProvider>
-            <ViewSwitcherContext.Provider value={ViewSwitcher}>
-              <Show when={isSidebarVisible()}>
-                <SidebarRail />
-              </Show>
-              <PageContent>
-                {/* Route loading must not detach the chrome or mobile
-                    navigation; the route draws its own loading state. */}
-                <Suspense fallback={null}>{props.children}</Suspense>
-              </PageContent>
-            </ViewSwitcherContext.Provider>
-          </SidebarPrefsProvider>
-        </ItemDndProvider>
-      </div>
+      <ItemDndProvider>
+        {/* The rail / top bar and each view's switcher share the rail preferences. */}
+        <SidebarPrefsProvider>
+          <NavigationChromeShell
+            paddingLeft={navigationInset('left')}
+            paddingRight={navigationInset('right')}
+            suppressSafeTop={systemStatus() !== undefined}
+          >
+            {props.children}
+          </NavigationChromeShell>
+        </SidebarPrefsProvider>
+      </ItemDndProvider>
       <Show when={!isTouchDevice() && isAuthenticated()}>
         <div
           class="shrink-0 flex items-center gap-2 border-t border-edge-muted px-3 py-1 text-xs text-ink-muted empty:hidden"

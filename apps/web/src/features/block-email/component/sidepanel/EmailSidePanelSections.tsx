@@ -4,6 +4,7 @@ import {
   EntityPropertiesSection,
   EntityTagsSection,
 } from '@app/features/property/side-panel/properties';
+import { ExtensionSidePanelSections } from '@app/lib/extension-host/views/extension-side-panel-sections';
 import { SidePanel } from '@components/app/side-panel';
 import { EntityMetadata } from '@components/app/side-panel/EntityMetadata';
 import { References } from '@core/component/References';
@@ -61,6 +62,13 @@ export function EmailSidePanelSections(props: EmailSidePanelSectionsProps) {
           updatedAt={emailCtx.thread()?.updated_at}
         />
       </SidePanel.Footer>
+      <ExtensionSidePanelSections
+        object={{
+          type: 'email-thread',
+          id: props.threadId,
+          title: props.title,
+        }}
+      />
     </>
   );
 }

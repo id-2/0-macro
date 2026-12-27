@@ -101,9 +101,21 @@ pub struct InMemoryAgentSessionRepo {
     generated_names: Arc<Mutex<std::collections::HashSet<AgentSessionId>>>,
     /// Session -> whether it is billed, mirroring `agent_session.billing`.
     billings: Arc<Mutex<HashMap<AgentSessionId, crate::model::SessionBilling>>>,
+    /// The bots that are somebody's personal ones.
+    personal_bots: Arc<Mutex<HashMap<BotId, RoxUserIdStr<'static>>>>,
     /// While set, appends of a `disconnected` event wait here; see
     /// [`InMemoryAgentSessionRepo::hold_disconnects`].
     disconnect_hold: Arc<Mutex<Option<DisconnectHold>>>,
+}
+
+impl InMemoryAgentSessionRepo {
+    /// Make `bot` the personal bot of `owner`.
+    pub fn make_personal(&self, bot: BotId, owner: RoxUserIdStr<'static>) {
+        self.personal_bots
+            .lock()
+            .expect("personal bots are not poisoned")
+            .insert(bot, owner);
+    }
 }
 
 /// Shared state of a [`InMemoryAgentSessionRepo::hold_disconnects`] hold.
@@ -498,6 +510,12 @@ impl AgentSessionRepo for InMemoryAgentSessionRepo {
             name: "Test Agent".to_owned(),
             handle: "test-agent".to_owned(),
             avatar_url: None,
+            personal_owner: self
+                .personal_bots
+                .lock()
+                .expect("personal bots are not poisoned")
+                .get(&id)
+                .cloned(),
         })
     }
 

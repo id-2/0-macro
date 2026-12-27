@@ -402,7 +402,9 @@ where
                 // A silent post skips only notifications; its mention events
                 // below still publish.
                 if notification_policy != PostMessageNotificationPolicy::Silent {
-                    let bot_profile = self.bot_profile_for_message(&message).await;
+                    let bot_profile = self
+                        .bot_profile_for_message(&message, metadata.channel_type)
+                        .await;
                     self.send_message_posted_notifications(PostedMessageNotificationInputs {
                         channel_id,
                         metadata,
@@ -551,7 +553,14 @@ where
 {
     /// Resolve the public bot profile when the message sender is a bot. A post
     /// a user made through a client, such as an MCP client, is that client's.
-    async fn bot_profile_for_message(&self, message: &MutatedMessage) -> Option<BotSenderProfile> {
+    /// Outside a direct message, a personal bot is signed with its owner's
+    /// name: the others there did not choose it, and may each have one of
+    /// their own called the same.
+    async fn bot_profile_for_message(
+        &self,
+        message: &MutatedMessage,
+        channel_type: ChannelType,
+    ) -> Option<BotSenderProfile> {
         let bot_id = message.sender_id.as_bot()?.bot_id();
         if let Some(client) = &message.triggered_via {
             return Some(BotSenderProfile {
@@ -565,7 +574,26 @@ where
                 avatar_url: None,
             });
         }
-        self.context.get_bot_sender_profile(bot_id).await
+        let mut profile = self.context.get_bot_sender_profile(bot_id).await?;
+        if channel_type != ChannelType::DirectMessage
+            && let Some(owner) = self.personal_bot_owner_name(bot_id).await
+        {
+            profile.name = format!("{} ({owner})", profile.name);
+        }
+        Some(profile)
+    }
+
+    /// A failed lookup leaves the bot's own name: the notification still goes.
+    async fn personal_bot_owner_name(&self, bot_id: BotId) -> Option<String> {
+        self.context
+            .personal_bot_owner_name(bot_id)
+            .await
+            .map_err(Into::<anyhow::Error>::into)
+            .inspect_err(|error| {
+                tracing::warn!(error = ?error, %bot_id, "unable to load a personal bot's owner");
+            })
+            .ok()
+            .flatten()
     }
 
     /// Tell participants and the requester to refresh a request to join.

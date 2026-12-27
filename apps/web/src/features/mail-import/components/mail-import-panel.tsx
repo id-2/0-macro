@@ -16,6 +16,7 @@ import {
   type MailImportJob,
   mailImportProgress,
 } from '../core/mail-import';
+import { MailSourceStep } from './mail-source-step';
 
 function failureText(failure: MailImportFailure): string {
   return match(failure)
@@ -221,6 +222,7 @@ export function MailImportPanel(props: {
                   {t('mailImport.chooseFiles')}
                 </Button>
               </SettingsRow>
+              <MailSourceStep targetLinkId={selectedTarget()} />
             </Show>
           </Show>
         </Show>

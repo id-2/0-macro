@@ -117,6 +117,19 @@ export default {
   agentComposerReadOnlyPlaceholder:
     'You have view-only access to this agent session',
   agentStopFailed: 'The agent could not be stopped',
+  // In a session of somebody else's personal bot.
+  agentOwnerOnlyLabel: 'Who can write to this bot',
+  agentOwnerOnly:
+    'Only {{owner}} can write to this bot, because it works with their access. While it works, you can stop it.',
+  agentStop: 'Stop',
+  agentQueued: 'Queued',
+  agentQueuedBy: 'Queued by {{name}}',
+  agentQueuedCount: '{{count}} queued',
+  channelsSearch: 'Search channels…',
+  channelsRemove: 'Remove {{name}}',
+  channelsNone: 'No available channels',
+  agentWaitsForOwner: 'Waiting for the owner',
+  agentOwnerAnswers: 'Only the owner of this bot can answer.',
   agentTurnFailedBanner:
     'An error was encountered with your session. Send another message to continue',
   agentTurnFailedReply: 'I ran into an error and stopped before finishing.',

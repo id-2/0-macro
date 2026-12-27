@@ -6,7 +6,7 @@
 import { t } from '@app/lib/i18n';
 import type { SafeModeDto } from '@queries/extensions/types';
 import { Button, ConfirmDialog } from '@ui';
-import { createSignal, Show } from 'solid-js';
+import { createSignal, For, Show } from 'solid-js';
 
 function reasonText(record: SafeModeDto | undefined): string {
   switch (record?.reason) {
@@ -30,6 +30,8 @@ export function SafeModeBanner(props: {
   tabOnly: boolean;
   /** Leave safe mode on the server; rejects on failure. */
   onExit: () => Promise<void>;
+  /** Disable a suspect package and then leave safe mode; rejects on failure. */
+  onDisableSuspectAndExit?: (packageId: string) => Promise<void>;
   /** Leave the tab-only safe mode. */
   onExitTab: () => void;
 }) {
@@ -38,12 +40,22 @@ export function SafeModeBanner(props: {
   const [failed, setFailed] = createSignal(false);
   const suspects = () => props.record?.suspects ?? [];
 
+  const disableSuspect = (packageId: string) => {
+    if (!props.onDisableSuspectAndExit) return;
+    setPending(true);
+    setFailed(false);
+    props
+      .onDisableSuspectAndExit(packageId)
+      .catch(() => setFailed(true))
+      .finally(() => setPending(false));
+  };
+
   return (
     <Show when={props.record !== undefined || props.tabOnly}>
       <div
         role="status"
         data-safe-mode-banner
-        class="fixed inset-x-0 top-0 z-modal-overlay flex items-center justify-center gap-3 bg-ink px-4 py-1.5 text-xs text-panel"
+        class="fixed inset-x-0 top-0 z-modal-overlay flex flex-wrap items-center justify-center gap-2 bg-ink px-4 py-1.5 text-xs text-panel"
       >
         <span class="font-medium">{reasonText(props.record)}</span>
         <Show when={suspects().length > 0}>
@@ -52,6 +64,24 @@ export function SafeModeBanner(props: {
               names: suspects().join(', '),
             })}
           </span>
+        </Show>
+        <Show
+          when={props.record !== undefined && props.onDisableSuspectAndExit}
+        >
+          <For each={suspects()}>
+            {(suspectId) => (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={pending()}
+                onClick={() => disableSuspect(suspectId)}
+              >
+                {t('extensions.safeModeDisableSuspectAndExit', {
+                  id: suspectId,
+                })}
+              </Button>
+            )}
+          </For>
         </Show>
         <Show when={failed()}>
           <span>{t('extensionHost.safeModeExitFailed')}</span>

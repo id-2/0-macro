@@ -4,14 +4,25 @@
  * authentication_service
  * OpenAPI spec version: 0.1.0
  */
+import type { CreateTeamRequestHandle } from './createTeamRequestHandle';
+import type { CreateTeamRequestStorageContributionCapBytes } from './createTeamRequestStorageContributionCapBytes';
+import type { CreateTeamRequestVisibility } from './createTeamRequestVisibility';
 
 /**
  * The request body to create a new team
  */
 export interface CreateTeamRequest {
   /** Whether colleagues who sign up with the owner's work email domain join
-the team automatically. Ignored for generic email providers. */
+the team automatically. Ignored for generic email providers (including `rox.one`). */
   allow_domain_join?: boolean;
+  /** Optional public `@handle` for the team (validated via `MailboxHandle::parse_normalized`,
+separate from the internal `slug`). */
+  handle?: CreateTeamRequestHandle;
   /** The name of the team */
   name: string;
+  /** Optional explicit storage contribution cap in bytes toward the team's shared drive.
+Defaults to `0` until explicit consent. */
+  storage_contribution_cap_bytes?: CreateTeamRequestStorageContributionCapBytes;
+  /** Optional initial profile visibility (`"private"` or `"public"`). Defaults to `"private"`. */
+  visibility?: CreateTeamRequestVisibility;
 }

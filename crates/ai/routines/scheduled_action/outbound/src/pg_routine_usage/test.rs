@@ -1056,3 +1056,56 @@ async fn a_listed_routine_past_its_ask_ai_budget_is_partial(pool: PgPool) {
     expected.sort();
     assert_eq!(listed, expected);
 }
+
+/// A user-owned bot's Ask AI turns are stamped with the run as well as its
+/// session: they are Ask AI spend, read once.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_bots_background_turns_count_once_as_ask_ai(pool: PgPool) {
+    let f = fixture(pool.clone()).await;
+    let start = f.days_ago + Duration::days(1);
+    Call {
+        session: Some(f.second),
+        counted: false,
+        ..Call::stamped(
+            "bot_background",
+            f.parent,
+            f.parent,
+            Some(f.second),
+            start + Duration::minutes(3),
+            0.03,
+        )
+    }
+    .record(&pool, USER_A)
+    .await;
+
+    let runs = f
+        .service
+        .run_usage(receipt(USER_A, f.parent), vec![f.second])
+        .await
+        .unwrap();
+    assert_eq!(runs[0].total.cost_micros, micros(0.01) + micros(0.03));
+    let ask_ai: Vec<i64> = runs[0]
+        .parts
+        .iter()
+        .filter(|part| part.source == UsageSource::AskAi)
+        .map(|part| part.totals.cost_micros)
+        .collect();
+    assert_eq!(ask_ai, vec![micros(0.03)]);
+
+    let window = UsageWindow {
+        from: start,
+        to: start + Duration::hours(1),
+    };
+    let summary = f
+        .service
+        .routine_usage(receipt(USER_A, f.parent), window, chrono_tz::UTC)
+        .await
+        .unwrap();
+    assert_eq!(summary.total.cost_micros, micros(0.01) + micros(0.03));
+    let step = summary
+        .steps
+        .iter()
+        .find(|step| step.source == UsageSource::AskAi)
+        .unwrap();
+    assert_eq!(step.totals.cost_micros, micros(0.03));
+}

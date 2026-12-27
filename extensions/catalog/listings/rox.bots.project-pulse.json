@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.project-pulse",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Project Pulse",
+        "summary": "Writes an honest weekly status of a project: done, stuck and next."
+      },
+      "ru": {
+        "name": "Пульс проекта",
+        "summary": "Пишет честный недельный отчёт о проекте: что сделано, что застряло и что дальше."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "tasks"
+    ]
+  }
+}

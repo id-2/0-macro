@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.automation-groups",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Automation groups",
+        "summary": "Organize automations into folders with pause, resume, and batch run controls."
+      },
+      "ru": {
+        "name": "Группы автоматизаций",
+        "summary": "Организуйте автоматизации по папкам с паузой, возобновлением и пакетным запуском."
+      }
+    },
+    "icon": "folder",
+    "categories": [
+      "agents",
+      "productivity"
+    ]
+  }
+}

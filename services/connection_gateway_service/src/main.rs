@@ -170,7 +170,16 @@ async fn main() -> Result<()> {
     let correlation = agent_correlation_inbound::CorrelationState::new(
         agent_correlation_outbound::PgCorrelationRepository(pgpool.clone()),
         jwt_args,
-    );
+    )
+    .with_program_actions(bots_outbound::action_modes::program_actions(
+        &pgpool,
+        Arc::new(scheduled_action_outbound::PgBotSessions::new(
+            pgpool.clone(),
+        )),
+        Arc::new(scheduled_action_outbound::pg_run_log::PgRunLog::new(
+            pgpool.clone(),
+        )),
+    ));
     let connections = context.connection_manager.clone();
     let app = router(AppState {
         context,

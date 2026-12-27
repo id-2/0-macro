@@ -41,7 +41,7 @@ function PersonalEmailsRow() {
 }
 
 /** Team controls over what email sync brings into the CRM. */
-export function EmailSyncSection() {
+export function EmailSyncSection(props: { hideBlockedDomains?: boolean } = {}) {
   return (
     <SettingsSection title="Email sync">
       <SettingsCard>

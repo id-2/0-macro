@@ -62,6 +62,10 @@ paths:
     ignore:
       # The script for `nix develop -c bash -c` is single-quoted so the inner shell expands it.
       - 'SC2016:'
+  .github/workflows/mail_tests.yml:
+    ignore:
+      # The loop over `find` counts the crates it dates in the shell itself; workspace `.env` paths have no spaces.
+      - 'SC2044:'
   .github/workflows/pr-privacy-check.yml:
     ignore:
       # The awk program is single-quoted so awk, not bash, reads `$text` fences.

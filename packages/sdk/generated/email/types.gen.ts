@@ -120,7 +120,7 @@ export type AgentMailboxErrorBody = {
 /**
  * Why a request was refused, stable for callers to match on.
  */
-export type AgentMailboxErrorCode = 'not_found' | 'not_an_agent' | 'not_in_channel' | 'send_queue_full' | 'send_in_progress' | 'too_many_expectations' | 'invalid' | 'provider_rejected' | 'provider_unavailable' | 'internal';
+export type AgentMailboxErrorCode = 'not_found' | 'not_an_agent' | 'not_in_channel' | 'send_queue_full' | 'send_in_progress' | 'too_many_expectations' | 'address_revoked' | 'invalid' | 'provider_rejected' | 'provider_unavailable' | 'internal';
 
 /**
  * The caller's mailbox, with the fake-provider notice when there is one.
@@ -134,6 +134,11 @@ export type AgentMailboxResponse = {
      * `"fake vendor, not live"` when a fake provider serves this deployment.
      */
     notice?: string | null;
+    /**
+     * When the address was revoked: its mail stays readable, but it sends
+     * nothing and takes no new mail. Absent while it is active.
+     */
+    revokedAt?: string | null;
     /**
      * Whether the provider behind it is real.
      */
@@ -1735,8 +1740,8 @@ export type ImportCounts = {
 export type ImportEntry = {
     filename: string;
     /**
-     * Original source paths, retained as provenance. They do not create inbox
-     * arrivals or alter existing destination folders.
+     * Destination folders: `Inbox`, `Sent`, `Drafts` and `Archive` name system
+     * folders; other `/`-separated paths become labels created on commit.
      */
     folders?: Array<string>;
     is_read: boolean;
@@ -1769,6 +1774,17 @@ export type ImportItem = {
     message_id?: string | null;
     state: ImportItemState;
     thread_id?: string | null;
+};
+
+/**
+ * The authoritative outcome of one occurrence in a frozen archive.
+ */
+export type ImportItemReceipt = {
+    item: ImportItem;
+    job_id: string;
+    job_state: ImportState;
+    target_link_id: string;
+    updated_at: string;
 };
 
 export type ImportItemState = 'pending' | 'imported' | 'failed';
@@ -4374,6 +4390,45 @@ export type ControlMailImportResponses = {
 
 export type ControlMailImportResponse = ControlMailImportResponses[keyof ControlMailImportResponses];
 
+export type GetMailImportItemData = {
+    body?: never;
+    path: {
+        /**
+         * Import ID
+         */
+        id: string;
+        /**
+         * Occurrence key from the frozen manifest
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/email/imports/{id}/items/{key}';
+};
+
+export type GetMailImportItemErrors = {
+    400: ImportErrorResponse;
+    /**
+     * A signed-in user session is required
+     */
+    401: unknown;
+    /**
+     * The mailbox owner must use an interactive user session
+     */
+    403: unknown;
+    404: ImportErrorResponse;
+    409: ImportErrorResponse;
+    503: ImportErrorResponse;
+};
+
+export type GetMailImportItemError = GetMailImportItemErrors[keyof GetMailImportItemErrors];
+
+export type GetMailImportItemResponses = {
+    200: ImportItemReceipt;
+};
+
+export type GetMailImportItemResponse = GetMailImportItemResponses[keyof GetMailImportItemResponses];
+
 export type UploadMailImportItemData = {
     body: EmlFile;
     path: {
@@ -4386,7 +4441,12 @@ export type UploadMailImportItemData = {
          */
         key: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Omit for the legacy full job. Use `item` for the compact ImportItemReceipt.
+         */
+        receipt?: 'item';
+    };
     url: '/email/imports/{id}/items/{key}';
 };
 
@@ -4409,6 +4469,9 @@ export type UploadMailImportItemErrors = {
 export type UploadMailImportItemError = UploadMailImportItemErrors[keyof UploadMailImportItemErrors];
 
 export type UploadMailImportItemResponses = {
+    /**
+     * Full job by default. With receipt=item, returns ImportItemReceipt (the keyed GET response).
+     */
     200: ImportJob;
 };
 

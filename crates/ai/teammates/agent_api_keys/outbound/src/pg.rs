@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod test;
 
+use bots_core::models::PERSONAL_BOT_MODEL;
 use rox_kms::{KmsCiphertext, KmsKeyArn, SchemeVersion, SealedDirect};
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
@@ -121,6 +122,7 @@ impl AgentKeyRepo for PgAgentKeyRepo {
                 bot.owner_user_id,
                 bot.team_id,
                 config.harness,
+                config.kind = 'personal' AS "personal!",
                 config.default_model
             FROM agent_api_keys agent_key
             JOIN bots bot ON bot.id = agent_key.bot_id AND bot.deleted_at IS NULL
@@ -138,7 +140,12 @@ impl AgentKeyRepo for PgAgentKeyRepo {
                     bot_id,
                     owner: owner(row.owner_user_id, row.team_id)?,
                     harness: row.harness,
-                    model: row.default_model,
+                    // A personal bot runs on the server's model, whatever it stored.
+                    model: if row.personal {
+                        PERSONAL_BOT_MODEL.to_owned()
+                    } else {
+                        row.default_model
+                    },
                 },
                 provider: provider(&row.provider)?,
                 encrypted: SealedDirect {

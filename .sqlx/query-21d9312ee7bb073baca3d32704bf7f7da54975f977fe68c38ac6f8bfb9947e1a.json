@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE bot_deletions SET finished_at = now() WHERE bot_id = $1 AND finished_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "21d9312ee7bb073baca3d32704bf7f7da54975f977fe68c38ac6f8bfb9947e1a"
+}

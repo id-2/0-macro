@@ -1,0 +1,71 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "4088421946e81f94601080f1ccc4693e0b8f94fec56c7b05dc32e62e59fdd5a4",
+    "size": 8602,
+    "unpackedSize": 27560
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:6d4aa512da826deb82c612258ce86e8e6c64b5f4f683235201cd16153d0b33fb",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extPromptsmith.ts",
+      "sha256": "d99e19157358eaf3489bb7a0588817a2185f0b243e8bbd69df770f5de7e91d4c",
+      "size": 1831
+    },
+    {
+      "path": "locale/ru/ext-promptsmith.json",
+      "sha256": "c6806565db5062f91d918873a3cdcc3c6bd5457bad78100c5eeb3936b9cd0b68",
+      "size": 2718
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "20f723239410cd084f17f4f018ffa02c3be2e6202f67308eeae0aeb528c3b133",
+      "size": 726
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "04d58cfc5d4f17debbbe1ece4f3b9e30772485ef0e0dbd651fba5aa8392ace0a",
+      "size": 6464
+    },
+    {
+      "path": "web/promptsmith.test.tsx",
+      "sha256": "6f99c58bfd9ba40e2b81e625d713c48a0e7ff4004c86ccfb04ef306cc59618c2",
+      "size": 6507
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "290d15c397f95c419cf1211e9d6e0b88dd11df897a8e6d8b9e7d8f087c98c1cc",
+      "size": 2269
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "627492991ff850f2bcb69badbfa128a3a97f7476d9969763d280b8bd84c859be",
+      "size": 7045
+    }
+  ],
+  "id": "rox.promptsmith",
+  "permissions": [
+    "messages.read"
+  ],
+  "permissionsSha256": "0bbf60b25e8f9820e448f45716fa966fdec22300437a24a8b2327496355698ea",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

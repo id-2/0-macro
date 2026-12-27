@@ -37,7 +37,7 @@ function commandHost(host: Host): Host {
 
 /** Called only on the generated app registry, not on catalog entries. */
 export function bindBuiltInWorkerEntry(entry: ExtensionEntry): ExtensionEntry {
-  if (entry.id !== 'rox.theme-check' || entry.version !== '0.1.3') return entry;
+  if (entry.id !== 'rox.theme-check' || entry.version !== '0.2.0') return entry;
 
   return {
     id: entry.id,

@@ -1,26 +1,54 @@
 {
-  "manifestVersion": "0.1",
+  "manifestVersion": "0.2",
   "id": "rox.specialists",
-  "publisher": { "id": "rox", "name": "Rox" },
-  "version": "0.1.3",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.2.0",
   "display": {
     "nameKey": "card_name",
     "summaryKey": "card_summary",
     "descriptionKey": "card_description",
     "helpKey": "help_overview",
     "icon": "users",
-    "categories": ["agents", "productivity"]
+    "categories": [
+      "agents",
+      "productivity"
+    ]
   },
   "listing": {
-    "firstRun": { "labelKey": "listing_first_run", "panel": "specialists-rail" }
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "specialists-rail"
+    }
   },
   "compatibility": {
-    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
-    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
   },
-  "platforms": ["web", "desktop"],
-  "locales": { "namespace": "extSpecialists", "supported": ["en", "ru"] },
-  "execution": { "kind": "bundled", "web": true, "server": true },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extSpecialists",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
   "contributions": [
     {
       "kind": "panel",
@@ -34,7 +62,9 @@
       "kind": "objectAction",
       "id": "assign-specialist",
       "titleKey": "action_assign_specialist",
-      "objectTypes": ["agent-session"],
+      "objectTypes": [
+        "agent-session"
+      ],
       "selection": "single",
       "icon": "user-plus",
       "handler": "assignSpecialist"
@@ -61,13 +91,20 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "includeSettings": { "type": "boolean" }
+          "includeSettings": {
+            "type": "boolean"
+          }
         },
         "additionalProperties": false
       },
-      "requires": ["sessions.read"],
+      "requires": [
+        "sessions.read"
+      ],
       "alwaysListed": true,
-      "limits": { "timeoutMs": 10000, "maxResultBytes": 32768 },
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 32768
+      },
       "handler": "toolReadState"
     },
     {
@@ -80,29 +117,50 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "appendMemory": { "type": "string", "maxLength": 3000 },
-          "replaceMemory": { "type": "string", "maxLength": 3000 },
-          "expectedHash": { "type": "string", "maxLength": 128 },
-          "settingsJson": { "type": "string", "maxLength": 16384 }
+          "appendMemory": {
+            "type": "string",
+            "maxLength": 3000
+          },
+          "replaceMemory": {
+            "type": "string",
+            "maxLength": 3000
+          },
+          "expectedHash": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "settingsJson": {
+            "type": "string",
+            "maxLength": 16384
+          }
         },
         "additionalProperties": false
       },
-      "requires": ["sessions.read"],
+      "requires": [
+        "sessions.read"
+      ],
       "alwaysListed": true,
-      "limits": { "timeoutMs": 10000, "maxResultBytes": 32768 },
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 32768
+      },
       "handler": "toolUpdateState"
     },
     {
       "kind": "eventHandler",
       "id": "on-session-updated",
-      "events": ["session.updated"],
+      "events": [
+        "session.updated"
+      ],
       "runsOn": "web",
       "handler": "onSessionUpdated"
     },
     {
       "kind": "eventHandler",
       "id": "on-session-opened",
-      "events": ["session.opened"],
+      "events": [
+        "session.opened"
+      ],
       "runsOn": "server",
       "handler": "onSessionOpened"
     },
@@ -110,27 +168,55 @@
       "kind": "backgroundTask",
       "id": "auto-complete",
       "everySeconds": 3600,
-      "requires": ["sessions.read"],
+      "requires": [
+        "sessions.read"
+      ],
       "handler": "runAutoComplete"
+    },
+    {
+      "kind": "agentInstructions",
+      "id": "specialist-scoping-guidance",
+      "titleKey": "instructions_specialist_title",
+      "text": "When a session is bound to a specialist, follow its role and system prompt strictly. Read and update only the bound specialist personal memory via specialist-read-state and specialist-update-state using expectedHash concurrency. Never read, infer, or leak state belonging to another specialist."
+    },
+    {
+      "kind": "slot",
+      "id": "specialist-badge",
+      "titleKey": "slot_header_badge_title",
+      "slot": "thread-header-row",
+      "mode": "additive",
+      "handler": "specialistBadge"
     }
   ],
   "permissions": [
-    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" },
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
     {
       "capability": "sessions.write",
       "reasonKey": "perm_sessions_write_reason",
-      "scope": { "kind": "entities", "objectTypes": ["agent-session"] }
+      "scope": {
+        "kind": "entities",
+        "objectTypes": [
+          "agent-session"
+        ]
+      }
     },
     {
       "capability": "sessions.start",
       "reasonKey": "perm_sessions_start_reason",
-      "scope": { "kind": "team" }
+      "scope": {
+        "kind": "team"
+      }
     },
     {
       "capability": "profile.read",
       "reasonKey": "perm_profile_read_reason",
       "optional": true,
-      "scope": { "kind": "team" }
+      "scope": {
+        "kind": "team"
+      }
     }
   ],
   "settings": [
@@ -159,9 +245,15 @@
   ],
   "dataVersion": 1,
   "migrations": [
-    { "toDataVersion": 1, "handler": "migrateToV1" }
+    {
+      "toDataVersion": 1,
+      "handler": "migrateToV1"
+    }
   ],
-  "limits": { "storageBytes": 2097152, "backgroundTaskTimeoutMs": 30000 },
+  "limits": {
+    "storageBytes": 2097152,
+    "backgroundTaskTimeoutMs": 30000
+  },
   "license": "AGPL-3.0-only",
   "source": {
     "kind": "clean-room"

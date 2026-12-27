@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
+import { type BotsSpend, fetchBotsSpend } from './bot-spend';
 import {
   formatUnknown,
   OwnerEmpty,
@@ -35,11 +36,74 @@ function endOfInterval(start: string, interval: '24h' | '7d' | '30d'): string {
   return new Date(base + hours * 3600 * 1000).toISOString();
 }
 
+type LoadBots = typeof fetchBotsSpend;
+
+/** What bots spent on their own over the page's period, apart from the chat. */
+function BotsSpendLine(props: { from: string; load: LoadBots }) {
+  const owner = useOwnerAdmin();
+  const window = createMemo(() => {
+    if (props.from)
+      return {
+        from: props.from,
+        until: endOfInterval(props.from, owner.interval()),
+      };
+    const until = new Date();
+    const length =
+      Date.parse(endOfInterval(until.toISOString(), owner.interval())) -
+      until.getTime();
+    return {
+      from: new Date(until.getTime() - length).toISOString(),
+      until: until.toISOString(),
+    };
+  });
+  const result = useOwnerQuery<BotsSpend>(
+    () => {
+      const { from, until } = window();
+      // A half-typed date asks nothing.
+      return Number.isNaN(Date.parse(from))
+        ? undefined
+        : `bots:${from}:${until}`;
+    },
+    (ctx) => props.load(ctx, window())
+  );
+
+  return (
+    <div>
+      <dt>Боты (фоновая работа), USD</dt>
+      <dd>
+        <Show when={result.loading()}>
+          <OwnerLoading label="Считаю расход ботов…" />
+        </Show>
+        <Show when={result.error()}>
+          <OwnerUnknown note="Расход ботов не прочитан" />{' '}
+          <button type="button" class="owner-btn" onClick={result.refetch}>
+            Прочитать расход ботов ещё раз
+          </button>
+        </Show>
+        <Show when={result.data()}>
+          {(spend) => (
+            <>
+              <strong>{spend().usd.toFixed(4)}</strong>
+              <span class="owner-note">
+                {' '}
+                · обращений к ИИ: {spend().calls}
+                {spend().unpriced > 0
+                  ? ` · без цены: ${spend().unpriced}, в сумму не вошли`
+                  : ''}
+              </span>
+            </>
+          )}
+        </Show>
+      </dd>
+    </div>
+  );
+}
+
 /**
  * Spend (U9 read side): usage ledger with filters, client-side totals and a
  * selection summary. Unknown prices stay unknown — they never collapse to 0.
  */
-export function Usage(props: { search: string }) {
+export function Usage(props: { search: string; loadBots?: LoadBots }) {
   const owner = useOwnerAdmin();
   const [from, setFrom] = createSignal('');
   const [model, setModel] = createSignal('');
@@ -63,7 +127,10 @@ export function Usage(props: { search: string }) {
     return body;
   });
 
-  const result = useOwnerQuery<{ items: UsageRow[]; next_offset: number | null }>(
+  const result = useOwnerQuery<{
+    items: UsageRow[];
+    next_offset: number | null;
+  }>(
     () => `spend:${JSON.stringify(query())}`,
     (ctx) =>
       owner
@@ -147,10 +214,21 @@ export function Usage(props: { search: string }) {
           />
         </label>
       </div>
-      <Show when={!result.loading()} fallback={<OwnerLoading label="Загружаю расход…" />}>
+      <dl class="owner-kv">
+        <BotsSpendLine
+          from={from().trim()}
+          load={props.loadBots ?? fetchBotsSpend}
+        />
+      </dl>
+      <Show
+        when={!result.loading()}
+        fallback={<OwnerLoading label="Загружаю расход…" />}
+      >
         <Show
           when={!result.error()}
-          fallback={<OwnerErrorView error={result.error()!} onRetry={result.refetch} />}
+          fallback={
+            <OwnerErrorView error={result.error()!} onRetry={result.refetch} />
+          }
         >
           <dl class="owner-kv">
             <div>
@@ -215,7 +293,9 @@ export function Usage(props: { search: string }) {
                           type="checkbox"
                           aria-label={`Выбрать строку ${row.usage_id}`}
                           checked={selected().has(row.usage_id)}
-                          onChange={(event) => toggle(row.usage_id, event.currentTarget.checked)}
+                          onChange={(event) =>
+                            toggle(row.usage_id, event.currentTarget.checked)
+                          }
                         />
                       </td>
                       <td>{formatUnknown(row.occurred_at)}</td>
@@ -238,8 +318,15 @@ export function Usage(props: { search: string }) {
               </tbody>
             </table>
           </Show>
-          <Show when={result.data()?.next_offset !== null && result.data()?.next_offset !== undefined}>
-            <div class="owner-note">Есть ещё строки: уточните период или фильтры.</div>
+          <Show
+            when={
+              result.data()?.next_offset !== null &&
+              result.data()?.next_offset !== undefined
+            }
+          >
+            <div class="owner-note">
+              Есть ещё строки: уточните период или фильтры.
+            </div>
           </Show>
         </Show>
       </Show>

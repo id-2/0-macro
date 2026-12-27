@@ -380,3 +380,58 @@ fn cleanup_disable_cancels_active_and_delete_data_clears_storage() {
     assert!(deleted >= 2);
     assert!(host.storage.borrow().is_empty());
 }
+
+#[test]
+fn detached_executor_fails_honestly_and_stream_omits_commentary_text() {
+    let detached = DetachedProviderCliExecutor;
+    let err = block_on(detached.run(ProviderCliRequest {
+        delegation_id: "codex-detached".to_owned(),
+        acting_session_id: "sess-parent-1".to_owned(),
+        tool_id: "codex".to_owned(),
+        executable_path: "codex".to_owned(),
+        argv: CODEX_ARGV.iter().map(|s| (*s).to_owned()).collect(),
+        cwd: "/workspace/repo".to_owned(),
+        env: BTreeMap::new(),
+        stdin_frames: Vec::new(),
+        dispose_grace_ms: 3_000,
+    }))
+    .expect_err("detached executor must fail honestly");
+    assert_eq!(err.code, "EXECUTOR_UNAVAILABLE");
+
+    let host = FakeHost::new(|_| {
+        Ok(ProviderCliOutcome {
+            pid: 4210,
+            stdout_frames: vec![
+                json!({"jsonrpc":"2.0","id":1,"result":{"server":"codex"}}).to_string(),
+                json!({"jsonrpc":"2.0","id":2,"result":{"threadId":"thr-stream"}}).to_string(),
+                json!({"jsonrpc":"2.0","method":"item/agentMessage","params":{"phase":"commentary","text":"secret-thinking"}}).to_string(),
+                json!({"jsonrpc":"2.0","method":"item/agentMessage","params":{"phase":"final_answer","text":"FINAL-STREAM"}}).to_string(),
+                json!({"jsonrpc":"2.0","method":"turn/completed","params":{}}).to_string(),
+            ],
+            exit_code: Some(0),
+            signal: None,
+            cancelled: false,
+            http_status: None,
+            stderr_logged_bytes: 0,
+        })
+    });
+
+    block_on(SubagentCodex::call_tool(
+        &host,
+        ToolCall {
+            contribution_id: "subagent-codex".to_owned(),
+            call_id: "stream-1".to_owned(),
+            session_id: Some("sess-parent-1".to_owned()),
+            input: json!({ "task": "Stream test" }),
+        },
+    ))
+    .expect("delegation should succeed");
+
+    let stored = block_on(host.storage_get("stream/codex-stream-1"))
+        .unwrap()
+        .expect("stream events should be persisted");
+    assert!(!stored.value.to_string().contains("secret-thinking"));
+    let events: Vec<ProviderStreamEvent> = serde_json::from_value(stored.value).unwrap();
+    assert!(events.iter().any(|e| e.kind == ProviderStreamKind::Init));
+    assert!(events.iter().any(|e| e.kind == ProviderStreamKind::Result));
+}

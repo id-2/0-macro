@@ -1,0 +1,168 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.provider-pi",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "code",
+    "categories": ["agents", "developer-tools"]
+  },
+  "listing": {
+    "taskKey": "listing_task",
+    "exampleKey": "listing_example",
+    "capabilityKeys": [
+      "listing_cap_editing",
+      "listing_cap_compaction",
+      "listing_cap_controls"
+    ],
+    "keywordKeys": ["kw_pi", "kw_acp", "kw_provider"],
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "pi-panel"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extProviderPi",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "slot",
+      "id": "pi-icon",
+      "titleKey": "slot_provider_icon_title",
+      "slot": "provider-icon",
+      "mode": "exclusive",
+      "qualifiers": ["pi"],
+      "handler": "providerIconSlot"
+    },
+    {
+      "kind": "panel",
+      "id": "pi-panel",
+      "titleKey": "panel_pi",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "code",
+      "handler": "piPanel"
+    },
+    {
+      "kind": "executorAdapter",
+      "id": "pi-adapter",
+      "titleKey": "adapter_pi_title",
+      "scheme": "pi-acp",
+      "handler": "adapterPi"
+    },
+    {
+      "kind": "agentTool",
+      "id": "run",
+      "titleKey": "tool_run_title",
+      "description": "Run one prompt through the paired Pi ACP provider CLI in the active session directory with message-editing and compaction metadata. Fails closed when no runtime executor is attached and never exposes raw credentials or child stderr.",
+      "hint": "write",
+      "openWorld": true,
+      "alwaysListed": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          },
+          "compactionStrategy": {
+            "type": "string",
+            "enum": ["auto", "manual", "preserve-recent"]
+          }
+        },
+        "required": ["prompt"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": {
+        "timeoutMs": 30000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolRun"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
+    {
+      "capability": "process.launch",
+      "optional": true,
+      "scope": {
+        "kind": "machine"
+      },
+      "reasonKey": "perm_process_launch_reason"
+    },
+    {
+      "capability": "agents.delegate",
+      "optional": true,
+      "scope": {
+        "kind": "team"
+      },
+      "reasonKey": "perm_agents_delegate_reason"
+    }
+  ],
+  "settings": [
+    {
+      "type": "string",
+      "key": "executable-path",
+      "labelKey": "setting_executable_path_label",
+      "descriptionKey": "setting_executable_path_help",
+      "maxLength": 256,
+      "default": "pi"
+    },
+    {
+      "type": "enum",
+      "key": "compaction-strategy",
+      "labelKey": "setting_compaction_strategy_label",
+      "descriptionKey": "setting_compaction_strategy_help",
+      "options": [
+        { "value": "auto", "labelKey": "strategy_auto" },
+        { "value": "manual", "labelKey": "strategy_manual" },
+        { "value": "preserve-recent", "labelKey": "strategy_preserve_recent" }
+      ],
+      "default": "auto"
+    },
+    {
+      "type": "boolean",
+      "key": "allow-message-edits",
+      "labelKey": "setting_allow_edits_label",
+      "descriptionKey": "setting_allow_edits_help",
+      "default": true
+    }
+  ],
+  "limits": {
+    "callsPerMinute": 120,
+    "storageBytes": 2097152
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

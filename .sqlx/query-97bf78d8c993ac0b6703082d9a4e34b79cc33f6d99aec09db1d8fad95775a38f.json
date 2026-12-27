@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO email_labels (id, link_id, provider_label_id, name, type)\n                SELECT id, $2, label, label, kind::email_label_type_enum\n                FROM UNNEST($1::uuid[], $3::text[], $4::text[]) AS t(id, label, kind)\n                ORDER BY label\n                ON CONFLICT (link_id, provider_label_id) DO NOTHING\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "97bf78d8c993ac0b6703082d9a4e34b79cc33f6d99aec09db1d8fad95775a38f"
+}

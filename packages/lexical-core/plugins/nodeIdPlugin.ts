@@ -122,7 +122,14 @@ function registerNodeIdPlugin(editor: LexicalEditor, props: NodeIdProps) {
     return (node: LexicalNode) => {
       const { idToNodeKeyMap, nodeKeyToIdMap } = props.mappings;
       let id = $assertId(node, idLength);
-      if (idToNodeKeyMap.has(id) && idToNodeKeyMap.get(id) !== node.getKey()) {
+      const holder = idToNodeKeyMap.get(id);
+      // An id is taken only while another attached node holds it; a node
+      // that replaces a removed one may keep the removed node's id.
+      if (
+        holder !== undefined &&
+        holder !== node.getKey() &&
+        $getNodeByKey(holder)?.isAttached()
+      ) {
         id = $regenId(node, idLength);
       }
       const nodeKey = node.getKey();
@@ -145,8 +152,9 @@ function registerNodeIdPlugin(editor: LexicalEditor, props: NodeIdProps) {
           if (mutation === 'destroyed') {
             const id = $getId(node!);
             if (id) {
-              idToNodeKeyMap.delete(id);
-              nodeKeyToIdMap.delete(node!.getKey());
+              // A replacement node may already hold this id.
+              if (idToNodeKeyMap.get(id) === key) idToNodeKeyMap.delete(id);
+              nodeKeyToIdMap.delete(key);
             }
           }
         }

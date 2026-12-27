@@ -13,9 +13,13 @@ import {
   clearWorkCostListeners,
   notifyWorkCost,
   WorkCostCard,
+  WorkCostHeaderChip,
   WorkCostPanel,
   WorkCostSettingsPage,
+  workCostBannerSource,
 } from './views';
+
+export { WorkCostHeaderChip, workCostBannerSource };
 
 async function showCost(host: Host, objects: ObjectRef[]): Promise<void> {
   await host.ui.open('cost-panel', objects[0]);
@@ -29,6 +33,8 @@ export default defineExtension(manifest as unknown as ExtensionManifest, {
   handlers: {
     workCostPanel: WorkCostPanel,
     workCostCard: WorkCostCard as Handler,
+    workCostHeaderChip: WorkCostHeaderChip as Handler,
+    workCostBannerSource: workCostBannerSource as Handler,
     showCost: showCost as Handler,
     settingsPage: WorkCostSettingsPage,
     onSessionUpdated: onSessionUpdated as Handler,

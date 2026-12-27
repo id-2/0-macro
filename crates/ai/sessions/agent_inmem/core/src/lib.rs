@@ -29,6 +29,8 @@ pub mod admission;
 pub mod agent;
 /// Which model an Auto turn runs on.
 pub mod auto_model;
+/// What a personal bot is told about itself and its owner before each turn.
+pub mod bot_context;
 pub mod engine;
 /// Whether a code-mode turn routes SDK entities and their guidance.
 pub mod entity_routing;
@@ -39,6 +41,8 @@ pub mod model_access;
 pub mod model_options;
 /// Models this runtime advertises, including routed Fireworks and Gemini ids.
 pub mod models;
+/// Where a session's conversation is processed, and pinning it there.
+pub mod processing;
 pub mod replay;
 pub mod session;
 /// Which of the user's skills a turn loads on its own, and where they sit.

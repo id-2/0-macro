@@ -46,7 +46,6 @@ use favorites_inbound::toolset::favorites_toolset;
 use folder_inbound::toolset::project_toolset;
 use import_core::toolset::import_toolset;
 use kb_inbound::toolset::kb_toolset;
-use skills_registry_inbound::toolset::skills_registry_toolset;
 use messages_inbound::toolset::message_toolset;
 use notification_inbound::ai_tool::{item_notification_preference_toolset, notification_toolset};
 use project_inbound::toolset::initiative_toolset;
@@ -55,6 +54,7 @@ use schemas::read;
 use search_tools::{LoadTools, SearchTools};
 use self_knowledge::SelfKnowledge;
 use skills_inbound::toolset::skill_toolset;
+use skills_registry_inbound::toolset::skills_registry_toolset;
 use std::sync::Arc;
 use teams_inbound::toolset::team_toolset;
 use time_tracking_inbound::toolset::time_tracking_toolset;
@@ -116,27 +116,26 @@ pub use tool_context::{
     ToolNotificationToolContext, ToolPipelineService, ToolPipelineToolContext,
     ToolPipelineWorkflows, ToolProjectService, ToolProjectToolContext, ToolPropertiesService,
     ToolPropertiesToolContext, ToolReadAgentSessionContext, ToolServiceContext, ToolSkillService,
-    ToolSkillToolContext, ToolSkillsRegistryService, ToolSkillsRegistryToolContext, ToolSoupService,
-    ToolSystemPropertiesService, ToolTableEventPublisher,
-    ToolTeamCalendarService, ToolTeamCalendarToolContext, ToolTeamService, ToolTeamToolContext,
-    ToolTimeTrackingToolContext, ToolUserEmailService, ToolViewOnlyDatabasesSqlToolContext,
-    build_activity_read_service, build_booking_link_tool_context,
-    build_booking_management_tool_context, build_bot_tool_context, build_calendar_tool_context,
-    build_channel_media_upload_tool_context, build_channel_tool_context_with_dispatcher,
-    build_channel_tool_context_with_side_effects, build_channel_tool_context_without_side_effects,
-    build_coding_agent_tool_context, build_crm_tool_context, build_crm_transfer_tool_context,
-    build_databases_sql_tool_context, build_databases_tool_context, build_favorites_service,
-    build_favorites_tool_context, build_forms_tool_context, build_image_generation_tool_context,
-    build_import_repo, build_initiative_tool_context,
-    build_item_notification_preference_tool_context, build_kb_tool_context,
-    build_merge_tool_context, build_message_service_with_side_effects,
+    ToolSkillToolContext, ToolSkillsRegistryService, ToolSkillsRegistryToolContext,
+    ToolSoupService, ToolSystemPropertiesService, ToolTableEventPublisher, ToolTeamCalendarService,
+    ToolTeamCalendarToolContext, ToolTeamService, ToolTeamToolContext, ToolTimeTrackingToolContext,
+    ToolUserEmailService, ToolViewOnlyDatabasesSqlToolContext, build_activity_read_service,
+    build_booking_link_tool_context, build_booking_management_tool_context, build_bot_tool_context,
+    build_calendar_tool_context, build_channel_media_upload_tool_context,
+    build_channel_tool_context_with_dispatcher, build_channel_tool_context_with_side_effects,
+    build_channel_tool_context_without_side_effects, build_coding_agent_tool_context,
+    build_crm_tool_context, build_crm_transfer_tool_context, build_databases_sql_tool_context,
+    build_databases_tool_context, build_favorites_service, build_favorites_tool_context,
+    build_forms_tool_context, build_image_generation_tool_context, build_import_repo,
+    build_initiative_tool_context, build_item_notification_preference_tool_context,
+    build_kb_tool_context, build_merge_tool_context, build_message_service_with_side_effects,
     build_message_service_without_side_effects, build_message_tool_context,
     build_pipeline_tool_context, build_project_tool_context, build_properties_service,
     build_properties_service_with_broker, build_properties_tool_context,
     build_read_agent_session_context, build_routine_tool_context, build_skill_tool_context,
-    build_skills_registry_tool_context,
-    build_task_properties_adapter, build_team_calendar_tool_context, build_team_repository,
-    build_team_tool_context, build_time_tracking_tool_context, merge_sharing_notices,
+    build_skills_registry_tool_context, build_task_properties_adapter,
+    build_team_calendar_tool_context, build_team_repository, build_team_tool_context,
+    build_time_tracking_tool_context, merge_sharing_notices,
 };
 pub use tool_context::{ToolConnectorToolContext, build_connector_tool_context};
 #[cfg(any(test, feature = "test-support"))]

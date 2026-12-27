@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT run.run_id, run.reserved_micros AS \"reserved_micros!\",\n               routine.bot_id AS \"bot_id!\"\n        FROM scheduled_action AS routine\n        JOIN scheduled_action_run AS run\n            ON run.action_id = routine.id AND run.finished_at IS NULL\n        WHERE routine.owner = $1 AND routine.bot_id IS NOT NULL\n          AND run.run_id <> $2 AND run.reserved_micros IS NOT NULL\n          AND run.waiting_until IS NULL\n          AND COALESCE(run.resumed_at, run.started_at) > $3\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "reserved_micros!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "bot_id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "54b19f38b72a0ed9dff5ffb1738fd73eb69d7a94a1b45821e72710e233b4b399"
+}

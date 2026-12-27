@@ -56,6 +56,7 @@ export * from './nodes/PullRequestMentionNode';
 export * from './nodes/ReplyTargetNode';
 export * from './nodes/SearchMatchNode';
 export * from './nodes/SnapshotNode';
+export * from './nodes/SyncedBlockNode';
 export * from './nodes/TagMentionNode';
 export * from './nodes/TaskListNode';
 export * from './nodes/ThemeMentionNode';

@@ -1,4 +1,5 @@
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { SidebarOpenInSplitMenu } from '@components/app/app-sidebar/sidebar';
@@ -118,6 +119,9 @@ export const FooterActions = (props: {
 
   return (
     <div class="flex w-full shrink-0 flex-col items-center gap-1">
+      <div class="flex w-full flex-col items-center gap-1 empty:hidden">
+        <AdditiveSlot slot="sidebar-footer-disclosure" props={{}} />
+      </div>
       {/* Keyed by id: a new update remounts the button, so its popover opens again. */}
       <Show when={!isTouchDevice() && update()?.id} keyed>
         {(_id) => (

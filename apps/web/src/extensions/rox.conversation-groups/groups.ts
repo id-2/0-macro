@@ -1,7 +1,13 @@
 // Core sorting, grouping, collapsible sections, and per-item permission-checked
 // bulk action engine for `rox.conversation-groups` (B08).
 
-import type { Host } from '@rox-one/extension-sdk';
+import type {
+  Host,
+  ObjectRef,
+  SessionSnapshot,
+  SidebarGroupProjection,
+  SidebarTarget,
+} from '@rox-one/extension-sdk';
 
 export type SortMode = 'manual' | 'recent' | 'waiting-longest' | 'created';
 export type GroupByMode = 'none' | 'status' | 'type' | 'custom';
@@ -65,6 +71,35 @@ export interface BulkMutationAdapter {
     action: BulkActionKind,
     targetGroupId?: string
   ): Promise<'done' | 'refused' | 'unchanged'>;
+}
+
+export interface BulkReplyTarget {
+  readonly sessionId: string;
+  readonly title: string;
+}
+
+export interface BulkReplyItemResult {
+  readonly sessionId: string;
+  readonly title: string;
+  readonly outcome: 'sent' | 'refused' | 'failed';
+  readonly reason?: string;
+}
+
+export interface BulkReplyReport {
+  readonly sent: readonly BulkReplyItemResult[];
+  readonly refused: readonly BulkReplyItemResult[];
+  readonly failed: readonly BulkReplyItemResult[];
+  readonly items: readonly BulkReplyItemResult[];
+}
+
+export class GroupsInputError extends Error {
+  constructor(
+    readonly code: 'EMPTY_GROUP_TITLE' | 'EMPTY_REPLY',
+    message: string
+  ) {
+    super(message);
+    this.name = 'GroupsInputError';
+  }
 }
 
 const EMPTY_STATE: PersistedGroupsState = {
@@ -147,6 +182,153 @@ export function sortConversations(
     });
   }
   return copy.sort((a, b) => b.createdAtMs - a.createdAtMs);
+}
+
+/** Maps a live `SessionSnapshot` returned by `host.data.sessions.list` into a `ConversationItem`. */
+export function snapshotToConversationItem(
+  snap: SessionSnapshot,
+  index = 0
+): ConversationItem {
+  const status: ConversationItem['status'] =
+    snap.status === 'archived' ||
+    snap.status === 'closed' ||
+    snap.status === 'done'
+      ? 'archived'
+      : snap.status === 'waiting' ||
+          snap.status === 'permission' ||
+          snap.status === 'elicitation' ||
+          snap.status === 'stalled'
+        ? 'waiting'
+        : 'active';
+  const orderWeight = -index;
+  return {
+    id: snap.ref.id,
+    title: snap.ref.title || snap.ref.id,
+    status,
+    kind: 'agent',
+    updatedAtMs: orderWeight,
+    createdAtMs: orderWeight,
+    waitingSinceMs: status === 'waiting' ? index : undefined,
+    unread:
+      snap.status === 'waiting' ||
+      snap.status === 'permission' ||
+      snap.status === 'elicitation',
+    editable: true,
+  };
+}
+
+/** Maps host `ObjectRef` items passed to a `sidebarGroup` provider into sortable items. */
+export function objectRefsToConversationItems(
+  items: readonly ObjectRef[]
+): ConversationItem[] {
+  return items.map((ref, index) => ({
+    id: ref.id,
+    title: ref.title || ref.id,
+    status: 'active',
+    kind: ref.type === 'channel' ? 'channel' : 'agent',
+    updatedAtMs: -index,
+    createdAtMs: -index,
+    unread: false,
+    editable: true,
+  }));
+}
+
+export function createCustomGroup(
+  state: PersistedGroupsState,
+  title: string,
+  id?: string
+): PersistedGroupsState {
+  const trimmed = title.trim();
+  if (trimmed.length === 0) {
+    throw new GroupsInputError(
+      'EMPTY_GROUP_TITLE',
+      'Group title must not be empty'
+    );
+  }
+  const slug =
+    id ??
+    `grp-${trimmed
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 32)}-${state.customGroups.length + 1}`;
+  let uniqueId = slug;
+  let suffix = 2;
+  const taken = new Set(state.customGroups.map((g) => g.id));
+  while (taken.has(uniqueId)) {
+    uniqueId = `${slug}-${suffix}`;
+    suffix += 1;
+  }
+  return {
+    ...state,
+    customGroups: [
+      ...state.customGroups,
+      { id: uniqueId, title: trimmed, memberIds: [] },
+    ],
+  };
+}
+
+export function renameCustomGroup(
+  state: PersistedGroupsState,
+  groupId: string,
+  title: string
+): PersistedGroupsState {
+  const trimmed = title.trim();
+  if (trimmed.length === 0) {
+    throw new GroupsInputError(
+      'EMPTY_GROUP_TITLE',
+      'Group title must not be empty'
+    );
+  }
+  return {
+    ...state,
+    customGroups: state.customGroups.map((g) =>
+      g.id === groupId ? { ...g, title: trimmed } : g
+    ),
+  };
+}
+
+export function deleteCustomGroup(
+  state: PersistedGroupsState,
+  groupId: string
+): PersistedGroupsState {
+  return {
+    ...state,
+    customGroups: state.customGroups.filter((g) => g.id !== groupId),
+    collapsedIds: state.collapsedIds.filter((id) => id !== `custom:${groupId}`),
+  };
+}
+
+export function assignConversationToGroup(
+  state: PersistedGroupsState,
+  groupId: string | null,
+  conversationId: string
+): PersistedGroupsState {
+  return {
+    ...state,
+    customGroups: state.customGroups.map((g) => {
+      const without = g.memberIds.filter((id) => id !== conversationId);
+      if (groupId !== null && g.id === groupId) {
+        return { ...g, memberIds: [...without, conversationId] };
+      }
+      return without.length === g.memberIds.length
+        ? g
+        : { ...g, memberIds: without };
+    }),
+  };
+}
+
+export function toggleSectionCollapsed(
+  state: PersistedGroupsState,
+  sectionId: string
+): PersistedGroupsState {
+  const isCollapsed = state.collapsedIds.includes(sectionId);
+  return {
+    ...state,
+    collapsedIds: isCollapsed
+      ? state.collapsedIds.filter((id) => id !== sectionId)
+      : [...state.collapsedIds, sectionId],
+  };
 }
 
 export function buildSections(
@@ -304,6 +486,139 @@ export async function executeBulkAction(
   }
 
   return { action, done, refused, unchanged, items: outcomes };
+}
+
+export async function executeBulkReply(
+  host: Host,
+  targets: readonly BulkReplyTarget[],
+  message: string,
+  turn = 1
+): Promise<BulkReplyReport> {
+  const trimmed = message.trim();
+  if (trimmed.length === 0) {
+    throw new GroupsInputError(
+      'EMPTY_REPLY',
+      'Reply message must not be empty'
+    );
+  }
+  const hasWrite = host.permissions.has('sessions.write');
+  const sent: BulkReplyItemResult[] = [];
+  const refused: BulkReplyItemResult[] = [];
+  const failed: BulkReplyItemResult[] = [];
+  const items: BulkReplyItemResult[] = [];
+
+  if (!hasWrite) {
+    for (const target of targets) {
+      const entry: BulkReplyItemResult = {
+        sessionId: target.sessionId,
+        title: target.title,
+        outcome: 'refused',
+        reason: 'permission_denied',
+      };
+      refused.push(entry);
+      items.push(entry);
+    }
+    return { sent, refused, failed, items };
+  }
+
+  const stamp = Date.now();
+  const settled = await Promise.allSettled(
+    targets.map(async (target) => {
+      await host.data.sessions.submit({
+        sessionId: target.sessionId,
+        turn,
+        cardId: `bulk-reply-${target.sessionId}-${turn}-${stamp}`,
+        value: { text: trimmed },
+      });
+      return target;
+    })
+  );
+
+  settled.forEach((result, idx) => {
+    const target = targets[idx]!;
+    if (result.status === 'fulfilled') {
+      const entry: BulkReplyItemResult = {
+        sessionId: target.sessionId,
+        title: target.title,
+        outcome: 'sent',
+      };
+      sent.push(entry);
+      items.push(entry);
+      return;
+    }
+    const err = result.reason as
+      | { code?: string; message?: string }
+      | undefined;
+    const code = typeof err?.code === 'string' ? err.code : undefined;
+    const isRefused =
+      code === 'permission_denied' ||
+      code === 'permission_revoked' ||
+      code === 'forbidden';
+    const entry: BulkReplyItemResult = {
+      sessionId: target.sessionId,
+      title: target.title,
+      outcome: isRefused ? 'refused' : 'failed',
+      reason: code ?? (err?.message || 'submit_failed'),
+    };
+    if (isRefused) {
+      refused.push(entry);
+    } else {
+      failed.push(entry);
+    }
+    items.push(entry);
+  });
+
+  return { sent, refused, failed, items };
+}
+
+export async function projectSidebarGroups(
+  host: Host,
+  context: {
+    readonly target: SidebarTarget;
+    readonly items: readonly ObjectRef[];
+  },
+  onOpenBulkReply?: (itemIds: readonly string[]) => void
+): Promise<SidebarGroupProjection> {
+  if (context.target !== 'conversations') {
+    return { groups: [] };
+  }
+  const sortMode =
+    (host.settings.get<string>('sort-mode') as SortMode) ?? 'recent';
+  const groupBy =
+    (host.settings.get<string>('group-by') as GroupByMode) ?? 'status';
+  let state = EMPTY_STATE;
+  try {
+    state = await loadGroupsState(host);
+  } catch {
+    state = EMPTY_STATE;
+  }
+  const convItems = objectRefsToConversationItems(context.items);
+  const sections = buildSections(convItems, sortMode, groupBy, state);
+  const bulkActions: NonNullable<
+    SidebarGroupProjection['bulkActions']
+  >[number][] = [];
+
+  if (host.permissions.has('sessions.write')) {
+    bulkActions.push({
+      id: 'open-bulk-reply',
+      label: host.ui.t('action_open_bulk_reply'),
+      run: async (itemIds) => {
+        onOpenBulkReply?.(itemIds);
+        await host.ui.open('groups-rail');
+      },
+    });
+  }
+
+  return {
+    groups: sections.map((section) => ({
+      id: section.id,
+      label: section.title,
+      itemIds: section.items.map((item) => item.id),
+      badgeCount: section.items.length,
+      collapsed: section.collapsed,
+    })),
+    bulkActions,
+  };
 }
 
 export async function deleteAllGroupsData(host: Host): Promise<number> {

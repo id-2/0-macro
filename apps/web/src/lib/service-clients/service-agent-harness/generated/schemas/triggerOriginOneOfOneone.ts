@@ -6,6 +6,7 @@
  */
 import type { RoxUserIdStr } from './roxUserIdStr';
 import type { TriggerOriginOneOfOneoneOrigin } from './triggerOriginOneOfOneoneOrigin';
+import type { TriggerOriginOneOfOneoneSpawnedFrom } from './triggerOriginOneOfOneoneSpawnedFrom';
 
 /**
  * A tool handed the agent work. The tool knows only whose authority it
@@ -15,4 +16,5 @@ export type TriggerOriginOneOfOneone = {
   /** The user whose authority the work runs under. */
   on_behalf_of: RoxUserIdStr;
   origin: TriggerOriginOneOfOneoneOrigin;
+  spawned_from?: TriggerOriginOneOfOneoneSpawnedFrom;
 };

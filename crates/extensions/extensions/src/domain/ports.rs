@@ -23,8 +23,10 @@ use std::collections::BTreeSet;
 use std::future::Future;
 
 use chrono::{DateTime, Utc};
+use extension_manifest::BotTemplate;
 use uuid::Uuid;
 
+use super::bot_template::BotOrigin;
 use super::models::{
     Actor, AuditEntry, Change, DataRow, DeletedRows, ErrorCode, GrantSnapshot, Install, InstallId,
     InstallSnapshot, Operation, OperationId, PackageId, PartId, PlanDigest, Profile, ProfileAccess,
@@ -264,6 +266,42 @@ pub trait LifecycleStore: Send + Sync + 'static {
         id: Uuid,
         now: DateTime<Utc>,
     ) -> impl Future<Output = Result<Option<TemporaryEnable>, PortError>> + Send;
+
+    /// Record the template a new bot came from.
+    fn insert_bot_origin(
+        &self,
+        tx: &mut Self::Tx,
+        origin: &BotOrigin,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    /// The user's bots made from templates, oldest first. Locks nothing.
+    fn bot_origins(
+        &self,
+        tx: &mut Self::Tx,
+        user_id: &UserId,
+    ) -> impl Future<Output = Result<Vec<BotOrigin>, PortError>> + Send;
+
+    /// One bot's origin, locked for update, when the bot is the user's.
+    fn bot_origin(
+        &self,
+        tx: &mut Self::Tx,
+        user_id: &UserId,
+        bot_id: Uuid,
+    ) -> impl Future<Output = Result<Option<BotOrigin>, PortError>> + Send;
+
+    /// Write the version and digests of an origin.
+    fn update_bot_origin(
+        &self,
+        tx: &mut Self::Tx,
+        origin: &BotOrigin,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    /// Forget where a bot came from.
+    fn delete_bot_origin(
+        &self,
+        tx: &mut Self::Tx,
+        bot_id: Uuid,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
 }
 
 pub use super::models::PortError;
@@ -322,6 +360,13 @@ pub trait Catalog: Send + Sync + 'static {
     ) -> impl Future<Output = Result<u32, PortError>> + Send {
         std::future::ready(Ok(0))
     }
+
+    /// The bot template a release carries, if it is one.
+    fn bot_template(
+        &self,
+        package_id: &PackageId,
+        version: &Version,
+    ) -> impl Future<Output = Result<Option<BotTemplate>, PortError>> + Send;
 }
 
 /// One activation request of a release's server module.

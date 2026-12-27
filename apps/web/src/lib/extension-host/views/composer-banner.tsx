@@ -6,7 +6,10 @@ import { createComposerSourceGroups } from './composer-sources';
  * role `banner`, from its first row. The host draws it; a source that fails
  * or answers late shows nothing, and the composer never waits for it.
  */
-export function ComposerSourceBanner(props: { sessionId?: string }) {
+export function ComposerSourceBanner(props: {
+  sessionId?: string;
+  channelId?: string;
+}) {
   const sources = createComposerSourceGroups({
     role: 'banner',
     query: () => '',
@@ -23,7 +26,11 @@ export function ComposerSourceBanner(props: { sessionId?: string }) {
       );
   return (
     <Show when={banners().length > 0}>
-      <div class="flex flex-col gap-1" data-composer-banners>
+      <div
+        class="flex flex-col gap-1"
+        data-composer-banners
+        data-channel-id={props.channelId}
+      >
         <For each={banners()}>
           {(banner) => (
             <div

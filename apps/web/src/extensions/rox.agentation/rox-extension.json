@@ -1,0 +1,223 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.agentation",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "bug",
+    "categories": ["agents", "feedback"]
+  },
+  "listing": {
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "agentation-panel"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extAgentation",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "slot",
+      "id": "agentation-overlay",
+      "titleKey": "slot_overlay_title",
+      "slot": "app-overlay",
+      "mode": "additive",
+      "handler": "agentationOverlay"
+    },
+    {
+      "kind": "panel",
+      "id": "agentation-panel",
+      "titleKey": "panel_title",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session", "document"],
+      "icon": "bug",
+      "handler": "agentationPanel"
+    },
+    {
+      "kind": "agentTool",
+      "id": "list-pending",
+      "titleKey": "tool_list_pending_title",
+      "description": "List visual UI annotations awaiting triage or resolution, optionally filtered by status or route prefix.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "enum": ["pending", "acknowledged", "resolved", "dismissed"]
+          },
+          "routePrefix": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 5000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolListPending"
+    },
+    {
+      "kind": "agentTool",
+      "id": "acknowledge",
+      "titleKey": "tool_acknowledge_title",
+      "description": "Mark a pending visual UI annotation as acknowledged by the agent session working on it.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "annotationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": ["annotationId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 5000,
+        "maxResultBytes": 16384
+      },
+      "handler": "toolAcknowledge"
+    },
+    {
+      "kind": "agentTool",
+      "id": "resolve",
+      "titleKey": "tool_resolve_title",
+      "description": "Resolve or dismiss a visual UI annotation with an optional summary of the fix applied.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "annotationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "status": {
+            "enum": ["resolved", "dismissed"]
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": ["annotationId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": {
+        "timeoutMs": 5000,
+        "maxResultBytes": 16384
+      },
+      "handler": "toolResolve"
+    },
+    {
+      "kind": "agentTool",
+      "id": "reply",
+      "titleKey": "tool_reply_title",
+      "description": "Append a reply message to an existing visual UI annotation thread.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "annotationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "author": {
+            "enum": ["agent", "user"]
+          }
+        },
+        "required": ["annotationId", "body"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": {
+        "timeoutMs": 5000,
+        "maxResultBytes": 16384
+      },
+      "handler": "toolReply"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": {
+        "kind": "entities",
+        "objectTypes": ["agent-session"]
+      }
+    },
+    {
+      "capability": "documents.read",
+      "reasonKey": "perm_documents_read_reason",
+      "scope": {
+        "kind": "entities",
+        "objectTypes": ["document"]
+      }
+    }
+  ],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "watch-mode",
+      "labelKey": "setting_watch_mode_label",
+      "descriptionKey": "setting_watch_mode_help",
+      "default": false
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

@@ -54,6 +54,8 @@ export type MobileRowsOnScreen = {
 
 export function ChannelsMobileView(props: {
   source: ChannelsDataSource;
+  /** Above the favorites, scrolling with the list. */
+  top?: JSX.Element;
   /** Favorited conversations pinned above the list in display order. */
   pinned: readonly ChannelEntity[];
   searchQuery: string;
@@ -397,6 +399,7 @@ export function ChannelsMobileView(props: {
       >
         <div ref={setListHeader}>
           <div aria-hidden="true" class="h-(--mobile-content-inset-top)" />
+          {props.top}
           <Show when={pinned().length > 0}>
             <ChannelPinGrid horizontal={props.horizontalPins}>
               <For each={pinned()}>

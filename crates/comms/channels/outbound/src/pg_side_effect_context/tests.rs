@@ -1,5 +1,6 @@
 use crate::pg_side_effect_context::PgChannelSideEffectContext;
 use channels_core::ThreadId;
+use channels_core::models::BotId;
 use channels_core::ports::ChannelSideEffectContext;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{Pool, Postgres};
@@ -106,5 +107,58 @@ async fn only_a_direct_agent_conversation_is_an_agent_dm(
         "an agent that is a member of a shared channel does not make it an agent DM"
     );
     assert!(!ctx.is_agent_dm(people_dm).await?);
+    Ok(())
+}
+
+#[sqlx::test(
+    fixtures(path = "../../../fixtures", scripts("channels_repo")),
+    migrator = "ROX_DB_MIGRATIONS"
+)]
+async fn only_a_personal_bot_is_named_after_its_owner(pool: Pool<Postgres>) -> anyhow::Result<()> {
+    let personal = Uuid::from_u128(0xb1);
+    let in_cursor = Uuid::from_u128(0xb2);
+    let nameless = Uuid::from_u128(0xb3);
+    sqlx::raw_sql(
+        r#"
+        INSERT INTO rox_user_info (rox_user_id, first_name, last_name) VALUES
+            ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Ada', 'Lovelace'),
+            ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'N/A', 'N/A');
+        "#,
+    )
+    .execute(&pool)
+    .await?;
+    for (bot, owner, harness) in [
+        (personal, "a", "in-memory"),
+        (in_cursor, "a", "cursor"),
+        (nameless, "b", "in-memory"),
+    ] {
+        sqlx::query!(
+            "INSERT INTO bots (id, kind, name, handle, has_agent, owner_user_id)
+             VALUES ($1, 'owned', 'Assistant', $2, true, $3)",
+            bot,
+            format!("assistant-{bot}"),
+            format!("macro|team-owner-{owner}@test.com"),
+        )
+        .execute(&pool)
+        .await?;
+        sqlx::query!(
+            "INSERT INTO agent_configs (bot_id, instructions, harness, default_model, channel_scope, is_coding)
+             VALUES ($1, '', $2, 'test/model', 'all', false)",
+            bot,
+            harness,
+        )
+        .execute(&pool)
+        .await?;
+    }
+    let ctx = PgChannelSideEffectContext::new(pool);
+
+    let mut names = Vec::new();
+    for bot in [personal, in_cursor, nameless] {
+        names.push(
+            ctx.personal_bot_owner_name(BotId::new_from_uuid(bot))
+                .await?,
+        );
+    }
+    assert_eq!(names, vec![Some("Ada Lovelace".to_string()), None, None]);
     Ok(())
 }

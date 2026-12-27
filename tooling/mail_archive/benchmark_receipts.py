@@ -18,6 +18,7 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
 
 import archive
 import rox_import
@@ -116,6 +117,8 @@ class SerializedFixture:
         self.base = value["api"]
         self.manifest = value["manifest"]
         self.job_path = self.base + "/email/imports/" + self.manifest["id"]
+        self.item_url_prefix = self.job_path + "/items/"
+        self.item_path_prefix = urlsplit(self.item_url_prefix).path
         self.compact = compact
         self.scenario = scenario
         self.state = "planned"
@@ -211,13 +214,16 @@ class SerializedFixture:
             return self.reply("control", self.full_report(), body)
         if method == "GET" and url == self.job_path:
             return self.reply("full_get", self.full_report(), body)
-        if url.startswith(self.job_path + "/items/"):
-            key = url.removeprefix(self.job_path + "/items/")
-            require(key in self.items, "Unknown occurrence requested.")
+        if url.startswith(self.item_url_prefix):
+            target = urlsplit(url)
+            key = target.path.removeprefix(self.item_path_prefix)
+            require(key in self.items and not target.fragment, "Unknown occurrence requested.")
             if method == "GET":
-                require(self.compact, "Baseline unexpectedly read an item.")
+                require(self.compact and not target.query, "Unexpected keyed item GET.")
                 return self.reply("item_get", self.item_receipt(key), body)
             require(method == "PUT", "Unexpected item method.")
+            expected_query = "receipt=item" if self.compact else ""
+            require(target.query == expected_query, "Unexpected upload receipt query.")
             require(mime == "application/octet-stream", "Unexpected upload MIME.")
             require(body == RAW, "Source bytes changed.")
             item = self.items[key]

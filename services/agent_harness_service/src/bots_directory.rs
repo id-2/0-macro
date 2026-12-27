@@ -58,32 +58,40 @@ impl BotDirectory for PgBotDirectory {
             Some(BotOwner::Team { team_id }) => (None, Some(team_id)),
             None => (None, None),
         };
-        let (is_managed, harness_id, managed_profile, selected_channels) = if row.has_agent {
-            let agent = self
-                .repo
-                .get_agent(bot)
-                .await
-                .map_err(AgentSessionError::Unknown)?;
-            let harness_id = agent.as_ref().and_then(|agent| agent.harness_id);
-            let kind = match &agent {
-                Some(agent) => AgentKind::for_agent(bot, &agent.harness)
-                    .map_err(|error| AgentSessionError::Unknown(error.into()))?,
-                None => AgentKind::of(bot),
+        let (is_managed, harness_id, managed_profile, selected_channels, personal) =
+            if row.has_agent {
+                let agent = self
+                    .repo
+                    .get_agent(bot)
+                    .await
+                    .map_err(AgentSessionError::Unknown)?;
+                let harness_id = agent.as_ref().and_then(|agent| agent.harness_id);
+                let kind = match &agent {
+                    Some(agent) => AgentKind::for_agent(bot, &agent.harness)
+                        .map_err(|error| AgentSessionError::Unknown(error.into()))?,
+                    None => AgentKind::of(bot),
+                };
+                let is_managed = kind.is_managed();
+                let selected_channels = agent
+                    .as_ref()
+                    .is_some_and(|agent| agent.channel_scope == AgentChannelScope::Selected);
+                let personal = agent.as_ref().is_some_and(|agent| agent.personal);
+                let managed_profile = agent.map(|agent| ManagedAgentProfile {
+                    model: agent.run_model().to_owned(),
+                    harness: agent.harness,
+                    instructions: agent.instructions,
+                    mcp_servers: agent.mcp,
+                });
+                (
+                    is_managed,
+                    harness_id,
+                    managed_profile,
+                    selected_channels,
+                    personal,
+                )
+            } else {
+                (false, None, None, false, false)
             };
-            let is_managed = kind.is_managed();
-            let selected_channels = agent
-                .as_ref()
-                .is_some_and(|agent| agent.channel_scope == AgentChannelScope::Selected);
-            let managed_profile = agent.map(|agent| ManagedAgentProfile {
-                model: agent.default_model,
-                harness: agent.harness,
-                instructions: agent.instructions,
-                mcp_servers: agent.mcp,
-            });
-            (is_managed, harness_id, managed_profile, selected_channels)
-        } else {
-            (false, None, None, false)
-        };
         let on_team_agent_computer = match harness_id {
             Some(harness_id) => self
                 .harnesses
@@ -103,6 +111,7 @@ impl BotDirectory for PgBotDirectory {
             on_team_agent_computer,
             managed_profile,
             selected_channels,
+            personal,
         }))
     }
 

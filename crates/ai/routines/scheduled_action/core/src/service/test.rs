@@ -4,7 +4,11 @@ mod admission;
 #[cfg(test)]
 mod appearance;
 #[cfg(test)]
+mod bot_binding;
+#[cfg(test)]
 mod check;
+#[cfg(test)]
+mod dry_runs;
 #[cfg(test)]
 mod inboxes;
 #[cfg(test)]
@@ -376,6 +380,9 @@ impl ScheduledActionRepo for FakeRepo {
     ) -> Result<ClaimToken> {
         unimplemented!()
     }
+    async fn claim_dry_run(&self, _: &Uuid, _: ConfigurationRevision) -> Result<ClaimToken> {
+        unimplemented!()
+    }
     async fn release_action(&self, _id: &Uuid, _token: ClaimToken) -> Result<()> {
         unimplemented!()
     }
@@ -393,6 +400,8 @@ impl ScheduledActionRepo for FakeRepo {
 #[derive(Default)]
 pub struct FakeExecutor {
     calls: Mutex<Vec<ScheduledAction>>,
+    /// Trials: whether the owner started each, and the event it ran on.
+    trials: Mutex<Vec<(bool, Option<crate::event_trigger::EventReference>)>>,
     admission_error: Mutex<Option<ai_billing_core::AiAdmissionError>>,
 }
 
@@ -414,6 +423,20 @@ impl ScheduledActionExecutor for FakeExecutor {
                 resource_type: ExecutionResourceType::Chat,
                 id: "manual-chat".into(),
             }),
+        })
+    }
+
+    async fn execute_dry_run(
+        &self,
+        action: ScheduledAction,
+        trial: crate::dry_run::NewDryRun,
+    ) -> Result<InProgressExecution> {
+        let event = trial.event.map(|run| run.pending.event);
+        self.trials.lock().unwrap().push((trial.by_person, event));
+        Ok(InProgressExecution {
+            action_id: action.id.unwrap(),
+            chat_id: None,
+            resource: None,
         })
     }
 }
@@ -1085,7 +1108,8 @@ async fn nonowners_can_neither_read_nor_manage_routines() {
             ActionPolicyError::NotFound,
         );
         assert_policy(
-            svc.execute_action_now(owner_receipt(id)).await,
+            svc.execute_action_now(owner_receipt(id), Requester::Person)
+                .await,
             ActionPolicyError::NotFound,
         );
         assert_policy(
@@ -1109,7 +1133,7 @@ async fn nonowners_can_neither_read_nor_manage_routines() {
     );
     assert!(svc.executor.calls.lock().unwrap().is_empty());
     assert_policy(
-        svc.execute_action_now(owner_receipt(generate_uuid_v7()))
+        svc.execute_action_now(owner_receipt(generate_uuid_v7()), Requester::Person)
             .await,
         ActionPolicyError::NotFound,
     );
@@ -1168,7 +1192,9 @@ async fn disabled_manual_runs_work_for_both_variants_even_with_gate_off() {
             .await
             .unwrap();
         let id = action.id.unwrap();
-        svc.execute_action_now(owner_receipt(id)).await.unwrap();
+        svc.execute_action_now(owner_receipt(id), Requester::Person)
+            .await
+            .unwrap();
         let after = svc.repo.get_action(&id).await.unwrap().unwrap();
         assert_eq!(after.configuration_revision, action.configuration_revision);
         assert_eq!(after.event_activated_at, action.event_activated_at);
@@ -1298,6 +1324,7 @@ fn claim_expiry_instant_still_blocks_replacement() {
         suggestion_id: None,
         description: String::new(),
         sub_routine: None,
+        bot: None,
     };
     let expires_at = action
         .claim_expires_at()
@@ -1369,6 +1396,7 @@ fn seeded(
         suggestion_id: None,
         description: String::new(),
         sub_routine: None,
+        bot: None,
     }
 }
 
@@ -2249,16 +2277,19 @@ async fn only_a_person_makes_a_routine_write_as_them() {
     let agent_program = RunCaller {
         routine: None,
         correlation: None,
+        agent: None,
         requester: Requester::Program,
     };
     let routine_run = RunCaller {
         routine: Some(Uuid::from_u128(9)),
         correlation: None,
+        agent: None,
         requester: Requester::Program,
     };
     let person = RunCaller {
         routine: None,
         correlation: None,
+        agent: None,
         requester: Requester::Person,
     };
 

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.bots.deadline-guard",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "Apache-2.0",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Deadline Guard",
+        "summary": "Warns about deadlines in time and helps you decide: finish, move or drop."
+      },
+      "ru": {
+        "name": "Страж сроков",
+        "summary": "Вовремя предупреждает о сроках и помогает решить: сделать, перенести или снять."
+      }
+    },
+    "icon": "robot",
+    "categories": [
+      "tasks"
+    ]
+  }
+}

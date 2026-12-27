@@ -67,6 +67,51 @@ async fn resume_advertises_the_current_model_without_resetting_it() {
     assert_eq!(engine.requests()[0].model, resumed.current);
 }
 
+/// Rox chooses a personal bot's model: it is offered nowhere, a program that
+/// asks for another is told so, and turns run on it whatever the owner's plan.
+#[tokio::test]
+async fn a_fixed_model_is_neither_offered_nor_changed() {
+    let engine = Arc::new(ScriptedEngine::new(vec![]));
+    let (_, _, (resumed, changed)) = with_model_access(
+        Arc::clone(&engine),
+        Arc::new(DisabledAiAdmissionService),
+        Arc::new(crate::testing::TestModelAccess::new(
+            crate::model_access::ModelAccess::Free,
+        )),
+        async |connection, session, state| {
+            state
+                .store
+                .get_mut(&state.session_id)
+                .expect("session")
+                .fixed_model = Some(SELECTED_MODEL);
+            let resumed = connection
+                .send_request(ResumeSessionRequest::new(session.clone(), "/"))
+                .block_task()
+                .await
+                .expect("the session should resume");
+            let changed = connection
+                .send_request(SetSessionConfigOptionRequest::new(
+                    session.clone(),
+                    MODEL_CONFIG_ID,
+                    ai_chat_core::models::FREE_MODEL,
+                ))
+                .block_task()
+                .await;
+            connection
+                .send_request(text_prompt(&session, "hello"))
+                .block_task()
+                .await
+                .expect("the plan does not limit the model Rox chose");
+            (resumed.config_options.unwrap_or_default(), changed)
+        },
+    )
+    .await;
+
+    assert!(model_selection(&resumed).is_none());
+    assert!(changed.is_err());
+    assert_eq!(engine.requests()[0].model, SELECTED_MODEL);
+}
+
 #[tokio::test]
 async fn a_retired_model_choice_runs_on_its_replacement() {
     struct SolEngine(ScriptedEngine);

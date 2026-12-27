@@ -23,7 +23,8 @@ const KEY: &str = "mak_agent";
 const ROX_KEY: &str = "sk-macro";
 const INVOCATION: &str = "0193a1b2-0000-7000-8000-0000000000bb";
 /// A sponsorship binding as a scheduled run's wake sends it.
-const BINDING: &str = "v1.0193a1b200007000800000000000cccc.0193a1b200007000800000000000dddd.1999999999.feedface";
+const BINDING: &str =
+    "v1.0193a1b200007000800000000000cccc.0193a1b200007000800000000000dddd.1999999999.feedface";
 
 const UPSTREAM_SSE: &str = "event: response.created\n\
 data: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_1\",\"status\":\"in_progress\"}}\n\
@@ -61,7 +62,10 @@ impl BrainCallers for Callers {
             return Err(CallerRefusal::Unauthenticated);
         }
         if let Some(binding) = sponsorship_binding {
-            assert_eq!(binding, BINDING, "the binding reaches the callers unchanged");
+            assert_eq!(
+                binding, BINDING,
+                "the binding reaches the callers unchanged"
+            );
             return Err(CallerRefusal::SponsorshipRefused);
         }
         Ok(BrainCaller {

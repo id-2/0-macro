@@ -1,7 +1,7 @@
 //! The `present` tool: check a model-supplied view and return it with its
 //! text version.
 
-use dynamic_ui::{View, Widget, decode_view, view_to_markdown};
+use dynamic_ui::{ButtonAction, View, Widget, decode_view, is_safe_https_url, view_to_markdown};
 use serde_json::{Value, json};
 
 use super::markdown_policy::check_markdown;
@@ -182,6 +182,69 @@ fn check_widget(
             }
             Ok(())
         }
+        Widget::Tabs { items, .. } => {
+            for (panel_index, panel) in items.iter().enumerate() {
+                for (child_index, child) in panel.children.iter().enumerate() {
+                    check_widget(
+                        child,
+                        &format!("{place}.items[{panel_index}].children[{child_index}]"),
+                        depth + 1,
+                        settings,
+                        count,
+                        has_choice,
+                    )?;
+                }
+            }
+            Ok(())
+        }
+        Widget::Details { children, .. } => {
+            for (index, child) in children.iter().enumerate() {
+                check_widget(
+                    child,
+                    &format!("{place}.children[{index}]"),
+                    depth + 1,
+                    settings,
+                    count,
+                    has_choice,
+                )?;
+            }
+            Ok(())
+        }
+        Widget::Button { action, .. } => match action {
+            Some(ButtonAction::SubmitChoice { .. }) if !settings.allow_choices => Err(ToolError {
+                code: ToolErrorCode::PolicyDenied,
+                problem: format!("{place} submits a choice, which the person switched off"),
+            }),
+            Some(ButtonAction::SubmitChoice { .. }) => {
+                *has_choice = true;
+                Ok(())
+            }
+            Some(ButtonAction::OpenUrl { url }) if !is_safe_https_url(url) => Err(
+                ToolError::invalid(format!("{place}.action.url should be an https address")),
+            ),
+            _ => Ok(()),
+        },
+        Widget::Image { url, .. } if !is_safe_https_url(url) => Err(ToolError::invalid(format!(
+            "{place}.url should be an https address"
+        ))),
+        Widget::Metric { .. }
+        | Widget::Table { .. }
+        | Widget::Progress { .. }
+        | Widget::Gauge { .. }
+        | Widget::Callout { .. }
+        | Widget::Steps { .. }
+        | Widget::Code { .. }
+        | Widget::Diff { .. }
+        | Widget::KeyValue { .. }
+        | Widget::Badge { .. }
+        | Widget::Divider { .. }
+        | Widget::Input { .. }
+        | Widget::Select { .. }
+        | Widget::Toggle { .. }
+        | Widget::Slider { .. }
+        | Widget::Image { .. }
+        | Widget::SegmentedBar { .. }
+        | Widget::Sparkline { .. } => Ok(()),
         Widget::Timeline { .. }
         | Widget::List { .. }
         | Widget::ChannelMessage { .. }
@@ -190,7 +253,7 @@ fn check_widget(
         | Widget::Tags { .. }
         | Widget::AgentUpdates { .. }
         | Widget::BotCredential { .. } => Err(ToolError::invalid(format!(
-            "{place} should be md, chart, choice or container"
+            "{place} should be a declarative widget, not a workspace entity widget"
         ))),
     }
 }

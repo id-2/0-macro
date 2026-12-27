@@ -540,3 +540,42 @@ it('keeps an attached image and text unsent while the selected model is text-onl
   expect(send).not.toHaveBeenCalled();
   expect(editor.clear).not.toHaveBeenCalled();
 });
+
+describe('request options in the split and phone session composer', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('sends the previewed message and offers the agent editor', () => {
+    const onSend = vi.fn();
+    const openSettings = vi.fn();
+    render(() => (
+      <AgentInput
+        sessionId="split-session"
+        onSend={onSend}
+        onOpenAgentSettings={openSettings}
+      />
+    ));
+    fireEvent.click(screen.getByRole('button', { name: 'Параметры' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Таблица' }));
+    editor.change?.('Compare plans');
+    const shown = screen.getByTestId('request-preview').textContent;
+    expect(shown).toBe('Compare plans\n\nФормат ответа: таблица в Markdown.');
+    fireEvent.click(screen.getByRole('button', { name: 'Настройки агента' }));
+    expect(openSettings).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(onSend).toHaveBeenCalledWith(shown, []);
+    expect(screen.getByTestId('request-preview').textContent).toBe('');
+  });
+
+  it('keeps an unsent option for the session across remounts', () => {
+    const first = render(() => (
+      <AgentInput sessionId="kept-session" onSend={vi.fn()} />
+    ));
+    fireEvent.click(screen.getByRole('button', { name: 'Параметры' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Отчёт' }));
+    first.unmount();
+    render(() => <AgentInput sessionId="kept-session" onSend={vi.fn()} />);
+    expect(
+      screen.getByRole('list', { name: 'Параметры сообщения' }).textContent
+    ).toContain('Отчёт');
+  });
+});

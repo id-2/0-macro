@@ -311,6 +311,35 @@ where
     Lifecycle: AgentSessionLifecyclePublisher,
     Notifier: AgentSessionNotifier,
 {
+    /// Refuse what anyone but its owner tells a personal bot. It acts with its
+    /// owner's access, so edit access to a session of it lets others stop its
+    /// turn, never prompt it, change what waits or answer for its owner.
+    pub(super) async fn ensure_may_drive(
+        &self,
+        session_id: AgentSessionId,
+        command: &HarnessCommand,
+    ) -> Result<()> {
+        let actor = match command {
+            HarnessCommand::Deliver(DeliverAction {
+                action: AgentAction::Stop,
+                ..
+            }) => return Ok(()),
+            HarnessCommand::Deliver(DeliverAction { actor, .. })
+            | HarnessCommand::EditQueued { actor, .. }
+            | HarnessCommand::RemoveQueued { actor, .. }
+            | HarnessCommand::SteerQueued { actor, .. } => actor,
+            _ => return Ok(()),
+        };
+        let session = self.sessions.get_session(session_id).await?;
+        let bot = self.sessions.session_bot(session.bot_id).await?;
+        match bot.personal_owner {
+            Some(owner) if actor.as_ref() != Some(&owner) => {
+                Err(AgentSessionError::Forbidden.into())
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// A new session's instructions, ending with the workflows its owner's
     /// coding preferences add when the session is a coding agent's.
     ///
@@ -592,11 +621,11 @@ where
                     AgentActionId::mint()
                 },
                 context: origin.context().cloned(),
+                prompter: origin.prompter(),
                 action: origin.into_action(),
                 actor: Some(actor),
                 announce: Some(announcement),
                 client: None,
-                prompter: agent_session_core::model::PrompterKind::User,
             },
         )
         .await?;

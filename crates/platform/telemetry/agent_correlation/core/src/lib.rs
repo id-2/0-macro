@@ -13,6 +13,8 @@ use uuid::Uuid;
 
 pub use agent_attribution::scope::SessionScope;
 
+pub mod program_actions;
+
 /// The session and its bound agent, resolved from durable state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Correlation {

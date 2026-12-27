@@ -1,0 +1,38 @@
+// English messages for `rox.automation-groups` (namespace `extAutomationGroups`).
+export default {
+  card_name: 'Automation groups',
+  card_summary:
+    'Organize automations into folders with pause, resume, and batch run controls.',
+  card_description:
+    'Create and rename automation folder groups, move automations between groups, pause or resume entire groups, and confirm batch runs before executing.',
+  help_overview:
+    'Batch run only triggers active automations inside the selected group and always asks for confirmation.',
+  panel_groups_title: 'Automation groups',
+  tool_manage_title: 'Manage automation groups',
+  action_create_group: 'Create group',
+  action_rename: 'Rename',
+  action_save_name: 'Save',
+  action_pause_all: 'Pause all',
+  action_resume_all: 'Resume all',
+  action_run_all: 'Run all',
+  action_confirm_run_all: 'Run active items',
+  action_cancel: 'Cancel',
+  state_active: 'Active',
+  state_paused: 'Paused',
+  placeholder_new_group_name: 'New group name',
+  aria_new_group_name: 'New automation group name',
+  aria_rename_group: 'Rename automation group',
+  aria_move_item: 'Move {{name}} to group',
+  confirm_run_all_title: 'Run all active automations in {{name}}?',
+  confirm_run_all_body: 'This will trigger {{count}} active automations now.',
+  status_group_created: 'Created group {{name}}',
+  status_group_renamed: 'Renamed group to {{name}}',
+  status_item_moved: 'Automation moved',
+  status_group_paused: 'Group paused',
+  status_group_resumed: 'Group resumed',
+  status_group_ran: 'Triggered active automations in {{name}}',
+  error_empty_name: 'Enter a group name first.',
+  group_empty: 'No automations in this group.',
+  empty_title: 'No automation groups',
+  empty_body: 'Create a group above to organize automations.',
+} as const;

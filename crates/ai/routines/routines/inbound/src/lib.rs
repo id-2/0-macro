@@ -24,6 +24,14 @@ pub struct RoutineToolContext {
     pub service: Option<Arc<dyn RoutineService>>,
 }
 impl RoutineToolContext {
+    /// Run the tools as agent `agent_id`, so the scheduler holds a personal
+    /// bot to what it may change.
+    pub fn with_actor(self, agent_id: Uuid) -> Self {
+        Self {
+            service: self.service.map(|service| service.acting_as(agent_id)),
+        }
+    }
+
     fn service(&self) -> ToolResult<&dyn RoutineService> {
         self.service.as_deref().ok_or_else(|| {
             error(anyhow::anyhow!(
@@ -161,7 +169,8 @@ impl AsyncTool<RoutineToolContext> for ReadRoutine {
 #[derive(Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum RoutineChange {
-    /// Pause or resume without rewriting configuration.
+    /// Pause or resume without rewriting configuration. Only the user can
+    /// resume a personal bot's routine.
     Enabled {
         /// New activation state.
         enabled: bool,
@@ -218,11 +227,16 @@ impl AsyncTool<RoutineToolContext> for UpdateRoutine {
 #[serde(rename_all = "camelCase")]
 #[schemars(
     title = "RunRoutine",
-    description = "Start a routine owned by the authenticated user now, outside its schedule, as Run Now in the app does. The run continues after this returns; check its result later with ReadRoutine. Fails if the routine is already running."
+    description = "Start a routine owned by the authenticated user now, outside its schedule, as Run Now in the app does. The run continues after this returns; check its result later with ReadRoutine. Fails if the routine is already running. Set dryRun to try a personal bot's routine out instead: it does its work, but whatever it would send or change outside Macro is only drafted. A routine blocked by awaiting_dry_run can only be run that way."
 )]
 pub struct RunRoutine {
     /// Routine UUID.
     pub routine_id: Uuid,
+    /// Draft everything it would send instead of sending it. Only for a
+    /// personal bot's routine. It doesn't stand in for the user's own trial:
+    /// they still have to try the routine out in the app to switch it on.
+    #[serde(default)]
+    pub dry_run: bool,
 }
 impl ToolAnnotated for RunRoutine {
     const ANNOTATIONS: ToolAnnotations = ToolAnnotations::additive("Run routine");
@@ -235,11 +249,13 @@ impl AsyncTool<RoutineToolContext> for RunRoutine {
         context: ServiceContext<RoutineToolContext>,
         request: RequestContext,
     ) -> ToolResult<Self::Output> {
-        context
-            .service()?
-            .run_now(&request.user_id, self.routine_id)
-            .await
-            .map_err(error)
+        let service = context.service()?;
+        let started = if self.dry_run {
+            service.dry_run(&request.user_id, self.routine_id).await
+        } else {
+            service.run_now(&request.user_id, self.routine_id).await
+        };
+        started.map_err(error)
     }
 }
 /// Delete an owned routine.

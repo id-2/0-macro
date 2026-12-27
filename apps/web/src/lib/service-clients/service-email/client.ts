@@ -58,6 +58,7 @@ import type {
   ImapMailboxSettings,
   ImapSuggestion,
   ImportControl,
+  ImportItemReceipt,
   ImportJob,
   InitConflictResponse,
   InitResponse,
@@ -763,14 +764,15 @@ export const emailClient = {
     );
   },
 
+  // Compact receipt: the response carries one occurrence, never the job ledger.
   uploadMailImportItem(
     id: string,
     key: string,
     body: File,
     signal: AbortSignal
   ) {
-    return fetchWithToken<ImportJob>(
-      `${emailHost}/email/imports/${encodeURIComponent(id)}/items/${encodeURIComponent(key)}`,
+    return fetchWithToken<ImportItemReceipt>(
+      `${emailHost}/email/imports/${encodeURIComponent(id)}/items/${encodeURIComponent(key)}?receipt=item`,
       {
         method: 'PUT',
         headers: { 'Content-Type': 'application/octet-stream' },
@@ -778,6 +780,14 @@ export const emailClient = {
         signal,
         personalSession: true,
       }
+    );
+  },
+
+  // Reads one occurrence's receipt, e.g. after an upload response was lost.
+  getMailImportItem(id: string, key: string, signal: AbortSignal) {
+    return fetchWithToken<ImportItemReceipt>(
+      `${emailHost}/email/imports/${encodeURIComponent(id)}/items/${encodeURIComponent(key)}`,
+      { signal, personalSession: true }
     );
   },
 

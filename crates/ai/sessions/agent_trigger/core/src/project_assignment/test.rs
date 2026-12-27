@@ -238,11 +238,23 @@ fn chain_of(
 }
 
 async fn inherited_under(teammate: bool) -> Option<Uuid> {
-    let project = InitiativeId::generate();
     let correlation = Uuid::now_v7();
+    let guard = chain_of(correlation, teammate);
+    let (inherited, _) = inherited_with(correlation, &guard, false).await;
+    inherited
+}
+
+/// The invocation a task's agent is inherited under, and whether as approved
+/// by a personal bot's owner.
+async fn inherited_with(
+    correlation: Uuid,
+    guard: &FanoutGuard<agent_session_core::lineage::MockSessionLineageRepo>,
+    owner_approved: bool,
+) -> (Option<Uuid>, bool) {
+    let project = InitiativeId::generate();
     let mut access = MockProjectAssignmentAccess::new();
     access.expect_receipts().once().returning(allowed_receipts);
-    let current = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let current = std::sync::Arc::new(std::sync::Mutex::new((None, false)));
     let seen = current.clone();
     let mut properties = MockProjectAgentInheritance::new();
     properties.expect_inherit().once().returning(move |_, _| {
@@ -250,19 +262,48 @@ async fn inherited_under(teammate: bool) -> Option<Uuid> {
         Box::pin(async move {
             // The assignment event is built while this runs, and names
             // whatever invocation is current then.
-            *seen.lock().unwrap() = agent_attribution::context::current();
+            *seen.lock().unwrap() = (
+                agent_attribution::context::current(),
+                agent_attribution::context::owner_approved(),
+            );
             Ok(())
         })
     });
-    let addition =
-        ProjectTaskAdded::from_update(&update(None, Some(project)), Some(correlation)).unwrap();
+    let addition = ProjectTaskAdded {
+        owner_approved,
+        ..ProjectTaskAdded::from_update(&update(None, Some(project)), Some(correlation)).unwrap()
+    };
 
     ProjectAssignmentService::new(properties, current_membership(Some(project)), access)
-        .process(&addition, &chain_of(correlation, teammate))
+        .process(&addition, guard)
         .await
         .unwrap();
-    let inherited = *current.lock().unwrap();
-    inherited.inspect(|id| assert_eq!(*id, correlation))
+    let (inherited, approved) = *current.lock().unwrap();
+    (
+        inherited.inspect(|id| assert_eq!(*id, correlation)),
+        approved,
+    )
+}
+
+/// The assignment a task gets from its project is still the personal bot's
+/// that moved it there, approved or not.
+#[tokio::test]
+async fn a_personal_bot_s_addition_inherits_as_the_bot_s() {
+    for approved in [false, true] {
+        let correlation = Uuid::now_v7();
+        let guard = FanoutGuard::new(
+            std::sync::Arc::new(crate::fanout::test::Invocations::of_personal(
+                correlation,
+                bot_id::BotId::TEST_A,
+            )),
+            agent_session_core::lineage::MockSessionLineageRepo::new(),
+            crate::fanout::MAX_FANOUT_DEPTH,
+        );
+        assert_eq!(
+            inherited_with(correlation, &guard, approved).await,
+            (Some(correlation), approved)
+        );
+    }
 }
 
 #[tokio::test]

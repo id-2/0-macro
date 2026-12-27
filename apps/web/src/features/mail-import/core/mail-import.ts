@@ -34,6 +34,52 @@ export type MailImportJob = {
   createdAt: string;
 };
 
+/** The server outcome of one occurrence; it carries no whole-job counts. */
+export type MailImportItemReceipt = {
+  jobId: string;
+  targetLinkId: string;
+  state: MailImportState;
+  item: MailImportItem;
+};
+
+const TERMINAL_JOB_STATES: readonly MailImportState[] = [
+  'completed',
+  'cancelled',
+];
+
+/**
+ * Merge one occurrence receipt into a known immutable job. A receipt for
+ * another job, target or occurrence, or one whose frozen entry differs, is
+ * rejected rather than applied. Receipts carry no ordered revision, so a late
+ * one never reopens a finished job, returns a settled occurrence to pending,
+ * or clears a deletion marker.
+ */
+export function applyMailImportReceipt(
+  job: MailImportJob,
+  receipt: MailImportItemReceipt
+): MailImportJob | undefined {
+  if (receipt.jobId !== job.id || receipt.targetLinkId !== job.targetLinkId)
+    return undefined;
+  const { item } = receipt;
+  const known = job.items.find((entry) => entry.key === item.key);
+  if (
+    !known ||
+    known.filename !== item.filename ||
+    known.sha256 !== item.sha256 ||
+    known.size !== item.size
+  )
+    return undefined;
+  const settled = known.state !== 'pending' && item.state === 'pending';
+  const merged = settled
+    ? { ...known, deleted: known.deleted || item.deleted }
+    : { ...item, deleted: known.deleted || item.deleted };
+  return {
+    ...job,
+    state: TERMINAL_JOB_STATES.includes(job.state) ? job.state : receipt.state,
+    items: job.items.map((entry) => (entry === known ? merged : entry)),
+  };
+}
+
 export type MailImportPlan = {
   id: string;
   targetLinkId: string;

@@ -552,6 +552,30 @@ describe('routine execution picker', () => {
     );
   });
 
+  it('offers no model for a step that a personal bot runs', async () => {
+    const [bot] = buildAgentRoster({
+      agents: [{ ...managed, default_model: null, personal: true }],
+      runtimes: [],
+      cursorConnected: false,
+      cursorNeedsConnection: false,
+    }).filter((agent) => agent.botId === managedId);
+    if (!bot) throw new Error('the bot is not in the roster');
+    mount(
+      { kind: 'agent', agentId: managedId, modelOverride: 'other-model' },
+      { roster: [bot] }
+    );
+    const trigger = openPicker();
+    expect(trigger.textContent).toBe('Researcher');
+    expect(
+      within(screen.getByRole('dialog'))
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+    ).toEqual(['Researcher']);
+    // The saved model is dropped when it runs, so there is nothing to warn of.
+    expect(screen.queryByRole('status')).toBeNull();
+    await expectClosed(trigger);
+  });
+
   it('retains a saved model when discovery fails or returns an empty catalog', () => {
     setCatalogs({ 'in-memory': { status: 'error', models: [] } });
     const { onChange } = mount({ kind: 'model', model: 'saved-model' });

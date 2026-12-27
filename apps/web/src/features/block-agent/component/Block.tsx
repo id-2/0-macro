@@ -1,3 +1,6 @@
+import { LiveArchiveContext } from '@app/features/agents-view/components/LiveArchiveContext';
+import { SessionBotRequests } from '@app/features/bot-profile/activity/session-bot-requests';
+import { useOwnPersonalBot } from '@app/features/bot-profile/queries/bot';
 import { AgentChangesProvider } from '@app/features/changes/agent-session-changes';
 import {
   ChangesHandoff,
@@ -5,8 +8,10 @@ import {
   ReviewNotesDock,
 } from '@app/features/changes/changes';
 import { useBlockEntityCommands } from '@app/features/next-soup/actions';
+import { requestAgentDetail } from '@app/features/settings/agentSettingsState';
 import { ConnectorsOutageBanner } from '@app/features/settings/connections/outage-banner';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import {
   usePaneContext,
   useSplitRouter,
@@ -21,6 +26,7 @@ import { useBlockId } from '@core/block';
 import { LoadErrorPanel } from '@core/component/EntityLoadGate';
 import { StaticMarkdownContext } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
 import { enableAgentSessionActivity } from '@core/constant/featureFlags';
+import { useSettingsState } from '@core/constant/SettingsState';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { nativeNetworkStatus } from '@core/mobile/native-network-status';
 import { createMethodRegistration } from '@core/orchestrator';
@@ -29,7 +35,6 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import type { NotificationSource } from '@notifications/notification-source';
 import type { AgentSessionResponse } from '@service-agent-harness/generated/schemas';
 import { isSessionArchived } from '@service-agent-harness/session-archive';
-import { LiveArchiveContext } from '@app/features/agents-view/components/LiveArchiveContext';
 import { useSearchParams } from '@solidjs/router';
 import { EmptyStatePanel } from '@ui';
 import {
@@ -165,9 +170,12 @@ function AgentBlockContent(props: {
     retryLoad,
     startupError,
     retryStartup,
+    turn,
   } = useAgentSession();
+  const ownBot = useOwnPersonalBot(() => session()?.botId);
   const canAutofocusSplitContent = useCanAutofocusSplitContent();
   const { navigatedFromJK } = useNavigatedFromJK();
+  const { openSettings } = useSettingsState();
   const activityFlag = useFeatureFlag(enableAgentSessionActivity);
   const persistentFloating = () => activityFlag().enabled;
 
@@ -242,6 +250,16 @@ function AgentBlockContent(props: {
               session={session}
               title={() => metadata()?.title ?? undefined}
             />
+            <div class="empty:hidden">
+              <Show when={sessionId()}>
+                {(id) => (
+                  <AdditiveSlot
+                    slot="thread-header-row"
+                    props={{ conversation: 'agent', conversationId: id() }}
+                  />
+                )}
+              </Show>
+            </div>
             <AgentPreviewBanner />
             <LiveArchiveContext
               sessionId={sessionId()}
@@ -288,12 +306,24 @@ function AgentBlockContent(props: {
                       <StaleRuntimeCredentialNotice
                         stale={session()?.runtimeCredentialStale ?? false}
                       />
+                      <SessionBotRequests
+                        botId={ownBot()?.id}
+                        botName={ownBot()?.name}
+                        sessionId={sessionId()}
+                        turn={turn()}
+                      />
                       <AgentComposer
                         autofocus={
                           canAutofocusSplitContent &&
                           !navigatedFromJK() &&
                           !searchTarget()
                         }
+                        onOpenAgentSettings={() => {
+                          // The editor opens on this agent when the viewer manages it.
+                          const botId = session()?.botId;
+                          if (botId) requestAgentDetail(botId);
+                          openSettings('Agents');
+                        }}
                       />
                     </Show>
                   </div>

@@ -156,6 +156,27 @@ impl ChannelSideEffectContext for PgChannelSideEffectContext {
         get_bot_sender_profile(&self.pool, bot_id).await
     }
 
+    async fn personal_bot_owner_name(&self, bot_id: BotId) -> Result<Option<String>, Self::Err> {
+        // `N/A` is how a missing part of a name is stored.
+        let name = sqlx::query_scalar!(
+            r#"
+            SELECT NULLIF(CONCAT_WS(' ',
+                NULLIF(info.first_name, 'N/A'),
+                NULLIF(info.last_name, 'N/A')
+            ), '') AS name
+            FROM bots b
+            JOIN "User" owner ON owner.id = b.owner_user_id
+            JOIN rox_user_info info ON info.rox_user_id = owner.rox_user_id
+            WHERE b.id = $1 AND b.personal
+            LIMIT 1
+            "#,
+            bot_id.as_uuid(),
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(name.flatten())
+    }
+
     async fn is_agent_dm(&self, channel_id: Uuid) -> Result<bool, Self::Err> {
         let is_agent_dm = sqlx::query_scalar!(
             r#"

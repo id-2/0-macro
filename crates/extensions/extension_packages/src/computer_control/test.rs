@@ -1,8 +1,10 @@
 use crate::computer_control::adapter::{
-    DesktopCuaExecutor, InputAction, SimulatedDesktopCuaExecutor,
+    AdapterError, DesktopCuaExecutor, InputAction, RealDesktopCuaExecutor,
+    SimulatedDesktopCuaExecutor,
 };
 use crate::computer_control::policy::{
-    AxNode, DesktopWindow, LeaseMatch, ROX_PROCESS_TREE_OWNER, Rect, SurfaceOp, evaluate_surface,
+    AxNode, DesktopWindow, LeaseMatch, ROX_PROCESS_TREE_OWNER, Rect, SurfaceOp,
+    check_hard_deny_list, evaluate_surface,
 };
 use crate::computer_control::{
     ActRequest, ActResponse, ComputerControlService, ComputerControlSettings, LeaseGrantContext,
@@ -443,4 +445,76 @@ fn cleanup_revoke_stops_input_releases_held_and_late_release_l1_keeps_l2() {
     svc.delete_data();
     assert_eq!(svc.active_lease_count(), 0);
     assert!(svc.audit_log().is_empty());
+}
+
+#[test]
+fn real_executor_delegates_when_injected_and_fails_closed_otherwise() {
+    // Without backend, RealDesktopCuaExecutor fails closed with HelperUnavailable.
+    let mut unbacked = RealDesktopCuaExecutor::default();
+    unbacked.platform_ok = true;
+    unbacked.accessibility_ok = true;
+    unbacked.screen_recording_ok = true;
+    assert_eq!(
+        unbacked.observe_tree("L1", "W1", &[]).unwrap_err(),
+        AdapterError::HelperUnavailable
+    );
+    assert_eq!(
+        unbacked.capture_window("L1", "W1", 800, &[]).unwrap_err(),
+        AdapterError::HelperUnavailable
+    );
+    assert_eq!(
+        unbacked
+            .dispatch_input(
+                "L1",
+                "W1",
+                InputAction::Key {
+                    key: "Enter".to_owned(),
+                },
+                &[],
+            )
+            .unwrap_err(),
+        AdapterError::HelperUnavailable
+    );
+
+    // With backend injected, allowed windows succeed and denied windows stay blocked.
+    let sim = setup_desktop();
+    let backed = RealDesktopCuaExecutor::from_backend(sim.clone());
+    let listed = backed.all_windows();
+    assert!(listed.iter().any(|w| w.id == "W1"));
+    assert!(!listed.iter().any(|w| w.id == "W3"));
+    assert!(!listed.iter().any(|w| w.id == "W9"));
+    assert!(check_hard_deny_list("com.apple.TextEdit", "notes.txt").is_none());
+    assert!(check_hard_deny_list("com.1password", "Vault").is_some());
+    assert!(check_hard_deny_list("com.apple.Notes", "Extension Consent").is_some());
+
+    let nodes = backed.observe_tree("L1", "W1", &[]).expect("allowed tree");
+    assert_eq!(nodes.len(), 1);
+    let capture = backed
+        .capture_window("L1", "W1", 1280, &[])
+        .expect("allowed capture");
+    assert_eq!(
+        capture.mode,
+        crate::provider_cli::ExecutionMode::RealRuntime
+    );
+    backed
+        .dispatch_input(
+            "L1",
+            "W1",
+            InputAction::Click {
+                target_id: "btn-save".to_owned(),
+            },
+            &[],
+        )
+        .expect("allowed input");
+    assert_eq!(sim.dispatched_for("W1").len(), 1);
+
+    // Denied window refuses even when backend is present.
+    assert!(matches!(
+        backed.observe_tree("L1", "W9", &[]).unwrap_err(),
+        AdapterError::PolicyDenied(d) if d.code == "PROTECTED_SURFACE"
+    ));
+    assert!(matches!(
+        backed.capture_window("L1", "W5", 800, &[]).unwrap_err(),
+        AdapterError::PolicyDenied(d) if d.code == "PROTECTED_SURFACE"
+    ));
 }

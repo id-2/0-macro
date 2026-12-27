@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE scheduled_action\n        SET block_reasons = array_append(block_reasons, $2)\n        WHERE id = $1 AND NOT $2 = ANY(block_reasons)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "229156b0cd89861c64a2ef485e9fc2bf4d85b41dc6b0af1849227e38871aa037"
+}

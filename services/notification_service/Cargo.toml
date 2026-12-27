@@ -87,6 +87,7 @@ attention_feed_inbound = {workspace = true,  default-features = false}
 attention_feed_outbound = {workspace = true,  default-features = false}
 agent_correlation_inbound = {workspace = true, default-features = false}
 agent_correlation_outbound = {workspace = true, default-features = false}
+scheduled_action_outbound = { workspace = true, default-features = false }
 bots_core = {workspace = true,  default-features = false}
 bots_outbound = {workspace = true,  default-features = false}
 channel_labels_outbound = {workspace = true, features = ["notification_sections", "postgres"], default-features = false}

@@ -53,7 +53,9 @@ export function AgentSettings(props: {
         <RuntimePairingPage onClose={showAgents} />
       </Match>
       <Match when={activePage() === 'runtimes'}>
-        <Harness onBack={showAgents} />
+        <Harness
+          onBack={props.initialSection === 'runtimes' ? undefined : showAgents}
+        />
       </Match>
     </Switch>
   );

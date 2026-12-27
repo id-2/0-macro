@@ -1,0 +1,113 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.advisor",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "shield-check",
+    "categories": [
+      "agents",
+      "review"
+    ]
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extAdvisor",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "advisor-panel",
+      "titleKey": "panel_advisor",
+      "placement": "side-panel",
+      "objectTypes": [
+        "agent-session"
+      ],
+      "icon": "shield-check",
+      "handler": "advisorPanel"
+    },
+    {
+      "kind": "slot",
+      "id": "advisor-approval",
+      "titleKey": "slot_advisor_approval_title",
+      "slot": "approval-detail",
+      "mode": "additive",
+      "handler": "advisorApprovalSlot"
+    },
+    {
+      "kind": "agentTool",
+      "id": "review",
+      "titleKey": "tool_review_title",
+      "description": "Run an independent read-only review pass and return structured blocker, concern, and note findings with file:line references.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "severityFilter": {
+            "enum": [
+              "all",
+              "blocker",
+              "concern",
+              "note"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "requires": [
+        "sessions.read"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolReview"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

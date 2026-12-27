@@ -55,8 +55,14 @@ describe('botProfileLoader', () => {
         name: 'Deploy Bot',
         avatarUrl: 'https://example.com/deploy.png',
         deleted: false,
+        ownedByUser: false,
       },
-      { name: 'Triage Bot', avatarUrl: undefined, deleted: true },
+      {
+        name: 'Triage Bot',
+        avatarUrl: undefined,
+        deleted: true,
+        ownedByUser: false,
+      },
     ]);
   });
 
@@ -78,6 +84,7 @@ describe('botProfileLoader', () => {
       name: 'Deploy Bot',
       avatarUrl: undefined,
       deleted: false,
+      ownedByUser: false,
     });
   });
 
@@ -95,6 +102,7 @@ describe('botProfileLoader', () => {
       name: 'Deploy Bot',
       avatarUrl: undefined,
       deleted: false,
+      ownedByUser: false,
     });
     expect(omitted).toBeNull();
   });
@@ -113,6 +121,7 @@ describe('botProfileLoader', () => {
       name: 'Deploy Bot',
       avatarUrl: undefined,
       deleted: false,
+      ownedByUser: false,
     });
     expect(bad.status === 'rejected' && bad.reason.message).toBe(
       'Invalid bot id'

@@ -1294,8 +1294,6 @@ export type ListSectionNotificationSettingsResponse = {
     sections: Array<SectionNotificationSettingsResponse>;
 };
 
-export type RoxUserIdStr = string;
-
 /**
  * Notification sent when a user is mentioned in a document comment.
  */
@@ -1953,6 +1951,8 @@ export type RoutineRunFinishedMetadata = {
  * How a routine run ended, as its notification reports it.
  */
 export type RoutineRunOutcome = 'succeeded' | 'failed';
+
+export type RoxUserIdStr = string;
 
 /**
  * A runtime's owner removed the recipient's access to it, or lowered it to

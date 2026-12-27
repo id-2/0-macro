@@ -120,6 +120,7 @@ async fn authenticated_mcp_runs_javascript_and_persists_source_and_result(pool: 
             code_mode: Some(code_mode.clone()),
             cognition: None,
             reviews: Arc::new(std::sync::OnceLock::new()),
+            program_approvals: None,
             gate: Arc::new(agent_inmem_core::tool_gate::UngatedNativeTools),
             app_url: "https://rox.one".into(),
         },

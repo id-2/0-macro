@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT browser.browser_session_id AS \"browser_session_id!\"\n            FROM bot_browser_sessions AS browser\n            WHERE browser.bot_id = $1 AND browser.finished_at IS NULL\n              AND browser.browser_session_id IS NOT NULL\n              AND EXISTS (\n                  SELECT 1 FROM bot_action_requests AS asked\n                  WHERE asked.agent_session_id = browser.agent_session_id\n                    AND asked.status = 'pending' AND asked.expires_at > $2\n                    AND asked.content ->> 'browserSessionId' = browser.browser_session_id\n              )\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "browser_session_id!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "b369fd66606578e4fcf2ea5680f76de9bbd3bb5c9f746e10b46495da199e18d9"
+}

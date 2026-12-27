@@ -173,22 +173,30 @@ const SURFACES_ENTRY: ExtensionEntry = {
 const ALL_SLOT_IDS: readonly SlotId[] = [
   'app-overlay',
   'approval-detail',
+  'browser-toolbar-action',
   'chat-code-block',
   'chat-message-action',
   'chat-message-footer',
   'chat-message-meta',
   'composer-accessory',
+  'composer-send-menu',
+  'diff-renderer',
   'document-preview',
   'entity-row-badge',
   'home-section',
+  'message-directive',
   'object-header-badge',
   'pane-header-action',
   'pane-inspector-section',
+  'pending-interaction',
+  'provider-icon',
   'session-row-action',
   'session-row-status',
   'settings-section',
+  'sidebar-footer-disclosure',
   'status-bar-item',
   'task-card',
+  'thread-header-row',
   'tool-result-view',
 ];
 
@@ -356,7 +364,7 @@ describe('AdditiveSlot and ExclusiveSlot mounted places', () => {
 });
 
 describe('generated surfaces.json catalog contract', () => {
-  it('covers all 19 SlotIds, 11 ContributionKinds, host events, transforms, capabilities, and safeMode', () => {
+  it('covers all 27 SlotIds, 19 ContributionKinds, host events, transforms, capabilities, and safeMode', () => {
     expect(surfacesCatalog.slots.map((s) => s.id).sort()).toEqual(
       [...ALL_SLOT_IDS].sort()
     );

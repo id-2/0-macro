@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "54724360e1eba819823832c0c17fdf42466f44186825fa7b1a5af8b6f120d95e",
+    "size": 5783,
+    "unpackedSize": 9143
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:39aa3a399cff91c70bc4846b77fd3006e81ac8de5f062d6041f2306c5864122f",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-knowledge-keeper.json",
+      "sha256": "f1cf6d8ad9926fedcb1ba2ff1320ce77519f583dbeb9837bb7810179a87569b8",
+      "size": 248
+    },
+    {
+      "path": "locale/ru/ext-bots-knowledge-keeper.json",
+      "sha256": "8677783d9dd89d0f2b7a0f0f0de93aa0fdba54e21c1acca3cb9c557847e5d142",
+      "size": 391
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "58f5b7d48647dd0ce756e547b6738d2a1e7b0d776262e80d991058c2b7b6e688",
+      "size": 8504
+    }
+  ],
+  "id": "rox.bots.knowledge-keeper",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

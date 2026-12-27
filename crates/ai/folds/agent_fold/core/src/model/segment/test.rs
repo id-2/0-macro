@@ -575,6 +575,7 @@ fn present_view(id: &str, view: Option<dynamic_ui::View>, status: ToolStatus) ->
 fn a_presented_view_is_its_steps_card() {
     let view = dynamic_ui::View {
         title: Some("Launch notes".to_owned()),
+        state: Default::default(),
         widgets: vec![dynamic_ui::Widget::Md {
             markdown: "Shipped.".to_owned(),
         }],
@@ -595,6 +596,7 @@ fn a_presented_view_is_its_steps_card() {
 fn only_a_finished_presentation_with_a_view_has_a_card() {
     let view = dynamic_ui::View {
         title: None,
+        state: Default::default(),
         widgets: Vec::new(),
     };
     for part in [

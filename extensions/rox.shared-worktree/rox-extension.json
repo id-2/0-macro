@@ -1,0 +1,145 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.shared-worktree",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "git-fork",
+    "categories": ["git", "collaboration"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extSharedWorktree",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "shared-worktree-panel",
+      "titleKey": "panel_shared_worktree",
+      "placement": "side-panel",
+      "objectTypes": ["project", "agent-session"],
+      "icon": "git-fork",
+      "handler": "sharedWorktreePanel"
+    },
+    {
+      "kind": "agentTool",
+      "id": "share",
+      "titleKey": "tool_share_title",
+      "description": "Manage shared worktree join-code state (enable, rotate, or revoke). Raw join tokens are never written to audit logs.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": { "enum": ["enable", "rotate", "revoke"] },
+          "joinCode": { "type": "string", "maxLength": 128 }
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 16384 },
+      "handler": "toolShare"
+    },
+    {
+      "kind": "agentTool",
+      "id": "sync",
+      "titleKey": "tool_sync_title",
+      "description": "Synchronize peer file-change attribution and detect overlapping edit conflicts in a shared worktree.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "checkpointLabel": { "type": "string", "maxLength": 120 }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolSync"
+    },
+    {
+      "kind": "agentTool",
+      "id": "rewind",
+      "titleKey": "tool_rewind_title",
+      "description": "Rewind a shared worktree to a previously saved checkpoint ID.",
+      "hint": "destructive",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "checkpointId": { "type": "string", "minLength": 1, "maxLength": 80 }
+        },
+        "required": ["checkpointId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 20000, "maxResultBytes": 16384 },
+      "handler": "toolRewind"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": { "kind": "entities", "objectTypes": ["agent-session"] }
+    },
+    {
+      "capability": "projects.read",
+      "reasonKey": "perm_projects_read_reason",
+      "scope": { "kind": "entities", "objectTypes": ["project"] }
+    },
+    {
+      "capability": "sessions.share",
+      "reasonKey": "perm_sessions_share_reason",
+      "optional": true,
+      "scope": { "kind": "entities", "objectTypes": ["agent-session"] }
+    },
+    {
+      "capability": "files.write",
+      "reasonKey": "perm_files_write_reason",
+      "optional": true,
+      "scope": { "kind": "pathPrefix" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "auto-checkpoint",
+      "labelKey": "setting_auto_checkpoint_label",
+      "default": true
+    },
+    {
+      "type": "number",
+      "key": "max-checkpoints",
+      "labelKey": "setting_max_checkpoints_label",
+      "min": 5,
+      "max": 100,
+      "default": 25
+    }
+  ],
+  "limits": {
+    "callsPerMinute": 120
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

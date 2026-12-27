@@ -7,6 +7,7 @@
  */
 
 import type { InteractionResponse } from '@app/features/agent-interactions/context/interaction';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import type {
   MessagePart,
   PendingElicitation,
@@ -19,10 +20,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const respond = vi.fn<(answer: ElicitationAnswer) => Promise<boolean>>();
 let pending: PendingElicitation | undefined;
 let canAnswer = true;
+let ownerOnly = false;
 
 vi.mock('../../context/AgentSessionContext', () => ({
   useAgentSession: () => ({
     bot: () => ({ name: 'Macro Coder' }),
+    ownerOnly: () => ownerOnly,
     interactions: {
       pending: () => (pending ? [{ kind: 'elicitation', ...pending }] : []),
       canAnswer: () => canAnswer,
@@ -213,6 +216,7 @@ beforeEach(() => {
   respond.mockResolvedValue(true);
   pending = undefined;
   canAnswer = true;
+  ownerOnly = false;
 });
 
 describe('ElicitationPart', () => {
@@ -258,6 +262,21 @@ describe('ElicitationPart', () => {
       fireEvent.click(getByText(label));
     }
     expect(respond).not.toHaveBeenCalled();
+  });
+
+  it('says that only its owner answers a personal bot', () => {
+    setInterfaceLanguage('en');
+    pending = live();
+    canAnswer = false;
+    ownerOnly = true;
+    const { container } = render(() => (
+      <ElicitationPart part={part()} turn={0} />
+    ));
+    expect(container.textContent).toContain('Waiting for the owner');
+    expect(container.textContent).toContain(
+      'Only the owner of this bot can answer.'
+    );
+    setInterfaceLanguage(DEFAULT_LANGUAGE);
   });
 
   it('reads as not answered once the agent has moved on', () => {

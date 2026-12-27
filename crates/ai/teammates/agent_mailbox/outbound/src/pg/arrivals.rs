@@ -133,7 +133,7 @@ where
         let row = sqlx::query_as!(
             MailboxRow,
             r#"
-            SELECT user_id, create_key, provider_mailbox_id, address, ready
+            SELECT user_id, create_key, provider_mailbox_id, address, ready, revoked_at
             FROM agent_mailboxes
             WHERE provider_mailbox_id = $1 AND ready
             "#,

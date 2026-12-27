@@ -1,0 +1,86 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.skills-matt-pocock",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "brain",
+    "categories": ["agents", "developer-tools"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extSkillsMattPocock", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": false },
+  "contributions": [
+    {
+      "kind": "agentSkill",
+      "id": "grill-me",
+      "titleKey": "skill_grill_me_title",
+      "name": "grill-me",
+      "description": "Stress-test a plan or design through focused clarifying questions before writing code.",
+      "markdown": "# Grill Me\n\nInterview the user systematically to resolve design ambiguity before implementation.\n\n## Process\n1. Walk the decision tree from highest-impact assumptions down to edge cases.\n2. Ask one crisp batch of questions at a time and offer concrete recommended defaults.\n3. Verify facts that can be inspected in the repository before asking the user.\n4. Summarize confirmed decisions, explicit non-goals, and open risks once every branch is settled.\n\n## Output\nReturn a concise decision summary ready to convert into a specification or implementation plan."
+    },
+    {
+      "kind": "agentSkill",
+      "id": "to-spec",
+      "titleKey": "skill_to_spec_title",
+      "name": "to-spec",
+      "description": "Synthesize an agreed discussion into a structured, testable specification with scope and acceptance criteria.",
+      "markdown": "# To Spec\n\nTurn confirmed requirements from the conversation into a single self-contained specification.\n\n## Structure\n1. Problem statement and target outcome.\n2. Scope boundaries and explicit non-goals.\n3. Architecture, data contracts, and error handling.\n4. Observable acceptance criteria and verification steps.\n5. Risks, migration notes, and rollback plan.\n\n## Rules\nDo not invent unconfirmed requirements. Mark unresolved points explicitly as open questions."
+    },
+    {
+      "kind": "agentSkill",
+      "id": "to-tickets",
+      "titleKey": "skill_to_tickets_title",
+      "name": "to-tickets",
+      "description": "Break a specification into thin vertical tracer-bullet tickets with explicit blocking dependencies.",
+      "markdown": "# To Tickets\n\nDecompose a spec into independently verifiable vertical slices ordered by dependency.\n\n## Guidelines\n1. Each ticket delivers a narrow end-to-end behavior that can be tested immediately.\n2. Declare blocking edges clearly so parallelizable tickets stand out.\n3. Include target files or unknown-path notes, expected behavior, and verification command.\n4. Keep tickets small enough to review and revert cleanly without coupling unrelated refactors."
+    },
+    {
+      "kind": "agentSkill",
+      "id": "improve-codebase-architecture",
+      "titleKey": "skill_improve_codebase_architecture_title",
+      "name": "improve-codebase-architecture",
+      "description": "Identify shallow wrappers and leaky module boundaries, then propose deep, testable module interfaces.",
+      "markdown": "# Improve Codebase Architecture\n\nAudit a subsystem for deepening opportunities that reduce reader load and tighten invariants.\n\n## Checklist\n1. Locate pass-through wrappers, scattered conditionals, and duplicated boundary checks.\n2. Propose smaller public interfaces hiding cohesive internal logic.\n3. Favor pure domain functions separated from I/O adapters.\n4. Sequence refactors incrementally behind existing behavioral tests.\n\n## Deliverable\nPresent ranked candidates with coupling impact, migration risk, and the smallest worthwhile first step."
+    },
+    {
+      "kind": "agentSkill",
+      "id": "tdd-workflow",
+      "titleKey": "skill_tdd_workflow_title",
+      "name": "tdd-workflow",
+      "description": "Implement features or bug fixes test-first using focused red-green-refactor cycles.",
+      "markdown": "# TDD Workflow\n\nVerify behavior through minimal observable tests written before production edits.\n\n## Cycle\n1. Red: write a focused test that calls the real public interface and fails for the expected reason.\n2. Green: implement the smallest change that makes the test pass.\n3. Refactor: remove duplication and clarify naming while keeping all tests green.\n4. Verify: run the scoped suite and report the exact pass or fail result.\n\n## Rules\nTest user-visible behavior against literal expected values rather than internal mock wiring."
+    },
+    {
+      "kind": "agentInstructions",
+      "id": "pack-instructions",
+      "titleKey": "instructions_pack_title",
+      "text": "When planning or reviewing engineering work, prefer structured clarification (grill-me), explicit specs (to-spec), thin dependent slices (to-tickets), deep module boundaries (improve-codebase-architecture), and behavior-first tests (tdd-workflow). User-authored skills always take precedence on name collisions."
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    }
+  ],
+  "permissions": [],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "compact-list",
+      "labelKey": "setting_compact-list_label",
+      "default": false
+    }
+  ],
+  "license": "MIT",
+  "source": { "kind": "original" }
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO routine_session_extension_tools (session_id, tools)\n            VALUES ($1, $2)\n            ON CONFLICT (session_id) DO UPDATE SET tools = EXCLUDED.tools\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "902df42c3f54e6a1a72a797df7c3e268595cb0cbf70de014931b6535159a568a"
+}

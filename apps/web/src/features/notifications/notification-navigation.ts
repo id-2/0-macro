@@ -35,8 +35,8 @@ import type { NotificationType } from '@core/types';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { catchToResult } from '@core/util/result';
 import { openExternalUrl } from '@core/util/url';
-import { Telemetry } from '@rox-one/observability';
 import { getNotificationById } from '@queries/notification/user-notifications';
+import { Telemetry } from '@rox-one/observability';
 import type { PushNotificationNavigation } from '@service-notification/generated/schemas/pushNotificationNavigation';
 import { errAsync, ResultAsync } from 'neverthrow';
 import { match, P } from 'ts-pattern';
@@ -219,6 +219,13 @@ function openPingLink(
   onApplied?: VoidFunction
 ): ((layoutManager: SplitManager, newSplit?: boolean) => Promise<void>) | null {
   const id = notification.entity_id;
+  if (notification.entity_type === 'scheduled_action')
+    return async (lm: SplitManager, newSplit = false) =>
+      openContent(lm, routineContent(id), {
+        newSplit,
+        sourceHandle,
+        onApplied,
+      });
   const message = pingMessage(notification);
   const channelName = getNotificationChannelName(notification);
   if (message) {

@@ -1,37 +1,75 @@
 {
-  "manifestVersion": "0.1",
+  "manifestVersion": "0.2",
   "id": "rox.agent-session-inspector",
-  "publisher": { "id": "rox", "name": "Rox" },
-  "version": "0.1.3",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.2.0",
   "display": {
     "nameKey": "card_name",
     "summaryKey": "card_summary",
     "descriptionKey": "card_description",
     "helpKey": "help_overview",
     "icon": "bug",
-    "categories": ["agents", "observability"]
+    "categories": [
+      "agents",
+      "observability"
+    ]
   },
   "listing": {
     "taskKey": "listing_task",
     "exampleKey": "listing_example",
-    "capabilityKeys": ["cap_events_log", "cap_statistics", "cap_redacted_export"],
-    "keywordKeys": ["keyword_inspector", "keyword_diagnostics", "keyword_statistics"],
-    "firstRun": { "labelKey": "listing_first_run", "panel": "inspector" }
+    "capabilityKeys": [
+      "cap_events_log",
+      "cap_statistics",
+      "cap_redacted_export"
+    ],
+    "keywordKeys": [
+      "keyword_inspector",
+      "keyword_diagnostics",
+      "keyword_statistics"
+    ],
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "inspector"
+    }
   },
   "compatibility": {
-    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
-    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
   },
-  "platforms": ["web", "desktop"],
-  "locales": { "namespace": "extAgentSessionInspector", "supported": ["en", "ru"] },
-  "execution": { "kind": "bundled", "web": true, "server": true },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extAgentSessionInspector",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
   "contributions": [
     {
       "kind": "panel",
       "id": "inspector",
       "titleKey": "panel_inspector",
       "placement": "side-panel",
-      "objectTypes": ["agent-session"],
+      "objectTypes": [
+        "agent-session"
+      ],
       "icon": "bug",
       "handler": "inspectorPanel"
     },
@@ -39,7 +77,9 @@
       "kind": "objectAction",
       "id": "open-in-inspector",
       "titleKey": "action_open_inspector",
-      "objectTypes": ["agent-session"],
+      "objectTypes": [
+        "agent-session"
+      ],
       "selection": "single",
       "icon": "bug",
       "handler": "openInInspectorAction"
@@ -48,7 +88,10 @@
       "kind": "command",
       "id": "export-session-diagnostics",
       "titleKey": "command_export_diagnostics",
-      "keywordKeys": ["keyword_inspector", "keyword_diagnostics"],
+      "keywordKeys": [
+        "keyword_inspector",
+        "keyword_diagnostics"
+      ],
       "handler": "exportDiagnosticsCommand"
     },
     {
@@ -67,27 +110,48 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "sessionId": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "typeFilter": { "type": "string", "maxLength": 100 },
-          "failuresOnly": { "type": "boolean" }
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "typeFilter": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "failuresOnly": {
+            "type": "boolean"
+          }
         },
-        "required": ["sessionId"],
+        "required": [
+          "sessionId"
+        ],
         "additionalProperties": false
       },
-      "requires": ["sessions.read"],
-      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "requires": [
+        "sessions.read"
+      ],
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
       "handler": "toolInspectSession"
     },
     {
       "kind": "eventHandler",
       "id": "inspector-live-refresh",
-      "events": ["session.updated"],
+      "events": [
+        "session.updated"
+      ],
       "runsOn": "web",
       "handler": "onSessionUpdated"
     }
   ],
   "permissions": [
-    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" }
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    }
   ],
   "settings": [
     {
@@ -96,8 +160,14 @@
       "labelKey": "setting_default-view_label",
       "descriptionKey": "setting_default-view_help",
       "options": [
-        { "value": "events", "labelKey": "view_events" },
-        { "value": "statistics", "labelKey": "view_statistics" }
+        {
+          "value": "events",
+          "labelKey": "view_events"
+        },
+        {
+          "value": "statistics",
+          "labelKey": "view_statistics"
+        }
       ],
       "default": "events"
     },

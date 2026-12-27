@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.artifacts",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Artifacts gallery",
+        "summary": "Published artifacts gallery with strict https-only link validation."
+      },
+      "ru": {
+        "name": "Галерея артефактов",
+        "summary": "Опубликованные артефакты со строгой проверкой ссылок https."
+      }
+    },
+    "icon": "archive",
+    "categories": [
+      "documents",
+      "productivity"
+    ]
+  }
+}

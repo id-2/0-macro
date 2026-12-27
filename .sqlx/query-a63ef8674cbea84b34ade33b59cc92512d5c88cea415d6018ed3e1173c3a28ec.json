@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT level, external_model\n            FROM agent_object_access_defaults\n            WHERE agent_user_id = $1 AND user_id = $2 AND object_kind = $3\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "level",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "external_model",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "a63ef8674cbea84b34ade33b59cc92512d5c88cea415d6018ed3e1173c3a28ec"
+}

@@ -8,17 +8,23 @@ import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import { Button, Tabs, TextField } from '@ui';
 import { createEffect, For, Match, Show, Suspense, Switch } from 'solid-js';
 import { EditorialCollections } from '../../components/editorial-collections';
+import { EnterSafeModeButton } from '../../components/enter-safe-mode-button';
 import {
   actionLabel,
   actionName,
   errorText,
   secondaryLabel,
 } from '../../components/labels';
+import { PlacesSwitcher } from '../../components/places-switcher';
 import { ProfilePicker } from '../../components/profile-picker';
 import { StateBadge } from '../../components/state-badge';
 import { TemporaryBadge } from '../../components/temporary-badge';
+import { ThemeSelector } from '../../components/theme-selector';
 import type { ExtensionsTab } from '../../core/route';
 import type { ExtensionsScreen } from '../../primitives/screen';
+import { BotTemplateInstall } from '../shared/bot-template-install';
+import { BotUpdatesList, onlyBotUpdates } from '../shared/bot-updates';
+import { BotsTab } from '../shared/bots-tab';
 import { CatalogResults } from '../shared/catalog-results';
 import { ChangeDialog } from '../shared/change-dialog';
 import { EnabledSwitch } from '../shared/enabled-switch';
@@ -33,6 +39,7 @@ const PluginGuide = lazyNamed(
 
 const TAB_KEYS = {
   browse: 'extensions.tabBrowse',
+  bots: 'extensions.tabBots',
   installed: 'extensions.tabInstalled',
   updates: 'extensions.tabUpdates',
   profiles: 'extensions.tabProfiles',
@@ -126,6 +133,11 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
         </Show>
       </Show>
       <Switch>
+        <Match when={tab() === 'bots' && screen().location.packageId()}>
+          <main class="min-h-0 flex-1 overflow-y-auto px-4 py-3 pb-[calc(var(--safe-bottom,0px)+24px)]">
+            <BotTemplateInstall screen={screen()} backInShell />
+          </main>
+        </Match>
         <Match when={screen().location.packageId()}>
           <main class="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--safe-bottom,0px)+96px)]">
             <Switch>
@@ -188,6 +200,11 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                       revoke={screen().revoke}
                       checking={screen().checking()}
                       suspended={screen().isSuspended(view().card.id)}
+                      contributionToggles={screen().contributionToggles()}
+                      busyContributionId={screen().busyContributionId()}
+                      onToggleContribution={(id, disabled) =>
+                        screen().setContributionToggle(id, disabled)
+                      }
                       onRollback={() =>
                         screen().runSecondary(view().card, 'rollback')
                       }
@@ -285,11 +302,16 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
               value={tab()}
               onChange={(value) => screen().setTab(value)}
             />
-            <ProfilePicker
-              profiles={screen().profile.profiles()}
-              selectedId={screen().profile.selected()?.id}
-              onSelect={(id) => screen().profile.select(id)}
-            />
+            <div class="flex flex-wrap items-center gap-2">
+              <Show when={tab() !== 'bots'}>
+                <ProfilePicker
+                  profiles={screen().profile.profiles()}
+                  selectedId={screen().profile.selected()?.id}
+                  onSelect={(id) => screen().profile.select(id)}
+                />
+              </Show>
+              <EnterSafeModeButton />
+            </div>
             <Show when={tab() !== 'profiles' && tab() !== 'guide'}>
               <TextField
                 value={screen().location.search().q ?? ''}
@@ -316,15 +338,42 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
           </div>
           <main class="min-h-0 flex-1 overflow-y-auto px-4 py-3 pb-[calc(var(--safe-bottom,0px)+24px)]">
             <Switch>
+              <Match when={tab() === 'bots'}>
+                <BotsTab screen={screen()} columns="list" />
+              </Match>
               <Match when={tab() === 'profiles'}>
                 <ProfilesList
                   profiles={screen().profile.profiles()}
                   selectedId={screen().profile.selected()?.id}
                   inUseId={undefined}
+                  packs={screen().packs()}
+                  busyPackId={screen().busyPackId()}
                   onManage={(id) => {
                     screen().profile.select(id);
                     screen().setTab('installed');
                   }}
+                  onInstallPack={(packId) => screen().installPack(packId)}
+                  themeSlot={
+                    <ThemeSelector
+                      active={screen().activeTheme()}
+                      options={[]}
+                      busy={screen().busyTheme()}
+                      onSelect={(option) =>
+                        screen().setActiveTheme({
+                          packageId: option.packageId,
+                          themeId: option.themeId,
+                          tokens: option.tokens,
+                        })
+                      }
+                      onReset={() =>
+                        screen().setActiveTheme({
+                          packageId: null,
+                          themeId: null,
+                          tokens: screen().activeTheme()?.tokens ?? {},
+                        })
+                      }
+                    />
+                  }
                 />
               </Match>
               <Match when={tab() === 'guide'}>
@@ -345,15 +394,29 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                     onSelect={(id) => screen().setCollection(id)}
                   />
                 </Show>
-                <CatalogResults
-                  view={screen().browse.view()}
-                  tab={tab()}
-                  busyPackageId={busy()}
-                  onOpen={(id) => screen().openPackage(id)}
-                  onAction={(card) => screen().runPrimary(card)}
-                  onRetry={() => screen().browse.retry()}
-                  columns="list"
-                />
+                <Show when={tab() === 'installed'}>
+                  <PlacesSwitcher
+                    entries={screen().slotHolders()}
+                    busyKey={screen().busySlotKey()}
+                    onChange={(slotId, qualifier, choice) =>
+                      screen().setSlotHolder(slotId, qualifier, choice)
+                    }
+                  />
+                </Show>
+                <Show when={tab() === 'updates'}>
+                  <BotUpdatesList screen={screen()} />
+                </Show>
+                <Show when={!onlyBotUpdates(screen())}>
+                  <CatalogResults
+                    view={screen().browse.view()}
+                    tab={tab()}
+                    busyPackageId={busy()}
+                    onOpen={(id) => screen().openPackage(id)}
+                    onAction={(card) => screen().runPrimary(card)}
+                    onRetry={() => screen().browse.retry()}
+                    columns="list"
+                  />
+                </Show>
               </Match>
             </Switch>
           </main>

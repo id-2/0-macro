@@ -9,10 +9,12 @@
 //! without a compensation step that could itself fail.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Utc};
 use uuid::Uuid;
 
+use super::bot_template::BotTemplateInstaller;
 use super::lifecycle::{self, ReleaseTarget};
 use super::models::{
     Actor, ActorKind, Application, ApplyOutcome, AuditAction, AuditDecision, AuditEntry, Blocked,
@@ -32,6 +34,7 @@ mod fakes;
 #[cfg(test)]
 mod test;
 
+pub mod bots;
 pub mod data;
 mod rail;
 pub mod temporary;
@@ -50,6 +53,8 @@ pub struct ExtensionLifecycle<Store, Cat, Broker, Audit, Host, Clk = SystemClock
     audit: Audit,
     host: Host,
     clock: Clk,
+    /// `None` where no bot service is composed: every template install is refused.
+    bots: Option<Arc<dyn BotTemplateInstaller>>,
 }
 
 /// Why the apply transaction stopped.
@@ -91,6 +96,8 @@ struct Progress {
     audit: Vec<AuditEntry>,
     /// `enable` changes with the install before them, for `settle_temporary`.
     enables: Vec<(Change, Install)>,
+    /// The bot a template install created. It exists whether or not the transaction commits.
+    bot: Option<Uuid>,
 }
 
 impl<Store, Cat, Broker, Audit, Host, Clk> ExtensionLifecycle<Store, Cat, Broker, Audit, Host, Clk>
@@ -118,6 +125,7 @@ where
             audit,
             host,
             clock,
+            bots: None,
         }
     }
 
@@ -282,6 +290,11 @@ where
             }
             permission_diff.push(verdict.permission_diff);
         }
+        let bot = self.preview_bot(actor, &profile, &changes).await?;
+        if let Some(preview) = &bot {
+            consent = ConsentNeed::Required;
+            blocked_by.extend(preview.blocked.clone());
+        }
 
         let now = self.clock.now();
         let plan = Plan::new(
@@ -295,6 +308,7 @@ where
                 steps,
                 permission_diff,
                 blocked_by,
+                bot: bot.map(|planned| planned.preview),
             },
             consent,
             now + Duration::minutes(PLAN_TTL_MINUTES),
@@ -350,6 +364,10 @@ where
         if *digest != operation.plan.digest {
             return Err(ErrorCode::IdempotencyKeyReused.into());
         }
+        // The plan stays as it was, so its owner can still confirm it.
+        if operation.plan.effect.bot.is_some() && actor.kind == ActorKind::Program {
+            return Err(ErrorCode::ProgramCannotConsent.into());
+        }
 
         let now = self.clock.now();
         let profile = match self.store.profile(&mut tx, operation.profile_id).await? {
@@ -377,9 +395,13 @@ where
         let mut tx = self.store.begin().await?;
         self.store.lock_profile(&mut tx, profile.id).await?;
         let mut progress = Progress::default();
-        let run = self
-            .run_plan(&mut tx, actor, &operation, &profile, &mut progress)
-            .await;
+        let run = if operation.plan.effect.bot.is_some() {
+            self.run_bot_install(&mut tx, actor, &operation, &profile, &mut progress)
+                .await
+        } else {
+            self.run_plan(&mut tx, actor, &operation, &profile, &mut progress)
+                .await
+        };
         let result = match run {
             Ok(()) => {
                 self.commit_run(tx, &mut operation, &profile, &progress)
@@ -401,6 +423,10 @@ where
             Err(stop) => {
                 for (install_id, generation) in &progress.activated {
                     self.host.deactivate(*install_id, *generation).await;
+                }
+                if let Some(bot_id) = progress.bot {
+                    self.discard_uncommitted_bot(actor, operation.id, bot_id)
+                        .await;
                 }
                 self.settle_stop(actor, operation, &profile, stop).await
             }
@@ -601,12 +627,13 @@ where
             } else {
                 Application::Applied
             },
-            changed: progress.changed,
+            changed: progress.changed || progress.bot.is_some(),
             code: None,
             restored: None,
             restart_scope: progress.restart,
             review_id: None,
             installs: progress.installs.clone(),
+            bot_id: progress.bot,
         };
         operation.phase = OperationPhase::Committed;
         operation.outcome = Some(outcome.clone());
@@ -1067,11 +1094,17 @@ where
             .store
             .stale_confirmed(&mut tx, now - max_age, RECOVERY_BATCH)
             .await?;
-        let settled = stale.len();
+        let mut settled = 0;
         for mut operation in stale {
             self.store
                 .lock_profile(&mut tx, operation.profile_id)
                 .await?;
+            // "Restored" must be true: a bot created before the claim was lost goes first.
+            if operation.plan.effect.bot.is_some()
+                && !self.discard_bot(&operation.user_id, operation.id.0).await
+            {
+                continue;
+            }
             let outcome = ApplyOutcome {
                 application: Application::Failed,
                 restored: Some(true),
@@ -1081,6 +1114,7 @@ where
             operation.outcome = Some(outcome);
             operation.settled_at = Some(now);
             self.store.update_operation(&mut tx, &operation).await?;
+            settled += 1;
         }
         self.store.commit(tx).await?;
         Ok(settled)

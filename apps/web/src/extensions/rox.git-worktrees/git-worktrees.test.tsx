@@ -2,7 +2,16 @@ import type { ExtensionManifest } from '@rox-one/extension-sdk';
 import { createTestHost } from '@rox-one/extension-sdk/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import mod, { activeListenerCount } from './index';
-import { isValidWorktreeName, sharedWorktreeRegistry } from './model';
+import {
+  addWorktreeToPool,
+  isValidBaseRef,
+  isValidWorktreeName,
+  isValidWorktreeSlug,
+  pruneWorktreeFromPool,
+  sharedWorktreeRegistry,
+  switchActiveWorktree,
+  type WorktreePoolEntry,
+} from './model';
 import previousMod from './previous/index';
 import previousManifest from './previous/rox-extension.json';
 import manifest from './rox-extension.json';
@@ -45,6 +54,7 @@ describe('rox.git-worktrees', () => {
     await host.activate();
     expect(host.registrations().agentTool).toBe(2);
     expect(host.registrations().chatCard).toBe(1);
+    expect(host.registrations().panel).toBe(1);
     expect(host.registrations().executorAdapter).toBe(1);
     expect(sharedWorktreeRegistry.providerCount('profile-test')).toBe(1);
 
@@ -65,6 +75,45 @@ describe('rox.git-worktrees', () => {
     } as unknown as Parameters<NonNullable<typeof mod.diagnose>>[0];
     const problems = await mod.diagnose!(fakeHost);
     expect(problems).toHaveLength(2);
+  });
+
+  it('validates roxd slugs/refs and manages warm pool switch/prune safely', () => {
+    expect(isValidWorktreeSlug('fix-login-retry')).toBe(true);
+    expect(isValidWorktreeSlug('Bad_Name')).toBe(false);
+    expect(isValidWorktreeSlug('-leading')).toBe(false);
+    expect(isValidBaseRef('main')).toBe(true);
+    expect(isValidBaseRef('--option')).toBe(false);
+    expect(isValidBaseRef('a..b')).toBe(false);
+
+    const base: WorktreePoolEntry = {
+      name: 'feat-a',
+      path: '.agents/worktrees/feat-a',
+      head: 'abc123def456',
+      branch: 'feat-a',
+      repositoryRoot: '/repo',
+      status: 'warm',
+      createdAtMs: 1,
+    };
+    const dirty: WorktreePoolEntry = {
+      ...base,
+      name: 'feat-b',
+      path: '.agents/worktrees/feat-b',
+      branch: 'feat-b',
+      status: 'dirty',
+    };
+    let pool = addWorktreeToPool([], base);
+    pool = addWorktreeToPool(pool, dirty);
+    pool = switchActiveWorktree(pool, 'feat-a', 'sess-1');
+    expect(pool.find((e) => e.name === 'feat-a')?.status).toBe('active');
+    expect(pruneWorktreeFromPool(pool, 'feat-b')).toEqual({
+      ok: false,
+      errorKey: 'error_dirty_worktree',
+    });
+    const pruned = pruneWorktreeFromPool(pool, 'feat-a');
+    expect(pruned.ok).toBe(true);
+    if (pruned.ok) {
+      expect(pruned.pool.map((e) => e.name)).toEqual(['feat-b']);
+    }
   });
 
   it('shares exactly one worktree provider with D07, cleans up cleanly, and supports 0.1.0 rollback', async () => {

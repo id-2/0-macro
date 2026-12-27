@@ -15,6 +15,7 @@ import {
 import { copyBranchNameToClipboard } from '@core/util/branchName';
 import ArrowsInLineHorizontal from '@icon/system/regular/arrows-in-line-horizontal.svg';
 import ArrowsOutLineHorizontal from '@icon/system/regular/arrows-out-line-horizontal.svg';
+import BookOpen from '@icon/system/regular/book-open.svg';
 import ClockCounterClockwise from '@icon/system/regular/clock-counter-clockwise.svg';
 import Copy from '@icon/system/regular/copy.svg';
 import Download from '@icon/system/regular/download.svg';
@@ -25,6 +26,7 @@ import TreeStructure from '@icon/system/regular/tree-structure.svg';
 import { queryReadyGate } from '@queries/gate';
 import { useDocumentMetadataQuery } from '@queries/storage/document-metadata';
 import { useMarkdownDocument } from '../context/markdown-document-context';
+import { markdownGuideMode, setMarkdownGuideMode } from '../guide-mode';
 import { useHistory } from '../history/HistoryContext';
 import { markdownWideMode, setMarkdownWideMode } from '../wide-mode';
 import { useDispatchAgentSplitFileActions } from './DispatchAgentMenu';
@@ -149,6 +151,15 @@ export function useMarkdownDocumentTools() {
           : ArrowsOutLineHorizontal;
       },
       action: () => setMarkdownWideMode((wide) => !wide),
+    },
+    guideMode: {
+      label: () =>
+        markdownGuideMode()
+          ? t('entityActions.turnOffGuideMode')
+          : t('entityActions.turnOnGuideMode'),
+      icon: BookOpen,
+      condition: () => isDocument,
+      action: () => setMarkdownGuideMode((guide) => !guide),
     },
     askMacro: {
       label: 'Ask Rox',

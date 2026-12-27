@@ -2,7 +2,13 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/deploy_observability.rs
 name: Deploy Observability
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build, publish and smoke-boot the image and preview the rollout, but leave production alone. Untick to replace the host, which takes GoAlert down for several minutes.
+        required: true
+        type: boolean
+        default: true
 
 permissions:
   contents: read

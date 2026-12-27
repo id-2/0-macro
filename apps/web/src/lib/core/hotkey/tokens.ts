@@ -297,6 +297,8 @@ export const TOKENS = {
     table: 'md.table',
     divider: 'md.divider',
     toggleStateDebugger: 'md.toggleStateDebugger',
+    convertToTask: 'md.convertToTask',
+    copyBlockPermalink: 'md.copyBlockPermalink',
   },
 
   // create menu

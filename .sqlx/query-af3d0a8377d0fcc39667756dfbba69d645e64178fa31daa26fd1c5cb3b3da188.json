@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO bot_action_grants AS live\n                    (id, bot_id, action_type, automation_id, recipients, user_id)\n                VALUES ($1, $2, $3, $4, $5, $6)\n                ON CONFLICT (bot_id, action_type, automation_id) WHERE revoked_at IS NULL\n                DO UPDATE SET recipients = ARRAY(\n                    SELECT DISTINCT unnest(live.recipients || EXCLUDED.recipients) ORDER BY 1\n                )\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "TextArray",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "af3d0a8377d0fcc39667756dfbba69d645e64178fa31daa26fd1c5cb3b3da188"
+}

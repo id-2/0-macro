@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT id, user_id, agent_session_id, run_id, routine_id, routine_root_id,\n               price_per_hour_micros, charged_secs, charged_micros\n        FROM bot_browser_sessions\n        WHERE bot_id = $1 AND browser_session_id = $2\n        FOR UPDATE\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "agent_session_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "run_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "routine_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "routine_root_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "price_per_hour_micros",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "charged_secs",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "charged_micros",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "2e197394187f7aa43601749fa3b9862acd7fd1039c87488f20eee235eefb6b7a"
+}

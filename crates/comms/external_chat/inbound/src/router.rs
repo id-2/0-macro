@@ -122,14 +122,17 @@ impl IntoResponse for ApiError {
 /// Refuse a send from an agent's program (`is_agent_run`: an agent-signed
 /// token or the code-execution header) that does not quote the user's
 /// approval, as email send does. Owner routines and the person's own
-/// credentials send as before.
+/// credentials send as before, and a personal bot whose owner allowed this
+/// very request ([`agent_attribution::context::owner_allowed`]) needs no
+/// quote.
 pub fn refuse_unconfirmed_program_send(
     attribution: CredentialAttribution,
     headers: &axum::http::HeaderMap,
     confirmation: Option<&str>,
 ) -> Result<(), ApiError> {
     let confirmed = confirmation.is_some_and(|quote| !quote.trim().is_empty());
-    if is_agent_run(attribution, headers) && !confirmed {
+    let allowed = confirmed || agent_attribution::context::owner_allowed();
+    if is_agent_run(attribution, headers) && !allowed {
         return Err(ApiError(ExternalChatError::ConfirmationRequired));
     }
     Ok(())

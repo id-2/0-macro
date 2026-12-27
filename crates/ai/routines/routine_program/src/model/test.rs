@@ -18,6 +18,7 @@ fn legacy_agent_tasks_become_one_agent_step() {
             model: None,
             agent: Some(AgentSelection { bot_id: bot }),
             instructions: "Summarize my inbox".into(),
+            tools: Vec::new(),
         })]
     );
     assert!(program.leading_agent().is_some());

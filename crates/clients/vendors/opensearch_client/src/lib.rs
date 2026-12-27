@@ -9,6 +9,7 @@ pub mod upsert;
 mod test_support;
 
 pub mod agent_session;
+pub mod block;
 pub mod calendar_event;
 pub mod call_record;
 pub mod channel_message;

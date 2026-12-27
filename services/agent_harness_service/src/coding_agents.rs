@@ -145,7 +145,7 @@ impl<Bots: BotService, Harnesses: HarnessRepo> CodingAgentDirectory
                     description: agent.bot.description,
                     instructions: agent.instructions,
                     harness: agent.harness,
-                    model: Some(agent.default_model).filter(|model| !model.trim().is_empty()),
+                    model: agent.default_model.filter(|model| !model.trim().is_empty()),
                 },
                 is_coding: agent.is_coding,
                 available,

@@ -19,6 +19,7 @@ use crate::{
     company_domains::{CompanyDomainEditor, CompanyDomainUpdate},
     company_metadata_resolver::{CompanyMetadataResolver, DomainResolution},
     generic_email_domains::{is_generic_email_domain, is_personal_email_domain},
+    hostname::ascii_hostname,
     import_requests::{ImportRecordKind, ImportRequest, ImportedRecord},
     model::{
         CrmBlockedDomain, CrmCompanyContactsPage, CrmCompanyContactsQuery, CrmCompanyForSoup,
@@ -796,7 +797,7 @@ fn normalize_contact_email(raw: &str) -> Result<String, CrmError> {
     if local.is_empty() || local.chars().any(|c| c.is_whitespace()) {
         return Err(invalid());
     }
-    let domain = normalize_company_domain(domain).map_err(|_| invalid())?;
+    let domain = bare_domain(domain).map_err(|_| invalid())?;
     Ok(format!("{local}@{domain}"))
 }
 
@@ -810,10 +811,23 @@ fn company_domain_editor(access: &CrmCompanyReceipt<EditAccessLevel>) -> Company
     }
 }
 
-/// Validates and normalizes a user-supplied company domain: trims
-/// whitespace and trailing dots, then lowercases. Rejects anything that
-/// isn't a bare domain like "acme.com" (schemes, paths, emails, ports).
+/// Validates and normalizes a user-supplied company domain to store: a
+/// [`bare_domain`] that is a hostname, in the script it was written in.
 fn normalize_company_domain(raw: &str) -> Result<String, CrmError> {
+    let domain = bare_domain(raw)?;
+    if ascii_hostname(&domain).is_none() {
+        return Err(CrmError::InvalidRequest(
+            "domain must be a valid domain like acme.com".into(),
+        ));
+    }
+    Ok(domain)
+}
+
+/// Normalizes a user-supplied domain as stored ones are: trims whitespace and
+/// trailing dots, then lowercases. Rejects anything that isn't a bare domain
+/// like "acme.com" (schemes, paths, emails, ports). Enough to find or remove
+/// a domain, which may have been stored before it had to be a hostname.
+fn bare_domain(raw: &str) -> Result<String, CrmError> {
     let domain = raw.trim().trim_end_matches('.').to_ascii_lowercase();
     if domain.is_empty() {
         return Err(CrmError::InvalidRequest("domain must not be empty".into()));
@@ -1617,7 +1631,7 @@ where
         access: &CrmCompanyReceipt<EditAccessLevel>,
         domain: &str,
     ) -> Result<CrmCompanyWithContacts, CrmError> {
-        let domain = normalize_company_domain(domain)?;
+        let domain = bare_domain(domain)?;
         self.companies_repository
             .update_company_domains(
                 &access.team_id(),
@@ -1860,7 +1874,7 @@ where
         domain: &str,
     ) -> Result<Option<CrmCompanyWithContacts>, CrmError> {
         access.check_access(&self.companies_repository).await?;
-        let domain = normalize_company_domain(domain)?;
+        let domain = bare_domain(domain)?;
         self.companies_repository
             .get_company_by_domain_for_team(&access.team_id(), &domain, access.include_hidden())
             .await
@@ -2041,7 +2055,11 @@ where
         if !access.has_admin_role() {
             return Err(CrmError::SettingsAdminRequired);
         }
-        let domain = normalize_company_domain(domain)?;
+        let domain = if blocked {
+            normalize_company_domain(domain)?
+        } else {
+            bare_domain(domain)?
+        };
         let team_id = access.team_id();
         if blocked {
             self.companies_repository

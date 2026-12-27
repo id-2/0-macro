@@ -595,6 +595,20 @@ impl TeamAgentOversight for OversightReached {
     ) -> Result<TeamAgentCosts, TeamAgentError> {
         self.reached()
     }
+    async fn mailbox_dependents(
+        &self,
+        _: EntityAccessReceipt<AdminTeamRole>,
+        _: &RoxUserIdStr<'_>,
+    ) -> Result<team_agents_core::oversight::TeamAgentMailboxDependents, TeamAgentError> {
+        self.reached()
+    }
+    async fn revoke_mailbox(
+        &self,
+        _: EntityAccessReceipt<AdminTeamRole>,
+        _: &RoxUserIdStr<'_>,
+    ) -> Result<team_agents_core::oversight::TeamAgentMailboxRevocation, TeamAgentError> {
+        self.reached()
+    }
 }
 
 fn oversight_router(service: Arc<OversightReached>, role: TeamRole) -> axum::Router {
@@ -605,8 +619,9 @@ fn oversight_router(service: Arc<OversightReached>, role: TeamRole) -> axum::Rou
     })
 }
 
-const OVERSIGHT_PATHS: [&str; 4] = [
+const OVERSIGHT_PATHS: [&str; 5] = [
     "/macro%7Cada%40agents.macro.invalid/mailbox",
+    "/macro%7Cada%40agents.macro.invalid/mailbox/dependents",
     "/macro%7Cada%40agents.macro.invalid/mailbox/messages?limit=10",
     "/macro%7Cada%40agents.macro.invalid/mailbox/messages/msg-1",
     "/macro%7Cada%40agents.macro.invalid/costs?month=2026-11",
@@ -651,6 +666,27 @@ async fn a_team_admin_reaches_the_oversight_reads() {
 
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
         assert_eq!(service.0.load(Ordering::SeqCst), 1, "{path}");
+    }
+}
+
+/// Revoking an agent's address is for its team's admins and owner too.
+#[tokio::test]
+async fn only_a_team_admin_revokes_an_agents_address() {
+    for (role, reached) in [(TeamRole::Member, 0), (TeamRole::Admin, 1)] {
+        let service = Arc::new(OversightReached::default());
+
+        let response = oversight_router(service.clone(), role)
+            .oneshot(
+                Request::post("/macro%7Cada%40agents.macro.invalid/mailbox/revoke")
+                    .header(header::AUTHORIZATION, "Bearer valid")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert!(response.status().is_client_error());
+        assert_eq!(service.0.load(Ordering::SeqCst), reached);
     }
 }
 

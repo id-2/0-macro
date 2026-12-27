@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT COALESCE(initiative.enabled, FALSE) AS \"enabled!\",\n                   initiative.last_day AS \"last_day?\",\n                   initiative.last_proposed_at AS \"last_proposed_at?\"\n            FROM bots AS bot\n            LEFT JOIN bot_background_initiative AS initiative ON initiative.bot_id = bot.id\n            WHERE bot.id = $1 AND bot.owner_user_id = $2 AND bot.personal\n              AND bot.deleted_at IS NULL\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "enabled!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "last_day?",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 2,
+        "name": "last_proposed_at?",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "7bbb6e0cd37ce04c486ddac2d45785907221cc32eea595b7b4276118eff8fd5d"
+}

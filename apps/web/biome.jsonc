@@ -24,6 +24,8 @@
       // Extension entry/manifest tables; regenerated wholesale by `bun run gen-extension-entries`.
       "!src/lib/extension-host/entries.generated.ts",
       "!src/lib/extension-host/manifests.generated.ts",
+      // Upstream sources kept byte-identical; see its VENDORED.md.
+      "!src/extensions/rox.open-design/vendor",
       "!src/lib/tauri/generated",
       "!src/lib/filesystem",
       "!packages/_app-mobile",

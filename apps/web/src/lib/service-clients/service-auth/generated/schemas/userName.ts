@@ -9,6 +9,7 @@ import type { AccountStatus } from './accountStatus';
 import type { UserNameEmail } from './userNameEmail';
 import type { UserNameFirstName } from './userNameFirstName';
 import type { UserNameLastName } from './userNameLastName';
+import type { UserNameTitle } from './userNameTitle';
 
 export interface UserName {
   /** The address to show and copy for this account. A person's is the
@@ -24,4 +25,6 @@ and it has none until its mailbox is made. Never an address under
   /** Whether the account can still act. A removed agent teammate's account
 is deactivated: it stays, with what it shared, but answers nothing. */
   status?: AccountStatus;
+  /** The job title the person gave. Only their own name read carries it. */
+  title?: UserNameTitle;
 }

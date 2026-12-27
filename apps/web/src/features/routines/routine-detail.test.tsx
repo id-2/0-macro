@@ -33,6 +33,7 @@ afterAll(() => {
   setInterfaceLanguage(DEFAULT_LANGUAGE);
 });
 
+import type { DryRun } from './core/dry-run';
 import type { RoutineTarget } from './core/routine-target';
 import { Routine } from './routine-detail';
 import type { HistoryRecord } from './views/routine-history';
@@ -90,6 +91,8 @@ const mocks = vi.hoisted(() => ({
   rename: (_value: string): void => {},
   duplicate: (): void => {},
   flags: (): string[] => [],
+  dryRun: (): DryRun | undefined => undefined,
+  startDryRun: vi.fn(),
 }));
 vi.mock('@core/context/user', () => ({
   useUserId: () => () => 'macro|owner@example.com',
@@ -251,6 +254,15 @@ vi.mock('./routine-apps', () => ({
   RoutineConnectApp: () => null,
   createRoutineConnectedApps: () => () => new Set(),
 }));
+vi.mock('./routine-bot-details', () => ({
+  RoutineBotDetails: () => null,
+  RoutineDraftLine: (props: { draft: { summary: string } }) => (
+    <>{props.draft.summary}</>
+  ),
+  RoutineMixedBotNotice: (props: { agentIds: readonly string[] }) => (
+    <p>Mixed with {props.agentIds.join()}</p>
+  ),
+}));
 vi.mock('./routine-execution-picker', () => ({
   RoutineExecutionPicker: (props: {
     target: RoutineTarget;
@@ -356,7 +368,17 @@ vi.mock('./queries/schedules', () => ({
       return mocks.activationPending();
     },
   }),
-  invalidateSchedules: vi.fn(),
+  useSponsorshipQuery: () => ({ isSuccess: false }),
+  useConfirmSponsorshipMutation: () => ({ isPending: false }),
+  useRevokeSponsorshipMutation: () => ({ isPending: false }),
+  invalidateSchedules: vi.fn(async () => {}),
+}));
+vi.mock('./queries/dry-run', () => ({
+  useDryRunQuery: () => () => mocks.dryRun(),
+  useStartDryRunMutation: () => ({
+    mutate: mocks.startDryRun,
+    isPending: false,
+  }),
 }));
 
 const cron: ScheduledAction = {
@@ -411,6 +433,7 @@ beforeEach(() => {
   mocks.agentMetadata = () => ({ name: 'Agent transcript' });
   mocks.codeUpgrades = () => [];
   mocks.flags = () => [];
+  mocks.dryRun = () => undefined;
   mocks.history = () => [
     {
       id: 'run-id',
@@ -1203,6 +1226,97 @@ describe('routine code that needs an update', () => {
   });
 });
 
+describe('a bot’s routine nobody tried out', () => {
+  const waiting: ScheduledAction = {
+    ...cron,
+    enabled: false,
+    bot: {
+      bot_id: '0195dbd2-6539-7000-8000-000000000001',
+      priority: 'normal',
+      quiet: false,
+      block_reasons: ['awaiting_dry_run'],
+    },
+  };
+
+  it('can be tried out and not turned on until that ended well', () => {
+    setSchedules([waiting]);
+    const [run, setRun] = createSignal<DryRun>();
+    mocks.dryRun = run;
+    render(() => <Routine />);
+    const enabled = () =>
+      screen.getByRole<HTMLInputElement>('switch', { name: 'Enabled' });
+    expect(enabled().disabled).toBe(true);
+    expect(runButton().disabled).toBe(true);
+
+    const trial = screen.getByRole('region', { name: 'Trial run' });
+    fireEvent.click(within(trial).getByRole('button', { name: 'Try it out' }));
+    expect(mocks.startDryRun).toHaveBeenCalledWith({
+      scheduleId: 'routine-id',
+    });
+
+    setRun({
+      runId: 'run-1',
+      state: 'finished',
+      byPerson: true,
+      current: true,
+      drafts: [{ summary: 'Send email to ada@example.com', recipients: [] }],
+    });
+    setSchedules([{ ...waiting, bot: { ...waiting.bot!, block_reasons: [] } }]);
+    expect(within(trial).getByRole('listitem').textContent).toContain(
+      'ada@example.com'
+    );
+    expect(enabled().disabled).toBe(false);
+  });
+
+  it('says that a trial lets a routine that is already on act at once', () => {
+    setSchedules([{ ...waiting, enabled: true }]);
+    const [run, setRun] = createSignal<DryRun>();
+    mocks.dryRun = run;
+    render(() => <Routine />);
+    const trial = screen.getByRole('region', { name: 'Trial run' });
+    expect(trial.textContent).toContain('doesn’t run until you try it out');
+
+    setRun({
+      runId: 'run-1',
+      state: 'finished',
+      byPerson: true,
+      current: true,
+      drafts: [
+        {
+          type: 'send_email',
+          summary: 'Send email to ada@example.com',
+          recipients: [],
+        },
+        { summary: 'Start or steer another agent', recipients: [] },
+      ],
+    });
+    expect(trial.textContent).toContain('From now on the routine does this');
+    expect(trial.textContent).not.toContain('Once you turn');
+    // No permission covers an action without a type.
+    const [email, agent] = within(trial).getAllByRole('listitem');
+    expect(email.textContent).not.toContain('every time');
+    expect(agent.textContent).toContain('ask you about this every time');
+  });
+
+  it('says why a bot among other steps can’t be tried out', () => {
+    const agent = { bot_id: waiting.bot!.bot_id, version: 1 };
+    const ask = { type: 'agent' as const, instructions: 'Sum up', agent };
+    const code = { type: 'code' as const, title: 'Count', source: 'x' };
+    setSchedules([{ ...cron, task: { steps: [code, ask] } as RoutineTask }]);
+    render(() => <Routine />);
+    expect(screen.getByText(`Mixed with ${agent.bot_id}`)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try it out' })).toBeNull();
+
+    setSchedules([{ ...cron, task: { steps: [ask] } as RoutineTask }]);
+    expect(screen.queryByText(/^Mixed with/)).toBeNull();
+  });
+
+  it('has no trial without a bot', () => {
+    render(() => <Routine />);
+    expect(screen.queryByRole('region', { name: 'Trial run' })).toBeNull();
+  });
+});
+
 describe('routine icon', () => {
   const satellite = {
     icon: { kind: 'emoji', value: '🛰️' },
@@ -1248,7 +1362,7 @@ describe('routine icon', () => {
   });
 
   it('draws the same icon on the owner’s Change icon button', () => {
-    mocks.flags = () => ['enable-entity-appearance'];
+    mocks.flags = () => ['enable-entity-appearance-v2'];
     setSchedules([{ ...cron, appearance: satellite }]);
     render(() => <Routine />);
     const { page, top } = icons();
@@ -1261,7 +1375,7 @@ describe('routine icon', () => {
 
 describe('routine toolbar on touch', () => {
   it('lets taps reach every control in the top bar', () => {
-    mocks.flags = () => ['enable-entity-appearance'];
+    mocks.flags = () => ['enable-entity-appearance-v2'];
     setSchedules([cron]);
     render(() => <Routine />);
     const toolbar = screen.getByLabelText('Routine toolbar');

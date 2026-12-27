@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                NULLIF(concat_ws(' ', NULLIF(info.first_name, ''), NULLIF(info.last_name, '')), '')\n                    AS name,\n                info.title,\n                COALESCE(account.language, team.language) AS language\n            FROM \"User\" AS account\n            LEFT JOIN rox_user_info AS info ON info.rox_user_id = account.rox_user_id\n            LEFT JOIN team_user AS member ON member.user_id = account.id\n            LEFT JOIN team ON team.id = member.team_id\n            WHERE account.id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "language",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      null
+    ]
+  },
+  "hash": "a71416183bc73572a6afe616cd07126d9ea08704015845613d52f896073284a6"
+}

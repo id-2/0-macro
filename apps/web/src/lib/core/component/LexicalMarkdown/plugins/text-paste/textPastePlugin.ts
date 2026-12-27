@@ -17,21 +17,24 @@ import { $isCodeNode } from '@lexical/code';
 import { $createLinkNode, $isLinkNode, LinkNode } from '@lexical/link';
 import { $findMatchingParent, mergeRegister } from '@lexical/utils';
 import {
+  fetchPullRequestByGithubKey,
+  getCachedPullRequestByGithubKey,
+} from '@queries/storage/pr-mention';
+import {
   $createBookingLinkMentionNode,
   $createPasteNode,
   $createPullRequestMentionNode,
+  $createSyncedBlockNode,
   $isCustomCodeNode,
   BookingLinkMentionNode,
   HISTORY_MERGE_TAG,
+  isDocumentObjectId,
   isMacroBookingUrl,
   PasteNode,
   PullRequestMentionNode,
   parseBookingUrl,
+  SyncedBlockNode,
 } from '@rox-one/lexical-core';
-import {
-  fetchPullRequestByGithubKey,
-  getCachedPullRequestByGithubKey,
-} from '@queries/storage/pr-mention';
 import { convertThemev2v3 } from '@theme/utils/themeMigrations';
 import {
   parseThemeV2Json,
@@ -147,6 +150,21 @@ export function parseMacroAppUrl(text: string): RoxAppUrlParsed {
       block: undefined,
       params: undefined,
     };
+  }
+}
+
+/**
+ * The document object a pasted block permanent link (`/app/block/<id>`)
+ * names, or undefined for any other text.
+ */
+export function parseBlockObjectUrl(text: string): string | undefined {
+  try {
+    const url = new URL(text.trim());
+    if (!isValidMacroAppHostname(url.hostname)) return;
+    const id = /^\/app\/block\/([^/]+)\/?$/.exec(url.pathname)?.[1];
+    return isDocumentObjectId(id) ? id : undefined;
+  } catch {
+    return;
   }
 }
 
@@ -325,6 +343,18 @@ function registerTextPastePlugin(
 
             event.preventDefault();
             $insertPastedGithubPullRequest(editor, pastedText.trim(), githubPr);
+            return true;
+          }
+
+          // A block's permanent link embeds that block as a synced block.
+          const objectId = parseBlockObjectUrl(pastedText);
+          if (objectId && editor.hasNode(SyncedBlockNode)) {
+            const selection = $getSelection();
+            if (!$isRangeSelection(selection) || !selection.isCollapsed()) {
+              return false;
+            }
+            event.preventDefault();
+            $insertNodesAndSplitList([$createSyncedBlockNode(objectId)]);
             return true;
           }
 

@@ -12,7 +12,7 @@ const BOT: &str = "00000000-0000-0000-0000-0000000000b0";
 fn agent(harness: &str, model: &str) -> KeyedAgent {
     KeyedAgent {
         bot_id: BOT.parse().expect("uuid"),
-        owner: AgentOwner::User(RoxUserIdStr::try_from(OWNER.to_owned()).expect("user id")),
+        owner: AgentOwner::Team(Uuid::nil()),
         harness: harness.to_owned(),
         model: model.to_owned(),
     }
@@ -132,7 +132,10 @@ impl KeyPlans for Paid {
 
 fn service(paid: bool) -> AgentKeyService<FakeRepo, FakeCipher, Paid> {
     AgentKeyService::new(
-        FakeRepo::default(),
+        FakeRepo {
+            team_members: Mutex::new(vec![OWNER.to_owned()]),
+            ..Default::default()
+        },
         FakeCipher::default(),
         Paid(Mutex::new(paid)),
     )
@@ -270,29 +273,52 @@ async fn turns_run_on_the_key_only_while_the_agent_and_plan_still_fit_it() {
 }
 
 #[tokio::test]
-async fn only_the_agents_owner_or_its_team_spends_its_key() {
+async fn a_personal_bot_never_runs_on_a_key_and_its_owner_can_remove_one() {
     let service = service(true);
     let bot: Uuid = BOT.parse().expect("uuid");
-    let personal = agent("in-memory", "anthropic/claude-sonnet-5-5");
-    service
-        .set(&personal, "sk-ant-api03-abc")
-        .await
-        .expect("saved");
+    let personal = KeyedAgent {
+        owner: AgentOwner::User(user(OWNER)),
+        ..agent("in-memory", "openai/gpt-6-luna")
+    };
+    // Saved while the agent still had a model of its owner's choice.
+    *service.repo.stored.lock().expect("lock") = Some((ModelProvider::OpenAi, "sk-".to_owned()));
+    *service.repo.agent.lock().expect("lock") = Some(personal.clone());
 
-    *service.repo.agent.lock().expect("lock") = Some(personal);
+    assert_eq!(
+        service
+            .usable_provider(bot, &user(OWNER))
+            .await
+            .expect("read"),
+        None
+    );
     assert!(
         service
-            .usable_key(bot, &user("macro|someone-else@example.com"))
+            .usable_key(bot, &user(OWNER))
             .await
             .expect("read")
-            .is_none(),
-        "someone else's session of a personal agent runs on Macro usage"
+            .is_none()
     );
+    assert!(matches!(
+        service.set(&personal, "sk-proj-abc").await,
+        Err(AgentKeyError::UnsupportedAgent)
+    ));
+    assert!(service.view(&personal).await.expect("view").key.is_some());
+    assert!(
+        service
+            .remove(&personal)
+            .await
+            .expect("removed")
+            .key
+            .is_none()
+    );
+}
 
-    let team = KeyedAgent {
-        owner: AgentOwner::Team(Uuid::nil()),
-        ..agent("in-memory", "anthropic/claude-sonnet-5-5")
-    };
+#[tokio::test]
+async fn only_the_agents_team_spends_its_key() {
+    let service = service(true);
+    let bot: Uuid = BOT.parse().expect("uuid");
+    let team = agent("in-memory", "anthropic/claude-sonnet-5-5");
+    service.set(&team, "sk-ant-api03-abc").await.expect("saved");
     *service.repo.agent.lock().expect("lock") = Some(team);
     *service.repo.team_members.lock().expect("lock") = vec!["macro|member@example.com".to_owned()];
     assert!(

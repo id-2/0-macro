@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT owner, bot_id, bot_priority, bot_quiet, block_reasons\n            FROM scheduled_action WHERE id = $1 AND bot_id IS NOT NULL\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "owner",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "bot_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "bot_priority",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "bot_quiet",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "block_reasons",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "73d8da12b7198e0d094e07cb92794f273f1c3b49e41bcac08317126796db3c71"
+}

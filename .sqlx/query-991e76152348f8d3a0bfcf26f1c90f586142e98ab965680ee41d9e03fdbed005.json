@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE bot_action_grants SET revoked_at = now(), revoked_by = $3\n            WHERE bot_id = $1 AND automation_id = $2 AND revoked_at IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "991e76152348f8d3a0bfcf26f1c90f586142e98ab965680ee41d9e03fdbed005"
+}

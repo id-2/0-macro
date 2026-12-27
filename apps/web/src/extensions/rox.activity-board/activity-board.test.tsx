@@ -1,12 +1,19 @@
-// Web tests for `rox.activity-board` (B14): grouping, stale indicator on drop,
-// duplicate-free reconnect, cleanup on disable, delete-data, rollback 0.1.0.
+// Web tests for `rox.activity-board`: grouping, stale indicator on drop,
+// duplicate-free reconnect, persistent prefs, PR/CI/task badges, permission
+// denial handling, cleanup on disable, delete-data, rollback 0.1.2.
 
 import type { ExtensionManifest, Host } from '@rox-one/extension-sdk';
 import { createTestHost } from '@rox-one/extension-sdk/testing';
-import { render } from '@solidjs/testing-library';
-import { describe, expect, it } from 'vitest';
+import { render, waitFor } from '@solidjs/testing-library';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import moduleCurrent from './index';
-import { type ActivityCard, deleteAllActivityBoardData } from './model';
+import {
+  type ActivityCard,
+  BOARD_PREFS_KEY,
+  deleteAllActivityBoardData,
+  loadBoardPrefs,
+  saveBoardPrefs,
+} from './model';
 import modulePrev from './previous/index';
 import rawPrevManifest from './previous/rox-extension.json';
 import rawManifest from './rox-extension.json';
@@ -28,12 +35,12 @@ const toWebManifest = (m: ExtensionManifest): ExtensionManifest => ({
   ),
 });
 
-function makeRenderHost(): Host {
+function makeRenderHost(overrides: Partial<Host> = {}): Host {
   const store = new Map<string, unknown>();
-  return {
+  const base: Host = {
     context: {
       packageId: 'rox.activity-board',
-      version: '0.1.1',
+      version: '0.1.3',
       profileId: 'p',
       installId: 'i',
       locale: 'en',
@@ -68,10 +75,17 @@ function makeRenderHost(): Host {
     },
     log: { info: () => {}, warn: () => {}, error: () => {} },
   };
+  return { ...base, ...overrides };
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('rox.activity-board web (B14)', () => {
-  it('success: groups sessions across projects and renders executor health', async () => {
+  it('success: groups sessions across projects and renders executor, PR, CI and task badges', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(2000);
     resetBoardState();
     const testHost = createTestHost({
       manifest: toWebManifest(manifest),
@@ -86,6 +100,9 @@ describe('rox.activity-board web (B14)', () => {
       executorId: 'M1',
       executorHealth: 'connected',
       column: 'working',
+      taskId: 'TASK-7',
+      prNumber: 42,
+      ciStatus: 'passing',
       sequence: 1,
     };
     const s3: ActivityCard = {
@@ -110,19 +127,27 @@ describe('rox.activity-board web (B14)', () => {
       payload: { card: s3, nowMs: 1000 },
     });
 
-    const ui = render(() =>
-      ActivityBoardPanel({ host: makeRenderHost(), nowMs: () => 2000 })
-    );
+    const ui = render(() => ActivityBoardPanel({ host: makeRenderHost() }));
     expect(ui.getByTestId('project-group-P1').textContent).toContain('Alpha');
+    expect(ui.getByTestId('project-group-P1').textContent).toContain('TASK-7');
+    expect(ui.getByTestId('project-group-P1').textContent).toContain('42');
+    expect(ui.getByTestId('project-group-P1').textContent).toContain(
+      'ci_passing'
+    );
     expect(ui.getByTestId('project-group-P2').textContent).toContain('Beta');
     expect(ui.getByTestId('activity-board-freshness').textContent).toContain(
       'freshness_live'
     );
+    expect(
+      ui.container.querySelectorAll('button, input, select, textarea').length
+    ).toBe(0);
     ui.unmount();
     await testHost.deactivate();
   });
 
   it('negative: source drop visibly shows stale and reconnect replay produces zero duplicates', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(2000);
     resetBoardState();
     const testHost = createTestHost({
       manifest: toWebManifest(manifest),
@@ -150,8 +175,9 @@ describe('rox.activity-board web (B14)', () => {
       payload: { disconnected: true, nowMs: 1000 },
     });
 
+    vi.setSystemTime(62_000);
     const staleUi = render(() =>
-      ActivityBoardPanel({ host: makeRenderHost(), nowMs: () => 62_000 })
+      ActivityBoardPanel({ host: makeRenderHost() })
     );
     expect(
       staleUi.getByTestId('activity-board-freshness').textContent
@@ -184,6 +210,52 @@ describe('rox.activity-board web (B14)', () => {
     expect(getBoardState().cardsBySession.size).toBe(1);
     expect(getBoardState().cardsBySession.get('S1')?.column).toBe('failed');
     await testHost.deactivate();
+  });
+
+  it('persists grouping, filter, and collapsed column preferences in host.storage', async () => {
+    const host = makeRenderHost();
+    await saveBoardPrefs(host, {
+      groupBy: 'status',
+      columnFilter: 'working',
+      projectFilter: 'P1',
+      searchQuery: 'build',
+      collapsedColumns: ['completed'],
+      showOfflineExecutors: false,
+      columnOrder: ['attention', 'working', 'failed', 'completed'],
+    });
+    expect((await host.storage.list()).includes(BOARD_PREFS_KEY)).toBe(true);
+    const loaded = await loadBoardPrefs(host);
+    expect(loaded).toEqual({
+      groupBy: 'status',
+      columnFilter: 'working',
+      projectFilter: 'P1',
+      searchQuery: 'build',
+      collapsedColumns: ['completed'],
+      showOfflineExecutors: false,
+      columnOrder: ['attention', 'working', 'failed', 'completed'],
+    });
+  });
+
+  it('handles permission denial gracefully on sessions.list reload', async () => {
+    resetBoardState();
+    const baseHost = makeRenderHost();
+    const deniedHost = makeRenderHost({
+      context: { ...baseHost.context },
+      data: {
+        sessions: {
+          list: async () => {
+            throw { code: 'permission_denied', message: 'denied' };
+          },
+        },
+      } as unknown as Host['data'],
+    });
+    const ui = render(() => ActivityBoardPanel({ host: deniedHost }));
+    await waitFor(() => {
+      expect(
+        ui.getByTestId('activity-board-permission-denied').textContent
+      ).toContain('error_permission_denied');
+    });
+    ui.unmount();
   });
 
   it('cleanup: disable unregisters handlers, clears listeners, delete-data wipes dismissals', async () => {
@@ -223,6 +295,8 @@ describe('rox.activity-board web (B14)', () => {
   });
 
   it('hydrates board cards from host.data.sessions.list on mount', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(5000);
     resetBoardState();
     const baseHost = makeRenderHost();
     const liveHost: Host = {
@@ -232,7 +306,11 @@ describe('rox.activity-board web (B14)', () => {
         sessions: {
           list: async () => [
             {
-              ref: { type: 'agent-session', id: 'S-live', title: 'Agent Session' },
+              ref: {
+                type: 'agent-session',
+                id: 'S-live',
+                title: 'Agent Session',
+              },
               status: 'running',
             },
           ],
@@ -240,16 +318,15 @@ describe('rox.activity-board web (B14)', () => {
       } as unknown as Host['data'],
     };
 
-    const ui = render(() =>
-      ActivityBoardPanel({ host: liveHost, nowMs: () => 5000 })
-    );
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(getBoardState().cardsBySession.get('S-live')?.title).toBe(
-      'Сессия агента'
-    );
-    expect(ui.getByTestId('card-S-live').textContent).toContain('Сессия агента');
+    const ui = render(() => ActivityBoardPanel({ host: liveHost }));
+    await waitFor(() => {
+      expect(getBoardState().cardsBySession.get('S-live')?.title).toBe(
+        'Сессия агента'
+      );
+      expect(ui.getByTestId('card-S-live').textContent).toContain(
+        'Сессия агента'
+      );
+    });
     ui.unmount();
   });
 });

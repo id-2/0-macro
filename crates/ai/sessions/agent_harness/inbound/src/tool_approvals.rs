@@ -4,12 +4,15 @@
 //! The caller needs edit access to the session, checked by the extractor
 //! before the handler runs; beyond that, only the owner the approval names
 //! may approve or decline, which the domain decides. Anyone with edit access
-//! may cancel, so a turn is never stuck on an owner who is away.
+//! may cancel, so a turn is never stuck on an owner who is away. A personal
+//! bot's owner approves and declines only in their own signed-in session.
 
 use std::sync::Arc;
 
 use agent_egress_core::model::AgentSessionId;
 use agent_runtime_protocol_core::tool_approval::ToolApprovalStatus;
+use agent_session_core::error::AgentSessionError;
+use agent_session_core::ports::PersonalBotSessions;
 use axum::Router;
 use axum::extract::{FromRef, Json, Path, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -27,10 +30,11 @@ use {
 };
 use {
     rox_authorization_core::models::CredentialAttribution,
+    rox_authorization_core::models::RoxUserAuthentication,
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOnly,
-    rox_authorization_inbound::is_program_run,
+    rox_authorization_inbound::is_in_person, rox_authorization_inbound::is_program_run,
 };
 
 #[cfg(test)]
@@ -111,6 +115,7 @@ pub struct AnswerToolApprovalResponse {
 /// and identity through.
 pub struct ToolApprovalsRouterState<Approvals, Access, Auth> {
     approvals: Arc<Approvals>,
+    sessions: Arc<dyn PersonalBotSessions>,
     entity_access: Arc<Access>,
     authorization: RoxAuthorizationState<Auth>,
 }
@@ -119,11 +124,13 @@ impl<Approvals, Access, Auth> ToolApprovalsRouterState<Approvals, Access, Auth> 
     /// Build the state.
     pub fn new(
         approvals: Arc<Approvals>,
+        sessions: Arc<dyn PersonalBotSessions>,
         entity_access: Arc<Access>,
         authorization: RoxAuthorizationState<Auth>,
     ) -> Self {
         Self {
             approvals,
+            sessions,
             entity_access,
             authorization,
         }
@@ -134,6 +141,7 @@ impl<Approvals, Access, Auth> Clone for ToolApprovalsRouterState<Approvals, Acce
     fn clone(&self) -> Self {
         Self {
             approvals: Arc::clone(&self.approvals),
+            sessions: Arc::clone(&self.sessions),
             entity_access: Arc::clone(&self.entity_access),
             authorization: self.authorization.clone(),
         }
@@ -228,6 +236,44 @@ fn refuse_program_approval(
     Ok(())
 }
 
+/// Whether `caller` may give this answer: no program approves, and a personal
+/// bot hears its owner's own session alone. Anyone may stop the wait.
+async fn ensure_may_answer(
+    sessions: &dyn PersonalBotSessions,
+    session: AgentSessionId,
+    answer: ToolApprovalAnswerDto,
+    caller: &RoxUserAuthentication,
+    headers: &HeaderMap,
+) -> Result<(), Response> {
+    refuse_program_approval(answer, caller.attribution(), headers)
+        .map_err(IntoResponse::into_response)?;
+    if matches!(answer, ToolApprovalAnswerDto::Cancel) {
+        return Ok(());
+    }
+    sessions
+        .ensure_may_answer(session, is_in_person(caller, headers))
+        .await
+        .map_err(refused_answer)
+}
+
+/// Why an answer never reached the approval.
+fn refused_answer(error: AgentSessionError) -> Response {
+    match error {
+        AgentSessionError::Forbidden => (
+            StatusCode::FORBIDDEN,
+            "Only the owner can answer their personal bot, signed in to the app.",
+        )
+            .into_response(),
+        AgentSessionError::NotFound(_) => {
+            (StatusCode::NOT_FOUND, "no such tool approval").into_response()
+        }
+        error => {
+            tracing::error!(error = ?error, "could not tell whose agent asked");
+            (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response()
+        }
+    }
+}
+
 #[utoipa::path(
     post,
     path = "/agent-sessions/{session_id}/tool-approvals/{approval_id}",
@@ -251,6 +297,8 @@ fn refuse_program_approval(
 /// Answer a tool call the agent made in a turn somebody other than the
 /// session's owner prompted. Approve and deny are the owner's; cancel is
 /// anyone's with edit access. Agent runs may deny or cancel, but never approve.
+/// A personal bot's owner approves and denies only in their own signed-in
+/// session: an API key may cancel.
 #[tracing::instrument(skip_all, fields(%session_id, %approval_id), err(Debug))]
 pub async fn answer_tool_approval_handler<Approvals, Access, Auth>(
     access: AgentSessionAccessLevelExtractor<EditAccessLevel, Access, Auth>,
@@ -265,8 +313,14 @@ where
     Access: EntityAccessService,
     Auth: RoxAuthorizationService,
 {
-    refuse_program_approval(request.answer, caller.authorization.attribution(), &headers)
-        .map_err(IntoResponse::into_response)?;
+    ensure_may_answer(
+        state.sessions.as_ref(),
+        AgentSessionId::new_from_uuid(session_id),
+        request.answer,
+        &caller.authorization,
+        &headers,
+    )
+    .await?;
     // A person answers: a bot has no say over whose access is spent.
     let by = access
         .entity_access_receipt

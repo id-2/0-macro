@@ -259,12 +259,23 @@ fn a_run_that_sends_nothing_reaches_nobody() {
         ("DELETE", "/bots/01a1/tokens/02b2"),
         // Credentials, also refused to any credential that signs a scope.
         ("POST", "/bots/01a1/tokens"),
+        // A bot's browser: its screen and control are its owner's, and closing
+        // it stops the bot's work.
+        ("POST", "/dss/bots/01a1/browser/sessions/b1/screen"),
+        ("POST", "/dss/bots/01a1/browser/sessions/b1/takeover"),
+        ("POST", "/dss/bots/01a1/browser/sessions/b1/handback"),
+        ("PUT", "/dss/bots/01a1/browser/sessions/b1/presence"),
+        ("DELETE", "/dss/bots/01a1/browser/sessions/b1"),
         ("POST", "/harness-pairings/ABCD-1234/approve"),
         // The computers agents run on.
         ("PATCH", "/harnesses/01a1"),
         ("DELETE", "/harnesses/me"),
         ("PUT", "/harnesses/01a1/team-access"),
         ("POST", "/agent-harness/harnesses/01a1/claude-sign-out"),
+        // The team's own computers, which are bought and billed.
+        ("POST", "/team/computers"),
+        ("POST", "/auth/team/computers/01a1/power"),
+        ("POST", "/auth/team/computers/01a1/release"),
         // Shares and access requests.
         ("PATCH", "/external-chats/01a1/permissions"),
         ("PATCH", "/crm/pipelines/01a1/permissions"),
@@ -307,6 +318,7 @@ fn a_signed_scope_is_read_from_its_claim() {
         SessionScope::DryRun,
         SessionScope::ArtifactView,
         SessionScope::ArtifactUse,
+        SessionScope::PersonalBot,
     ] {
         assert_eq!(
             SignedScope::from_claim(Some(scope.as_str())),
@@ -391,21 +403,25 @@ fn a_dry_run_reads_and_writes_nothing() {
     assert!(!scope.allows_sharing());
 }
 
-/// A screen ticket lets a person watch or drive a computer in their
-/// browser; no scoped run gets one.
+/// A screen ticket lets a person watch or drive a computer in their browser,
+/// and a bot's screen link its browser; no scoped run gets one, the bot's own
+/// code included.
 #[test]
-fn no_scope_gets_a_screen_ticket() {
+fn no_scope_gets_a_screen() {
     for scope in [
         SessionScope::NoSend,
         SessionScope::DryRun,
         SessionScope::Generation,
         SessionScope::ArtifactView,
         SessionScope::ArtifactUse,
+        SessionScope::PersonalBot,
     ] {
-        assert!(!scope.allows(
-            "POST",
-            "/agent-harness/computers/0193a3c2-0000-7000-8000-000000000001/screen/tickets"
-        ));
+        for path in [
+            "/agent-harness/computers/0193a3c2-0000-7000-8000-000000000001/screen/tickets",
+            "/dss/bots/0193a3c2-0000-7000-8000-000000000001/browser/sessions/b1/screen",
+        ] {
+            assert!(!scope.allows("POST", path), "{scope:?} {path}");
+        }
     }
 }
 
@@ -536,5 +552,30 @@ fn a_build_that_does_not_know_an_artifact_scope_allows_it_reads_only() {
         ("GET", "/dss/items/soup/graphql/ws"),
     ] {
         assert!(!unknown.allows(method, path), "{method} {path}");
+    }
+}
+
+/// Without its owner's modes to ask, a personal bot's code reads and stores
+/// files nobody else sees, and changes nothing.
+#[test]
+fn a_personal_bots_scope_alone_only_reads() {
+    let scope = SessionScope::PersonalBot;
+    assert_eq!(SessionScope::parse(scope.as_str()), Some(scope));
+    assert!(!scope.allows_sharing());
+    for (method, path) in [
+        ("GET", "/email/threads/01a1"),
+        ("POST", "/dss/search"),
+        ("PUT", "/api/file"),
+    ] {
+        assert!(scope.allows(method, path), "{method} {path}");
+    }
+    for (method, path) in [
+        ("POST", "/email/messages"),
+        ("POST", "/documents"),
+        ("DELETE", "/api/file/01a1"),
+        ("POST", "/dss/items/soup/graphql"),
+        ("GET", "/dss/items/soup/graphql/ws"),
+    ] {
+        assert!(!scope.allows(method, path), "{method} {path}");
     }
 }

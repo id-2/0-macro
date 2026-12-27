@@ -42,6 +42,9 @@ const OWNER_SECRET_KEYS: &[&str] = &[
     "GROQ_API_BASE",
     "LIVEKIT_TRANSCRIPTION_AGENT_NAME",
     "INTERNAL_CALL_SECRET",
+    // Browsers of personal bots; without both, local bots have none.
+    "BOT_BROWSER_CLOUDFLARE_ACCOUNT_ID",
+    "BOT_BROWSER_CLOUDFLARE_API_TOKEN",
 ];
 
 fn owner_secrets_path() -> Option<std::path::PathBuf> {
@@ -204,6 +207,10 @@ impl LocalEnv {
         env.insert(
             "PASSWORDS_JWT_KMS_KEY_ID".into(),
             resources::PASSWORDS_JWT_KMS_ALIAS.into(),
+        );
+        env.insert(
+            "BOT_BROWSER_LOGIN_KMS_KEY_ID".into(),
+            resources::BOT_BROWSER_LOGIN_KMS_ALIAS.into(),
         );
         env.insert("COMPOSE_PROJECT_NAME".into(), self.project_name.clone());
         env.insert("PORT".into(), "8080".into());

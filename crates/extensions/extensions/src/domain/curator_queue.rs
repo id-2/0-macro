@@ -404,6 +404,8 @@ mod test {
                             min: "0.2.0".to_owned(),
                             below: "0.3.0".to_owned(),
                         },
+                        manifest_format: None,
+                        requires: Vec::new(),
                     },
                     platforms: vec![Platform::Web],
                     execution: ExecutionKind::Bundled,

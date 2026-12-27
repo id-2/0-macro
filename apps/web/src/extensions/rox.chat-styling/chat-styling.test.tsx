@@ -1,7 +1,13 @@
 import {
-  createTestHost,
-  type ExtensionManifest,
-} from '@rox-one/extension-sdk/testing';
+  isSafeCssTokenValue,
+  isValidCssTokenName,
+} from '@app/lib/extension-host/primitives/style-slots';
+import type {
+  ExtensionManifest,
+  Host,
+  StyleSlotHandler,
+} from '@rox-one/extension-sdk';
+import { createTestHost } from '@rox-one/extension-sdk/testing';
 import { describe, expect, it } from 'vitest';
 import mod, { activeListenerCount, stylingController } from './index';
 import prevMod from './previous/index';
@@ -9,6 +15,8 @@ import prevManifest from './previous/rox-extension.json';
 import manifest from './rox-extension.json';
 import {
   buildSlotMap,
+  buildStyleSlotTokens,
+  CHAT_SURFACE_ALLOWED_TOKENS,
   ChatStylingController,
   ChatStylingError,
   normalizeChatStylingSettings,
@@ -118,6 +126,7 @@ describe('B20 rox.chat-styling', () => {
       });
       await th.activate();
       expect(th.registrations().panel).toBe(1);
+      expect(th.registrations().styleSlot).toBe(1);
       expect(activeListenerCount()).toBe(1);
 
       // Diagnose when unmounted vs mounted
@@ -155,5 +164,53 @@ describe('B20 rox.chat-styling', () => {
     } finally {
       chatRoot.remove();
     }
+  });
+
+  it('v0.2 styleSlot: manifest targets chat-surface and handler emits safe allowlisted --rox-chat-* tokens', () => {
+    expect(manifest.manifestVersion).toBe('0.2');
+    const slot = manifest.contributions.find((c) => c.kind === 'styleSlot');
+    expect(slot).toBeDefined();
+    expect(slot?.slot).toBe('chat-surface');
+    expect(slot?.allowedTokens).toEqual([...CHAT_SURFACE_ALLOWED_TOKENS]);
+
+    const handler = mod.handlers['chatSurfaceStyleSlot'] as StyleSlotHandler;
+    const settingsStore: Record<string, unknown> = {
+      'user-bubbles': false,
+      composer: 'default',
+      'tool-rows': 'outline',
+      'compact-work-rows': false,
+      'work-indicator': 'dots',
+      'label-shimmer': false,
+      'code-chips': false,
+    };
+    const fakeHost = {
+      settings: {
+        get: (key: string) => settingsStore[key],
+      },
+    } as unknown as Host;
+
+    const tokens = handler(fakeHost, { slot: 'chat-surface' });
+    const allowSet = new Set<string>(CHAT_SURFACE_ALLOWED_TOKENS);
+    for (const [name, value] of Object.entries(tokens)) {
+      expect(allowSet.has(name)).toBe(true);
+      expect(isValidCssTokenName(name)).toBe(true);
+      expect(typeof value).toBe('string');
+      expect(isSafeCssTokenValue(value as string)).toBe(true);
+    }
+    expect(tokens['--rox-chat-message-bg']).toBe('transparent');
+    expect(tokens['--rox-chat-composer-bg']).toBe('var(--rox-input)');
+    expect(tokens['--rox-chat-tool-row-border']).toBe('var(--rox-edge)');
+    expect(tokens['--rox-chat-tool-row-padding']).toBe('0.5rem 0.75rem');
+    expect(tokens['--rox-chat-work-indicator-opacity']).toBe('0.85');
+    expect(tokens['--rox-chat-work-shimmer-duration']).toBe('0s');
+    expect(tokens['--rox-chat-inline-code-bg']).toBe('transparent');
+
+    const defaultTokens = buildStyleSlotTokens(
+      normalizeChatStylingSettings({})
+    );
+    expect(defaultTokens['--rox-chat-message-bg']).toBe('var(--rox-message)');
+    expect(defaultTokens['--rox-chat-composer-bg']).toBe(
+      'var(--rox-surface-1)'
+    );
   });
 });

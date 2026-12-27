@@ -8,7 +8,7 @@ import { deriveIsAuthenticated } from '@core/context/user';
 import { useAddInboxFlow, useEmailLinks } from '@core/email-link';
 import { idToDisplayName } from '@core/user/util';
 import { getDefaultTimezone } from '@core/util/cron';
-import { writeClipboardData } from '@core/util/dataTransfer';
+import { copyPendingText, writeClipboardData } from '@core/util/dataTransfer';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { platformFetch } from '@core/util/platformFetch';
 import { getWebOrigin } from '@core/util/webOrigin';
@@ -107,35 +107,6 @@ async function copyLink(text: string, failed: string) {
 
 async function linkUrl(token: Promise<string>) {
   return teamInviteLinkUrl(await token);
-}
-
-async function textBlob(text: Promise<string>) {
-  return new Blob([await text], { type: 'text/plain' });
-}
-
-/**
- * Copies text that is still loading. The clipboard write starts before the
- * text resolves so it keeps the click's user activation.
- */
-async function copyPendingText(text: Promise<string>): Promise<boolean> {
-  const clipboard = navigator.clipboard;
-  if (!clipboard) return false;
-  if (typeof ClipboardItem !== 'undefined' && clipboard.write) {
-    const write = clipboard.write([
-      new ClipboardItem({ 'text/plain': textBlob(text) }),
-    ]);
-    try {
-      await write;
-      return true;
-    } catch {
-      // Fall through to writeText once the text is known.
-    }
-  }
-  try {
-    return await writeClipboardData({ 'text/plain': await text });
-  } catch {
-    return false;
-  }
 }
 
 /** The created team's id, or undefined when creation failed. */

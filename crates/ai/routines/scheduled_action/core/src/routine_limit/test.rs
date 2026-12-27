@@ -30,6 +30,7 @@ fn action(trigger: Value, enabled: bool, next_run: bool) -> ScheduledAction {
         suggestion_id: None,
         description: String::new(),
         sub_routine: None,
+        bot: None,
     }
 }
 

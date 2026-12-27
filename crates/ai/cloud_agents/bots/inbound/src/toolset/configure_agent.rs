@@ -15,6 +15,7 @@ use bots_core::{
         HarnessId, PatchAgentRequest,
     },
     ports::BotService,
+    proposals::{BotChangeGate, RequestedChange},
 };
 use entity_access_core::ports::EntityAccessService;
 use schemars::JsonSchema;
@@ -61,7 +62,7 @@ pub struct ConfigureAgentResponse {
 #[serde(rename_all = "camelCase")]
 #[schemars(
     title = "ConfigureAgent",
-    description = "Update the instructions or settings of an AI agent the current user can manage. Provide only the fields that should change; everything else keeps its current value. Read the agent first with ListAgents: instructions are replaced whole, so to edit them, apply the edit to the current text and pass the complete result. Changes apply to sessions opened afterwards; running sessions keep the instructions they started with. Use ConfigureBot for the display name, handle, description, or picture, and ManageBotChannelAccess for plain webhook bots."
+    description = "Update the instructions or settings of an AI agent the current user can manage. Provide only the fields that should change; everything else keeps its current value. Read the agent first with ListAgents: instructions are replaced whole, so to edit them, apply the edit to the current text and pass the complete result. Changes apply to sessions opened afterwards; running sessions keep the instructions they started with. A personal bot (`personal` in ListAgents) is not changed by this call: the change is proposed to its owner, who applies or rejects it in the bot's chat, and the call reports that it is waiting. Do not repeat it. Use ConfigureBot for the display name, handle, description, or picture, and ManageBotChannelAccess for plain webhook bots."
 )]
 pub struct ConfigureAgent {
     /// Agent to configure.
@@ -75,7 +76,7 @@ pub struct ConfigureAgent {
     pub instructions: Option<String>,
     /// Replacement runtime.
     #[schemars(
-        description = "Runtime to move the agent onto. `macrod` also needs harnessId; the other runtimes must not have one. The current model may not exist on the new runtime, so usually pass defaultModel with it. Omit to keep the current runtime."
+        description = "Runtime to move the agent onto. `macrod` also needs harnessId; the other runtimes must not have one. The current model may not exist on the new runtime, so usually pass defaultModel with it. Not for a personal bot, whose runtime is fixed. Omit to keep the current runtime."
     )]
     #[serde(default)]
     pub harness: Option<AgentHarnessOption>,
@@ -87,7 +88,7 @@ pub struct ConfigureAgent {
     pub harness_id: Option<Uuid>,
     /// Replacement model.
     #[schemars(
-        description = "Model id the agent's new sessions should use, as the runtime names it (e.g. `claude-sonnet-5-5`). Valid ids depend on the runtime. Omit to keep the current model."
+        description = "Model id the agent's new sessions should use, as the runtime names it (e.g. `claude-sonnet-5-5`). Valid ids depend on the runtime. Not for a personal bot, whose model Rox chooses. Omit to keep the current model."
     )]
     #[serde(default)]
     pub default_model: Option<String>,
@@ -244,7 +245,7 @@ impl ConfigureAgent {
 #[async_trait]
 impl<Svc, AccessSvc> AsyncTool<BotToolContext<Svc, AccessSvc>> for ConfigureAgent
 where
-    Svc: BotService,
+    Svc: BotService + BotChangeGate,
     AccessSvc: EntityAccessService,
 {
     type Output = ConfigureAgentResponse;
@@ -260,14 +261,15 @@ where
         request_context: RequestContext,
     ) -> ToolResult<Self::Output> {
         let patch = self.patch()?;
+        let bot_id = BotId::new_from_uuid(self.bot_id);
+        let change = RequestedChange::Configure(bot_id, &patch);
+        service_context
+            .hold_for_owner(&request_context, "configure agent", change)
+            .await?;
         let agent = AgentSummary::try_from(
             service_context
                 .service
-                .patch_agent(
-                    request_context.user_id,
-                    BotId::new_from_uuid(self.bot_id),
-                    patch,
-                )
+                .patch_agent(request_context.user_id, bot_id, patch)
                 .await
                 .map_err(|error| bot_tool_error("configure agent", error))?,
         )?;

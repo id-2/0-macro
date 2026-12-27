@@ -1,21 +1,40 @@
 import { t } from '@app/lib/i18n';
+import { useSplitLayout } from '@components/app/split-layout/layout';
+import { DocumentSearch } from '@core/component/LexicalMarkdown/component/decorator/SyncedBlockPicker';
+import { toast } from '@core/component/Toast/Toast';
+import { fireAndForget } from '@core/util/fireAndForget';
+import { getWebOrigin } from '@core/util/webOrigin';
+import MoveTo from '@icon/system/regular/arrow-bend-up-right.svg';
 import Down from '@icon/system/regular/arrow-down.svg';
+import ArrowSquareOut from '@icon/system/regular/arrow-square-out.svg';
 import Up from '@icon/system/regular/arrow-up.svg';
+import Permalink from '@icon/system/regular/link.svg';
 import Link from '@icon/system/regular/link-simple.svg';
+import ListChecks from '@icon/system/regular/list-checks.svg';
 import Pencil from '@icon/system/regular/pencil-simple.svg';
 import Plus from '@icon/system/regular/plus.svg';
 import Indent from '@icon/system/regular/text-indent.svg';
 import Outdent from '@icon/system/regular/text-outdent.svg';
+import { useNavigate } from '@solidjs/router';
 import { Button, Input } from '@ui';
 import type { LexicalEditor } from 'lexical';
 import { createMemo, createSignal, onMount, Show } from 'solid-js';
 import { BlockNoteEditor } from './BlockNotes';
 import { BlockReferenceButton } from './BlockReferences';
 import { BlockPropertiesButton } from './BlockWorkspace';
+import { $canMoveToDocument, moveBlockToDocument } from './block-move';
+import {
+  $canConvertToTask,
+  convertBlockToTask,
+  registerBlockObject,
+  registerTask,
+} from './block-object-commands';
 import type { OutlineBlock } from './block-outline';
 import {
   $outlineLink,
+  $outlineObject,
   $outlineOptions,
+  $uniqueTarget,
   applyOutlineChange,
   type OutlineMove,
 } from './outline-edit';
@@ -86,7 +105,28 @@ export function OutlineActions(props: {
     row: OutlineBlock;
     before?: string;
   }>();
-  const [copy, setCopy] = createSignal<'copied' | { url: string }>();
+  const [copy, setCopy] = createSignal<'copied' | 'failed' | { url: string }>();
+  const navigate = useNavigate();
+  const { openWithSplit } = useSplitLayout();
+  const [moving, setMoving] = createSignal<'pick' | 'busy'>();
+  const object = createMemo(() => {
+    const row = props.row;
+    return props.editor.getEditorState().read(() => $outlineObject(row));
+  });
+  const convertible = createMemo(() => {
+    const row = props.row;
+    return props.editor.getEditorState().read(() => {
+      const node = $uniqueTarget(row);
+      return !!node && $canConvertToTask(node);
+    });
+  });
+  const movable = createMemo(() => {
+    const row = props.row;
+    return props.editor.getEditorState().read(() => {
+      const node = $uniqueTarget(row);
+      return !!node && $canMoveToDocument(node);
+    });
+  });
   let editButton: HTMLButtonElement | undefined;
   let insertButton: HTMLButtonElement | undefined;
   const options = createMemo(() => {
@@ -111,6 +151,99 @@ export function OutlineActions(props: {
       })
     )
       props.onMissing();
+  }
+  /** The block's object id, registering the block on first use. */
+  async function objectId() {
+    const target = object();
+    if (!target) {
+      props.onMissing();
+      return;
+    }
+    const result = await registerBlockObject(props.documentId, target);
+    if (result.isOk()) return result.value.objectId;
+    setCopy('failed');
+  }
+  async function copyPermalink() {
+    const id = await objectId();
+    if (!id) return;
+    const url = `${getWebOrigin()}/app/block/${id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopy('copied');
+    } catch {
+      setCopy({ url });
+    }
+  }
+  function convertToTask() {
+    const row = props.row;
+    // The row must still name its block; a stale row converts nothing.
+    const key = props.editor
+      .getEditorState()
+      .read(() => $uniqueTarget(row)?.getKey());
+    const nodeId = key && convertBlockToTask(props.editor, key);
+    if (!nodeId) return props.onMissing();
+    fireAndForget(
+      registerTask(props.documentId, nodeId),
+      'block-object-convert'
+    );
+  }
+  async function moveToDocument(toDocumentId: string) {
+    const row = props.row;
+    const key = props.editor
+      .getEditorState()
+      .read(() => $uniqueTarget(row)?.getKey());
+    if (!key) return props.onMissing();
+    setMoving('busy');
+    const outcome = await moveBlockToDocument({
+      editor: props.editor,
+      documentId: props.documentId,
+      key,
+      toDocumentId,
+    }).catch(() => 'failed' as const);
+    const open = {
+      label: t('markdownEditor.moveToDocumentOpen'),
+      icon: ArrowSquareOut,
+      trailingIcon: true,
+      onClick: () =>
+        openWithSplit({ type: 'md', id: toDocumentId }, { referredFrom: null }),
+    };
+    switch (outcome) {
+      case 'moved':
+        toast.success(t('markdownEditor.moveToDocumentDone'), {
+          actions: [open],
+        });
+        return props.onClose();
+      case 'link-failed':
+        toast.failure(t('markdownEditor.moveToDocumentLinkFailed'), {
+          actions: [open],
+        });
+        return props.onClose();
+      case 'missing':
+        setMoving(undefined);
+        return props.onMissing();
+      case 'readonly':
+        toast.failure(t('markdownEditor.moveToDocumentReadonly'));
+        return setMoving('pick');
+      case 'failed':
+        toast.failure(t('markdownEditor.moveToDocumentFailed'));
+        return setMoving('pick');
+      default: {
+        const copied = await navigator.clipboard
+          .writeText(outcome.lost)
+          .then(() => true)
+          .catch(() => false);
+        toast.failure(t('markdownEditor.moveToDocumentLost'), {
+          subtext: copied
+            ? t('markdownEditor.moveToDocumentLostCopied')
+            : outcome.lost,
+        });
+        return props.onClose();
+      }
+    }
+  }
+  async function openAsPage() {
+    const id = await objectId();
+    if (id) navigate(`/block/${id}`);
   }
   async function copyLink() {
     if (!props.allowLinks) return;
@@ -222,14 +355,50 @@ export function OutlineActions(props: {
               >
                 <Link />
               </Button>
+              <Show when={props.canEdit && object()}>
+                <Button
+                  size="icon-md"
+                  variant="ghost"
+                  aria-label={t('markdownEditor.outlinePermalink')}
+                  tooltip={t('markdownEditor.outlinePermalink')}
+                  onClick={copyPermalink}
+                >
+                  <Permalink />
+                </Button>
+                <Show when={convertible()}>
+                  <Button
+                    size="icon-md"
+                    variant="ghost"
+                    aria-label={t('markdownEditor.convertToTask')}
+                    tooltip={t('markdownEditor.convertToTask')}
+                    onClick={convertToTask}
+                  >
+                    <ListChecks />
+                  </Button>
+                </Show>
+                <Button
+                  size="icon-md"
+                  variant="ghost"
+                  aria-label={t('markdownEditor.outlineOpenAsPage')}
+                  tooltip={t('markdownEditor.outlineOpenAsPage')}
+                  onClick={openAsPage}
+                >
+                  <ArrowSquareOut />
+                </Button>
+              </Show>
               <Show when={copy() === 'copied'}>
                 <span class="text-xs text-ink-muted" role="status">
                   {t('common.copied')}
                 </span>
               </Show>
+              <Show when={copy() === 'failed'}>
+                <span class="text-xs text-failure-ink" role="alert">
+                  {t('markdownEditor.outlinePermalinkFailed')}
+                </span>
+              </Show>
               <Show when={copy()} keyed>
                 {(status) =>
-                  status !== 'copied' && (
+                  typeof status === 'object' && (
                     <Input
                       readOnly
                       aria-label={t('markdownEditor.outlineManualCopy')}
@@ -248,6 +417,55 @@ export function OutlineActions(props: {
                 editor={props.editor}
                 canEdit={props.canEdit}
               />
+            </Show>
+            <Show
+              when={
+                props.canEdit && props.allowLinks && props.row.id && movable()
+              }
+            >
+              <Button
+                size="icon-md"
+                variant="ghost"
+                disabled={moving() === 'busy'}
+                aria-pressed={!!moving()}
+                aria-label={t('markdownEditor.moveToDocument')}
+                tooltip={t('markdownEditor.moveToDocument')}
+                onClick={() => setMoving(moving() ? undefined : 'pick')}
+              >
+                <MoveTo />
+              </Button>
+              <Show when={moving()} keyed>
+                {(state) => (
+                  <div class="flex w-full flex-col gap-1">
+                    <Show
+                      when={state === 'pick'}
+                      fallback={
+                        <span class="text-xs text-ink-muted" role="status">
+                          {t('markdownEditor.moveToDocumentMoving')}
+                        </span>
+                      }
+                    >
+                      <DocumentSearch
+                        hostDocumentId={props.documentId}
+                        onPick={(id) =>
+                          fireAndForget(
+                            moveToDocument(id),
+                            'block-move-to-document'
+                          )
+                        }
+                      />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        class="self-start"
+                        onClick={() => setMoving(undefined)}
+                      >
+                        {t('markdownEditor.moveToDocumentCancel')}
+                      </Button>
+                    </Show>
+                  </div>
+                )}
+              </Show>
             </Show>
             <Show
               when={props.canEdit && options() && options()?.text === undefined}

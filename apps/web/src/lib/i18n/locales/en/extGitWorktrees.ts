@@ -6,6 +6,43 @@ export default {
   help_overview:
     'Disabling the extension removes the tools. Existing worktrees and branches stay.',
   panel_settings: 'Git worktrees settings',
+  panel_worktree_pool: 'Worktree pool',
+  action_create_worktree: 'New worktree',
+  action_switch_worktree: 'Switch',
+  action_prune_worktree: 'Prune',
+  action_cancel: 'Cancel',
+  action_confirm_prune: 'Prune worktree',
+  action_save_settings: 'Save settings',
+  action_refresh: 'Refresh',
+  dialog_create_title: 'Create Git worktree',
+  dialog_create_description:
+    'Create an isolated branch and checkout under the configured worktree folder.',
+  dialog_prune_title: 'Prune Git worktree?',
+  dialog_prune_description:
+    'Removes the worktree registration for {{name}}. Uncommitted work blocks removal.',
+  label_worktree_name: 'Worktree name',
+  label_base_ref: 'Base ref',
+  placeholder_worktree_name: 'fix-login-retry',
+  placeholder_base_ref: 'HEAD',
+  badge_status_warm: 'Warm',
+  badge_status_active: 'Active',
+  badge_status_dirty: 'Dirty',
+  badge_status_prunable: 'Prunable',
+  badge_head: 'HEAD',
+  state_no_worktrees: 'No worktrees in the pool yet.',
+  state_no_worktrees_description:
+    'Create a warm worktree to isolate branch changes from your main checkout.',
+  state_missing_permissions: 'Missing optional grants',
+  toast_worktree_created: 'Worktree {{name}} added to pool.',
+  toast_worktree_switched: 'Switched session to {{name}}.',
+  toast_worktree_pruned: 'Worktree {{name}} pruned.',
+  toast_settings_saved: 'Git worktree settings saved.',
+  error_dirty_worktree:
+    'This worktree has uncommitted changes. Clean it before pruning.',
+  error_invalid_slug:
+    'Use lowercase letters, digits, and hyphens (1 to 63 chars, starting with letter or digit).',
+  error_invalid_base_ref:
+    'Enter a valid branch, tag, or commit without leading dashes or range syntax.',
   adapter_worktree: 'Shared Git worktree executor adapter',
   tool_enter_title: 'Enter Git worktree',
   tool_exit_title: 'Exit Git worktree',

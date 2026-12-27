@@ -1,12 +1,12 @@
 import { MobileHeader } from '@components/app/mobile-header/mobile-header';
 import { SplitFileMenu } from '@components/app/split-layout/components/SplitFileMenu';
-import { ProviderIcon } from '@core/component/AI/component/ProviderIcon';
 import { BlockLiveIndicators } from '@core/component/LiveIndicators';
 import type { AgentSessionResponse } from '@service-agent-harness/generated/schemas';
 import { Show } from 'solid-js';
 import { AgentPullRequestChip } from '../../component/AgentPullRequestChip';
 import { AgentTaskChip } from '../../component/AgentTaskChip';
 import type { AgentSessionHeaderState } from '../../component/agent-session-header';
+import { SessionModelIcon } from '../../component/SessionModelIcon';
 import { useAgentSession } from '../../context/AgentSessionContext';
 
 /**
@@ -21,7 +21,7 @@ export function MobileAgentSessionHeader(props: {
   /** Where a host goes after the title menu's Delete. */
   onDelete?: (id: string) => void;
 }) {
-  const { sessionId, metadata } = useAgentSession();
+  const { sessionId } = useAgentSession();
   const { actions } = props.header;
 
   return (
@@ -49,12 +49,7 @@ export function MobileAgentSessionHeader(props: {
         }
       >
         <MobileHeader.Title
-          icon={
-            <ProviderIcon
-              model={metadata()?.model ?? props.session?.model}
-              class="size-4 shrink-0"
-            />
-          }
+          icon={<SessionModelIcon />}
           label={props.header.title()}
         />
       </MobileHeader>

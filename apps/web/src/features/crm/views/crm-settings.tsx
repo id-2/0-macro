@@ -639,7 +639,10 @@ function CrmContent(props: { onOpenThread?: () => void }) {
   );
 }
 
-export function Crm(props: { onOpenThread?: () => void }) {
+export function Crm(props: {
+  onOpenThread?: () => void;
+  hideDuplicateBlockedDomains?: boolean;
+}) {
   return (
     <Suspense
       fallback={

@@ -245,7 +245,10 @@ import** ends the job while preserving messages already committed. An upload
 already accepted by the server may have completed when its browser request is
 cancelled, so **Refresh** reads the server ledger. Transient request/storage
 failures leave an occurrence pending; other selected occurrences continue.
-A thrown transport failure also reconciles the saved receipt before continuing.
+Each upload returns only that occurrence's receipt. When a reply is lost or
+the transport throws, the panel reads that one item instead of resending its
+bytes, then continues. When the run ends, it reads the complete job once, so
+items another device imported also appear.
 Permanent content failures are recorded as failed. A completed job can contain
 both imported and failed items; failed bytes require a new corrected import,
 not resume of the terminal manifest.
@@ -284,8 +287,8 @@ and cache reconciliation using the generated email-service DTOs. `core/` owns
 occurrence matching and limits; `primitives/import-flow.ts`
 owns abortable plan/control/upload phases. No import fields are added to the
 GraphQL thread schema. A `TraceFlow` holds the initial history/inbox reads;
-each submit owns a UI operation with hash, plan, control, upload and receipt
-reconciliation phases. Explicit phase context survives asynchronous boundaries
+each submit owns a UI operation with hash, plan, control, upload, item
+reconciliation and final refresh phases. Explicit phase context survives asynchronous boundaries
 and reaches the authenticated HTTP client before authentication yields. New
 trace fields contain only opaque job IDs, bounded actions/outcomes and counts
 or bytes; no filenames, digests, addresses, folder paths or MIME content.

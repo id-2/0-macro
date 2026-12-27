@@ -1,0 +1,133 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.sqlite-viewer",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "table",
+    "categories": ["data", "preview"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "panel": "sqlite-viewer" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extSqliteViewer", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "slot",
+      "id": "sqlite-preview",
+      "titleKey": "slot_preview_title",
+      "slot": "document-preview",
+      "mode": "exclusive",
+      "qualifiers": ["sqlite", "sqlite3", "db"],
+      "handler": "sqlitePreviewSlot"
+    },
+    {
+      "kind": "panel",
+      "id": "sqlite-viewer",
+      "titleKey": "panel_viewer",
+      "placement": "split",
+      "icon": "table",
+      "handler": "sqliteViewerPanel"
+    },
+    {
+      "kind": "agentTool",
+      "id": "list-tables",
+      "titleKey": "tool_list_tables_title",
+      "description": "List tables and views in a bound SQLite database file (.sqlite, .sqlite3, .db) in read-only mode with bounded pagination and optional metadata.",
+      "hint": "readonly",
+      "idempotent": true,
+      "alwaysListed": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 500 },
+          "offset": { "type": "integer", "minimum": 0, "maximum": 1000000 }
+        },
+        "required": ["documentId"],
+        "additionalProperties": false
+      },
+      "requires": ["documents.read"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolListTables"
+    },
+    {
+      "kind": "agentTool",
+      "id": "describe-table",
+      "titleKey": "tool_describe_table_title",
+      "description": "Inspect the column schema, primary keys, nullability, and observed statistics for one table or view in a bound SQLite database.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "table": { "type": "string", "minLength": 1, "maxLength": 128 }
+        },
+        "required": ["documentId", "table"],
+        "additionalProperties": false
+      },
+      "requires": ["documents.read"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolDescribeTable"
+    },
+    {
+      "kind": "agentTool",
+      "id": "run-select",
+      "titleKey": "tool_run_select_title",
+      "description": "Run a single read-only SELECT query against a bound SQLite database snapshot. Mutating SQL, PRAGMA, ATTACH/DETACH, comments, and semicolons are rejected. Results are capped at 500 rows and 64 KiB.",
+      "hint": "readonly",
+      "idempotent": true,
+      "alwaysListed": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "sql": { "type": "string", "minLength": 1, "maxLength": 8192 },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 500 },
+          "offset": { "type": "integer", "minimum": 0, "maximum": 1000000 }
+        },
+        "required": ["documentId", "sql"],
+        "additionalProperties": false
+      },
+      "requires": ["documents.read"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolRunSelect"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "documents.read",
+      "reasonKey": "perm_documents_read_reason",
+      "scope": { "kind": "entities", "objectTypes": ["document", "file"] }
+    },
+    {
+      "capability": "files.read",
+      "reasonKey": "perm_files_read_reason",
+      "optional": true,
+      "scope": { "kind": "pathPrefix" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "number",
+      "key": "default-page-size",
+      "labelKey": "setting_page_size_label",
+      "min": 10,
+      "max": 500,
+      "default": 50
+    }
+  ],
+  "license": "MIT",
+  "source": { "kind": "original" }
+}

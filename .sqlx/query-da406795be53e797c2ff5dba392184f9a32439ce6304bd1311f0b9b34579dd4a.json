@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE agent_mailboxes SET index_walk_after = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "da406795be53e797c2ff5dba392184f9a32439ce6304bd1311f0b9b34579dd4a"
+}

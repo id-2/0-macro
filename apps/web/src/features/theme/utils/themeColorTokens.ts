@@ -120,6 +120,18 @@ export function getDefaultSemanticColorTokens(
     'task-status-completed': tokenReference('accent'),
     'task-status-canceled': tokenReference('content-1'),
     chrome: tokenReference('surface-4'),
+    'rail-bg': tokenReference('page'),
+    'rail-ink': tokenReference('ink'),
+    'rail-ink-muted': tokenReference('ink-subtle'),
+    'rail-hover': tokenReference('hover'),
+    'rail-pressed': tokenReference('active'),
+    'rail-active': tokenReference('surface-2'),
+    'rail-active-ink': tokenReference('ink'),
+    'rail-badge': tokenReference('accent'),
+    'rail-badge-ink': '#FFFFFF',
+    'rail-create-bg': tokenReference('accent'),
+    'rail-create-ink': '#FFFFFF',
+    'rail-edge': tokenReference('edge'),
   };
 }
 

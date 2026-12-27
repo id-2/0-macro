@@ -34,6 +34,7 @@ impl MailboxAddresses for PgAgentMailboxRepository {
             WHERE user_id = ANY($1::text[])
               AND ready
               AND address IS NOT NULL
+              AND revoked_at IS NULL
             "#,
             &ids as &[&str],
         )

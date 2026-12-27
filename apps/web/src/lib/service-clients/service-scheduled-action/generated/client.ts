@@ -11,9 +11,13 @@ import type {
   ActionConfigurationUpdate,
   AiAdmissionErrorBody,
   AttachDraft,
+  BotCapsChange,
+  BotChangeProposed,
+  BotLimit,
   CatalogEntry,
   CheckRoutineRequest,
   CodeUpgrade,
+  ConfirmSponsorshipRequest,
   CreateScheduledActionParams,
   Draft,
   DraftJob,
@@ -23,7 +27,10 @@ import type {
   ExecutionRecordResponse,
   GenerationOverview,
   GenerationStarted,
+  GetScheduledActionDryRun200,
+  GetScheduledActionRunCosts200,
   GetScheduledActionUsageParams,
+  Initiative,
   InProgressExecution,
   ListRoutineSuggestionsParams,
   ListScheduledActionsParams,
@@ -36,11 +43,13 @@ import type {
   RegenerationRunning,
   RetireSuggestion,
   RetireSuggestionRequest,
+  RevokeScheduledActionSponsorshipBody,
   RewriteSuggestion,
   RoutineAppsErrorBody,
   RoutineCatalogParams,
   RoutineCheck,
   RoutineLimitErrorBody,
+  RoutinePreferences,
   RoutineSuggestions,
   RoutinesUsage,
   RoutinesUsageRequest,
@@ -50,9 +59,12 @@ import type {
   RunUsage,
   RunUsageRequest,
   ScheduledActionResponse,
+  SetInitiative,
   SetScheduledActionEnabled,
   ShareRoutineTemplate,
   SpawnSubRoutine,
+  SponsorshipErrorBody,
+  SponsorshipView,
   StartDraftJobRequest,
   StartSuggestionGenerationParams,
   SuggestionChanged,
@@ -283,6 +295,134 @@ export const createScheduledAction = async (
     status: res.status,
     headers: res.headers,
   } as createScheduledActionResponse;
+};
+
+export type getBotLimitResponse200 = {
+  data: BotLimit;
+  status: 200;
+};
+
+export type getBotLimitResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type getBotLimitResponse503 = {
+  data: string;
+  status: 503;
+};
+
+export type getBotLimitResponseSuccess = getBotLimitResponse200 & {
+  headers: Headers;
+};
+export type getBotLimitResponseError = (
+  | getBotLimitResponse401
+  | getBotLimitResponse503
+) & {
+  headers: Headers;
+};
+
+export type getBotLimitResponse =
+  | getBotLimitResponseSuccess
+  | getBotLimitResponseError;
+
+export const getGetBotLimitUrl = () => {
+  return `/scheduled-actions/bot-limit`;
+};
+
+export const getBotLimit = async (
+  options?: RequestInit
+): Promise<getBotLimitResponse> => {
+  const res = await fetch(getGetBotLimitUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getBotLimitResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getBotLimitResponse;
+};
+
+/**
+ * @summary Change what one of the user's bots may spend in a day and in a run. Its
+automations stop or resume to match at once.
+ */
+export type setBotCapsResponse200 = {
+  data: BotLimit;
+  status: 200;
+};
+
+export type setBotCapsResponse400 = {
+  data: string;
+  status: 400;
+};
+
+export type setBotCapsResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type setBotCapsResponse403 = {
+  data: string;
+  status: 403;
+};
+
+export type setBotCapsResponse404 = {
+  data: string;
+  status: 404;
+};
+
+export type setBotCapsResponse503 = {
+  data: string;
+  status: 503;
+};
+
+export type setBotCapsResponseSuccess = setBotCapsResponse200 & {
+  headers: Headers;
+};
+export type setBotCapsResponseError = (
+  | setBotCapsResponse400
+  | setBotCapsResponse401
+  | setBotCapsResponse403
+  | setBotCapsResponse404
+  | setBotCapsResponse503
+) & {
+  headers: Headers;
+};
+
+export type setBotCapsResponse =
+  | setBotCapsResponseSuccess
+  | setBotCapsResponseError;
+
+export const getSetBotCapsUrl = (botId: string) => {
+  return `/scheduled-actions/bot-limit/bots/${botId}`;
+};
+
+export const setBotCaps = async (
+  botId: string,
+  botCapsChange: BotCapsChange,
+  options?: RequestInit
+): Promise<setBotCapsResponse> => {
+  const res = await fetch(getSetBotCapsUrl(botId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(botCapsChange),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setBotCapsResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as setBotCapsResponse;
 };
 
 export type routineCatalogResponse200 = {
@@ -754,6 +894,132 @@ export const draftRoutine = async (
     status: res.status,
     headers: res.headers,
   } as draftRoutineResponse;
+};
+
+/**
+ * @summary Whether one of the user's bots looks through their services each working
+morning and proposes things in its chat.
+ */
+export type getBotInitiativeResponse200 = {
+  data: Initiative;
+  status: 200;
+};
+
+export type getBotInitiativeResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type getBotInitiativeResponse404 = {
+  data: string;
+  status: 404;
+};
+
+export type getBotInitiativeResponseSuccess = getBotInitiativeResponse200 & {
+  headers: Headers;
+};
+export type getBotInitiativeResponseError = (
+  | getBotInitiativeResponse401
+  | getBotInitiativeResponse404
+) & {
+  headers: Headers;
+};
+
+export type getBotInitiativeResponse =
+  | getBotInitiativeResponseSuccess
+  | getBotInitiativeResponseError;
+
+export const getGetBotInitiativeUrl = (botId: string) => {
+  return `/scheduled-actions/initiative/bots/${botId}`;
+};
+
+export const getBotInitiative = async (
+  botId: string,
+  options?: RequestInit
+): Promise<getBotInitiativeResponse> => {
+  const res = await fetch(getGetBotInitiativeUrl(botId), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getBotInitiativeResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getBotInitiativeResponse;
+};
+
+/**
+ * @summary Let one of the user's bots look for things to propose, or stop it.
+ */
+export type setBotInitiativeResponse200 = {
+  data: Initiative;
+  status: 200;
+};
+
+export type setBotInitiativeResponse400 = {
+  data: string;
+  status: 400;
+};
+
+export type setBotInitiativeResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type setBotInitiativeResponse403 = {
+  data: string;
+  status: 403;
+};
+
+export type setBotInitiativeResponse404 = {
+  data: string;
+  status: 404;
+};
+
+export type setBotInitiativeResponseSuccess = setBotInitiativeResponse200 & {
+  headers: Headers;
+};
+export type setBotInitiativeResponseError = (
+  | setBotInitiativeResponse400
+  | setBotInitiativeResponse401
+  | setBotInitiativeResponse403
+  | setBotInitiativeResponse404
+) & {
+  headers: Headers;
+};
+
+export type setBotInitiativeResponse =
+  | setBotInitiativeResponseSuccess
+  | setBotInitiativeResponseError;
+
+export const getSetBotInitiativeUrl = (botId: string) => {
+  return `/scheduled-actions/initiative/bots/${botId}`;
+};
+
+export const setBotInitiative = async (
+  botId: string,
+  setInitiative: SetInitiative,
+  options?: RequestInit
+): Promise<setBotInitiativeResponse> => {
+  const res = await fetch(getSetBotInitiativeUrl(botId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(setInitiative),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setBotInitiativeResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as setBotInitiativeResponse;
 };
 
 /**
@@ -1658,6 +1924,163 @@ export const detachScheduledAction = async (
   } as detachScheduledActionResponse;
 };
 
+export type getScheduledActionDryRunResponse200 = {
+  data: GetScheduledActionDryRun200;
+  status: 200;
+};
+
+export type getScheduledActionDryRunResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type getScheduledActionDryRunResponse404 = {
+  data: string;
+  status: 404;
+};
+
+export type getScheduledActionDryRunResponse500 = {
+  data: string;
+  status: 500;
+};
+
+export type getScheduledActionDryRunResponseSuccess =
+  getScheduledActionDryRunResponse200 & {
+    headers: Headers;
+  };
+export type getScheduledActionDryRunResponseError = (
+  | getScheduledActionDryRunResponse401
+  | getScheduledActionDryRunResponse404
+  | getScheduledActionDryRunResponse500
+) & {
+  headers: Headers;
+};
+
+export type getScheduledActionDryRunResponse =
+  | getScheduledActionDryRunResponseSuccess
+  | getScheduledActionDryRunResponseError;
+
+export const getGetScheduledActionDryRunUrl = (id: string) => {
+  return `/scheduled-actions/${id}/dry-run`;
+};
+
+export const getScheduledActionDryRun = async (
+  id: string,
+  options?: RequestInit
+): Promise<getScheduledActionDryRunResponse> => {
+  const res = await fetch(getGetScheduledActionDryRunUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getScheduledActionDryRunResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getScheduledActionDryRunResponse;
+};
+
+/**
+ * @summary Try a personal bot's routine out now: it does its work, and whatever it
+would send or change outside is only drafted. One its owner starts lets
+them switch the routine on; one a program starts doesn't.
+ */
+export type startScheduledActionDryRunResponse200 = {
+  data: InProgressExecution;
+  status: 200;
+};
+
+export type startScheduledActionDryRunResponse400 = {
+  data: string;
+  status: 400;
+};
+
+export type startScheduledActionDryRunResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type startScheduledActionDryRunResponse402 = {
+  data: AiAdmissionErrorBody;
+  status: 402;
+};
+
+export type startScheduledActionDryRunResponse404 = {
+  data: string;
+  status: 404;
+};
+
+export type startScheduledActionDryRunResponse409 = {
+  data: string;
+  status: 409;
+};
+
+export type startScheduledActionDryRunResponse422 = {
+  data: RoutineAppsErrorBody;
+  status: 422;
+};
+
+export type startScheduledActionDryRunResponse500 = {
+  data: string;
+  status: 500;
+};
+
+export type startScheduledActionDryRunResponse503 = {
+  data: AiAdmissionErrorBody;
+  status: 503;
+};
+
+export type startScheduledActionDryRunResponseSuccess =
+  startScheduledActionDryRunResponse200 & {
+    headers: Headers;
+  };
+export type startScheduledActionDryRunResponseError = (
+  | startScheduledActionDryRunResponse400
+  | startScheduledActionDryRunResponse401
+  | startScheduledActionDryRunResponse402
+  | startScheduledActionDryRunResponse404
+  | startScheduledActionDryRunResponse409
+  | startScheduledActionDryRunResponse422
+  | startScheduledActionDryRunResponse500
+  | startScheduledActionDryRunResponse503
+) & {
+  headers: Headers;
+};
+
+export type startScheduledActionDryRunResponse =
+  | startScheduledActionDryRunResponseSuccess
+  | startScheduledActionDryRunResponseError;
+
+export const getStartScheduledActionDryRunUrl = (id: string) => {
+  return `/scheduled-actions/${id}/dry-run`;
+};
+
+export const startScheduledActionDryRun = async (
+  id: string,
+  options?: RequestInit
+): Promise<startScheduledActionDryRunResponse> => {
+  const res = await fetch(getStartScheduledActionDryRunUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: startScheduledActionDryRunResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as startScheduledActionDryRunResponse;
+};
+
 export type setScheduledActionEnabledResponse200 = {
   data: ScheduledActionResponse;
   status: 200;
@@ -1676,6 +2099,11 @@ export type setScheduledActionEnabledResponse401 = {
 export type setScheduledActionEnabledResponse402 = {
   data: RoutineLimitErrorBody;
   status: 402;
+};
+
+export type setScheduledActionEnabledResponse403 = {
+  data: BotChangeProposed;
+  status: 403;
 };
 
 export type setScheduledActionEnabledResponse404 = {
@@ -1701,6 +2129,7 @@ export type setScheduledActionEnabledResponseError = (
   | setScheduledActionEnabledResponse400
   | setScheduledActionEnabledResponse401
   | setScheduledActionEnabledResponse402
+  | setScheduledActionEnabledResponse403
   | setScheduledActionEnabledResponse404
   | setScheduledActionEnabledResponse409
   | setScheduledActionEnabledResponse500
@@ -1760,6 +2189,11 @@ export type executeScheduledActionNowResponse402 = {
   status: 402;
 };
 
+export type executeScheduledActionNowResponse403 = {
+  data: string;
+  status: 403;
+};
+
 export type executeScheduledActionNowResponse404 = {
   data: string;
   status: 404;
@@ -1793,6 +2227,7 @@ export type executeScheduledActionNowResponseError = (
   | executeScheduledActionNowResponse400
   | executeScheduledActionNowResponse401
   | executeScheduledActionNowResponse402
+  | executeScheduledActionNowResponse403
   | executeScheduledActionNowResponse404
   | executeScheduledActionNowResponse409
   | executeScheduledActionNowResponse422
@@ -1892,6 +2327,144 @@ export const listScheduledActionHistory = async (
   } as listScheduledActionHistoryResponse;
 };
 
+/**
+ * @summary Change the priority and notifications of a personal bot's routine; absent
+fields stay as they are.
+ */
+export type setScheduledActionPreferencesResponse200 = {
+  data: ScheduledActionResponse;
+  status: 200;
+};
+
+export type setScheduledActionPreferencesResponse400 = {
+  data: string;
+  status: 400;
+};
+
+export type setScheduledActionPreferencesResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type setScheduledActionPreferencesResponse403 = {
+  data: BotChangeProposed;
+  status: 403;
+};
+
+export type setScheduledActionPreferencesResponse404 = {
+  data: string;
+  status: 404;
+};
+
+export type setScheduledActionPreferencesResponse500 = {
+  data: string;
+  status: 500;
+};
+
+export type setScheduledActionPreferencesResponseSuccess =
+  setScheduledActionPreferencesResponse200 & {
+    headers: Headers;
+  };
+export type setScheduledActionPreferencesResponseError = (
+  | setScheduledActionPreferencesResponse400
+  | setScheduledActionPreferencesResponse401
+  | setScheduledActionPreferencesResponse403
+  | setScheduledActionPreferencesResponse404
+  | setScheduledActionPreferencesResponse500
+) & {
+  headers: Headers;
+};
+
+export type setScheduledActionPreferencesResponse =
+  | setScheduledActionPreferencesResponseSuccess
+  | setScheduledActionPreferencesResponseError;
+
+export const getSetScheduledActionPreferencesUrl = (id: string) => {
+  return `/scheduled-actions/${id}/preferences`;
+};
+
+export const setScheduledActionPreferences = async (
+  id: string,
+  routinePreferences: RoutinePreferences,
+  options?: RequestInit
+): Promise<setScheduledActionPreferencesResponse> => {
+  const res = await fetch(getSetScheduledActionPreferencesUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(routinePreferences),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setScheduledActionPreferencesResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as setScheduledActionPreferencesResponse;
+};
+
+/**
+ * @summary What an automation's runs cost, for telling what the next may cost.
+ */
+export type getScheduledActionRunCostsResponse200 = {
+  data: GetScheduledActionRunCosts200;
+  status: 200;
+};
+
+export type getScheduledActionRunCostsResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type getScheduledActionRunCostsResponse503 = {
+  data: string;
+  status: 503;
+};
+
+export type getScheduledActionRunCostsResponseSuccess =
+  getScheduledActionRunCostsResponse200 & {
+    headers: Headers;
+  };
+export type getScheduledActionRunCostsResponseError = (
+  | getScheduledActionRunCostsResponse401
+  | getScheduledActionRunCostsResponse503
+) & {
+  headers: Headers;
+};
+
+export type getScheduledActionRunCostsResponse =
+  | getScheduledActionRunCostsResponseSuccess
+  | getScheduledActionRunCostsResponseError;
+
+export const getGetScheduledActionRunCostsUrl = (id: string) => {
+  return `/scheduled-actions/${id}/run-costs`;
+};
+
+export const getScheduledActionRunCosts = async (
+  id: string,
+  options?: RequestInit
+): Promise<getScheduledActionRunCostsResponse> => {
+  const res = await fetch(getGetScheduledActionRunCostsUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getScheduledActionRunCostsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getScheduledActionRunCostsResponse;
+};
+
 export type getScheduledActionRunUsageResponse200 = {
   data: RunUsage[];
   status: 200;
@@ -1960,6 +2533,231 @@ export const getScheduledActionRunUsage = async (
     status: res.status,
     headers: res.headers,
   } as getScheduledActionRunUsageResponse;
+};
+
+export type getScheduledActionSponsorshipResponse200 = {
+  data: SponsorshipView;
+  status: 200;
+};
+
+export type getScheduledActionSponsorshipResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type getScheduledActionSponsorshipResponse403 = {
+  data: string;
+  status: 403;
+};
+
+export type getScheduledActionSponsorshipResponse404 = {
+  data: string;
+  status: 404;
+};
+
+export type getScheduledActionSponsorshipResponse500 = {
+  data: string;
+  status: 500;
+};
+
+export type getScheduledActionSponsorshipResponseSuccess =
+  getScheduledActionSponsorshipResponse200 & {
+    headers: Headers;
+  };
+export type getScheduledActionSponsorshipResponseError = (
+  | getScheduledActionSponsorshipResponse401
+  | getScheduledActionSponsorshipResponse403
+  | getScheduledActionSponsorshipResponse404
+  | getScheduledActionSponsorshipResponse500
+) & {
+  headers: Headers;
+};
+
+export type getScheduledActionSponsorshipResponse =
+  | getScheduledActionSponsorshipResponseSuccess
+  | getScheduledActionSponsorshipResponseError;
+
+export const getGetScheduledActionSponsorshipUrl = (id: string) => {
+  return `/scheduled-actions/${id}/sponsorship`;
+};
+
+export const getScheduledActionSponsorship = async (
+  id: string,
+  options?: RequestInit
+): Promise<getScheduledActionSponsorshipResponse> => {
+  const res = await fetch(getGetScheduledActionSponsorshipUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getScheduledActionSponsorshipResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getScheduledActionSponsorshipResponse;
+};
+
+export type confirmScheduledActionSponsorshipResponse200 = {
+  data: SponsorshipView;
+  status: 200;
+};
+
+export type confirmScheduledActionSponsorshipResponse400 = {
+  data: string;
+  status: 400;
+};
+
+export type confirmScheduledActionSponsorshipResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type confirmScheduledActionSponsorshipResponse402 = {
+  data: SponsorshipErrorBody;
+  status: 402;
+};
+
+export type confirmScheduledActionSponsorshipResponse403 = {
+  data: string;
+  status: 403;
+};
+
+export type confirmScheduledActionSponsorshipResponse404 = {
+  data: string;
+  status: 404;
+};
+
+export type confirmScheduledActionSponsorshipResponse500 = {
+  data: string;
+  status: 500;
+};
+
+export type confirmScheduledActionSponsorshipResponseSuccess =
+  confirmScheduledActionSponsorshipResponse200 & {
+    headers: Headers;
+  };
+export type confirmScheduledActionSponsorshipResponseError = (
+  | confirmScheduledActionSponsorshipResponse400
+  | confirmScheduledActionSponsorshipResponse401
+  | confirmScheduledActionSponsorshipResponse402
+  | confirmScheduledActionSponsorshipResponse403
+  | confirmScheduledActionSponsorshipResponse404
+  | confirmScheduledActionSponsorshipResponse500
+) & {
+  headers: Headers;
+};
+
+export type confirmScheduledActionSponsorshipResponse =
+  | confirmScheduledActionSponsorshipResponseSuccess
+  | confirmScheduledActionSponsorshipResponseError;
+
+export const getConfirmScheduledActionSponsorshipUrl = (id: string) => {
+  return `/scheduled-actions/${id}/sponsorship/confirm`;
+};
+
+export const confirmScheduledActionSponsorship = async (
+  id: string,
+  confirmSponsorshipRequest: ConfirmSponsorshipRequest,
+  options?: RequestInit
+): Promise<confirmScheduledActionSponsorshipResponse> => {
+  const res = await fetch(getConfirmScheduledActionSponsorshipUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(confirmSponsorshipRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: confirmScheduledActionSponsorshipResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as confirmScheduledActionSponsorshipResponse;
+};
+
+export type revokeScheduledActionSponsorshipResponse200 = {
+  data: SponsorshipView;
+  status: 200;
+};
+
+export type revokeScheduledActionSponsorshipResponse400 = {
+  data: string;
+  status: 400;
+};
+
+export type revokeScheduledActionSponsorshipResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type revokeScheduledActionSponsorshipResponse403 = {
+  data: string;
+  status: 403;
+};
+
+export type revokeScheduledActionSponsorshipResponse404 = {
+  data: string;
+  status: 404;
+};
+
+export type revokeScheduledActionSponsorshipResponse500 = {
+  data: string;
+  status: 500;
+};
+
+export type revokeScheduledActionSponsorshipResponseSuccess =
+  revokeScheduledActionSponsorshipResponse200 & {
+    headers: Headers;
+  };
+export type revokeScheduledActionSponsorshipResponseError = (
+  | revokeScheduledActionSponsorshipResponse400
+  | revokeScheduledActionSponsorshipResponse401
+  | revokeScheduledActionSponsorshipResponse403
+  | revokeScheduledActionSponsorshipResponse404
+  | revokeScheduledActionSponsorshipResponse500
+) & {
+  headers: Headers;
+};
+
+export type revokeScheduledActionSponsorshipResponse =
+  | revokeScheduledActionSponsorshipResponseSuccess
+  | revokeScheduledActionSponsorshipResponseError;
+
+export const getRevokeScheduledActionSponsorshipUrl = (id: string) => {
+  return `/scheduled-actions/${id}/sponsorship/revoke`;
+};
+
+export const revokeScheduledActionSponsorship = async (
+  id: string,
+  revokeScheduledActionSponsorshipBody: RevokeScheduledActionSponsorshipBody,
+  options?: RequestInit
+): Promise<revokeScheduledActionSponsorshipResponse> => {
+  const res = await fetch(getRevokeScheduledActionSponsorshipUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(revokeScheduledActionSponsorshipBody),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: revokeScheduledActionSponsorshipResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as revokeScheduledActionSponsorshipResponse;
 };
 
 /**

@@ -11,11 +11,13 @@
 /// Per-entity access inheritance queries and mutations.
 mod access_inheritance;
 /// Cross-domain fields composed onto Soup entities.
+mod channel_tabs;
 mod edges;
 /// Property mutations whose normalized reply spans the Soup and properties adapters.
 mod entity_property_effects;
 mod mail_cache_profile;
 mod realtime;
+mod rox_feed;
 mod saved_view;
 /// Complete schema types and construction helpers.
 mod schema;
@@ -23,6 +25,16 @@ mod schema;
 mod sdl_test;
 
 pub use access_inheritance::{AccessInheritanceGraphqlContext, GraphqlAccessInheritanceState};
+pub use channel_tabs::{
+    ChannelTabsApi, ChannelTabsMutationRoot, CreateChannelTabInput, GraphqlChannelTab,
+    InMemoryChannelTabsService, PgChannelTabsService, ReorderChannelTabsInput,
+    list_channel_tabs,
+};
+pub use rox_feed::{
+    AddFeedCommentInput, CreateFeedPostInput, GraphqlFeedComment, GraphqlFeedItem,
+    InMemoryRoxFeedService, PgRoxFeedService, RoxFeedApi, RoxFeedMutationRoot, VoteFeedItemInput,
+    list_feed_comments, list_feed_items,
+};
 pub use edges::{
     AgentSessionBotDataLoader, AgentSessionBotLoader, GraphqlSessionBot, SoupAgentSessionEdges,
     SoupEdges, SoupEmailThreadEdges, agent_session_bot_loader, agent_session_log_loader,

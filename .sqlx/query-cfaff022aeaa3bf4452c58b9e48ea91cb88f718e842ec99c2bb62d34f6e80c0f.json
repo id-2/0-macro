@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM bot_limit_notice WHERE user_id = $1 AND day < $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cfaff022aeaa3bf4452c58b9e48ea91cb88f718e842ec99c2bb62d34f6e80c0f"
+}

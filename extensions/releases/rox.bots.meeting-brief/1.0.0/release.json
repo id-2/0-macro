@@ -1,0 +1,51 @@
+{
+  "archive": {
+    "fileCount": 3,
+    "format": "tar.gz",
+    "sha256": "f08e99f52ac8331e05b43233bf21029c652aec5bd6d42e40bd0d0a211861d27b",
+    "size": 5845,
+    "unpackedSize": 9191
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2028.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:04422bc67e63d7429623104ff9de3ec8b50ee7a978f59338c84ad7360cdae133",
+  "dependencies": [],
+  "execution": "declarative",
+  "files": [
+    {
+      "path": "locale/en/ext-bots-meeting-brief.json",
+      "sha256": "7511096f080b5be64d6cec0168e4ef4a93707525150923b04d1ca7caf39f7bce",
+      "size": 241
+    },
+    {
+      "path": "locale/ru/ext-bots-meeting-brief.json",
+      "sha256": "ddfd6a3cdc776a3fdfc4954829b261547cb931b754426f779562db36f6f0ddb7",
+      "size": 438
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "c9ebe4428c253d97ff0123b2dd96d9192406660b09fa0de91b5ba371a5283c95",
+      "size": 8512
+    }
+  ],
+  "id": "rox.bots.meeting-brief",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "1.0.0"
+}

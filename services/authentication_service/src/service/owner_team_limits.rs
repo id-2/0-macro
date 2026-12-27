@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use sqlx::{PgConnection, Row};
 use uuid::Uuid;
 
+use super::owner_bot_limit;
 use super::owner_change::{Change, ChangeError};
 
 pub const ALL_ROX_APPS: &[&str] = &[
@@ -47,12 +48,19 @@ struct TeamLimitsQuery {
     search: Option<String>,
     #[serde(default)]
     limit: Option<i64>,
+    /// Also read this user's own daily limit for their bots.
+    #[serde(default)]
+    bot_limit_user_id: Option<String>,
 }
 
 pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value, ChangeError> {
     let q = TeamLimitsQuery::deserialize(query).map_err(|_| ChangeError::Invalid)?;
+    let bot_daily_limit = owner_bot_limit::read(conn, q.bot_limit_user_id).await?;
     let lim = q.limit.unwrap_or(50).clamp(1, 200);
-    let needle = q.search.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
+    let needle = q
+        .search
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty());
 
     let rows = sqlx::query(
         r#"SELECT t.id AS team_id, t.name, t.slug::text AS slug,
@@ -61,8 +69,9 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
                   l.storage_quota_gb, l.max_active_routines, l.max_custom_agents,
                   l.max_mailboxes, l.max_api_keys, l.enabled_apps,
                   COALESCE(l.fallback_to_free_pool, true) AS fallback_to_free_pool,
-                  l.updated_at
+                  l.updated_at, bots.limit_micros AS bot_daily_limit_micros
            FROM team t
+           LEFT JOIN bot_daily_limit bots ON bots.team_id = t.id
            LEFT JOIN owner_team_limits l ON l.team_id = t.id
            WHERE t.archived_at IS NULL
              AND ($1::text IS NULL
@@ -102,6 +111,7 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
                 "enabled_apps": enabled_apps,
                 "fallback_to_free_pool": row.try_get::<bool, _>("fallback_to_free_pool").map_err(ChangeError::Database)?,
             },
+            "bot_daily_limit_micros": row.try_get::<Option<i64>, _>("bot_daily_limit_micros").map_err(ChangeError::Database)?,
             "updated_at": row.try_get::<Option<DateTime<Utc>>, _>("updated_at").map_err(ChangeError::Database)?,
         }));
     }
@@ -109,6 +119,7 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
     Ok(json!({
         "teams": teams,
         "available_apps": ALL_ROX_APPS,
+        "bot_daily_limit": bot_daily_limit,
         "generated_at": Utc::now(),
     }))
 }
@@ -139,13 +150,23 @@ enum TeamLimitsCommand {
         #[serde(default = "default_true")]
         fallback_to_free_pool: bool,
     },
+    /// Set the daily limit for personal bots, or remove it with `null`.
+    SetBotDailyLimit {
+        target: owner_bot_limit::Target,
+        limit_micros: Option<i64>,
+    },
 }
 
 fn default_true() -> bool {
     true
 }
 
-pub(crate) struct Prepared {
+pub(crate) enum Prepared {
+    TeamLimits(TeamLimits),
+    BotDailyLimit(owner_bot_limit::Prepared),
+}
+
+pub(crate) struct TeamLimits {
     team_id: Uuid,
     max_members: Option<i32>,
     ai_budget_usd_month: Option<f64>,
@@ -163,7 +184,7 @@ pub(crate) async fn prepare(
     conn: &mut PgConnection,
     input: &Value,
 ) -> Result<(Change, Prepared), ChangeError> {
-    let TeamLimitsCommand::UpsertTeamLimits {
+    let (
         team_id,
         max_members,
         ai_budget_usd_month,
@@ -175,7 +196,40 @@ pub(crate) async fn prepare(
         max_api_keys,
         enabled_apps,
         fallback_to_free_pool,
-    } = TeamLimitsCommand::deserialize(input).map_err(|_| ChangeError::Invalid)?;
+    ) = match TeamLimitsCommand::deserialize(input).map_err(|_| ChangeError::Invalid)? {
+        TeamLimitsCommand::SetBotDailyLimit {
+            target,
+            limit_micros,
+        } => {
+            let (change, prepared) = owner_bot_limit::prepare(conn, target, limit_micros).await?;
+            return Ok((change, Prepared::BotDailyLimit(prepared)));
+        }
+        TeamLimitsCommand::UpsertTeamLimits {
+            team_id,
+            max_members,
+            ai_budget_usd_month,
+            ai_ru_limit_window,
+            storage_quota_gb,
+            max_active_routines,
+            max_custom_agents,
+            max_mailboxes,
+            max_api_keys,
+            enabled_apps,
+            fallback_to_free_pool,
+        } => (
+            team_id,
+            max_members,
+            ai_budget_usd_month,
+            ai_ru_limit_window,
+            storage_quota_gb,
+            max_active_routines,
+            max_custom_agents,
+            max_mailboxes,
+            max_api_keys,
+            enabled_apps,
+            fallback_to_free_pool,
+        ),
+    };
 
     if team_id.is_nil()
         || max_members.is_some_and(|v| v < 1)
@@ -193,12 +247,12 @@ pub(crate) async fn prepare(
     let team_exists: bool = sqlx::query(
         "SELECT EXISTS(SELECT 1 FROM team WHERE id = $1 AND archived_at IS NULL) AS present",
     )
-            .bind(team_id)
-            .fetch_one(&mut *conn)
-            .await
-            .map_err(ChangeError::Database)?
-            .try_get("present")
-            .map_err(ChangeError::Database)?;
+    .bind(team_id)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(ChangeError::Database)?
+    .try_get("present")
+    .map_err(ChangeError::Database)?;
     if !team_exists {
         return Err(ChangeError::Missing);
     }
@@ -255,7 +309,7 @@ pub(crate) async fn prepare(
             before,
             after,
         },
-        Prepared {
+        Prepared::TeamLimits(TeamLimits {
             team_id,
             max_members,
             ai_budget_usd_month,
@@ -267,12 +321,26 @@ pub(crate) async fn prepare(
             max_api_keys,
             enabled_apps: validated_apps,
             fallback_to_free_pool,
-        },
+        }),
     ))
 }
 
 impl Prepared {
     pub(crate) async fn apply(
+        self,
+        conn: &mut PgConnection,
+        owner: Uuid,
+        command_id: Uuid,
+    ) -> Result<Value, ChangeError> {
+        match self {
+            Self::TeamLimits(limits) => limits.apply(conn, owner, command_id).await,
+            Self::BotDailyLimit(limit) => limit.apply(conn, command_id).await,
+        }
+    }
+}
+
+impl TeamLimits {
+    async fn apply(
         self,
         conn: &mut PgConnection,
         owner: Uuid,

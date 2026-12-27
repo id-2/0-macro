@@ -36,7 +36,9 @@ export function mobileMarkdownHeaderMenu(
   timer?: BlockTool
 ): BlockTool[] {
   return [
-    ...(isMobile() ? [] : [actions.history, actions.wideMode]),
+    ...(isMobile()
+      ? []
+      : [actions.history, actions.wideMode, actions.guideMode]),
     ...(timer ? [timer] : []),
     actions.blockOutline,
     actions.askMacro,

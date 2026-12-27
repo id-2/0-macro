@@ -17,6 +17,12 @@ import {
 import { SPREADSHEET_COMMENT_PARAMS } from '@app/features/block-spreadsheet/core/spreadsheet-comments';
 import { wordDetailSearch } from '@app/features/block-write/word-route';
 import {
+  BOT_PROFILE_ROUTE_ID,
+  BOT_PROFILE_TABS,
+  BOT_PROFILE_VIEW_ID,
+  DEFAULT_BOT_PROFILE_TAB,
+} from '@app/features/bot-profile/core/route';
+import {
   CALENDAR_ROUTE_ID,
   CALENDAR_SEARCH_NAMESPACE,
   calendarPeriodParams,
@@ -140,6 +146,13 @@ export const meetRoute = defineRoute({
 export const taskSlugRoute = defineRoute({
   id: 'task-slug',
   path: 'task-slug/:taskSlug',
+  externalSearch: '*',
+});
+
+/** A document block's permanent link; resolves to wherever the block lives. */
+export const blockObjectRoute = defineRoute({
+  id: 'block-object',
+  path: 'block/:objectId',
   externalSearch: '*',
 });
 
@@ -503,7 +516,7 @@ export const settingsRoute = defineRoute({
     })
     .refine(({ tab, teamId }) => !teamId || tab === 'team-members'),
   claim: () => ({ namespace: 'component', id: 'settings' }),
-  externalSearch: ['pair', 'createAgent'],
+  externalSearch: ['pair', 'createAgent', 'tab'],
 });
 
 export { importedArchiveRoute } from '@app/features/agents-view/archive-navigation';
@@ -559,6 +572,22 @@ export const agentDmsRoute = defineRoute({
   mountKey: AGENTS_WORKSPACE_MOUNT,
   claim: ({ id }) => ({ namespace: 'block', id: `channel:${id}` }),
   toReference: ({ id }) => uuidRouteReference(id, 'channel'),
+});
+
+/** A personal bot's profile. Closed to agents: its owner approves what their
+ *  bot asks and sets how far it may go here. */
+export const botProfileRoute = defineRoute({
+  id: BOT_PROFILE_ROUTE_ID,
+  path: 'bots/:botId/:tab?',
+  params: z.object({
+    botId: z.string().uuid(),
+    tab: z.enum(BOT_PROFILE_TABS).default(DEFAULT_BOT_PROFILE_TAB),
+  }),
+  remountKey: ({ botId }) => botId,
+  claim: ({ botId }) => ({
+    namespace: 'component',
+    id: `${BOT_PROFILE_VIEW_ID}:${botId}`,
+  }),
 });
 
 export const channelDetailRoute = defineRoute({
@@ -680,6 +709,12 @@ export const passwordsRoute = defineRoute({
   id: 'view-passwords',
   path: 'passwords',
   claim: () => ({ namespace: 'component', id: 'passwords' }),
+});
+
+export const feedRoute = defineRoute({
+  id: 'view-feed',
+  path: 'feed',
+  claim: () => ({ namespace: 'component', id: 'feed' }),
 });
 
 export const contactsRoute = defineRoute({

@@ -73,6 +73,7 @@ import {
 } from 'solid-js';
 import { FLUSH_COLLABORATION_COMMAND } from './flush';
 import { registerListWriter } from './list-insertion';
+import { publishDocumentActivity } from './workspace-presence';
 
 type MutatedNodes = UpdateListenerPayload['mutatedNodes'];
 type LoroState = Parameters<LoroManager['syncToLoro']>[0];
@@ -228,6 +229,10 @@ export function CollabProvider(props: CollabProviderProps) {
     editor: props.editor,
     awareness: awareness,
   });
+  const activity = publishDocumentActivity(
+    props.editor,
+    awareness.updateLocalActivity
+  );
 
   /**
    * Responsible for syncing incoming state from the loro manager to the lexical editor
@@ -325,6 +330,8 @@ export function CollabProvider(props: CollabProviderProps) {
         const selection = $getSelection();
 
         if (!selection) {
+          // Stay listed, but stop showing a caret where the user no longer is.
+          awareness.clearLocalSelection();
           return;
         }
 
@@ -487,6 +494,8 @@ export function CollabProvider(props: CollabProviderProps) {
 
     // Only sync state if there are changes
     if (mutatedNodes && mutatedNodes.size > 0) {
+      // A local change counts as editing even while its write waits below.
+      if (!readOnly() && changedBlocks.size > 0) activity.edited();
       // Do not try to send any state to Loro until code highlight ids have resolved.
       if (codeNodeUpdateHandler(mutatedNodes)) {
         return false;

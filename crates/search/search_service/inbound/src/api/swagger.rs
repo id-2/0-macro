@@ -49,6 +49,9 @@ use search_types::{MatchType, SearchHighlight, TermMatching};
 
                 /// /search/simple
                 search::simple::simple_unified::handler,
+
+                /// /search/blocks
+                search::blocks::handler,
         ),
         components(
             schemas(
@@ -69,6 +72,11 @@ use search_types::{MatchType, SearchHighlight, TermMatching};
 
                         // Channel
                         ChannelSearchRequest, ChannelSearchResponse, ChannelSearchResponseItem, ChannelSearchResult,
+
+                        // Blocks
+                        search::blocks::BlockQueryRequest, search::blocks::BlockQueryResponse,
+                        search::blocks::BlockQueryItem, search::blocks::BlockFieldCondition,
+                        search::blocks::BlockFieldOp, search::blocks::BlockFieldValue,
 
                         // Unified
                         UnifiedSearchRequest, UnifiedSearchResponseItem, UnifiedSearchResponse,

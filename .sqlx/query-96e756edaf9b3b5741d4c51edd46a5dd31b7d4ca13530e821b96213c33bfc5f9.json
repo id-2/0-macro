@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE agent_configs\n            SET instructions = $2,\n                harness = $3,\n                harness_id = $4,\n                -- A personal bot runs on the server's model; the one it had\n                -- before stays as it was and is not used.\n                default_model = CASE WHEN $10 THEN default_model ELSE $5 END,\n                channel_scope = $6,\n                mcp_scope = $7,\n                auto_accept_permissions = $8,\n                is_coding = $9,\n                updated_at = now()\n            WHERE bot_id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Bool",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "96e756edaf9b3b5741d4c51edd46a5dd31b7d4ca13530e821b96213c33bfc5f9"
+}

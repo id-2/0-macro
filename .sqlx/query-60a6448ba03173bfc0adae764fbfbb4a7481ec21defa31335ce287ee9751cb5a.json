@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT owner_user_id AS \"owner!: RoxUserIdStr<'static>\"\n            FROM bots\n            WHERE id = $1 AND personal AND owner_user_id IS NOT NULL AND deleted_at IS NULL\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "owner!: RoxUserIdStr<'static>",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "60a6448ba03173bfc0adae764fbfbb4a7481ec21defa31335ce287ee9751cb5a"
+}

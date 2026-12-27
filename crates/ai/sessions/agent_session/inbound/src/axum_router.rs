@@ -672,8 +672,9 @@ pub struct AgentSessionResponse {
     pub originating_message_id: Option<Uuid>,
     /// The bot running the agent.
     pub bot_id: Uuid,
-    /// Model slug.
-    pub model: String,
+    /// Model slug. Absent for a personal bot, whose model Rox chooses.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
     /// Harness slug.
     pub harness: String,
     /// The repository the session works with, when one was stated.
@@ -742,7 +743,8 @@ impl From<ExternalSession> for ExternalSessionResponse {
 
 impl AgentSessionResponse {
     /// Describe `session` to a caller whose edit access is `can_edit`.
-    pub fn new(session: AgentSession, can_edit: bool) -> Self {
+    /// `personal` says that a personal bot runs it.
+    pub fn new(session: AgentSession, can_edit: bool, personal: bool) -> Self {
         let thread_channel_id = match &session.thread_parent {
             Some(messages_core::models::MessageParent::Channel(channel_id)) => Some(*channel_id),
             Some(
@@ -766,7 +768,7 @@ impl AgentSessionResponse {
             thread_channel_id,
             originating_message_id: session.originating_message_id,
             bot_id: session.bot_id.as_uuid(),
-            model: session.model,
+            model: (!personal).then_some(session.model),
             harness: session.harness,
             repo_url: session.repo_url,
             pull_request_url: session.pull_request_url,
@@ -828,8 +830,13 @@ pub async fn get_agent_session_handler<
             .entity_access_receipt
             .entity_permission()
             .satisfies::<EditAccessLevel>();
+    let bot = state.service.session_bot(session.bot_id).await?;
 
-    Ok(Json(AgentSessionResponse::new(session, can_edit)))
+    Ok(Json(AgentSessionResponse::new(
+        session,
+        can_edit,
+        bot.personal_owner.is_some(),
+    )))
 }
 
 /// Request body for `POST /agent-sessions/preview`.
@@ -1092,6 +1099,30 @@ pub(crate) fn control_principal(
     }
 }
 
+/// Whether the person themselves sends this, in their own signed-in session.
+fn is_owner_in_person(
+    caller: &UserBotOrHarnessAuthorization,
+    headers: &axum::http::HeaderMap,
+) -> bool {
+    matches!(caller, UserBotOrHarnessAuthorization::User(user)
+        if rox_authorization_inbound::is_in_person(user, headers))
+}
+
+/// [`control_principal`] for a session that exists: a personal bot takes
+/// nothing but its owner's own session for the owner.
+async fn session_principal<R: AgentSessionNotificationRecipient>(
+    caller: &UserBotOrHarnessAuthorization,
+    headers: &axum::http::HeaderMap,
+    recipient: &R,
+    session_id: AgentSessionId,
+) -> Result<agent_session_core::control::ControlPrincipal, AgentSessionApiError> {
+    let principal = control_principal(caller, headers);
+    if is_owner_in_person(caller, headers) || !recipient.runs_personal_bot(session_id).await? {
+        return Ok(principal);
+    }
+    Ok(principal.at_personal_bot())
+}
+
 #[utoipa::path(
     post,
     path = "/agent-sessions/{session_id}/control",
@@ -1155,7 +1186,13 @@ pub async fn control_agent_session_handler<
     )
     .await?;
 
-    let principal = control_principal(&caller.authorization, &headers);
+    let principal = session_principal(
+        &caller.authorization,
+        &headers,
+        state.recipient.as_ref(),
+        AgentSessionId::new_from_uuid(session_id),
+    )
+    .await?;
 
     let accepted = state
         .recipient
@@ -1262,6 +1299,13 @@ pub async fn edit_queued_action_handler<
         .authorization
         .acting_user()
         .map(|user| user.rox_user_id.clone());
+    let principal = session_principal(
+        &caller.authorization,
+        &headers,
+        state.recipient.as_ref(),
+        session_id,
+    )
+    .await?;
     state
         .recipient
         .edit_queued_control(
@@ -1269,7 +1313,7 @@ pub async fn edit_queued_action_handler<
             AgentActionId::from_uuid(action_id),
             request.prompt,
             actor,
-            control_principal(&caller.authorization, &headers),
+            principal,
         )
         .await?;
     Ok(StatusCode::NO_CONTENT)
@@ -2476,11 +2520,22 @@ async fn create_agent_session<
     // the row, the response and every runtime see one representation of
     // absence, whichever shape the request turns out to be.
     let instructions = request.instructions.filter(|text| !text.trim().is_empty());
+    let personal = match request.bot_id {
+        Some(bot) => state
+            .bots
+            .bot_facts(BotId::new_from_uuid(bot))
+            .await?
+            .is_some_and(|facts| facts.personal),
+        None => false,
+    };
     let first_prompt = match request.prompt {
         Some(prompt) => {
             // The same rule as a control prompt's tab, so creating with a
             // prompt grants nothing prompting afterwards would not.
-            let principal = control_principal(&caller.authorization, &headers);
+            let mut principal = control_principal(&caller.authorization, &headers);
+            if personal && !is_owner_in_person(&caller.authorization, &headers) {
+                principal = principal.at_personal_bot();
+            }
             let client = principal
                 .admit_client(
                     request
@@ -2617,7 +2672,7 @@ async fn create_agent_session<
                     return Ok((
                         StatusCode::CREATED,
                         Json(CreateAgentSessionResponse {
-                            session: AgentSessionResponse::new(session, true),
+                            session: AgentSessionResponse::new(session, true, personal),
                         }),
                     ));
                 }
@@ -2653,7 +2708,7 @@ async fn create_agent_session<
         return Ok((
             StatusCode::CREATED,
             Json(CreateAgentSessionResponse {
-                session: AgentSessionResponse::new(session, true),
+                session: AgentSessionResponse::new(session, true, personal),
             }),
         ));
     };
@@ -2766,7 +2821,7 @@ async fn create_agent_session<
     Ok((
         StatusCode::CREATED,
         Json(CreateAgentSessionResponse {
-            session: AgentSessionResponse::new(session, true),
+            session: AgentSessionResponse::new(session, true, personal),
         }),
     ))
 }
@@ -2807,7 +2862,8 @@ pub async fn warm_agent_session_handler<
         .warm_session(owner, AgentSessionId::new_from_uuid(request.id))
         .await?;
     Ok(Json(WarmAgentSessionResponse {
-        session: session.map(|session| AgentSessionResponse::new(session, true)),
+        // Only Rox's own agent is warmed, never a personal bot.
+        session: session.map(|session| AgentSessionResponse::new(session, true, false)),
     }))
 }
 

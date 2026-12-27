@@ -37,6 +37,9 @@ struct RunProperties {
     /// `succeeded`, `failed`, `interrupted` or `ai_limit_reached`.
     outcome: &'static str,
     duration_ms: i64,
+    /// Its owner or an agent tried the routine out; nothing was sent.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    dry_run: bool,
 }
 
 impl From<&FinishedRoutineRun> for RunProperties {
@@ -64,6 +67,7 @@ impl From<&FinishedRoutineRun> for RunProperties {
                 RunEnd::Stopped => "stopped",
             },
             duration_ms: run.duration.num_milliseconds(),
+            dry_run: run.dry_run,
         }
     }
 }

@@ -57,6 +57,7 @@ url = { workspace = true }
 utoipa = { workspace = true }
 
 [dev-dependencies]
+ai_admission = { workspace = true }
 bots_core = { workspace = true, features = ["test-utils"] }
 channel_sender = { workspace = true }
 entity_access_core = { workspace = true }

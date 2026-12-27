@@ -21,7 +21,10 @@ export function CreditPurchaseView(props: {
   onClose: () => void;
   onRestoreFocus?: () => void;
 }) {
-  const [selection, setSelection] = createSignal<number | 'other'>(2_500);
+  const supported = () => props.context.creditPurchase.supportedAmounts();
+  const [selection, setSelection] = createSignal<number | 'other'>(
+    supported().includes(2_500) ? 2_500 : (supported()[0] ?? 2_500)
+  );
   const [customAmount, setCustomAmount] = createSignal('');
   const [error, setError] = createSignal<string>();
   const [subscriptionRequired, setSubscriptionRequired] = createSignal(false);
@@ -46,8 +49,10 @@ export function CreditPurchaseView(props: {
     const amount = amountCents();
     if (amount === undefined)
       return 'Enter an amount greater than $0, using at most two decimal places.';
-    if (!props.context.creditPurchase.supportedAmounts().includes(amount))
-      return 'Custom credit amounts are not available yet. Choose $25, $50, or $100.';
+    if (!supported().includes(amount)) {
+      const formatted = supported().map(formatCreditBalance).join(', ');
+      return `Custom credit amounts are not available yet. Choose ${formatted}.`;
+    }
     const limit = summary?.purchaseLimit;
     if (limit && amount > limit.remainingCents)
       return `${formatCreditBalance(limit.remainingCents)} of ${teamCard() ? "your team's" : 'your'} ${formatCreditBalance(limit.limitCents)} monthly credit limit is left. ${teamCard() ? 'Ask your team owner to raise it.' : 'Raise it in Automatic reload settings.'}`;
@@ -117,6 +122,7 @@ export function CreditPurchaseView(props: {
     <CreditPurchaseDialog
       sharedWithTeam={props.context.summary()?.creditScope === 'team'}
       teamCard={teamCard()}
+      supportedAmounts={supported()}
       selection={selection()}
       customAmount={customAmount()}
       amountCents={amountCents()}

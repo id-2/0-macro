@@ -50,6 +50,7 @@ impl ModelAccess {
 pub struct SessionModels {
     access: ModelAccess,
     agent_key: Option<ModelProvider>,
+    fixed: Option<&'static str>,
 }
 
 impl SessionModels {
@@ -57,7 +58,22 @@ impl SessionModels {
     /// session's agent has a usable key.
     #[must_use]
     pub fn new(access: ModelAccess, agent_key: Option<ModelProvider>) -> Self {
-        Self { access, agent_key }
+        Self {
+            access,
+            agent_key,
+            fixed: None,
+        }
+    }
+
+    /// The one model Rox chose for the session, whatever its owner's plan.
+    /// There is nothing to select.
+    #[must_use]
+    pub fn fixed(model: &'static str) -> Self {
+        Self {
+            access: ModelAccess::Paid,
+            agent_key: None,
+            fixed: Some(model),
+        }
     }
 
     /// The provider of the agent's key the session's turns run on, if any.
@@ -70,6 +86,9 @@ impl SessionModels {
     /// separately.
     #[must_use]
     pub fn allows(self, model: &str) -> bool {
+        if let Some(fixed) = self.fixed {
+            return model == fixed;
+        }
         match self.agent_key {
             Some(provider) => ModelProvider::of_model(model) == Some(provider),
             None => self.access.allows(model),
@@ -84,6 +103,9 @@ impl SessionModels {
     /// can change it explicitly, since its history is provider-specific.
     #[must_use]
     pub fn default_model<'a>(self, configured: &'a str, supported: &[&'a str]) -> &'a str {
+        if let Some(fixed) = self.fixed {
+            return fixed;
+        }
         let configured = current_model(configured, CHAT_MODELS);
         if agent_loop::requires_gemini_4_client(configured) {
             return configured;

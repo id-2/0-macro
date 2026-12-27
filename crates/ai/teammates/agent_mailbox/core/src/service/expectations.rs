@@ -25,6 +25,7 @@ where
     /// Expect mail from `from_domain` (or a subdomain of it) until `until`,
     /// at most [`MAX_EXPECTATION`] from now: automated mail from it wakes the
     /// agent meanwhile. Safe to repeat; a repeat never shortens the wait.
+    /// Refused once the address is revoked: it takes no new mail.
     #[tracing::instrument(
         name = "agent_mailbox.expect",
         skip_all,
@@ -52,7 +53,10 @@ where
         let span = tracing::Span::current();
         span.record("expectation.from_domain", expectation.from_domain.as_str());
 
-        self.ensure(agent).await?;
+        let (mailbox, _) = self.ensure(agent).await?;
+        if mailbox.revoked_at.is_some() {
+            return Err(AgentMailboxError::AddressRevoked);
+        }
         let until = self
             .repository
             .expect_mail(agent, &expectation, MAX_OPEN_EXPECTATIONS)

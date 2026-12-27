@@ -83,6 +83,8 @@ activity_core = {workspace = true,  default-features = false}
 activity_outbound = {workspace = true,  default-features = false}
 agent_correlation_inbound = {workspace = true, default-features = false}
 agent_correlation_outbound = {workspace = true, default-features = false}
+bots_outbound = { workspace = true, default-features = false }
+scheduled_action_outbound = { workspace = true, default-features = false }
 entity_access_core = {workspace = true, default-features = false}
 frecency_core = {workspace = true }
 frecency_inbound = {workspace = true}

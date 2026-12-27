@@ -15,6 +15,7 @@ import { createTestPolicy } from '@app/lib/split-router/tests/fixtures';
 import {
   appRoute,
   baseRoute,
+  botProfileRoute,
   calendarSearchRoute,
   calendarSettingsRoute,
   calendarSplitRoute,
@@ -77,6 +78,7 @@ const definitions = {
           ],
         },
         { ...tasksSplitRoute, children: [projectDetailRoute] },
+        botProfileRoute,
         extensionViewRoute,
         legacyContentRoute,
         notificationsRoute,
@@ -509,6 +511,23 @@ describe('resolveContentLocation', () => {
     expect(
       resolveContentLocation(routes, { type: 'company', id: 'record' }).search
     ).toBeUndefined();
+  });
+});
+
+describe('bot profile split route', () => {
+  it('keeps the bot and the tab between split content and route', () => {
+    const content = {
+      type: 'component' as const,
+      id: 'bot-profile',
+      params: { botId: '01a15f1b-5b91-7aa3-885d-7d31fcc5a776', tab: 'memory' },
+    };
+    const location = splitLocationFromContent(routes, content);
+
+    expect(location.route.matches.at(-1)).toMatchObject({
+      id: 'view-bot-profile',
+      params: content.params,
+    });
+    expect(splitContentFromLocation(location)).toEqual(content);
   });
 });
 

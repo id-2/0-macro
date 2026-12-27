@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE bot_action_requests\n            SET status = CASE WHEN expires_at > $4 THEN $2 ELSE 'expired' END,\n                answered_by = $3,\n                answered_at = $4\n            WHERE id = $1 AND status = 'pending'\n            RETURNING status\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "cc705a4249c91ae00d0184faea89ba3f6a99363725178977d701746bb68026c9"
+}

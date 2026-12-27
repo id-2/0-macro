@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.shared-worktree",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Shared Worktree",
+        "summary": "Share a worktree with redacted join codes, peer file attribution, conflict detection, and checkpoint rewinds."
+      },
+      "ru": {
+        "name": "Общее рабочее дерево",
+        "summary": "Совместный доступ по редактируемым кодам с атрибуцией изменений участников, детектором конфликтов и откатом к контрольным точкам."
+      }
+    },
+    "icon": "git-fork",
+    "categories": [
+      "git",
+      "collaboration"
+    ]
+  }
+}

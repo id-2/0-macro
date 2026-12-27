@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+use super::bot_template::{BotInstall, BotPreview};
+
 #[cfg(test)]
 mod test;
 
@@ -394,6 +396,8 @@ closed_enum!(
         HealthCheckFailed => "health_check_failed",
         /// Compensation failed.
         RestoreFailed => "restore_failed",
+        /// The person has as many bots as they may.
+        BotLimitReached => "bot_limit_reached",
         /// A request field is malformed.
         InvalidInput => "invalid_input",
         /// Call time: no grant.
@@ -764,6 +768,9 @@ pub struct Change {
     /// Seconds an `enable` lasts before it turns back; at most [`MAX_TEMPORARY_ENABLE_SECS`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ttl: Option<u32>,
+    /// For the `install` of a bot template: the person's language and time zone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot: Option<BotInstall>,
 }
 
 /// Ceiling of [`Change::ttl`]: one hour, the lease ceiling.
@@ -826,6 +833,9 @@ pub struct PlanEffect {
     pub permission_diff: Vec<serde_json::Value>,
     /// Refusals; empty means apply may run.
     pub blocked_by: Vec<Blocked>,
+    /// The bot apply creates, when the plan installs a bot template.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot: Option<BotPreview>,
 }
 
 closed_enum!(
@@ -1088,6 +1098,9 @@ pub struct ApplyOutcome {
     pub review_id: Option<Uuid>,
     /// Installs the operation touched.
     pub installs: Vec<InstallId>,
+    /// The bot the operation created.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot_id: Option<Uuid>,
 }
 
 impl ApplyOutcome {
@@ -1102,6 +1115,7 @@ impl ApplyOutcome {
             restart_scope: None,
             review_id: None,
             installs: Vec::new(),
+            bot_id: None,
         }
     }
 }
@@ -1326,8 +1340,8 @@ pub struct ProfileView {
     pub installs: Vec<InstallView>,
 }
 
-/// Machine names and effect classes of the ten extension management tools.
-pub const MANAGEMENT_TOOLS: [(&str, ai_toolset::ToolKind); 10] = [
+/// Machine names and effect classes of the eleven extension management tools.
+pub const MANAGEMENT_TOOLS: [(&str, ai_toolset::ToolKind); 11] = [
     ("SearchExtensions", ai_toolset::ToolKind::ReadOnly),
     ("ReadExtension", ai_toolset::ToolKind::ReadOnly),
     ("ListProfileExtensions", ai_toolset::ToolKind::ReadOnly),
@@ -1341,4 +1355,5 @@ pub const MANAGEMENT_TOOLS: [(&str, ai_toolset::ToolKind); 10] = [
     ),
     ("DeleteExtensionData", ai_toolset::ToolKind::Destructive),
     ("SetExtensionSafeMode", ai_toolset::ToolKind::Destructive),
+    ("DraftExtension", ai_toolset::ToolKind::Additive),
 ];

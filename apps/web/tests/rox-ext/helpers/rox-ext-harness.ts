@@ -821,7 +821,7 @@ export function writeEvidence(
 export interface CatalogEntrySpec {
   readonly id: string;
   readonly roxId: string;
-  readonly sourceKind: 'bb' | 'dsh';
+  readonly sourceKind: 'bb' | 'dsh' | 'original';
   readonly upstreamSlug: string;
   readonly nameRu: string;
   /** Optional RU search query when `index.json` name is shorter than UI `card_name`. */
@@ -829,6 +829,8 @@ export interface CatalogEntrySpec {
   readonly chain?: 'E1' | 'E2' | 'E3';
   readonly cleanRoom?: boolean;
   readonly requiresExternalMock?: boolean;
+  readonly initialVersion?: string;
+  readonly availableVersions?: readonly string[];
   readonly acceptanceProbe: string;
   readonly denialProbe: string;
   readonly sampleSetting: { key: string; value: string | boolean | number };
@@ -1451,4 +1453,182 @@ export function percentile(samples: readonly number[], p: number): number {
     Math.max(0, Math.ceil((p / 100) * sorted.length) - 1)
   );
   return sorted[idx]!;
+}
+
+interface IndexPackageLite {
+  readonly id: string;
+  readonly source?: {
+    readonly kind?: string;
+    readonly upstream?: { readonly repository?: string };
+  };
+  readonly card?: {
+    readonly locales?: {
+      readonly ru?: { readonly name?: string };
+    };
+  };
+  readonly releases?: ReadonlyArray<{ readonly version: string }>;
+}
+
+interface ManifestSettingLite {
+  readonly key: string;
+  readonly type: string;
+  readonly default?: string | boolean | number;
+  readonly options?: ReadonlyArray<{ readonly value: string }>;
+}
+
+interface ManifestLite {
+  readonly version: string;
+  readonly settings?: ReadonlyArray<ManifestSettingLite>;
+}
+
+function findRepoRoot(): string {
+  let cursor = process.cwd();
+  for (let i = 0; i < 6; i += 1) {
+    if (fs.existsSync(path.join(cursor, 'extensions/index/index.json'))) {
+      return cursor;
+    }
+    const parent = path.dirname(cursor);
+    if (parent === cursor) break;
+    cursor = parent;
+  }
+  return path.resolve(process.cwd(), '../..');
+}
+
+function deriveSampleSetting(manifest: ManifestLite): {
+  key: string;
+  value: string | boolean | number;
+} {
+  const first = manifest.settings?.[0];
+  if (!first) {
+    return { key: 'enabled', value: true };
+  }
+  if (first.type === 'boolean') {
+    return { key: first.key, value: !(first.default ?? false) };
+  }
+  if (first.type === 'enum' && first.options && first.options.length > 0) {
+    return { key: first.key, value: first.options[0]!.value };
+  }
+  if (first.default !== undefined) {
+    return { key: first.key, value: first.default };
+  }
+  return { key: first.key, value: 'smoke' };
+}
+
+/**
+ * Dynamically loads every curated package from `extensions/index/index.json`
+ * (excluding `rox.control-package`), enriching legacy entries with `CATALOG_50`
+ * probes and synthesizing defaults for newer Wave 2 packages.
+ */
+export function loadCuratedCatalogSpecs(): readonly CatalogEntrySpec[] {
+  const repoRoot = findRepoRoot();
+  const indexPath = path.join(repoRoot, 'extensions/index/index.json');
+  const indexDoc = JSON.parse(fs.readFileSync(indexPath, 'utf8')) as {
+    readonly packages: readonly IndexPackageLite[];
+  };
+  const knownById = new Map(CATALOG_50.map((entry) => [entry.roxId, entry]));
+  let wave2Idx = 0;
+
+  return indexDoc.packages
+    .filter(
+      (pkg) => pkg.id !== CONTROL_PACKAGE_ID && !pkg.id.startsWith('rox.bots.')
+    )
+    .map((pkg): CatalogEntrySpec => {
+      const releases = (pkg.releases ?? []).map((r) => r.version);
+      const initialVersion = releases.includes('0.1.0')
+        ? '0.1.0'
+        : (releases.at(-1) ?? '0.1.0');
+      const known = knownById.get(pkg.id);
+      if (known) {
+        return {
+          ...known,
+          initialVersion,
+          availableVersions: releases,
+        };
+      }
+
+      wave2Idx += 1;
+      const manifestPath = path.join(
+        repoRoot,
+        'apps/web/src/extensions',
+        pkg.id,
+        'rox-extension.json'
+      );
+      const manifest = JSON.parse(
+        fs.readFileSync(manifestPath, 'utf8')
+      ) as ManifestLite;
+      const upstreamRepo = pkg.source?.upstream?.repository ?? '';
+      const upstreamSlug = upstreamRepo
+        ? (upstreamRepo.split('/').filter(Boolean).at(-1) ?? pkg.id)
+        : pkg.id.replace(/^rox\./, '');
+      const nameRu = pkg.card?.locales?.ru?.name ?? pkg.id;
+
+      return {
+        id: `W2-${String(wave2Idx).padStart(2, '0')}`,
+        roxId: pkg.id,
+        sourceKind: pkg.source?.kind === 'original' ? 'original' : 'bb',
+        upstreamSlug,
+        nameRu,
+        cleanRoom: pkg.source?.kind === 'clean-room',
+        initialVersion,
+        availableVersions: releases,
+        acceptanceProbe: `open ${pkg.id} surface in Russian UI and verify healthy state`,
+        denialProbe:
+          'cross-profile mutation returns not_found with zero secret leak',
+        sampleSetting: deriveSampleSetting(manifest),
+      };
+    });
+}
+
+export const CATALOG_ALL: readonly CatalogEntrySpec[] =
+  loadCuratedCatalogSpecs();
+
+/** Legacy untouched 0.1.3 packages exempt from raw HTML check until their next release bump. */
+export const LEGACY_RAW_HTML_EXEMPT_IDS = new Set([
+  'rox.connections.manager',
+  'rox.ralph-loops',
+  'rox.ext.deepseek-chat-import',
+  'rox.im-bots',
+  'rox.connector.wecom',
+  'rox.ext.notion',
+  'rox.machine-files',
+  'rox.agent.session-collab',
+  'rox.session-search',
+]);
+
+/**
+ * Verifies mounted extension panel/view containers do not leak raw HTML form
+ * controls (`<button>`, `<input>`, `<select>`, `<textarea>`) outside `@ui`
+ * primitives (`[data-ui]`, `[data-corvu-*]`, `[data-kb-*]`, `.ui-*`).
+ */
+export async function assertNoRawHtmlControlsInExtensionPanels(
+  page: Page
+): Promise<void> {
+  const offenders = await page.evaluate(() => {
+    const containers = document.querySelectorAll(
+      '[data-extension-panel], [data-extension-view]'
+    );
+    const found: string[] = [];
+    const uiSelector =
+      '[data-ui], [data-corvu-dialog-trigger], [data-corvu-dialog-close], [data-kb-focus-trap], [class*="ui-"]';
+    for (const container of containers) {
+      const pkg =
+        container.getAttribute('data-extension-id') ??
+        container.getAttribute('data-extension-panel') ??
+        'unknown';
+      const controls = container.querySelectorAll(
+        'button, input, select, textarea'
+      );
+      for (const el of controls) {
+        if (el.matches(uiSelector) || el.closest('[data-ui]') !== null) {
+          continue;
+        }
+        found.push(`${pkg}:${el.tagName.toLowerCase()}`);
+      }
+    }
+    return found;
+  });
+  expect(
+    offenders,
+    `Raw HTML controls found inside extension panels: ${offenders.join(', ')}`
+  ).toEqual([]);
 }

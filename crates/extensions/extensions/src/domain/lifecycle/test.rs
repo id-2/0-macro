@@ -62,6 +62,7 @@ fn change(kind: ChangeKind) -> Change {
         capabilities: None,
         settings: None,
         ttl: None,
+        bot: None,
     }
 }
 

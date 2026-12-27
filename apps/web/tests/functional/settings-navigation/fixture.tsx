@@ -2,17 +2,21 @@ import { MailImportPanel } from '@app/features/mail-import/components/mail-impor
 import type { MailImportSource } from '@app/features/mail-import/context/contracts';
 import type {
   MailImportFailure,
+  MailImportItemReceipt,
   MailImportJob,
 } from '@app/features/mail-import/core/mail-import';
 import { createMailImportFlow } from '@app/features/mail-import/primitives/import-flow';
 import { mailImportKeys } from '@app/features/mail-import/queries/keys';
 import { createMailImportHistory } from '@app/features/mail-import/queries/mail-import-history';
 import {
+  toMailImportItemReceipt,
   toMailImportJob,
   toMailImportRequest,
   updateMailImportHistory,
+  updateMailImportHistoryItem,
 } from '@app/features/mail-import/queries/mail-import-source';
 import type {
+  ImportItemReceipt,
   ImportJob,
   ListImportsResponse,
 } from '@service-email/generated/schemas';
@@ -62,10 +66,14 @@ function MailImportFixture() {
     queryClient.clear();
   });
   const [opened, setOpened] = createSignal('');
-  const loadReceipt = async (
+  const historyKey = mailImportKeys.historyPages(
+    account.userId,
+    account.session
+  ).queryKey;
+  const loadReceipt = async <T,>(
     path: string,
     init: RequestInit
-  ): Promise<ImportJob> => {
+  ): Promise<T> => {
     const response = await fetch(path, init);
     if (!response.ok) throw new Error('HTTP boundary rejected request');
     return response.json();
@@ -85,18 +93,31 @@ function MailImportFixture() {
     init: RequestInit
   ): Promise<Result<MailImportJob, MailImportFailure>> => {
     const response = await ResultAsync.fromPromise(
-      loadReceipt(path, init),
+      loadReceipt<ImportJob>(path, init),
       () => 'request-failed' as const
     );
     if (response.isErr()) return err(response.error);
     const job = toMailImportJob(response.value);
-    await updateMailImportHistory(
+    await updateMailImportHistory(queryClient, historyKey, job, () => true);
+    return ok(job);
+  };
+  const receiveItem = async (
+    path: string,
+    init: RequestInit
+  ): Promise<Result<MailImportItemReceipt, MailImportFailure>> => {
+    const response = await ResultAsync.fromPromise(
+      loadReceipt<ImportItemReceipt>(path, init),
+      () => 'request-failed' as const
+    );
+    if (response.isErr()) return err(response.error);
+    const receipt = toMailImportItemReceipt(response.value);
+    await updateMailImportHistoryItem(
       queryClient,
-      mailImportKeys.historyPages(account.userId, account.session).queryKey,
-      job,
+      historyKey,
+      receipt,
       () => true
     );
-    return ok(job);
+    return ok(receipt);
   };
   const source: MailImportSource = {
     create: (plan, signal) =>
@@ -115,12 +136,14 @@ function MailImportFixture() {
         signal,
       }),
     upload: (id, key, file, signal) =>
-      receive(`/email/imports/${id}/items/${key}`, {
+      receiveItem(`/email/imports/${id}/items/${key}?receipt=item`, {
         method: 'PUT',
         body: file,
         headers: { 'Content-Type': 'application/octet-stream' },
         signal,
       }),
+    item: (id, key, signal) =>
+      receiveItem(`/email/imports/${id}/items/${key}`, { signal }),
   };
   const flow = createMailImportFlow(source, () => true);
   const history = createMailImportHistory({

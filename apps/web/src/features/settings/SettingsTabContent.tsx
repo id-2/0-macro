@@ -122,7 +122,6 @@ export function SettingsTabContent(props: {
       </Show>
       <Show when={isCurrentTab('Account')}>
         <Account />
-        <AdditiveSlot slot="settings-section" props={{}} />
       </Show>
       <Show when={isCurrentTab('Email')}>
         <EmailSettings displayOptions={!props.phone} />
@@ -200,6 +199,9 @@ export function SettingsTabContent(props: {
       </Show>
       <Show when={isCurrentTab('Admin')}>
         <Admin />
+      </Show>
+      <Show when={!isCurrentTab('Extensions')}>
+        <AdditiveSlot slot="settings-section" props={{}} />
       </Show>
     </Suspense>
   );

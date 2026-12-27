@@ -294,6 +294,19 @@ check it, open the same channel in two windows, ask an agent in one to create
 an agent or change its own name or picture, and confirm the other window's `@`
 menu, chips and earlier messages follow, on desktop and at phone width.
 
+## My bots in Chat
+
+The viewer's [own bots](ai-chat.md#my-bots) are circles above the chat lists, on
+desktop and touch; the row scrolls sideways. On touch each circle has the bot's
+name under it, on desktop a tooltip has it. A paused bot reads **<name>,
+paused**. The bot whose chat is on screen has a ring. A circle opens the bot's
+chat, creating it the first time. While the first bot is made the row reads
+**Creating your bot…**; someone who deleted every bot has no row.
+
+In a channel only its owner summons a bot by its tag: a mention by anyone else
+starts nothing. The owner chooses the channels under the profile's
+**Connections**. After a bot is deleted its chat stays, read only.
+
 ## Private conversations with an agent
 
 Agent DM discovery is on in development builds (dev.rox.one and `bun run dev`)

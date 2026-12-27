@@ -28,6 +28,17 @@ export default {
   'setting_code-chips_label': 'Outlined inline code chips',
   ui_preview_user_msg: 'Draft message preview',
   ui_preview_tool_row: 'Running check on workspace',
+  style_slot_chat_surface: 'Chat surface styling tokens',
+  ui_preview_code_chip: 'inline.code()',
+  ui_preview_composer: 'Composer input preview',
+  ui_preview_tokens_heading: 'Active CSS tokens',
+  ui_preview_active_badge: 'Active',
+  ui_preview_inactive_badge: 'Inactive',
+  ui_preview_shimmer_on: 'Shimmer on',
+  ui_preview_shimmer_off: 'Shimmer off',
+  ui_reset_defaults: 'Reset defaults',
+  ui_open_preview: 'Open preview',
+  error_settings_save_failed: 'Could not save conversation styling setting.',
   error_variant_invalid:
     'Invalid styling variant rejected; stock conversation look kept.',
   diag_variant_unmounted:

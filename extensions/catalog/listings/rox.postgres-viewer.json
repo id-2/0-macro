@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.postgres-viewer",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "PostgreSQL dump viewer",
+        "summary": "Read-only schema inspector and SQL explorer for PostgreSQL dump and SQL backup files."
+      },
+      "ru": {
+        "name": "Просмотр дампов PostgreSQL",
+        "summary": "Просмотр схемы и SQL-запросы только для чтения для дампов и резервных копий PostgreSQL."
+      }
+    },
+    "icon": "server",
+    "categories": [
+      "data",
+      "preview"
+    ]
+  }
+}

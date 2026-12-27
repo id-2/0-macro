@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.branch-graph",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "original"
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Branch Graph",
+        "summary": "Visualize commit and branch topology with lane layout, ahead/behind counts, and diff previews."
+      },
+      "ru": {
+        "name": "Граф веток",
+        "summary": "Визуализация топологии коммитов и веток с раскладкой дорожек, счетчиками ahead/behind и предпросмотром diff."
+      }
+    },
+    "icon": "git-branch",
+    "categories": [
+      "git",
+      "development"
+    ]
+  }
+}

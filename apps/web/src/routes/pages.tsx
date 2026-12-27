@@ -16,7 +16,9 @@ import { isTauri } from '@core/util/platform';
 import { useNavigate } from '@solidjs/router';
 import { Button } from '@ui';
 import { onCleanup, onMount } from 'solid-js';
+import { BlockObjectRoute } from './BlockObjectRoute';
 import {
+  blockObjectRoute,
   bookingReceiptRoute,
   calendarShareAcceptRoute,
   EMAIL_SIGNUP_CALLBACK_PATH,
@@ -135,6 +137,11 @@ export function ConnectorCallbackRoutePage() {
 export function TaskSlugPage() {
   const params = useRouteParams(taskSlugRoute);
   return <TaskRoute taskSlug={params.taskSlug} />;
+}
+
+export function BlockObjectPage() {
+  const params = useRouteParams(blockObjectRoute);
+  return <BlockObjectRoute objectId={params.objectId} />;
 }
 
 export function PublicBookingRoutePage() {

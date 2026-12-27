@@ -207,6 +207,12 @@ impl GraphqlTeamAgentMailbox {
         self.mailbox.setup.clone().into()
     }
 
+    /// When a team admin revoked its address: its mail stays readable, but
+    /// it sends nothing and takes no new mail. Null while it is active.
+    async fn revoked_at(&self) -> Option<DateTime<Utc>> {
+        self.mailbox.revoked_at
+    }
+
     /// A page of its messages, newest first, from Macro's index of the
     /// mailbox: received mail, sent mail, and sends queued past a cap or
     /// failed. `after` is the previous page's `nextCursor`.

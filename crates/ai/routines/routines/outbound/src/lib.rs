@@ -8,7 +8,8 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use reqwest::{Client, Method, Url, header::HeaderValue};
 use routines_core::{
-    RoutineConfiguration, RoutineDetails, RoutineInfo, RoutineRunStarted, RoutineService,
+    ACTING_AGENT_HEADER, RoutineConfiguration, RoutineDetails, RoutineInfo, RoutineRunStarted,
+    RoutineService,
 };
 use rox_auth::constant::{INTERNAL_API_KEY_HEADER, INTERNAL_MACRO_USER_ID_HEADER};
 use rox_user_id::user_id::RoxUserIdStr;
@@ -52,10 +53,13 @@ async fn read_prefix(response: &mut reqwest::Response, max: usize) -> Vec<u8> {
 }
 
 /// Reusable client; internal credentials never come from model arguments.
+#[derive(Clone)]
 pub struct RoutineClient {
     client: Client,
     base: Url,
     key: HeaderValue,
+    /// The agent its calls are made for, when it was told of one.
+    agent_id: Option<Uuid>,
 }
 impl RoutineClient {
     /// Build with a trusted service URL and internal key from application configuration.
@@ -82,7 +86,12 @@ impl RoutineClient {
             .redirect(reqwest::redirect::Policy::none())
             .retry(reqwest::retry::never())
             .build()?;
-        Ok(Arc::new(Self { client, base, key }))
+        Ok(Arc::new(Self {
+            client,
+            base,
+            key,
+            agent_id: None,
+        }))
     }
     async fn request<T: serde::de::DeserializeOwned>(
         &self,
@@ -109,6 +118,9 @@ impl RoutineClient {
             .headers(trace_headers)
             .header(INTERNAL_API_KEY_HEADER, self.key.clone())
             .header(INTERNAL_MACRO_USER_ID_HEADER, user.as_ref());
+        if let Some(agent_id) = self.agent_id {
+            request = request.header(ACTING_AGENT_HEADER, agent_id.to_string());
+        }
         if let Some(body) = body {
             request = request.json(&body);
         }
@@ -146,7 +158,17 @@ impl RoutineClient {
                     ),
                 }
             }
-            401 | 403 | 404 => bail!(
+            403 => {
+                let body = read_prefix(&mut response, MAX_REFUSAL_BYTES).await;
+                match serde_json::from_slice::<HeldForOwner>(&body) {
+                    Ok(HeldForOwner { message }) => bail!("{message}"),
+                    Err(_) => bail!(
+                        "Routine or target is unavailable to this user ({}).",
+                        reason_text(&body)
+                    ),
+                }
+            }
+            401 | 404 => bail!(
                 "Routine or target is unavailable to this user ({}).",
                 rejection_reason(response).await
             ),
@@ -166,7 +188,10 @@ impl RoutineClient {
                     ),
                 }
             }
-            409 => bail!("Routine is running or changed. Read it again before editing."),
+            409 => bail!(
+                "Routine is running, changed or stopped ({}). Read it again before editing or running it.",
+                rejection_reason(response).await
+            ),
             _ => bail!(
                 "Routine service is unavailable. Check ListRoutines before retrying a creation."
             ),
@@ -194,6 +219,13 @@ async fn read_bounded(response: &mut reqwest::Response, max: usize) -> Result<Ve
         body.extend_from_slice(&chunk);
     }
     Ok(body)
+}
+
+/// A 403 the scheduler sends for a change it kept as a proposal for the owner
+/// of a personal bot. Any other refusal is plain text.
+#[derive(Deserialize)]
+struct HeldForOwner {
+    message: String,
 }
 
 /// A 402 the scheduler sends for a plan limit rather than an AI allowance.
@@ -233,6 +265,15 @@ struct WireRoutine {
     trigger: Value,
     task: Value,
     next_run_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    bot: Option<WireBotRoutine>,
+}
+
+/// The part of a personal bot's routine the tools report.
+#[derive(Deserialize)]
+struct WireBotRoutine {
+    #[serde(default)]
+    block_reasons: Vec<String>,
 }
 impl From<WireRoutine> for RoutineInfo {
     fn from(r: WireRoutine) -> Self {
@@ -244,11 +285,19 @@ impl From<WireRoutine> for RoutineInfo {
             not_editable_here: configuration.as_ref().err().map(ToString::to_string),
             configuration: configuration.ok(),
             next_run_at: r.next_run_at,
+            blocked_by: r.bot.map(|bot| bot.block_reasons).unwrap_or_default(),
         }
     }
 }
 #[async_trait]
 impl RoutineService for RoutineClient {
+    fn acting_as(&self, agent_id: Uuid) -> Arc<dyn RoutineService> {
+        Arc::new(Self {
+            agent_id: Some(agent_id),
+            ..self.clone()
+        })
+    }
+
     async fn create(
         &self,
         user: &RoxUserIdStr<'static>,
@@ -342,13 +391,19 @@ impl RoutineService for RoutineClient {
         Ok(())
     }
     async fn run_now(&self, user: &RoxUserIdStr<'static>, id: Uuid) -> Result<RoutineRunStarted> {
+        self.start(user, &format!("scheduled-actions/{id}/execute"))
+            .await
+    }
+    async fn dry_run(&self, user: &RoxUserIdStr<'static>, id: Uuid) -> Result<RoutineRunStarted> {
+        self.start(user, &format!("scheduled-actions/{id}/dry-run"))
+            .await
+    }
+}
+
+impl RoutineClient {
+    async fn start(&self, user: &RoxUserIdStr<'static>, path: &str) -> Result<RoutineRunStarted> {
         let execution = self
-            .request::<WireExecution>(
-                user,
-                Method::POST,
-                &format!("scheduled-actions/{id}/execute"),
-                None,
-            )
+            .request::<WireExecution>(user, Method::POST, path, None)
             .await?;
         Ok(RoutineRunStarted {
             routine_id: execution.action_id,

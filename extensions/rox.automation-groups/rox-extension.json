@@ -1,0 +1,116 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.automation-groups",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "folder",
+    "categories": [
+      "agents",
+      "productivity"
+    ]
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extAutomationGroups",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "groups-panel",
+      "titleKey": "panel_groups_title",
+      "placement": "split",
+      "icon": "folder",
+      "handler": "groupsPanel"
+    },
+    {
+      "kind": "agentTool",
+      "id": "manage",
+      "titleKey": "tool_manage_title",
+      "description": "Create, rename, move items across automation groups, and pause, resume, or trigger batch runs for a group.",
+      "hint": "write",
+      "idempotent": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "list",
+              "create_group",
+              "rename_group",
+              "move_item",
+              "pause_all",
+              "resume_all",
+              "run_all"
+            ]
+          },
+          "groupId": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "automationId": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "targetGroupId": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [],
+      "alwaysListed": false,
+      "limits": {
+        "timeoutMs": 5000,
+        "maxResultBytes": 32768
+      },
+      "handler": "toolManageGroups"
+    }
+  ],
+  "permissions": [],
+  "limits": {
+    "storageBytes": 262144
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

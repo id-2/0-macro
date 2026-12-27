@@ -316,6 +316,14 @@ pub fn check_listing_against_manifest(
         )));
     }
 
+    // People find a bot by the card's category, so the card must show the template's.
+    if manifest.bot_template.is_some() && listing.card.categories != manifest.display.categories {
+        findings.push(CatalogError::SchemaInvalid(format!(
+            "listing `{}`: categories differ from the bot template's",
+            listing.id
+        )));
+    }
+
     for locale in ["en", "ru"] {
         if !listing.card.locales.contains_key(locale) {
             findings.push(CatalogError::SchemaInvalid(format!(

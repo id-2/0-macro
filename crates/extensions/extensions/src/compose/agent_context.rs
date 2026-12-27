@@ -2,7 +2,9 @@
 //! manifest, and what the enabled installs of one profile give the agent. Everything here is static text and
 //! addresses a person read before consent; no package code runs.
 
-use extension_manifest::{AgentWhen, Contribution, ExtensionManifest, MAX_PROFILE_INSTRUCTIONS_BYTES};
+use extension_manifest::{
+    AgentWhen, Contribution, ExtensionManifest, MAX_PROFILE_INSTRUCTIONS_BYTES,
+};
 use uuid::Uuid;
 
 use crate::domain::models::{Install, PartId};
@@ -145,7 +147,9 @@ pub fn profile_agent_context<'a>(
     let mut budget = MAX_PROFILE_INSTRUCTIONS_BYTES;
     for (install, decl) in installs {
         context.skills.extend(enabled_in(install, &decl.skills));
-        context.mcp_servers.extend(enabled_in(install, &decl.mcp_servers));
+        context
+            .mcp_servers
+            .extend(enabled_in(install, &decl.mcp_servers));
         for instructions in enabled_in(install, &decl.instructions) {
             if let Some(left) = budget.checked_sub(instructions.text.len()) {
                 budget = left;

@@ -353,10 +353,14 @@ function $applyChildren(
 
   for (const newChild of newChildren) {
     const id = getNodeId(newChild);
-    const node = id ? $getNodeById(editor, mapping.idToNodeKeyMap, id) : null;
+    const live = id ? $getNodeById(editor, mapping.idToNodeKeyMap, id) : null;
+    const node = live?.getType() === newChild.type ? live : null;
 
     if (!node || !id) {
       inserts.push($createNode(reconcile, newChild));
+      // A block that changed type, such as a paragraph converted to a task,
+      // comes back as a new node under the same id; the old one goes.
+      if (live?.isAttached()) live.remove(true);
       continue;
     }
 

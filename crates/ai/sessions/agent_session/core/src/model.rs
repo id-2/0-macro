@@ -606,6 +606,10 @@ pub struct SessionBot {
     /// Avatar, when it has one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub avatar_url: Option<String>,
+    /// Whose personal bot it is; `None` for any other agent. For the server
+    /// alone.
+    #[serde(skip)]
+    pub personal_owner: Option<RoxUserIdStr<'static>>,
 }
 
 /// The authority behind an invocation. System events never borrow owner access.

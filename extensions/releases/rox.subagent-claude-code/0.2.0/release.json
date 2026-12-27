@@ -1,0 +1,78 @@
+{
+  "archive": {
+    "fileCount": 8,
+    "format": "tar.gz",
+    "sha256": "3bbab639b66052280ba70a0c3560f968f12b2ee192559de689eb75a7eccf482e",
+    "size": 12874,
+    "unpackedSize": 49078
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.3.0",
+      "min": "0.2.0"
+    }
+  },
+  "contentHash": "sha256:cf05b11ce9a729da7ee3ca3b0a6de720a25cfc6d349493ed421c37e8d1433378",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extSubagentClaudeCode.ts",
+      "sha256": "167878f490963177bcd98dd1ef3229ee95104d83839f1522e9571b7320a00dc7",
+      "size": 4756
+    },
+    {
+      "path": "locale/ru/ext-subagent-claude-code.json",
+      "sha256": "da6fa2234d69bcac2fa901df8501db9c07a42094ffec731a0a5f281d29012a08",
+      "size": 6864
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "276804de4b914d01506d2c83f5e1948f89f7010bd074ef6ee084e38c319f958d",
+      "size": 2708
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "766cbff9eb39fe9391de5e98083633c9ac715f20de0e8bb513dc7044a7dbb0b9",
+      "size": 2904
+    },
+    {
+      "path": "web/refresh.ts",
+      "sha256": "cd0fdc31cf54d4d41c36b3acd4c5426db2b4c9949d63ce25fec05e29d2c78885",
+      "size": 977
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "b18ca4db64e29f0e3e9ca027fd33e0fdbfa849a6331e95b728d0da978a4bf558",
+      "size": 5094
+    },
+    {
+      "path": "web/subagent-claude-code.test.tsx",
+      "sha256": "db71c1c40d164d75c799a5fe8e07dcefc00acaa0bde4c73b0167e57bd531d3dd",
+      "size": 9306
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "634d79cf48bc688438403fc13c246de3da03586b656407d0460d568b9bb39129",
+      "size": 16469
+    }
+  ],
+  "id": "rox.subagent-claude-code",
+  "permissions": [
+    "agents.delegate",
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "bee4f6fb5654ed400acd41e4c4ec853c08cd911687045349c41c0df3392acf6d",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.2.0"
+}

@@ -2,12 +2,14 @@ import { PersonaAvatar } from '@app/features/agent-dms/components/persona-avatar
 import { InteractionCard } from '@app/features/agent-interactions/components/InteractionCard';
 import type { AgentInteraction } from '@app/features/agent-interactions/context/interaction';
 import { createInteractionController } from '@app/features/agent-interactions/primitives/create-interaction-controller';
+import { isPersonalBotSession } from '@app/features/agents-view/core/agent-kind';
 import {
   isWorkingTurn,
   sessionTurn,
   subscribeSessionTurns,
 } from '@core/agent-session/session-turn';
 import { toast } from '@core/component/Toast/Toast';
+import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { useAgentSessionQuery } from '@queries/agent-session/session';
 import { firstPartyBotName } from '@queries/bots/first-party-bot-name';
@@ -110,6 +112,16 @@ function AgentTypingEntry(props: {
   const sessionQuery = useAgentSessionQuery(() => props.sessionId);
   const canEdit = () =>
     queryReadyGate(sessionQuery) ? sessionQuery.data?.canEdit : undefined;
+  const userId = useUserId();
+  // Another person's personal bot hears only them; the viewer may stop it.
+  const canAnswer = () => {
+    const session = queryReadyGate(sessionQuery)
+      ? sessionQuery.data
+      : undefined;
+    const bot = queryReadyGate(profile) ? profile.data : undefined;
+    const isTheirs = session?.ownerId !== userId();
+    return isTheirs && isPersonalBotSession(session, bot) ? false : canEdit();
+  };
   const reply = () => (live.loaded() ? openReply(live.messages()) : undefined);
   const run = () => openRun(reply());
   const rows = createCodeActivityRows(
@@ -133,7 +145,7 @@ function AgentTypingEntry(props: {
   const interactions = createInteractionController({
     sessionId: () => props.sessionId,
     pending,
-    canEdit,
+    canEdit: canAnswer,
     issue: (action) => live.issue(action),
     onFailure: (message) => toast.failure(message),
   });

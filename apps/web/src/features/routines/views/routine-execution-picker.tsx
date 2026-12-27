@@ -9,6 +9,7 @@ import {
 } from 'solid-js';
 import { isMacroHarness } from '../../agents-view/core/agent-kind';
 import {
+  isPersonalBot,
   ROX_PERSONA_ID,
   type RosterAgent,
 } from '../../agents-view/core/roster';
@@ -82,8 +83,10 @@ export function RoutineExecutionPickerView(props: Props): JSX.Element {
     return props.roster.find((agent) => agent.botId === target.agentId);
   };
   // A routine saved on a retired Macro model runs on its replacement, so it
-  // shows as that replacement.
+  // shows as that replacement. One saved for a personal bot is dropped when
+  // it runs, so it doesn't show.
   const model = (): string | undefined => {
+    if (isPersonalBot(selected())) return undefined;
     const target = props.target;
     const saved = target.kind === 'model' ? target.model : target.modelOverride;
     return saved && isMacroHarness(selected()?.harness)

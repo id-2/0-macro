@@ -1,3 +1,5 @@
+use serde_json::json;
+
 use super::*;
 
 fn sample_note() -> SharedNote {
@@ -201,4 +203,59 @@ fn migration_and_delete_all_data() {
     let removed = SharedNotes::delete_all_data(&mut store);
     assert_eq!(removed, 3);
     assert!(store.entries.is_empty());
+    assert!(store.revisions.is_empty());
+}
+
+#[test]
+fn optimistic_storage_revision_and_future_base_revision_rejected() {
+    let mut store = MemoryNoteStore::default();
+    SharedNotes::save_note(&mut store, &sample_note()).unwrap();
+    assert_eq!(store.get_revision(&SharedNotes::note_key("doc-1")), Some(1));
+
+    let stale_future = SharedNotes::propose(
+        &mut store,
+        &ProposeInput {
+            document_id: "doc-1",
+            proposal_id: "prop-future",
+            block_id: "p1",
+            author_id: "agent-1",
+            base_revision: 5,
+            proposed_text: "Invalid future base",
+            summary: "",
+        },
+    )
+    .unwrap_err();
+    assert_eq!(stale_future.code, "proposal_stale");
+
+    SharedNotes::propose(
+        &mut store,
+        &ProposeInput {
+            document_id: "doc-1",
+            proposal_id: "prop-ok",
+            block_id: "p1",
+            author_id: "agent-1",
+            base_revision: 1,
+            proposed_text: "Valid edit",
+            summary: "Fix intro",
+        },
+    )
+    .unwrap();
+    let prop_key = SharedNotes::proposal_key("doc-1", "prop-ok");
+    let conflict = store
+        .set_json_if_revision(&prop_key, json!({ "clobber": true }), Some(99))
+        .unwrap_err();
+    assert_eq!(conflict.code, "version_conflict");
+
+    SharedNotes::resolve(
+        &mut store,
+        "doc-1",
+        "prop-ok",
+        "accept",
+        1,
+        "user-1",
+        AccessRole::Editor,
+    )
+    .unwrap();
+    assert_eq!(store.get_revision(&SharedNotes::note_key("doc-1")), Some(2));
+    assert_eq!(store.get_revision(&prop_key), Some(2));
 }

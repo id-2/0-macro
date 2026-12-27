@@ -1,0 +1,149 @@
+{
+  "manifestVersion": "0.2",
+  "id": "rox.machines-glance",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "server",
+    "categories": ["monitoring", "system"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.2.0", "below": "0.3.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extMachinesGlance",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "fleet-panel",
+      "titleKey": "panel_fleet",
+      "placement": "split",
+      "icon": "server",
+      "handler": "fleetPanel"
+    },
+    {
+      "kind": "slot",
+      "id": "fleet-status",
+      "titleKey": "slot_fleet_status",
+      "slot": "status-bar-item",
+      "mode": "additive",
+      "handler": "fleetStatus"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "refresh-fleet",
+      "everySeconds": 300,
+      "requires": [],
+      "handler": "refreshFleet"
+    },
+    {
+      "kind": "agentTool",
+      "id": "fleet-health",
+      "titleKey": "tool_fleet_health_title",
+      "description": "Inspect multi-host fleet telemetry including disk, RAM, CPU usage, listening ports, and container states.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "hostId": { "type": "string", "maxLength": 80 },
+          "onlyAlerts": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      },
+      "requires": [],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "handler": "toolFleetHealth"
+    },
+    {
+      "kind": "agentTool",
+      "id": "run-fix",
+      "titleKey": "tool_run_fix_title",
+      "description": "Execute one strictly allowlisted maintenance fix ID on a fleet host. Arbitrary shell commands are always rejected.",
+      "hint": "destructive",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "hostId": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "fixId": {
+            "enum": [
+              "prune-stopped-containers",
+              "clear-build-cache",
+              "restart-stale-worker",
+              "vacuum-journal-logs",
+              "rotate-temp-artifacts"
+            ]
+          }
+        },
+        "required": ["hostId", "fixId"],
+        "additionalProperties": false
+      },
+      "requires": [],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 30000, "maxResultBytes": 16384 },
+      "handler": "toolRunFix"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "runtimes.read",
+      "reasonKey": "perm_runtimes_read_reason",
+      "optional": true,
+      "scope": { "kind": "team" }
+    },
+    {
+      "capability": "process.launch",
+      "reasonKey": "perm_process_launch_reason",
+      "optional": true,
+      "scope": { "kind": "machine" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "number",
+      "key": "warn-cpu-percent",
+      "labelKey": "setting_warn_cpu_label",
+      "min": 50,
+      "max": 95,
+      "default": 80
+    },
+    {
+      "type": "number",
+      "key": "warn-disk-percent",
+      "labelKey": "setting_warn_disk_label",
+      "min": 50,
+      "max": 95,
+      "default": 85
+    },
+    {
+      "type": "boolean",
+      "key": "show-stopped-containers",
+      "labelKey": "setting_show_stopped_label",
+      "default": true
+    }
+  ],
+  "limits": {
+    "backgroundTaskTimeoutMs": 30000
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

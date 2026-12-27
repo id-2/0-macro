@@ -104,6 +104,8 @@ def act(event_name: str, event: dict, workflows: dict[str, dict], work: Path, ar
     command = ["act", event_name, "--rm"]
     command += ["--workflows", str(directory), "--eventpath", str(work / "event.json")]
     command += ["--concurrent-jobs", os.environ.get("CI_JOBS", "6")]
+    # All jobs share this machine's 32 GB; one Vitest worker per core runs out of it.
+    command += ["--env", "VITEST_MAX_WORKERS=6"]
     for label, image in PLATFORMS.items():
         command += ["--platform", f"{label}={image}"]
     return subprocess.run(command + args).returncode

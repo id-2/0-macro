@@ -1651,7 +1651,12 @@ async fn run_routine_actions_start_once_per_matching_rule_run_as_the_creator() {
     let import_routine = Uuid::now_v7();
     svc.create_smart_rule(
         user,
-        routine_rule(db.id, KbSmartRuleTrigger::OnImport, "invoice", import_routine),
+        routine_rule(
+            db.id,
+            KbSmartRuleTrigger::OnImport,
+            "invoice",
+            import_routine,
+        ),
     )
     .await
     .unwrap();
@@ -1751,7 +1756,8 @@ async fn a_routine_that_fails_to_start_is_reported_without_undoing_record_action
         .unwrap();
     let routine_id = Uuid::now_v7();
     let mut cmd = tag_rule(db.id, KbSmartRuleTrigger::Manual, None);
-    cmd.actions.push(KbSmartRuleAction::RunRoutine { routine_id });
+    cmd.actions
+        .push(KbSmartRuleAction::RunRoutine { routine_id });
     let rule = svc.create_smart_rule(user, cmd).await.unwrap();
 
     let run = svc.run_smart_rule(user, rule.id).await.unwrap();

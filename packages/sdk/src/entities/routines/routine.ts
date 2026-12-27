@@ -4,15 +4,18 @@ import type {
   AgentMcpServer,
   AgentTask,
   CodeStep,
+  DryRunView,
   EventFilter,
   RoutineKnob,
   RoutineKnobEntityType,
   RoutineModelId,
+  RoutinePreferences,
   RoutineStep,
   RoutineSubRoutine,
   RoutineTask,
   RoutineTemplate as RoutineTemplateRecord,
   RoutineTrigger,
+  RunCosts,
   RunVisibility,
   ScheduledActionResponse,
   TemplateVariable,
@@ -21,7 +24,7 @@ import type { EntityAppearance } from '../../../generated/storage/types.gen';
 import { unwrap } from '../../utils';
 import type { RoxClient } from '../../utils/client';
 import { AgentSession } from '../agent-sessions/agent-session';
-import type { Agent } from '../agents/agent';
+import { Agent } from '../agents/agent';
 import { Chat } from '../chats/chat';
 import type { Label } from '../email/label';
 import { Link } from '../email/link';
@@ -194,6 +197,13 @@ export type RoutineStepOptions =
       model?: RoutineModelId;
       /** Agent to run the step. Set `model`, `agent`, or both. */
       agent?: Agent;
+      /**
+       * Tools of the owner's extensions the step may call, by their agent
+       * tool names (`ext__<package>__<tool>`); it gets no other extension
+       * tool. Each must be installed, enabled and granted when the step
+       * runs, or the step fails before its agent starts.
+       */
+      tools?: string[];
     };
 
 /** An app outside Macro that a routine's Ask AI step uses. */
@@ -314,6 +324,27 @@ export interface StepsRoutineOptions extends RoutineCommonOptions {
 /** Configuration of a routine: code and Ask AI steps, or the older single agent task. */
 export type RoutineOptions = AgentRoutineOptions | StepsRoutineOptions;
 
+/** How a routine belongs to one of the user's own bots. */
+export type BotRoutineDetail = {
+  /** The bot that runs it. */
+  bot: Agent;
+  /** `normal` stops at 80% of the bots' daily limit, `important` when it is spent. */
+  priority: NonNullable<RoutinePreferences['priority']>;
+  /** Whether successful runs send no notification; failures always do. */
+  quiet: boolean;
+  /**
+   * What keeps it from running while it is on, such as `bot_paused`,
+   * `failures`, `daily_limit` or `awaiting_dry_run`; empty when nothing does.
+   */
+  blockReasons: NonNullable<ScheduledActionResponse['bot']>['block_reasons'];
+};
+
+/** A trial of a bot's routine: what it would have done outside Rox. */
+export type RoutineDryRun = Omit<DryRunView, 'run_id'> & {
+  /** The trial's conversation. */
+  session: AgentSession;
+};
+
 /** A scheduled or event-triggered agent task. */
 export class Routine extends RoxEntity<ScheduledActionResponse> {
   /**
@@ -380,6 +411,23 @@ export class Routine extends RoxEntity<ScheduledActionResponse> {
 
   /** Whether the routine's runs appear in Home and the Agents list. */
   readonly runVisibility = this.field('run_visibility');
+
+  /**
+   * The bot of the user's own that runs it, with its priority, notifications
+   * and what holds it now; `undefined` for any other routine.
+   */
+  readonly bot: () => Promise<BotRoutineDetail | undefined> = this.mappedField(
+    'bot',
+    (bot): BotRoutineDetail | undefined =>
+      bot
+        ? {
+            bot: Agent.byId(this.client, bot.bot_id),
+            priority: bot.priority,
+            quiet: bot.quiet,
+            blockReasons: bot.block_reasons,
+          }
+        : undefined,
+  );
 
   /** Next scheduled execution. */
   readonly nextRunAt = this.field('next_run_at');
@@ -543,7 +591,9 @@ export class Routine extends RoxEntity<ScheduledActionResponse> {
   }
 
   /**
-   * Enable or disable triggering.
+   * Enable or disable triggering. A program can't enable a routine of one of
+   * the user's own bots: this throws, and the change waits for the user as a
+   * proposal in the bot's chat. It also stays off until they tried it out.
    *
    * @write
    * @idempotent
@@ -553,6 +603,73 @@ export class Routine extends RoxEntity<ScheduledActionResponse> {
       c.scheduledAction.setScheduledActionEnabled({
         path: { id: this.id },
         body: { enabled },
+      }),
+    );
+  }
+
+  /**
+   * Change how a routine of one of the user's own bots runs: `priority`
+   * (`normal` stops first as the daily limit runs out) and `quiet` (successful
+   * runs notify nobody). Fields left out stay. A program can't change the
+   * priority: this throws, and the change waits for the user as a proposal.
+   *
+   * @write
+   * @idempotent
+   */
+  async setPreferences(preferences: RoutinePreferences): Promise<void> {
+    await this.mutate((c) =>
+      c.scheduledAction.setScheduledActionPreferences({
+        path: { id: this.id },
+        body: preferences,
+      }),
+    );
+  }
+
+  /**
+   * What the routine's runs cost, in micro-dollars: the cheapest, the middle
+   * and the dearest of `samples` runs. `undefined` before one was recorded.
+   *
+   * @readonly
+   */
+  async runCosts(): Promise<RunCosts | undefined> {
+    return (
+      unwrap(
+        await this.client.scheduledAction.getScheduledActionRunCosts({
+          path: { id: this.id },
+        }),
+      ) ?? undefined
+    );
+  }
+
+  /**
+   * The latest trial of a routine of one of the user's own bots, with what it
+   * would have sent; `undefined` before the first.
+   *
+   * @readonly
+   */
+  async dryRun(): Promise<RoutineDryRun | undefined> {
+    const view = unwrap(
+      await this.client.scheduledAction.getScheduledActionDryRun({
+        path: { id: this.id },
+      }),
+    );
+    if (!view) return undefined;
+    const { run_id, ...trial } = view;
+    return { ...trial, session: AgentSession.byId(this.client, run_id) };
+  }
+
+  /**
+   * Try out a routine of one of the user's own bots: it does its work, and what
+   * it would send or change outside is only drafted. Read the result with
+   * {@link Routine.dryRun}. A trial a program starts does not let the user
+   * turn the routine on; they run their own on its page.
+   *
+   * @write
+   */
+  async startDryRun(): Promise<void> {
+    unwrap(
+      await this.client.scheduledAction.startScheduledActionDryRun({
+        path: { id: this.id },
       }),
     );
   }

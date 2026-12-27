@@ -10,6 +10,7 @@ use routine_program::{CodeStepRef, SubRoutineDefinition, SubRoutineTrigger};
 use serde_json::Value;
 use tracing::Instrument;
 
+use super::bot_binding::Consent;
 use super::*;
 use crate::models::{ActionExecutionRecord, ActionKind, CreatedRoutine, Schedule, SpawnSubRoutine};
 
@@ -171,8 +172,10 @@ where
             checked,
             default_timed,
         };
+        // The steps are the parent's own, which its owner saved, whoever asks
+        // for them.
         let saved = self
-            .create_sub_routine(principal, input, run, key, caller.requester, Some(spawned))
+            .create_sub_routine(principal, input, run, key, Actor::Program, Some(spawned))
             .await;
         let outcome = match &saved {
             Ok(SavedAction::Created(_)) => "created",
@@ -201,7 +204,7 @@ where
         mut input: ActionConfiguration,
         run: RunningRun,
         key: Option<SubRoutineKey>,
-        requester: Requester,
+        actor: Actor,
         spawned: Option<Spawned>,
     ) -> Result<SavedAction> {
         // One level: a sub-routine's creations follow its own parent.
@@ -218,6 +221,9 @@ where
         if paused_by_parent {
             input.enabled = false;
         }
+        let consent = self
+            .consent_of_parent(&parent, &run, &input.task, actor)
+            .await?;
         // A repeated key keeps the look its sub-routine was created with, but
         // refuses a pick it couldn't save, as the first create does.
         if let Some(pick) = &input.appearance {
@@ -229,7 +235,14 @@ where
             && let Some(existing) = self.repo.child_by_key(&parent_id, key).await?
         {
             return self
-                .update_keyed(existing, input, &run, respawn, paused_by_parent)
+                .update_keyed(
+                    existing,
+                    input,
+                    &run,
+                    respawn,
+                    paused_by_parent,
+                    (actor, consent),
+                )
                 .await;
         }
         let link = SubRoutine {
@@ -250,7 +263,8 @@ where
                 appearance,
                 None,
                 Some(link),
-                requester,
+                actor,
+                consent,
                 checked.as_ref(),
             )
             .await;
@@ -264,8 +278,15 @@ where
                     .child_by_key(&parent_id, key)
                     .await?
                     .ok_or(error)?;
-                self.update_keyed(existing, input, &run, respawn, paused_by_parent)
-                    .await
+                self.update_keyed(
+                    existing,
+                    input,
+                    &run,
+                    respawn,
+                    paused_by_parent,
+                    (actor, consent),
+                )
+                .await
             }
             (Err(error), _) => Err(error),
         }
@@ -278,7 +299,15 @@ where
         run: &RunningRun,
         respawn: Option<bool>,
         paused_by_parent: bool,
+        (actor, consent): (Actor, Consent),
     ) -> Result<SavedAction> {
+        // One its owner switched off stays off, however often it is created,
+        // as does one they haven't switched on yet.
+        if !actor.is_person() && existing.bot.is_some() {
+            let follows = |link: &SubRoutine| link.paused_by_parent;
+            let held = existing.sub_routine.as_ref().is_some_and(follows);
+            input.enabled &= existing.enabled || (held && consent == Consent::WithParent);
+        }
         if respawn == Some(true)
             && let Some(trigger) = retried_firing(&existing, run)
         {
@@ -297,7 +326,7 @@ where
                 .is_some_and(|link| link.created_by_run_id != run.run_id);
         let revision = existing.configuration_revision;
         let mut updated = self
-            .replace_one(existing, input, paused_by_parent, spawning)
+            .replace_one(existing, input, paused_by_parent, spawning, actor, consent)
             .await?;
         if spawned_before
             && updated.configuration_revision == revision
@@ -324,8 +353,8 @@ where
     /// off pauses the ones that are on; switching it on resumes only those.
     /// One sub-routine that can't follow doesn't stop the rest.
     /// A program switching the parent on leaves the sub-routines that write as
-    /// their owner off: only a person switches those on.
-    pub(super) async fn follow_parent(&self, parent: &ScheduledAction, requester: Requester) {
+    /// their owner off, and a personal bot's: only a person switches those on.
+    pub(super) async fn follow_parent(&self, parent: &ScheduledAction, actor: Actor) {
         let Some(parent_id) = parent.id else {
             return;
         };
@@ -351,8 +380,11 @@ where
             for child in children {
                 let follows = match (&child.sub_routine, parent.enabled) {
                     (Some(link), true) => {
-                        link.paused_by_parent
-                            && (requester == Requester::Person || !writes_as_owner(&child.task))
+                        let may = match &child.bot {
+                            Some(_) => actor.is_person(),
+                            None => actor.speaks_for_owner() || !writes_as_owner(&child.task),
+                        };
+                        link.paused_by_parent && may
                     }
                     (Some(_), false) => child.enabled,
                     (None, _) => false,
@@ -371,7 +403,10 @@ where
                     appearance: None,
                 };
                 let child_id = child.id;
-                match self.replace_one(child, input, true, None).await {
+                let followed = self
+                    .replace_one(child, input, true, None, actor, Consent::Needed)
+                    .await;
+                match followed {
                     Ok(_) => changed += 1,
                     Err(error) => {
                         failed += 1;

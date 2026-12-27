@@ -127,6 +127,29 @@ fn get_native_build_time() -> u64 {
         .expect("ROX_NATIVE_BUILD_TIME_MS must be an unsigned integer")
 }
 
+/// Pure helper evaluating whether `--safe-mode` or `ROX_SAFE_MODE` requests safe mode at launch.
+fn parse_launch_safe_mode(
+    args: impl IntoIterator<Item = String>,
+    env_value: Option<&str>,
+) -> bool {
+    if env_value.is_some_and(|raw| {
+        let trimmed = raw.trim();
+        trimmed == "1" || trimmed.eq_ignore_ascii_case("true")
+    }) {
+        return true;
+    }
+    args.into_iter().any(|arg| arg == "--safe-mode")
+}
+
+/// Whether this app process launched with `--safe-mode` or `ROX_SAFE_MODE=1`.
+#[tauri::command]
+fn is_launch_safe_mode() -> bool {
+    parse_launch_safe_mode(
+        std::env::args(),
+        std::env::var("ROX_SAFE_MODE").ok().as_deref(),
+    )
+}
+
 /// This module provides debuging utilities and should not be compiled in prodiction builds
 #[cfg(debug_assertions)] // do not remove this
 mod debug;
@@ -530,6 +553,7 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             rox_bundle_updater_plugin::inbound::plugin::clear_bundle,
             is_ipad,
             get_native_build_time,
+            is_launch_safe_mode,
             get_pending_share_filenames,
             pop_shared_files,
             clear_shared_files,

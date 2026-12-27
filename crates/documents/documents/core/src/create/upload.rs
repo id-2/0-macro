@@ -77,12 +77,20 @@ where
         }
 
         let normalized_name = file_name.to_ascii_lowercase();
-        let (document_name, file_type) = match FileType::split_suffix_match(&normalized_name) {
-            Some((name, extension)) => {
-                (&file_name[..name.len()], FileType::from_str(extension).ok())
-            }
-            None => (file_name.as_str(), None),
-        };
+        // An extension Rox does not know is kept, so the extension that
+        // declares it as a document provider file type opens the file.
+        let (document_name, file_type, extension_file_type) =
+            match FileType::split_suffix_match(&normalized_name) {
+                Some((name, extension)) => (
+                    &file_name[..name.len()],
+                    FileType::from_str(extension).ok(),
+                    None,
+                ),
+                None => match super::extension_file_type(&file_name) {
+                    Some((name, extension)) => (name, None, Some(extension)),
+                    None => (file_name.as_str(), None, None),
+                },
+            };
         if document_name.trim().is_empty() {
             return Err(DocumentError::BadRequest(
                 "fileName must include a name before its extension".to_string(),
@@ -112,13 +120,14 @@ where
         }
 
         let hashes = file_shas(&bytes);
-        let document = metadata.build().into_new_document(RepoDocumentKind {
+        let mut document = metadata.build().into_new_document(RepoDocumentKind {
             file_type,
             sha: hashes.hex,
             subtype: RepoDocumentSubtype::Regular,
             team_id: None,
             share_with_team: false,
         });
+        document.extension_file_type = extension_file_type;
         let principal = principal.clone();
         let document_service = self.document_service.clone();
         let bytes_uploader = self.bytes_uploader.clone();

@@ -24,6 +24,7 @@ async fn usage_row(pool: &PgPool, user: &RoxUserIdStr<'static>, at: DateTime<Utc
                 agent_session_id: None,
                 agent_user_id: None,
                 routine: None,
+                bot_id: None,
                 sponsorship_hold_id: None,
                 cost: Usage {
                     amount: UsageAmount::Tokens {

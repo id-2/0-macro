@@ -10,6 +10,7 @@ async-trait = { workspace = true }
 axum = { workspace = true }
 base64 = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
+chrono-tz = { workspace = true }
 extension_catalog = { workspace = true }
 extension_manifest = { workspace = true }
 harness_id = { workspace = true }
@@ -32,7 +33,7 @@ tokio = { workspace = true, features = ["sync", "time"] }
 tracing = { workspace = true }
 url = { workspace = true }
 utoipa = { workspace = true }
-uuid = { workspace = true, features = ["serde", "v7"] }
+uuid = { workspace = true, features = ["serde", "v5", "v7"] }
 workspace-hack = { version = "0.1", path = "../../workspace_hack" }
 
 [dev-dependencies]

@@ -598,6 +598,37 @@ fn only_confirmed_effort_replays_and_removal_resets_it() {
     assert_eq!(replay_reasoning_effort(&frames), ReasoningEffort::Default);
 }
 
+/// A pinned session replays with the model its confirmed pin named, and an
+/// unconfirmed pin leaves it unpinned.
+#[test]
+fn a_confirmed_pin_replays_with_its_model() {
+    use crate::processing::{Processing, processing_config_option};
+
+    let mut frames = vec![config_frame(
+        crate::processing::PROCESSING_CONFIG_ID,
+        "pinned",
+    )];
+    assert_eq!(replay_processing(&frames), (Processing::Helpers, None));
+    let mut options = crate::model_options::session_config_options(
+        "fireworks/kimi-k3",
+        &["fireworks/kimi-k3", "anthropic/claude-sonnet-5-5"],
+        ReasoningEffort::Default,
+        agent_loop::ModelSpeed::Standard,
+    );
+    options.push(processing_config_option(
+        Processing::Pinned,
+        "fireworks/kimi-k3",
+        false,
+    ));
+    frames.push(config_response(
+        serde_json::json!({ "configOptions": options }),
+    ));
+    assert_eq!(
+        replay_processing(&frames),
+        (Processing::Pinned, Some("fireworks/kimi-k3".to_owned()))
+    );
+}
+
 /// A call streamed as the model wrote it replays as the finished call: the
 /// peeks at its arguments are presentation, and the update that started it
 /// carries the arguments the model actually sent.

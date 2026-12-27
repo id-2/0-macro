@@ -1,0 +1,8 @@
+# Notices for `rox.automation-groups`
+
+`rox.automation-groups` is a clean-room Rox extension package (source kind: `original`, license: `MIT`).
+Implemented natively using Rox SDK and UI components with no copied third-party source code.
+
+| Package | License | Attribution |
+| --- | --- | --- |
+| `rox.automation-groups` | `MIT` | Original Rox implementation (clean-room) |

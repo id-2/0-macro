@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO agent_object_access_defaults (\n                agent_user_id, user_id, object_kind, level, external_model\n            )\n            VALUES ($1, $2, $3, $4, $5)\n            ON CONFLICT (agent_user_id, user_id, object_kind) DO UPDATE\n            SET level = EXCLUDED.level,\n                external_model = EXCLUDED.external_model,\n                updated_at = now()\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b78a5f76ce88fa4fa585b2d3f3b5f67536579890dc2f32465a74fc8f467cfe68"
+}

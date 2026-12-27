@@ -46,6 +46,16 @@ impl PgStopRelay {
 #[async_trait::async_trait]
 impl StopRelay for PgStopRelay {
     async fn send(&self, run: Uuid) -> Result<()> {
+        // A run that waits for its owner has no process to hear it.
+        sqlx::query!(
+            r#"
+            UPDATE scheduled_action_run SET stop_requested_at = now()
+            WHERE run_id = $1 AND finished_at IS NULL
+            "#,
+            run,
+        )
+        .execute(&self.db)
+        .await?;
         let payload = serde_json::to_string(&StopNotice {
             run,
             traceparent: scheduled_action_core::trace_context::current(),

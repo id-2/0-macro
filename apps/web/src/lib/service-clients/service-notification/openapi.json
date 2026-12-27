@@ -3400,9 +3400,6 @@
           }
         }
       },
-      "RoxUserIdStr": {
-        "type": "string"
-      },
       "MentionedInDocumentCommentMetadata": {
         "type": "object",
         "description": "Notification sent when a user is mentioned in a document comment.",
@@ -4562,6 +4559,9 @@
         "type": "string",
         "description": "How a routine run ended, as its notification reports it.",
         "enum": ["succeeded", "failed"]
+      },
+      "RoxUserIdStr": {
+        "type": "string"
       },
       "RuntimeAccessRemovedMetadata": {
         "type": "object",

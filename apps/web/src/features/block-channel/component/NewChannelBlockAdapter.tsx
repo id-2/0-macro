@@ -21,6 +21,7 @@ import {
   TeammateSidebarToggle,
   useDmTeammate,
 } from '@app/features/teammate-sidebar/views/teammate-sidebar';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { t } from '@app/lib/i18n';
 import { createSearchParams } from '@app/lib/split-router';
 import { TraceFlow } from '@app/observability/flow';
@@ -781,6 +782,12 @@ function ChannelBlockAdapter(props: BlockChannelProps) {
                   'touch:pt-(--mobile-content-inset-top)'
               )}
             >
+              <div class="empty:hidden">
+                <AdditiveSlot
+                  slot="thread-header-row"
+                  props={{ conversation: 'channel', conversationId: channelId }}
+                />
+              </div>
               <div
                 class="flex min-h-0 flex-1 flex-col"
                 data-channel-tab-content

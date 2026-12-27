@@ -27,7 +27,9 @@ impl NativeToolGate for Gate {
     fn refuse_remote_mcp<'a>(
         &'a self,
         _: AgentSessionId,
+        _: Option<&'a str>,
         _: &'a str,
+        _: &'a serde_json::Value,
     ) -> std::pin::Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
         Box::pin(async { None })
     }
@@ -120,7 +122,9 @@ impl NativeToolGate for Open {
     fn refuse_remote_mcp<'a>(
         &'a self,
         _: AgentSessionId,
+        _: Option<&'a str>,
         _: &'a str,
+        _: &'a serde_json::Value,
     ) -> std::pin::Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>> {
         Box::pin(async { None })
     }
@@ -364,15 +368,15 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         "email.initUser",
         "email.patchSettings",
         "email.putDraftReplySettings",
-        // Mail imports: their routes take only the owner's own session.
-        "email.createMailImport",
-        "email.controlMailImport",
-        "email.uploadMailImportItem",
         // Owner-only folder preferences, like sync/settings above; no mail is sent.
         "email.updateImapMailboxSettings",
         "email.resyncLink",
         "email.updateThreadProject",
         "email.updateThreadState",
+        // Copying the person's own mail into their own mailbox; none is sent.
+        "email.createMailImport",
+        "email.controlMailImport",
+        "email.uploadMailImportItem",
         // Registers only the caller's expected mail; no mail or channel content is shared.
         "email.expectAgentMailboxMail",
         "storage.setCrmContactEmail",
@@ -390,12 +394,6 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         "storage.setChannelSection",
         "storage.updateChannelSection",
         "scheduled-action.attachSuggestionDraft",
-        // Every extensions route refuses every program.
-        "storage.extensionsRevoke",
-        // Its route takes only a person's own session.
-        "agent-harness.continueAgentArchive",
-        // Keeps the person's old transcripts, for them alone to read.
-        "agent-harness.importAgentSessions",
         // Reads and inference sent as POST.
         "agent-harness.agentSessionsForPullRequest",
         "agent-harness.agentSessionsForPullRequests",
@@ -452,6 +450,10 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         // documents, which a run that sends nothing may do.
         "storage.getDocumentPermissionsToken",
         "storage.validateDocumentPermissionsToken",
+        // Taking an extension's permission back reaches nobody.
+        "storage.extensionsRevoke",
+        // Old conversations of the person's own, which nothing runs.
+        "agent-harness.importAgentSessions",
     ];
     let looks_like_a_send = |key: &str, path: &str| {
         let text = format!("{key} {path}").to_lowercase();
@@ -535,6 +537,7 @@ fn a_run_that_sends_nothing_starts_no_work_with_the_persons_access() {
     let operations = code_execution_core::operations();
     for key in [
         "agent-harness.createAgentSession",
+        "agent-harness.continueAgentArchive",
         "agent-harness.controlAgentSession",
         "agent-harness.editQueuedAction",
         "agent-harness.steerQueuedAction",
@@ -666,6 +669,36 @@ fn every_sdk_host_holds_a_scoped_credential_to_its_scope() {
     }
 }
 
+/// A personal bot's code gets no host that asks no credential and opens any
+/// address it is given, and nothing but the hosts it gets: a new such host has
+/// to be withheld, or named here with the reason it is safe.
+#[test]
+fn a_personal_bots_code_reaches_no_host_that_opens_any_address() {
+    use strum::IntoEnumIterator;
+    let endpoints = SdkEndpoints {
+        hosts: SdkHost::iter()
+            .map(|host| (<&'static str>::from(host).to_owned(), String::new()))
+            .collect(),
+        ..SdkEndpoints::default()
+    };
+    let (given, egress) = reachable(Some(SessionScope::PersonalBot), &endpoints, Egress::Direct);
+    assert_eq!(egress, Egress::Proxied);
+    let unasked: Vec<SdkHost> = SdkHost::iter()
+        .filter(|host| matches!(enforcement(*host), ScopeEnforcement::NoMacroCredential))
+        .filter(|host| given.hosts.contains_key(<&'static str>::from(*host)))
+        .collect();
+    // Signed links to the owner's documents, and edits with a document token
+    // the storage service asks the owner's modes for.
+    assert_eq!(unasked, [SdkHost::DocumentContent, SdkHost::EditingWorker]);
+    assert_eq!(given.hosts.len(), endpoints.hosts.len() - 1);
+
+    for scope in [None, Some(SessionScope::NoSend)] {
+        let (given, egress) = reachable(scope, &endpoints, Egress::Direct);
+        assert_eq!(given.hosts, endpoints.hosts);
+        assert_eq!(egress, Egress::Direct);
+    }
+}
+
 /// An artifact's page at "Can view" may call exactly the SDK operations a
 /// dry run may, and at "Can use" exactly those a run that sends nothing may,
 /// less the deletes that can't be undone and changes to the team's members.
@@ -780,7 +813,7 @@ fn an_artifact_page_deletes_nothing_for_good() {
         "storage.deleteWebhook",
         // A bot leaving a channel; a page's credential is no bot's.
         "storage.removeBotFromChannelByBot",
-        // Every extensions route refuses every program.
+        // An extension the person can install again; its data is kept.
         "storage.extensionsRemove",
         // Refused by their routes to every scoped credential
         // (`AccountHolderOrInternal`).
@@ -895,8 +928,16 @@ async fn a_run_signs_its_sessions_scope_into_its_credential(pool: sqlx::PgPool) 
     for (scope, name) in [
         (Some(SessionScope::Generation), Some("generation")),
         (Some(SessionScope::NoSend), Some("no_send")),
+        (Some(SessionScope::PersonalBot), Some("personal_bot")),
         (None, None),
     ] {
+        let endpoints = SdkEndpoints {
+            hosts: ["storage", "unfurl"]
+                .map(|host| (host.to_owned(), String::new()))
+                .into(),
+            ..SdkEndpoints::default()
+        };
+        let personal = scope == Some(SessionScope::PersonalBot);
         let run = RunCredentials {
             egress: EgressRollout::new(None),
             signer: RoxApiTokenSigner::new(pool.clone(), "fixture", PRIVATE),
@@ -905,7 +946,7 @@ async fn a_run_signs_its_sessions_scope_into_its_credential(pool: sqlx::PgPool) 
                 verdict: NativeToolVerdict::RunAs(owner.clone()),
                 calls: AtomicUsize::new(0),
             }),
-            endpoints: SdkEndpoints::default(),
+            endpoints: endpoints.clone(),
             scopes: Arc::new(Scopes(scope)),
         }
         .issue(&identity, "fixture", CancellationToken::new())
@@ -916,11 +957,17 @@ async fn a_run_signs_its_sessions_scope_into_its_credential(pool: sqlx::PgPool) 
             name,
             "session run {scope:?}"
         );
+        let environment = &run.environment;
+        assert_eq!(
+            environment.endpoints.hosts.contains_key("unfurl"),
+            !personal
+        );
+        assert_eq!(environment.egress == Egress::Proxied, personal);
         let run = UserRunCredentials {
             egress: EgressRollout::new(None),
             signer: RoxApiTokenSigner::new(pool.clone(), "fixture", PRIVATE),
             correlations: agent_correlation_outbound::PgCorrelationRepository(pool.clone()),
-            endpoints: SdkEndpoints::default(),
+            endpoints,
             scopes: Arc::new(Scopes(scope)),
         }
         .issue(
@@ -931,6 +978,8 @@ async fn a_run_signs_its_sessions_scope_into_its_credential(pool: sqlx::PgPool) 
         .await
         .unwrap();
         assert_eq!(signed(&run.token).as_deref(), name, "MCP run {scope:?}");
+        assert_eq!(run.endpoints.hosts.contains_key("unfurl"), !personal);
+        assert_eq!(run.egress == Egress::Proxied, personal);
     }
 }
 
@@ -990,7 +1039,9 @@ async fn a_scoped_session_calls_no_connected_apps_tool_directly() {
         };
         for tool in ["mcp__slack__send_message", "mcp__linear__list_issues"] {
             assert!(
-                gate.refuse_remote_mcp(session, tool).await.is_some(),
+                gate.refuse_remote_mcp(session, None, tool, &serde_json::Value::Null)
+                    .await
+                    .is_some(),
                 "{scope:?} {tool}"
             );
         }
@@ -1001,7 +1052,12 @@ async fn a_scoped_session_calls_no_connected_apps_tool_directly() {
     };
     assert_eq!(
         unscoped
-            .refuse_remote_mcp(session, "mcp__slack__send_message")
+            .refuse_remote_mcp(
+                session,
+                None,
+                "mcp__slack__send_message",
+                &serde_json::Value::Null
+            )
             .await,
         None
     );
@@ -1011,7 +1067,12 @@ async fn a_scoped_session_calls_no_connected_apps_tool_directly() {
     };
     assert!(
         unreadable
-            .refuse_remote_mcp(session, "mcp__slack__send_message")
+            .refuse_remote_mcp(
+                session,
+                None,
+                "mcp__slack__send_message",
+                &serde_json::Value::Null
+            )
             .await
             .is_some()
     );
