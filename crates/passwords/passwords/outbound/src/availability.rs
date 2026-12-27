@@ -3,7 +3,7 @@
 //! access, so a failed flag load cannot lock a person out.
 use async_trait::async_trait;
 use passwords_core::{agent::ports::AgentAvailability, models::Error, ports::Availability};
-use {feature_flags_core::FeatureFlags, feature_flags_core::FlagSnapshot};
+use feature_flags_core::{FeatureFlags, FlagSnapshot, FlagValue};
 
 /// The agent teammates product capability key (`enable-agent-teammates-v2`):
 /// agent routes evaluate it on the responsible human's snapshot. There is no
