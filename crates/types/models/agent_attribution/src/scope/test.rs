@@ -272,6 +272,21 @@ fn a_run_that_sends_nothing_reaches_nobody() {
         ("DELETE", "/harnesses/me"),
         ("PUT", "/harnesses/01a1/team-access"),
         ("POST", "/agent-harness/harnesses/01a1/claude-sign-out"),
+        // The team's own computers, which are bought and billed.
+        ("POST", "/team/computers"),
+        ("POST", "/auth/team/computers/01a1/power"),
+        ("POST", "/auth/team/computers/01a1/release"),
+        ("POST", "/auth/team/computers/01a1/retry"),
+        ("POST", "/auth/team/computers/01a1/setup-complete"),
+        // An agent teammate, as the team sees it and an admin sets it up.
+        ("POST", "/auth/team_agents"),
+        ("DELETE", "/auth/team_agents/01a1"),
+        ("POST", "/auth/team_agents/me/online"),
+        ("PATCH", "/auth/team_agents/01a1"),
+        ("PATCH", "/auth/team_agents/me"),
+        ("PUT", "/auth/team_agents/01a1/voice"),
+        ("PUT", "/auth/team_agents/01a1/browser_country"),
+        ("POST", "/auth/team_agents/01a1/mailbox/revoke"),
         // Shares and access requests.
         ("PATCH", "/external-chats/01a1/permissions"),
         ("PATCH", "/crm/pipelines/01a1/permissions"),
