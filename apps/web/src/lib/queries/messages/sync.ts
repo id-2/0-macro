@@ -260,7 +260,16 @@ export function handleMessageEvent(
     return;
   }
   if (change.type === 'thread_updated') {
-    applyThreadState(parent, change.state);
+    const { state } = change;
+    // A discussion that moved here with its text is new to this document.
+    const movedHere =
+      parent.type === 'document' &&
+      !state.deleted_at &&
+      !getCachedThreadState(parent, state.root_id);
+    applyThreadState(parent, state);
+    // Last: writing to the cached timeline would mark it fresh again.
+    if (movedHere)
+      fireAndForget(invalidateMessageTimeline(parent), 'messages-sync');
     return;
   }
   if (change.type === 'call_root_posted') {

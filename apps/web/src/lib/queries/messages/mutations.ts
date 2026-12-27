@@ -7,13 +7,13 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import { markMessageSent } from '@core/util/message-send-motion';
 import { holdAutomaticReload } from '@core/util/reloadForNewerBuild';
 import { thrownResultErrorHasCode } from '@core/util/result';
-import { Telemetry, type TraceContext } from '@rox-one/observability';
 import {
   messageReferencesCrmRecord,
   refreshCrmAssociatedSoupQueries,
 } from '@queries/soup/crm-association';
 import { bumpSoupEntityTouchedAt } from '@queries/soup/normalized-cache';
 import { type MutationCallbacks, withCallbacks } from '@queries/utils';
+import { Telemetry, type TraceContext } from '@rox-one/observability';
 import type { MessageAttachment } from '@service-storage/generated/schemas/messageAttachment';
 import type { NewAttachment } from '@service-storage/generated/schemas/newAttachment';
 import type { SimpleMention } from '@service-storage/generated/schemas/simpleMention';
@@ -796,7 +796,13 @@ export function usePatchThreadMutation() {
       applyThreadState(input.parent, { ...previous, resolved });
       return { previous };
     },
-    onError: (_error, input, context) => {
+    onError: (error, input, context) => {
+      // Nothing to detach: the discussion was deleted, or moved with its text.
+      if (
+        input.patch.detach_anchor &&
+        thrownResultErrorHasCode(error, 'NOT_FOUND')
+      )
+        return;
       if (context?.previous) applyThreadState(input.parent, context.previous);
       toast.failure('Could not update discussion');
     },

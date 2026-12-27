@@ -6319,6 +6319,21 @@ export const DispatchCodingAgent = z
   .object({ agent_id: z.string().uuid(), prompt: z.string() })
   .strict();
 
+export const DraftExtension = z
+  .object({
+    manifest: z.any(),
+    ttlHours: z.union([z.number().int(), z.null()]).optional(),
+    previewConsent: z.boolean(),
+  })
+  .strict();
+
+export const DraftExtensionOutcome = z.object({
+  draftId: z.string().uuid(),
+  packageId: z.string(),
+  expiresAt: z.string(),
+  declarativeOnly: z.boolean(),
+});
+
 export const DuplicateItem = z.object({
   entityType: z.any().superRefine((x, ctx) => {
     const schemas = [
@@ -19956,6 +19971,8 @@ export const HealthReport = z.object({
       installId: z.string().uuid(),
       packageId: z.string(),
       state: z.string(),
+      savedState: z.string().optional(),
+      activationState: z.string().optional(),
       enabled: z.boolean(),
       status: z.string(),
       lastErrorCode: z
@@ -20032,6 +20049,27 @@ export const HealthReport = z.object({
           z.null(),
         ])
         .optional(),
+      activationMs: z.union([z.number().int().gte(0), z.null()]).optional(),
+      chunkBytes: z.union([z.number().int().gte(0), z.null()]).optional(),
+      lastCrashReport: z
+        .union([
+          z.object({
+            contributionId: z.string(),
+            errorMessage: z.string(),
+            occurredAt: z.string(),
+          }),
+          z.null(),
+        ])
+        .optional(),
+      dependencyEdges: z
+        .array(
+          z.object({
+            toPackage: z.string(),
+            optional: z.boolean(),
+            satisfied: z.boolean(),
+          })
+        )
+        .optional(),
       registrations: z.object({
         agentTools: z.number().int().gte(0),
         serverEventHandlers: z.number().int().gte(0),
@@ -20071,6 +20109,8 @@ export const SurfacesReport = z.object({
           'agentSkill',
           'agentInstructions',
           'mcpServer',
+          'theme',
+          'documentProvider',
         ]),
         runsOn: z.string(),
         summary: z.string(),
@@ -20102,6 +20142,14 @@ export const SurfacesReport = z.object({
             z.literal('settings-section'),
             z.literal('session-row-status'),
             z.literal('session-row-action'),
+            z.literal('message-directive'),
+            z.literal('diff-renderer'),
+            z.literal('browser-toolbar-action'),
+            z.literal('pending-interaction'),
+            z.literal('sidebar-footer-disclosure'),
+            z.literal('provider-icon'),
+            z.literal('thread-header-row'),
+            z.literal('composer-send-menu'),
           ];
           const errors = schemas.reduce<z.ZodError[]>(
             (errors, schema) =>

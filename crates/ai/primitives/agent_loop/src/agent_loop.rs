@@ -317,19 +317,22 @@ impl AgentLoop {
                     router.route_or_default(&self.model)
                 };
                 let Ok(routed) = routed else {
-                    return ProviderAgent::Unavailable;
+                    return BuiltAgent::as_requested(ProviderAgent::Unavailable);
                 };
                 telemetry.set_model(routed.provider(), routed.model_name());
-                routed.into_agent(
-                    self.reasoning_effort,
-                    self.speed,
-                    handle,
-                    prompt,
-                    tool_search,
-                    max_turns,
-                    max_tokens,
-                    &telemetry,
-                )
+                BuiltAgent {
+                    served_model: Some(routed.id()),
+                    agent: routed.into_agent(
+                        self.reasoning_effort,
+                        self.speed,
+                        handle,
+                        prompt,
+                        tool_search,
+                        max_turns,
+                        max_tokens,
+                        &telemetry,
+                    ),
+                }
             },
         )
         .await
@@ -353,7 +356,7 @@ impl AgentLoop {
             usize,
             Option<u64>,
             GenAiContext,
-        ) -> ProviderAgent,
+        ) -> BuiltAgent,
     ) -> Session
     where
         Context: Clone + Send + Sync + 'static,
@@ -504,7 +507,10 @@ impl AgentLoop {
             self.genai_telemetry,
         );
         telemetry.set_prompt(&system_prompt, &tool_search.catalog);
-        let agent = build(
+        let BuiltAgent {
+            agent,
+            served_model,
+        } = build(
             handle,
             &system_prompt,
             &tool_search,
@@ -513,12 +519,10 @@ impl AgentLoop {
             telemetry.clone(),
         );
 
-        let financial_context = MeteringContext::for_session(
-            self.recorder.clone(),
-            &usage_ctx,
-            &self.model,
-            self.speed,
-        );
+        // Usage belongs to the model that runs, which a fallback can change.
+        let model = served_model.unwrap_or_else(|| self.model.clone());
+        let financial_context =
+            MeteringContext::for_session(self.recorder.clone(), &usage_ctx, &model, self.speed);
         Session {
             agent,
             history: Vec::new(),
@@ -535,7 +539,7 @@ impl AgentLoop {
             },
             recorder: self.recorder.clone(),
             usage_ctx,
-            model: self.model.clone(),
+            model,
             request_context,
             telemetry,
             financial_context,
@@ -571,14 +575,14 @@ impl AgentLoop {
             system_prompt,
             usage_ctx,
             move |handle, prompt, _, max_turns, max_tokens, telemetry| {
-                ProviderAgent::test(
+                BuiltAgent::as_requested(ProviderAgent::test(
                     model,
                     &prompt.joined(),
                     max_turns,
                     max_tokens,
                     handle,
                     telemetry,
-                )
+                ))
             },
         )
         .await
@@ -613,22 +617,43 @@ impl AgentLoop {
             usage_ctx,
             |handle, prompt, tool_search, max_turns, max_tokens, telemetry| {
                 let Ok(routed) = router.route_or_default(&self.model) else {
-                    return ProviderAgent::Unavailable;
+                    return BuiltAgent::as_requested(ProviderAgent::Unavailable);
                 };
                 telemetry.set_model(routed.provider(), routed.model_name());
-                ProviderAgent::Test(Box::new(routed.into_agent(
-                    self.reasoning_effort,
-                    self.speed,
-                    handle,
-                    prompt,
-                    tool_search,
-                    max_turns,
-                    max_tokens,
-                    &telemetry,
-                )))
+                BuiltAgent {
+                    served_model: Some(routed.id()),
+                    agent: ProviderAgent::Test(Box::new(routed.into_agent(
+                        self.reasoning_effort,
+                        self.speed,
+                        handle,
+                        prompt,
+                        tool_search,
+                        max_turns,
+                        max_tokens,
+                        &telemetry,
+                    ))),
+                }
             },
         )
         .await
+    }
+}
+
+/// The agent a session runs on, and the `provider/model` id that serves it. The
+/// router may serve another model than the one asked for, and per-call prices
+/// belong to the model that answers.
+struct BuiltAgent {
+    agent: ProviderAgent,
+    /// `None` when the requested model serves the session.
+    served_model: Option<String>,
+}
+
+impl BuiltAgent {
+    fn as_requested(agent: ProviderAgent) -> Self {
+        Self {
+            agent,
+            served_model: None,
+        }
     }
 }
 
