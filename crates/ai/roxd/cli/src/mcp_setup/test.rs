@@ -91,7 +91,7 @@ fn only_detected_harnesses_are_configured_and_uninstalled_tools_are_never_create
     let codex_toml = std::fs::read_to_string(ctx.home_dir.join(".codex/config.toml")).unwrap();
     assert!(codex_toml.contains("# User Codex comment"));
     assert!(codex_toml.contains("[mcp_servers.other]"));
-    assert!(codex_toml.contains("[mcp_servers.macrod]"));
+    assert!(codex_toml.contains("[mcp_servers.roxd]"));
     assert!(codex_toml.contains(&expected_bin));
     let codex_prompt =
         std::fs::read_to_string(ctx.home_dir.join(".codex/prompts/macro-rc.md")).unwrap();
