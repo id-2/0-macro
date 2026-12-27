@@ -163,7 +163,7 @@ async fn document_invocation_reads_its_thread_and_delivers_a_bot_reply_with_comm
     assert_eq!(admission.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
     let prompts = responder.prompts.lock().unwrap();
     assert!(prompts[0].contains("discussion-document"));
-    assert!(prompts[0].contains("mentioned you (@macro) in a document discussion."));
+    assert!(prompts[0].contains("mentioned you (@rox) in a document discussion."));
     assert!(prompts[0].contains("Selected paragraph discussion"));
     assert!(prompts[0].contains(MENTION_TRIGGER_MARKER));
     assert!(!prompts[0].contains("<channel_background>"));
@@ -233,7 +233,7 @@ async fn call_mentions_use_the_same_call_thread_for_context_and_replies() {
             .unwrap();
         let prompts = responder.prompts.lock().unwrap();
         assert_eq!(prompts.len(), 1);
-        assert!(prompts[0].contains("mentioned you (@macro) in a call chat."));
+        assert!(prompts[0].contains("mentioned you (@rox) in a call chat."));
         assert!(prompts[0].contains("<thread>"));
         assert!(!prompts[0].contains("<channel_context>"));
         assert_eq!(prompts[0].matches("@macro help with this call").count(), 1);
@@ -587,7 +587,7 @@ async fn channel_context_keeps_other_threads_as_background() {
         .build_prompt(&invocation(&trigger))
         .await
         .unwrap();
-    assert!(prompt.contains("mentioned you (@macro) in a channel thread."));
+    assert!(prompt.contains("mentioned you (@rox) in a channel thread."));
     assert!(
         prompt.find("thread subject").unwrap()
             < prompt.find("unrelated channel background").unwrap()
@@ -619,7 +619,7 @@ async fn top_level_channel_mention_marks_the_trigger_inline_in_channel_context()
         .await
         .unwrap();
 
-    assert!(prompt.contains("mentioned you (@macro) in a channel."));
+    assert!(prompt.contains("mentioned you (@rox) in a channel."));
     assert!(prompt.contains("<channel_context>"));
     assert!(prompt.contains("alice: before"));
     assert!(prompt.contains("person [this message mentioned you]: @macro help"));

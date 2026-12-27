@@ -222,14 +222,14 @@ describe('rosterForAgentPicker and kindForBot', () => {
       persisted({ harness: 'future-runtime' }),
       persisted({
         harness: 'in-memory',
-        bot: { id: ROX_AGENT_BOT_ID, name: 'Rox', handle: 'macro' },
+        bot: { id: ROX_AGENT_BOT_ID, name: 'Rox', handle: 'rox' },
       }),
       persisted({
         harness: 'in-memory',
         bot: {
           id: `bot|${ROX_AGENT_BOT_ID}`,
           name: 'Rox',
-          handle: 'macro',
+          handle: 'rox',
         },
       }),
       persisted({

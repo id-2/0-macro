@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -65,20 +66,26 @@ vi.mock('@queries/team/teams', () => ({
   }),
 }));
 
+const nameField = () => new RegExp(t('channelsUi.newChannelNameLabel'));
+
 // Each test mounts its own dialog, so only the module's open flag carries over.
 async function openModal() {
   render(() => <CreateChannelModal />);
   openNewChannelModal();
-  fireEvent.input(await screen.findByRole('textbox', { name: 'Name' }), {
+  fireEvent.input(await screen.findByRole('textbox', { name: nameField() }), {
     target: { value: 'Design reviews' },
   });
   return openNewChannelModal;
 }
 
 function create() {
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  fireEvent.click(screen.getByText('Private'));
-  fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: t('channelsUi.newChannelNext') })
+  );
+  fireEvent.click(screen.getByText(t('channelsUi.newChannelPrivate')));
+  fireEvent.click(
+    screen.getByRole('button', { name: t('channelsUi.newChannelCreate') })
+  );
 }
 
 class ResizeObserverStub {
@@ -109,12 +116,39 @@ afterEach(() => {
 });
 
 describe('CreateChannelModal', () => {
+  it('says why the first step cannot continue until the channel has a name', async () => {
+    render(() => <CreateChannelModal />);
+    openNewChannelModal();
+    const field = await screen.findByRole('textbox', { name: nameField() });
+    const next = screen.getByRole('button', {
+      name: t('channelsUi.newChannelNext'),
+    }) as HTMLButtonElement;
+    const hint = t('channelsUi.newChannelNameNeeded');
+
+    expect(next.disabled).toBe(true);
+    expect(screen.getByText(hint).id).toBe(
+      next.getAttribute('aria-describedby')
+    );
+
+    fireEvent.input(field, { target: { value: 'Design reviews' } });
+    expect(next.disabled).toBe(false);
+    expect(screen.queryByText(hint)).toBeNull();
+  });
+
   it('uploads the chosen picture to the channel it creates', async () => {
     mocks.chosenFiles = [picture];
     await openModal();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
-    expect(screen.getByRole('button', { name: 'Change' })).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: t('channelsUi.newChannelPictureUpload'),
+      })
+    );
+    expect(
+      screen.getByRole('button', {
+        name: t('channelsUi.newChannelPictureReplace'),
+      })
+    ).toBeTruthy();
     create();
 
     await waitFor(() =>
@@ -135,13 +169,25 @@ describe('CreateChannelModal', () => {
     mocks.chosenFiles = [picture];
     await openModal();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-    expect(screen.getByRole('button', { name: 'Upload' })).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: t('channelsUi.newChannelPictureUpload'),
+      })
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: t('channelsUi.newChannelPictureRemove'),
+      })
+    );
+    expect(
+      screen.getByRole('button', {
+        name: t('channelsUi.newChannelPictureUpload'),
+      })
+    ).toBeTruthy();
     create();
 
     await waitFor(() => expect(mocks.createChannel).toHaveBeenCalled());
-    await screen.findByText(/Add people or agents to/);
+    await screen.findByText(new RegExp(t('channelsUi.newChannelInviteTitle')));
     expect(mocks.setPicture).not.toHaveBeenCalled();
   });
 
@@ -153,11 +199,15 @@ describe('CreateChannelModal', () => {
     });
     await openModal();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: t('channelsUi.newChannelPictureUpload'),
+      })
+    );
     create();
 
     await waitFor(() => expect(mocks.createChannel).toHaveBeenCalled());
-    await screen.findByText(/Add people or agents to/);
+    await screen.findByText(new RegExp(t('channelsUi.newChannelInviteTitle')));
     expect(mocks.setPicture).not.toHaveBeenCalled();
   });
 
@@ -167,30 +217,46 @@ describe('CreateChannelModal', () => {
     ];
     await openModal();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: t('channelsUi.newChannelPictureUpload'),
+      })
+    );
 
     expect(mocks.toast.failure).toHaveBeenCalledWith(
       'Choose a PNG, JPG, WebP, or GIF image'
     );
-    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        name: t('channelsUi.newChannelPictureReplace'),
+      })
+    ).toBeNull();
   });
 
   it('keeps focus on the picture button as the picture changes', async () => {
     mocks.chosenFiles = [picture];
     await openModal();
 
-    const choose = screen.getByRole('button', { name: 'Upload' });
+    const choose = screen.getByRole('button', {
+      name: t('channelsUi.newChannelPictureUpload'),
+    });
     choose.focus();
     fireEvent.click(choose);
     expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Change' })
+      screen.getByRole('button', {
+        name: t('channelsUi.newChannelPictureReplace'),
+      })
     );
 
-    const remove = screen.getByRole('button', { name: 'Remove' });
+    const remove = screen.getByRole('button', {
+      name: t('channelsUi.newChannelPictureRemove'),
+    });
     remove.focus();
     fireEvent.click(remove);
     expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Upload' })
+      screen.getByRole('button', {
+        name: t('channelsUi.newChannelPictureUpload'),
+      })
     );
   });
 
@@ -198,12 +264,18 @@ describe('CreateChannelModal', () => {
     mocks.chosenFiles = [picture];
     const reopen = await openModal();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: t('channelsUi.newChannelPictureUpload'),
+      })
+    );
+    fireEvent.click(screen.getByRole('button', { name: t('common.close') }));
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:channel-picture');
     reopen();
 
-    await screen.findByRole('button', { name: 'Upload' });
+    await screen.findByRole('button', {
+      name: t('channelsUi.newChannelPictureUpload'),
+    });
   });
 
   it('says where to try again when the picture fails to save', async () => {
@@ -212,7 +284,11 @@ describe('CreateChannelModal', () => {
     vi.spyOn(console, 'error').mockReturnValue(undefined);
     await openModal();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: t('channelsUi.newChannelPictureUpload'),
+      })
+    );
     create();
 
     await waitFor(() =>

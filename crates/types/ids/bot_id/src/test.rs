@@ -115,7 +115,17 @@ fn equality_and_hash_ignore_uuid_case() {
 }
 
 #[test]
-fn rox_agent_session_bot_is_mentioned_as_macro() {
-    assert_eq!(mention_handle(ROX_NEW_BOT_ID, ROX_NEW_HANDLE), "macro");
+fn rox_agent_session_bot_is_mentioned_as_rox() {
+    assert_eq!(mention_handle(ROX_NEW_BOT_ID, ROX_NEW_HANDLE), "rox");
     assert_eq!(mention_handle(CURSOR_BOT_ID, CURSOR_HANDLE), "cursor");
+}
+
+#[test]
+fn rox_is_found_by_its_handle_and_the_one_it_had_before() {
+    for handle in ["rox", "macro"] {
+        assert_eq!(
+            system_bot_by_handle(handle).map(|bot| bot.id),
+            Some(ROX_AI_BOT_ID)
+        );
+    }
 }

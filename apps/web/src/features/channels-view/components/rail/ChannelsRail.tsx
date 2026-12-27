@@ -1357,7 +1357,7 @@ export function ChannelsRail(props: ChannelsRailProps) {
     scopeId: panel.splitHotkeyScope,
     enabled: panel.isPanelActive,
     search: {
-      description: 'Search channels and direct messages',
+      description: t('channelsUi.searchChannelsAndDms'),
       run: () => {
         openSearch();
         return true;
@@ -1470,7 +1470,7 @@ export function ChannelsRail(props: ChannelsRailProps) {
       },
       activation: {
         createMetadata: (intent) => ({ newSplit: intent === 'alternate' }),
-        alternateDescription: 'Open in new split',
+        alternateDescription: t('channelsUi.openInNewSplit'),
       },
       // Labels and Direct messages groups disclose like sections: `h`/`l` on
       // their heading or one of their channels collapse or expand them;
@@ -1582,14 +1582,14 @@ export function ChannelsRail(props: ChannelsRailProps) {
   registerHotkey({
     hotkey: ']',
     scopeId: panel.splitHotkeyScope,
-    description: 'Next channel section',
+    description: () => t('channelsUi.nextSection'),
     condition: sectionHotkeysEnabled,
     keyDownHandler: () => jumpToSection(1),
   }).withGroup(sectionHotkeys);
   registerHotkey({
     hotkey: '[',
     scopeId: panel.splitHotkeyScope,
-    description: 'Previous channel section',
+    description: () => t('channelsUi.previousSection'),
     condition: sectionHotkeysEnabled,
     keyDownHandler: () => jumpToSection(-1),
   }).withGroup(sectionHotkeys);
@@ -2024,7 +2024,7 @@ export function ChannelsRail(props: ChannelsRailProps) {
   return (
     <ChannelsRailProvider value={rail}>
       <aside
-        aria-label="Chat navigation"
+        aria-label={t('channelsUi.navigation')}
         class="flex size-full min-h-0 flex-col gap-3 bg-panel"
       >
         <Show

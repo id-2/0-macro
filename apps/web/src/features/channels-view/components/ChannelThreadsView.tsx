@@ -1,4 +1,5 @@
 import { ViewShell } from '@app/components/view-shell';
+import { t } from '@app/lib/i18n';
 import { ThreadRepliesContainer } from '@channel/Thread/ThreadRepliesContainer';
 import { ScrollArea } from '@core/component/ScrollArea';
 import { MessageThread, threadListItem } from '@core/messages/MessageThread';
@@ -30,7 +31,7 @@ const CARD_CLASS =
 /** The body of a card whose thread is still loading. */
 function ThreadSkeleton() {
   return (
-    <Skeleton.Root label="Loading thread">
+    <Skeleton.Root label={t('channelsUi.loadingThread')}>
       <Skeleton.List variant="channel-message" count={1} />
       <ThreadRepliesContainer>
         <Skeleton.List variant="channel-message" count={1} />
@@ -41,7 +42,10 @@ function ThreadSkeleton() {
 
 function ThreadListSkeleton() {
   return (
-    <Skeleton.Root label="Loading threads" class="flex flex-col gap-6">
+    <Skeleton.Root
+      label={t('channelsUi.loadingThreads')}
+      class="flex flex-col gap-6"
+    >
       <For each={[0, 1]}>
         {() => (
           <div class={CARD_CLASS}>
@@ -137,13 +141,13 @@ function ThreadCard(props: {
       <Switch>
         <Match when={query.isError}>
           <div class="flex items-center gap-2 text-xs text-ink-muted">
-            <span>Couldn’t load this thread.</span>
+            <span>{t('channelsUi.threadLoadFailed')}</span>
             <Button
               variant="secondary"
               size="xs"
               onClick={() => fireAndForget(query.refetch(), 'channels-view')}
             >
-              Try again
+              {t('channelsUi.tryAgain')}
             </Button>
           </div>
         </Match>
@@ -165,8 +169,8 @@ function ThreadCard(props: {
           on hover or keyboard focus, and always on touch, which cannot hover. */}
       <div class="absolute top-2 right-2 opacity-0 transition-opacity group-hover/thread-card:opacity-100 group-focus-within/thread-card:opacity-100 touch:opacity-100 motion-reduce:transition-none">
         <Button
-          aria-label="View in channel"
-          tooltip="View in channel"
+          aria-label={t('channelsUi.viewInChannel')}
+          tooltip={t('channelsUi.viewInChannel')}
           variant="ghost"
           size="icon-md"
           onClick={() => props.onOpen()}
@@ -227,7 +231,7 @@ function ThreadList(props: {
               </Match>
               <Match when={props.query.error && props.threads().length === 0}>
                 <div class="flex min-h-40 flex-col items-center justify-center gap-2 text-sm text-ink-muted">
-                  <span>Couldn’t load threads.</span>
+                  <span>{t('channelsUi.threadsLoadFailed')}</span>
                   <Button
                     variant="secondary"
                     size="xs"
@@ -235,19 +239,19 @@ function ThreadList(props: {
                       fireAndForget(props.query.refresh(), 'channels-view')
                     }
                   >
-                    Try again
+                    {t('channelsUi.tryAgain')}
                   </Button>
                 </div>
               </Match>
               <Match when={props.threads().length === 0}>
                 <div class="flex min-h-40 flex-col items-center justify-center gap-1 text-center">
                   <h2 class="text-base font-semibold text-ink">
-                    No threads yet
+                    {t('channelsUi.noThreads')}
                   </h2>
                   <p class="text-sm text-ink-muted">
                     {props.channelId
                       ? 'Replies to messages in this conversation show up here.'
-                      : 'Replies to messages in your conversations show up here.'}
+                      : t('channelsUi.noThreadsHint')}
                   </p>
                 </div>
               </Match>
@@ -289,7 +293,7 @@ function ThreadList(props: {
                   when={props.query.error && !props.query.isFetchingNextPage}
                 >
                   <div class="flex items-center justify-center gap-2 py-3 text-xs text-ink-muted">
-                    <span>Couldn’t load more threads.</span>
+                    <span>{t('channelsUi.moreThreadsLoadFailed')}</span>
                     <Button
                       variant="secondary"
                       size="xs"
@@ -297,14 +301,14 @@ function ThreadList(props: {
                         fireAndForget(props.query.refresh(), 'channels-view')
                       }
                     >
-                      Try again
+                      {t('channelsUi.tryAgain')}
                     </Button>
                   </div>
                 </Show>
                 <Show when={props.query.isFetchingNextPage}>
                   <div
                     role="status"
-                    aria-label="Loading more threads"
+                    aria-label={t('channelsUi.loadingMoreThreads')}
                     class={CARD_CLASS}
                   >
                     <ThreadSkeleton />
@@ -331,7 +335,7 @@ export function ChannelThreadsView(props: ChannelThreadsViewProps) {
   const title = () =>
     props.channelId
       ? (selectedChannel()?.name ?? 'Conversation threads')
-      : 'All threads';
+      : t('channelsUi.allThreads');
 
   return (
     <>

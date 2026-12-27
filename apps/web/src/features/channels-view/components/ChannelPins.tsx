@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { type ChannelEntity, Entity } from '@entity';
 import { cn } from '@ui';
 import type { ParentProps } from 'solid-js';
@@ -15,7 +16,7 @@ export function ChannelPinGrid(props: ParentProps<{ horizontal?: boolean }>) {
   return (
     <div
       role="group"
-      aria-label="Pinned conversations"
+      aria-label={t('channelsUi.pinnedConversations')}
       class={cn(
         'flex gap-y-4 px-(--mobile-chrome-gutter) pt-2 pb-5',
         props.horizontal
@@ -61,7 +62,7 @@ export function ChannelPin(props: {
             </Match>
             <Match when={props.unread}>
               <span
-                aria-label="Unread"
+                aria-label={t('channelsUi.unread')}
                 class="absolute top-1 left-1 size-3.5 rounded-full border-2 border-panel bg-accent"
               />
             </Match>

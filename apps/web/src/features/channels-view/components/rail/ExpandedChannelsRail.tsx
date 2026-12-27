@@ -6,8 +6,8 @@ import {
 import { runCreateAction } from '@app/features/command/Launcher';
 import { SidebarRoutineSuggestions } from '@app/features/routine-suggestions/routine-suggestions';
 import { SlackImportSidebar } from '@app/features/slack-import/slack-import-sidebar';
-import { t } from '@app/lib/i18n';
 import { DEBUG_SETTING_KEYS, useDebugSetting } from '@app/lib/debugSettings';
+import { t } from '@app/lib/i18n';
 import { openNewChannelModal } from '@channel/CreateChannelModal';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import {
@@ -82,12 +82,27 @@ import {
 } from './hooks/useChannelRailState';
 
 const CHANNEL_TABS: TabOption<ChannelsTab>[] = [
-  { value: 'browse', get label() { return t('channelsUi.all'); } },
-  { value: 'recents', get label() { return t('channelsUi.recent'); } },
+  {
+    value: 'browse',
+    get label() {
+      return t('channelsUi.all');
+    },
+  },
+  {
+    value: 'recents',
+    get label() {
+      return t('channelsUi.recent');
+    },
+  },
 ];
 const CHANNEL_TABS_WITH_THREADS: TabOption<ChannelsTab>[] = [
   ...CHANNEL_TABS,
-  { value: 'threads', get label() { return t('channelsUi.threads'); } },
+  {
+    value: 'threads',
+    get label() {
+      return t('channelsUi.threads');
+    },
+  },
 ];
 
 type ChannelRailSearch = {
@@ -117,23 +132,41 @@ type GroupConfig = {
 const GROUPS: GroupConfig[] = [
   {
     group: 'team_channels',
-    get label() { return t('channelsUi.teamChannels'); },
-    get emptyLabel() { return t('channelsUi.noTeamChannels'); },
-    get createLabel() { return t('channelsUi.createChannel'); },
+    get label() {
+      return t('channelsUi.teamChannels');
+    },
+    get emptyLabel() {
+      return t('channelsUi.noTeamChannels');
+    },
+    get createLabel() {
+      return t('channelsUi.createChannel');
+    },
     onCreate: openNewChannelModal,
   },
   {
     group: 'channels',
-    get label() { return t('channelsUi.channels'); },
-    get emptyLabel() { return t('channelsUi.noChannels'); },
-    get createLabel() { return t('channelsUi.createChannel'); },
+    get label() {
+      return t('channelsUi.channels');
+    },
+    get emptyLabel() {
+      return t('channelsUi.noChannels');
+    },
+    get createLabel() {
+      return t('channelsUi.createChannel');
+    },
     onCreate: openNewChannelModal,
   },
   {
     group: 'direct_messages',
-    get label() { return t('channelsUi.directMessages'); },
-    get emptyLabel() { return t('channelsUi.noDirectMessages'); },
-    get createLabel() { return t('channelsUi.startDirectMessage'); },
+    get label() {
+      return t('channelsUi.directMessages');
+    },
+    get emptyLabel() {
+      return t('channelsUi.noDirectMessages');
+    },
+    get createLabel() {
+      return t('channelsUi.startDirectMessage');
+    },
     onCreate: () => runCreateAction('channel'),
   },
 ];
@@ -206,7 +239,9 @@ function ExpandedHeader(props: { search: ChannelRailSearch }) {
           <Show when={isTouchDevice()}>
             <ViewSidebar.Control
               aria-label={
-                props.search.isOpen() ? 'Close search' : 'Search conversations'
+                props.search.isOpen()
+                  ? t('channelsUi.closeSearch')
+                  : t('channelsUi.searchConversations')
               }
               aria-pressed={props.search.isOpen()}
               class={cn(props.search.isOpen() && 'bg-active text-ink')}
@@ -261,7 +296,7 @@ function ExpandedSearchResults(props: { search: ChannelRailSearch }) {
       >
         <RailListSkeleton
           variant={rail.tab() === 'recents' ? 'recent' : 'channel'}
-          label="Loading conversations"
+          label={t('channelsUi.loadingConversations')}
           count={6}
         />
       </Match>
@@ -312,7 +347,11 @@ function ExpandedSearchResults(props: { search: ChannelRailSearch }) {
         <EmptyStatePanel
           centered
           graphic={EmptyStateNoSearchMatchGraphic}
-          title={query() ? 'No results' : 'No conversations to show'}
+          title={
+            query()
+              ? t('channelsUi.noResults')
+              : t('channelsUi.noConversations')
+          }
           description={
             query() ? (
               <span>
@@ -326,7 +365,7 @@ function ExpandedSearchResults(props: { search: ChannelRailSearch }) {
           primaryAction={
             query()
               ? {
-                  label: 'Clear search',
+                  label: t('channelsUi.clearSearch'),
                   icon: XIcon,
                   onClick: () => props.search.setQuery(''),
                 }
@@ -498,7 +537,9 @@ function ChannelsSectionRows(props: {
           isUnlabelledTarget() && 'bg-selected ring-1 ring-inset ring-accent'
         )}
       >
-        <Show when={isUnlabelledTarget()}>Remove from label</Show>
+        <Show when={isUnlabelledTarget()}>
+          {t('channelsUi.removeFromLabel')}
+        </Show>
       </div>
     </div>
   );
@@ -634,7 +675,7 @@ function ExpandedGroupSection(props: {
           >
             <RailListSkeleton
               variant={rail.tab() === 'recents' ? 'recent' : 'channel'}
-              label="Loading conversations"
+              label={t('channelsUi.loadingConversations')}
               count={6}
             />
           </Match>

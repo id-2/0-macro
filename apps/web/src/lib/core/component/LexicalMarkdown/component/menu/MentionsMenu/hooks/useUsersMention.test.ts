@@ -405,7 +405,7 @@ it('puts an agent ahead of only the people it matches better than', () => {
   });
 });
 
-it('keeps the agent first while its name or handle starts with the query', () => {
+it('keeps the agent first while its name or old handle starts with the query', () => {
   createRoot((dispose) => {
     const mackenzie: IUser = {
       id: 'macro|mackenzie@example.com',

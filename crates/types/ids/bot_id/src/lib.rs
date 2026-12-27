@@ -60,7 +60,13 @@ pub const ROX_AI_BOT_ID: BotId =
     BotId::new_from_uuid(Uuid::from_u128(0x0000_0000_0000_0000_0000_0000_0000_a1a1));
 
 /// Stable handle for the classic "Rox" system bot (used for `@` mentions).
-pub const ROX_AI_HANDLE: &str = "macro";
+pub const ROX_AI_HANDLE: &str = "rox";
+
+/// The handle Rox answered to before [`ROX_AI_HANDLE`].
+///
+/// Still finds the bot and stays reserved, so nobody can take the name people
+/// used to call Rox by.
+pub const ROX_AI_LEGACY_HANDLE: &str = "macro";
 
 /// Product name rendered by backend display strings.
 pub const PRODUCT_DISPLAY_NAME: &str = "Rox";
@@ -74,7 +80,7 @@ pub const ROX_AI_NAME: &str = PRODUCT_DISPLAY_NAME;
 /// agent harness, which answers with the Rox product toolset. A separate bot
 /// from [`ROX_AI_BOT_ID`] because one id cannot mean both a chat reply and a
 /// session - but the same persona to a reader: both are named "Rox", and the
-/// web client's chat-v3 rollout decides which of the two a single `@macro`
+/// web client's chat-v3 rollout decides which of the two a single `@rox`
 /// mention targets.
 pub const ROX_NEW_BOT_ID: BotId =
     BotId::new_from_uuid(Uuid::from_u128(0x0000_0000_0000_0000_0000_0000_0000_a2a2));
@@ -203,9 +209,15 @@ pub fn system_bot(id: BotId) -> Option<&'static SystemBot> {
     SYSTEM_BOTS.iter().find(|bot| bot.id == id)
 }
 
-/// The first-party bot with this handle, when it is one.
+/// The first-party bot with this handle, or the handle it had before, when it
+/// is one.
 #[must_use]
 pub fn system_bot_by_handle(handle: &str) -> Option<&'static SystemBot> {
+    let handle = if handle == ROX_AI_LEGACY_HANDLE {
+        ROX_AI_HANDLE
+    } else {
+        handle
+    };
     SYSTEM_BOTS.iter().find(|bot| bot.handle == handle)
 }
 
@@ -238,7 +250,7 @@ pub fn is_legacy_display_name(bot: &SystemBot, name: &str) -> bool {
 
 /// The handle users type to reach the bot `id`, whose own handle is `handle`.
 ///
-/// Rox's agent-session bot is reached through `@macro`; its own handle,
+/// Rox's agent-session bot is reached through `@rox`; its own handle,
 /// [`ROX_NEW_HANDLE`], only tells it apart from the classic bot.
 #[must_use]
 pub fn mention_handle(id: BotId, handle: &str) -> &str {

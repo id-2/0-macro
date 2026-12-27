@@ -1,4 +1,5 @@
 import { ViewSidebar } from '@app/components/view-shell';
+import { t } from '@app/lib/i18n';
 import type { ParentProps } from 'solid-js';
 
 /**
@@ -8,7 +9,7 @@ import type { ParentProps } from 'solid-js';
 export function ChannelsTouchSidebar(props: ParentProps) {
   return (
     <ViewSidebar.Root
-      aria-label="Chat navigation"
+      aria-label={t('channelsUi.navigation')}
       style={{ '--mobile-content-inset-top': 'var(--safe-top, 0px)' }}
     >
       {props.children}

@@ -1,4 +1,5 @@
 import { ViewSidebar } from '@app/components/view-shell';
+import { t } from '@app/lib/i18n';
 import { ChannelMutedIndicator } from '@channel/components/ChannelMutedIndicator';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { type ChannelEntity, Entity } from '@entity';
@@ -266,7 +267,7 @@ export function ChannelOption(props: {
                 <Match when={item().unread}>
                   {/* `mx-1` centers the dot where a one-digit count sits. */}
                   <span
-                    aria-label="Unread"
+                    aria-label={t('channelsUi.unread')}
                     class="mx-1 size-2 shrink-0 rounded-full bg-accent"
                   />
                 </Match>

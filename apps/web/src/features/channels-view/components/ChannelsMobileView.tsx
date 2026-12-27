@@ -258,7 +258,7 @@ export function ChannelsMobileView(props: {
     } catch (error) {
       if (request !== opening) return;
       console.error('Failed to open conversation', error);
-      toast.failure('Unable to open conversation. Please try again.');
+      toast.failure(t('channelsUi.openFailed'));
     } finally {
       releaseRowPress?.();
     }
@@ -288,7 +288,7 @@ export function ChannelsMobileView(props: {
       >
         <RailListSkeleton
           variant="channel"
-          label="Loading conversations"
+          label={t('channelsUi.loadingConversations')}
           count={8}
         />
       </Match>
@@ -300,7 +300,7 @@ export function ChannelsMobileView(props: {
         }
       >
         <div class="flex min-h-32 flex-col items-center justify-center gap-3 px-(--mobile-chrome-gutter) text-sm text-ink-muted">
-          <span>Conversations couldn’t be loaded.</span>
+          <span>{t('channelsUi.conversationsLoadFailed')}</span>
           <Button
             variant="secondary"
             size="sm"
@@ -308,7 +308,7 @@ export function ChannelsMobileView(props: {
               fireAndForget(props.source.refresh(), 'channels-view')
             }
           >
-            Try again
+            {t('channelsUi.tryAgain')}
           </Button>
         </div>
       </Match>
@@ -326,15 +326,14 @@ export function ChannelsMobileView(props: {
             <EmptyStatePanel
               centered
               graphic={EmptyStateNoSearchMatchGraphic}
-              title="No results"
+              title={t('channelsUi.noResults')}
               description={
-                <span>
-                  No conversations match{' '}
-                  <span class="[overflow-wrap:anywhere]">“{query()}”</span>
+                <span class="[overflow-wrap:anywhere]">
+                  {t('channelsUi.noneMatch', { query: query() })}
                 </span>
               }
               primaryAction={{
-                label: 'Clear search',
+                label: t('channelsUi.clearSearch'),
                 icon: XIcon,
                 onClick: props.onClearSearch,
               }}
@@ -435,7 +434,7 @@ export function ChannelsMobileView(props: {
           }
         >
           <div class="flex items-center justify-center gap-2 py-3 text-xs text-ink-muted">
-            <span>Couldn’t load more conversations.</span>
+            <span>{t('channelsUi.moreConversationsLoadFailed')}</span>
             <Button
               variant="secondary"
               size="xs"
@@ -443,7 +442,7 @@ export function ChannelsMobileView(props: {
                 fireAndForget(props.source.refresh(), 'channels-view')
               }
             >
-              Try again
+              {t('channelsUi.tryAgain')}
             </Button>
           </div>
         </Show>
@@ -454,7 +453,7 @@ export function ChannelsMobileView(props: {
   return (
     <div
       role="tree"
-      aria-label="Recent conversations"
+      aria-label={t('channelsUi.recentConversations')}
       aria-busy={props.source.isLoadingMore()}
       class="relative size-full min-h-0 overflow-hidden"
     >

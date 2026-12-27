@@ -198,7 +198,7 @@ function NewTop(props: { channelId: string }) {
     if (!ch) return undefined;
     return buildEntityData({
       id: props.channelId,
-      name: ch.name ?? 'New Channel',
+      name: ch.name ?? t('channelsUi.newChannelName'),
       blockName: 'channel',
       channelType: ch.channelType,
       teamId: ch.teamId ?? undefined,
@@ -256,7 +256,7 @@ function NewTop(props: { channelId: string }) {
         channelId={props.channelId}
         channelType={channelType()!}
         participants={participants() ?? []}
-        channelName={channelName() ?? 'New Channel'}
+        channelName={channelName() ?? t('channelsUi.newChannelName')}
         tabs={tabs()}
         activeTab={activeTab()}
         onTabChange={setActiveTab}
@@ -265,7 +265,7 @@ function NewTop(props: { channelId: string }) {
         <BlockSplitFileMenu
           id={props.channelId}
           itemType="channel"
-          name={channelName() ?? 'New Channel'}
+          name={channelName() ?? t('channelsUi.newChannelName')}
           ops={[]}
           // Generic chrome can't reconstruct a ChannelEntity (it lacks the
           // channelType), so supply it for the menu's entity-gated items.
@@ -335,7 +335,7 @@ function NewTop(props: { channelId: string }) {
           <HeaderIsland class="px-1">
             <ChannelInviteButton
               channelId={props.channelId}
-              channelName={channelName() ?? 'New Channel'}
+              channelName={channelName() ?? t('channelsUi.newChannelName')}
               channelType={channelType()}
             />
           </HeaderIsland>
@@ -360,7 +360,7 @@ function NewTop(props: { channelId: string }) {
         <SplitHeaderRight>
           <HeaderIsland class="px-1">
             <div class="flex items-center gap-1.5">
-              <HeaderActionGroup label="Call actions">
+              <HeaderActionGroup label={t('channelsUi.callActions')}>
                 <ChannelCallButton grouped channelId={props.channelId} />
               </HeaderActionGroup>
             </div>
@@ -497,7 +497,7 @@ function ChannelBlockAdapter(props: BlockChannelProps) {
       if (!channel) return undefined;
       return buildEntityData({
         id: channelId,
-        name: channel.name ?? 'New Channel',
+        name: channel.name ?? t('channelsUi.newChannelName'),
         blockName: 'channel',
         ownerId: channel.ownerId,
         channelType: channel.channelType,

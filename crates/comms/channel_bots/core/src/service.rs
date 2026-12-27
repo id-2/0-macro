@@ -531,7 +531,7 @@ where
             };
             let (intro, thread_instruction, marker) = match event.trigger {
                 BotTrigger::Mention => (
-                    format!("{mentioner} mentioned you (@macro) in {place}."),
+                    format!("{mentioner} mentioned you (@rox) in {place}."),
                     MENTION_THREAD_INSTRUCTION,
                     MENTION_TRIGGER_MARKER,
                 ),
@@ -583,7 +583,7 @@ where
                 &background,
             );
         } else {
-            let _ = writeln!(prompt, "{mentioner} mentioned you (@macro) in a channel.");
+            let _ = writeln!(prompt, "{mentioner} mentioned you (@rox) in a channel.");
             let mut lines: Vec<PromptLine> = nearby
                 .iter()
                 .filter(|message| message.deleted_at.is_none())
