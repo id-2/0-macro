@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -33,6 +34,8 @@ import {
 } from './email-view-context';
 import { createEmailSearchSuggestions } from './search/create-email-search-suggestions';
 import { EmailMobileTabs } from './views/mobile/email-tabs';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const mocks = vi.hoisted(() => ({ touch: false }));
 

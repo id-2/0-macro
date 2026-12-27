@@ -1,6 +1,7 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { deepEqual } from '@core/util/compareUtils';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type {
   EmailComposeContext,
   EmailInbox,
@@ -14,6 +15,8 @@ import { mountEmailComposer } from '../tests/composer';
 import { recordNotices } from '../tests/notices';
 import { mountReplyComposer } from '../tests/reply';
 import type { ReplyComposerOptions } from './reply-composer';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());

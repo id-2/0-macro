@@ -104,8 +104,8 @@ import type { SoupRowFamily } from '@entity/composed/list-entity/row-geometry';
 import ChevronRightIcon from '@icon/system/regular/caret-right.svg';
 import CheckIcon from '@icon/system/regular/check.svg';
 import InfoIcon from '@icon/system/regular/info.svg';
-import { Telemetry } from '@rox-one/observability';
 import { markRowNotificationsSeenOnOpen } from '@notifications/mark-row-seen';
+import { Telemetry } from '@rox-one/observability';
 import { createElementSize } from '@solid-primitives/resize-observer';
 import { debounce } from '@solid-primitives/scheduled';
 import { Button, cn, Layer, Spinner } from '@ui';
@@ -266,6 +266,7 @@ interface SoupViewProps {
   renderContent?: (list: () => JSX.Element) => JSX.Element;
   /** Optional composed destination for ordinary row and keyboard activation. */
   onOpenEntity?: SoupViewListProps['onOpenEntity'];
+  emptyState?: SoupViewListProps['emptyState'];
   /** Pinned above the list's rows, such as a block's tutorial row. */
   listStart?: JSX.Element;
 }
@@ -590,6 +591,7 @@ export const SoupView = (props: SoupViewProps) => {
       <div class="relative grow min-h-1 flex max-sm:flex-col flex-row size-full">
         <Suspense fallback={<SoupListSkeleton label="Loading items" />}>
           <SoupViewList
+            emptyState={props.emptyState}
             listStart={props.listStart}
             onOpenEntity={props.onOpenEntity}
             bottomInset={

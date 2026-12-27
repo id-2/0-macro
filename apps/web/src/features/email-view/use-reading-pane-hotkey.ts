@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { registerHotkey } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
 import type { Accessor } from 'solid-js';
@@ -14,7 +15,9 @@ export function useReadingPaneHotkey(options: {
     hotkeyToken: TOKENS.email.toggleReadingPane,
     scopeId: options.scopeId,
     description: () =>
-      options.readingPane() ? 'Hide reading pane' : 'Show reading pane',
+      options.readingPane()
+        ? t('mailView.hideReadingPane')
+        : t('mailView.showReadingPane'),
     condition: options.enabled,
     keyDownHandler: () => {
       options.setReadingPane(!options.readingPane());

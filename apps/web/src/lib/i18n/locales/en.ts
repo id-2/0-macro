@@ -166,8 +166,11 @@ import imap from './en/imap';
 import importJobs from './en/import-jobs';
 import kb from './en/kb';
 import localRuntime from './en/local-runtime';
+import mailCompose from './en/mail-compose';
 import mailImport from './en/mail-import';
+import mailView from './en/mail-view';
 import markdownEditor from './en/markdown-editor';
+import meetings from './en/meetings';
 import messageActions from './en/message-actions';
 import mobile from './en/mobile';
 import myBots from './en/my-bots';
@@ -220,6 +223,9 @@ import video from './en/video';
 import viewMenus from './en/view-menus';
 import workspaceLayouts from './en/workspace-layouts';
 export default {
+  meetings,
+  mailCompose,
+  mailView,
   agentUi,
   channelUi,
   routinesUi,

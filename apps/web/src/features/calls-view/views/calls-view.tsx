@@ -45,11 +45,11 @@ import { openExternalUrl } from '@core/util/url';
 import { Skeleton } from '@ui';
 import { createMemo, createSignal, onMount, Show, Suspense } from 'solid-js';
 import { match } from 'ts-pattern';
+import { CallsEmptyState } from '../components/CallsEmptyState';
 import {
   type CallsQuickActionId,
   CallsQuickActionsPanel,
 } from '../components/CallsQuickActionsPanel';
-import { CallsEmptyState } from '../components/CallsEmptyState';
 import { CallsHeader } from '../components/calls-header';
 import { CallsSidebar } from '../components/calls-sidebar';
 import {
@@ -102,9 +102,7 @@ export function CallsView() {
     if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return null;
     const start = new Date(startMs);
     // The last day of an all-day event is the one before its exclusive end.
-    const end = new Date(
-      event.allDay ? Math.max(startMs, endMs - 1) : endMs
-    );
+    const end = new Date(event.allDay ? Math.max(startMs, endMs - 1) : endMs);
     const isToday = start.toDateString() === now().toDateString();
     const day = new Intl.DateTimeFormat(formatLocale(), {
       weekday: 'short',

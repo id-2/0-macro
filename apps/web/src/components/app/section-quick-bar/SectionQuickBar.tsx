@@ -13,6 +13,7 @@ import NotePencilIcon from '@icon/system/regular/note-pencil.svg';
 import PlusCircleIcon from '@icon/system/regular/plus-circle.svg';
 import RobotIcon from '@icon/system/regular/robot.svg';
 import SparkleIcon from '@icon/system/regular/sparkle.svg';
+import StarIcon from '@icon/system/regular/star.svg';
 import UsersIcon from '@icon/system/regular/users.svg';
 import WarningCircleIcon from '@icon/system/regular/warning-circle.svg';
 import { cn } from '@ui/utils/classname';
@@ -40,6 +41,7 @@ const ICON_MAP: Record<string, IconComponent> = {
   'note-pencil': NotePencilIcon,
   'plus-circle': PlusCircleIcon,
   robot: RobotIcon,
+  star: StarIcon,
   users: UsersIcon,
   'warning-circle': WarningCircleIcon,
 };

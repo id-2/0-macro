@@ -37,8 +37,14 @@ const withIcons = (
   group: (typeof EMAIL_FILTER_GROUPS)[number]
 ): EmailFilterGroup => ({
   ...group,
+  get label() {
+    return group.label;
+  },
   options: group.options.map((option) => ({
     ...option,
+    get label() {
+      return option.label;
+    },
     icon: option.iconType
       ? () => <EntityIcon targetType={option.iconType} size="xs" />
       : undefined,

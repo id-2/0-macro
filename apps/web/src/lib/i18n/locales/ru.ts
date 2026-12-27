@@ -65,8 +65,11 @@ import imap from './ru/imap';
 import importJobs from './ru/import-jobs';
 import kb from './ru/kb';
 import localRuntime from './ru/local-runtime';
+import mailCompose from './ru/mail-compose';
 import mailImport from './ru/mail-import';
+import mailView from './ru/mail-view';
 import markdownEditor from './ru/markdown-editor';
+import meetings from './ru/meetings';
 import messageActions from './ru/message-actions';
 import mobile from './ru/mobile';
 import myBots from './ru/my-bots';
@@ -119,6 +122,9 @@ import video from './ru/video';
 import viewMenus from './ru/view-menus';
 import workspaceLayouts from './ru/workspace-layouts';
 export default {
+  meetings,
+  mailCompose,
+  mailView,
   agentUi,
   channelUi,
   routinesUi,

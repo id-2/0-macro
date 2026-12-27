@@ -106,10 +106,16 @@ export function SidebarTagsSection(props: SidebarTagsSectionProps) {
             <Show
               when={tagsReady()}
               fallback={
-                <Skeleton.List label={t('viewMenus.loadingTags')} variant="nav" count={3} />
+                <Skeleton.List
+                  label={t('viewMenus.loadingTags')}
+                  variant="nav"
+                  count={3}
+                />
               }
             >
-              <p class="px-3 py-2 text-sm text-ink-extra-muted">{t('viewMenus.noTagsYet')}</p>
+              <p class="px-3 py-2 text-sm text-ink-extra-muted">
+                {t('viewMenus.noTagsYet')}
+              </p>
             </Show>
           }
         >

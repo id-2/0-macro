@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { $createListItemNode, $createListNode } from '@lexical/list';
 import { $createImageNode } from '@rox-one/lexical-core';
 import {
@@ -7,7 +8,7 @@ import {
   type LexicalNode,
 } from 'lexical';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { message } from '../../email-message/tests/messages';
 import type { EmailDraftRestoration } from '../context/compose-capabilities';
 import { decodeBase64Utf8 } from '../core/decode-base64';
@@ -18,6 +19,8 @@ import { mountEmailComposer } from '../tests/composer';
 import { mountReplyComposer } from '../tests/reply';
 import type { DraftFormAttachment } from './email-form-state';
 import { resetScheduledNoticesForTests } from './email-send-schedule';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
