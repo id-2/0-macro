@@ -23,6 +23,10 @@ service.
 - Prod and develop log JSON to stdout for Datadog (`src/datadog_fmt.rs` adds
   `dd.*` ids and W3C hex `otel.trace_id`/`otel.span_id`, which Grafana links);
   only spans and metrics go over OTLP there.
+- `src/hashed_emails.rs` replaces every user id and email in printed logs and
+  exported spans with a hash (equal to `agent_credentials::telemetry_id`). Wrap
+  any new writer or span exporter in `HashedEmails`. It is a safety net: still
+  don't record personal data. OTLP log export (local only) is not covered.
 - `src/grafana.rs` mirrors spans, best effort, where `GRAFANA_OTLP_ENDPOINT` is
   set (ECS tasks with the Alloy sidecar), never affecting the Datadog exporter.
 - OTLP-enabled `init` also installs the global tracer and meter providers
