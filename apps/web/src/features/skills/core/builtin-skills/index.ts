@@ -112,7 +112,7 @@ const RU: Record<string, BuiltinSkillText> = {
       'Собирает по вашей активности итог вчерашнего дня: для планёрки или ежедневной заметки.',
     body: {
       sourceSha256:
-        '5c1f41f5a948079f6ce1ffbaaf83613e99b4032c90023aa8b8aabbdac2a4099e',
+        '4f8810638cd812366c267425e9a6d8dbecee66775676ab4ea811134bd9c5036e',
       markdown: whatIDidYesterdayRu,
       coverage: 'full',
     },
@@ -123,7 +123,7 @@ const RU: Record<string, BuiltinSkillText> = {
       'Создаёт или меняет вашего агента: инструкции, инструменты, приложения и модель.',
     body: {
       sourceSha256:
-        'd3df92a78ff305c67128ddf9961c8a58a754362591617c556ea32d44f5aa8c98',
+        '72634ec2655d5eb8b542647ffddc4b00dad333eb34f614b205f6edc1e441e276',
       markdown: configureAgentRu,
       coverage: 'full',
     },
@@ -134,7 +134,7 @@ const RU: Record<string, BuiltinSkillText> = {
       'Составляет или меняет автоматизацию: запуск по расписанию или событию, шаги агента и шаги с кодом.',
     body: {
       sourceSha256:
-        '545314dd8823dd9199c104f2e090290eda3bf07d1941c7d5e83b536ac7639876',
+        '332c4f05de27c4d0f6020c82559610d75ca702a900a68783d99e8e7588c9e7b5',
       markdown: composeRoutinesRu,
       coverage: 'summary',
     },
