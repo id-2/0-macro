@@ -393,7 +393,9 @@ function ControlledSkillsWorkspaceHarness(props: {
         onOpenNewSkill={() =>
           setDialogMode({ kind: 'create', initial: createEmptySkillDraft() })
         }
-        onRetry={() => { void controller.refresh().then(sync); }}
+        onRetry={() => {
+          void controller.refresh().then(sync);
+        }}
       />
 
       <SkillInspectorPane
@@ -415,7 +417,9 @@ function ControlledSkillsWorkspaceHarness(props: {
             initial: buildEditRevisionDraft(detail),
           })
         }
-        onArchive={(id) => { void controller.archiveSkill(id).then(sync); }}
+        onArchive={(id) => {
+          void controller.archiveSkill(id).then(sync);
+        }}
         onAddBinding={async (params: {
           skillId: string;
           targetKind: SkillBindingTargetKind;
