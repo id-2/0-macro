@@ -72,6 +72,7 @@ fn posted(parent: MessageParent, author: &str) -> serde_json::Value {
             attachments: Vec::new(),
             created_at: timestamp(),
             silent: false,
+            acting_session_id: None,
         }),
         1,
     );

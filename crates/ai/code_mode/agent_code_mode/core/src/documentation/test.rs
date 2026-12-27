@@ -62,13 +62,26 @@ async fn initial_delegate_keeps_ordinary_replay_and_ranks_once() {
         previous: None,
     };
     let cancel = CancellationToken::new();
-    let ordinary =
-        select_documentation(&user(), request, Some(&service), Guidance::Inline, &cancel).await;
+    let ordinary = select_documentation(
+        &user(),
+        request,
+        Some(&service),
+        Guidance::Inline,
+        &cancel,
+        CodeFor::Anyone,
+    )
+    .await;
     let ordinary_calls = classifier.requests.lock().unwrap().len();
     assert!(ordinary_calls > 0);
 
-    let (replay, override_docs) =
-        select_initial_delegate_documentation(&user(), request, Some(&service), &cancel).await;
+    let (replay, override_docs) = select_initial_delegate_documentation(
+        &user(),
+        request,
+        Some(&service),
+        &cancel,
+        CodeFor::Anyone,
+    )
+    .await;
     assert_eq!(replay.catalog, ordinary.catalog);
     assert_eq!(replay.entities, ordinary.entities);
     assert_eq!(
@@ -82,13 +95,21 @@ async fn initial_delegate_keeps_ordinary_replay_and_ranks_once() {
     assert!(rendered.len() <= ROUTED_DOCUMENTATION_BYTES);
 
     let (replay, override_docs) =
-        select_initial_delegate_documentation(&user(), request, None, &cancel).await;
+        select_initial_delegate_documentation(&user(), request, None, &cancel, CodeFor::Anyone)
+            .await;
     assert!(override_docs.is_none());
     assert_eq!(
         replay.render(),
-        select_documentation(&user(), request, None, Guidance::Inline, &cancel)
-            .await
-            .render(),
+        select_documentation(
+            &user(),
+            request,
+            None,
+            Guidance::Inline,
+            &cancel,
+            CodeFor::Anyone
+        )
+        .await
+        .render(),
     );
 }
 
@@ -723,6 +744,7 @@ async fn select_documentation_expands_symbol_references_within_budget_determinis
         Some(&classifier),
         Guidance::Inline,
         &CancellationToken::new(),
+        CodeFor::Anyone,
     )
     .await
     .render();
@@ -735,6 +757,7 @@ async fn select_documentation_expands_symbol_references_within_budget_determinis
         Some(&classifier),
         Guidance::Inline,
         &CancellationToken::new(),
+        CodeFor::Anyone,
     )
     .await
     .render();
@@ -787,6 +810,7 @@ async fn large_entities_never_starve_symbol_references_and_include_qualified_typ
             Some(&classifier),
             guidance,
             &CancellationToken::new(),
+            CodeFor::Anyone,
         )
         .await
         .render();
@@ -839,6 +863,7 @@ async fn tasks_calendar_workspace_expands_key_data_types_and_namespace_methods()
             Some(&classifier),
             guidance,
             &CancellationToken::new(),
+            CodeFor::Anyone,
         )
         .await
         .render();

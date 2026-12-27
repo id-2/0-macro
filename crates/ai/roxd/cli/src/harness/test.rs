@@ -291,6 +291,8 @@ for line in sys.stdin:
     let guard = crate::guard::RuntimeGuard::new(root.path());
     let bridge = bridge(
         Some(&agent),
+        "harness-test",
+        "conn-1",
         root.path(),
         &guard,
         runtime,
@@ -300,6 +302,7 @@ for line in sys.stdin:
         &mut handoffs,
         None,
         &agents_changed,
+        executor(),
         test_adopted(),
     );
     let conversation = async {
@@ -525,11 +528,13 @@ async fn a_running_executor_request_does_not_hold_up_the_agent() {
     let turns = ActiveTurns::default();
     let agents_changed = tokio::sync::Notify::new();
     let executor = executor();
+    let guard = crate::guard::RuntimeGuard::new(std::path::Path::new("/"));
     let bridge = bridge(
-        &agent,
+        Some(&agent),
         "harness-test",
         "conn-1",
         std::path::Path::new("/"),
+        &guard,
         runtime,
         None,
         &turns,
@@ -538,6 +543,7 @@ async fn a_running_executor_request_does_not_hold_up_the_agent() {
         None,
         &agents_changed,
         Arc::clone(&executor),
+        test_adopted(),
     );
     let (release, released) = std::sync::mpsc::channel::<()>();
     let conversation = async {

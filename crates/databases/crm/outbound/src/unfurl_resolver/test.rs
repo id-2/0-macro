@@ -570,8 +570,10 @@ async fn a_name_said_twice_is_said_once() {
 /// part of the address that is opened. [`WebsiteMetadata`] checks it.
 #[tokio::test]
 async fn only_the_registered_name_of_a_domain_is_opened() {
-    let resolver =
-        UnfurlCompanyMetadataResolver::new(Arc::new(WebsiteMetadata(GetUnfurlResponse::default())));
+    let resolver = UnfurlCompanyMetadataResolver::new(Arc::new(WebsiteMetadata::new(
+        "https://example.com",
+        &[],
+    )));
     for domain in ["mail.example.com", "what-the-owner-reads.x.example.com"] {
         assert!(matches!(
             resolver.resolve(domain).await,
@@ -586,8 +588,13 @@ struct OpenedPages(std::sync::Mutex<Vec<String>>);
 
 impl UnfurlService for OpenedPages {
     async fn unfurl(&self, url: &str) -> Result<GetUnfurlResponse, UnfurlErr> {
+        let tags = self.meta_tags(url).await?;
+        Ok(GetUnfurlResponse::new(url, &tags))
+    }
+
+    async fn meta_tags(&self, url: &str) -> Result<HashMap<String, String>, UnfurlErr> {
         self.0.lock().unwrap().push(url.to_owned());
-        Ok(GetUnfurlResponse::default())
+        Ok(HashMap::new())
     }
 }
 

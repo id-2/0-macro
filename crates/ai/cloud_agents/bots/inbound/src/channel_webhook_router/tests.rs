@@ -1760,6 +1760,19 @@ async fn an_account_managers_key_cannot_create_a_scoped_bot() {
     assert_eq!(service.create_calls.load(Ordering::SeqCst), 1);
 }
 
+/// The routes under test never ask for a default bot.
+struct NoDefaultBots;
+
+#[async_trait::async_trait]
+impl bots_core::ports::DefaultBots for NoDefaultBots {
+    async fn ensure_default_bot(
+        &self,
+        _: rox_user_id::user_id::RoxUserIdStr<'static>,
+    ) -> Result<bots_core::models::DefaultBotStatus, bots_core::ports::BotError> {
+        unreachable!("no route under test asks for a default bot")
+    }
+}
+
 /// Bots and agent definitions (MCP servers, the computer, auto-accepted
 /// permissions) outlast the manager's access: its key is refused on create
 /// and edit, while the person's own key and session reach the service.
@@ -1794,6 +1807,7 @@ async fn an_account_managers_key_cannot_create_or_edit_bots_and_agents() {
     ];
     let router = crate::axum_router::bots_router(crate::axum_router::BotsRouterState::new(
         TestBotService::for_create(scoped_bot_response(BotId::new_from_uuid(Uuid::new_v4()))),
+        Arc::new(NoDefaultBots),
         TestAccessService::new(EntityParticipantRole::Admin),
         authorization_state(rejecting_bot_authorizer()),
     ));

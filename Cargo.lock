@@ -6009,6 +6009,7 @@ dependencies = [
  "kafka_util",
  "messages_core",
  "model_error_response",
+ "model_user",
  "rdkafka",
  "rootcause",
  "rox_authorization_core",

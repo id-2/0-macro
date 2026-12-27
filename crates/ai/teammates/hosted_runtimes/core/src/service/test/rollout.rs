@@ -79,24 +79,21 @@ async fn without_a_provider_a_detached_fleet_still_refuses_the_purchase() {
     // The fleet attachment still guards the purchase.
     let service = ComputerService::new(
         FakeRepo::default(),
-        FakeBilling::default(),
+        FakePlan::default(),
         FixedClock,
         StaticFleetAttachment(FleetAttachment::Detached),
     );
     let result = service
         .purchase_for_team(PurchaseRequest {
-            billing: PurchaseBilling::Stripe,
             purchase_key: key("buy-dialog-1"),
             team_id: TEAM,
             created_by: RoxUserIdStr::try_from("macro|admin@example.com".to_owned()).unwrap(),
-            size: ComputerSize::Standard,
             name: None,
-            extra_items: vec![],
         })
         .await;
     assert!(matches!(result, Err(ComputerError::FleetUnavailable(_))));
     assert!(service.repo.computers.lock().unwrap().is_empty());
-    assert!(service.billing.calls.lock().unwrap().is_empty());
+    assert!(service.plan.checks.lock().unwrap().is_empty());
 }
 
 async fn existing_computer_with_flag_off() -> (
