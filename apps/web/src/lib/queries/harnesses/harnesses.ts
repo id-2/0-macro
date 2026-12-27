@@ -12,7 +12,13 @@ import {
   type HarnessResident,
   storageServiceClient,
 } from '@service-storage/client';
-import { queryOptions, useMutation, useQuery } from '@tanstack/solid-query';
+import {
+  queryOptions,
+  type SkipToken,
+  skipToken,
+  useMutation,
+  useQuery,
+} from '@tanstack/solid-query';
 import type { Accessor } from 'solid-js';
 import { harnessKeys } from './keys';
 import { runnableHarnesses } from './runnable';
@@ -37,8 +43,17 @@ export type DeleteHarnessParams = {
 // Cached callbacks outlive the hooks; keep hook scope out of these closures.
 const harnessesQueryOptions = queryOptions({
   queryKey: harnessKeys.list.queryKey,
-  queryFn: async (): Promise<Harness[]> =>
-    await throwOnErr(() => storageServiceClient.getHarnesses()),
+  queryFn: async (): Promise<Harness[]> => {
+    const startedAt = performance.now();
+    const harnesses = await throwOnErr(() =>
+      storageServiceClient.getHarnesses()
+    );
+    queryClient.setQueryData<number>(
+      harnessKeys.roundTrip.queryKey,
+      Math.round(performance.now() - startedAt)
+    );
+    return harnesses;
+  },
   // A dead session answers every poll with a 401, so wait for the next
   // successful fetch (login invalidates every query) before polling again.
   refetchInterval: (query) =>
@@ -54,6 +69,20 @@ const harnessesQueryOptions = queryOptions({
  */
 export function useHarnessesQuery() {
   return useQuery(() => harnessesQueryOptions);
+}
+
+/**
+ * How long the server took to answer the last harness list read, in
+ * milliseconds from this browser. It does not include the way from the server
+ * to the machine, which the server doesn't report.
+ */
+export function useHarnessRoundTrip(): Accessor<number | undefined> {
+  const query = useQuery(() => ({
+    queryKey: harnessKeys.roundTrip.queryKey,
+    queryFn: skipToken as SkipToken | (() => Promise<number>),
+    staleTime: Number.POSITIVE_INFINITY,
+  }));
+  return () => (query.isSuccess ? query.data : undefined);
 }
 
 /**
