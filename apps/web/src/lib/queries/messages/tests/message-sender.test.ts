@@ -124,9 +124,7 @@ describe('message sender normalization', () => {
   });
 
   it('names the system principal without channel bot data', () => {
-    expect(getBotDisplayName(ROX_SYSTEM_PRINCIPAL_ID)).toBe(
-      ROX_SYSTEM_NAME
-    );
+    expect(getBotDisplayName(ROX_SYSTEM_PRINCIPAL_ID)).toBe(ROX_SYSTEM_NAME);
     expect(firstPartyBotName(ROX_SYSTEM_BOT_ID)).toBe(ROX_SYSTEM_NAME);
     expect(firstPartyBotName('00000000-0000-0000-0000-000000000002')).toBe(
       undefined
