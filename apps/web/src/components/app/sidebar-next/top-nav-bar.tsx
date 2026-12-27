@@ -1,22 +1,29 @@
 import { useCalendarPreferences } from '@app/features/calendar/utils/preferences';
 import { useHasActiveChannelsCall } from '@app/features/channels-view/use-has-active-call';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
+import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { SidebarOpenInSplitMenu } from '@components/app/app-sidebar/sidebar';
-import { UserIcon } from '@core/component/UserIcon';
+import { enableTimeTracking } from '@core/constant/featureFlags';
 import { useSettingsState } from '@core/constant/SettingsState';
-import { useEmail, useUserId } from '@core/context/user';
-import { hotkeyScopeNeutralAttribute } from '@core/dom-selectors';
+import {
+  appNavigationAttribute,
+  hotkeyScopeNeutralAttribute,
+} from '@core/dom-selectors';
 import { TOKENS } from '@core/hotkey/tokens';
+import { lazyNamed } from '@core/util/lazyNamed';
 import GearFillIcon from '@icon/system/fill/gear-fill.svg';
 import GearIcon from '@icon/system/regular/gear.svg';
-import { isRealNamePart, useOwnUserName } from '@queries/auth/user-name-self';
 import { Button, cn, pressHandlers } from '@ui';
-import { createMemo, For, Match, Show, Suspense, Switch } from 'solid-js';
+import { For, Match, Show, Suspense, Switch } from 'solid-js';
 import { useNavigationUnread } from '../use-navigation-unread';
+import { AccountButton } from './account-button';
+import { BrandButton } from './brand-button';
 import { SidebarRailCreateButton } from './create-button';
-import { getTopDensity } from './density-config';
+import { ACTION_GLYPH_SIZE, getTopDensity } from './density-config';
+import { DownloadsButton, ReadyUpdateButton } from './footer-actions';
+import { HelpMenu } from './help-menu';
 import { ListNav, type ListNavProps } from './list-nav';
 import { MoreMenu } from './more-menu';
 import { NavGlyph } from './nav-glyph';
@@ -26,6 +33,11 @@ import { ReturnToCallButton } from './return-to-call-button';
 import { SearchRailButton } from './search-bar-button';
 import { useNavItemGates } from './use-nav-item-gates';
 import { useSidebarPrefs } from './use-sidebar-prefs';
+
+const RunningTimerRail = lazyNamed(
+  () => import('../../../features/time-tracking/running-timer-indicator'),
+  'RunningTimerRail'
+);
 
 const SETTINGS_CONTENT = { type: 'component', id: 'settings' } as const;
 
@@ -60,21 +72,14 @@ export const TopNavBar = () => {
   const [calendarPreferences] = useCalendarPreferences();
   const { openSettings, openSettingsInSplit, settingsOpen, activeTabId } =
     useSettingsState();
-  const userId = useUserId();
-  const email = useEmail();
-  const userName = useOwnUserName();
 
+  const timeTrackingFlag = useFeatureFlag(enableTimeTracking);
   const density = () => prefs().density;
   const iconSet = () => prefs().iconSet;
   const topSpec = () => getTopDensity(density());
 
-  const accountName = createMemo(() => {
-    const name = userName();
-    const parts = [name?.first_name, name?.last_name]
-      .map((part) => part?.trim())
-      .filter((part): part is string => isRealNamePart(part));
-    return parts.length > 0 ? parts.join(' ') : email();
-  });
+  const accountActive = () => isSettingsActive() && activeTabId() === 'Account';
+  const settingsActive = () => isSettingsActive() && !accountActive();
 
   const currentTab = () => (settingsOpen() ? activeTabId() : undefined);
 
@@ -94,11 +99,12 @@ export const TopNavBar = () => {
       data-icon-set={iconSet()}
       style={{ height: `${topSpec().height}px` }}
       class={cn(
-        'relative flex w-full shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-[var(--color-rail-edge)] bg-[var(--color-rail-bg)] px-3'
+        'relative flex w-full shrink-0 items-center justify-between gap-2 overflow-hidden bg-[var(--color-rail-bg)] px-3'
       )}
     >
       {/* Left: Create & Search */}
       <div class="flex shrink-0 items-center gap-1.5">
+        <BrandButton placement="top" />
         <SidebarRailCreateButton
           density={density()}
           placement="top"
@@ -116,7 +122,8 @@ export const TopNavBar = () => {
       {/* Center: Primary navigation items. They scroll when they don't fit;
           the More menu stays outside the scroller so it is always in reach. */}
       <nav
-        aria-label={t('nav.home')}
+        {...appNavigationAttribute}
+        aria-label={t('nav.navigation')}
         data-tauri-drag-region
         class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
@@ -201,6 +208,14 @@ export const TopNavBar = () => {
       {/* Right: Return-to-call, Settings & Profile */}
       <div class="flex shrink-0 items-center gap-1.5">
         <ReturnToCallButton />
+        <Show when={timeTrackingFlag().enabled}>
+          <Suspense fallback={null}>
+            <RunningTimerRail />
+          </Suspense>
+        </Show>
+        <ReadyUpdateButton />
+        <DownloadsButton placement="top" />
+        <HelpMenu placement="top" />
         <SidebarOpenInSplitMenu
           content={() => SETTINGS_CONTENT}
           onOpenCurrentSplit={() => openSettings(currentTab())}
@@ -211,56 +226,33 @@ export const TopNavBar = () => {
             aria-label={t('nav.settings')}
             variant="ghost"
             size="icon-md"
-            style={{
-              height: `${Math.max(28, topSpec().height - 10)}px`,
-            }}
             class={cn(
-              'flex w-auto cursor-default items-center gap-1.5 rounded-xl px-2',
-              'transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)]',
-              'active:scale-[0.92] motion-reduce:transition-none motion-reduce:active:scale-100',
-              isSettingsActive()
-                ? 'bg-[var(--color-rail-active)] text-[var(--color-rail-active-ink)]'
-                : 'text-[var(--color-rail-ink-muted)] hover:bg-[var(--color-rail-hover)] hover:text-[var(--color-rail-ink)]'
+              'size-10 cursor-default rounded-xl',
+              settingsActive() && 'bg-hover text-ink'
             )}
-            aria-description={
-              accountName()
-                ? t('nav.signedInAs', { name: accountName() ?? '' })
-                : undefined
-            }
             tooltip={{
               content: t('nav.settings'),
               placement: 'bottom',
               hotkey: TOKENS.global.toggleSettings,
             }}
             draggable={false}
-            aria-current={isSettingsActive() ? 'page' : undefined}
-            data-active={isSettingsActive() ? '' : undefined}
+            aria-current={settingsActive() ? 'page' : undefined}
+            data-active={settingsActive() ? '' : undefined}
             data-sidebar-next-item="settings"
             {...pressHandlers(openSettingsAction)}
           >
             <NavGlyph
               icon={GearIcon}
               iconActive={GearFillIcon}
-              filled={isSettingsActive()}
+              filled={settingsActive()}
               itemId="settings"
               iconSet={iconSet()}
-              size={topSpec().icon}
+              size={ACTION_GLYPH_SIZE}
               class="size-5"
             />
-            <Show when={userId()}>
-              {(id) => (
-                <div class="size-5 shrink-0 overflow-hidden rounded-full">
-                  <UserIcon
-                    id={id()}
-                    size="fill"
-                    suppressClick
-                    showTooltip={false}
-                  />
-                </div>
-              )}
-            </Show>
           </Button>
         </SidebarOpenInSplitMenu>
+        <AccountButton placement="top" active={accountActive()} />
       </div>
     </header>
   );

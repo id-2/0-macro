@@ -1,0 +1,237 @@
+/** Invented owner data. Ids are obviously fake and nobody here exists. */
+
+const at = (minutesAgo: number) =>
+  new Date(Date.now() - minutesAgo * 60_000).toISOString();
+const id = (tail: number) =>
+  `00000000-0000-7000-8000-${String(tail).padStart(12, '0')}`;
+
+const PEOPLE = ['anna', 'boris', 'vera', 'gleb', 'dina', 'egor'];
+
+const measured = (
+  scenario: string,
+  state: string,
+  unit: string,
+  operations: number,
+  rest: object = {}
+) => ({
+  id: scenario,
+  state,
+  unit,
+  operations,
+  source: 'fixture_table',
+  errors: null,
+  pending: null,
+  last_ok_at: operations > 0 ? at(12) : null,
+  ...rest,
+});
+const unknown = (scenario: string, reason: string) => ({
+  id: scenario,
+  state: 'unknown',
+  reason,
+});
+const service = (name: string, status: string, scenarios: object[]) => ({
+  service: name,
+  status,
+  scenarios,
+  observed: { state: 'available', detail: 'fixture detail' },
+  queue: { state: 'not_applicable' },
+  supported_commands:
+    name === 'files'
+      ? [
+          {
+            id: 'team_storage.set_member_contribution_cap',
+            executor: 'local:team_storage.set_member_contribution_cap',
+          },
+        ]
+      : [],
+});
+
+const incidents = {
+  items: [
+    {
+      place: 'mail.send',
+      code: 'failed',
+      account_id: id(1),
+      username: 'anna',
+      errors: 3,
+      last_at: at(14),
+    },
+    {
+      place: 'api.webhooks',
+      code: 'exhausted',
+      account_id: id(2),
+      username: null,
+      team_id: id(50),
+      team_name: 'Мастерская',
+      errors: 12,
+      last_at: at(90),
+    },
+    {
+      place: 'auth.signin',
+      code: 'upstream_unavailable',
+      account_id: null,
+      username: null,
+      errors: 1,
+      last_at: at(300),
+    },
+  ],
+  truncated: false,
+  covered_places: ['auth.signin', 'mail.send', 'api.webhooks'],
+};
+
+const services = {
+  generated_at: at(0),
+  window_hours: 24,
+  gaps: [],
+  incidents,
+  rows: [
+    service('auth', 'available', [
+      measured('auth.signin', 'available', 'signins', 48, {
+        errors: 0,
+        refused: 5,
+        people: 31,
+      }),
+      measured('auth.app_open', 'available', 'people', 64, { people: 64 }),
+    ]),
+    service('files', 'available', [
+      measured('files.documents', 'available', 'documents_changed', 1204, {
+        errors: 0,
+        people: 40,
+      }),
+    ]),
+    service('mail', 'degraded', [
+      measured('mail.receive_imap', 'available', 'sync_rounds', 22, {
+        errors: 0,
+        pending: 0,
+        people: 9,
+      }),
+      measured('mail.send', 'failing', 'messages', 0, {
+        errors: 3,
+        pending: 7,
+        oldest_pending_at: at(42),
+        last_error_at: at(14),
+      }),
+      measured('mail.receive_outlook', 'idle', 'sync_rounds', 0, { errors: 0 }),
+    ]),
+    service('agents', 'available', [
+      measured('agents.model_calls', 'available', 'model_calls', 3121, {
+        p50_ms: 1800,
+        p95_ms: 9400,
+        people: 25,
+      }),
+    ]),
+    service('calls', 'idle', [measured('calls.finished', 'idle', 'calls', 0)]),
+    service('search', 'unknown', [
+      unknown('search.queries', 'not_recorded'),
+      unknown('search.indexing', 'outside_database'),
+    ]),
+  ],
+};
+
+const usage = (names: string[]) => ({
+  items: names.map((name, index) => ({
+    name,
+    calls: 1200 - index * 390,
+    people: 20 - index * 4,
+    input_tokens: 48_200_000 - index * 9_000_000,
+    output_tokens: 3_100_000 - index * 700_000,
+    cost_usd: index === 2 ? null : 41.2 - index * 17,
+    unpriced_calls: index === 2 ? 420 : 0,
+  })),
+  groups: names.length + 2,
+  calls: 2610,
+  input_tokens: 119_000_000,
+  output_tokens: 7_200_000,
+  cost_usd: 65.4,
+  unpriced_calls: 420,
+});
+
+const overview = {
+  window_hours: 168,
+  since: at(7 * 24 * 60),
+  generated_at: at(0),
+  people: {
+    total: 128,
+    active_accounts: 109,
+    pending: 11,
+    suspended: 2,
+    closed: 6,
+    created: 14,
+    visited: 73,
+    connected: 21,
+    connected_within_minutes: 65,
+    never_seen: 9,
+    last_seen_at: at(3),
+  },
+  workspaces: {
+    active: 17,
+    archived: 3,
+    memberships: 88,
+    people: 61,
+    largest: [
+      { team_id: id(50), name: 'Мастерская', username: 'studio', members: 24 },
+      {
+        team_id: id(51),
+        name: 'Отдел с очень длинным названием для проверки переноса строк',
+        username: null,
+        members: 13,
+      },
+      { team_id: id(52), name: 'Семья', username: 'family', members: 4 },
+    ],
+  },
+  usernames: {
+    people: 117,
+    teams: 12,
+    reserved: 2,
+    system_reserved: 340,
+    retired: 5,
+  },
+  models: usage(['rox-r1-max', 'claude-sonnet-5', 'gpt-6-luna']),
+  features: { unknown: 'too_slow' },
+  incidents,
+};
+
+const accounts = {
+  next_offset: null,
+  items: PEOPLE.map((handle, index) => ({
+    account_id: id(index + 1),
+    handle,
+    display_name: `Человек ${index + 1}`,
+    status: index === 4 ? 'pending' : 'active',
+    created_at: at(60 * 24 * (index + 3)),
+    company_status: 'none',
+    teams: index % 2 ? [id(50)] : [],
+    passkeys: index,
+    application_keys: [],
+    key_operations: [],
+    profiles: [
+      {
+        rox_user_id: `macro|${handle}@example.com`,
+        primary: true,
+        name: handle,
+      },
+    ],
+    assignments: [
+      {
+        assignment_id: id(200 + index),
+        plan_tier: 'business',
+        starts_at: at(60 * 24 * 2),
+        ends_at: at(-60 * 24 * 30),
+        revoked_at: null,
+      },
+    ],
+  })),
+};
+
+export function answer(
+  domain: string,
+  query: Record<string, unknown>
+): unknown {
+  if (domain === 'overview') return overview;
+  if (domain === 'services') return services;
+  if (domain === 'supply')
+    return { telemetry_state: 'not_configured', pools: [] };
+  if (domain === 'audit') return { events: [], next_before: null };
+  if (domain === 'directory' && query.view === 'accounts') return accounts;
+  return { items: [], teams: [], next_offset: null };
+}

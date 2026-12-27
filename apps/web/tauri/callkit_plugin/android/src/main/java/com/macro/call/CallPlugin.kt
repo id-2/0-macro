@@ -133,7 +133,7 @@ class CallPlugin(private val activity: Activity) : Plugin(activity) {
             require(URI(args.serverUrl).let { it.scheme == "wss" && it.host != null && it.userInfo == null })
             require(args.channelId.isNotBlank() && args.token.isNotBlank())
             Calls.outgoing(activity, CallOffer(UUID.fromString(args.callId).toString(), args.channelId,
-                args.channelTitle ?: "Macro call", args.serverUrl, args.token), args.joinLease)
+                args.channelTitle ?: "Rox call", args.serverUrl, args.token), args.joinLease)
             invoke.resolve()
         } catch (_: Exception) { invoke.reject("Unable to start native call") }
     }

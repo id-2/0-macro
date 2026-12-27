@@ -263,7 +263,7 @@ The streams of work a step found in the user's last {WORK_DAYS} days of mail, th
         "{task}
 Now is {now}; the user's time zone is {timezone}. Cron schedules take `timezone: '{timezone}'`.
 {writing}
-Macro's catalog, for your surfaces (written by Macro):
+Rox's catalog, for your surfaces (written by Rox):
 {catalog}
 
 Already suggested or dismissed, never to suggest again (catalog keys and routine names):

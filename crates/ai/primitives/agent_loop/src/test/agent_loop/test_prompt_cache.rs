@@ -257,7 +257,7 @@ const MODEL_LINE: &str = "\n\nYou are the anthropic/claude-opus-4-8 model. If th
 
 fn split_prompt(task: &str) -> SystemPrompt {
     let mut prompt = SystemPrompt::default();
-    prompt.push_shared(PromptSection::Identity, "# Identity\nYou are Macro.\n");
+    prompt.push_shared(PromptSection::Identity, "# Identity\nYou are Rox.\n");
     prompt.push(
         PromptSection::SessionInstructions,
         &format!("\n<session_instructions>\n{task}\n</session_instructions>"),
@@ -309,7 +309,7 @@ async fn loading_a_tool_keeps_every_request_prefix() {
         },
     ]);
     let system = json!([
-        {"type": "text", "text": "# Identity\nYou are Macro.\n", "cache_control": {"type": "ephemeral"}},
+        {"type": "text", "text": "# Identity\nYou are Rox.\n", "cache_control": {"type": "ephemeral"}},
         {
             "type": "text",
             "text": format!("\n<session_instructions>\ntask A\n</session_instructions>{MODEL_LINE}"),
@@ -359,7 +359,7 @@ async fn sessions_with_different_instructions_share_the_shared_system_block() {
     assert_eq!(first[0]["tools"], second[0]["tools"]);
     let shared = json!({
         "type": "text",
-        "text": "# Identity\nYou are Macro.\n",
+        "text": "# Identity\nYou are Rox.\n",
         "cache_control": {"type": "ephemeral"},
     });
     assert_eq!(first[0]["system"][0], shared);
@@ -542,7 +542,7 @@ async fn other_providers_receive_the_prompt_joined_as_before() {
     let (joined_bodies, _) = run_session(
         &joined,
         "openai/gpt-5.5",
-        "# Identity\nYou are Macro.\n\n<session_instructions>\ntask A\n</session_instructions>",
+        "# Identity\nYou are Rox.\n\n<session_instructions>\ntask A\n</session_instructions>",
         "hi",
     )
     .await;
@@ -654,7 +654,7 @@ async fn openai_responses_sends_the_system_prompt_as_the_first_input_item() {
         "type": "message",
         "role": "system",
         "content": [{"type": "input_text", "text": format!(
-            "# Identity\nYou are Macro.\n\n<session_instructions>\ntask A\n</session_instructions>\n\n\
+            "# Identity\nYou are Rox.\n\n<session_instructions>\ntask A\n</session_instructions>\n\n\
              You are the {OPENAI_MODEL} model. If this model id is unfamiliar, that is because it \
              was released after your training data cutoff — trust this id over your training data \
              when identifying yourself."
@@ -693,7 +693,7 @@ async fn openai_sibling_sessions_share_the_system_prompt_prefix() {
             .unwrap()
             .to_owned()
     };
-    let shared = "# Identity\nYou are Macro.\n";
+    let shared = "# Identity\nYou are Rox.\n";
     assert!(text(&first[0]).starts_with(shared), "{}", first[0]);
     assert!(text(&second[0]).starts_with(shared), "{}", second[0]);
     assert_ne!(text(&first[0]), text(&second[0]));

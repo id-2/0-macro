@@ -1,4 +1,5 @@
 import { ViewSidebar } from '@app/components/view-shell';
+import { t } from '@app/lib/i18n';
 import CheckIcon from '@icon/system/regular/check.svg';
 import SortIcon from '@icon/system/regular/sort-ascending.svg';
 import { Dropdown } from '@ui';
@@ -6,13 +7,10 @@ import { For } from 'solid-js';
 import type { ChannelListSort, ChannelsSortGroup } from '../../types';
 import { useChannelsRail } from './ChannelsRailContext';
 
-const CHANNEL_SORT_OPTIONS: {
-  value: ChannelListSort;
-  label: string;
-}[] = [
-  { value: 'viewed_at', label: 'Last viewed' },
-  { value: 'updated_at', label: 'Last updated' },
-  { value: 'created_at', label: 'Date created' },
+const CHANNEL_SORT_OPTIONS: ChannelListSort[] = [
+  'viewed_at',
+  'updated_at',
+  'created_at',
 ];
 
 export function ChannelSortDropdown(props: {
@@ -21,15 +19,15 @@ export function ChannelSortDropdown(props: {
 }) {
   const rail = useChannelsRail();
   const setSort = (value: string) => {
-    const option = CHANNEL_SORT_OPTIONS.find((item) => item.value === value);
-    if (option) rail.setSortBy(props.group, option.value);
+    const option = CHANNEL_SORT_OPTIONS.find((item) => item === value);
+    if (option) rail.setSortBy(props.group, option);
   };
 
   return (
     <Dropdown placement="bottom-end">
       <Dropdown.Trigger
-        aria-label={`Sort ${props.label.toLowerCase()}`}
-        tooltip={`Sort ${props.label.toLowerCase()}`}
+        aria-label={t('channelsUi.sortList', { name: props.label })}
+        tooltip={t('channelsUi.sortList', { name: props.label })}
         as={ViewSidebar.Control}
         variant="ghost"
         size="icon-sm"
@@ -44,8 +42,8 @@ export function ChannelSortDropdown(props: {
           >
             <For each={CHANNEL_SORT_OPTIONS}>
               {(option) => (
-                <Dropdown.RadioItem closeOnSelect value={option.value}>
-                  <span class="flex-1">{option.label}</span>
+                <Dropdown.RadioItem closeOnSelect value={option}>
+                  <span class="flex-1">{t(`channelsUi.sort_${option}`)}</span>
                   <Dropdown.ItemIndicator>
                     <CheckIcon class="size-3.5 text-accent" />
                   </Dropdown.ItemIndicator>

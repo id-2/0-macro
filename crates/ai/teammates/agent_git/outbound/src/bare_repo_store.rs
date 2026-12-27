@@ -19,7 +19,7 @@ use agent_git_core::template::RenderedFile;
 /// Branch every repo starts on.
 const INITIAL_BRANCH: &str = "main";
 /// Author of the initial commit.
-const INITIAL_AUTHOR_NAME: &str = "Macro";
+const INITIAL_AUTHOR_NAME: &str = "Rox";
 const INITIAL_AUTHOR_EMAIL: &str = "agents@rox.one";
 const INITIAL_COMMIT_MESSAGE: &str = "Initial workspace";
 

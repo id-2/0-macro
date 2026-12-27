@@ -185,7 +185,7 @@ pub enum DriveError {
     },
     /// Google's daily quota for Macro's project ran out
     /// (`dailyLimitExceeded`); it resets the next day.
-    #[error("Macro's daily Google Drive quota is used up; try again tomorrow")]
+    #[error("Rox's daily Google Drive quota is used up; try again tomorrow")]
     ProjectQuota,
     /// The listing could not be completed: Google kept rejecting its paging
     /// token or marking pages incomplete after every fresh start.

@@ -205,7 +205,7 @@ export function ChannelsCreateMenu() {
       when={rail.channelTagsEnabled() && rail.labelsAvailable()}
       fallback={
         <ViewSidebar.Control
-          aria-label="Create channel"
+          aria-label={t('channelsUi.createChannel')}
           onClick={openNewChannelModal}
         >
           <PlusIcon class="size-3.5" />
@@ -214,8 +214,8 @@ export function ChannelsCreateMenu() {
     >
       <Dropdown placement="bottom-end">
         <Dropdown.Trigger
-          aria-label="Create channel or label"
-          tooltip="Create channel or label"
+          aria-label={t('channelsUi.createChannelOrLabel')}
+          tooltip={t('channelsUi.createChannelOrLabel')}
           as={ViewSidebar.Control}
           variant="ghost"
           size="icon-sm"

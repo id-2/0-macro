@@ -218,8 +218,8 @@ pub(super) async fn write_work_log(
 fn not_visible_message(refused: RefusedLink) -> String {
     match refused {
         RefusedLink::Task => "the teammate cannot see the task it named: taskId is the id of a \
-             Macro task it can open, not of one of its own jobs; leave it out when the work \
-             had no Macro task"
+             Rox task it can open, not of one of its own jobs; leave it out when the work \
+             had no Rox task"
             .to_string(),
         RefusedLink::Entity(entity_type) => {
             format!("the teammate cannot see the {entity_type} it linked")

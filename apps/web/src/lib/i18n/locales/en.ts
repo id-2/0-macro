@@ -42,6 +42,7 @@ import computers from './en/computers';
 import connectorCallback from './en/connector-callback';
 import connectorImport from './en/connector-import';
 import connectorRemoval from './en/connector-removal';
+import contacts from './en/contacts';
 import create from './en/create';
 import crm from './en/crm';
 import crmRecord from './en/crm-record';
@@ -161,6 +162,7 @@ import extWorkspaceEditor from './en/extWorkspaceEditor';
 import extWorkspaces from './en/extWorkspaces';
 import extXcode from './en/extXcode';
 import githubConnect from './en/github-connect';
+import home from './en/home';
 import imap from './en/imap';
 import importJobs from './en/import-jobs';
 import kb from './en/kb';
@@ -267,6 +269,7 @@ export default {
   connectorCallback,
   connectorRemoval,
   create,
+  contacts,
   crm,
   crmRecord,
   databaseAnswers,
@@ -338,6 +341,7 @@ export default {
   extensionHost,
   extensions,
   githubConnect,
+  home,
   imap,
   importJobs,
   kb,

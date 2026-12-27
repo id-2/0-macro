@@ -324,7 +324,7 @@ pub(super) fn skip_reason(loss: DriveLoss) -> &'static str {
         DriveLoss::TooLarge => "Larger than the 50 MB import limit.",
         DriveLoss::UnknownSize => "Google Drive does not say how large this file is.",
         DriveLoss::Restricted => "Its owner does not allow downloading it.",
-        DriveLoss::UnsupportedFileType => "Macro cannot store this file type.",
+        DriveLoss::UnsupportedFileType => "Rox cannot store this file type.",
         DriveLoss::UnsupportedGoogleType => "This Google file type has nothing to import.",
         DriveLoss::Shortcut => "A shortcut; what it points to is imported where it lives.",
     }

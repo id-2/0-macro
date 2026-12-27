@@ -46,8 +46,8 @@ fn router() -> Router {
             get(|| async {
                 Json(serde_json::json!({
                     "db_id": "m1",
-                    "subject": "Log into Macro - 482913",
-                    "from": {"email": "auth@rox.one", "name": "Macro"},
+                    "subject": "Log into Rox - 482913",
+                    "from": {"email": "auth@rox.one", "name": "Rox"},
                     "body_text": "Here is your temporary login code: 482913",
                 }))
             }),

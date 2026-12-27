@@ -92,7 +92,8 @@ export const contactsClient = {
     if (result.isOk()) {
       return result.value?.people ?? [];
     }
-    return [];
+    const [{ code, message }] = result.error;
+    throw new Error(`Failed to search contacts: ${code} - ${message}`);
   },
 
   async addContact(userId: string) {

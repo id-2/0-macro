@@ -5,7 +5,8 @@ import tomllib
 import unittest
 from pathlib import Path
 
-from apply import run_engine
+from apply import run_engine, rewrite_text_content
+from visible_name import rename_visible_name
 
 
 class RoxRebrandTests(unittest.TestCase):
@@ -601,6 +602,44 @@ checksum = "unchanged-third-party-checksum"
             with self.assertRaisesRegex(ValueError, "deploy_web_app.yml"):
                 run_engine(root)
 
+    def test_the_name_people_read_is_renamed(self):
+        web = "apps/web/src/lib/core/x.ts"
+        for rel, before, after in (
+            (web, "return `${PREFIX}Macro - ${title}`;", "return `${PREFIX}Rox - ${title}`;"),
+            (web, "title: 'Remove the Macro signature',", "title: 'Remove the Rox signature',"),
+            (web, '"Macro\u2019s billing provider"', '"Rox\u2019s billing provider"'),
+            ("apps/web/src/lib/i18n/locales/ja.ts", "a: '\u304cMacro\u306b\u623b\u308b',", "a: '\u304cRox\u306b\u623b\u308b',"),
+            ("apps/web/src/x.tsx", "  Macro is better on desktop.", "  Rox is better on desktop."),
+            ("apps/web/src/features/theme/themes/rox-dark.ts", "  name: 'Macro Dark',", "  name: 'Rox Dark',"),
+            ("apps/web/tauri/p/Calls.kt", 'label("Incoming Macro call")', 'label("Incoming Rox call")'),
+            ("apps/web/tauri/res/values/strings.xml", '<string name="app_name">Macro</string>', '<string name="app_name">Rox</string>'),
+            (web, "'Ask @Macro to do it'", "'Ask @Rox to do it'"),
+            ("crates/email/invite_email/templates/invite.html", "<title>You're invited to Macro</title>", "<title>You're invited to Rox</title>"),
+            ("crates/ai/sessions/agent_prompts/src/about.rs", "## What Macro is", "## What Rox is"),
+            ("crates/ai/sessions/agent_prompts/src/delegating.md", "- **Macro** items", "- **Rox** items"),
+        ):
+            with self.subTest(before):
+                self.assertEqual(rewrite_text_content(rel, before), after)
+
+    def test_the_name_stays_where_it_is_data(self):
+        web = "apps/web/src/lib/core/x.ts"
+        for rel, text in (
+            (web, "  // Macro opens the link."),
+            (web, "function open(client: Macro<Opts>) {"),
+            ("crates/ai/sessions/agent_prompts/AGENTS.md", "What Macro's agents are told."),
+            ("crates/calendar/calendar_events/core/src/meeting_links.rs", 'const OLDER_JOIN_LINE_LABEL: &str = "Join Macro call";'),
+            (web, "headers: { 'X-Macro-Passwords': '1' },"),
+            (web, "const rox = new Macro({});"),
+            (web, "applyTheme('Macro Light');"),
+            ("apps/web/src/features/theme/themes/rox-dark.ts", "  id: 'Macro Dark',"),
+            (web, "startsWith('Macro Support x ')"),
+            ("apps/web/src/features/calendar/utils/macro-call-link.ts", "text === 'Join Macro call' ||"),
+            ("apps/web/tauri/src-tauri/src/desktop/roxd.rs", '.map(|home| home.join("Macro"))'),
+            ("apps/docs/changelog/x.mdx", "Update Macro Dark"),
+        ):
+            with self.subTest(text):
+                self.assertEqual(rewrite_text_content(rel, text), text)
+
     def test_zero_macro_com_email_and_domain_rewrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -650,6 +689,35 @@ checksum = "unchanged-third-party-checksum"
             self.assertTrue((sqlx_dir / f"query-{exp_h}.json").is_file())
             self.assertEqual(sum(run_engine(root, check_only=True).values()), 0)
 
+    def test_visible_name_in_programs_changes_only_string_literals(self):
+        rust = (
+            '// Macro owns this.\n'
+            'const LOST: &str = "Macro cannot read this";\n'
+            'let raw = r#"{"text":"Macro is thinking"}"#;\n'
+            'let client = Macro::new();\n'
+            'let sql = "SELECT id FROM t WHERE name = \'Macro\'";\n'
+            'let ns = "Macro/Email";\n'
+        )
+        self.assertEqual(
+            rename_visible_name("crates/ai/example/core/src/lib.rs", rust),
+            rust.replace('"Macro cannot', '"Rox cannot').replace('"text":"Macro', '"text":"Rox'),
+        )
+
+    def test_visible_name_keeps_the_sdk_class_and_names_looked_up_later(self):
+        for text in (
+            "const hint = 'import { Macro } from \"@rox-one/sdk\"';\n",
+            "const folder = 'Macro Archive';\n",
+            "const channel = 'Macro Support x someone';\n",
+        ):
+            self.assertEqual(rename_visible_name("services/example/src/a.ts", text), text)
+
+    def test_visible_name_changes_prompts_and_leaves_developer_documents(self):
+        text = "Use the real Macro SDK: import {Macro} from sdk.\n"
+        self.assertEqual(
+            rename_visible_name("crates/ai/example/src/prompt.md", text),
+            "Use the real Rox SDK: import {Macro} from sdk.\n",
+        )
+        self.assertEqual(rename_visible_name("crates/ai/example/SPEC.md", text), text)
 
 if __name__ == "__main__":
     unittest.main()

@@ -268,7 +268,7 @@ test("a call's brain is a Pi session on the call role: the call rules are its sy
   ]);
   // The call rules, then who it is, then the charter: the same for every call.
   expect(seen[0]?.system).toStartWith(
-    'You are Agent, an AI agent, live on a voice call in Macro.'
+    'You are Agent, an AI agent, live on a voice call in Rox.'
   );
   expect(seen[0]?.system).toContain('Be kind.');
   expect(seen[0]?.system).not.toContain(callId);

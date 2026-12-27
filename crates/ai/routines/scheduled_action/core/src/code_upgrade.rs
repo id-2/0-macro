@@ -121,7 +121,7 @@ pub async fn current_code(
     let owner_reason = (program.code_identity() == CodeIdentity::Owner).then(|| {
         let step = failing.first();
         bounded(format!(
-            "\"{}\" doesn't work with Macro's current SDK, and it writes as you, so Macro doesn't rewrite it:\n{}",
+            "\"{}\" doesn't work with Rox's current SDK, and it writes as you, so Rox doesn't rewrite it:\n{}",
             step.map(|step| step.title.trim()).unwrap_or_default(),
             step.and_then(|step| step.problems.first())
                 .map(String::as_str)
@@ -131,7 +131,7 @@ pub async fn current_code(
     if !upgrades.claim_rewrite(action, &version).await? {
         span.record("outcome", "waiting");
         bail!(NeedsUpdate(owner_reason.unwrap_or_else(|| {
-            "This routine's code doesn't work with Macro's current SDK. It is being updated, or is waiting for review on the routine's page.".to_owned()
+            "This routine's code doesn't work with Rox's current SDK. It is being updated, or is waiting for review on the routine's page.".to_owned()
         })));
     }
     if let Some(reason) = owner_reason {
@@ -211,7 +211,7 @@ async fn rewrite(
             .map_err(|reason| {
                 (
                     format!(
-                        "\"{}\" doesn't work with Macro's current SDK, and it couldn't be updated: {reason}",
+                        "\"{}\" doesn't work with Rox's current SDK, and it couldn't be updated: {reason}",
                         step.title.trim()
                     ),
                     None,
@@ -241,7 +241,7 @@ async fn rewrite(
                 .map_err(|reason| {
                     (
                         format!(
-                            "\"{}\" in sub-routine `{id}` doesn't work with Macro's current SDK, and it couldn't be updated: {reason}",
+                            "\"{}\" in sub-routine `{id}` doesn't work with Rox's current SDK, and it couldn't be updated: {reason}",
                             step.title.trim()
                         ),
                         None,
@@ -256,7 +256,7 @@ async fn rewrite(
     if let Some(place) = nul_in_task(&task) {
         return Err((
             format!(
-                "The routine's code was updated for Macro's current SDK, but the update can't \
+                "The routine's code was updated for Rox's current SDK, but the update can't \
                  be saved: {place} contains a NUL character (U+0000)"
             ),
             None,
@@ -266,7 +266,7 @@ async fn rewrite(
     // A rewrite keeps the step's knobs, so it must still read every one.
     if let Err(error) = program.validate() {
         return Err(failed(format!(
-            "The routine's code was updated for Macro's current SDK, but the update {error}"
+            "The routine's code was updated for Rox's current SDK, but the update {error}"
         )));
     }
     // Checked together: a rewrite that changes what one step returns must
@@ -277,7 +277,7 @@ async fn rewrite(
         .map_err(|unavailable| failed(unavailable.0))?;
     if let Some(step) = still.first() {
         return Err(failed(format!(
-            "\"{}\" was updated for Macro's current SDK, but the update doesn't type-check:\n{}",
+            "\"{}\" was updated for Rox's current SDK, but the update doesn't type-check:\n{}",
             step.title,
             step.problems
                 .first()
@@ -317,7 +317,7 @@ async fn rewrite(
             .await;
         if let Err(error) = outcome.result {
             return Err(failed(format!(
-                "\"{}\" was updated for Macro's current SDK, but the update failed a dry run: {error}",
+                "\"{}\" was updated for Rox's current SDK, but the update failed a dry run: {error}",
                 step.title.trim()
             )));
         }
