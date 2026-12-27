@@ -31,6 +31,23 @@ fn row_by_id<'a>(map: &'a Value, service: &str) -> &'a Value {
         .unwrap_or_else(|| panic!("missing service row {service}"))
 }
 
+#[test]
+fn unknown_scenarios_do_not_hide_a_working_service() {
+    let row = json!({"observed": {"state": "unknown"}});
+    let states = |states: &[&str]| -> Vec<Value> {
+        states.iter().map(|state| json!({"state": state})).collect()
+    };
+    assert_eq!(rollup(&row, &states(&[])), "unknown");
+    assert_eq!(rollup(&row, &states(&["unknown", "idle"])), "idle");
+    assert_eq!(
+        rollup(&row, &states(&["unknown", "available"])),
+        "available"
+    );
+    assert_eq!(rollup(&row, &states(&["available", "failing"])), "failing");
+    let own = json!({"observed": {"state": "degraded"}});
+    assert_eq!(rollup(&own, &states(&["available"])), "degraded");
+}
+
 /// Queue states that are not `observed`/`empty` must never carry a zero age:
 /// unknown stays unknown, it is not reported as no lag.
 #[test]
@@ -89,8 +106,12 @@ async fn services_map_marks_command_vs_observation_only() {
         "files",
         "mail",
         "calendar",
+        "tasks",
+        "passwords",
+        "calls",
         "comms",
         "agents",
+        "api",
         "search",
         "integrations",
         "gateway",
