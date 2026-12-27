@@ -7,9 +7,21 @@ const OWNER: &str = "macro|setup-owner@example.com";
 const OTHER_USER: &str = "macro|setup-other@example.com";
 
 async fn register(pool: &PgPool, user: &str) {
-    sqlx::query(r#"INSERT INTO "User" (id, email) VALUES ($1, $2)"#)
+    let email = user.strip_prefix("macro|").unwrap();
+    let rox_user_id = uuid::Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
+    )
+    .bind(rox_user_id)
+    .bind(email)
+    .bind(format!("stripe_{rox_user_id}"))
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#)
         .bind(user)
-        .bind(user.strip_prefix("macro|").unwrap())
+        .bind(email)
+        .bind(rox_user_id)
         .execute(pool)
         .await
         .unwrap();
