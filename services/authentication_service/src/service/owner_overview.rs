@@ -30,12 +30,18 @@ struct OverviewQuery {
     window_hours: Option<i64>,
 }
 
-pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value, ChangeError> {
+/// Period the query asks for, in hours.
+pub(crate) fn window_hours(query: &Value) -> Result<i64, ChangeError> {
     let query = OverviewQuery::deserialize(query).map_err(|_| ChangeError::Invalid)?;
     let window_hours = query.window_hours.unwrap_or(DEFAULT_WINDOW_HOURS);
     if !(1..=MAX_WINDOW_HOURS).contains(&window_hours) {
         return Err(ChangeError::Invalid);
     }
+    Ok(window_hours)
+}
+
+pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value, ChangeError> {
+    let window_hours = window_hours(&query)?;
     let now = Utc::now();
     let since = now - Duration::hours(window_hours);
     Ok(json!({
@@ -78,11 +84,11 @@ async fn people(
                 COUNT(*) FILTER (WHERE seen.at IS NULL) AS never_seen,
                 MAX(seen.at) AS last_seen_at
          FROM accounts a
-         LEFT JOIN LATERAL (
-             SELECT MAX(s.seen_at) AS at FROM account_user_links l
+         LEFT JOIN (
+             SELECT l.account_id, MAX(s.seen_at) AS at FROM account_user_links l
              JOIN user_last_seen s ON s.user_id = l.user_profile_id
-             WHERE l.account_id = a.id
-         ) seen ON TRUE",
+             GROUP BY l.account_id
+         ) seen ON seen.account_id = a.id",
     )
     .bind(since)
     .bind(now - Duration::minutes(CONNECTED_WITHIN_MINUTES));

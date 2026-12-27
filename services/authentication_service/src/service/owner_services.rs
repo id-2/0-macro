@@ -45,9 +45,13 @@ const PHYSICAL_POOL_FRESH_SECS: i64 = 300;
 /// Executor id of the only command this map can run locally.
 pub const SET_CONTRIBUTION_CAP: &str = "team_storage.set_member_contribution_cap";
 
-/// Read the service control map. `query` accepts an optional `service` id,
-/// an optional `team_id` scope for the quota rows, and `window_hours`.
-pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value, ChangeError> {
+/// Rejects a map query [`read`] would not accept.
+pub(crate) fn check(query: &Value) -> Result<(), ChangeError> {
+    parse(query).map(|_| ())
+}
+
+/// The map query with its period in hours.
+fn parse(query: &Value) -> Result<(MapQuery, i64), ChangeError> {
     let query = MapQuery::deserialize(query).map_err(|_| ChangeError::Invalid)?;
     let window_hours = query.window_hours.unwrap_or(DEFAULT_WINDOW_HOURS);
     if !(1..=MAX_WINDOW_HOURS).contains(&window_hours) {
@@ -61,6 +65,13 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
     if query.team_id.is_some_and(|id| id.is_nil()) {
         return Err(ChangeError::Invalid);
     }
+    Ok((query, window_hours))
+}
+
+/// Read the service control map. `query` accepts an optional `service` id,
+/// an optional `team_id` scope for the quota rows, and `window_hours`.
+pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value, ChangeError> {
+    let (query, window_hours) = parse(&query)?;
     let since = Utc::now() - Duration::hours(window_hours);
     let mut gaps = Vec::new();
     let mut rows = Vec::new();
