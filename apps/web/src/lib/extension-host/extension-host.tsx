@@ -214,6 +214,19 @@ function brokerUrl(request: BrokerRequest): string {
 }
 
 /** Production broker transport over bearer-authenticated `fetchWithToken`. */
+/** Views save settings without waiting, so the host says why one was refused. */
+function isTeamSettingRefusal(
+  request: BrokerRequest,
+  response: BrokerResponse
+): boolean {
+  return (
+    request.service === 'extensions' &&
+    request.method === 'PUT' &&
+    /\/packages\/[^/]+\/settings\//.test(request.path) &&
+    response.status === 403
+  );
+}
+
 const productionBrokerTransport: BrokerTransport = {
   async send(request: BrokerRequest): Promise<BrokerResponse> {
     let errorResponse: BrokerResponse | undefined;
@@ -240,7 +253,11 @@ const productionBrokerTransport: BrokerTransport = {
       },
     });
     if (result.isOk()) return { status: 200, body: result.value ?? {} };
-    if (errorResponse) return errorResponse;
+    if (errorResponse) {
+      if (isTeamSettingRefusal(request, errorResponse))
+        toast.failure(t('extensionHost.settingsAdminOnly'));
+      return errorResponse;
+    }
     throw new HostCallError('host_unavailable');
   },
 };

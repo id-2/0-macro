@@ -1269,7 +1269,10 @@ export function SettingsPage(props: ComponentProps): JSX.Element {
             checked={autoExport()}
             onChange={(checked: boolean) => {
               setAutoExport(checked);
-              void props.host.settings.set('auto-export', checked);
+              // A refused save puts the switch back.
+              props.host.settings
+                .set('auto-export', checked)
+                .catch(() => setAutoExport(!checked));
             }}
             label={props.host.ui.t('setting_auto-export_label')}
           />
@@ -1279,10 +1282,9 @@ export function SettingsPage(props: ComponentProps): JSX.Element {
             checked={includeArgs()}
             onChange={(checked: boolean) => {
               setIncludeArgs(checked);
-              void props.host.settings.set(
-                'export-includes-arguments',
-                checked
-              );
+              props.host.settings
+                .set('export-includes-arguments', checked)
+                .catch(() => setIncludeArgs(!checked));
             }}
             label={props.host.ui.t('setting_export-includes-arguments_label')}
           />

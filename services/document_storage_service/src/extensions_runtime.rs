@@ -5,6 +5,9 @@
 //! `sqlx::query_scalar` bindings rather than compile-time `sqlx::query!` macros
 //! so offline builds (`SQLX_OFFLINE=true`) stay self-contained.
 
+#[cfg(test)]
+mod test;
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -596,6 +599,77 @@ async fn storage_delete<A: RoxAuthorizationService>(
     Ok(Json(json!({ "deleted": true })))
 }
 
+/// Saves one setting of an install. Settings apply to everyone the profile
+/// covers, so in a team profile only an admin or owner of the team saves them.
+async fn save_install_setting(
+    pool: &PgPool,
+    profile_id: Uuid,
+    install_id: Uuid,
+    user_id: &str,
+    key: &str,
+    value: &Value,
+) -> Result<(), RuntimeError> {
+    let mut tx = pool.begin().await.map_err(RuntimeError::db)?;
+    // The profile lock of the management service, which reads the settings and
+    // writes them back when it updates or rolls back an install.
+    sqlx::query(
+        "SELECT pg_advisory_xact_lock(hashtextextended('extension-profile:' || $1::uuid::text, 0))",
+    )
+    .bind(profile_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(RuntimeError::db)?;
+
+    let manages = sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS (
+             SELECT 1 FROM extension_profiles p
+             WHERE p.id = $1 AND p.deleted_at IS NULL
+               AND (
+                   p.user_id = $2
+                   OR EXISTS (
+                       SELECT 1 FROM team_user tu
+                       WHERE tu.team_id = p.team_id AND tu.user_id = $2
+                         AND tu.team_role IN ('admin', 'owner')
+                   )
+               )
+         )",
+    )
+    .bind(profile_id)
+    .bind(user_id)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(RuntimeError::db)?;
+    if !manages {
+        return Err(RuntimeError::new(StatusCode::FORBIDDEN, "forbidden"));
+    }
+
+    sqlx::query(
+        "INSERT INTO extension_install_settings AS s
+             (install_id, settings, schema_version, revision, user_id, updated_at)
+         VALUES ($1, jsonb_build_object($2::text, $3::jsonb), 1, 1, $4, now())
+         ON CONFLICT (install_id)
+         DO UPDATE SET
+             settings = CASE jsonb_typeof(s.settings) WHEN 'object' THEN s.settings ELSE '{}'::jsonb END
+                 || EXCLUDED.settings,
+             revision = s.revision + 1,
+             user_id = EXCLUDED.user_id,
+             updated_at = now()",
+    )
+    .bind(install_id)
+    .bind(key)
+    .bind(value)
+    .bind(user_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|error| match error.as_database_error() {
+        Some(db) if db.is_check_violation() => {
+            RuntimeError::new(StatusCode::TOO_MANY_REQUESTS, "quota_exceeded")
+        }
+        _ => RuntimeError::db(error),
+    })?;
+    tx.commit().await.map_err(RuntimeError::db)
+}
+
 #[derive(Debug, Deserialize)]
 struct SettingsPutBody {
     value: Value,
@@ -612,33 +686,15 @@ async fn settings_put<A: RoxAuthorizationService>(
     verify_live_install(&state.pool, profile, &package, query.install, &user_id).await?;
     let decoded_key = decode_key(&key)?;
 
-    let existing = sqlx::query_scalar::<_, Value>(
-        "SELECT settings FROM extension_install_settings WHERE install_id = $1",
+    save_install_setting(
+        &state.pool,
+        profile,
+        query.install,
+        &user_id,
+        &decoded_key,
+        &body.value,
     )
-    .bind(query.install)
-    .fetch_optional(&state.pool)
-    .await
-    .map_err(RuntimeError::db)?;
-
-    let mut map = match existing {
-        Some(Value::Object(obj)) => obj,
-        _ => serde_json::Map::new(),
-    };
-    map.insert(decoded_key, body.value);
-    let updated_settings = Value::Object(map);
-
-    sqlx::query(
-        "INSERT INTO extension_install_settings (install_id, settings, schema_version, revision, user_id, updated_at)
-         VALUES ($1, $2, 1, 1, $3, now())
-         ON CONFLICT (install_id)
-         DO UPDATE SET settings = EXCLUDED.settings, revision = extension_install_settings.revision + 1, user_id = EXCLUDED.user_id, updated_at = now()",
-    )
-    .bind(query.install)
-    .bind(&updated_settings)
-    .bind(&user_id)
-    .execute(&state.pool)
-    .await
-    .map_err(RuntimeError::db)?;
+    .await?;
 
     Ok(Json(json!({ "ok": true })))
 }

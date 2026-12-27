@@ -5600,6 +5600,8 @@ export const ruExtensionNamespaces = {
     taskCancelled: 'Операция отменена',
     transformHidden: 'Скрыто: {{count}} ({{name}})',
     transformShow: 'Показать',
+    settingsAdminOnly:
+      'Настройки расширения для команды может менять только администратор команды.',
     inspectorSection: 'Расширения',
     composerSourceFailed: '«{{name}}» не отвечает',
     safeModeManual: 'Безопасный режим: расширения отключены',
