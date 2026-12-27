@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { getWebOrigin } from '@core/util/webOrigin';
 import { formatRelativeTimestamp } from '@entity';
 import CheckIcon from '@phosphor/check.svg';
@@ -48,9 +49,11 @@ export function TeamInviteRow(props: {
         <div class="min-w-0 flex-1">
           <div class="text-sm text-ink truncate">{props.invite.email}</div>
           <div class="text-xs text-ink-muted">
-            Invited as {props.invite.team_role} · sent{' '}
-            {formatRelativeTimestamp(props.invite.last_sent_at, {
-              condensed: true,
+            {t('settingsTeam.invitedAs', {
+              role: t(`teamMembers.${props.invite.team_role}`),
+              time: formatRelativeTimestamp(props.invite.last_sent_at, {
+                condensed: true,
+              }),
             })}
           </div>
         </div>
@@ -59,27 +62,33 @@ export function TeamInviteRow(props: {
         <Tooltip
           label={
             canResend()
-              ? 'Resend invite'
-              : 'You can resend an hour after the last email'
+              ? t('settingsTeam.resend')
+              : t('settingsTeam.resendLater')
           }
         >
           <Button
             variant="ghost"
             size="sm"
             class="shrink-0"
-            aria-label="Resend invite"
+            aria-label={t('settingsTeam.resend')}
             disabled={!canResend() || props.resending}
             onClick={props.onResend}
           >
             <PaperPlaneTiltIcon class="size-4" />
           </Button>
         </Tooltip>
-        <Tooltip label={copied() ? 'Copied' : 'Copy invite link'}>
+        <Tooltip
+          label={
+            copied()
+              ? t('settingsTeam.copied')
+              : t('settingsTeam.copyInviteLink')
+          }
+        >
           <Button
             variant="ghost"
             size="sm"
             class="shrink-0"
-            aria-label="Copy invite link"
+            aria-label={t('settingsTeam.copyInviteLink')}
             onClick={handleCopyLink}
           >
             <Show when={copied()} fallback={<LinkIcon class="size-4" />}>
@@ -87,12 +96,12 @@ export function TeamInviteRow(props: {
             </Show>
           </Button>
         </Tooltip>
-        <Tooltip label="Cancel invite">
+        <Tooltip label={t('settingsTeam.cancelInvite')}>
           <Button
             variant="ghost"
             size="sm"
             class="shrink-0"
-            aria-label="Cancel invite"
+            aria-label={t('settingsTeam.cancelInvite')}
             onClick={props.onCancel}
           >
             <XIcon class="size-4" />

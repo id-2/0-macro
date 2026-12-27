@@ -1,5 +1,5 @@
 import { formatLocale, t } from '@app/lib/i18n';
-import { Badge, Button, ToggleSwitch } from '@ui';
+import { Badge, Button, cn, ToggleSwitch } from '@ui';
 import { For, type JSX, Show } from 'solid-js';
 import { pickText } from '../core/localized';
 import type {
@@ -9,6 +9,7 @@ import type {
   ExtensionRelease,
   InstallState,
 } from '../core/types';
+import { Disclosure } from './disclosure';
 import { errorText, platformLabel } from './labels';
 
 /** A card section: `h2` heading (S1) and its body. */
@@ -21,7 +22,7 @@ export function Section(props: {
     <section
       id={props.id}
       aria-labelledby={`${props.id}-title`}
-      class="flex flex-col gap-2 border-t border-edge-muted pt-4"
+      class="flex min-w-0 flex-col gap-2 border-t border-divider pt-4 first:border-t-0 first:pt-0"
       data-section={props.id}
     >
       <h2
@@ -53,21 +54,28 @@ function formatTime(iso: string): string {
   }).format(date);
 }
 
+/** What the package does: its example and the things it adds. */
 export function WhatItDoes(props: {
   listing: ExtensionListing;
   language: string;
 }) {
+  const example = () => pickText(props.listing.example, props.language);
   return (
-    <Section id="what" title={t('extensions.sectionWhat')}>
-      <dl class="flex flex-col gap-2 text-sm">
-        <dt class="text-ink-muted">{t('extensions.task')}</dt>
-        <dd class="text-ink">{pickText(props.listing.task, props.language)}</dd>
-        <dt class="text-ink-muted">{t('extensions.example')}</dt>
-        <dd class="text-ink">
-          {pickText(props.listing.example, props.language)}
-        </dd>
-      </dl>
-    </Section>
+    <Show when={example() || props.listing.capabilities.length > 0}>
+      <Section id="capabilities" title={t('extensions.sectionCapabilities')}>
+        <ul class="list-disc pl-5 text-sm text-ink">
+          <For each={props.listing.capabilities}>
+            {(capability) => <li>{pickText(capability, props.language)}</li>}
+          </For>
+        </ul>
+        <Show when={example()}>
+          <p class="text-sm text-ink-muted">
+            <span class="font-medium text-ink">{t('extensions.example')}:</span>{' '}
+            {example()}
+          </p>
+        </Show>
+      </Section>
+    </Show>
   );
 }
 
@@ -77,18 +85,18 @@ const SUPPORT_KEYS = {
   none: 'extensions.supportNone',
 } as const;
 
-/** Capabilities and a platform table with `th scope` (S11). */
-export function Capabilities(props: {
+/** Whether this Rox runs the release, and a platform table with `th scope` (S11). */
+export function Compatibility(props: {
   listing: ExtensionListing;
   language: string;
 }) {
   return (
-    <Section id="capabilities" title={t('extensions.sectionCapabilities')}>
-      <ul class="list-disc pl-5 text-sm text-ink">
-        <For each={props.listing.capabilities}>
-          {(capability) => <li>{pickText(capability, props.language)}</li>}
-        </For>
-      </ul>
+    <Section id="compatibility" title={t('extensions.compatTitle')}>
+      <p class="text-sm text-ink">
+        {props.listing.compat.ok
+          ? t('extensions.compatOk')
+          : t('extensions.compatNo')}
+      </p>
       <table class="w-full text-left text-sm">
         <caption class="sr-only">{t('extensions.platformsCaption')}</caption>
         <thead>
@@ -123,6 +131,14 @@ export function Capabilities(props: {
           </For>
         </tbody>
       </table>
+      <Show when={props.listing.compat.range}>
+        {(range) => (
+          <p class="text-xs text-ink-muted">
+            {t('extensions.compatRange')}{' '}
+            {t('extensions.compatRangeValue', range())}
+          </p>
+        )}
+      </Show>
     </Section>
   );
 }
@@ -158,8 +174,10 @@ export function Dependencies(props: {
             {(dependency) => (
               <li>
                 {dependency.optional
-                  ? t('extensions.dependencyOptional', { name: dependency.id })
-                  : dependency.id}
+                  ? t('extensions.dependencyOptional', {
+                      name: dependency.name ?? dependency.id,
+                    })
+                  : (dependency.name ?? dependency.id)}
               </li>
             )}
           </For>
@@ -169,19 +187,12 @@ export function Dependencies(props: {
   );
 }
 
-function changesText(
-  release: ExtensionRelease,
-  language: string,
-  oldest: boolean
-): string {
-  if (release.changes) return pickText(release.changes, language);
-  return oldest ? t('extensions.firstRelease') : '';
-}
-
 /** Releases newest first; "Restore" sits on the previous release when the host allows it. */
 export function VersionList(props: {
   releases: ExtensionRelease[];
   activeVersion: string | null;
+  /** The catalog's version, when it is newer than the installed one. */
+  availableVersion?: string;
   language: string;
   rollbackVersion?: string;
   onRollback?: () => void;
@@ -190,7 +201,7 @@ export function VersionList(props: {
     <Section id="versions" title={t('extensions.sectionVersions')}>
       <ul class="flex flex-col gap-3 text-sm">
         <For each={props.releases}>
-          {(release, index) => (
+          {(release) => (
             <li class="flex flex-col gap-1" data-version={release.version}>
               <div class="flex flex-wrap items-center gap-2">
                 <span class="font-medium text-ink">{release.version}</span>
@@ -199,24 +210,31 @@ export function VersionList(props: {
                     {t('extensions.versionCurrent')}
                   </Badge>
                 </Show>
+                <Show when={release.version === props.availableVersion}>
+                  <Badge size="xs" variant="accent">
+                    {t('extensions.versionAvailable')}
+                  </Badge>
+                </Show>
                 <Show when={release.revoked}>
                   <Badge size="xs" variant="outline">
                     {t('extensions.versionRevoked')}
                   </Badge>
                 </Show>
-                <span class="text-xs text-ink-muted">
-                  {t('extensions.publishedOn', {
-                    date: formatDate(release.publishedAt),
-                  })}
-                </span>
+                <Show when={release.publishedAt}>
+                  <span class="text-xs text-ink-muted">
+                    {t('extensions.publishedOn', {
+                      date: formatDate(release.publishedAt),
+                    })}
+                  </span>
+                </Show>
               </div>
-              <p class="text-ink-muted">
-                {changesText(
-                  release,
-                  props.language,
-                  index() === props.releases.length - 1
+              <Show when={release.changes}>
+                {(changes) => (
+                  <p class="text-ink-muted">
+                    {pickText(changes(), props.language)}
+                  </p>
                 )}
-              </p>
+              </Show>
               <Show
                 when={
                   props.onRollback &&
@@ -239,6 +257,9 @@ export function VersionList(props: {
           )}
         </For>
       </ul>
+      <Show when={props.releases.every((release) => !release.changes)}>
+        <p class="text-xs text-ink-muted">{t('extensions.changesMissing')}</p>
+      </Show>
     </Section>
   );
 }
@@ -249,45 +270,85 @@ const SOURCE_KEYS = {
   original: 'extensions.originOriginal',
 } as const;
 
+/** Who made the release, where it comes from and whether its signature holds. */
 export function SourceInfo(props: { details: ExtensionDetails }) {
   const listing = () => props.details.listing;
   const current = () =>
     props.details.releases.find((r) => r.version === listing().version);
   return (
     <Section id="source" title={t('extensions.sectionSource')}>
-      <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt class="text-ink-muted">{t('extensions.publisher')}</dt>
-        <dd class="min-w-0 text-ink">
-          {listing().publisher.name}
-          <Show when={listing().publisher.verified}>
-            <span class="ml-2 text-xs text-ink-muted">
-              {t('extensions.publisherVerified')}
-            </span>
-          </Show>
-        </dd>
-        <dt class="text-ink-muted">{t(SOURCE_KEYS[listing().source.kind])}</dt>
-        <dd class="min-w-0 text-ink">{listing().source.upstreamName ?? ''}</dd>
-        <dt class="text-ink-muted">{t('extensions.license')}</dt>
-        <dd class="min-w-0 text-ink">{listing().license}</dd>
-        <dt class="text-ink-muted">{t('extensions.version')}</dt>
-        <dd class="min-w-0 text-ink">{listing().version}</dd>
-        <Show when={current()}>
-          {(release) => (
-            <>
-              <dt class="text-ink-muted">{t('extensions.contentHash')}</dt>
-              <dd class="min-w-0 truncate font-mono text-xs text-ink">
-                {release().contentHash}
-              </dd>
-            </>
-          )}
-        </Show>
-      </dl>
-      <p class="text-sm text-ink">
+      <p class="text-sm font-medium text-ink">
         {props.details.verification.status === 'verified'
           ? t('extensions.signatureVerified')
           : t('extensions.signatureUnverified')}
       </p>
+      <dl class="flex flex-col gap-1.5 text-sm">
+        <div>
+          <dt class="text-xs text-ink-muted">{t('extensions.publisher')}</dt>
+          <dd class="text-ink wrap-anywhere">
+            {listing().publisher.name}
+            <Show when={listing().publisher.verified}>
+              <span class="block text-xs text-ink-muted">
+                {t('extensions.publisherVerified')}
+              </span>
+            </Show>
+          </dd>
+        </div>
+        <Show
+          when={listing().source.upstreamName || listing().source.upstreamUrl}
+          fallback={
+            <div class="text-ink">{t(SOURCE_KEYS[listing().source.kind])}</div>
+          }
+        >
+          <div>
+            <dt class="text-xs text-ink-muted">
+              {t(SOURCE_KEYS[listing().source.kind])}
+            </dt>
+            <dd class="text-ink wrap-anywhere">
+              {listing().source.upstreamName ?? listing().source.upstreamUrl}
+            </dd>
+          </div>
+        </Show>
+        <Show when={listing().license}>
+          <div>
+            <dt class="text-xs text-ink-muted">{t('extensions.license')}</dt>
+            <dd class="text-ink wrap-anywhere">{listing().license}</dd>
+          </div>
+        </Show>
+      </dl>
+      <Disclosure summary={t('extensions.technicalDetails')}>
+        <dl class="flex flex-col gap-1.5 text-xs">
+          <TechnicalRow
+            label={t('extensions.packageId')}
+            value={listing().id}
+          />
+          <TechnicalRow
+            label={t('extensions.version')}
+            value={listing().version}
+          />
+          <TechnicalRow
+            label={t('extensions.sourceRepository')}
+            value={listing().source.upstreamUrl}
+          />
+          <TechnicalRow
+            label={t('extensions.contentHash')}
+            value={current()?.contentHash}
+          />
+        </dl>
+      </Disclosure>
     </Section>
+  );
+}
+
+/** One exact value; an empty one has no row. */
+function TechnicalRow(props: { label: string; value: string | undefined }) {
+  return (
+    <Show when={props.value}>
+      <div>
+        <dt class="text-ink-muted">{props.label}</dt>
+        <dd class="font-mono text-ink wrap-anywhere">{props.value}</dd>
+      </div>
+    </Show>
   );
 }
 
@@ -314,57 +375,61 @@ export function Diagnostics(props: {
           {t(HEALTH_KEYS[health().status])}
         </p>
         <Show when={health().savedState || health().activationState}>
-          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-            <Show when={health().savedState}>
-              {(saved) => (
-                <>
-                  <dt class="text-ink-muted">
-                    {t('extensions.healthSavedState')}
-                  </dt>
-                  <dd class="font-mono text-ink">{saved()}</dd>
-                </>
-              )}
-            </Show>
-            <Show when={health().activationState}>
-              {(activation) => (
-                <>
-                  <dt class="text-ink-muted">
-                    {t('extensions.healthActivationState')}
-                  </dt>
-                  <dd class="flex items-center gap-2 font-mono text-ink">
-                    <span>{activation()}</span>
-                    <Show when={activation() === 'waiting_dependency'}>
-                      <Badge size="xs" variant="outline">
-                        {t('extensions.healthWaitingDependency')}
-                      </Badge>
-                    </Show>
-                  </dd>
-                </>
-              )}
-            </Show>
-            <Show when={health().activationMs !== undefined}>
-              <dt class="text-ink-muted">
-                {t('extensions.healthActivationMs')}
-              </dt>
-              <dd class="font-mono text-ink">
-                {t('extensions.healthDurationMs', {
-                  ms: String(health().activationMs ?? 0),
-                })}
-              </dd>
-            </Show>
-            <Show when={health().chunkBytes !== undefined}>
-              <dt class="text-ink-muted">{t('extensions.healthChunkBytes')}</dt>
-              <dd class="font-mono text-ink">
-                {t('extensions.healthBytes', {
-                  bytes: String(health().chunkBytes ?? 0),
-                })}
-              </dd>
-            </Show>
-          </dl>
+          <Disclosure summary={t('extensions.technicalDetails')}>
+            <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+              <Show when={health().savedState}>
+                {(saved) => (
+                  <>
+                    <dt class="text-ink-muted">
+                      {t('extensions.healthSavedState')}
+                    </dt>
+                    <dd class="font-mono text-ink">{saved()}</dd>
+                  </>
+                )}
+              </Show>
+              <Show when={health().activationState}>
+                {(activation) => (
+                  <>
+                    <dt class="text-ink-muted">
+                      {t('extensions.healthActivationState')}
+                    </dt>
+                    <dd class="flex items-center gap-2 font-mono text-ink">
+                      <span>{activation()}</span>
+                      <Show when={activation() === 'waiting_dependency'}>
+                        <Badge size="xs" variant="outline">
+                          {t('extensions.healthWaitingDependency')}
+                        </Badge>
+                      </Show>
+                    </dd>
+                  </>
+                )}
+              </Show>
+              <Show when={health().activationMs !== undefined}>
+                <dt class="text-ink-muted">
+                  {t('extensions.healthActivationMs')}
+                </dt>
+                <dd class="font-mono text-ink">
+                  {t('extensions.healthDurationMs', {
+                    ms: String(health().activationMs ?? 0),
+                  })}
+                </dd>
+              </Show>
+              <Show when={health().chunkBytes !== undefined}>
+                <dt class="text-ink-muted">
+                  {t('extensions.healthChunkBytes')}
+                </dt>
+                <dd class="font-mono text-ink">
+                  {t('extensions.healthBytes', {
+                    bytes: String(health().chunkBytes ?? 0),
+                  })}
+                </dd>
+              </Show>
+            </dl>
+          </Disclosure>
         </Show>
         <Show when={health().lastCrashReport}>
           {(report) => (
-            <div class="rounded-md border border-edge-muted bg-surface p-2 text-xs">
+            <div class="rounded-xl bg-inset p-3 text-xs">
               <p class="font-medium text-failure">
                 {t('extensions.healthCrashReport', {
                   contribution: report().contributionId,
@@ -469,15 +534,20 @@ export function ContributionToggles(props: {
         <p class="text-xs text-ink-muted">
           {t('extensions.contributionsHint')}
         </p>
-        <ul class="flex flex-col divide-y divide-edge-muted">
+        <ul class="flex flex-col divide-y divide-divider">
           <For each={props.toggles}>
             {(item) => (
               <li
                 class="flex items-center justify-between gap-3 py-2"
                 data-contribution-toggle={item.contributionId}
               >
-                <span class="min-w-0 truncate font-mono text-xs text-ink">
-                  {item.contributionId}
+                <span
+                  class={cn(
+                    'min-w-0 text-ink wrap-anywhere',
+                    item.title ? 'text-sm' : 'font-mono text-xs'
+                  )}
+                >
+                  {item.title ?? item.contributionId}
                 </span>
                 <ToggleSwitch
                   size="sm"
@@ -487,7 +557,7 @@ export function ContributionToggles(props: {
                     props.onToggle(item.contributionId, !enabled)
                   }
                   label={t('extensions.contributionToggleLabel', {
-                    id: item.contributionId,
+                    id: item.title ?? item.contributionId,
                   })}
                   labelClass="sr-only"
                 />

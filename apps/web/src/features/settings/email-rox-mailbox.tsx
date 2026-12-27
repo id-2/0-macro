@@ -1,26 +1,23 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { useChannelsContext } from '@core/context/channels';
 import { useEmail, useUserId } from '@core/context/user';
 import {
-  ROX_MAILBOX_FOLDERS,
   isAllowedHandle,
   mailboxAddress,
   mailboxNameError,
+  ROX_MAILBOX_FOLDERS,
+  type RoxMailboxPreferences,
   readRoxMailboxPreferences,
   writeRoxMailboxPreferences,
-  type RoxMailboxPreferences,
 } from '@core/email/rox-mailbox';
 import { useEmailLinks } from '@core/email-link';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { platformFetch } from '@core/util/platformFetch';
 import { Button, ToggleSwitch } from '@ui';
 import { createEffect, createSignal, For, Show } from 'solid-js';
-import {
-  SettingsCard,
-  SettingsRow,
-  SettingsSection,
-} from './primitives';
+import { SettingsCard, SettingsRow, SettingsSection } from './primitives';
 
 // Russian captions for the two addresses live only in
 // lib/i18n/locales/ru-pending/mail.json. This screen does not load that file.
@@ -67,9 +64,7 @@ export function RoxMailboxSettings() {
 
   const links = () => (query.isSuccess ? query.data.links : []);
   const roxLink = () =>
-    links().find(
-      (link) => link.provider === 'ROX' && link.rox_id === userId()
-    );
+    links().find((link) => link.provider === 'ROX' && link.rox_id === userId());
   const mailboxId = () => roxLink()?.id ?? 'pending';
   const roxAddress = () => {
     const linked = roxLink()?.email_address;
@@ -107,18 +102,16 @@ export function RoxMailboxSettings() {
       await claimMailboxName(handle);
       const opened = await initEmailLink();
       if (opened.isErr()) {
-        toast.failure(
-          'The name was saved, but the Rox mailbox could not be opened.'
-        );
+        toast.failure(t('settingsRoxMailbox.savedNotOpened'));
         return;
       }
-      toast.success('Rox mailbox is now the default address.');
+      toast.success(t('settingsRoxMailbox.nowDefault'));
       setName('');
     } catch (cause) {
       toast.failure(
         cause instanceof Error && cause.message === 'taken'
-          ? 'That name is taken, or this account already chose one.'
-          : 'That name could not be claimed.'
+          ? t('settingsRoxMailbox.nameTaken')
+          : t('settingsRoxMailbox.nameFailed')
       );
     } finally {
       setClaiming(false);
@@ -143,27 +136,27 @@ export function RoxMailboxSettings() {
 
   return (
     <SettingsSection
-      title="Rox mailbox"
-      description="Your default address, separate from the email you signed in with. Google Workspace and Outlook stay connected above."
+      title={t('settingsRoxMailbox.title')}
+      description={t('settingsRoxMailbox.description')}
     >
       <SettingsCard>
         <SettingsRow
-          label="Sign-in"
-          description="The address you used to enter. It is not the Rox mailbox."
+          label={t('settingsRoxMailbox.signIn')}
+          description={t('settingsRoxMailbox.signInDescription')}
         >
           <span class="ph-no-capture text-sm text-ink">
-            {email() || 'No sign-in address'}
+            {email() || t('settingsRoxMailbox.noSignIn')}
           </span>
         </SettingsRow>
         <SettingsRow
-          label="Rox mailbox"
-          description="Default address. Incoming mail stays in this inbox."
+          label={t('settingsRoxMailbox.title')}
+          description={t('settingsRoxMailbox.mailboxDescription')}
         >
           <span class="ph-no-capture flex items-center gap-2 text-sm text-ink">
-            <span>{roxAddress() ?? 'Choose a name'}</span>
+            <span>{roxAddress() ?? t('settingsRoxMailbox.chooseName')}</span>
             <Show when={roxAddress()}>
               <span class="rounded bg-edge-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-muted">
-                Default
+                {t('settingsRoxMailbox.default')}
               </span>
             </Show>
           </span>
@@ -172,8 +165,8 @@ export function RoxMailboxSettings() {
           <SettingsRow
             stackOnNarrow
             align="start"
-            label="Mailbox name"
-            description="3–32 lowercase letters, numbers, dots, underscores, or hyphens. Reserved and taken names are refused."
+            label={t('settingsRoxMailbox.mailboxName')}
+            description={t('settingsRoxMailbox.nameHint')}
           >
             <form
               class="flex min-w-0 flex-col gap-2"
@@ -189,7 +182,7 @@ export function RoxMailboxSettings() {
                 minLength={3}
                 maxLength={32}
                 pattern="[a-z0-9._-]+"
-                aria-label="Mailbox name"
+                aria-label={t('settingsRoxMailbox.mailboxName')}
                 value={name()}
                 disabled={claiming()}
                 onInput={(event) => setName(event.currentTarget.value)}
@@ -205,7 +198,9 @@ export function RoxMailboxSettings() {
                 size="sm"
                 disabled={claiming() || !isAllowedHandle(name().trim())}
               >
-                {claiming() ? 'Saving name…' : 'Use this mailbox'}
+                {claiming()
+                  ? t('settingsRoxMailbox.savingName')
+                  : t('settingsRoxMailbox.useMailbox')}
               </Button>
             </form>
           </SettingsRow>
@@ -213,12 +208,17 @@ export function RoxMailboxSettings() {
       </SettingsCard>
 
       <SettingsCard>
-        <SettingsRow label="Folders" description="The Rox mailbox folders." />
+        <SettingsRow
+          label={t('settingsRoxMailbox.folders')}
+          description={t('settingsRoxMailbox.foldersDescription')}
+        />
         <For each={ROX_MAILBOX_FOLDERS}>
           {(folder) => (
             <SettingsRow label={folder.name} description={folder.detail}>
               <Show when={folder.id === 'inbox'}>
-                <span class="text-xs text-ink-muted">Default</span>
+                <span class="text-xs text-ink-muted">
+                  {t('settingsRoxMailbox.default')}
+                </span>
               </Show>
             </SettingsRow>
           )}
@@ -228,8 +228,8 @@ export function RoxMailboxSettings() {
       <SettingsCard>
         <SettingsRow
           stackOnNarrow
-          label="Automatic tags"
-          description="Tags applied by the rules below. They stay on this mailbox."
+          label={t('settingsRoxMailbox.autoTags')}
+          description={t('settingsRoxMailbox.autoTagsDescription')}
         >
           <form
             class="flex min-w-0 items-center gap-2"
@@ -241,12 +241,12 @@ export function RoxMailboxSettings() {
             <input
               class={inputClass}
               type="text"
-              aria-label="Automatic tag"
+              aria-label={t('settingsRoxMailbox.autoTag')}
               value={tagDraft()}
               onInput={(event) => setTagDraft(event.currentTarget.value)}
             />
             <Button type="submit" variant="secondary" size="sm">
-              Add tag
+              {t('settingsRoxMailbox.addTag')}
             </Button>
           </form>
         </SettingsRow>
@@ -256,7 +256,7 @@ export function RoxMailboxSettings() {
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label={`Remove tag ${tag}`}
+                aria-label={t('settingsRoxMailbox.removeTag', { tag })}
                 onClick={() =>
                   save({
                     ...prefs(),
@@ -264,7 +264,7 @@ export function RoxMailboxSettings() {
                   })
                 }
               >
-                Remove
+                {t('settingsRoxMailbox.remove')}
               </Button>
             </SettingsRow>
           )}
@@ -275,8 +275,8 @@ export function RoxMailboxSettings() {
         <SettingsRow
           stackOnNarrow
           align="start"
-          label="Processing rules"
-          description="When mail arrives from a sender, apply a tag. The message stays in the inbox."
+          label={t('settingsRoxMailbox.rules')}
+          description={t('settingsRoxMailbox.rulesDescription')}
         >
           <form
             class="flex min-w-0 flex-col gap-2"
@@ -288,21 +288,21 @@ export function RoxMailboxSettings() {
             <input
               class={inputClass}
               type="text"
-              aria-label="Rule sender"
-              placeholder="Sender"
+              aria-label={t('settingsRoxMailbox.ruleSender')}
+              placeholder={t('settingsRoxMailbox.sender')}
               value={ruleFrom()}
               onInput={(event) => setRuleFrom(event.currentTarget.value)}
             />
             <input
               class={inputClass}
               type="text"
-              aria-label="Rule tag"
-              placeholder="Tag"
+              aria-label={t('settingsRoxMailbox.ruleTag')}
+              placeholder={t('settingsRoxMailbox.tag')}
               value={ruleTag()}
               onInput={(event) => setRuleTag(event.currentTarget.value)}
             />
             <Button type="submit" variant="secondary" size="sm">
-              Add rule
+              {t('settingsRoxMailbox.addRule')}
             </Button>
           </form>
         </SettingsRow>
@@ -310,20 +310,24 @@ export function RoxMailboxSettings() {
           {(rule) => (
             <SettingsRow
               label={rule.from}
-              description={`Apply tag “${rule.tag}”.`}
+              description={t('settingsRoxMailbox.applyTag', { tag: rule.tag })}
             >
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label={`Remove rule for ${rule.from}`}
+                aria-label={t('settingsRoxMailbox.removeRule', {
+                  sender: rule.from,
+                })}
                 onClick={() =>
                   save({
                     ...prefs(),
-                    rules: prefs().rules.filter((existing) => existing !== rule),
+                    rules: prefs().rules.filter(
+                      (existing) => existing !== rule
+                    ),
                   })
                 }
               >
-                Remove
+                {t('settingsRoxMailbox.remove')}
               </Button>
             </SettingsRow>
           )}
@@ -333,12 +337,12 @@ export function RoxMailboxSettings() {
       <SettingsCard>
         <SettingsRow
           stackOnNarrow
-          label="Forwarding"
-          description="Keeps a forwarding address for this mailbox. This screen does not send mail."
+          label={t('settingsRoxMailbox.forwarding')}
+          description={t('settingsRoxMailbox.forwardingDescription')}
         >
           <ToggleSwitch
             size="md"
-            label="Forward from the Rox mailbox"
+            label={t('settingsRoxMailbox.forwardFrom')}
             labelClass="sr-only"
             checked={prefs().forwardEnabled}
             onChange={(checked) =>
@@ -346,12 +350,12 @@ export function RoxMailboxSettings() {
             }
           />
         </SettingsRow>
-        <SettingsRow label="Forward to">
+        <SettingsRow label={t('settingsRoxMailbox.forwardTo')}>
           <input
             class={inputClass}
             type="text"
             autocomplete="off"
-            aria-label="Forwarding address"
+            aria-label={t('settingsRoxMailbox.forwardAddress')}
             value={prefs().forwardTo}
             onInput={(event) =>
               save({ ...prefs(), forwardTo: event.currentTarget.value })
@@ -363,12 +367,12 @@ export function RoxMailboxSettings() {
       <SettingsCard>
         <SettingsRow
           stackOnNarrow
-          label="Channel copy"
-          description="A copy can go to a channel. The message itself stays in the inbox."
+          label={t('settingsRoxMailbox.channelCopy')}
+          description={t('settingsRoxMailbox.channelCopyDescription')}
         >
           <ToggleSwitch
             size="md"
-            label="Copy incoming mail to a channel"
+            label={t('settingsRoxMailbox.copyToChannel')}
             labelClass="sr-only"
             checked={prefs().copyEnabled}
             onChange={(checked) => save({ ...prefs(), copyEnabled: checked })}
@@ -376,12 +380,12 @@ export function RoxMailboxSettings() {
         </SettingsRow>
         <SettingsRow
           stackOnNarrow
-          label="Channel"
-          description="Where the copy is posted. The inbox copy is not removed."
+          label={t('settingsRoxMailbox.channel')}
+          description={t('settingsRoxMailbox.channelDescription')}
         >
           <select
             class={inputClass}
-            aria-label="Channel for the inbox copy"
+            aria-label={t('settingsRoxMailbox.channelFor')}
             value={prefs().channelId ?? ''}
             onChange={(event) =>
               save({
@@ -390,7 +394,7 @@ export function RoxMailboxSettings() {
               })
             }
           >
-            <option value="">Choose a channel</option>
+            <option value="">{t('settingsRoxMailbox.chooseChannel')}</option>
             <For each={channelOptions()}>
               {(channel) => <option value={channel.id}>{channel.name}</option>}
             </For>

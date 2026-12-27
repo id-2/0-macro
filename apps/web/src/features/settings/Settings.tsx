@@ -45,6 +45,8 @@ import {
 } from '@core/signal/settingsTab';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { isPlatform } from '@core/util/platform';
+import CaretRightIcon from '@icon/system/regular/caret-right.svg';
+import ShieldIcon from '@icon/system/regular/shield-check.svg';
 import { useOutlookAvailable } from '@queries/auth/outlook-link';
 import { useRoxComputersRollout } from '@queries/computers/computers';
 import { useSearchParams } from '@solidjs/router';
@@ -55,6 +57,7 @@ import {
   createSignal,
   type JSX,
   Match,
+  onCleanup,
   onMount,
   Show,
   Switch,
@@ -83,6 +86,7 @@ import {
   SETTINGS_HUB_ITEMS,
   type SettingsHubId,
 } from './variant-c/hub-config';
+import { registerHubHotkeys } from './variant-c/hub-hotkeys';
 import {
   routedHubTarget,
   settingsHubPath,
@@ -269,6 +273,12 @@ export function SettingsPanel(props: SettingsPanelProps) {
       );
     });
   };
+
+  if (variantCEnabled()) {
+    registerHubHotkeys(settingsHotkeyScope, (hub) =>
+      selectVariantCHub(hub.id, hub.defaultTab, hub.defaultSubTab)
+    );
+  }
 
   const handleVariantCSubTab = (subTab: string) => {
     const hub = activeHubTarget().hub;
@@ -515,8 +525,10 @@ function SettingsNavigationBar() {
 function OwnerConsoleSidebarShortcut(props: { onOpen: () => void }) {
   const [admitted, setAdmitted] = createSignal(false);
 
+  const controller = new AbortController();
+  onCleanup(() => controller.abort());
+
   onMount(() => {
-    const controller = new AbortController();
     const client = createHttpOwnerAdminClient();
     client
       .fetchSession({ signal: controller.signal })
@@ -526,17 +538,21 @@ function OwnerConsoleSidebarShortcut(props: { onOpen: () => void }) {
       .catch(() => {
         // Non-owners receive 401/403; keep the shortcut completely hidden.
       });
-    return () => controller.abort();
   });
 
   return (
     <Show when={admitted()}>
       <button
         type="button"
-        class="w-full rounded-md border border-edge-muted bg-surface-subtle px-2.5 py-1.5 text-left text-xs font-medium text-ink hover:bg-surface"
+        class="group flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-xs text-ink-muted outline-none transition-colors hover:bg-hover hover:text-ink focus-visible:bg-hover focus-visible:text-ink focus-visible:ring-2 focus-visible:ring-accent/40 active:bg-active touch:h-11"
         onClick={() => props.onOpen()}
       >
-        Панель владельца
+        <ShieldIcon aria-hidden="true" class="size-4 shrink-0" />
+        <span class="min-w-0 flex-1">{t('settingsNav.ownerConsole')}</span>
+        <CaretRightIcon
+          aria-hidden="true"
+          class="size-3 shrink-0 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+        />
       </button>
     </Show>
   );

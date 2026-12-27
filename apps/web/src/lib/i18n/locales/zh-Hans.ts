@@ -1024,8 +1024,7 @@ export default {
     copyAvailabilityNoFreeTimeToast: '该时间段内没有空闲时间',
     copyAvailabilityCopyFailed: '复制空闲时间失败',
     watchTutorial: '观看教程',
-    watchTutorialDescription:
-      '观看教程：了解如何使用 Rox Calendar，{{length}}',
+    watchTutorialDescription: '观看教程：了解如何使用 Rox Calendar，{{length}}',
     dismissTutorial: '关闭',
     upcomingEvents: '即将到来的日程',
     tomorrow: '明天',
@@ -1088,8 +1087,7 @@ export default {
     setupPermissionDescription: '授予日历访问权限，以在 Rox 中显示你的日程。',
     setupPermissionAction: '授予访问权限',
     setupDisabledTitle: '日历已关闭',
-    setupDisabledDescription:
-      '重新授予日历访问权限，以在 Rox 中显示你的日程。',
+    setupDisabledDescription: '重新授予日历访问权限，以在 Rox 中显示你的日程。',
     setupDisabledAction: '开启',
     setupReauthTitle: '重新连接日历',
     setupReauthDescription: '重新连接你的账号以恢复日历同步。',

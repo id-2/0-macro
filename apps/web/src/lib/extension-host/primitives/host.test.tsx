@@ -13,8 +13,14 @@ import {
   type WebHandlersOf,
 } from '@rox-one/extension-sdk';
 import { createTestHost, fixtureRef } from '@rox-one/extension-sdk/testing';
-import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import { createRoot, createSignal, type JSX } from 'solid-js';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@solidjs/testing-library';
+import { createRoot, createSignal, For, type JSX } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExtensionHostContextProvider } from '../context/extension-host-context';
 import { agentToolName } from '../core/rules';
@@ -34,6 +40,7 @@ import {
   CONTROL_MANIFEST,
   type ControlSpies,
   controlEntries,
+  controlModule,
   createControlSpies,
   createFakeEnablement,
   createFakeNotifications,
@@ -380,6 +387,99 @@ describe('disable removes every contribution and listener', () => {
     await settled(host, CONTROL_ID, 'disabled');
     expect(host.health(CONTROL_ID)?.lastErrorCode).toBe('PERMISSION_DENIED');
     expect(host.stats().liveRegistrations).toBe(0);
+  });
+});
+
+describe('loading and unloading while the app runs', () => {
+  const NEIGHBOUR_ID = 'test.neighbour';
+  const neighbourEnabled = {
+    ...CONTROL_ENABLED,
+    id: NEIGHBOUR_ID,
+    installId: 'install-neighbour',
+  };
+
+  function createPair() {
+    const neighbour = createControlSpies();
+    const harness = createHarness(profileSet('profile-a', [neighbourEnabled]), {
+      manifests: [
+        {
+          ...CONTROL_MANIFEST,
+          id: NEIGHBOUR_ID,
+          locales: { namespace: 'extTestNeighbour', supported: ['en'] },
+        },
+      ],
+      entries: [
+        {
+          id: NEIGHBOUR_ID,
+          version: '1.0.0',
+          load: async () => ({ default: controlModule(neighbour) }),
+        },
+      ],
+    });
+    render(() => (
+      <For each={[NEIGHBOUR_ID, CONTROL_ID]}>
+        {(id) => (
+          <section data-testid={id}>
+            <RenderedContribution
+              host={harness.host}
+              contributionKey={`${id}/control-panel`}
+              props={{ target: { type: 'document', id: 'd1', title: 'D1' } }}
+            />
+          </section>
+        )}
+      </For>
+    ));
+    const pane = (id: string) => within(screen.getByTestId(id));
+    return { ...harness, neighbour, pane };
+  }
+
+  it('repeats on a mounted pane, leaves nothing behind and never touches a running neighbour', async () => {
+    const { host, spies, enablement, notifications, errors, neighbour, pane } =
+      createPair();
+    await pane(NEIGHBOUR_ID).findByTestId('control-panel');
+    const alone = host.stats().liveRegistrations;
+    const listenersAlone = host.busListeners();
+
+    for (let round = 1; round <= 10; round += 1) {
+      enablement.setEffectiveSet(
+        profileSet('profile-a', [neighbourEnabled, CONTROL_ENABLED])
+      );
+      await pane(CONTROL_ID).findByTestId('control-panel');
+      await host.runCommand('test.control/control-command');
+      expect(spies.command).toHaveBeenCalledTimes(round);
+
+      enablement.setEffectiveSet(profileSet('profile-a', [neighbourEnabled]));
+      await settled(host, CONTROL_ID, 'disabled');
+      await pane(CONTROL_ID).findByText('extensionHost.off');
+      expect(host.stats().liveRegistrations).toBe(alone);
+      expect(host.busListeners()).toBe(listenersAlone);
+      expect(notifications.count()).toBe(1);
+    }
+
+    expect(spies.deactivate).toHaveBeenCalledTimes(10);
+    expect(pane(NEIGHBOUR_ID).getByTestId('control-panel')).toBeTruthy();
+    expect(neighbour.renderPanel).toHaveBeenCalledTimes(1);
+    expect(neighbour.deactivate).not.toHaveBeenCalled();
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('settles on the last choice when the switch flips faster than a load', async () => {
+    const { host, enablement, errors, pane } = createPair();
+    await pane(NEIGHBOUR_ID).findByTestId('control-panel');
+    for (let flip = 0; flip < 9; flip += 1) {
+      enablement.setEffectiveSet(
+        profileSet(
+          'profile-a',
+          flip % 2 === 0
+            ? [neighbourEnabled, CONTROL_ENABLED]
+            : [neighbourEnabled]
+        )
+      );
+    }
+    expect(await pane(CONTROL_ID).findByTestId('control-panel')).toBeTruthy();
+    expect(host.health(CONTROL_ID)?.state).toBe('active');
+    expect(host.health(NEIGHBOUR_ID)?.state).toBe('active');
+    expect(errors).not.toHaveBeenCalled();
   });
 });
 

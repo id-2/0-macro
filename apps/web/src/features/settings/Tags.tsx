@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import PencilIcon from '@icon/system/regular/pencil-simple.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import TrashIcon from '@icon/system/regular/trash.svg';
@@ -57,7 +58,9 @@ type ShareConflict = {
 function EmptyTagRows(props: { scope: TagScope }) {
   return (
     <div class="px-6 py-8 text-center text-sm text-ink-extra-muted">
-      No {props.scope === 'team' ? 'team' : 'personal'} tags
+      {props.scope === 'team'
+        ? t('settingsTags.emptyTeam')
+        : t('settingsTags.emptyPersonal')}
     </div>
   );
 }
@@ -102,10 +105,12 @@ function TagListSection(props: {
                         <Show when={props.onShare}>
                           {(onShare) => (
                             <Button
-                              aria-label={`Share ${optionLabel(option)} with team`}
+                              aria-label={t('settingsTags.shareTag', {
+                                tag: optionLabel(option),
+                              })}
                               variant="ghost"
                               size="icon-sm"
-                              tooltip="Share with team"
+                              tooltip={t('settingsTags.shareWithTeam')}
                               disabled={
                                 props.deleting ||
                                 props.sharingOptionId !== undefined
@@ -122,20 +127,24 @@ function TagListSection(props: {
                           )}
                         </Show>
                         <Button
-                          aria-label={`Edit ${optionLabel(option)}`}
+                          aria-label={t('settingsTags.editNamed', {
+                            tag: optionLabel(option),
+                          })}
                           variant="ghost"
                           size="icon-sm"
-                          tooltip="Edit tag"
+                          tooltip={t('settingsTags.editTag')}
                           disabled={props.deleting}
                           onClick={() => props.onEdit(tag())}
                         >
                           <PencilIcon class="size-3.5 touch:size-4" />
                         </Button>
                         <Button
-                          aria-label={`Delete ${optionLabel(option)}`}
+                          aria-label={t('settingsTags.deleteNamed', {
+                            tag: optionLabel(option),
+                          })}
                           variant="ghost"
                           size="icon-sm"
-                          tooltip="Delete tag"
+                          tooltip={t('settingsTags.deleteTag')}
                           disabled={props.deleting}
                           onClick={() => props.onDelete(tag())}
                         >
@@ -192,7 +201,7 @@ function ConfirmDialog(props: {
               disabled={props.pending}
               onClick={props.onClose}
             >
-              Cancel
+              {t('settingsTags.cancel')}
             </Button>
             <Button
               variant={props.tone === 'danger' ? 'danger' : 'secondary'}
@@ -234,7 +243,8 @@ export function Tags() {
 
   const tagSet = (scope: TagScope) =>
     tagsQuery.data?.find((set) => set.scope === scope);
-  const teamName = () => teamQuery.data?.team.name?.trim() || 'Team';
+  const teamName = () =>
+    teamQuery.data?.team.name?.trim() || t('settingsTags.teamFallback');
   const hasTeam = () =>
     tagsQuery.data?.some((set) => set.scope === 'team') ||
     Boolean(teamQuery.data?.team);
@@ -318,8 +328,8 @@ export function Tags() {
 
   return (
     <SettingsPage
-      title="Tags"
-      description="Manage personal labels and shared team labels."
+      title={t('settingsTags.tags')}
+      description={t('settingsTags.description')}
       actions={
         <Button
           variant="primary"
@@ -327,13 +337,13 @@ export function Tags() {
           onClick={() => openCreate(scopeFilter() === 'team' ? 'team' : 'user')}
         >
           <PlusIcon class="size-4" />
-          New tag
+          {t('settingsTags.newTag')}
         </Button>
       }
     >
       <Show when={hasTeam()}>
         <Tabs
-          aria-label="Tag scope filter"
+          aria-label={t('settingsTags.scopeFilter')}
           size="sm"
           value={scopeFilter()}
           onChange={(value) => {
@@ -342,15 +352,15 @@ export function Tags() {
             }
           }}
           options={[
-            { value: 'all', label: 'All' },
-            { value: 'user', label: 'Personal' },
-            { value: 'team', label: 'Team' },
+            { value: 'all', label: t('settingsTags.all') },
+            { value: 'user', label: t('settingsTags.personal') },
+            { value: 'team', label: t('settingsTags.team') },
           ]}
         />
       </Show>
       <Show when={scopeFilter() === 'all' || scopeFilter() === 'user'}>
         <TagListSection
-          title="Personal"
+          title={t('settingsTags.personal')}
           scope="user"
           set={tagSet('user')}
           onCreate={openCreate}
@@ -367,7 +377,7 @@ export function Tags() {
         }
       >
         <TagListSection
-          title="Team"
+          title={t('settingsTags.team')}
           description={teamName()}
           scope="team"
           set={tagSet('team')}
@@ -387,50 +397,43 @@ export function Tags() {
 
       <ConfirmDialog
         open={pendingDelete() !== null}
-        title="Delete tag"
-        confirmLabel="Delete"
+        title={t('settingsTags.deleteTag')}
+        confirmLabel={t('settingsTags.delete')}
         tone="danger"
         pending={deleteTag.isPending}
         onConfirm={confirmDelete}
         onClose={() => setPendingDelete(null)}
       >
-        Delete{' '}
-        <span class="font-medium text-ink">
-          {optionLabel(pendingDelete()?.option)}
-        </span>
-        ? It will be removed from items that currently use it.
+        {t('settingsTags.deleteText', {
+          tag: optionLabel(pendingDelete()?.option),
+        })}
       </ConfirmDialog>
 
       <ConfirmDialog
         open={pendingShare() !== null}
-        title="Share with team"
-        confirmLabel="Share"
+        title={t('settingsTags.shareWithTeam')}
+        confirmLabel={t('settingsTags.share')}
         pending={promoteTag.isPending}
         onConfirm={confirmShare}
         onClose={() => setPendingShare(null)}
       >
-        <span class="font-medium text-ink">
-          {optionLabel(pendingShare()?.option)}
-        </span>{' '}
-        moves into the {teamName()} team tag set. This action cannot be
-        reversed.
+        {t('settingsTags.shareText', {
+          tag: optionLabel(pendingShare()?.option),
+          team: teamName(),
+        })}
       </ConfirmDialog>
 
       <ConfirmDialog
         open={conflict() !== null}
-        title="Team label already exists"
-        confirmLabel="Use team label"
+        title={t('settingsTags.conflictTitle')}
+        confirmLabel={t('settingsTags.useTeam')}
         pending={mergeTag.isPending}
         onConfirm={confirmMerge}
         onClose={() => setConflict(null)}
       >
-        Your team already has a label named{' '}
-        <span class="font-medium text-ink">
-          {optionLabel(conflict()?.conflictingOption)}
-        </span>
-        . Everything tagged with your personal label will be retagged with the
-        team's, and your personal label will be removed. This action cannot be
-        reversed.
+        {t('settingsTags.conflictText', {
+          tag: optionLabel(conflict()?.conflictingOption),
+        })}
       </ConfirmDialog>
     </SettingsPage>
   );

@@ -1,7 +1,19 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 /** @vitest-environment jsdom */
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { RoxMailboxSettings } from './email-rox-mailbox';
+
+beforeAll(() => setInterfaceLanguage('en'));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const mocks = vi.hoisted(() => ({
   platformFetch: vi.fn(),
@@ -40,7 +52,10 @@ beforeEach(() => {
   mocks.platformFetch.mockResolvedValue({
     ok: true,
     status: 200,
-    json: async () => ({ handle: 'ada', address: ['ada', 'rox.one'].join('@') }),
+    json: async () => ({
+      handle: 'ada',
+      address: ['ada', 'rox.one'].join('@'),
+    }),
   });
   mocks.initEmailLink.mockResolvedValue({ isErr: () => false });
 });

@@ -1,5 +1,14 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, screen, waitFor } from '@solidjs/testing-library';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { CheckoutReturn } from '../core/checkout';
 import {
   defaultFakeWorld,
@@ -9,6 +18,9 @@ import { renderInviteOfferStub } from '../tests/invite-offer-stub';
 import { renderWithFakeOnboarding } from '../tests/render';
 import { PlanComparisonView } from './plan-comparison-view';
 import { PlanStep } from './plan-step';
+
+beforeAll(() => setInterfaceLanguage('en'));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 afterEach(cleanup);
 
