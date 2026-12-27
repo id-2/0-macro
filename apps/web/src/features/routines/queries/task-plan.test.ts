@@ -1,4 +1,5 @@
-import { ThrownResultError } from '@core/util/result';
+import { t } from '@app/lib/i18n';
+import { type ResultError, ThrownResultError } from '@core/util/result';
 import { err, ok } from 'neverthrow';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { confirmFailure, confirmPlan, previewTaskPlan } from './task-plan';
@@ -48,11 +49,27 @@ describe('a confirmation’s answer', () => {
   it('names the run it started', async () => {
     const answer = await confirmPlan('routine-1', async () => ({
       action_id: 'routine-1',
-      resource: { type: 'agent' as const, id: 'run-1' },
+      chat_id: null,
+      resource: null,
+      run_id: 'record-1',
     }));
-    expect(answer).toEqual({
-      kind: 'started',
-      resource: { type: 'agent', id: 'run-1' },
+    expect(answer).toEqual({ kind: 'started', runId: 'record-1' });
+  });
+
+  it('says why its payer’s consent stopped it', () => {
+    const refusal = (reason: string) =>
+      confirmFailure(
+        new ThrownResultError([
+          { code: 'SPONSORSHIP', message: 'Paused.', reason } as ResultError,
+        ])
+      );
+    expect(refusal('missing_consent')).toEqual({
+      kind: 'refused',
+      message: t('taskPlan.payment_missing_consent'),
+    });
+    expect(refusal('newer_reason')).toEqual({
+      kind: 'refused',
+      message: 'Paused.',
     });
   });
 

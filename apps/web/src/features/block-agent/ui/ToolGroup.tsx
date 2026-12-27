@@ -1,6 +1,6 @@
 /**
  * A run of tool calls and thoughts as one row that opens to them. While the
- * turn is in the run, the row is its live line: the working dots and the
+ * turn is in the run, the row is its live line: the activity mark and the
  * step the agent is on, or the session's own status line over them. Once
  * the run is over it settles to "Used N tools"; a failure is the agent's to
  * explain, so the row never counts them.

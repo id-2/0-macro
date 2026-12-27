@@ -1,7 +1,8 @@
 /** @vitest-environment jsdom */
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createRoot, createSignal, Show } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { connectorDescription, ImportAction } from './import-action';
 
 const access = vi.hoisted(() => ({ allowed: true }));
@@ -32,6 +33,7 @@ vi.mock('@core/util/lazyNamed', () => ({
 }));
 vi.mock('@app/features/connector-import/connector-import-dialog', () => ({}));
 
+beforeEach(() => setInterfaceLanguage('en'));
 afterEach(() => {
   cleanup();
   access.allowed = true;

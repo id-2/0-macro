@@ -1,9 +1,6 @@
-import { setInterfaceLanguage } from '@app/lib/i18n';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { agentImportHandoff } from './agent-handoff';
 import { IMPORT_CATEGORIES } from './catalog';
-
-beforeAll(() => setInterfaceLanguage('en'));
 
 describe('agent import handoff', () => {
   it('asks before creating and never writes back to the source', () => {

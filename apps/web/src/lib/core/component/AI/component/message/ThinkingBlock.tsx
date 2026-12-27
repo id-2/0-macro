@@ -1,5 +1,6 @@
 import { ChatMessageMarkdown } from '@core/component/AI/component/message/ChatMessageMarkdown';
 import CaretRight from '@icon/system/regular/caret-right.svg?component-solid';
+import { Spinner } from '@ui/components/Spinner';
 import { createSignal, Show } from 'solid-js';
 
 export function ThinkingBlock(props: {
@@ -19,6 +20,9 @@ export function ThinkingBlock(props: {
           class="size-4 shrink-0 transition-transform"
           classList={{ 'rotate-90': expanded() }}
         />
+        <Show when={props.isStreaming}>
+          <Spinner size="sm" motion="thinking" decorative />
+        </Show>
         <span>{props.isStreaming ? 'Thinking' : 'Thought'}</span>
       </button>
       <Show when={expanded()}>

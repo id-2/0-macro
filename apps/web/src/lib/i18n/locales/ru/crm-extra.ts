@@ -557,17 +557,4 @@ export default {
     'Воронок пока нет. Создать первую может участник команды с доступом к CRM.',
   pipelinesStillLoading:
     'Воронки ещё загружаются. Повторите через несколько секунд.',
-  importHeadline: 'Перенесите клиентов в {{name}}',
-  importPitch:
-    'Импорт компаний и контактов из HubSpot, Salesforce и других сервисов.',
-  importAction: 'Импортировать клиентов',
-  importDialog:
-    'Подключите сервис, и агент перенесёт его компании и контакты в вашу CRM.',
-  importItems: 'компании и контакты',
-  importDestination: 'CRM {{name}}',
-  importHubspot: 'Компании, контакты и сделки',
-  importAttio: 'Компании, люди и сделки',
-  importSalesforce: 'Аккаунты и контакты',
-  importClose: 'Лиды и контакты',
-  importAirtable: 'Записи из базы',
 };

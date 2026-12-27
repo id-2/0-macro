@@ -206,7 +206,7 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
 
         <Show when={!props.isLoading && props.rules.length === 0}>
           <p
-            class="rounded-md border border-edge-subtle bg-surface-subtle px-3 py-2 text-xs text-ink-muted"
+            class="rounded-md border border-edge-muted bg-hover px-3 py-2 text-xs text-ink-muted"
             data-testid="kb-smart-rules-empty"
           >
             {t('kb.dialogSmartRulesEmpty')}
@@ -217,7 +217,7 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
           {(rule) => (
             <div
               data-testid={`kb-smart-rule-row-${rule.id}`}
-              class="flex flex-col gap-1.5 rounded-md border border-edge-subtle bg-surface-subtle p-2.5 text-xs"
+              class="flex flex-col gap-1.5 rounded-md border border-edge-muted bg-hover p-2.5 text-xs"
             >
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex min-w-0 items-center gap-1.5">
@@ -307,7 +307,7 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
 
       {/* Create Smart Rule form */}
       <form
-        class="flex flex-col gap-2.5 border-t border-edge-subtle pt-3"
+        class="flex flex-col gap-2.5 border-t border-edge-muted pt-3"
         onSubmit={(e) => {
           void handleSubmit(e);
         }}

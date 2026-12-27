@@ -1,5 +1,10 @@
 import { fetchWithToken } from '@core/util/fetchWithToken';
 import { platformFetch } from '@core/util/platformFetch';
+import {
+  beginRoxTransfer,
+  observeTransfers,
+  transferCounts,
+} from '@core/util/rox-activity';
 import { ok } from 'neverthrow';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveUploadContentType } from './uploadContentType';
@@ -194,4 +199,24 @@ describe('resolveUploadContentType', () => {
       })
     ).toBe('video/mp4');
   });
+});
+
+it('does not double-count a caller-owned static attachment', async () => {
+  vi.mocked(platformFetch).mockResolvedValue(
+    new Response(null, { status: 200 })
+  );
+  const file = createUploadFile(
+    new File(['GIF89a'], 'animation.gif', { type: 'image/gif' })
+  );
+  const counts: number[] = [];
+  const stop = observeTransfers(() => counts.push(transferCounts().uploads));
+  const finish = beginRoxTransfer('upload');
+  try {
+    await createStaticUploadFile(file, undefined, 'caller');
+    finish('cancel');
+    expect(counts).toEqual([1, 0]);
+  } finally {
+    finish();
+    stop();
+  }
 });

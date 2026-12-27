@@ -66,7 +66,7 @@ function renderInlines(
                 type="button"
                 data-testid={`kb-md-link-${tok().recordId}`}
                 onClick={() => onOpenKbRecord?.(tok().recordId)}
-                class="inline-flex items-center gap-1 rounded px-1 text-accent underline underline-offset-2 hover:bg-surface-hover"
+                class="inline-flex items-center gap-1 rounded px-1 text-accent underline underline-offset-2 hover:bg-hover"
               >
                 <LinkIcon class="size-3 shrink-0" />
                 <span>{tok().label}</span>
@@ -114,7 +114,7 @@ function renderMarkdownBlock(
       );
     case 'code':
       return (
-        <pre class="overflow-x-auto rounded-md border border-edge-subtle bg-surface-muted p-2.5 font-mono text-[11px] leading-relaxed text-ink">
+        <pre class="overflow-x-auto rounded-md border border-edge-muted bg-surface-muted p-2.5 font-mono text-[11px] leading-relaxed text-ink">
           <code>{block.code}</code>
         </pre>
       );
@@ -141,7 +141,7 @@ function renderMarkdownBlock(
         </ol>
       );
     case 'hr':
-      return <hr class="border-edge-subtle" />;
+      return <hr class="border-edge-muted" />;
   }
 }
 
@@ -212,7 +212,7 @@ export function KbRichPreview(props: KbRichPreviewProps) {
               href={url()}
               download={props.fileName || `kb-${props.recordId}`}
               data-testid="kb-download-original-link"
-              class="inline-flex items-center gap-1.5 rounded-md border border-edge-subtle bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
+              class="inline-flex items-center gap-1.5 rounded-md border border-edge-muted bg-hover px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-hover"
             >
               <DownloadSimpleIcon class="size-3.5" />
               <span>{t('kb.actionDownloadOriginal')}</span>
@@ -224,7 +224,7 @@ export function KbRichPreview(props: KbRichPreviewProps) {
       <Show when={props.emlHeaders}>
         {(eml) => (
           <div
-            class="rounded-md border border-edge-subtle bg-surface-muted p-2.5"
+            class="rounded-md border border-edge-muted bg-surface-muted p-2.5"
             data-testid="kb-preview-eml-headers"
           >
             <dl class="grid grid-cols-[90px_1fr] gap-y-1 text-xs">
@@ -261,7 +261,7 @@ export function KbRichPreview(props: KbRichPreviewProps) {
                     type="application/pdf"
                     aria-label={props.fileName}
                     data-testid="kb-preview-pdf-object"
-                    class="h-96 w-full rounded-md border border-edge-subtle bg-surface-muted"
+                    class="h-96 w-full rounded-md border border-edge-muted bg-surface-muted"
                   >
                     <iframe
                       src={url()}
@@ -293,7 +293,7 @@ export function KbRichPreview(props: KbRichPreviewProps) {
             </Match>
             <Match when={blobUrl()}>
               {(url) => (
-                <div class="flex justify-center rounded-md border border-edge-subtle bg-surface-muted p-2">
+                <div class="flex justify-center rounded-md border border-edge-muted bg-surface-muted p-2">
                   <img
                     src={url()}
                     alt={props.fileName}
@@ -321,7 +321,7 @@ export function KbRichPreview(props: KbRichPreviewProps) {
           >
             <article
               data-testid="kb-preview-markdown"
-              class="flex flex-col gap-2.5 rounded-md border border-edge-subtle bg-surface p-3 text-xs"
+              class="flex flex-col gap-2.5 rounded-md border border-edge-muted bg-surface p-3 text-xs"
             >
               <For each={markdownBlocks()}>
                 {(block) => renderMarkdownBlock(block, props.onOpenKbRecord)}

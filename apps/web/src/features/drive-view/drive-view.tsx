@@ -10,7 +10,9 @@ import {
 import { ViewTour } from '@app/features/tours/ViewTour';
 import type { TutorialId } from '@app/features/video-tutorials';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { t } from '@app/lib/i18n';
 import { usePending } from '@app/observability/flow';
+import { usePreference } from '@app/preferences/use-preference';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import {
@@ -34,6 +36,10 @@ import {
 import { markRowNotificationsSeenOnOpen } from '@notifications/mark-row-seen';
 import { useDropDeletedTags } from '@property/tags/drop-deleted-tags';
 import { useTagSets, useTagSetsReady } from '@property/tags/tag-sets-context';
+import {
+  useAddFavoriteMutation,
+  useRemoveFavoriteMutation,
+} from '@queries/favorites/favorites';
 import { getGraphqlSoupNetworkClient } from '@service-storage/graphql-soup';
 import { startOfDay } from 'date-fns';
 import {
@@ -43,9 +49,9 @@ import {
   createSignal,
   on,
   onCleanup,
-  onMount,
   Show,
   Suspense,
+  untrack,
 } from 'solid-js';
 import { DriveProvider } from './context/drive-context';
 import { DriveRedesignProvider } from './context/drive-redesign-context';
@@ -72,6 +78,10 @@ import {
   parseDriveListSnapshot,
 } from './primitives/drive-list';
 import { createOptimisticFoldersController } from './primitives/drive-optimistic-folders';
+import {
+  createDrivePinnedFolders,
+  DRIVE_PINNED_FOLDERS_STORAGE_KEY,
+} from './primitives/drive-pinned-folders';
 import {
   createDriveRouteState,
   createDriveViewState,
@@ -190,6 +200,23 @@ function DriveComposition(props: { route: DriveRouteState }) {
         isProjectFoldersEnabled()
       ),
   };
+  const [browserPins, setBrowserPins] = usePreference<string[]>(
+    DRIVE_PINNED_FOLDERS_STORAGE_KEY,
+    { default: [] }
+  );
+  const addFavorite = useAddFavoriteMutation();
+  const removeFavorite = useRemoveFavoriteMutation();
+  const pinnedFolders = createDrivePinnedFolders({
+    folders: sidebar.folders,
+    favorites: rawSidebar.favorites,
+    browserPins,
+    setBrowserPins,
+    add: (entityId) =>
+      addFavorite.mutateAsync({ entityType: 'project', entityId }),
+    remove: (entityId) =>
+      removeFavorite.mutateAsync({ entityType: 'project', entityId }),
+    onError: () => toast.failure(t('drive.pinFailed')),
+  });
   const agents = useDriveAgents(userId, isRedesignEnabled);
   // Rows show their folder's path from the folders the sidebar already holds.
   const knownFolders = createMemo(
@@ -325,8 +352,8 @@ function DriveComposition(props: { route: DriveRouteState }) {
           },
           { replace: true }
         );
-        toast.alert('Folder unavailable', {
-          subtext: 'It may have moved, been deleted, or no longer be shared.',
+        toast.alert(t('drive.folderUnavailable'), {
+          subtext: t('drive.folderUnavailableDescription'),
         });
       }
     )
@@ -360,7 +387,17 @@ function DriveComposition(props: { route: DriveRouteState }) {
       },
     });
   });
-  onMount(() => panel.handle.setDisplayName('Drive'));
+  // A file opened inside Drive names the split; a language change renames it
+  // only while it still shows Drive's own label.
+  let driveName: string | undefined;
+  createEffect(() => {
+    const name = t('nav.drive');
+    const shown = untrack(() => panel.handle.displayName());
+    if (driveName === undefined || shown === driveName) {
+      panel.handle.setDisplayName(name);
+    }
+    driveName = name;
+  });
 
   // If the redesign flag is explicitly off (e.g. rollback or shared bookmark),
   // rewrite dedicated /drive/starred or /drive/trash URLs to My Files while
@@ -483,6 +520,7 @@ function DriveComposition(props: { route: DriveRouteState }) {
         source,
         list,
         sidebar,
+        pinnedFolders,
         shareProvenance,
         actions,
         tutorials,

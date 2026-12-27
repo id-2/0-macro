@@ -1,6 +1,7 @@
 import { t } from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import { cn } from '@ui';
+import { Show } from 'solid-js';
 import { KbDialogs } from '../components/KbDialogs';
 import { KbInspectorPane } from '../components/KbInspectorPane';
 import { KbNavigationTree } from '../components/KbNavigationTree';
@@ -14,38 +15,46 @@ function KbShellInner() {
 
   return (
     <div
-      class="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-surface"
+      class="@container/kb relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-surface"
       data-testid="kb-view"
     >
-      {/* Desktop 3-pane condensed split & Mobile single-pane list/detail switch */}
-      <div class="grid h-full min-h-0 flex-1 grid-cols-1 lg:grid-cols-[240px_minmax(320px,1.05fr)_minmax(360px,1fr)]">
-        {/* Left Navigation Tree (Desktop static pane) */}
-        <aside class="hidden min-h-0 border-r border-edge-subtle lg:block">
+      {/* The panes follow the room this view has, not the window: a split can
+          be narrow on a wide screen. One pane, then list and preview, then
+          navigation beside them. The preview takes its room only once a
+          record is open, so nothing stands empty beside the list. */}
+      <div
+        class={cn(
+          'grid h-full min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)]',
+          hasSelectedRecord()
+            ? '@min-[44rem]/kb:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] @min-[62rem]/kb:grid-cols-[clamp(13rem,20%,17rem)_minmax(0,1fr)_minmax(0,1.15fr)]'
+            : '@min-[62rem]/kb:grid-cols-[clamp(13rem,20%,17rem)_minmax(0,1fr)]'
+        )}
+      >
+        {/* Navigation tree; a drawer until the view is wide enough for it */}
+        <aside class="hidden min-h-0 min-w-0 border-r border-edge-muted @min-[62rem]/kb:block">
           <KbNavigationTree />
         </aside>
 
-        {/* Center List Pane (hidden on mobile when inspecting a record) */}
+        {/* Record list; the only pane of a narrow view until a record opens */}
         <section
           class={cn(
-            'min-h-0 border-r border-edge-subtle',
-            hasSelectedRecord() ? 'hidden lg:block' : 'block'
+            'min-h-0 min-w-0',
+            hasSelectedRecord() &&
+              'hidden border-edge-muted @min-[44rem]/kb:block @min-[44rem]/kb:border-r'
           )}
         >
           <KbRecordList />
         </section>
 
-        {/* Right Preview & Inspector Pane (shown full-width on mobile when selected) */}
-        <section
-          class={cn(
-            'min-h-0',
-            hasSelectedRecord() ? 'block' : 'hidden lg:block'
-          )}
-        >
-          <KbInspectorPane />
-        </section>
+        {/* Preview; replaces the list in a narrow view */}
+        <Show when={hasSelectedRecord()}>
+          <section class="min-h-0 min-w-0">
+            <KbInspectorPane />
+          </section>
+        </Show>
       </div>
 
-      {/* Approved Option 1: Mobile Navigation Drawer (320-430px) */}
+      {/* Navigation while the tree has no pane of its own */}
       <MobileDrawer open={drawerOpen()} onOpenChange={kb.setMobileNavOpen}>
         <MobileDrawer.Portal>
           <MobileDrawer.Overlay />

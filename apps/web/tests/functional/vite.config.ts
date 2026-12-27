@@ -58,6 +58,7 @@ export default defineConfig(async (environment) => {
           blockWhiteboard: resolve(directory, 'block-whiteboard/index.html'),
           agentEvidence: resolve(directory, 'agent-evidence/index.html'),
           buttonGroupFocus: resolve(directory, 'button-group-focus/index.html'),
+          viewSkeletons: resolve(directory, 'view-skeletons/index.html'),
           crmPhonePicker: resolve(directory, 'crm-phone-picker/index.html'),
           crmEmailPrivacy: resolve(directory, 'crm-email-privacy/index.html'),
           emailDraftReply: resolve(directory, 'email-draft-reply/index.html'),
@@ -86,7 +87,12 @@ export default defineConfig(async (environment) => {
             directory,
             'settings-navigation/hub-tabs.html'
           ),
+          ownerAdmin: resolve(directory, 'owner-admin/index.html'),
           workspaceLayouts: resolve(directory, 'workspace-layouts/index.html'),
+          integrationsCatalog: resolve(
+            directory,
+            'integrations-catalog/index.html'
+          ),
           settingsSearchTarget: resolve(
             directory,
             'settings-search-target/index.html'

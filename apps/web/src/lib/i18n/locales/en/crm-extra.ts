@@ -546,17 +546,4 @@ export default {
   pipelineNoneReadOnly:
     'There are no pipelines yet. A team member with CRM access can create one.',
   pipelinesStillLoading: 'Pipelines are still loading. Try again in a moment.',
-  importHeadline: 'Bring your customers to {{name}}',
-  importPitch:
-    'Import companies and contacts from HubSpot, Salesforce, and more.',
-  importAction: 'Import customers',
-  importDialog:
-    'Connect an app, and the agent brings its companies and contacts into your CRM.',
-  importItems: 'companies and contacts',
-  importDestination: 'the {{name}} CRM',
-  importHubspot: 'Companies, contacts and deals',
-  importAttio: 'Companies, people and deals',
-  importSalesforce: 'Accounts and contacts',
-  importClose: 'Leads and contacts',
-  importAirtable: 'Records from a base',
 };
