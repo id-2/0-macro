@@ -277,3 +277,6 @@ The port matters: the worker accepts pages from `localhost` on 3000-3999 and
 20000-60000. No CI job runs this. The test signs the tokens and opens the session
 itself, so it does not cover how the storage service grants or revokes access, the
 shared gateway connection, or the app's own session setup.
+
+`document-performance.spec.ts` uses the same worker to time typing and remote edits:
+see [document speed targets](../../apps/web/docs/document-performance.md).
