@@ -3,27 +3,57 @@ import { t } from '@app/lib/i18n';
 import { MessageTime } from '@channel/components/MessageTime';
 import { getDisplayName, tryRoxId } from '@core/user';
 import { fireAndForget } from '@core/util/fireAndForget';
+import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
+import CaretRightIcon from '@icon/system/regular/caret-right.svg';
 import type { SupportChannel } from '@service-storage/support';
 import { Button, cn, Skeleton } from '@ui';
-import {
-  createMemo,
-  createSignal,
-  For,
-  type JSX,
-  Match,
-  Show,
-  Switch,
-} from 'solid-js';
+import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 import { previewText } from '../core/timeline';
+import { sharesName, workspaceHandle } from '../core/workspace-detail';
 import {
   useSupportChannels,
   useSupportLiveUpdates,
   useSupportViewer,
 } from '../primitives/support-access';
 
+const waitingCount = (channels: readonly SupportChannel[] | undefined) =>
+  (channels ?? []).filter(({ unreadCount }) => unreadCount > 0).length;
+
+/** Opens the support channels and counts those waiting; for operators only. */
+export function SupportChannelsLink(props: { onOpen: () => void }) {
+  const viewer = useSupportViewer();
+  const { channels } = useSupportChannels();
+  useSupportLiveUpdates();
+  const waiting = () => waitingCount(channels());
+  return (
+    <Show when={viewer()?.isOperator}>
+      <button
+        type="button"
+        onClick={() => props.onOpen()}
+        class="flex min-h-(--sidebar-row-height) w-full min-w-0 items-center gap-2 rounded-lg px-(--sidebar-item-inset) text-left text-sm text-ink outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent not-touch:hover:bg-hover touch:min-h-11"
+      >
+        <span class="min-w-0 flex-1">{t('supportDesk.channels')}</span>
+        <Show when={waiting() > 0}>
+          <span
+            role="img"
+            aria-label={t('supportDesk.waiting', { count: waiting() })}
+            class="shrink-0 rounded-full bg-accent px-1.5 text-xs leading-4.5 text-panel tabular-nums"
+          >
+            {waiting()}
+          </span>
+        </Show>
+        <CaretRightIcon
+          class="size-3 shrink-0 text-ink-extra-muted"
+          aria-hidden="true"
+        />
+      </button>
+    </Show>
+  );
+}
+
 /** An operator's list: one conversation per workspace. */
 export function SupportChannelList(props: {
-  top?: JSX.Element;
+  onBack: () => void;
   activeChannelId?: string;
   onOpen: (channel: SupportChannel, event: MouseEvent) => void;
 }) {
@@ -40,8 +70,7 @@ export function SupportChannelList(props: {
         teamHandle.toLowerCase().includes(text)
     );
   });
-  const waiting = () =>
-    (channels() ?? []).filter(({ unreadCount }) => unreadCount > 0).length;
+  const waiting = () => waitingCount(channels());
 
   const focusRow = (from: Element | undefined, step: 1 | -1) => {
     const rows = [
@@ -53,7 +82,19 @@ export function SupportChannelList(props: {
 
   return (
     <div class="flex min-h-0 flex-1 flex-col touch:pt-(--mobile-content-inset-top)">
-      {props.top}
+      <div class="flex shrink-0 items-center gap-1 px-(--sidebar-gutter) touch:px-(--mobile-chrome-gutter) touch:pt-2">
+        <Button
+          variant="ghost"
+          size="icon-md"
+          aria-label={t('supportDesk.backToChats')}
+          onClick={() => props.onBack()}
+        >
+          <ArrowLeftIcon class="size-4" />
+        </Button>
+        <h2 class="min-w-0 flex-1 text-sm font-medium text-ink">
+          {t('supportDesk.channels')}
+        </h2>
+      </div>
       <div
         class="shrink-0 px-(--sidebar-gutter) pt-2 touch:px-(--mobile-chrome-gutter)"
         style={{ '--view-search-height': 'var(--sidebar-row-height)' }}
@@ -95,6 +136,7 @@ export function SupportChannelList(props: {
               {(channel) => (
                 <SupportChannelRow
                   channel={channel}
+                  ambiguous={sharesName(channel, channels() ?? [])}
                   active={channel.channelId === props.activeChannelId}
                   onOpen={(event) => props.onOpen(channel, event)}
                 />
@@ -135,11 +177,21 @@ export function SupportChannelList(props: {
 
 function SupportChannelRow(props: {
   channel: SupportChannel;
+  /** Another workspace has the same name. */
+  ambiguous: boolean;
   active: boolean;
   onOpen: (event: MouseEvent) => void;
 }) {
   const viewer = useSupportViewer();
   const unread = () => props.channel.unreadCount;
+  const detail = () =>
+    [
+      workspaceHandle(props.channel),
+      props.ambiguous &&
+        t('supportDesk.people', { count: props.channel.memberCount }),
+    ]
+      .filter(Boolean)
+      .join(' · ');
   const preview = () => {
     const last = props.channel.lastMessage;
     if (!last) return t('supportDesk.noMessages');
@@ -167,11 +219,14 @@ function SupportChannelRow(props: {
       <span class="flex w-full min-w-0 items-baseline gap-2">
         <span
           class={cn(
-            'ph-no-capture min-w-0 flex-1 truncate text-sm text-ink',
+            'ph-no-capture min-w-0 truncate text-sm text-ink',
             unread() > 0 && 'font-semibold'
           )}
         >
           {props.channel.teamName}
+        </span>
+        <span class="ph-no-capture min-w-0 flex-1 truncate text-xs text-ink-extra-muted">
+          {detail()}
         </span>
         <Show when={props.channel.lastMessage}>
           {(last) => (
@@ -188,6 +243,7 @@ function SupportChannelRow(props: {
         </span>
         <Show when={unread() > 0}>
           <span
+            role="img"
             aria-label={t('supportDesk.unread', { count: unread() })}
             class="shrink-0 rounded-full bg-accent px-1.5 text-xs leading-4.5 text-panel tabular-nums"
           >

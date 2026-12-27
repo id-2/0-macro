@@ -2,7 +2,7 @@ export default {
   choose: 'Choose a workspace',
   chooseHint:
     'Answers go out from Rox Support. The people of the workspace don’t see your own account.',
-  tab: 'Support',
+  backToChats: 'Back to chats',
   channels: 'Support channels',
   search: 'Search workspaces',
   loading: 'Loading support channels',

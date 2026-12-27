@@ -53,7 +53,7 @@ export function SupportPeople(props: { channelId: string; note?: string }) {
           onClick={() => setOpen(!open())}
           class="flex min-h-8 w-full min-w-0 items-center gap-2 rounded-lg px-1 text-left outline-none focus-visible:outline-2 focus-visible:outline-accent not-touch:hover:bg-hover touch:min-h-11"
         >
-          <span class="flex shrink-0 gap-1">
+          <span class="flex shrink-0 gap-1.5">
             <For each={people().slice(0, SHOWN_AVATARS)}>
               {(person) => <PresenceAvatar participant={person} />}
             </For>

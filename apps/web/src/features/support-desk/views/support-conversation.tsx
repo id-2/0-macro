@@ -41,6 +41,7 @@ import {
   previewText,
   type SupportThreadRow,
 } from '../core/timeline';
+import { workspaceHandle } from '../core/workspace-detail';
 import {
   createSupportOutbox,
   type OutgoingReply,
@@ -58,7 +59,13 @@ export function SupportConversationTitle(props: { channel: SupportChannel }) {
   return (
     <div class="ph-no-capture flex min-w-0 items-baseline gap-2">
       <h1 class="truncate text-sm font-semibold">{props.channel.teamName}</h1>
-      <span class="shrink-0 text-xs text-ink-muted">
+      <Show when={workspaceHandle(props.channel)}>
+        {(handle) => (
+          <span class="shrink-0 text-xs text-ink-muted">{handle()}</span>
+        )}
+      </Show>
+      {/* On a phone the name needs the room; the composer says who answers. */}
+      <span class="shrink-0 text-xs text-ink-muted touch:hidden">
         {t('supportDesk.answeringAs')}
       </span>
     </div>
@@ -145,7 +152,7 @@ export function SupportConversation(props: { channel: SupportChannel }) {
   };
 
   return (
-    <div class="flex size-full min-h-0 flex-col touch:pt-(--mobile-content-inset-top)">
+    <div class="flex size-full min-h-0 flex-col touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)">
       <SupportPeople channelId={channelId} />
       <div
         ref={setViewport}
@@ -266,6 +273,10 @@ function ThreadRow(props: {
   onReply: () => void;
 }) {
   const userId = useUserId();
+  const viewer = useSupportViewer();
+  // Without hover it is always visible, so only questions carry it.
+  const answerable = () =>
+    !isTouchDevice() || props.row.root.sender_id !== viewer()?.supportUserId;
   const [expanded, setExpanded] = createSignal(false);
   const thread = useQuery(() =>
     supportThreadQueryOptions(
@@ -290,7 +301,7 @@ function ThreadRow(props: {
           isGroupedWithPrevious: props.row.grouped,
         }}
       />
-      <Show when={!props.row.root.deleted_at}>
+      <Show when={!props.row.root.deleted_at && answerable()}>
         <Button
           variant="ghost"
           size="sm"
