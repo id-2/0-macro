@@ -7,14 +7,21 @@ const MENUS = {
   top: '[data-ui="top-nav-bar"]',
 } as const;
 
-/** Every message a GraphQL response refuses with, streamed ones included. */
+/**
+ * Why a GraphQL response, streamed ones included, refuses the whole request or
+ * one of its top fields. An error deeper down is an optional part the server
+ * lets fail alone, such as the sender addresses of a mailbox to sign in again.
+ */
 function graphqlErrors(body: string): string[] {
   return body.split('\n').flatMap((line) => {
     try {
-      const { errors } = JSON.parse(line) as {
-        errors?: { message?: string }[];
+      const { data, errors } = JSON.parse(line) as {
+        data?: unknown;
+        errors?: { message?: string; path?: unknown[] }[];
       };
-      return (errors ?? []).map(({ message }) => message ?? 'unnamed error');
+      return (errors ?? [])
+        .filter(({ path }) => !data || (path ?? []).length <= 1)
+        .map(({ message }) => message ?? 'unnamed error');
     } catch {
       return [];
     }
@@ -49,15 +56,19 @@ function watch(page: Page) {
     if (response.request().method() !== 'POST') return;
     pending.push(read(response, pathname));
   });
+  async function expectNothingRefused() {
+    await Promise.all(pending);
+    expect(refused, 'refused data requests').toEqual([]);
+  }
   return {
+    expectNothingRefused,
     async expectData() {
       // An app that crashed while starting never asks for data: name the crash.
       await expect
         .poll(() => answered + crashes.length, { message: 'data answers' })
         .not.toBe(0);
       expect(crashes, 'uncaught errors').toEqual([]);
-      await Promise.all(pending);
-      expect(refused, 'refused data requests').toEqual([]);
+      await expectNothingRefused();
     },
     expectNoCrash() {
       expect(crashes, 'uncaught errors').toEqual([]);
@@ -130,10 +141,14 @@ for (const position of ['left', 'top'] as const) {
 test('opens the document list', async ({ page }) => {
   const seen = watch(page);
 
-  await openApp(page, '/component/documents');
+  await openApp(page, '/drive');
 
-  await expect(page.locator('[data-list-view="documents"]')).toBeVisible();
-  await seen.expectData();
+  // A list that failed to load can look like an empty one, so an item has to show.
+  await expect(
+    page.locator('[data-drive-row-id], [data-drive-card-id]').first(),
+    'an item in Drive; the account needs at least one'
+  ).toBeVisible();
+  await seen.expectNothingRefused();
   seen.expectNoCrash();
 });
 
