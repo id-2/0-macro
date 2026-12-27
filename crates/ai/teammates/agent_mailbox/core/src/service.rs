@@ -75,7 +75,7 @@ pub const WALK_LEASE: chrono::Duration = chrono::Duration::minutes(5);
 const RELEASE_ROUNDS: u8 = 3;
 
 /// Words a From display name may not contain, so an agent can't pass for
-/// Macro or a domain's administrator.
+/// Rox (or its older name) or a domain's administrator.
 const RESERVED_DISPLAY_WORDS: &[&str] = &[
     "abuse",
     "admin",
@@ -85,6 +85,7 @@ const RESERVED_DISPLAY_WORDS: &[&str] = &[
     "noreply",
     "no-reply",
     "postmaster",
+    "rox",
     "security",
     "webmaster",
 ];

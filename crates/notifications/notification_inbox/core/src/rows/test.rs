@@ -870,10 +870,7 @@ fn a_requested_review_offers_the_pull_request() {
         listed[0].actions,
         vec![action(InboxRowActionKind::Review, None, Some(URL))]
     );
-    assert_eq!(
-        listed[0].actor, None,
-        "GitHub users are not Macro principals"
-    );
+    assert_eq!(listed[0].actor, None, "GitHub users are not Rox principals");
 }
 
 fn pull_request_notification(id: u128, tag: &str, extra: Value, minute: u32) -> FeedNotification {

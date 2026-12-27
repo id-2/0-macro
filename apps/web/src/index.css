@@ -408,6 +408,19 @@ body.tauri-ios {
   );
 }
 
+/* `inset` is not a theme color: Tailwind would then read `ring-inset` as a ring
+   in that color, and every inset focus ring would vanish into its surface. It
+   is a background only, read where it is used so that layers can change it. */
+@layer theme {
+  :root {
+    --color-inset: var(--theme-inset, var(--layer-inset));
+  }
+}
+
+@theme inline {
+  --background-color-inset: var(--color-inset);
+}
+
 @theme {
   /* Reading sizes at a 16px root; rem units preserve accessibility scaling. */
   --text-base: 0.9375rem;
@@ -454,7 +467,6 @@ body.tauri-ios {
   /* Component-facing semantic assignments. A theme may override the two
      layer-relative colors; otherwise they resolve through the nearest Layer. */
   --color-surface: var(--theme-surface, var(--layer-surface));
-  --color-inset: var(--theme-inset, var(--layer-inset));
   --color-ink: var(--color-content-0);
   --color-ink-muted: var(--color-content-1);
   --color-ink-subtle: var(--color-content-2);
@@ -1418,78 +1430,6 @@ html[data-theme-light='true'] :is(.glass-input, .elevated-surface) {
     animation: none;
     background: none;
     color: var(--color-ink-muted);
-  }
-}
-
-/* One dot of `WorkingDots`: it brightens, then fades back to faint for the
-   rest of its cycle. */
-@keyframes agent-working-dot {
-  0%,
-  70%,
-  100% {
-    opacity: 0.15;
-  }
-  35% {
-    opacity: 1;
-  }
-}
-
-.agent-working-dot {
-  animation: agent-working-dot 1.4s ease-in-out infinite;
-}
-
-/* `WorkingDots` turning a full circle in eighths, so the loop ends where it
-   began and no dot jumps: each 45° step turns for 0.2s, then holds for 0.4s. */
-@keyframes agent-working-twirl {
-  0%,
-  8.5% {
-    transform: rotate(0deg);
-  }
-  12.5%,
-  21% {
-    transform: rotate(45deg);
-  }
-  25%,
-  33.5% {
-    transform: rotate(90deg);
-  }
-  37.5%,
-  46% {
-    transform: rotate(135deg);
-  }
-  50%,
-  58.5% {
-    transform: rotate(180deg);
-  }
-  62.5%,
-  71% {
-    transform: rotate(225deg);
-  }
-  75%,
-  83.5% {
-    transform: rotate(270deg);
-  }
-  87.5%,
-  96% {
-    transform: rotate(315deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-.agent-working-twirl {
-  animation: agent-working-twirl 4.8s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .agent-working-twirl {
-    animation: none;
-  }
-
-  .agent-working-dot {
-    animation: none;
-    opacity: 0.6;
   }
 }
 

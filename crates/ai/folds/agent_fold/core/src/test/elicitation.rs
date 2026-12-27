@@ -900,7 +900,7 @@ fn a_form_scoped_to_a_user_tool_call_is_that_tools_review() {
             schema.properties[1].schema,
             ElicitationPropertySchema::Unrecognized { ref type_name, .. } if type_name == "_macro/json"
         ),
-        "the draft field is Macro's extension type: {:?}",
+        "the draft field is Rox's extension type: {:?}",
         schema.properties[1].schema
     );
 

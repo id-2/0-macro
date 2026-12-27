@@ -1,6 +1,7 @@
 import { dismissIncomingCallEverywhere } from '@app/features/block-call/sidebar/incoming-calls';
 import { toEntityActionListState } from '@app/features/next-soup/actions';
 import { SoupEntityContextMenu } from '@app/features/soup/SoupEntityContextMenu';
+import { t } from '@app/lib/i18n';
 import { useCallContextOptional } from '@channel/Call/CallContext';
 import { joinChannelCall } from '@channel/Call/join-channel-call';
 import { CHANNEL_ACTION_VIEW_CONTEXT } from '@channel/Channel/channel-actions';
@@ -112,7 +113,11 @@ export function ChannelCallIndicator(props: {
     <Show when={props.status}>
       {(status) => (
         <span
-          aria-label={status() === 'incoming' ? 'Incoming call' : 'Active call'}
+          aria-label={
+            status() === 'incoming'
+              ? t('channelsUi.incomingCall')
+              : t('channelsUi.activeCall')
+          }
           class={cn(
             'flex size-4 shrink-0 items-center justify-center text-accent',
             props.class
@@ -152,8 +157,11 @@ export function IncomingCallActions(props: {
           )}
         >
           <Button
-            aria-label="Decline incoming call"
-            tooltip={{ content: 'Decline incoming call', disabled: isWide() }}
+            aria-label={t('channelsUi.declineIncomingCall')}
+            tooltip={{
+              content: t('channelsUi.declineIncomingCall'),
+              disabled: isWide(),
+            }}
             variant="danger"
             size={isWide() ? 'sm' : 'icon-xs'}
             fullWidth={isWide()}
@@ -167,11 +175,14 @@ export function IncomingCallActions(props: {
             }}
           >
             <PhoneDisconnectIcon class="size-3" />
-            <Show when={isWide()}>Decline</Show>
+            <Show when={isWide()}>{t('channelsUi.declineCall')}</Show>
           </Button>
           <Button
-            aria-label="Accept incoming call"
-            tooltip={{ content: 'Accept incoming call', disabled: isWide() }}
+            aria-label={t('channelsUi.acceptIncomingCall')}
+            tooltip={{
+              content: t('channelsUi.acceptIncomingCall'),
+              disabled: isWide(),
+            }}
             variant="success"
             size={isWide() ? 'sm' : 'icon-xs'}
             fullWidth={isWide()}
@@ -186,12 +197,12 @@ export function IncomingCallActions(props: {
                 callId: callId(),
               }).catch((error) => {
                 console.error('Failed to join call', error);
-                toast.failure('Failed to join call');
+                toast.failure(t('channelsUi.joinCallFailed'));
               });
             }}
           >
             <PhoneIcon class="size-3" />
-            <Show when={isWide()}>Join</Show>
+            <Show when={isWide()}>{t('channelsUi.joinCall')}</Show>
           </Button>
         </span>
       )}
@@ -280,11 +291,11 @@ function MessageSenderName(props: { id?: string }) {
 
   return (
     <Switch>
-      <Match when={!props.id}>Unknown sender</Match>
-      <Match when={isCurrentUser()}>You</Match>
+      <Match when={!props.id}>{t('channelsUi.unknownSender')}</Match>
+      <Match when={isCurrentUser()}>{t('channelsUi.you')}</Match>
       <Match when={botName()}>{(name) => name()}</Match>
       <Match when={roxId()}>{(id) => <UserDisplayName id={id()} />}</Match>
-      <Match when={true}>Someone</Match>
+      <Match when={true}>{t('channelsUi.someone')}</Match>
     </Switch>
   );
 }
@@ -331,7 +342,7 @@ export function ConversationCard(props: ConversationCardProps) {
           <span class="flex min-w-0 items-center gap-2">
             <Show when={showUnreadDot()}>
               <span
-                aria-label="Unread"
+                aria-label={t('channelsUi.unread')}
                 class="size-2 shrink-0 rounded-full bg-accent touch:absolute touch:left-2 touch:top-7.5 touch:-translate-y-1/2"
               />
             </Show>
@@ -371,16 +382,16 @@ export function ConversationCard(props: ConversationCardProps) {
                 <Show when={latestRootMessage()?.threadId}>
                   <span
                     class="flex shrink-0 items-center gap-1"
-                    title="Reply in thread"
+                    title={t('channelsUi.replyInThread')}
                   >
                     <ReplyIcon class="size-3" />
-                    <span>Reply</span>
+                    <span>{t('channelsUi.reply')}</span>
                   </span>
                 </Show>
                 <Show when={props.mentionedCurrentUser}>
                   <span class="flex shrink-0 items-center gap-1 text-accent">
                     <AtIcon class="size-3" />
-                    <span>Mentioned you</span>
+                    <span>{t('channelsUi.mentionedYou')}</span>
                   </span>
                 </Show>
               </span>
@@ -410,7 +421,7 @@ export function ConversationCard(props: ConversationCardProps) {
                 </Match>
                 <Match when={true}>
                   <span class="min-w-0 flex-1 text-ink-extra-muted">
-                    Send the first message
+                    {t('channelsUi.sendFirstMessage')}
                   </span>
                 </Match>
               </Switch>

@@ -106,7 +106,7 @@ impl EntityAppearance {
                 if icons::ICON_NAMES.contains(&name.as_str()) {
                     Ok(())
                 } else {
-                    Err("Unknown Macro icon".into())
+                    Err("Unknown Rox icon".into())
                 }
             }
             Some(AppearanceIcon::Emoji { value }) => {

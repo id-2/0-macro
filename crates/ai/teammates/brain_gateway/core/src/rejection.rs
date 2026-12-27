@@ -134,7 +134,7 @@ impl Rejection {
         Self {
             kind: RejectionKind::ModelNotAllowed,
             message: format!(
-                "model `{requested}` is not available on Macro credits; use one of: {}",
+                "model `{requested}` is not available on Rox credits; use one of: {}",
                 allowed.join(", ")
             )
             .into(),
@@ -148,11 +148,11 @@ impl From<CallerRefusal> for Rejection {
         match refusal {
             CallerRefusal::Unauthenticated => Self::new(
                 RejectionKind::Unauthenticated,
-                "send the agent teammate's Macro API key as `Authorization: Bearer`",
+                "send the agent teammate's Rox API key as `Authorization: Bearer`",
             ),
             CallerRefusal::Forbidden => Self::new(
                 RejectionKind::Forbidden,
-                "this agent may not spend Macro credits on its brain",
+                "this agent may not spend Rox credits on its brain",
             ),
             CallerRefusal::OutOfAiCredits { message } => Self {
                 kind: RejectionKind::OutOfAiCredits,

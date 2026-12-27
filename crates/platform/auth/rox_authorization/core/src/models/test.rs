@@ -20,7 +20,7 @@ fn user_authentication() -> RoxUserAuthentication {
         routine_id: None,
         artifact_id: None,
         rox_user_id: RoxUserIdStr::try_from("macro|user@example.com".to_string())
-            .expect("valid Macro user id"),
+            .expect("valid Rox user id"),
         user_context: UserContext {
             user_id: "macro|user@example.com".to_string(),
             fusion_user_id: "fusion-user-id".to_string(),

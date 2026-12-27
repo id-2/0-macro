@@ -24,6 +24,13 @@ export default {
     '{{stage}} · Working {{active}} · Awaiting approval {{approvals}} · Errors {{errors}} · Queued {{queued}}',
 
   // Destinations
+  navigation: 'Sections',
+  roxHome: 'Rox home',
+  account: 'Account',
+  // Rail captions, about 70px wide. Each starts the full name above or below.
+  kbShort: 'Knowledge',
+  reviewsShort: 'Reviews',
+  schedulingShort: 'Scheduling',
   home: 'Home',
   kb: 'Knowledge Base',
   notifications: 'Notifications',
@@ -86,6 +93,12 @@ export default {
   moreOptions: 'More options',
   create: 'Create',
   downloads: 'Downloads',
+  fileTransfers: 'File transfers',
+  transferCounts: 'Uploading {{uploads}} · Downloading {{downloads}}',
+  uploadProgress: 'Upload progress {{percent}}',
+  transfersIdle: 'No transfers in progress',
+  transfersComplete: 'Transfers completed',
+  transfersFailed: 'A file transfer failed',
   help: 'Help',
   helpMessage: 'Message support',
   helpCall: 'Book a call',

@@ -425,7 +425,7 @@ test('catching up pages through every arrival until a short page', async () => {
   expect(asked).toEqual(['e1', 'e51']);
 });
 
-test('the first catch-up ever wakes for none of what Macro kept, and resumes after it', async () => {
+test('the first catch-up ever wakes for none of what Rox kept, and resumes after it', async () => {
   const disk = memoryDisk();
   const ledger = mailLedger({ file: ledgerFile, disk });
   const all = recorded(3);
@@ -525,7 +525,7 @@ test("the same arrivals and server events make the same turns: one per message, 
   });
 });
 
-test('the first catch-up ever runs before any server event: mail Macro kept before it wakes nothing, mail recorded after it wakes once', async () => {
+test('the first catch-up ever runs before any server event: mail Rox kept before it wakes nothing, mail recorded after it wakes once', async () => {
   const disk = memoryDisk();
   const ledger = mailLedger({ file: ledgerFile, disk });
   const all: Recorded[] = [...recorded(1)];

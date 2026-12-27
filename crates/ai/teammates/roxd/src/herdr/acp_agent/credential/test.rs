@@ -38,7 +38,7 @@ fn the_bearer_is_the_one_token_every_server_carries() {
             json!([{"name": "local", "command": "srv", "args": [], "env": []}])
         )),
         None,
-        "a stdio server carries no Macro token"
+        "a stdio server carries no Rox token"
     );
 }
 

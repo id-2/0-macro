@@ -90,9 +90,9 @@ const reasonsFor = async (
   return events.flatMap((event) => event.reasons ?? []);
 };
 
-test('ordinary prose about Macro is not internal wording', async () => {
+test('ordinary prose about Rox is not internal wording', async () => {
   for (const text of [
-    'Welcome to Macro. Let me know what you need.',
+    'Welcome to Rox. Let me know what you need.',
     'I use Macro.app on my laptop.',
     'Here it is: https://rox.one/app/md/0190a1b2',
     'Ask <m-user-mention>{"userId":"macro|ada@rox.one","email":"ada@rox.one"}</m-user-mention> about it.',

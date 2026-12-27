@@ -116,14 +116,41 @@ export default {
   importProgress: 'Import progress',
   progress: 'Progress',
   importChannelsWithoutHistory: 'Import channels without history',
-
-  filesHeadline: 'Bring your files to Rox',
+  importChannelsWithoutHistoryDetails:
+    'Copy public channels and teammates. No Slack admin role needed.',
+  closeDialog: 'Close',
+  cancelImport: 'Cancel import',
+  back: 'Back',
+  chooseAnotherArchive: 'Choose another archive',
+  importSelectedChannels: 'Import selected channels ({{count}})',
+  recoverJobReceipt: 'Recover job receipt',
+  finalizeWithSkips: 'Finalize with skips',
+  recoveredWithoutArchive:
+    'Progress was recovered without the archive, and uploads do not resume after a reload. Finalize with skips to process the verified conversations, or cancel and start a new import.',
+  previousImports: 'Previous imports',
+  confirmSourceLabel:
+    "I confirm this archive belongs to this team's Slack workspace, including when its identity is unknown.",
+  accessTitle: 'What Rox gets and imports',
+  accessReads: 'Reads from Slack',
+  accessReadsDetails:
+    'The list of channels, their names and purposes, members, and members’ names and email addresses.',
+  accessCreates: 'Creates in Rox',
+  accessCreatesDetails:
+    'Only the channels you pick. You confirm the list before anything is created.',
+  accessLeaves: 'Does not import',
+  accessLeavesDetails:
+    'Message history, direct messages and files. History comes only from an export.',
+  accessConsent:
+    'Slack shows the exact permissions before you connect. Connecting does not start an import.',
+  slackHandoffInput: 'Import my Slack channels into Rox.',
+  filesHeadline: 'Import files into Drive',
   filesPitch:
-    'Import docs and files from Notion, Google Drive, Dropbox, and more.',
+    'Your native documents and files live in Drive. Import copies from Notion, Google Drive, Dropbox, and more.',
   filesAction: 'Import files',
   filesDialogDescription:
     'Connect an app, then pick what to bring into your Drive with the agent.',
   filesDismiss: 'Dismiss file import',
+  filesAppsLabel: 'Apps to import files from',
   tasksHeadline: 'Bring your tasks to Rox',
   tasksPitch:
     'Import issues and tasks from Linear, Jira, Asana, GitHub, and more.',
@@ -131,13 +158,16 @@ export default {
   tasksDialogDescription:
     'Connect an app, then pick which tasks to bring over with the agent.',
   tasksDismiss: 'Dismiss task import',
+  tasksAppsLabel: 'Apps to import tasks from',
   crmHeadline: 'Bring your customers to Rox',
   crmPitch: 'Import companies and contacts from HubSpot, Salesforce, and more.',
   crmAction: 'Import customers',
   crmDialogDescription:
     'Connect an app, and the agent brings its companies and contacts into your CRM.',
   crmDismiss: 'Dismiss customer import',
+  crmAppsLabel: 'Apps to import customers from',
   channelsDismiss: 'Dismiss Slack import',
+  channelsAppsLabel: 'Apps to import channels from',
   detailPagesAndWikis: 'Pages and wikis',
   detailDocsPdfsAndFiles: 'Docs, PDFs, and files',
   detailFilesAndFolders: 'Files and folders',
@@ -151,6 +181,7 @@ export default {
   detailAccountsAndContacts: 'Accounts and contacts',
   detailLeadsAndContacts: 'Leads and contacts',
   detailRecordsFromABase: 'Records from a base',
-  importChannelsWithoutHistoryDetails:
-    'Copy public channels and teammates. No Slack admin role needed.',
+  detailChannels: 'Channels',
+  securityNote: 'Encrypted in transit and at rest.',
+  connectFailed: 'Couldn’t connect {{name}}',
 };

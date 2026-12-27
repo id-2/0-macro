@@ -66,14 +66,14 @@ const passwordlessEmailTemplate = new FusionAuthEMail(
   'passwordless-email-template',
   {
     name: 'Passwordless Login',
-    defaultSubject: 'Log into Macro - ${code}',
+    defaultSubject: 'Log into Rox - ${code}',
     defaultHtmlTemplate: fs.readFileSync(
       './templates/passwordless_email_template.html',
       'utf-8'
     ),
     defaultTextTemplate:
       'Enter this case-sensitive code to finish logging in: ${code}',
-    defaultFromName: 'Macro',
+    defaultFromName: 'Rox',
   },
   { provider: fusionAuthProvider }
 );
@@ -83,13 +83,13 @@ const emailVerificationTemplate = new FusionAuthEMail(
   'email-verification-template',
   {
     name: 'Email Verification',
-    defaultSubject: 'Verify your Macro email',
+    defaultSubject: 'Verify your Rox email',
     defaultHtmlTemplate: fs
       .readFileSync('./templates/email_verification_template.html', 'utf-8')
       .replaceAll('{{AUTH_SERVICE_URL}}', AUTHENTICATION_SERVICE_DOMAIN),
     defaultTextTemplate:
       'Please verify your email by visiting: ${verificationId}',
-    defaultFromName: 'Macro',
+    defaultFromName: 'Rox',
   },
   { provider: fusionAuthProvider }
 );
@@ -153,7 +153,7 @@ const defaultTenant = new FusionAuthTenant(
       password: SMTP_CREDENTIALS.password,
       security: 'TLS',
       defaultFromEmail: config.require('default-from-email'),
-      defaultFromName: 'Macro',
+      defaultFromName: 'Rox',
       implicitEmailVerificationAllowed: true,
       passwordlessEmailTemplateId: passwordlessEmailTemplate.id,
       // Email Verification
@@ -266,7 +266,7 @@ export const signingKeyId = signingKey.keyId;
 const macroApplication = new FusionAuthApplication(
   'macro-application',
   {
-    name: 'Macro',
+    name: 'Rox',
     tenantId: defaultTenant.tenantId,
     applicationId: FUSIONAUTH_APPLICATION_CLIENT_ID,
     authenticationTokenConfigurationEnabled: false,

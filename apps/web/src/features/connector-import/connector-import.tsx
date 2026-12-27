@@ -3,7 +3,6 @@ import {
   SidebarPromotion,
   type Verdict,
 } from '@app/features/sidebar-promotion/sidebar-promotion';
-import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { lazyNamed } from '@core/util/lazyNamed';
 import { createSignal, type JSX, Show, Suspense } from 'solid-js';
@@ -14,13 +13,6 @@ import { importPromotionId } from './primitives/promotion';
 import type { ImportAlternative } from './views/import-dialog';
 
 export type { ImportAlternative } from './views/import-dialog';
-
-const DISMISS_LABELS: Record<ImportCategory, () => string> = {
-  files: () => t('connectorImport.filesDismiss'),
-  tasks: () => t('connectorImport.tasksDismiss'),
-  crm: () => t('connectorImport.crmDismiss'),
-  channels: () => t('connectorImport.channelsDismiss'),
-};
 
 const loadDialog = () => import('./connector-import-dialog');
 const ConnectorImportDialogHost = lazyNamed(
@@ -109,7 +101,7 @@ export function ConnectorImportPromotion(props: {
             },
           }}
           secondaryAction={props.secondaryAction}
-          dismissLabel={DISMISS_LABELS[props.category]()}
+          dismissLabel={config().dismissLabel}
         />
       </div>
       {/* Beside the card, so the dialog outlives the card's own gates. */}

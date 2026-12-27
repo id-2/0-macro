@@ -44,6 +44,7 @@ import computers from './ru/computers';
 import connectorCallback from './ru/connector-callback';
 import connectorImport from './ru/connector-import';
 import connectorRemoval from './ru/connector-removal';
+import contacts from './ru/contacts';
 import create from './ru/create';
 import crm from './ru/crm';
 import crmRecord from './ru/crm-record';
@@ -60,6 +61,7 @@ import entityActions from './ru/entity-actions';
 import entityIcons from './ru/entity-icons';
 import externalChat from './ru/external-chat';
 import githubConnect from './ru/github-connect';
+import home from './ru/home';
 import imap from './ru/imap';
 import importJobs from './ru/import-jobs';
 import kb from './ru/kb';
@@ -70,6 +72,7 @@ import messageActions from './ru/message-actions';
 import mobile from './ru/mobile';
 import myBots from './ru/my-bots';
 import nav from './ru/nav';
+import notificationText from './ru/notification-text';
 import notificationsInbox from './ru/notifications-inbox';
 import passwords from './ru/passwords';
 import planRaise from './ru/plan-raise';
@@ -88,17 +91,35 @@ import roxAccount from './ru/rox-account';
 import runtimeSharing from './ru/runtime-sharing';
 import savedViews from './ru/saved-views';
 import scheduling from './ru/scheduling';
+import searchFilters from './ru/search-filters';
 import searchOperators from './ru/search-operators';
 import searchResults from './ru/search-results';
+import settingsAccount from './ru/settings-account';
 import settingsAgents from './ru/settings-agents';
+import settingsApiKeys from './ru/settings-api-keys';
+import settingsAppearance from './ru/settings-appearance';
 import settingsBilling from './ru/settings-billing';
 import settingsDownloads from './ru/settings-downloads';
 import settingsEmail from './ru/settings-email';
 import settingsIntegrations from './ru/settings-integrations';
 import settingsLanguage from './ru/settings-language';
+import settingsMachines from './ru/settings-machines';
+import settingsMail from './ru/settings-mail';
 import settingsNativeApp from './ru/settings-native-app';
 import settingsNav from './ru/settings-nav';
+import settingsNavigation from './ru/settings-navigation';
+import settingsNotifications from './ru/settings-notifications';
+import settingsPaywall from './ru/settings-paywall';
+import settingsPlans from './ru/settings-plans';
+import settingsRelay from './ru/settings-relay';
+import settingsRoxMailbox from './ru/settings-rox-mailbox';
+import settingsSearch from './ru/settings-search';
+import settingsShortcuts from './ru/settings-shortcuts';
+import settingsSignature from './ru/settings-signature';
+import settingsTags from './ru/settings-tags';
 import settingsTasks from './ru/settings-tasks';
+import settingsTeam from './ru/settings-team';
+import settingsUsage from './ru/settings-usage';
 import skills from './ru/skills';
 import splitMenu from './ru/split-menu';
 import subRoutines from './ru/sub-routines';
@@ -116,6 +137,7 @@ import teamJoin from './ru/team-join';
 import teamMembers from './ru/team-members';
 import teammatePeople from './ru/teammate-people';
 import teammateSidebar from './ru/teammate-sidebar';
+import themeNames from './ru/theme-names';
 import timeTracking from './ru/time-tracking';
 import tutorials from './ru/tutorials';
 import video from './ru/video';
@@ -170,6 +192,7 @@ export default {
   connectorCallback,
   connectorRemoval,
   create,
+  contacts,
   crm,
   crmRecord,
   databaseAnswers,
@@ -184,6 +207,7 @@ export default {
   entityActions,
   entityIcons,
   githubConnect,
+  home,
   imap,
   importJobs,
   kb,
@@ -194,7 +218,25 @@ export default {
   mobile,
   myBots,
   nav,
+  settingsAccount,
+  settingsApiKeys,
+  settingsAppearance,
+  settingsMachines,
+  settingsMail,
+  settingsNavigation,
+  settingsNotifications,
+  settingsPaywall,
+  settingsPlans,
+  settingsRelay,
+  settingsRoxMailbox,
+  settingsSearch,
+  settingsShortcuts,
+  settingsSignature,
+  settingsTags,
+  settingsTeam,
+  settingsUsage,
   syncedBlock,
+  notificationText,
   notificationsInbox,
   passwords,
   planRaise,
@@ -209,6 +251,7 @@ export default {
   roxAccount,
   runtimeSharing,
   scheduling,
+  searchFilters,
   searchOperators,
   searchResults,
   agentObjectAccess,
@@ -234,6 +277,7 @@ export default {
   teammatePeople,
   teammateSidebar,
   teamMembers,
+  themeNames,
   timeTracking,
   tutorials,
   video,

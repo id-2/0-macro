@@ -51,6 +51,12 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
     get dialogDescription() {
       return t('connectorImport.filesDialogDescription');
     },
+    get dismissLabel() {
+      return t('connectorImport.filesDismiss');
+    },
+    get appsLabel() {
+      return t('connectorImport.filesAppsLabel');
+    },
     items: 'documents and files',
     destination: 'my Drive',
     providers: [
@@ -120,6 +126,12 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
     },
     get dialogDescription() {
       return t('connectorImport.tasksDialogDescription');
+    },
+    get dismissLabel() {
+      return t('connectorImport.tasksDismiss');
+    },
+    get appsLabel() {
+      return t('connectorImport.tasksAppsLabel');
     },
     items: 'issues and tasks',
     destination: `${displayName} tasks`,
@@ -203,6 +215,12 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
     get dialogDescription() {
       return t('connectorImport.crmDialogDescription');
     },
+    get dismissLabel() {
+      return t('connectorImport.crmDismiss');
+    },
+    get appsLabel() {
+      return t('connectorImport.crmAppsLabel');
+    },
     items: 'companies and contacts',
     destination: `the ${displayName} CRM`,
     providers: [
@@ -267,18 +285,20 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
     get dialogDescription() {
       return t('connectorImport.connectSlackDescription');
     },
-    get items() {
-      return t('connectorImport.channels');
+    get dismissLabel() {
+      return t('connectorImport.channelsDismiss');
     },
-    get destination() {
-      return `${displayName} ${t('connectorImport.channels')}`;
+    get appsLabel() {
+      return t('connectorImport.channelsAppsLabel');
     },
+    items: 'channels',
+    destination: `${displayName} channels`,
     providers: [
       {
         appSlug: 'slack',
         name: 'Slack',
         get detail() {
-          return t('connectorImport.channels');
+          return t('connectorImport.detailChannels');
         },
         icon: IconSlack as ImportIcon,
         ledger: 'slack',

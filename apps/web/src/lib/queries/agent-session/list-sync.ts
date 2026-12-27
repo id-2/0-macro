@@ -1,11 +1,11 @@
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { CacheHost } from '@graphql-cache/host/types';
-import { type Span, Telemetry } from '@rox-one/observability';
 import { refreshActiveGraphqlSoupQueries } from '@queries/soup/graphql/active-queries';
 import {
   graphqlExprExcludes,
   soupInputFilters,
 } from '@queries/soup/graphql/input-readers';
+import { type Span, Telemetry } from '@rox-one/observability';
 import { AgentSessionRowDocument } from '@service-storage/graphql/generated/graphql';
 import {
   getGraphqlCacheHost,
@@ -13,6 +13,22 @@ import {
 } from '@service-storage/graphql-soup';
 import type { Client } from '@urql/core';
 import { NIL as NIL_UUID } from 'uuid';
+
+type SessionRowListener = (
+  viewer: string,
+  session: string,
+  turn: string | null
+) => void;
+const rowListeners = new Set<SessionRowListener>();
+
+/** Share the primary reads already made for list changes, including sessions
+ * without an open transcript. No per-session log subscription or extra fetch. */
+export function subscribeAgentSessionRows(listener: SessionRowListener) {
+  rowListeners.add(listener);
+  return () => {
+    rowListeners.delete(listener);
+  };
+}
 
 const changedSessions = new Set<string>();
 let pending: Promise<void> | undefined;
@@ -38,6 +54,15 @@ function readSessionRow(
     }
     const session = result.data?.user.agentSession;
     span.setAttr('agent_session.turn_state', session?.turnState ?? 'absent');
+    const viewer = result.data?.user.id;
+    if (viewer) {
+      for (const listener of rowListeners)
+        listener(
+          viewer,
+          sessionId,
+          session?.archivedAt ? null : (session?.turnState ?? null)
+        );
+    }
   });
 }
 

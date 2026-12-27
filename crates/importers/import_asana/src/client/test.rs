@@ -562,7 +562,7 @@ async fn a_deadline_is_a_date_a_time_or_none() {
     );
     assert!(
         inventory.warnings.contains(
-            &"2 Asana tasks had deadlines Macro could not read; they were left off.".to_string()
+            &"2 Asana tasks had deadlines Rox could not read; they were left off.".to_string()
         ),
         "{:?}",
         inventory.warnings

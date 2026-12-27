@@ -92,7 +92,7 @@ describe('startup', () => {
     });
   });
 
-  test("a script's process reaches Macro through the agent's relay, with names and no values", () => {
+  test("a script's process reaches Rox through the agent's relay, with names and no values", () => {
     expect(
       startup({
         AGENT_WORKSPACE: '/w',
@@ -384,8 +384,7 @@ describe('addresses', () => {
       kind: 'configured',
       value: {
         presence: 'wss://gateway.rox.one/connection-gateway',
-        speech:
-          'https://gateway.rox.one/agent-harness-egress/brain/inference',
+        speech: 'https://gateway.rox.one/agent-harness-egress/brain/inference',
         hosts: {
           storage: 'https://gateway.rox.one/dss',
           connection: 'https://gateway.rox.one/connection-gateway',

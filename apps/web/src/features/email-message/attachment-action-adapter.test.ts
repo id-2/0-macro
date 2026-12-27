@@ -65,7 +65,8 @@ it('saves a calendar file without filing it into Drive', async () => {
   expect(mocks.getDownloadUrl).toHaveBeenCalledWith('ics');
   expect(mocks.downloadFile).toHaveBeenCalledWith(
     expect.any(Blob),
-    'Planning.ics'
+    'Planning.ics',
+    { trackedByController: true }
   );
 });
 

@@ -445,16 +445,16 @@ pub fn explain_failure(kind: Option<RunErrorKind>, source: ImportSource) -> Stri
     let name = source.label();
     match kind {
         Some(RunErrorKind::NotFound) => format!(
-            "{name} said something the import needs is missing or isn't shared with Macro's connection"
+            "{name} said something the import needs is missing or isn't shared with Rox's connection"
         ),
         Some(RunErrorKind::Forbidden) => {
-            format!("{name} doesn't let Macro's connection read part of the workspace")
+            format!("{name} doesn't let Rox's connection read part of the workspace")
         }
         Some(RunErrorKind::AccessLost) => format!(
-            "{name} no longer accepts Macro's connection (it was revoked or expired), so the user needs to reconnect {name}"
+            "{name} no longer accepts Rox's connection (it was revoked or expired), so the user needs to reconnect {name}"
         ),
         Some(RunErrorKind::ConnectionUnavailable) => format!(
-            "Macro couldn't use the user's {name} connection, so the user needs to reconnect {name}"
+            "Rox couldn't use the user's {name} connection, so the user needs to reconnect {name}"
         ),
         Some(RunErrorKind::NotConnected) => {
             format!("{name} isn't connected, so the user needs to connect it")
@@ -463,7 +463,7 @@ pub fn explain_failure(kind: Option<RunErrorKind>, source: ImportSource) -> Stri
             format!("{name} kept rate limiting the import; it can be tried again later")
         }
         Some(RunErrorKind::ProjectQuota) => {
-            format!("Macro's daily {name} quota is used up; it can be tried again tomorrow")
+            format!("Rox's daily {name} quota is used up; it can be tried again tomorrow")
         }
         Some(RunErrorKind::Unreachable) => format!("{name} couldn't be reached"),
         Some(RunErrorKind::UsageRefused) => {
@@ -472,7 +472,7 @@ pub fn explain_failure(kind: Option<RunErrorKind>, source: ImportSource) -> Stri
         Some(RunErrorKind::Interrupted) => {
             "it stopped before it finished; starting it again picks up what is left".to_string()
         }
-        Some(RunErrorKind::Internal) | None => "something went wrong on Macro's side".to_string(),
+        Some(RunErrorKind::Internal) | None => "something went wrong on Rox's side".to_string(),
     }
 }
 

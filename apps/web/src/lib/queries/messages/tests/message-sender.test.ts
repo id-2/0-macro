@@ -137,7 +137,7 @@ describe('message sender normalization', () => {
       parent: { type: 'channel', id: 'channel-1' },
       mentions: [],
       sender_id: ROX_AGENT_PRINCIPAL_ID,
-      bot_profile: { name: 'Macro' },
+      bot_profile: { name: 'Rox' },
       triggered_by: 'macro|alice@example.com',
       triggered_via: 'Claude Code',
       content: 'posted from Claude Code',

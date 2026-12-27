@@ -1,4 +1,5 @@
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { useUserInfoQuery } from '@queries/auth/user-info';
@@ -56,7 +57,7 @@ export function useCheckoutCompletionListener() {
       ([success, cancel]) => {
         if (success === 'true' && !handledSuccess) {
           handledSuccess = true;
-          toast.success('Your plan has been activated');
+          toast.success(t('settingsPlans.activated'));
           analytics.track('subscription_success', { type: searchParams.type });
           fireAndForget(refreshLicense(), 'paywall');
         }

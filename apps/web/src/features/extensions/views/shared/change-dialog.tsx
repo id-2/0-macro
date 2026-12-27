@@ -9,12 +9,14 @@ import {
   resultLabel,
 } from '../../components/labels';
 import { PlanSummary } from '../../components/plan-summary';
-import type { ApplyOutcome, Change } from '../../core/types';
+import { pickText } from '../../core/localized';
+import type { ApplyOutcome, Change, LocalizedText } from '../../core/types';
 import {
   type ChangeFlow,
   type ChangePhase,
   canConfirm,
 } from '../../primitives/change-flow';
+import type { ChangeVersions } from '../../primitives/screen';
 
 /** The phase when it is of kind `t`, else undefined; narrows for `Match`. */
 function phaseOf<T extends ChangePhase['t']>(
@@ -44,6 +46,13 @@ function outcomeText(
   return t('extensions.resultFailed', { reason: errorText(outcome.code) });
 }
 
+function changesText(
+  changes: LocalizedText | undefined,
+  language: string
+): string {
+  return changes ? pickText(changes, language) : t('extensions.changesMissing');
+}
+
 /**
  * One dialog for install, enable, update, rollback, disable and remove. The
  * plan comes from the service. A widening plan needs the consent box ticked
@@ -54,6 +63,7 @@ export function ChangeDialog(props: {
   flow: ChangeFlow;
   packageName: string;
   profileName: string;
+  versions: ChangeVersions | undefined;
   language: string;
 }) {
   const phase = () => props.flow.phase();
@@ -106,6 +116,26 @@ export function ChangeDialog(props: {
               <Match when={phaseOf(phase(), 'review')}>
                 {(review) => (
                   <>
+                    <Show when={props.versions}>
+                      {(versions) => (
+                        <section
+                          class="rounded-xl bg-inset p-3 text-sm"
+                          data-testid="change-versions"
+                        >
+                          <h3 class="font-medium text-ink tabular-nums">
+                            {t('extensions.versionChange', {
+                              from: versions().from,
+                              to: versions().to,
+                            })}
+                          </h3>
+                          <Show when={review().change.kind === 'update'}>
+                            <p class="mt-1 text-ink-muted">
+                              {changesText(versions().changes, props.language)}
+                            </p>
+                          </Show>
+                        </section>
+                      )}
+                    </Show>
                     <PlanSummary
                       plan={review().plan}
                       language={props.language}
@@ -117,7 +147,7 @@ export function ChangeDialog(props: {
                           props.flow.setConsent(checked)
                         }
                       >
-                        <Checkbox.Control />
+                        <Checkbox.Control class="border-ink-muted" />
                         <Checkbox.Label class="text-sm text-ink">
                           {t('extensions.planConsent', {
                             profile: props.profileName,

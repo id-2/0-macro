@@ -31,7 +31,8 @@ type SettingsSidebarV2Props = {
 };
 
 /**
- * Variant C flat 8-hub navigation sidebar with hotkeys 1-8, instant search,
+ * Variant C flat 8-hub navigation sidebar with hotkeys 1-8 (registered by
+ * `registerHubHotkeys`), instant search,
  * top Team action, and footer links for Apps/Updates and Staff Debug.
  */
 export function SettingsSidebarV2(props: SettingsSidebarV2Props) {
@@ -60,6 +61,7 @@ export function SettingsSidebarV2(props: SettingsSidebarV2Props) {
             value={props.searchQuery}
             onValueChange={props.onSearchQueryChange}
             size="sm"
+            inputClass="text-xs touch:text-base"
             onEscape={() => props.onSearchQueryChange('')}
             onKeyDown={(event) => {
               if (event.key === 'ArrowDown') {
@@ -99,10 +101,7 @@ export function SettingsSidebarV2(props: SettingsSidebarV2Props) {
           }
         >
           <section class="flex min-w-0 flex-col gap-0.5">
-            <h2 class="flex h-7 min-w-0 items-center justify-between px-(--sidebar-item-inset) text-xs font-medium text-ink/50">
-              <span>{t('settingsNav.hubSectionsLabel')}</span>
-            </h2>
-            <ViewSidebar.Nav aria-label="Settings sections">
+            <ViewSidebar.Nav aria-label={t('settingsNav.hubSectionsLabel')}>
               <For each={SETTINGS_HUB_ITEMS}>
                 {(hub) => {
                   const isActive = () => props.activeHub === hub.id;
@@ -110,6 +109,7 @@ export function SettingsSidebarV2(props: SettingsSidebarV2Props) {
                     <ViewSidebar.Item
                       active={isActive()}
                       class="text-ink"
+                      aria-keyshortcuts={hub.hotkey}
                       data-settings-hub={hub.id}
                       {...pressHandlers(() =>
                         props.onSelectHub(
@@ -123,16 +123,15 @@ export function SettingsSidebarV2(props: SettingsSidebarV2Props) {
                         <Dynamic component={hub.icon} class="size-4" />
                       </ViewSidebar.Icon>
                       <span class="min-w-0 flex-1 truncate">{hub.label}</span>
-                      <Show
-                        when={hub.id === 'ai'}
-                        fallback={
-                          <span class="text-[11px] text-ink/35 tabular-nums">
-                            {hub.hotkey}
-                          </span>
-                        }
-                      >
+                      <Show when={hub.id === 'ai'}>
                         <MachinesRequestBadge />
                       </Show>
+                      <span
+                        aria-hidden="true"
+                        class="w-3 shrink-0 text-center text-xs text-ink-muted tabular-nums"
+                      >
+                        {hub.hotkey}
+                      </span>
                     </ViewSidebar.Item>
                   );
                 }}

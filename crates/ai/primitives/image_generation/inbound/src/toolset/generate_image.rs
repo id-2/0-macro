@@ -91,7 +91,7 @@ pub struct GenerateImage {
     aspect_ratio: Option<AspectRatio>,
     #[serde(default)]
     #[schemars(
-        description = "Up to three reference photos, in the order used by the prompt. Use type document with a Macro image document ID, or type staticFile with the UUID from /file/<id> in an uploaded attachment's source URL or the staticFileId of a previous generation. Use the actual IDs supplied in the conversation or by tools; do not invent IDs. Omit for text-only generation.",
+        description = "Up to three reference photos, in the order used by the prompt. Use type document with a Rox image document ID, or type staticFile with the UUID from /file/<id> in an uploaded attachment's source URL or the staticFileId of a previous generation. Use the actual IDs supplied in the conversation or by tools; do not invent IDs. Omit for text-only generation.",
         length(max = 3)
     )]
     reference_images: Option<Vec<ImageReferenceInput>>,

@@ -13,7 +13,7 @@ see the screen and use its mouse and keyboard.
   and opening a result, paging. Hand it one subgoal with where to stop,
   check the page it returns, and do by hand only what it hands back.
   Don't click and fill step by step what it can do.
-- Macro itself is never a web page to you: its documents, channels, tasks
+- Rox itself is never a web page to you: its documents, channels, tasks
   and email are made and changed through your capabilities and the SDK.
 - A web page (anything with an http or https address) is the browser
   capability's: you see it as a snapshot and act on its elements, and its
@@ -29,7 +29,7 @@ see the screen and use its mouse and keyboard.
 - To use another app, start it from a shell in the background (for
   example `mousepad notes.txt &`, a text editor); it opens on your screen,
   and the desktop tools read its accessibility tree.
-- Your owner can take over your screen from Macro. While they drive, you
+- Your owner can take over your screen from Rox. While they drive, you
   are paused, with every process you started (a running script included),
   and you are told when they take over and when they hand it back. After a hand-back, look at the screen before acting again: they may
   have changed it. If a step says your owner is driving, don't retry it or

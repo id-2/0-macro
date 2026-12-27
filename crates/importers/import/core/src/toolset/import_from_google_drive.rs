@@ -18,7 +18,7 @@ use std::time::Duration;
 #[serde(rename_all = "camelCase")]
 #[schemars(
     title = "ImportFromGoogleDrive",
-    description = "Import the user's connected Google Drive (My Drive) into their own Macro: folders become folders with the same nesting under one Google Drive folder, Google Docs become documents, Sheets and Slides become Excel and PowerPoint files, and uploaded files (PDFs, images, Office files) are copied byte for byte. Files over 50 MB, shortcuts, Forms and other Google types with nothing to import, and file types Macro cannot store are listed as skipped. Plan reads the Drive through the user's connected Google Drive account; nothing is written to Drive. Everything is imported privately for the user, so there is no sharing question. Present the plan immediately with PresentReview kind import, drafts [{source: google_drive}], even while it is running. Do not poll status or recreate files with other tools. Nothing is written until approval. Once the plan is ready, ask Should I kick it off? If the user says yes, approve it with DecideReview (a submit decision) using the review id. While it is still being planned, do not ask or approve: the user approves it on the card once it is ready. Status reports progress; cancel stops this import and keeps what was already written."
+    description = "Import the user's connected Google Drive (My Drive) into their own Rox: folders become folders with the same nesting under one Google Drive folder, Google Docs become documents, Sheets and Slides become Excel and PowerPoint files, and uploaded files (PDFs, images, Office files) are copied byte for byte. Files over 50 MB, shortcuts, Forms and other Google types with nothing to import, and file types Rox cannot store are listed as skipped. Plan reads the Drive through the user's connected Google Drive account; nothing is written to Drive. Everything is imported privately for the user, so there is no sharing question. Present the plan immediately with PresentReview kind import, drafts [{source: google_drive}], even while it is running. Do not poll status or recreate files with other tools. Nothing is written until approval. Once the plan is ready, ask Should I kick it off? If the user says yes, approve it with DecideReview (a submit decision) using the review id. While it is still being planned, do not ask or approve: the user approves it on the card once it is ready. Status reports progress; cancel stops this import and keeps what was already written."
 )]
 pub struct ImportFromGoogleDrive {
     /// Plan, status or cancel.
@@ -40,7 +40,7 @@ pub struct GoogleDriveImportResponse {
 }
 
 /// What the agent is told when the Drive import is not rolled out to the user.
-const NOT_AVAILABLE: &str = "This Google Drive import is not available for this account yet, and nothing was read from Google Drive. Do not retry it. Import from Google Drive the way you would without it: use the user's connected Google Drive tools to find their recent documents and files, ask which ones to bring over, and create them in Macro.";
+const NOT_AVAILABLE: &str = "This Google Drive import is not available for this account yet, and nothing was read from Google Drive. Do not retry it. Import from Google Drive the way you would without it: use the user's connected Google Drive tools to find their recent documents and files, ask which ones to bring over, and create them in Rox.";
 
 /// Added to a status or cancel answer while the Drive import is not rolled
 /// out to the user.
@@ -146,7 +146,7 @@ fn message(action: NotionImportAction, report: &NotionImportReport) -> String {
     let present = "PresentReview (kind \"import\", title \"Import from Google Drive\", drafts [{\"source\":\"google_drive\"}])";
     match (action, report.status) {
         (NotionImportAction::Cancel, _) => format!(
-            "The Google Drive import is stopped. {} items already written stay in Macro.",
+            "The Google Drive import is stopped. {} items already written stay in Rox.",
             report.imported
         ),
         (_, Some(RunStatus::Running)) => format!(

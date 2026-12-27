@@ -121,7 +121,7 @@ test("a meter that can't be read is left out and says why; the rest is still tol
   expect(answered.runs?.today.wakes).toBe(3);
   expect(answered.unavailable).toEqual([
     {
-      part: "Macro's meter",
+      part: "Rox's meter",
       why: 'auth service unavailable at <address>',
     },
     { part: 'jobs', why: "didn't answer in time" },

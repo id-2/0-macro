@@ -221,7 +221,7 @@ export const refusalText = (
   retryAfterMs?: number
 ): string =>
   match(code)
-    .with('unauthorized', () => 'the vault refused your Macro key')
+    .with('unauthorized', () => 'the vault refused your Rox key')
     .with(
       'invalid_agent',
       () => "the vault doesn't admit you as an agent of your team"

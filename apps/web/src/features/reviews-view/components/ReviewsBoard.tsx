@@ -45,6 +45,7 @@ import {
   reviewsBoardStage,
 } from '../core/reviews-board';
 import { ReviewContextMenuContent } from './ReviewContextMenu';
+import { ReviewsBoardStages } from './ReviewsBoardStages';
 import type { ReviewsListLinks } from './ReviewsList';
 
 const ACTION_FAILURE: Record<ReviewsBoardAction, string> = {
@@ -75,6 +76,8 @@ export function ReviewsBoard(props: {
   scope: string;
   hasMore: boolean;
   isLoadingMore: boolean;
+  /** The last page asked for could not be loaded. */
+  loadMoreFailed: boolean;
   onLoadMore: () => void;
   onOpen: (foreignEntityId: string, newSplit: boolean) => void;
 }) {
@@ -191,13 +194,29 @@ export function ReviewsBoard(props: {
     return true;
   };
 
+  // More pages may hold more for any column, so a count says so.
+  const countLabel = (column: TaskBoardColumn) =>
+    `${column.tasks.length}${props.hasMore ? '+' : ''}`;
+  const [board, setBoard] = createSignal<HTMLDivElement>();
   const stageDescription = (id: string) =>
     REVIEWS_BOARD_STAGES.find((stage) => stage.id === id)?.description;
 
   return (
     // Size from the content slot, which is not a flex container, like the
     // task board: columns are absolutely placed and need a definite height.
-    <div class="flex size-full min-h-0 min-w-0 flex-col overflow-hidden">
+    // Lanes narrow to fit all six where they can, down to a readable width.
+    <div
+      ref={setBoard}
+      class="@container flex size-full min-h-0 min-w-0 flex-col overflow-hidden [&_[data-kanban-board-column]]:w-[clamp(15rem,calc((100cqw-7rem)/6),21rem)]"
+    >
+      <ReviewsBoardStages
+        board={board}
+        stages={columns().map((column) => ({
+          id: column.id,
+          label: column.label,
+          count: countLabel(column),
+        }))}
+      />
       <TaskBoard.Root
         animationScope={props.scope}
         columns={columns()}
@@ -209,13 +228,13 @@ export function ReviewsBoard(props: {
             <TaskBoard.Column>
               <TaskBoard.Header>
                 <h2
-                  class="truncate text-sm font-medium"
+                  class="min-w-0 break-words text-sm font-medium"
                   title={stageDescription(column().id)}
                 >
                   {column().label}
                 </h2>
                 <span class="ml-auto shrink-0 text-xs text-ink-muted">
-                  {column().tasks.length}
+                  {countLabel(column())}
                 </span>
               </TaskBoard.Header>
               <TaskBoard.DropOverlay>
@@ -265,14 +284,21 @@ export function ReviewsBoard(props: {
         </TaskBoard.Columns>
       </TaskBoard.Root>
       <Show when={props.hasMore}>
-        <div class="p-3">
+        <div class="flex shrink-0 items-center gap-3 p-3">
+          <Show when={props.loadMoreFailed}>
+            <span role="alert" class="text-xs text-ink-muted">
+              {t('reviewsView.boardLoadMoreError')}
+            </span>
+          </Show>
           <Button
             variant="secondary"
             size="sm"
             loading={props.isLoadingMore}
             onClick={props.onLoadMore}
           >
-            Load more pull requests
+            {props.loadMoreFailed
+              ? t('reviewsView.tryAgain')
+              : t('reviewsView.loadMorePullRequests')}
           </Button>
         </div>
       </Show>

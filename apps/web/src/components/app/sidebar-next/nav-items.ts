@@ -53,6 +53,8 @@ export type SidebarNextNavItem = Omit<SidebarItem, 'hotkeyToken'> & {
   /** Only destinations with a registered GoTo shortcut expose a key hint. */
   hotkeyToken?: SidebarItem['hotkeyToken'];
   icon: NavIcon;
+  /** Shorter label for the rail, where a long one would be cut. */
+  railLabel?: string;
   /** Matching active variant of `icon`, shown while the view is active. */
   iconActive: NavIcon;
 };
@@ -120,6 +122,9 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     id: 'kb',
     get label() {
       return t('nav.kb');
+    },
+    get railLabel() {
+      return t('nav.kbShort');
     },
     href: '/kb',
     icon: BooksIcon,
@@ -251,6 +256,9 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     get label() {
       return t('nav.reviews');
     },
+    get railLabel() {
+      return t('nav.reviewsShort');
+    },
     href: '/reviews',
     icon: GitPullRequestIcon,
     iconActive: GitPullRequestFillIcon,
@@ -272,6 +280,9 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     id: 'booking-links',
     get label() {
       return t('nav.scheduling');
+    },
+    get railLabel() {
+      return t('nav.schedulingShort');
     },
     href: '/scheduling',
     icon: CalendarCheckIcon,
