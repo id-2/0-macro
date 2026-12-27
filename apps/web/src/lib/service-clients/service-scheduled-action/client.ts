@@ -36,6 +36,18 @@ async function draftErrorResponseHandler(
   return aiUsageErrorResponseHandler(response);
 }
 
+/** Why a task's plan wasn't previewed: usage limits, and a task it can't read. */
+export type PreviewErrorCode = typeof AI_USAGE_LIMIT_ERROR | 'INVALID_TASK';
+
+async function previewErrorResponseHandler(
+  response: Response
+): Promise<ResultError<PreviewErrorCode | FetchWithTokenErrorCode>> {
+  if (response.status === 400) {
+    return { code: 'INVALID_TASK', message: 'Task is empty or too long' };
+  }
+  return aiUsageErrorResponseHandler(response);
+}
+
 /** Why a run didn't start: usage limits, and the routine's apps. */
 export type RunErrorCode =
   | typeof AI_USAGE_LIMIT_ERROR
@@ -64,8 +76,11 @@ async function draftJobErrorResponseHandler(
 import {
   getAcceptSuggestionUrl,
   getDismissSuggestionUrl,
+  getExecuteRoutinePlanUrl,
+  getGetRoutinePlanUrl,
   getGetSuggestionGenerationUrl,
   getListSuggestionsUrl,
+  getPreviewTaskPlanUrl,
   getRecordSuggestionsViewedUrl,
   getRegenerateSuggestionsUrl,
   getRestoreSuggestionUrl,
@@ -77,13 +92,17 @@ import type {
   ActionConfigurationUpdate,
   CatalogEntry,
   CodeUpgrade,
+  ConfirmRoutinePlan,
   Draft,
   DraftJob,
   DraftRoutineRequest,
   ExecutionRecordResponse,
   GenerationOverview,
   InProgressExecution,
+  PlanPreview,
+  PreviewTaskPlanRequest,
   RegenerationCooldown,
+  RoutinePlan,
   RoutineSuggestions,
   RoutineTemplate,
   ScheduledAction,
@@ -229,6 +248,41 @@ export const scheduledActionClient = {
     fetchWithToken<InProgressExecution, RunErrorCode>(
       `${scheduledActionHost}/scheduled-actions/${args.scheduleId}/execute`,
       { method: 'POST', errorResponseHandler: runErrorResponseHandler }
+    ),
+
+  /**
+   * What AI would do for a task, or the question it has first. Nothing is
+   * saved or run.
+   */
+  previewTaskPlan: async (body: PreviewTaskPlanRequest, signal?: AbortSignal) =>
+    fetchWithToken<PlanPreview, PreviewErrorCode>(
+      `${scheduledActionHost}${getPreviewTaskPlanUrl()}`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+        signal,
+        errorResponseHandler: previewErrorResponseHandler,
+      }
+    ),
+
+  /** The plan of a routine that is off, with a new confirmation for it. */
+  getRoutinePlan: async (args: { scheduleId: string }) =>
+    scheduledActionFetch<RoutinePlan>(getGetRoutinePlanUrl(args.scheduleId), {
+      method: 'GET',
+    }),
+
+  /** Run the confirmed version of a plan. One confirmation starts one run. */
+  runRoutinePlan: async (args: {
+    scheduleId: string;
+    confirmation: ConfirmRoutinePlan;
+  }) =>
+    fetchWithToken<InProgressExecution, RunErrorCode>(
+      `${scheduledActionHost}${getExecuteRoutinePlanUrl(args.scheduleId)}`,
+      {
+        method: 'POST',
+        body: JSON.stringify(args.confirmation),
+        errorResponseHandler: runErrorResponseHandler,
+      }
     ),
 
   /** Stop the run in progress; with none running, nothing changes. */

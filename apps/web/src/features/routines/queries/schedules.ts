@@ -8,6 +8,7 @@ import { type MutationCallbacks, withCallbacks } from '@queries/utils';
 import { scheduledActionClient } from '@service-scheduled-action/client';
 import type { ActionConfiguration } from '@service-scheduled-action/generated/schemas/actionConfiguration';
 import type { ActionConfigurationUpdate } from '@service-scheduled-action/generated/schemas/actionConfigurationUpdate';
+import type { ConfirmRoutinePlan } from '@service-scheduled-action/generated/schemas/confirmRoutinePlan';
 import type { InProgressExecution } from '@service-scheduled-action/generated/schemas/inProgressExecution';
 import { RoutineAppsCode } from '@service-scheduled-action/generated/schemas/routineAppsCode';
 import type { ScheduledAction } from '@service-scheduled-action/generated/schemas/scheduledAction';
@@ -453,12 +454,14 @@ function _useDeleteScheduleMutation(
   }));
 }
 
+type RunScheduleArgs = {
+  scheduleId: string;
+  /** Run only the plan version this confirms, at most once. */
+  confirmation?: ConfirmRoutinePlan;
+};
+
 export function useRunScheduleNowMutation(
-  callbacks?: MutationCallbacks<
-    InProgressExecution,
-    Error,
-    { scheduleId: string }
-  >
+  callbacks?: MutationCallbacks<InProgressExecution, Error, RunScheduleArgs>
 ) {
   // History and claimed-state updates now arrive via the scheduled-action
   // websocket sync (features/routines/queries/sync.ts). Invalidating on
@@ -470,9 +473,12 @@ export function useRunScheduleNowMutation(
   // a 409 means another run is going, and a refetch would drop its pending
   // row.
   return useMutation(() => ({
-    mutationFn: async ({ scheduleId }: { scheduleId: string }) =>
+    mutationFn: async ({ scheduleId, confirmation }: RunScheduleArgs) =>
       throwOnErr(
-        async () => await scheduledActionClient.runNow({ scheduleId })
+        async () =>
+          await (confirmation
+            ? scheduledActionClient.runRoutinePlan({ scheduleId, confirmation })
+            : scheduledActionClient.runNow({ scheduleId }))
       ),
     ...withCallbacks(
       {
