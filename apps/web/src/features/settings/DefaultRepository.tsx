@@ -4,6 +4,7 @@ import {
 } from '@app/features/agents-view/core/repository';
 import { createPreferredRepository } from '@app/features/agents-view/primitives/preferred-repository';
 import { createReachableRepositories } from '@app/features/agents-view/queries/reachable-repositories';
+import { t } from '@app/lib/i18n';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { useUserId } from '@core/context/user';
 import { Button } from '@ui';
@@ -30,7 +31,7 @@ export function DefaultRepository() {
     !listedPreference();
   const options = () => {
     const options = [
-      { id: 'auto', name: 'Auto-detect' },
+      { id: 'auto', name: t('aiStudio.repositoryAuto') },
       ...reachable
         .repositories()
         .map((repo) => ({ id: repo.url, name: repositoryLabel(repo.url) })),
@@ -39,40 +40,48 @@ export function DefaultRepository() {
     if (saved && !listedPreference())
       options.push({
         id: saved,
-        name: `${repositoryLabel(saved)}${unavailable() ? ' (unavailable)' : ''}`,
+        name: unavailable()
+          ? t('aiStudio.repositoryUnavailable', {
+              name: repositoryLabel(saved),
+            })
+          : repositoryLabel(saved),
       });
     return options;
   };
 
   return (
     <SettingsRow
-      label="Default repository"
-      description="Preselect a GitHub repository for new coding conversations on this device. Auto-detect chooses from your prompt and recent work."
+      label={t('aiStudio.repository')}
+      description={
+        preferred.repository()
+          ? t('aiStudio.repositorySetDescription')
+          : t('aiStudio.repositoryAutoDescription')
+      }
+      stackOnNarrow
     >
       <div class="w-full min-w-0 max-w-sm">
         <SettingsSelect
-          label="Default repository"
+          label={t('aiStudio.repository')}
           options={options()}
           value={listedPreference()?.url ?? preferred.repository() ?? 'auto'}
           onChange={(id) => preferred.select(id === 'auto' ? undefined : id)}
         />
         <Show when={reachable.loading()}>
-          <Skeleton.Root label="Loading repositories" class="mt-2">
+          <Skeleton.Root label={t('aiStudio.repositoriesLoading')} class="mt-2">
             <Skeleton.Line size="xs" width="1/3" />
           </Skeleton.Root>
         </Show>
         <Show when={reachable.error()}>
           <p class="mt-2 text-xs text-ink-muted" role="status">
-            Could not load GitHub repositories.
+            {t('aiStudio.repositoriesFailed')}
           </p>
           <Button variant="ghost" size="sm" onClick={reachable.retry}>
-            Retry
+            {t('aiStudio.retry')}
           </Button>
         </Show>
         <Show when={unavailable()}>
           <p class="mt-2 text-xs text-ink-muted" role="status">
-            This repository is no longer accessible. New conversations will use
-            Auto-detect until you choose another repository or restore access.
+            {t('aiStudio.repositoryUnavailableDescription')}
           </p>
         </Show>
         <Show
@@ -82,12 +91,15 @@ export function DefaultRepository() {
             reachable.repositories().length === 0
           }
         >
+          <p class="mt-2 text-xs text-ink-muted" role="status">
+            {t('aiStudio.repositoriesNone')}
+          </p>
           <Button
             variant="ghost"
             size="sm"
             onClick={() => openSettings('Connected')}
           >
-            Connect GitHub
+            {t('aiStudio.connectGithub')}
           </Button>
         </Show>
       </div>

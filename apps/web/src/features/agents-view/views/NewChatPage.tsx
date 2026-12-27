@@ -76,6 +76,7 @@ import {
   defaultModelLabel,
   isOnDefault,
   resolveConversationDefault,
+  startingAgent,
 } from '../core/conversation-defaults';
 import {
   type AgentsMode,
@@ -285,25 +286,14 @@ export function NewChatPage(props: {
    * The picked agent, else the saved default, else the last one used, else
    * Macro, else any that can start.
    */
-  const preferredAgent = (kind: AgentsMode, picked?: string) => {
-    const options = optionsFor(kind);
-    // Falling back to Macro before availability is known would open the
-    // compact composer, then swap to the last agent's layout once it settles.
-    const settling = props.rosterLoading || props.availabilityLoading;
-    const saved = resolvedDefault(kind)?.agent?.id;
-    const recent = recentAgents()
-      .ids()
-      .find((id) =>
-        options.some(
-          (agent) => agent.id === id && (settling || !agent.unavailableReason)
-        )
-      );
-    for (const wanted of [picked, saved, recent, ROX_PERSONA_ID]) {
-      const agent = options.find((option) => option.id === wanted);
-      if (agent) return agent;
-    }
-    return options.find((agent) => !agent.unavailableReason) ?? options[0];
-  };
+  const preferredAgent = (kind: AgentsMode, picked?: string) =>
+    startingAgent({
+      agents: optionsFor(kind),
+      settling: Boolean(props.rosterLoading || props.availabilityLoading),
+      picked,
+      saved: resolvedDefault(kind)?.agent?.id,
+      recent: recentAgents().ids(),
+    })?.agent;
   const selected = createMemo(() => preferredAgent(agentsMode(), agentId()));
   const selectedCatalog = createComposerModels(selected);
   // Auto starts the coding default with its own catalog; loaded only when a
