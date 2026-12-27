@@ -275,7 +275,7 @@ function _useCreateTeamMutation(callbacks?: CreateTeamCallbacks) {
         },
 
         onError: (error) => {
-          console.error(t('settingsTeam.createFailed'), error);
+          console.error('Failed to create team', error);
           toast.failure(t('settingsTeam.createFailed'));
         },
       },
@@ -355,7 +355,7 @@ export function usePatchTeamMutation(callbacks?: PatchTeamCallbacks) {
         },
 
         onError: (error) => {
-          console.error(t('settingsTeam.updateFailed'), error);
+          console.error('Failed to update team', error);
           toast.failure(t('settingsTeam.updateFailed'));
         },
       },
@@ -532,7 +532,7 @@ export function useDeleteTeamMutation(callbacks?: DeleteTeamCallbacks) {
         },
 
         onError: (error, _args, context) => {
-          console.error(t('settingsTeam.deleteFailed'), error);
+          console.error('Failed to delete team', error);
           toast.failure(t('settingsTeam.deleteFailed'));
 
           if (context?.previousTeams) {
@@ -696,7 +696,7 @@ export function useCreateTeamWithInvitesMutation(
         },
 
         onError: (error, _args, context) => {
-          console.error(t('settingsTeam.createFailed'), error);
+          console.error('Failed to create team', error);
           toast.failure(t('settingsTeam.createFailed'));
 
           if (context?.previousTeams) {

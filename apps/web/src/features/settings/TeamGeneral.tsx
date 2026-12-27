@@ -264,7 +264,7 @@ export function TeamGeneral(props: { team: TeamSummary }) {
       await navigator.clipboard.writeText(targetUrl);
       return true;
     } catch (error) {
-      console.error(t('settingsTeam.copyAutolinkFailed'), error);
+      console.error('Failed to copy GitHub autolink URL', error);
       toast.failure(t('settingsTeam.copyAutolinkFailed'));
       return false;
     }

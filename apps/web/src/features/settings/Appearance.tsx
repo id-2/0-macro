@@ -521,7 +521,7 @@ function InterfaceThemeSelect(props: {
 
             <p
               aria-live="polite"
-              class="border-t border-edge-muted bg-surface px-3 py-2 text-xs text-ink-muted touch:hidden"
+              class="hidden border-t border-edge-muted bg-surface px-3 py-2 text-xs text-ink-muted [@media(hover:hover)]:block"
             >
               <Show
                 when={previewed()}

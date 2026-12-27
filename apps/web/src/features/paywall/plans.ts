@@ -1,5 +1,6 @@
 import { formatLocale, t } from '@app/lib/i18n';
 import type { BillingInterval } from '@service-auth/generated/schemas/billingInterval';
+import { match } from 'ts-pattern';
 
 /** API tier identifiers remain stable; `premium` is displayed as Pro. */
 export type PlanTier = 'free' | 'premium' | 'business' | 'max';
@@ -247,43 +248,39 @@ export function planBenefits(
   const routines = t('settingsPlans.routines', {
     count: ACTIVE_ROUTINES[tier],
   });
-  switch (tier) {
-    case 'free':
-      return [
-        t('settingsPlans.modelR1'),
-        ...(aiUsageBilling ? [usage] : []),
-        t('settingsPlans.mcp'),
-        routines,
-        t('settingsPlans.inboxes', { count: 2 }),
-        t('settingsPlans.storageGb', { count: 5 }),
-      ];
-    case 'premium':
-      return [
-        t('settingsPlans.allAgents'),
-        t('settingsPlans.allModels'),
-        ...(aiUsageBilling ? [usage] : []),
-        t('settingsPlans.noWatermark'),
-        routines,
-        t('settingsPlans.inboxesUnlimited'),
-        t('settingsPlans.storageGb', { count: 100 }),
-      ];
-    case 'business':
-      return [
-        t('settingsPlans.everythingIn', { plan: PREMIUM_PLAN.name }),
-        usage,
-        routines,
-        t('settingsPlans.security'),
-        t('settingsPlans.invoicing'),
-        t('settingsPlans.support'),
-      ];
-    case 'max':
-      return [
-        t('settingsPlans.everythingIn', { plan: BUSINESS_PLAN.name }),
-        usage,
-        routines,
-        t('settingsPlans.storageTb', { count: 1 }),
-      ];
-  }
+  return match(tier)
+    .with('free', () => [
+      t('settingsPlans.modelR1'),
+      ...(aiUsageBilling ? [usage] : []),
+      t('settingsPlans.mcp'),
+      routines,
+      t('settingsPlans.inboxes', { count: 2 }),
+      t('settingsPlans.storageGb', { count: 5 }),
+    ])
+    .with('premium', () => [
+      t('settingsPlans.allAgents'),
+      t('settingsPlans.allModels'),
+      ...(aiUsageBilling ? [usage] : []),
+      t('settingsPlans.noWatermark'),
+      routines,
+      t('settingsPlans.inboxesUnlimited'),
+      t('settingsPlans.storageGb', { count: 100 }),
+    ])
+    .with('business', () => [
+      t('settingsPlans.everythingIn', { plan: PREMIUM_PLAN.name }),
+      usage,
+      routines,
+      t('settingsPlans.security'),
+      t('settingsPlans.invoicing'),
+      t('settingsPlans.support'),
+    ])
+    .with('max', () => [
+      t('settingsPlans.everythingIn', { plan: BUSINESS_PLAN.name }),
+      usage,
+      routines,
+      t('settingsPlans.storageTb', { count: 1 }),
+    ])
+    .exhaustive();
 }
 
 const PLAN_FEATURE_ROWS: PlanFeature[] = [
