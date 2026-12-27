@@ -260,8 +260,6 @@ export default {
   any: 'Любой',
   groupBy: 'Группировка',
   columns: 'Столбцы',
-  backlog: 'Бэклог',
-  duplicateStatus: 'Дубликат',
   unavailableTag: 'Недоступный тег',
   unavailableOption: 'Недоступный вариант',
 };

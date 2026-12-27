@@ -50,7 +50,6 @@ export default {
   taskViewOptions: 'Task view options',
   searchTasks: 'Search tasks',
   taskLocation: 'Task location',
-  projectLocation: 'Project location',
   loadingTasks: 'Loading tasks',
   loadingMoreTasks: 'Loading more tasks',
   loadingTimeline: 'Loading timeline',
@@ -123,7 +122,6 @@ export default {
   createMenu: 'New task, subtask, or tag',
   newTaskName: 'New Task',
   taskBoard: 'Task board',
-  boardColumnTasks: 'Tasks in {{column}}',
   timelineToday: 'Today',
   timelineSettings: 'Timeline settings',
   timelinePeriod: 'Period',
@@ -164,7 +162,6 @@ export default {
   addDescription: 'Add description...',
   attachMedia: 'Attach image or video',
   createMoreToggle: 'Create More',
-  visibleToTeam: 'Visible to your whole team',
   visibleToSharedOnly: 'Only you and people you share with',
   titleRequired: 'Please give this task a title',
   draftSaveFailed:
@@ -179,9 +176,6 @@ export default {
   noProjectsYet: 'No projects yet',
   noProjectsYetDescription:
     'Group related tasks into a project to track them together.',
-  noProjectsInView: 'No projects in this view',
-  noFilterMatchesDescription:
-    'Try adjusting or clearing your filters to see more results.',
   projects: 'Projects',
   filterProjects: 'Filter projects',
   sortProjects: 'Sort projects',

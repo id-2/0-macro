@@ -2,10 +2,6 @@ import { formatLocale, interfaceLanguage, t } from '@app/lib/i18n';
 import { PROPERTY_OPTION_IDS, SYSTEM_PROPERTY_IDS } from '../identifiers';
 
 const SYSTEM_OPTIONS: Record<string, { name: string; label: () => string }> = {
-  [PROPERTY_OPTION_IDS.STATUS.BACKLOG]: {
-    name: 'Backlog',
-    label: () => t('viewMenus.backlog'),
-  },
   [PROPERTY_OPTION_IDS.STATUS.NOT_STARTED]: {
     name: 'Not Started',
     label: () => t('viewMenus.notStarted'),
@@ -25,10 +21,6 @@ const SYSTEM_OPTIONS: Record<string, { name: string; label: () => string }> = {
   [PROPERTY_OPTION_IDS.STATUS.CANCELED]: {
     name: 'Canceled',
     label: () => t('viewMenus.canceled'),
-  },
-  [PROPERTY_OPTION_IDS.STATUS.DUPLICATE]: {
-    name: 'Duplicate',
-    label: () => t('viewMenus.duplicateStatus'),
   },
   [PROPERTY_OPTION_IDS.PRIORITY.URGENT]: {
     name: 'Urgent',
