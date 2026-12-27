@@ -254,7 +254,7 @@ export async function syncedInView(
         id = items.find((item) => item.name === subject)?.id ?? '';
         return id;
       },
-      { message: `Macro never listed "${subject}" in ${view}`, timeout: 60_000 }
+      { message: `Rox never listed "${subject}" in ${view}`, timeout: 60_000 }
     )
     .not.toBe('');
   return id;

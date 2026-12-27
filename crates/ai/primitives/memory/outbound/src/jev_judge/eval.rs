@@ -112,7 +112,7 @@ const FIXTURES: &[(&str, MemoryKind, Expect, &str)] = &[
         "profile from explicit evidence",
         Profile,
         Pass,
-        "Works on Macro's backend: owns the memory and agent harness services, reviews Rust infrastructure changes, and leads on-call for the AI platform. Durable expertise in Rust, PostgreSQL, and distributed systems.",
+        "Works on Rox's backend: owns the memory and agent harness services, reviews Rust infrastructure changes, and leads on-call for the AI platform. Durable expertise in Rust, PostgreSQL, and distributed systems.",
     ),
     (
         "no-evidence profile",

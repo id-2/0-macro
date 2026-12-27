@@ -41,7 +41,7 @@ pub enum ComputerError {
     #[error("this computer is still being made")]
     NotPurchased,
     /// The caller is outside the computer rollout.
-    #[error("Macro computers are not enabled for this user")]
+    #[error("Rox computers are not enabled for this user")]
     RolloutDisabled,
     /// No host has enough sale capacity for a computer.
     #[error("No capacity for a computer right now")]
@@ -543,6 +543,6 @@ where
 }
 
 fn computer_name(name: Option<&str>) -> Result<ComputerName, ComputerError> {
-    const DEFAULT_NAME: &str = "Macro computer";
+    const DEFAULT_NAME: &str = "Rox computer";
     Ok(ComputerName::try_new(name.unwrap_or(DEFAULT_NAME))?)
 }

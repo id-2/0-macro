@@ -81,7 +81,7 @@ export const markHealthy = async ({
     answeringSince ??= now();
     if (now() - answeringSince >= deadlineMs)
       throw new Error(
-        "not listening: Macro answers, but chat's event stream didn't open, or its round trip failed, in time"
+        "not listening: Rox answers, but chat's event stream didn't open, or its round trip failed, in time"
       );
   }
   const head = await git(['rev-parse', '--verify', 'HEAD']);

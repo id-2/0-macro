@@ -204,8 +204,8 @@ same inbox with its saved servers and empty passwords; when the saved settings
 can't be read it opens blank server fields instead of creating another link.
 Test with synthetic credentials only.
 
-The chooser, the IMAP form, Mailbox settings and the Email empty states use the
-interface language; the rest of **Settings → Email** is still English.
+The chooser, the IMAP form, Mailbox settings, the Email empty states and
+**Settings → Email** use the interface language.
 
 ## Historical mail import
 

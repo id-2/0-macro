@@ -251,7 +251,7 @@ test('overlapping typing indicators in a channel stop only when the last one doe
 test('a typing send that fails never throws from start or stop', async () => {
   const indicators = typingIndicators({
     send: async () => {
-      throw new Error('Macro is unreachable');
+      throw new Error('Rox is unreachable');
     },
     every: 60_000,
     most: 60_000,

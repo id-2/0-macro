@@ -47,6 +47,8 @@ export type BrowseState = {
   view: Accessor<BrowseView>;
   /** The query the shown results answer, after the pause. */
   settledQuery: Accessor<string>;
+  /** Every loaded row's card, before a collection narrows them. */
+  cards: Accessor<ExtensionCardModel[] | undefined>;
   retry(): void;
 };
 
@@ -116,5 +118,11 @@ export function createBrowse(
     };
   });
 
-  return { view, settledQuery, retry: catalog.retry };
+  const cards = createMemo(() =>
+    catalog
+      .data()
+      ?.map((item) => toCardModel(item, display.language(), display.device))
+  );
+
+  return { view, settledQuery, cards, retry: catalog.retry };
 }

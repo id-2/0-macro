@@ -129,7 +129,7 @@ impl DeadSimple {
                 .json(&CreateWebhookBody {
                     url,
                     events: [MESSAGE_RECEIVED],
-                    description: "Macro agent mailboxes: wake the agent on new mail",
+                    description: "Rox agent mailboxes: wake the agent on new mail",
                 }),
             Operation::Other,
         )

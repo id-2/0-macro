@@ -12,11 +12,7 @@ import {
   SettingsSection,
 } from '../primitives';
 import { AccountQuotaSection } from './AccountQuotaSection';
-import {
-  ScopeOwnershipNotice,
-  useAccountScope,
-  useScopedQuery,
-} from './AccountScopeContext';
+import { useAccountScope, useScopedQuery } from './AccountScopeContext';
 import type { MailProvisionStatus, OverviewSnapshot } from './types';
 import { formatBytes } from './types';
 
@@ -97,7 +93,6 @@ export function Overview(props: OverviewProps) {
     <SettingsPage
       title={t('roxAccount.overviewTitle')}
       description={t('roxAccount.overviewDescription')}
-      signpost={<ScopeOwnershipNotice />}
     >
       <Show when={overviewQuery.loading()}>
         <div role="status" class="text-sm text-ink-muted">

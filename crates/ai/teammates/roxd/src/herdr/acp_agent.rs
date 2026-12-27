@@ -732,9 +732,9 @@ impl Adapter {
             let mut live = existing
                 .live
                 .try_lock()
-                .map_err(|_| invalid_params("cannot reload during a Macro prompt"))?;
+                .map_err(|_| invalid_params("cannot reload during a Rox prompt"))?;
             if existing.prompt_pending.load(Ordering::SeqCst) {
-                return Err(invalid_params("cannot reload during a Macro prompt"));
+                return Err(invalid_params("cannot reload during a Rox prompt"));
             }
             *live = None;
             lock(&self.sessions).remove(id);

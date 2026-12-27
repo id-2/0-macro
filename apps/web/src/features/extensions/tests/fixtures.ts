@@ -110,14 +110,14 @@ export const PROFILES: ProfileList = {
       name: 'Personal',
       kind: 'personal',
       isDefault: true,
-      enabledCount: 0,
+      installedCount: 0,
     },
     {
       id: 'p-team',
       name: 'Team',
       kind: 'team',
       isDefault: false,
-      enabledCount: 0,
+      installedCount: 0,
     },
   ],
 };

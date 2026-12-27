@@ -21,7 +21,7 @@ static TITLE: &str = "Mentioning documents, people, dates, agent sessions, and o
 /// The tag formats themselves live in `mention_tags.md`; this section adds
 /// what only Macro's own agent needs.
 static INSTRUCTIONS: &str = concat!(
-    r##"These rules apply everywhere you author Markdown in Macro: your own conversational replies (AI chat and agent session transcripts), `SendChannelMessage` content, `SendEmail` bodies, and `CreateDocument`/`EditDocument` or SDK document-write content for Markdown (`.md`) documents. They do NOT apply to non-Markdown documents created via `CreateDocument` (e.g. PDF, CSV, PNG, XLSX, DOCX) — those are raw file bytes, never parsed as Markdown, and must never contain mention tags or Markdown syntax.
+    r##"These rules apply everywhere you author Markdown in Rox: your own conversational replies (AI chat and agent session transcripts), `SendChannelMessage` content, `SendEmail` bodies, and `CreateDocument`/`EditDocument` or SDK document-write content for Markdown (`.md`) documents. They do NOT apply to non-Markdown documents created via `CreateDocument` (e.g. PDF, CSV, PNG, XLSX, DOCX) — those are raw file bytes, never parsed as Markdown, and must never contain mention tags or Markdown syntax.
 
 "##,
     include_str!("mention_tags.md"),
@@ -41,7 +41,7 @@ A `calendarId` from ListCalendars is plain text: mention individual events, not 
 static INTENT: &str = "Entities, people, dates, agent sessions, and other chips are referenced \
 with the matching XML mention tag (m-document-mention with the right blockName/blockParams, \
 m-user-mention, m-date-mention, m-agent-session-mention, m-pr-mention for GitHub pull \
-requests by URL, m-booking-link-mention for Macro booking links by URL, and the other \
+requests by URL, m-booking-link-mention for Rox booking links by URL, and the other \
 listed chip tags) across every Markdown surface (AI chat replies, agent session replies, channel messages, \
 email bodies, and Markdown documents) — never inside non-Markdown documents, and never for \
 ids outside the listed types (a calendar id from ListCalendars is not mentionable; \

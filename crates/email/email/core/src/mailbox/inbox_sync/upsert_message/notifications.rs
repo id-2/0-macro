@@ -75,7 +75,7 @@ where
     if sender_contact.is_some_and(|contact| is_macro_notification_sender(&contact.email)) {
         tracing::debug!(
             thread_id = %message.thread_db_id,
-            "skipping new-email notification for Macro's own notification sender"
+            "skipping new-email notification for Rox's own notification sender"
         );
         return Ok(());
     }

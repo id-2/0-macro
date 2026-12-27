@@ -458,7 +458,7 @@ describe('relayHandler', () => {
     expect(macro.seen).toEqual([]);
   });
 
-  test('answers 502, saying only which service, when Macro is unreachable', async () => {
+  test('answers 502, saying only which service, when Rox is unreachable', async () => {
     const response = await handler(async () => {
       throw new Error(`connect failed with ${apiKey}`);
     })(

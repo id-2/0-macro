@@ -341,7 +341,7 @@ describe('GETPIVOTDATA', () => {
       }))
     );
 
-  it('calculates lookups of the pivot tables Macro keeps, as Excel did', async () => {
+  it('calculates lookups of the pivot tables Rox keeps, as Excel did', async () => {
     const imported = await decodeXlsx(
       corpus('zenodo-ccs-cement-post-tax-dcf-model.xlsx')
     );

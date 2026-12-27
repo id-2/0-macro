@@ -189,7 +189,7 @@ export const usage = async (
     unavailable.push({ part, why: settled.why });
     return undefined;
   };
-  const meter = take("Macro's meter", metered);
+  const meter = take("Rox's meter", metered);
   const days = take('your ledger', runs);
   const jobLines = take('jobs', jobs);
   const pausedForCredits = take('credits', paused);

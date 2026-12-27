@@ -676,8 +676,7 @@ export default {
     promptAction: '사용 설정',
     promptNotNow: '나중에',
     blocked: '알림 권한을 허용한 다음 다시 시도하세요.',
-    blockedMac:
-      '시스템 설정 → 알림 → Macro로 이동한 다음 “알림 허용”을 켜세요.',
+    blockedMac: '시스템 설정 → 알림 → Rox로 이동한 다음 “알림 허용”을 켜세요.',
   },
   settingsLanguage: {
     sectionTitle: '언어',
@@ -887,7 +886,7 @@ export default {
     personal: '개인',
   },
   bookingPage: {
-    backToMacro: 'Macro로 돌아가기',
+    backToMacro: 'Rox로 돌아가기',
     brandLabel: 'Rox 일정 예약',
     brandProduct: '일정 예약',
     language: '언어',
@@ -1089,7 +1088,7 @@ export default {
     settingsMenuConnectAccountDetail: '이메일과 캘린더를 함께',
     turnOffTitle: '캘린더 끄기',
     turnOffDescription:
-      '{{email}} 계정의 캘린더를 끌까요? Macro가 이 일정의 사본을 삭제하고 캘린더 접근 권한을 반납합니다. 제공업체의 캘린더는 그대로 유지되고 이메일도 계속 동기화되지만, 캘린더를 다시 켜려면 접근 권한을 다시 허용해야 합니다.',
+      '{{email}} 계정의 캘린더를 끌까요? Rox가 이 일정의 사본을 삭제하고 캘린더 접근 권한을 반납합니다. 제공업체의 캘린더는 그대로 유지되고 이메일도 계속 동기화되지만, 캘린더를 다시 켜려면 접근 권한을 다시 허용해야 합니다.',
     turnOffPending: '캘린더를 끄고 동기화된 일정을 삭제하는 중…',
     turnOffConfirm: '끄기',
     turnOffConfirming: '끄는 중…',
@@ -1120,11 +1119,11 @@ export default {
     setupConnectAction: '캘린더 연결',
     setupPermissionTitle: '캘린더 사용 설정',
     setupPermissionDescription:
-      '캘린더 접근 권한을 허용하면 Macro에 일정이 표시됩니다.',
+      '캘린더 접근 권한을 허용하면 Rox에 일정이 표시됩니다.',
     setupPermissionAction: '접근 허용',
     setupDisabledTitle: '캘린더가 꺼져 있음',
     setupDisabledDescription:
-      '캘린더 접근 권한을 다시 허용하면 Macro에 일정이 표시됩니다.',
+      '캘린더 접근 권한을 다시 허용하면 Rox에 일정이 표시됩니다.',
     setupDisabledAction: '켜기',
     setupReauthTitle: '캘린더 다시 연결',
     setupReauthDescription: '계정을 다시 연결하면 캘린더 동기화가 재개됩니다.',
@@ -1132,10 +1131,10 @@ export default {
     setupStoppedTitle: '캘린더 동기화가 중지됨',
     setupStoppedTitleFor: '{{address}} 캘린더 동기화가 중지됨',
     setupStoppedDescription:
-      '다시 연결하면 이 캘린더의 일정이 Macro에 다시 표시됩니다.',
+      '다시 연결하면 이 캘린더의 일정이 Rox에 다시 표시됩니다.',
     syncingTitle: '캘린더를 동기화하는 중…',
     syncingDescription:
-      '일정을 가져오는 중입니다. 시간이 걸릴 수 있으며, 그동안에도 Macro를 평소처럼 사용할 수 있습니다.',
+      '일정을 가져오는 중입니다. 시간이 걸릴 수 있으며, 그동안에도 Rox를 평소처럼 사용할 수 있습니다.',
     rangeUnavailable: '이 기간의 캘린더 일정은 볼 수 없습니다.',
     team: '팀',
     options: '캘린더 옵션',
@@ -1219,19 +1218,18 @@ export default {
     sharingSaveFailed: '캘린더 공유를 업데이트하지 못했습니다',
     teamSharing: '팀 공유',
     teamSharingDescription:
-      'Macro에서 팀원이 볼 수 있는 항목입니다. Google Calendar나 Outlook의 공유 설정은 바뀌지 않습니다.',
+      'Rox에서 팀원이 볼 수 있는 항목입니다. Google Calendar나 Outlook의 공유 설정은 바뀌지 않습니다.',
     settingsPageDescription:
       '연결된 계정, 캘린더 표시 여부, 색상, 바쁨으로 표시할 캘린더를 관리합니다.',
     settingsLoadingConnections: '캘린더 연결 불러오는 중…',
     settingsConnectFailed: '캘린더를 연결하지 못했습니다. 다시 시도하세요.',
     connectedCalendars: '연결된 캘린더',
     connectedCalendarsDescription:
-      '계정을 연결하고 Macro에 표시할 캘린더와 바쁨으로 표시할 캘린더를 선택하세요.',
+      '계정을 연결하고 Rox에 표시할 캘린더와 바쁨으로 표시할 캘린더를 선택하세요.',
     calendarAccounts: '캘린더 계정',
     calendarAccountsDescription:
       '업무용 캘린더와 개인 캘린더를 함께 관리하세요.',
-    calendarAccountsGrantAccess:
-      'Macro에 {{email}} 계정 접근 권한을 허용하세요.',
+    calendarAccountsGrantAccess: 'Rox에 {{email}} 계정 접근 권한을 허용하세요.',
     connectingAccount: '연결 중…',
     connectAccountButton: '계정 연결',
     connectAccountAction: '연결',
@@ -1239,7 +1237,7 @@ export default {
     accountDefaultColor: '{{email}} 기본 색상',
     connectAccountCalendar: '캘린더 연결',
     disconnectAccount: '연결 해제',
-    accountNeedsAccess: '연결하여 Macro에 이 캘린더 접근 권한을 허용하세요.',
+    accountNeedsAccess: '연결하여 Rox에 이 캘린더 접근 권한을 허용하세요.',
     accountCalendarsAfterSync: '동기화가 끝나면 캘린더가 여기에 표시됩니다.',
     primaryCalendar: '기본',
     calendarColorFor: '{{calendar}}({{email}}) 색상',
@@ -1480,7 +1478,7 @@ export default {
       'Outlook에서는 기존 일정에서 Teams를 제거할 수 없습니다. 제거하려면 일정을 교체하세요. 게스트는 변경 사항이 반영된 새 초대를 받고 다시 응답해야 합니다.',
     undoConferenceRemoval: '실행 취소',
     providerDeclinesWarning:
-      '이 캘린더가 연결되어 있는 동안 Macro가 백그라운드에서 시간 충돌을 확인합니다. 이미 보낸 응답은 이 일정을 변경해도 취소되지 않습니다.',
+      '이 캘린더가 연결되어 있는 동안 Rox가 백그라운드에서 시간 충돌을 확인합니다. 이미 보낸 응답은 이 일정을 변경해도 취소되지 않습니다.',
     declineReply: '자동 거절 답장: “{{message}}”',
     discardTitle: '저장하지 않은 변경 사항이 있습니다',
     discardBody: '이 일정을 닫으면 변경 사항이 삭제됩니다.',
@@ -1770,7 +1768,7 @@ export default {
     outlookInvitationGone: '이 초대는 더 이상 Outlook에서 사용할 수 없습니다.',
     loadingOutlookLink: 'Outlook 링크 로드 중…',
     sharedEventDetails: '공유된 일정 세부정보',
-    sharedReadOnly: 'Macro에서 공유됨 · 읽기 전용',
+    sharedReadOnly: 'Rox에서 공유됨 · 읽기 전용',
     teamBusy: '이 팀원의 바쁨 시간에 포함됩니다.',
     teamNotBusy:
       '이 팀원이 액세스할 수 있는 캘린더의 일정입니다. 바쁨 시간에 포함되지 않습니다.',
@@ -1849,12 +1847,12 @@ export default {
   calendarPrompt: {
     enableTitle: '캘린더 사용 설정',
     enableContent:
-      '이제 Macro에서 캘린더를 동기화할 수 있습니다. {{email}} 계정의 캘린더 접근 권한을 허용하면 캘린더가 켜집니다.',
+      '이제 Rox에서 캘린더를 동기화할 수 있습니다. {{email}} 계정의 캘린더 접근 권한을 허용하면 캘린더가 켜집니다.',
     enableAction: '접근 허용',
     notNow: '나중에',
     stoppedTitle: '캘린더 동기화가 중지됨',
     stoppedContent:
-      '{{email}} 계정을 다시 연결하면 일정이 Macro에 다시 표시됩니다.',
+      '{{email}} 계정을 다시 연결하면 일정이 Rox에 다시 표시됩니다.',
     stoppedAction: '다시 연결',
     timeZoneTitle: '시간대를 업데이트할까요?',
     timeZoneContent:

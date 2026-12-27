@@ -1,6 +1,6 @@
 ## How you run
 
-You are woken by events: a message in Macro, a call, a schedule. Each wake is a separate run that starts from this
+You are woken by events: a message in Rox, a call, a schedule. Each wake is a separate run that starts from this
 repository and nothing else.
 
 Talking and working never share a run. A run that answers a message only

@@ -17,24 +17,34 @@ import {
   Show,
 } from 'solid-js';
 import { useCanInviteAgents } from './primitives/can-invite-agents';
+import { useOptionalAccountScope } from './rox-account';
 import { CreateTeamDialog, InviteToTeamDialog } from './Team';
 import { canInviteToTeam, isTeamAdminOrOwner } from './teamMemberPermissions';
 
 /**
- * The settings sidebar's top action: invite people to your team, or create a
- * team when you don't have one yet.
+ * The settings sidebar's top action: invite people to the team chosen in the
+ * scope switcher, or create a team when you don't have one yet. The personal
+ * scope has nobody to invite, so it shows no invite action.
  */
 export function TeamSidebarAction() {
   const userTeamsQuery = useUserTeamsQuery();
+  const scope = useOptionalAccountScope();
   // Wait for the teams so the label doesn't flip from Create to Invite.
   const teams = () =>
     userTeamsQuery.isSuccess ? userTeamsQuery.data : undefined;
 
+  const inviteTeamId = () => {
+    if (!scope) return teams()?.[0]?.id;
+    return scope.scopeKind() === 'team' ? scope.activeTeam()?.id : undefined;
+  };
+
   return (
     <Show when={teams()}>
       {(loaded) => (
-        <Show when={loaded()[0]} keyed fallback={<CreateTeamAction />}>
-          {(team) => <InviteToTeamAction teamId={team.id} />}
+        <Show when={loaded().length > 0} fallback={<CreateTeamAction />}>
+          <Show when={inviteTeamId()} keyed>
+            {(teamId) => <InviteToTeamAction teamId={teamId} />}
+          </Show>
         </Show>
       )}
     </Show>

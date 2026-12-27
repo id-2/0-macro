@@ -338,7 +338,7 @@ pub enum ActionPolicyError {
     #[error("this routine was not created by another routine")]
     NotSubRoutine,
     #[error(
-        "Macro rewrote this routine's code and you haven't reviewed it yet: \
+        "Rox rewrote this routine's code and you haven't reviewed it yet: \
          edit its code before it can write as you"
     )]
     UnreviewedRewrite,

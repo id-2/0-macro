@@ -71,7 +71,7 @@ describe('createHandler', () => {
       resource: 'https://mcp-chatgpt.test/mcp',
       authorization_servers: ['https://auth.test'],
       bearer_methods_supported: ['header'],
-      resource_name: 'Macro',
+      resource_name: 'Rox',
     });
   });
 
@@ -479,7 +479,7 @@ describe('createHandler', () => {
       expect(out[`person_u_${body}`]).toBe('a key');
     });
 
-    test('a token passed back reaches Macro as the id it replaced', async () => {
+    test('a token passed back reaches Rox as the id it replaced', async () => {
       const seen = stubMacro('macro|viewer@example.com', () => ({
         owner_id: 'macro|someone@example.com',
       }));
@@ -530,7 +530,7 @@ describe('createHandler', () => {
       expect(passed.structuredContent.error.code).toBe('invalid');
     });
 
-    test('a forged token is refused before Macro is called', async () => {
+    test('a forged token is refused before Rox is called', async () => {
       const seen = stubMacro('macro|viewer@example.com', () => ({}));
       const handle = createHandler(parseConfig(BINDINGS));
 

@@ -1,0 +1,15 @@
+export default {
+  title: 'External alert relay',
+  unavailable: 'Relay delivery is not connected in this workspace yet.',
+  description: 'Forward alerts over HTTPS to a webhook or Telegram bot.',
+  destination: 'Alert relay destination',
+  webhook: 'HTTPS webhook',
+  webhookUrl: 'Webhook URL',
+  botToken: 'Bot token',
+  telegramToken: 'Telegram bot token',
+  chatId: 'Chat ID',
+  includePreview: 'Include redacted message preview',
+  webhookInvalid: 'Enter a public HTTPS address without a login or password',
+  tokenInvalid: 'Enter a valid Telegram bot token',
+  chatInvalid: 'Enter a numeric chat ID or an @channel name',
+};

@@ -120,7 +120,7 @@ export const refusal = (
       ? undefined
       : Math.max(1, Math.ceil(retryAfterMs / 60_000));
   const messages: Record<Refusal, string> = {
-    unauthorized: 'the vault refused your Macro key',
+    unauthorized: 'the vault refused your Rox key',
     invalid_agent: "the vault doesn't admit you as an agent of your team",
     invalid_session_attribution:
       "the vault refused this wake's id, which the running agent sets: a bug in the agent, not something to retry",

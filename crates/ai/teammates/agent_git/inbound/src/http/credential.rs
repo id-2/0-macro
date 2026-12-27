@@ -16,7 +16,7 @@ use {
 use agent_git_core::models::{CloneToken, GitCredential, RepoToken};
 
 /// Realm git shows when it asks for credentials.
-pub(crate) const BASIC_CHALLENGE: &str = "Basic realm=\"Macro agent workspace\"";
+pub(crate) const BASIC_CHALLENGE: &str = "Basic realm=\"Rox agent workspace\"";
 
 /// HTTP Basic (password = repo token or clone token, username ignored),
 /// else a Macro user

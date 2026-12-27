@@ -1032,8 +1032,7 @@ export default {
     copyAvailabilityNoFreeTimeToast: '該期間沒有空檔',
     copyAvailabilityCopyFailed: '複製空檔失敗',
     watchTutorial: '觀看教學',
-    watchTutorialDescription:
-      '觀看教學：了解如何使用 Rox Calendar，{{length}}',
+    watchTutorialDescription: '觀看教學：了解如何使用 Rox Calendar，{{length}}',
     dismissTutorial: '關閉',
     upcomingEvents: '即將到來的活動',
     tomorrow: '明天',
@@ -1097,8 +1096,7 @@ export default {
     setupPermissionDescription: '授予行事曆存取權，以在 Rox 中顯示你的活動。',
     setupPermissionAction: '授予存取權',
     setupDisabledTitle: '行事曆已關閉',
-    setupDisabledDescription:
-      '重新授予行事曆存取權，以在 Rox 中顯示你的活動。',
+    setupDisabledDescription: '重新授予行事曆存取權，以在 Rox 中顯示你的活動。',
     setupDisabledAction: '開啟',
     setupReauthTitle: '重新連結行事曆',
     setupReauthDescription: '重新連結你的帳號以恢復行事曆同步。',

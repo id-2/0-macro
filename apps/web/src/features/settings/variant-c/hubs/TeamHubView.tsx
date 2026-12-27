@@ -91,7 +91,7 @@ function FeedAndSchedulingPanel() {
               description={t('settingsNav.teamFeedViewModeDescription')}
             >
               <Tabs
-                aria-label="Feed view mode"
+                aria-label={t('settingsNav.teamFeedViewMode')}
                 value={feed.state().viewMode}
                 onChange={(val) =>
                   feed.setViewMode(val === 'rss' ? 'rss' : 'cards')

@@ -456,7 +456,7 @@ export const readEmailThread = (
 
 export const chatting = module({
   name: 'chat',
-  summary: 'Read and post in Macro channels, threads and DMs.',
+  summary: 'Read and post in Rox channels, threads and DMs.',
   file: import.meta.path,
   functions: {
     listChannels,

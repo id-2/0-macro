@@ -834,7 +834,7 @@ pub static CATALOG: LazyLock<Vec<CatalogRoutine>> = LazyLock::new(|| {
             trigger: events("call.ended"),
             code: Some(code_step(
                 "Draft the follow-up",
-                "Reads the call\u{2019}s transcript and, when you owe a follow-up, drafts one email addressed to the others who joined with a Macro account.",
+                "Reads the call\u{2019}s transcript and, when you owe a follow-up, drafts one email addressed to the others who joined with a Rox account.",
                 include_str!("catalog/call_followups.ts"),
                 json!([
                     { "type": "question", "name": "needsFollowup", "label": "I said I'd follow up or send something", "value": "Did I say I would follow up, send something or get back to someone?" },

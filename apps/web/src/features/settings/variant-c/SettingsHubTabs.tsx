@@ -9,6 +9,8 @@ type SettingsHubTabsProps = {
   onSelect: (subTabId: string) => void;
   class?: string;
   compact?: boolean;
+  /** How many settings a section holds, in quiet figures after its name. */
+  counts?: Partial<Record<string, number>>;
 };
 
 /**
@@ -49,7 +51,7 @@ export function SettingsHubTabs(props: SettingsHubTabsProps) {
       ref={strip}
       role="tablist"
       class={cn(
-        'flex items-center gap-1 overflow-x-auto border-b border-edge-muted px-12 pt-1 @max-[480px]/settings-page:px-4 touch:px-4',
+        'flex items-center gap-1 overflow-x-auto border-b border-edge-muted px-9 @max-[480px]/settings-page:px-4 touch:px-4',
         props.compact && 'px-3 pt-0.5',
         props.class
       )}
@@ -67,13 +69,23 @@ export function SettingsHubTabs(props: SettingsHubTabsProps) {
               onClick={() => props.onSelect(tab.id)}
               onKeyDown={(e) => handleKeyDown(e, index())}
               class={cn(
-                'relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-3 py-2.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
+                'relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-3 py-2 text-[13px] outline-none touch:min-h-11 touch:text-sm transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
                 isActive()
                   ? 'text-ink after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent'
                   : 'text-ink-muted hover:bg-hover hover:text-ink'
               )}
             >
               <span>{tab.label}</span>
+              <Show when={props.counts?.[tab.id]}>
+                {(count) => (
+                  <span
+                    aria-hidden="true"
+                    class="text-[11px] text-ink-muted tabular-nums"
+                  >
+                    {count()}
+                  </span>
+                )}
+              </Show>
               <Show when={tab.showBadge === 'machines'}>
                 <MachinesRequestBadge />
               </Show>
