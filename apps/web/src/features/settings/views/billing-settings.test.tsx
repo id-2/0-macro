@@ -1,4 +1,9 @@
 import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
+import {
   cleanup,
   fireEvent,
   render,
@@ -7,9 +12,12 @@ import {
 } from '@solidjs/testing-library';
 import { ImperativeDialogHost } from '@ui';
 import { createSignal } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { BillingContext } from '../context/billing-context';
 import { BillingSettingsView } from './billing-settings';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 afterEach(() => {
   cleanup();
