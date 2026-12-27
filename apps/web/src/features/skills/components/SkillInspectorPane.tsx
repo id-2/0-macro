@@ -4,16 +4,10 @@ import type {
   RegisteredSkillDetail,
   SkillBindingTargetKind,
 } from '@service-storage/skills';
-import {
-  Badge,
-  Button,
-  CopyButton,
-  EmptyStatePanel,
-  Input,
-  ToggleSwitch,
-} from '@ui';
+import { Badge, Button, EmptyStatePanel, Input, ToggleSwitch } from '@ui';
 import { createSignal, For, Show } from 'solid-js';
 import { isReadOnlySkillScope, shortSha256 } from '../core/skills-catalog';
+import { CopyDigestButton } from './CopyDigestButton';
 import { scopeLabel } from './SkillCatalogPane';
 import { SkillMarkdownPreview } from './SkillMarkdownPreview';
 
@@ -196,10 +190,7 @@ export function SkillInspectorPane(props: {
                     <span>
                       sha256:{shortSha256(detail().latestContentSha256, 12)}
                     </span>
-                    <CopyButton
-                      value={detail().latestContentSha256}
-                      aria-label={t('skills.copyDigestLabel')}
-                    />
+                    <CopyDigestButton digest={detail().latestContentSha256} />
                   </div>
                 </div>
                 <div class="rounded-xl border border-edge-muted bg-surface p-4">
@@ -365,10 +356,7 @@ export function SkillInspectorPane(props: {
                           <span>
                             sha256:{shortSha256(revision.contentSha256, 12)}
                           </span>
-                          <CopyButton
-                            value={revision.contentSha256}
-                            aria-label={t('skills.copyDigestLabel')}
-                          />
+                          <CopyDigestButton digest={revision.contentSha256} />
                         </div>
                       </li>
                     )}
