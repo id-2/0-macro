@@ -158,6 +158,10 @@ export default defineConfig(async (environment) => {
             directory,
             'section-channels-picker/index.html'
           ),
+          integrationsCatalog: resolve(
+            directory,
+            'integrations-catalog/index.html'
+          ),
           settingsSearchTarget: resolve(
             directory,
             'settings-search-target/index.html'

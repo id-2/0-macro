@@ -1,11 +1,19 @@
 import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
+import {
   githubPullRequestOpenTarget,
   setGithubPullRequestOpenTarget,
 } from '@app/preferences/github-pull-request-open';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { AiGrantActions } from './ai-grant-actions';
 import { GithubPullRequestOpenSetting } from './ai-provider';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const noop = () => {};
 

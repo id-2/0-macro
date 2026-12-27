@@ -1,8 +1,16 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import type { CatalogApp } from '@queries/connectors';
 import { cleanup, render, screen } from '@solidjs/testing-library';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { NotConnectableCatalogRow } from './catalog-rows';
 import { RowNotices } from './row-notices';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 afterEach(cleanup);
 
@@ -55,7 +63,7 @@ describe('a catalog app that can’t be connected', () => {
     expect(
       screen.getByText('Linear can’t be connected right now.')
     ).toBeTruthy();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Connect/ })).toBeNull();
   });
 
   it('says the catalog’s text when it sends some', () => {
@@ -79,7 +87,7 @@ describe('a catalog app that can’t be connected', () => {
     expect(
       screen.getAllByText('Temporarily unavailable').length
     ).toBeGreaterThan(0);
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Connect/ })).toBeNull();
   });
 
   it('names its provider beside the notice', () => {

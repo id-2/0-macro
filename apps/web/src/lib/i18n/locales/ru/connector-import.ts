@@ -126,20 +126,20 @@ export default {
   importChannelsWithoutHistory: 'Импортировать каналы без истории',
   importChannelsWithoutHistoryDetails:
     'Скопируйте общедоступные каналы и участников. Права администратора Slack не нужны.',
-  filesHeadline: 'Перенесите свои файлы в Rox',
+  filesHeadline: 'Импорт файлов на Диск',
   filesPitch:
-    'Импортируйте документы и файлы из Notion, Google Drive, Dropbox и других сервисов.',
+    'Ваши документы и файлы хранятся на Диске. Импортируйте копии из Notion, Google Drive, Dropbox и других сервисов.',
   filesAction: 'Импортировать файлы',
   filesDialogDescription:
-    'Подключите приложение, затем выберите с помощью агента, что перенести на ваш Диск.',
+    'Подключите приложение, затем выберите вместе с агентом, что перенести на ваш Диск.',
   filesDismiss: 'Скрыть импорт файлов',
   filesAppsLabel: 'Приложения для импорта файлов',
   tasksHeadline: 'Перенесите свои задачи в Rox',
   tasksPitch:
-    'Импортируйте задачи и тикеты из Linear, Jira, Asana, GitHub и других сервисов.',
+    'Импортируйте задачи из Linear, Jira, Asana, GitHub и других сервисов.',
   tasksAction: 'Импортировать задачи',
   tasksDialogDescription:
-    'Подключите приложение, затем выберите с помощью агента, какие задачи перенести.',
+    'Подключите приложение, затем выберите вместе с агентом, какие задачи перенести.',
   tasksDismiss: 'Скрыть импорт задач',
   tasksAppsLabel: 'Приложения для импорта задач',
   crmHeadline: 'Перенесите своих клиентов в Rox',
@@ -147,7 +147,7 @@ export default {
     'Импортируйте компании и контакты из HubSpot, Salesforce и других сервисов.',
   crmAction: 'Импортировать клиентов',
   crmDialogDescription:
-    'Подключите приложение, и агент перенесёт его компании и контакты в ваш CRM.',
+    'Подключите приложение, и агент перенесёт его компании и контакты в вашу CRM.',
   crmDismiss: 'Скрыть импорт клиентов',
   crmAppsLabel: 'Приложения для импорта клиентов',
   channelsHeadline: 'Создайте или импортируйте каналы',
@@ -155,14 +155,14 @@ export default {
     'Импортируйте каналы и участников Slack с историей сообщений или без неё.',
   channelsAction: 'Импорт из Slack',
   channelsDialogDescription:
-    'Подключите Slack, чтобы выбрать каналы с помощью агента, или загрузите экспорт, чтобы перенести историю.',
+    'Подключите Slack, чтобы выбрать каналы вместе с агентом, или загрузите экспорт, чтобы перенести историю.',
   channelsDismiss: 'Скрыть импорт из Slack',
   channelsAppsLabel: 'Приложения для импорта каналов',
   detailPagesAndWikis: 'Страницы и вики',
   detailDocsPdfsAndFiles: 'Документы, PDF и файлы',
   detailFilesAndFolders: 'Файлы и папки',
   detailSpacesAndPages: 'Пространства и страницы',
-  detailIssues: 'Тикеты',
+  detailIssues: 'Задачи',
   detailTasks: 'Задачи',
   detailCards: 'Карточки',
   detailItems: 'Элементы',

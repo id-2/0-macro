@@ -1,6 +1,20 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import type { CatalogApp } from '@queries/connectors';
 import { cleanup, render, screen } from '@solidjs/testing-library';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   useAgentProviderItem,
   useGithubItem,
@@ -8,6 +22,9 @@ import {
 } from './integration-items';
 import { IntegrationItemRow } from './integrations-list';
 import type { Capability, ConnectionsModel } from './model';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const mocks = vi.hoisted(() => ({
   catalog: new Map<string, CatalogApp>(),
@@ -75,12 +92,25 @@ function entry(slug: string, overrides: Partial<CatalogApp> = {}): CatalogApp {
 const empty: ConnectionsModel = { capabilities: [], leftovers: [] };
 
 function githubRow(model: ConnectionsModel = empty) {
-  render(() => <IntegrationItemRow item={useGithubItem(() => model)} />);
+  render(() => (
+    <IntegrationItemRow
+      item={useGithubItem(
+        () => model,
+        () => true
+      )}
+    />
+  ));
 }
 
 function linearRow(model: ConnectionsModel = empty) {
   render(() => (
-    <IntegrationItemRow item={useAgentProviderItem(() => model, 'linear')} />
+    <IntegrationItemRow
+      item={useAgentProviderItem(
+        () => model,
+        'linear',
+        () => true
+      )}
+    />
   ));
 }
 
@@ -172,7 +202,6 @@ describe('a featured row the user holds', () => {
     id: 'linear-ai',
     provider: 'linear',
     title: 'Linear',
-    outcome: '',
     account: 'Linear',
     status: 'connected',
     key: 'app/linear',

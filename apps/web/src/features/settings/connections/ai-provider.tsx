@@ -25,6 +25,7 @@ import {
   SettingsSection,
 } from '../primitives';
 import { AiGrantActions } from './ai-grant-actions';
+import { connectionFacts } from './connection-facts';
 import {
   confirmThirdPartyConnect,
   SourceNotice,
@@ -35,6 +36,7 @@ import {
   DisconnectConfirmDialog,
 } from './disconnect-confirm';
 import { useFeaturedOffer } from './featured-offer';
+import { ConnectionFactList } from './integration-details';
 import {
   type CapabilityStatus,
   type ConnectionsModel,
@@ -139,7 +141,10 @@ export function AiProviderPage(props: {
       body:
         props.provider === 'github'
           ? t('settingsIntegrations.disconnectGithubBody')
-          : t('settingsIntegrations.disconnectBody', { app: copy.title }),
+          : [
+              t('settingsIntegrations.disconnectBody', { app: copy.title }),
+              t('settingsIntegrations.appDisconnect', { name: copy.title }),
+            ].join(' '),
       onConfirm: () =>
         remove.mutate(
           { key },
@@ -165,9 +170,9 @@ export function AiProviderPage(props: {
       icon={providerIcon(props.provider)}
       description={copy.outcome}
       onBack={view.closeProvider}
-      backLabel="Integrations"
+      backLabel={t('settingsIntegrations.title')}
     >
-      <SettingsSection title="Rox AI">
+      <SettingsSection title={t('settingsIntegrations.roxAi')}>
         <SettingsCard>
           <IntegrationRow
             icon={providerIcon(props.provider)}
@@ -213,6 +218,15 @@ export function AiProviderPage(props: {
       <Show when={props.provider === 'github'}>
         <GithubPullRequestOpenSetting />
       </Show>
+      <SettingsSection title={t('settingsIntegrations.aboutConnection')}>
+        <SettingsCard>
+          <div class="p-5 touch:p-4">
+            <ConnectionFactList
+              facts={connectionFacts({ kind: 'app', name: copy.title })}
+            />
+          </div>
+        </SettingsCard>
+      </SettingsSection>
       <Show
         when={
           props.provider === 'slack' &&
@@ -222,7 +236,9 @@ export function AiProviderPage(props: {
       >
         <Suspense
           fallback={
-            <Skeleton.Root label="Loading Slack channels">
+            <Skeleton.Root
+              label={t('settingsIntegrations.slackLoadingChannels')}
+            >
               <Skeleton.Box radius="xl" class="h-40 w-full" />
             </Skeleton.Root>
           }

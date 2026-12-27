@@ -15,6 +15,7 @@ import { Button, Dialog, Panel, SecretInput } from '@ui';
 import { createSignal, type JSX, Show } from 'solid-js';
 import { match } from 'ts-pattern';
 import { ConnectAction } from '../integration-ui';
+import { connectionFacts } from './connection-facts';
 import {
   type ConnectionMenuItem,
   ConnectionRowActions,
@@ -39,15 +40,19 @@ import {
   serverErrorMessage,
 } from './server-auth';
 
-const AGENT_APP_DESCRIPTION =
-  'Agents can use this app when you ask them to. Nothing is copied into Rox.';
-
 /** The badges for a connected app: what its connection provides. */
 export function leftoverAppKinds(surfaces: {
   mcp: boolean;
   api: boolean;
 }): IntegrationKind[] {
   return surfaceKinds(surfaces);
+}
+
+/** Apps read as agent tools; servers added by URL are custom. */
+export function leftoverCategories(leftover: Leftover): string[] {
+  return leftover.kind === 'server'
+    ? [t('settingsIntegrations.categoryCustomMcp')]
+    : [t('settingsIntegrations.categoryAgentTools')];
 }
 
 /**
@@ -135,11 +140,18 @@ export function LeftoverRow(props: {
       title: connected
         ? t('settingsIntegrations.disconnectTitle')
         : t('settingsIntegrations.removeTitle'),
-      body: connected
-        ? t('settingsIntegrations.disconnectBody', {
-            app: props.leftover.title,
-          })
-        : t('settingsIntegrations.removeBody', { app: props.leftover.title }),
+      body: [
+        connected
+          ? t('settingsIntegrations.disconnectBody', {
+              app: props.leftover.title,
+            })
+          : t('settingsIntegrations.removeBody', { app: props.leftover.title }),
+        props.leftover.kind === 'server'
+          ? t('settingsIntegrations.serverDisconnect')
+          : t('settingsIntegrations.appDisconnect', {
+              name: props.leftover.title,
+            }),
+      ].join(' '),
       confirmLabel: connected
         ? t('settingsIntegrations.disconnectConfirm')
         : t('settingsIntegrations.removeConfirm'),
@@ -209,14 +221,18 @@ export function LeftoverRow(props: {
   };
 
   const apiKeyItem = (): ConnectionMenuItem => ({
-    label: isApiKeyServer() ? 'Update API key' : 'Set API key',
+    label: isApiKeyServer()
+      ? t('settingsIntegrations.updateApiKey')
+      : t('settingsIntegrations.setApiKey'),
     onSelect: openApiKeyDialog,
     disabled: busy(),
     icon: 'key',
   });
 
   const disconnectItem = (connected = true): ConnectionMenuItem => ({
-    label: connected ? 'Disconnect' : 'Remove',
+    label: connected
+      ? t('settingsIntegrations.disconnectConfirm')
+      : t('settingsIntegrations.removeConfirm'),
     onSelect: () => askRemove(connected),
     disabled: busy(),
     danger: true,
@@ -225,7 +241,7 @@ export function LeftoverRow(props: {
 
   // Only a server added by URL is named by the user.
   const renameItem = (): ConnectionMenuItem => ({
-    label: 'Rename',
+    label: t('common.rename'),
     onSelect: openRename,
     disabled: busy(),
     icon: 'rename',
@@ -240,7 +256,7 @@ export function LeftoverRow(props: {
     reconnectable() ? [reconnectItem()] : [];
 
   const reconnectItem = (): ConnectionMenuItem => ({
-    label: 'Reconnect',
+    label: t('settingsIntegrations.reconnect'),
     icon: 'reconnect',
     onSelect: startConnect,
     disabled: busy(),
@@ -253,8 +269,10 @@ export function LeftoverRow(props: {
   // finished, or an expired token with no refresh. Either way, sign in.
   const signInAction = () => (
     <ConnectAction
-      label="Sign in"
-      ariaLabel={`Sign in to ${props.leftover.title}`}
+      label={t('settingsIntegrations.signIn')}
+      ariaLabel={t('settingsIntegrations.signInNamed', {
+        name: props.leftover.title,
+      })}
       onClick={startConnect}
       loading={connectBusy()}
       disabled={busy()}
@@ -262,7 +280,7 @@ export function LeftoverRow(props: {
   );
 
   const signInItem = (): ConnectionMenuItem => ({
-    label: 'Sign in',
+    label: t('settingsIntegrations.signIn'),
     icon: 'reconnect',
     onSelect: startConnect,
     disabled: busy(),
@@ -285,7 +303,7 @@ export function LeftoverRow(props: {
         <ConnectionRowActions
           items={[
             {
-              label: 'Disable',
+              label: t('settingsIntegrations.disable'),
               onSelect: () => setEnabled(false),
               disabled: busy(),
               icon: 'disable',
@@ -301,7 +319,7 @@ export function LeftoverRow(props: {
         <ConnectionRowActions
           primary={
             <ConnectAction
-              label="Enable"
+              label={t('settingsIntegrations.enable')}
               variant="neutral"
               onClick={() => setEnabled(true)}
               disabled={busy()}
@@ -348,7 +366,7 @@ export function LeftoverRow(props: {
     if (props.leftover.kind === 'app' && props.leftover.needsMoreAccess)
       return (
         <ConnectAction
-          label="Grant access"
+          label={t('settingsIntegrations.grantAccess')}
           onClick={startConnect}
           disabled={busy()}
         />
@@ -367,7 +385,7 @@ export function LeftoverRow(props: {
               ) : undefined
             ) : (
               <ConnectAction
-                label="Connect"
+                label={t('settingsIntegrations.connect')}
                 onClick={
                   props.leftover.status === 'not-connected'
                     ? startFirstConnect
@@ -385,7 +403,7 @@ export function LeftoverRow(props: {
           primary={connectedAppPrimary()}
           items={[
             {
-              label: 'Disable',
+              label: t('settingsIntegrations.disable'),
               onSelect: () => setEnabled(false),
               disabled: busy(),
               icon: 'disable',
@@ -399,7 +417,7 @@ export function LeftoverRow(props: {
         <ConnectionRowActions
           primary={
             <ConnectAction
-              label="Enable"
+              label={t('settingsIntegrations.enable')}
               variant="neutral"
               onClick={() => setEnabled(true)}
               disabled={busy()}
@@ -439,25 +457,35 @@ export function LeftoverRow(props: {
     match(props.leftover)
       .with({ kind: 'server' }, (item) => (
         <IntegrationListRow
-          icon={<PlugIcon />}
+          icon={() => <PlugIcon />}
           name={item.title}
           kind="mcp"
-          description={serverDescription(item.subtitle, item.auth)}
+          accounts={serverDescription(item.subtitle, item.auth)}
+          description={t('settingsIntegrations.serverDescription')}
+          facts={connectionFacts({ kind: 'server' })}
+          categories={leftoverCategories(item)}
           status={status()}
           statusLabel={statusLabel()}
           notices={<RowNotices notices={item.notices} app={item.title} />}
           provider={provider()}
           muted={status() === 'disconnected'}
         >
-          {actions()}
+          {() => actions()}
         </IntegrationListRow>
       ))
       .with({ kind: 'app' }, (item) => (
         <IntegrationListRow
-          icon={<ConnectedAppIcon appSlug={item.appSlug} class="size-5" />}
+          icon={() => (
+            <ConnectedAppIcon appSlug={item.appSlug} class="size-5" />
+          )}
           name={item.title}
           kind={leftoverAppKinds(item.surfaces)}
-          description={props.description ?? AGENT_APP_DESCRIPTION}
+          description={t('settingsIntegrations.agentAppDescription', {
+            name: item.title,
+          })}
+          about={props.description}
+          facts={connectionFacts({ kind: 'app', name: item.title })}
+          categories={leftoverCategories(item)}
           status={leftoverUnusable(item) ? 'available' : status()}
           statusLabel={
             leftoverUnusable(item)
@@ -478,7 +506,7 @@ export function LeftoverRow(props: {
           provider={provider()}
           muted={leftoverUnusable(item) || status() === 'disconnected'}
         >
-          {actions()}
+          {() => actions()}
         </IntegrationListRow>
       ))
       .exhaustive();
@@ -499,11 +527,15 @@ export function LeftoverRow(props: {
       >
         <Panel depth={2} class="rounded-xl">
           <Panel.Header class="px-6">
-            <span class="text-ink text-sm font-semibold">Rename</span>
+            <span class="text-ink text-sm font-semibold">
+              {t('common.rename')}
+            </span>
           </Panel.Header>
           <Panel.Body class="p-6 flex flex-col gap-5">
             <label class="flex flex-col gap-1.5">
-              <span class="text-xs text-ink-muted">Name</span>
+              <span class="text-xs text-ink-muted">
+                {t('settingsIntegrations.serverName')}
+              </span>
               <input
                 type="text"
                 class="settings-input w-full"
@@ -521,7 +553,7 @@ export function LeftoverRow(props: {
                 size="sm"
                 onClick={() => setRenaming(false)}
               >
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 variant="secondary"
@@ -529,7 +561,9 @@ export function LeftoverRow(props: {
                 disabled={!nameDraft().trim() || update.isPending}
                 onClick={saveRename}
               >
-                {update.isPending ? 'Saving...' : 'Save'}
+                {update.isPending
+                  ? t('settingsIntegrations.saving')
+                  : t('settingsIntegrations.save')}
               </Button>
             </div>
           </Panel.Body>
@@ -547,18 +581,26 @@ export function LeftoverRow(props: {
         <Panel depth={2} class="rounded-xl">
           <Panel.Header class="p-6">
             <span class="text-ink text-sm font-semibold">
-              {isApiKeyServer() ? 'Update API key' : 'Set API key'}
+              {isApiKeyServer()
+                ? t('settingsIntegrations.updateApiKey')
+                : t('settingsIntegrations.setApiKey')}
             </span>
           </Panel.Header>
           <Panel.Body class="p-6 flex flex-col gap-5">
             <div class="flex flex-col gap-3">
               <p class="text-xs text-ink-muted">
                 {isApiKeyServer()
-                  ? `Enter a new API key for ${props.leftover.title}. Existing keys are never shown.`
-                  : `Authenticate ${props.leftover.title} with a static API key instead of OAuth.`}
+                  ? t('settingsIntegrations.updateApiKeyHint', {
+                      name: props.leftover.title,
+                    })
+                  : t('settingsIntegrations.setApiKeyHint', {
+                      name: props.leftover.title,
+                    })}
               </p>
               <label class="flex flex-col gap-1.5">
-                <span class="text-xs text-ink-muted">API Key</span>
+                <span class="text-xs text-ink-muted">
+                  {t('settingsIntegrations.authApiKey')}
+                </span>
                 <SecretInput
                   autocomplete="new-password"
                   icon={<KeyIcon class="size-3.5" />}
@@ -584,11 +626,13 @@ export function LeftoverRow(props: {
                 >
                   <CaretDownIcon class="size-3 shrink-0" />
                 </Show>
-                Custom header (optional)
+                {t('settingsIntegrations.customHeader')}
               </button>
               <Show when={showCustomHeader()}>
                 <label class="flex flex-col gap-1.5">
-                  <span class="text-xs text-ink-muted">Header name</span>
+                  <span class="text-xs text-ink-muted">
+                    {t('settingsIntegrations.headerName')}
+                  </span>
                   <input
                     type="text"
                     class="settings-input w-full font-mono text-xs"
@@ -604,15 +648,14 @@ export function LeftoverRow(props: {
                     }}
                   />
                   <span class="text-xs text-ink-muted">
-                    Leave blank to send{' '}
-                    <code class="font-mono">Authorization: Bearer</code>.
+                    {t('settingsIntegrations.headerNameHint')}
                   </span>
                 </label>
               </Show>
             </div>
             <div class="flex justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={closeApiKeyDialog}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 variant="primary"
@@ -620,7 +663,9 @@ export function LeftoverRow(props: {
                 disabled={!apiKeyDraft().trim() || update.isPending}
                 onClick={saveApiKey}
               >
-                {update.isPending ? 'Saving...' : 'Save'}
+                {update.isPending
+                  ? t('settingsIntegrations.saving')
+                  : t('settingsIntegrations.save')}
               </Button>
             </div>
           </Panel.Body>
