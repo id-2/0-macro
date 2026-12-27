@@ -16,6 +16,7 @@ function message(
     created_at: at,
     updated_at: at,
     attachments: [],
+    mentions: [],
     reactions: [],
     thread: { preview: [], reply_count: 0 },
     ...extra,
