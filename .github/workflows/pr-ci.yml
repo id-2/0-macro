@@ -660,6 +660,7 @@ jobs:
               - 'crates/types/ids/database_id/**'
               - 'crates/databases/database_sql/database_sql_engine/**'
               - 'crates/types/models/document_sub_type/**'
+              - 'crates/documents/kb_capture/**'
               - 'crates/types/primitives/filter_ast/**'
               - 'crates/graphql/graphql_soup_filter_input/**'
               - 'crates/types/ids/id_newtype/**'
