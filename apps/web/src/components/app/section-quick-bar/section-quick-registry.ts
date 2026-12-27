@@ -19,7 +19,7 @@ export const SECTION_QUICK_META: Record<SectionQuickId, SectionQuickMeta> = {
   tasks: {
     id: 'tasks',
     label: 'Задачи',
-    description: 'Новая задача и доска статусов',
+    description: 'Новая задача, сроки и доска статусов',
   },
   mail: {
     id: 'mail',
@@ -57,6 +57,22 @@ export const SECTION_QUICK_TILES: Record<SectionQuickId, QuickActionTile[]> = {
       icon: 'plus-circle',
       tone: 'accent',
       actionKey: 'new-task',
+    },
+    {
+      id: 'tasks-my-today',
+      title: 'Мои на сегодня',
+      description: 'Мои задачи со сроком сегодня',
+      icon: 'list-checks',
+      tone: 'success',
+      actionKey: 'filter-today',
+    },
+    {
+      id: 'tasks-overdue',
+      title: 'Просроченные',
+      description: 'Задачи списка, срок которых прошёл',
+      icon: 'warning-circle',
+      tone: 'failure',
+      actionKey: 'filter-overdue',
     },
     {
       id: 'tasks-board',

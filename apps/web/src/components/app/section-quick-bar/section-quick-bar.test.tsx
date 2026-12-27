@@ -1,4 +1,5 @@
 import { SectionQuickBarSettings } from '@app/features/settings/components/section-quick-bar-settings';
+import { taskQuickActions } from '@app/features/tasks-view/task-quick-actions';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -102,7 +103,7 @@ describe('useSectionQuickPrefs', () => {
       sections: {
         tasks: {
           enabled: true,
-          tileIds: ['tasks-create', 'tasks-overdue', 'tasks-board'],
+          tileIds: ['tasks-create', 'tasks-removed', 'tasks-board'],
         },
       },
     });
@@ -140,6 +141,38 @@ describe('SectionQuickBar', () => {
     expect(viewBoard).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Доска статусов'));
     expect(viewBoard).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives every Tasks tile a handler that does its own action', () => {
+    const setState = vi.fn();
+    const setTab = vi.fn();
+    const { container } = render(() => (
+      <SectionQuickBar
+        sectionId="tasks"
+        actions={taskQuickActions({ setState, setTab }, { board: true })}
+      />
+    ));
+
+    // A tile whose action has no handler is hidden, so it would be missing.
+    const shown = [...container.querySelectorAll('[data-quick-tile]')].map(
+      (tile) => tile.getAttribute('data-quick-tile')
+    );
+    expect(shown).toEqual([
+      'tasks-create',
+      'tasks-my-today',
+      'tasks-overdue',
+      'tasks-board',
+    ]);
+    expect(shown).toEqual(SECTION_QUICK_TILES.tasks.map((tile) => tile.id));
+
+    fireEvent.click(screen.getByText('Мои на сегодня'));
+    expect(setTab).toHaveBeenCalledWith('my-tasks', {
+      dueDate: { type: 'today' },
+    });
+    fireEvent.click(screen.getByText('Просроченные'));
+    expect(setState).toHaveBeenLastCalledWith('dueDate', { type: 'overdue' });
+    fireEvent.click(screen.getByText('Доска статусов'));
+    expect(setState).toHaveBeenLastCalledWith('layout', 'board');
   });
 
   it('shows no tile that would do nothing', () => {

@@ -48,6 +48,7 @@ import {
   projectScopeForTab,
   projectTabForScope,
 } from './core/task-navigation';
+import { taskQuickActions } from './task-quick-actions';
 import { TasksContent } from './tasks-content';
 import { TaskRowsSkeleton, TasksSkeleton } from './tasks-skeleton';
 import { TasksViewProvider, useTasksView } from './tasks-view-context';
@@ -171,6 +172,7 @@ function ImportLinearAction() {
 
 function TasksViewRoot() {
   const panel = useSplitPanelOrThrow();
+  const view = useTasksView();
   const {
     state,
     setState,
@@ -180,7 +182,9 @@ function TasksViewRoot() {
     savedViewsList,
     discardNewSavedView,
     openTask,
-  } = useTasksView();
+  } = view;
+  const quickActions = () =>
+    taskQuickActions(view, { board: !isTouchDevice() });
   const params = useParams<{ projectId?: string }>();
   const timeView = useTasksTimeView();
   const navigate = useNavigate();
@@ -212,11 +216,7 @@ function TasksViewRoot() {
         <SectionQuickBar
           sectionId="tasks"
           class="shrink-0"
-          actions={
-            isTouchDevice()
-              ? undefined
-              : { 'view-board': () => setState('layout', 'board') }
-          }
+          actions={quickActions()}
         />
         <Show
           when={savedViewReady()}
