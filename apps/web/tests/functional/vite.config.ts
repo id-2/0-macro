@@ -25,6 +25,8 @@ const withoutShippingChecks = (plugins: PluginOption[] = []) =>
     );
 
 export default defineConfig(async (environment) => {
+  // The whiteboard tests add sections, arrows and images.
+  process.env.VITE_ENABLE_NEW_DOCUMENT_BLOCKS ??= 'true';
   const app = await createAppViteConfig()(environment);
   return {
     ...app,

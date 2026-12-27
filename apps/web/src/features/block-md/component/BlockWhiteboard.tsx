@@ -1,4 +1,5 @@
 import { formatLocale, t } from '@app/lib/i18n';
+import { ENABLE_NEW_DOCUMENT_BLOCKS } from '@core/constant/featureFlags';
 import Move from '@icon/system/regular/arrows-out-cardinal.svg';
 import Crosshair from '@icon/system/regular/crosshair.svg';
 import Minus from '@icon/system/regular/minus.svg';
@@ -495,7 +496,9 @@ export function BlockWhiteboard(props: {
           <Crosshair class="size-4 touch:size-5" />
         </Button>
       </div>
-      <Show when={editor.editable() && props.board}>
+      <Show
+        when={ENABLE_NEW_DOCUMENT_BLOCKS && editor.editable() && props.board}
+      >
         {(host) => <BoardToolbar editor={editor} host={host()} />}
       </Show>
     </div>

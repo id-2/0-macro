@@ -496,6 +496,10 @@ focus the handle and use arrow keys. Zoom and filtering are local. The card
 position belongs to the block and is shared by all boards of this document.
 Card movement preserves the order in the text.
 
+The add buttons below are hidden unless the build sets
+`VITE_ENABLE_NEW_DOCUMENT_BLOCKS=true`: an older open tab deletes what they add
+([why](../runbooks/release-compatibility.md)). Existing elements always show.
+
 The buttons at the bottom right of the whiteboard add elements beside the
 cards. They belong to the document, so every reader sees them and they
 survive a reload. **Add a section** puts a coloured area in the middle of the
@@ -3407,6 +3411,10 @@ reference, and an editable task, including resize, menu actions, and keyboard
 access to the title and property controls.
 
 ## Synced blocks
+
+Off unless the build sets `VITE_ENABLE_NEW_DOCUMENT_BLOCKS=true`: an older open
+tab deletes them ([why](../runbooks/release-compatibility.md)). Existing ones
+always show.
 
 Type `/Synced block` to insert an empty synced block with a picker: search
 documents, choose one, then search its blocks (headings, paragraphs, quotes,

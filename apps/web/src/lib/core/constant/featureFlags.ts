@@ -450,6 +450,17 @@ export const ENABLE_MARKDOWN_SEARCH_TEXT = defineFlag({
   kind: 'transport',
 }).enabled;
 
+// Adds synced blocks and whiteboard sections, arrows, images and nested
+// boards to documents. Every build reads them. A tab still running a build
+// from before them deletes them, and edits made beside them, when it next
+// saves. Turn on once no such tab is open and no rollback to such a build is
+// planned: docs/runbooks/release-compatibility.md. Off in development too.
+export const ENABLE_NEW_DOCUMENT_BLOCKS = defineFlag({
+  env: 'ENABLE_NEW_DOCUMENT_BLOCKS',
+  default: false,
+  kind: 'transport',
+}).enabled;
+
 // TODO - comments are not stable in markdown multiplayer, they will need more work.
 export const ENABLE_MARKDOWN_COMMENTS = defineFlag({
   env: 'ENABLE_MARKDOWN_COMMENTS',
