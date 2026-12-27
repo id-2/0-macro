@@ -197,6 +197,23 @@ export function writeSample(editor: LexicalEditor) {
   });
 }
 
+// What the nodes store beside their text: styling, list and link state, and what
+// each mention points at.
+const STORED = [
+  'format',
+  'tag',
+  'listType',
+  'checked',
+  'language',
+  'url',
+  'documentId',
+  'blockName',
+  'userId',
+  'email',
+  'date',
+  'mentionUuid',
+] as const;
+
 /** Everything the sample carries, as the features read it. */
 export function readSample(editor: LexicalEditor) {
   return editor.getEditorState().read(
@@ -205,8 +222,21 @@ export function readSample(editor: LexicalEditor) {
       const textOf = (id: string) => rows.find((row) => row.id === id)?.text;
       return {
         rows: rows.map((row) => {
-          const { id, depth, text, tags, fields, position } = $projectRow(row);
-          return { id, depth, text, tags, fields, position };
+          const { id, depth, text, tags, fields, fieldTypes, position } =
+            $projectRow(row);
+          return { id, depth, text, tags, fields, fieldTypes, position };
+        }),
+        nodes: [...$dfsIterator()].map(({ node }) => {
+          const stored: Record<string, unknown> = { ...node.exportJSON() };
+          return {
+            type: node.getType(),
+            ...Object.fromEntries(
+              STORED.filter((key) => stored[key] != null).map((key) => [
+                key,
+                stored[key],
+              ])
+            ),
+          };
         }),
         workspace: $readWorkspace(),
         notes: $readMarginNotes().map((note) => ({
