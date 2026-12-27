@@ -90,7 +90,6 @@ export const ListNav = (props: ListNavProps) => {
         : leftSpec().showLabel
       : false;
   const activity = createMemo(() => {
-    if (props.item.id === 'home') return roxOverview();
     if (props.item.id !== 'agents') return;
     const pane = globalSplitManager()?.activeSplit()?.content();
     const conversation =
@@ -110,19 +109,7 @@ export const ListNav = (props: ListNavProps) => {
   const status = () => {
     const view = activity();
     if (!view) return;
-    const stage = roxStageLabel(view.stage);
-    if (
-      props.item.id !== 'home' ||
-      view.active + view.approvals + view.errors + view.queued < 2
-    )
-      return stage;
-    return t('nav.roxCounts', {
-      stage,
-      active: view.active,
-      approvals: view.approvals,
-      errors: view.errors,
-      queued: view.queued,
-    });
+    return roxStageLabel(view.stage);
   };
   const tooltip = () => {
     const action = t('nav.goTo', { label: props.item.label });
@@ -242,7 +229,7 @@ export const ListNav = (props: ListNavProps) => {
                   gap: `${topSpec().gap}px`,
                 }
               : {
-                  width: `${Math.max(leftSpec().itemSize, leftSpec().width - 10)}px`,
+                  width: '100%',
                   'min-height': `${leftSpec().itemSize}px`,
                   gap: `${leftSpec().labelGap}px`,
                 }
@@ -258,7 +245,7 @@ export const ListNav = (props: ListNavProps) => {
                   ? topSpec().layout === 'stack'
                     ? 'flex-col w-auto py-1'
                     : 'flex-row w-auto'
-                  : 'flex-col w-full p-0.5',
+                  : 'flex-col w-full px-0 py-0.5',
                 isActive()
                   ? 'bg-[var(--color-rail-active)] text-[var(--color-rail-active-ink)]'
                   : 'text-[var(--color-rail-ink-muted)] hover:bg-[var(--color-rail-hover)] hover:text-[var(--color-rail-ink)]',
@@ -328,12 +315,12 @@ export const ListNav = (props: ListNavProps) => {
               // The label clips its overflow, so it must keep a whole line.
               'pointer-events-none shrink-0 truncate leading-tight font-medium',
               isTop() && topSpec().layout === 'inline'
-                ? 'max-w-[7rem]'
-                : 'max-w-full text-center'
+                ? 'max-w-[10rem]'
+                : 'max-w-full text-center tracking-tight'
             )}
             style={{ 'font-size': `${labelSize()}px` }}
           >
-            {props.item.label}
+            {props.item.railLabel ?? props.item.label}
           </span>
         </Show>
         <Show

@@ -15,6 +15,7 @@ import RobotIcon from '@icon/system/regular/robot.svg';
 import SparkleIcon from '@icon/system/regular/sparkle.svg';
 import UsersIcon from '@icon/system/regular/users.svg';
 import WarningCircleIcon from '@icon/system/regular/warning-circle.svg';
+import { Popover } from '@kobalte/core/popover';
 import { cn } from '@ui/utils/classname';
 import { type Component, createMemo, createSignal, For, Show } from 'solid-js';
 import {
@@ -86,12 +87,14 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
   const meta = () => SECTION_QUICK_META[props.sectionId];
 
   return (
-    <Show when={flagEnabled() && sectionEnabled() && visibleTiles().length > 0}>
+    <Show when={flagEnabled() && sectionEnabled() && allTiles().length > 0}>
       <section
         aria-label={`Быстрые действия: ${meta().label}`}
         data-section-quick-bar={props.sectionId}
         class={cn(
-          'relative w-full min-w-0 px-3 pt-2.5 pb-1.5 sm:px-4',
+          // Sized by its own pane: a list beside an open item is far narrower
+          // than the window.
+          '@container/quick relative w-full min-w-0 px-3 pt-2.5 pb-1.5 sm:px-4',
           props.class
         )}
       >
@@ -102,22 +105,22 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
             </span>
           </div>
 
-          <div class="relative shrink-0">
-            <button
-              type="button"
+          <Popover
+            open={menuOpen()}
+            onOpenChange={setMenuOpen}
+            placement="bottom-end"
+            gutter={4}
+          >
+            <Popover.Trigger
               aria-label={`Настроить быстрые действия: ${meta().label}`}
-              aria-expanded={menuOpen()}
-              onClick={() => setMenuOpen((prev) => !prev)}
-              class="inline-flex size-6 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+              class="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
             >
               <GearIcon class="size-3.5" />
-            </button>
-
-            <Show when={menuOpen()}>
-              <div
-                role="dialog"
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content
                 aria-label="Настройка быстрых действий"
-                class="absolute right-0 top-7 z-30 w-64 rounded-xl border border-edge-muted bg-panel p-2.5 shadow-lg"
+                class="menu-surface z-modal w-64 p-2.5 outline-none"
               >
                 <div class="mb-2 flex items-center justify-between gap-2 border-b border-edge-muted pb-1.5">
                   <span class="text-xs font-semibold text-ink">
@@ -165,14 +168,14 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
                     Скрыть панель в этом разделе
                   </button>
                 </div>
-              </div>
-            </Show>
-          </div>
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover>
         </div>
 
         <div
           class={cn(
-            'flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 lg:grid-cols-4'
+            'flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 @md/quick:grid @md/quick:grid-cols-2 @md/quick:overflow-visible @md/quick:pb-0 @4xl/quick:grid-cols-4'
           )}
         >
           <For each={visibleTiles()}>
@@ -186,10 +189,11 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
                   aria-description={tile.description}
                   onClick={() => handlerOf(tile)?.()}
                   class={cn(
-                    'group flex shrink-0 snap-start items-start gap-2.5 rounded-xl border border-edge-muted bg-panel text-left transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:w-auto sm:shrink',
+                    'group flex shrink-0 snap-start items-start gap-2.5 rounded-xl border border-edge-muted bg-panel text-left transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ',
                     props.compact
                       ? 'w-[200px] px-2.5 py-2'
-                      : 'w-[224px] px-3 py-2.5'
+                      : 'w-[224px] px-3 py-2.5',
+                    '@md/quick:w-auto @md/quick:shrink'
                   )}
                 >
                   <span
