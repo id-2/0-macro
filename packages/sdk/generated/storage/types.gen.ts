@@ -31824,6 +31824,29 @@ export type ThreadChannelShare = {
 };
 
 /**
+ * Where a document discussion goes when the text it marks moves.
+ */
+export type ThreadMove = {
+    /**
+     * Document that now holds the marked text. The discussion's own document
+     * puts a detached discussion back on its text.
+     */
+    document_id: string;
+    /**
+     * Mark that covers the text there.
+     */
+    mark_id: string;
+    /**
+     * The marked text; trimmed and bounded like a new discussion's.
+     */
+    marked_text?: string | null;
+    /**
+     * Client nonce for the shared thread update events.
+     */
+    nonce?: string | null;
+};
+
+/**
  * The thread a session was opened from, when it was.
  */
 export type ThreadOrigin = {
@@ -47365,6 +47388,23 @@ export type EntityMessagePatchThreadResponses = {
 };
 
 export type EntityMessagePatchThreadResponse = EntityMessagePatchThreadResponses[keyof EntityMessagePatchThreadResponses];
+
+export type EntityMessageMoveThreadData = {
+    body: ThreadMove;
+    path: {
+        parent_type: string;
+        parent_id: string;
+        id: string;
+    };
+    query?: never;
+    url: '/messages/{parent_type}/{parent_id}/threads/{id}/move';
+};
+
+export type EntityMessageMoveThreadResponses = {
+    200: ThreadState;
+};
+
+export type EntityMessageMoveThreadResponse = EntityMessageMoveThreadResponses[keyof EntityMessageMoveThreadResponses];
 
 export type MessageTimelineEntriesData = {
     body?: never;

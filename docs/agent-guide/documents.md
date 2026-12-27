@@ -3667,7 +3667,10 @@ above and below it, and by selecting the last of a dozen comments on
 consecutive lines.
 Removing the last marked text moves its retained conversation to Discussion,
 where it remains after reload. Removing only part of a marked range keeps the
-conversation anchored to the remaining text. On phones, the active Markdown
+conversation anchored to the remaining text. **Move to another document** on a
+block takes the conversations on its text along. One that also marks text
+outside the block stays, as does another person's when you own only the new
+document; a message says so. On phones, the active Markdown
 thread opens in a drawer with a pinned reply composer; long-press any message
 for edit, delete, copy-link, and reaction actions.
 
