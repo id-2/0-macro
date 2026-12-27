@@ -7,12 +7,14 @@ import GearIcon from '@icon/system/regular/gear.svg';
 import GitBranchIcon from '@icon/system/regular/git-branch.svg';
 import GitPullRequestIcon from '@icon/system/regular/git-pull-request.svg';
 import KanbanIcon from '@icon/system/regular/kanban.svg';
+import ListChecksIcon from '@icon/system/regular/list-checks.svg';
 import LockKeyIcon from '@icon/system/regular/lock-key.svg';
 import NotePencilIcon from '@icon/system/regular/note-pencil.svg';
 import PlusCircleIcon from '@icon/system/regular/plus-circle.svg';
 import RobotIcon from '@icon/system/regular/robot.svg';
 import SparkleIcon from '@icon/system/regular/sparkle.svg';
 import UsersIcon from '@icon/system/regular/users.svg';
+import WarningCircleIcon from '@icon/system/regular/warning-circle.svg';
 import { cn } from '@ui/utils/classname';
 import { type Component, createMemo, createSignal, For, Show } from 'solid-js';
 import {
@@ -33,11 +35,13 @@ const ICON_MAP: Record<string, IconComponent> = {
   'git-branch': GitBranchIcon,
   'git-pull-request': GitPullRequestIcon,
   kanban: KanbanIcon,
+  'list-checks': ListChecksIcon,
   'lock-key': LockKeyIcon,
   'note-pencil': NotePencilIcon,
   'plus-circle': PlusCircleIcon,
   robot: RobotIcon,
   users: UsersIcon,
+  'warning-circle': WarningCircleIcon,
 };
 
 const TONE_CLASSES: Record<QuickActionTone, string> = {

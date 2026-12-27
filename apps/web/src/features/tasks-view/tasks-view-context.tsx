@@ -149,6 +149,8 @@ type TasksListController = ListController<
   TasksListActivationMetadata
 >;
 
+type TaskTabFilters = Pick<TasksViewState, 'dueDate'>;
+
 export type TasksViewContext = {
   scopeKey?: string;
   state: Store<TasksViewState>;
@@ -209,7 +211,8 @@ export type TasksViewContext = {
   /** Whether another split already shows the task, so it can't open here. */
   taskShownElsewhere: (taskId: string) => boolean;
   closeTask: () => void;
-  setTab: (tab: TasksTab) => void;
+  /** Opens a built-in tab, with a due-date filter when one is given. */
+  setTab: (tab: TasksTab, filters?: TaskTabFilters) => void;
   setFacets: (facets: TasksViewState['facets']) => void;
   /**
    * Filters by a single tag without changing tabs. Used by the inline
@@ -559,8 +562,11 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
             accountChanged ? 'my-tasks' : state.tab,
             DEFAULT_TASK_FACET_SELECTION
           );
-          setState('dueDate', undefined);
-          setState('startDate', undefined);
+          // A destination that names its own dates keeps them.
+          if (accountChanged || !tabSearch.dueDate)
+            setState('dueDate', undefined);
+          if (accountChanged || !tabSearch.startDate)
+            setState('startDate', undefined);
         }
       }
     )
@@ -753,7 +759,7 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
     })
   );
 
-  const setTabNow = (tab: TasksTab) => {
+  const setTabNow = (tab: TasksTab, filters: TaskTabFilters = {}) => {
     const leavingSavedView = state.savedViewActive;
     if (leavingSavedView) {
       savedViews?.reset();
@@ -766,12 +772,13 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
           tab,
           savedView: undefined,
           groupBy: TASK_DEFAULT_GROUP_BY[tab],
-          ...taskDateFilterSearch({}),
+          ...taskDateFilterSearch(filters),
         })
       );
       return;
     }
     if (persistedState.tab === tab) {
+      if (filters.dueDate) setState('dueDate', reconcile(filters.dueDate));
       closeTask();
       return;
     }
@@ -780,7 +787,7 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
         draft.tab = tab;
         draft.groupBy = TASK_DEFAULT_GROUP_BY[tab];
         draft.facets = normalizeFacetSelection(DEFAULT_TASK_FACET_SELECTION);
-        draft.dueDate = undefined;
+        draft.dueDate = filters.dueDate;
         draft.startDate = undefined;
         draft.collapsedGroupIds = [];
       })
@@ -885,7 +892,7 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
     taskShownElsewhere: (taskId: string) =>
       selectPreview.shownElsewhere(taskSelection(taskId)),
     closeTask,
-    setTab: (tab: TasksTab) => runViewNavigation(() => setTabNow(tab)),
+    setTab: (tab, filters) => runViewNavigation(() => setTabNow(tab, filters)),
     setFacets,
     filterByTag,
     filterByAssignee,
