@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
 import PauseIcon from '@icon/system/regular/pause.svg';
 import PlayIcon from '@icon/system/regular/play.svg';
@@ -24,7 +25,7 @@ export function RoutineRunButton(props: {
         size="md"
         // Takes taps in the touch top bar, which ignores them outside islands.
         class="border-0 touch:pointer-events-auto"
-        aria-label="Run routine"
+        aria-label={t('routinesUi.runRoutine')}
       >
         <ButtonGroup.Button
           variant="ghost"
@@ -33,14 +34,14 @@ export function RoutineRunButton(props: {
           onClick={props.onRun}
         >
           <PlayIcon class="size-3" />
-          Run now
+          {t('routinesUi.runNow')}
         </ButtonGroup.Button>
         <ButtonGroup.Divider />
         <Dropdown.Trigger
           as={ButtonGroup.Button}
           variant="ghost"
           size="icon-md"
-          aria-label="Run options"
+          aria-label={t('routinesUi.runOptions')}
         >
           <CaretDownIcon class="size-3.5" />
         </Dropdown.Trigger>
@@ -54,13 +55,13 @@ export function RoutineRunButton(props: {
             <Show when={props.enabled} fallback={<PlayIcon class="size-4" />}>
               <PauseIcon class="size-4" />
             </Show>
-            {props.enabled ? 'Turn off' : 'Turn on'}
+            {props.enabled ? t('routinesUi.turnOff') : t('routinesUi.turnOn')}
           </Dropdown.Item>
           <Dropdown.CopyItem
             disabled={props.copyDisabled}
             onCopy={props.onCopyPrompt}
           >
-            Copy prompt
+            {t('routinesUi.copyPrompt')}
           </Dropdown.CopyItem>
         </Dropdown.Group>
       </Dropdown.Content>

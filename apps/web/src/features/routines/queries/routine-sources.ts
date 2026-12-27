@@ -227,7 +227,7 @@ export function createRoutineDetailSource(
   const save = async (draft: ScheduleDraft) => {
     const previous = raw();
     const body = previous && draftToUpdateBody(draft, previous);
-    if (!body) throw new Error('Choose a valid execution target.');
+    if (!body) throw new Error(t('routinesUi.chooseAValidExecutionTarget'));
     // An edit that changes nothing (a blur, a value picked again) writes
     // nothing, so queued runs keep their configuration.
     if (isUnchangedUpdate(body, previous)) return toRoutine(previous);
@@ -341,11 +341,13 @@ export function createRoutineCreatorSource(): RoutineCreatorSource {
   const activate = (draft: ScheduleDraft & { template: DraftTemplate }) => {
     // Templates follow the sharing flag at every entry point.
     if (!isFeatureEnabled(enableRoutineSharing))
-      return Promise.reject(new Error('Routine sharing is unavailable.'));
+      return Promise.reject(
+        new Error(t('routinesUi.routineSharingIsUnavailable'))
+      );
     // Every value the template couldn't fill in must be filled in first.
     if (templateReview(draft, new Date())?.missing.length)
       return Promise.reject(
-        new Error('Fill in the values the template couldn’t.')
+        new Error(t('routinesUi.fillInTheValuesTheTemplateCouldn'))
       );
     return Telemetry.span('routine.template.activate', async (span) => {
       span.setAttr('routine.template_id', draft.template.id);

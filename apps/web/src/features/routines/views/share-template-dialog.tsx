@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { EntityIcon } from '@core/component/EntityIcon';
 import {
   ShareCard,
@@ -49,7 +50,7 @@ export function ShareRoutineDialog(props: {
                   disabled={!action().canSubmit()}
                   onClick={() => action().submit()}
                 >
-                  Share
+                  {t('routinesUi.share')}
                 </Button>
               )}
             </Show>
@@ -62,7 +63,9 @@ export function ShareRoutineDialog(props: {
         <div class="flex flex-col gap-3 p-4 text-sm text-ink">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2">
-              <span class="font-medium">Anyone with the link</span>
+              <span class="font-medium">
+                {t('routinesUi.anyoneWithTheLink')}
+              </span>
               <div
                 class={cn(
                   'flex items-center justify-center rounded-xl border px-2 py-0.5',
@@ -72,7 +75,7 @@ export function ShareRoutineDialog(props: {
                 )}
               >
                 <span class="text-xs font-medium whitespace-nowrap">
-                  {shared() ? 'Shared' : 'Just me'}
+                  {shared() ? t('routinesUi.shared') : t('routinesUi.justMe')}
                 </span>
               </div>
             </div>
@@ -83,7 +86,7 @@ export function ShareRoutineDialog(props: {
                   disabled={props.pending}
                   onClick={() => props.onStopSharing()}
                 >
-                  Stop sharing
+                  {t('routinesUi.stopSharing')}
                 </Button>
               </Show>
               <CopyButton
@@ -92,19 +95,19 @@ export function ShareRoutineDialog(props: {
                 onClick={() => props.onCopyLink()}
                 icon={<CopyIcon class="size-4" />}
               >
-                <span>Copy Link</span>
+                <span>{t('routinesUi.copyLink')}</span>
               </CopyButton>
             </div>
           </div>
           <p class="text-ink-muted">
             <Show
               when={props.template}
-              fallback="People you share with can activate their own copy. Your runs stay private."
+              fallback={t('routinesUi.peopleYouShareWithCanActivateTheir')}
             >
               {(template) =>
-                template().active_count === 1
-                  ? 'Active for 1 person. Your runs stay private.'
-                  : `Active for ${template().active_count} people. Your runs stay private.`
+                t('routinesUi.activeForPrivate', {
+                  count: template().active_count,
+                })
               }
             </Show>
           </p>

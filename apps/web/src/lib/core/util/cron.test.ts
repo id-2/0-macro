@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
   buildCron,
@@ -11,6 +12,9 @@ import {
   normalizeCron,
   parseCron,
 } from './cron';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 /** Weekly on Monday and Wednesday at 09:00, in cron's 1=Sun numbering. */
 const weekly: CronParts = {

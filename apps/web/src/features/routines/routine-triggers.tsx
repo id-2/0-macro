@@ -1,4 +1,5 @@
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { t } from '@app/lib/i18n';
 import {
   enableEmailLabeledTrigger,
   enableEventRoutines,
@@ -48,7 +49,7 @@ function entityKind(trigger: EventTriggerDraft) {
 function RepositoryScopeLabel(props: { trigger: EventTriggerDraft }) {
   const label = () => {
     const repositories = props.trigger.github?.repositories ?? [];
-    if (!repositories.length) return 'All repositories';
+    if (!repositories.length) return t('routinesUi.allRepositories');
     if (repositories.length > 1) return `${repositories.length} repositories`;
     return repositories[0];
   };
@@ -103,9 +104,7 @@ export function RoutineTriggers(props: {
   return (
     <>
       <Show when={needsGithub()}>
-        {connect(
-          'Connect your GitHub account so this routine can run on GitHub events.'
-        )}
+        {connect(t('routinesUi.connectYourGithubAccountSoThisRoutine'))}
       </Show>
       <TriggerList
         triggers={props.triggers}
@@ -118,7 +117,7 @@ export function RoutineTriggers(props: {
           <Show
             when={group !== 'GitHub' || github().linked !== false}
             fallback={connect(
-              'Connect your GitHub account to run this routine on GitHub events.'
+              t('routinesUi.connectYourGithubAccountToRunThis')
             )}
           >
             {options()}
@@ -165,7 +164,7 @@ export function RoutineTriggers(props: {
                 <Show
                   when={github().linked !== false}
                   fallback={connect(
-                    'GitHub isn’t connected, so this trigger can’t run. Connect it to turn the routine on.'
+                    t('routinesUi.githubIsnTConnectedSoThisTrigger')
                   )}
                 >
                   <RoutineGithubSettings
@@ -197,7 +196,7 @@ export function RoutineTriggers(props: {
                 <Suspense
                   fallback={
                     <Skeleton.Root
-                      label="Loading selected items"
+                      label={t('routinesUi.loadingSelectedItems')}
                       class="inline-flex"
                     >
                       <Skeleton.Line size="sm" width={80} />

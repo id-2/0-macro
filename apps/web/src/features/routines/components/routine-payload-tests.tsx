@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import { Button } from '@ui';
@@ -11,11 +12,31 @@ import {
 
 const operations: { value: PayloadTestOp; label: string }[] = [
   { value: 'equals', label: 'is' },
-  { value: 'in', label: 'is one of' },
-  { value: 'notIn', label: 'is not one of' },
+  {
+    value: 'in',
+    get label() {
+      return t('routinesUi.isOneOf');
+    },
+  },
+  {
+    value: 'notIn',
+    get label() {
+      return t('routinesUi.isNotOneOf');
+    },
+  },
   { value: 'glob', label: 'matches' },
-  { value: 'exists', label: 'is set' },
-  { value: 'missing', label: 'is not set' },
+  {
+    value: 'exists',
+    get label() {
+      return t('routinesUi.isSet');
+    },
+  },
+  {
+    value: 'missing',
+    get label() {
+      return t('routinesUi.isNotSet');
+    },
+  },
 ];
 
 function valuePlaceholder(op: PayloadTestOp) {
@@ -42,13 +63,13 @@ export function RoutinePayloadTests(props: {
   };
   return (
     <div class="mt-3 grid gap-2">
-      <p class="text-xs font-medium">Only when the payload</p>
+      <p class="text-xs font-medium">{t('routinesUi.onlyWhenThePayload')}</p>
       <For each={props.tests}>
         {(test, index) => (
           <div class="grid grid-cols-[1fr_auto] gap-1">
             <div class="grid min-w-0 grid-cols-[1fr_auto] gap-1">
               <input
-                aria-label="Payload field"
+                aria-label={t('routinesUi.payloadField')}
                 placeholder="workflow_run.conclusion"
                 value={test.path}
                 onInput={(e) =>
@@ -57,7 +78,7 @@ export function RoutinePayloadTests(props: {
                 class="min-w-0 rounded-md border border-edge-muted bg-input px-2 py-1.5 text-xs outline-none focus:border-accent"
               />
               <select
-                aria-label="Comparison"
+                aria-label={t('routinesUi.comparison')}
                 value={test.op}
                 onChange={(e) => {
                   const op = payloadTestSchema.shape.op.safeParse(
@@ -75,7 +96,7 @@ export function RoutinePayloadTests(props: {
               </select>
               <Show when={test.op !== 'exists' && test.op !== 'missing'}>
                 <input
-                  aria-label="Value"
+                  aria-label={t('routinesUi.value')}
                   placeholder={valuePlaceholder(test.op)}
                   value={test.value}
                   onInput={(e) =>
@@ -88,7 +109,11 @@ export function RoutinePayloadTests(props: {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={`Remove test on ${test.path || 'field'}`}
+              aria-label={
+                test.path
+                  ? t('routinesUi.removeTestOn', { path: test.path })
+                  : t('routinesUi.removeTest')
+              }
               onClick={() => remove(index())}
             >
               <XIcon class="size-3.5" />
@@ -107,12 +132,11 @@ export function RoutinePayloadTests(props: {
             ])
           }
         >
-          <PlusIcon class="size-3" /> Add a field test
+          <PlusIcon class="size-3" /> {t('routinesUi.addAFieldTest')}
         </button>
       </Show>
       <p class="text-xs text-ink-extra-muted">
-        Fields are keys joined by dots; <code>*</code> checks every item of a
-        list, like <code>pull_request.labels.*.name</code>.
+        {t('routinesUi.payloadHelp')} <code>pull_request.labels.*.name</code>
       </p>
     </div>
   );
