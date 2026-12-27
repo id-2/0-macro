@@ -253,3 +253,27 @@ Active peer queries (`include_ai=false`) exclude both signed agent actors and
 reserved AI peer IDs. Canvas workers use independent full-width random
 Loro peer identities across worker isolates; signed actor claims still supply
 durable provenance. Cursor names remain untrusted ephemeral presentation.
+
+## Two browsers on one document
+
+`apps/web/tests/functional/document-collaboration.spec.ts` starts this worker
+under Miniflare and edits one document from two browser profiles, one desktop and
+one 390 px wide, each with its own signed token. It cuts one browser's
+connection, moves a list item while the other types in it and sets block
+fields, then compares both editors, both replicas, the saved state and a clean
+profile. It also covers a reload while offline, undo and redo, the notice for text
+that cannot be merged, lost write access, and History before and after a merge.
+
+The ordinary functional run skips it, because it needs this worker built:
+
+```bash
+cd services/sync_service && just worker-build
+cd ../../apps/web
+ROX_SYNC_WORKER_E2E=1 FUNCTIONAL_TEST_PORT=3191 \
+  bunx playwright test --config tests/functional/playwright.config.ts document-collaboration
+```
+
+The port matters: the worker accepts pages from `localhost` on 3000-3999 and
+20000-60000. No CI job runs this. The test signs the tokens and opens the session
+itself, so it does not cover how the storage service grants or revokes access, the
+shared gateway connection, or the app's own session setup.
