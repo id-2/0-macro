@@ -6,7 +6,7 @@ use async_graphql::{Context, ErrorExtensions, ID, InputObject, Object, SimpleObj
 use chrono::Utc;
 use rox_feed::{
     FeedComment, FeedCommentView, FeedCommentVisibility, FeedError, FeedItem, FeedSourceType,
-    apply_vote, sanitize_comment_for_viewer,
+    apply_vote, parse_feed_link, sanitize_comment_for_viewer,
 };
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
@@ -162,9 +162,10 @@ pub struct AddFeedCommentInput {
 /// Domain port for Rox Feed persistence and ACL-safe comment retrieval.
 #[async_graphql::async_trait::async_trait]
 pub trait RoxFeedApi: Send + Sync {
-    /// List feed items optionally filtered by source type and category.
+    /// List feed items `viewer_id` may see, optionally filtered by source type and category.
     async fn list_items(
         &self,
+        viewer_id: Uuid,
         source_type: Option<FeedSourceType>,
         category_slug: Option<String>,
         limit: i64,
@@ -222,10 +223,10 @@ fn parse_source_type(raw: &str) -> async_graphql::Result<FeedSourceType> {
         "curated" => Ok(FeedSourceType::Curated),
         "org" => Ok(FeedSourceType::Org),
         "user" => Ok(FeedSourceType::User),
-        other => Err(async_graphql::Error::new(format!(
-            "invalid feed source_type: {other}"
-        ))
-        .extend_with(|_, ext| ext.set("code", "INVALID"))),
+        other => Err(
+            async_graphql::Error::new(format!("invalid feed source_type: {other}"))
+                .extend_with(|_, ext| ext.set("code", "INVALID")),
+        ),
     }
 }
 
@@ -244,16 +245,76 @@ fn parse_visibility(raw: &str) -> async_graphql::Result<FeedCommentVisibility> {
         "public" => Ok(FeedCommentVisibility::Public),
         "private_named" => Ok(FeedCommentVisibility::PrivateNamed),
         "private_anon" => Ok(FeedCommentVisibility::PrivateAnon),
-        other => Err(async_graphql::Error::new(format!(
-            "invalid comment visibility: {other}"
-        ))
-        .extend_with(|_, ext| ext.set("code", "INVALID"))),
+        other => Err(
+            async_graphql::Error::new(format!("invalid comment visibility: {other}"))
+                .extend_with(|_, ext| ext.set("code", "INVALID")),
+        ),
     }
 }
 
 /// Map a domain [`FeedError`] to a GraphQL error.
 fn map_feed_error(err: FeedError) -> async_graphql::Error {
     async_graphql::Error::new(err.to_string()).extend_with(|_, ext| ext.set("code", "INVALID"))
+}
+
+/// Log a database failure and answer without its text.
+///
+/// Logs the message alone: the `Debug` form can quote the refused row, which
+/// holds what a person wrote.
+fn storage_error(error: sqlx::Error) -> async_graphql::Error {
+    tracing::error!(error = %error, "feed storage failed");
+    async_graphql::Error::new("feed storage failed")
+        .extend_with(|_, ext| ext.set("code", "INTERNAL"))
+}
+
+/// The answer for a post that is missing or that the viewer may not see.
+fn item_not_found() -> async_graphql::Error {
+    async_graphql::Error::new("feed item not found")
+        .extend_with(|_, ext| ext.set("code", "NOT_FOUND"))
+}
+
+/// Build the post `viewer_id` asked to publish, refusing what they may not.
+fn new_post(viewer_id: Uuid, input: CreateFeedPostInput) -> async_graphql::Result<FeedItem> {
+    let title = input.title.trim();
+    if title.is_empty() {
+        return Err(async_graphql::Error::new("post title cannot be empty")
+            .extend_with(|_, ext| ext.set("code", "INVALID")));
+    }
+    let source_type = parse_source_type(&input.source_type)?;
+    source_type.ensure_publishable().map_err(map_feed_error)?;
+    let link = |raw: Option<String>| {
+        raw.as_deref()
+            .map(parse_feed_link)
+            .transpose()
+            .map_err(map_feed_error)
+    };
+    let url = link(input.url)?;
+    let media_url = link(input.media_url)?;
+    let domain = url
+        .as_ref()
+        .and_then(|url| url.host_str())
+        .unwrap_or("rox.one")
+        .to_owned();
+
+    Ok(FeedItem {
+        id: Uuid::now_v7(),
+        source_type,
+        source_id: Some(viewer_id),
+        source_name: input.source_name,
+        domain,
+        category_group: input.category_group,
+        category_slug: input.category_slug,
+        title: title.to_owned(),
+        summary: input.summary.trim().to_owned(),
+        url: url.map(String::from),
+        media_url: media_url.map(String::from),
+        author_id: Some(viewer_id),
+        author_name: input.author_name,
+        upvotes: 0,
+        downvotes: 0,
+        views_count: 0,
+        created_at: Utc::now(),
+    })
 }
 
 /// Parse a GraphQL ID into a UUID.
@@ -287,91 +348,61 @@ impl PgRoxFeedService {
     pub fn new(pool: PgPool) -> Self {
         Self { pool }
     }
+
+    /// The author of a post `viewer_id` may see; the SQL form of
+    /// [`FeedItem::visible_to`].
+    async fn visible_item_author(
+        &self,
+        viewer_id: Uuid,
+        item_id: Uuid,
+    ) -> async_graphql::Result<Option<Uuid>> {
+        sqlx::query_scalar(
+            "SELECT author_id FROM feed_items WHERE id = $1 AND (source_type <> 'org' OR author_id = $2)",
+        )
+        .bind(item_id)
+        .bind(viewer_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(storage_error)?
+        .ok_or_else(item_not_found)
+    }
 }
 
 /// Map a Postgres row into a domain [`FeedItem`].
 fn row_to_feed_item(row: &sqlx::postgres::PgRow) -> async_graphql::Result<FeedItem> {
-    let source_raw: String = row
-        .try_get("source_type")
-        .map_err(|e| async_graphql::Error::new(e.to_string()))?;
+    let source_raw: String = row.try_get("source_type").map_err(storage_error)?;
     Ok(FeedItem {
-        id: row
-            .try_get("id")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
+        id: row.try_get("id").map_err(storage_error)?,
         source_type: parse_source_type(&source_raw)?,
-        source_id: row
-            .try_get("source_id")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        source_name: row
-            .try_get("source_name")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        domain: row
-            .try_get("domain")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        category_group: row
-            .try_get("category_group")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        category_slug: row
-            .try_get("category_slug")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        title: row
-            .try_get("title")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        summary: row
-            .try_get("summary")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        url: row
-            .try_get("url")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        media_url: row
-            .try_get("media_url")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        author_id: row
-            .try_get("author_id")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        author_name: row
-            .try_get("author_name")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        upvotes: row
-            .try_get("upvotes")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        downvotes: row
-            .try_get("downvotes")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        views_count: row
-            .try_get("views_count")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        created_at: row
-            .try_get("created_at")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
+        source_id: row.try_get("source_id").map_err(storage_error)?,
+        source_name: row.try_get("source_name").map_err(storage_error)?,
+        domain: row.try_get("domain").map_err(storage_error)?,
+        category_group: row.try_get("category_group").map_err(storage_error)?,
+        category_slug: row.try_get("category_slug").map_err(storage_error)?,
+        title: row.try_get("title").map_err(storage_error)?,
+        summary: row.try_get("summary").map_err(storage_error)?,
+        url: row.try_get("url").map_err(storage_error)?,
+        media_url: row.try_get("media_url").map_err(storage_error)?,
+        author_id: row.try_get("author_id").map_err(storage_error)?,
+        author_name: row.try_get("author_name").map_err(storage_error)?,
+        upvotes: row.try_get("upvotes").map_err(storage_error)?,
+        downvotes: row.try_get("downvotes").map_err(storage_error)?,
+        views_count: row.try_get("views_count").map_err(storage_error)?,
+        created_at: row.try_get("created_at").map_err(storage_error)?,
     })
 }
 
 /// Map a Postgres row into a domain [`FeedComment`].
 fn row_to_feed_comment(row: &sqlx::postgres::PgRow) -> async_graphql::Result<FeedComment> {
-    let vis_raw: String = row
-        .try_get("visibility")
-        .map_err(|e| async_graphql::Error::new(e.to_string()))?;
+    let vis_raw: String = row.try_get("visibility").map_err(storage_error)?;
     Ok(FeedComment {
-        id: row
-            .try_get("id")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        item_id: row
-            .try_get("item_id")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        author_id: row
-            .try_get("author_id")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        author_name: row
-            .try_get("author_name")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
-        body: row
-            .try_get("body")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
+        id: row.try_get("id").map_err(storage_error)?,
+        item_id: row.try_get("item_id").map_err(storage_error)?,
+        author_id: row.try_get("author_id").map_err(storage_error)?,
+        author_name: row.try_get("author_name").map_err(storage_error)?,
+        body: row.try_get("body").map_err(storage_error)?,
         visibility: parse_visibility(&vis_raw)?,
-        created_at: row
-            .try_get("created_at")
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?,
+        created_at: row.try_get("created_at").map_err(storage_error)?,
     })
 }
 
@@ -379,6 +410,7 @@ fn row_to_feed_comment(row: &sqlx::postgres::PgRow) -> async_graphql::Result<Fee
 impl RoxFeedApi for PgRoxFeedService {
     async fn list_items(
         &self,
+        viewer_id: Uuid,
         source_type: Option<FeedSourceType>,
         category_slug: Option<String>,
         limit: i64,
@@ -392,6 +424,7 @@ impl RoxFeedApi for PgRoxFeedService {
             FROM feed_items
             WHERE ($1::TEXT IS NULL OR source_type = $1)
               AND ($2::TEXT IS NULL OR category_slug = $2)
+              AND (source_type <> 'org' OR author_id = $4)
             ORDER BY created_at DESC
             LIMIT $3
             "#,
@@ -399,9 +432,10 @@ impl RoxFeedApi for PgRoxFeedService {
         .bind(source_type.map(source_type_str))
         .bind(category_slug)
         .bind(bounded)
+        .bind(viewer_id)
         .fetch_all(&self.pool)
         .await
-        .map_err(|e| async_graphql::Error::new(e.to_string()))?;
+        .map_err(storage_error)?;
 
         rows.iter().map(row_to_feed_item).collect()
     }
@@ -411,40 +445,7 @@ impl RoxFeedApi for PgRoxFeedService {
         viewer_id: Uuid,
         input: CreateFeedPostInput,
     ) -> async_graphql::Result<FeedItem> {
-        let title = input.title.trim();
-        let summary = input.summary.trim();
-        if title.is_empty() {
-            return Err(async_graphql::Error::new("post title cannot be empty")
-                .extend_with(|_, ext| ext.set("code", "INVALID")));
-        }
-        let source_type = parse_source_type(&input.source_type)?;
-        let domain = input
-            .url
-            .as_deref()
-            .and_then(|u| u.split("://").nth(1))
-            .and_then(|rest| rest.split('/').next())
-            .unwrap_or("rox.one")
-            .to_owned();
-
-        let item = FeedItem {
-            id: Uuid::now_v7(),
-            source_type,
-            source_id: Some(viewer_id),
-            source_name: input.source_name,
-            domain,
-            category_group: input.category_group,
-            category_slug: input.category_slug,
-            title: title.to_owned(),
-            summary: summary.to_owned(),
-            url: input.url,
-            media_url: input.media_url,
-            author_id: Some(viewer_id),
-            author_name: input.author_name,
-            upvotes: 0,
-            downvotes: 0,
-            views_count: 0,
-            created_at: Utc::now(),
-        };
+        let item = new_post(viewer_id, input)?;
 
         sqlx::query(
             r#"
@@ -478,7 +479,7 @@ impl RoxFeedApi for PgRoxFeedService {
         .bind(item.created_at)
         .execute(&self.pool)
         .await
-        .map_err(|e| async_graphql::Error::new(e.to_string()))?;
+        .map_err(storage_error)?;
 
         Ok(item)
     }
@@ -489,11 +490,7 @@ impl RoxFeedApi for PgRoxFeedService {
         item_id: Uuid,
         direction: i8,
     ) -> async_graphql::Result<FeedItem> {
-        let mut tx = self
-            .pool
-            .begin()
-            .await
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?;
+        let mut tx = self.pool.begin().await.map_err(storage_error)?;
 
         let row = sqlx::query(
             r#"
@@ -508,13 +505,13 @@ impl RoxFeedApi for PgRoxFeedService {
         .bind(item_id)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|e| async_graphql::Error::new(e.to_string()))?
-        .ok_or_else(|| {
-            async_graphql::Error::new("feed item not found")
-                .extend_with(|_, ext| ext.set("code", "NOT_FOUND"))
-        })?;
+        .map_err(storage_error)?
+        .ok_or_else(item_not_found)?;
 
         let mut item = row_to_feed_item(&row)?;
+        if !item.visible_to(viewer_id) {
+            return Err(item_not_found());
+        }
         let existing: Option<i16> = sqlx::query_scalar(
             "SELECT direction FROM feed_votes WHERE item_id = $1 AND user_id = $2",
         )
@@ -522,7 +519,7 @@ impl RoxFeedApi for PgRoxFeedService {
         .bind(viewer_id)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|e| async_graphql::Error::new(e.to_string()))?;
+        .map_err(storage_error)?;
 
         let next_vote = apply_vote(
             &mut item.upvotes,
@@ -547,7 +544,7 @@ impl RoxFeedApi for PgRoxFeedService {
                 .bind(i16::from(dir))
                 .execute(&mut *tx)
                 .await
-                .map_err(|e| async_graphql::Error::new(e.to_string()))?;
+                .map_err(storage_error)?;
             }
             None => {
                 sqlx::query("DELETE FROM feed_votes WHERE item_id = $1 AND user_id = $2")
@@ -555,7 +552,7 @@ impl RoxFeedApi for PgRoxFeedService {
                     .bind(viewer_id)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|e| async_graphql::Error::new(e.to_string()))?;
+                    .map_err(storage_error)?;
             }
         }
 
@@ -565,23 +562,21 @@ impl RoxFeedApi for PgRoxFeedService {
             .bind(item_id)
             .execute(&mut *tx)
             .await
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?;
+            .map_err(storage_error)?;
 
-        tx.commit()
-            .await
-            .map_err(|e| async_graphql::Error::new(e.to_string()))?;
+        tx.commit().await.map_err(storage_error)?;
 
         Ok(item)
     }
 
     async fn toggle_bookmark(&self, viewer_id: Uuid, item_id: Uuid) -> async_graphql::Result<bool> {
-        let deleted =
-            sqlx::query("DELETE FROM feed_bookmarks WHERE item_id = $1 AND user_id = $2")
-                .bind(item_id)
-                .bind(viewer_id)
-                .execute(&self.pool)
-                .await
-                .map_err(|e| async_graphql::Error::new(e.to_string()))?;
+        self.visible_item_author(viewer_id, item_id).await?;
+        let deleted = sqlx::query("DELETE FROM feed_bookmarks WHERE item_id = $1 AND user_id = $2")
+            .bind(item_id)
+            .bind(viewer_id)
+            .execute(&self.pool)
+            .await
+            .map_err(storage_error)?;
         if deleted.rows_affected() > 0 {
             return Ok(false);
         }
@@ -592,7 +587,7 @@ impl RoxFeedApi for PgRoxFeedService {
         .bind(viewer_id)
         .execute(&self.pool)
         .await
-        .map_err(|e| async_graphql::Error::new(e.to_string()))?;
+        .map_err(storage_error)?;
         Ok(true)
     }
 
@@ -608,6 +603,7 @@ impl RoxFeedApi for PgRoxFeedService {
         if trimmed.is_empty() {
             return Err(map_feed_error(FeedError::EmptyCommentBody));
         }
+        self.visible_item_author(viewer_id, item_id).await?;
         let comment = FeedComment {
             id: Uuid::now_v7(),
             item_id,
@@ -633,7 +629,7 @@ impl RoxFeedApi for PgRoxFeedService {
         .bind(comment.created_at)
         .execute(&self.pool)
         .await
-        .map_err(|e| async_graphql::Error::new(e.to_string()))?;
+        .map_err(storage_error)?;
 
         sanitize_comment_for_viewer(&comment, viewer_id, false)
             .ok_or_else(|| async_graphql::Error::new("comment could not be projected"))
@@ -645,13 +641,7 @@ impl RoxFeedApi for PgRoxFeedService {
         item_id: Uuid,
         is_post_author_or_org_admin: bool,
     ) -> async_graphql::Result<Vec<FeedCommentView>> {
-        let item_author_id: Option<Uuid> =
-            sqlx::query_scalar("SELECT author_id FROM feed_items WHERE id = $1")
-                .bind(item_id)
-                .fetch_optional(&self.pool)
-                .await
-                .map_err(|e| async_graphql::Error::new(e.to_string()))?
-                .flatten();
+        let item_author_id = self.visible_item_author(viewer_id, item_id).await?;
         let is_author = is_post_author_or_org_admin || item_author_id == Some(viewer_id);
 
         let rows = sqlx::query(
@@ -665,7 +655,7 @@ impl RoxFeedApi for PgRoxFeedService {
         .bind(item_id)
         .fetch_all(&self.pool)
         .await
-        .map_err(|e| async_graphql::Error::new(e.to_string()))?;
+        .map_err(storage_error)?;
 
         let mut visible = Vec::with_capacity(rows.len());
         for row in &rows {
@@ -691,10 +681,28 @@ pub struct InMemoryRoxFeedService {
     comments: Mutex<Vec<FeedComment>>,
 }
 
+impl InMemoryRoxFeedService {
+    /// The author of a post `viewer_id` may see.
+    fn visible_item_author(
+        &self,
+        viewer_id: Uuid,
+        item_id: Uuid,
+    ) -> async_graphql::Result<Option<Uuid>> {
+        self.items
+            .lock()
+            .expect("items lock")
+            .iter()
+            .find(|i| i.id == item_id && i.visible_to(viewer_id))
+            .map(|i| i.author_id)
+            .ok_or_else(item_not_found)
+    }
+}
+
 #[async_graphql::async_trait::async_trait]
 impl RoxFeedApi for InMemoryRoxFeedService {
     async fn list_items(
         &self,
+        viewer_id: Uuid,
         source_type: Option<FeedSourceType>,
         category_slug: Option<String>,
         limit: i64,
@@ -702,6 +710,7 @@ impl RoxFeedApi for InMemoryRoxFeedService {
         let guard = self.items.lock().expect("items lock");
         let filtered = guard
             .iter()
+            .filter(|i| i.visible_to(viewer_id))
             .filter(|i| source_type.is_none_or(|st| i.source_type == st))
             .filter(|i| {
                 category_slug
@@ -719,26 +728,7 @@ impl RoxFeedApi for InMemoryRoxFeedService {
         viewer_id: Uuid,
         input: CreateFeedPostInput,
     ) -> async_graphql::Result<FeedItem> {
-        let source_type = parse_source_type(&input.source_type)?;
-        let item = FeedItem {
-            id: Uuid::now_v7(),
-            source_type,
-            source_id: Some(viewer_id),
-            source_name: input.source_name,
-            domain: "rox.one".to_owned(),
-            category_group: input.category_group,
-            category_slug: input.category_slug,
-            title: input.title,
-            summary: input.summary,
-            url: input.url,
-            media_url: input.media_url,
-            author_id: Some(viewer_id),
-            author_name: input.author_name,
-            upvotes: 0,
-            downvotes: 0,
-            views_count: 0,
-            created_at: Utc::now(),
-        };
+        let item = new_post(viewer_id, input)?;
         self.items.lock().expect("items lock").push(item.clone());
         Ok(item)
     }
@@ -752,8 +742,8 @@ impl RoxFeedApi for InMemoryRoxFeedService {
         let mut items = self.items.lock().expect("items lock");
         let item = items
             .iter_mut()
-            .find(|i| i.id == item_id)
-            .ok_or_else(|| async_graphql::Error::new("feed item not found"))?;
+            .find(|i| i.id == item_id && i.visible_to(viewer_id))
+            .ok_or_else(item_not_found)?;
         let mut votes = self.votes.lock().expect("votes lock");
         let prev = votes.get(&(item_id, viewer_id)).copied();
         let next = apply_vote(&mut item.upvotes, &mut item.downvotes, prev, direction)
@@ -770,6 +760,7 @@ impl RoxFeedApi for InMemoryRoxFeedService {
     }
 
     async fn toggle_bookmark(&self, viewer_id: Uuid, item_id: Uuid) -> async_graphql::Result<bool> {
+        self.visible_item_author(viewer_id, item_id)?;
         let mut guard = self.bookmarks.lock().expect("bookmarks lock");
         if guard.remove(&(item_id, viewer_id)) {
             Ok(false)
@@ -791,6 +782,7 @@ impl RoxFeedApi for InMemoryRoxFeedService {
         if trimmed.is_empty() {
             return Err(map_feed_error(FeedError::EmptyCommentBody));
         }
+        self.visible_item_author(viewer_id, item_id)?;
         let comment = FeedComment {
             id: Uuid::now_v7(),
             item_id,
@@ -814,13 +806,7 @@ impl RoxFeedApi for InMemoryRoxFeedService {
         item_id: Uuid,
         is_post_author_or_org_admin: bool,
     ) -> async_graphql::Result<Vec<FeedCommentView>> {
-        let item_author_id = self
-            .items
-            .lock()
-            .expect("items lock")
-            .iter()
-            .find(|i| i.id == item_id)
-            .and_then(|i| i.author_id);
+        let item_author_id = self.visible_item_author(viewer_id, item_id)?;
         let is_author = is_post_author_or_org_admin || item_author_id == Some(viewer_id);
 
         let guard = self.comments.lock().expect("comments lock");
@@ -844,12 +830,15 @@ pub async fn list_feed_items(
     category_slug: Option<String>,
     limit: Option<i32>,
 ) -> async_graphql::Result<Vec<GraphqlFeedItem>> {
-    let parsed_source = source_type
-        .as_deref()
-        .map(parse_source_type)
-        .transpose()?;
+    let viewer_id = viewer_uuid(ctx)?;
+    let parsed_source = source_type.as_deref().map(parse_source_type).transpose()?;
     let items = service(ctx)?
-        .list_items(parsed_source, category_slug, i64::from(limit.unwrap_or(50)))
+        .list_items(
+            viewer_id,
+            parsed_source,
+            category_slug,
+            i64::from(limit.unwrap_or(50)),
+        )
         .await?;
     Ok(items.into_iter().map(Into::into).collect())
 }
@@ -927,132 +916,4 @@ impl RoxFeedMutationRoot {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use async_graphql::{EmptySubscription, Schema};
-    use rox_user_id::user_id::RoxUserIdStr;
-
-    struct QueryRoot;
-
-    #[Object]
-    impl QueryRoot {
-        async fn rox_feed_items(
-            &self,
-            ctx: &Context<'_>,
-            source_type: Option<String>,
-            category_slug: Option<String>,
-            limit: Option<i32>,
-        ) -> async_graphql::Result<Vec<GraphqlFeedItem>> {
-            list_feed_items(ctx, source_type, category_slug, limit).await
-        }
-
-        async fn rox_feed_comments(
-            &self,
-            ctx: &Context<'_>,
-            item_id: ID,
-        ) -> async_graphql::Result<Vec<GraphqlFeedComment>> {
-            list_feed_comments(ctx, item_id).await
-        }
-    }
-
-    #[tokio::test]
-    async fn private_anon_strips_identity_even_over_graphql() {
-        let svc_impl = Arc::new(InMemoryRoxFeedService::default());
-        let svc: Arc<dyn RoxFeedApi> = svc_impl.clone();
-
-        let author_schema = Schema::build(QueryRoot, RoxFeedMutationRoot, EmptySubscription)
-            .data(svc.clone())
-            .data(RoxUserIdStr::try_from_email("alice@example.com").unwrap())
-            .finish();
-
-        let created = author_schema
-            .execute(
-                r#"mutation { createFeedPost(input: { sourceType: "org", sourceName: "Rox", categoryGroup: "topic", categorySlug: "ai", title: "Release", summary: "Details", authorName: "Alice" }) { id } }"#,
-            )
-            .await;
-        assert!(created.errors.is_empty(), "{:?}", created.errors);
-        let item_id = created.data.into_json().expect("json")["createFeedPost"]["id"]
-            .as_str()
-            .expect("id")
-            .to_owned();
-
-        let voted = author_schema
-            .execute(format!(
-                r#"mutation {{ voteFeedItem(input: {{ itemId: "{item_id}", direction: 1 }}) {{ score }} }}"#
-            ))
-            .await;
-        assert!(voted.errors.is_empty(), "{:?}", voted.errors);
-        assert_eq!(
-            voted.data.into_json().expect("json")["voteFeedItem"]["score"],
-            1
-        );
-
-        let anon = author_schema
-            .execute(format!(
-                r#"mutation {{ addFeedComment(input: {{ itemId: "{item_id}", authorName: "Alice", body: "Secret", visibility: "private_anon" }}) {{ id authorId authorName visibility }} }}"#
-            ))
-            .await;
-        assert!(anon.errors.is_empty(), "{:?}", anon.errors);
-        let anon_json = anon.data.into_json().expect("json");
-        assert!(anon_json["addFeedComment"]["authorId"].is_null());
-        assert!(anon_json["addFeedComment"]["authorName"].is_null());
-
-        let other_schema = Schema::build(QueryRoot, RoxFeedMutationRoot, EmptySubscription)
-            .data(svc.clone())
-            .data(RoxUserIdStr::try_from_email("bob@example.com").unwrap())
-            .finish();
-        let other_named = other_schema
-            .execute(format!(
-                r#"mutation {{ addFeedComment(input: {{ itemId: "{item_id}", authorName: "Bob", body: "Named private", visibility: "private_named" }}) {{ id authorName visibility }} }}"#
-            ))
-            .await;
-        assert!(other_named.errors.is_empty(), "{:?}", other_named.errors);
-        let other_anon = other_schema
-            .execute(format!(
-                r#"mutation {{ addFeedComment(input: {{ itemId: "{item_id}", authorName: "Bob", body: "Anon private", visibility: "private_anon" }}) {{ id authorId authorName visibility }} }}"#
-            ))
-            .await;
-        assert!(other_anon.errors.is_empty(), "{:?}", other_anon.errors);
-
-        let author_comments = author_schema
-            .execute(format!(
-                r#"query {{ roxFeedComments(itemId: "{item_id}") {{ body authorId authorName visibility }} }}"#
-            ))
-            .await;
-        assert!(author_comments.errors.is_empty());
-        let author_list = author_comments.data.into_json().expect("json")["roxFeedComments"]
-            .as_array()
-            .expect("array")
-            .clone();
-        assert_eq!(author_list.len(), 3);
-        let bob_named = author_list
-            .iter()
-            .find(|c| c["body"] == "Named private")
-            .expect("named comment");
-        assert_eq!(bob_named["authorName"], "Bob");
-        let bob_anon = author_list
-            .iter()
-            .find(|c| c["body"] == "Anon private")
-            .expect("anon comment");
-        assert!(bob_anon["authorId"].is_null());
-        assert!(bob_anon["authorName"].is_null());
-
-        let third_schema = Schema::build(QueryRoot, RoxFeedMutationRoot, EmptySubscription)
-            .data(svc)
-            .data(RoxUserIdStr::try_from_email("carol@example.com").unwrap())
-            .finish();
-        let third_comments = third_schema
-            .execute(format!(
-                r#"query {{ roxFeedComments(itemId: "{item_id}") {{ id body }} }}"#
-            ))
-            .await;
-        assert!(third_comments.errors.is_empty());
-        assert_eq!(
-            third_comments.data.into_json().expect("json")["roxFeedComments"]
-                .as_array()
-                .expect("array")
-                .len(),
-            0
-        );
-    }
-}
+mod test;

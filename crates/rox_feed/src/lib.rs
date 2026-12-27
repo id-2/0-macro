@@ -2,6 +2,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use thiserror::Error;
+use url::Url;
 use uuid::Uuid;
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -10,6 +11,10 @@ pub enum FeedError {
     InvalidVoteDirection(i8),
     #[error("comment body cannot be empty")]
     EmptyCommentBody,
+    #[error("curated posts cannot be published by users")]
+    CuratedNotPublishable,
+    #[error("link must be an http or https URL")]
+    InvalidLink,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -61,6 +66,36 @@ impl FeedItem {
     #[must_use]
     pub fn score(&self) -> i64 {
         self.upvotes - self.downvotes
+    }
+
+    /// Whether `viewer_id` may see this post, and so vote, bookmark or comment.
+    ///
+    /// A post stores its author but not the organization it was written for, so
+    /// an `Org` post stays with its author: nothing here can tell who else
+    /// belongs to that organization.
+    #[must_use]
+    pub fn visible_to(&self, viewer_id: Uuid) -> bool {
+        self.source_type != FeedSourceType::Org || self.author_id == Some(viewer_id)
+    }
+}
+
+impl FeedSourceType {
+    /// Refuses the source types only the editorial pipeline may write.
+    pub fn ensure_publishable(self) -> Result<(), FeedError> {
+        match self {
+            Self::Curated => Err(FeedError::CuratedNotPublishable),
+            Self::Org | Self::User => Ok(()),
+        }
+    }
+}
+
+/// Parses a link a person attached to a post, allowing only web addresses.
+pub fn parse_feed_link(raw: &str) -> Result<Url, FeedError> {
+    let link = Url::parse(raw).map_err(|_| FeedError::InvalidLink)?;
+    if matches!(link.scheme(), "http" | "https") {
+        Ok(link)
+    } else {
+        Err(FeedError::InvalidLink)
     }
 }
 
@@ -263,6 +298,40 @@ mod tests {
     }
 
     #[test]
+    fn org_posts_are_visible_only_to_their_author() {
+        let author = Uuid::now_v7();
+        let stranger = Uuid::now_v7();
+        for (source, seen_by_stranger) in [
+            (FeedSourceType::Curated, true),
+            (FeedSourceType::User, true),
+            (FeedSourceType::Org, false),
+        ] {
+            let mut item = sample_item(source, "ai");
+            item.author_id = Some(author);
+            assert!(item.visible_to(author));
+            assert_eq!(item.visible_to(stranger), seen_by_stranger, "{source:?}");
+        }
+        assert!(!sample_item(FeedSourceType::Org, "ai").visible_to(stranger));
+    }
+
+    #[test]
+    fn only_web_links_are_accepted() {
+        assert!(parse_feed_link("https://example.com/a").is_ok());
+        assert!(parse_feed_link("http://example.com").is_ok());
+        for raw in [
+            "javascript:alert(1)",
+            " JaVaScRiPt:alert(1)",
+            "java\nscript:alert(1)",
+            "data:text/html,x",
+            "file:///etc/passwd",
+            "/relative",
+            "",
+        ] {
+            assert_eq!(parse_feed_link(raw), Err(FeedError::InvalidLink), "{raw:?}");
+        }
+    }
+
+    #[test]
     fn public_comment_visible_to_everyone_with_identity() {
         let author_id = Uuid::new_v4();
         let stranger_id = Uuid::new_v4();
@@ -308,7 +377,10 @@ mod tests {
 
         let admin_view = sanitize_comment_for_viewer(&comment, admin_id, true)
             .expect("admin must see private_anon body");
-        assert_eq!(admin_view.author_id, None, "admin must NOT receive author_id");
+        assert_eq!(
+            admin_view.author_id, None,
+            "admin must NOT receive author_id"
+        );
         assert_eq!(
             admin_view.author_name, None,
             "admin must NOT receive author_name"
