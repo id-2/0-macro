@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { stepsFromWire } from './routine-steps';
 import {
   describeHistoryStep,
@@ -9,6 +10,9 @@ import {
   stepsForRun,
   summarizeRun,
 } from './step-history';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const steps =
   stepsFromWire([

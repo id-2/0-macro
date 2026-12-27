@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { createSignal, For, type JSX, Show } from 'solid-js';
 import {
   type Knob,
@@ -91,7 +92,7 @@ export function CodeStepBody(props: {
         </Show>
         <Show when={settings().length ? settings() : undefined}>
           {(knobs) => (
-            <Field label="Settings">
+            <Field label={t('routinesUi.settings')}>
               <KnobSettings
                 knobs={knobs()}
                 onKnob={setKnob}
@@ -110,9 +111,7 @@ export function CodeStepBody(props: {
               class="grid min-w-0 gap-1.5 rounded-xl border border-failure/30 bg-failure-bg px-3 py-2.5"
             >
               <span class="text-sm text-failure">
-                This code doesn’t type-check against Rox’s SDK yet, so the
-                routine can’t be saved with it. Draft it again or remove this
-                step.
+                {t('routinesUi.thisCodeDoesnTTypeCheckAgainst')}
               </span>
               <For each={problems()}>
                 {(problem) => (
@@ -141,16 +140,12 @@ export function CodeStepBody(props: {
       <Show when={props.showCode}>
         <div class="grid min-w-0 gap-1.5">
           <pre
-            aria-label="Code"
+            aria-label={t('routinesUi.code')}
             class="max-h-80 min-w-0 select-text select-children overflow-auto rounded-xl border border-edge-frame bg-control px-3 py-2 font-mono text-xs leading-relaxed text-ink"
           >
             <code>{props.step.source}</code>
           </pre>
-          <StepNote>
-            Written by AI and checked against Rox’s SDK when saved. Change the
-            underlined values yourself; Edit in the step’s menu changes the
-            rest.
-          </StepNote>
+          <StepNote>{t('routinesUi.writtenByAiAndCheckedAgainstRox')}</StepNote>
         </div>
       </Show>
     </div>

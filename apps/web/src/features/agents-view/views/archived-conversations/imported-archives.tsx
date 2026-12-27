@@ -108,7 +108,7 @@ export function ImportedArchives(props: {
         </For>
         <Show when={!pending() && !query.error && items().length === 0}>
           <p class="px-2 py-1.5 text-xs text-ink-muted">
-            {requested() ? text('В импортированных диалогах ничего не найдено.', 'No imported conversations match.') : text('Импортированных диалогов пока нет.', 'No imported conversations yet.')}
+            {requested() ? text(`В импортированных диалогах ничего не найдено по запросу «${requested()}».`, `No imported conversations match “${requested()}”.`) : text('Импортированных диалогов пока нет.', 'No imported conversations yet.')}
           </p>
         </Show>
         <Show when={!pending() && query.error}>

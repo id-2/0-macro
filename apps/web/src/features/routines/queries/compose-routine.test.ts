@@ -1,13 +1,25 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type {
   DraftedRoutine,
   RoutineStep,
 } from '@service-scheduled-action/generated/schemas';
 import { err, ok } from 'neverthrow';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { validateRoutineDraft } from '../core/routine-draft';
 import { validateSteps } from '../core/routine-steps';
 import { composeRoutine, draftFromRoutine } from './compose-routine';
 import { draftToCreateBody } from './routine-draft';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const draftRoutine = vi.hoisted(() => vi.fn());
 vi.mock('@service-scheduled-action/client', () => ({

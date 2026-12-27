@@ -99,7 +99,7 @@ export function RoutineDetail(props: {
         subtext: runRefusalMessage(error) ?? getErrorMessage(error),
       }),
     onDuplicated: (id) => {
-      toast.success('Duplicated');
+      toast.success(t('routinesUi.duplicated'));
       open(id);
     },
   });
@@ -116,7 +116,7 @@ export function RoutineDetail(props: {
           ? t('subRoutines.deleteNote', { count: created })
           : undefined,
       onFinish: back,
-      onError: () => toast.failure('Failed to delete'),
+      onError: () => toast.failure(t('routinesUi.failedToDelete')),
     });
   };
   const owner = getOwner();
@@ -229,7 +229,7 @@ export function RoutineDetail(props: {
         }
         onCopyPrompt={async (prompt) => {
           const copied = await writeClipboardData({ 'text/plain': prompt });
-          if (!copied) toast.alert('Could not copy prompt');
+          if (!copied) toast.alert(t('routinesUi.couldNotCopyPrompt'));
           return copied;
         }}
         onShare={sharing().enabled ? share : undefined}

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { isMobileWidth } from '@core/mobile/mobileWidth';
@@ -141,7 +142,8 @@ export function ModelCatalogPicker(props: ModelCatalogPickerProps) {
 
   const selected = () =>
     props.options.find((option) => option.id === props.value) ?? null;
-  const displayValue = () => selected()?.label ?? props.placeholder ?? 'Model';
+  const displayValue = () =>
+    selected()?.label ?? props.placeholder ?? t('aiStudio.model');
   const title = () =>
     typeof props.triggerLabel === 'string'
       ? props.triggerLabel

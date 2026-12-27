@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useMacroMentionLinkResolver } from '@components/app/split-layout/split-router/mention-links';
 import { EditorConfigBuilder } from '@core/component/LexicalMarkdown/builder/MarkdownConfigBuilder';
 import { MarkdownShell } from '@core/component/LexicalMarkdown/builder/MarkdownShell';
@@ -22,7 +23,7 @@ export function RoutinePromptEditor(props: {
         config={editor}
         initialValue={props.initialValue}
         disabled={props.disabled}
-        placeholder="What should this routine do? Type @ to add context…"
+        placeholder={t('routinesUi.whatShouldThisRoutineDoTypeTo')}
         portalScope="local"
         class="min-h-28"
       />

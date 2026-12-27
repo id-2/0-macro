@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type {
   ActionTrigger,
   DraftedStep,
@@ -39,7 +40,7 @@ function stepFromDraft(drafted: DraftedStep): StepDraft | undefined {
   return { ...step, problems: drafted.problems };
 }
 
-const FAILED = 'Couldn’t write that step. Please try again.';
+const stepFailed = () => t('routinesUi.composeStepFailed');
 
 /**
  * Draft one step to add at the end of `routine` from a description. AI
@@ -62,13 +63,13 @@ export async function composeStep(opts: {
       ...(opts.kind ? { kind: opts.kind } : {}),
     },
     opts.context,
-    FAILED,
+    stepFailed(),
     opts.left
   );
   if (typeof drafted === 'string') return drafted;
-  if (drafted.outcome !== 'step') return FAILED;
+  if (drafted.outcome !== 'step') return stepFailed();
   const step = stepFromDraft(drafted);
-  return step ? { step, reason: drafted.reason } : FAILED;
+  return step ? { step, reason: drafted.reason } : stepFailed();
 }
 
 /**
@@ -84,7 +85,7 @@ export async function reviseStep(opts: {
   /** Aborts once nobody waits for the step. */
   left?: AbortSignal;
 }): Promise<CodeStepDraft | string> {
-  const failed = 'Couldn’t change that step. Please try again.';
+  const failed = t('routinesUi.couldnTChangeThatStepPleaseTry');
   const index = opts.routine.steps.findIndex(
     (step) => step.id === opts.step.id
   );

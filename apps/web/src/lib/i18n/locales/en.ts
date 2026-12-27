@@ -15,6 +15,7 @@ import agentScreen from './en/agent-screen';
 import agentSetup from './en/agent-setup';
 import agentUi from './en/agent-ui';
 import agentWork from './en/agent-work';
+import aiStudio from './en/ai-studio';
 import aiToolRows from './en/ai-tool-rows';
 import aiUsage from './en/ai-usage';
 import appearance from './en/appearance';
@@ -242,6 +243,7 @@ import viewMenus from './en/view-menus';
 import workspaceLayouts from './en/workspace-layouts';
 export default {
   agentUi,
+  aiStudio,
   channelUi,
   routinesUi,
   routineCatalog,

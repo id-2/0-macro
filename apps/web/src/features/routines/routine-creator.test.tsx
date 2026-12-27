@@ -488,7 +488,8 @@ describe('routine composer execution selection', () => {
       await waitFor(() =>
         expect(host.created).toHaveBeenCalledWith('new-routine')
       );
-      expect(body.enabled).toBe(true);
+      // Creating runs nothing by itself unless its owner asks for it.
+      expect(body.enabled).toBe(false);
       expect(body).toMatchObject({ run_visibility: 'unlisted' });
     }
   );
@@ -648,7 +649,7 @@ describe('routine composer execution selection', () => {
     create();
     await waitFor(() => expect(host.create).toHaveBeenCalledOnce());
     expect(host.create.mock.calls[0][0]).toMatchObject({
-      enabled: true,
+      enabled: false,
       trigger: {
         type: 'multiple',
         triggers: [
@@ -1206,28 +1207,29 @@ describe('new routine', () => {
     expect(host.create.mock.calls[0][0]).toMatchObject({ appearance: look });
   });
 
-  it('greys the header tile while Enabled is off, as the list shows it', async () => {
-    startRoutineDraft({
-      ...newRoutineDraft(undefined, {
-        defaultModel: 'claude-sonnet-4-6',
-        codeSteps: false,
-      }),
-      name: 'Bug triage',
-      appearance: { color: 'red' },
-    });
+  it('says it is a draft that will be off, and creates it on only when asked', async () => {
+    host.create.mockImplementation(async (body) => created(body));
     await mount();
-    const tile = () =>
-      screen
-        .getByLabelText('Routine name')
-        .closest('header')
-        ?.querySelector<HTMLElement>('[data-slot="routine-tile"]');
-    await waitFor(() => expect(tile()?.style.color).toBe('rgb(229, 72, 77)'));
-    const enabled = screen.getByRole('switch', { name: 'Enabled' });
-    fireEvent.click(enabled);
-    expect(tile()?.style.color).toBe('');
-    expect(tile()?.classList).toContain('text-ink-placeholder');
-    fireEvent.click(enabled);
-    expect(tile()?.style.color).toBe('rgb(229, 72, 77)');
+    inputPrompt();
+    await addScheduled();
+    const bar = within(screen.getByRole('group', { name: 'Draft actions' }));
+    const status = () => bar.getByRole('status').textContent;
+    expect(status()).toContain('Draft, not created yet');
+    expect(status()).toContain('Will be created switched off');
+    const outcome = screen.getByRole('region', {
+      name: 'Before you create it',
+    });
+    expect(outcome.textContent).toContain('Every day at 9:00 AM');
+    expect(outcome.textContent).toContain('Ask AI');
+    expect(outcome.textContent).toContain('1 AI call per run.');
+    expect(outcome.textContent).toContain('It is saved switched off');
+
+    fireEvent.click(bar.getByRole('switch', { name: 'Turn on at once' }));
+    expect(status()).toContain('start by itself');
+    expect(outcome.textContent).toContain('It is saved switched on');
+    create();
+    await waitFor(() => expect(host.create).toHaveBeenCalledOnce());
+    expect(host.create.mock.calls[0][0]).toMatchObject({ enabled: true });
   });
 });
 
