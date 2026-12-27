@@ -1,14 +1,6 @@
 -- Stored document uploads counted into storage_accounts.used_bytes.
 SET LOCAL lock_timeout = '3s';
 
--- FALSE for the accounts that exist now: their earlier uploads were never
--- counted, so used_bytes is only a lower bound until they are recounted.
--- Accounts created later are counted from their first upload.
-ALTER TABLE storage_accounts
-    ADD COLUMN usage_complete BOOLEAN NOT NULL DEFAULT FALSE;
-ALTER TABLE storage_accounts
-    ALTER COLUMN usage_complete SET DEFAULT TRUE;
-
 CREATE TABLE document_storage_usage (
     document_id TEXT NOT NULL REFERENCES "Document" (id) ON DELETE CASCADE,
     -- Which sequence version_id comes from: "DocumentInstance" or "DocumentBom".
@@ -87,3 +79,39 @@ CREATE TRIGGER document_storage_usage_deleted
     AFTER DELETE ON document_storage_usage
     REFERENCING OLD TABLE AS old_rows
     FOR EACH STATEMENT EXECUTE FUNCTION document_storage_usage_apply();
+
+-- Last, so the lock on storage_accounts is short. FALSE for the accounts that
+-- exist now: their earlier uploads were never counted, so used_bytes is only a
+-- lower bound until they are recounted.
+ALTER TABLE storage_accounts
+    ADD COLUMN usage_complete BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- An account's row can come long after its first upload. It then starts from
+-- what was counted, and is exact only if no document was missed.
+CREATE FUNCTION storage_account_starting_usage() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.used_bytes := NEW.used_bytes + COALESCE((
+        SELECT SUM(size_bytes) FROM document_storage_usage
+        WHERE account_id = NEW.owner_id
+    ), 0)::BIGINT;
+    NEW.usage_complete := NOT EXISTS (
+        SELECT 1
+        FROM account_user_links l
+        JOIN "Document" d ON d.owner = l.user_profile_id
+        WHERE l.account_id = NEW.owner_id
+          AND NOT EXISTS (
+              SELECT 1 FROM document_storage_usage u WHERE u.document_id = d.id
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM storage_object_providers p WHERE p.object_id = d.id
+          )
+    );
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER storage_account_starting_usage
+    BEFORE INSERT ON storage_accounts
+    FOR EACH ROW WHEN (NEW.owner_kind = 'account')
+    EXECUTE FUNCTION storage_account_starting_usage();

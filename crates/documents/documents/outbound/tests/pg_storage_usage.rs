@@ -138,3 +138,34 @@ async fn reserved_uploads_are_not_counted_twice(pool: Pool<Postgres>) -> anyhow:
     assert_eq!(used_bytes(&pool).await?, 0);
     Ok(())
 }
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_late_storage_account_starts_from_what_was_counted(
+    pool: Pool<Postgres>,
+) -> anyhow::Result<()> {
+    seed(&pool).await?;
+    let repo = PgStorageUsageRepo::new(pool.clone());
+    let reopen = async || {
+        sqlx::raw_sql(&format!(
+            "DELETE FROM storage_accounts;
+             INSERT INTO storage_accounts (owner_kind, owner_id, quota_bytes)
+             VALUES ('account', '{ACCOUNT}', 1000);"
+        ))
+        .execute(&pool)
+        .await?;
+        let complete = sqlx::query_scalar!("SELECT usage_complete FROM storage_accounts")
+            .fetch_one(&pool)
+            .await?;
+        anyhow::Ok((used_bytes(&pool).await?, complete))
+    };
+
+    repo.record_stored_version(FIRST, StoredVersion::Instance(1), 100)
+        .await?;
+    // The second document was uploaded before sizes were counted.
+    assert_eq!(reopen().await?, (100, false));
+
+    repo.record_stored_version(SECOND, StoredVersion::Bom(1), 5)
+        .await?;
+    assert_eq!(reopen().await?, (105, true));
+    Ok(())
+}

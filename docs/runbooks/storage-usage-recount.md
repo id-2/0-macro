@@ -3,7 +3,8 @@
 `storage_accounts.used_bytes` grows with each upload recorded in
 `document_storage_usage`. Uploads stored before that table existed have no row,
 so accounts from that time carry `usage_complete = FALSE`: their number is a
-lower bound, and the app says "at least". Accounts created later are exact.
+lower bound, and the app says "at least". An account created later is exact if
+none of its documents was missed when its row was made.
 
 The recount writes to every existing account. It is a release step of its own
 that needs the owner's approval, and there is no tool for it yet.
@@ -22,7 +23,9 @@ that needs the owner's approval, and there is no tool for it yet.
 
 ## Steps
 
-1. Take a database backup and note the time the new services went live.
+1. Take a database backup and note the time the new services went live. An
+   account created between the migration and that time may have uploads nobody
+   counted: set `usage_complete = FALSE` for those too.
 2. List the bucket's objects with their sizes, read only.
 3. Write the matching rows to a scratch table and compare: rows without an
    object, objects without a row, and the total per account. Resolve the
