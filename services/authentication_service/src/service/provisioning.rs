@@ -1687,8 +1687,6 @@ pub fn load_provisioning_flags() -> RoxAccountFlags {
 
 const DRIVE_FOLDER_NAMESPACE: Uuid = Uuid::from_u128(0x8c2a_71d4_5e93_4b16_92f0_4a8b_1c3d_7e59);
 const STARTER_CHANNEL_NAMESPACE: Uuid = Uuid::from_u128(0x61b4_9e20_3f7c_4a85_b3d1_8e50_2a9f_4c18);
-/// Matches `STARTER_DOC_ID_NAMESPACE` in `document_storage_service` (`initialize_starter_docs.rs`).
-const STARTER_DOC_ID_NAMESPACE: Uuid = Uuid::from_u128(0x3d1c_5f86_9e4b_45d2_a7c8_6b0e_2f9a_1d47);
 const STARTER_HOW_TO_GUIDE_NAME: &str = "Rox how to guide";
 
 /// Deterministic UUIDv5 for an account or team root folder slot.
@@ -1706,12 +1704,11 @@ fn deterministic_drive_share_perm_uuid(owner_kind: OwnerKind, owner_id: Uuid, sl
     )
 }
 
-/// Deterministic UUIDv5 for a user's starter document, matching `document_storage_service`.
-pub fn deterministic_starter_doc_uuid(rox_user_id: &str, document_name: &str) -> Uuid {
-    Uuid::new_v5(
-        &STARTER_DOC_ID_NAMESPACE,
-        format!("{rox_user_id}:{document_name}").as_bytes(),
-    )
+/// UUIDv5 of an operation's starter document, matching `starter_doc_id` in
+/// `document_storage_service`: the operation id is the seed, so the id can't be
+/// worked out from the user.
+pub fn starter_doc_uuid(operation_id: Uuid, document_name: &str) -> Uuid {
+    Uuid::new_v5(&operation_id, document_name.as_bytes())
 }
 
 fn deterministic_starter_channel_uuid(owner_kind: OwnerKind, owner_id: Uuid, slot: &str) -> Uuid {
@@ -2380,21 +2377,21 @@ pub trait StarterContentBackend: Send + Sync {
 
     async fn find_existing_starter_content(
         &self,
-        identity: &ProvisioningAccountIdentity,
+        operation_id: Uuid,
     ) -> Result<Option<String>, String>;
 }
 
-/// Production [`StarterContentBackend`] calling `DocumentStorageServiceClient::initialize_starter_docs`.
+/// Production [`StarterContentBackend`] calling `DocumentStorageRpcClient::initialize_starter_docs`.
 #[derive(Clone)]
 pub struct DssStarterContentBackend {
     pool: PgPool,
-    client: Arc<document_storage_service_client::DocumentStorageServiceClient>,
+    client: Arc<document_storage_rpc::client::DocumentStorageRpcClient>,
 }
 
 impl DssStarterContentBackend {
     pub fn new(
         pool: PgPool,
-        client: Arc<document_storage_service_client::DocumentStorageServiceClient>,
+        client: Arc<document_storage_rpc::client::DocumentStorageRpcClient>,
     ) -> Self {
         Self { pool, client }
     }
@@ -2405,19 +2402,23 @@ impl StarterContentBackend for DssStarterContentBackend {
     async fn initialize_starter_docs_and_tasks(
         &self,
         identity: &ProvisioningAccountIdentity,
-        _operation_id: Uuid,
+        operation_id: Uuid,
     ) -> Result<String, ProvisioningBackendError> {
+        use document_storage_rpc::Cleanup as _;
+        let Ok(user_id) =
+            rox_user_id::user_id::RoxUserIdStr::parse_from_str(&identity.rox_user_profile_id)
+        else {
+            return Err(ProvisioningBackendError::Blocked(
+                "invalid_user_profile_id".to_owned(),
+            ));
+        };
         match self
             .client
-            .initialize_starter_docs(&identity.rox_user_profile_id)
+            .initialize_starter_docs(&user_id, operation_id)
             .await
         {
-            Ok(Some(guide)) => Ok(guide.document_id),
-            Ok(None) => Ok(deterministic_starter_doc_uuid(
-                &identity.rox_user_profile_id,
-                STARTER_HOW_TO_GUIDE_NAME,
-            )
-            .to_string()),
+            Ok(Some(guide)) => Ok(guide.document_id.to_string()),
+            Ok(None) => Ok(starter_doc_uuid(operation_id, STARTER_HOW_TO_GUIDE_NAME).to_string()),
             Err(err) => {
                 tracing::warn!(
                     error = ?err,
@@ -2437,13 +2438,9 @@ impl StarterContentBackend for DssStarterContentBackend {
     )]
     async fn find_existing_starter_content(
         &self,
-        identity: &ProvisioningAccountIdentity,
+        operation_id: Uuid,
     ) -> Result<Option<String>, String> {
-        let guide_id = deterministic_starter_doc_uuid(
-            &identity.rox_user_profile_id,
-            STARTER_HOW_TO_GUIDE_NAME,
-        )
-        .to_string();
+        let guide_id = starter_doc_uuid(operation_id, STARTER_HOW_TO_GUIDE_NAME).to_string();
         let exists: bool = sqlx::query_scalar(
             r#"SELECT EXISTS(SELECT 1 FROM "Document" WHERE "id" = $1 AND "deletedAt" IS NULL)"#,
         )
@@ -2561,13 +2558,17 @@ where
             Err(error_code) => return ReconcileResult::Unknown { error_code },
         }
 
-        let identity = match self.identities.resolve_account_identity(op.owner_id).await {
-            Ok(Ok(id)) => id,
+        match self.identities.resolve_account_identity(op.owner_id).await {
+            Ok(Ok(_)) => {}
             Ok(Err(_)) => return ReconcileResult::NotFound,
             Err(error_code) => return ReconcileResult::Unknown { error_code },
-        };
+        }
 
-        match self.backend.find_existing_starter_content(&identity).await {
+        match self
+            .backend
+            .find_existing_starter_content(op.operation_id)
+            .await
+        {
             Ok(Some(guide_id)) => {
                 let external_id = format!("rox-starter-content:{guide_id}");
                 let _ = self
@@ -3073,12 +3074,12 @@ pub struct ProvisioningDependencies {
 }
 
 impl ProvisioningDependencies {
-    /// Builds production dependencies wired to `DocumentStorageServiceClient`,
+    /// Builds production dependencies wired to `DocumentStorageRpcClient`,
     /// `ChannelService`, `FavoritesService`, and `AuthorizedSupportChannelMessages`.
     pub fn from_services(
         pool: PgPool,
-        document_storage_service_client: Arc<
-            document_storage_service_client::DocumentStorageServiceClient,
+        document_storage_rpc_client: Arc<
+            document_storage_rpc::client::DocumentStorageRpcClient,
         >,
         channel_service: Arc<crate::api::context::ChannelServiceType>,
         channel_messages: Arc<dyn messages_core::api::MessageCommands>,
@@ -3094,7 +3095,7 @@ impl ProvisioningDependencies {
                 receipts.clone(),
             )),
             starter_content: Arc::new(StarterContentProvisioner::new(
-                DssStarterContentBackend::new(pool.clone(), document_storage_service_client),
+                DssStarterContentBackend::new(pool.clone(), document_storage_rpc_client),
                 identities.clone(),
                 receipts.clone(),
             )),
@@ -7399,7 +7400,7 @@ mod tests {
     #[derive(Clone, Default)]
     struct RecordingStarterContentBackend {
         calls: Arc<Mutex<Vec<(String, Uuid)>>>,
-        seeded_guides: Arc<Mutex<HashMap<String, String>>>,
+        seeded_guides: Arc<Mutex<HashMap<Uuid, String>>>,
         timeout_first: Arc<AtomicBool>,
     }
 
@@ -7414,15 +7415,11 @@ mod tests {
                 .lock()
                 .unwrap()
                 .push((identity.rox_user_profile_id.clone(), operation_id));
-            let guide_id = deterministic_starter_doc_uuid(
-                &identity.rox_user_profile_id,
-                STARTER_HOW_TO_GUIDE_NAME,
-            )
-            .to_string();
+            let guide_id = starter_doc_uuid(operation_id, STARTER_HOW_TO_GUIDE_NAME).to_string();
             self.seeded_guides
                 .lock()
                 .unwrap()
-                .insert(identity.rox_user_profile_id.clone(), guide_id.clone());
+                .insert(operation_id, guide_id.clone());
             if self.timeout_first.swap(false, Ordering::SeqCst) {
                 return Err(ProvisioningBackendError::TimeoutAfterSend);
             }
@@ -7431,13 +7428,13 @@ mod tests {
 
         async fn find_existing_starter_content(
             &self,
-            identity: &ProvisioningAccountIdentity,
+            operation_id: Uuid,
         ) -> Result<Option<String>, String> {
             Ok(self
                 .seeded_guides
                 .lock()
                 .unwrap()
-                .get(&identity.rox_user_profile_id)
+                .get(&operation_id)
                 .cloned())
         }
     }

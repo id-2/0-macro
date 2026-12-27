@@ -156,6 +156,7 @@
   "enable-pptx-create": {"description": "New PowerPoint presentations from the create menus (Launcher, a project's New menu, the mobile create sheet). Needs the editor too.", "local": false},
   "enable-pptx-editor": {"description": "The in-browser PowerPoint editor (`block-pptx`).", "local": true, "dev": true},
   "enable-private-links": {"description": "Copy private link: links that open only for people with Macro access, never through public link sharing.", "local": false},
+  "enable-programmatic-calls": {"description": "API keys and agents may start, join and leave live calls; off or unreadable refuses them.", "local": false},
   "enable-project-folders": {"description": "Unified project containers in Drive and Projects: projects in Drive, nested in folders, with a Files tab and per-item access restrictions in the Share modal.", "local": true},
   "enable-project-templates": {"description": "Project templates: create a project from a template.", "local": true, "dev": true},
   "enable-projects": {"description": "Projects.", "local": true},

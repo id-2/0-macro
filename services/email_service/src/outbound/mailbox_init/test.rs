@@ -904,7 +904,7 @@ async fn gmail_connected_after_rox_stays_non_primary(db: PgPool) {
         updated_at: Default::default(),
     };
     let mut tx = db.begin().await.unwrap();
-    let gmail = email_db_client::links::insert::upsert_link(&mut tx, gmail)
+    let gmail = email_links_outbound::upsert_link(&mut tx, gmail)
         .await
         .unwrap();
     tx.commit().await.unwrap();

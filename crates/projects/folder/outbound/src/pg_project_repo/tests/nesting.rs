@@ -20,6 +20,7 @@ fn create_args(name: &str, parent_id: Option<&str>) -> CreateProjectArgs {
 
 fn move_args(project_id: &str, parent_id: Option<&str>) -> EditProjectArgs {
     EditProjectArgs {
+        actor_id: None,
         project_id: project_id.to_owned(),
         name: None,
         update_parent: true,
@@ -151,6 +152,7 @@ async fn folders_already_past_the_limit_can_move_up_but_not_deeper(
 
     // Reading and renaming still work.
     repo.edit_project(EditProjectArgs {
+        actor_id: None,
         name: Some("Renamed".to_owned()),
         update_parent: false,
         ..move_args(deepest, None)

@@ -18,5 +18,6 @@ mod writes;
 pub use error::EmailLinksError;
 pub use histories::upsert_gmail_history;
 pub use pg_email_links::PgEmailLinks;
+pub use reads::fetch_primary_link_by_rox_id;
 pub use upsert::upsert_link;
 pub use writes::delete_marked_link;

@@ -168,6 +168,7 @@ pub async fn ensure_rox_mailbox(
     rox_id: RoxUserIdStr<'static>,
     writers_enabled: bool,
 ) -> anyhow::Result<Option<email_types::email::service::link::Link>> {
+    use email_links_core::ports::LinkReads;
     use email_types::email::service::link::{Link, UserProvider};
 
     let user = rox_db_client::rox_user::get_rox_user(db, fusionauth_user_id).await?;
@@ -175,8 +176,9 @@ pub async fn ensure_rox_mailbox(
         return Ok(None);
     };
     let address = handle.email_address();
-    if let Some(link) =
-        email_db_client::links::get::fetch_link_by_email(db, &address, UserProvider::Rox).await?
+    if let Some(link) = email_links_outbound::PgEmailLinks::new(db.clone())
+        .link_by_email(&address, UserProvider::Rox)
+        .await?
     {
         if link.rox_id.as_ref() != rox_id.as_ref() || link.fusionauth_user_id != fusionauth_user_id
         {
@@ -215,10 +217,10 @@ pub async fn ensure_rox_mailbox(
     .await?;
     if raced_existing {
         tx.rollback().await?;
-        let link =
-            email_db_client::links::get::fetch_link_by_email(db, &address, UserProvider::Rox)
-                .await?
-                .context("ROX link disappeared during initialization")?;
+        let link = email_links_outbound::PgEmailLinks::new(db.clone())
+            .link_by_email(&address, UserProvider::Rox)
+            .await?
+            .context("ROX link disappeared during initialization")?;
         if link.rox_id.as_ref() != rox_id.as_ref() || link.fusionauth_user_id != fusionauth_user_id
         {
             anyhow::bail!("Rox mailbox link belongs to a different account");
@@ -270,7 +272,7 @@ pub async fn ensure_rox_mailbox(
         created_at: Default::default(),
         updated_at: Default::default(),
     };
-    let link = email_db_client::links::insert::upsert_link(tx.as_mut(), link).await?;
+    let link = email_links_outbound::upsert_link(tx.as_mut(), link).await?;
     ensure_rox_mailbox_state(
         tx.as_mut(),
         link.id,

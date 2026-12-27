@@ -3,6 +3,7 @@
 use super::*;
 use rox_cache_client::auth::PasswordlessCodeCheck;
 use serde_json::json;
+use std::sync::Mutex;
 use wiremock::matchers::{method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -12,6 +13,26 @@ rox_env_var::maybe_env_var! {
 
 const REDIRECT_URI: &str = "https://mcp.example.com/oauth/callback";
 const CODE: &str = "Ab3dEf7h";
+
+/// Records the codes it is asked to email.
+#[derive(Default)]
+struct RecordingMailer(Mutex<Vec<(String, String)>>);
+
+impl SignInCodeMailer for RecordingMailer {
+    async fn send_code(&self, email: &str, code: &str) -> anyhow::Result<()> {
+        self.0
+            .lock()
+            .unwrap()
+            .push((email.to_owned(), code.to_owned()));
+        Ok(())
+    }
+}
+
+impl RecordingMailer {
+    fn sent(&self) -> Vec<(String, String)> {
+        self.0.lock().unwrap().clone()
+    }
+}
 
 fn redis() -> RoxCache {
     let redis_url = RedisUrl::new();
@@ -76,9 +97,12 @@ async fn an_address_without_an_account_gets_no_account_and_no_code() {
     account_lookup(&server, &email, ResponseTemplate::new(404)).await;
     nothing_created_or_sent(&server).await;
 
+    let mailer = RecordingMailer::default();
+
     let outcome = send_code_if_account_exists(
         &fusionauth(&server),
         &unreachable_cache(),
+        &mailer,
         &email,
         REDIRECT_URI,
         None,
@@ -89,6 +113,7 @@ async fn an_address_without_an_account_gets_no_account_and_no_code() {
         matches!(outcome, Ok(ExistingAccountCode::NoAccount)),
         "{outcome:?}"
     );
+    assert!(mailer.sent().is_empty());
 }
 
 #[tokio::test]
@@ -98,9 +123,12 @@ async fn a_failed_account_lookup_sends_nothing() {
     account_lookup(&server, &email, ResponseTemplate::new(503)).await;
     nothing_created_or_sent(&server).await;
 
+    let mailer = RecordingMailer::default();
+
     let outcome = send_code_if_account_exists(
         &fusionauth(&server),
         &unreachable_cache(),
+        &mailer,
         &email,
         REDIRECT_URI,
         None,
@@ -111,6 +139,7 @@ async fn a_failed_account_lookup_sends_nothing() {
         matches!(outcome, Err(ExistingAccountCodeError::Lookup(_))),
         "{outcome:?}"
     );
+    assert!(mailer.sent().is_empty());
 }
 
 #[tokio::test]
@@ -139,19 +168,29 @@ async fn an_address_with_an_account_is_emailed_a_code_it_can_redeem() {
         .await;
     Mock::given(method("POST"))
         .and(path("/api/passwordless/send"))
-        .respond_with(ResponseTemplate::new(200))
-        .expect(1)
+        .respond_with(ResponseTemplate::new(500))
+        .expect(0)
         .mount(&server)
         .await;
     let cache = redis();
+    let mailer = RecordingMailer::default();
 
-    let outcome =
-        send_code_if_account_exists(&fusionauth(&server), &cache, &email, REDIRECT_URI, None).await;
+    let outcome = send_code_if_account_exists(
+        &fusionauth(&server),
+        &cache,
+        &mailer,
+        &email,
+        REDIRECT_URI,
+        None,
+    )
+    .await;
 
     assert!(
         matches!(outcome, Ok(ExistingAccountCode::Sent)),
         "{outcome:?}"
     );
+    // Rox's own message carries the code; FusionAuth's mailer isn't used.
+    assert_eq!(mailer.sent(), vec![(email.clone(), CODE.to_owned())]);
     let check = cache
         .check_passwordless_login_code(&email, CODE)
         .await

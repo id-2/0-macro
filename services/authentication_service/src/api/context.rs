@@ -626,7 +626,7 @@ impl ApiContext {
     ) -> crate::service::provisioning::ProvisioningDependencies {
         crate::service::provisioning::ProvisioningDependencies::from_services(
             self.db.clone(),
-            self.document_storage_service_client.clone(),
+            self.document_storage_rpc_client.clone(),
             self.channel_service.clone(),
             self.channel_messages.clone(),
             self.favorites_service.clone(),

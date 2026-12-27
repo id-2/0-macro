@@ -110,7 +110,7 @@ message GetMicrosoftDisconnectTokenResponse {
 }
 
 message GetGithubLinkRequest {
-  string macro_user_id = 1;
+  string rox_user_id = 1;
 }
 
 message GetGithubLinkResponse {
@@ -142,7 +142,7 @@ message RemoveLinkRequest {
 message RemoveLinkResponse {}
 
 message DeleteGithubLinkRequest {
-  string macro_user_id = 1;
+  string rox_user_id = 1;
   // The link to delete, as `GetGithubLinkResponse.link_id` named it. A
   // user whose link has another id (linked again since) keeps it.
   string link_id = 2;

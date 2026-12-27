@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, sync::Mutex};
 
 use bots_core::service::{BotServiceImpl, UncheckedMcpApps};
 use bots_outbound::pg_bots_repo::PgBotsRepo;
-use connectors_outbound::composition::Connectors;
+use integrations_core::mcp_runtime::Connectors;
 use extensions::domain::bot_template::{
     AutomationBlock, AutomationContent, InstalledTrigger, NewAutomation,
 };

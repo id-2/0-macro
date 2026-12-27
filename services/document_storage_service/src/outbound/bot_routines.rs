@@ -15,7 +15,7 @@ use bots_outbound::{
     pg_bots_repo::PgBotsRepo,
     routine_holds::RoutineHolds,
 };
-use connectors_core::{
+use integrations_core::{
     models::{ConnectorKey, Status},
     service::ConnectionManagementService,
 };

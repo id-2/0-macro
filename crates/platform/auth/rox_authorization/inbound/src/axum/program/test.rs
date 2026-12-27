@@ -71,6 +71,8 @@ fn only_the_persons_own_session_without_a_program_is_in_person() {
         CredentialOrigin::AccountManager(AccountManagerCredential {
             grant_id: uuid::Uuid::nil(),
             manager_user_id: person(),
+            scopes: rox_authorization_core::models::ScopeSet::ALL,
+            via: rox_authorization_core::models::AccountManagerVia::Delegated,
         }),
         CredentialOrigin::Bot,
         CredentialOrigin::Harness,

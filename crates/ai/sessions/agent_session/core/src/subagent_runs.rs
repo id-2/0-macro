@@ -1216,6 +1216,8 @@ impl<Sessions: RoutineSessions, Repo: SubagentRunRepo> SubagentRunService<Sessio
                 visibility: SessionVisibility::Hidden,
                 origin: trigger_context::TriggerOrigin::Dispatched {
                     on_behalf_of: identity.owner.clone(),
+                    // The parent is recorded once, as `parent_session_id`.
+                    spawned_from: None,
                 },
                 billing: Default::default(),
                 // The persona's own instructions, like its parent's; the
@@ -1331,6 +1333,7 @@ impl<Sessions: RoutineSessions, Repo: SubagentRunRepo> SubagentRunService<Sessio
                     prompt: command.task,
                     context: None,
                     withhold_content: false,
+                    sponsorship_binding: None,
                 },
                 prompt_effort,
             )
@@ -1570,6 +1573,7 @@ impl<Sessions: RoutineSessions, Repo: SubagentRunRepo> SubagentRunService<Sessio
                             prompt: task,
                             context: None,
                             withhold_content: false,
+                            sponsorship_binding: None,
                         },
                         prompt_effort,
                     )
@@ -2731,6 +2735,7 @@ impl<Sessions: RoutineSessions, Repo: SubagentRunRepo> SubagentRuns
                     prompt: message,
                     context: None,
                     withhold_content: false,
+                    sponsorship_binding: None,
                 })
                 .await
             {

@@ -2704,6 +2704,7 @@ async fn patch_call_record_removes_channel_share_permission(
     repo.patch_call_record(
         &CALL_ARCHIVED,
         &EditCallRecordRepoArgs {
+            actor_id: None,
             share_permission: Some(UpdateSharePermissionRequestV2 {
                 link_share: Some(Some(LinkShare::Team)),
                 link_share_access_level: Some(Some(AccessLevel::View)),

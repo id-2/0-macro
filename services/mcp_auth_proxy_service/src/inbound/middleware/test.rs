@@ -313,6 +313,8 @@ async fn a_request_carries_its_credential_to_check_again() {
             registry as Arc<dyn ClientRegistrationStore>,
         ),
         user_api_keys: Some(Arc::clone(&keys) as _),
+        connection_evidence: None,
+        require_mcp_scope: false,
     };
     let seen = Arc::new(Mutex::new(None));
     let recorded = Arc::clone(&seen);

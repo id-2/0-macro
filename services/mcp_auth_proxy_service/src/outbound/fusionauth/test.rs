@@ -237,7 +237,7 @@ fn provider(microsoft_idp_id: Option<&str>) -> super::FusionAuthOAuthProvider {
     );
     super::FusionAuthOAuthProvider {
         client: std::sync::Arc::new(client),
-        google_idp_id: "google-idp".to_owned(),
+        google_idp_id: Some("google-idp".to_owned()),
         microsoft_idp_id: microsoft_idp_id.map(str::to_owned),
     }
 }

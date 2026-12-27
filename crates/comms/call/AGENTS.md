@@ -17,7 +17,8 @@ LiveKit calls. Keep start/join/leave policy in `core/src/`.
   claims); `GET /call/record/{id}` omits presigned recording URLs for
   programs, and `POST /call/record/{id}/link` refuses programs and bots.
 - A view grant alone never admits a user to a live call (membership,
-  ownership, attendance or invite).
+  ownership, attendance or invite). `enable-programmatic-calls` fails closed;
+  only human sessions bypass it on join.
 - A live call's recording choices are copied onto its `calls` row at start;
   read them there. Gate new capture on `CallRecordingState::is_recording`,
   and never announce recording while nothing records.
