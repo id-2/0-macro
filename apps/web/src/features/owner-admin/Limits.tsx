@@ -1,6 +1,8 @@
 import { Button } from '@ui/components/Button';
 import { createMemo, createSignal, For, Show } from 'solid-js';
+import type { OwnerReason } from './client';
 import {
+  type CommandDraft,
   CommandRunner,
   OwnerEmpty,
   OwnerErrorView,
@@ -8,9 +10,7 @@ import {
   OwnerUnknown,
   useOwnerAdmin,
   useOwnerQuery,
-  type CommandDraft,
 } from './OwnerAdmin';
-import type { OwnerReason } from './client';
 
 import {
   PolicyBuilder,

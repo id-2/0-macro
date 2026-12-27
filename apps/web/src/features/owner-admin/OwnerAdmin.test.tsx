@@ -321,7 +321,7 @@ describe('people navigation', () => {
   function renderPeople(client: OwnerAdminClient) {
     return render(() => (
       <OwnerAdminProvider client={client} initialSection="people">
-        <Directory search="" initialTab="people" />
+        <Directory search="" section="people" />
       </OwnerAdminProvider>
     ));
   }
@@ -565,14 +565,17 @@ describe('people navigation', () => {
         .getAllByRole('cell')
         .map((cell) => cell.textContent?.trim())
     ).toEqual([
-      '2026-12-21T10:00:00Z',
+      '21 дек. 2026 г., 10:00 UTC',
       'claude-large',
       'free-small',
       'pool-free',
       'Личный лимит исчерпан',
       'Завершён',
     ]);
-    expect(within(rows[19]).getByText('2026-12-21T09:00:18Z')).toBeTruthy();
+    // Seconds are not shown; the source value stays on the element.
+    expect(rows[19].querySelector('time')?.dateTime).toBe(
+      '2026-12-21T09:00:18Z'
+    );
     expect(traces.textContent).not.toContain('req-secret');
     expect(traces.textContent).not.toContain('1234');
     const quotasDown = screen.getByRole('region', {
@@ -612,7 +615,7 @@ describe('people navigation', () => {
     const [search, setSearch] = createSignal('');
     render(() => (
       <OwnerAdminProvider client={client} initialSection="people">
-        <Directory search={search()} initialTab="people" />
+        <Directory search={search()} section="people" />
       </OwnerAdminProvider>
     ));
     await waitFor(() => {
@@ -653,7 +656,7 @@ describe('people navigation', () => {
     render(() => (
       <OwnerAdminProvider client={client} initialSection="people">
         <CloseProbe />
-        <Directory search="" initialTab="people" />
+        <Directory search="" section="people" />
       </OwnerAdminProvider>
     ));
     await waitFor(() => {
@@ -728,10 +731,10 @@ describe('bots’ spend', () => {
       </OwnerAdminProvider>
     ));
 
-    const bots = (await screen.findByText('7.2500')).closest('dd');
+    const bots = (await screen.findByText('7,25 $')).closest('dd');
     expect(bots?.textContent).toContain('без цены: 3');
-    const total = await screen.findByText('Стоимость, USD');
-    expect(total.nextElementSibling?.textContent).toBe('2.0000');
+    const total = await screen.findByText('Стоимость', { selector: 'dt' });
+    expect(total.nextElementSibling?.textContent).toBe('2,00 $');
 
     // The console opens on seven days.
     const [window] = asked;

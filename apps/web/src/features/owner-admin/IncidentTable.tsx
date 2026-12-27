@@ -1,5 +1,5 @@
 import { For, Show } from 'solid-js';
-import { OwnerEmpty, OwnerUnknown } from './OwnerAdmin';
+import { OwnerEmpty, OwnerUnknown, useOwnerAdmin } from './OwnerAdmin';
 import { formatCount, OwnerSource, OwnerTime } from './present';
 import {
   codeLabel,
@@ -10,6 +10,7 @@ import {
 
 /** Errors people ran into: where, what, whose and when. */
 export function IncidentTable(props: { incidents: Incidents }) {
+  const owner = useOwnerAdmin();
   return (
     <Show
       when={!props.incidents.unknown}
@@ -60,6 +61,20 @@ export function IncidentTable(props: { incidents: Incidents }) {
                         }
                       >
                         {(name) => <>@{name()}</>}
+                      </Show>
+                      <Show when={item.account_id}>
+                        {(id) => (
+                          <>
+                            {' '}
+                            <button
+                              type="button"
+                              class="owner-chip"
+                              onClick={() => owner.openPerson(id())}
+                            >
+                              Открыть
+                            </button>
+                          </>
+                        )}
                       </Show>
                       <OwnerSource value={item.account_id} />
                     </td>
