@@ -76,7 +76,7 @@ export function createPlanConfirmation(options: {
     /** The run a confirmation started, as the routine's history has it. */
     run: () => {
       const started = machine.matches('started');
-      return started && confirmedRun(options.history(), started.resource);
+      return started && confirmedRun(options.history(), started);
     },
     review: () => withKey('review'),
     confirm: () => withKey('confirm'),
