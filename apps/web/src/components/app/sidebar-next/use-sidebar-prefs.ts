@@ -117,7 +117,7 @@ function savePrefs(prefs: SidebarPrefs): void {
   try {
     const payload: StoredPrefs = {
       version: 3,
-      hidden: [...prefs.hidden].filter((id) => id !== 'home'),
+      hidden: [...prefs.hidden],
       order: prefs.order,
       position: prefs.position,
       density: prefs.density,
@@ -141,9 +141,8 @@ function createSidebarPrefsStore() {
     });
   }
 
-  /** Hide an item from the outer rail (Home is ignored). */
+  /** Hide an item from the outer rail. */
   function hideSidebarItem(itemId: string): void {
-    if (itemId === 'home') return;
     updatePrefs((current) => {
       const hidden = new Set(current.hidden);
       hidden.add(itemId);
@@ -166,10 +165,7 @@ function createSidebarPrefsStore() {
     else hideSidebarItem(itemId);
   }
 
-  /**
-   * Reorder items by moving the item at `fromIndex` to `toIndex`.
-   * Home stays pinned at index 0 when present.
-   */
+  /** Reorder items by moving the item at `fromIndex` to `toIndex`. */
   function reorderSidebarItems(
     fromIndex: number,
     toIndex: number,
@@ -181,15 +177,7 @@ function createSidebarPrefsStore() {
 
     const nextOrder = [...orderIds];
     const [removed] = nextOrder.splice(fromIndex, 1);
-    if (removed === 'home') return;
     nextOrder.splice(toIndex, 0, removed);
-
-    // Keep Home first if it was in the list.
-    const homeIndex = nextOrder.indexOf('home');
-    if (homeIndex > 0) {
-      nextOrder.splice(homeIndex, 1);
-      nextOrder.unshift('home');
-    }
 
     updatePrefs((current) => ({ ...current, order: nextOrder }));
   }

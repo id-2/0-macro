@@ -9,6 +9,10 @@ const mocks = vi.hoisted(() => ({ teamQuery: vi.fn() }));
 vi.mock('@app/lib/analytics/posthog', () => ({
   useFeatureFlag: () => () => ({ enabled: false, loading: true }),
 }));
+// Customers asks for the team itself; this test is about Passwords.
+vi.mock('@app/features/crm/customers-entry', () => ({
+  useCustomersEntry: () => () => false,
+}));
 vi.mock('@app/features/activity/use-activity-feed-flag', () => ({
   useActivityFeedFlag: () => () => false,
 }));
