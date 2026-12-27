@@ -62,6 +62,8 @@ export default {
   diskUsage: '{{used}} of {{quota}}',
   diskHint:
     'Space taken by your files out of your personal storage. Team storage is counted separately.',
+  diskTotal: '{{quota}} total',
+  diskAtLeast: 'At least {{used}} of {{quota}}',
   diskNotCounted:
     'You have files, but their size has not been counted yet, so the real use is higher.',
   askTitle: 'Ask Rox',

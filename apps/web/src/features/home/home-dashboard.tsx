@@ -405,16 +405,23 @@ function ConnectedStatusWidget() {
     if (!quota.isSuccess) return { failed: quota.isError };
     const { quota_bytes, used_bytes = 0, documents } = quota.data;
     if (quota_bytes === undefined) return { failed: true };
+    const total = formatStorageBytes(quota_bytes);
+    // The server does not add ordinary uploads to `used_bytes` yet, so with
+    // files on the disk the number is only a lower bound.
+    const undercounted = documents > 0;
+    const usage = () => {
+      if (used_bytes === 0)
+        return undercounted
+          ? t('home.diskTotal', { quota: total })
+          : t('home.diskUsage', { used: '0', quota: total });
+      const used = formatStorageBytes(used_bytes, quota_bytes);
+      return undercounted
+        ? t('home.diskAtLeast', { used, quota: total })
+        : t('home.diskUsage', { used, quota: total });
+    };
     return {
-      value: t('home.diskUsage', {
-        used:
-          used_bytes === 0 ? '0' : formatStorageBytes(used_bytes, quota_bytes),
-        quota: formatStorageBytes(quota_bytes),
-      }),
-      note:
-        used_bytes === 0 && documents > 0
-          ? t('home.diskNotCounted')
-          : undefined,
+      value: usage(),
+      note: undercounted ? t('home.diskNotCounted') : undefined,
       checkedAt: new Date(quota.dataUpdatedAt),
     };
   };

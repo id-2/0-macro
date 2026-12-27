@@ -709,7 +709,9 @@ the rail by default; Home answers `g h`. Its unread dot follows Home's unread do
 External (plug icon, `g x`) appears on the rail only with the
 `enable-whatsapp-linked` flag; it starts shown and can be hidden like other apps.
 
-- Top: buttons `Create` and `Search`. Clicking `Search` (or `/`) opens and
+- Top: the Rox mark, then `Create` and `Search`. The mark shows what Rox is
+  doing across all sessions (its tooltip says it in words) and opens Home;
+  Shift+click opens Home in a new split. Clicking `Search` (or `/`) opens and
   focuses global search with an empty query and no rows, or brings forward a
   split already showing Search as it is; Shift+click opens another empty one in
   a new split, including when Search is already active. The command menu stays
@@ -718,12 +720,16 @@ External (plug icon, `g x`) appears on the rail only with the
   `Agents`, `Customers`. Customers is
   hidden only once CRM access is proven denied, including in More, customization,
   and the phone dock, and stays while that check is pending or has failed.
+  Captions are shown whole; a long name has a shorter caption (`Knowledge` for
+  Knowledge Base), and the button's accessible name stays the full one.
   Calendar shows a next-meeting badge (`Now`, or
   minutes under an hour away) unless **Next meeting countdown** is off in
   **Settings → Calendar**.
-- Bottom: `Settings` (`Ctrl ;`) — a gear with the signed-in account's profile
-  photo as a badge in its corner. It opens Settings directly in the active
-  split (Shift-click for a new split); there is no account menu. Log out lives
+- Bottom: `Settings` (`Ctrl ;`), a gear, and under it `Account`, the signed-in
+  person's photo. The gear opens Settings directly in the active split
+  (Shift-click for a new split) and keeps an open Settings page's section; the
+  photo opens **Settings → Account**. Only one of them is marked as the current
+  page. There is no account menu. Log out lives
   on **Settings → Account**, and the command menu is `Ctrl K`.
 
 Above Settings, the question-mark **Help** button opens a menu: **Message
