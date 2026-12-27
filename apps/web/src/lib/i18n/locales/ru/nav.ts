@@ -43,7 +43,7 @@ export default {
   reviews: 'Проверки кода',
   scheduling: 'Запись на встречи',
   external: 'Внешние',
-  activity: 'Активность',
+  activity: 'Активности',
   forYou: 'Для вас',
   recent: 'Недавние',
   settings: 'Настройки',
