@@ -278,5 +278,10 @@ The port matters: the worker accepts pages from `localhost` on 3000-3999 and
 itself, so it does not cover how the storage service grants or revokes access, the
 shared gateway connection, or the app's own session setup.
 
+`old-documents.spec.ts` uses the same worker to open documents that earlier versions
+of the web app wrote, then edits them and checks a second person and a reload. The
+samples are in `document-collaboration/samples`, named by the date of the version
+that wrote them. The start of the spec says how to add one.
+
 `document-performance.spec.ts` uses the same worker to time typing and remote edits:
 see [document speed targets](../../apps/web/docs/document-performance.md).
