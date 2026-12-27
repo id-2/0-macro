@@ -1,3 +1,4 @@
+import { ContentScale } from '@app/components/view-shell';
 import { TasksControls } from '@app/features/tasks-view/components/TasksControls';
 import { TaskList } from '@app/features/tasks-view/components/task-list/TaskList';
 import { useTasksDataSource } from '@app/features/tasks-view/queries/use-tasks-query';
@@ -101,35 +102,37 @@ function RecordTasksBody(props: { scope: CrmRecordScope }) {
       createAction={{ label: 'New task', onClick: composeTask }}
       toolbarCreate
     >
-      <TaskList
-        loadingContent={<CrmListSkeleton label="Loading tasks" />}
-        errorContent={
-          <CrmListError
-            title="Tasks couldn’t be loaded."
-            onRetry={() => source.refresh()}
-          />
-        }
-        emptyContent={
-          state.search.trim() && source.hasMore() ? (
-            <span>Search more results to find matching tasks.</span>
-          ) : state.search.trim() ? (
-            <CrmListSearchEmpty
-              title="No tasks match this search"
-              onClearSearch={() => setState('search', '')}
+      <ContentScale>
+        <TaskList
+          loadingContent={<CrmListSkeleton label="Loading tasks" />}
+          errorContent={
+            <CrmListError
+              title="Tasks couldn’t be loaded."
+              onRetry={() => source.refresh()}
             />
-          ) : (
-            <CrmListEmpty
-              title="No tasks yet"
-              graphic={EmptyStateTasksGraphic}
-              description="Tasks associated with this record will appear here."
-              action={{ label: 'New task', onClick: composeTask }}
-            />
-          )
-        }
-        ref={(element) => {
-          listElement = element;
-        }}
-      />
+          }
+          emptyContent={
+            state.search.trim() && source.hasMore() ? (
+              <span>Search more results to find matching tasks.</span>
+            ) : state.search.trim() ? (
+              <CrmListSearchEmpty
+                title="No tasks match this search"
+                onClearSearch={() => setState('search', '')}
+              />
+            ) : (
+              <CrmListEmpty
+                title="No tasks yet"
+                graphic={EmptyStateTasksGraphic}
+                description="Tasks associated with this record will appear here."
+                action={{ label: 'New task', onClick: composeTask }}
+              />
+            )
+          }
+          ref={(element) => {
+            listElement = element;
+          }}
+        />
+      </ContentScale>
     </RecordSection>
   );
 }

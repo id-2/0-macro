@@ -39,6 +39,7 @@ import {
   SYSTEM_PROPERTY_IDS,
 } from '@property/identifiers';
 import { getEntityValues } from '@property/utils';
+import { localeDateFormat } from '@property/utils/date-format';
 import { formatOptionValue } from '@property/utils/formatting';
 import { agentDisplayName } from '@queries/bots/profiles';
 import { Button, ButtonGroup, Dropdown, Input } from '@ui';
@@ -90,6 +91,16 @@ import { ProjectsGantt } from './projects-gantt';
 import { ProjectsList } from './projects-list';
 
 type FilterGroup = ProjectFilterGroup;
+
+/** A `YYYY-MM-DD` day as the interface language writes it. */
+const dayName = (day: string) =>
+  day &&
+  localeDateFormat('filter-day', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T00:00:00Z`));
 
 export function ProjectsCollection(props: {
   onOpen(id: string, metadata?: ProjectListActivation): void;
@@ -213,8 +224,8 @@ export function ProjectsCollection(props: {
         label: t('viewMenus.dueDate'),
         values: [
           t('viewMenus.customRangeSummary', {
-            start: collection.dueAfter() || t('viewMenus.any'),
-            end: collection.dueBefore() || t('viewMenus.any'),
+            start: dayName(collection.dueAfter()) || t('viewMenus.any'),
+            end: dayName(collection.dueBefore()) || t('viewMenus.any'),
           }),
         ],
         onRemove: () => {
@@ -598,15 +609,23 @@ export function ProjectsCollection(props: {
       </Show>
       <ViewShell.Content class="flex flex-col">
         <ProjectSavedViewStatus />
-        <ActiveFilters
-          filters={activeFilters()}
-          count={
-            collection.state().kind === 'ready'
-              ? { value: collection.count(), hasMore: collection.hasMore() }
-              : undefined
-          }
-          onClear={clearFilters}
-        />
+        <div
+          class="shrink-0"
+          classList={{
+            'touch:pt-(--mobile-content-inset-top)': activeFilters().length > 0,
+          }}
+        >
+          <ActiveFilters
+            filters={activeFilters()}
+            count={
+              collection.state().kind === 'ready'
+                ? { value: collection.count(), hasMore: collection.hasMore() }
+                : undefined
+            }
+            onClear={clearFilters}
+            onEmptied={focusList}
+          />
+        </div>
         <Show
           when={ready()}
           fallback={
@@ -615,7 +634,16 @@ export function ProjectsCollection(props: {
             </Show>
           }
         >
-          <div class="min-h-0 flex-1">
+          <div
+            class="min-h-0 flex-1"
+            style={{
+              // The chips already clear the floating touch header.
+              '--mobile-content-inset-top':
+                isTouchDevice() && activeFilters().length > 0
+                  ? '0px'
+                  : undefined,
+            }}
+          >
             <ContentScale>
               <Show
                 when={isGantt()}

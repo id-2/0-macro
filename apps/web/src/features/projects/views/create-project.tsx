@@ -148,20 +148,26 @@ export function CreateProject(props: {
       props.templateEditor?.definitions ?? []
     );
   onMount(() => props.templateEditor?.onReady?.(readTemplateContents));
+  // Without a team there is nobody to share with, so there is no choice to show.
+  const teamless = () => context.hasTeam?.() === false;
   const SharingToggle = () => (
     <div class="flex min-w-0 max-w-md flex-1 basis-60 flex-col gap-1">
-      <ToggleSwitch
-        class="min-w-0 max-w-full"
-        checked={composer.shareWithTeam()}
-        disabled={fieldsDisabled()}
-        onChange={composer.setShareWithTeam}
-        label={t('tasksView.shareWithMyTeam')}
-        labelClass="min-w-0 truncate text-xs text-ink font-normal"
-      />
+      <Show when={!teamless()}>
+        <ToggleSwitch
+          class="min-w-0 max-w-full"
+          checked={composer.shareWithTeam()}
+          disabled={fieldsDisabled()}
+          onChange={composer.setShareWithTeam}
+          label={t('tasksView.shareWithMyTeam')}
+          labelClass="min-w-0 truncate text-xs text-ink font-normal"
+        />
+      </Show>
       <p role="status" class="text-xs text-ink-muted">
-        {composer.shareWithTeam()
-          ? t('tasksProjects.projectSharedWithTeam')
-          : t('tasksProjects.projectNotShared')}
+        {teamless()
+          ? t('tasksProjects.projectWithoutTeam')
+          : composer.shareWithTeam()
+            ? t('tasksProjects.projectSharedWithTeam')
+            : t('tasksProjects.projectNotShared')}
       </p>
     </div>
   );

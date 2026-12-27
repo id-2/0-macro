@@ -28,6 +28,8 @@ import { throwOnErr } from '@core/util/result';
 import { usePropertyUserDisplay } from '@property/hooks/usePropertyUserDisplay';
 import { useWholeDayDates, wholeDayZone } from '@property/utils/whole-day';
 import { queryClient } from '@queries/client';
+import { queryReadyGate } from '@queries/gate';
+import { useUserTeamsQuery } from '@queries/team/teams';
 import {
   getGraphqlSoupCacheHost,
   getGraphqlSoupClient,
@@ -79,6 +81,7 @@ export function createProjectsContext(): ProjectsContext {
   const startDates = useFeatureFlag(enableTaskStartDate);
   const projectFolders = useFeatureFlag(enableProjectFolders);
   const wholeDays = useWholeDayDates();
+  const userTeams = useUserTeamsQuery();
   const templates = useProjectTemplates();
   return {
     ...createProjectSources(
@@ -114,6 +117,8 @@ export function createProjectsContext(): ProjectsContext {
       }
     ),
     startDatesEnabled: () => startDates().enabled,
+    hasTeam: () =>
+      queryReadyGate(userTeams) ? userTeams.data.length > 0 : undefined,
     projectFoldersEnabled: () =>
       !projectFolders().loading && projectFolders().enabled,
     templates,

@@ -37,6 +37,8 @@ export default {
     'There are projects here, but none match the search or filters.',
   projectSharedWithTeam:
     'Everyone on your team can open and edit the project. You can change access later.',
+  projectWithoutTeam:
+    'Only you and people you share the project with can open it.',
   projectNotShared:
     'Your team does not get access. Only you and people you share the project with can open it.',
   taskSharedWithTeam: 'Everyone on the team can open and edit the task.',

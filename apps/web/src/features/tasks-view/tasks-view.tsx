@@ -230,38 +230,49 @@ function TasksViewRoot() {
       <TasksHeader focusSearchResults={() => listElement()?.focus()} />
       <ViewTour tour={tasksTour} actions={<ImportLinearAction />} />
       <ViewShell.Content class="flex flex-col">
-        <SectionQuickBar
-          sectionId="tasks"
-          class="shrink-0"
-          compact
-          actions={quickActions()}
-          pressed={pressedTaskQuickActions(state)}
-        />
-        <Show
-          when={savedViewReady()}
-          fallback={
-            <Show
-              when={unavailable()}
-              fallback={<TasksSkeleton layout={state.layout} />}
-            >
-              <TaskSavedViewFailure />
-            </Show>
-          }
+        {/* On touch the header floats over the content: this row clears it, so
+            nothing below has to. */}
+        <div class="shrink-0 touch:pt-(--mobile-content-inset-top)">
+          <SectionQuickBar
+            sectionId="tasks"
+            class="shrink-0"
+            compact
+            actions={quickActions()}
+            pressed={pressedTaskQuickActions(state)}
+          />
+        </div>
+        <div
+          class="flex min-h-0 flex-1 flex-col"
+          style={{
+            '--mobile-content-inset-top': isTouchDevice() ? '0px' : undefined,
+          }}
         >
-          {/* The lesson is not a task, so it stays out of the task grid. */}
-          <Show when={state.layout === 'list'}>
-            <div class="shrink-0 px-2 empty:hidden">
-              <TutorialRow tutorial="tasks" />
+          <Show
+            when={savedViewReady()}
+            fallback={
+              <Show
+                when={unavailable()}
+                fallback={<TasksSkeleton layout={state.layout} />}
+              >
+                <TaskSavedViewFailure />
+              </Show>
+            }
+          >
+            {/* The lesson is not a task, so it stays out of the task grid. */}
+            <Show when={state.layout === 'list'}>
+              <div class="shrink-0 px-2 empty:hidden">
+                <TutorialRow tutorial="tasks" />
+              </div>
+            </Show>
+            <TaskActiveFilters focusList={() => listElement()?.focus()} />
+            <div class="min-h-0 flex-1">
+              <TasksContent
+                ref={setListElement}
+                listStart={<TaskSavedViewWarning />}
+              />
             </div>
           </Show>
-          <TaskActiveFilters />
-          <div class="min-h-0 flex-1">
-            <TasksContent
-              ref={setListElement}
-              listStart={<TaskSavedViewWarning />}
-            />
-          </div>
-        </Show>
+        </div>
       </ViewShell.Content>
     </MobileListLayout>
   );

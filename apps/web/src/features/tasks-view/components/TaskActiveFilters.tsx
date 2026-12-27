@@ -4,11 +4,13 @@ import { useTaskFilters } from '../filters/use-task-filters';
 import { useTasksView } from '../tasks-view-context';
 
 /** What the task list is filtered by, and how many tasks that leaves. */
-export function TaskActiveFilters() {
+export function TaskActiveFilters(props: { focusList: () => void }) {
   const { source, state } = useTasksView();
   const filters = useTaskFilters();
   const count = () => {
-    if (source.isLoading() || source.error()) return undefined;
+    // While new rows load the list keeps the old ones, so a number now is wrong.
+    if (source.isLoading() || source.boardLoading?.() || source.error())
+      return undefined;
     return taskResultCount((source.boardRows ?? source.items)(), {
       repeats: state.groupBy === 'assignee',
       hasMore: source.hasMore(),
@@ -19,6 +21,7 @@ export function TaskActiveFilters() {
       filters={filters.activeFilters()}
       count={count()}
       onClear={filters.clear}
+      onEmptied={props.focusList}
     />
   );
 }

@@ -68,6 +68,30 @@ describe('ActiveFilters', () => {
     expect(screen.getByRole('status').textContent).toMatch(/^2\D/);
   });
 
+  it('hands the keyboard over when the last filter goes', async () => {
+    const onEmptied = vi.fn();
+    const [filters, setFilters] = createSignal([
+      {
+        id: 'due',
+        label: 'Due',
+        values: [],
+        onRemove: () => setFilters([]),
+      },
+    ]);
+    render(() => (
+      <ActiveFilters
+        filters={filters()}
+        onClear={vi.fn()}
+        onEmptied={onEmptied}
+      />
+    ));
+    const remove = screen.getByRole('button');
+    remove.focus();
+    remove.click();
+    await Promise.resolve();
+    expect(onEmptied).toHaveBeenCalledOnce();
+  });
+
   it('renders nothing for an unfiltered list', () => {
     setup([]);
     expect(screen.queryByRole('status')).toBeNull();

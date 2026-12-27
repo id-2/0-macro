@@ -22,10 +22,13 @@ export function ActiveFilters(props: {
   filters: readonly ActiveFilter[];
   count?: { value: number; hasMore: boolean };
   onClear: () => void;
+  /** Takes the keyboard when the last chip it was on is gone. */
+  onEmptied?: () => void;
   class?: string;
 }) {
   // A removed chip takes its button with it: hand the keyboard to the next
   // chip, or to the last one left, instead of dropping it on the page.
+  let section: HTMLElement | undefined;
   let list: HTMLUListElement | undefined;
   const remove = (filter: ActiveFilter) => {
     const buttons = () =>
@@ -36,13 +39,21 @@ export function ActiveFilters(props: {
     if (!focused) return;
     queueMicrotask(() => {
       const left = buttons();
-      left[Math.min(index, left.length - 1)]?.focus();
+      const next = left[Math.min(index, left.length - 1)];
+      if (next && props.filters.length > 0) next.focus();
+      else props.onEmptied?.();
     });
+  };
+  const clear = () => {
+    const focused = section?.contains(document.activeElement);
+    props.onClear();
+    if (focused) queueMicrotask(() => props.onEmptied?.());
   };
 
   return (
     <Show when={props.filters.length > 0}>
       <section
+        ref={section}
         aria-label={t('tasksProjects.activeFilters')}
         class={cn(
           'flex min-w-0 shrink-0 flex-wrap items-center gap-1.5 px-4 py-1.5 text-xs text-ink-muted',
@@ -81,7 +92,7 @@ export function ActiveFilters(props: {
           </Key>
         </ul>
         <Show when={props.filters.length > 1}>
-          <Button variant="ghost" size="xs" onClick={() => props.onClear()}>
+          <Button variant="ghost" size="xs" onClick={clear}>
             {t('viewMenus.clearFilters')}
           </Button>
         </Show>
