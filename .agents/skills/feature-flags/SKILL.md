@@ -33,48 +33,26 @@ goes through one `FeatureFlagSource` (`apps/web/src/lib/feature-flags/`):
   `SERVER_HOSTS.flagpig`. Locally every flag comes from flagPig's dashboard
   (the stack prints its URL); a flip shows in the open app within a few
   seconds, without a reload. flagPig serves exactly the declared flags. An
-  unreachable flagPig reads every flag off. The Vite dev server on its own
+  unreachable flagPig gives no answer: product capabilities stay on and
+  switches read off. The Vite dev server on its own
   with `VITE_FEATURE_FLAGS_SOURCE=flagpig VITE_LOCAL_SERVERS=flagpig` starts
   its own flagPig (a bun process on `:8486`, no container); a stack runs one
   per instance on the host.
 
 | | Remote | Env-only |
 |---|---|---|
-<<<<<<< HEAD
-| Can be switched off without a deploy | yes, by a PostHog answer of `false` for the key it reads | no |
-||||||| 969dd62ca1
-| Source of truth | PostHog in deployed envs | `default`, optionally overridden by env |
-=======
-| Source of truth | the flag source (PostHog, or flagPig locally) | `default`, optionally overridden by env |
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+| Source of truth | the flag source (PostHog, or flagPig locally); without an answer, the flag's class (section 1a) | `default`, optionally overridden by env |
+| Can be switched off without a deploy | yes, by an answer of `false` for the key it reads | no |
 | Discriminator | `key` present | no `key` |
-<<<<<<< HEAD
-| `env` | optional local override | optional override |
-| `default` | omit so PostHog stays in control | omit, or `true` |
-||||||| 969dd62ca1
-| `env` | optional local override | optional override of `default` |
-| `default` | omit / `undefined` to fall through to PostHog | required |
-=======
-| `env` / `default` | none: no build-time value, in any environment | `env` overrides `default` |
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+| `env` / `default` | none: no build-time value, in any environment | `env` overrides `default`; without either, the flag's class |
 | Readers | `useFeatureFlag`, `ShowFeatureFlag`, `isFeatureEnabled` | `isFeatureEnabled` only |
 
-<<<<<<< HEAD
 Most product capabilities are **remote**, so PostHog can switch one off. Use
-**env-only** when there is no PostHog flag and never will be (compile-time /
-local switch).
-||||||| 969dd62ca1
-Most product rollouts are **remote**. Use **env-only** when there is no PostHog
-flag and never will be (compile-time / local kill switch).
-=======
-Most product rollouts are **remote**. Use **env-only** only for a compile-time
-switch that never becomes a PostHog flag (a local kill switch, a test-build
-toggle).
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+**env-only** only for a compile-time switch that never becomes a PostHog flag
+(a local kill switch, a test-build toggle).
 
 Ask before assuming. If the user said "flag it" and did not mention PostHog,
 prefer remote and confirm.
-<<<<<<< HEAD
 
 ## 1a. Product capability or switch?
 
@@ -84,7 +62,7 @@ Every flag is one of two things, and the registry type makes you choose:
   build. An env-only one resolves to `true`. A remote one reads `<key>-v2`,
   not `key` (`remoteReadKey` derives it; section 2), and is on unless PostHog
   answers `false` for that key. No PostHog project in the build, an
-  unreachable PostHog, an unknown key, and flags still loading all count as no
+  unreachable source, an unknown key, and flags still loading all count as no
   answer, and the capability stays on.
 - **Switch** (`kind` set): off by default. Say what it switches in a comment
   above it; the registry test fails without one.
@@ -111,11 +89,6 @@ or one that reads a key PostHog held before the `-v2` rule
 comment, and a flag no app source reads.
 `scripts/feature-flag-ledger.test.ts` lists every switch by name, so adding
 one is a reviewed decision.
-||||||| 969dd62ca1
-prefer remote and confirm. The answer decides where the flag lives, not who
-sees it: either way a new flag is usually on in dev (see `default` below).
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
 ## 2. Make it: the file and PostHog, in one change
 
@@ -185,7 +158,6 @@ Then add one `defineFlag` next to its neighbors. Do not add `ENABLE_*_FLAG` /
 `_OVERRIDE` / `ENABLE_*()` triples or a raw PostHog string at the call site.
 
 - `key` (remote): kebab-case, named after the question (`enable-foo`,
-<<<<<<< HEAD
   `disable-browser-turso-cache`). Export the object in matching camelCase
   (`enableFoo`). A product capability reads `<key>-v2` (`enable-foo-v2`),
   also when `key` already ends in a version (`enable-foo-v1` reads
@@ -193,64 +165,32 @@ Then add one `defineFlag` next to its neighbors. Do not add `ENABLE_*_FLAG` /
   partial rollout, which answers `false` to everyone outside it, and an
   explicit `false` wins over the fallback. No project defines a `-v2` key, so
   the capability is on; to switch it off, create `<key>-v2` and serve
-  `false`. Write the stem in `key`, never `-v2` by hand: the registry derives
-  it, and the ledger fails a product capability that reads an old key.
-- `env`: the name after `VITE_`, e.g. `'ENABLE_FOO'` → `VITE_ENABLE_FOO`.
+  `false`. Write and declare the stem in `key`, never `-v2` by hand: the
+  registry derives it, and the ledger fails a product capability that reads an
+  old key.
 - `kind`: omit for a product capability; set it for a switch (section 1a).
-- `default`: omit it on a product capability. On a remote flag any boolean
-  `default` is a real override and **skips PostHog**, so `default: true` gives
-  up the remote off switch. A switch may set one to be on somewhere:
-  `DEV_MODE_ENV` (env-only) or `DEV_MODE_ENV || undefined` (remote) for dev,
-  `LOCAL_ONLY || undefined` for local only (the Vite dev server and `just
-  run_local --static-frontend` or `just stack` bundles).
-||||||| 969dd62ca1
-  `disable-browser-turso-cache`). Export the object in matching camelCase
-  (`enableFoo`).
-- `env`: the name after `VITE_`, e.g. `'ENABLE_FOO'` → `VITE_ENABLE_FOO`.
-- `default`: used when env is unset. Turn a new flag on in dev:
-  `DEV_MODE_ENV` on an env-only flag; on a remote flag `onInDev`
-  (`DEV_MODE_ENV || undefined`), not the boolean itself. If it must stay off in
-  dev, say why in a comment above it. On a remote flag, `false` is a real
-  override and **skips PostHog**. On-in-local only is
-  `LOCAL_ONLY || undefined` (the Vite dev server and `just run_local
-  --static-frontend` or `just stack` bundles).
-=======
-  `disable-foo`). Export the object in matching camelCase
-  (`enableFoo`). Nothing else: a remote flag has no `env`, `default`,
-  `onInDev` or `LOCAL_ONLY` value. To have it on in hosted dev, set `dev:
-  true` in `feature-flags.json` (web and services alike) or give the PostHog
-  flag an `environment = dev` condition (section 4); locally it takes the
-  file's `local` value.
+- A remote flag has nothing else: no `env`, `default` or `LOCAL_ONLY` value.
+  To have a switch on in hosted dev, set `dev: true` in `feature-flags.json`
+  (web and services alike) or give the PostHog flag an `environment = dev`
+  condition (section 4); locally it takes the file's `local` value. A product
+  capability reads neither: `local` and `dev` belong to the stem, and it is
+  already on.
 - Env-only: `env` is the name after `VITE_`, e.g. `'ENABLE_BAR'` →
   `VITE_ENABLE_BAR` (declare it in `src/vite-env.d.ts`); `default` is used when
-  it is unset (`DEV_MODE_ENV` for on in development builds).
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+  it is unset. Omit `default` on a product capability; a switch may set
+  `DEV_MODE_ENV` to be on in development builds.
 - Never invert on the flag object. If the product question is "disable X",
   invert at the call site (`!isFeatureEnabled(disableX)`).
 - Env-only exports that are used as `if (ENABLE_FOO)` must be the boolean:
   `defineFlag({ env }).enabled`. The object is always truthy.
 
 ```ts
-<<<<<<< HEAD
 /** Foo for tasks. */
-export const enableFoo = defineFlag({
-  key: 'enable-foo',
-  env: 'ENABLE_FOO',
-});
-||||||| 969dd62ca1
-export const enableFoo = defineFlag({
-  key: 'enable-foo',
-  env: 'ENABLE_FOO',
-  default: DEV_MODE_ENV || undefined,
-});
-=======
 export const enableFoo = defineFlag({ key: 'enable-foo' });
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
 // Reads Foo from the new index. The index must be deployed first.
 export const fooViaIndex = defineFlag({
   key: 'foo-via-index',
-  env: 'FOO_VIA_INDEX',
   kind: 'transport',
 });
 
@@ -266,13 +206,16 @@ export const ENABLE_FOO_TIMINGS = defineFlag({
 
 There are no browser-side overrides. `useFeatureFlag`, `ShowFeatureFlag`,
 `isFeatureEnabled` and `featureFlagAnswer` all read the source alone, so they
-always agree; an env-only flag is its `VITE_<env>` value, else `default`.
+always agree; an env-only flag is its `VITE_<env>` value, else `default`, else
+its class (section 1a).
 `listFlags()` returns every defined flag with its env value.
 
 To override a remote flag, run a local stack and flip it in its flagPig
 (devtools' Flags tab, flagPig's dashboard, or `just flagpig`; section 7).
 Every runtime on the stack, the web app and the Rust services, reads
-flagPig, so they all follow the override. Where there is no flagPig (hosted
+flagPig, so they all follow the override. This works for switches: the web
+reads a product capability's `<key>-v2`, which flagPig does not list, so it
+stays on in the web app. Where there is no flagPig (hosted
 dev, production) devtools' Flags tab is read only. The old localStorage key
 `macro:devtools:flag-overrides` is deleted on page load.
 
@@ -316,49 +259,24 @@ config, `routeFlagPig` for one page).
 
 These are the mistakes past flagged launches had to fix:
 
-<<<<<<< HEAD
-- **Loading is not off.** Until PostHog answers, a flag reads as its
+- **Loading is not off.** Until the source answers, a flag reads as its
   no-answer value (on for a product capability, off for a switch) and
   `useFeatureFlag` returns `{ loading: true }`. A cold deep link must wait for
   `loading` to clear rather than act on that value (see the Activity route's
-  `flagsLoaded` gate), or the page flashes or degrades. A build with no PostHog
-  project never loads: `loading` is `false` from the start there. A PostHog
-  project with no flags still answers, because `PosthogProvider` asks for the
-  flags itself.
-- **Headless browsers get no flags.** PostHog answers a `HeadlessChrome`
-  user agent with an empty flag list (not an error), so a Playwright or QA
-  rig sees every switch off. Give the browser context a normal Chrome
-  `userAgent` before checking flagged UI.
-- **A flag is not access control.** Every product capability is on for every
-  user, so the service behind it must authorize each request on its own.
-||||||| 969dd62ca1
-- **Loading is not off.** Until PostHog answers, `isFeatureEnabled` returns
-  `false` and `useFeatureFlag` returns `{ loading: true }`. A cold deep link
-  must wait for `loading` to clear rather than fall back to the off path (see
-  the Activity route's `flagsLoaded` gate), or the page flashes or degrades.
-  A build that never starts PostHog (no `VITE_POSTHOG_API_KEY`, or the Vite
-  dev server) answers at once, as an unreachable PostHog does: every flag
-  without a `default` or env override reads off, not loading (on for a reader
-  that passes `enabledWhenUnreachable`).
-- **Headless browsers get no flags.** PostHog answers a `HeadlessChrome`
-  user agent with an empty flag list (not an error), so a Playwright or QA
-  rig sees every flag off. Give the browser context a normal Chrome
-  `userAgent` before checking flagged UI.
-=======
-- **Loading is not off.** Until the source answers, `isFeatureEnabled`
-  returns `false` and `useFeatureFlag` returns `{ loading: true }`. A cold deep
-  link must wait for `loading` to clear rather than fall back to the off path
-  (see the Activity route's `flagsLoaded` gate), or the page flashes or
-  degrades. A build that never starts PostHog (no `VITE_POSTHOG_API_KEY`)
-  answers at once, as an unreachable source does: every flag reads off, not
-  loading (on for a reader that passes `enabledWhenUnreachable`). Both sources
-  start from the flags they saw on the last load, so code that decides once at
-  boot sees those on a first visit only after a reload.
+  `flagsLoaded` gate), or the page flashes or degrades. A build that never
+  starts PostHog (no `VITE_POSTHOG_API_KEY`) answers at once, as an unreachable
+  source does: `loading` is `false` from the start and each flag has its
+  no-answer value (a switch is on for a reader that passes
+  `enabledWhenUnreachable`). A PostHog project with no flags still answers,
+  because `PosthogProvider` asks for the flags itself. Both sources start from
+  the flags they saw on the last load, so code that decides once at boot sees
+  those on a first visit only after a reload.
 - **Headless browsers get no PostHog flags.** PostHog answers a
   `HeadlessChrome` user agent with an empty flag list (not an error), so a
-  Playwright or QA rig against hosted dev sees every flag off. Give the browser
-  context a normal Chrome `userAgent` before checking flagged UI.
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+  Playwright or QA rig against hosted dev sees every switch off. Give the
+  browser context a normal Chrome `userAgent` before checking flagged UI.
+- **A flag is not access control.** Every product capability is on for every
+  user, so the service behind it must authorize each request on its own.
 - **Read reactively** (FE-52): call `isFeatureEnabled` / `useFeatureFlag` inside
   a reactive scope, never snapshot it at mount or module load.
 - **Gate every entry point**: routes, deep links, previews, copy-link,
@@ -366,21 +284,12 @@ These are the mistakes past flagged launches had to fix:
   expose the feature, not just the main button.
 - **Off keeps today's behavior.** A flagged change must leave the off path
   exactly as it was.
-<<<<<<< HEAD
-- **Keep the off switch.** A remote flag with `default: true` can no longer be
-  turned off from PostHog; omit `default` so an answer of `false` still wins.
 - **Turn the server on with the web.** When the backend checks the same key
   (the server applies the same `-v2` rule to its product keys),
   its fallback for a failed or missing answer must match the web's (section 5),
   or the UI shows a capability the service refuses. Give both sides the same
   class: if the backend keeps its key or config switch off, the web flag is
   `blocked` with that obstacle in its comment.
-||||||| 969dd62ca1
-- **Keep the kill switch.** A remote flag that defaults on (`default: true`)
-  can no longer be turned off from PostHog; use `undefined` so PostHog stays in
-  control.
-=======
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
 
 Dev and prod share one PostHog project and the same user IDs. To roll out to
 dev only, target the person property `environment = dev`; a release
@@ -452,20 +361,8 @@ in CI and in the hourly drift run on `main`; PostHog-only flags don't.
 
 ## 6. Remove it: the file and PostHog, in one change
 
-<<<<<<< HEAD
-When a capability no longer needs an off switch, delete the `defineFlag`, every
-reader, and the off path in the same change, and say which PostHog flag can be
-archived (the ledger marks it `archivable`, as it does the old key of every
-product capability). The ledger reports a removed flag as `gate removed`. A definition
-left behind after its last reader went gates nothing: the ledger fails on it,
-which also catches a merge that brings a deleted flag back.
-||||||| 969dd62ca1
-When a flag is fully rolled out, delete the `defineFlag`, every reader, and the
-off path in the same change, and say which PostHog flag can be archived. A
-rolled-out flag still hides its feature when the flag request fails or is
-blocked, so remove it soon after rollout.
-=======
-When a flag is fully rolled out, delete the `defineFlag`, every reader, any
+When a capability no longer needs an off switch, or a switch is fully rolled
+out, delete the `defineFlag`, every reader, any
 `@experimental <key>` JSDoc tags in `packages/sdk/src/` (checked by
 `checks/checks/python/sdk_experimental_flags.py`), the off path and its
 `feature-flags.json` entry (and its line in `feature_flag_readers.py`'s
@@ -486,9 +383,14 @@ curl -sS --fail-with-body -X PATCH -H "$auth" -H 'Content-Type: application/json
 ```
 
 (An archived flag doesn't show in `search`; find its id in PostHog's UI.)
-A rolled-out flag still hides its feature when the flag request fails or is
+A rolled-out switch still hides its feature when the flag request fails or is
 blocked, so remove it soon after rollout.
->>>>>>> 81e2d2a0eea5de97883b081ece85f1797b73975b
+
+For a product capability, delete its `<key>-v2` flag too if one was created.
+The ledger marks the old key `archivable` and reports a removed flag as `gate
+removed`. A definition left behind after its last reader went gates nothing:
+the ledger fails on it, which also catches a merge that brings a deleted flag
+back.
 
 ## 7. Read and flip flags on a local stack (agents)
 
