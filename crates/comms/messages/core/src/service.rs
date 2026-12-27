@@ -779,6 +779,90 @@ impl<R: MessageRepository, E: MessageEventPublisher> MessageService<R, E> {
         Ok(state)
     }
 
+    /// Move a document discussion to the document its marked text moved to.
+    ///
+    /// Removing the text detaches the discussion on its own, in no fixed order
+    /// with this call, so the anchor is always set and never read back. Moving
+    /// it again to where it already is succeeds, so a lost answer can be retried.
+    #[tracing::instrument(err, skip_all, fields(%root_id, to = tracing::field::Empty))]
+    pub async fn move_thread(
+        &self,
+        access: EntityAccessReceipt<MessageWrite>,
+        target: EntityAccessReceipt<MessageWrite>,
+        root_id: Uuid,
+        input: ThreadMove,
+    ) -> Result<ThreadState, MessageError> {
+        let from = parent_from_receipt(&access)?;
+        let to = parent_from_receipt(&target)?;
+        let actor = actor_from_receipt(&access, &from)?;
+        tracing::Span::current().record("to", to.entity_id());
+        if !matches!(
+            (&from, &to),
+            (MessageParent::Document(_), MessageParent::Document(_))
+        ) {
+            return Err(MessageError::Invalid(
+                "only document discussions can move with their text",
+            ));
+        }
+        for receipt in [&access, &target] {
+            if !receipt.entity_permission().satisfies::<EditAccessLevel>() {
+                return Err(MessageError::Forbidden);
+            }
+        }
+        self.ensure_parent(&from).await?;
+        self.ensure_parent(&to).await?;
+        let thread = match self.active_thread(&from, root_id).await {
+            Err(MessageError::NotFound) if from != to => {
+                let there = self.active_thread(&to, root_id).await?;
+                let same_mark = matches!(
+                    there.anchor,
+                    Some(ThreadAnchor::Markdown { mark_id, .. }) if mark_id == input.mark_id
+                );
+                return if same_mark {
+                    Ok(there)
+                } else {
+                    Err(MessageError::NotFound)
+                };
+            }
+            thread => thread?,
+        };
+        if !matches!(thread.anchor, None | Some(ThreadAnchor::Markdown { .. })) {
+            return Err(MessageError::Invalid(
+                "only Markdown discussions can move with their text",
+            ));
+        }
+        let anchor = ThreadAnchor::Markdown {
+            mark_id: input.mark_id,
+            marked_text: input.marked_text.as_deref().and_then(marked_text_snapshot),
+        };
+        let state = self.repo.move_thread(&from, &to, root_id, anchor).await?;
+        if from != to {
+            // For whoever has the old document open, the discussion is gone.
+            self.publish(MessageEvent {
+                parent: from,
+                actor: actor.as_ref().to_owned(),
+                nonce: input.nonce.clone(),
+                change: MessageChange::ThreadUpdated {
+                    state: ThreadState {
+                        deleted_at: Some(state.updated_at),
+                        ..state.clone()
+                    },
+                },
+            })
+            .await;
+        }
+        self.publish(MessageEvent {
+            parent: to,
+            actor: actor.as_ref().to_owned(),
+            nonce: input.nonce,
+            change: MessageChange::ThreadUpdated {
+                state: state.clone(),
+            },
+        })
+        .await;
+        Ok(state)
+    }
+
     /// Explicitly delete a discussion, including all its replies.
     #[tracing::instrument(err, skip(self, access))]
     pub async fn delete_thread(

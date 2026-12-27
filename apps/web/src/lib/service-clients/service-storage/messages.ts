@@ -5,6 +5,7 @@ import type { MessageCursor } from './generated/schemas/messageCursor';
 import type { MessageParent } from './generated/schemas/messageParent';
 import type { MessageThread as StoredMessageThread } from './generated/schemas/messageThread';
 import type { PostMessage } from './generated/schemas/postMessage';
+import type { ThreadMove } from './generated/schemas/threadMove';
 import type { ThreadPatch } from './generated/schemas/threadPatch';
 import type { ThreadState } from './generated/schemas/threadState';
 
@@ -160,6 +161,14 @@ export const entityMessagesClient = {
       `${path(parent)}/threads/${encodeURIComponent(rootId)}`,
       'PATCH',
       patch
+    );
+  },
+  /** Move a document discussion to the document its marked text moved to. */
+  moveThread(parent: MessageParent, rootId: string, input: ThreadMove) {
+    return request<ThreadState>(
+      `${path(parent)}/threads/${encodeURIComponent(rootId)}/move`,
+      'POST',
+      input
     );
   },
   deleteThread(parent: MessageParent, rootId: string) {
