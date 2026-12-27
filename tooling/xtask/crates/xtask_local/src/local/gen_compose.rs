@@ -213,6 +213,7 @@ pub fn generate(
             // Compose reads a relative bind source from the project directory, so
             // resolve it here, where the check below looks.
             let ext_dir = std::env::var_os("ROX_LOCAL_EXTENSIONS_CATALOG")
+                .filter(|dir| !dir.is_empty())
                 .map_or_else(|| repo_root().join("extensions"), PathBuf::from);
             let ext_dir = std::path::absolute(&ext_dir)
                 .with_context(|| format!("resolving {}", ext_dir.display()))?;

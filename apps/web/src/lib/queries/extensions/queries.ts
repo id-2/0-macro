@@ -1,3 +1,4 @@
+import { fireAndForget } from '@core/util/fireAndForget';
 import { queryClient } from '@queries/client';
 import { queryOptions } from '@tanstack/solid-query';
 import type { Result } from 'neverthrow';
@@ -173,15 +174,27 @@ export function invalidateExtensionState(
 /**
  * Reads the signed test bundle, trying again when the service cannot be
  * reached: nothing else reads it until the package is enabled again. Each read
- * asks the service, which decides whether the person still has it enabled.
+ * asks the service, which decides whether the person still has it enabled, so
+ * aborting drops the request instead of leaving it for the next read to join.
  */
 export function readTestBundle(
   client: Pick<ExtensionsClient, 'testBundle'>,
   packageId: string,
-  version: string
+  version: string,
+  signal: AbortSignal
 ) {
+  const { queryKey } = extensionKeys.testBundle(packageId, version);
+  signal.addEventListener(
+    'abort',
+    () =>
+      fireAndForget(
+        queryClient.cancelQueries({ queryKey, exact: true }),
+        'extension-host'
+      ),
+    { once: true }
+  );
   return queryClient.fetchQuery({
-    queryKey: extensionKeys.testBundle(packageId, version).queryKey,
+    queryKey,
     queryFn: ({ signal }) =>
       unwrap(client.testBundle(packageId, version, signal)),
     retry: RETRY_UNREACHABLE,

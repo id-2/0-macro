@@ -523,8 +523,8 @@ export function ExtensionHostProvider(
   followTestBundle({
     host,
     effectiveSet: enablement.source.effectiveSet,
-    read: (version) =>
-      readTestBundle(extensionsClient, TEST_BUNDLE_ID, version),
+    read: (version, signal) =>
+      readTestBundle(extensionsClient, TEST_BUNDLE_ID, version, signal),
     reportError: (error) =>
       Telemetry.error(error, {
         surface: 'extension',
