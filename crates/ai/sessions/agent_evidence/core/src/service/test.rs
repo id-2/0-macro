@@ -16,7 +16,7 @@ pub(crate) fn setup() -> Setup {
     Setup {
         agent_id: Uuid::from_u128(1),
         model: "model-a".to_owned(),
-        harness: "macrod".to_owned(),
+        harness: "roxd".to_owned(),
         compute: "default".to_owned(),
         task_id: Some("task-1".to_owned()),
         instructions_sha256: Some(instructions_sha256("Fix the build")),

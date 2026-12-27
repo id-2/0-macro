@@ -44,6 +44,7 @@ on:
         description: Whether to notify the Slack channel of the deployment completion
         required: false
         type: boolean
+
 jobs:
   build:
     if: '!inputs.prebuilt'
