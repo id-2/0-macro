@@ -169,6 +169,8 @@ export function describeDocumentProviderContract(
         )
       ).not.toBeNull();
       expect(screen.queryByTestId('builtin-view')).toBeNull();
+      // Opening is not an edit: there is nothing to save.
+      expect(saveButton()).toHaveProperty('disabled', true);
     });
 
     it('saves on top of the version it read and never over a newer save', async () => {

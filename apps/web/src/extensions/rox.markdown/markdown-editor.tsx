@@ -1,9 +1,14 @@
 // The Markdown file editor: the app's Markdown editor on the document's
-// stored file, saved back under the version it was read at.
+// stored file, saved back under the version it was read at. The file is plain
+// Markdown other programs read, so it is saved in the external format, and one
+// nobody edited keeps its exact text.
 
 import { MarkdownTextarea } from '@core/component/LexicalMarkdown/component/core/MarkdownTextarea';
+import { editorStateAsMarkdown } from '@core/component/LexicalMarkdown/utils';
 import type { DocumentProviderProps } from '@rox-one/extension-sdk';
+import type { LexicalEditor } from 'lexical';
 import { createEffect, createResource, createSignal, Show } from 'solid-js';
+import { decodeStoredText, splitStoredText } from './stored-text';
 
 type Status = 'idle' | 'saving' | 'saved' | 'conflict' | 'error';
 type Note = { text: string; version: number };
@@ -17,7 +22,7 @@ export function MarkdownEditor(props: DocumentProviderProps) {
     async (): Promise<Note | null> => {
       try {
         const { bytes, version } = await props.file.read();
-        return { text: new TextDecoder().decode(bytes), version };
+        return { text: decodeStoredText(bytes), version };
       } catch {
         return null;
       }
@@ -27,6 +32,7 @@ export function MarkdownEditor(props: DocumentProviderProps) {
   const [shown, setShown] = createSignal<Note>();
   const readFailed = () => loaded.state === 'ready' && loaded() === null;
   const [text, setText] = createSignal('');
+  const [savedText, setSavedText] = createSignal('');
   const [version, setVersion] = createSignal(0);
   const [dirty, setDirty] = createSignal(false);
   const [status, setStatus] = createSignal<Status>('idle');
@@ -36,15 +42,16 @@ export function MarkdownEditor(props: DocumentProviderProps) {
     if (!note) return;
     setShown(note);
     setText(note.text);
+    setSavedText(note.text);
     setVersion(note.version);
     setDirty(false);
   });
 
-  const onChange = (value: string) => {
+  const onEdit = (value: string) => {
     // A running reload replaces the editor; an edit now would be lost silently.
     if (!editable() || loaded.loading || value === text()) return;
     setText(value);
-    setDirty(true);
+    setDirty(value !== savedText());
     if (status() !== 'saving') setStatus('idle');
   };
 
@@ -61,6 +68,7 @@ export function MarkdownEditor(props: DocumentProviderProps) {
       );
       if ('saved' in result) {
         setVersion(result.saved);
+        setSavedText(snapshot);
         // An edit made while saving stays unsaved.
         const pending = text() !== snapshot;
         setDirty(pending);
@@ -121,18 +129,37 @@ export function MarkdownEditor(props: DocumentProviderProps) {
         }
       >
         {/* Each successful read remounts the editor on that file's text. */}
-        {(note) => (
-          <div class="min-h-0 flex-1 overflow-auto px-6 py-4">
-            <MarkdownTextarea
-              initialValue={note.text}
-              editable={editable}
-              onChange={onChange}
-              domRef={(element) =>
-                element.setAttribute('aria-label', props.name)
-              }
-            />
-          </div>
-        )}
+        {(note) => {
+          const { frontMatter, body, ending } = splitStoredText(note.text);
+          let opened: string | undefined;
+          const onChange = (_value: string, editor?: LexicalEditor) => {
+            if (!editor) return;
+            const edited = editorStateAsMarkdown(editor, 'external');
+            onEdit(
+              edited === opened ? note.text : frontMatter + edited + ending
+            );
+          };
+          return (
+            <div class="min-h-0 flex-1 overflow-auto px-6 py-4">
+              <Show when={frontMatter}>
+                <pre class="mb-4 whitespace-pre-wrap text-sm text-ink-muted">
+                  {frontMatter.trimEnd()}
+                </pre>
+              </Show>
+              <MarkdownTextarea
+                initialValue={body}
+                editable={editable}
+                onInitialized={(editor) => {
+                  opened = editorStateAsMarkdown(editor, 'external');
+                }}
+                onChange={onChange}
+                domRef={(element) =>
+                  element.setAttribute('aria-label', props.name)
+                }
+              />
+            </div>
+          );
+        }}
       </Show>
     </div>
   );
