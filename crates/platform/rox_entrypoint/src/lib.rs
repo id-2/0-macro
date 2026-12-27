@@ -4,6 +4,7 @@
 
 mod datadog_fmt;
 mod grafana;
+mod hashed_emails;
 mod shutdown;
 
 #[cfg(test)]
@@ -11,6 +12,7 @@ mod test;
 
 pub use shutdown::shutdown_signal;
 
+use hashed_emails::HashedEmails;
 use opentelemetry::trace::TracerProvider as _;
 use opentelemetry_appender_tracing::layer::OpenTelemetryTracingBridge;
 use opentelemetry_otlp::WithExportConfig;
@@ -237,6 +239,7 @@ impl RoxEntrypoint {
                         .with(RootcauseLayer.with_filter(rootcause_filter))
                         .with(
                             tracing_subscriber::fmt::layer()
+                                .with_writer(HashedEmails(std::io::stdout))
                                 .with_ansi(true)
                                 .with_file(true)
                                 .with_line_number(true)
@@ -254,6 +257,7 @@ impl RoxEntrypoint {
                         .with(RootcauseLayer.with_filter(rust_log_filter.clone()))
                         .with(
                             tracing_subscriber::fmt::layer()
+                                .with_writer(HashedEmails(std::io::stdout))
                                 .with_ansi(true)
                                 .with_file(true)
                                 .with_line_number(true)
@@ -281,7 +285,11 @@ impl RoxEntrypoint {
                         dependency_logs_allowed(self.suppressed_targets, metadata.target())
                     }))
                     .with(RootcauseLayer.with_filter(rust_log_filter.clone()))
-                    .with(HierarchicalLayer::new(level).with_filter(rust_log_filter));
+                    .with(
+                        HierarchicalLayer::new(level)
+                            .with_writer(HashedEmails(std::io::stderr))
+                            .with_filter(rust_log_filter),
+                    );
                 tracing::subscriber::set_global_default(subscriber).unwrap();
                 InitializedEntrypoint {
                     tracer_provider: None,
@@ -318,6 +326,7 @@ impl RoxEntrypoint {
                     .with_line_number(true);
 
                 let fmt_layer = tracing_subscriber::fmt::layer()
+                    .with_writer(HashedEmails(std::io::stdout))
                     .with_ansi(false)
                     .fmt_fields(tracing_subscriber::fmt::format::JsonFields::new())
                     .event_format(datadog_fmt::DatadogFormat { inner: json_format })
@@ -426,7 +435,7 @@ fn init_opentelemetry(
         .expect("failed to create OTLP span exporter");
 
     let mut provider = SdkTracerProvider::builder()
-        .with_batch_exporter(exporter)
+        .with_batch_exporter(HashedEmails(exporter))
         .with_resource(otel_resource(deployment_environment));
 
     // Keep the original exporter and its queue independent. The second batch
@@ -442,7 +451,7 @@ fn init_opentelemetry(
                 // At most one in-flight and one queued batch: two two-second
                 // exports fit within the SDK's five-second shutdown timeout.
                 let processor = opentelemetry_sdk::trace::BatchSpanProcessor::builder(
-                    grafana::GrafanaSpanExporter(exporter),
+                    HashedEmails(grafana::GrafanaSpanExporter(exporter)),
                 )
                 .with_batch_config(
                     opentelemetry_sdk::trace::BatchConfigBuilder::default()
