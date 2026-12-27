@@ -55,6 +55,19 @@ describe('ActiveFilters', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('follows the number of results as the list changes', () => {
+    const [count, setCount] = createSignal({ value: 18, hasMore: false });
+    render(() => (
+      <ActiveFilters
+        filters={[{ id: 'due', label: 'Due', values: [], onRemove: vi.fn() }]}
+        count={count()}
+        onClear={vi.fn()}
+      />
+    ));
+    setCount({ value: 2, hasMore: false });
+    expect(screen.getByRole('status').textContent).toMatch(/^2\D/);
+  });
+
   it('renders nothing for an unfiltered list', () => {
     setup([]);
     expect(screen.queryByRole('status')).toBeNull();

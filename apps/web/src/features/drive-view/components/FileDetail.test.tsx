@@ -591,9 +591,7 @@ it('shows a plain message for a failed load and retries it', async () => {
     .mockResolvedValue({ userAccessLevel: 'view' });
   const container = mount(load);
   await vi.waitFor(() =>
-    expect(container.textContent).toContain(
-      'This file couldn’t be displayed.'
-    )
+    expect(container.textContent).toContain('This file couldn’t be displayed.')
   );
   expect(container.textContent).not.toContain('ThrownResultError');
   expect(container.textContent).not.toContain('Network error occurred');

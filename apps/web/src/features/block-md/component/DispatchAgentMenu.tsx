@@ -356,7 +356,7 @@ export function DispatchAgentButton(
         >
           <Show when={lastUsed().key !== 'copy'}>{primaryIcon()}</Show>
           <Show when={props.showPrimaryLabel}>
-            <span class="max-w-36 truncate @max-[600px]/split-header:hidden">
+            <span class="max-w-48 truncate @max-[600px]/split-header:hidden">
               {lastUsed().name}
             </span>
           </Show>

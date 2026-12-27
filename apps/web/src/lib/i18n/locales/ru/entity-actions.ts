@@ -1,10 +1,10 @@
 export default {
   taskBlocked: 'Заблокирована',
-  taskStatusNotStarted: 'Не начата',
+  taskStatusNotStarted: 'Не начато',
   taskStatusInProgress: 'В работе',
   taskStatusInReview: 'На проверке',
-  taskStatusCompleted: 'Завершена',
-  taskStatusCanceled: 'Отменена',
+  taskStatusCompleted: 'Завершено',
+  taskStatusCanceled: 'Отменено',
   taskStatusIconLabel: 'Задача: {{status}}',
   taskBlockedStatusIconLabel: 'Задача: {{status}}, {{blocked}}',
   taskBlockedCompletion: 'Задача заблокирована',

@@ -54,4 +54,9 @@ export default {
   tourTagsTitle: 'Keep tasks organized with tags',
   tourTagsDescription:
     'Tag tasks by project, team, or type of work, then use Filter to narrow your task list to the tags that matter now.',
+  blankReadOnly: 'This document is blank...',
+  blankHints:
+    "Press '/' for commands, '@' to reference files, ';' for snippets...",
+  blankHintsWithAi:
+    "Press '/' for commands, '@' to reference files, ';' for snippets, 'space' for AI writing...",
 };

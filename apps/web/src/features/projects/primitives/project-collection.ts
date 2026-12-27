@@ -18,6 +18,7 @@ import { SYSTEM_PROPERTY_IDS } from '@property/identifiers';
 import { type Accessor, createMemo, createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import type { ProjectRow, ProjectsContext } from '../context/projects-context';
+import { noGroupValueLabel } from '../core/group-labels';
 import {
   DEFAULT_PROJECT_SETTINGS,
   type ProjectCollectionSettings,
@@ -239,8 +240,7 @@ export function createProjectCollection(capabilities: {
           return '';
         },
         getGroupLabel: (id, row) => {
-          if (!id)
-            return groupBy() === 'assignee' ? 'Unassigned' : `No ${groupBy()}`;
+          if (!id) return noGroupValueLabel(groupBy());
           const option = groupProperty(row)?.options?.find(
             (option) => option.id === id
           );

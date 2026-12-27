@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { createRoot, createSignal } from 'solid-js';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProjectRow, ProjectsSource } from '../context/projects-context';
@@ -190,7 +191,7 @@ describe('project collection', () => {
       expect(collection.groups()).toEqual([
         {
           id: '',
-          label: 'No status',
+          label: t('tasksView.noStatus'),
           count: 1,
           entities: loaded.map((row) => ({
             ...row,

@@ -87,14 +87,17 @@ export function ActiveFilters(props: {
         </Show>
         <span role="status" class="ml-auto shrink-0 tabular-nums">
           <Show when={props.count}>
-            {(count) =>
-              t(
-                count().hasMore
-                  ? 'tasksProjects.resultCountPartial'
-                  : 'tasksProjects.resultCount',
-                { count: count().value }
-              )
-            }
+            {(count) => (
+              // In JSX, so a later count redraws it: the callback runs once.
+              <>
+                {t(
+                  count().hasMore
+                    ? 'tasksProjects.resultCountPartial'
+                    : 'tasksProjects.resultCount',
+                  { count: count().value }
+                )}
+              </>
+            )}
           </Show>
         </span>
       </section>
