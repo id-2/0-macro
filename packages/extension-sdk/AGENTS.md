@@ -20,6 +20,7 @@ Built-in packages under `apps/web/src/extensions/<id>/` import it.
 - Change a manifest type: change `crates/extensions/extension_manifest`, then run `just gen-extension-sdk-types` in `apps/web`.
 - Add a host call: add it to `HostData` and its capability to `DATA_CAPABILITIES` in `testing.ts`; the record type fails to compile until both agree.
 - Add a host feature (such as `documentProvider`): add it to `HOST_FEATURES` in `crates/extensions/extension_manifest/src/version.rs` and `src/compatibility.ts`, and bump `SDK_VERSION` inside 0.2 in both. Never bump to 0.3.0: every catalog release is pinned `below 0.3.0`.
+- Add a document provider: a package under `apps/web/src/extensions/` whose test calls `describeDocumentProviderContract` (`apps/web/src/lib/extension-host/tests/document-provider-contract.tsx`). The PR adding it must not change shared chat code (`checks/checks/python/provider_chat_isolation.py` lists the paths).
 - Change the compatibility rule: add the case to `crates/extensions/extension_manifest/fixtures/compatibility-cases.json` first; the Rust and TypeScript tests both run it.
 
 ## Checks
