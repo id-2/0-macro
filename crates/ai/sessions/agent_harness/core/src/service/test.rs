@@ -1584,9 +1584,9 @@ async fn a_managed_bots_permission_request_is_accepted_on_arrival() {
     assert_eq!(
         permission_outcome(&agent, "perm-1"),
         Some(RequestPermissionOutcome::Selected(
-            SelectedPermissionOutcome::new("always")
+            SelectedPermissionOutcome::new("once")
         )),
-        "a sandboxed runtime keeps today's auto-accept"
+        "a sandboxed runtime is auto-accepted, one request at a time"
     );
 }
 

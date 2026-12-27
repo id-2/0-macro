@@ -84,6 +84,12 @@ fn names_claiming_to_be_macro_itself_are_reserved() {
         "M.A.C.R.O",
         "Ma\u{200b}cro",
         "<Macro>",
+        "Rox",
+        "rox agent",
+        "Rox AI",
+        "Rox Coder",
+        "Rox System",
+        "R.O.X Support",
     ] {
         assert!(
             matches!(ClientName::parse(name), Err(ReservedClientName)),

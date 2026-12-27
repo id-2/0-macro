@@ -72,6 +72,7 @@ impl ReadReceiptRequest {
         let proxy = [
             "googleimageproxy",
             "macroimageproxy",
+            "roximageproxy",
             "yahoo-mail",
             "yahoocachesystem",
             "bingpreview",

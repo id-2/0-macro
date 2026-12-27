@@ -442,6 +442,8 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         "email.createMailImport",
         "email.controlMailImport",
         "email.uploadMailImportItem",
+        // Taking those copies back out of the mailbox reaches nobody.
+        "email.rollbackMailImport",
         // Registers only the caller's expected mail; no mail or channel content is shared.
         "email.expectAgentMailboxMail",
         "storage.setCrmContactEmail",

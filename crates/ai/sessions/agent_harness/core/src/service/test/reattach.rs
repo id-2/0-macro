@@ -1448,7 +1448,14 @@ fn replica_pair() -> (
             ),
             MockContainerManager::new(),
             AnnouncerMock::new(),
-            TestConnections::new(MirrorBindings::default(), Arc::clone(&runtimes_a)),
+            // The other replica holds the runtime, and presence says so.
+            TestConnections::new(
+                MirrorBindings {
+                    online_elsewhere: true,
+                    ..Default::default()
+                },
+                Arc::clone(&runtimes_a),
+            ),
             PromptContextMock::default(),
             PromptComposerMock::default(),
             EgressProvisionerMock::new(),
