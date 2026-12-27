@@ -648,6 +648,16 @@ impl messages_core::api::MessageCommands for TestChannelPoster {
     ) -> Result<messages_core::models::ThreadState, messages_core::ports::MessageError> {
         unimplemented!()
     }
+    async fn move_thread(
+        &self,
+        _: EntityAccessReceipt<messages_core::service::MessageWrite>,
+        _: EntityAccessReceipt<messages_core::service::MessageWrite>,
+        _: Uuid,
+        _: messages_core::models::ThreadMove,
+    ) -> Result<messages_core::models::ThreadState, messages_core::ports::MessageError> {
+        panic!("unexpected move_thread call")
+    }
+
     async fn delete_thread(
         &self,
         _: EntityAccessReceipt<messages_core::service::MessageWrite>,
