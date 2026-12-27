@@ -109,7 +109,7 @@ export function UsageSettingsView(props: { context: UsageContext }) {
                     data-testid="usage-agent-account"
                   >
                     <p class="font-medium text-ink">
-                      Agent account — no Macro AI included
+                      Agent account — no Rox AI included
                     </p>
                     <p class="text-sm text-ink-muted">
                       Agent accounts are free on a team and use your own model

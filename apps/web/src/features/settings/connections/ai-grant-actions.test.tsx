@@ -43,13 +43,13 @@ describe('a held connection that needs reconnecting', () => {
 });
 
 describe('GithubPullRequestOpenSetting', () => {
-  it('defaults to Open in Macro and switches to Open on GitHub', async () => {
+  it('defaults to Open in Rox and switches to Open on GitHub', async () => {
     render(() => <GithubPullRequestOpenSetting />);
 
     const trigger = screen.getByRole('button', {
       name: /When clicking a GitHub pull request/,
     });
-    expect(trigger.textContent).toContain('Open in Macro');
+    expect(trigger.textContent).toContain('Open in Rox');
     expect(githubPullRequestOpenTarget()).toBe('macro');
 
     fireEvent.keyDown(trigger, { key: 'ArrowDown' });
@@ -64,12 +64,12 @@ describe('GithubPullRequestOpenSetting', () => {
 
     fireEvent.keyDown(trigger, { key: 'ArrowDown' });
     const macroOption = await screen.findByRole('option', {
-      name: 'Open in Macro',
+      name: 'Open in Rox',
     });
     fireEvent.pointerDown(macroOption);
     fireEvent.click(macroOption);
 
     expect(githubPullRequestOpenTarget()).toBe('macro');
-    expect(trigger.textContent).toContain('Open in Macro');
+    expect(trigger.textContent).toContain('Open in Rox');
   });
 });

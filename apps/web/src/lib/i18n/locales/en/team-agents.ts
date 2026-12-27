@@ -65,9 +65,9 @@ export default {
     "Its computer, mailbox and workspace are deleted, and its connected apps are disconnected. What it shared stays. This can't be undone.",
   removeConfirm: 'Remove',
   removeFailed: "Couldn't remove {{name}}. Try again.",
-  /** Opens Chat at its Macro mates section. */
+  /** Opens Chat at its Rox mates section. */
   goToMacroMates: 'Go to Chat',
-  /** The Agents sidebar's Macro mates card: where they live now, and who. */
+  /** The Agents sidebar's Rox mates card: where they live now, and who. */
   macroMatesCardNames: 'In Chat: {{names}}',
   railActionsFor: 'Actions for {{name}}',
   railInviteAgent: 'Invite agent',

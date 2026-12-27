@@ -5,7 +5,7 @@ export default {
   connectionsOutage:
     'We are currently experiencing an upstream issue with third party AI connections (MCPs).',
   // Shown on the same surfaces, listing the apps (comma-separated names) the
-  // user connected through a setup Macro no longer runs, which they can
+  // user connected through a setup Rox no longer runs, which they can
   // connect again from the card on Settings → Integrations
   previousAppsNotice:
     'Reauthenticate apps from your previous setup in Settings → Integrations: {{apps}}.',
@@ -21,9 +21,9 @@ export default {
   // The action on an app of the card: connects it again, in place
   reauthenticate: 'Reauthenticate',
   reauthenticateNamed: 'Reauthenticate {{app}}',
-  // On an app of the card that Macro no longer offers
-  previousAppsUnavailable: 'No longer available in Macro',
-  // The action on an email or calendar app of the card, which Macro now
+  // On an app of the card that Rox no longer offers
+  previousAppsUnavailable: 'No longer available in Rox',
+  // The action on an email or calendar app of the card, which Rox now
   // syncs itself: opens Settings → Email
   previousAppsUseEmail: 'Open Settings → Email',
   // The card's dismiss button, and the confirmation it asks for
@@ -38,7 +38,7 @@ export default {
   connectUnavailable:
     '{{name}} can’t be connected right now. Try again in a few minutes.',
   // The failure toast for connecting an app when the connection service
-  // refuses how Macro asked: a problem on Macro's side
+  // refuses how Rox asked: a problem on Rox's side
   connectMisconfigured:
     '{{name}} can’t be connected right now; we’re looking into it.',
   // The failure toast for connecting an app when the user's consent was
@@ -52,7 +52,7 @@ export default {
   // stays usable (and connectable). {{app}} is the app's name
   noticeOutage: '{{app}} is having problems right now. Calls may fail.',
   // A line on a connection that still works but should be connected again to
-  // move to how Macro now connects the app
+  // move to how Rox now connects the app
   noticeUpgradeAvailable:
     'A new {{app}} connection is available. Reconnect to keep everything working.',
   // A line on a connection that no longer works until it is connected again
@@ -68,23 +68,23 @@ export default {
   // The accessible name of that action
   reconnectNamed: 'Reconnect {{app}}',
   // Who serves a connection, shown on its detail page and when hovering a
-  // row's provider: Macro, a third party, or Custom ({{source}} is its name)
+  // row's provider: Rox, a third party, or Custom ({{source}} is its name)
   servedBy: 'Served by {{source}}',
   // The provider of a server the user added themselves (by URL), as the
-  // Integrations list names it beside Macro and third parties
+  // Integrations list names it beside Rox and third parties
   customSource: 'Custom',
   // The heading of the notice on a connection a third party manages
   // ({{party}} is that party: a service such as Nango, or a server's address)
   thirdPartyTitle: 'Managed by a third party ({{party}})',
   // The notice's text for a connection kept by a third-party service
   thirdPartyStoredBody:
-    'Your {{app}} connection and its access are stored and handled by {{party}}, not by Macro.',
+    'Your {{app}} connection and its access are stored and handled by {{party}}, not by Rox.',
   // The heading of the notice on a server the user added themselves (by URL)
   customTitle: 'Custom server',
   // The notice's text for a server the user added themselves ({{party}} is
   // its address)
   customBody:
-    'You added this server yourself. Your {{app}} connection goes straight to {{party}}, not through Macro.',
+    'You added this server yourself. Your {{app}} connection goes straight to {{party}}, not through Rox.',
   // The title of the step before connecting an app a third party manages
   connectThirdPartyTitle: 'Connect {{app}}',
   // The button that goes on to connect, after that notice
@@ -95,19 +95,19 @@ export default {
   githubPullRequestClick: 'When clicking a GitHub pull request',
   // Helper text under that row
   githubPullRequestClickDescription:
-    'Choose whether pull requests open in Macro or directly on GitHub.',
-  // Option to open pull requests in Macro's native PR view (default)
-  githubPullRequestOpenInMacro: 'Open in Macro',
+    'Choose whether pull requests open in Rox or directly on GitHub.',
+  // Option to open pull requests in Rox's native PR view (default)
+  githubPullRequestOpenInMacro: 'Open in Rox',
   // Option to open pull requests directly on github.com
   githubPullRequestOpenOnGithub: 'Open on GitHub',
   // The confirmation for disconnecting a connection: its title, its text
   // ({{app}} is the app's or server's name) and its button
-  disconnectTitle: 'Disconnect from Macro',
+  disconnectTitle: 'Disconnect from Rox',
   disconnectBody: 'Disconnect {{app}}?',
   disconnectConfirm: 'Disconnect',
   // The confirmation for GitHub, whose connection is the account link
   disconnectGithubBody:
-    'Disconnect GitHub? This unlinks your GitHub account from Macro, which pull request features also use.',
+    'Disconnect GitHub? This unlinks your GitHub account from Rox, which pull request features also use.',
   // The confirmation for removing a server or connector that isn't connected
   removeTitle: 'Remove',
   removeBody: 'Remove {{app}}?',
@@ -159,18 +159,18 @@ export default {
   accountCount: { one: '{{count}} account', other: '{{count}} accounts' },
   // What the GitHub and Granola rows offer
   githubDescription:
-    'Pull request reviews and status in Macro, and repository access for agents.',
+    'Pull request reviews and status in Rox, and repository access for agents.',
   granolaDescription:
     'Import Granola meetings into Calls to make transcripts available to agents and team-level memory.',
-  // The row for using Macro from AI apps through its MCP server
+  // The row for using Rox from AI apps through its MCP server
   macroMcpName: 'Claude Code, Codex, and ChatGPT',
   macroMcpDescription:
-    'Use your Macro workspace from Claude Code, Codex, ChatGPT, Claude.ai, and IDEs through the Macro MCP server.',
-  macroMcpSetUpNamed: 'Set up Macro in AI apps',
+    'Use your Rox workspace from Claude Code, Codex, ChatGPT, Claude.ai, and IDEs through the Rox MCP server.',
+  macroMcpSetUpNamed: 'Set up Rox in AI apps',
   // The row for pairing the user's computer to run coding agents
   localAgentsName: 'Coding agents on your computer',
   localAgentsDescription:
-    'Pair your computer so Macro agents run on Claude Code, Codex, OpenCode, OpenClaw, or Hermes there, with each session streamed into Macro.',
+    'Pair your computer so Rox agents run on Claude Code, Codex, OpenCode, OpenClaw, or Hermes there, with each session streamed into Rox.',
   localAgentsSetUpNamed: 'Set up local agents',
   // The button on those two rows
   setUp: 'Set up',

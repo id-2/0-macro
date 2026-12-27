@@ -137,7 +137,7 @@ describe('a remote client and the bridge', () => {
 
     const request = remote.sources();
     const rejected = expect(request).rejects.toThrow(
-      'The Macro tab did not answer "sources" in 5 seconds.'
+      'The Rox tab did not answer "sources" in 5 seconds.'
     );
     await vi.advanceTimersByTimeAsync(4_999);
     expect(await Promise.race([request, 'waiting'])).toBe('waiting');

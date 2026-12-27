@@ -1448,7 +1448,7 @@ describe('after an email-code sign-up', () => {
         { provider: 'imap', emailAddress: 'ada@example.org' },
       ])
     );
-    expect(screen.getByText('Work email connected')).toBeTruthy();
+    expect(screen.getByText('Рабочая почта подключена')).toBeTruthy();
     expect(screen.getByText('ada@example.org')).toBeTruthy();
     expect(fake.world.accent).toBe('#f77d67');
   });
@@ -1458,20 +1458,16 @@ describe('after an email-code sign-up', () => {
     const { fake } = setup({
       world: { imapSuggestion: 'ada@example.net', outlookAvailable: true },
     });
-    await heading('Create your workspace');
+    await heading('Создайте рабочее пространство');
     expect(connects(fake.calls())).toEqual([]);
-    click('Get started');
-    await heading('Which features do you want to try first?');
-    click('Continue');
-    await heading('A workspace built to earn your trust.');
-    click('Continue');
+    click('Начать');
 
     await waitFor(() =>
       expect(fake.connectInboxCalls()).toEqual([
         { provider: 'imap', emailAddress: 'ada@example.net' },
       ])
     );
-    expect(screen.getByText('Work email connected')).toBeTruthy();
+    expect(screen.getByText('Рабочая почта подключена')).toBeTruthy();
     expect(screen.getByText('ada@example.net')).toBeTruthy();
   });
 
@@ -1483,22 +1479,22 @@ describe('after an email-code sign-up', () => {
       // Simulate cancelling the IMAP modal without connecting an inbox.
       roundTrip: async () => {},
     });
-    await heading('Connect your work email.');
+    await heading('Подключите рабочую почту.');
     await waitFor(() =>
       expect(fake.connectInboxCalls()).toEqual([
         { provider: 'imap', emailAddress: 'ada@example.net' },
       ])
     );
-    expect(screen.getByText('Connecting with IMAP')).toBeTruthy();
+    expect(screen.getByText('Подключение по IMAP')).toBeTruthy();
 
-    click('Back to previous step');
-    await heading('A workspace built to earn your trust.');
-    click('Continue');
-    await heading('Connect your work email.');
+    click('Вернуться на предыдущий шаг');
+    await heading('Создайте рабочее пространство');
+    click('Начать');
+    await heading('Подключите рабочую почту.');
     expect(fake.connectInboxCalls()).toHaveLength(1);
 
-    click('Skip for now');
-    await heading('Connect your tools.');
+    click('Пропустить пока');
+    await heading('Подключите инструменты.');
   });
 
   it('does not chain when a delayed IMAP suggestion arrives after Skip or on returning to work', async () => {
@@ -1508,20 +1504,20 @@ describe('after an email-code sign-up', () => {
       world: { imapSuggestion: undefined },
       roundTrip: async () => {},
     });
-    await heading(/Connect your work/);
-    click('Skip for now');
+    await heading(/Подключите рабочую/);
+    click('Пропустить пока');
     // Simulate GET /email/links/suggestion resolving right after Skip.
     fake.update((draft) => {
       draft.imapSuggestion = 'ada@example.org';
     });
-    await heading('Connect your tools.');
+    await heading('Подключите инструменты.');
     expect(fake.connectInboxCalls()).toEqual([]);
 
     // Navigating back to work after skipping must not surprise-open IMAP.
-    click('Back to previous step');
-    await heading(/Add your personal/);
-    click('Back to previous step');
-    await heading('Connect your work email.');
+    click('Вернуться на предыдущий шаг');
+    await heading(/Добавьте личную/);
+    click('Вернуться на предыдущий шаг');
+    await heading('Подключите рабочую почту.');
     expect(fake.connectInboxCalls()).toEqual([]);
   });
 
@@ -1532,13 +1528,13 @@ describe('after an email-code sign-up', () => {
       world: { imapSuggestion: 'ada@example.org', outlookAvailable: true },
       roundTrip: () => pending.promise,
     });
-    await heading('Connect your work email.');
-    click('Use a different account');
+    await heading('Подключите рабочую почту.');
+    click('Использовать другой аккаунт');
     expect(
-      screen.getByRole('button', { name: 'Continue with Google' })
+      screen.getByRole('button', { name: 'Импортировать рабочую почту' })
     ).toBeTruthy();
     expect(
-      screen.queryByRole('button', { name: 'Opening Google…' })
+      screen.queryByRole('button', { name: 'Открываем Google…' })
     ).toBeNull();
     pending.resolve();
   });
@@ -1552,8 +1548,8 @@ describe('after an email-code sign-up', () => {
         emailAccounts: [inbox('ada@example.org')],
       },
     });
-    await heading(/Connect your work/);
-    expect(screen.getByText('Work email connected')).toBeTruthy();
+    await heading(/Подключите рабочую/);
+    expect(screen.getByText('Рабочая почта подключена')).toBeTruthy();
     expect(fake.connectInboxCalls()).toEqual([]);
   });
 
@@ -1563,8 +1559,10 @@ describe('after an email-code sign-up', () => {
     const { fake } = setup({
       world: { imapSuggestion: undefined, outlookAvailable: true },
     });
-    await heading(/Continue with your work/);
+    await heading(/Продолжите с рабочей/);
     expect(connects(fake.calls())).toEqual([]);
-    expect(screen.getByRole('button', { name: 'Skip for now' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Пропустить пока' })
+    ).toBeTruthy();
   });
 });

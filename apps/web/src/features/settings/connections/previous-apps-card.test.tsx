@@ -1,16 +1,33 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 /**
  * @vitest-environment jsdom
  */
 
 import type { PreviousApp } from '@queries/connectors';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   previousAppRows,
   previousAppsActionable,
   setUpInEmail,
 } from './previous-apps';
 import { PreviousAppsCard } from './previous-apps-card';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const mocks = vi.hoisted(() => ({
   apps: [] as PreviousApp[],
@@ -153,7 +170,7 @@ describe('PreviousAppsCard', () => {
       'GoogleReauthenticate',
       'SlackReauthenticate',
       'Gmail and Google CalendarOpen Settings → Email',
-      'Zoho CRMNo longer available in Macro',
+      'Zoho CRMNo longer available in Rox',
     ]);
     // The catalog's icon wins over the server's.
     expect(mocks.icons).toContain('https://catalog/google.png');

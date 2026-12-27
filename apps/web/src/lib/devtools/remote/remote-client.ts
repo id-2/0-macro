@@ -72,7 +72,7 @@ export function createRemoteClient(
     const value = await new Promise<unknown>((resolve, reject) => {
       const id = post(ask);
       const timer = setTimeout(() => {
-        const message = `The Macro tab did not answer "${ask.op}" in 5 seconds.`;
+        const message = `The Rox tab did not answer "${ask.op}" in 5 seconds.`;
         take(id)?.reject(new Error(message));
       }, REQUEST_TIMEOUT_MS);
       openRequests.set(id, { resolve, reject, timer });

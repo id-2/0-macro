@@ -36,7 +36,7 @@ async function settingsError(response: Response) {
   // Older servers included the account address in this message. Fetch errors
   // can reach telemetry, so never pass that address through.
   const video = body.message.endsWith(
-    "can't add video meetings. Choose a Macro call or a custom location."
+    "can't add video meetings. Choose a Rox call or a custom location."
   );
   let rule =
     'rule' in body && typeof body.rule === 'string' ? body.rule : undefined;
@@ -48,7 +48,7 @@ async function settingsError(response: Response) {
     status: response.status,
     arg: rule,
     message: video
-      ? "This account can't add video meetings. Choose a Macro call or a custom location."
+      ? "This account can't add video meetings. Choose a Rox call or a custom location."
       : body.message,
   };
 }

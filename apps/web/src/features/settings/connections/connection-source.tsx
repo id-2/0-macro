@@ -30,7 +30,7 @@ export type SourceSubject = {
  */
 export function sourceName(source: ConnectionSource): string {
   return match(source)
-    .with('macro', () => 'Macro')
+    .with('macro', () => 'Rox')
     .with('nango', () => 'Nango')
     .with('pipedream', () => 'Pipedream')
     .with('composio', () => 'Composio')

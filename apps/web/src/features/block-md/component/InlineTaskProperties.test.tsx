@@ -1,4 +1,9 @@
 import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
+import {
   $getPinnedProperties,
   $getStoredPinnedProperties,
   ADD_PINNED_PROPERTY_COMMAND,
@@ -32,11 +37,22 @@ import {
 } from 'lexical';
 import { createRoot, createSignal, type Setter } from 'solid-js';
 import { createStore } from 'solid-js/store';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { createPinnedProperties } from '../primitives/create-pinned-properties';
 import type { MarkdownDocumentKind } from '../types';
 import { InlineTaskProperties } from './InlineTaskProperties';
 import { TaskComposerPropertyEditor } from './TaskComposerPropertyEditor';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const mocks = vi.hoisted(() => ({
   editor: undefined as LexicalEditor | undefined,

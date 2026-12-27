@@ -1,4 +1,9 @@
 import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
+import {
   cleanup,
   fireEvent,
   render,
@@ -7,7 +12,16 @@ import {
 } from '@solidjs/testing-library';
 import { invoke } from '@tauri-apps/api/core';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { BundleUpdateStatus } from './TauriProvider';
 import {
   createWaitingForWifiPrompt,
@@ -17,6 +31,9 @@ import {
   WaitingForWifiUpdateDialog,
   WIFI_OFFER_SNOOZE_MS,
 } from './WaitingForWifiUpdateDialog';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('@rox-one/observability', () => ({

@@ -78,7 +78,7 @@ function DevtoolsPage() {
   const attachedTab = () => tabs().find((tab) => tab.tabId === attachedId());
   createEffect(() => {
     const title = attachedTab()?.title;
-    document.title = title ? `Devtools · ${title}` : 'Devtools · Macro';
+    document.title = title ? `Devtools · ${title}` : 'Devtools · Rox';
   });
 
   return (
@@ -90,17 +90,17 @@ function DevtoolsPage() {
             <h1 class="text-base font-medium">Devtools</h1>
             <Show when={attachedId() !== null}>
               <p class="text-ink-muted">
-                Waiting for the Macro tab to answer. It answers when it loads
-                with devtools on.
+                Waiting for the Rox tab to answer. It answers when it loads with
+                devtools on.
               </p>
             </Show>
             <Show
               when={tabs().length > 0}
               fallback={
-                <p class="text-ink-muted">No Macro tab has devtools on.</p>
+                <p class="text-ink-muted">No Rox tab has devtools on.</p>
               }
             >
-              <ul aria-label="Macro tabs" class="flex flex-col gap-1">
+              <ul aria-label="Rox tabs" class="flex flex-col gap-1">
                 <For each={tabs()}>
                   {(tab) => (
                     <li class="flex items-center gap-2">
@@ -128,7 +128,7 @@ function DevtoolsPage() {
                 class="flex shrink-0 items-center justify-between gap-2 border-b border-edge-muted py-1 pl-3 pr-1 text-xs text-ink-muted"
               >
                 <span class="truncate">
-                  The Macro tab closed or is reloading. Devtools attaches again
+                  The Rox tab closed or is reloading. Devtools attaches again
                   when it is back.
                 </span>
                 {/* A fresh load, so no client or tab of the last one is left. */}
