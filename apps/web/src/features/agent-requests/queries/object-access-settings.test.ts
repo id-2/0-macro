@@ -87,3 +87,32 @@ it.each([
   await answerObjectAccessRequest(client, SCOPE, scope, 'r1', approve);
   expect(client.getQueryState(grants)?.isInvalidated).toBe(stale);
 });
+
+it.each([
+  ['SERVER_ERROR', true, ['r1']],
+  ['SERVER_ERROR', false, ['r1']],
+  ['NETWORK_ERROR', true, ['r1']],
+  ['CONFLICT', true, []],
+])(
+  'after %s to an answer (approve: %s) lists %j',
+  async (code, approve, left) => {
+    const requests = agentRequestKeys.objectAccess(SCOPE).queryKey;
+    client.setQueryData(requests, [{ id: 'r1' }]);
+    mocks.fetch.mockResolvedValue(err([{ code, message: '' }]));
+    const scope = {
+      isCurrent: () => true,
+      signal: new AbortController().signal,
+    };
+    const result = await answerObjectAccessRequest(
+      client,
+      SCOPE,
+      scope,
+      'r1',
+      approve
+    );
+    expect(result.isErr()).toBe(true);
+    expect(
+      client.getQueryData<{ id: string }[]>(requests)?.map(({ id }) => id)
+    ).toEqual(left);
+  }
+);
