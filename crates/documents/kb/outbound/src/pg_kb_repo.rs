@@ -1,6 +1,7 @@
 //! PostgreSQL implementation of [`KbRepository`].
 
 mod access;
+mod agent_levels;
 mod classify;
 mod databases;
 mod records;
@@ -83,7 +84,10 @@ impl KbRepository for PgKbRepo {
         user_id: &str,
         document_id: &str,
     ) -> Result<KbRecordDetail, KbError> {
-        self.get_record_impl(user_id, document_id).await
+        self.refuse_withheld(user_id, document_id).await?;
+        let mut record = self.get_record_impl(user_id, document_id).await?;
+        self.drop_withheld_links(user_id, &mut record).await?;
+        Ok(record)
     }
 
     async fn get_record_blob_meta(
@@ -91,6 +95,7 @@ impl KbRepository for PgKbRepo {
         user_id: &str,
         document_id: &str,
     ) -> Result<KbRecordBlobMeta, KbError> {
+        self.refuse_withheld(user_id, document_id).await?;
         self.get_record_blob_meta_impl(user_id, document_id).await
     }
 
@@ -103,15 +108,19 @@ impl KbRepository for PgKbRepo {
         embedding: Option<&[f32]>,
         content_location: Option<&str>,
     ) -> Result<KbRecordDetail, KbError> {
-        self.update_record_impl(
-            user_id,
-            document_id,
-            cmd,
-            mentioned_document_ids,
-            embedding,
-            content_location,
-        )
-        .await
+        self.refuse_withheld(user_id, document_id).await?;
+        let mut record = self
+            .update_record_impl(
+                user_id,
+                document_id,
+                cmd,
+                mentioned_document_ids,
+                embedding,
+                content_location,
+            )
+            .await?;
+        self.drop_withheld_links(user_id, &mut record).await?;
+        Ok(record)
     }
 
     async fn update_record_tags(
@@ -120,6 +129,7 @@ impl KbRepository for PgKbRepo {
         document_id: &str,
         cmd: &UpdateKbRecordTagsCommand,
     ) -> Result<Vec<KbTag>, KbError> {
+        self.refuse_withheld(user_id, document_id).await?;
         let mut tx = self.pool.begin().await.map_err(anyhow::Error::from)?;
         if !check_document_edit_tx(&mut tx, user_id, document_id).await? {
             return Err(KbError::NotFound);
@@ -135,8 +145,12 @@ impl KbRepository for PgKbRepo {
         document_id: &str,
         group_id: &str,
     ) -> Result<KbRecordDetail, KbError> {
-        self.add_replicant_impl(user_id, document_id, group_id)
-            .await
+        self.refuse_withheld(user_id, document_id).await?;
+        let mut record = self
+            .add_replicant_impl(user_id, document_id, group_id)
+            .await?;
+        self.drop_withheld_links(user_id, &mut record).await?;
+        Ok(record)
     }
 
     async fn remove_replicant(
@@ -145,8 +159,12 @@ impl KbRepository for PgKbRepo {
         document_id: &str,
         group_id: &str,
     ) -> Result<KbRecordDetail, KbError> {
-        self.remove_replicant_impl(user_id, document_id, group_id)
-            .await
+        self.refuse_withheld(user_id, document_id).await?;
+        let mut record = self
+            .remove_replicant_impl(user_id, document_id, group_id)
+            .await?;
+        self.drop_withheld_links(user_id, &mut record).await?;
+        Ok(record)
     }
 
     async fn load_classify_input(
@@ -154,6 +172,7 @@ impl KbRepository for PgKbRepo {
         user_id: &str,
         document_id: &str,
     ) -> Result<ClassifyInput, KbError> {
+        self.refuse_withheld(user_id, document_id).await?;
         self.load_classify_input_impl(user_id, document_id).await
     }
 
@@ -170,7 +189,10 @@ impl KbRepository for PgKbRepo {
         user_id: &str,
         query: &KbSearchQuery,
     ) -> Result<KbSearchResult, KbError> {
-        execute_single_search_query(&self.pool, user_id, query).await
+        let mut found = execute_single_search_query(&self.pool, user_id, query).await?;
+        self.drop_withheld_records(user_id, &mut found.items)
+            .await?;
+        Ok(found)
     }
 
     async fn create_smart_group(
@@ -202,8 +224,11 @@ impl KbRepository for PgKbRepo {
         limit: Option<i64>,
         cursor: Option<&str>,
     ) -> Result<KbSmartGroupRunResult, KbError> {
-        self.run_smart_group_impl(user_id, smart_group_id, limit, cursor)
-            .await
+        let mut run = self
+            .run_smart_group_impl(user_id, smart_group_id, limit, cursor)
+            .await?;
+        self.drop_withheld_records(user_id, &mut run.items).await?;
+        Ok(run)
     }
 
     async fn list_smart_rules(

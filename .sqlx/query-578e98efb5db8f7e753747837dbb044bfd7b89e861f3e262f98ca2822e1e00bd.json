@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT id, agent_user_id, user_id, object_kind, object_id, level,\n                   fragment AS \"fragment: Json<FragmentSelector>\",\n                   external_model, task_id, reason, status, answered_at, created_at, expires_at\n            FROM agent_object_access_requests\n            WHERE id = $1 AND agent_user_id = $2\n            ",
+  "query": "\n            SELECT id, agent_user_id, user_id, object_kind, object_id, level,\n                   fragment AS \"fragment: Json<FragmentSelector>\",\n                   external_model, task_id, request_id, created_at, expires_at\n            FROM (\n                -- OFFSET 0 keeps the planner from walking everyone's grants\n                -- newest first until it has met $2 of this person's.\n                SELECT * FROM agent_object_access_grants\n                WHERE user_id = $1\n                  AND revoked_at IS NULL\n                  AND (expires_at IS NULL OR expires_at > now())\n                OFFSET 0\n            ) own\n            ORDER BY id DESC\n            LIMIT $2\n            ",
   "describe": {
     "columns": [
       {
@@ -50,34 +50,24 @@
       },
       {
         "ordinal": 9,
-        "name": "reason",
-        "type_info": "Text"
+        "name": "request_id",
+        "type_info": "Uuid"
       },
       {
         "ordinal": 10,
-        "name": "status",
-        "type_info": "Text"
-      },
-      {
-        "ordinal": 11,
-        "name": "answered_at",
-        "type_info": "Timestamptz"
-      },
-      {
-        "ordinal": 12,
         "name": "created_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 13,
+        "ordinal": 11,
         "name": "expires_at",
         "type_info": "Timestamptz"
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Text"
+        "Text",
+        "Int8"
       ]
     },
     "nullable": [
@@ -89,13 +79,11 @@
       false,
       true,
       false,
-      false,
-      false,
-      false,
+      true,
       true,
       false,
-      false
+      true
     ]
   },
-  "hash": "067fef35020151edacc05f8954269421541cf1deb56b591c12ec5462a1b56a79"
+  "hash": "578e98efb5db8f7e753747837dbb044bfd7b89e861f3e262f98ca2822e1e00bd"
 }

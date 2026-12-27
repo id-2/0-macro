@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT (\n                SELECT saved.document_id FROM document_email saved\n                JOIN \"Document\" document ON document.id = saved.document_id\n                WHERE saved.email_attachment_id = attachment.id\n                  AND document.owner = link.rox_id\n                  AND document.\"deletedAt\" IS NULL\n                ORDER BY saved.document_id\n                LIMIT 1\n            ) AS \"document_id?\"\n            FROM email_attachments attachment\n            JOIN email_messages message ON message.id = attachment.message_id\n            JOIN email_links link ON link.id = message.link_id\n            WHERE attachment.id = $1 AND message.id = $2 AND link.rox_id = $3\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "document_id?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a9d183c1871b760dde6e3264e9683c8b22b377c65db8824fdd68c039f58d4c52"
+}

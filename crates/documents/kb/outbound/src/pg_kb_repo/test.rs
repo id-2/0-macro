@@ -26,6 +26,8 @@ use kb_core::{
     service::KbServiceImpl,
 };
 
+mod agent_levels;
+
 const ALICE: &str = "macro|kb-alice@rox.one";
 const BOB: &str = "macro|kb-bob@rox.one";
 const CAROL: &str = "macro|kb-carol@rox.one";

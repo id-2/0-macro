@@ -1,4 +1,5 @@
 import { useOpenAgentDm } from '@app/features/agent-dms/open-agent-dm';
+import { ObjectAccessRequests } from '@app/features/agent-requests/views/object-access-requests';
 import {
   type AgentKind,
   isCoderHarness,
@@ -102,6 +103,7 @@ import {
 } from './agentSettingsState';
 import { ConnectorAppPicker } from './ConnectorAppPicker';
 import { CursorConnectPage } from './CursorConnectPage';
+import { AgentObjectAccessSetting } from './components/agent-object-access-setting';
 import { AgentSetupStrips } from './components/agent-setup-strips';
 import { AutoArchiveSetting } from './components/auto-archive-setting';
 import { CodingPreferencesSetting } from './components/coding-preferences-setting';
@@ -557,6 +559,8 @@ export function Agents(props: {
             </SettingsSurface>
           </section>
 
+          <ObjectAccessRequests />
+          <AgentObjectAccessSetting />
           <CodingPreferencesSetting />
           <AutoArchiveSetting />
         </SettingsPage>

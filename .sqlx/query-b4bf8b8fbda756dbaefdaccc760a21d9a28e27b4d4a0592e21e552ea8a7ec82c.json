@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT (\n            EXISTS (\n                SELECT 1 FROM agent_object_access_defaults WHERE agent_user_id = $1\n            )\n            OR EXISTS (\n                SELECT 1 FROM agent_object_access_grants\n                WHERE agent_user_id = $1 AND task_id IS NULL AND revoked_at IS NULL\n            )\n        ) AS \"has_levels!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "has_levels!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b4bf8b8fbda756dbaefdaccc760a21d9a28e27b4d4a0592e21e552ea8a7ec82c"
+}

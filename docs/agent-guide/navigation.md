@@ -2246,6 +2246,11 @@ tasks** and **Open pull requests** switches, then **Auto-archive**: **When its
 pull requests merge** and **When its machine session closes** switches. The
 switches are off by default; each saves on toggle and reverts with a toast if the
 save fails.
+The same page has what agents may read of the viewer's email and documents, each
+section hidden while it has nothing: open access requests with approve and decline;
+**What agents may read**, one select per agent the viewer created and kind of
+object (a failed save keeps the old level and shows a toast); **Approved for a task**
+with **Take back** on each row; and **Recently refused**, the latest 20 refusals.
 
 Home does not bind Delete or Backspace to deleting list items. These keys remain
 available to the open editor (for example, clearing a selected spreadsheet range).

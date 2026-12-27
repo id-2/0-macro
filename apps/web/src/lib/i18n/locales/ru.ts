@@ -10,6 +10,7 @@ import agentControls from './ru/agent-controls';
 import agentCreator from './ru/agent-creator';
 import agentNavigation from './ru/agent-navigation';
 import agentNotificationSettings from './ru/agent-notification-settings';
+import agentObjectAccess from './ru/agent-object-access';
 import agentRequests from './ru/agent-requests';
 import agentScreen from './ru/agent-screen';
 import agentSetup from './ru/agent-setup';
@@ -202,6 +203,7 @@ export default {
   scheduling,
   searchOperators,
   searchResults,
+  agentObjectAccess,
   settingsAgents,
   settingsBilling,
   settingsDownloads,

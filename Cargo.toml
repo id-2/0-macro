@@ -149,9 +149,6 @@ members = [
   "crates/ai/teammates/agent_approvals/core",
   "crates/ai/teammates/agent_approvals/inbound",
   "crates/ai/teammates/agent_approvals/outbound",
-  "crates/ai/teammates/agent_object_access/core",
-  "crates/ai/teammates/agent_object_access/inbound",
-  "crates/ai/teammates/agent_object_access/outbound",
   "crates/ai/teammates/agent_credentials",
   "crates/ai/teammates/agent_egress/core",
   "crates/ai/teammates/agent_egress/inbound",
@@ -166,6 +163,9 @@ members = [
   "crates/ai/teammates/agent_mailbox/core",
   "crates/ai/teammates/agent_mailbox/inbound",
   "crates/ai/teammates/agent_mailbox/outbound",
+  "crates/ai/teammates/agent_object_access/core",
+  "crates/ai/teammates/agent_object_access/inbound",
+  "crates/ai/teammates/agent_object_access/outbound",
   "crates/ai/teammates/brain_gateway/core",
   "crates/ai/teammates/brain_gateway/inbound",
   "crates/ai/teammates/brain_gateway/outbound",
@@ -1036,9 +1036,6 @@ agent_approval_events = { path = "crates/ai/teammates/agent_approval_events" }
 agent_approvals_core = { path = "crates/ai/teammates/agent_approvals/core" }
 agent_approvals_inbound = { path = "crates/ai/teammates/agent_approvals/inbound" }
 agent_approvals_outbound = { path = "crates/ai/teammates/agent_approvals/outbound" }
-agent_object_access_core = { path = "crates/ai/teammates/agent_object_access/core" }
-agent_object_access_inbound = { path = "crates/ai/teammates/agent_object_access/inbound" }
-agent_object_access_outbound = { path = "crates/ai/teammates/agent_object_access/outbound" }
 agent_attribution = { path = "crates/types/models/agent_attribution" }
 agent_changes_core = { path = "crates/ai/sessions/agent_changes/core", default-features = false }
 agent_changes_inbound = { path = "crates/ai/sessions/agent_changes/inbound", default-features = false }
@@ -1072,6 +1069,9 @@ agent_mailbox_core = { path = "crates/ai/teammates/agent_mailbox/core", default-
 agent_mailbox_fake_vendor = { path = "crates/testing/agent_mailbox_fake_vendor" }
 agent_mailbox_inbound = { path = "crates/ai/teammates/agent_mailbox/inbound", default-features = false }
 agent_mailbox_outbound = { path = "crates/ai/teammates/agent_mailbox/outbound", default-features = false }
+agent_object_access_core = { path = "crates/ai/teammates/agent_object_access/core" }
+agent_object_access_inbound = { path = "crates/ai/teammates/agent_object_access/inbound" }
+agent_object_access_outbound = { path = "crates/ai/teammates/agent_object_access/outbound" }
 agent_preview_core = { path = "crates/ai/sessions/agent_preview/core", default-features = false }
 agent_preview_inbound = { path = "crates/ai/sessions/agent_preview/inbound", default-features = false }
 agent_preview_outbound = { path = "crates/ai/sessions/agent_preview/outbound", default-features = false }

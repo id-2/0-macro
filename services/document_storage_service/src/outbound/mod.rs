@@ -4,6 +4,7 @@ pub mod access_requests;
 pub mod agent_approvals;
 pub mod agent_directory;
 pub mod agent_dm_authorizer;
+pub mod agent_object_contents;
 pub mod agent_working_branches;
 pub mod bot_automations;
 pub mod bot_routines;

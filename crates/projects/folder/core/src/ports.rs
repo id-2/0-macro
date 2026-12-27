@@ -3,7 +3,7 @@
 //! These traits define the contracts implemented by inbound-facing services
 //! and outbound infrastructure adapters.
 
-use std::future::Future;
+use std::{collections::HashSet, future::Future};
 
 use bulk_upload_types::{
     BulkUploadRequest, BulkUploadRequestDocuments, UploadExtractFolderRequest,
@@ -96,6 +96,14 @@ pub trait ProjectRepo: Send + Sync + 'static {
         project_id: &str,
         limit: usize,
     ) -> impl Future<Output = Result<ProjectTree, Self::Err>> + Send;
+
+    /// The ids among `document_ids` whose content their owners keep from
+    /// `user`; none for anyone who is not an agent.
+    fn documents_withheld_from<'a>(
+        &self,
+        user: RoxUserIdStr<'a>,
+        document_ids: &'a [String],
+    ) -> impl Future<Output = Result<HashSet<String>, Self::Err>> + Send;
 
     /// Get the project's share permission configuration.
     fn get_project_share_permission(
