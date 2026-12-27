@@ -3,6 +3,7 @@ import {
   enableRoxOverhaulSectionQuickBar,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
+import BookOpenIcon from '@icon/system/regular/book-open.svg';
 import GearIcon from '@icon/system/regular/gear.svg';
 import GitBranchIcon from '@icon/system/regular/git-branch.svg';
 import GitPullRequestIcon from '@icon/system/regular/git-pull-request.svg';
@@ -11,6 +12,7 @@ import ListChecksIcon from '@icon/system/regular/list-checks.svg';
 import LockKeyIcon from '@icon/system/regular/lock-key.svg';
 import NotePencilIcon from '@icon/system/regular/note-pencil.svg';
 import PlusCircleIcon from '@icon/system/regular/plus-circle.svg';
+import PulseIcon from '@icon/system/regular/pulse.svg';
 import RobotIcon from '@icon/system/regular/robot.svg';
 import SparkleIcon from '@icon/system/regular/sparkle.svg';
 import UsersIcon from '@icon/system/regular/users.svg';
@@ -32,6 +34,7 @@ import { useSectionQuickPrefs } from './use-section-quick-prefs';
 type IconComponent = Component<{ class?: string }>;
 
 const ICON_MAP: Record<string, IconComponent> = {
+  'book-open': BookOpenIcon,
   'git-branch': GitBranchIcon,
   'git-pull-request': GitPullRequestIcon,
   kanban: KanbanIcon,
@@ -39,6 +42,7 @@ const ICON_MAP: Record<string, IconComponent> = {
   'lock-key': LockKeyIcon,
   'note-pencil': NotePencilIcon,
   'plus-circle': PlusCircleIcon,
+  pulse: PulseIcon,
   robot: RobotIcon,
   users: UsersIcon,
   'warning-circle': WarningCircleIcon,
@@ -46,9 +50,9 @@ const ICON_MAP: Record<string, IconComponent> = {
 
 const TONE_CLASSES: Record<QuickActionTone, string> = {
   accent: 'bg-accent/12 text-accent',
-  success: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400',
-  warning: 'bg-amber-500/12 text-amber-600 dark:text-amber-400',
-  failure: 'bg-rose-500/12 text-rose-600 dark:text-rose-400',
+  success: 'bg-success-bg text-success-ink',
+  warning: 'bg-warning-bg text-warning-ink',
+  failure: 'bg-failure-bg text-failure-ink',
   neutral: 'bg-ink/8 text-ink-muted',
 };
 
@@ -172,7 +176,7 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
 
         <div
           class={cn(
-            'flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 lg:grid-cols-4'
+            'flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] sm:overflow-visible sm:pb-0'
           )}
         >
           <For each={visibleTiles()}>
@@ -205,7 +209,7 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
                       {tile.title}
                     </span>
                     <Show when={!props.compact}>
-                      <span class="block truncate text-[11px] text-ink-muted">
+                      <span class="mt-0.5 block text-xs leading-snug text-ink-muted">
                         {tile.description}
                       </span>
                     </Show>

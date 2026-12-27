@@ -827,6 +827,12 @@ function AgentsWorkspace(props: AgentsViewProps) {
                                 actions={{
                                   'new-agent': () =>
                                     openPage('agents', 'agent', 'agents'),
+                                  'open-prompts': () =>
+                                    layout.openWithSplit(
+                                      { type: 'component', id: 'skills' },
+                                      { referredFrom: 'agents' }
+                                    ),
+                                  'open-logs': () => openPage('routines'),
                                 }}
                               />
                               <div class="body">
