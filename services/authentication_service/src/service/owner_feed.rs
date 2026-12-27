@@ -15,7 +15,7 @@ use super::owner_change::{Change, ChangeError};
 
 mod read;
 
-pub(crate) use read::read;
+pub(crate) use read::{check, read};
 
 const GROUPS: [&str; 4] = ["topic", "department", "industry", "everyday_life"];
 const ROLES: [&str; 3] = ["rox", "external", "partner"];
@@ -361,7 +361,7 @@ pub(crate) async fn prepare(
                         conn,
                         "SELECT revision, jsonb_build_object('name', name, 'role', role,
                                 'active', active, 'revision', revision)
-                         FROM feed_sources WHERE id::text = $1 FOR UPDATE",
+                         FROM feed_sources WHERE id = $1::uuid FOR UPDATE",
                         &source_id.to_string(),
                         revision,
                     )

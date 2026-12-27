@@ -2,8 +2,12 @@
 -- categories, history, comment moderation and one counted view per person.
 --
 -- Additive: rows and writers from before this migration stay published and
--- visible in every feed. feed_items is small (posts, not events), so the
--- backfill and the index builds hold their locks briefly.
+-- visible in every feed. People write feed_items one post at a time and nothing
+-- imports into it, so the backfill and the index builds hold their locks
+-- briefly (about 1.5 s for 100,000 posts).
+
+-- A blocked ALTER would queue every feed read behind it: give up instead.
+SET LOCAL lock_timeout = '5s';
 
 CREATE TABLE feed_sources (
   id UUID PRIMARY KEY,

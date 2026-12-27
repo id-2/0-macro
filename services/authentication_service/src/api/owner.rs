@@ -1210,7 +1210,12 @@ async fn transact(
     );
     let account_quotas = matches!(&op, Ok(Operation::Read(read)) if is_account_quotas_read(read));
     let summary = match &op {
-        Ok(Operation::Read(read)) if matches!(read.domain, Domain::Overview | Domain::Services) => {
+        Ok(Operation::Read(read))
+            if matches!(
+                read.domain,
+                Domain::Overview | Domain::Services | Domain::Feed
+            ) =>
+        {
             Some((read.domain, read.query.clone()))
         }
         _ => None,
@@ -1323,6 +1328,7 @@ async fn apply(
             match read.domain {
                 Domain::Overview => owner_overview::window_hours(&read.query).map(|_| Value::Null),
                 Domain::Services => owner_services::check(&read.query).map(|()| Value::Null),
+                Domain::Feed => owner_feed::check(&read.query).map(|()| Value::Null),
                 domain => domain.read(conn, read.query).await,
             }
             .map_err(Failure::from)

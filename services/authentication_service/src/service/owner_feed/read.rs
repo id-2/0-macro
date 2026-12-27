@@ -146,6 +146,13 @@ fn page<T>(mut rows: Vec<T>, limit: i64) -> (Vec<T>, bool) {
     (rows, more)
 }
 
+/// Refuses a malformed query before the page itself is read.
+pub(crate) fn check(query: &Value) -> Result<(), ChangeError> {
+    FeedRead::deserialize(query)
+        .map(|_| ())
+        .map_err(|_| ChangeError::Invalid)
+}
+
 pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value, ChangeError> {
     match FeedRead::deserialize(query).map_err(|_| ChangeError::Invalid)? {
         FeedRead::Items {
