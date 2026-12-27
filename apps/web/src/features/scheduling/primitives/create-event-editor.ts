@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import deepEqual from 'fast-deep-equal';
 import { type Accessor, batch, createSignal } from 'solid-js';
 import { unwrap } from 'solid-js/store';
@@ -106,7 +107,7 @@ export function createEventEditor(options: {
       ? [
           {
             field: 'scheduleId' as const,
-            message: 'Choose an availability schedule.',
+            message: t('schedulingExtra.chooseSchedule'),
           },
         ]
       : []),
@@ -114,8 +115,7 @@ export function createEventEditor(options: {
       ? [
           {
             field: 'hosts' as const,
-            message:
-              'Remove former team members from the selected hosts before saving.',
+            message: t('schedulingExtra.removeFormer'),
           },
         ]
       : []),
@@ -282,7 +282,7 @@ export function createEventEditor(options: {
       setSubmitError(
         cause instanceof Error
           ? cause.message
-          : 'Could not save this booking link.'
+          : t('schedulingExtra.linkSaveFailed')
       );
     }
   };

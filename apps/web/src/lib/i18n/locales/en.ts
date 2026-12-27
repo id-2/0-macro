@@ -32,8 +32,10 @@ import botScenarios from './en/bot-scenarios';
 import botSchedule from './en/bot-schedule';
 import botSpend from './en/bot-spend';
 import calendar from './en/calendar';
+import calendarExtra from './en/calendar-extra';
 import calendarPrompt from './en/calendar-prompt';
 import calls from './en/calls';
+import callsView from './en/calls-view';
 import changesView from './en/changes-view';
 import channelComposer from './en/channel-composer';
 import channelLabels from './en/channel-labels';
@@ -52,6 +54,7 @@ import connectorRemoval from './en/connector-removal';
 import contacts from './en/contacts';
 import create from './en/create';
 import crm from './en/crm';
+import crmExtra from './en/crm-extra';
 import crmRecord from './en/crm-record';
 import databaseAnswers from './en/database-answers';
 import dictation from './en/dictation';
@@ -176,9 +179,12 @@ import imap from './en/imap';
 import importJobs from './en/import-jobs';
 import kb from './en/kb';
 import localRuntime from './en/local-runtime';
+import mailCompose from './en/mail-compose';
 import mailImport from './en/mail-import';
+import mailView from './en/mail-view';
 import markdownEditor from './en/markdown-editor';
 import markdownImage from './en/markdown-image';
+import meetings from './en/meetings';
 import messageActions from './en/message-actions';
 import mobile from './en/mobile';
 import modelPicker from './en/model-picker';
@@ -204,6 +210,7 @@ import roxAccount from './en/rox-account';
 import runtimeSharing from './en/runtime-sharing';
 import savedViews from './en/saved-views';
 import scheduling from './en/scheduling';
+import schedulingExtra from './en/scheduling-extra';
 import searchFilters from './en/search-filters';
 import searchOperators from './en/search-operators';
 import searchResults from './en/search-results';
@@ -258,6 +265,12 @@ import video from './en/video';
 import viewMenus from './en/view-menus';
 import workspaceLayouts from './en/workspace-layouts';
 export default {
+  crmExtra,
+  schedulingExtra,
+  calendarExtra,
+  meetings,
+  mailCompose,
+  mailView,
   agentUi,
   aiStudio,
   channelUi,
@@ -303,6 +316,7 @@ export default {
   calendar,
   calendarPrompt,
   calls,
+  callsView,
   channelComposer,
   channelLabels,
   channelNotificationStacks,

@@ -1,8 +1,11 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { createRoot, createSignal } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { LocalDraft } from '../core/local-draft';
 import { createComposeContext } from '../tests/capabilities';
 import { createDraftSyncStatus } from './draft-sync-status';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const disposers: (() => void)[] = [];
 afterEach(() => {

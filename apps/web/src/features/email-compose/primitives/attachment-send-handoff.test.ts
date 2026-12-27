@@ -1,7 +1,10 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { createComposeContext } from '../tests/capabilities';
 import { mountEmailComposer } from '../tests/composer';
 import { mountReplyComposer } from '../tests/reply';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());

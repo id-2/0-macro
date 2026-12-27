@@ -1,9 +1,12 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { CrmCompanyEntity } from '@entity';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import type { JSX, ParentProps } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { CrmContact } from '../core/contact';
 import { CompanyContactsSection } from './company-contacts-section';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const { openCreateContact, team } = vi.hoisted(() => ({
   openCreateContact: vi.fn(),
@@ -172,7 +175,7 @@ it('filters by email and keeps the search available with no results', () => {
   render(() => (
     <CompanyContactsSection company={{ id: 'co' } as CrmCompanyEntity} />
   ));
-  const search = screen.getByRole('textbox', { name: 'Search team' });
+  const search = screen.getByRole('textbox', { name: 'Search: Team' });
   fireEvent.input(search, { target: { value: 'procurement' } });
   expect(screen.queryByRole('button', { name: /Avery Chen/ })).toBeNull();
   screen.getByRole('button', { name: /procurement@example.com/ });
@@ -180,7 +183,7 @@ it('filters by email and keeps the search available with no results', () => {
   screen.getByText('No matching contacts.');
   fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
   screen.getByRole('button', { name: /Avery Chen/ });
-  expect(screen.getByRole('textbox', { name: 'Search team' })).toBe(search);
+  expect(screen.getByRole('textbox', { name: 'Search: Team' })).toBe(search);
 });
 
 it('excludes hidden contacts from an admin response, including search matches', () => {
@@ -197,7 +200,7 @@ it('excludes hidden contacts from an admin response, including search matches', 
   ));
   screen.getByRole('button', { name: /Avery Chen/ });
   expect(screen.queryByRole('button', { name: /Removed person/ })).toBeNull();
-  fireEvent.input(screen.getByRole('textbox', { name: 'Search team' }), {
+  fireEvent.input(screen.getByRole('textbox', { name: 'Search: Team' }), {
     target: { value: 'Removed person' },
   });
   screen.getByText('No matching contacts.');
@@ -218,7 +221,7 @@ it('shows the rows the server matched for the typed search, narrowing only an ea
     },
   ];
   const typeSearch = () =>
-    fireEvent.input(screen.getByRole('textbox', { name: 'Search team' }), {
+    fireEvent.input(screen.getByRole('textbox', { name: 'Search: Team' }), {
       target: { value: ' İstanbul ' },
     });
 

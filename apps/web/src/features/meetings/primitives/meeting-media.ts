@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   recordCallMediaFailure,
   traceCallMedia,
@@ -43,8 +44,8 @@ function errorName(error: unknown) {
 }
 
 function mediaErrorMessage(device: 'microphone' | 'camera', error: unknown) {
-  const label = device === 'microphone' ? 'Microphone' : 'Camera';
-  const retry = 'then turn it on to retry.';
+  const label =
+    device === 'microphone' ? t('meetings.microphone') : t('meetings.camera');
   switch (errorName(error)) {
     case 'NotAllowedError':
     case 'SecurityError':
@@ -58,23 +59,23 @@ function mediaErrorMessage(device: 'microphone' | 'camera', error: unknown) {
     case 'AbortError':
       return {
         permission: false,
-        text: `${label} is in use by another app or tab. Close it, ${retry}`,
+        text: t('meetings.deviceInUse', { device: label }),
       };
     case 'NotSupportedError':
       return {
         permission: false,
-        text: `${label} isn’t available in this app or browser. Update it, ${retry}`,
+        text: t('meetings.deviceUnsupported', { device: label }),
       };
     case 'NotFoundError':
     case 'OverconstrainedError':
       return {
         permission: false,
-        text: `No ${label.toLowerCase()} found. Connect one, ${retry}`,
+        text: t('meetings.deviceMissing', { device: label.toLowerCase() }),
       };
     default:
       return {
         permission: false,
-        text: `${label} is unavailable. Check the device, ${retry}`,
+        text: t('meetings.deviceUnavailable', { device: label }),
       };
   }
 }
@@ -178,9 +179,7 @@ export function createMeetingMedia(
       setDeviceError(undefined);
     } catch {
       if (!disposed && generation === enumerationGeneration)
-        setDeviceError(
-          'Could not list your devices. Check browser permissions and try again.'
-        );
+        setDeviceError(t('meetings.deviceListFailed'));
     }
   }
   async function updatePreview() {
@@ -224,9 +223,7 @@ export function createMeetingMedia(
     } catch (error) {
       if (disposed || generation !== previewGeneration) return;
       console.warn('[meeting] background preview failed', error);
-      setBackgroundError(
-        'Couldn’t apply the background. Your camera is off. Choose another background or None, then turn the camera on to retry.'
-      );
+      setBackgroundError(t('meetings.backgroundFailed'));
       setCamera(false);
       stop('camera');
     } finally {
@@ -244,9 +241,11 @@ export function createMeetingMedia(
       if (streams[device] !== stream) return;
       setEnabled(device, false);
       stop(device);
+      const label =
+        device === 'camera' ? t('meetings.camera') : t('meetings.microphone');
       setErrors((current) => ({
         ...current,
-        [device]: `${device === 'camera' ? 'Camera' : 'Microphone'} disconnected. Select a device and turn it on to retry.`,
+        [device]: t('meetings.deviceDisconnected', { device: label }),
       }));
       fireAndForget(refreshDevices(), 'meeting-media');
     });

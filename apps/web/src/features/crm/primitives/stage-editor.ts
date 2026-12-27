@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { createMemo, createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import type {
@@ -104,7 +105,11 @@ export function createStageEditor(input: {
     next.splice(toIndex, 0, ...next.splice(fromIndex, 1));
     setPendingOrder(next.map((stage) => stage.id));
     setAnnouncement(
-      `${moved.label} moved to position ${toIndex + 1} of ${stages.length}`
+      t('crmExtra.stageMoved', {
+        name: moved.label,
+        position: toIndex + 1,
+        total: stages.length,
+      })
     );
     replace(toStageInputs(next), { onSettled: () => setPendingOrder(null) });
   };

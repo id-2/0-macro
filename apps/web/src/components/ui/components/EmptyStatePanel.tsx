@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { openExternalUrl } from '@core/util/url';
 import { type Component, children, type JSXElement, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
@@ -159,7 +160,7 @@ export function EmptyStatePanel(props: EmptyStatePanelProps) {
                   icon={props.documentationIcon}
                   onClick={() => openExternalUrl(url())}
                 >
-                  {props.documentationLabel ?? 'Documentation'}
+                  {props.documentationLabel ?? t('searchResults.documentation')}
                 </PillButton>
               )}
             </Show>

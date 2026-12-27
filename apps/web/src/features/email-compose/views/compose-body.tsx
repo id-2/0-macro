@@ -1,4 +1,5 @@
 import { EmailAttachmentPill } from '@app/features/email-message/components/attachment-pill';
+import { t } from '@app/lib/i18n';
 import { useMacroMentionLinkResolver } from '@components/app/split-layout/split-router/mention-links';
 import { FileDropOverlay } from '@core/component/FileDropOverlay';
 import { MarkdownTextarea } from '@core/component/LexicalMarkdown/component/core/MarkdownTextarea';
@@ -140,7 +141,7 @@ export function ComposeBody(props: {
           }}
         >
           <div class={cn('absolute inset-0', !isDragging() && 'hidden')}>
-            <FileDropOverlay>Drop file(s) to attach</FileDropOverlay>
+            <FileDropOverlay>{t('mailCompose.dropFiles')}</FileDropOverlay>
           </div>
 
           <ScrollArea.Root class="h-full w-full">
@@ -158,7 +159,7 @@ export function ComposeBody(props: {
                   initialValue={ctx.initialMarkdown?.()}
                   class="text-base wrap-break-word text-ink h-auto overflow-visible"
                   editable={() => !ctx.disabled()}
-                  placeholder="Use `@` to reference files"
+                  placeholder={t('mailCompose.fileHint')}
                   onChange={ctx.onContentChange}
                   onUserMention={(mention) => {
                     addUserMentionToCc({

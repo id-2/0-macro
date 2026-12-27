@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import EmptyStateCallsGraphic from '@design/empty-state-calls.svg';
 import EmptyStateDocGraphic from '@design/empty-state-doc.svg';
 import { createSignal } from 'solid-js';
@@ -20,11 +21,11 @@ export function RecordFilesSection(props: {
   const files = crm.createRecordFiles(() => props.scope);
   return (
     <RecordSection
-      title="Files"
+      title={t('crmExtra.files')}
       search={search()}
       onSearchChange={setSearch}
       createAction={{
-        label: 'New note',
+        label: t('crmExtra.newNote'),
         onClick: () => crm.openCreateItem('notes'),
       }}
     >
@@ -38,10 +39,14 @@ export function RecordFilesSection(props: {
         emptyContent={
           <CrmListEmpty
             graphic={EmptyStateDocGraphic}
-            title="No files linked yet"
-            description={`Create a note and link it to this ${props.scope?.type ?? 'record'} through its Companies or Contacts property.`}
+            title={t('crmExtra.noFiles')}
+            description={
+              props.scope?.type === 'contact'
+                ? t('crmExtra.notesForContact')
+                : t('crmExtra.notesForCompany')
+            }
             action={{
-              label: 'New note',
+              label: t('crmExtra.newNote'),
               onClick: () => crm.openCreateItem('notes'),
             }}
           />
@@ -64,11 +69,11 @@ export function RecordCallsSection(props: {
   const calls = crm.createRecordCalls(() => props.scope);
   return (
     <RecordSection
-      title="Calls"
+      title={t('crmExtra.calls')}
       search={search()}
       onSearchChange={setSearch}
       createAction={{
-        label: 'New call',
+        label: t('crmExtra.newCall'),
         onClick: () => crm.openCreateItem('calls'),
       }}
     >
@@ -82,10 +87,14 @@ export function RecordCallsSection(props: {
         emptyContent={
           <CrmListEmpty
             graphic={EmptyStateCallsGraphic}
-            title="No calls linked yet"
-            description={`Calls with a Companies or Contacts link to this ${props.scope?.type ?? 'record'} will appear here.`}
+            title={t('crmExtra.noCalls')}
+            description={
+              props.scope?.type === 'contact'
+                ? t('crmExtra.callsForContact')
+                : t('crmExtra.callsForCompany')
+            }
             action={{
-              label: 'New call',
+              label: t('crmExtra.newCall'),
               onClick: () => crm.openCreateItem('calls'),
             }}
           />
@@ -110,7 +119,11 @@ export function RecordReferencesSection(props: {
       source={references}
       onFailure={props.onFailure}
       pending={!props.scope}
-      empty={`Nothing references this ${props.scope?.type ?? 'record'} yet.`}
+      empty={
+        props.scope?.type === 'contact'
+          ? t('crmExtra.referencesNoneContact')
+          : t('crmExtra.referencesNoneCompany')
+      }
       panel
     />
   );

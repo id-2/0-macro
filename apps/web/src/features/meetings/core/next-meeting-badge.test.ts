@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { nextMeetingBadge } from './next-meeting-badge';
 import type { UpcomingCalendarEvent } from './upcoming-calendar-events';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const NOW = new Date('2026-10-07T15:00:00Z');
 

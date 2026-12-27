@@ -175,6 +175,9 @@ export type CrmContext = {
      * false when none does.
      */
     focusShownPipeline(pipelineId: string): boolean;
+    showCompanies(): void;
+    /** The personal address book, separate from CRM people. */
+    showContacts(): void;
     /** Open any soup row (email, file, call, ...) in a split. */
     openEntity(
       entity: import('@entity').EntityData,

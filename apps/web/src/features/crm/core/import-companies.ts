@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { err, ok, type Result } from 'neverthrow';
 import { match } from 'ts-pattern';
 import { companyDomainOf } from './company';
@@ -27,18 +28,12 @@ export function importedText(value: string | undefined): string {
 
 export function companyImportMessage(failure: CompanyImportFailure): string {
   return match(failure)
-    .with(
-      { kind: 'no-domain-column' },
-      () => 'Include a Domain column, with domains like acme.com.'
-    )
-    .with(
-      { kind: 'no-companies' },
-      () => 'No rows have a domain like acme.com.'
-    )
-    .with(
-      { kind: 'too-many-rows' },
-      () =>
-        `Import up to ${MAX_COMPANY_IMPORT_ROWS.toLocaleString('en-US')} companies at a time.`
+    .with({ kind: 'no-domain-column' }, () => t('crmExtra.includeDomain'))
+    .with({ kind: 'no-companies' }, () => t('crmExtra.noDomainRows'))
+    .with({ kind: 'too-many-rows' }, () =>
+      t('crmExtra.importLimit', {
+        count: MAX_COMPANY_IMPORT_ROWS.toLocaleString('en-US'),
+      })
     )
     .exhaustive();
 }

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   createCalendarOccurrenceQueryRange,
@@ -140,7 +141,7 @@ export function useUpcomingCalendarEventsSource(options: SourceOptions) {
       activeWindows().some(({ query }) => query.isPending),
     error: () =>
       activeWindows().some(({ query }) => query.isError)
-        ? 'Could not load upcoming events.'
+        ? t('meetings.upcomingFailed')
         : undefined,
     refresh: () => {
       for (const { query } of activeWindows())

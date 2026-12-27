@@ -26,20 +26,24 @@ export function ResponsiveContactListHeader(props: { class?: string }) {
           style={{ 'grid-area': 'content' }}
           class="flex items-center min-w-0"
         >
-          <CrmSortHeader sortId="name" label="Person" align="start" />
+          <CrmSortHeader
+            sortId="name"
+            label={t('crmExtra.person')}
+            align="start"
+          />
         </div>
         <div style={{ 'grid-area': 'role' }} class="truncate">
           {t('crm.role')}
         </div>
         <div style={{ 'grid-area': 'company' }} class="truncate">
-          Company
+          {t('crmExtra.company')}
         </div>
         <div style={{ 'grid-area': 'timestamp' }} class="flex min-w-0">
           <CrmSortHeader
             sortId="updated_at"
-            label="Last contacted"
+            label={t('crmExtra.lastContacted')}
             align="end"
-            title="Most recent email interaction, incoming or outgoing"
+            title={t('crmExtra.lastContactedHint')}
           />
         </div>
       </div>

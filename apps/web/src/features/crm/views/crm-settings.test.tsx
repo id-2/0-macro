@@ -1,10 +1,13 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal, type JSX, onCleanup, Show } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { SettingsPlace } from '../context/settings-place';
 import type { TrashRemoval } from '../core/mailbox-removal';
 import type { CrmTeamRole } from '../core/team-config';
 import { Crm } from './crm-settings';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const DEFAULT_STAGES = [
   { id: 'lead', label: 'Lead' },

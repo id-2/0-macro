@@ -1,5 +1,6 @@
 import type { FacetSelection, TagFacetContext } from '@app/features/soup';
 import { normalizeFacetSelection } from '@app/features/soup/filters/facets/selection';
+import { t } from '@app/lib/i18n';
 import { DOMAIN_PATTERN } from '@core/util/domain';
 import { startOfDay, subDays } from 'date-fns';
 import { err, ok, type Result } from 'neverthrow';
@@ -196,13 +197,12 @@ export function decodeEmailSavedView(
   value: unknown
 ): Result<EmailSavedViewConfig, string> {
   const parsed = emailSavedViewSchema.safeParse(value);
-  if (!parsed.success)
-    return err('This view contains unsupported or invalid email filters.');
+  if (!parsed.success) return err(t('mailView.viewUnsupported'));
   const definitions = new Map<string, string>();
   for (const tag of parsed.data.filters.tags) {
     const previous = definitions.get(tag.optionId);
     if (previous && previous !== tag.propertyDefinitionId)
-      return err('This view contains conflicting tag filters.');
+      return err(t('mailView.viewTagConflict'));
     definitions.set(tag.optionId, tag.propertyDefinitionId);
   }
   return ok(canonical(parsed.data));
@@ -473,21 +473,19 @@ export function captureEmailSavedView(
   const fromTab: Partial<EmailSavedViewFilters> | undefined = input.conditions
     ? {}
     : tabFilters(input.tab);
-  if (!fromTab) return err('This tab cannot be saved as a view.');
+  if (!fromTab) return err(t('mailView.tabNotSaveable'));
   if (
     Object.entries(input.facets).some(
       ([id, selected]) => selected.length > 0 && !SAVED_FACET_IDS.includes(id)
     )
   )
-    return err('These email filters cannot be saved yet.');
-  if (input.inboxIds?.length === 0)
-    return err('Select at least one inbox before saving.');
+    return err(t('mailView.filtersNotSaveable'));
+  if (input.inboxIds?.length === 0) return err(t('mailView.pickInbox'));
 
   const tags = [];
   for (const id of input.facets.tags ?? []) {
     const definition = input.context.tagPropertyDefinitionByOptionId.get(id);
-    if (!definition)
-      return err('A selected tag is unavailable. Remove it before saving.');
+    if (!definition) return err(t('mailView.tagGone'));
     tags.push({ optionId: id, propertyDefinitionId: definition });
   }
 
@@ -498,8 +496,7 @@ export function captureEmailSavedView(
   let participants = conditions.participants;
   let participantFields = conditions.participantFields;
   if (input.aliasFilter) {
-    if (participants.length > 0)
-      return err('Choose an inbox instead of an alias to save this view.');
+    if (participants.length > 0) return err(t('mailView.aliasNotSaveable'));
     participants = [{ type: 'address', email: input.aliasFilter.emailAddress }];
     participantFields = [...EMAIL_PARTICIPANT_FIELDS];
   }

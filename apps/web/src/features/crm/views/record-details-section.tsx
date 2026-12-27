@@ -24,12 +24,12 @@ export function RecordDetailsSection(props: {
   return (
     <SidePanel.Section
       id="crm-record-details"
-      title="Record details"
+      title={t('crmExtra.recordDetails')}
       order={RECORD_PANEL_ORDER.details}
       defaultOpen
     >
       <SidePanel.Grid class="auto-rows-[minmax(1.75rem,auto)] gap-y-1">
-        <SidePanel.Row label="Name">
+        <SidePanel.Row label={t('crmExtra.name')}>
           <span class="min-w-0 wrap-break-word">
             {props.company?.name ?? props.contact?.name ?? '—'}
           </span>
@@ -40,7 +40,7 @@ export function RecordDetailsSection(props: {
               {/* Several domains run over several lines; the label sits on
                   the first, as on the Email row. */}
               <span class="self-start truncate pt-1.5 text-ink-muted touch:pt-3">
-                Website
+                {t('crmExtra.website')}
               </span>
               <div class="min-w-0 self-start py-0.5">
                 <Show when={company().id} keyed>

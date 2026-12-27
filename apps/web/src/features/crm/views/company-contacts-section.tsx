@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { usePending } from '@app/observability/flow';
 import { debouncedDependent } from '@core/util/debounce';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -146,7 +147,7 @@ export function CompanyContactsSection(props: {
 
   return (
     <RecordSection
-      title="Team"
+      title={t('crmExtra.team')}
       actions={
         <RecordVisibilityFilter
           archived={archived()}
@@ -156,10 +157,10 @@ export function CompanyContactsSection(props: {
       }
       search={search()}
       onSearchChange={setSearch}
-      searchPlaceholder="Search contacts…"
+      searchPlaceholder={t('crmExtra.searchContacts')}
       onSearchEscape={() => setSearch('')}
       createAction={{
-        label: 'Add contact',
+        label: t('crmExtra.addContact'),
         onClick: createContact,
         disabled: !props.company || props.company.hidden,
       }}
@@ -167,11 +168,11 @@ export function CompanyContactsSection(props: {
     >
       <Switch>
         <Match when={!props.company || source.isPending}>
-          <CrmListSkeleton label="Loading contacts" />
+          <CrmListSkeleton label={t('crmExtra.loadingContacts')} />
         </Match>
         <Match when={source.isError}>
           <CrmListError
-            title="Couldn't load contacts."
+            title={t('crmExtra.contactsFailed')}
             onRetry={() => {
               props.onFailure?.();
               return source.refetch();
@@ -179,29 +180,36 @@ export function CompanyContactsSection(props: {
           />
         </Match>
         <Match when={!filtered().length && source.isSearching}>
-          <CrmListSkeleton label="Searching contacts" />
+          <CrmListSkeleton label={t('crmExtra.searchingContacts')} />
         </Match>
         <Match when={!filtered().length && !source.hasNextPage}>
           <Show
             when={search().trim()}
             fallback={
               <CrmListEmpty
-                title={archived() ? 'No archived people' : 'No contacts yet'}
+                title={
+                  archived()
+                    ? t('crmExtra.noArchivedPeople')
+                    : t('crmExtra.noContacts')
+                }
                 description={
                   archived() || props.company?.hidden
                     ? undefined
-                    : 'Add a contact to this company to see them here.'
+                    : t('crmExtra.noContactsHint')
                 }
                 action={
                   props.company && !props.company.hidden && !archived()
-                    ? { label: 'Add contact', onClick: createContact }
+                    ? {
+                        label: t('crmExtra.addContact'),
+                        onClick: createContact,
+                      }
                     : undefined
                 }
               />
             }
           >
             <CrmListSearchEmpty
-              title="No matching contacts."
+              title={t('crmExtra.noMatchingContacts')}
               onClearSearch={() => setSearch('')}
             />
           </Show>
@@ -236,7 +244,7 @@ export function CompanyContactsSection(props: {
             when={!source.isFetchNextPageError}
             fallback={
               <CrmListRetry
-                message="Couldn't load more contacts."
+                message={t('crmExtra.moreContactsFailed')}
                 onRetry={() => source.fetchNextPage()}
               />
             }
@@ -245,7 +253,10 @@ export function CompanyContactsSection(props: {
               <div ref={setSentinelRef} class="h-px" />
             </Show>
             <Show when={source.isFetchingNextPage}>
-              <CrmListSkeleton label="Loading more contacts" count={2} />
+              <CrmListSkeleton
+                label={t('crmExtra.loadingMoreContacts')}
+                count={2}
+              />
             </Show>
           </Show>
         </Match>

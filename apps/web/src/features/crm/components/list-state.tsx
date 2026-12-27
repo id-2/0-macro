@@ -14,6 +14,7 @@ export function CrmListEmpty(props: {
   description?: JSX.Element;
   graphic?: Component<{ class?: string }>;
   action?: { label: string; onClick: () => void };
+  secondaryAction?: { label: string; onClick: () => void };
   filtered?: boolean;
 }) {
   return (
@@ -28,6 +29,7 @@ export function CrmListEmpty(props: {
       title={props.title}
       description={props.description}
       primaryAction={props.action}
+      secondaryAction={props.secondaryAction}
     />
   );
 }
@@ -43,10 +45,10 @@ export function CrmListSearchEmpty(props: {
       topSpacerClass="grow-[0.5] basis-0 mobile:basis-0"
       graphic={EmptyStateNoSearchMatchGraphic}
       title={props.title}
-      description={props.description ?? 'Try a different search.'}
+      description={props.description ?? t('crmExtra.tryDifferentSearch')}
       primaryAction={
         props.onClearSearch
-          ? { label: 'Clear search', onClick: props.onClearSearch }
+          ? { label: t('crmExtra.clearSearch'), onClick: props.onClearSearch }
           : undefined
       }
     />
@@ -82,7 +84,7 @@ export function CrmListSkeleton(props: {
 }) {
   return (
     <Skeleton.Root
-      label={props.label ?? 'Loading CRM list'}
+      label={props.label ?? t('crmExtra.loadingCrmList')}
       class="@container/crm-skeleton w-full shrink-0 overflow-hidden py-1"
     >
       <For each={Array.from({ length: props.count ?? 6 })}>
@@ -154,7 +156,7 @@ export function CrmListRetry(props: {
         size={props.inline ? 'xs' : 'sm'}
         onClick={() => fireAndForget(props.onRetry(), 'crm')}
       >
-        Retry
+        {t('crmExtra.retry')}
       </Button>
     </div>
   );

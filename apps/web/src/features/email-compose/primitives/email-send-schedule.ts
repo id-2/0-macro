@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { type Span, Telemetry } from '@rox-one/observability';
 import { format } from 'date-fns/format';
@@ -57,11 +58,11 @@ export function getScheduleAction(
 export function getScheduleActionLabel(state: EmailScheduleState) {
   switch (getScheduleAction(state)) {
     case 'schedule':
-      return 'Schedule send';
+      return t('mailCompose.scheduleSend');
     case 'update':
-      return 'Update schedule';
+      return t('mailCompose.updateSchedule');
     default:
-      return 'Send email';
+      return t('mailCompose.sendEmail');
   }
 }
 
@@ -395,13 +396,11 @@ export function createEmailSendSchedule(options: {
       await options.onScheduleUndone?.(input);
       recordOutcome(span, 'cancelled');
       // Any other draft comes back off screen.
-      if (!shown) notices.feedback.success('Schedule cancelled.');
+      if (!shown) notices.feedback.success(t('mailCompose.scheduleCancelled'));
     } catch (error) {
       recordFailure(span, 'reopen', error);
       recordOutcome(span, 'cancelled_draft_not_reopened');
-      notices.feedback.alert(
-        'Schedule cancelled, but the draft could not be reopened. Check Drafts.'
-      );
+      notices.feedback.alert(t('mailCompose.cancelledNotReopened'));
     }
   };
 
@@ -416,13 +415,11 @@ export function createEmailSendSchedule(options: {
 
     const requested = getScheduleSelection(before);
     if (!requested || !Number.isFinite(requested.getTime())) {
-      notices.feedback.alert('Choose a valid send time.');
+      notices.feedback.alert(t('mailCompose.validTime'));
       return false;
     }
     if (requested.getTime() <= Date.now()) {
-      notices.feedback.alert(
-        'That send time has passed. Choose a future time.'
-      );
+      notices.feedback.alert(t('mailCompose.timePassed'));
       return false;
     }
 
@@ -455,11 +452,10 @@ export function createEmailSendSchedule(options: {
       if (!draftId) {
         notices.feedback.failure(
           action === 'update'
-            ? 'Failed to update schedule'
-            : 'Failed to schedule email',
+            ? t('mailCompose.updateScheduleFailed')
+            : t('mailCompose.scheduleFailed'),
           {
-            subtext:
-              'Draft is not ready to schedule. Resolve any save or connection errors and try again',
+            subtext: t('mailCompose.notReadyToSchedule'),
           }
         );
         return false;
@@ -483,8 +479,8 @@ export function createEmailSendSchedule(options: {
         if (!(await reconcileScheduleFailure(requested))) {
           notices.feedback.failure(
             action === 'update'
-              ? 'Failed to update schedule'
-              : 'Failed to schedule email'
+              ? t('mailCompose.updateScheduleFailed')
+              : t('mailCompose.scheduleFailed')
           );
           return false;
         }
@@ -517,9 +513,7 @@ export function createEmailSendSchedule(options: {
           markedDone = true;
         } catch (error) {
           notices.reportError(error);
-          notices.feedback.failure(
-            'Email scheduled, but unable to mark thread done'
-          );
+          notices.feedback.failure(t('mailCompose.scheduledNotDone'));
         }
       }
       const result = action === 'update' ? 'updated' : 'scheduled';
@@ -550,7 +544,7 @@ export function createEmailSendSchedule(options: {
         const viewAction = onViewScheduled
           ? [
               {
-                label: 'View message',
+                label: t('mailCompose.viewMessage'),
                 kind: 'open' as const,
                 ...(action === 'schedule'
                   ? { variant: 'secondary' as const }
@@ -570,7 +564,7 @@ export function createEmailSendSchedule(options: {
           action === 'schedule'
             ? [
                 {
-                  label: 'Undo',
+                  label: t('mailCompose.undo'),
                   kind: 'undo' as const,
                   onClick: () => {
                     // A dismissing notice stays clickable; only the live one undoes.
@@ -597,7 +591,9 @@ export function createEmailSendSchedule(options: {
             : [];
         const actions = [...viewAction, ...undoAction];
         toastId = notices.feedback.success(
-          action === 'update' ? 'Email rescheduled' : 'Email scheduled',
+          action === 'update'
+            ? t('mailCompose.rescheduled')
+            : t('mailCompose.emailScheduled'),
           {
             subtext: `Sends ${format(
               announced,
@@ -655,14 +651,14 @@ export function createEmailSendSchedule(options: {
           if (authoritative?.type !== 'editing') {
             recordOutcome(span, 'failed');
             failSpan(span, 'unschedule', error);
-            notices.feedback.failure('Failed to cancel schedule');
+            notices.feedback.failure(t('mailCompose.cancelScheduleFailed'));
             return false;
           }
         } catch (refreshError) {
           recordFailure(span, 'reconcile', refreshError);
           recordOutcome(span, 'failed');
           failSpan(span, 'unschedule', error);
-          notices.feedback.failure('Failed to cancel schedule');
+          notices.feedback.failure(t('mailCompose.cancelScheduleFailed'));
           return false;
         }
       }
@@ -707,9 +703,7 @@ export function createEmailSendSchedule(options: {
       if (next) observe(next);
     } catch (error) {
       notices.reportError(error);
-      notices.feedback.failure(
-        'Could not check delivery status. Try again when you have service.'
-      );
+      notices.feedback.failure(t('mailCompose.deliveryCheckFailed'));
     }
   };
 

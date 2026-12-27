@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { emailFocusDue } from './focus-due';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 // Wednesday, November 4, 2026, at local noon.
 const NOW = new Date(2026, 10, 4, 12);

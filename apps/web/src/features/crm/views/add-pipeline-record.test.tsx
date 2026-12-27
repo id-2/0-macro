@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { ThrownResultError } from '@core/util/result';
 import {
   cleanup,
@@ -8,11 +9,21 @@ import {
 } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { DatabaseViewColumn } from '../../database/core/database-view';
 import { layOutVirtualLists } from '../components/virtual-list-layout';
 import { AddPipelineRecordDialog } from './add-pipeline-record';
 import { contactCreationError } from './contact-creation-error';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const crm = vi.hoisted(() => ({
   createCompany: vi.fn(async (_input: { name: string; domain?: string }) => ({

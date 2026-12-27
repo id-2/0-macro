@@ -1,10 +1,13 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { findPrimaryEmailLinkId } from '@queries/email/link';
 import { batch, createRoot, createSignal } from 'solid-js';
-import { expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 import { message } from '../../email-message/tests/messages';
 import { createEmailFormState } from '../primitives/email-form-state';
 import { createEmailInboxSource, type EmailInboxQuery } from './inbox-source';
 import { queuedDraftSaveArgs } from './queued-draft';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 it.each(['pending', 'error'])(
   'keeps the sending owner and primary inbox during a %s catalog refresh',

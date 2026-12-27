@@ -1,4 +1,5 @@
 import { EntityPropertiesSection } from '@app/features/property/side-panel/properties/EntityPropertiesSection';
+import { t } from '@app/lib/i18n';
 import { TraceFlow, usePending } from '@app/observability/flow';
 import { SidePanel } from '@components/app/side-panel';
 import { createOpenTracker } from '@core/internal/open-tracker';
@@ -189,11 +190,15 @@ function ContactContent(props: ContactProps) {
                 </Match>
                 <Match when={section() === 'tasks'}>
                   <Suspense
-                    fallback={<CrmListSkeleton label="Loading tasks" />}
+                    fallback={
+                      <CrmListSkeleton label={t('crmExtra.loadingTasks')} />
+                    }
                   >
                     <Show
                       when={scope()}
-                      fallback={<CrmListSkeleton label="Loading tasks" />}
+                      fallback={
+                        <CrmListSkeleton label={t('crmExtra.loadingTasks')} />
+                      }
                     >
                       {(current) => (
                         <context.RecordTasks
@@ -206,11 +211,17 @@ function ContactContent(props: ContactProps) {
                 </Match>
                 <Match when={section() === 'projects'}>
                   <Suspense
-                    fallback={<CrmListSkeleton label="Loading projects" />}
+                    fallback={
+                      <CrmListSkeleton label={t('crmExtra.loadingProjects')} />
+                    }
                   >
                     <Show
                       when={scope()}
-                      fallback={<CrmListSkeleton label="Loading projects" />}
+                      fallback={
+                        <CrmListSkeleton
+                          label={t('crmExtra.loadingProjects')}
+                        />
+                      }
                     >
                       {(current) => (
                         <context.RecordProjects
@@ -234,7 +245,7 @@ function ContactContent(props: ContactProps) {
           />
           <SidePanel.Section
             id="contact-properties"
-            title="Properties"
+            title={t('crmExtra.properties')}
             order={RECORD_PANEL_ORDER.properties}
             defaultOpen
             render={(renderSection) => (
@@ -254,7 +265,7 @@ function ContactContent(props: ContactProps) {
           </Suspense>
           <SidePanel.Section
             id="contact-references"
-            title="References"
+            title={t('crmExtra.references')}
             order={RECORD_PANEL_ORDER.references}
           >
             <RecordReferencesSection scope={scope()} onFailure={readRecord} />

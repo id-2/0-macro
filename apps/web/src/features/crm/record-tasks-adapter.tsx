@@ -6,6 +6,7 @@ import {
   useTasksView,
 } from '@app/features/tasks-view/tasks-view-context';
 import type { TaskCreateOptions } from '@app/features/tasks-view/types';
+import { t } from '@app/lib/i18n';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import EmptyStateTasksGraphic from '@design/empty-state-tasks.svg';
 import { TagSetsQueryProvider } from '@property/tags/tag-sets-context';
@@ -67,7 +68,7 @@ export function CrmRecordTasks(props: {
                   {
                     type: 'document',
                     id: task.id,
-                    name: task.fallbackName ?? 'Task',
+                    name: task.fallbackName ?? t('crmExtra.taskFallback'),
                     fileType: 'md',
                     subType: { type: 'task' },
                   },
@@ -111,19 +112,22 @@ function RecordTasksBody(props: {
 
   return (
     <RecordSection
-      title="Tasks"
+      title={t('crmExtra.tasks')}
       search={state.search}
       onSearchChange={(search) => setState('search', search)}
       onSearchEscape={() => listElement?.focus()}
       actions={<TasksControls />}
-      createAction={{ label: 'New task', onClick: props.onCreateTask }}
+      createAction={{
+        label: t('crmExtra.newTask'),
+        onClick: props.onCreateTask,
+      }}
       toolbarCreate
     >
       <TaskList
-        loadingContent={<CrmListSkeleton label="Loading tasks" />}
+        loadingContent={<CrmListSkeleton label={t('crmExtra.loadingTasks')} />}
         errorContent={
           <CrmListError
-            title="Tasks couldn’t be loaded."
+            title={t('crmExtra.tasksFailed')}
             onRetry={() => {
               props.onFailure();
               return source.refresh();
@@ -132,18 +136,21 @@ function RecordTasksBody(props: {
         }
         emptyContent={
           state.search.trim() && source.hasMore() ? (
-            <span>Search more results to find matching tasks.</span>
+            <span>{t('crmExtra.searchMoreTasks')}</span>
           ) : state.search.trim() ? (
             <CrmListSearchEmpty
-              title="No tasks match this search"
+              title={t('crmExtra.noTasksMatch')}
               onClearSearch={() => setState('search', '')}
             />
           ) : (
             <CrmListEmpty
-              title="No tasks yet"
+              title={t('crmExtra.noTasks')}
               graphic={EmptyStateTasksGraphic}
-              description="Tasks associated with this record will appear here."
-              action={{ label: 'New task', onClick: props.onCreateTask }}
+              description={t('crmExtra.noTasksHint')}
+              action={{
+                label: t('crmExtra.newTask'),
+                onClick: props.onCreateTask,
+              }}
             />
           )
         }

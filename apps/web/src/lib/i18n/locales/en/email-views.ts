@@ -127,4 +127,5 @@ export default {
   searchTipPhrase: 'Contains “{{words}}”',
   searchTipLeaveOut: 'Leaves out “{{words}}”',
   archived: 'Archived',
+  loadingEmail: 'Loading email',
 };

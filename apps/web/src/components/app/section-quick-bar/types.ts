@@ -18,6 +18,8 @@ export type QuickActionTone =
 export type QuickActionKey =
   | 'new-task'
   | 'compose'
+  | 'filter-unread'
+  | 'open-favorites'
   | 'new-agent'
   | 'open-prompts'
   | 'open-logs'

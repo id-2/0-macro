@@ -239,7 +239,9 @@ export function AddPipelineRecordDialog(
   const required = () =>
     requiredStageFields(props.columns, props.requirements ?? [], values());
   const noun = company ? 'deal' : 'contact';
-  const submitLabel = company ? 'Add deal' : 'Add contact';
+  const submitLabel = company
+    ? t('crmExtra.addDeal')
+    : t('crmExtra.addContact');
   const existing = () => {
     const current = choice();
     return current?.kind === 'existing' ? current.record : undefined;
@@ -574,11 +576,11 @@ export function AddPipelineRecordDialog(
             nameId={nameInputId}
             nameDescribedBy={recordDescribedBy('name')}
             name={draft().name}
-            namePlaceholder="Company name"
+            namePlaceholder={t('crmExtra.companyName')}
             disabled={pending()}
             onName={(name) => changeChoice({ ...draft(), name })}
             onCancel={() => choose(undefined)}
-            cancelLabel="Choose an existing company"
+            cancelLabel={t('crmExtra.chooseExistingCompany')}
           >
             <GlobeIcon
               aria-hidden="true"
@@ -641,11 +643,11 @@ export function AddPipelineRecordDialog(
               nameId={nameInputId}
               nameDescribedBy={recordDescribedBy('name')}
               name={draft().name}
-              namePlaceholder="Contact name"
+              namePlaceholder={t('crmExtra.contactName')}
               disabled={pending()}
               onName={(name) => changeChoice({ ...draft(), name })}
               onCancel={() => choose(undefined)}
-              cancelLabel="Choose an existing contact"
+              cancelLabel={t('crmExtra.chooseExistingContact')}
             >
               <EnvelopeIcon
                 aria-hidden="true"
@@ -728,7 +730,7 @@ export function AddPipelineRecordDialog(
       column={column()}
       rowCells={values()}
       value={values()[column().id] ?? null}
-      emptyLabel="Empty"
+      emptyLabel={t('crmExtra.empty')}
       canEdit={!pending()}
       renderTextEditor={props.renderTextEditor}
       renderTextValue={props.renderTextValue}
@@ -791,7 +793,7 @@ export function AddPipelineRecordDialog(
                 </Dialog.Title>
                 <Dialog.CloseButton
                   tabIndex={-1}
-                  aria-label="Close"
+                  aria-label={t('crmExtra.close')}
                   class={buttonClasses({ size: 'icon-md' })}
                   disabled={pending()}
                 >
@@ -844,7 +846,7 @@ export function AddPipelineRecordDialog(
                   when={props.requirementsLoading && !props.requirementsError}
                 >
                   <Skeleton.Root
-                    label="Loading stage requirements"
+                    label={t('crmExtra.loadingRequirements')}
                     class="flex flex-col gap-2"
                   >
                     <Skeleton.Line size="xs" width={96} />
@@ -876,7 +878,7 @@ export function AddPipelineRecordDialog(
                   disabled={pending()}
                   onClick={close}
                 >
-                  Cancel
+                  {t('crmExtra.cancel')}
                   <Hotkey shortcut="escape" theme="subtle" />
                 </Button>
                 <EntityComposer.Submit
@@ -890,7 +892,7 @@ export function AddPipelineRecordDialog(
                     props.requirementsError
                   }
                 >
-                  {pending() ? 'Adding…' : submitLabel}
+                  {pending() ? t('crmExtra.adding') : submitLabel}
                 </EntityComposer.Submit>
               </EntityComposer.Footer>
             </EntityComposer.Root>
@@ -949,7 +951,7 @@ function StackedField(props: {
             />
             <span class="truncate">{column().name}</span>
             <Show when={props.required}>
-              <span class="text-accent">Required</span>
+              <span class="text-accent">{t('crmExtra.required')}</span>
             </Show>
           </div>
         )}

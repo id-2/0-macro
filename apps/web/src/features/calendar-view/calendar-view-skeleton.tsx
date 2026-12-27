@@ -3,6 +3,7 @@ import { getPreferredCalendarPeriodView } from '@app/features/calendar/calendar-
 import { AgendaSkeleton } from '@app/features/calendar/components/agenda/AgendaSkeleton';
 import { CalendarGridSkeleton } from '@app/features/calendar/components/CalendarGridSkeleton';
 import type { CalendarPeriodView } from '@app/features/calendar/types';
+import { t } from '@app/lib/i18n';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { Show } from 'solid-js';
@@ -45,7 +46,10 @@ export function CalendarViewSkeleton(props: { period?: CalendarPeriodView }) {
       asidePreferenceKey="calendar"
       aside={{ preserveDuringResize: false }}
     >
-      <ViewSkeleton.Sidebar title="Calendar" createLabel="New" />
+      <ViewSkeleton.Sidebar
+        title={t('calendarExtra.viewTitle')}
+        createLabel={t('calendarExtra.createNew')}
+      />
       <Show
         when={isTouchDevice()}
         fallback={

@@ -1,14 +1,25 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { TagOptionSummary } from '@property/tags/tag-options';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   EMPTY_EMAIL_SAVED_VIEW_FILTERS,
   type EmailSavedViewFilters,
 } from '../filters/email-saved-view';
 import type { EmailParticipantSuggestion } from '../queries/use-email-participant-suggestions';
 import { EmailSavedViewFields } from './EmailSavedViewFields';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('@core/component/UserIcon', () => ({ UserIcon: () => null }));
 

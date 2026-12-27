@@ -1,4 +1,5 @@
 import { EntityPropertiesSection } from '@app/features/property/side-panel/properties/EntityPropertiesSection';
+import { t } from '@app/lib/i18n';
 import { TraceFlow, usePending } from '@app/observability/flow';
 import { SidePanel } from '@components/app/side-panel';
 import { createOpenTracker } from '@core/internal/open-tracker';
@@ -195,11 +196,15 @@ function CompanyContent(props: CompanyProps) {
                 </Match>
                 <Match when={section() === 'tasks'}>
                   <Suspense
-                    fallback={<CrmListSkeleton label="Loading tasks" />}
+                    fallback={
+                      <CrmListSkeleton label={t('crmExtra.loadingTasks')} />
+                    }
                   >
                     <Show
                       when={scope()}
-                      fallback={<CrmListSkeleton label="Loading tasks" />}
+                      fallback={
+                        <CrmListSkeleton label={t('crmExtra.loadingTasks')} />
+                      }
                     >
                       {(current) => (
                         <context.RecordTasks
@@ -212,11 +217,17 @@ function CompanyContent(props: CompanyProps) {
                 </Match>
                 <Match when={section() === 'projects'}>
                   <Suspense
-                    fallback={<CrmListSkeleton label="Loading projects" />}
+                    fallback={
+                      <CrmListSkeleton label={t('crmExtra.loadingProjects')} />
+                    }
                   >
                     <Show
                       when={scope()}
-                      fallback={<CrmListSkeleton label="Loading projects" />}
+                      fallback={
+                        <CrmListSkeleton
+                          label={t('crmExtra.loadingProjects')}
+                        />
+                      }
                     >
                       {(current) => (
                         <context.RecordProjects
@@ -237,7 +248,7 @@ function CompanyContent(props: CompanyProps) {
           <RecordDetailsSection company={company()} />
           <SidePanel.Section
             id="company-properties"
-            title="Properties"
+            title={t('crmExtra.properties')}
             order={RECORD_PANEL_ORDER.properties}
             defaultOpen
             render={(renderSection) => (

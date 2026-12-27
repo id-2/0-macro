@@ -223,7 +223,7 @@ export function AvailabilityPanel(props: {
             }}
           >
             <Trash class="size-4" />
-            Delete
+            {t('schedulingExtra.delete')}
           </Item>
         </Group>
       </>
@@ -636,7 +636,7 @@ function SchedulePreview(props: {
               <div class="mt-4 border-t border-edge-muted pt-4">
                 <h3 class="mb-3 flex items-center gap-2 font-medium text-ink-muted">
                   <CalendarCheck class="size-4" />
-                  Date exceptions
+                  {t('schedulingExtra.dateExceptions')}
                 </h3>
                 <dl class="flex flex-col gap-4">
                   <For

@@ -63,10 +63,9 @@ export function insightRangeError(range: InsightRange): string | undefined {
   const from = dateStamp(range.from);
   const to = dateStamp(range.to);
   if (!Number.isFinite(from) || !Number.isFinite(to))
-    return 'Choose a start and end date.';
-  if (from > to) return 'End date must be on or after start date.';
-  if ((to - from) / DAY_MS >= 366)
-    return 'Choose a date range of up to 366 days.';
+    return t('schedulingExtra.insightsDates');
+  if (from > to) return t('schedulingExtra.insightsOrder');
+  if ((to - from) / DAY_MS >= 366) return t('schedulingExtra.insightsLimit');
 }
 
 export function previousInsightRange(range: InsightRange): InsightRange {
@@ -221,9 +220,13 @@ export function buildInsightPeriod(
   };
 }
 
-export function insightComparison(current: number, previous: number): string {
+/** The change from the previous period; `undefined` when it had nothing to compare with. */
+export function insightComparison(
+  current: number,
+  previous: number
+): string | undefined {
+  if (previous === 0) return undefined;
   if (current === previous) return '0%';
-  if (previous === 0) return 'New';
   const delta = Math.round(((current - previous) / previous) * 100);
   return `${delta > 0 ? '+' : ''}${delta}%`;
 }

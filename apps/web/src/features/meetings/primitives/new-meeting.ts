@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { createSignal, onCleanup } from 'solid-js';
 import type {
@@ -65,7 +66,7 @@ export function createNewMeeting(capabilities: NewMeetingCapabilities) {
     const eligible = new Set(capabilities.people().map((person) => person.id));
     const next = new Set([...values].filter((id) => eligible.has(id)));
     if (next.size > MAX_INVITEES) {
-      setSelectionError('You can invite up to 50 teammates at a time.');
+      setSelectionError(t('meetings.inviteLimit'));
       return;
     }
     setSelectionError(undefined);
@@ -108,9 +109,7 @@ export function createNewMeeting(capabilities: NewMeetingCapabilities) {
       for (const id of batch) sent.add(id);
       recipients = recipients.filter((id) => !sent.has(id));
     } catch {
-      setInviteError(
-        'Your call started, but the invitations could not be sent.'
-      );
+      setInviteError(t('meetings.invitesNotSent'));
     } finally {
       setInviting(false);
     }

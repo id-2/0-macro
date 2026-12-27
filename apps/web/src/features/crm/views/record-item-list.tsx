@@ -4,6 +4,7 @@ import {
 } from '@app/components/list';
 import { DateGroupHeading } from '@app/features/next-soup/soup-view/date-group-heading';
 import { dateBucket } from '@app/features/soup/collection/date-buckets';
+import { t } from '@app/lib/i18n';
 import { createKeyedProjection } from '@app/lib/queries/soup/create-keyed-projection';
 import { usePending } from '@app/observability/flow';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
@@ -210,7 +211,7 @@ export function RecordItemList(props: {
             when={!props.panel}
             fallback={
               <CrmListRetry
-                message="Couldn't load this list."
+                message={t('crmExtra.listLoadFailed')}
                 onRetry={retry}
                 inline
               />
@@ -234,13 +235,13 @@ export function RecordItemList(props: {
                     when={!props.panel}
                     fallback={
                       <p class="text-xs text-ink-muted">
-                        {props.empty ?? 'No items yet.'}
+                        {props.empty ?? t('crmExtra.noItemsDot')}
                       </p>
                     }
                   >
                     {props.emptyContent ?? (
                       <CrmListEmpty
-                        title="No items yet"
+                        title={t('crmExtra.noItems')}
                         description={props.empty}
                       />
                     )}
@@ -248,7 +249,7 @@ export function RecordItemList(props: {
                 }
               >
                 <CrmListSearchEmpty
-                  title="No matching items"
+                  title={t('crmExtra.noMatchingItems')}
                   onClearSearch={props.onClearSearch}
                 />
               </Show>
@@ -258,14 +259,14 @@ export function RecordItemList(props: {
               when={props.source.isFetchNextPageError}
               fallback={
                 <CrmListSkeleton
-                  label="Searching more items"
+                  label={t('crmExtra.searchingMore')}
                   count={2}
                   panel={props.panel}
                 />
               }
             >
               <CrmListRetry
-                message="Couldn't load more."
+                message={t('crmExtra.moreFailed')}
                 onRetry={() => props.source.fetchNextPage()}
                 inline={props.panel}
               />
@@ -295,14 +296,14 @@ export function RecordItemList(props: {
                     }
                     fallback={
                       <CrmListSearchEmpty
-                        title="No matching items."
+                        title={t('crmExtra.noMatchingItemsDot')}
                         onClearSearch={props.onClearSearch}
                       />
                     }
                   >
                     <Show when={!props.source.isFetchNextPageError}>
                       <CrmListSkeleton
-                        label="Searching more items"
+                        label={t('crmExtra.searchingMore')}
                         count={2}
                         panel={props.panel}
                       />
@@ -401,7 +402,7 @@ export function RecordItemList(props: {
             when={!props.source.isFetchNextPageError}
             fallback={
               <CrmListRetry
-                message="Couldn't load more."
+                message={t('crmExtra.moreFailed')}
                 onRetry={() => props.source.fetchNextPage()}
                 inline={props.panel}
               />
@@ -412,7 +413,7 @@ export function RecordItemList(props: {
             </Show>
             <Show when={!contained() && props.source.isFetchingNextPage}>
               <CrmListSkeleton
-                label="Loading more items"
+                label={t('crmExtra.loadingMore')}
                 count={2}
                 panel={props.panel}
               />
