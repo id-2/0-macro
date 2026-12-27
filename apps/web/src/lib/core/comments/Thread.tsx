@@ -1,5 +1,9 @@
 import { URL_PARAMS as MD_URL_PARAMS } from '@block-md/constants';
-import { ChannelInput } from '@channel/Input';
+import {
+  AssignAgentsMenu,
+  ChannelInput,
+  type ChannelInputHandle,
+} from '@channel/Input';
 import { buildPostMessageSendPayload } from '@channel/Input/message-payload';
 import { CollapseLongContentProvider } from '@channel/Message/context';
 import { StaticMarkdownContext } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
@@ -10,14 +14,15 @@ import { buildSimpleEntityUrl } from '@core/util/url';
 import ArrowCounterClockwise from '@icon/system/regular/arrow-counter-clockwise.svg';
 import Check from '@icon/system/regular/check.svg';
 import CheckCircle from '@icon/system/regular/check-circle.svg';
-import { markdownToPlainText } from '@rox-one/lexical-core';
 import { usePatchThreadMutation } from '@queries/messages/mutations';
+import { markdownToPlainText } from '@rox-one/lexical-core';
 import { Button, Layer } from '@ui';
 import type { EditorThemeClasses } from 'lexical';
 import {
   type Accessor,
   createContext,
   createMemo,
+  createSignal,
   onCleanup,
   onMount,
   Show,
@@ -112,6 +117,7 @@ export function ThreadBody(props: ThreadBodyProps) {
     const highlighted = context.highlightedCommentId();
     return typeof highlighted === 'string' ? highlighted : null;
   };
+  const [draftInput, setDraftInput] = createSignal<ChannelInputHandle>();
   const patchThread = usePatchThreadMutation();
   const resolved = () => !!props.comment.resolved;
   const setResolved = (value: boolean) =>
@@ -129,24 +135,34 @@ export function ThreadBody(props: ThreadBodyProps) {
       <Show
         when={!props.comment.isNew}
         fallback={
-          <ChannelInput
-            parent={parent()}
-            flat={props.flatComposer}
-            input={{ mode: 'reply', placeholder: 'Leave a comment...' }}
-            onClose={() => context.setActiveThread(null)}
-            onEscape={() => context.setActiveThread(null)}
-            onSend={async (snapshot) => {
-              const { thread_id: _threadId, ...message } =
-                buildPostMessageSendPayload({ snapshot }).message;
-              const created = await context.messageOperations.createComment({
-                ...message,
-                threadId: DRAFT_THREAD_ID,
-              });
-              // Throw on failure so the draft composer is not cleared and the
-              // comment can be retried (createComment resolves null, not rejects).
-              if (!created) throw new Error('Failed to post comment');
-            }}
-          />
+          <>
+            <ChannelInput
+              parent={parent()}
+              flat={props.flatComposer}
+              onReady={setDraftInput}
+              input={{ mode: 'reply', placeholder: 'Leave a comment...' }}
+              onClose={() => context.setActiveThread(null)}
+              onEscape={() => context.setActiveThread(null)}
+              onSend={async (snapshot) => {
+                const { thread_id: _threadId, ...message } =
+                  buildPostMessageSendPayload({ snapshot }).message;
+                const created = await context.messageOperations.createComment({
+                  ...message,
+                  threadId: DRAFT_THREAD_ID,
+                });
+                // Throw on failure so the draft composer is not cleared and the
+                // comment can be retried (createComment resolves null, not rejects).
+                if (!created) throw new Error('Failed to post comment');
+              }}
+            />
+            <Show when={draftInput()}>
+              {(input) => (
+                <div class="mt-1 flex">
+                  <AssignAgentsMenu parent={parent()} input={input()} />
+                </div>
+              )}
+            </Show>
+          </>
         }
       >
         <Show
