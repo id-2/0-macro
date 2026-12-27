@@ -27,6 +27,7 @@ const recordSwitch = (page: Page) =>
       let timer = 0;
       const observer = new MutationObserver(() => {
         if (!start) return;
+        clearTimeout(timer);
         requestAnimationFrame(() => {
           const { port1, port2 } = new MessageChannel();
           port1.onmessage = () => {

@@ -21,7 +21,7 @@ function day(index: number) {
   return `${now.getFullYear()}-${month}-${date}`;
 }
 
-// Ten sections of a heading, nine subheadings and ten items under each.
+// Ten sections of 100 blocks, with a subheading every ten blocks.
 const rows = Array.from({ length: BLOCKS }, (_, i): BlockViewRow => {
   const depth = i % 100 === 0 ? 0 : i % 10 === 0 ? 1 : 2;
   return {

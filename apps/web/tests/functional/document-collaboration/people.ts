@@ -82,11 +82,11 @@ class Link {
           if (this.delayMs === 0) to.write(chunk);
           else setTimeout(() => to.destroyed || to.write(chunk), this.delayMs);
         });
-        from.on('end', () => to.end());
+        from.on('end', () => setTimeout(() => to.end(), this.delayMs));
         from.on('error', () => to.destroy());
         from.on('close', () => {
           this.sockets.delete(from);
-          to.destroy();
+          setTimeout(() => to.destroy(), this.cut ? 0 : this.delayMs);
         });
       }
     });
@@ -244,7 +244,7 @@ export class Person {
 }
 
 /** What the worker saved, read by an identity that has never opened an editor. */
-export async function savedState(documentId: string) {
+async function savedState(documentId: string) {
   const url = new URL(`/document/${documentId}/state`, workerUrl);
   const response = await fetch(url, {
     headers: {
