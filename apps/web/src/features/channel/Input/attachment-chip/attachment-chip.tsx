@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { EntityIcon } from '@core/component/EntityIcon';
 import { RoxMark } from '@core/component/RoxMark';
 import Close from '@icon/system/regular/x.svg';
@@ -18,7 +19,10 @@ export function AttachmentChip(props: AttachmentChipProps) {
       <Show
         when={!props.attachment.pending}
         fallback={
-          <RoxMark monochrome state="upload" size={14} label="Uploading" />
+          <span role="status" class="inline-flex shrink-0 align-middle">
+            <RoxMark monochrome state="upload" size={14} />
+            <span class="sr-only">{t('settingsAgents.uploading')}</span>
+          </span>
         }
       >
         <EntityIcon

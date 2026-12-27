@@ -84,8 +84,12 @@ function MediaAttachmentItem(props: {
 
   const pendingOverlay = () => (
     <Show when={isPending()}>
-      <div class="absolute inset-0 flex items-center justify-center rounded-2xl">
-        <RoxMark state="upload" size={16} label="Uploading" />
+      <div
+        role="status"
+        class="absolute inset-0 flex items-center justify-center rounded-2xl"
+      >
+        <RoxMark state="upload" size={16} />
+        <span class="sr-only">{t('settingsAgents.uploading')}</span>
       </div>
     </Show>
   );
@@ -173,7 +177,10 @@ function DocumentAttachmentItem(props: {
       <Show
         when={!props.attachment.pending}
         fallback={
-          <RoxMark monochrome state="upload" size={16} label="Uploading" />
+          <span role="status" class="inline-flex shrink-0 align-middle">
+            <RoxMark monochrome state="upload" size={16} />
+            <span class="sr-only">{t('settingsAgents.uploading')}</span>
+          </span>
         }
       >
         <EntityIcon
