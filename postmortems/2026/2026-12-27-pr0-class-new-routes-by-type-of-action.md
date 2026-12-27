@@ -18,10 +18,11 @@ source: written
 
 ## Symptom
 
-An artifact page that acts for its reader could delete a saved workspace layout
-for good, though a page may delete nothing that has no trash. A run that is
-allowed to send nothing could review a session's evidence. Four tests that
-guard this failed, so nothing checked the next route either.
+Four tests that compare the SDK and the agent tools with the tables of action
+types failed, so they no longer guarded the next route either. An agent could
+be asked to approve a call to a new route and then be refused by it. Nothing
+could be deleted or sent through the gap: the routes for layouts, import
+rollback, task plans and evidence review refuse programs themselves.
 
 ## Root cause
 
@@ -34,10 +35,12 @@ report it, but the changes were merged while CI could not start.
 
 ## Fix
 
-Every new route and the tool has a type of action. Deleting a layout and
-rolling back an import count as permanent deletions. Confirming a routine's
-plan and reviewing evidence count as sends. Rolling back an import and
-confirming a plan stay with the owner.
+Every new route and the tool has a type of action. What the routes refuse to
+programs is the owner's alone in the tables too: layouts, evidence review,
+import rollback and confirming a routine's plan. Deleting a layout and rolling
+back an import also count as permanent deletions, and reviewing evidence and
+confirming a plan as sends, so an artifact page or a run that sends nothing is
+stopped before the route is.
 
 ## How it was found
 
@@ -49,3 +52,11 @@ Review of merged changes, by running the four tests locally.
 `a_run_that_sends_nothing_is_refused_every_send_in_the_sdk` and
 `an_artifact_page_deletes_nothing_for_good` cover each new route. Run them for
 any change to `packages/sdk/specs` or to a toolset.
+
+## Prior art
+
+- No earlier postmortem covers these tables.
+- `c684acd0d9` and `7a3925e2c5` added missing routes to the same tables and
+  tests after merges.
+- `5100589ec5` closed approval gaps with table entries and cases in
+  `action_policy/test.rs`.

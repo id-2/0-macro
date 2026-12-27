@@ -97,7 +97,6 @@ const READ: Operations = &[
 /// The session's own working parts: a review card, a view, a screen, and
 /// routes that decide for themselves what a program may change.
 const SESSION: Operations = &[
-    ("POST", "/agent-sessions/{session_id}/evidence/review"),
     ("POST", "/agent-sessions/{session_id}/reviews"),
     ("POST", "/agent-sessions/{session_id}/ui-commands"),
     ("POST", "/agent-sessions/{session_id}/views"),
@@ -415,8 +414,6 @@ const EDIT_WORKSPACE: Operations = &[
         "PUT",
         "/v1/user_notifications/preferences/{notification_event_type}/enable",
     ),
-    ("POST", "/user/workspace-layouts"),
-    ("PATCH", "/user/workspace-layouts/{id}"),
     ("DELETE", "/v1/user_notifications/{notification_id}"),
     ("PATCH", "/v2/projects/{id}"),
 ];
@@ -914,7 +911,6 @@ const IRREVERSIBLE_DELETION: Operations = &[
     ("DELETE", "/time/entries/{entry_id}"),
     ("DELETE", "/time/planned/{session_id}"),
     ("DELETE", "/user/me"),
-    ("DELETE", "/user/workspace-layouts/{id}"),
 ];
 
 /// Sign-ins, credentials, answers only the owner may give, and bringing work in
@@ -928,6 +924,7 @@ const OWNER_ONLY: Operations = &[
     ("POST", "/agent-requests/approvals/{request}/decline"),
     ("POST", "/agent-sessions/archives/{archive_id}/continue"),
     ("POST", "/agent-sessions/import"),
+    ("POST", "/agent-sessions/{session_id}/evidence/review"),
     ("POST", "/agent-sessions/{session_id}/reviews/{review_id}"),
     (
         "POST",
@@ -1021,4 +1018,8 @@ const OWNER_ONLY: Operations = &[
     ("PUT", "/user/handle"),
     ("POST", "/whatsapp/connect"),
     ("POST", "/whatsapp/pairing/{id}/passkey"),
+    // Layouts refuse every scoped credential, which is all a program has.
+    ("POST", "/user/workspace-layouts"),
+    ("PATCH", "/user/workspace-layouts/{id}"),
+    ("DELETE", "/user/workspace-layouts/{id}"),
 ];
