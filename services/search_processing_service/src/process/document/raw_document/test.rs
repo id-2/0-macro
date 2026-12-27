@@ -599,14 +599,15 @@ async fn an_unreadable_pdf_is_indexed_by_name_only(pool: sqlx::PgPool) {
 
     let requests = requests.lock().unwrap().clone();
     let lines: Vec<&str> = requests.iter().map(|(line, _)| line.as_str()).collect();
-    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert_eq!(lines.len(), 4, "{lines:?}");
     assert!(
         lines[0].starts_with(&format!("GET /{BUCKET}/")) && lines[0].ends_with("/document-one/1"),
         "{lines:?}"
     );
     assert_eq!(lines[1], "POST /documents/_delete_by_query");
-    assert_eq!(lines[2], "POST /documents/_bulk");
-    let bulk: Vec<serde_json::Value> = requests[2]
+    assert_eq!(lines[2], "POST /blocks/_delete_by_query");
+    assert_eq!(lines[3], "POST /documents/_bulk");
+    let bulk: Vec<serde_json::Value> = requests[3]
         .1
         .lines()
         .map(|line| serde_json::from_str(line).unwrap())
@@ -745,7 +746,11 @@ async fn a_binary_file_named_as_html_is_indexed_by_name_only(pool: sqlx::PgPool)
 
     assert_eq!(
         lines[1..],
-        ["POST /documents/_delete_by_query", "POST /documents/_bulk"],
+        [
+            "POST /documents/_delete_by_query",
+            "POST /blocks/_delete_by_query",
+            "POST /documents/_bulk"
+        ],
         "{lines:?}"
     );
     assert_eq!(bulk.len(), 2, "only the parent doc is written: {bulk:?}");

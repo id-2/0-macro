@@ -567,9 +567,13 @@ async fn search_reads_shares_from_their_index(pool: Pool<Postgres>) -> anyhow::R
 
     for plan_cache_mode in ["force_custom_plan", "force_generic_plan"] {
         let mut connection = pool.acquire().await?;
-        sqlx::raw_sql(&format!("SET plan_cache_mode = {plan_cache_mode}"))
-            .execute(&mut *connection)
-            .await?;
+        // The random read cost the production database is configured with; the
+        // server default suits spinning disks and picks another plan.
+        sqlx::raw_sql(&format!(
+            "SET plan_cache_mode = {plan_cache_mode}; SET random_page_cost = 1.1"
+        ))
+        .execute(&mut *connection)
+        .await?;
         let plan: Vec<String> = sqlx::query_scalar(&format!(
             "EXPLAIN (COSTS OFF) {SHARED_DOCUMENTS_BY_SOURCE_SQL}"
         ))

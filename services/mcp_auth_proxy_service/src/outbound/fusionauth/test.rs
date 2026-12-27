@@ -33,6 +33,14 @@ async fn provider_search(server: &MockServer, response: ResponseTemplate) {
         .expect(1)
         .mount(server)
         .await;
+    Mock::given(method("GET"))
+        .and(path("/api/identity-provider/search"))
+        .and(query_param("name", "microsoft"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"total": 0, "identityProviders": []})),
+        )
+        .mount(server)
+        .await;
 }
 
 #[tokio::test]
