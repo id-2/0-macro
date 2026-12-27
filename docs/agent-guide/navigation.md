@@ -1570,6 +1570,14 @@ Discover is available. Elsewhere, **Show all templates** expands the preview.
 **Use template** opens the editor with the template's
 steps and schedule. **Start fresh** opens a blank editor.
 
+**Preview plan**, beside **Draft it** (also in the touch sheet), shows what AI
+would do before anything is created: the goal and numbered steps, or **One
+question first** with **Continue**, or why it can't be done. **Edit task** goes
+back to the description. **Create routine from plan** drafts a routine and opens
+it with **Enabled** off; it is saved only by **Create routine**. When its steps
+aren't one code step followed by one **Ask AI** step, a toast says that it
+can't be confirmed as a plan.
+
 On touch devices, the floating **Routine** button and the header's **Create
 routine** button open the same AI creation sheet. Describe what should happen
 and when, then choose **Draft it**. Templates are in **Discover**.
@@ -1738,7 +1746,13 @@ routine starts with the sentence it was drafted from, a template's with the
 template's description), then a line with the **Enabled** switch (disabled
 while a run is going or the routine can't run, with the reason in its tooltip
 and, on touch, under the line), **Owned by**
-and **Last run**, with **Compose with agent** at the right end of that line. Below are labelled sections, each on a raised surface:
+and **Last run**, with **Compose with agent** at the right end of that line.
+The owner of a routine that is off, with one code step followed by one **Ask
+AI** step, then sees a **Plan** panel. **Review plan** shows exactly what would
+run, with **Show code**; **Confirm and run once** runs that version one time
+and leaves the routine off. The panel then follows the run to its result, with
+**Open the run**, **All runs** and **Review again**. If the routine changed
+since the plan was shown, it has to be reviewed again. Below are labelled sections, each on a raised surface:
 **Trigger** (with **Next run** at its right) holds the trigger sentences above;
 **Steps** (with the AI calls per run at its right) holds
 the steps (a single **Ask AI** step for routines without other steps; it holds

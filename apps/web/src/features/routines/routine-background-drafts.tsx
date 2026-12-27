@@ -1,5 +1,5 @@
 import { fireAndForget } from '@core/util/fireAndForget';
-import { type JSX, Show } from 'solid-js';
+import { type JSX, Show, untrack } from 'solid-js';
 import { RoutineDescribe } from './components/routine-describe';
 import { RoutineDraftProgress } from './components/routine-draft-progress';
 import { RoutineDraftReady } from './components/routine-draft-ready';
@@ -10,6 +10,7 @@ import {
   createDraftJobDialog,
   type RestoredRequest,
 } from './primitives/draft-job-dialog';
+import type { TaskPlanControls } from './primitives/task-plan';
 import {
   discardDraftJob,
   draftJobName,
@@ -40,6 +41,8 @@ export function RoutineBackgroundDrafts(props: {
   decisionsEnabled: boolean;
   /** Shows the new routine's page once its first draft is stored. */
   open(): void;
+  /** Previews what AI would do for the description, before drafting. */
+  taskPlan?: Pick<TaskPlanControls, 'preview' | 'leftTask' | 'forgetTask'>;
   children(slots: BackgroundDraftSlots): JSX.Element;
 }) {
   const drafts = useDraftJobs(() => true);
@@ -69,6 +72,16 @@ export function RoutineBackgroundDrafts(props: {
     const view = dialog.view();
     return view.kind === 'describe' ? view : undefined;
   };
+  // The task of a plan just left wins over an older request put back. A new
+  // draft forgets it, without remounting the box that asks for the draft.
+  const putBack = (restored: RestoredRequest): RestoredRequest => {
+    const task = untrack(() => props.taskPlan?.leftTask());
+    return task ? { description: task } : restored;
+  };
+  const describeRoutine = (description: string) => {
+    props.taskPlan?.forgetTask();
+    return dialog.describe(description);
+  };
   return props.children({
     get drafting() {
       return (
@@ -96,13 +109,17 @@ export function RoutineBackgroundDrafts(props: {
           )}
         </Show>
         <Show when={describing()?.restored ?? NOTHING_RESTORED} keyed>
-          {(restored) => (
-            <RoutineDescribe
-              onDescribe={dialog.describe}
-              initialValue={restored.description}
-              initialError={restored.error}
-            />
-          )}
+          {(restored) => {
+            const request = putBack(restored);
+            return (
+              <RoutineDescribe
+                onDescribe={describeRoutine}
+                onPreview={props.taskPlan?.preview}
+                initialValue={request.description}
+                initialError={request.error}
+              />
+            );
+          }}
         </Show>
       </>
     ),
