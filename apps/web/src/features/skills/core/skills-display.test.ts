@@ -5,6 +5,7 @@ import {
   type BindingTarget,
   bindingTargetName,
   filterSkillsCatalog,
+  isBindingIgnored,
   openSkillVisibility,
   splitSkillMarkdown,
   suggestSkillSlug,
@@ -122,6 +123,23 @@ describe('binding targets', () => {
       unboundTargets(targets, 'agent', [binding]).map(({ id }) => id)
     ).toEqual(['bot-2']);
     expect(unboundTargets(targets, 'routine', [binding])).toHaveLength(1);
+  });
+
+  it('neither offers nor trusts a pin that nothing reads', () => {
+    const elsewhere = targets.map((target) => ({
+      ...target,
+      ignoresPins: target.name === 'Support',
+    }));
+    expect(unboundTargets(elsewhere, 'agent', []).map(({ id }) => id)).toEqual([
+      'bot-1',
+    ]);
+    expect(isBindingIgnored(binding, elsewhere)).toBe(false);
+    expect(isBindingIgnored({ ...binding, targetId: 'bot-2' }, elsewhere)).toBe(
+      true
+    );
+    expect(
+      isBindingIgnored({ ...binding, targetKind: 'teammate' }, elsewhere)
+    ).toBe(true);
   });
 });
 

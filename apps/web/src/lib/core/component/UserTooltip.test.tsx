@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 /**
  * @vitest-environment jsdom
  */
@@ -7,7 +8,7 @@ import { botSettingsRequest } from '@channel/Bots/botSettingsState';
 import { render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import type { JSX } from 'solid-js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserTooltip } from './UserTooltip';
 
 const mocks = vi.hoisted(() => ({
@@ -133,6 +134,8 @@ beforeEach(() => {
   mocks.agents = [];
   mocks.bots = [];
 });
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 describe('UserTooltip clipboard action', () => {
   it('shows the copied icon only after the clipboard resolves', async () => {

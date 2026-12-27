@@ -41,6 +41,7 @@ import channelNotificationStacks from './en/channel-notification-stacks';
 import channelSections from './en/channel-sections';
 import channelUi from './en/channel-ui';
 import channelsUi from './en/channels-ui';
+import codexConnection from './en/codex-connection';
 import commandMenu from './en/command-menu';
 import commands from './en/commands';
 import common from './en/common';
@@ -180,6 +181,7 @@ import markdownEditor from './en/markdown-editor';
 import markdownImage from './en/markdown-image';
 import messageActions from './en/message-actions';
 import mobile from './en/mobile';
+import modelPicker from './en/model-picker';
 import myBots from './en/my-bots';
 import nav from './en/nav';
 import notificationText from './en/notification-text';
@@ -210,6 +212,7 @@ import settingsAgents from './en/settings-agents';
 import settingsApiKeys from './en/settings-api-keys';
 import settingsAppearance from './en/settings-appearance';
 import settingsBilling from './en/settings-billing';
+import settingsBots from './en/settings-bots';
 import settingsDownloads from './en/settings-downloads';
 import settingsEmail from './en/settings-email';
 import settingsIntegrations from './en/settings-integrations';
@@ -435,6 +438,9 @@ export default {
   searchResults,
   agentObjectAccess,
   settingsAgents,
+  modelPicker,
+  codexConnection,
+  settingsBots,
   settingsBilling,
   settingsDownloads,
   settingsEmail,
