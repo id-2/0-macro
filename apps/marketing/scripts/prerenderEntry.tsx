@@ -14,7 +14,6 @@ import {
   type PageSeo,
 } from '../src/app/utils/utilSeo';
 import { themes } from '../src/lib/theme/signals/themeSignals';
-import { posts } from '../src/routes/posts/registry';
 
 export type { PageSeo };
 export { buildSeoTagsHtml, canonicalUrl };
@@ -25,13 +24,6 @@ export async function renderPage(
   const html = await renderToStringAsync(() => <App url={url} />);
   return { html, seo: consumeServerSeo() };
 }
-
-/** Routes for every published post, straight from the registry. */
-export const postRoutes: string[] = posts.map((p) => `/posts/${p.meta.slug}`);
-
-export const postDates: Record<string, string | undefined> = Object.fromEntries(
-  posts.map((p) => [`/posts/${p.meta.slug}`, p.meta.date])
-);
 
 /**
  * The CSS custom properties that the theme system applies to <html> at

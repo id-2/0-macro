@@ -123,11 +123,11 @@ export function dummyData(): DummyData {
     ],
     [
       'follow-up',
-      'Send Austin Barron the rollout plan',
+      'Send Austin Baker the rollout plan',
       'Not Started',
       'Medium',
       'jacob',
-      'Share the rollout plan with Austin Barron and confirm the follow-up meeting.',
+      'Share the rollout plan with Austin Baker and confirm the follow-up meeting.',
     ],
     [
       'deploy',
@@ -302,7 +302,7 @@ export function dummyData(): DummyData {
         id: 'notes',
         tags: ['Customers', 'Follow up'],
         title: 'Demo call notes',
-        body: '## The Meadow\n\nAustin Barron’s team wants email, tasks, and documents in one workspace.\n\n## Follow-up\n\nShare the rollout plan. Julia will help with setup. Thursday at 9 works for the follow-up.',
+        body: '## The Meadow\n\nAustin Baker’s team wants email, tasks, and documents in one workspace.\n\n## Follow-up\n\nShare the rollout plan. Julia will help with setup. Thursday at 9 works for the follow-up.',
         comments: [],
       },
       ...extraWorkspaceDocuments(),

@@ -40,13 +40,11 @@ import databaseScreenLight from '../assets/screens/databases-mention-picker-ligh
 import { PLAN_PRICES } from '../core/plan-catalog';
 import type { TutorialVideoId } from '../core/tutorial-videos';
 import { FeaturePageSection } from './FeaturePage';
-import { HomepageBlog } from './HomepageBlog';
 import { HomepageClosing } from './HomepageClosing';
 import {
   HomepageFeatureDetails,
   type ProductPagePath,
 } from './HomepageFeatureDetails';
-import { HomepageTestimonials } from './HomepageTestimonials';
 import { HomepageScreen } from './homepage/HomepageScreen';
 import './homepage/homepage-sections.css';
 
@@ -306,8 +304,6 @@ export function HomepageSections() {
           </For>
         </ul>
       </FeaturePageSection>
-      <HomepageTestimonials />
-      <HomepageBlog />
       <HomepageClosing />
     </>
   );

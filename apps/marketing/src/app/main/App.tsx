@@ -37,17 +37,6 @@ const RouteReplaceApps = lazy(
   () => import('../../features/marketing/views/ReplaceAppsPage')
 );
 
-const RouteWallOfLove = lazy(() =>
-  import('../routes/RouteWallOfLove').then((module) => ({
-    default: module.RouteWallOfLove,
-  }))
-);
-
-const RouteJobs = lazy(() =>
-  import('../routes/RouteJobs').then((module) => ({
-    default: module.RouteJobs,
-  }))
-);
 const RouteLegal = lazy(() =>
   import('../routes/RouteLegal').then((module) => ({
     default: module.RouteLegal,
@@ -75,8 +64,6 @@ const RouteTest = lazy(() =>
     default: module.RouteTest,
   }))
 );
-const PostsIndex = lazy(() => import('../../routes/posts/index'));
-const PostPage = lazy(() => import('../../routes/posts/PostPage'));
 const RouteStartupsRedirect = lazy(() =>
   import('../routes/RouteStartupsRedirect').then((module) => ({
     default: module.RouteStartupsRedirect,
@@ -144,7 +131,6 @@ const RouteWorkspaceFeature = lazy(
 // prerendered HTML. Otherwise the root paints only the header on a cold visit.
 export function preloadProductRoute(pathname: string) {
   const routes = new Map([
-    ['/wall-of-love', RouteWallOfLove],
     ['/replace-apps', RouteReplaceApps],
     ['/pricing', RoutePricing],
     ['/tasks', RouteTasks],
@@ -332,18 +318,14 @@ export const App: Component<{
   return (
     <Router root={RootLayout} url={props.url}>
       <Route path="/" component={RouteHomepage} />
-      <Route path="/wall-of-love" component={RouteWallOfLove} />
       <Route path="/replace-apps" component={RouteReplaceApps} />
       <Route path="/docs" component={DocumentationPage} />
       <Route path="/docs/*" component={DocumentationPage} />
-      <Route path="/jobs" component={RouteJobs} />
       <Route path="/legal" component={RouteLegal} />
       <Route path="/terms" component={RouteTerms} />
       <Route path="/privacy" component={RoutePrivacy} />
       <Route path="/delete-account" component={RouteDeleteAccount} />
       <Route path="/dpa" component={RouteDpa} />
-      <Route path="/posts" component={PostsIndex} />
-      <Route path="/posts/:slug" component={PostPage} />
       <Route path="/startups" component={RouteStartupsRedirect} />
       <Route path="/tasks" component={RouteTasks} />
       <Route path="/demo" component={RouteDemo} />

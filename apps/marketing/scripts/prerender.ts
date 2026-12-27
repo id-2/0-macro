@@ -34,7 +34,6 @@ const {
   canonicalUrl,
   themeHtmlStyle,
   criticalCss,
-  postRoutes,
   documentationRoutes,
 } = (await import(
   // @ts-expect-error -- untyped build artifact; the cast restores the types
@@ -57,16 +56,13 @@ const BUILD_DATE = new Date().toISOString().slice(0, 10);
 // so an unbuilt route 404s). They only forward old links to app signup, set
 // `noindex`, and are kept out of the sitemap.
 const STATIC_ROUTES = [
-  '/wall-of-love',
   '/replace-apps',
   '/demo',
-  '/jobs',
   '/legal',
   '/terms',
   '/privacy',
   '/delete-account',
   '/dpa',
-  '/posts',
   '/tasks',
   '/email',
   '/documents',
@@ -111,8 +107,6 @@ const ROUTE_MODULES: Array<[RegExp, string]> = [
     'src/features/documentation/views/DocumentationPage.tsx',
   ],
   [/^\/demo$/, 'src/app/routes/RouteDemo.tsx'],
-  [/^\/jobs$/, 'src/app/routes/RouteJobs.tsx'],
-  [/^\/wall-of-love$/, 'src/app/routes/RouteWallOfLove.tsx'],
   [/^\/replace-apps$/, 'src/features/marketing/views/ReplaceAppsPage.tsx'],
   [/^\/legal$/, 'src/app/routes/RouteLegal.tsx'],
   [/^\/terms$/, 'src/app/routes/RouteTerms.tsx'],
@@ -134,8 +128,6 @@ const ROUTE_MODULES: Array<[RegExp, string]> = [
   [/^\/partners$/, 'src/app/routes/RoutePartners.tsx'],
   [/^\/partners\/terms$/, 'src/app/routes/RoutePartnerTerms.tsx'],
   [/^\/mobile-signup(-sent)?$/, 'src/app/routes/RouteMobileSignupRedirect.tsx'],
-  [/^\/posts$/, 'src/routes/posts/index.tsx'],
-  [/^\/posts\/.+$/, 'src/routes/posts/PostPage.tsx'],
 ];
 
 interface ManifestChunk {
@@ -183,15 +175,12 @@ function collectChunkAssets(
 // Google promotes these into the per-page hierarchy shown under a result.
 const ROUTE_LABELS: Record<string, string> = {
   '/': 'Home',
-  '/wall-of-love': 'Wall of love',
   '/replace-apps': 'Replace 27+ apps',
-  '/jobs': 'Careers',
   '/legal': 'Legal',
   '/terms': 'Terms',
   '/privacy': 'Privacy',
   '/delete-account': 'Delete your account',
   '/dpa': 'Data Processing Agreement',
-  '/posts': 'Blog',
   '/tasks': 'Tasks',
   '/email': 'Rox Mail',
   '/documents': 'Documents',
@@ -237,9 +226,6 @@ function sitemapHints(route: string): { priority: string; changefreq: string } {
     route === '/partners/terms'
   )
     return { priority: '0.3', changefreq: 'yearly' };
-  if (route === '/posts' || /^\/posts\/.+$/.test(route))
-    return { priority: '0.6', changefreq: 'weekly' };
-  if (route === '/jobs') return { priority: '0.7', changefreq: 'monthly' };
   // Product/feature pages and pricing.
   return { priority: '0.8', changefreq: 'monthly' };
 }
@@ -297,10 +283,7 @@ function buildBreadcrumb(route: string, seo: PageSeo): object | null {
     { name: 'Home', url: `${BASE_URL}/` },
   ];
 
-  if (/^\/posts\/.+$/.test(route)) {
-    trail.push({ name: 'Blog', url: `${BASE_URL}/posts` });
-    trail.push({ name: seo.title, url: canonicalUrl(seo.path) });
-  } else if (route === '/partners/terms') {
+  if (route === '/partners/terms') {
     trail.push({
       name: ROUTE_LABELS['/partners'],
       url: `${BASE_URL}/partners`,
@@ -334,13 +317,7 @@ function buildJsonLd(route: string, seo: PageSeo, rootHtml: string): string[] {
       name: 'Rox',
       url: `${BASE_URL}/`,
       logo: `${BASE_URL}/logo.png`,
-      sameAs: [
-        'https://x.com/macrodotcom',
-        'https://github.com/macro-inc/macro',
-        'https://www.linkedin.com/company/macrocom',
-        'https://www.instagram.com/macrodotcom/',
-        'https://www.youtube.com/channel/UCcn-1WTGff0X_RscGVtwljQ',
-      ],
+      sameAs: ['https://github.com/rox-one/rox'],
     });
     blocks.push({
       '@context': 'https://schema.org',
@@ -553,7 +530,7 @@ async function main(): Promise<void> {
   const template = fs.readFileSync(templatePath, 'utf-8');
   const manifest: Manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
 
-  const routes = [...STATIC_ROUTES, ...postRoutes, ...documentationRoutes];
+  const routes = [...STATIC_ROUTES, ...documentationRoutes];
   const rendered: Array<{ route: string; seo: PageSeo; html: string }> = [];
 
   for (const route of routes) {

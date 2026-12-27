@@ -34,8 +34,8 @@ import {
 } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import IconGithub from '../../../assets/icons/icon-github.svg';
-import avatarAidan from '../../../assets/people/aidan.webp';
-import avatarTeo from '../../../assets/people/teo.webp';
+import avatarAidan from '../../../assets/people/aidan-initials.svg?url';
+import avatarTeo from '../../../assets/people/teo-initials.svg?url';
 import { viewportWidth } from '../../utils/utilBreakpoint';
 import { RoxMarkIcon } from '../graphics/RoxMarkIcon';
 
@@ -487,13 +487,13 @@ const THREAD: Msg[] = [
   {
     who: 'teo',
     time: '2:54 PM',
-    text: 'Do we have the launch date and owners confirmed? Austin Barron asked for the plan before the team call.',
+    text: 'Do we have the launch date and owners confirmed? Austin Baker asked for the plan before the team call.',
     reaction: true,
   },
   {
     who: 'aidan',
     time: '3:00 PM',
-    text: 'The Website launch plan is updated. Thursday at 9, and Austin Barron has the email. We just need to check invites.',
+    text: 'The Website launch plan is updated. Thursday at 9, and Austin Baker has the email. We just need to check invites.',
   },
   {
     who: 'teo',
@@ -1870,8 +1870,8 @@ export function TasksLifecycleScene(props: { t: Accessor<number> }) {
                       <span class="tls-act-l">
                         <ActivityDisc icon={IconPullRequest} />
                         <span>
-                          <span class="tls-at">@Rox</span> pushed 2 commits
-                          and checked off 2 items
+                          <span class="tls-at">@Rox</span> pushed 2 commits and
+                          checked off 2 items
                         </span>
                       </span>
                       <span class="tls-act-t">6:10 PM</span>

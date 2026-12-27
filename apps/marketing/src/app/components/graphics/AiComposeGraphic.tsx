@@ -4,7 +4,7 @@ import IconSearch from '@icon/system/regular/magnifying-glass.svg';
 import IconSparkle from '@icon/system/regular/sparkle.svg';
 import { createSignal, For, type JSX, onCleanup, Show } from 'solid-js';
 import IconPaperPlaneTilt from '../../../assets/icons/phosphor/paper-plane-tilt-fill.svg';
-import avatarJacobWork from '../../../assets/people/jacob-work.webp';
+import avatarJacobWork from '../../../assets/people/jacob-initials.svg?url';
 import { PhoneFrame, PhoneScreenContent } from '../utils/UtilPhoneFrame';
 
 const appFont =
@@ -272,7 +272,7 @@ export function AiComposeGraphic(props: { onExpand?: () => void } = {}) {
                 'white-space': 'nowrap',
               }}
             >
-              Jacob Beckerman
+              Jacob Brown
             </span>
             <ChevronGlyph size={10} />
             <span

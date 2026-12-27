@@ -2,11 +2,11 @@ import { isServer } from 'solid-js/web';
 import { APP_BASE_URL } from './utilBaseUrl';
 
 export interface PageSeo {
-  /** Document/og title, e.g. 'Jobs at Macro'. */
+  /** Document/og title, e.g. 'Pricing — Rox'. */
   title: string;
   /** Meta description (aim for ~150-160 chars). */
   description: string;
-  /** Canonical path, e.g. '/jobs'. Query strings and hashes are never canonical. */
+  /** Canonical path, e.g. '/pricing'. Query strings and hashes are never canonical. */
   path: string;
   /** Open Graph type. Defaults to 'website'. */
   type?: 'website' | 'article';

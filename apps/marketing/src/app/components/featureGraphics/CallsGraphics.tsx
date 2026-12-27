@@ -23,7 +23,7 @@ import { PreviewWindow } from '../graphics/PreviewWindow';
 import { PhoneFrame, PhoneScreenContent } from '../utils/UtilPhoneFrame';
 
 const _HERO_DEMO_VIDEO_ID = 'MMG00RA7kU0'; // "Calls on Rox"
-const ROX_REPO_URL = 'https://github.com/macro-inc/macro';
+const ROX_REPO_URL = 'https://github.com/rox-one/rox';
 
 // ---------------------------------------------------------------------------
 // Shared style fragments (matching the homepage / email / docs / channels bento)
@@ -120,7 +120,7 @@ function _GithubStarButton() {
   const [stars, setStars] = createSignal<string | null>(null);
   onMount(() => {
     let cancelled = false;
-    fetch('https://api.github.com/repos/macro-inc/macro')
+    fetch('https://api.github.com/repos/rox-one/rox')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data || typeof data.stargazers_count !== 'number')
@@ -1086,7 +1086,7 @@ const transcriptRows = [
     text: "I'm taking the email bugs this week: the base64 attachment issue and the threading regression.",
   },
   {
-    who: 'Teo Nys',
+    who: 'Teo Novak',
     initials: 'TN',
     speaker: 'Speaker #0',
     time: '2:31',
@@ -1965,7 +1965,7 @@ export function SummaryGraphic() {
             {detail(
               'Owner',
               <>
-                <Avatar initials="TN" size={16} color="var(--b3)" /> Teo Nys
+                <Avatar initials="TN" size={16} color="var(--b3)" /> Teo Novak
               </>
             )}
             {detail(
@@ -2067,8 +2067,8 @@ export function AgentContextGraphic() {
                 'line-height': 1.5,
               }}
             >
-              <RoxMention /> there's a base64 bug in the email client. Assign
-              it to whoever's on email this week.
+              <RoxMention /> there's a base64 bug in the email client. Assign it
+              to whoever's on email this week.
             </span>
             <span
               aria-hidden="true"
@@ -2901,10 +2901,10 @@ const faqItems: { q: string; a: JSX.Element }[] = [
     q: 'What happens after a call ends?',
     a: (
       <>
-        Rox auto-transcribes the call and generates an AI summary. The
-        recording and a readable, speaker-attributed transcript are always
-        available at the bottom of the call, and everything becomes searchable
-        from the calls tab.
+        Rox auto-transcribes the call and generates an AI summary. The recording
+        and a readable, speaker-attributed transcript are always available at
+        the bottom of the call, and everything becomes searchable from the calls
+        tab.
       </>
     ),
   },
@@ -2965,8 +2965,8 @@ const faqItems: { q: string; a: JSX.Element }[] = [
     q: 'Is Rox open source?',
     a: (
       <>
-        Yes. Rox is fully open source under the AGPLv3 (as of May 31 2026),
-        not "open core." Video is powered by LiveKit. To build on Rox under a
+        Yes. Rox is fully open source under the AGPLv3 (as of May 31 2026), not
+        "open core." Video is powered by LiveKit. To build on Rox under a
         different license, contact{' '}
         <a href="mailto:licensing@rox.one">licensing@rox.one</a>.
       </>

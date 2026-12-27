@@ -13,9 +13,7 @@ export function curateSearchPages(pages: SearchPage[]): SearchPage[] {
   for (const page of pages) {
     if (
       /\/changelog(?:\/|$)|\/AI\/mcp\/tools(?:\/|$)/.test(page.href) ||
-      /^(Legal|Company)$|^Blog · (?!Comparison$|Customer stories$)/.test(
-        page.context
-      )
+      /^(Legal|Company)$/.test(page.context)
     )
       continue;
     const href = page.href.replace(/#guide(?:-.*)?$/, '');
@@ -59,47 +57,6 @@ export function sourceSearchText(source: string): string {
   return text.join(' ').replace(/\s+/g, ' ');
 }
 
-export function postSearchPage(source: string): SearchPage | undefined {
-  const file = ts.createSourceFile(
-    'post.tsx',
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TSX
-  );
-  let result: SearchPage | undefined;
-  const visit = (node: ts.Node) => {
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.name.text === 'postMeta' &&
-      node.initializer &&
-      ts.isObjectLiteralExpression(node.initializer)
-    ) {
-      const fields: Record<string, string> = {};
-      for (const property of node.initializer.properties) {
-        if (
-          ts.isPropertyAssignment(property) &&
-          ts.isIdentifier(property.name) &&
-          ts.isStringLiteral(property.initializer)
-        )
-          fields[property.name.text] = property.initializer.text;
-      }
-      if (fields.slug && fields.title)
-        result = {
-          href: `/posts/${fields.slug}`,
-          title: fields.title,
-          context: fields.category ? `Blog · ${fields.category}` : 'Blog',
-          iconHref: `/posts/${fields.slug}`,
-          text: sourceSearchText(source),
-        };
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(file);
-  return result;
-}
-
 const featureSources: Record<string, string> = {
   '/email': 'app/routes/RouteEmail.tsx',
   '/tasks': 'app/routes/RouteTasks.tsx',
@@ -129,15 +86,7 @@ const otherPages = [
     'features/marketing/views/SalesPage.tsx',
   ],
   ['/sdk', 'Rox SDK', 'Agent setup', 'features/marketing/views/SdkPage.tsx'],
-  ['/jobs', 'Jobs', 'Company', 'app/routes/RouteJobs.tsx'],
-  [
-    '/wall-of-love',
-    'Wall of love',
-    'Company',
-    'app/routes/RouteWallOfLove.tsx',
-  ],
   ['/partners', 'Partners', 'Company', 'app/routes/RoutePartners.tsx'],
-  ['/posts', 'Blog', 'Website', 'routes/posts/index.tsx'],
   ['/legal', 'Legal', 'Website', 'app/routes/RouteLegal.tsx'],
   ['/terms', 'Terms of service', 'Legal', 'app/routes/RouteTerms.tsx'],
   ['/privacy', 'Privacy policy', 'Legal', 'app/routes/RoutePrivacy.tsx'],
@@ -185,12 +134,5 @@ export function publicSearchPages(
       text: sourceSearchText(read(source)),
     })
   );
-  const postsRoot = path.join(root, 'routes/posts/entries');
-  const posts = fs.readdirSync(postsRoot).flatMap((folder) => {
-    const relative = `routes/posts/entries/${folder}/index.tsx`;
-    if (!fs.existsSync(path.join(root, relative))) return [];
-    const page = postSearchPage(read(relative));
-    return page ? [page] : [];
-  });
-  return [...features, ...other, ...posts];
+  return [...features, ...other];
 }

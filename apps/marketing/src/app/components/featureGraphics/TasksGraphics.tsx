@@ -30,9 +30,9 @@ import {
 } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import IconGithub from '../../../assets/icons/icon-github.svg';
-import avatarGabriel from '../../../assets/people/gabriel.webp';
-import avatarJacob from '../../../assets/people/jacob.webp';
-import avatarJulia from '../../../assets/people/julia.webp';
+import avatarGabriel from '../../../assets/people/gabriel-initials.svg?url';
+import avatarJacob from '../../../assets/people/jacob-initials.svg?url';
+import avatarJulia from '../../../assets/people/julia-initials.svg?url';
 import { breakpoint, isMobileViewport } from '../../utils/utilBreakpoint';
 import { TabsInset } from '../graphics/MockupChrome';
 import { PreviewWindow } from '../graphics/PreviewWindow';
@@ -1021,8 +1021,8 @@ function TaskManagementPanel() {
               'white-space': 'nowrap',
             }}
           >
-            <span style={{ color: 'var(--c2)' }}>Rox</span> added the
-            migration checklist
+            <span style={{ color: 'var(--c2)' }}>Rox</span> added the migration
+            checklist
           </span>
           <span
             style={{

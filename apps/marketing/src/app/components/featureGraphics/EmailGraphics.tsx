@@ -35,9 +35,9 @@ import {
 } from 'solid-js';
 import inboxBgUrl from '../../../assets/graphics/inbox-bg.svg?url';
 import IconSend from '../../../assets/icons/phosphor/paper-plane-tilt-fill.svg';
-import avatarJacobPersonal from '../../../assets/people/jacob-personal.webp';
-import avatarJacobVc from '../../../assets/people/jacob-vc.webp';
-import avatarJacobWork from '../../../assets/people/jacob-work.webp';
+import avatarJacobPersonal from '../../../assets/people/jacob-initials.svg?url';
+import avatarJacobVc from '../../../assets/people/jacob-initials.svg?url';
+import avatarJacobWork from '../../../assets/people/jacob-initials.svg?url';
 import { isMobileViewport, viewportWidth } from '../../utils/utilBreakpoint';
 import {
   CtaIcon,
@@ -54,10 +54,10 @@ import {
   MagnifyingGlassIcon,
 } from '../graphics/EmailListCardGraphic';
 import { Cube, IsoFigure, Tile } from '../graphics/IsoLineArt';
-import { RoxMarkIcon } from '../graphics/RoxMarkIcon';
 import { TabsInset } from '../graphics/MockupChrome';
 import { PreviewListDivider } from '../graphics/PreviewListDivider';
 import { PreviewWindow } from '../graphics/PreviewWindow';
+import { RoxMarkIcon } from '../graphics/RoxMarkIcon';
 import { SsgDesktop, SsgMobile } from '../utils/SsgGate';
 
 const _HERO_DEMO_VIDEO_ID = 'tnsxkywzTvY';
@@ -980,7 +980,7 @@ type ComposeFrame = {
 
 const COMPOSE_RECIPIENT: ComposePill = {
   kind: 'person',
-  label: 'Austin Barron',
+  label: 'Austin Baker',
   initials: 'AB',
 };
 const COMPOSE_PDF: ComposePill = { kind: 'doc', label: 'Pitch memo.pdf' };
@@ -1460,7 +1460,7 @@ function ComposeMentionScene(props: { t: Accessor<number> }) {
               'font-family': appFont,
             }}
           >
-            Jacob Beckerman
+            Jacob Brown
           </span>
           <ChevronGlyph size={11} />
           <span
@@ -1629,7 +1629,7 @@ export function ComposeMentionGraphic() {
     <div
       ref={frameEl}
       role="img"
-      aria-label="A Rox email being composed: typing an @mention adds Austin Barron to the recipients, and two more @mentions attach a document and a PDF inline, before the message is sent."
+      aria-label="A Rox email being composed: typing an @mention adds Austin Baker to the recipients, and two more @mentions attach a document and a PDF inline, before the message is sent."
     >
       <ComposeMentionScene t={t} />
     </div>
@@ -2442,7 +2442,7 @@ const inboxItems: InboxItem[] = [
     kind: 'row',
     row: {
       kind: 'calendar',
-      primary: 'Julia Westphal',
+      primary: 'Julia Wagner',
       boldSecondary: 'Invitation: Launch Dinner @ Jun 30, 6:30 PM',
       secondary: 'Join with Google Meet',
       time: '10:53',
@@ -2765,7 +2765,7 @@ const unifiedItems: UItem[] = [
   {
     kind: 'row',
     type: 'pr',
-    who: 'Austin Barron',
+    who: 'Austin Baker',
     subject: 'Adapt dark theme and input focus styling for mobile #4158',
     preview:
       'adapts the dark-theme tokens and input focus rings so they hold up on smaller screens',
@@ -2819,7 +2819,7 @@ const unifiedItems: UItem[] = [
   {
     kind: 'row',
     type: 'calendar',
-    who: 'Julia Westphal',
+    who: 'Julia Wagner',
     subject: 'Invitation: Launch Dinner',
     preview: 'Thursday Jun 30 · The Foundry · Join with Google Meet',
     time: 'Jun 18',
@@ -3521,11 +3521,11 @@ const kbRows: {
   { who: 'Marcus Lee', subject: 'Re: Q3 roadmap draft', time: 'Jun 15' },
   { who: 'Mom', subject: 'dinner sunday?', time: 'Jun 14', unread: true },
   {
-    who: 'Austin Barron',
+    who: 'Austin Baker',
     subject: 'Contract countersigned',
     time: 'Jun 9',
   },
-  { who: 'Rachel Beckerman', subject: 'Letters to the kids', time: 'Jun 8' },
+  { who: 'Rachel Brown', subject: 'Letters to the kids', time: 'Jun 8' },
 ];
 
 function BigKey(props: {

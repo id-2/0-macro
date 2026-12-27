@@ -1,4 +1,4 @@
-# Macro documentation content
+# Rox documentation content
 
 These are the canonical guides used by the public website at `rox.one/docs`.
 The website in `apps/marketing` compiles the MDX, owns the navigation and styling,

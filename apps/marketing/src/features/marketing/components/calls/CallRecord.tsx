@@ -20,10 +20,10 @@ import {
   onCleanup,
   Show,
 } from 'solid-js';
-import gabrielVideo from '../../../../assets/people/gabriel.webp';
-import jacobVideo from '../../../../assets/people/jacob.webp';
-import juliaVideo from '../../../../assets/people/julia.webp';
-import teoVideo from '../../../../assets/people/teo.webp';
+import gabrielVideo from '../../../../assets/people/gabriel-initials.svg?url';
+import jacobVideo from '../../../../assets/people/jacob-initials.svg?url';
+import juliaVideo from '../../../../assets/people/julia-initials.svg?url';
+import teoVideo from '../../../../assets/people/teo-initials.svg?url';
 import { homepagePeople } from '../../core/homepage-demo-people';
 import { DemoMarkdown } from '../DemoMarkdown';
 import { ViewShell } from '../DemoWorkspaceChrome';

@@ -3,7 +3,6 @@ import { setPageSeo } from '../../../app/utils/utilSeo';
 import { FeatureConstellation } from '../../setup/components/FeatureOverview';
 import { WelcomeStep } from '../../setup/components/WelcomeSteps';
 import { FeaturePage } from '../components/FeaturePage';
-import { HomepageTrustBadges } from '../components/HomepageTrustBadges';
 import { DemoBookingInline } from '../components/sales/DemoBookingInline';
 import { SalesCalculator } from '../components/sales/SalesCalculator';
 import { formatWholeUsd } from '../core/sales-savings';
@@ -157,10 +156,6 @@ export function RouteTour() {
             />
             <DemoBookingInline />
           </section>
-
-          <footer class="tour-footer">
-            <HomepageTrustBadges />
-          </footer>
         </div>
       </div>
     </FeaturePage>

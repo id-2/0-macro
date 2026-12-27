@@ -5,9 +5,7 @@ import {
 } from '../../app/utils/utilCta';
 import { setPageSeo } from '../../app/utils/utilSeo';
 import { FeatureUiStyles } from '../marketing/components/FeaturePage';
-import { HomepageFounderLetter } from '../marketing/components/HomepageFounderLetter';
 import { HomepageResources } from '../marketing/components/HomepageResources';
-import { HomepageTrustBadges } from '../marketing/components/HomepageTrustBadges';
 import { HomepageTour } from '../marketing/components/homepage/HomepageTour';
 import { SiteHeader } from '../marketing/components/SiteHeader';
 import { wallpapers } from '../marketing/components/TutorialWallpaper';
@@ -59,9 +57,8 @@ export function Homepage(props: { embedded?: boolean } = {}) {
               The ultimate software suite.
             </h1>
             <h2 class="macro-home-tagline">
-              Rox replaces 27+{' '}
-              <span class="macro-home-mobile-word">SaaS </span>apps with a
-              cohesive, fast,&nbsp;open source workspace for your
+              Rox replaces 27+ <span class="macro-home-mobile-word">SaaS </span>
+              apps with a cohesive, fast,&nbsp;open source workspace for your
               whole&nbsp;company.
             </h2>
             <div class="macro-home-actions">
@@ -85,8 +82,6 @@ export function Homepage(props: { embedded?: boolean } = {}) {
             </div>
           </header>
           <HomepageTour />
-          <HomepageTrustBadges showGithub />
-          <HomepageFounderLetter />
           <Suspense>
             <HomepageSections />
           </Suspense>

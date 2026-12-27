@@ -15,7 +15,6 @@ import Document from '@icon/system/regular/file.svg';
 import Folder from '@icon/system/regular/folder-simple.svg';
 import Review from '@icon/system/regular/git-pull-request.svg';
 import Graph from '@icon/system/regular/graph.svg';
-import Heart from '@icon/system/regular/heart.svg';
 import Home from '@icon/system/regular/house.svg';
 import Event from '@icon/system/regular/lightning.svg';
 import Task from '@icon/system/regular/list-checks.svg';
@@ -90,11 +89,6 @@ const blockIcons: Record<
   '/docs/permissions': Permission,
   '/docs/product/sharing': Graph,
   '/docs/switch-to-macro': Setup,
-  '/posts/linear-alternative': Linear,
-  '/posts/notion-alternative': Notion,
-  '/posts/superhuman-alternative': Superhuman,
-  '/posts/slack-alternative': Slack,
-  '/posts/clickup-alternative': ClickUp,
   '/docs/product/email': Email,
   '/docs/product/tasks': Task,
   '/docs/product/channels': Channel,
@@ -183,9 +177,7 @@ const moreLinks: { href: string; title: string; desktopOnly?: boolean }[] = [
   { href: '/docs/security', title: 'Security' },
   { href: '/docs/support', title: 'Get support' },
   { href: '/docs/changelog/introduction', title: 'Changelog' },
-  { href: '/posts', title: 'Blog' },
   { href: '/partners', title: 'Partners' },
-  { href: '/jobs', title: 'Jobs' },
   // The desktop download page is not offered on phones.
   { href: '/download', title: 'Download Rox', desktopOnly: true },
   { href: '/legal', title: 'Legal' },
@@ -366,19 +358,6 @@ export function DocumentationNavigation(props: { currentPath: string }) {
                 <span>Home</span>
               </span>
             </a>
-            <a
-              href="/wall-of-love"
-              aria-current={
-                props.currentPath === '/wall-of-love' ? 'page' : undefined
-              }
-            >
-              <span class="doc-nav-label">
-                <span class="doc-nav-icon-slot">
-                  <Heart class="doc-nav-icon" aria-hidden="true" />
-                </span>
-                <span>Wall of love</span>
-              </span>
-            </a>
             <For each={featureGroups}>
               {(group) => (
                 <>
@@ -426,71 +405,6 @@ export function DocumentationNavigation(props: { currentPath: string }) {
                 <NavigationLabel
                   href="/docs/switch-to-macro"
                   title="Switching guide"
-                />
-              </a>
-              <a
-                href="/posts/linear-alternative"
-                aria-current={
-                  props.currentPath === '/posts/linear-alternative'
-                    ? 'page'
-                    : undefined
-                }
-              >
-                <NavigationLabel
-                  href="/posts/linear-alternative"
-                  title="Versus Linear"
-                />
-              </a>
-              <a
-                href="/posts/notion-alternative"
-                aria-current={
-                  props.currentPath === '/posts/notion-alternative'
-                    ? 'page'
-                    : undefined
-                }
-              >
-                <NavigationLabel
-                  href="/posts/notion-alternative"
-                  title="Versus Notion"
-                />
-              </a>
-              <a
-                href="/posts/superhuman-alternative"
-                aria-current={
-                  props.currentPath === '/posts/superhuman-alternative'
-                    ? 'page'
-                    : undefined
-                }
-              >
-                <NavigationLabel
-                  href="/posts/superhuman-alternative"
-                  title={compact() ? 'Vs Superhuman' : 'Versus Superhuman'}
-                />
-              </a>
-              <a
-                href="/posts/slack-alternative"
-                aria-current={
-                  props.currentPath === '/posts/slack-alternative'
-                    ? 'page'
-                    : undefined
-                }
-              >
-                <NavigationLabel
-                  href="/posts/slack-alternative"
-                  title="Versus Slack"
-                />
-              </a>
-              <a
-                href="/posts/clickup-alternative"
-                aria-current={
-                  props.currentPath === '/posts/clickup-alternative'
-                    ? 'page'
-                    : undefined
-                }
-              >
-                <NavigationLabel
-                  href="/posts/clickup-alternative"
-                  title="Versus ClickUp"
                 />
               </a>
             </section>

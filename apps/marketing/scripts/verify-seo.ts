@@ -84,7 +84,10 @@ for (const previous of indexedRoutes) {
     `${previous.path}: empty HTML shell`
   );
   if (previous.path !== '/') {
-    const expectedTitle = updatedTitles[previous.path] ?? previous.title;
+    // The baseline was captured before the product was renamed.
+    const expectedTitle =
+      updatedTitles[previous.path] ??
+      previous.title.replaceAll(baseline.product, 'Rox');
     assert.equal(doc.title, expectedTitle, `${previous.path}: title changed`);
   }
   for (const type of previous.schemaTypes)
@@ -276,7 +279,6 @@ for (const route of [
   '/github',
   '/pricing',
   '/partners',
-  '/posts',
   '/docs/switch-to-macro',
 ]) {
   assert(

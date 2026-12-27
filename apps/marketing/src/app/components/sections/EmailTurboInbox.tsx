@@ -191,7 +191,7 @@ const MAILS: Mail[] = [
     ts: 94,
     who: 'Mom',
     initials: 'DB',
-    from: 'deb.beckerman@gmail.com',
+    from: 'deb.brown@gmail.com',
     subject: 'dinner sunday?',
     preview:
       'your sister is coming into town this weekend, thought we could all get together sunday evening if you are free. nothing fancy, maybe just pasta at the house.',

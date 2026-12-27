@@ -38,7 +38,7 @@ it('pairs the homepage unification video with its clean image and X image card',
 it('keeps product and article cards image-only and clears homepage video on navigation', () => {
   setPageSeo({ title: 'Rox', description: 'Workspace', path: '/' });
   expect(document.querySelector('meta[property="og:video"]')).not.toBeNull();
-  for (const path of ['/tasks', '/posts/example']) {
+  for (const path of ['/tasks', '/docs/example']) {
     const seo = {
       title: 'Example',
       description: 'Example',

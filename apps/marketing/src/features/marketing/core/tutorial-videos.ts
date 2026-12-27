@@ -130,9 +130,6 @@ export const TUTORIAL_VIDEOS = {
 
 export type TutorialVideoId = keyof typeof TUTORIAL_VIDEOS;
 
-/** Who presents the videos, shown on the play button. */
-export const TUTORIAL_PRESENTER = 'Jacob Beckerman';
-
 export const tutorialVideoUrl = (id: TutorialVideoId) =>
   `/video/tutorials/${id}.mp4`;
 

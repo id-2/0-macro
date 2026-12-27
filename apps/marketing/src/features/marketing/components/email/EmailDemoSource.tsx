@@ -17,7 +17,7 @@ const call: SampleCall = {
   duration: 1200,
   people: ['jacob', 'austin', 'julia'],
   summary:
-    '- Austin Barron confirmed Thursday at 9.\n- Send the setup plan and Rox overview before the meeting.\n- Julia will help with setup.',
+    '- Austin Baker confirmed Thursday at 9.\n- Send the setup plan and Rox overview before the meeting.\n- Julia will help with setup.',
   segments: [
     {
       id: 'time',
