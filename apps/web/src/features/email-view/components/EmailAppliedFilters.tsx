@@ -3,6 +3,7 @@ import XIcon from '@icon/system/regular/x.svg';
 import { Button } from '@ui';
 import { For, Show } from 'solid-js';
 import { useEmailView } from '../email-view-context';
+import { appliedFilterNames } from '../filters/applied-filters';
 import { useEmailFilters } from '../filters/use-email-filters';
 
 /**
@@ -15,16 +16,10 @@ export function EmailAppliedFilters() {
   const applied = () =>
     savedViewActive()
       ? []
-      : filters.groups().flatMap((group) => {
-          if (!filters.isGroupActive(group.id)) return [];
-          const selected = filters.selectedIds(group.id);
-          const names = group.options
-            .filter((option) => selected.includes(option.id))
-            .map((option) => option.label);
-          return names.length > 0
-            ? [{ id: group.id, label: group.label, value: names.join(', ') }]
-            : [];
-        });
+      : appliedFilterNames(
+          filters.groups().filter((group) => filters.isGroupActive(group.id)),
+          filters.selectedIds
+        );
 
   return (
     <Show when={applied().length > 0}>

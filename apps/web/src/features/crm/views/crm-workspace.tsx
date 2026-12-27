@@ -71,6 +71,7 @@ import {
   pipelineIdOfTab,
   pipelineTab,
 } from '../core/navigation';
+import { pipelineToOpen } from '../core/pipeline-tile';
 import type { CrmRecordRef } from '../core/record';
 import { createCrmExportLoader } from '../primitives/export-source';
 import { createSharedPipelineNavigation } from '../primitives/shared-pipelines';
@@ -307,8 +308,7 @@ export function CrmWorkspaceView(props: {
   // Returns to the pipeline the person last worked in. With none to open, the
   // press says why and offers the next step instead of doing nothing.
   const openPipelineTile = () => {
-    const all = pipelines.pipelines();
-    const target = all.find((one) => one.id === lastOpened.id()) ?? all[0];
+    const target = pipelineToOpen(pipelines.pipelines(), lastOpened.id());
     if (target) return selectPipeline(target.id);
     if (pipelines.loading()) {
       toast.alert(t('crmExtra.pipelinesStillLoading'));

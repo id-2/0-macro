@@ -9,6 +9,7 @@ import ListIcon from '@icon/system/regular/list-bullets.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import ImportIcon from '@icon/system/regular/upload-simple.svg';
 import UsersIcon from '@icon/system/regular/users.svg';
+import { Tooltip } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
 import { createSignal, For, type JSX, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
@@ -102,11 +103,6 @@ export function CrmSidebar(props: {
                   {(record) => (
                     <ViewSidebar.Item
                       active={props.active === record.id}
-                      title={
-                        record.id === 'people'
-                          ? t('crmExtra.peopleVsContacts')
-                          : undefined
-                      }
                       onClick={(event) => openView(record.id, event)}
                     >
                       <ViewSidebar.Icon>
@@ -115,7 +111,18 @@ export function CrmSidebar(props: {
                           class="size-4"
                         />
                       </ViewSidebar.Icon>
-                      <span class="truncate">{record.label}</span>
+                      <Show
+                        when={record.id === 'people'}
+                        fallback={<span class="truncate">{record.label}</span>}
+                      >
+                        <Tooltip
+                          as="span"
+                          class="min-w-0 flex-1 truncate text-left"
+                          label={t('crmExtra.peopleVsContacts')}
+                        >
+                          {record.label}
+                        </Tooltip>
+                      </Show>
                     </ViewSidebar.Item>
                   )}
                 </For>
