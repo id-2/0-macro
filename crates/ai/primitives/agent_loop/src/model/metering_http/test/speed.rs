@@ -325,7 +325,8 @@ async fn a_per_call_priced_model_served_by_the_rox_fallback_still_answers() {
     let router = ModelRouter::new(anthropic, openai)
         .with_openai_client("rox", rox)
         .with_rox_fallback(true);
-    let mut session = AgentLoop::new(Arc::new(Recorder::default()))
+    let recorder = Arc::new(Recorder::default());
+    let mut session = AgentLoop::new(recorder.clone())
         .with_model("openai/gpt-6-luna")
         .with_max_tokens(20)
         .test_routed_session(
@@ -351,4 +352,8 @@ async fn a_per_call_priced_model_served_by_the_rox_fallback_still_answers() {
         transport.bodies.lock().unwrap()[0]["model"],
         json!("rox-r1-max")
     );
+    // Usage is priced by the model that ran, not the one that was asked for.
+    let events = recorder.0.lock().unwrap();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].model, "rox/rox-r1-max");
 }

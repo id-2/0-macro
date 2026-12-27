@@ -519,10 +519,12 @@ impl AgentLoop {
             telemetry.clone(),
         );
 
+        // Usage belongs to the model that runs, which a fallback can change.
+        let model = served_model.unwrap_or_else(|| self.model.clone());
         let financial_context = MeteringContext::for_session(
             self.recorder.clone(),
             &usage_ctx,
-            served_model.as_deref().unwrap_or(&self.model),
+            &model,
             self.speed,
         );
         Session {
@@ -541,7 +543,7 @@ impl AgentLoop {
             },
             recorder: self.recorder.clone(),
             usage_ctx,
-            model: self.model.clone(),
+            model,
             request_context,
             telemetry,
             financial_context,
