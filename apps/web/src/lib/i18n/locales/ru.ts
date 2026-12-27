@@ -30,6 +30,7 @@ import botSpend from './ru/bot-spend';
 import calendar from './ru/calendar';
 import calendarPrompt from './ru/calendar-prompt';
 import calls from './ru/calls';
+import callsView from './ru/calls-view';
 import changesView from './ru/changes-view';
 import channelComposer from './ru/channel-composer';
 import channelLabels from './ru/channel-labels';
@@ -155,6 +156,7 @@ export default {
   calendar,
   calendarPrompt,
   calls,
+  callsView,
   channelComposer,
   channelLabels,
   channelNotificationStacks,
