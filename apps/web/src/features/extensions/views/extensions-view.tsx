@@ -12,10 +12,9 @@ import {
   errorText,
   secondaryLabel,
 } from '../components/labels';
+import { ManagedProfile } from '../components/managed-profile';
 import { PlacesSwitcher } from '../components/places-switcher';
 import { ProfilePicker } from '../components/profile-picker';
-import { StateBadge } from '../components/state-badge';
-import { TemporaryBadge } from '../components/temporary-badge';
 import { ThemeSelector } from '../components/theme-selector';
 import type { ExtensionsTab } from '../core/route';
 import type { ExtensionsScreen } from '../primitives/screen';
@@ -26,6 +25,8 @@ import { CatalogResults } from './shared/catalog-results';
 import { ChangeDialog } from './shared/change-dialog';
 import { EnabledSwitch } from './shared/enabled-switch';
 import { PackageBanner, PackageSections } from './shared/package-body';
+import { PackageHeader } from './shared/package-header';
+import { PackageSkeleton } from './shared/package-skeleton';
 import { ProfilesList } from './shared/profiles-list';
 import { RevokeConfirm } from './shared/revoke-confirm';
 
@@ -60,7 +61,6 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
     );
   let rootRef: HTMLDivElement | undefined;
   let listHeading: HTMLHeadingElement | undefined;
-  let heading: HTMLHeadingElement | undefined;
   let lastOpenedPackageId: string | undefined;
   let previousPackageId: string | undefined;
 
@@ -148,7 +148,7 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
           <EnterSafeModeButton />
           <Show when={tab() !== 'profiles' && tab() !== 'guide'}>
             <TextField
-              class="w-64 max-w-full"
+              class="w-80 max-w-full"
               value={screen().location.search().q ?? ''}
               onChange={(value: string) => screen().setQuery(value)}
             >
@@ -181,9 +181,7 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
           <Match when={screen().location.packageId()}>
             <Switch>
               <Match when={screen().detail().t === 'loading'}>
-                <p role="status" class="text-sm text-ink-muted">
-                  {t('extensions.loading')}
-                </p>
+                <PackageSkeleton />
               </Match>
               <Match
                 when={(() => {
@@ -210,7 +208,7 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
                 })()}
               >
                 {(view) => (
-                  <article class="mx-auto flex max-w-3xl flex-col gap-4">
+                  <article class="mx-auto flex max-w-5xl flex-col gap-5">
                     <div>
                       <Button
                         type="button"
@@ -222,79 +220,70 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
                         {t('extensions.back')}
                       </Button>
                     </div>
-                    <div class="flex flex-wrap items-center gap-3">
-                      <h1
-                        ref={(el) => {
-                          heading = el;
-                          // F3: entering a card puts focus on its heading.
-                          queueMicrotask(() => heading?.focus());
-                        }}
-                        tabIndex={-1}
-                        class="text-lg font-semibold text-ink outline-none"
-                      >
-                        {view().card.name}
-                      </h1>
-                      <span class="text-sm text-ink-muted">
-                        {view().card.version}
-                      </span>
-                      <StateBadge state={view().card.state} />
-                      <TemporaryBadge
-                        packageId={view().card.id}
-                        onKeep={() => screen().setEnabled(view().card.id, true)}
-                      />
-                    </div>
-                    <PackageBanner card={view().card} />
-                    <div class="flex flex-wrap items-center gap-2">
-                      <Show when={view().card.primary !== 'none'}>
-                        <Button
-                          type="button"
-                          variant="primary"
-                          disabled={view().card.primaryDisabled}
-                          aria-describedby={
-                            view().card.state === 'unsupported'
-                              ? `unsupported-${view().card.id}`
-                              : undefined
-                          }
-                          aria-label={actionName(
-                            view().card.primary,
-                            view().card.name
-                          )}
-                          onClick={() => screen().runPrimary(view().card)}
-                        >
-                          {actionLabel(view().card.primary)}
-                        </Button>
-                      </Show>
-                      <Show when={view().card.secondary.length > 0}>
-                        <Dropdown>
-                          <Dropdown.Trigger>
-                            {t('extensions.cardActions', {
-                              name: view().card.name,
-                            })}
-                          </Dropdown.Trigger>
-                          <Dropdown.Content>
-                            <For each={view().card.secondary}>
-                              {(action) => (
-                                <Dropdown.Item
-                                  onSelect={() =>
-                                    screen().runSecondary(view().card, action)
-                                  }
-                                >
-                                  {secondaryLabel(action)}
-                                </Dropdown.Item>
+                    <PackageHeader
+                      card={view().card}
+                      profileName={screen().selectedProfile()?.name}
+                      onKeep={() => screen().setEnabled(view().card.id, true)}
+                      banner={<PackageBanner card={view().card} />}
+                      actions={
+                        <>
+                          <Show when={view().card.primary !== 'none'}>
+                            <Button
+                              type="button"
+                              variant="primary"
+                              disabled={view().card.primaryDisabled}
+                              aria-describedby={
+                                view().card.state === 'unsupported'
+                                  ? `unsupported-${view().card.id}`
+                                  : undefined
+                              }
+                              aria-label={actionName(
+                                view().card.primary,
+                                view().card.name
                               )}
-                            </For>
-                          </Dropdown.Content>
-                        </Dropdown>
-                      </Show>
-                      <EnabledSwitch
-                        details={view().details}
-                        name={view().card.name}
-                        busy={busyPackage(screen()) === view().card.id}
-                        onChange={(enabled) =>
-                          screen().setEnabled(view().card.id, enabled)
-                        }
-                      />
-                    </div>
+                              onClick={() => screen().runPrimary(view().card)}
+                            >
+                              {actionLabel(view().card.primary)}
+                            </Button>
+                          </Show>
+                          <Show when={view().card.secondary.length > 0}>
+                            <Dropdown>
+                              <Dropdown.Trigger
+                                aria-label={t('extensions.cardActions', {
+                                  name: view().card.name,
+                                })}
+                              >
+                                {t('extensions.cardActionsShort')}
+                              </Dropdown.Trigger>
+                              <Dropdown.Content>
+                                <For each={view().card.secondary}>
+                                  {(action) => (
+                                    <Dropdown.Item
+                                      onSelect={() =>
+                                        screen().runSecondary(
+                                          view().card,
+                                          action
+                                        )
+                                      }
+                                    >
+                                      {secondaryLabel(action)}
+                                    </Dropdown.Item>
+                                  )}
+                                </For>
+                              </Dropdown.Content>
+                            </Dropdown>
+                          </Show>
+                          <EnabledSwitch
+                            details={view().details}
+                            name={view().card.name}
+                            busy={busyPackage(screen()) === view().card.id}
+                            onChange={(enabled) =>
+                              screen().setEnabled(view().card.id, enabled)
+                            }
+                          />
+                        </>
+                      }
+                    />
                     <PackageSections
                       details={view().details}
                       card={view().card}
@@ -332,7 +321,7 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
             <ProfilesList
               profiles={screen().profile.profiles()}
               selectedId={screen().profile.selected()?.id}
-              inUseId={undefined}
+              inUseId={screen().profile.inUse()?.id}
               packs={screen().packs()}
               busyPackId={screen().busyPackId()}
               onManage={(id) => {
@@ -382,13 +371,16 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
               />
             </Show>
             <Show when={tab() === 'installed'}>
-              <PlacesSwitcher
-                entries={screen().slotHolders()}
-                busyKey={screen().busySlotKey()}
-                onChange={(slotId, qualifier, choice) =>
-                  screen().setSlotHolder(slotId, qualifier, choice)
-                }
-              />
+              <Show when={screen().selectedProfile()}>
+                {(profile) => (
+                  <ManagedProfile
+                    profile={profile()}
+                    inUse={screen().profile.inUse()}
+                    composition={screen().composition()}
+                    onShowAll={() => screen().setTab('profiles')}
+                  />
+                )}
+              </Show>
             </Show>
             <Show when={tab() === 'updates'}>
               <BotUpdatesList screen={screen()} />
@@ -404,12 +396,22 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
                 columns="grid"
               />
             </Show>
+            <Show when={tab() === 'installed'}>
+              <PlacesSwitcher
+                entries={screen().slotHolders()}
+                busyKey={screen().busySlotKey()}
+                onChange={(slotId, qualifier, choice) =>
+                  screen().setSlotHolder(slotId, qualifier, choice)
+                }
+              />
+            </Show>
           </Match>
         </Switch>
       </main>
       <ChangeDialog
         flow={screen().change}
         packageName={screen().changeName()}
+        versions={screen().changeVersions()}
         profileName={screen().selectedProfile()?.name ?? ''}
         language={screen().language()}
       />
