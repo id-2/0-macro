@@ -447,6 +447,7 @@ dependencies = [
  "rox_event_broker_core",
  "rox_user_id",
  "sqlx",
+ "tokio",
  "tracing",
  "uuid",
  "workspace-hack",
