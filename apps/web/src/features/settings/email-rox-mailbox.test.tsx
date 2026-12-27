@@ -40,7 +40,10 @@ beforeEach(() => {
   mocks.platformFetch.mockResolvedValue({
     ok: true,
     status: 200,
-    json: async () => ({ handle: 'ada', address: ['ada', 'rox.one'].join('@') }),
+    json: async () => ({
+      handle: 'ada',
+      address: ['ada', 'rox.one'].join('@'),
+    }),
   });
   mocks.initEmailLink.mockResolvedValue({ isErr: () => false });
 });

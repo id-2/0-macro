@@ -1,6 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { lazyNamed } from '@core/util/lazyNamed';
-import { Match, Suspense, Switch } from 'solid-js';
+import { createUniqueId, Match, Suspense, Switch } from 'solid-js';
 import { AgentSettings } from '../../AgentSettings';
 import { CursorConnectPage } from '../../CursorConnectPage';
 import { CodexHarness } from '../../codex/views/CodexHarness';
@@ -23,6 +23,7 @@ type AiStudioHubViewProps = {
 /** Hub 7 · AI Studio: Agents · Machines · Providers (Cursor/Codex) · Routines & coding. */
 export function AiStudioHubView(props: AiStudioHubViewProps) {
   const tabs = () => getVisibleSubTabs('ai');
+  const panelId = createUniqueId();
 
   return (
     <div class="flex h-full min-h-0 flex-col bg-panel">
@@ -30,8 +31,15 @@ export function AiStudioHubView(props: AiStudioHubViewProps) {
         tabs={tabs()}
         active={props.subTab}
         onSelect={props.onSubTabChange}
+        label={t('settingsNav.hubAi')}
+        panelId={panelId}
       />
-      <div class="min-h-0 flex-1 overflow-hidden">
+      <div
+        id={panelId}
+        role="tabpanel"
+        aria-labelledby={`${panelId}-${props.subTab}`}
+        class="min-h-0 flex-1 overflow-hidden"
+      >
         <Switch fallback={<AgentSettings />}>
           <Match when={props.subTab === 'agents'}>
             <AgentSettings />

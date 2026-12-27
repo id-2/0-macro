@@ -10,6 +10,7 @@ import {
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import {
+  createSearchParams,
   useParams,
   useNavigate as useSplitNavigate,
 } from '@app/lib/split-router';
@@ -74,14 +75,15 @@ import {
 } from './core/settings-search';
 import { AccountScopeProvider, ScopeSwitcher } from './rox-account';
 import { SettingsTabContent } from './SettingsTabContent';
+import { settingsHubSearch } from './settings-hub-search';
 import { TeamSidebarAction } from './TeamSidebarAction';
 import { useTeamSettingsGroups } from './teamSettingsGroups';
 import {
-  getHubItem,
   hubSubTabToLegacyTab,
-  resolveHubTarget,
+  resolveHubSearch,
   SETTINGS_HUB_ITEMS,
   type SettingsHubId,
+  settingsHubDestination,
 } from './variant-c/hub-config';
 import { SettingsHubContent } from './variant-c/SettingsHubContent';
 import { SettingsSidebarV2 } from './variant-c/SettingsSidebarV2';
@@ -146,11 +148,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const { groups, searchGroups, isAvailable } = useSettingsTabs();
   const variantCEnabled = () => isFeatureEnabled(enableRoxSettingsVariantC);
   const [searchParams] = useSearchParams();
-  const [hubSubTabOverride, setHubSubTabOverride] = createSignal<{
-    tab: SettingsTab;
-    hub: SettingsHubId;
-    subTab: string;
-  }>();
+  const [hubSearch] = createSearchParams(settingsHubSearch);
   const navGroups = useTeamSettingsGroups(groups);
   // Hotkeys and touch pills follow the visible nav, which hides team pages
   // from people without a team.
@@ -167,12 +165,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
     const legacyTab = activeTabId() ?? 'Account';
     const rawSubTab = searchParams.tab;
     const querySubTab = typeof rawSubTab === 'string' ? rawSubTab : undefined;
-    const base = resolveHubTarget(legacyTab, querySubTab);
-    const override = hubSubTabOverride();
-    if (override && override.tab === legacyTab && override.hub === base.hub) {
-      return { hub: override.hub, subTab: override.subTab };
-    }
-    return base;
+    return resolveHubSearch(legacyTab, hubSearch, querySubTab);
   });
 
   const activeNavigationTab = () =>
@@ -242,7 +235,6 @@ export function SettingsPanel(props: SettingsPanelProps) {
 
   const selectRoutedTab = (tab: SettingsTab) => {
     setSearchSelection(undefined);
-    setHubSubTabOverride(undefined);
     selectTab(tab, (next) => {
       fireAndForget(
         splitNavigate(`/settings/${settingsTabToSlug(next)}`),
@@ -257,14 +249,9 @@ export function SettingsPanel(props: SettingsPanelProps) {
     subTab: string
   ) => {
     setSearchSelection(undefined);
-    setHubSubTabOverride({ tab, hub, subTab });
     selectTab(tab, (next) => {
-      const slug =
-        hub === 'admin'
-          ? 'admin'
-          : (getHubItem(hub)?.slug ?? settingsTabToSlug(next));
-      const query = hub === 'admin' ? '' : `?tab=${encodeURIComponent(subTab)}`;
-      fireAndForget(splitNavigate(`/settings/${slug}${query}`), 'settings');
+      const { to, search } = settingsHubDestination(hub, next, subTab);
+      fireAndForget(splitNavigate(to, { search }), 'settings');
     });
   };
 
