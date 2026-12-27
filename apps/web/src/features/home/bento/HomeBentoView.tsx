@@ -49,7 +49,6 @@ const SPAN_LABEL: Record<HomeWidgetSpan, string> = {
 };
 
 export type HomeBentoViewProps = {
-  renderNewsDock: () => JSX.Element;
   renderActivityDock: () => JSX.Element;
   statusMetrics: MacStatusStripProps;
   recentSessions: RecentSessionItem[];
@@ -88,8 +87,6 @@ export function HomeBentoView(props: HomeBentoViewProps) {
   const [dragOverId, setDragOverId] = createSignal<HomeWidgetId | null>(null);
 
   const activeDock = () => layout().activeDockPanel;
-  const dockTitle = () =>
-    activeDock() === 'news' ? 'Новостная лента' : 'Активити';
   const visibleWidgetIds = createMemo(() => visibleWidgets().map((w) => w.id));
 
   const renderWidget = (id: HomeWidgetId) => (
@@ -193,12 +190,6 @@ export function HomeBentoView(props: HomeBentoViewProps) {
     </Switch>
   );
 
-  const renderDockBody = () => (
-    <Show when={activeDock() === 'news'} fallback={props.renderActivityDock()}>
-      {props.renderNewsDock()}
-    </Show>
-  );
-
   return (
     <div
       data-testid="home-bento-view"
@@ -216,21 +207,6 @@ export function HomeBentoView(props: HomeBentoViewProps) {
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
-            <Show when={layout().showNewsToggle}>
-              <button
-                type="button"
-                aria-pressed={activeDock() === 'news'}
-                onClick={() => toggleDockPanel('news')}
-                class={`rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors ${
-                  activeDock() === 'news'
-                    ? 'border-ink/20 bg-ink text-surface'
-                    : 'border-edge-muted bg-surface text-ink-muted hover:bg-hover hover:text-ink'
-                }`}
-              >
-                Новостная лента
-              </button>
-            </Show>
-
             <Show when={layout().showActivityToggle}>
               <button
                 type="button"
@@ -428,11 +404,11 @@ export function HomeBentoView(props: HomeBentoViewProps) {
       <Show when={activeDock() !== 'none'}>
         <aside
           data-testid="home-dock-panel-desktop"
-          aria-label={dockTitle()}
+          aria-label="Активити"
           class="hidden w-80 shrink-0 flex-col border-l border-edge-muted/70 bg-surface lg:flex"
         >
           <div class="flex items-center justify-between border-b border-edge-muted/60 px-3 py-2">
-            <h2 class="text-[12px] font-semibold text-ink">{dockTitle()}</h2>
+            <h2 class="text-[12px] font-semibold text-ink">Активити</h2>
             <button
               type="button"
               onClick={() => setActiveDockPanel('none')}
@@ -443,7 +419,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
             </button>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto p-3">
-            {renderDockBody()}
+            {props.renderActivityDock()}
           </div>
         </aside>
 
@@ -451,11 +427,11 @@ export function HomeBentoView(props: HomeBentoViewProps) {
         <div
           data-testid="home-dock-panel-mobile"
           role="dialog"
-          aria-label={dockTitle()}
+          aria-label="Активити"
           class="fixed inset-x-0 bottom-0 z-40 flex max-h-[65vh] flex-col rounded-t-2xl border-t border-edge-muted bg-surface shadow-xl lg:hidden"
         >
           <div class="flex items-center justify-between border-b border-edge-muted/60 px-4 py-2.5">
-            <h2 class="text-[12px] font-semibold text-ink">{dockTitle()}</h2>
+            <h2 class="text-[12px] font-semibold text-ink">Активити</h2>
             <button
               type="button"
               onClick={() => setActiveDockPanel('none')}
@@ -465,7 +441,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
             </button>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto p-3">
-            {renderDockBody()}
+            {props.renderActivityDock()}
           </div>
         </div>
       </Show>

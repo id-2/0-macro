@@ -24,7 +24,6 @@ function emptyHome(
   overrides: Partial<HomeBentoViewProps> = {}
 ): HomeBentoViewProps {
   return {
-    renderNewsDock: () => <div data-testid="news-slot">News</div>,
     renderActivityDock: () => <div data-testid="activity-slot">Activity</div>,
     statusMetrics: { workingAgents: 0, syncLabel: 'Синхронизировано' },
     recentSessions: [],
@@ -54,13 +53,13 @@ describe('useHomeLayout', () => {
       api.setWidgetSpan('ask-rox', 'full');
       api.toggleWidget('pinned-bases', true);
       api.reorderWidgets('recent-sessions', 'ask-rox');
-      api.setActiveDockPanel('news');
+      api.setActiveDockPanel('activity');
 
       const savedRaw = localStorage.getItem(HOME_BENTO_PREFS_KEY);
       expect(savedRaw).not.toBeNull();
       const saved = JSON.parse(savedRaw as string);
 
-      expect(saved.activeDockPanel).toBe('news');
+      expect(saved.activeDockPanel).toBe('activity');
       const askRox = saved.widgets.find(
         (w: { id: string }) => w.id === 'ask-rox'
       );
@@ -88,13 +87,15 @@ describe('useHomeLayout', () => {
     expect(myTasks!.order).toBeLessThan(askRox!.order);
   });
 
-  it('drops a saved widget that no longer exists', () => {
+  it('drops a saved widget or side panel that no longer exists', () => {
     const saved = JSON.parse(
-      '{"version":1,"widgets":[{"id":"passwords-quick","enabled":true,"order":0,"span":"1/3"}]}'
+      '{"version":1,"activeDockPanel":"news","widgets":[{"id":"passwords-quick","enabled":true,"order":0,"span":"1/3"}]}'
     );
-    expect(normalizeHomeLayout(saved).widgets.map((w) => w.id)).toEqual(
+    const layout = normalizeHomeLayout(saved);
+    expect(layout.widgets.map((w) => w.id)).toEqual(
       createDefaultHomeLayout().widgets.map((w) => w.id)
     );
+    expect(layout.activeDockPanel).toBe('none');
   });
 });
 
@@ -132,7 +133,7 @@ describe('HomeBentoView', () => {
     render(() => <HomeBentoView {...emptyHome()} />);
 
     expect(screen.getByTestId('mac-status-strip').textContent).toBe(
-      'Агентов в работе: 0Синхронизировано'
+      'Недавних агентов в работе: 0Синхронизировано'
     );
     expect(screen.queryAllByTestId('recent-session-row')).toHaveLength(0);
     for (const label of [
@@ -148,19 +149,23 @@ describe('HomeBentoView', () => {
 
   it('does not call a list empty before it has loaded', () => {
     render(() => (
-      <HomeBentoView {...emptyHome({ pendingLabel: 'Загрузка…' })} />
+      <HomeBentoView
+        {...emptyHome({
+          pendingLabel: 'Загрузка…',
+          statusMetrics: { syncLabel: 'Обновление…' },
+        })}
+      />
     ));
+    expect(screen.getByTestId('mac-status-strip').textContent).toBe(
+      'Обновление…'
+    );
     expect(screen.getAllByText('Загрузка…')).toHaveLength(5);
     expect(screen.queryByText('Нет документов')).toBeNull();
   });
 
-  it('toggles the news and activity dock panels', () => {
+  it('toggles the activity dock panel', () => {
     render(() => <HomeBentoView {...emptyHome()} />);
     expect(screen.queryByTestId('home-dock-panel-desktop')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Новостная лента' }));
-    expect(screen.getByTestId('home-dock-panel-desktop')).toBeTruthy();
-    expect(screen.getAllByTestId('news-slot').length).toBeGreaterThan(0);
 
     const activityBtn = screen.getByRole('button', { name: 'Активити' });
     fireEvent.click(activityBtn);

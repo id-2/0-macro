@@ -8,18 +8,13 @@ import {
 import { createAgentRosterSource } from '@app/features/agents-view/queries/agent-roster-source';
 import { startPendingSession } from '@app/features/block-agent/context/pending-session';
 import { calendarSearch } from '@app/features/calendar-view/calendar-url';
-import { FeedDockPanel } from '@app/features/feed/FeedDockPanel';
 import { openEntityInSplitFromUnifiedList } from '@app/features/next-soup/utils';
 import { ViewTour } from '@app/features/tours/ViewTour';
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { interfaceLanguage } from '@app/lib/i18n';
-import {
-  createSearchParams,
-  SplitRouter,
-  useNavigate,
-} from '@app/lib/split-router';
+import { createSearchParams, SplitRouter } from '@app/lib/split-router';
 import { TraceFlow } from '@app/observability/flow';
-import { feedRoute, homeCalendarRoute } from '@app/routes/routes';
+import { homeCalendarRoute } from '@app/routes/routes';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { navigateToSidebarView } from '@components/app/app-sidebar/sidebar';
 import { useGlobalBlockOrchestrator } from '@components/app/GlobalAppState';
@@ -389,7 +384,6 @@ function formatShortAge(value: EntityData['updatedAt']): string | undefined {
 
 function HomeBentoConnected() {
   const layout = useSplitLayout();
-  const navigate = useNavigate();
   const userId = useUserId();
   const roster = createAgentRosterSource();
   const { setDraft } = createPersistedComposerDraft(
@@ -416,7 +410,10 @@ function HomeBentoConnected() {
       'home-open-entity'
     );
 
-  const liveEntities = createMemo(() => recentSoup.data?.entities ?? []);
+  // The list isn't readable while its first request is pending.
+  const liveEntities = createMemo(() =>
+    recentSoup.isPending ? [] : (recentSoup.data?.entities ?? [])
+  );
 
   /** A widget's newest entities of its kind, each opening on click. */
   const widgetItems = (
@@ -493,22 +490,26 @@ function HomeBentoConnected() {
       .slice(0, 8)
   );
 
-  const workingAgents = createMemo(
-    () =>
-      liveEntities().filter(
-        (entity) =>
-          entity.type === 'agent_session' &&
-          conversationState(entity.status, entity.turnState) === 'working'
-      ).length
-  );
   const syncLabel = () => {
-    if (recentSoup.isError) return 'Не удалось обновить';
-    return recentSoup.isFetching ? 'Обновление…' : 'Синхронизировано';
+    if (recentSoup.error) return 'Не удалось обновить';
+    return recentSoup.isPending || recentSoup.isFetching
+      ? 'Обновление…'
+      : 'Синхронизировано';
   };
   const pendingLabel = () => {
-    if (recentSoup.isError) return 'Не удалось загрузить';
-    return recentSoup.isSuccess ? undefined : 'Загрузка…';
+    if (recentSoup.error && (recentSoup.isPending || !recentSoup.data))
+      return 'Не удалось загрузить';
+    return recentSoup.isPending ? 'Загрузка…' : undefined;
   };
+  const workingAgents = createMemo(() =>
+    pendingLabel()
+      ? undefined
+      : liveEntities().filter(
+          (entity) =>
+            entity.type === 'agent_session' &&
+            conversationState(entity.status, entity.turnState) === 'working'
+        ).length
+  );
 
   return (
     <HomeBentoView
@@ -556,7 +557,7 @@ function HomeBentoConnected() {
           when={activityItems().length > 0}
           fallback={
             <div class="py-3 text-[11px] text-ink-extra-muted">
-              Пока нет активности
+              {pendingLabel() ?? 'Пока нет активности'}
             </div>
           }
         >
@@ -579,16 +580,6 @@ function HomeBentoConnected() {
             </For>
           </div>
         </Show>
-      )}
-      renderNewsDock={() => (
-        <FeedDockPanel
-          onOpenFullFeed={() => {
-            fireAndForget(
-              navigate({ route: feedRoute, params: {} }),
-              'home-open-feed'
-            );
-          }}
-        />
       )}
     />
   );

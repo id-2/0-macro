@@ -24,7 +24,7 @@ export const HOME_WIDGET_CATALOG: HomeWidgetMeta[] = [
   {
     id: 'mac-status',
     title: 'Статус системы',
-    description: 'Сколько агентов работает и обновлены ли списки',
+    description: 'Сколько недавних агентов работает и обновлены ли списки',
     category: 'core',
     defaultSpan: 'full',
     defaultEnabled: true,
@@ -146,7 +146,6 @@ export function createDefaultHomeLayout(): HomeLayoutPrefs {
       span: meta.defaultSpan,
     })),
     activeDockPanel: 'none',
-    showNewsToggle: true,
     showActivityToggle: true,
   };
 }
@@ -154,7 +153,7 @@ export function createDefaultHomeLayout(): HomeLayoutPrefs {
 export const DEFAULT_HOME_LAYOUT: HomeLayoutPrefs = createDefaultHomeLayout();
 
 const VALID_SPANS = new Set<HomeWidgetSpan>(['1/3', '1/2', '2/3', 'full']);
-const VALID_DOCK_PANELS = new Set<HomeDockPanel>(['none', 'news', 'activity']);
+const VALID_DOCK_PANELS = new Set<HomeDockPanel>(['none', 'activity']);
 
 /** Merge saved or partial layout prefs with defaults so every widget ID is present once. */
 export function normalizeHomeLayout(
@@ -204,8 +203,6 @@ export function normalizeHomeLayout(
     version: 1,
     widgets: reindexed,
     activeDockPanel,
-    showNewsToggle:
-      typeof raw.showNewsToggle === 'boolean' ? raw.showNewsToggle : true,
     showActivityToggle:
       typeof raw.showActivityToggle === 'boolean'
         ? raw.showActivityToggle

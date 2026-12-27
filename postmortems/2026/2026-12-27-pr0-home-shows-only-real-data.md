@@ -16,10 +16,11 @@ source: written
 
 The new Home page showed every person invented figures and records as their
 own: a 12 ms connection, 342k of 1M tokens used, 18.4 of 50 GB of storage, a
-weekly activity line, and announcements of events that were never planned. The
+weekly activity line, and announcements of events that were never planned.
+The news panel listed sample posts with invented votes. The
 password and pull request widgets listed entries that belong to nobody. The
 model and mode chosen in "Ask Rox" were ignored on submit, three differently
-titled lessons all played the same video, and four of the eight listed
+titled lessons all played the same video, and at least four of the eight listed
 keyboard shortcuts do not exist.
 
 ## Root cause
@@ -33,13 +34,16 @@ change that added it.
 
 - A widget's data is a required prop, and an empty list says it is empty. While
   the lists load, or when they fail to, the widgets say that instead.
-- The status line shows the agents at work and whether the lists are current.
+- The status line shows the recent agents at work, once the list has loaded, and
+  whether the lists are current.
+- The news panel is gone from Home, because its posts are samples.
 - Announcements, passwords and pull request reviews had no source, so those
   widgets are gone. A saved layout that names them still loads.
 - "Ask Rox" no longer offers a model, a mode or mention chips, which had no
   effect on the message.
 - Lessons come from the tutorial catalog, and shortcuts from the registered
-  global commands, which also run on click.
+  global commands, which also run on click. A command that can't run now is
+  disabled, and touch screens show no shortcuts.
 - Widgets titled "pinned", "today" or "my" list the most recently changed items
   and now say so.
 

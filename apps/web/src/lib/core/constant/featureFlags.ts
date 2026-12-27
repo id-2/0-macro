@@ -1349,7 +1349,7 @@ export const enableRoxOverhaulNav = defineFlag({
   default: true,
 });
 
-/** Home Bento v4: imprinted macOS status strip, Ask Rox 2/3 + Top 7 sessions 1/3, shortcuts, videos, announcements, drag/resize, dock panels. */
+/** Home Bento v4: status strip, Ask Rox 2/3 + Top 7 sessions 1/3, shortcuts, videos, recent items, drag/resize, activity panel. */
 export const enableRoxOverhaulHomeBento = defineFlag({
   env: 'ENABLE_ROX_OVERHAUL_HOME_BENTO',
   default: true,
