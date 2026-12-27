@@ -829,7 +829,7 @@ describe('Chat session input', () => {
     ));
     expect(screen.getByTestId('editor').textContent).toContain('View only');
     expect(screen.getByTestId('editor').dataset.disabled).toBe('true');
-    const stopButton = screen.getByRole('button', { name: 'Stop' });
+    const stopButton = screen.getByRole('button', { name: 'Остановить' });
     expect(stopButton).toHaveProperty('disabled', true);
     type('Cannot send this');
     editor.enter?.(new KeyboardEvent('keydown', { key: 'Enter' }), editor.text);
