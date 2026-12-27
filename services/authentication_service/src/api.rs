@@ -311,14 +311,21 @@ fn api_router(state: ApiContext) -> Router {
         .nest("/oauth2", oauth2::router())
         .nest(
             "/user",
-            user::router(state.clone()).merge(
-                user_language_inbound::axum_router::user_language_router(
+            user::router(state.clone())
+                .merge(user_language_inbound::axum_router::user_language_router(
                     user_language_inbound::axum_router::UserLanguageRouterState::new(
                         state.user_language_service.clone(),
                         state.authorization_state.clone(),
                     ),
+                ))
+                .merge(
+                    workspace_layouts_inbound::axum_router::workspace_layouts_router(
+                        workspace_layouts_inbound::axum_router::WorkspaceLayoutsRouterState::new(
+                            state.workspace_layouts_service.clone(),
+                            state.authorization_state.clone(),
+                        ),
+                    ),
                 ),
-            ),
         )
         .nest("/link", link::router(state.clone()))
         .nest("/cursor-api-key", cursor_api_key::router())

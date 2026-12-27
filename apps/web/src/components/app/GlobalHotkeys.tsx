@@ -11,6 +11,10 @@ import {
   useCreateCommands,
 } from '@app/features/command/Launcher';
 import { openMacroMcpSetupModal } from '@app/features/integrations/mcp-setup/RoxMcpSetupModal';
+import {
+  canUseWorkspaceLayouts,
+  openWorkspaceLayouts,
+} from '@app/features/workspace-layouts/open-workspace-layouts';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { inEnglish, t } from '@app/lib/i18n';
 import { beginInteraction } from '@app/observability/flow';
@@ -398,6 +402,18 @@ export default function GlobalShortcuts() {
     description: () => t('commands.createNewSplitBelow'),
     condition: () => canSplitActive('below'),
     keyDownHandler: createNewSplitBelow,
+  });
+
+  registerHotkey({
+    scopeId: 'global',
+    description: () => t('workspaceLayouts.title'),
+    condition: canUseWorkspaceLayouts,
+    keyDownHandler: () => {
+      fireAndForget(openWorkspaceLayouts(), 'workspace-layouts');
+      return true;
+    },
+    keywords: ['layout', 'workspace', 'tabs', 'splits', 'save', 'restore'],
+    runWithInputFocused: true,
   });
 
   // Open settings to a specific tab, switching the page in place if settings

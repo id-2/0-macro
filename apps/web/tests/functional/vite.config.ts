@@ -75,6 +75,7 @@ export default defineConfig(async (environment) => {
             directory,
             'settings-navigation/index.html'
           ),
+          workspaceLayouts: resolve(directory, 'workspace-layouts/index.html'),
           settingsSearchTarget: resolve(
             directory,
             'settings-search-target/index.html'

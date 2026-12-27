@@ -175,6 +175,9 @@ import type {
   UserOrganizationResponse,
   UserQuota,
   UserTokensResponse,
+  WorkspaceLayout,
+  WorkspaceLayoutPatch,
+  WorkspaceLayoutsList,
 } from './schemas';
 
 /**
@@ -10870,4 +10873,272 @@ export const patchUserTutorial = async (
     status: res.status,
     headers: res.headers,
   } as patchUserTutorialResponse;
+};
+
+/**
+ * @summary List the caller's saved workspace layouts.
+ */
+export type listWorkspaceLayoutsResponse200 = {
+  data: WorkspaceLayoutsList;
+  status: 200;
+};
+
+export type listWorkspaceLayoutsResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type listWorkspaceLayoutsResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type listWorkspaceLayoutsResponseSuccess =
+  listWorkspaceLayoutsResponse200 & {
+    headers: Headers;
+  };
+export type listWorkspaceLayoutsResponseError = (
+  | listWorkspaceLayoutsResponse401
+  | listWorkspaceLayoutsResponse500
+) & {
+  headers: Headers;
+};
+
+export type listWorkspaceLayoutsResponse =
+  | listWorkspaceLayoutsResponseSuccess
+  | listWorkspaceLayoutsResponseError;
+
+export const getListWorkspaceLayoutsUrl = () => {
+  return `/user/workspace-layouts`;
+};
+
+export const listWorkspaceLayouts = async (
+  options?: RequestInit
+): Promise<listWorkspaceLayoutsResponse> => {
+  const res = await fetch(getListWorkspaceLayoutsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listWorkspaceLayoutsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listWorkspaceLayoutsResponse;
+};
+
+/**
+ * @summary Save a workspace layout under a new name. The client picks the id, so a
+retried request stores one layout.
+ */
+export type createWorkspaceLayoutResponse201 = {
+  data: WorkspaceLayout;
+  status: 201;
+};
+
+export type createWorkspaceLayoutResponse400 = {
+  data: ErrorResponse;
+  status: 400;
+};
+
+export type createWorkspaceLayoutResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type createWorkspaceLayoutResponse409 = {
+  data: ErrorResponse;
+  status: 409;
+};
+
+export type createWorkspaceLayoutResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type createWorkspaceLayoutResponseSuccess =
+  createWorkspaceLayoutResponse201 & {
+    headers: Headers;
+  };
+export type createWorkspaceLayoutResponseError = (
+  | createWorkspaceLayoutResponse400
+  | createWorkspaceLayoutResponse401
+  | createWorkspaceLayoutResponse409
+  | createWorkspaceLayoutResponse500
+) & {
+  headers: Headers;
+};
+
+export type createWorkspaceLayoutResponse =
+  | createWorkspaceLayoutResponseSuccess
+  | createWorkspaceLayoutResponseError;
+
+export const getCreateWorkspaceLayoutUrl = () => {
+  return `/user/workspace-layouts`;
+};
+
+export const createWorkspaceLayout = async (
+  workspaceLayout: WorkspaceLayout,
+  options?: RequestInit
+): Promise<createWorkspaceLayoutResponse> => {
+  const res = await fetch(getCreateWorkspaceLayoutUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(workspaceLayout),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createWorkspaceLayoutResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as createWorkspaceLayoutResponse;
+};
+
+/**
+ * @summary Delete one of the caller's workspace layouts. One that is already gone
+succeeds.
+ */
+export type deleteWorkspaceLayoutResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteWorkspaceLayoutResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type deleteWorkspaceLayoutResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type deleteWorkspaceLayoutResponseSuccess =
+  deleteWorkspaceLayoutResponse204 & {
+    headers: Headers;
+  };
+export type deleteWorkspaceLayoutResponseError = (
+  | deleteWorkspaceLayoutResponse401
+  | deleteWorkspaceLayoutResponse500
+) & {
+  headers: Headers;
+};
+
+export type deleteWorkspaceLayoutResponse =
+  | deleteWorkspaceLayoutResponseSuccess
+  | deleteWorkspaceLayoutResponseError;
+
+export const getDeleteWorkspaceLayoutUrl = (id: string) => {
+  return `/user/workspace-layouts/${id}`;
+};
+
+export const deleteWorkspaceLayout = async (
+  id: string,
+  options?: RequestInit
+): Promise<deleteWorkspaceLayoutResponse> => {
+  const res = await fetch(getDeleteWorkspaceLayoutUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteWorkspaceLayoutResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as deleteWorkspaceLayoutResponse;
+};
+
+/**
+ * @summary Rename one of the caller's workspace layouts, replace its tabs, or both.
+ */
+export type updateWorkspaceLayoutResponse200 = {
+  data: WorkspaceLayout;
+  status: 200;
+};
+
+export type updateWorkspaceLayoutResponse400 = {
+  data: ErrorResponse;
+  status: 400;
+};
+
+export type updateWorkspaceLayoutResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type updateWorkspaceLayoutResponse404 = {
+  data: ErrorResponse;
+  status: 404;
+};
+
+export type updateWorkspaceLayoutResponse409 = {
+  data: ErrorResponse;
+  status: 409;
+};
+
+export type updateWorkspaceLayoutResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type updateWorkspaceLayoutResponseSuccess =
+  updateWorkspaceLayoutResponse200 & {
+    headers: Headers;
+  };
+export type updateWorkspaceLayoutResponseError = (
+  | updateWorkspaceLayoutResponse400
+  | updateWorkspaceLayoutResponse401
+  | updateWorkspaceLayoutResponse404
+  | updateWorkspaceLayoutResponse409
+  | updateWorkspaceLayoutResponse500
+) & {
+  headers: Headers;
+};
+
+export type updateWorkspaceLayoutResponse =
+  | updateWorkspaceLayoutResponseSuccess
+  | updateWorkspaceLayoutResponseError;
+
+export const getUpdateWorkspaceLayoutUrl = (id: string) => {
+  return `/user/workspace-layouts/${id}`;
+};
+
+export const updateWorkspaceLayout = async (
+  id: string,
+  workspaceLayoutPatch: WorkspaceLayoutPatch,
+  options?: RequestInit
+): Promise<updateWorkspaceLayoutResponse> => {
+  const res = await fetch(getUpdateWorkspaceLayoutUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(workspaceLayoutPatch),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateWorkspaceLayoutResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as updateWorkspaceLayoutResponse;
 };

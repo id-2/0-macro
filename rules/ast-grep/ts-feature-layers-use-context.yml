@@ -68,10 +68,15 @@ files:
   - apps/web/src/features/universal-input/views/**
   - apps/web/src/features/universal-input/context/**
   - apps/web/src/features/saved-views/context/**
+  - apps/web/src/features/workspace-layouts/context/**
   - apps/web/src/features/saved-views/queries/**
+  - apps/web/src/features/workspace-layouts/queries/**
   - apps/web/src/features/saved-views/primitives/**
+  - apps/web/src/features/workspace-layouts/primitives/**
   - apps/web/src/features/saved-views/components/**
+  - apps/web/src/features/workspace-layouts/components/**
   - apps/web/src/features/saved-views/views/**
+  - apps/web/src/features/workspace-layouts/views/**
   - apps/web/src/features/access-requests/primitives/**
   - apps/web/src/features/access-requests/views/**
   - 'apps/web/src/features/agent-activity/{queries,primitives}/**'

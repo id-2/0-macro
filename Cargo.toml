@@ -45,6 +45,9 @@ members = [
   "crates/accounts/user_language/core",
   "crates/accounts/user_language/inbound",
   "crates/accounts/user_language/outbound",
+  "crates/accounts/workspace_layouts/core",
+  "crates/accounts/workspace_layouts/inbound",
+  "crates/accounts/workspace_layouts/outbound",
   "crates/ai/cloud_agents/bots/core",
   "crates/ai/cloud_agents/bots/inbound",
   "crates/ai/cloud_agents/bots/outbound",
@@ -1641,6 +1644,9 @@ whatsmeow_proto = { path = "crates/comms/whatsapp/whatsmeow_proto" }
 whatsmeow_signal = { path = "crates/comms/whatsapp/whatsmeow_signal" }
 work_feed_core = { path = "crates/search/feeds/work_feed/core", default-features = false }
 worker_rs_otel = { path = "crates/platform/telemetry/worker_rs_otel" }
+workspace_layouts_core = { path = "crates/accounts/workspace_layouts/core", default-features = false }
+workspace_layouts_inbound = { path = "crates/accounts/workspace_layouts/inbound", default-features = false }
+workspace_layouts_outbound = { path = "crates/accounts/workspace_layouts/outbound", default-features = false }
 xtask_graph = { path = "tooling/xtask/crates/xtask_graph" }
 xtask_local_telemetry = { path = "tooling/xtask/crates/xtask_local_telemetry" }
 xtask_paths = { path = "tooling/xtask/crates/xtask_paths" }

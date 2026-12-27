@@ -78,6 +78,8 @@ export const authExcluded = [
   'createPortalSession',
   'createTeam',
   'createTeamInviteLink',
+  // Named window layouts are an app setting, not SDK surface.
+  'createWorkspaceLayout',
   // An agent's own API key is a credential managed in the app's agent settings.
   'deleteAgentApiKey',
   'deleteCursorApiKey',
@@ -85,6 +87,7 @@ export const authExcluded = [
   'deleteTeam',
   'deleteTeamInviteLink',
   'deleteUser',
+  'deleteWorkspaceLayout',
   'disconnectCodex',
   'enrichGithubPullRequests',
   'generateEmailLink',
@@ -126,6 +129,7 @@ export const authExcluded = [
   'listCodexEnvironments',
   'listCursorModels',
   'listGtmInviteLinks',
+  'listWorkspaceLayouts',
   'listSystemStatusHistory',
   'logout',
   'mergeGithubPullRequest',
@@ -178,6 +182,7 @@ export const authExcluded = [
   'toggleTeamNonAdminInvites',
   'updateAiBillingAutoReload',
   'updateAiBillingOverage',
+  'updateWorkspaceLayout',
   'verifyEmailLink',
   'verifyFusionauthUserEmail',
   'verifyMergeRequest',

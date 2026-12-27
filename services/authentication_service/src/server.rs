@@ -104,6 +104,8 @@ use {
 use {
     user_language_core::service::UserLanguageServiceImpl,
     user_language_outbound::pg_user_language_repo::PgUserLanguageRepo,
+    workspace_layouts_core::service::WorkspaceLayoutsServiceImpl,
+    workspace_layouts_outbound::pg_workspace_layouts_repo::PgWorkspaceLayoutsRepo,
 };
 
 use crate::{
@@ -1121,6 +1123,10 @@ async fn run_server() -> anyhow::Result<()> {
             bots.clone(),
         ));
 
+    let workspace_layouts_service = Arc::new(WorkspaceLayoutsServiceImpl::new(
+        PgWorkspaceLayoutsRepo::new(db.clone()),
+    ));
+
     let channel_service = Arc::new(channel_service);
 
     // Background resource provisioning worker: polls `domain_outbox` and
@@ -1253,6 +1259,7 @@ async fn run_server() -> anyhow::Result<()> {
             entity_access_service: entity_access_service_impl,
             referral_service: Arc::new(referral_service),
             user_language_service,
+            workspace_layouts_service,
             gtm_invite_service,
             system_status_service,
             native_app_service: Arc::new(NativeAppServiceImpl {

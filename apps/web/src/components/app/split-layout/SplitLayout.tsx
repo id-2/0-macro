@@ -1,8 +1,13 @@
 import { CreateContextProvider } from '@app/features/command/context/create-context';
+import { createWorkspaceLayoutHost } from '@app/features/workspace-layouts/workspace-layout-host';
 import { t } from '@app/lib/i18n';
 import { useSplitRouter } from '@app/lib/split-router';
 import { setGlobalSplitManager } from '@app/signal/splitLayout';
-import { globalTabManager } from '@app/signal/tabLayout';
+import {
+  globalTabManager,
+  globalWorkspaceLayoutHost,
+  setGlobalWorkspaceLayoutHost,
+} from '@app/signal/tabLayout';
 import { useGlobalBlockOrchestrator } from '@components/app/GlobalAppState';
 import { DesktopTabsController } from '@components/app/tab-layout/DesktopTabsController';
 import { useIsAuthenticated, useUserId } from '@core/context/user';
@@ -64,6 +69,19 @@ export function SplitLayoutProvider(props: ParentProps) {
   if (!isTouchDevice()) onCleanup(installSplitBelowIntentTracker());
   createEffect(() => setGlobalSplitManager(splitManager));
   onCleanup(() => setGlobalSplitManager(undefined));
+
+  const layoutHost = createWorkspaceLayoutHost({
+    router,
+    tabManager: globalTabManager,
+    title: splitManager.tabTitle,
+  });
+  setGlobalWorkspaceLayoutHost(layoutHost);
+  // A shell switch can mount the next layout before this one is disposed.
+  onCleanup(() => {
+    if (globalWorkspaceLayoutHost() === layoutHost) {
+      setGlobalWorkspaceLayoutHost(undefined);
+    }
+  });
 
   return (
     <SplitLayoutContext.Provider value={{ manager: splitManager }}>
