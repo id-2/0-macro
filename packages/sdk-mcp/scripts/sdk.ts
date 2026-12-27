@@ -21,7 +21,17 @@ export const sdkRoot = fileURLToPath(new URL('../../sdk/', import.meta.url));
 /** Methods every handle has that operations don't wrap. */
 export const SKIPPED_METHODS = new Set(['byId', 'toJSON']);
 
-export const program = ts.createProgram([`${sdkRoot}src/macro.ts`], {
+// The capability snapshot (`generate.ts snapshot|verify`) also reads the tests.
+const roots = [`${sdkRoot}src/macro.ts`];
+if (process.argv[2] === 'snapshot' || process.argv[2] === 'verify')
+  roots.push(
+    ...ts.sys.readDirectory(sdkRoot, ['.ts'], undefined, [
+      'tests/**/*.test.ts',
+      'src/**/*.test.ts',
+    ])
+  );
+
+export const program = ts.createProgram(roots, {
   strict: true,
   target: ts.ScriptTarget.ES2022,
   module: ts.ModuleKind.ESNext,

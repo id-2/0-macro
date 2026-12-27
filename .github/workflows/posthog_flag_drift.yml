@@ -2,8 +2,6 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/posthog_flag_drift.rs
 name: PostHog flag drift
 on:
-  schedule:
-    - cron: 17 * * * *
   workflow_dispatch: {}
 permissions:
   contents: read

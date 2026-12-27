@@ -2,8 +2,6 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/agent_language_nightly.rs
 name: Agent language nightly
 on:
-  schedule:
-    - cron: 0 7 * * *
   workflow_dispatch: {}
 permissions:
   contents: read

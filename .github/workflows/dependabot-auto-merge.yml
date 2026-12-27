@@ -2,13 +2,7 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/dependabot_auto_merge.rs
 name: Dependabot Auto-Merge
 on:
-  pull_request_target:
-    types:
-      - opened
-      - synchronize
-      - reopened
-    branches:
-      - main
+  workflow_dispatch: {}
 jobs:
   auto-merge:
     if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository

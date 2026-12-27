@@ -232,7 +232,7 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     WorkflowFile {
         slug: "agent_language_check",
         file_name: "agent_language_check.yml",
-        render_yaml: || render_gh_workflow(agent_language_check::agent_language_check)(),
+        render_yaml: || render_on_github(agent_language_check::agent_language_check)(),
     },
     WorkflowFile {
         slug: "agent_language_nightly",
@@ -445,7 +445,7 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
     WorkflowFile {
         slug: "code_check_proto",
         file_name: "code_check_proto.yml",
-        render_yaml: || render_gh_workflow(code_check_proto::code_check_proto)(),
+        render_yaml: || render_on_github(code_check_proto::code_check_proto)(),
     },
     WorkflowFile {
         slug: "code_check_repository",
@@ -774,11 +774,14 @@ const HAND_WRITTEN: &[&str] = &["linear-release.yml"];
 /// generator must not write them, or their push, schedule and release triggers
 /// come back.
 const MANUAL_ONLY: &[&str] = &[
+    "agent_language_nightly.yml",
     "android-release-drift.yml",
     "android-release-watch.yml",
     "cancel_stuck_cloud_storage_deploys.yml",
     "cargo_deny_advisories.yml",
+    "dependabot-auto-merge.yml",
     "deploy-analytics-proxy-dev.yml",
+    "deploy-monitoring.yml",
     "deploy-observability.yml",
     "deploy-pulumi-stack.yml",
     "deploy-service-generic.yml",
@@ -796,8 +799,11 @@ const MANUAL_ONLY: &[&str] = &[
     "export-ci-telemetry.yml",
     "ios-release-drift.yml",
     "ios-release-watch.yml",
+    "posthog_flag_drift.yml",
     "push_local_stack_binaries.yml",
     "release-production.yml",
+    "sync-public-releases.yml",
+    "train_coordinator.yml",
 ];
 
 /// Whether the committed file, not its module, is the source.

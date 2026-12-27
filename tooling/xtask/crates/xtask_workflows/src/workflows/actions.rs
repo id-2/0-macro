@@ -1068,11 +1068,7 @@ pub struct DependabotFetchMetadata(Step<Use>);
 impl DependabotFetchMetadata {
     /// A step named `name` that runs `dependabot/fetch-metadata@21025c705c08248db411dc16f3619e6b5f9ea21a`.
     pub fn new(name: &str) -> Self {
-        let step = Step::new(name).uses(
-            "dependabot",
-            "fetch-metadata",
-            "21025c705c08248db411dc16f3619e6b5f9ea21a",
-        );
+        let step = Step::new(name).uses("dependabot", "fetch-metadata", "21025c705c08248db411dc16f3619e6b5f9ea21a");
         Self(step)
     }
 
@@ -1188,10 +1184,7 @@ impl DependabotFetchMetadata {
     }
 
     fn with(self, name: &str, value: impl ToString) -> Self {
-        Self(
-            self.0
-                .add_with(Input::default().add(name, value.to_string())),
-        )
+        Self(self.0.add_with(Input::default().add(name, value.to_string())))
     }
 }
 

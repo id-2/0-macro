@@ -14,9 +14,11 @@ import agentNotificationSettings from './ru/agent-notification-settings';
 import agentObjectAccess from './ru/agent-object-access';
 import agentRequests from './ru/agent-requests';
 import agentScreen from './ru/agent-screen';
+import agentSessionLoad from './ru/agent-session-load';
 import agentSetup from './ru/agent-setup';
 import agentUi from './ru/agent-ui';
 import agentWork from './ru/agent-work';
+import agentsView from './ru/agents-view';
 import aiToolRows from './ru/ai-tool-rows';
 import aiUsage from './ru/ai-usage';
 import appearance from './ru/appearance';
@@ -86,6 +88,7 @@ import routinesList from './ru/routines-list';
 import routinesUi from './ru/routines-ui';
 import roxAccount from './ru/rox-account';
 import runtimeSharing from './ru/runtime-sharing';
+import savedViews from './ru/saved-views';
 import scheduling from './ru/scheduling';
 import searchOperators from './ru/search-operators';
 import searchResults from './ru/search-results';
@@ -106,6 +109,8 @@ import syncedBlock from './ru/synced-block';
 import tabs from './ru/tabs';
 import taskDates from './ru/task-dates';
 import taskPlan from './ru/task-plan';
+import taskProperties from './ru/task-properties';
+import tasksView from './ru/tasks-view';
 import teamAgents from './ru/team-agents';
 import teamBotLimits from './ru/team-bot-limits';
 import teamJoin from './ru/team-join';
@@ -117,9 +122,6 @@ import tutorials from './ru/tutorials';
 import video from './ru/video';
 import viewMenus from './ru/view-menus';
 import workspaceLayouts from './ru/workspace-layouts';
-import savedViews from './ru/saved-views';
-import taskProperties from './ru/task-properties';
-import tasksView from './ru/tasks-view';
 export default {
   agentUi,
   channelUi,
@@ -142,6 +144,8 @@ export default {
   agentNavigation,
   agentNotificationSettings,
   agentRequests,
+  agentSessionLoad,
+  agentsView,
   agentScreen,
   agentSetup,
   agentWork,

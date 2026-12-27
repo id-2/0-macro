@@ -8,8 +8,11 @@ import type { MessageParent } from '@service-storage/messages';
 import { type JSX, Match, Show, Switch } from 'solid-js';
 import type { MessageEditor } from '../Channel/create-message-editor';
 import { MessageEditorContent } from '../Channel/InlineMessageEditor';
-import { useMessage, useMessageActions } from './context';
-import { useCollapseLongContent, useMessage } from './context';
+import {
+  useCollapseLongContent,
+  useMessage,
+  useMessageActions,
+} from './context';
 import type { ChannelMessageListMeta } from './list-meta';
 import { Message } from './Message';
 import { MaybeSwipeToReplyRow } from './SwipeToReplyRow';

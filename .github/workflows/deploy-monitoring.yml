@@ -2,18 +2,6 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/deploy_monitoring.rs
 name: Deploy Monitoring
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - infra/stacks/monitoring/**
-      - '!infra/stacks/monitoring/**/*.md'
-  push:
-    branches:
-      - main
-    paths:
-      - infra/stacks/monitoring/**
-      - '!infra/stacks/monitoring/**/*.md'
   workflow_dispatch:
     inputs:
       action:

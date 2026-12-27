@@ -8,7 +8,6 @@ import {
   queuedMutationCommitOf,
 } from '@graphql-cache/exchange/optimistic';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
-import { Telemetry } from '@rox-one/observability';
 import { getActiveGraphqlSoupRevalidations } from '@queries/soup/graphql/active-queries';
 import { crmExternalWriteTypes } from '@queries/soup/graphql/external-write-scope';
 import { type Span, Telemetry } from '@rox-one/observability';

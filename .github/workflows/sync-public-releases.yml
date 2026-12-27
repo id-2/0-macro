@@ -2,19 +2,7 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/sync_public_releases.rs
 name: Sync Public Releases
 on:
-  release:
-    types:
-      - published
-  schedule:
-    - cron: '*/10 * * * *'
   workflow_dispatch: {}
-  workflow_run:
-    types:
-      - completed
-    workflows:
-      - Build Desktop on Tag
-      - Build Agent Daemon on Tag
-      - Android APK on Release
 permissions:
   contents: read
 jobs:

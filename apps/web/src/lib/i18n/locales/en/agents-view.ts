@@ -52,7 +52,7 @@ export default {
   send: 'Send',
   stop: 'Stop',
   /** The composer's short placeholder on phones. */
-  messageMacroAi: 'Message Macro AI',
+  messageMacroAi: 'Message Rox AI',
   composerHint: 'Type @ to mention docs, people, or channels, / for skills',
   messageTheAgent: 'Message the agent',
   dropFiles: 'Drop files here to send them to the agent',
@@ -105,7 +105,7 @@ export default {
   repositoriesFailed: "Couldn't load your repositories.",
   retry: 'Retry',
   noRepositories:
-    "No repositories yet. Give Macro's GitHub App access to the repositories your coders should work on.",
+    "No repositories yet. Give Rox's GitHub App access to the repositories your coders should work on.",
   connectGitHub: 'Connect GitHub',
   noRepositoriesMatch: 'No repositories match “{{query}}”.',
   startingBranch: 'Starting branch',

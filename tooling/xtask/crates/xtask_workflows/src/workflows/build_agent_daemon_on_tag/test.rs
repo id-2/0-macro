@@ -70,7 +70,7 @@ fn the_s3_job_can_publish_a_partial_tag_build() {
         &yaml,
         "publish-daemon-s3",
         "roxd",
-        "releases-s3-macrod",
+        "releases-s3-roxd",
     );
     let job = &workflow["jobs"]["publish-daemon-s3"];
     let condition = job["if"].as_str().expect("daemon publish condition");

@@ -9,7 +9,6 @@ import {
   throwOnErr,
 } from '@core/util/result';
 import type { CrmCompanyEntity } from '@entity';
-import { Telemetry } from '@rox-one/observability';
 import { refreshActiveGraphqlSoupQueries } from '@queries/soup/graphql/active-queries';
 import { soupKeys } from '@queries/soup/keys';
 import { Telemetry, type TraceContext } from '@rox-one/observability';

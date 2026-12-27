@@ -2,29 +2,12 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/post_merge_train.rs
 name: Main Train · Coordinator
 on:
-  push:
-    branches:
-      - main
-  schedule:
-    - cron: '*/5 * * * *'
-    - cron: 3 3 * * *
   workflow_dispatch:
     inputs:
       force_full:
         description: Force every lane to run without carry-forward (full sweep)
         type: boolean
         default: false
-  workflow_run:
-    types:
-      - completed
-    workflows:
-      - Main Train · Static
-      - Main Train · Web
-      - Main Train · Rust
-      - Main Train · E2E
-    branches:
-      - main
-      - train/checkpoint
 permissions: {}
 jobs:
   reconcile:
