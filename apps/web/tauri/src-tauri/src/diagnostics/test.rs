@@ -94,7 +94,7 @@ fn chromium_helpers_of_this_app_are_classified_by_process_type() {
 fn other_apps_and_the_host_itself_are_not_helpers() {
     let classify = |path: &str| process_roles::role_for_path(path, "Rox");
     assert_eq!(
-        classify("/Applications/Macro.app/Contents/MacOS/Macro"),
+        classify("/Applications/Rox.app/Contents/MacOS/Rox"),
         None
     );
     assert_eq!(
@@ -105,13 +105,13 @@ fn other_apps_and_the_host_itself_are_not_helpers() {
     );
     assert_eq!(
         classify(&format!(
-            "{CEF_FRAMEWORKS}/Macro Helper (Unknown).app/Contents/MacOS/Macro Helper (Unknown)"
+            "{CEF_FRAMEWORKS}/Rox Helper (Unknown).app/Contents/MacOS/Rox Helper (Unknown)"
         )),
         None
     );
     assert_eq!(
         classify(
-            "/Applications/Macro Dev.app/Contents/Frameworks/Macro Dev Helper (Renderer).app/Contents/MacOS/Macro Dev Helper (Renderer)"
+            "/Applications/Rox Dev.app/Contents/Frameworks/Rox Dev Helper (Renderer).app/Contents/MacOS/Rox Dev Helper (Renderer)"
         ),
         None
     );

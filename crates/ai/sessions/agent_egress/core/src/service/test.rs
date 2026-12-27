@@ -1930,7 +1930,7 @@ async fn a_tool_call_to_macros_own_server_is_held_under_its_name() {
         .await
         .expect("held");
     let held = service.approvals.held.lock().unwrap();
-    assert_eq!((held[0].0.as_str(), held[0].1.as_str()), ("macro", "Macro"));
+    assert_eq!((held[0].0.as_str(), held[0].1.as_str()), ("macro", "Rox"));
 }
 
 fn google_drive() -> EgressTarget {

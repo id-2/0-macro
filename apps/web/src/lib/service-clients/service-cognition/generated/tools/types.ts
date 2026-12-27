@@ -14474,7 +14474,7 @@ export interface ToolTeamInvite {
   role: string;
 }
 /**
- * Load tools by name (from the More Macro Tools list in your instructions, or from `SearchTools` results) so you can call them. After loading, call each tool by its name when it is in your tool list and otherwise through `CallLoadedTool`, with the parameters the result gives. Only load the tools you actually need.
+ * Load tools by name (from the More Rox Tools list in your instructions, or from `SearchTools` results) so you can call them. After loading, call each tool by its name when it is in your tool list and otherwise through `CallLoadedTool`, with the parameters the result gives. Only load the tools you actually need.
  */
 export interface LoadTools {
   /**
@@ -17897,7 +17897,7 @@ export interface SearchSkillsResponse {
   results: SkillSearchResult[];
 }
 /**
- * Find tools by keyword: Macro tools whose parameters are not loaded yet, and tools from connected integrations (e.g. Slack, Gmail, Linear, GitHub). The top matches are loaded automatically, with their parameters: call them on your next step, by exact name when they are in your tool list and otherwise through `CallLoadedTool`. Matches past the auto-load cap come back under `additional_matches` and need `LoadTools` first. Tools sent with every request (such as `ExecuteCode`, when you have it) are never loaded by search; matching ones are named under `already_available`, so call them directly. Searching is cheap, so cast a wide net.
+ * Find tools by keyword: Rox tools whose parameters are not loaded yet, and tools from connected integrations (e.g. Slack, Gmail, Linear, GitHub). The top matches are loaded automatically, with their parameters: call them on your next step, by exact name when they are in your tool list and otherwise through `CallLoadedTool`. Matches past the auto-load cap come back under `additional_matches` and need `LoadTools` first. Tools sent with every request (such as `ExecuteCode`, when you have it) are never loaded by search; matching ones are named under `already_available`, so call them directly. Searching is cheap, so cast a wide net.
  */
 export interface SearchTools {
   /**

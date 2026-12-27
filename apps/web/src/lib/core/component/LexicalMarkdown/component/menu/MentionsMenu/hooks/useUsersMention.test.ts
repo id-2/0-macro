@@ -227,7 +227,7 @@ it('lists only the rows that lead the people until the directory first answers',
   expect(ids()).toEqual([]);
   expect(directory.holdsRows()).toBe(true);
   expect(macroOnly.holdsRows()).toBe(false);
-  setSearchTerm('mac');
+  setSearchTerm('rox');
   expect(ids()).toEqual([macroAgent.id]);
 
   // A scoped roster is complete as given.
@@ -407,18 +407,18 @@ it('puts an agent ahead of only the people it matches better than', () => {
 
 it('keeps Rox first while its name starts with the query', () => {
   createRoot((dispose) => {
-    const mackenzie: IUser = {
-      id: 'macro|mackenzie@example.com',
-      name: 'Mackenzie Hale',
-      email: 'mackenzie@example.com',
+    const roxanne: IUser = {
+      id: 'macro|roxanne@example.com',
+      name: 'Roxanne Hale',
+      email: 'roxanne@example.com',
     };
-    const mac: IUser = {
-      id: 'macro|mac@rox.one',
-      name: 'Mac Ito',
-      email: 'mac@rox.one',
+    const roxy: IUser = {
+      id: 'macro|roxy@rox.one',
+      name: 'Roxy Ito',
+      email: 'roxy@rox.one',
     };
     const [searchTerm, setSearchTerm] = createSignal('');
-    const people = [sean, mackenzie, viewer, mac];
+    const people = [sean, roxanne, viewer, roxy];
     const scoped = useUsersMention({
       searchTerm,
       users: () => [reviewCodex, ...people, macroAgent],
@@ -436,8 +436,8 @@ it('keeps Rox first while its name starts with the query', () => {
     const ids = (mention: typeof scoped) =>
       mention.users().map((item) => item.id);
 
-    // Mac Ito's first name is the query itself, a closer match than Macro's.
-    for (const term of ['m', 'ma', 'mac', 'macr', 'macro']) {
+    // Roxy Ito's first name starts with the query as well.
+    for (const term of ['r', 'ro', 'rox']) {
       setSearchTerm(term);
       expect(ids(scoped)).toEqual([macroAgent.id, ...ids(peopleOnly)]);
       expect(ids(directory)[0]).toBe(macroAgent.id);
@@ -445,7 +445,7 @@ it('keeps Rox first while its name starts with the query', () => {
 
     // Letters inside its name are an ordinary match, after the people who
     // match as well.
-    setSearchTerm('cro');
+    setSearchTerm('ox');
     expect(ids(scoped)).toEqual([...ids(peopleOnly), macroAgent.id]);
     expect(ids(directory).at(-1)).toBe(macroAgent.id);
     dispose();

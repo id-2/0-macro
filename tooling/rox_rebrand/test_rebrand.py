@@ -601,6 +601,7 @@ checksum = "unchanged-third-party-checksum"
             ("apps/web/tauri/p/Calls.kt", 'label("Incoming Macro call")', 'label("Incoming Rox call")'),
             ("apps/web/tauri/res/values/strings.xml", '<string name="app_name">Macro</string>', '<string name="app_name">Rox</string>'),
             (web, "'Ask @Macro to do it'", "'Ask @Rox to do it'"),
+            ("apps/web/tauri/src-tauri/gen/apple/ShareExtension/Info.plist", "<string>Share to Macro</string>", "<string>Share to Rox</string>"),
             ("crates/email/invite_email/templates/invite.html", "<title>You're invited to Macro</title>", "<title>You're invited to Rox</title>"),
             ("crates/ai/sessions/agent_prompts/src/about.rs", "## What Macro is", "## What Rox is"),
             ("crates/ai/sessions/agent_prompts/src/delegating.md", "- **Macro** items", "- **Rox** items"),
@@ -613,6 +614,8 @@ checksum = "unchanged-third-party-checksum"
         for rel, text in (
             (web, "  // Macro opens the link."),
             (web, "function open(client: Macro<Opts>) {"),
+            (web, "import { type Macro } from '@rox-one/sdk';\nfunction open(client: Macro) {"),
+            ("crates/ai/sessions/agent_egress/core/src/service.rs", "McpDestination::Macro | McpDestination::Preview => {"),
             ("crates/ai/sessions/agent_prompts/AGENTS.md", "What Macro's agents are told."),
             ("crates/calendar/calendar_events/core/src/meeting_links.rs", 'const OLDER_JOIN_LINE_LABEL: &str = "Join Macro call";'),
             (web, "headers: { 'X-Macro-Passwords': '1' },"),

@@ -861,7 +861,7 @@ async fn a_permission_hold_names_its_approver_and_runs_once_when_approved() {
         waiting_on_permissions(&service, &store, &announcer, sdk_hold(session)).await;
     let held = store.only();
     assert_eq!(held.server_slug, SDK_PERMISSION_SLUG);
-    assert_eq!(held.server_name, "Macro");
+    assert_eq!(held.server_name, "Rox");
     assert_eq!(held.tool_name, "ExecuteCode");
     assert_eq!(held.owner, owner());
     assert_eq!(held.requested_by, Some(asker()));
