@@ -82,6 +82,11 @@ export function RoutineBackgroundDrafts(props: {
     props.taskPlan?.forgetTask();
     return dialog.describe(description);
   };
+  // A draft that can't open puts its own request back, with the reason.
+  const reviewReady = () => {
+    props.taskPlan?.forgetTask();
+    dialog.review();
+  };
   return props.children({
     get drafting() {
       return (
@@ -103,7 +108,7 @@ export function RoutineBackgroundDrafts(props: {
             <RoutineDraftReady
               name={draftJobName(job())}
               request={job().request.description}
-              onReview={dialog.review}
+              onReview={reviewReady}
               onDiscard={dialog.discardReady}
             />
           )}

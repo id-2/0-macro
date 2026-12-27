@@ -59,6 +59,8 @@ describe('a confirmation’s answer', () => {
   it('says a run didn’t start only when the server said so', () => {
     expect(confirmFailure(failure('CONFLICT')).kind).toBe('conflict');
     expect(confirmFailure(failure('FORBIDDEN')).kind).toBe('refused');
+    expect(confirmFailure(failure('PLAN_REFUSED')).kind).toBe('refused');
+    expect(confirmFailure(failure('HTTP_ERROR')).kind).toBe('unanswered');
     expect(confirmFailure(failure('NETWORK_ERROR')).kind).toBe('unanswered');
     expect(confirmFailure(failure('SERVER_ERROR')).kind).toBe('unanswered');
     expect(confirmFailure(new Error('gone')).kind).toBe('unanswered');

@@ -187,6 +187,26 @@ test('a lost answer is retried under the same confirmation', async ({
   ]);
 });
 
+test('a refused confirmation starts over with a new one', async ({ page }) => {
+  const calls = await stubScheduler(page, { confirmations: [422, 400, 200] });
+  await createFromPlan(page);
+  const panel = page.getByRole('region', { name: 'Plan', exact: true });
+  const confirm = panel.getByRole('button', { name: 'Confirm and run once' });
+  const reviewAgain = panel.getByRole('button', { name: 'Review again' });
+  await panel.getByRole('button', { name: 'Review plan' }).click();
+  await confirm.click();
+  await expect(panel.getByRole('status')).toContainText('wasn’t started');
+  await reviewAgain.click();
+  await confirm.click();
+  await expect(panel.getByRole('status')).toContainText('the routine changed');
+  await reviewAgain.click();
+  await confirm.click();
+  await expect(panel.getByRole('status')).toContainText('Running');
+  expect(
+    new Set(calls.confirmed.map((sent) => sent.confirmation_id)).size
+  ).toBe(3);
+});
+
 test('leaving a plan gives the task back and creates nothing', async ({
   page,
 }) => {

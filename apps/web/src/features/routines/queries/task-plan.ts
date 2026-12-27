@@ -1,7 +1,7 @@
 import { handleAiUsageLimitError } from '@app/features/paywall/ai-usage-limit-handling';
 import { isAiUsageLimitError } from '@app/lib/service-clients/ai-usage-limit';
 import { type ResultError, ThrownResultError } from '@core/util/result';
-import { Telemetry } from '@rox-one/observability';
+import { Telemetry, type TraceContext } from '@rox-one/observability';
 import { scheduledActionClient } from '@service-scheduled-action/client';
 import type { InProgressExecution } from '@service-scheduled-action/generated/schemas';
 import type { ConfirmAnswer } from '../core/plan-confirmation';
@@ -46,7 +46,13 @@ export async function previewTaskPlan(
 }
 
 /** What the server answers without having started a run. */
-const REFUSED = ['UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND', 'GONE'];
+const REFUSED = [
+  'UNAUTHORIZED',
+  'FORBIDDEN',
+  'NOT_FOUND',
+  'GONE',
+  'PLAN_REFUSED',
+];
 
 /** What a failed confirmation means for its run. */
 export function confirmFailure(error: unknown): ConfirmAnswer {
@@ -63,16 +69,16 @@ export function confirmFailure(error: unknown): ConfirmAnswer {
     : { kind: 'unanswered' };
 }
 
-/** Send a confirmation, and read its answer. */
+/** Send a confirmation under the span given, and read its answer. */
 export async function confirmPlan(
   scheduleId: string,
-  send: () => Promise<InProgressExecution>
+  send: (parentSpan: TraceContext) => Promise<InProgressExecution>
 ): Promise<ConfirmAnswer> {
   return await Telemetry.span('routine.plan.confirm', async (span) => {
     span.setAttr('routine.id', scheduleId);
     let answer: ConfirmAnswer;
     try {
-      const execution = await span.run(send);
+      const execution = await span.run(() => send(Telemetry.captureContext()));
       answer = { kind: 'started', resource: getExecutionResource(execution) };
     } catch (error) {
       answer = confirmFailure(error);

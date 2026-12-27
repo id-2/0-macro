@@ -17,11 +17,6 @@ export type ConfirmAnswer =
   /** Nothing started; `message` says why where the server did. */
   | { kind: 'refused'; message?: string };
 
-export type PlanProblem = Extract<
-  ConfirmAnswer,
-  { kind: 'unanswered' | 'refused' }
->;
-
 /** A plan on screen, and the routine's configuration when it was asked for. */
 export type ShownPlan = {
   readonly plan: RoutinePlan;
@@ -33,17 +28,32 @@ export type ShownPlan = {
  *
  * Lifecycle:  closed → loading → reviewing → starting → started
  *
- * A plan carries the id its confirmation runs under. Trying again after an
- * unanswered or refused confirmation keeps the plan, and so the id, which the
- * server starts at most one run for; only reviewing again gets a new one.
+ * A plan carries the id its confirmation runs under, which the server starts
+ * at most one run for. An unanswered confirmation keeps the plan, and so the
+ * id. A refused one may have used it up, so the plan has to be reviewed again.
+ *
+ * `unsettled`: a run of an earlier confirmation may exist, since no answer to
+ * it came before its plan was left. A new confirmation could run it twice.
  */
 export type PlanConfirmationState =
-  | { readonly t: 'closed'; readonly notice?: 'load_failed' | 'conflict' }
-  | { readonly t: 'loading'; readonly configurationKey: string }
+  | {
+      readonly t: 'closed';
+      readonly notice?: 'load_failed' | 'conflict' | 'refused';
+      /** Why the server refused, where it said. */
+      readonly message?: string;
+      readonly unsettled?: boolean;
+    }
+  | {
+      readonly t: 'loading';
+      readonly configurationKey: string;
+      readonly unsettled?: boolean;
+    }
   | {
       readonly t: 'reviewing';
       readonly shown: ShownPlan;
-      readonly problem?: PlanProblem;
+      /** No answer came to confirming the plan shown. */
+      readonly unanswered?: boolean;
+      readonly unsettled?: boolean;
     }
   | { readonly t: 'starting'; readonly shown: ShownPlan }
   | { readonly t: 'started'; readonly resource?: HistoryResource };
@@ -59,33 +69,44 @@ export type PlanConfirmationEvent =
 
 type Result = Transition<PlanConfirmationState, never> | undefined;
 
-const reviewing = (event: PlanConfirmationEvent): Result =>
+const reviewing = (event: PlanConfirmationEvent, unsettled = false): Result =>
   event.t === 'review'
-    ? { state: { t: 'loading', configurationKey: event.configurationKey } }
+    ? {
+        state: {
+          t: 'loading',
+          configurationKey: event.configurationKey,
+          unsettled,
+        },
+      }
     : undefined;
 
 export const PLAN_CONFIRMATION_MACHINE: MachineDef<
   PlanConfirmationState,
   PlanConfirmationEvent
 > = {
-  closed: { on: (_state, event) => reviewing(event) },
+  closed: { on: ({ unsettled }, event) => reviewing(event, unsettled) },
   loading: {
-    on: ({ configurationKey }, event) =>
+    on: ({ configurationKey, unsettled }, event) =>
       match(event)
         .returnType<Result>()
         .with({ t: 'loaded' }, ({ plan }) => ({
-          state: { t: 'reviewing', shown: { plan, configurationKey } },
+          state: {
+            t: 'reviewing',
+            shown: { plan, configurationKey },
+            unsettled,
+          },
         }))
         .with({ t: 'load-failed' }, () => ({
-          state: { t: 'closed', notice: 'load_failed' },
+          state: { t: 'closed', notice: 'load_failed', unsettled },
         }))
-        .with({ t: 'close' }, () => ({ state: { t: 'closed' } }))
+        .with({ t: 'close' }, () => ({ state: { t: 'closed', unsettled } }))
         .otherwise(() => undefined),
   },
   reviewing: {
-    on: ({ shown }, event) => {
-      if (event.t === 'close') return { state: { t: 'closed' } };
-      if (event.t !== 'confirm') return reviewing(event);
+    on: ({ shown, unanswered, unsettled: earlier }, event) => {
+      const unsettled = unanswered || earlier;
+      if (event.t === 'close') return { state: { t: 'closed', unsettled } };
+      if (event.t !== 'confirm') return reviewing(event, unsettled);
       return event.configurationKey === shown.configurationKey
         ? { state: { t: 'starting', shown } }
         : undefined;
@@ -103,8 +124,11 @@ export const PLAN_CONFIRMATION_MACHINE: MachineDef<
             .with({ kind: 'conflict' }, () => ({
               state: { t: 'closed', notice: 'conflict' },
             }))
-            .with({ kind: 'unanswered' }, { kind: 'refused' }, (problem) => ({
-              state: { t: 'reviewing', shown, problem },
+            .with({ kind: 'refused' }, ({ message }) => ({
+              state: { t: 'closed', notice: 'refused', message },
+            }))
+            .with({ kind: 'unanswered' }, () => ({
+              state: { t: 'reviewing', shown, unanswered: true },
             }))
             .exhaustive()
         : undefined,

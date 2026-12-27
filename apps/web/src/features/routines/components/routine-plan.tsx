@@ -21,22 +21,17 @@ function statusText(
 ): string {
   if (outdated) return t('taskPlan.outdated');
   return match(state)
-    .with({ t: 'closed', notice: P.nonNullable }, ({ notice }) =>
-      t(`taskPlan.${notice}`)
+    .with({ t: 'closed', notice: P.nonNullable }, ({ notice, message }) =>
+      message
+        ? `${t(`taskPlan.${notice}`)} ${message}`
+        : t(`taskPlan.${notice}`)
     )
-    .with({ t: 'closed' }, () => t('taskPlan.hint'))
+    .with({ t: 'reviewing', unanswered: true }, () => t('taskPlan.unanswered'))
+    .with({ t: P.union('closed', 'reviewing'), unsettled: true }, () =>
+      t('taskPlan.unsettled')
+    )
+    .with({ t: P.union('closed', 'reviewing') }, () => t('taskPlan.hint'))
     .with({ t: 'loading' }, () => t('taskPlan.loading'))
-    .with({ t: 'reviewing' }, ({ problem }) =>
-      match(problem)
-        .with(undefined, () => t('taskPlan.hint'))
-        .with({ kind: 'unanswered' }, () => t('taskPlan.unanswered'))
-        .with({ kind: 'refused' }, ({ message }) =>
-          message
-            ? `${t('taskPlan.refused')} ${message}`
-            : t('taskPlan.refused')
-        )
-        .exhaustive()
-    )
     .with({ t: 'starting' }, () => t('taskPlan.starting'))
     .with({ t: 'started' }, () =>
       t(`taskPlan.run_${run?.outcome ?? 'unknown'}`)
@@ -102,7 +97,7 @@ export function RoutinePlanPanel(props: {
   const pointsToHistory = () =>
     match(props.state)
       .with({ t: 'started' }, { t: 'closed', notice: 'conflict' }, () => true)
-      .with({ t: 'reviewing', problem: { kind: 'unanswered' } }, () => true)
+      .with({ unanswered: true }, { unsettled: true }, () => true)
       .otherwise(() => false);
   return (
     <section

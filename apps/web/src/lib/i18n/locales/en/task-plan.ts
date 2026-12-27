@@ -47,6 +47,8 @@ export default {
     'No new run was started: the routine changed, is running, or this confirmation was already used. Check its runs, then review the plan again.',
   unanswered:
     'No answer came, so the run may have started. Confirming again won’t start a second one.',
+  unsettled:
+    'No answer came to your last confirmation, so its run may have started. Check the runs before you confirm again.',
   refused: 'The run wasn’t started.',
   run_unknown: 'The run started. Follow it in the routine’s runs.',
   run_running: 'Running the confirmed version…',

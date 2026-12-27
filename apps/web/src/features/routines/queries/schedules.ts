@@ -5,6 +5,7 @@ import { throwOnErr } from '@core/util/result';
 import { queryClient } from '@queries/client';
 import { connectorKeys } from '@queries/connectors/keys';
 import { type MutationCallbacks, withCallbacks } from '@queries/utils';
+import { Telemetry, type TraceContext } from '@rox-one/observability';
 import { scheduledActionClient } from '@service-scheduled-action/client';
 import type { ActionConfiguration } from '@service-scheduled-action/generated/schemas/actionConfiguration';
 import type { ActionConfigurationUpdate } from '@service-scheduled-action/generated/schemas/actionConfigurationUpdate';
@@ -458,6 +459,8 @@ type RunScheduleArgs = {
   scheduleId: string;
   /** Run only the plan version this confirms, at most once. */
   confirmation?: ConfirmRoutinePlan;
+  /** The span the request belongs to; a mutation loses the active one. */
+  parentSpan?: TraceContext;
 };
 
 export function useRunScheduleNowMutation(
@@ -473,12 +476,17 @@ export function useRunScheduleNowMutation(
   // a 409 means another run is going, and a refetch would drop its pending
   // row.
   return useMutation(() => ({
-    mutationFn: async ({ scheduleId, confirmation }: RunScheduleArgs) =>
-      throwOnErr(
-        async () =>
-          await (confirmation
-            ? scheduledActionClient.runRoutinePlan({ scheduleId, confirmation })
-            : scheduledActionClient.runNow({ scheduleId }))
+    mutationFn: ({ scheduleId, confirmation, parentSpan }: RunScheduleArgs) =>
+      (parentSpan ?? Telemetry.captureContext()).run(() =>
+        throwOnErr(
+          async () =>
+            await (confirmation
+              ? scheduledActionClient.runRoutinePlan({
+                  scheduleId,
+                  confirmation,
+                })
+              : scheduledActionClient.runNow({ scheduleId }))
+        )
       ),
     ...withCallbacks(
       {

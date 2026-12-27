@@ -61,6 +61,21 @@ async function runErrorResponseHandler(response: Response) {
   );
 }
 
+/** Why confirming a plan started nothing, beside a run's own reasons. */
+export type PlanRunErrorCode = RunErrorCode | 'PLAN_REFUSED';
+
+async function planRunErrorResponseHandler(
+  response: Response
+): Promise<ResultError<PlanRunErrorCode | FetchWithTokenErrorCode>> {
+  const error = await runErrorResponseHandler(response);
+  // Its steps are no longer a plan's, so the routine changed since.
+  if (response.status === 400) return { ...error, code: 'CONFLICT' };
+  const unnamed = error.code === 'HTTP_ERROR';
+  return unnamed && (response.status === 402 || response.status === 422)
+    ? { ...error, code: 'PLAN_REFUSED' }
+    : error;
+}
+
 /** Why a background draft didn't start, beside the blocking draft's reasons. */
 export type DraftJobErrorCode = DraftErrorCode | 'TOO_MANY';
 
@@ -276,12 +291,12 @@ export const scheduledActionClient = {
     scheduleId: string;
     confirmation: ConfirmRoutinePlan;
   }) =>
-    fetchWithToken<InProgressExecution, RunErrorCode>(
+    fetchWithToken<InProgressExecution, PlanRunErrorCode>(
       `${scheduledActionHost}${getExecuteRoutinePlanUrl(args.scheduleId)}`,
       {
         method: 'POST',
         body: JSON.stringify(args.confirmation),
-        errorResponseHandler: runErrorResponseHandler,
+        errorResponseHandler: planRunErrorResponseHandler,
       }
     ),
 

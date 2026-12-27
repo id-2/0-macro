@@ -81,7 +81,7 @@ describe('confirming a routine’s plan', () => {
     await review();
     panel.confirm();
     await vi.waitFor(() =>
-      expect(panel.state()).toMatchObject({ problem: { kind: 'unanswered' } })
+      expect(panel.state()).toMatchObject({ unanswered: true })
     );
     panel.confirm();
     await reach('started');
@@ -121,6 +121,41 @@ describe('confirming a routine’s plan', () => {
     expect(panel.state()).toEqual({ t: 'closed', notice: 'conflict' });
   });
 
+  it('reviews again after a refusal, which may have used the id up', async () => {
+    const { panel, confirm, reach, review } = setup([
+      { kind: 'refused', message: 'Connect the app' },
+      { kind: 'started', resource },
+    ]);
+    await review();
+    panel.confirm();
+    await reach('closed');
+    expect(panel.state()).toEqual({
+      t: 'closed',
+      notice: 'refused',
+      message: 'Connect the app',
+    });
+    await review();
+    panel.confirm();
+    await reach('started');
+    expect(confirm.mock.calls.map(([sent]) => sent.confirmation_id)).toEqual([
+      'confirmation-1',
+      'confirmation-2',
+    ]);
+  });
+
+  it('keeps warning about an unanswered confirmation once its plan is left', async () => {
+    const { panel, review } = setup([{ kind: 'unanswered' }]);
+    await review();
+    panel.confirm();
+    await vi.waitFor(() =>
+      expect(panel.state()).toMatchObject({ unanswered: true })
+    );
+    panel.close();
+    expect(panel.state()).toMatchObject({ t: 'closed', unsettled: true });
+    await review();
+    expect(panel.state()).toMatchObject({ unsettled: true });
+  });
+
   it('ignores a plan that arrives after the panel closed', async () => {
     const { panel, load } = setup([]);
     let answer: (plan: undefined) => void = () => {};
@@ -133,6 +168,6 @@ describe('confirming a routine’s plan', () => {
     panel.close();
     answer(undefined);
     await Promise.resolve();
-    expect(panel.state()).toEqual({ t: 'closed' });
+    expect(panel.state()).toMatchObject({ t: 'closed' });
   });
 });

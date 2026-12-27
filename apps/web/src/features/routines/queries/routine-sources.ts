@@ -258,8 +258,8 @@ export function createRoutineDetailSource(
     },
     async confirmPlan(confirmation) {
       const scheduleId = id();
-      const answer = await confirmPlan(scheduleId, () =>
-        confirmedRun.mutateAsync({ scheduleId, confirmation })
+      const answer = await confirmPlan(scheduleId, (parentSpan) =>
+        confirmedRun.mutateAsync({ scheduleId, confirmation, parentSpan })
       );
       // Show what the routine is now, which this confirmation wasn't for.
       if (answer.kind === 'conflict')
