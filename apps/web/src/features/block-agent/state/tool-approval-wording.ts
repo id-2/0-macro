@@ -220,6 +220,7 @@ const ROX_TOOLS: Record<RoxToolName, Wording | null> = {
   ListProfileExtensions: (whose) => `list ${whose} extensions`,
   PlanExtensionChange: (whose) => `plan a change to ${whose} extensions`,
   ApplyExtensionChange: (whose) => `change ${whose} extensions`,
+  DraftExtension: (whose) => `draft an extension for ${whose} account`,
   RevokeExtensionPermissions: (whose) =>
     `take permissions back from ${whose} extensions`,
   DeleteExtensionData: (whose) => `delete data of ${whose} extensions`,

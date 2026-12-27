@@ -414,10 +414,11 @@ impl<B: BotFacts + 'static> ProjectRepo for PgProjectRepo<B> {
         team_share::get_team_share_facts(&self.pool, project_id).await
     }
 
-    #[tracing::instrument(err, skip(self, project_ids))]
+    #[tracing::instrument(err, skip(self, project_ids, viewer_id), fields(project_count = project_ids.len()))]
     async fn batch_get_project_preview(
         &self,
         project_ids: &[String],
+        viewer_id: Option<RoxUserIdStr<'static>>,
     ) -> Result<Vec<ProjectPreviewV2>, Self::Err> {
         let found = sqlx::query!(
             r#"
@@ -431,6 +432,7 @@ impl<B: BotFacts + 'static> ProjectRepo for PgProjectRepo<B> {
                     ARRAY[p.name] AS path
                 FROM "Project" p
                 WHERE p.id = ANY($1)
+                    AND (p."deletedAt" IS NULL OR p."userId" = $2)
 
                 UNION ALL
 
@@ -455,6 +457,7 @@ impl<B: BotFacts + 'static> ProjectRepo for PgProjectRepo<B> {
             ORDER BY id
             "#,
             project_ids,
+            viewer_id.as_ref().map(|viewer| viewer.as_ref()),
         )
         .try_map(|row| {
             Ok(ProjectPreviewData {

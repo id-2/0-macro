@@ -93753,6 +93753,187 @@ export const entityMessagePatchThreadResponse = zod
   .describe('State belonging to a whole thread, keyed by its root message.');
 
 /**
+ * @summary Move a document discussion to the document its marked text moved to.
+ */
+export const entityMessageMoveThreadParams = zod.object({
+  parent_type: zod.string(),
+  parent_id: zod.string(),
+  id: zod.uuid(),
+});
+
+export const entityMessageMoveThreadBody = zod
+  .object({
+    document_id: zod
+      .string()
+      .describe(
+        "Document that now holds the marked text. The discussion's own document\nputs a detached discussion back on its text."
+      ),
+    mark_id: zod.uuid().describe('Mark that covers the text there.'),
+    marked_text: zod
+      .string()
+      .nullish()
+      .describe(
+        "The marked text; trimmed and bounded like a new discussion's."
+      ),
+    nonce: zod
+      .string()
+      .nullish()
+      .describe('Client nonce for the shared thread update events.'),
+  })
+  .describe('Where a document discussion goes when the text it marks moves.');
+
+export const entityMessageMoveThreadResponseAnchorTimeMsMin = 0;
+
+export const entityMessageMoveThreadResponse = zod
+  .object({
+    anchor: zod
+      .union([
+        zod.null(),
+        zod
+          .union([
+            zod
+              .object({
+                mark_id: zod
+                  .uuid()
+                  .describe('Mark UUID serialized in the document.'),
+                marked_text: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'The marked text as it read when the discussion was created, already\ntrimmed and bounded. Absent on threads created or imported before\nsnapshots were captured: the text a mark covers cannot be recovered\nfrom the mark id alone.'
+                  ),
+                type: zod.enum(['markdown']),
+              })
+              .describe(
+                'Stable Lexical mark identity, independent of transient node keys.'
+              ),
+            zod
+              .object({
+                anchor_id: zod.uuid().describe('Highlight annotation UUID.'),
+                marked_text: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'The text the highlight covers, trimmed and bounded like a markdown\nsnapshot. The highlight owns it and it can be edited there, so it is\nread from the highlight whenever the thread is, never stored on the\nthread. Absent when the highlight carries no text.'
+                  ),
+                type: zod.enum(['pdf_highlight']),
+              })
+              .describe('An independently existing PDF highlight.'),
+            zod
+              .object({
+                anchor_id: zod.uuid().describe('Placeable annotation UUID.'),
+                type: zod.enum(['pdf_placeable']),
+              })
+              .describe(
+                'A comment-only placeable PDF annotation. It marks a point on a page,\nnot a span of text, so it has no marked text.'
+              ),
+            zod
+              .object({
+                range: zod
+                  .string()
+                  .describe('A1 cell or range, such as B4 or B4:C9.'),
+                sheetId: zod
+                  .string()
+                  .describe('Stable sheet identity within the workbook.'),
+                sheetName: zod
+                  .string()
+                  .describe('Sheet name when the discussion was created.'),
+                type: zod.enum(['spreadsheet']),
+              })
+              .describe('A cell or rectangular range in a native spreadsheet.'),
+            zod
+              .object({
+                nodeId: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'Layer the pin follows; absent for a pin on the bare canvas.'
+                  ),
+                pageId: zod.string().describe('Page (canvas) the pin is on.'),
+                type: zod.enum(['fig']),
+                x: zod
+                  .number()
+                  .describe(
+                    "Horizontal offset from the layer's origin, or the page's when\nthe pin is on no layer, in design units."
+                  ),
+                y: zod.number().describe('Vertical offset, measured like `x`.'),
+              })
+              .describe(
+                'A point pinned on a design (`.fig`): on a layer, or on the page\ncanvas when no layer was under it.'
+              ),
+            zod
+              .object({
+                region: zod
+                  .union([
+                    zod.null(),
+                    zod
+                      .object({
+                        height: zod
+                          .number()
+                          .describe(
+                            'Height, as a fraction of the frame height.'
+                          ),
+                        width: zod
+                          .number()
+                          .describe('Width, as a fraction of the frame width.'),
+                        x: zod
+                          .number()
+                          .describe(
+                            'Left edge, as a fraction of the frame width.'
+                          ),
+                        y: zod
+                          .number()
+                          .describe(
+                            'Top edge, as a fraction of the frame height.'
+                          ),
+                      })
+                      .describe(
+                        "A rectangle on a video frame, in fractions of the frame's width and height\nmeasured from its top-left corner, so it holds at any playback size."
+                      ),
+                  ])
+                  .optional(),
+                timeMs: zod
+                  .number()
+                  .min(entityMessageMoveThreadResponseAnchorTimeMsMin)
+                  .describe(
+                    'Playback position, in milliseconds from the start.'
+                  ),
+                type: zod.enum(['video']),
+              })
+              .describe(
+                'A moment in a video, and optionally a region of the frame shown then.'
+              ),
+          ])
+          .describe(
+            "A thread's location within its document. PDF geometry remains annotation-owned."
+          ),
+      ])
+      .optional(),
+    created_at: zod.iso
+      .datetime({})
+      .describe('Creation time of the discussion.'),
+    deleted_at: zod.iso
+      .datetime({})
+      .nullish()
+      .describe(
+        'Explicit deletion of the entire thread, distinct from root deletion.'
+      ),
+    resolved: zod
+      .boolean()
+      .describe('Whether this discussion has been resolved.'),
+    root_id: zod
+      .uuid()
+      .describe('Root message UUID; there is no separate thread identity.'),
+    updated_at: zod.iso.datetime({}).describe('Last state change.'),
+    user_id: zod
+      .string()
+      .describe(
+        'User who owns this discussion, including imported discussions.'
+      ),
+  })
+  .describe('State belonging to a whole thread, keyed by its root message.');
+
+/**
  * @summary Read a bounded window of messages and the parent's activity, ordered by the server.
  */
 export const messageTimelineEntriesParams = zod.object({

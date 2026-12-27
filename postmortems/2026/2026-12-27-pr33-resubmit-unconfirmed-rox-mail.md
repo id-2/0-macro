@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 33
 title: "fix(email): send Rox mail again when its first answer was lost"
 date: 2026-12-27
 area: "email"
@@ -15,7 +15,7 @@ source: written
 
 # fix(email): send Rox mail again when its first answer was lost
 
-[#0](https://github.com/id-2/0-macro/pull/0).
+[#33](https://github.com/rox-one/rox/pull/33).
 
 ## Symptom
 
