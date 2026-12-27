@@ -32,7 +32,8 @@ a refusal at a rate or spend limit, and no answer was generated for it.
 ## Fix
 
 A 429 releases the hold before the caller gets the answer, so its retry finds
-the room. Every other failure keeps the hold, as the provider may have worked.
+the room. A call that never went out still releases it too. Every other failure
+keeps the hold, as the provider may have worked.
 
 ## How it was found
 
