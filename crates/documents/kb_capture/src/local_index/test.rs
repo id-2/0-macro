@@ -199,8 +199,9 @@ fn a_folder_that_lost_every_file_at_once_reports_no_deletions() {
     for file in &files {
         fs::remove_file(file).unwrap();
     }
+    fs::write(dir.path().join(".DS_Store"), "").unwrap();
+    assert!(index.clone().apply_paths_event(&files).is_err());
     assert!(index.rescan().is_err());
-    assert!(index.apply_paths_event(&files).is_err());
     assert_eq!(index.snapshot().files.len(), 2);
 
     // The disk is back.
@@ -224,4 +225,32 @@ fn only_the_watcher_reports_the_last_file_deleted() {
 
     assert_eq!(deltas.len(), 1);
     assert_eq!(deltas[0].kind, LocalIndexDeltaKind::Removed);
+}
+
+#[test]
+fn a_batch_with_a_new_folder_keeps_its_other_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let gone = dir.path().join("gone.md");
+    fs::write(&gone, "text").unwrap();
+    fs::write(dir.path().join("kept.md"), "text").unwrap();
+    let (mut index, _) =
+        LocalFolderIndex::scan_initial(dir.path(), LocalIndexConfig::default()).unwrap();
+
+    fs::remove_file(&gone).unwrap();
+    let sub = dir.path().join("sub");
+    fs::create_dir(&sub).unwrap();
+    fs::write(sub.join("new.md"), "text").unwrap();
+    let deltas = index.apply_paths_event(&[gone, sub]).unwrap();
+
+    let changes: Vec<_> = deltas
+        .iter()
+        .map(|delta| (delta.relative_path.as_str(), delta.kind))
+        .collect();
+    assert_eq!(
+        changes,
+        [
+            ("gone.md", LocalIndexDeltaKind::Removed),
+            ("sub/new.md", LocalIndexDeltaKind::Added),
+        ]
+    );
 }

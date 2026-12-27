@@ -201,13 +201,14 @@ pub fn rescan_directory(
         &mut current_files,
     );
     if let Some(prev) = previous {
-        for (rel, file) in &prev.files {
-            if !current_files.contains_key(rel) && !is_gone(&canonical_root.join(rel)) {
-                current_files.insert(rel.clone(), file.clone());
-            }
-        }
-        if current_files.is_empty() {
-            ensure_root_available(&canonical_root, prev.files.len())?;
+        retain_unconfirmed(&canonical_root, prev, &mut current_files);
+        // Checked last, so a disk disconnected during the scan is noticed too.
+        if prev
+            .files
+            .keys()
+            .any(|rel| !current_files.contains_key(rel))
+        {
+            ensure_root_available(&canonical_root)?;
         }
     }
 
@@ -264,13 +265,14 @@ impl LocalFolderIndex {
     }
 
     /// Process targeted filesystem watcher path events incrementally without walking unchanged subtrees.
+    ///
+    /// Discard the index after an error: it may hold part of the batch.
     pub fn apply_paths_event(
         &mut self,
         changed_paths: &[PathBuf],
     ) -> Result<Vec<LocalIndexDelta>, KbCaptureError> {
         let root = self.snapshot.root_path.clone();
-        // The watcher naming the only file is enough to believe that it was deleted.
-        ensure_root_available(&root, self.snapshot.files.len().saturating_sub(1))?;
+        let indexed_before = self.snapshot.files.len();
         let mut deltas = Vec::new();
         let mut touched_rel_paths = BTreeSet::new();
 
@@ -291,7 +293,8 @@ impl LocalFolderIndex {
 
             if canonical_target.is_dir() {
                 // A directory event (e.g. folder rename/paste) delegates to rescan so nested files are picked up.
-                return self.rescan();
+                deltas.extend(self.rescan()?);
+                return Ok(deltas);
             }
 
             let rel_key = to_forward_slash_path(rel);
@@ -383,6 +386,15 @@ impl LocalFolderIndex {
             }
         }
 
+        // The watcher naming the only file is enough to believe that it was deleted.
+        if indexed_before > 1
+            && deltas
+                .iter()
+                .any(|delta| delta.kind == LocalIndexDeltaKind::Removed)
+        {
+            ensure_root_available(&root)?;
+        }
+
         self.snapshot.scanned_at_ms = now_epoch_ms();
         Ok(deltas)
     }
@@ -399,17 +411,37 @@ fn is_gone(path: &Path) -> bool {
     }
 }
 
-/// Fail when the folder is missing, or is empty while `expected_files` should be in it: its disk is
-/// more likely disconnected than every file deleted.
-fn ensure_root_available(root: &Path, expected_files: usize) -> Result<(), KbCaptureError> {
-    let empty = fs::read_dir(root)?.next().is_none();
-    if empty && expected_files > 0 {
-        return Err(KbCaptureError::Io(std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            "the folder is empty; its disk may be disconnected",
-        )));
+/// Keep every previously indexed file that this scan missed but the filesystem still has.
+fn retain_unconfirmed(
+    root: &Path,
+    previous: &LocalIndexSnapshot,
+    current: &mut BTreeMap<String, IndexedLocalFile>,
+) {
+    // On a case-insensitive filesystem the old spelling of a renamed file still resolves.
+    let respelled: BTreeSet<String> = current.keys().map(|rel| rel.to_lowercase()).collect();
+    for (rel, file) in &previous.files {
+        if !current.contains_key(rel)
+            && !respelled.contains(&rel.to_lowercase())
+            && !is_gone(&root.join(rel))
+        {
+            current.insert(rel.clone(), file.clone());
+        }
     }
-    Ok(())
+}
+
+/// Fail when the folder is missing or holds nothing but hidden and system files: its disk is more
+/// likely disconnected than every file deleted.
+fn ensure_root_available(root: &Path) -> Result<(), KbCaptureError> {
+    let available = fs::read_dir(root)?
+        .filter_map(Result::ok)
+        .any(|entry| !should_ignore_relative(Path::new(&entry.file_name())));
+    if available {
+        return Ok(());
+    }
+    Err(KbCaptureError::Io(std::io::Error::new(
+        std::io::ErrorKind::NotFound,
+        "the folder is empty; its disk may be disconnected",
+    )))
 }
 
 /// Index `dir_entries` and the folders below them into `out`; returns whether every file was seen.

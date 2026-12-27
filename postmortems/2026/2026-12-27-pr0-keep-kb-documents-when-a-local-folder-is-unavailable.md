@@ -43,8 +43,16 @@ it compares its saved records with a fresh scan.
 - Unreadable files and subfolders make a scan incomplete instead of failing it.
 - A folder that can't be read at launch keeps its registration and its ID.
 
-Someone who deletes every file of a folder at once keeps the documents, and
-removes them in the Knowledge Base.
+Known limits:
+
+- Deleting every file of a folder at once keeps the documents; they are removed
+  in the Knowledge Base.
+- Files deleted while the app is closed keep their documents when the next scan
+  is incomplete.
+- A second disk mounted inside the watched folder is not recognised. Files on
+  it still count as deleted when it is disconnected.
+- A watcher may not resume when a disk returns while the app runs. A restart
+  resumes it.
 
 ## How it was found
 
