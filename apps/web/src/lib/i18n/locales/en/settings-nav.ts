@@ -183,11 +183,13 @@ export default {
   teamFeedShowOnHomeDescription:
     'Shows the news feed panel on the Home screen.',
   teamFeedViewMode: 'Display mode',
-  teamFeedViewModeDescription: 'Choose a compact RSS list or X-style cards.',
-  teamFeedViewRss: 'RSS',
+  teamFeedViewModeDescription:
+    'Choose a compact list or cards with text and pictures.',
+  teamFeedViewRss: 'List',
   teamFeedViewCards: 'Cards',
   teamFeedCategories: 'Subscribed categories',
   teamFeedCategoriesCount: 'Selected categories: {{count}}',
+  teamFeedCategoriesAll: 'Nothing chosen: every category is shown',
   teamFeedOpen: 'Open feed →',
   teamSchedulingSectionTitle: 'Public scheduling (/scheduling)',
   teamSchedulingLabel: 'Booking settings',
