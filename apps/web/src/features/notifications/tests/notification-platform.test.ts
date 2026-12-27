@@ -1,5 +1,6 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { SplitManager } from '@components/app/split-layout/layoutManager';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PlatformNotificationState } from '../components/PlatformNotificationProvider';
 import { openNotification } from '../notification-navigation';
 import type { PlatformNotificationHandle } from '../notification-platform';
@@ -167,6 +168,10 @@ function createNotificationHandle(): PlatformNotificationHandle {
   };
 }
 
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+
 describe('maybeHandlePlatformNotification', () => {
   it('formats a sender-less reminder without actor or document resolution', async () => {
     const resolveUserName = vi.fn(async () => 'Unexpected actor');
@@ -297,7 +302,7 @@ describe('maybeHandlePlatformNotification', () => {
         title: 'Someone <General>',
         notificationId: 'notification-1',
         options: expect.objectContaining({
-          body: 'invited you to',
+          body: 'invited you',
         }),
       })
     );

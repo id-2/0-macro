@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { createSignal } from 'solid-js';
 
 const DAILY_LIMIT = 5;
@@ -17,79 +18,75 @@ export enum PaywallKey {
 }
 
 export type PaywallMessageMetadata = {
-  title: string;
   description: string;
   learnMoreUrl?: string;
-  learnMoreSubject?: string;
 };
 
+/** Why the paywall opened, in the interface language. */
 export const PaywallMessages: Record<PaywallKey, PaywallMessageMetadata> = {
   [PaywallKey.PROJECT_LIMIT]: {
-    title: 'Folder limit reached',
-    description:
-      'Upgrade to create more folders and keep organizing your workspace.',
+    get description() {
+      return t('settingsPaywall.projectLimit');
+    },
     learnMoreUrl: 'https://docs.rox.one/product/drive',
-    learnMoreSubject: 'folders',
   },
   [PaywallKey.FILE_LIMIT]: {
-    title: 'File limit reached',
-    description: 'Upgrade for more storage and room for all of your documents.',
+    get description() {
+      return t('settingsPaywall.fileLimit');
+    },
   },
   [PaywallKey.CHAT_LIMIT]: {
-    title: 'Chat limit reached',
-    description:
-      'Upgrade to keep creating agent chats with access to every AI model.',
+    get description() {
+      return t('settingsPaywall.chatLimit');
+    },
     learnMoreUrl: 'https://docs.rox.one/product/agents',
-    learnMoreSubject: 'agents',
   },
   [PaywallKey.IMAGE_LIMIT]: {
-    title: 'Image processing limit reached',
-    description: `You’ve used ${DAILY_LIMIT} AI image processing requests today. Upgrade for higher limits.`,
+    get description() {
+      return t('settingsPaywall.imageLimit', { count: DAILY_LIMIT });
+    },
     learnMoreUrl: 'https://docs.rox.one/product/agents',
-    learnMoreSubject: 'agents',
   },
   [PaywallKey.O1_LIMIT]: {
-    title: 'Smart models require Pro or Max',
-    description: 'Upgrade to use Rox’s most capable AI models.',
+    get description() {
+      return t('settingsPaywall.smartModels');
+    },
     learnMoreUrl: 'https://docs.rox.one/product/agents',
-    learnMoreSubject: 'agents',
   },
   [PaywallKey.CANVAS_CLIKED]: {
-    title: 'AI canvases require Pro or Max',
-    description:
-      'Upgrade to generate diagrams, whiteboards, and visual drafts with AI.',
+    get description() {
+      return t('settingsPaywall.canvas');
+    },
     learnMoreUrl: 'https://docs.rox.one/product/canvas',
-    learnMoreSubject: 'canvases',
   },
   [PaywallKey.SAVED_PROMPT]: {
-    title: 'Saved prompts require Pro or Max',
-    description: 'Upgrade to save reusable prompts for faster workflows.',
+    get description() {
+      return t('settingsPaywall.savedPrompt');
+    },
     learnMoreUrl: 'https://docs.rox.one/product/snippets',
-    learnMoreSubject: 'saved prompts',
   },
   [PaywallKey.REMOVE_SIGNATURE]: {
-    title: 'Remove the Rox signature',
-    description: 'Upgrade to send emails without the Rox signature.',
+    get description() {
+      return t('settingsPaywall.removeSignature');
+    },
     learnMoreUrl: 'https://docs.rox.one/product/email',
-    learnMoreSubject: 'email',
   },
   [PaywallKey.MULTI_INBOX]: {
-    title: 'Connect more inboxes',
-    description: 'Upgrade your plan to connect more than two inboxes.',
+    get description() {
+      return t('settingsPaywall.multiInbox');
+    },
     learnMoreUrl: 'https://docs.rox.one/product/home',
-    learnMoreSubject: 'multiple inboxes',
   },
   [PaywallKey.TEAMS]: {
-    title: 'Collaborate with your team',
-    description:
-      'Upgrade to create a team, invite members, and manage access together.',
+    get description() {
+      return t('settingsPaywall.teams');
+    },
     learnMoreUrl: 'https://docs.rox.one/account/teams',
-    learnMoreSubject: 'teams',
   },
   [PaywallKey.ROUTINE_LIMIT]: {
-    title: 'Routine limit reached',
-    description:
-      'Upgrade to keep more routines active at once, or pause one you no longer need.',
+    get description() {
+      return t('settingsPaywall.routineLimit');
+    },
   },
 };
 

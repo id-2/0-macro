@@ -1,29 +1,33 @@
+import { t } from '@app/lib/i18n';
 import { ToggleSwitch } from '@ui';
+import { Show } from 'solid-js';
+import { ToggleSkeleton } from './components/settings-skeletons';
 import { SettingsCard, SettingsRow, SettingsSection } from './primitives';
-
-export const WHATSAPP_ON_MOBILE_LABEL = 'WhatsApp on mobile';
 
 /** Delivery of messages from chats in other apps, such as linked WhatsApp. */
 export function ExternalNotificationSettings(props: {
   whatsappOnMobile: boolean;
-  disabled: boolean;
+  /** The saved value is not known yet, so no switch shows. */
+  loading: boolean;
   onWhatsappOnMobileChange: (enabled: boolean) => void;
 }) {
   return (
-    <SettingsSection title="External">
+    <SettingsSection title={t('settingsNotifications.external')}>
       <SettingsCard>
         <SettingsRow
-          label={WHATSAPP_ON_MOBILE_LABEL}
-          description="Push WhatsApp messages to the Rox mobile app. Turn off if the WhatsApp app already alerts you. Desktop notifications and Inbox are unchanged."
+          label={t('settingsNotifications.whatsappMobile')}
+          target="WhatsApp on mobile"
+          description={t('settingsNotifications.whatsappMobileDescription')}
         >
-          <ToggleSwitch
-            size="md"
-            label={WHATSAPP_ON_MOBILE_LABEL}
-            labelClass="sr-only"
-            checked={props.whatsappOnMobile}
-            disabled={props.disabled}
-            onChange={props.onWhatsappOnMobileChange}
-          />
+          <Show when={!props.loading} fallback={<ToggleSkeleton />}>
+            <ToggleSwitch
+              size="md"
+              label={t('settingsNotifications.whatsappMobile')}
+              labelClass="sr-only"
+              checked={props.whatsappOnMobile}
+              onChange={props.onWhatsappOnMobileChange}
+            />
+          </Show>
         </SettingsRow>
       </SettingsCard>
     </SettingsSection>

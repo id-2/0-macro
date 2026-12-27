@@ -1,10 +1,10 @@
 import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, render, screen } from '@solidjs/testing-library';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { ReviewsEmptyState } from './ReviewsEmptyState';
-import { ReviewsFilterDrawer } from './ReviewsControls';
-import { getReviewsStatusTabs } from './ReviewsStatusTabs';
 import { EMPTY_REVIEWS_FILTERS } from '../reviews-types';
+import { ReviewsFilterDrawer } from './ReviewsControls';
+import { ReviewsEmptyState } from './ReviewsEmptyState';
+import { getReviewsStatusTabs } from './ReviewsStatusTabs';
 
 vi.mock('@app/components/view-shell', () => ({
   ListFilterDropdown: () => null,
@@ -20,7 +20,9 @@ vi.mock('@app/components/view-shell', () => ({
       Section: (props: { children: unknown; label: string }) => (
         <section aria-label={props.label}>{props.children as never}</section>
       ),
-      Option: (props: { children: unknown }) => <div>{props.children as never}</div>,
+      Option: (props: { children: unknown }) => (
+        <div>{props.children as never}</div>
+      ),
     }
   ),
   useViewControlHotkeys: () => {},
@@ -32,23 +34,38 @@ vi.mock('@components/app/mobile/MobileDrawer', () => ({
     Section: (props: { children: unknown; label?: string }) => (
       <section aria-label={props.label}>{props.children as never}</section>
     ),
-    Option: (props: { children: unknown }) => <div>{props.children as never}</div>,
+    Option: (props: { children: unknown }) => (
+      <div>{props.children as never}</div>
+    ),
   },
 }));
 
 vi.mock('@ui', () => ({
-  ButtonGroup: { Button: (props: { children: unknown }) => <button>{props.children as never}</button> },
-  EmptyStatePanel: (props: { title: string; description: string }) => (
+  ButtonGroup: {
+    Button: (props: { children: unknown }) => (
+      <button>{props.children as never}</button>
+    ),
+  },
+  EmptyStatePanel: (props: {
+    title: string;
+    description: string;
+    primaryAction?: { label: string; onClick: () => void };
+  }) => (
     <section>
       <h1>{props.title}</h1>
       <p>{props.description}</p>
+      <button onClick={() => props.primaryAction?.onClick()}>
+        {props.primaryAction?.label}
+      </button>
     </section>
   ),
   Tabs: () => null,
 }));
 
 vi.mock('@kobalte/core/accordion', () => ({
-  Accordion: (props: { children: unknown }) => <div>{props.children as never}</div>,
+  Accordion: (props: { children: unknown }) => (
+    <div>{props.children as never}</div>
+  ),
 }));
 
 beforeEach(() => setInterfaceLanguage('en'));
@@ -98,6 +115,8 @@ it('renders review identity subjects in the current interface language', () => {
       githubAccountStatus="linked"
       onClearSearch={() => {}}
       onClearFilters={() => {}}
+      onConnectGithub={() => {}}
+      onRetryGithub={() => {}}
     />
   ));
 
@@ -105,4 +124,53 @@ it('renders review identity subjects in the current interface language', () => {
 
   setInterfaceLanguage('ru');
   expect(screen.getByText(/запросы на слияние, созданные вами/)).toBeTruthy();
+});
+
+it.each([
+  ['involving', 'unlinked', 'Подключить GitHub', false],
+  ['all', 'unlinked', 'Подключить GitHub', false],
+  ['authored', 'reauthentication_required', 'Подключить GitHub заново', true],
+] as const)(
+  'asks to connect GitHub in %s while the account is %s',
+  (scope, status, label, reconnect) => {
+    setInterfaceLanguage('ru');
+    const connect = vi.fn();
+    render(() => (
+      <ReviewsEmptyState
+        scope={scope}
+        search=""
+        hasFilters={false}
+        hasAuthorIdentity={false}
+        githubAccountStatus={status}
+        onClearSearch={() => {}}
+        onClearFilters={() => {}}
+        onConnectGithub={connect}
+        onRetryGithub={() => {}}
+      />
+    ));
+
+    screen.getByRole('button', { name: label }).click();
+    expect(connect).toHaveBeenCalledWith(reconnect);
+  }
+);
+
+it('says there are none only once the account is linked', () => {
+  setInterfaceLanguage('ru');
+  render(() => (
+    <ReviewsEmptyState
+      scope="involving"
+      search=""
+      hasFilters={false}
+      hasAuthorIdentity
+      githubAccountStatus="linked"
+      onClearSearch={() => {}}
+      onClearFilters={() => {}}
+      onConnectGithub={() => {}}
+      onRetryGithub={() => {}}
+    />
+  ));
+
+  expect(
+    screen.getByText('Нет запросов на слияние с вашим участием')
+  ).toBeTruthy();
 });
