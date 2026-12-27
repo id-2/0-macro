@@ -827,6 +827,10 @@ function ensureAccessibleAccent(
     : lightFallback;
 }
 
+/** Accent text on the accent tint, held in the range `index.css` sets per mode. */
+const chipInk = (accent: string) =>
+  `oklch(from ${accent} clamp(var(--chip-ink-min), l, var(--chip-ink-max)) c h)`;
+
 function buildLightTokens(definition: RoxPaletteDefinition): ThemeColorTokens {
   const { primary, highlight1, highlight2 } = definition.colors;
   const darkRail = definition.inverted || definition.brightness >= 5;
@@ -838,7 +842,7 @@ function buildLightTokens(definition: RoxPaletteDefinition): ThemeColorTokens {
   const railInk =
     contrastRatio(rawRailInk, railBg) >= 4.5 ? rawRailInk : pickInkOn(railBg);
   const railInkMuted =
-    railInk === '#FFFFFF' ? '#FFFFFFB8' : `${resolveShade(primary, '10')}B0`;
+    railInk === '#FFFFFF' ? '#FFFFFFE0' : `${resolveShade(primary, '10')}E0`;
 
   const railHover = darkRail
     ? mixHex(railBg, '#FFFFFF', 0.12)
@@ -889,7 +893,7 @@ function buildLightTokens(definition: RoxPaletteDefinition): ThemeColorTokens {
     'edge-frame': edge,
     'edge-button': edgeMuted,
     accent,
-    'accent-ink': accent,
+    'accent-ink': chipInk(accent),
     'accent-bg': mixHex('#FFFFFF', rampShade(highlight1.palette, '100'), 0.72),
     'accent-hover': mixHex('#FFFFFF', rampShade(highlight1.palette, '90'), 0.7),
     'button-accent-bg': accent,
@@ -981,7 +985,7 @@ function buildDarkTokens(definition: RoxPaletteDefinition): ThemeColorTokens {
     'edge-frame': edge,
     'edge-button': edgeMuted,
     accent,
-    'accent-ink': accent,
+    'accent-ink': chipInk(accent),
     'accent-bg': mixHex(surfaceBg, rampShade(highlight1.palette, '40'), 0.22),
     'accent-hover': mixHex(
       surfaceBg,

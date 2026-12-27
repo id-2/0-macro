@@ -73,6 +73,7 @@ import {
   routineListSearch,
 } from '@app/features/routines/routine-navigation';
 import { bookingLinksSearch } from '@app/features/scheduling/booking-links-search';
+import { settingsHubSearch } from '@app/features/settings/variant-c/hub-route';
 import { forYouSearch } from '@app/features/suggestions/for-you-search';
 import { projectDetailSearch } from '@app/features/tasks-view/project-detail-search';
 import {
@@ -516,7 +517,8 @@ export const settingsRoute = defineRoute({
     })
     .refine(({ tab, teamId }) => !teamId || tab === 'team-members'),
   claim: () => ({ namespace: 'component', id: 'settings' }),
-  externalSearch: ['pair', 'createAgent', 'tab'],
+  search: [settingsHubSearch.namespace],
+  externalSearch: ['pair', 'createAgent'],
 });
 
 export { importedArchiveRoute } from '@app/features/agents-view/archive-navigation';
