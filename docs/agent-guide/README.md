@@ -30,6 +30,7 @@ verified live against a local stack (`just run_local`, which needs no terminal: 
 | [passwords.md](passwords.md) | Team vault, inline editing, sharing and recent sign-in |
 | [pull-requests.md](pull-requests.md) | Pull request review |
 | [activity.md](activity.md) | Activity |
+| [feed.md](feed.md) | News feed: page, side panel, home widget, and where its posts are edited |
 | [notifications.md](notifications.md) | Notifications |
 | [external.md](external.md) | External tab: linking WhatsApp by QR, adding and sharing external chats, mocking `/whatsapp` and `/external-chats` |
 | [settings.md](settings.md) | Settings sections, including Slack import and team membership |

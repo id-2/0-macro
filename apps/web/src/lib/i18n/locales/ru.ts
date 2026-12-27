@@ -63,6 +63,8 @@ import emailViews from './ru/email-views';
 import entityActions from './ru/entity-actions';
 import entityIcons from './ru/entity-icons';
 import externalChat from './ru/external-chat';
+import feed from './ru/feed';
+import feedCategories from './ru/feed-categories';
 import githubConnect from './ru/github-connect';
 import home from './ru/home';
 import imap from './ru/imap';
@@ -154,6 +156,8 @@ export default {
   connectorImport,
   channelsUi,
   externalChat,
+  feed,
+  feedCategories,
   changesView,
   reviewsView,
   accountManager,

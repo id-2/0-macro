@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   describeAction,
   describeActionForEntity,
@@ -70,6 +71,9 @@ const ENTITY_CASES: Array<
     { verb: 'changed a property', connector: 'on' },
   ],
 ];
+
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 describe('describeAction', () => {
   it.each(DESCRIBE_CASES)('describes %j', (action, expected) => {
@@ -255,5 +259,23 @@ describe('merge phrases', () => {
       verb: 'merged Old Co',
       connector: 'into',
     });
+  });
+});
+
+describe('Russian wording', () => {
+  beforeEach(() => setInterfaceLanguage('ru'));
+
+  it('says what happened without naming a bare "this"', () => {
+    expect(describeAction({ kind: 'created' })).not.toMatch(/[A-Za-z]/);
+    expect(describeAction({ kind: 'edited' })).not.toMatch(/[A-Za-z]/);
+  });
+
+  it('keeps the names people gave to merged records', () => {
+    const phrase = describeAction({
+      kind: 'record-merged',
+      merged: [{ id: 'c1', name: 'Old Co' }],
+      dropped: [],
+    });
+    expect(phrase).toBe('объединено с этой записью: Old Co');
   });
 });
