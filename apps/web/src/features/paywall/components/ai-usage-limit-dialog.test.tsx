@@ -4,7 +4,7 @@ import { AiUsageLimitDialogView } from './ai-usage-limit-dialog';
 
 afterEach(cleanup);
 
-it('tells an agent account it has no Macro AI and offers nothing to buy', () => {
+it('tells an agent account it has no Rox AI and offers nothing to buy', () => {
   const onClose = vi.fn();
   const onOpenSettings = vi.fn();
   render(() => (

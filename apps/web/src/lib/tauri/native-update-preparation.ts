@@ -4,7 +4,7 @@
  * before saving or once saving or staging the web bundle finished.
  */
 export const RESTART_BLOCKED_MESSAGE =
-  'Finish or save your current work before restarting Macro.';
+  'Finish or save your current work before restarting Rox.';
 
 /** Owned by one Tauri provider; editors register saves while they are mounted. */
 export function createNativeUpdatePreparation(options: {

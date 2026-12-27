@@ -15,7 +15,7 @@ const held = {
   approvalId: 'approval-1',
   turn: 0,
   serverSlug: 'macro',
-  serverName: 'Macro',
+  serverName: 'Rox',
   toolName: 'ListEmails',
   requestedBy: 'macro|julia@example.com',
 } satisfies PendingInteraction;
@@ -31,7 +31,7 @@ const permission = {
 const heldItem = {
   approvalId: 'approval-1',
   serverSlug: 'macro',
-  serverName: 'Macro',
+  serverName: 'Rox',
   toolName: 'ListEmails',
   requestedBy: 'macro|julia@example.com',
   approver: undefined,
@@ -41,7 +41,7 @@ const heldItem = {
 const subagentHold = {
   approvalId: 'approval-3',
   serverSlug: 'macro-sdk',
-  serverName: 'Macro',
+  serverName: 'Rox',
   toolName: 'ExecuteCode',
   arguments: { methods: [], sdk: 'export async function main() {}' },
   requestedBy: 'macro|wolf@example.com',

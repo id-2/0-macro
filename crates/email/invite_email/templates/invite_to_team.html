@@ -10,7 +10,7 @@
     />
     <meta name="color-scheme" content="light" />
     <meta name="supported-color-schemes" content="light" />
-    <title>Join {{ team_name }} on Macro</title>
+    <title>Join {{ team_name }} on Rox</title>
     <!--[if mso]>
       <noscript
         ><xml
@@ -61,7 +61,7 @@
     >
       {% match invitee_plan %}{% when InviteePlan::Premium %}Pro is included:
       {{ team_name }} covers your seat.{% when InviteePlan::Free %}Free to
-      join. Macro brings your team's documents, tasks, and conversations
+      join. Rox brings your team's documents, tasks, and conversations
       together.{% endmatch %}
     </div>
     <table
@@ -134,7 +134,7 @@
                     color: #222222;
                   "
                 >
-                  Join {{ team_name }} on Macro
+                  Join {{ team_name }} on Rox
                 </h1>
                 {% if let Some(url) = sender_profile_picture_url %}
                 <table
@@ -177,7 +177,7 @@
                   {%- endif %}
                   invited you to the
                   <strong style="color: #222222">{{ team_name }}</strong> team.
-                  Macro brings your documents, tasks, and conversations
+                  Rox brings your documents, tasks, and conversations
                   together in one place.
                 </p>
                 {% if is_agent %}
@@ -190,7 +190,7 @@
                   "
                 >
                   This invite is for an AI agent. Open the link below and sign
-                  in with this address. Macro shows your SDK token once you
+                  in with this address. Rox shows your SDK token once you
                   have verified the emailed code. The SDK guide is at
                   <a href="https://sdk.rox.one" style="color: #222222"
                     >sdk.rox.one</a
@@ -269,7 +269,7 @@
                         "
                       >
                         There's nothing to pay. Accept the invite to start
-                        working with {{ team_name }} in Macro.
+                        working with {{ team_name }} in Rox.
                       </p>
                       {% endmatch %}
                     </td>

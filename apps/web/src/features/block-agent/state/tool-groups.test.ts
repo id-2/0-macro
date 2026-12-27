@@ -381,11 +381,11 @@ describe('rendersOwnView', () => {
     ]);
   });
 
-  it('is true for a Macro displayResults call', () => {
+  it('is true for a Rox displayResults call', () => {
     expect(rendersOwnView(displayResults())).toBe(true);
   });
 
-  it('recognizes a Macro displayResults call with an MCP namespace', () => {
+  it('recognizes a Rox displayResults call with an MCP namespace', () => {
     const part = displayResults();
     expect(
       rendersOwnView({
@@ -404,7 +404,7 @@ describe('rendersOwnView', () => {
   // A harness tool that happens to share the name is not Macro's: the fold
   // decides whose shape a call is in, and only a `macro` detail carries the
   // tool's own arguments.
-  it('is false for a same-named call the fold did not read as a Macro tool', () => {
+  it('is false for a same-named call the fold did not read as a Rox tool', () => {
     expect(
       rendersOwnView({
         kind: 'tool_use',
@@ -585,9 +585,9 @@ describe('persistent review presentation', () => {
     ]);
   });
   it('does not turn the native invocation receipt or an external tool into another card', () => {
-    expect(
-      rendersOwnView(presentation('rox_internal', 'ordinary-call'))
-    ).toBe(false);
+    expect(rendersOwnView(presentation('rox_internal', 'ordinary-call'))).toBe(
+      false
+    );
     expect(rendersOwnView(presentation('untrusted'))).toBe(false);
   });
 });

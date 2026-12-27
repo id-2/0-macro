@@ -161,7 +161,7 @@ describe('detectSubagentActivity', () => {
     });
   });
 
-  it('activates on Macro Delegate, StopRun, or MessageRun calls and tracks active tool status', () => {
+  it('activates on Rox Delegate, StopRun, or MessageRun calls and tracks active tool status', () => {
     const settled = [
       userMessage(1, 'Audit workspace'),
       agentToolMessage(1, 'Delegate', { status: 'completed' }),
@@ -283,7 +283,7 @@ describe('subagent held calls', () => {
         {
           approvalId: 'approval-child',
           serverSlug: 'macro-sdk',
-          serverName: 'Macro',
+          serverName: 'Rox',
           toolName: 'ExecuteCode',
           arguments: { methods: [], sdk: 'export async function main() {}' },
           requestedBy: 'macro|owner@example.com',
@@ -366,7 +366,7 @@ describe('subagent display helpers', () => {
     );
   });
 
-  it('strips stray raw UUID noise while preserving Macro mention XML tags', () => {
+  it('strips stray raw UUID noise while preserving Rox mention XML tags', () => {
     const tag =
       '<m-document-mention>{"documentId":"6a7265a3-1234-5678-9abc-def012345678","documentName":"Q3 Plan","blockName":"md","blockParams":{}}</m-document-mention>';
     const cleaned = cleanSubagentMarkdown(

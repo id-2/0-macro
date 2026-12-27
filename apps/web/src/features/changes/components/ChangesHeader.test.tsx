@@ -29,7 +29,7 @@ function renderHeader(pullRequestOpensInApp: boolean) {
 afterEach(cleanup);
 
 describe('the Changes header pull request', () => {
-  it('is a button that opens through the host when it opens in Macro', () => {
+  it('is a button that opens through the host when it opens in Rox', () => {
     const onViewPullRequest = renderHeader(true);
     const view = screen.getByRole('button', { name: 'View pull request #42' });
     expect(view.getAttribute('href')).toBeNull();

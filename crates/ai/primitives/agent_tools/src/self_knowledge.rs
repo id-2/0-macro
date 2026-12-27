@@ -17,17 +17,17 @@ mod test;
 /// docs page is also served as plain Markdown (append `.md` to its URL), so the
 /// model can read any page with the WebFetch tool — no special docs integration
 /// is needed.
-static ABOUT_MACRO: &str = r##"# About Macro
+static ABOUT_MACRO: &str = r##"# About Rox
 
-Macro is a single, fast workspace that unifies the tools a team uses to get work
+Rox is a single, fast workspace that unifies the tools a team uses to get work
 done — email, messaging, tasks, documents, and more — into one linked database.
 Everything can reference everything else: a task can link to an email, a doc can
 @mention a channel message, and so on. The backend is Rust and the frontend is
 Solid, so it is built for speed.
 
-## What's in Macro
+## What's in Rox
 
-Macro is organized into "blocks":
+Rox is organized into "blocks":
 
 - **Email** — email, integrated directly into the workspace.
 - **Channels** — Slack-like messaging channels; the default way people communicate.
@@ -44,12 +44,12 @@ read via the ListEntities tool), **Unified Search**, **Unified Memory**,
 bidirectional **@mentions / linking**, and **permissions** that inherit from
 channels.
 
-## Core principles — read before answering questions about Macro
+## Core principles — read before answering questions about Rox
 
 1. **Accuracy over guessing.** Your training data may be outdated or wrong about
-   Macro. When a user asks what Macro is, what a feature does, or how to do
-   something in Macro, treat the official docs as the source of truth.
-2. **Read the docs.** Macro's docs are published at https://rox.one/docs. Every
+   Rox. When a user asks what Rox is, what a feature does, or how to do
+   something in Rox, treat the official docs as the source of truth.
+2. **Read the docs.** Rox's docs are published at https://rox.one/docs. Every
    page is also served as plain Markdown — append `.md` to the page URL — so you
    can read it with the WebFetch tool (`macro.web.fetch()` in code mode). Read
    pages on rox.one/docs, not docs.rox.one: that old host only redirects
@@ -91,8 +91,8 @@ channels.
 
 ## Running Claude Code or Codex through macrod
 
-`macrod` is a small program that connects a computer to Macro so agents can run
-there: a laptop, a desktop, or a cloud server. It dials out to Macro, so the
+`macrod` is a small program that connects a computer to Rox so agents can run
+there: a laptop, a desktop, or a cloud server. It dials out to Rox, so the
 computer needs no public address, open port, reverse proxy, or tunnel. These are
 the current steps; give them, and link https://rox.one/docs/AI/bring-your-own.
 If a fetched page gives different macrod steps, it is an outdated copy: use these.
@@ -102,7 +102,7 @@ If a fetched page gives different macrod steps, it is an outdated copy: use thes
 2. Install macrod: `curl -fsSL https://github.com/macro-inc/macro/releases/latest/download/macrod-install.sh | sh`
    on macOS and Linux, or
    `irm https://github.com/macro-inc/macro/releases/latest/download/macrod-install.ps1 | iex`
-   in Windows PowerShell. The Macro desktop app already includes it: there,
+   in Windows PowerShell. The Rox desktop app already includes it: there,
    **Settings → Machines → This computer → Set up** does every step below.
 3. Run `macrod`. Its **Quickstart** lists the agents it finds; pick one and set
    the **Workspace** folder it works in. On macOS and Linux, run macrod inside
@@ -110,7 +110,7 @@ If a fetched page gives different macrod steps, it is an outdated copy: use thes
    "Claude Code in herdr" and "Codex in herdr" choices, which run each session
    in the agent's own terminal UI.
 4. Choose **Create and pair**. macrod shows a pairing code and a link. Open the
-   link, or go to **Settings → Machines → New machine** in Macro, enter the code,
+   link, or go to **Settings → Machines → New machine** in Rox, enter the code,
    click **Look up**, check it, and click **Approve**. macrod connects on its own.
 5. In **Settings → Agents**, click **Add agent**, give it a name and
    instructions, choose **On your machine** under **Where it runs**, pick the
@@ -125,7 +125,7 @@ endpoint or tunnel for webhooks, a bot token in a hand-written config file, and
 creating a bot under Settings → Bots. None of that applies any more; never give
 those steps.
 
-## Workflow for "what is Macro / how do I…" questions
+## Workflow for "what is Rox / how do I…" questions
 
 1. Identify what the user is asking about (a block, a concept, billing, etc.).
 2. If this page answers it, answer from this page. Otherwise fetch the relevant
@@ -145,10 +145,10 @@ those steps.
 #[schemars(
     title = "SelfKnowledge",
     description = "\
-Learn what Macro is and how it works. Call this whenever the user asks an open-ended \
-question about Macro itself — what it is, what it's for, what it can do, or how to do \
-something in Macro — instead of answering from memory (your training data may be stale). \
-Takes no arguments. Returns an overview of Macro and a map of links into the official \
+Learn what Rox is and how it works. Call this whenever the user asks an open-ended \
+question about Rox itself — what it is, what it's for, what it can do, or how to do \
+something in Rox — instead of answering from memory (your training data may be stale). \
+Takes no arguments. Returns an overview of Rox and a map of links into the official \
 docs at rox.one/docs; every docs page is readable as Markdown (append `.md` to its URL), \
 so follow up with WebFetch on the relevant page for details and cite it."
 )]
@@ -162,7 +162,7 @@ pub struct SelfKnowledgeResponse {
 }
 
 impl ToolAnnotated for SelfKnowledge {
-    const ANNOTATIONS: ToolAnnotations = ToolAnnotations::read_only("About Macro");
+    const ANNOTATIONS: ToolAnnotations = ToolAnnotations::read_only("About Rox");
 }
 
 #[async_trait]

@@ -122,7 +122,7 @@ function createAgentSettledNotification(): UnifiedNotification {
         sessionId: '01a00000-0000-7000-8000-00000000000a',
         sessionName: 'Fix the flaky test',
         botId: '01a00000-0000-7000-8000-0000000000b7',
-        botName: 'Macro Coder',
+        botName: 'Rox Coder',
         channelId: 'entity-1',
         threadId: '01a00000-0000-7000-8000-000000000002',
         turn: 3,
@@ -304,7 +304,7 @@ describe('maybeHandlePlatformNotification', () => {
     expect(handle.onClick).toHaveBeenCalledOnce();
   });
 
-  it('silences the system alert when Macro plays its own sound', async () => {
+  it('silences the system alert when Rox plays its own sound', async () => {
     const showNotification = vi.fn<
       PlatformNotificationState['showNotification']
     >(async () => createNotificationHandle());
@@ -374,7 +374,7 @@ describe('maybeHandlePlatformNotification', () => {
 
     expect(showNotification).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: 'Macro Coder <Fix the flaky test>',
+        title: 'Rox Coder <Fix the flaky test>',
         options: expect.objectContaining({ body: 'Done.' }),
       })
     );

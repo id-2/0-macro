@@ -49,7 +49,7 @@ export const PaywallMessages: Record<PaywallKey, PaywallMessageMetadata> = {
   },
   [PaywallKey.O1_LIMIT]: {
     title: 'Smart models require Pro or Max',
-    description: 'Upgrade to use Macro’s most capable AI models.',
+    description: 'Upgrade to use Rox’s most capable AI models.',
     learnMoreUrl: 'https://docs.rox.one/product/agents',
     learnMoreSubject: 'agents',
   },

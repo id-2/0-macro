@@ -13,13 +13,13 @@ export const ROX_AGENT_BOT_ID = '00000000-0000-0000-0000-00000000a1a1';
 export const ROX_AGENT_PRINCIPAL_ID = `bot|${ROX_AGENT_BOT_ID}`;
 
 /** Display name for Macro. */
-export const ROX_AGENT_NAME = 'Macro';
+export const ROX_AGENT_NAME = 'Rox';
 
 /**
  * User-facing name for Macro's built-in harness (`in-memory` / `macro-inmem`).
  * Wire slugs stay as they are; this is only what the UI prints.
  */
-export const ROX_HARNESS_NAME = 'Macro Agent';
+export const ROX_HARNESS_NAME = 'Rox Agent';
 
 /** Handle used to find Macro in the mention typeahead (`@macro`). */
 export const ROX_AGENT_HANDLE = 'macro';

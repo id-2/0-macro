@@ -110,7 +110,7 @@ function outlookComposer(
   });
 }
 
-it('holds turning off the Teams meeting Outlook keeps on an event that also has a Macro call', () => {
+it('holds turning off the Teams meeting Outlook keeps on an event that also has a Rox call', () => {
   const { controller, model } = outlookComposer('macro', 'microsoft_teams');
   expect(model.conferenceLocked()).toBe(false);
   expect(model.conferenceRemovalPending()).toBe(false);
@@ -122,7 +122,7 @@ it('holds turning off the Teams meeting Outlook keeps on an event that also has 
   expect(controller.state().conference).toBe('macro');
 });
 
-it('lets an Outlook event with only a Macro call drop it', () => {
+it('lets an Outlook event with only a Rox call drop it', () => {
   const { controller, model } = outlookComposer('macro', undefined);
   controller.setField('conference', 'none');
   expect(model.conferenceRemovalPending()).toBe(false);

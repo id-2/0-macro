@@ -251,7 +251,7 @@ describe('createOfficeImageDrop', () => {
     expect(chromeDrop.event.defaultPrevented).toBe(true);
   });
 
-  it('inserts in-app Macro Drive image documents via solid-dnd and ignores non-image entities', async () => {
+  it('inserts in-app Rox Drive image documents via solid-dnd and ignores non-image entities', async () => {
     let context!: NonNullable<ReturnType<typeof useDragDropContext>>;
     let handle!: OfficeImageDropHandle;
     const [canEdit, setCanEdit] = createSignal(true);

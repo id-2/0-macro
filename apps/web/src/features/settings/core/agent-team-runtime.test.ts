@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { runtimeServesTeam } from './agent-team-runtime';
 
 describe('runtimeServesTeam', () => {
-  it("runs team agents on Macro's own runtimes", () => {
+  it("runs team agents on Rox's own runtimes", () => {
     expect(runtimeServesTeam({ kind: 'builtin', teamIds: [] }, 'team-1')).toBe(
       true
     );

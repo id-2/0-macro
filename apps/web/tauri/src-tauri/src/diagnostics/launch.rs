@@ -3,7 +3,7 @@ use url::Url;
 use uuid::Uuid;
 
 #[derive(Debug, Parser)]
-#[command(name = "macro", about = "Macro desktop")]
+#[command(name = "macro", about = "Rox desktop")]
 struct LaunchOptions {
     /// Record app memory and all emitted frontend OTel spans until app exit.
     #[arg(long, requires = "otel_traces_url")]

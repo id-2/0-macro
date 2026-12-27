@@ -85,7 +85,7 @@ export const settings = {
     },
     {
       id: 'SX-10',
-      name: 'Share inbox conflict dialog (inbox already owned by another Macro user)',
+      name: 'Share inbox conflict dialog (inbox already owned by another Rox user)',
       opened: 'Returned from consent with SharedInboxConflict',
       viewports: BOTH_VIEWPORTS,
     },
@@ -547,7 +547,7 @@ export const settings = {
       action:
         'Return to the app from the browser page; a callback the app already handled only brings the app forward',
       trigger:
-        'the page opens macro:///inbox-link-callback itself; link "Return to Macro"',
+        'the page opens macro:///inbox-link-callback itself; link "Return to Rox"',
       source: [
         'src/lib/core/email-link/desktop-return-page.ts',
         'src/lib/core/email-link/return-layout.ts',
@@ -1143,7 +1143,7 @@ export const settings = {
       surface: 'SX-121',
       fn: ['F-001', 'F-002'],
       state:
-        '"Authorization finished. Return to Macro to finish connecting your inbox." with "Return to Macro"',
+        '"Authorization finished. Return to Rox to finish connecting your inbox." with "Return to Rox"',
       trigger: 'desktop consent returned with a link_id',
       source: ['src/lib/core/email-link/desktop-return-page.ts'],
     },
@@ -1152,7 +1152,7 @@ export const settings = {
       surface: 'SX-121',
       fn: ['F-006'],
       state:
-        'How the connect ended ("Connection canceled.", "This sign-in expired before it finished.", admin approval required, email permissions not granted, not connected) with "Return to Macro"',
+        'How the connect ended ("Connection canceled.", "This sign-in expired before it finished.", admin approval required, email permissions not granted, not connected) with "Return to Rox"',
       trigger: 'desktop consent returned with email_link_error',
       source: ['src/lib/core/email-link/desktop-return-page.ts'],
     },
@@ -1226,7 +1226,7 @@ export const settings = {
       surface: 'SX-12',
       fn: ['F-157'],
       state:
-        'Persistent toast "Enable calendar": "Macro can now sync your calendar. Grant calendar access for <address> to turn it on."',
+        'Persistent toast "Enable calendar": "Rox can now sync your calendar. Grant calendar access for <address> to turn it on."',
       trigger: 'own inbox with needs_calendar_permission, not dismissed before',
       source: ['src/features/auth/CalendarPermissionPrompt.tsx'],
     },
@@ -1235,7 +1235,7 @@ export const settings = {
       surface: 'SX-13',
       fn: ['F-006'],
       state:
-        'Persistent toast "Email access required": "Macro connects an account\'s email and calendar together, so keep the email permissions checked. The account was not connected."',
+        'Persistent toast "Email access required": "Rox connects an account\'s email and calendar together, so keep the email permissions checked. The account was not connected."',
       trigger: 'email_link_error=gmail_not_granted',
       source: ['src/features/auth/EmailAuth.tsx'],
       providers: ['gmail'],

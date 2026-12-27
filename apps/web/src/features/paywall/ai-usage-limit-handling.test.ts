@@ -168,14 +168,14 @@ test('reads an agent account refusal as a typed refusal', async () => {
   const response = Response.json(
     {
       code: 'ai_agent_account_not_included',
-      error: 'Agent accounts do not include Macro AI',
+      error: 'Agent accounts do not include Rox AI',
     },
     { status: 402 }
   );
   expect(await readAiUsageLimitError(response)).toEqual({
     code: AI_USAGE_LIMIT_ERROR,
     reason: 'ai_agent_account_not_included',
-    message: 'Agent accounts do not include Macro AI',
+    message: 'Agent accounts do not include Rox AI',
   });
 });
 

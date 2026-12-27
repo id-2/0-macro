@@ -228,7 +228,7 @@ describe('a pull request comment', () => {
     );
   });
 
-  it('opens a pull request Macro has synced in its PR view, not on GitHub', () => {
+  it('opens a pull request Rox has synced in its PR view, not on GitHub', () => {
     const synced: ForeignEntity = {
       id: 'pr-13199',
       foreignEntityId: 'macro-inc/macro/pull/13199',

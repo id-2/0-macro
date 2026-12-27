@@ -57,7 +57,7 @@ const headerOffset = Number(params.get('offset') ?? 0);
 const modelSelector = params.get('model') === 'thinking';
 
 const SIDEBAR_ITEMS = [
-  { label: 'Macro Agent Test', meta: '3d', active: true },
+  { label: 'Rox Agent Test', meta: '3d', active: true },
   { label: 'Quarterly_Sample_Slides', meta: '' },
   { label: 'Hi', meta: '' },
   { label: 'Quick question', meta: '' },
@@ -322,7 +322,7 @@ function App() {
           data-desktop-title-bar
           class="absolute inset-x-0 top-0 flex h-[40px] items-center border-b border-edge-muted px-4 text-xs text-ink-muted"
         >
-          Macro Desktop
+          Rox Desktop
         </div>
       </Show>
       <div class="flex min-h-0 flex-1">
@@ -387,7 +387,7 @@ function App() {
                           splitPanelContext={splitPanel}
                           headerLeading={
                             <span class="text-sm font-medium text-ink">
-                              Home / Macro Agent Test
+                              Home / Rox Agent Test
                             </span>
                           }
                         >

@@ -63,7 +63,7 @@ it('names the provider in the importer as its row does', async () => {
   expect(dialog.textContent).toBe('Notion API');
 });
 
-it('offers no import for apps Macro cannot import from', () => {
+it('offers no import for apps Rox cannot import from', () => {
   render(() => <ImportAction appSlug="zoom" name="Zoom" />);
   expect(screen.queryByRole('button', { name: 'Import from Zoom' })).toBeNull();
 });

@@ -10,7 +10,7 @@ import {
 const MACRO: RoxIds = { persona: 'macro-persona', agent: 'macro-agent' };
 
 describe('policyAgentId', () => {
-  it("keys Macro's persona row by the Macro bot and leaves others alone", () => {
+  it("keys Rox's persona row by the Rox bot and leaves others alone", () => {
     expect(policyAgentId('macro-persona', MACRO)).toBe('macro-agent');
     expect(policyAgentId('bot-1', MACRO)).toBe('bot-1');
     expect(sameAgent('macro-persona', 'macro-agent', MACRO)).toBe(true);

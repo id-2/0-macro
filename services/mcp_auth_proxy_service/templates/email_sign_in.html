@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>Sign in to Macro</title>
+    <title>Sign in to Rox</title>
     <style>
       {% include "broker_page.css" %}
     </style>
@@ -16,7 +16,7 @@
         {% include "brand_mark.html" %}
         <h1>Check your email</h1>
         <p class="lede">
-          If <strong>{{ email }}</strong> has a Macro account, we sent it a
+          If <strong>{{ email }}</strong> has a Rox account, we sent it a
           sign-in code. Enter it below.
         </p>
       </div>
@@ -43,13 +43,13 @@
       </form>
       <p class="hint">
         No code? Email sign-in is for existing accounts. To create one, go back
-        and choose another way to sign in, or sign up in the Macro app.
+        and choose another way to sign in, or sign up in the Rox app.
       </p>
       {% else %}
       <div class="brand">
         {% include "brand_mark.html" %}
         <h1>Sign in with email</h1>
-        <p class="lede">We'll send a code to the email address of your Macro account.</p>
+        <p class="lede">We'll send a code to the email address of your Rox account.</p>
       </div>
       {% if let Some(error) = error %}
       <p class="warning" role="alert">{{ error }}</p>
@@ -64,8 +64,8 @@
         </div>
       </form>
       <p class="hint">
-        New to Macro? Email sign-in is for existing accounts. To create one, go
-        back and choose another way to sign in, or sign up in the Macro app.
+        New to Rox? Email sign-in is for existing accounts. To create one, go
+        back and choose another way to sign in, or sign up in the Rox app.
       </p>
       {% if entered_email.is_some() %}
       {# Autofocus leaves the caret before a kept address. Setting the value again moves it to the end, since an email field has no setSelectionRange. EMAIL_SIGN_IN_PAGE_CSP allows this script by its hash. #}

@@ -66,8 +66,8 @@ const viewer: IUser = {
 };
 const macroAgent: IUser = {
   id: 'bot|00000000-0000-0000-0000-00000000a2a2',
-  name: 'Macro',
-  email: 'Macro',
+  name: 'Rox',
+  email: 'Rox',
 };
 const reviewCodex: IUser = {
   id: 'bot|00000000-0000-0000-0000-000000000101',
@@ -137,7 +137,7 @@ it('ranks shared people identically in body and discussion mention searches', ()
   });
 });
 
-it('lists Macro, then you, then people, then the other agents while browsing', () => {
+it('lists Rox, then you, then people, then the other agents while browsing', () => {
   createRoot((dispose) => {
     const scoped = useUsersMention({
       searchTerm: () => '',
@@ -405,7 +405,7 @@ it('puts an agent ahead of only the people it matches better than', () => {
   });
 });
 
-it('keeps Macro first while its name starts with the query', () => {
+it('keeps Rox first while its name starts with the query', () => {
   createRoot((dispose) => {
     const mackenzie: IUser = {
       id: 'macro|mackenzie@example.com',

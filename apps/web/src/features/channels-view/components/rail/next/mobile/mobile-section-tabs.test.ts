@@ -119,7 +119,7 @@ describe('channelsForMobileSection', () => {
 describe('mobileSectionTabKeys', () => {
   const labels = [{ id: 'a' }, { id: 'b' }] as ChannelLabel[];
 
-  it('puts Macro mates after DMs only with agent teammates on', () => {
+  it('puts Rox mates after DMs only with agent teammates on', () => {
     expect(mobileSectionTabKeys(labels, ['label:b'], true)).toEqual([
       'all',
       'direct_messages',
@@ -135,13 +135,13 @@ describe('mobileSectionTabKeys', () => {
     ]);
   });
 
-  it('falls back to All when Macro mates is turned off while chosen', () => {
+  it('falls back to All when Rox mates is turned off while chosen', () => {
     expect(
       resolveMobileSectionTab('rox_mates', mobileSectionTabKeys([], []))
     ).toBe('all');
   });
 
-  it('lists no conversations under Macro mates', () => {
+  it('lists no conversations under Rox mates', () => {
     expect(
       channelsForMobileSection({
         tab: 'rox_mates',

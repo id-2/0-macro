@@ -121,7 +121,7 @@ describe('the HTML a reopened draft seeds the composer with', () => {
       shape: 'in a block a provider spaced out',
       html: `<p>See you there</p><div>\n${WATERMARK}<br>\n</div>`,
     },
-  ])('drops the old "Sent with Macro" line $shape', ({ html }) => {
+  ])('drops the old "Sent with Rox" line $shape', ({ html }) => {
     expect(draftEditorHtml(draft(html, { replying_to_id: null }))).toBe(
       '<p>See you there</p>'
     );
@@ -140,11 +140,11 @@ describe('the HTML a reopened draft seeds the composer with', () => {
 
   it('keeps the line in a quoted original, which is what that person sent', () => {
     const html =
-      '<div>Thanks</div><div class="rox_quote" data-classed-block="true"><blockquote><p>Notes attached</p><span class="macro-watermark-node">-- Sent with Macro</span></blockquote></div>';
+      '<div>Thanks</div><div class="rox_quote" data-classed-block="true"><blockquote><p>Notes attached</p><span class="macro-watermark-node">-- Sent with Rox</span></blockquote></div>';
 
     expect(draftEditorHtml(draft(html))).toBe(html);
   });
 });
 
 const WATERMARK =
-  '<span data-watermark="true" data-content="-- Sent with Macro" class="macro-watermark-node">-- Sent with Macro</span>';
+  '<span data-watermark="true" data-content="-- Sent with Rox" class="macro-watermark-node">-- Sent with Rox</span>';

@@ -846,12 +846,12 @@ describe('Chat session input', () => {
       vi.mocked(isTouchDevice).mockReturnValue(touch);
       render(() => (
         <ChatSessionInput
-          placeholder="Message Sonnet on Macro"
+          placeholder="Message Sonnet on Rox"
           onSend={vi.fn()}
         />
       ));
       expect(screen.getByTestId('editor').textContent).toContain(
-        'Message Sonnet on Macro'
+        'Message Sonnet on Rox'
       );
     }
   );

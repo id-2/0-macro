@@ -173,7 +173,7 @@ describe('routine row Delete', () => {
   });
 });
 
-describe('routine row Ask Macro', () => {
+describe('routine row Ask Rox', () => {
   it('opens an agent conversation with the routine attached', () => {
     createRoot((dispose) => {
       const actions = useRoutineRowMenuActions(source, {
