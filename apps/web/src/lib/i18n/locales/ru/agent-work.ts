@@ -54,6 +54,13 @@ export default {
   pullRequestDetails: 'Сведения о запросе на слияние',
   nameColumn: 'Название',
   codeColumn: 'Код',
+  archiveRox: 'Архив Rox',
+  archiveRoxEmpty: 'Архив Rox пуст',
+  archiveRoxEmptyHint:
+    'Здесь появятся диалоги и сессии, которые вы отправите в архив.',
+  archiveRoxNoMatches:
+    'В архиве Rox ничего не найдено по запросу «{{search}}».',
+  clearArchiveSearch: 'Очистить поиск',
   archivedColumn: 'Архивировано',
   moreActions: 'Другие действия',
   typeFilter: 'Тип',
