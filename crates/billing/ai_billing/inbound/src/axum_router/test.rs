@@ -1,6 +1,6 @@
 use super::{
-    ReturnUrlError, SettleRequest, SubscriptionPeriodQuery, UpdateAutoReloadRequest,
-    get_plans_handler, scope_from_query, validate_return_url,
+    ReturnUrlError, SettleRequest, SubscriptionPeriodQuery, UpdateAutoReloadRequest, plan_catalog,
+    scope_from_query, validate_return_url,
 };
 use ai_billing_core::{
     AUTO_RELOAD_DEFAULT_MINIMUM_CENTS, AUTO_RELOAD_DEFAULT_TARGET_CENTS,
@@ -67,10 +67,10 @@ fn catalog_pricing() -> AiPricing {
     )
 }
 
-#[tokio::test]
-async fn plan_catalog_lists_every_tier_and_marks_the_purchasable_ones() {
+#[test]
+fn plan_catalog_lists_every_tier_and_marks_the_purchasable_ones() {
     let pricing = catalog_pricing();
-    let catalog = get_plans_handler(State(pricing)).await.0;
+    let catalog = plan_catalog(pricing, &PlanTermsByTier::default());
     let summary = catalog
         .plans
         .iter()
@@ -134,9 +134,9 @@ async fn plan_catalog_lists_every_tier_and_marks_the_purchasable_ones() {
     );
 }
 
-#[tokio::test]
-async fn plan_catalog_lists_annual_prices_only_for_plans_sold_annually() {
-    let catalog = get_plans_handler(State(catalog_pricing())).await.0;
+#[test]
+fn plan_catalog_lists_annual_prices_only_for_plans_sold_annually() {
+    let catalog = plan_catalog(catalog_pricing(), &PlanTermsByTier::default());
     let prices = catalog
         .plans
         .iter()
@@ -223,4 +223,37 @@ fn subscription_period_query_selects_the_scope() {
 fn settle_request_reads_the_camel_case_user_id() {
     let request: SettleRequest = serde_json::from_str(r#"{"userId":"macro|a@b.c"}"#).unwrap();
     assert_eq!(request.user_id, "macro|a@b.c");
+}
+
+#[test]
+fn plan_catalog_publishes_the_owners_terms_and_never_an_uncharged_price() {
+    let terms: PlanTermsByTier = [(
+        PlanTier::Business,
+        PlanTerms {
+            name: Some("Team".into()),
+            benefits: Some(vec!["Everything".into()]),
+            monthly_price_cents: Some(12_000),
+            max_active_routines: Some(5),
+            storage_quota_bytes: Some(2_000_000_000_000),
+            ..PlanTerms::default()
+        },
+    )]
+    .into_iter()
+    .collect();
+    let catalog = plan_catalog(catalog_pricing(), &terms);
+    let [_, premium, business, _] = catalog.plans.as_slice() else {
+        panic!("four plans");
+    };
+    assert_eq!(business.monthly_price_cents, 9_000);
+    assert!(!business.purchasable);
+    assert_eq!(business.name.as_deref(), Some("Team"));
+    assert_eq!(business.max_active_routines, 5);
+    assert_eq!(business.storage_quota_bytes, Some(2_000_000_000_000));
+
+    // A client tells "not set" from a value by the field's presence.
+    let untouched = serde_json::to_value(premium).unwrap();
+    assert_eq!(untouched["max_active_routines"], 1_000);
+    for absent in ["name", "description", "benefits", "storage_quota_bytes"] {
+        assert!(untouched.get(absent).is_none(), "{absent}");
+    }
 }

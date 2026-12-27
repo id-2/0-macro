@@ -2576,6 +2576,9 @@ async fn load_storage_snapshot(
     caller: &AuthenticatedAccount,
     known_plan_tier: Option<&str>,
 ) -> Result<StoragePersonalSnapshot, CabinetError> {
+    crate::service::plan_storage::raise_to_plan(db, caller.account_id)
+        .await
+        .map_err(|err| CabinetError::internal("failed to apply the plan's storage", err))?;
     let storage_row = sqlx::query(
         r#"
         SELECT quota_bytes, used_bytes, reserved_bytes

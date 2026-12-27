@@ -563,6 +563,8 @@ pub(crate) struct ApiContext {
     /// AI allowances, credits, and overage
     pub ai_billing_service: Arc<AiBillingServiceType>,
     pub ai_payment_gateway: Arc<ai_billing_outbound::StripePaymentGateway>,
+    /// The platform owner's changes to the plans.
+    pub plan_terms: Arc<dyn ai_billing_core::PlanTermsSource>,
     /// User-specific availability for the IMAP provider in the inbox chooser.
     pub email_connection_flags: Option<feature_flags_outbound::posthog::PostHogFeatureFlags>,
     /// Whether Gmail link consent requests the Google Calendar scope.

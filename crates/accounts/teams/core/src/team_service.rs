@@ -68,6 +68,7 @@ use crate::{
     owned_entity_cleanup::{
         OwnedEntityCleanup, OwnedEntityCleanupError, UnwiredOwnedEntityCleanup, clear_team,
     },
+    seat_plan_sales::{EveryPlanOnSale, SeatPlanSales},
     team_analytics::{NoOpTeamAnalytics, TeamAnalytics, TeamAnalyticsEvent},
     team_channels::TeamChannels,
     team_crm_settings_repo::TeamCrmSettingsRepository,
@@ -189,6 +190,8 @@ pub struct TeamServiceImpl<
     invite_rewarder: Arc<dyn InviteRewarder>,
     /// Gates preference changes until every membership writer is upgraded.
     crm_access_rollout: Arc<dyn CrmAccessRollout>,
+    /// Which plans a paying team may move a seat to.
+    seat_plan_sales: Arc<dyn SeatPlanSales>,
     provider: std::marker::PhantomData<fn() -> Provider>,
 }
 
@@ -229,6 +232,7 @@ where
             owned_entity_cleanup: self.owned_entity_cleanup.clone(),
             invite_rewarder: self.invite_rewarder.clone(),
             crm_access_rollout: self.crm_access_rollout.clone(),
+            seat_plan_sales: self.seat_plan_sales.clone(),
         }
     }
 }
@@ -338,6 +342,7 @@ where
             owned_entity_cleanup: UnwiredOwnedEntityCleanup,
             invite_rewarder: Arc::new(NoOpInviteRewarder),
             crm_access_rollout: Arc::new(DisabledCrmAccessRollout),
+            seat_plan_sales: Arc::new(EveryPlanOnSale),
         }
     }
 }
@@ -660,6 +665,7 @@ where
             owned_entity_cleanup: self.owned_entity_cleanup,
             invite_rewarder: self.invite_rewarder,
             crm_access_rollout: self.crm_access_rollout,
+            seat_plan_sales: self.seat_plan_sales,
         }
     }
 
@@ -687,6 +693,7 @@ where
             owned_entity_cleanup: self.owned_entity_cleanup,
             invite_rewarder: self.invite_rewarder,
             crm_access_rollout: self.crm_access_rollout,
+            seat_plan_sales: self.seat_plan_sales,
         }
     }
 
@@ -714,12 +721,19 @@ where
             owned_entity_cleanup: self.owned_entity_cleanup,
             invite_rewarder: self.invite_rewarder,
             crm_access_rollout: self.crm_access_rollout,
+            seat_plan_sales: self.seat_plan_sales,
         }
     }
 
     /// Supply the rollout gate for CRM preference writes. Read enforcement is unconditional.
     pub fn with_crm_access_rollout(mut self, rollout: Arc<dyn CrmAccessRollout>) -> Self {
         self.crm_access_rollout = rollout;
+        self
+    }
+
+    /// Refuses moving a seat to a plan the platform owner took off sale.
+    pub fn with_seat_plan_sales(mut self, sales: Arc<dyn SeatPlanSales>) -> Self {
+        self.seat_plan_sales = sales;
         self
     }
 
@@ -778,6 +792,7 @@ where
             owned_entity_cleanup,
             invite_rewarder: self.invite_rewarder,
             crm_access_rollout: self.crm_access_rollout,
+            seat_plan_sales: self.seat_plan_sales,
         }
     }
 
@@ -2335,6 +2350,14 @@ where
                     .schedule_seat_plan(subscription, user_id, None)
                     .await?;
                 return Ok(member);
+            }
+            let on_sale = self
+                .seat_plan_sales
+                .on_sale(plan)
+                .await
+                .map_err(TeamError::StorageLayerError)?;
+            if !on_sale {
+                return Err(CustomerError::PlanUnavailable(plan).into());
             }
             // A cheaper plan takes effect at renewal; the seat keeps what it
             // paid for until then.

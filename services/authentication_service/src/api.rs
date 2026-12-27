@@ -426,6 +426,7 @@ fn api_router(state: ApiContext) -> Router {
                 service: state.ai_billing_service.clone(),
                 payments: state.ai_payment_gateway.clone(),
                 pricing: state.ai_billing_service.pricing(),
+                plan_terms: state.plan_terms.clone(),
                 authorization_state: state.authorization_state.clone(),
             },
         ))
