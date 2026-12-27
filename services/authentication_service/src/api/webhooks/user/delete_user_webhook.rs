@@ -27,8 +27,8 @@ use crate::{
             current_closure, erasure_receipts, mark_erased_in_tx,
         },
         user::delete_user::{
-            ErasureRunOutcome, UserDeletionGateway, erase_user_data_with_receipts,
-            receipts_cover_required,
+            ErasureRunOutcome, erase_user_data_with_receipts, receipts_cover_required,
+            stop_closed_account_work,
         },
     },
 };
@@ -572,6 +572,16 @@ async fn close_account_first(
     account_id: Uuid,
     user_ids: &[String],
 ) -> anyhow::Result<()> {
+    let users: Vec<RoxUserIdStr<'static>> = user_ids
+        .iter()
+        .filter_map(|id| match RoxUserIdStr::try_from(id.clone()) {
+            Ok(user) => Some(user),
+            Err(error) => {
+                tracing::warn!(error=?error, "skipping unparsable profile id while stopping sessions");
+                None
+            }
+        })
+        .collect();
     match close_account(&ctx.db, account_id, "fusionauth_delete_webhook", None).await {
         Ok(closed) => {
             tracing::info!(
@@ -579,6 +589,7 @@ async fn close_account_first(
                 already_closed = closed.already_closed,
                 "account closed from delete webhook"
             );
+            stop_closed_account_work(ctx.user_deletion.as_ref(), &closed, &users).await;
         }
         // No lifecycle row for this account: nothing lifecycle-managed exists,
         // so there is nothing to close and nothing to erase.
@@ -588,30 +599,6 @@ async fn close_account_first(
         }
         Err(error) => {
             return Err(anyhow::anyhow!("unable to close account: {error}"));
-        }
-    }
-
-    let users: Vec<RoxUserIdStr<'static>> = user_ids
-        .iter()
-        .filter_map(|id| match RoxUserIdStr::try_from(id.clone()) {
-            Ok(user) => Some(user),
-            Err(error) => {
-                tracing::warn!(error=?error, id, "skipping unparsable profile id while stopping sessions");
-                None
-            }
-        })
-        .collect();
-    for user in &users {
-        if let Err(error) = ctx
-            .user_deletion
-            .as_ref()
-            .delete_scheduled_actions(user)
-            .await
-        {
-            tracing::warn!(error=?error, %user, "unable to stop scheduled actions at closure");
-        }
-        if let Err(error) = ctx.user_deletion.as_ref().delete_agent_sessions(user).await {
-            tracing::warn!(error=?error, %user, "unable to stop agent sessions at closure");
         }
     }
     spawn_redis_session_clear(ctx, user_ids.to_vec());
