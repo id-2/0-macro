@@ -9,8 +9,9 @@ use skills_core::service::test::FakeSkillSets;
 use skills_registry_core::{
     models::{
         CreateRegisteredSkillCommand, CreateSkillBindingCommand, ListRegisteredSkillsQuery,
-        SessionUnloadSkillCommand, SkillBindingTargetKind, SkillRegistryError, SkillScopeKind,
-        ToggleRegisteredSkillCommand, UpdateRegisteredSkillCommand, compute_markdown_sha256,
+        SessionLoadSkillCommand, SessionUnloadSkillCommand, SkillBindingTargetKind,
+        SkillRegistryError, SkillScopeKind, ToggleRegisteredSkillCommand,
+        UpdateRegisteredSkillCommand, compute_markdown_sha256,
     },
     ports::{SkillsRegistryRepository, SkillsRegistryService},
     service::SkillsRegistryServiceImpl,
@@ -431,4 +432,75 @@ async fn drive_skill_documents_import_once_under_their_ids(pool: PgPool) {
     assert_eq!(detail.description, "Friday report");
     assert_eq!(detail.latest_revision_number, 1);
     assert!(detail.slug.starts_with("weekly-report-"));
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_team_skill_stops_resolving_for_a_person_who_left_the_team(pool: PgPool) {
+    insert_user(&pool, ALICE).await;
+    insert_user(&pool, BOB).await;
+    let team_id = insert_team(&pool, ALICE).await;
+    sqlx::query("INSERT INTO team_user (user_id, team_id, team_role) VALUES ($1, $2, 'member')")
+        .bind(BOB)
+        .bind(team_id)
+        .execute(&pool)
+        .await
+        .expect("join team");
+    let bot_id = insert_owned_bot(&pool, BOB).await.to_string();
+    let svc = SkillsRegistryServiceImpl::new(
+        PgSkillsRegistryRepo::new(pool.clone()),
+        FakeSkillSets::empty(),
+    );
+    let skill = svc
+        .create_skill(
+            ALICE,
+            CreateRegisteredSkillCommand {
+                title: Some("Team Triage".to_string()),
+                markdown_body: Some("# Team triage".to_string()),
+                scope_kind: Some(SkillScopeKind::Team),
+                owner_team_id: Some(team_id),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create team skill");
+    svc.create_binding(
+        BOB,
+        CreateSkillBindingCommand {
+            target_kind: SkillBindingTargetKind::Agent,
+            target_id: bot_id.clone(),
+            skill_id: skill.id,
+            pinned_revision_id: None,
+            expected_sha256: None,
+        },
+    )
+    .await
+    .expect("a member binds the team skill");
+    let resolve = || svc.resolve_bound_skills(BOB, SkillBindingTargetKind::Agent, &bot_id);
+    assert_eq!(resolve().await.expect("member resolves").len(), 1);
+    let session = svc
+        .load_session_skill(
+            BOB,
+            "session-1",
+            SessionLoadSkillCommand {
+                skill_id: Some(skill.id),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("member loads");
+    assert_eq!(session.loaded_skills.len(), 1);
+
+    sqlx::query("DELETE FROM team_user WHERE user_id = $1 AND team_id = $2")
+        .bind(BOB)
+        .bind(team_id)
+        .execute(&pool)
+        .await
+        .expect("leave team");
+    assert!(resolve().await.expect("former member resolves").is_empty());
+    let session = svc
+        .get_session_skills(BOB, "session-1")
+        .await
+        .expect("former member reads the session");
+    assert!(session.loaded_skills.is_empty());
+    assert!(session.effective_skills.is_empty());
 }

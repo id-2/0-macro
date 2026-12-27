@@ -1025,7 +1025,11 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
                 r.revision_number,
                 r.content_sha256,
                 r.markdown_body,
-                COALESCE(ui.enabled, ti.enabled, TRUE) AS "runtime_enabled!"
+                COALESCE(ui.enabled, ti.enabled, TRUE) AS "runtime_enabled!",
+                (
+                    s.scope_kind = 'team'
+                    AND NOT EXISTS (SELECT 1 FROM caller_teams ct WHERE ct.team_id = s.owner_team_id)
+                ) AS "left_owning_team!"
             FROM skill_session_journal j
             JOIN skills s ON s.id = j.skill_id
             JOIN skill_revisions r ON r.id = j.revision_id
@@ -1072,7 +1076,7 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
                 content_sha256: row.content_sha256,
                 markdown_body: row.markdown_body,
                 runtime_enabled: row.runtime_enabled,
-                is_archived: row.archived_at.is_some(),
+                is_unavailable: row.archived_at.is_some() || row.left_owning_team,
             });
         }
         Ok(out)
@@ -1220,6 +1224,7 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
             WHERE b.target_kind = $2
               AND b.target_id = $3
               AND s.archived_at IS NULL
+              AND (s.scope_kind <> 'team' OR s.owner_team_id IN (SELECT team_id FROM caller_teams))
               AND COALESCE(ui.enabled, ti.enabled, TRUE)
             ORDER BY b.created_at ASC
             LIMIT 64

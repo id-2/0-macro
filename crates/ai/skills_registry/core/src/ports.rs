@@ -103,8 +103,9 @@ pub struct StoredSessionJournalRow {
     pub markdown_body: String,
     /// Current live runtime enabled state for the caller.
     pub runtime_enabled: bool,
-    /// Whether the skill has been archived.
-    pub is_archived: bool,
+    /// Whether the skill is archived, or belongs to a team the caller has left. Such a skill
+    /// is not part of the session any more, so its text is not returned either.
+    pub is_unavailable: bool,
 }
 
 /// A skill's runtime revision with the digest stored beside it, verified by the service.
@@ -246,7 +247,9 @@ pub trait SkillsRegistryRepository: Send + Sync + 'static {
         user_id: &str,
         skill_id: Uuid,
     ) -> impl Future<Output = Result<Option<StoredRuntimeSkill>, SkillRegistryError>> + Send;
-    /// The non-archived skills bound to a target, enabled for `user_id`, oldest binding first.
+    /// The non-archived skills bound to a target and enabled for `user_id`, oldest binding
+    /// first. A team's skill is left out for a person who is not in the team. A colleague's
+    /// personal skill stays: they attached it for everyone who uses the target.
     fn list_bound_skills(
         &self,
         user_id: &str,

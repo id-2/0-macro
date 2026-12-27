@@ -123,6 +123,11 @@ impl InMemorySkillsRepo {
         }
     }
 
+    /// A team's skill, for a person who is not in that team any more.
+    fn left_owning_team(state: &FakeState, user_id: &str, skill: &StoredSkill) -> bool {
+        skill.scope_kind == SkillScopeKind::Team && !Self::is_visible(state, user_id, skill)
+    }
+
     fn effective_install(
         state: &FakeState,
         user_id: &str,
@@ -734,7 +739,8 @@ impl SkillsRegistryRepository for InMemorySkillsRepo {
                 content_sha256: rev.content_sha256.clone(),
                 markdown_body: rev.markdown_body.clone(),
                 runtime_enabled,
-                is_archived: skill.archived_at.is_some(),
+                is_unavailable: skill.archived_at.is_some()
+                    || Self::left_owning_team(&state, user_id, skill),
             });
         }
         Ok(rows)
@@ -804,7 +810,9 @@ impl SkillsRegistryRepository for InMemorySkillsRepo {
             .into_iter()
             .filter_map(|b| {
                 let skill = state.skills.get(&b.skill_id)?;
-                if skill.archived_at.is_some() || !Self::effective_install(&state, user_id, skill).0
+                if skill.archived_at.is_some()
+                    || Self::left_owning_team(&state, user_id, skill)
+                    || !Self::effective_install(&state, user_id, skill).0
                 {
                     return None;
                 }

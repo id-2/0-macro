@@ -163,7 +163,7 @@ pub fn fold_session_journal(
 
         match action {
             SkillSessionAction::Loaded => {
-                if row.is_archived {
+                if row.is_unavailable {
                     loaded_by_skill.remove(&skill_id);
                     continue;
                 }
