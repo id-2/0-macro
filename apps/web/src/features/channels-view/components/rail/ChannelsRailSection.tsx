@@ -2,6 +2,7 @@ import {
   ViewSidebar,
   CollapsibleSection as WorkspaceSection,
 } from '@app/components/view-shell';
+import { t } from '@app/lib/i18n';
 import { createScrollTopFade } from '@core/util/createScrollTopFade';
 import { fireAndForget } from '@core/util/fireAndForget';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
@@ -56,7 +57,7 @@ function SectionScrollArea(props: {
             fallback={
               <RailListSkeleton
                 variant="channel"
-                label="Loading conversations"
+                label={t('channelsUi.loadingConversations')}
                 count={4}
               />
             }
@@ -259,13 +260,13 @@ export function RailListError(props: {
         props.compact ? 'py-2' : 'min-h-20 flex-col'
       )}
     >
-      <span>Couldn’t load conversations.</span>
+      <span>{t('channelsUi.conversationsLoadFailed')}</span>
       <Button
         variant="secondary"
         size="xs"
         onClick={() => fireAndForget(props.retry(), 'channels-view')}
       >
-        Try again
+        {t('channelsUi.tryAgain')}
       </Button>
     </div>
   );

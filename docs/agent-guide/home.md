@@ -1,5 +1,27 @@
 # Home
 
+## Home dashboard — `/app/home`, desktop
+
+With `enable-rox-overhaul-home-bento` (on by default) desktop Home without an open item
+shows widgets. Each widget's title has an info button: hover or focus it for
+what the widget shows, its scope and when it was updated. Lists tell loading,
+empty (with an action) and failed (with **Retry**) apart. **My tasks** uses the
+same filter as Tasks → My tasks and opens it; **Drive: pinned** opens Drive's
+Pinned tab, the same favorites.
+
+- **ROXD** shows the connection in words, a pulsing dot and the time of a round
+  trip to the Rox server in ms (not the delay to the machine). Press it for each
+  machine's status and where it runs.
+- **Ask Rox** starts an agent chat in the right panel with the text as its
+  first message. If starting fails, the text returns to the field.
+- **Customize** opens layout editing. A banner offers **Done**, **Cancel** and
+  **Restore default**; nothing is saved before Done. Move a widget by dragging it or with
+  its arrow buttons, choose a labelled width, or hide it; a live region reads out
+  the new place. The layout is saved in this browser.
+
+Run `tests/functional/home-dashboard.spec.ts` for the dashboard and
+`tests/functional/app-navigation.spec.ts` for the rail.
+
 ## Home — `/app/home`
 
 On touch devices an explicit `/app/home` link renders the Inbox as a floating

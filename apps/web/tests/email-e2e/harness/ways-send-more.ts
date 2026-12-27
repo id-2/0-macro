@@ -47,7 +47,7 @@ export async function anotherDevice(
 
 async function outlook(mailbox: Mailbox) {
   if (mailbox.inbox.provider !== 'OUTLOOK')
-    throw new Error('only an Outlook mailbox holds Macro’s drafts');
+    throw new Error('only an Outlook mailbox holds Rox’s drafts');
   const base = mailbox.stack.info.outlookUrl;
   const email = encodeURIComponent(mailbox.inbox.email);
   const response = await fetch(

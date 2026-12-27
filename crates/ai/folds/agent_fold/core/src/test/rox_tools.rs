@@ -80,7 +80,7 @@ fn rox_mcp_calls_fold_to_macro_and_user_tool_details() {
             _ => None,
         })
         .collect();
-    assert_eq!(tools.len(), 3, "three Macro calls: {tools:#?}");
+    assert_eq!(tools.len(), 3, "three Rox calls: {tools:#?}");
 
     let (name, status, detail) = tools[0];
     assert_eq!(name, "ReadContent");
@@ -91,7 +91,7 @@ fn rox_mcp_calls_fold_to_macro_and_user_tool_details() {
         error,
     } = detail
     else {
-        panic!("ReadContent folds to a Macro detail: {detail:?}");
+        panic!("ReadContent folds to a Rox detail: {detail:?}");
     };
     assert_eq!(
         input,
@@ -128,7 +128,7 @@ fn rox_mcp_calls_fold_to_macro_and_user_tool_details() {
     assert_eq!(name, "ListEntities");
     assert_eq!(status, ToolStatus::Failed);
     let ToolDetail::Macro { output, error, .. } = detail else {
-        panic!("ListEntities folds to a Macro detail: {detail:?}");
+        panic!("ListEntities folds to a Rox detail: {detail:?}");
     };
     assert_eq!(
         error.as_deref(),

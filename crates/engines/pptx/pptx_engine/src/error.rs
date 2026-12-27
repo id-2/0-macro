@@ -37,7 +37,7 @@ pub enum Error {
     /// The shared presentation uses a newer collaborative layout than this
     /// engine reads; editing it would corrupt it.
     #[error(
-        "this presentation was saved by a newer version of Macro (collaborative format {found}, this version reads format {known} at most); reload the page to edit it"
+        "this presentation was saved by a newer version of Rox (collaborative format {found}, this version reads format {known} at most); reload the page to edit it"
     )]
     NewerFormat {
         /// The layout version the shared maps declare.

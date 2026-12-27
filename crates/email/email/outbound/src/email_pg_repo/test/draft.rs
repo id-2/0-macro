@@ -391,7 +391,7 @@ async fn test_cross_inbox_reply_drafts(pool: Pool<Postgres>) -> anyhow::Result<(
         repo.cross_inbox_reply_drafts(&[msg1], &[own_link, alt_link], thread1)
             .await?
             .is_empty(),
-        "a provider draft without a Macro draft record is excluded"
+        "a provider draft without a Rox draft record is excluded"
     );
 
     // Outlook binds the same Macro message and thread when it creates the copy.

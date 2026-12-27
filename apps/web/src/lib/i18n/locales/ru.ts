@@ -44,6 +44,7 @@ import computers from './ru/computers';
 import connectorCallback from './ru/connector-callback';
 import connectorImport from './ru/connector-import';
 import connectorRemoval from './ru/connector-removal';
+import contacts from './ru/contacts';
 import create from './ru/create';
 import crm from './ru/crm';
 import crmRecord from './ru/crm-record';
@@ -60,6 +61,7 @@ import entityActions from './ru/entity-actions';
 import entityIcons from './ru/entity-icons';
 import externalChat from './ru/external-chat';
 import githubConnect from './ru/github-connect';
+import home from './ru/home';
 import imap from './ru/imap';
 import importJobs from './ru/import-jobs';
 import kb from './ru/kb';
@@ -168,6 +170,7 @@ export default {
   connectorCallback,
   connectorRemoval,
   create,
+  contacts,
   crm,
   crmRecord,
   databaseAnswers,
@@ -182,6 +185,7 @@ export default {
   entityActions,
   entityIcons,
   githubConnect,
+  home,
   imap,
   importJobs,
   kb,

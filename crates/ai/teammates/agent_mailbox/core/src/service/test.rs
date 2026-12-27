@@ -1698,6 +1698,11 @@ fn a_display_name_is_shown_only_when_it_is_safe() {
         Some("Ada Lovelace".to_owned())
     );
     assert_eq!(display_name("Macro Support"), None);
+    assert_eq!(display_name("Rox Support"), None);
+    assert_eq!(
+        display_name("Roxanne Lee"),
+        Some("Roxanne Lee".to_owned())
+    );
     assert_eq!(display_name("Ada-Admin"), None);
     assert_eq!(
         display_name("Ada-Lovelace"),

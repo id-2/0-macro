@@ -105,7 +105,7 @@ const fakeMacro = () => {
         meCalls += 1;
         if (meFailures > 0) {
           meFailures -= 1;
-          throw new Error('Macro is restarting');
+          throw new Error('Rox is restarting');
         }
         return { id: 'macro|agent@example.com' };
       },

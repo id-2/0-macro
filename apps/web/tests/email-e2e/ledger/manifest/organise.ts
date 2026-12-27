@@ -26,7 +26,7 @@ export const organise = {
     },
     {
       id: 'SL-30',
-      name: 'Thread header action groups (unread/done/remind, prev/next, Ask Macro/Create task, Share/copy link, side-panel toggle)',
+      name: 'Thread header action groups (unread/done/remind, prev/next, Ask Rox/Create task, Share/copy link, side-panel toggle)',
       opened: 'Top right of open thread (desktop)',
       viewports: ['desktop'],
     },
@@ -415,8 +415,8 @@ export const organise = {
       id: 'AL-129',
       surface: 'SL-30',
       fn: ['F-167'],
-      action: 'Ask Macro',
-      trigger: 'header "Ask Macro" button',
+      action: 'Ask Rox',
+      trigger: 'header "Ask Rox" button',
       source: [
         'src/features/block-email/views/email-thread-parts.tsx',
         'src/features/chat/ChatWithAgentButton.tsx',
@@ -523,7 +523,7 @@ export const organise = {
       id: 'AL-152',
       surface: 'SL-31',
       fn: ['F-167'],
-      action: 'Ask Macro',
+      action: 'Ask Rox',
       trigger: 'title menu',
       source: ['src/features/block-email/component/useEmailThreadTools.tsx'],
       needs: 'the AI service',

@@ -19,7 +19,7 @@ use crm_core::service::CrmService;
 #[serde(rename_all = "camelCase")]
 #[schemars(
     title = "SetCompanyLogo",
-    description = "Change a CRM company's logo. Use public_url to copy a public PNG, JPEG, GIF or WebP image (at most 2 MiB) into Macro storage; the image is not hotlinked. Use file for a completed static image upload you own, or automatic to reset to the company's resolved domain logo. Anyone who can edit the company may change its logo."
+    description = "Change a CRM company's logo. Use public_url to copy a public PNG, JPEG, GIF or WebP image (at most 2 MiB) into Rox storage; the image is not hotlinked. Use file for a completed static image upload you own, or automatic to reset to the company's resolved domain logo. Anyone who can edit the company may change its logo."
 )]
 pub struct SetCompanyLogo {
     /// The company whose logo should change.

@@ -21,8 +21,11 @@ export const ROX_AGENT_NAME = 'Rox';
  */
 export const ROX_HARNESS_NAME = 'Rox Agent';
 
-/** Handle that finds the agent in the mention typeahead beside its name (`@macro`). */
-export const ROX_AGENT_HANDLE = 'macro';
+/** Handle that finds the agent in the mention typeahead (`@rox`). */
+export const ROX_AGENT_HANDLE = 'rox';
+
+/** The handle before `@rox`; typing it still finds the agent. */
+export const ROX_AGENT_LEGACY_HANDLE = 'macro';
 
 /**
  * Whether an id refers to the Macro bot. Accepts both the bare UUID and

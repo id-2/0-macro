@@ -81,6 +81,11 @@ fn names_claiming_to_be_macro_itself_are_reserved() {
         "macro-system",
         "macro-new",
         "Macro Support",
+        "Rox",
+        "rox-ai",
+        "Rox Support",
+        "R.o.x Support",
+        "Rox Security",
         "M.A.C.R.O",
         "Ma\u{200b}cro",
         "<Macro>",
@@ -90,6 +95,33 @@ fn names_claiming_to_be_macro_itself_are_reserved() {
             "{name:?} should be reserved"
         );
     }
+}
+
+#[test]
+fn names_claiming_to_be_rox_itself_are_reserved() {
+    for name in [
+        "Rox",
+        "ROX",
+        "Rox AI",
+        "Rox Agent",
+        "rox-agent",
+        "Rox Coder",
+        "Rox Coding Agent",
+        "Rox System",
+        "Rox Team",
+        "Rox Support",
+        "R.o.x Security",
+        "<Rox>",
+    ] {
+        assert!(
+            matches!(ClientName::parse(name), Err(ReservedClientName)),
+            "{name:?} should be reserved"
+        );
+    }
+    assert_eq!(
+        ClientName::parse("Claude Code (rox)"),
+        Ok(Some(ClientName("Claude Code (rox)".to_owned())))
+    );
 }
 
 #[test]

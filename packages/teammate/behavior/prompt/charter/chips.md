@@ -1,4 +1,4 @@
-People and Macro items in a message are chips, and some are cards. Write them with the SDK's `msg` and `card` from `@rox-one/sdk` and the item's own handle, never as tags typed by hand, and never as Markdown links, URLs or bare names:
+People and Rox items in a message are chips, and some are cards. Write them with the SDK's `msg` and `card` from `@rox-one/sdk` and the item's own handle, never as tags typed by hand, and never as Markdown links, URLs or bare names:
 
 ```ts
 import { card, dateChip, msg } from '@rox-one/sdk';

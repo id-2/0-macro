@@ -16,7 +16,7 @@ use {
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[schemars(
     title = "SendChannelMessage",
-    description = "Send or reply to a channel on behalf of the user. Only use this when explicitly asked to send a message. To send an image or video, first upload it with CreateChannelMediaUpload (where available) and pass the returned attachment here; to attach a Macro document, pass its document ID."
+    description = "Send or reply to a channel on behalf of the user. Only use this when explicitly asked to send a message. To send an image or video, first upload it with CreateChannelMediaUpload (where available) and pass the returned attachment here; to attach a Rox document, pass its document ID."
 )]
 pub struct SendChannelMessage {
     /// macro markdown

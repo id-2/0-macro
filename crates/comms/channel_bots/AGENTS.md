@@ -27,4 +27,4 @@ the message store → `crates/comms/channels`, `crates/comms/messages`. Layers: 
 - A post a user made through a client (an MCP client) is sent as Macro AI's bot with
   `triggered_via` set. It is the client's, not Macro AI's: a thread whose only Macro AI
   messages are such posts is not a Macro AI thread, so a reply to one infers nothing; only
-  an explicit `@macro` mention invokes Macro.
+  an explicit `@rox` mention invokes Macro.

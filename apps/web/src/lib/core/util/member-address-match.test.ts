@@ -16,7 +16,7 @@ const PARTICIPANTS = [
 ];
 
 describe('otherMemberAddresses', () => {
-  it('lists the Macro members other than the viewer, lowercased', () => {
+  it('lists the Rox members other than the viewer, lowercased', () => {
     expect(
       otherMemberAddresses(PARTICIPANTS, 'MACRO|Viewer@example.com')
     ).toEqual(['ana@example.com', 'bo@example.org']);

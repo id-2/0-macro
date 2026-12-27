@@ -1,12 +1,9 @@
 //! Platform-owner service control map (PR8/U10; R61-R64, R67).
 //!
-//! Each row is derived from real sources reachable from this database:
-//! sign-in facts and source health from `owner_reporting_*`, workspace and
-//! outbox rows for teams, `storage_*` quota rows for files, backfill jobs for
-//! mail, notification rows for comms, per-operation query facts for agents,
-//! and the shared `domain_outbox` for integrations. Calendar, search and the
-//! model gateway have no readable source in this boundary and are reported
-//! as observation-only with an explicit reason instead of fabricated numbers.
+//! Each row carries the service's own counters plus `scenarios`: what the
+//! service did for people in the window, read from the rows the product writes
+//! ([`scenarios`]). Search and the model gateway leave no request trace in
+//! this database, so those scenarios are `unknown` with a reason.
 //!
 //! A missing queue table is reported as `missing`, a present table without a
 //! usable timestamp as `unknown`: neither ever renders as zero lag. Only one
@@ -29,6 +26,9 @@ use uuid::Uuid;
 
 use super::owner_change::{Change, ChangeError};
 use super::owner_reporting::SOURCE_STALE_AFTER;
+use super::{owner_incidents, owner_probe};
+
+mod scenarios;
 
 #[cfg(test)]
 pub(super) mod test;
@@ -37,15 +37,21 @@ pub(super) mod test;
 const DEFAULT_WINDOW_HOURS: i64 = 24;
 /// Widest window the map accepts (7 days).
 const MAX_WINDOW_HOURS: i64 = 168;
+/// Error groups listed beside the map.
+const INCIDENT_ROWS: i64 = 50;
 /// Freshness bar for the shared physical pool, mirroring the quota default.
 const PHYSICAL_POOL_FRESH_SECS: i64 = 300;
 
 /// Executor id of the only command this map can run locally.
 pub const SET_CONTRIBUTION_CAP: &str = "team_storage.set_member_contribution_cap";
 
-/// Read the service control map. `query` accepts an optional `service` id,
-/// an optional `team_id` scope for the quota rows, and `window_hours`.
-pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value, ChangeError> {
+/// Rejects a map query [`read`] would not accept.
+pub(crate) fn check(query: &Value) -> Result<(), ChangeError> {
+    parse(query).map(|_| ())
+}
+
+/// The map query with its period in hours.
+fn parse(query: &Value) -> Result<(MapQuery, i64), ChangeError> {
     let query = MapQuery::deserialize(query).map_err(|_| ChangeError::Invalid)?;
     let window_hours = query.window_hours.unwrap_or(DEFAULT_WINDOW_HOURS);
     if !(1..=MAX_WINDOW_HOURS).contains(&window_hours) {
@@ -59,6 +65,13 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
     if query.team_id.is_some_and(|id| id.is_nil()) {
         return Err(ChangeError::Invalid);
     }
+    Ok((query, window_hours))
+}
+
+/// Read the service control map. `query` accepts an optional `service` id,
+/// an optional `team_id` scope for the quota rows, and `window_hours`.
+pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value, ChangeError> {
+    let (query, window_hours) = parse(&query)?;
     let since = Utc::now() - Duration::hours(window_hours);
     let mut gaps = Vec::new();
     let mut rows = Vec::new();
@@ -68,24 +81,68 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
         {
             continue;
         }
-        rows.push(match *service {
+        let mut row = match *service {
             "auth" => auth_row(conn, since, &mut gaps).await?,
             "teams" => teams_row(conn, since, &mut gaps).await?,
             "files" => files_row(conn, since, query.team_id, &mut gaps).await?,
             "mail" => mail_row(conn, since, &mut gaps).await?,
-            "calendar" => calendar_row(&mut gaps),
+            "calendar" => scenario_row(
+                "calendar",
+                vec![],
+                "sync pauses run in the calendar service; existing bookings are never \
+                 cancelled from the services map",
+            ),
             "comms" => comms_row(conn, since, &mut gaps).await?,
-            "agents" => agents_row(conn, since, &mut gaps).await?,
-            "search" => search_row(&mut gaps),
+            "agents" => scenario_row(
+                "agents",
+                vec![
+                    limit(
+                        "concurrent runs",
+                        "runs",
+                        "per team",
+                        "enforced in the agent runtime; not readable from this boundary",
+                    ),
+                    limit(
+                        "run budget",
+                        "currency units",
+                        "per run window",
+                        "fixed before the run; overruns never auto-charge",
+                    ),
+                ],
+                "stopping new runs, cancelling a run or curbing tools executes in the \
+                 agent runtime boundary with its own confirmation",
+            ),
+            "search" => scenario_row(
+                "search",
+                vec![],
+                "pausing a source or replaying a safe reprocessing runs in the search \
+                 service without widening visibility",
+            ),
+            "tasks" | "passwords" | "calls" | "api" => scenario_row(
+                service,
+                vec![],
+                "this service has no command that can run from the services map",
+            ),
             "integrations" => integrations_row(conn, since, &mut gaps).await?,
-            "gateway" => gateway_row(&mut gaps),
+            "gateway" => scenario_row(
+                "gateway",
+                vec![],
+                "closing a model or route for a scope runs in the inference boundary with \
+                 its own confirmation and never sends a paid probe by default",
+            ),
             "infra" => infra_row(conn, &mut gaps).await?,
-            _ => unreachable!("service filter is validated above"),
-        });
+            _ => return Err(ChangeError::Invalid),
+        };
+        let scenarios = scenarios::read(conn, service, since).await?;
+        row["status"] = json!(rollup(&row, &scenarios));
+        row["scenarios"] = json!(scenarios);
+        rows.push(row);
     }
+    let incidents = owner_incidents::read(conn, since, INCIDENT_ROWS).await?;
     Ok(json!({
         "rows": rows,
         "gaps": gaps,
+        "incidents": incidents,
         "window_hours": window_hours,
         "generated_at": Utc::now(),
     }))
@@ -97,8 +154,12 @@ const SERVICE_IDS: &[&str] = &[
     "files",
     "mail",
     "calendar",
+    "tasks",
+    "passwords",
+    "calls",
     "comms",
     "agents",
+    "api",
     "search",
     "integrations",
     "gateway",
@@ -723,25 +784,6 @@ async fn mail_row(
     ))
 }
 
-fn calendar_row(gaps: &mut Vec<String>) -> Value {
-    gaps.push("calendar: no calendar source table in this database".to_owned());
-    service_row(
-        "calendar",
-        observed("unknown", "no calendar source in this boundary"),
-        json!({"state": "unknown", "detail": "no calendar rows"}),
-        None,
-        None,
-        queue_state(None, None),
-        None,
-        vec![],
-        vec![],
-        Some(observation_only(
-            "booking limits and sync pauses run in the calendar service; existing \
-             bookings are never cancelled from the services map",
-        )),
-    )
-}
-
 async fn comms_row(
     conn: &mut PgConnection,
     since: DateTime<Utc>,
@@ -809,113 +851,6 @@ async fn comms_row(
     ))
 }
 
-async fn agents_row(
-    conn: &mut PgConnection,
-    since: DateTime<Utc>,
-    gaps: &mut Vec<String>,
-) -> Result<Value, ChangeError> {
-    if !table_present(conn, "owner_reporting_query_log").await? {
-        gaps.push("agents: owner_reporting_query_log is missing".to_owned());
-        return Ok(service_row(
-            "agents",
-            observed("unknown", "operation facts are missing"),
-            json!({"state": "unknown", "detail": "no operation facts"}),
-            None,
-            None,
-            queue_state(
-                None,
-                Some("agent runs queue in the agent runtime, not in this database"),
-            ),
-            None,
-            vec![],
-            vec![],
-            Some(observation_only(
-                "stopping new runs or cancelling a run executes in the agent runtime \
-                 boundary, not from the services map",
-            )),
-        ));
-    }
-    let row = sqlx::query(
-        "SELECT COALESCE(COUNT(*), 0)::bigint AS operations,
-                COUNT(*) FILTER (WHERE result <> 'ok')::bigint AS errors,
-                percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms)::bigint AS p50,
-                percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms)::bigint AS p95,
-                COUNT(DISTINCT executor_account_id)::bigint AS people
-         FROM owner_reporting_query_log
-         WHERE occurred_at >= $1 AND agent IS NOT NULL AND erased_at IS NULL",
-    )
-    .bind(since)
-    .fetch_one(&mut *conn)
-    .await
-    .map_err(ChangeError::Database)?;
-    let operations: i64 = row.try_get("operations").map_err(ChangeError::Database)?;
-    let errors: i64 = row.try_get("errors").map_err(ChangeError::Database)?;
-    let p50: Option<i64> = row.try_get("p50").map_err(ChangeError::Database)?;
-    let p95: Option<i64> = row.try_get("p95").map_err(ChangeError::Database)?;
-    let people: i64 = row.try_get("people").map_err(ChangeError::Database)?;
-    let orphaned = if table_present(conn, "owner_team_open_jobs").await?
-        && column_present(conn, "owner_team_open_jobs", "orphaned").await?
-    {
-        count_rows(conn, "owner_team_open_jobs", "orphaned", None).await?
-    } else {
-        gaps.push("agents: owner_team_open_jobs is missing; orphaned runs unknown".to_owned());
-        None
-    };
-    Ok(service_row(
-        "agents",
-        observed(
-            "available",
-            format!("{operations} agent operations in window"),
-        ),
-        json!({"state": "partial", "detail": "agent operations, errors and latency; runtime parallelism is not visible here"}),
-        Some(errors + orphaned.unwrap_or(0)),
-        Some(json!({"p50_ms": p50, "p95_ms": p95})),
-        queue_state(
-            None,
-            Some("agent runs queue in the agent runtime, not in this database"),
-        ),
-        Some(people),
-        vec![
-            limit(
-                "concurrent runs",
-                "runs",
-                "per team",
-                "enforced in the agent runtime; not readable from this boundary",
-            ),
-            limit(
-                "run budget",
-                "currency units",
-                "per run window",
-                "fixed before the run; overruns never auto-charge",
-            ),
-        ],
-        vec![],
-        Some(observation_only(
-            "stopping new runs, cancelling a run or curbing tools executes in the \
-             agent runtime boundary with its own confirmation",
-        )),
-    ))
-}
-
-fn search_row(gaps: &mut Vec<String>) -> Value {
-    gaps.push("search: no search queue table in this database".to_owned());
-    service_row(
-        "search",
-        observed("unknown", "no search source in this boundary"),
-        json!({"state": "unknown", "detail": "no search rows"}),
-        None,
-        None,
-        queue_state(None, None),
-        None,
-        vec![],
-        vec![],
-        Some(observation_only(
-            "pausing a source or replaying a safe reprocessing runs in the search \
-             service without widening visibility",
-        )),
-    )
-}
-
 async fn integrations_row(
     conn: &mut PgConnection,
     since: DateTime<Utc>,
@@ -972,26 +907,38 @@ async fn integrations_row(
     ))
 }
 
-fn gateway_row(gaps: &mut Vec<String>) -> Value {
-    gaps.push("gateway: no gateway client is configured in the owner services boundary".to_owned());
+/// A service with no counters of its own: its health is its scenarios'.
+fn scenario_row(service: &str, limits: Vec<Value>, reason: &str) -> Value {
     service_row(
-        "gateway",
-        observed("unknown", "no gateway client in this boundary"),
-        json!({"state": "unknown", "detail": "no gateway rows"}),
+        service,
+        observed("unknown", "health follows the scenarios"),
+        json!({"state": "partial", "detail": "per-scenario facts only"}),
         None,
         None,
-        queue_state(
-            None,
-            Some("provider queues live behind the gateway, not in this database"),
-        ),
+        queue_state(None, Some("queues are reported per scenario")),
         None,
+        limits,
         vec![],
-        vec![],
-        Some(observation_only(
-            "closing a model or route for a scope runs in the inference boundary with \
-             its own confirmation and never sends a paid probe by default",
-        )),
+        Some(observation_only(reason)),
     )
+}
+
+/// One word for the whole service, from its scenarios and its own counters.
+/// Unknown scenarios never drag a working service down.
+fn rollup(row: &Value, scenarios: &[Value]) -> &'static str {
+    let has = |state: &str| scenarios.iter().any(|item| item["state"] == state);
+    let own = row["observed"]["state"].as_str();
+    if has("failing") {
+        "failing"
+    } else if has("degraded") || own == Some("degraded") {
+        "degraded"
+    } else if has("available") {
+        "available"
+    } else if has("idle") {
+        "idle"
+    } else {
+        "unknown"
+    }
 }
 
 async fn infra_row(conn: &mut PgConnection, gaps: &mut Vec<String>) -> Result<Value, ChangeError> {

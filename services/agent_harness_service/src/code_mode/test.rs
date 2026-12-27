@@ -929,7 +929,7 @@ async fn a_run_signs_its_sessions_scope_into_its_credential(pool: sqlx::PgPool) 
             assert!(token.agent_correlation_id.is_some());
             token.agent_scope
         }
-        JwtToken::RoxAccessToken(_) => panic!("a code-mode credential is a Macro API token"),
+        JwtToken::RoxAccessToken(_) => panic!("a code-mode credential is a Rox API token"),
     };
     for (scope, name) in [
         (Some(SessionScope::Generation), Some("generation")),

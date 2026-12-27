@@ -34,6 +34,13 @@ export type TopDensitySpec = {
   readonly showLabel: boolean;
 };
 
+/**
+ * Glyph size in pixels for the rail's actions (create, search, help, downloads,
+ * settings). One size in every density keeps them quieter than destinations;
+ * the button around them keeps its full size.
+ */
+export const ACTION_GLYPH_SIZE = 16;
+
 export const DEFAULT_DENSITY: SidebarDensity = 'C';
 
 /**
@@ -41,36 +48,36 @@ export const DEFAULT_DENSITY: SidebarDensity = 'C';
  */
 export const LEFT_DENS: Record<SidebarDensity, LeftDensitySpec> = {
   A: {
-    width: 72,
+    width: 88,
     icon: 20,
-    labelSize: 10,
-    itemSize: 44,
-    labelGap: 2,
-    gap: 6,
+    labelSize: 11,
+    itemSize: 48,
+    labelGap: 4,
+    gap: 4,
     showLabel: true,
   },
   B: {
-    width: 64,
+    width: 84,
     icon: 18,
-    labelSize: 9,
-    itemSize: 40,
-    labelGap: 2,
-    gap: 4,
+    labelSize: 10.5,
+    itemSize: 44,
+    labelGap: 3,
+    gap: 2,
     showLabel: true,
   },
   C: {
-    width: 56,
-    icon: 18,
-    labelSize: 8,
+    width: 80,
+    icon: 17,
+    labelSize: 10,
     itemSize: 40,
-    labelGap: 2,
-    gap: 4,
+    labelGap: 3,
+    gap: 2,
     showLabel: true,
   },
   D: {
-    width: 52,
+    width: 76,
     icon: 16,
-    labelSize: 7.5,
+    labelSize: 9.5,
     itemSize: 36,
     labelGap: 2,
     gap: 2,
@@ -81,7 +88,7 @@ export const LEFT_DENS: Record<SidebarDensity, LeftDensitySpec> = {
     icon: 18,
     labelSize: 0,
     itemSize: 36,
-    labelGap: 2,
+    labelGap: 0,
     gap: 2,
     showLabel: false,
   },

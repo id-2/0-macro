@@ -85,14 +85,14 @@ for (const provider of PROVIDERS) {
       expect(link.provider).toBe(provider);
       await expect
         .poll(() => watchedAtProvider(mailbox, provider, WORK), {
-          message: `Macro never watched ${WORK} at the provider`,
+          message: `Rox never watched ${WORK} at the provider`,
           timeout: 60_000,
         })
         .toBe(true);
       way.connected();
       await expect
         .poll(() => subjectsIn(mailbox, link.id), {
-          message: `the mail of ${WORK} never reached Macro`,
+          message: `the mail of ${WORK} never reached Rox`,
           timeout: 60_000,
         })
         .toContain('Budget');

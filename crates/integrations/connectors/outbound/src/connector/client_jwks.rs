@@ -89,7 +89,7 @@ impl ConnectorLoginCheck {
         match self.access.check_login().await {
             Ok(()) => {
                 tracing::Span::current().record("outcome", "ok");
-                tracing::info!(kid, "the connector took Macro's signed client login");
+                tracing::info!(kid, "the connector took Rox's signed client login");
                 true
             }
             Err(error) => {
@@ -97,7 +97,7 @@ impl ConnectorLoginCheck {
                 tracing::error!(
                     kid,
                     error = ?error,
-                    "the connector refused Macro's signed client login: check that this key id is published at /connectors/jwks.json and the connector reads it"
+                    "the connector refused Rox's signed client login: check that this key id is published at /connectors/jwks.json and the connector reads it"
                 );
                 false
             }

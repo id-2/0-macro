@@ -142,7 +142,7 @@ async fn refuse_programs<Auth: RoxAuthorizationService>(
             StatusCode::FORBIDDEN,
             Json(serde_json::json!({
                 "code": "forbidden",
-                "message": "An agent's program cannot pair WhatsApp. Tell the user to connect it themselves in Macro, under Settings.",
+                "message": "An agent's program cannot pair WhatsApp. Tell the user to connect it themselves in Rox, under Settings.",
             })),
         )
             .into_response();

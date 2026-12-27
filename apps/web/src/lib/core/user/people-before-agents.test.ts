@@ -13,7 +13,7 @@ const codex = 'bot|00000000-0000-0000-0000-000000000101';
 const self = (id: string) => id;
 
 it.each([ROX_AGENT_PRINCIPAL_ID, ROX_NEW_PRINCIPAL_ID])(
-  'lists Macro (%s) first in @ menus and first among the agents in assignee menus',
+  'lists Rox (%s) first in @ menus and first among the agents in assignee menus',
   (macro) => {
     const rows = [codex, person, macro, viewer];
     expect(peopleBeforeAgents(rows, self, { viewerId: viewer })).toEqual([
@@ -28,7 +28,7 @@ it.each([ROX_AGENT_PRINCIPAL_ID, ROX_NEW_PRINCIPAL_ID])(
   }
 );
 
-it('leads an @ search with Macro only while its name starts with the query', () => {
+it('leads an @ search with Rox only while its name starts with the query', () => {
   const macro = ROX_NEW_PRINCIPAL_ID;
   const ranks = new Map([
     [person, 3],

@@ -46,6 +46,7 @@ const channelsExpandedGroupsSchema = z.preprocess(
 const channelsEntryStateSchemaWithDefaults = z.object({
   version: z.literal(1).default(1),
   tab: z.enum(['browse', 'recents', 'threads']).default('browse'),
+  list: z.enum(['chats', 'contacts']).default('chats'),
   expandedGroups: channelsExpandedGroupsSchema.default({
     favorites: true,
     team_channels: true,
@@ -61,6 +62,7 @@ type ChannelsEntryState = z.infer<typeof channelsEntryStateSchemaWithDefaults>;
 const DEFAULT_CHANNELS_ENTRY_STATE = {
   version: 1,
   tab: 'browse',
+  list: 'chats',
   expandedGroups: {
     favorites: true,
     team_channels: true,
@@ -133,6 +135,7 @@ function selectEntryState(state: ChannelsViewState): ChannelsEntryState {
   return {
     version: 1,
     tab: state.tab,
+    list: state.list,
     expandedGroups: state.expandedGroups,
     collapsedLabels: state.collapsedLabels,
     threadsChannelId: state.threadsChannelId,
@@ -149,6 +152,7 @@ function restoreChannelsEntryState(
   return {
     ...current,
     tab: restored.tab,
+    list: restored.list,
     expandedGroups: restored.expandedGroups,
     collapsedLabels: restored.collapsedLabels,
     threadsChannelId: restored.threadsChannelId,
@@ -177,7 +181,8 @@ function createChannelsLocalStateStorage(options: {
 }): PersistenceStorage<ChannelsViewState> {
   let previous: string | undefined;
   const serialize = (state: ChannelsViewState) =>
-    JSON.stringify(selectEntryState(state));
+    // A new visit to Chat starts on the chats; only its own entry keeps contacts.
+    JSON.stringify({ ...selectEntryState(state), list: 'chats' });
 
   return {
     restore: (current) => {
