@@ -186,6 +186,31 @@ pub struct InboundMessageDraft {
     pub received_at_unix: i64,
 }
 
+/// Whether mailparse can decode the encoded words of `text` without stalling
+/// the worker: it reads a line from its start for every `=?` in it.
+pub(crate) fn header_decoding_is_cheap(text: &str) -> bool {
+    const MAX_STEPS: usize = 50_000_000;
+    let steps = |line: &str| line.match_indices("=?").map(|(at, _)| at).sum::<usize>();
+    text.lines().map(steps).sum::<usize>() <= MAX_STEPS
+}
+
+/// Whether mailparse can parse `raw_mime` within reasonable time and memory. It
+/// builds the whole tree before a caller can count its parts.
+pub(crate) fn mime_is_cheap_to_parse(raw_mime: &str) -> bool {
+    const MAX_DELIMITER_LINES: usize = 10_000;
+    let delimiter_lines = raw_mime
+        .lines()
+        .filter(|line| line.starts_with("--"))
+        .count();
+    delimiter_lines <= MAX_DELIMITER_LINES && header_decoding_is_cheap(raw_mime)
+}
+
+/// PostgreSQL text can't hold U+0000, however often the sender retries.
+pub(crate) fn remove_nul(mut value: String) -> String {
+    value.retain(|character| character != '\0');
+    value
+}
+
 pub(crate) fn strip_single_angle_brackets(raw: &str) -> Option<&str> {
     let trimmed = raw.trim();
     if trimmed.is_empty()
