@@ -13,6 +13,9 @@ shared app GraphQL provider.
   `features/saved-views/`.
 - `core/task-due-date.ts`: date buckets and midnight or time zone restarts.
 
+- `task-quick-toggles.ts`: when a quick action counts as on, and what switching
+  it off restores.
+
 ## Boundaries
 
 - Embedded Project and CRM task lists get no saved-view management;
