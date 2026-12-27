@@ -49,6 +49,8 @@ export async function coder(
         awarenessSource: deps.awarenessSource,
         params: deps.params,
         typingAnimations: deps.typingAnimations,
+        inTurn: deps.inTurn,
+        seen: deps.seen,
         sleep: deps.sleep,
         runner: deps.runner,
         onOps: deps.onOps,
@@ -63,7 +65,7 @@ export async function coder(
       // retries 22 -> 28. The re-read is not redundant, it is the coder's only
       // way to see the document AFTER its own edits, and without that feedback
       // it makes more blind attempts than the re-read ever cost.
-      readDocument: createReadDocumentTool({ session }),
+      readDocument: createReadDocumentTool({ session, seen: deps.seen }),
       reportBlocked: createImBlockedTool(
         'Call this instead of guessing when you cannot do the edit -- but only after `readDocument` failed to surface what you need.',
         false

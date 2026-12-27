@@ -47,7 +47,7 @@ const channelsExpandedGroupsSchema = z.preprocess(
 const channelsEntryStateSchemaWithDefaults = z.object({
   version: z.literal(1).default(1),
   tab: z.enum(['browse', 'recents', 'threads']).default('browse'),
-  list: z.enum(['chats', 'contacts']).default('chats'),
+  list: z.enum(['chats', 'contacts', 'support']).default('chats'),
   expandedGroups: channelsExpandedGroupsSchema.default({
     favorites: true,
     team_channels: true,

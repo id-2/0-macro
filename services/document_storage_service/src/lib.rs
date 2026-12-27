@@ -28,6 +28,7 @@ mod server;
 mod service;
 mod soup_source_items;
 mod status_catalog_repoints;
+mod support_desk;
 
 /// The service's OpenAPI document, rendered by the `*_openapi` binary.
 pub use api::swagger::ApiDoc;

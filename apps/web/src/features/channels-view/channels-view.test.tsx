@@ -210,8 +210,11 @@ vi.mock('./components/PendingDirectMessageDetail', () => ({
   PendingDirectMessageDetail: () => null,
 }));
 vi.mock('./components/ChatContacts', () => ({
-  ChatContacts: () => <div>Contacts</div>,
   ChatListSwitch: () => null,
+}));
+vi.mock('./components/ChatSupport', () => ({
+  ChatListPane: (props: { chats: JSX.Element }) => props.chats,
+  SupportOr: (props: { children: JSX.Element }) => props.children,
 }));
 vi.mock('./components/ChatEmptyDetail', () => ({
   ChatEmptyDetail: () => <div>Select a conversation</div>,

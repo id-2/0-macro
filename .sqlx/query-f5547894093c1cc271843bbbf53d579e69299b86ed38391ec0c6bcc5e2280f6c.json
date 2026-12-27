@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO support_reply_author (message_id, operator_id)\n            VALUES ($1, $2)\n            ON CONFLICT (message_id) DO NOTHING\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f5547894093c1cc271843bbbf53d579e69299b86ed38391ec0c6bcc5e2280f6c"
+}

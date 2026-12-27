@@ -274,6 +274,9 @@ members = [
   "crates/comms/slack_integration/core",
   "crates/comms/slack_integration/inbound",
   "crates/comms/slack_integration/outbound",
+  "crates/comms/support_desk/core",
+  "crates/comms/support_desk/inbound",
+  "crates/comms/support_desk/outbound",
   "crates/comms/whatsapp/whatsapp_linked/core",
   "crates/comms/whatsapp/whatsapp_linked/inbound",
   "crates/comms/whatsapp/whatsapp_linked/outbound",
@@ -1708,6 +1711,9 @@ suggestions_core = { path = "crates/ai/suggestions/suggestions/core", default-fe
 suggestions_db_utils = { path = "crates/ai/suggestions/suggestions_db_utils" }
 suggestions_inbound = { path = "crates/ai/suggestions/suggestions/inbound", default-features = false }
 suggestions_outbound = { path = "crates/ai/suggestions/suggestions/outbound", default-features = false }
+support_desk_core = { path = "crates/comms/support_desk/core", default-features = false }
+support_desk_inbound = { path = "crates/comms/support_desk/inbound", default-features = false }
+support_desk_outbound = { path = "crates/comms/support_desk/outbound", default-features = false }
 sync_service_bebop_schema = { path = "services/sync_service/bebop_schema" }
 sync_service_client = { path = "crates/clients/services/sync_service_client" }
 system_properties_core = { path = "crates/databases/system_properties/core", default-features = false }

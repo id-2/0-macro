@@ -558,6 +558,10 @@ fn api_router(state: ApiContext, agent_permissions: bool) -> Router {
             ),
         )
         .nest(
+            "/support",
+            support_desk_inbound::axum_router::support_router(state.support_state.clone()),
+        )
+        .nest(
             "/account-managers",
             account_manager_inbound::axum_router::account_manager_router(
                 state.account_manager_state.clone(),

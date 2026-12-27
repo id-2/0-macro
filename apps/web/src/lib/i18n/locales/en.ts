@@ -111,6 +111,7 @@ import extExternalTaskboard from './en/extExternalTaskboard';
 import extensionHost from './en/extension-host';
 import extensions from './en/extensions';
 import externalChat from './en/external-chat';
+import externalConversation from './en/external-conversation';
 import extFactory from './en/extFactory';
 import extFonts from './en/extFonts';
 import extForage from './en/extForage';
@@ -246,6 +247,7 @@ import slashMenu from './en/slash-menu';
 import splitMenu from './en/split-menu';
 import subRoutines from './en/sub-routines';
 import suggestions from './en/suggestions';
+import supportDesk from './en/support-desk';
 import syncedBlock from './en/synced-block';
 import tabs from './en/tabs';
 import taskDates from './en/task-dates';
@@ -279,6 +281,7 @@ export default {
   connectorImport,
   channelsUi,
   externalChat,
+  externalConversation,
   feed,
   feedCategories,
   changesView,
@@ -329,6 +332,7 @@ export default {
   connectorRemoval,
   create,
   contacts,
+  supportDesk,
   crm,
   crmRecord,
   databaseAnswers,

@@ -8,7 +8,7 @@ flow) before touching it; see also `src/spreadsheet/README.md` and
 
 - `src/endpoints/index.ts`: the route table, one file per surface.
 - `src/run-edit.ts`: `runEditSession` (joins sync-service, drives the agents, flushes
-  commits); `src/ai-editing/`: the agent loop, prompts, tools and op queue.
+  commits, writes in the document's turn); `src/ai-editing/`: agent loop, prompts, tools, ops.
 - `src/canvas/`: the bounded CanvasEditor SDK, QuickJS runner, live session, rendering and
   direct batches (`direct.ts`).
 

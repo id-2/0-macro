@@ -220,7 +220,7 @@ export const [ChannelsViewProvider, useChannelsView] =
         return channelsSearchCodec.serialize({
           ...channelsSearch.defaults,
           tab: state.tab,
-          list: state.list === 'contacts' ? 'contacts' : '',
+          list: state.list === 'chats' ? '' : state.list,
           messageId: target?.kind === 'message' ? target.messageId : '',
           threadId: target?.kind === 'message' ? (target.threadId ?? '') : '',
         });
@@ -338,7 +338,7 @@ export const [ChannelsViewProvider, useChannelsView] =
         setList: (list) => {
           if (state.list === list) return;
           setState('list', list);
-          setSearch({ list: list === 'contacts' ? 'contacts' : '' });
+          setSearch({ list: list === 'chats' ? '' : list });
         },
         setSelectedChannel,
         focusRailRow: (channelId) => railRowFocus()?.(channelId) ?? false,

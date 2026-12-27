@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT sc.channel_id\n            FROM team_user tu\n            JOIN support_channel sc ON sc.team_id = tu.team_id\n            JOIN team t ON t.id = sc.team_id AND t.archived_at IS NULL\n            JOIN comms_channel_participants p\n                ON p.channel_id = sc.channel_id\n               AND p.user_id = tu.user_id\n               AND p.left_at IS NULL\n            WHERE tu.user_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "channel_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f01b06c2bb2cabc4fff29bf22fe4d3fb7953f5c01271b5e636d080d8ec15bb3c"
+}

@@ -67,6 +67,7 @@ import emailViews from './ru/email-views';
 import entityActions from './ru/entity-actions';
 import entityIcons from './ru/entity-icons';
 import externalChat from './ru/external-chat';
+import externalConversation from './ru/external-conversation';
 import feed from './ru/feed';
 import feedCategories from './ru/feed-categories';
 import githubConnect from './ru/github-connect';
@@ -139,6 +140,7 @@ import skills from './ru/skills';
 import splitMenu from './ru/split-menu';
 import subRoutines from './ru/sub-routines';
 import suggestions from './ru/suggestions';
+import supportDesk from './ru/support-desk';
 import syncedBlock from './ru/synced-block';
 import tabs from './ru/tabs';
 import taskDates from './ru/task-dates';
@@ -172,6 +174,7 @@ export default {
   connectorImport,
   channelsUi,
   externalChat,
+  externalConversation,
   feed,
   feedCategories,
   changesView,
@@ -219,6 +222,7 @@ export default {
   connectorRemoval,
   create,
   contacts,
+  supportDesk,
   crm,
   crmRecord,
   databaseAnswers,

@@ -7,9 +7,9 @@ mobile and the `g x` shortcut exist only with the `enable-whatsapp-linked-v2`
 flag, on by default; a deep link with the flag off goes to Home once the flag resolves.
 The WhatsApp page opens with the WhatsApp `TutorialSidebarItem` (from `features/video-tutorials`, shaped like the page's chat rows) once that video is in its catalog, above the chats whether or not an account is linked.
 
-The names below are the English ones. The view, the WhatsApp page and its dialogs
-follow the interface language, Russian by default (**Внешние чаты**); the chat
-view itself is still English.
+The names below are the English ones. The view, the WhatsApp page, its dialogs
+and the chat view follow the interface language, Russian by default (**Внешние
+чаты**).
 
 ## Where it is
 

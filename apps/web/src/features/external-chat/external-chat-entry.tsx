@@ -1,5 +1,6 @@
 import { ViewSkeleton } from '@app/components/view-shell/ViewSkeleton';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { t } from '@app/lib/i18n';
 import { useNavigate } from '@app/lib/split-router';
 import { homeSplitRoute } from '@app/routes/routes';
 import { enableWhatsappLinked } from '@core/constant/featureFlags';
@@ -16,7 +17,7 @@ export function ExternalChatSkeleton(props: { leading?: JSX.Element } = {}) {
   return (
     <div class="flex h-full min-h-0 min-w-0 flex-col bg-panel touch:pt-(--mobile-content-inset-top)">
       <ExternalChatHeader
-        title="Chat"
+        title={t('externalConversation.chat')}
         leading={props.leading}
         share={<ViewSkeleton.Control control="Share" />}
         details={<ViewSkeleton.Control control={1} />}
