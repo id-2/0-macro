@@ -1,5 +1,10 @@
 import { CRM_RECORD_PROPERTY_ORDER } from '@app/features/crm/crm-record-properties';
 import { EntityPropertiesSection } from '@app/features/property/side-panel/properties';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import { SYSTEM_PROPERTY_IDS } from '@property/identifiers';
 import type { EntityProperty, Property } from '@property/types';
 import {
@@ -10,9 +15,20 @@ import {
   within,
 } from '@solidjs/testing-library';
 import { createSignal, type JSX } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { closePropertyEditor } from '../../../property/editor/state/propertyEditor';
 import { useMarkdownPanelRows } from './markdown-panel-rows';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 type AccessState = 'pending' | 'allowed' | 'denied' | 'error';
 type TeamQuery = { isPending: boolean; data: unknown };

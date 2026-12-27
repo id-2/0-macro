@@ -1,9 +1,12 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 /**
  * @vitest-environment jsdom
  */
 
-import { setInterfaceLanguage } from '@app/lib/i18n';
-import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
 import type { Connector, PreviousApp } from '@queries/connectors';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
@@ -25,13 +28,8 @@ import {
 } from './outage-banner';
 import type { PromptDismissals } from './previous-apps-dismissal';
 
-// These tests read the English texts.
-beforeAll(() => {
-  setInterfaceLanguage('en');
-});
-afterAll(() => {
-  setInterfaceLanguage(DEFAULT_LANGUAGE);
-});
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const openSettings = vi.fn<OpenSettings>();
 

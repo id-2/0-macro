@@ -296,7 +296,7 @@ function formatUploadFailureMessage(
 
   switch (details.reason) {
     case 'scope_denied':
-      return `Couldn't upload ${fileName} from this app version. Update Macro, or upload it from your browser.`;
+      return `Couldn't upload ${fileName} from this app version. Update Rox, or upload it from your browser.`;
     case 'network':
     case 'docx_job_failed':
       return `Couldn't upload ${fileName}. Check your connection and try again.`;

@@ -1,4 +1,9 @@
 import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
+import {
   fireEvent,
   render,
   screen,
@@ -6,9 +11,20 @@ import {
   within,
 } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { RoutineTriggerDraft } from '../core/routine-triggers';
 import { RoutineTriggers } from './routine-triggers';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const phone = vi.hoisted(() => ({ value: false }));
 

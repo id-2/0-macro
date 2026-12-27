@@ -46,6 +46,7 @@ vi.mock('@app/lib/analytics/posthog', () => ({
 }));
 
 vi.mock('@app/lib/split-router', () => ({
+  useOptionalSplitRouter: () => undefined,
   createSearchParamsCodec: () => ({}),
   createSearchParams: () => {
     const [tab, setTab] = createSignal<'settings' | 'history'>('settings');
@@ -1071,10 +1072,10 @@ describe('routine editor triggers', () => {
     expect(input).toContain('routine-id');
   });
 
-  it('asks Macro about the routine from its actions menu', () => {
+  it('asks Rox about the routine from its actions menu', () => {
     render(() => <Routine />);
     openActions();
-    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Ask Macro' }), {
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Ask Rox' }), {
       key: 'Enter',
     });
     expect(mocks.openChatWithAgent).toHaveBeenCalledExactlyOnceWith({

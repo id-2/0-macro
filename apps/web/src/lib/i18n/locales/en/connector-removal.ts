@@ -1,4 +1,4 @@
-/** What a disconnect says about the vendor: removing Macro's connection never revokes access by itself. */
+/** What a disconnect says about the vendor: removing Rox's connection never revokes access by itself. */
 export default {
   revoked: 'Access revoked at {{name}}.',
   notRevocable:

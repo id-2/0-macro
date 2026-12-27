@@ -1,5 +1,8 @@
-import { setInterfaceLanguage } from '@app/lib/i18n';
-import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import {
   createFileDownload,
   type DownloadSource,
@@ -18,13 +21,8 @@ import {
   vi,
 } from 'vitest';
 
-// These tests read the English texts.
-beforeAll(() => {
-  setInterfaceLanguage('en');
-});
-afterAll(() => {
-  setInterfaceLanguage(DEFAULT_LANGUAGE);
-});
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const mocks = vi.hoisted(() => ({
   touch: false,

@@ -14,7 +14,7 @@ export const ARTIFACT_MIME = 'application/x-macro-artifact';
  */
 export const definition = defineBlock({
   name: 'artifact',
-  description: 'agent-written HTML pages, shown in Macro’s frame',
+  description: 'agent-written HTML pages, shown in Rox’s frame',
   accepted: { artifact: ARTIFACT_MIME },
   loading: ArtifactLoading,
   component: lazy(() => import('./artifact-block')),

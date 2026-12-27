@@ -211,7 +211,7 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
                   <Spinner decorative />
                 </Show>
                 <span class="min-w-0 truncate">
-                  Connect {props.imapAddress}
+                  Подключить {props.imapAddress}
                 </span>
               </button>
               <SecondaryProviderButton

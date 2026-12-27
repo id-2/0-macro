@@ -1,5 +1,8 @@
-import { setInterfaceLanguage } from '@app/lib/i18n';
-import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import {
   $getPinnedProperties,
   $getStoredPinnedProperties,
@@ -48,13 +51,8 @@ import type { MarkdownDocumentKind } from '../types';
 import { InlineTaskProperties } from './InlineTaskProperties';
 import { TaskComposerPropertyEditor } from './TaskComposerPropertyEditor';
 
-// These tests read the English texts.
-beforeAll(() => {
-  setInterfaceLanguage('en');
-});
-afterAll(() => {
-  setInterfaceLanguage(DEFAULT_LANGUAGE);
-});
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const mocks = vi.hoisted(() => ({
   editor: undefined as LexicalEditor | undefined,

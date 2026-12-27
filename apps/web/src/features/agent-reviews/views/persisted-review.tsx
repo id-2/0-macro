@@ -109,7 +109,7 @@ export function PersistedReview(props: {
               // A kind newer than this app: say so instead of failing to draw.
               .exhaustive(() => (
                 <p class="text-sm text-ink-muted">
-                  This review can’t be shown in this version of Macro.
+                  This review can’t be shown in this version of Rox.
                 </p>
               ))
           );

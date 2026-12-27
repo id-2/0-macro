@@ -1,12 +1,28 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import { bundledAppIcon } from '@core/connectors/app-icons';
 import type { CatalogApp } from '@queries/connectors';
 import { cleanup, render, screen } from '@solidjs/testing-library';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { catalogKinds } from './catalog-rows';
 import { agentProviderDisplay } from './integration-items';
 import { type IntegrationKind, IntegrationListRow } from './integrations-list';
 import { leftoverAppKinds } from './leftover-row';
 import type { Capability } from './model';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 // catalog-rows pulls in the import flags, which read PostHog.
 vi.mock('@app/lib/analytics/posthog', () => ({
@@ -75,7 +91,7 @@ describe('integration badges', () => {
     ]);
   });
 
-  it('keep mcp for an app whose catalog says nothing (Macro’s own)', () => {
+  it('keep mcp for an app whose catalog says nothing (Rox’s own)', () => {
     expect(catalogKinds(entry('github'))).toEqual(['mcp']);
   });
 
@@ -104,7 +120,7 @@ describe('integration badges', () => {
     expect(container.querySelectorAll('[data-kind]')).toHaveLength(0);
     const text = container.textContent ?? '';
     expect(text).not.toMatch(/native|beta/i);
-    expect(text).toContain('Macro');
+    expect(text).toContain('Rox');
   });
 
   it('name and badge a held featured app as its connector provider', () => {
@@ -113,7 +129,7 @@ describe('integration badges', () => {
       name: 'Notion API',
       kind: ['api'],
     });
-    // Not held, Macro's featured row stays.
+    // Not held, Rox's featured row stays.
     expect(agentProviderDisplay('notion', undefined)).toEqual({
       name: 'Notion',
       kind: ['mcp'],

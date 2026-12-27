@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   confirmThirdPartyConnect,
   isThirdParty,
@@ -7,9 +12,12 @@ import {
   sourceNotice,
 } from './connection-source';
 
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
+
 describe('connection sources', () => {
-  it('name everything Macro runs Macro, third parties by name, added servers Custom', () => {
-    expect(sourceName('macro')).toBe('Macro');
+  it('name everything Rox runs Rox, third parties by name, added servers Custom', () => {
+    expect(sourceName('macro')).toBe('Rox');
     expect(sourceName('nango')).toBe('Nango');
     expect(sourceName('pipedream')).toBe('Pipedream');
     expect(sourceName('composio')).toBe('Composio');
@@ -44,7 +52,7 @@ describe('connection sources', () => {
     }
   });
 
-  it('give Macro’s own no notice, a third party its stored-by notice', () => {
+  it('give Rox’s own no notice, a third party its stored-by notice', () => {
     expect(sourceNotice('macro', { app: 'GitHub' })).toBeUndefined();
     expect(sourceNotice('macro', { app: 'Linear' })).toBeUndefined();
     const nango = sourceNotice('nango', { app: 'HubSpot' });
@@ -68,18 +76,18 @@ describe('connection sources', () => {
     ).toContain('You added this server yourself');
   });
 
-  // Built-in vendor servers are Macro's own (`macro`); `custom` is only ever
+  // Built-in vendor servers are Rox's own (`macro`); `custom` is only ever
   // a server the user added, on its row (with its host) or its detail page.
   it('says a custom server was added by the user, with or without its address', () => {
     const notice = sourceNotice('custom', { app: 'Wiki' });
     expect(notice?.body).toContain('You added this server yourself');
     expect(notice?.body).toContain('Wiki');
     expect(sourceNotice('macro', { app: 'Notion' })).toBeUndefined();
-    expect(sourceHint('macro', { app: 'Notion' })).toBe('Served by Macro');
+    expect(sourceHint('macro', { app: 'Notion' })).toBe('Served by Rox');
   });
 
-  it('hint who serves Macro’s own, and the notice for the rest', () => {
-    expect(sourceHint('macro', { app: 'Linear' })).toBe('Served by Macro');
+  it('hint who serves Rox’s own, and the notice for the rest', () => {
+    expect(sourceHint('macro', { app: 'Linear' })).toBe('Served by Rox');
     const notice = sourceNotice('nango', { app: 'HubSpot' });
     expect(sourceHint('nango', { app: 'HubSpot' })).toBe(
       `${notice?.title}. ${notice?.body}`

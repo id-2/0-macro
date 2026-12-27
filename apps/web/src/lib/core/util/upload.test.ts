@@ -162,7 +162,7 @@ describe('DSS upload failure reporting', () => {
       'upload.reason': 'scope_denied',
     });
     expect(mocks.toastFailure).toHaveBeenCalledWith(
-      "Couldn't upload Quarterly Report from this app version. Update Macro, or upload it from your browser."
+      "Couldn't upload Quarterly Report from this app version. Update Rox, or upload it from your browser."
     );
     const logged = JSON.stringify([
       mocks.analyticsTrack.mock.calls,

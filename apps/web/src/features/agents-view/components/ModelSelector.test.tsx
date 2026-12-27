@@ -1,5 +1,8 @@
-import { setInterfaceLanguage } from '@app/lib/i18n';
-import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -21,13 +24,8 @@ import {
 } from 'vitest';
 import { ModelSelector, SessionModelSelector } from './ModelSelector';
 
-// These tests read the English texts.
-beforeAll(() => {
-  setInterfaceLanguage('en');
-});
-afterAll(() => {
-  setInterfaceLanguage(DEFAULT_LANGUAGE);
-});
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const options = [
   { id: 'gpt-5', name: 'GPT-5', description: null, group: null },
