@@ -427,6 +427,7 @@ impl ScheduledActionExecutor for FakeExecutor {
                 resource_type: ExecutionResourceType::Chat,
                 id: "manual-chat".into(),
             }),
+            run_id: None,
         })
     }
 
@@ -450,6 +451,7 @@ impl ScheduledActionExecutor for FakeExecutor {
             action_id: action.id.unwrap(),
             chat_id: None,
             resource: None,
+            run_id: None,
         })
     }
 }

@@ -260,6 +260,9 @@ export function createRoutineDetailSource(
       // Show what the routine is now, which this confirmation wasn't for.
       if (answer.kind === 'conflict')
         fireAndForget(detail.refetch(), 'routines');
+      // What its payer agreed to may be why.
+      if (answer.kind === 'refused')
+        fireAndForget(sponsorship.refetch(), 'routines');
       return answer;
     },
     setEnabled: (enabled) => activate.mutate({ scheduleId: id(), enabled }),

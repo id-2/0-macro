@@ -1332,6 +1332,11 @@ export type InProgressExecution = {
     action_id: string;
     chat_id?: string | null;
     resource?: null | ExecutionResource;
+    /**
+     * The id of its record in the routine's history once it ends. Absent only
+     * in responses from legacy workers.
+     */
+    run_id?: string | null;
 };
 
 /**

@@ -904,9 +904,15 @@ pub struct InProgressExecution {
     #[schema(value_type = String, format = Uuid)]
     pub action_id: Uuid,
     pub chat_id: Option<String>,
-    /// Absent only in responses from legacy workers.
+    /// Absent in responses from legacy workers, and when the run starts with
+    /// a code step: its agent's session is created later.
     #[serde(default)]
     pub resource: Option<ExecutionResource>,
+    /// The id of its record in the routine's history once it ends. Absent only
+    /// in responses from legacy workers.
+    #[schema(value_type = Option<String>, format = Uuid)]
+    #[serde(default)]
+    pub run_id: Option<Uuid>,
 }
 
 /// A routine as its list shows it.

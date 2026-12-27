@@ -79,6 +79,8 @@ export function RoutinePlanPanel(props: {
   run: ConfirmedRun | undefined;
   /** A run can't start now, e.g. while an edit saves. */
   disabled: boolean;
+  /** Its payer has to agree first; shows where, further down the page. */
+  onShowPayment?(): void;
   onReview(): void;
   onConfirm(): void;
   onClose(): void;
@@ -92,7 +94,9 @@ export function RoutinePlanPanel(props: {
   const reviewable = () =>
     props.state.t === 'closed' || props.state.t === 'started' || props.outdated;
   const resource = () =>
-    props.state.t === 'started' ? props.state.resource : undefined;
+    props.state.t === 'started'
+      ? (props.state.resource ?? props.run?.record?.resource)
+      : undefined;
   /** Its run may exist without this page knowing which one it is. */
   const pointsToHistory = () =>
     match(props.state)
@@ -150,6 +154,18 @@ export function RoutinePlanPanel(props: {
           </Show>
         </div>
       </div>
+      <Show when={props.state.t !== 'started' && props.onShowPayment}>
+        {(show) => (
+          <div class="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+            <span class="min-w-0 flex-1 basis-56 text-ink">
+              {t('taskPlan.paymentFirst')}
+            </span>
+            <Button variant="secondary" size="sm" onClick={() => show()()}>
+              {t('taskPlan.showPayment')}
+            </Button>
+          </div>
+        )}
+      </Show>
       <Show when={plan()}>
         {(shown) => (
           <>
