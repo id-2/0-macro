@@ -734,7 +734,7 @@ describe('AllocationsMatrix', () => {
         name: 'Применить в режиме подтверждённых правок',
       })
     ).toBeNull();
-    fireEvent.click(screen.getByLabelText(/Подтверждаю применение/));
+    fireEvent.click(screen.getByLabelText(/Подтверждаю именно/));
     fireEvent.click(screen.getByRole('button', { name: 'Применить с ключом' }));
     await waitFor(() => screen.getByText(/Подтверждение ключом недоступно/));
     expect(executeCommand).not.toHaveBeenCalled();

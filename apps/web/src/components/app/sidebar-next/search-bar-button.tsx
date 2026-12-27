@@ -8,7 +8,11 @@ import MagnifyingGlassIcon from '@icon/system/regular/magnifying-glass.svg';
 import { Button, cn } from '@ui';
 import { Show } from 'solid-js';
 import { useSplitLayout } from '../split-layout/layout';
-import { getLeftDensity, getTopDensity } from './density-config';
+import {
+  ACTION_GLYPH_SIZE,
+  getLeftDensity,
+  getTopDensity,
+} from './density-config';
 import { NavGlyph } from './nav-glyph';
 import type {
   SidebarDensity,
@@ -29,10 +33,6 @@ export const SearchRailButton = (props: SearchRailButtonProps) => {
   const { openWithSplit } = useSplitLayout();
   const isTop = () => props.placement === 'top';
   const showOverhaul = () => props.overhaul ?? true;
-  const iconSize = () =>
-    isTop()
-      ? getTopDensity(props.density).icon
-      : getLeftDensity(props.density).icon;
   const restSize = () =>
     isTop()
       ? Math.max(28, getTopDensity(props.density).height - 12)
@@ -77,7 +77,7 @@ export const SearchRailButton = (props: SearchRailButtonProps) => {
         hotkey: TOKENS.sidebar.goTo.search,
       }}
       data-sidebar-next-search=""
-      data-search-style={showOverhaul() ? 'v2-v5' : 'legacy'}
+      data-search-style={showOverhaul() ? 'plain' : 'legacy'}
       style={
         showOverhaul()
           ? {
@@ -90,12 +90,11 @@ export const SearchRailButton = (props: SearchRailButtonProps) => {
         'group/search relative shrink-0 items-center justify-center overflow-hidden shadow-none',
         showOverhaul()
           ? [
-              'rounded-xl bg-[var(--color-rail-hover)]/60 text-[var(--color-rail-ink-muted)]',
-              'hover:rounded-full hover:bg-[var(--color-rail-hover)] hover:text-[var(--color-rail-ink)] hover:px-2.5',
-              'focus-visible:rounded-full focus-visible:text-[var(--color-rail-ink)] focus-visible:px-2.5',
-              'transition-[border-radius,padding,transform,color,background-color] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]',
-              'active:scale-[0.92] motion-reduce:transition-none motion-reduce:active:scale-100',
-              isTop() ? 'w-auto' : 'w-full max-w-full',
+              'rounded-xl text-[var(--color-rail-ink-muted)]',
+              'hover:bg-[var(--color-rail-hover)] hover:text-[var(--color-rail-ink)]',
+              'focus-visible:text-[var(--color-rail-ink)]',
+              'transition-colors duration-150 motion-reduce:transition-none',
+              isTop() ? 'w-auto px-1.5' : 'w-full max-w-full',
             ]
           : 'size-10 rounded-xl'
       )}
@@ -106,7 +105,7 @@ export const SearchRailButton = (props: SearchRailButtonProps) => {
           icon={MagnifyingGlassIcon}
           itemId="search"
           iconSet={props.iconSet}
-          size={showOverhaul() ? iconSize() : undefined}
+          size={showOverhaul() ? ACTION_GLYPH_SIZE : undefined}
           class="size-5"
         />
         <Show when={showOverhaul() && isTop() && !isIconOnly()}>

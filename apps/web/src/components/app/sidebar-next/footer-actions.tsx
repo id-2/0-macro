@@ -3,30 +3,21 @@ import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { SidebarOpenInSplitMenu } from '@components/app/app-sidebar/sidebar';
-import { UserIcon } from '@core/component/UserIcon';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { useSettingsTabAvailable } from '@core/constant/settingsTabsConfig';
-import { useEmail, useUserId } from '@core/context/user';
 import { TOKENS } from '@core/hotkey/tokens';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { isDesktopPlatform } from '@core/util/platform';
 import GearFillIcon from '@icon/system/fill/gear-fill.svg';
 import DownloadIcon from '@icon/system/regular/download-simple.svg';
 import GearIcon from '@icon/system/regular/gear.svg';
-import { isRealNamePart, useOwnUserName } from '@queries/auth/user-name-self';
 import { Button, cn, pressHandlers } from '@ui';
-import { createMemo, Show } from 'solid-js';
+import { Show } from 'solid-js';
+import { AccountButton } from './account-button';
 import { useAppUpdate } from './app-update';
 import { HelpMenu } from './help-menu';
 import { NavGlyph } from './nav-glyph';
 import { UpdateButton } from './update-button';
-
-/**
- * Sizes the gear and punches a gap around the avatar badge (16px, centred at
- * 22px,22px of the 24px glyph), so the badge reads on any button background.
- */
-const AVATAR_CUTOUT =
-  'size-6 [mask-image:radial-gradient(circle_at_22px_22px,transparent_10px,black_10.5px)]';
 
 const SETTINGS_CONTENT = { type: 'component', id: 'settings' } as const;
 
@@ -44,7 +35,7 @@ const isSettingsActive = () => {
  * page is unavailable. The desktop app is already installed, so it keeps the
  * page in Settings but not on the rail.
  */
-export const DownloadsButton = () => {
+export const DownloadsButton = (props: { placement?: 'left' | 'top' }) => {
   const analytics = useAnalytics();
   const { openSettings, openSettingsInSplit, activeTabId } = useSettingsState();
   const isTabAvailable = useSettingsTabAvailable();
@@ -68,47 +59,54 @@ export const DownloadsButton = () => {
           'size-10 cursor-default rounded-xl',
           isActive() && 'bg-hover text-ink'
         )}
-        tooltip={{ content: t('nav.downloads'), placement: 'right' }}
+        tooltip={{
+          content: t('nav.downloads'),
+          placement: props.placement === 'top' ? 'bottom' : 'right',
+        }}
         draggable={false}
         aria-current={isActive() ? 'page' : undefined}
         data-active={isActive() ? '' : undefined}
         data-sidebar-next-item="downloads"
         {...pressHandlers(open)}
       >
-        <NavGlyph icon={DownloadIcon} class="size-6" />
+        <NavGlyph icon={DownloadIcon} class="size-4.5" />
       </Button>
+    </Show>
+  );
+};
+
+/** A ready app update, wherever the navigation is placed. */
+export const ReadyUpdateButton = () => {
+  const update = useAppUpdate();
+  // Keyed by id: a new update remounts the button, so its popover opens again.
+  return (
+    <Show when={!isTouchDevice() && update()?.id} keyed>
+      {(_id) => (
+        <Show when={update()}>
+          {(current) => <UpdateButton update={current} />}
+        </Show>
+      )}
     </Show>
   );
 };
 
 /**
  * The rail's bottom actions: a ready app update, Downloads (in a browser),
- * help, then Settings, opened like any other rail view. The gear carries the
- * account photo as a badge, so people with several accounts can tell which one
- * they are in.
+ * help, Settings, and last the account's photo, so people with several
+ * accounts can tell which one they are in. The photo opens the Account page.
  */
 export const FooterActions = (props: {
   onMenuOpenChange?: (open: boolean) => void;
 }) => {
   const analytics = useAnalytics();
-  const update = useAppUpdate();
   const { openSettings, openSettingsInSplit, settingsOpen, activeTabId } =
     useSettingsState();
-  const userId = useUserId();
-  const email = useEmail();
-  const userName = useOwnUserName();
-
-  // Prefer the user's real name (first/last); fall back to their email.
-  const accountName = createMemo(() => {
-    const name = userName();
-    const parts = [name?.first_name, name?.last_name]
-      .map((part) => part?.trim())
-      .filter((part): part is string => isRealNamePart(part));
-    return parts.length > 0 ? parts.join(' ') : email();
-  });
 
   // An open settings split keeps its section; a fresh open lands on Account.
   const currentTab = () => (settingsOpen() ? activeTabId() : undefined);
+  const accountActive = () => isSettingsActive() && activeTabId() === 'Account';
+  // One of the two buttons is the current page, never both.
+  const settingsActive = () => isSettingsActive() && !accountActive();
 
   const open = (event: MouseEvent) => {
     event.preventDefault();
@@ -118,18 +116,11 @@ export const FooterActions = (props: {
   };
 
   return (
-    <div class="flex w-full shrink-0 flex-col items-center gap-1">
+    <div class="flex w-full shrink-0 flex-col items-center gap-0.5">
       <div class="flex w-full flex-col items-center gap-1 empty:hidden">
         <AdditiveSlot slot="sidebar-footer-disclosure" props={{}} />
       </div>
-      {/* Keyed by id: a new update remounts the button, so its popover opens again. */}
-      <Show when={!isTouchDevice() && update()?.id} keyed>
-        {(_id) => (
-          <Show when={update()}>
-            {(current) => <UpdateButton update={current} />}
-          </Show>
-        )}
-      </Show>
+      <ReadyUpdateButton />
       <DownloadsButton />
       <HelpMenu />
       <SidebarOpenInSplitMenu
@@ -147,49 +138,28 @@ export const FooterActions = (props: {
           size="icon-md"
           class={cn(
             'size-10 cursor-default rounded-xl',
-            isSettingsActive() && 'bg-hover text-ink'
+            settingsActive() && 'bg-hover text-ink'
           )}
-          aria-description={
-            accountName()
-              ? t('nav.signedInAs', { name: accountName() ?? '' })
-              : undefined
-          }
           tooltip={{
             content: t('nav.settings'),
             placement: 'right',
             hotkey: TOKENS.global.toggleSettings,
           }}
           draggable={false}
-          aria-current={isSettingsActive() ? 'page' : undefined}
-          data-active={isSettingsActive() ? '' : undefined}
+          aria-current={settingsActive() ? 'page' : undefined}
+          data-active={settingsActive() ? '' : undefined}
           data-sidebar-next-item="settings"
           {...pressHandlers(open)}
         >
-          <div class="pointer-events-none relative size-6">
-            <NavGlyph
-              icon={GearIcon}
-              iconActive={GearFillIcon}
-              filled={isSettingsActive()}
-              class={AVATAR_CUTOUT}
-            />
-            <div class="absolute -right-1.5 -bottom-1.5 size-4 rounded-full">
-              <Show
-                when={userId()}
-                fallback={<div class="size-full rounded-full bg-ink/10" />}
-              >
-                {(id) => (
-                  <UserIcon
-                    id={id()}
-                    size="fill"
-                    suppressClick
-                    showTooltip={false}
-                  />
-                )}
-              </Show>
-            </div>
-          </div>
+          <NavGlyph
+            icon={GearIcon}
+            iconActive={GearFillIcon}
+            filled={settingsActive()}
+            class="size-4.5"
+          />
         </Button>
       </SidebarOpenInSplitMenu>
+      <AccountButton placement="left" active={accountActive()} />
     </div>
   );
 };

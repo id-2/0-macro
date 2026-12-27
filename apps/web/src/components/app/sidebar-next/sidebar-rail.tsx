@@ -1,6 +1,5 @@
 import { useCalendarPreferences } from '@app/features/calendar/utils/preferences';
 import { useHasActiveChannelsCall } from '@app/features/channels-view/use-has-active-call';
-import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extension-host-context';
 import { openExtensionPanel } from '@app/lib/extension-host/extension-host';
@@ -8,8 +7,6 @@ import type { RegistryRow } from '@app/lib/extension-host/primitives/registries'
 import { RAIL_PANEL_ICONS } from '@app/lib/extension-host/rail-icons.generated';
 import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
-import { navigateToSidebarView } from '@components/app/app-sidebar/sidebar';
-import { useSplitLayout } from '@components/app/split-layout/layout';
 import {
   enableExtensionSurfacesV2,
   enableRoxOverhaulNav,
@@ -36,6 +33,7 @@ import {
 } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { useNavigationUnread } from '../use-navigation-unread';
+import { BrandButton } from './brand-button';
 import { SidebarRailCreateButton } from './create-button';
 import { getLeftDensity } from './density-config';
 import { FooterActions } from './footer-actions';
@@ -64,6 +62,9 @@ function CalendarListNav(props: Omit<ListNavProps, 'badge'>) {
   const badge = useNextMeetingBadge();
   return <ListNav {...props} badge={badge()?.label} />;
 }
+
+/** The rail before the density presets: `size-10` buttons, `gap-1`. */
+const LEGACY_RAIL_ITEM = { itemSize: 40, gap: 4 };
 
 type RailPanelRow = RegistryRow<'panel'>;
 
@@ -185,8 +186,6 @@ export const SidebarRail = () => {
   const iconSet = () => prefs().iconSet;
   const leftSpec = () => getLeftDensity(density());
   const timeTrackingFlag = useFeatureFlag(enableTimeTracking);
-  const analytics = useAnalytics();
-  const layout = useSplitLayout();
   const unread = useNavigationUnread();
   const [calendarPreferences] = useCalendarPreferences();
   const extensionHost = useOptionalExtensionHost();
@@ -210,7 +209,10 @@ export const SidebarRail = () => {
   // buttons appearing). Buttons past what fits go to the More menu.
   let nav: HTMLElement | undefined;
   let spacer: HTMLDivElement | undefined;
-  const [fitCount, setFitCount] = createSignal(Number.POSITIVE_INFINITY);
+  const [railRoom, setRailRoom] = createSignal(Number.POSITIVE_INFINITY);
+  const fitCount = createMemo(() =>
+    railNavFitCount(railRoom(), overhaul() ? leftSpec() : LEGACY_RAIL_ITEM)
+  );
   createResizeObserver(
     () => [nav, spacer],
     () => {
@@ -218,7 +220,7 @@ export const SidebarRail = () => {
       const room =
         nav.getBoundingClientRect().height +
         spacer.getBoundingClientRect().height;
-      setFitCount(railNavFitCount(room));
+      setRailRoom(room);
     }
   );
   // Memoized so a fit change only re-slices: Home is rebuilt on every call,
@@ -226,19 +228,6 @@ export const SidebarRail = () => {
   const navItems = createMemo(() => visibleNavItems(gates()));
   const railItems = () => navItems().slice(0, fitCount());
   const overflowItems = () => navItems().slice(fitCount());
-
-  const _openHome = (event: MouseEvent) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    analytics.track('sidebar_click', { view: 'home' });
-    navigateToSidebarView({
-      viewId: 'home',
-      shiftKey: event.shiftKey,
-      openWithSplit: layout.openWithSplit,
-      referredFrom: 'sidebar',
-    });
-    globalSplitManager()?.returnFocus();
-  };
 
   return (
     <div
@@ -249,9 +238,9 @@ export const SidebarRail = () => {
       data-icon-set={iconSet()}
       style={overhaul() ? { width: `${leftSpec().width}px` } : undefined}
       class={cn(
-        'relative flex h-full shrink-0 flex-col items-center overflow-hidden px-1.5 pb-3 pt-2',
+        'relative flex h-full shrink-0 flex-col items-center overflow-hidden pb-3 pt-2',
         overhaul()
-          ? 'bg-[var(--color-rail-bg)] border-r border-[var(--color-rail-edge)]'
+          ? 'bg-[var(--color-rail-bg)] px-1'
           : 'w-14 gap-1 bg-page px-2'
       )}
     >
@@ -259,6 +248,7 @@ export const SidebarRail = () => {
         class="flex w-full shrink-0 flex-col items-center"
         style={overhaul() ? { gap: `${leftSpec().gap}px` } : { gap: '4px' }}
       >
+        <BrandButton placement="left" />
         <SidebarRailCreateButton
           density={density()}
           placement="left"

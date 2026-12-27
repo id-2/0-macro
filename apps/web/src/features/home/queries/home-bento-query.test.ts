@@ -1,6 +1,15 @@
 import { NIL_UUID } from '@app/features/next-soup/filters/filter-store';
 import { describe, expect, it } from 'vitest';
 import { HOME_BENTO_INPUT } from './home-bento-query';
+import {
+  HOME_AGENTS_MAIL_INPUT,
+  HOME_CHATS_INPUT,
+  HOME_CRM_INPUT,
+  HOME_DATABASES_INPUT,
+  HOME_FILES_INPUT,
+  HOME_MEETINGS_INPUT,
+  HOME_SESSIONS_INPUT,
+} from './home-widget-inputs';
 
 describe('HOME_BENTO_INPUT', () => {
   const filters = HOME_BENTO_INPUT.filters ?? {};
@@ -32,5 +41,34 @@ describe('HOME_BENTO_INPUT', () => {
   it('reads one bounded page', () => {
     expect(HOME_BENTO_INPUT.limit).toBe(100);
     expect(HOME_BENTO_INPUT.sortMethod).toBe('UPDATED_AT');
+  });
+});
+
+/** The kinds a widget's request does not rule out, of those a feed lists. */
+const requestedKinds = (input: typeof HOME_BENTO_INPUT) =>
+  [
+    'documentFilter',
+    'emailFilter',
+    'channelFilter',
+    'chatFilter',
+    'callFilter',
+    'crmCompanyFilter',
+    'projectFilter',
+  ].filter(
+    (name) =>
+      !JSON.stringify(
+        Object.entries(input.filters ?? {}).find(([key]) => key === name)?.[1]
+      )?.includes(NIL_UUID)
+  );
+
+describe('widget requests', () => {
+  it('ask only for the kinds their widget lists', () => {
+    expect(requestedKinds(HOME_SESSIONS_INPUT)).toEqual(['chatFilter']);
+    expect(requestedKinds(HOME_FILES_INPUT)).toEqual(['documentFilter']);
+    expect(requestedKinds(HOME_CHATS_INPUT)).toEqual(['channelFilter']);
+    expect(requestedKinds(HOME_AGENTS_MAIL_INPUT)).toEqual(['emailFilter']);
+    expect(requestedKinds(HOME_CRM_INPUT)).toEqual(['crmCompanyFilter']);
+    expect(requestedKinds(HOME_MEETINGS_INPUT)).toEqual(['callFilter']);
+    expect(requestedKinds(HOME_DATABASES_INPUT)).toEqual([]);
   });
 });

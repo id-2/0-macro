@@ -10,6 +10,8 @@ export const channelsSearch = {
       messageId: z.string(),
       threadId: z.string(),
       seek: z.string(),
+      /** `contacts` opens Chat on its contact list; empty leaves the list as it is. */
+      list: z.enum(['', 'contacts']),
     })
     // A thread-only URL targets the root in every conversation host.
     .transform((value) => ({
@@ -21,6 +23,7 @@ export const channelsSearch = {
     messageId: '',
     threadId: '',
     seek: '',
+    list: '' as '' | 'contacts',
   },
 };
 
