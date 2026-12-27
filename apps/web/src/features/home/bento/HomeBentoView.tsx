@@ -15,17 +15,12 @@ import {
   useHomeLayout,
 } from './use-home-layout';
 import {
-  type AskRoxSubmitPayload,
   AskRoxWidget,
   type RecentSessionItem,
   RecentSessionsWidget,
 } from './widgets/AskRoxAndSessionsRow';
 import {
-  type ShortcutCheatItem,
   ShortcutsWidget,
-  type TeamAnnouncement,
-  TeamAnnouncementsWidget,
-  type VideoLessonMeta,
   VideoLessonsWidget,
 } from './widgets/LearningAndShortcutsRow';
 import {
@@ -34,9 +29,7 @@ import {
   type DenseWidgetItem,
   DrivePinnedWidget,
   MyTasksWidget,
-  PasswordsQuickWidget,
   PinnedBasesWidget,
-  PrReviewsWidget,
   TeamChatsWidget,
   TodayCalendarWidget,
 } from './widgets/OperationalWidgets';
@@ -56,97 +49,25 @@ const SPAN_LABEL: Record<HomeWidgetSpan, string> = {
 };
 
 export type HomeBentoViewProps = {
-  renderNewsDock?: () => JSX.Element;
-  renderActivityDock?: () => JSX.Element;
-  statusMetrics?: MacStatusStripProps;
-  recentSessions?: RecentSessionItem[];
-  driveItems?: DenseWidgetItem[];
-  chatItems?: DenseWidgetItem[];
-  taskItems?: DenseWidgetItem[];
-  agentsMailItems?: DenseWidgetItem[];
-  pinnedBaseItems?: DenseWidgetItem[];
-  prReviewItems?: DenseWidgetItem[];
-  crmItems?: DenseWidgetItem[];
-  passwordItems?: DenseWidgetItem[];
-  calendarItems?: DenseWidgetItem[];
-  onAskRoxSubmit?: (payload: AskRoxSubmitPayload) => void;
+  renderActivityDock: () => JSX.Element;
+  statusMetrics: MacStatusStripProps;
+  recentSessions: RecentSessionItem[];
+  driveItems: DenseWidgetItem[];
+  chatItems: DenseWidgetItem[];
+  taskItems: DenseWidgetItem[];
+  agentsMailItems: DenseWidgetItem[];
+  pinnedBaseItems: DenseWidgetItem[];
+  crmItems: DenseWidgetItem[];
+  calendarItems: DenseWidgetItem[];
+  /**
+   * Why the lists have no rows, while that isn't known to be because there is
+   * nothing to list: they are loading, or failed to.
+   */
+  pendingLabel?: string;
+  onAskRoxSubmit: (prompt: string) => void;
   onOpenSession?: (session: RecentSessionItem) => void;
-  onOpenLesson?: (lesson: VideoLessonMeta) => void;
-  onAddAnnouncementToCalendar?: (announcement: TeamAnnouncement) => void;
   onOpenSection?: (sectionViewId: string) => void;
-  onRunShortcut?: (item: ShortcutCheatItem) => void;
 };
-
-function DefaultNewsDock() {
-  const items = [
-    {
-      title: 'Вышел Home Bento v4',
-      time: 'Сегодня',
-      summary:
-        'Встроенная строка macOS, компактная типографика −2/−3pt и гибкая сетка.',
-    },
-    {
-      title: 'Rox R1 Max стал моделью по умолчанию',
-      time: 'Вчера',
-      summary:
-        'Быстрее рассуждение и поддержка длинного контекста для @Диск и @Базы.',
-    },
-    {
-      title: 'Обновлён экспорт встреч в календарь',
-      time: '2д назад',
-      summary:
-        'Анонсы команды теперь можно сохранять в один клик в формате .ics.',
-    },
-  ];
-  return (
-    <div data-testid="default-news-dock" class="flex flex-col gap-2">
-      <For each={items}>
-        {(item) => (
-          <article class="rounded-lg border border-edge-muted/60 bg-hover/30 p-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[11px] font-medium text-ink">{item.title}</span>
-              <span class="shrink-0 text-[10px] text-ink-extra-muted">
-                {item.time}
-              </span>
-            </div>
-            <p class="mt-1 text-[10px] leading-snug text-ink-muted">
-              {item.summary}
-            </p>
-          </article>
-        )}
-      </For>
-    </div>
-  );
-}
-
-function DefaultActivityDock() {
-  const events = [
-    { actor: 'Rox R1 Max', action: 'подготовил сводку по PR #412', time: '4м' },
-    { actor: 'Анна', action: 'закрепила Q1 Product Spec.pdf', time: '22м' },
-    { actor: 'Агент почты', action: 'разобрал 12 входящих писем', time: '1ч' },
-    { actor: 'CI Bot', action: 'все проверки прошли успешно', time: '2ч' },
-  ];
-  return (
-    <div
-      data-testid="default-activity-dock"
-      class="flex flex-col divide-y divide-edge-muted/50"
-    >
-      <For each={events}>
-        {(ev) => (
-          <div class="flex items-start justify-between gap-2 py-2">
-            <div class="min-w-0 flex-1 text-[11px] leading-snug">
-              <span class="font-medium text-ink">{ev.actor}</span>{' '}
-              <span class="text-ink-muted">{ev.action}</span>
-            </div>
-            <span class="shrink-0 text-[10px] tabular-nums text-ink-extra-muted">
-              {ev.time}
-            </span>
-          </div>
-        )}
-      </For>
-    </div>
-  );
-}
 
 export function HomeBentoView(props: HomeBentoViewProps) {
   const {
@@ -166,8 +87,6 @@ export function HomeBentoView(props: HomeBentoViewProps) {
   const [dragOverId, setDragOverId] = createSignal<HomeWidgetId | null>(null);
 
   const activeDock = () => layout().activeDockPanel;
-  const dockTitle = () =>
-    activeDock() === 'news' ? 'Новостная лента' : 'Активити';
   const visibleWidgetIds = createMemo(() => visibleWidgets().map((w) => w.id));
 
   const renderWidget = (id: HomeWidgetId) => (
@@ -181,23 +100,20 @@ export function HomeBentoView(props: HomeBentoViewProps) {
       <Match when={id === 'recent-sessions'}>
         <RecentSessionsWidget
           sessions={props.recentSessions}
+          emptyLabel={props.pendingLabel ?? 'Нет сессий'}
           onOpenSession={props.onOpenSession}
         />
       </Match>
       <Match when={id === 'shortcuts'}>
-        <ShortcutsWidget onRunShortcut={props.onRunShortcut} />
+        <ShortcutsWidget />
       </Match>
       <Match when={id === 'video-lessons'}>
-        <VideoLessonsWidget onOpenLesson={props.onOpenLesson} />
-      </Match>
-      <Match when={id === 'team-announcements'}>
-        <TeamAnnouncementsWidget
-          onAddToCalendar={props.onAddAnnouncementToCalendar}
-        />
+        <VideoLessonsWidget />
       </Match>
       <Match when={id === 'drive-pinned'}>
         <DrivePinnedWidget
           items={props.driveItems}
+          emptyLabel={props.pendingLabel}
           onOpen={
             props.onOpenSection
               ? () => props.onOpenSection?.('documents')
@@ -208,6 +124,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
       <Match when={id === 'team-chats'}>
         <TeamChatsWidget
           items={props.chatItems}
+          emptyLabel={props.pendingLabel}
           onOpen={
             props.onOpenSection
               ? () => props.onOpenSection?.('channels')
@@ -218,6 +135,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
       <Match when={id === 'my-tasks'}>
         <MyTasksWidget
           items={props.taskItems}
+          emptyLabel={props.pendingLabel}
           onOpen={
             props.onOpenSection
               ? () => props.onOpenSection?.('tasks')
@@ -228,6 +146,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
       <Match when={id === 'agents-mail'}>
         <AgentsMailWidget
           items={props.agentsMailItems}
+          emptyLabel={props.pendingLabel}
           onOpen={
             props.onOpenSection
               ? () => props.onOpenSection?.('agents')
@@ -238,6 +157,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
       <Match when={id === 'pinned-bases'}>
         <PinnedBasesWidget
           items={props.pinnedBaseItems}
+          emptyLabel={props.pendingLabel}
           onOpen={
             props.onOpenSection
               ? () => props.onOpenSection?.('documents')
@@ -245,19 +165,10 @@ export function HomeBentoView(props: HomeBentoViewProps) {
           }
         />
       </Match>
-      <Match when={id === 'pr-reviews'}>
-        <PrReviewsWidget
-          items={props.prReviewItems}
-          onOpen={
-            props.onOpenSection
-              ? () => props.onOpenSection?.('reviews')
-              : undefined
-          }
-        />
-      </Match>
       <Match when={id === 'crm-pipeline'}>
         <CrmPipelineWidget
           items={props.crmItems}
+          emptyLabel={props.pendingLabel}
           onOpen={
             props.onOpenSection
               ? () => props.onOpenSection?.('companies')
@@ -265,19 +176,10 @@ export function HomeBentoView(props: HomeBentoViewProps) {
           }
         />
       </Match>
-      <Match when={id === 'passwords-quick'}>
-        <PasswordsQuickWidget
-          items={props.passwordItems}
-          onOpen={
-            props.onOpenSection
-              ? () => props.onOpenSection?.('passwords')
-              : undefined
-          }
-        />
-      </Match>
       <Match when={id === 'today-calendar'}>
         <TodayCalendarWidget
           items={props.calendarItems}
+          emptyLabel={props.pendingLabel}
           onOpen={
             props.onOpenSection
               ? () => props.onOpenSection?.('calendar')
@@ -286,21 +188,6 @@ export function HomeBentoView(props: HomeBentoViewProps) {
         />
       </Match>
     </Switch>
-  );
-
-  const renderDockBody = () => (
-    <Show
-      when={activeDock() === 'news'}
-      fallback={
-        props.renderActivityDock ? (
-          props.renderActivityDock()
-        ) : (
-          <DefaultActivityDock />
-        )
-      }
-    >
-      {props.renderNewsDock ? props.renderNewsDock() : <DefaultNewsDock />}
-    </Show>
   );
 
   return (
@@ -320,21 +207,6 @@ export function HomeBentoView(props: HomeBentoViewProps) {
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
-            <Show when={layout().showNewsToggle}>
-              <button
-                type="button"
-                aria-pressed={activeDock() === 'news'}
-                onClick={() => toggleDockPanel('news')}
-                class={`rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors ${
-                  activeDock() === 'news'
-                    ? 'border-ink/20 bg-ink text-surface'
-                    : 'border-edge-muted bg-surface text-ink-muted hover:bg-hover hover:text-ink'
-                }`}
-              >
-                Новостная лента
-              </button>
-            </Show>
-
             <Show when={layout().showActivityToggle}>
               <button
                 type="button"
@@ -532,11 +404,11 @@ export function HomeBentoView(props: HomeBentoViewProps) {
       <Show when={activeDock() !== 'none'}>
         <aside
           data-testid="home-dock-panel-desktop"
-          aria-label={dockTitle()}
+          aria-label="Активити"
           class="hidden w-80 shrink-0 flex-col border-l border-edge-muted/70 bg-surface lg:flex"
         >
           <div class="flex items-center justify-between border-b border-edge-muted/60 px-3 py-2">
-            <h2 class="text-[12px] font-semibold text-ink">{dockTitle()}</h2>
+            <h2 class="text-[12px] font-semibold text-ink">Активити</h2>
             <button
               type="button"
               onClick={() => setActiveDockPanel('none')}
@@ -547,7 +419,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
             </button>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto p-3">
-            {renderDockBody()}
+            {props.renderActivityDock()}
           </div>
         </aside>
 
@@ -555,11 +427,11 @@ export function HomeBentoView(props: HomeBentoViewProps) {
         <div
           data-testid="home-dock-panel-mobile"
           role="dialog"
-          aria-label={dockTitle()}
+          aria-label="Активити"
           class="fixed inset-x-0 bottom-0 z-40 flex max-h-[65vh] flex-col rounded-t-2xl border-t border-edge-muted bg-surface shadow-xl lg:hidden"
         >
           <div class="flex items-center justify-between border-b border-edge-muted/60 px-4 py-2.5">
-            <h2 class="text-[12px] font-semibold text-ink">{dockTitle()}</h2>
+            <h2 class="text-[12px] font-semibold text-ink">Активити</h2>
             <button
               type="button"
               onClick={() => setActiveDockPanel('none')}
@@ -569,7 +441,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
             </button>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto p-3">
-            {renderDockBody()}
+            {props.renderActivityDock()}
           </div>
         </div>
       </Show>

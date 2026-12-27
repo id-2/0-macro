@@ -1598,3 +1598,34 @@ async fn recent_admissions_count_runs_for_events_since_a_time_up_to_a_limit(pool
     );
     assert_eq!(repo.recent_admissions(other, window, 10).await.unwrap(), 1);
 }
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_closed_accounts_events_do_not_start_runs(pool: PgPool) {
+    let (repo, action_id, event) = setup(&pool).await;
+    let account = generate_uuid_v7();
+    sqlx::query("INSERT INTO accounts (id, status) VALUES ($1, 'active')")
+        .bind(account)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO account_user_links (account_id, user_profile_id, is_primary)
+         VALUES ($1, $2, true)",
+    )
+    .bind(account)
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .unwrap();
+    admit(&repo, action_id, &event).await;
+    let read_before = repo.pending_runs(page(10)).await.unwrap().pop().unwrap();
+
+    sqlx::query("UPDATE accounts SET status = 'closed' WHERE id = $1")
+        .bind(account)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    assert!(claim(&repo, read_before).await.is_none());
+    assert!(repo.pending_runs(page(10)).await.unwrap().is_empty());
+}

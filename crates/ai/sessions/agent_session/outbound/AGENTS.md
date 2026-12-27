@@ -12,4 +12,5 @@ The outbound adapters behind the core's ports: storage, queues and external clie
 - `broker_lifecycle_publisher`: Publishing lifecycle facts to the event broker.
 - `bot_runs`: Stops and archives a paused or deleted personal bot's sessions.
 - `notifications`: Durable system notifications.
+- `pinned_sessions`: Which sessions AI admission refuses other models to.
 - `runtime_sessions`: Runtime session reconciliation lookups.

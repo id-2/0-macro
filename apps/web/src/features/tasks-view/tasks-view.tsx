@@ -26,6 +26,7 @@ import { useSplitLayout } from '@components/app/split-layout/layout';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { SplitPanel } from '@components/app/split-panel';
 import { useUserId } from '@core/context/user';
+import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { ListEntityMetadataQueryProvider } from '@entity';
 import { queryReadyGate } from '@queries/gate';
@@ -47,6 +48,7 @@ import {
   projectScopeForTab,
   projectTabForScope,
 } from './core/task-navigation';
+import { taskQuickActions } from './task-quick-actions';
 import { TasksContent } from './tasks-content';
 import { TaskRowsSkeleton, TasksSkeleton } from './tasks-skeleton';
 import { TasksViewProvider, useTasksView } from './tasks-view-context';
@@ -170,6 +172,7 @@ function ImportLinearAction() {
 
 function TasksViewRoot() {
   const panel = useSplitPanelOrThrow();
+  const view = useTasksView();
   const {
     state,
     setState,
@@ -179,7 +182,9 @@ function TasksViewRoot() {
     savedViewsList,
     discardNewSavedView,
     openTask,
-  } = useTasksView();
+  } = view;
+  const quickActions = () =>
+    taskQuickActions(view, { board: !isTouchDevice() });
   const params = useParams<{ projectId?: string }>();
   const timeView = useTasksTimeView();
   const navigate = useNavigate();
@@ -208,7 +213,11 @@ function TasksViewRoot() {
       <TasksHeader focusSearchResults={() => listElement()?.focus()} />
       <ViewTour tour={tasksTour} actions={<ImportLinearAction />} />
       <ViewShell.Content class="flex flex-col">
-        <SectionQuickBar sectionId="tasks" class="shrink-0" />
+        <SectionQuickBar
+          sectionId="tasks"
+          class="shrink-0"
+          actions={quickActions()}
+        />
         <Show
           when={savedViewReady()}
           fallback={

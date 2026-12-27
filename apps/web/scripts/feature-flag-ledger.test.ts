@@ -73,6 +73,7 @@ describe('the feature flag registry', () => {
       'stop: disableCrmContactSearch',
       'transport: ENABLE_BEARER_TOKEN_AUTH',
       'transport: ENABLE_MARKDOWN_SEARCH_TEXT',
+      'transport: ENABLE_NEW_DOCUMENT_BLOCKS',
       'transport: enableFirstPromptOnCreate',
       'transport: enableGraphqlCalendar',
       'transport: macroConnect',

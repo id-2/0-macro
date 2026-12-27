@@ -505,6 +505,10 @@ impl LifecycleStore for FakeStore {
             .collect())
     }
 
+    async fn lock_bot_installs(&self, _: &mut FakeTx, _: &UserId) -> Result<(), PortError> {
+        Ok(())
+    }
+
     async fn bot_origin(
         &self,
         tx: &mut FakeTx,

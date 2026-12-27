@@ -134,9 +134,10 @@ async fn serve(
     computer: Option<Arc<Computer>>,
 ) {
     let mut backoff = reconnect_strategy();
-    let executor = Arc::new(Mutex::new(roxd::executor::ExecutorEngine::with_defaults(
-        format!("roxd-{}", std::process::id()),
-    )));
+    let engine =
+        roxd::executor::ExecutorEngine::with_defaults(format!("roxd-{}", std::process::id()));
+    let capabilities = engine.capabilities;
+    let executor = Arc::new(Mutex::new(engine));
     let mut dial_seq: u64 = 0;
     loop {
         let mut lasted = None;
@@ -144,7 +145,7 @@ async fn serve(
             adopted = start_ahead(&harness, &cwd);
         }
         let dialed = tokio::select! {
-            dialed = tokio::time::timeout(DIAL_TIMEOUT, link::dial(&gateway_url, &token)) => dialed,
+            dialed = tokio::time::timeout(DIAL_TIMEOUT, link::dial(&gateway_url, &token, capabilities)) => dialed,
             request = handoffs.next() => {
                 answer_between_bridges(request, adopted.take(), &turns);
                 return;

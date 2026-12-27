@@ -869,7 +869,14 @@ export function VaultView(props: {
             </Show>
             <ViewShell.Content>
               <div class="h-full overflow-auto touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+6rem)]">
-                <SectionQuickBar sectionId="passwords" class="shrink-0" />
+                <SectionQuickBar
+                  sectionId="passwords"
+                  class="shrink-0"
+                  actions={{
+                    'new-secret': () => create('login'),
+                    'filter-shared': () => selectFilter('shared'),
+                  }}
+                />
                 <Switch>
                   <Match when={isTouchDevice() && mobileFolders()}>
                     <div class="flex flex-col gap-(--sidebar-section-gap) px-(--sidebar-gutter) py-2">

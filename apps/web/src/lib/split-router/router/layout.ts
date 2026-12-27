@@ -3,9 +3,11 @@ import { type ChangedPane, changedPanes, type PanesDiff } from '../panes/diff';
 import {
   fillShape,
   layoutShape,
+  layoutSizes,
   type PaneLayout,
   rowLayout,
   tilesFor,
+  withLayoutSizes,
 } from '../panes/layout-tree';
 import type { PaneId } from '../panes/types';
 import {
@@ -49,7 +51,26 @@ export type RestoreLayoutOptions = {
 export type ShowLayoutOptions = {
   /** Remove the open panes, through their leave guards, instead of parking them. */
   closeOpen?: boolean;
+  /** Parked panes to remove along with the open ones, through their leave guards. */
+  closeParked?: readonly PaneId[];
 };
+
+export type LayoutHrefOptions = {
+  /**
+   * Leave out the query keys and hash of the current URL that no pane owns,
+   * for a URL that is stored elsewhere or opened by another session.
+   */
+  panesOnly?: boolean;
+};
+
+/** A captured layout as plain data that outlives its panes' ids and histories. */
+export type PortableLayout = {
+  href: string;
+  /** Each split's shares, depth-first from the root. */
+  sizes: readonly (readonly number[])[];
+};
+
+const NO_LOCATION = { path: '', search: '', hash: '' };
 
 const shownEntry = (pane: LayoutPane): Entry => pane.entries[pane.index]!;
 
@@ -170,6 +191,16 @@ export function createLayout(options: {
     };
   };
 
+  /** The panes a layout change removes, whose leave guards decide on it. */
+  const closing = (options: ShowLayoutOptions): PaneId[] => {
+    const open = untrack(panes.ids);
+    const parked = (options.closeParked ?? []).filter(
+      (pane) => !open.includes(pane)
+    );
+
+    return options.closeOpen ? [...open, ...parked] : parked;
+  };
+
   /**
    * Shows a captured layout in new panes, with the ids it names, and parks
    * the open panes instead of removing them: nothing leaves, so no leave
@@ -190,7 +221,7 @@ export function createLayout(options: {
         pane: pane.pane,
         entry: shownEntry(pane),
       })),
-      removed: openOptions.closeOpen ? untrack(panes.ids) : [],
+      removed: closing(openOptions),
     };
 
     return runner.startUrl(applyLayout(layout, diff, 'replace'), false);
@@ -209,10 +240,7 @@ export function createLayout(options: {
     const missing = next.some((pane) => !retained.includes(pane));
     if (next.length === 0 || missing) return CANCELLED_RESULT;
 
-    const open = untrack(panes.ids);
-    const removed = showOptions.closeOpen
-      ? open.filter((pane) => !next.includes(pane))
-      : [];
+    const removed = closing(showOptions).filter((pane) => !next.includes(pane));
 
     const navigation: Navigation = {
       cause: 'navigate',
@@ -239,38 +267,54 @@ export function createLayout(options: {
     });
   };
 
-  /** The layout a mount-relative URL shows, in new panes, for `open`. */
-  const fromHref = (href: string): LayoutSnapshot => {
+  /**
+   * The layout a mount-relative URL shows, in new panes, for `open`. The URL
+   * holds no sizes; `sizes` puts back the ones `portable` captured.
+   */
+  const fromHref = (
+    href: string,
+    sizes: PortableLayout['sizes'] = []
+  ): LayoutSnapshot => {
     const decoded = decodePanes(routes, parseLocation(href));
     const captured = decoded.panes.map(({ entry }) => ({
       pane: panes.createPaneId(),
       entries: [entry],
       index: 0,
     }));
+    const ids = captured.map(({ pane }) => pane);
+    const shaped = decoded.shape && fillShape(decoded.shape, ids);
     const layout =
-      decoded.shape &&
-      fillShape(
-        decoded.shape,
-        captured.map(({ pane }) => pane)
-      );
+      sizes.length > 0
+        ? withLayoutSizes(shaped ?? rowLayout(ids), sizes)
+        : shaped;
 
     return layout ? { panes: captured, layout } : { panes: captured };
   };
 
   /** The mount-relative URL a captured layout shows, for saving or sharing. */
-  const href = (layout: LayoutSnapshot): string => {
+  const href = (
+    layout: LayoutSnapshot,
+    hrefOptions: LayoutHrefOptions = {}
+  ): string => {
     const shown = layout.panes.map((pane) => ({
       paneId: pane.pane,
       entry: shownEntry(pane),
     }));
 
     const tiles = tilesOf(layout);
-    const encoded = encodePanes(routes, shown, untrack(url.lastKnown), {
+    const basis = hrefOptions.panesOnly ? NO_LOCATION : untrack(url.lastKnown);
+    const encoded = encodePanes(routes, shown, basis, {
       layout: tiles && layoutShape(tiles),
     });
 
     return formatLocation(encoded);
   };
 
-  return { snapshot, restore, open, show, discard, fromHref, href };
+  /** What another session needs to show a captured layout with `fromHref`. */
+  const portable = (layout: LayoutSnapshot): PortableLayout => ({
+    href: href(layout, { panesOnly: true }),
+    sizes: layoutSizes(tilesOf(layout)),
+  });
+
+  return { snapshot, restore, open, show, discard, fromHref, href, portable };
 }

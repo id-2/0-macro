@@ -432,7 +432,7 @@ pub(super) async fn archive(
         .execute(&mut *conn).await?;
     sqlx::query!("UPDATE public_profiles SET visibility='private',version=version+1,updated_at=now() WHERE owner_kind='team' AND owner_id=$1",team)
         .execute(&mut *conn).await?;
-    sqlx::query!("UPDATE provisioning_operations SET state='revoked',updated_at=now() WHERE owner_kind='team' AND owner_id=$1 AND state IN ('pending','retryable')",team)
+    sqlx::query!("UPDATE provisioning_operations SET state='revoked',updated_at=now() WHERE owner_kind='team' AND owner_id=$1 AND state IN ('pending','processing','retryable')",team)
         .execute(conn).await?;
     Ok(())
 }

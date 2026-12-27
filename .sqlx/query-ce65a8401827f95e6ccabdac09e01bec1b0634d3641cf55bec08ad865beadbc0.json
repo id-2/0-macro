@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT target_link_id, state, source IS NOT NULL AS \"has_source!\", rolled_back_at IS NOT NULL AS \"rolled_back!\"\n        FROM email_import_jobs WHERE id = $1 AND owner_id = $2 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "target_link_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "has_source!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "rolled_back!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "ce65a8401827f95e6ccabdac09e01bec1b0634d3641cf55bec08ad865beadbc0"
+}

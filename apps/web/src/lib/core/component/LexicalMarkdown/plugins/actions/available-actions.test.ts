@@ -42,6 +42,7 @@ describe('slash menu actions', () => {
       availableActions(actions, {
         databasesEnabled: true,
         promptBlocksEnabled: false,
+        syncedBlocksEnabled: false,
         hasNodes: () => true,
       }).map((action) => action.id)
     ).toEqual(['database-query', 'database', 'paragraph']);
@@ -52,6 +53,7 @@ describe('slash menu actions', () => {
       availableActions(actions, {
         databasesEnabled: false,
         promptBlocksEnabled: false,
+        syncedBlocksEnabled: false,
         hasNodes: () => true,
       }).map((action) => action.id)
     ).toEqual(['paragraph']);
@@ -62,6 +64,7 @@ describe('slash menu actions', () => {
       availableActions(actions, {
         databasesEnabled: true,
         promptBlocksEnabled: false,
+        syncedBlocksEnabled: false,
         hasNodes: () => false,
       }).map((action) => action.id)
     ).toEqual(['paragraph']);
@@ -69,6 +72,7 @@ describe('slash menu actions', () => {
       availableActions(actions, {
         databasesEnabled: true,
         promptBlocksEnabled: false,
+        syncedBlocksEnabled: false,
         ignoreActionIds: ['paragraph'],
         hasNodes: () => true,
       }).map((action) => action.id)
@@ -91,9 +95,33 @@ describe('slash menu actions', () => {
       availableActions(withPrompt, {
         databasesEnabled: false,
         promptBlocksEnabled,
+        syncedBlocksEnabled: false,
         hasNodes: () => true,
       }).map((action) => action.id);
     expect(ids(true)).toEqual(['paragraph', 'prompt']);
+    expect(ids(false)).toEqual(['paragraph']);
+  });
+
+  it('offers synced blocks only once every open tab can read them', () => {
+    const withSynced: Action[] = [
+      ...actions,
+      {
+        id: 'synced-block',
+        name: 'Synced block',
+        keywords: ['synced'],
+        category: 'Elements',
+        icon,
+        action: run,
+      },
+    ];
+    const ids = (syncedBlocksEnabled: boolean) =>
+      availableActions(withSynced, {
+        databasesEnabled: false,
+        promptBlocksEnabled: false,
+        syncedBlocksEnabled,
+        hasNodes: () => true,
+      }).map((action) => action.id);
+    expect(ids(true)).toEqual(['paragraph', 'synced-block']);
     expect(ids(false)).toEqual(['paragraph']);
   });
 });

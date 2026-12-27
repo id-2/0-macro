@@ -1,5 +1,6 @@
 use super::appearance::{AppearanceSet, ChangeAppearance};
 use super::block_reasons::RoutinePreferences;
+use super::confirmed_plan::{ConfirmRoutinePlan, RoutinePlan};
 use super::dry_run::{DryRunView, NewDryRun};
 use super::event_runs::{AuthorizedEventRun, ClaimToken, ConfigurationRevision};
 use super::event_trigger::{EventName, EventReference};
@@ -503,6 +504,22 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         caller: impl Into<RunCaller> + Send,
     ) -> impl Future<Output = Result<InProgressExecution>> + Send;
 
+    /// What the routine would do if its owner confirmed it now
+    /// ([`crate::confirmed_plan`]). Starts and stores nothing.
+    fn get_plan(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+    ) -> impl Future<Output = Result<RoutinePlan>> + Send;
+
+    /// Run the plan its owner confirmed, once per confirmation. Only the owner
+    /// themselves can: `NeedsOwner` for an API key or a program.
+    fn execute_plan(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        confirmed: ConfirmRoutinePlan,
+        caller: impl Into<RunCaller> + Send,
+    ) -> impl Future<Output = Result<InProgressExecution>> + Send;
+
     /// Try a personal bot's routine out now: it does its work and sends
     /// nothing. Works while the routine waits to be tried out, and for no
     /// other reason it is stopped. A routine that waits for events runs on the
@@ -694,12 +711,13 @@ pub trait DraftHandBacks: Send + Sync + 'static {
     async fn stale(&self, before: DateTime<Utc>, limit: u16) -> Result<Vec<StaleDraft>>;
 }
 
-/// The fast model a routine draft finds its items with, admitted and billed
-/// as the person's automation usage. Object-safe (`async_trait`): the drafter holds
-/// it erased.
+/// The fast model a routine draft finds its items with and a task's plan is
+/// previewed with, admitted and billed as the person's automation usage. Its
+/// calls carry no tools. Object-safe (`async_trait`): its callers hold it
+/// erased.
 #[async_trait::async_trait]
 pub trait DraftModel: Send + Sync + 'static {
-    /// Admit `owner`'s usage for one draft, before its first call.
+    /// Admit `owner`'s usage for one draft or preview, before its first call.
     async fn admit(
         &self,
         owner: &RoxUserIdStr<'static>,
@@ -1063,6 +1081,19 @@ pub trait ScheduledActionExecutor {
         &self,
         action: ScheduledAction,
     ) -> impl Future<Output = Result<InProgressExecution>> + Send;
+
+    /// Run `action` as `execute_action` does by hand, for the confirmation of
+    /// its plan named `confirmation`: once, however often it is asked. It takes
+    /// no scheduled firing. `PlanAlreadyRan` when that confirmation started a
+    /// run before. A host that starts no runs refuses.
+    fn execute_confirmed(
+        &self,
+        action: ScheduledAction,
+        confirmation: Uuid,
+    ) -> impl Future<Output = Result<InProgressExecution>> + Send {
+        let _ = (action, confirmation);
+        async { anyhow::bail!("this host doesn't run routines") }
+    }
 
     /// Run `action` as a trial. A host that starts no runs refuses.
     fn execute_dry_run(

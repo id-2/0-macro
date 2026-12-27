@@ -15,6 +15,8 @@ pub(crate) enum ChangeError {
     Invalid,
     Conflict,
     Forbidden,
+    /// The change would leave the console without an owner who can sign in.
+    LastOwner,
     Missing,
     Database(sqlx::Error),
 }

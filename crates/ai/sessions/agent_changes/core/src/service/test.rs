@@ -276,7 +276,7 @@ async fn an_extractor_failure_is_recorded_with_a_readable_reason() {
 async fn a_request_during_a_capture_becomes_one_rerun() {
     let extractor = ScriptedExtractor::returning(extracted(PATCH));
     let (service, _repo, _blobs) = service(extractor.clone());
-    assert!(service.claim(SESSION), "the slot is free");
+    assert!(service.claim(SESSION, None), "the slot is free");
     // Two requests while it runs collapse into a single rerun.
     assert_eq!(
         service.capture(SESSION).await.unwrap(),
@@ -286,8 +286,8 @@ async fn a_request_during_a_capture_becomes_one_rerun() {
         service.capture(SESSION).await.unwrap(),
         CaptureOutcome::Queued
     );
-    assert!(service.release(SESSION), "a rerun was asked for");
-    assert!(!service.release(SESSION), "and only one");
+    assert!(service.release(SESSION).is_none(), "a rerun was asked for");
+    assert!(service.release(SESSION).is_some(), "and only one");
     assert_eq!(
         extractor.calls(),
         0,
@@ -297,6 +297,28 @@ async fn a_request_during_a_capture_becomes_one_rerun() {
     let outcome = service.capture(SESSION).await.unwrap();
     assert!(matches!(outcome, CaptureOutcome::Captured(_)));
     assert_eq!(extractor.calls(), 1);
+}
+
+#[tokio::test]
+async fn a_request_during_a_capture_hears_back_after_the_rerun() {
+    let (service, _repo, _blobs) = service(ScriptedExtractor::returning(extracted(PATCH)));
+    assert!(service.claim(SESSION, None), "the slot is free");
+    let told = Arc::new(Mutex::new(false));
+    let then = Arc::clone(&told);
+    let outcome = service
+        .capture_then(
+            SESSION,
+            Some(Box::new(move || *then.lock().unwrap() = true)),
+        )
+        .await
+        .unwrap();
+    assert_eq!(outcome, CaptureOutcome::Queued);
+    assert!(service.release(SESSION).is_none(), "the rerun is due");
+    assert!(!*told.lock().unwrap(), "and has not run yet");
+
+    let waiting = service.release(SESSION).expect("the rerun ended");
+    waiting.into_iter().for_each(|then| then());
+    assert!(*told.lock().unwrap());
 }
 
 #[tokio::test]

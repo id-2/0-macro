@@ -33,7 +33,7 @@ default choice for a Macro user's meeting) or `addConference` (Google Meet or Mi
 A Macro call is created for the user, scheduled to the event's times, and its join link is \
 appended to the event's description so every attendee's invitation carries it; it also \
 becomes the event's `location` unless a physical `location` was supplied. The returned \
-event's `macroCallUrl` holds the link.\n\
+event's `roxCallUrl` holds the link.\n\
 \n\
 Set `eventType` to \"out_of_office\" to mark the user as out of office (e.g. \"mark me out \
 of office Thursday\"). Out-of-office events must land on the user's primary calendar (omit \
@@ -187,7 +187,7 @@ pub struct AttendeeInput {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct EventReminderOverrideInput {
-    /// Provider reminder method. `popup` creates a Macro notification.
+    /// Provider reminder method. `popup` creates a Rox notification.
     pub method: String,
     /// Minutes before the event start.
     pub minutes: u32,
@@ -264,7 +264,7 @@ pub struct ToolEventAttendee {
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolCalendarEvent {
-    /// Macro calendar event id, used by UpdateCalendarEvent and
+    /// Rox calendar event id, used by UpdateCalendarEvent and
     /// DeleteCalendarEvent.
     pub event_id: uuid::Uuid,
     /// Display title.
@@ -297,7 +297,7 @@ pub struct ToolCalendarEvent {
     pub organizer_email: Option<String>,
     /// Conference join URL, when a conference is attached.
     pub conference_url: Option<String>,
-    /// Join URL of the event's Macro call, when CreateCalendarEvent or
+    /// Join URL of the event's Rox call, when CreateCalendarEvent or
     /// UpdateCalendarEvent was asked for one.
     pub rox_call_url: Option<String>,
     /// Whether the user's calendar prohibits modifying this event.

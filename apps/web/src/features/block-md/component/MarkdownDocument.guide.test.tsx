@@ -23,10 +23,21 @@ vi.mock('./BlockNotes', () => ({
   ),
 }));
 vi.mock('./BlockOutline', () => ({
-  BlockOutline: () => null,
+  BlockOutline: (props: {
+    split?: boolean;
+    requestedView?: { name: string };
+  }) => (
+    <div data-testid="plan" data-split={String(!!props.split)}>
+      {props.requestedView?.name}
+    </div>
+  ),
   WorkspaceConnection: {
     Provider: (props: ParentProps) => props.children,
   },
+}));
+vi.mock('@solidjs/router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@solidjs/router')>()),
+  useSearchParams: () => [{}, () => {}],
 }));
 vi.mock('./RecoveredListEdits', () => ({ ListEditRecovery: () => null }));
 vi.mock('../guide/GuideNavigation', () => ({
@@ -87,13 +98,18 @@ vi.mock('@ui', () => ({
   ),
 }));
 
+import { createEditor } from 'lexical';
+import { blockViewParams } from '../block-view-link';
 import { MarkdownDocumentProvider } from '../context/markdown-document-context';
 import { createMarkdownDocumentState } from '../context/markdown-document-state';
 import { setMarkdownGuideMode } from '../guide-mode';
 import type { MarkdownDocumentKind } from '../types';
 import { MarkdownDocumentContent } from './MarkdownDocument';
 
-function renderDocument(kind: MarkdownDocumentKind = 'document') {
+function renderDocument(
+  kind: MarkdownDocumentKind = 'document',
+  state = createMarkdownDocumentState()
+) {
   const element = document.createElement('div');
   return render(() => (
     <MarkdownDocumentProvider
@@ -108,7 +124,7 @@ function renderDocument(kind: MarkdownDocumentKind = 'document') {
         },
         persistedName: () => 'Chapter',
         fallbackName: () => 'Chapter',
-        state: createMarkdownDocumentState(),
+        state,
         element: () => element,
       }}
     >
@@ -172,4 +188,17 @@ it('keeps tasks in their own layout', () => {
       name: t('markdownEditor.guideOpenNavigation'),
     })
   ).toBeNull();
+});
+
+it('opens the plan over the whole pane on the saved view a link names', () => {
+  const state = createMarkdownDocumentState();
+  const view = renderDocument('document', state);
+  state.editor.setMd({ editor: createEditor() });
+
+  state.params.navigate(blockViewParams('another', 'Tasks'));
+  expect(view.queryByTestId('plan')).toBeNull();
+
+  state.params.navigate(blockViewParams('chapter', 'Tasks'));
+  expect(view.getByTestId('plan').textContent).toBe('Tasks');
+  expect(view.getByTestId('plan').dataset.split).toBe('false');
 });

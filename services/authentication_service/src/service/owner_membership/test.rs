@@ -89,6 +89,37 @@ async fn owner_creation_commits_the_native_event_and_the_provisioning_record(poo
 }
 
 #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn archive_revokes_provisioning_a_worker_already_claimed(pool: PgPool) {
+    let mut tx = pool.begin().await.unwrap();
+    let (owner, _) = person(&mut tx).await;
+    let team = create(&mut tx, owner, "claimedteam").await;
+    sqlx::query(
+        "INSERT INTO provisioning_operations
+            (id, owner_kind, owner_id, resource_kind, slot, operation_id, state, lease_until)
+         VALUES ($1,'team',$2,'drive_folder','claimed',$1,'processing',now())",
+    )
+    .bind(Uuid::now_v7())
+    .bind(team)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    let archive = json!({"action":"archive_team","team_id":team});
+    execute(&mut tx, owner, Uuid::now_v7(), &archive)
+        .await
+        .unwrap();
+
+    let state: String = sqlx::query_scalar(
+        "SELECT state FROM provisioning_operations WHERE owner_id=$1 AND slot='claimed'",
+    )
+    .bind(team)
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    assert_eq!(state, "revoked");
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
 async fn archive_blocks_hosted_computers_and_capacity_reservations(pool: PgPool) {
     let mut tx = pool.begin().await.unwrap();
     let (owner, profile) = person(&mut tx).await;

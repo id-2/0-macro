@@ -375,6 +375,15 @@ archive, plan and credential arguments. Cancellation retains accepted mail;
 it never performs a destructive rollback. A completed occurrence that the user
 subsequently deleted is reported as `deleted_after_import`, never recreated.
 
+A plan made from an IMAP or Gmail snapshot also names its source and how far
+each folder was read. `rox_import.py since` reads that back for a later
+[catch-up](IMAP.md#catch-up-after-an-import). An occurrence that an earlier
+job already delivered is adopted instead of uploaded and counted in
+`already_present`. A service older than this field refuses such a plan with
+`http_400`; update the service first. Rolling back a job is done in Settings or
+with `POST /email/imports/{job}/rollback`; `GET` on the same path previews it.
+Removed messages are then reported as `rolled_back`.
+
 The client opts in to a compact `ImportItemReceipt` on uploads with
 `PUT /email/imports/{job}/items/{key}?receipt=item`. On servers that support
 compact receipts, this PUT and `GET /email/imports/{job}/items/{key}` return
@@ -729,6 +738,61 @@ http_405 {'verified': 2} 2 1 2 2
 ...         print(error)
 invalid_url
 invalid_url
+
+```
+
+The `since` command turns earlier jobs into the input of a catch-up snapshot.
+Occurrences that were delivered or failed for good are known; pending ones and
+those a rollback removed are not. An adopted occurrence follows its message.
+
+```pycon
+>>> digest = lambda name: archive.key(name)
+>>> mailbox = saved["manifest"]["target_link_id"]
+>>> made = {name: str(uuid.uuid4()) for name in ("kept", "deleted", "undone")}
+>>> def item(name, state="imported", message=None, **extra):
+...     return {"entry": {"key": digest(name)}, "state": state, "message_id": made.get(message or name), "deleted": False, "already_present": False, "rollback": None, **extra}
+>>> def source_state(uid_validity, last_uid):
+...     return {"key": digest("source"), "kind": "imap", "reset": False, "cursors": [{"folder": digest("INBOX"), "uid_validity": uid_validity, "last_uid": last_uid}]}
+>>> newer = {"target_link_id": mailbox, "source": source_state(18, 9), "entries": [item("kept again", message="kept", already_present=True), item("undone again", message="undone", already_present=True), item("waiting", "pending")]}
+>>> older = {"target_link_id": mailbox, "source": source_state(17, 5), "entries": [item("kept"), item("deleted", deleted=True), item("undone", deleted=True, rollback="removed"), item("broken", "failed")]}
+>>> other = {"target_link_id": str(uuid.uuid4()), "source": source_state(1, 1), "entries": [item("elsewhere")]}
+>>> class History(rox_import.RoxClient):
+...     def __init__(self):
+...         self.base = "https://mail-api.example.invalid"
+...     def request(self, method, url, body=None, **options):
+...         assert method == "GET"
+...         if urlsplit(url).query == "cursor=a%2Bb":
+...             return {"jobs": [older], "next_cursor": None}
+...         assert url.endswith("/email/imports")
+...         return {"jobs": [newer, other], "next_cursor": "a+b"}
+>>> rox_import.since(History(), mailbox, root / "since.json")
+{'jobs': 2, 'sources': 1, 'known': 4}
+>>> recorded = json.loads((root / "since.json").read_text())
+>>> set(recorded["known"]) == {digest(name) for name in ("kept", "kept again", "deleted", "broken")}
+True
+>>> recorded["sources"][digest("source")][0]["uid_validity"]
+18
+
+```
+
+A plan carries the source of its snapshot into the job, and the job must
+return it unchanged.
+
+```pycon
+>>> rows = saved["source_rows"]
+>>> with_source = rox_import.manifest_from_rows(rows, mailbox, saved["manifest"]["id"], saved["manifest"]["fallback_received_at"], source_state(17, 5))
+>>> with_source["source"]["cursors"][0]["last_uid"]
+5
+>>> try:
+...     rox_import.receipt(Target(saved).state, with_source)
+... except TransferError as error:
+...     print(error)
+manifest_changed
+>>> try:
+...     rox_import.import_source({**source_state(17, 5), "account": "name"})
+... except TransferError as error:
+...     print(error)
+invalid_import_source
 >>> folder.cleanup()
 
 ```

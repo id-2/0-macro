@@ -26,6 +26,8 @@ use kb_core::{
     service::KbServiceImpl,
 };
 
+mod agent_levels;
+
 const ALICE: &str = "macro|kb-alice@rox.one";
 const BOB: &str = "macro|kb-bob@rox.one";
 const CAROL: &str = "macro|kb-carol@rox.one";
@@ -134,6 +136,7 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
                 group_id: None,
                 tags: vec![],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -163,6 +166,7 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
                 group_id: None,
                 tags: vec!["research".into()],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -193,6 +197,7 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
                 group_id: None,
                 tags: vec![],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -222,6 +227,7 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
                 group_id: None,
                 tags: vec![],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -248,6 +254,7 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
                 group_id: None,
                 tags: vec![],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -378,6 +385,7 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
                 group_id: None,
                 tags: vec!["research".into()],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -747,6 +755,7 @@ async fn security_acl_tags_smart_groups_and_unfiled_custom_db_invariants(pool: P
                 group_id: None,
                 tags: vec!["ops".into()],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -857,6 +866,7 @@ async fn security_acl_tags_smart_groups_and_unfiled_custom_db_invariants(pool: P
                 group_id: None,
                 tags: vec![],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -941,6 +951,7 @@ async fn security_acl_tags_smart_groups_and_unfiled_custom_db_invariants(pool: P
             group_id: None,
             tags: vec!["alpha".into()],
             embedding: None,
+            source_object_id: None,
         },
     )
     .await
@@ -1160,4 +1171,304 @@ async fn run_routine_actions_persist_and_start_once_per_matching_import(pool: Pg
     assert_eq!(run.matched_count, 1);
     assert_eq!(run.started_routine_ids, vec![routine_id]);
     assert_eq!(runner.started().len(), 2);
+}
+
+/// Gives `user` edit access to the project behind a database, as sharing it does.
+async fn share_database(pool: &PgPool, database_id: Uuid, user: &str) {
+    sqlx::query(
+        r#"
+        INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level)
+        SELECT root_project_id::uuid, 'project', $2, 'user'::entity_access_source_type, 'edit'::"AccessLevel"
+        FROM kb_databases WHERE id = $1
+        "#,
+    )
+    .bind(database_id)
+    .bind(user)
+    .execute(pool)
+    .await
+    .expect("share database");
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn only_a_rules_creator_decides_what_starts_their_routines(pool: PgPool) {
+    insert_user(&pool, ALICE).await;
+    insert_user(&pool, BOB).await;
+    let runner = kb_core::ports::InMemoryKbRoutineRunner::default();
+    let svc = KbServiceImpl::with_adapters(
+        PgKbRepo::new(pool.clone()),
+        kb_core::ports::InMemoryKbBlobStore::new(),
+        kb_core::ports::NoopKbEmbedder,
+        runner.clone(),
+    );
+    let database_id = svc
+        .bootstrap(ALICE)
+        .await
+        .expect("bootstrap")
+        .default_database_id;
+    share_database(&pool, database_id, BOB).await;
+    let routine_id = Uuid::now_v7();
+    let run_routine = vec![KbSmartRuleAction::RunRoutine { routine_id }];
+    let rule = svc
+        .create_smart_rule(
+            ALICE,
+            CreateKbSmartRuleCommand {
+                database_id,
+                name: "Tag".into(),
+                enabled: true,
+                trigger_kind: KbSmartRuleTrigger::OnImport,
+                schedule_interval_minutes: None,
+                filter_query: "invoice".into(),
+                actions: vec![KbSmartRuleAction::AddTags {
+                    tags: vec!["invoice".into()],
+                }],
+            },
+        )
+        .await
+        .expect("create rule");
+
+    let added = UpdateKbSmartRuleCommand {
+        actions: Some(run_routine.clone()),
+        ..Default::default()
+    };
+    let refused = svc.update_smart_rule(BOB, rule.id, added.clone()).await;
+    assert!(matches!(refused, Err(KbError::Unauthorized)));
+    svc.update_smart_rule(ALICE, rule.id, added)
+        .await
+        .expect("the creator adds a routine");
+
+    let refused = svc
+        .update_smart_rule(
+            BOB,
+            rule.id,
+            UpdateKbSmartRuleCommand {
+                filter_query: Some(String::new()),
+                ..Default::default()
+            },
+        )
+        .await;
+    assert!(matches!(refused, Err(KbError::Unauthorized)));
+    // Renaming the rule and switching it off redirect nothing.
+    svc.update_smart_rule(
+        BOB,
+        rule.id,
+        UpdateKbSmartRuleCommand {
+            name: Some("Invoices".into()),
+            enabled: Some(false),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("an editor renames and switches off");
+    let switch_on = UpdateKbSmartRuleCommand {
+        enabled: Some(true),
+        ..Default::default()
+    };
+    let refused = svc.update_smart_rule(BOB, rule.id, switch_on.clone()).await;
+    assert!(matches!(refused, Err(KbError::Unauthorized)));
+    svc.update_smart_rule(ALICE, rule.id, switch_on)
+        .await
+        .expect("the creator switches it on");
+
+    // Bob's own rule stops starting his routine once he can't edit the database.
+    let bobs = svc
+        .create_smart_rule(
+            BOB,
+            CreateKbSmartRuleCommand {
+                database_id,
+                name: "Bob".into(),
+                enabled: true,
+                trigger_kind: KbSmartRuleTrigger::Manual,
+                schedule_interval_minutes: None,
+                filter_query: "invoice".into(),
+                actions: run_routine,
+            },
+        )
+        .await
+        .expect("create rule");
+    sqlx::query("DELETE FROM entity_access WHERE source_id = $1")
+        .bind(BOB)
+        .execute(&pool)
+        .await
+        .expect("unshare");
+    svc.create_record(
+        ALICE,
+        CreateKbRecordCommand {
+            database_id: Some(database_id),
+            title: Some("invoice.md".into()),
+            file_type: Some("md".into()),
+            content: Some("invoice".into()),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("create record");
+    assert_eq!(runner.started(), vec![(ALICE.to_string(), routine_id)]);
+    let run = svc
+        .run_smart_rule(ALICE, bobs.id)
+        .await
+        .expect("manual run");
+    assert_eq!(run.failed_routine_ids, vec![routine_id]);
+    assert_eq!(runner.started().len(), 1);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn nearer_records_of_other_people_do_not_hide_the_callers(pool: PgPool) {
+    insert_user(&pool, ALICE).await;
+    insert_user(&pool, BOB).await;
+    let svc = KbServiceImpl::in_memory(PgKbRepo::new(pool.clone()));
+    let mut near = vec![0.0_f32; 1536];
+    near[0] = 1.0;
+    let mut close = near.clone();
+    close[1] = 0.5;
+    let mine = svc
+        .create_record(
+            ALICE,
+            CreateKbRecordCommand {
+                title: Some("mine.md".into()),
+                file_type: Some("md".into()),
+                content: Some("quarterly plan".into()),
+                embedding: Some(close),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create record");
+    let theirs = svc
+        .create_record(
+            BOB,
+            CreateKbRecordCommand {
+                title: Some("theirs.md".into()),
+                file_type: Some("md".into()),
+                content: Some("other text".into()),
+                embedding: Some(near.clone()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create record");
+    // More of Bob's records than the semantic half of a search reads.
+    sqlx::query(
+        r#"
+        WITH copies AS (
+            INSERT INTO "Document" (id, name, owner, "fileType", "projectId", uploaded)
+            SELECT gen_random_uuid()::text, d.name, d.owner, d."fileType", d."projectId", d.uploaded
+            FROM "Document" d, generate_series(1, 300)
+            WHERE d.id = $1
+            RETURNING id
+        )
+        INSERT INTO kb_record_meta (document_id, kb_database_id, extracted_text, embedding)
+        SELECT c.id, rm.kb_database_id, rm.extracted_text, rm.embedding
+        FROM copies c, kb_record_meta rm
+        WHERE rm.document_id = $1
+        "#,
+    )
+    .bind(&theirs.id)
+    .execute(&pool)
+    .await
+    .expect("copy records");
+
+    let found = svc
+        .search(
+            ALICE,
+            KbSearchQuery {
+                query: Some("roadmap".into()),
+                query_embedding: Some(near),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("search");
+    assert_eq!(
+        found.items.iter().map(|item| &item.id).collect::<Vec<_>>(),
+        [&mine.id]
+    );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn quote_record_links_its_source_block_only_for_readers_of_the_source(pool: PgPool) {
+    insert_user(&pool, ALICE).await;
+    insert_user(&pool, BOB).await;
+    let svc = KbServiceImpl::in_memory(PgKbRepo::new(pool.clone()));
+
+    let source = Uuid::now_v7();
+    let card = Uuid::now_v7();
+    for (id, owner) in [(source, ALICE), (card, BOB)] {
+        sqlx::query(
+            r#"INSERT INTO "Document" (id, name, owner, "fileType", uploaded, "contentState", "contentLocation")
+               VALUES ($1, 'doc', $2, 'md', TRUE, 'ready', 'sync_service')"#,
+        )
+        .bind(id.to_string())
+        .bind(owner)
+        .execute(&pool)
+        .await
+        .expect("document should insert");
+    }
+    let object = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO document_object (id, document_id, node_id, kind) VALUES ($1, $2, 'block1', 'paragraph')",
+    )
+    .bind(object)
+    .bind(source.to_string())
+    .execute(&pool)
+    .await
+    .expect("object should insert");
+    let quote = || CreateKbRecordCommand {
+        document_id: Some(card.to_string()),
+        content: Some("the quoted sentence".into()),
+        source_object_id: Some(object),
+        ..Default::default()
+    };
+
+    // Bob cannot quote a block he cannot view, and nothing is captured.
+    assert!(matches!(
+        svc.create_record(BOB, quote()).await,
+        Err(KbError::NotFound)
+    ));
+    assert!(matches!(
+        svc.get_record(BOB, &card.to_string()).await,
+        Err(KbError::NotFound)
+    ));
+
+    sqlx::query(
+        r#"INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level)
+           VALUES ($1, 'document', $2, 'user', 'view')"#,
+    )
+    .bind(source)
+    .bind(BOB)
+    .execute(&pool)
+    .await
+    .expect("grant should insert");
+    svc.create_record(BOB, quote()).await.expect("quote");
+    let detail = svc
+        .get_record(BOB, &card.to_string())
+        .await
+        .expect("detail");
+    assert_eq!(detail.source_object_id, Some(object));
+    assert_eq!(detail.extracted_text, "the quoted sentence");
+    // Capturing a live document leaves its content where it is.
+    let location: Option<String> =
+        sqlx::query_scalar(r#"SELECT "contentLocation"::text FROM "Document" WHERE id = $1"#)
+            .bind(card.to_string())
+            .fetch_one(&pool)
+            .await
+            .expect("location");
+    assert_eq!(location.as_deref(), Some("sync_service"));
+
+    // Losing the source hides the link; the card stays.
+    sqlx::query("DELETE FROM entity_access WHERE entity_id = $1")
+        .bind(source)
+        .execute(&pool)
+        .await
+        .expect("revoke");
+    let detail = svc
+        .get_record(BOB, &card.to_string())
+        .await
+        .expect("detail");
+    assert_eq!(detail.source_object_id, None);
+
+    sqlx::query("DELETE FROM document_object WHERE id = $1")
+        .bind(object)
+        .execute(&pool)
+        .await
+        .expect("the source block can still be deleted");
 }

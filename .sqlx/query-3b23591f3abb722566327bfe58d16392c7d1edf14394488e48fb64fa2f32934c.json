@@ -1,0 +1,43 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT user_id, object_id, level, external_model\n            FROM agent_object_access_grants\n            WHERE agent_user_id = $1\n              AND object_kind = $2\n              AND user_id = ANY($3)\n              AND object_id = ANY($4)\n              AND task_id IS NULL\n              AND revoked_at IS NULL\n              AND (expires_at IS NULL OR expires_at > now())\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "object_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "level",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "external_model",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3b23591f3abb722566327bfe58d16392c7d1edf14394488e48fb64fa2f32934c"
+}

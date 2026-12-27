@@ -6,6 +6,7 @@ import {
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import { Telemetry } from '@rox-one/observability';
+import { scheduledActionClient } from '@service-scheduled-action/client';
 import type { ScheduledActionResponse } from '@service-scheduled-action/generated/schemas';
 import type {
   ConfirmSponsorshipRequest,
@@ -59,6 +60,7 @@ import {
   useUnusableItemsQuery,
   useUpdateScheduleMutation,
 } from './schedules';
+import { confirmPlan } from './task-plan';
 import { useActivateTemplateMutation } from './templates';
 import { unusableItemsFromWire } from './unusable-items';
 
@@ -146,6 +148,8 @@ export function createRoutineDetailSource(
   const run = useRunScheduleNowMutation({
     onError: (error) => callbacks.onError('Failed to start run', error),
   });
+  // Its page says how a confirmation ended, in place of a toast.
+  const confirmedRun = useRunScheduleNowMutation();
   const activate = useSetScheduleEnabledMutation({
     onError: (error) => callbacks.onError('Failed to update routine', error),
   });
@@ -244,7 +248,24 @@ export function createRoutineDetailSource(
     readRefused: () => !raw() && refusedId() === id(),
     update: save,
     run: () => run.mutate({ scheduleId: id() }),
-    runPending: () => run.isPending,
+    runPending: () => run.isPending || confirmedRun.isPending,
+    // Each read makes a new confirmation, so it is never cached.
+    async loadPlan() {
+      const plan = await scheduledActionClient.getRoutinePlan({
+        scheduleId: id(),
+      });
+      return plan.isOk() ? plan.value : undefined;
+    },
+    async confirmPlan(confirmation) {
+      const scheduleId = id();
+      const answer = await confirmPlan(scheduleId, (parentSpan) =>
+        confirmedRun.mutateAsync({ scheduleId, confirmation, parentSpan })
+      );
+      // Show what the routine is now, which this confirmation wasn't for.
+      if (answer.kind === 'conflict')
+        fireAndForget(detail.refetch(), 'routines');
+      return answer;
+    },
     setEnabled: (enabled) => activate.mutate({ scheduleId: id(), enabled }),
     activationPending: () => activate.isPending,
     duplicate() {

@@ -188,6 +188,30 @@ pub async fn execute_single_search_query(
                         websearch_to_tsquery('english', $2)
                     ) AS q
                 ),
+                readable_projects AS (
+                    SELECT p.id FROM "Project" p
+                    WHERE p."userId" = $1 AND p."deletedAt" IS NULL
+                    UNION
+                    SELECT ea.entity_id::text FROM entity_access ea
+                    JOIN caller_sources cs ON cs.source_id = ea.source_id
+                    WHERE ea.entity_type = 'project'
+                ),
+                readable_ids AS MATERIALIZED (
+                    SELECT d.id FROM "Document" d
+                    WHERE d.owner = $1 AND d."deletedAt" IS NULL
+                    UNION
+                    SELECT ea.entity_id::text FROM entity_access ea
+                    JOIN caller_sources cs ON cs.source_id = ea.source_id
+                    WHERE ea.entity_type = 'document'
+                    UNION
+                    SELECT d.id FROM "Document" d
+                    JOIN readable_projects rp ON rp.id = d."projectId"
+                    WHERE d."deletedAt" IS NULL
+                    UNION
+                    SELECT rg.record_id FROM kb_record_groups rg
+                    JOIN readable_projects rp ON rp.id = rg.group_id
+                    WHERE rg.is_primary = FALSE
+                ),
                 candidate_ids AS (
                     SELECT rm.document_id
                     FROM kb_record_meta rm
@@ -195,11 +219,32 @@ pub async fn execute_single_search_query(
                     WHERE rm.search_tsv @@ ts_q.q OR rm.title_snapshot ILIKE $13 ESCAPE '\'
                     UNION
                     (
-                        SELECT rm2.document_id
-                        FROM kb_record_meta rm2
-                        WHERE rm2.embedding IS NOT NULL
-                          AND (1.0 - (rm2.embedding <=> $11::vector)) >= 0.20
-                        ORDER BY rm2.embedding <=> $11::vector ASC
+                        -- The nearest of the records the caller can read and asked for: a
+                        -- limit over everyone's would leave none of them once other people's
+                        -- are nearer. OFFSET 0 measures distances only after the join and
+                        -- keeps the approximate index, which ignores the join, out of it.
+                        SELECT near.document_id
+                        FROM (
+                            SELECT rm2.document_id, rm2.embedding <=> $11::vector AS distance
+                            FROM readable_ids r
+                            JOIN kb_record_meta rm2 ON rm2.document_id = r.id
+                            JOIN "Document" d2 ON d2.id = r.id AND d2."deletedAt" IS NULL
+                            WHERE rm2.embedding IS NOT NULL
+                              AND ($3::uuid IS NULL OR rm2.kb_database_id = $3)
+                              AND ($5::text IS NULL OR rm2.inbox_state = $5)
+                              AND (cardinality($6::text[]) = 0 OR lower(COALESCE(d2."fileType", '')) = ANY($6::text[]))
+                              AND (
+                                  $4::text IS NULL
+                                  OR d2."projectId" = $4
+                                  OR EXISTS (
+                                      SELECT 1 FROM kb_record_groups rg
+                                      WHERE rg.record_id = d2.id AND rg.group_id = $4
+                                  )
+                              )
+                            OFFSET 0
+                        ) near
+                        WHERE 1.0 - near.distance >= 0.20
+                        ORDER BY near.distance ASC
                         LIMIT 200
                     )
                 ),

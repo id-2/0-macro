@@ -25,17 +25,22 @@ use extensions::outbound::http_tls::{
 };
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use serde_json::{Value, json};
-use sqlx::{PgPool, Row};
+use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 
 use crate::extensions_host_calls::{HostCallBackends, error_code};
+use crate::extensions_journal::{JournalPage, load_projected_journal};
 use crate::extensions_runtime::{
-    RuntimeError, authorize_call, load_projected_journal, load_session_snapshot_json,
-    profile_team_id, resolve_document_target, resolve_session_target, row_to_session_snapshot_json,
+    RuntimeError, authorize_call, load_session_snapshot_json, profile_team_id,
+    resolve_document_target, resolve_session_target, row_to_session_snapshot_json,
 };
 
+#[cfg(test)]
+mod test;
+
 const MAX_SUBMIT_VALUE_BYTES: usize = 64 * 1024;
-const MAX_FORK_LOG_ROWS: i64 = 2_000;
+/// A longer session is refused, never copied in part.
+const MAX_FORK_LOG_ROWS: usize = 10_000;
 
 /// Optional runtime bridge for live session creation, forking, and turn submission.
 #[async_trait]
@@ -235,9 +240,9 @@ async fn handle_messages_read(
         )
         .await?;
         backends.verify_proof_current(&proof).await?;
-        let entries = load_projected_journal(pool, session_id).await?;
-        let bounded: Vec<_> = entries.into_iter().take(limit as usize).collect();
-        return serde_json::to_value(bounded)
+        let page = JournalPage::newest(usize::try_from(limit).unwrap_or_default());
+        let entries = load_projected_journal(pool, session_id, page).await?;
+        return serde_json::to_value(entries)
             .map_err(|_| RuntimeError::new(StatusCode::INTERNAL_SERVER_ERROR, "host_unavailable"));
     }
 
@@ -442,6 +447,93 @@ async fn handle_sessions_start(
     load_session_snapshot_json(pool, session_id).await
 }
 
+/// The log rows a fork copies, column by column, under new ids.
+#[derive(Default)]
+struct ForkLog {
+    ids: Vec<Uuid>,
+    user_ids: Vec<Option<String>>,
+    directions: Vec<String>,
+    contents: Vec<Value>,
+    created: Vec<DateTime<Utc>>,
+    turns: u32,
+}
+
+impl ForkLog {
+    /// The session's log up to the end of `up_to_turn`, or all of it.
+    async fn read(
+        pool: &PgPool,
+        session_id: Uuid,
+        up_to_turn: Option<u32>,
+    ) -> Result<Self, RuntimeError> {
+        let rows = sqlx::query(
+            "SELECT user_id, direction, content, created_at
+             FROM agent_session_log
+             WHERE agent_session_id = $1
+             ORDER BY created_at ASC, id ASC
+             LIMIT $2",
+        )
+        .bind(session_id)
+        .bind(i64::try_from(MAX_FORK_LOG_ROWS + 1).unwrap_or(i64::MAX))
+        .fetch_all(pool)
+        .await
+        .map_err(RuntimeError::db)?;
+
+        let mut log = Self::default();
+        for row in rows {
+            let direction: String = row.try_get("direction").map_err(RuntimeError::db)?;
+            let content: Value = row.try_get("content").map_err(RuntimeError::db)?;
+            let is_prompt = direction == "to_runtime"
+                && content.get("method").and_then(Value::as_str) == Some("session/prompt");
+            if is_prompt {
+                let next_turn = log.turns.saturating_add(1);
+                if up_to_turn.is_some_and(|cap| next_turn > cap) {
+                    break;
+                }
+                log.turns = next_turn;
+            }
+            log.ids.push(Uuid::now_v7());
+            log.user_ids
+                .push(row.try_get("user_id").map_err(RuntimeError::db)?);
+            log.directions.push(direction);
+            log.contents.push(content);
+            log.created
+                .push(row.try_get("created_at").map_err(RuntimeError::db)?);
+        }
+
+        // A copy without the newest turns would look complete to the reader.
+        if log.ids.len() > MAX_FORK_LOG_ROWS {
+            return Err(RuntimeError::new(
+                StatusCode::TOO_MANY_REQUESTS,
+                "quota_exceeded",
+            ));
+        }
+        Ok(log)
+    }
+
+    async fn insert(
+        &self,
+        connection: &mut PgConnection,
+        session_id: Uuid,
+    ) -> Result<(), RuntimeError> {
+        sqlx::query(
+            "INSERT INTO agent_session_log (id, agent_session_id, user_id, direction, content, created_at)
+             SELECT row.id, $2, row.user_id, row.direction, row.content, row.created_at
+             FROM UNNEST($1::uuid[], $3::text[], $4::text[], $5::jsonb[], $6::timestamptz[])
+                 AS row(id, user_id, direction, content, created_at)",
+        )
+        .bind(&self.ids)
+        .bind(session_id)
+        .bind(&self.user_ids)
+        .bind(&self.directions)
+        .bind(&self.contents)
+        .bind(&self.created)
+        .execute(connection)
+        .await
+        .map_err(RuntimeError::db)?;
+        Ok(())
+    }
+}
+
 async fn handle_sessions_fork(
     pool: &PgPool,
     backends: &HostCallBackends,
@@ -524,37 +616,7 @@ async fn handle_sessions_fork(
         .map(str::to_owned)
         .or_else(|| source_name.map(|n| format!("{n} (fork)")));
 
-    let log_rows = sqlx::query(
-        "SELECT user_id, direction, content, created_at
-         FROM agent_session_log
-         WHERE agent_session_id = $1
-         ORDER BY created_at ASC, id ASC
-         LIMIT $2",
-    )
-    .bind(source_session_id)
-    .bind(MAX_FORK_LOG_ROWS)
-    .fetch_all(pool)
-    .await
-    .map_err(RuntimeError::db)?;
-
-    let mut copied_rows = Vec::new();
-    let mut current_turn: u32 = 0;
-    for row in log_rows {
-        let direction: String = row.try_get("direction").unwrap_or_default();
-        let content: Value = row.try_get("content").unwrap_or(Value::Null);
-        let is_prompt = direction == "to_runtime"
-            && content.get("method").and_then(Value::as_str) == Some("session/prompt");
-        if is_prompt {
-            let next_turn = current_turn.saturating_add(1);
-            if up_to_turn.is_some_and(|cap| next_turn > cap) {
-                break;
-            }
-            current_turn = next_turn;
-        }
-        let log_user_id: Option<String> = row.try_get("user_id").ok().flatten();
-        let created_at: DateTime<Utc> = row.try_get("created_at").unwrap_or_else(|_| Utc::now());
-        copied_rows.push((log_user_id, direction, content, created_at));
-    }
+    let log = ForkLog::read(pool, source_session_id, up_to_turn).await?;
 
     let source_record_id = Uuid::now_v7();
     let mut tx = pool.begin().await.map_err(RuntimeError::db)?;
@@ -594,27 +656,13 @@ async fn handle_sessions_fork(
     .await
     .map_err(RuntimeError::db)?;
 
-    for (log_user_id, direction, content, created_at) in copied_rows {
-        sqlx::query(
-            "INSERT INTO agent_session_log (id, agent_session_id, user_id, direction, content, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6)",
-        )
-        .bind(Uuid::now_v7())
-        .bind(new_session_id)
-        .bind(log_user_id.as_deref())
-        .bind(&direction)
-        .bind(&content)
-        .bind(created_at)
-        .execute(&mut *tx)
-        .await
-        .map_err(RuntimeError::db)?;
-    }
+    log.insert(&mut tx, new_session_id).await?;
 
     tx.commit().await.map_err(RuntimeError::db)?;
     Ok(json!({
         "sessionId": new_session_id.to_string(),
         "actingSessionId": source_session_id.to_string(),
-        "copiedTurns": current_turn,
+        "copiedTurns": log.turns,
     }))
 }
 

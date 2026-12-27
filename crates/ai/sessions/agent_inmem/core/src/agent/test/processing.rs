@@ -179,3 +179,79 @@ async fn a_pinned_model_that_became_unavailable_fails_instead_of_moving() {
     assert!(prompted.is_err(), "the pinned model is not available");
     assert!(engine.requests().is_empty(), "no other model ran the turn");
 }
+
+/// Answers conversation turns, and holds every helper call open.
+struct HeldHelpers {
+    turns: ScriptedEngine,
+    helpers: ScriptedEngine,
+    asked: tokio::sync::mpsc::UnboundedSender<()>,
+    held: std::sync::Mutex<
+        Vec<tokio::sync::mpsc::Sender<Result<StreamPart, agent_loop::AgentError>>>,
+    >,
+}
+
+impl TurnEngine for HeldHelpers {
+    fn supported_models(&self) -> &[&str] {
+        crate::testing::TEST_MODELS
+    }
+
+    fn run_turn(
+        &self,
+        request: TurnRequest,
+    ) -> tokio::sync::mpsc::Receiver<Result<StreamPart, agent_loop::AgentError>> {
+        if request.purpose == TurnPurpose::Conversation {
+            return self.turns.run_turn(request);
+        }
+        drop(self.helpers.run_turn(request));
+        let (parts, receiver) = tokio::sync::mpsc::channel(1);
+        self.held.lock().unwrap().push(parts);
+        self.asked.send(()).unwrap();
+        receiver
+    }
+}
+
+/// Once a pin is confirmed the summary a helper was writing has stopped, and
+/// the images still waiting to be read for it were never sent.
+#[tokio::test]
+async fn a_pin_is_confirmed_once_the_helpers_have_stopped() {
+    let (asked, mut asks) = tokio::sync::mpsc::unbounded_channel();
+    let engine = Arc::new(HeldHelpers {
+        turns: ScriptedEngine::new(vec![StreamPart::Content("ok".into())]),
+        helpers: ScriptedEngine::new(vec![]),
+        asked,
+        held: std::sync::Mutex::default(),
+    });
+    let recorded = with_summaries(Arc::clone(&engine), async |connection, session, state| {
+        use_model(&state, "other-model");
+        // Seven images are 11,200 tokens, under a long message; the seventh
+        // message starts a summary, and does not wait for it.
+        for message in 0..7 {
+            show_images(&connection, &session, message * 7, 7).await;
+        }
+        for _ in 0..4 {
+            asks.recv().await.expect("an image is being read");
+        }
+        let settled = state
+            .store
+            .get(&state.session_id)
+            .and_then(|session| Some(session.summarizing.pending.as_ref()?.settled.clone()))
+            .expect("a summary is being written");
+        connection
+            .send_request(set_processing(&session, Processing::Pinned))
+            .block_task()
+            .await
+            .expect("a selected model can be pinned");
+        settled.has_changed().is_err()
+    })
+    .await;
+
+    assert!(
+        recorded.out,
+        "the summary stopped before the pin was confirmed"
+    );
+    assert_eq!(
+        engine.helpers.requests().len(),
+        4,
+        "no further image went to the helper model"
+    );
+}

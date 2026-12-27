@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT document.\"fileType\" AS file_type,\n                   (\n                       SELECT extracted.content FROM \"DocumentText\" extracted\n                       WHERE extracted.\"documentId\" = document.id\n                       LIMIT 1\n                   ) AS \"extracted?\"\n            FROM \"Document\" document\n            WHERE document.id = $1 AND document.owner = $2 AND document.\"deletedAt\" IS NULL\n              AND NOT EXISTS (\n                  SELECT 1 FROM document_sub_type\n                  WHERE document_sub_type.document_id = document.id\n                    AND document_sub_type.sub_type = 'task'\n              )\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "file_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "extracted?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true,
+      null
+    ]
+  },
+  "hash": "977df17c245d618868d76bdded2d9e0419a31243f4d0cbc5f4287eb52b097e54"
+}

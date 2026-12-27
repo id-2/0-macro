@@ -109,6 +109,10 @@ lists what this group may depend on. `cargo x deps` reports edges that break it.
 | [`sessions/agent_changes/core`](sessions/agent_changes/core/) (package `agent_changes_core`) | Part of `agent_changes`: the domain: models, ports and services. No I/O. |
 | [`sessions/agent_changes/inbound`](sessions/agent_changes/inbound/) (package `agent_changes_inbound`) | Part of `agent_changes`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
 | [`sessions/agent_changes/outbound`](sessions/agent_changes/outbound/) (package `agent_changes_outbound`) | Part of `agent_changes`: the outbound adapters behind the core's ports: storage, queues and external clients. |
+| [`sessions/agent_evidence`](sessions/agent_evidence/) | Part of agent sessions: a tamper-evident log per session of what an agent's result rests on, the card derived from it, and a person's review. |
+| [`sessions/agent_evidence/core`](sessions/agent_evidence/core/) (package `agent_evidence_core`) | Part of `agent_evidence`: the domain: models, ports and services. No I/O. |
+| [`sessions/agent_evidence/inbound`](sessions/agent_evidence/inbound/) (package `agent_evidence_inbound`) | Part of `agent_evidence`: the HTTP routes that read the card and record a review. |
+| [`sessions/agent_evidence/outbound`](sessions/agent_evidence/outbound/) (package `agent_evidence_outbound`) | Part of `agent_evidence`: the Postgres adapters behind the core's ports. |
 | [`sessions/agent_harness`](sessions/agent_harness/AGENTS.md) | Part of agent sessions: orchestrates sandboxed coding-agent sessions end to end — provisioning containers, speaking to each coding-agent runtime (Cursor, Codex), routing … |
 | [`sessions/agent_harness/container/sidecar`](sessions/agent_harness/container/sidecar/AGENTS.md) |  |
 | [`sessions/agent_harness/core`](sessions/agent_harness/core/AGENTS.md) (package `agent_harness_core`) | Part of `agent_harness`: the domain: models, ports and services. No I/O. |

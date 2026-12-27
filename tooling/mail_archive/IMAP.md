@@ -178,9 +178,46 @@ writers to one spool are rejected.
 New messages arriving after a folder's frozen UID search are counted as
 `arrivals_outside_snapshot` warnings. They are outside this snapshot, not silently
 considered imported. To capture new arrivals, start a new snapshot and review
-its occurrence/deduplication policy in the transfer plan. This version does not
-provide a continuously updated cursor or automatic catch-up; per-folder
-snapshots also are not an atomic account-wide point in time.
+its occurrence/deduplication policy in the transfer plan. For mail already
+imported into Rox, use the catch-up below. There is no continuously updated
+cursor; per-folder snapshots also are not an atomic account-wide point in time.
+
+## Catch up after an import
+
+A complete snapshot records a `source` object in `.source.json`: an opaque
+digest of the account and source tag, and per folder its `UIDVALIDITY` and
+highest UID. `rox_import.py plan` copies it into the import job, so the position
+lives in Rox and not on this computer. To import only what arrived since:
+
+```sh
+python3 tooling/mail_archive/rox_import.py since /private/since.json \
+  --api https://mail-api.example.invalid \
+  --mailbox 00000000-0000-4000-8000-000000000001 \
+  --credentials /private/session.json
+
+python3 tooling/mail_archive/imap_source.py \
+  --host imap.example.invalid --credentials /private/source-credentials.json \
+  --source source-snapshot-1 --all-folders \
+  --since /private/since.json --output /private/source-catch-up-1
+```
+
+Then stage, plan and apply that output as before, with a new archive and plan
+file. Keep the source tag, host, port and username: another value names every
+message differently, so it stops with `source_not_imported_before` instead of
+importing the mailbox again. `since.json` holds digests only.
+
+- Skipping uses occurrence keys, not UID ranges. A message is skipped when an
+  earlier job of this inbox created it, even if its owner deleted it later, or
+  when it failed for good. A message that was never uploaded, or that a rollback
+  removed, is imported.
+- When any folder's `UIDVALIDITY` changed, its UIDs name other messages. The
+  whole selection is read again (`source_reset` in the report) and the service
+  matches equal bytes in equal folders to earlier imports, so only the rest is
+  uploaded. Gmail uses `X-GM-MSGID` and never needs this.
+- With nothing new the snapshot completes empty and `plan` reports `nothing_new`.
+- An IMAP message moved between source folders gets a new UID there and is
+  imported as a new occurrence. A Gmail label change does not import it again.
+- A job holds at most 1,000 messages, a catch-up too.
 
 The default limits are 100,000 selected occurrences and 2 GiB of retained EML.
 `--max-messages` and `--max-bytes` can raise those limits. A single message is
@@ -221,11 +258,14 @@ acceptance additionally needs the disposable host in `TRANSFER.md`.
 >>> from pathlib import Path
 >>> from tempfile import TemporaryDirectory
 >>> from unittest.mock import patch
->>> from tooling.mail_archive.imap_source import capture, connect, decode_mailbox, fetch_metadata, mailbox_argument, internal_date, SourceError, credentials, discover_folders, list_token, validate_destination_path
+>>> from tooling.mail_archive.imap_source import capture, connect, decode_mailbox, fetch_metadata, mailbox_argument, internal_date, SourceError, credentials, discover_folders, list_token, load_since, source_identity, validate_destination_path
 >>> from tooling.mail_archive.archive import ingest, key
 >>> class LoginFixture(imaplib.IMAP4):
 ...     def __init__(self, *args, **kwargs):
 ...         self.state = 'NONAUTH'
+...         self._encoding = 'ascii'
+...     def _refresh_capabilities(self):  # newer imaplib asks again after LOGIN
+...         pass
 ...     def _simple_command(self, command, *args):
 ...         assert command == 'LOGIN'
 ...         self.login_arguments = args
@@ -233,7 +273,8 @@ acceptance additionally needs the disposable host in `TRANSFER.md`.
 >>> login_name = 'synthetic "identity" \\ path'
 >>> with patch('tooling.mail_archive.imap_source.BoundedIMAP', LoginFixture):
 ...     login = connect('127.0.0.1', 143, {'username': login_name, 'password': 'synthetic password'}, plain_loopback=True)
->>> parsed_name, remainder, quoted = list_token(login.login_arguments[0].encode())
+>>> sent_name = login.login_arguments[0]
+>>> parsed_name, remainder, quoted = list_token(sent_name if isinstance(sent_name, bytes) else sent_name.encode())
 >>> (parsed_name.decode(), remainder, quoted) == (login_name, b'', True)
 True
 >>> class Source:
@@ -301,6 +342,46 @@ True
 >>> reads == (fake.select_calls, fake.body_calls) and not any(base.glob('bad-path-*'))
 True
 >>> validate_destination_path('я' * 100)
+>>> source_state = json.loads((base / 'spool' / '.source.json').read_text())['source']
+>>> source_state == {'key': source_identity('opaque-origin', 'test-source'), 'kind': 'imap', 'reset': False, 'cursors': [{'folder': key('opaque-origin', 'INBOX'), 'uid_validity': 17, 'last_uid': 12}]}
+True
+>>> since_file = base / 'since.json'
+>>> _ = since_file.write_text(json.dumps({'version': 1, 'kind': 'rox_import_since', 'sources': {source_state['key']: source_state['cursors']}, 'known': sorted(mapping['entries'])}))
+>>> since_file.chmod(0o600)
+>>> since = load_since(since_file, source_state['key'])
+>>> try:
+...     load_since(since_file, source_identity('opaque-origin', 'another-tag'))
+... except SourceError as error:
+...     print(error)
+source_not_imported_before
+>>> class Grown(Source):
+...     messages = {**Source.messages, **{uid: b'Message-ID: <%d>\r\nSubject: New\r\n\r\nnew' % uid for uid in (13, 14, 15)}}
+...     def uid(self, command, *args):
+...         if command == 'SEARCH':
+...             return 'OK', [b' '.join(b'%d' % uid for uid in self.messages)]
+...         return super().uid(command, *args)
+>>> grown = Grown()
+>>> delta = capture(grown, base / 'delta', 'test-source', 'opaque-origin', folders, since=since)
+>>> delta['complete'], delta['copied'], delta['already_imported'], delta['warnings'], grown.body_calls
+(True, 3, 2, [], 3)
+>>> delta_state = json.loads((base / 'delta' / '.source.json').read_text())
+>>> len(delta_state['entries']), delta_state['source']['cursors'][0]['last_uid'], set(delta_state['entries']) & set(mapping['entries'])
+(3, 15, set())
+>>> retried = capture(grown, base / 'delta', 'test-source', 'opaque-origin', folders, since=since)
+>>> retried['repeated'], retried['copied'], retried['warnings']
+(3, 0, [])
+>>> try:
+...     capture(grown, base / 'delta', 'test-source', 'opaque-origin', folders)
+... except SourceError as error:
+...     print(error)
+snapshot_configuration_changed
+>>> empty = capture(fake, base / 'empty', 'test-source', 'opaque-origin', folders, since=since)
+>>> empty['complete'], empty['snapshot_messages'], empty['already_imported']
+(True, 0, 2)
+>>> grown.validity = 18
+>>> renamed = capture(grown, base / 'renamed', 'test-source', 'opaque-origin', folders, since=since)
+>>> renamed['copied'], renamed['source_reset'], json.loads((base / 'renamed' / '.source.json').read_text())['source']['reset']
+(5, True, True)
 >>> fake.validity = 18
 >>> capture(fake, base / 'spool', 'test-source', 'opaque-origin', folders)['errors'][0]['reason']
 'uidvalidity_changed'
@@ -403,7 +484,7 @@ folder_mapping_required
 ...     def uid(self, command, *args):
 ...         if command == 'SEARCH':
 ...             if args == (None, 'ALL'):
-...                 return 'OK', [b'21 22 23']
+...                 return 'OK', [b' '.join(b'%d' % uid for uid in self.messages)]
 ...             assert args[:2] == (None, 'X-GM-LABELS'), args
 ...             wanted = args[2].strip('"').encode()
 ...             return 'OK', [b' '.join(b'%d' % uid for uid, m in self.messages.items() if wanted in m[1])]
@@ -439,6 +520,11 @@ True
 >>> selected = capture(gmail, base / 'gmail-work', 'gmail-work', 'opaque-gmail', [(all_mail, None)], gmail={'labels': ['Work', '\\Inbox'], 'label_map': {'Work': ['Projects/Work']}})
 >>> selected['copied'], [e['mailboxes'] for e in json.loads((base / 'gmail-work' / '.source.json').read_text())['entries'].values()]
 (1, [['Inbox', 'Project/Alpha', 'Projects/Work']])
+>>> gmail_since = {'validity': {key('opaque-gmail', all_mail): 4}, 'known': sorted(gmail_manifest['entries'])}
+>>> Gmail.messages[24] = (b'1278455344230334868', b'(\\Inbox)', b'', b'Message-ID: <new>\r\nSubject: New\r\n\r\nnew')
+>>> caught_up = capture(gmail, base / 'gmail-new', 'gmail-source', 'opaque-gmail', [(all_mail, None)], gmail={'labels': None}, since=gmail_since)
+>>> caught_up['copied'], caught_up['already_imported'], caught_up['source_reset']
+(1, 3, False)
 >>> try:
 ...     capture(gmail, base / 'gmail-work', 'gmail-work', 'opaque-gmail', [(all_mail, None)], gmail={'labels': ['Work']})
 ... except SourceError as error:

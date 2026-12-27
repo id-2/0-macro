@@ -551,6 +551,24 @@ def validate_live_predecessor(target: ReleaseTarget, *, allow_release_id: str | 
     return manifest
 
 
+def predecessor_identity(manifest: Mapping[str, object], files: Mapping[str, FileInfo]) -> dict[str, str | None]:
+    """Name the live build by commit, or by its complete content when its label is not a commit."""
+    label = manifest.get("gitSha")
+    label = label if isinstance(label, str) else None
+    commit = label is not None and re.fullmatch(r"[0-9a-f]{7,40}", label) is not None
+    return {"kind": "commit" if commit else "content", "gitSha": label, "payloadDigest": artifact_digest(files)}
+
+
+def _require_predecessor(identity: Mapping[str, object], expected_payload: str | None) -> None:
+    """A build that names no commit is accepted only as the exact bytes an operator reviewed."""
+    if expected_payload is None:
+        _require(identity.get("kind") == "commit",
+                 "Live build names no commit; publication requires its reviewed payload SHA-256")
+        return
+    _require(re.fullmatch(r"[0-9a-f]{64}", expected_payload), "Expected live payload SHA-256 is invalid")
+    _require(identity.get("payloadDigest") == expected_payload, "Live payload differs from the reviewed predecessor")
+
+
 def read_receipt(target: ReleaseTarget, source: Path, sha: str) -> dict:
     sdir = ensure_state_dir(target, source, create=False)
     receipt = read_json(sdir / RECEIPT_NAME)
@@ -638,7 +656,8 @@ def checked_payload(target: ReleaseTarget, source: Path, sha: str, receipt: dict
     return root, files
 
 
-def publish(target: ReleaseTarget, source: Path, sha: str, expected_index: str) -> dict:
+def publish(target: ReleaseTarget, source: Path, sha: str, expected_index: str,
+            expected_payload: str | None = None) -> dict:
     """Publish only the checked payload; return existing proof for an identical retry."""
     started = time.monotonic()
     with release_lock(target, source):
@@ -659,12 +678,18 @@ def publish(target: ReleaseTarget, source: Path, sha: str, expected_index: str) 
             _require(receipt.get("gitTree") == tree and receipt["old_index"] == expected_index
                      and receipt["artifact_digest"] == payload_digest and receipt.get("manifest") == manifest
                      and _payload(receipt["files"]) == _payload(new), "Retry differs from the published release")
+            # Receipts written before predecessors were recorded are bound by their snapshot digest alone.
+            if expected_payload is not None or "predecessor" in receipt:
+                _require(isinstance(receipt.get("predecessor"), dict), "Receipt does not record its predecessor")
+                _require_predecessor(receipt["predecessor"], expected_payload)
             checked_payload(target, source, sha, receipt)
             return receipt
         old, old_dirs = _tree(target.live)
         _require(all(name in old for name in METADATA_FILES), "Previous frontend metadata is incomplete")
         _require(old["index.html"]["sha"] == expected_index, "Production index changed since preflight")
-        validate_live_predecessor(target, allow_release_id=source.parent.name, files=old)
+        live_manifest = validate_live_predecessor(target, allow_release_id=source.parent.name, files=old)
+        predecessor = predecessor_identity(live_manifest, old)
+        _require_predecessor(predecessor, expected_payload)
         expected_files, expected_dirs = _expected_entries(old, old_dirs, new, new_dirs)
         changed = [name for name in new if old.get(name) != expected_files[name]]
         sroot = state_root(target)
@@ -681,7 +706,7 @@ def publish(target: ReleaseTarget, source: Path, sha: str, expected_index: str) 
             "old_index": expected_index, "new_index": new["index.html"]["sha"],
             "artifact_digest": payload_digest, "snapshot_digest": _fingerprint((old, old_dirs)),
             "files": expected_files, "new_files": {name: info["sha"] for name, info in new.items()},
-            "directories": expected_dirs, "manifest": manifest,
+            "directories": expected_dirs, "manifest": manifest, "predecessor": predecessor,
             "timings": {"preflight_seconds": round(preflight - started, 6), "snapshot_seconds": round(snapshot_done - preflight, 6)},
         }
         write_receipt(receipt_path, receipt)

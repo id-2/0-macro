@@ -9,6 +9,7 @@ ai_tools = ["email_core/ai_tools", "soup_types/schema"]
 
 [dependencies]
 workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
+agent_object_access_core = { workspace = true }
 anyhow = { workspace = true }
 call_core = { workspace = true  }
 channels_core = { workspace = true, features = ["list"] }

@@ -38,9 +38,9 @@ and records the exact source and artifact identity. Publication preserves a
 verified snapshot and existing assets, switches the index last, and rejects
 stale or conflicting retries. Verification checks public bytes and MIME types.
 
-The adapter does not schedule work, approve a PR, merge it, grant server access,
-or connect the daemon's `in_review` state to a deployment. An authorized
-controller must perform those admission checks before invoking it. It remains
-inactive until the target and executor have been configured and accepted.
+The adapter does not schedule work, approve a PR, merge it or grant server access.
+The daemon's optional [review sequence](../../docs/guides/linear-slack-automation.md#review-merge-release-next-task)
+performs the admission checks and invokes it. Both remain inactive until the
+target and executor have been configured and accepted.
 See the [production release contract](../../docs/guides/production-rox-one.md#10-build-and-deploy)
 for configuration, resource requirements, and recovery.

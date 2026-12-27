@@ -50,6 +50,9 @@ Observability: [Grafana for Datadog users](guides/grafana-for-datadog-users.md)
 Bots: [building a bot](guides/bots.md) (set one up in the app, then search and
 post from the TypeScript SDK).
 
+Agent capacity: [registered agents, active runs and delegated work](development/agent-capacity.md),
+the limits and how to measure them.
+
 Agent session activity: [correlation and visibility](architecture/agent-activity-correlation.md).
 
 Agent teammates control plane: [one typed admin endpoint and reconcilers](design/teammates-control-plane.md) (proposed).

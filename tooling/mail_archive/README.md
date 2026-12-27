@@ -66,6 +66,40 @@ explicit JMAP account with a durable journal. [IMAP.md](IMAP.md) describes
 read-only source snapshots. The commands are opt-in and keep credentials
 separate from both the archive and its manifest.
 
+## Reproduce the connected browser verification
+
+`verify_browser_import.py` imports EML files through the real import panel, in
+Chromium, into a real `email_service` with its own database and object storage.
+It needs Chromium for Playwright, `psql`, `redis-server`, `moto_server`
+(`pip install 'moto[s3,sqs,server]'`), a debug build of the service, the built
+settings fixture, and a local, fully migrated database whose role may create
+databases. Build the fixture from `apps/web`:
+
+```sh
+just ensure-cache-wasm
+bunx --bun vite build --config tests/functional/vite.config.ts
+```
+
+Then, from the repository root:
+
+```sh
+cargo build -p email_service
+python3 tooling/mail_archive/verify_browser_import.py \
+  --service target/debug/email_service \
+  --page apps/web/node_modules/.functional-dist \
+  --database-url "$DATABASE_URL" --sizes 10,100,1000
+```
+
+The database is only a template: the run works in a copy and drops it. All
+listeners are on loopback, mail is synthetic, and the other services the email
+service calls are stand-ins that answer `{}`. With `pg_stat_statements` in
+`shared_preload_libraries`, the run also reports database work. Set
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use a browser that is already installed.
+
+Every check prints one JSON line and the last one is `{"ok":true}`. The
+[validation record](../../docs/historical-mail-import-validation.md) holds the
+observed results and what they do not cover.
+
 ## Executable example
 
 From the repository root run

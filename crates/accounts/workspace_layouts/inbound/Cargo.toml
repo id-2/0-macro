@@ -1,0 +1,18 @@
+[package]
+edition = "2024"
+name = "workspace_layouts_inbound"
+publish = false
+version = "0.1.0"
+
+[dependencies]
+workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
+axum = { workspace = true }
+model_error_response = { workspace = true }
+rox_authorization_core = { workspace = true, default-features = false }
+rox_authorization_inbound = { workspace = true, default-features = false }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+utoipa = { workspace = true, features = ["uuid"] }
+uuid = { workspace = true, features = ["serde"] }
+workspace_layouts_core = { workspace = true, default-features = false }

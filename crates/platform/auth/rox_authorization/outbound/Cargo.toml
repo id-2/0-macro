@@ -27,3 +27,4 @@ harness_id = { workspace = true, features = ["test-utils"] }
 jsonwebtoken = { workspace = true }
 rox_auth = { workspace = true, features = ["testing"] }
 rox_db_migrator = { workspace = true }
+tokio = { workspace = true }

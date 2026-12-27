@@ -8,18 +8,25 @@ use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
+mod catch_up;
+mod rollback;
+
 struct JobRow {
     id: Uuid,
     owner_id: String,
     target_link_id: Uuid,
     manifest: serde_json::Value,
     state: String,
+    source: Option<serde_json::Value>,
+    rolled_back_at: Option<DateTime<Utc>>,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
 }
 struct LockedJobRow {
     target_link_id: Uuid,
     state: String,
+    has_source: bool,
+    rolled_back: bool,
 }
 
 struct KeyedItemRow {
@@ -33,6 +40,8 @@ struct KeyedItemRow {
     thread_id: Option<Uuid>,
     error: Option<String>,
     deleted: bool,
+    already_present: bool,
+    rollback: Option<String>,
 }
 
 struct ItemRow {
@@ -43,6 +52,8 @@ struct ItemRow {
     thread_id: Option<Uuid>,
     error: Option<String>,
     deleted: bool,
+    already_present: bool,
+    rollback: Option<String>,
 }
 fn infrastructure(_: impl std::fmt::Display) -> ImportError {
     ImportError::Infrastructure
@@ -74,6 +85,12 @@ async fn begin_read(pool: &PgPool) -> Result<Transaction<'static, Postgres>, Imp
 }
 fn state(value: &str) -> Result<ImportState, ImportError> {
     serde_json::from_value(serde_json::Value::String(value.to_owned())).map_err(infrastructure)
+}
+fn rollback_outcome(value: Option<String>) -> Result<Option<ImportRollbackOutcome>, ImportError> {
+    value
+        .map(|value| serde_json::from_value(serde_json::Value::String(value)))
+        .transpose()
+        .map_err(infrastructure)
 }
 fn state_name(state: ImportState) -> &'static str {
     match state {
@@ -116,7 +133,8 @@ async fn locked_job(
     .ok_or(ImportError::NotFound)?;
     owner_lock(conn, actor, target).await?;
     let job = sqlx::query_as!(LockedJobRow,
-        "SELECT target_link_id, state FROM email_import_jobs WHERE id = $1 AND owner_id = $2 FOR UPDATE",
+        r#"SELECT target_link_id, state, source IS NOT NULL AS "has_source!", rolled_back_at IS NOT NULL AS "rolled_back!"
+        FROM email_import_jobs WHERE id = $1 AND owner_id = $2 FOR UPDATE"#,
         id, actor,
     ).fetch_optional(&mut *conn).await.map_err(database)?.ok_or(ImportError::NotFound)?;
     if job.target_link_id != target {
@@ -162,10 +180,11 @@ async fn read_item(
         SELECT j.target_link_id, j.state AS job_state, j.updated_at,
             COALESCE(i.frozen_entry, j.manifest->'entries'->(i.ordinal - 1)) AS "entry!",
             COALESCE(j.fallback_received_at, j.manifest->>'fallback_received_at') AS "fallback_received_at!",
-            i.state, i.message_id, i.thread_id, i.error,
+            i.state, i.message_id, i.thread_id, i.error, i.already_present, i.rollback,
             (i.state = 'imported' AND m.id IS NULL) AS "deleted!"
         FROM (
-            SELECT job_id, key, ordinal, frozen_entry, state, message_id, thread_id, error
+            SELECT job_id, key, ordinal, frozen_entry, state, message_id, thread_id, error,
+                already_present, rollback
             FROM email_import_items
             WHERE (job_id, key) >= ($1, $3)
             ORDER BY job_id, key LIMIT 1
@@ -205,6 +224,8 @@ async fn read_item(
                 thread_id: row.thread_id,
                 error: row.error,
                 deleted: row.deleted,
+                already_present: row.already_present,
+                rollback: rollback_outcome(row.rollback)?,
             },
             updated_at: row.updated_at,
         },
@@ -225,6 +246,7 @@ async fn assemble(
         ItemRow,
         r#"
         SELECT i.job_id, i.key, i.state, i.message_id, i.thread_id, i.error,
+            i.already_present, i.rollback,
             (i.state = 'imported' AND m.id IS NULL) AS "deleted!"
         FROM email_import_items i
         LEFT JOIN LATERAL (
@@ -264,6 +286,7 @@ async fn assemble(
                         ImportItemState::Failed => counts.failed += 1,
                         ImportItemState::Imported => {
                             counts.imported += 1;
+                            counts.already_present += u32::from(item.already_present);
                             counts.imported_bytes += entry.size;
                         }
                     }
@@ -273,6 +296,8 @@ async fn assemble(
                         message_id: item.message_id,
                         thread_id: item.thread_id,
                         deleted: item.deleted,
+                        already_present: item.already_present,
+                        rollback: rollback_outcome(item.rollback)?,
                         error: item.error,
                     })
                 })
@@ -284,6 +309,12 @@ async fn assemble(
                 entries,
                 counts,
                 fallback_received_at: manifest.fallback_received_at,
+                source: row
+                    .source
+                    .map(serde_json::from_value)
+                    .transpose()
+                    .map_err(infrastructure)?,
+                rolled_back_at: row.rolled_back_at,
                 created_at: row.created_at,
                 updated_at: row.updated_at,
             })
@@ -297,7 +328,7 @@ async fn read_job(
     id: Uuid,
 ) -> Result<ImportJob, ImportError> {
     let row = sqlx::query_as!(JobRow, r#"
-            SELECT j.id,j.owner_id,j.target_link_id,j.manifest,j.state,j.created_at,j.updated_at
+            SELECT j.id,j.owner_id,j.target_link_id,j.manifest,j.state,j.source,j.rolled_back_at,j.created_at,j.updated_at
             FROM email_import_jobs j JOIN email_links l ON l.id = j.target_link_id
             WHERE j.id = $1 AND j.owner_id = $2 AND l.rox_id = $2 AND l.provider = 'ROX' AND l.disconnect_requested_at IS NULL AND l.deleting_at IS NULL
         "#, id, actor).fetch_optional(&mut *conn).await.map_err(database)?.ok_or(ImportError::NotFound)?;
@@ -342,32 +373,36 @@ impl ImportRepository for EmailPgRepo {
     ) -> Result<ImportJob, ImportError> {
         validate_manifest(manifest)?;
         let actor = actor.as_ref();
-        let value = serde_json::to_value(manifest).map_err(infrastructure)?;
+        let mut value = serde_json::to_value(manifest).map_err(infrastructure)?;
+        let source = value
+            .as_object_mut()
+            .and_then(|manifest| manifest.remove("source"));
         let mut tx = begin(&self.pool).await?;
         owner_lock(&mut tx, actor, manifest.target_link_id).await?;
         let inserted = sqlx::query_scalar!(
             r#"
-            INSERT INTO email_import_jobs (id, owner_id, target_link_id, manifest, fallback_received_at)
-            VALUES ($1,$2,$3,$4,$4::jsonb->>'fallback_received_at')
+            INSERT INTO email_import_jobs (id, owner_id, target_link_id, manifest, fallback_received_at, source)
+            VALUES ($1,$2,$3,$4,$4::jsonb->>'fallback_received_at',$5)
             ON CONFLICT (id) DO NOTHING RETURNING id
         "#,
             manifest.id,
             actor,
             manifest.target_link_id,
-            &value
+            &value,
+            source.as_ref()
         )
         .fetch_optional(&mut *tx)
         .await
         .map_err(database)?
         .is_some();
         let job = sqlx::query_as!(JobRow,
-            "SELECT id,owner_id,target_link_id,manifest,state,created_at,updated_at FROM email_import_jobs WHERE id = $1 FOR UPDATE",
+            "SELECT id,owner_id,target_link_id,manifest,state,source,rolled_back_at,created_at,updated_at FROM email_import_jobs WHERE id = $1 FOR UPDATE",
             manifest.id,
         ).fetch_one(&mut *tx).await.map_err(database)?;
         if job.owner_id != actor {
             return Err(ImportError::NotFound);
         }
-        if job.manifest != value {
+        if job.manifest != value || job.source != source {
             return Err(ImportError::Conflict(
                 "job ID already belongs to a different manifest",
             ));
@@ -385,6 +420,18 @@ impl ImportRepository for EmailPgRepo {
             .execute(&mut *tx)
             .await
             .map_err(database)?;
+            if let Some(source) = &manifest.source {
+                catch_up::adopt_pending(&mut tx, manifest.id, manifest.target_link_id).await?;
+                if source.reset {
+                    catch_up::adopt_after_reset(
+                        &mut tx,
+                        manifest.id,
+                        manifest.target_link_id,
+                        &source.key,
+                    )
+                    .await?;
+                }
+            }
         }
         let result = assemble(&mut tx, vec![job])
             .await?
@@ -405,7 +452,7 @@ impl ImportRepository for EmailPgRepo {
         let mut rows = sqlx::query!(
             r#"
             WITH page AS MATERIALIZED (
-                SELECT id,owner_id,target_link_id,manifest,state,created_at,updated_at
+                SELECT id,owner_id,target_link_id,manifest,state,source,rolled_back_at,created_at,updated_at
                 FROM email_import_jobs
                 WHERE owner_id = $1 AND (created_at,id) < (
                     COALESCE($2::timestamptz,'infinity'::timestamptz),
@@ -415,7 +462,7 @@ impl ImportRepository for EmailPgRepo {
             )
             SELECT page.id AS "id!",page.owner_id AS "owner_id!",
                 page.target_link_id AS "target_link_id!",page.manifest AS "manifest!",
-                page.state AS "state!",page.created_at AS "created_at!",
+                page.state AS "state!",page.source,page.rolled_back_at,page.created_at AS "created_at!",
                 page.updated_at AS "updated_at!",COALESCE(l.eligible,false) AS "eligible!"
             FROM page
             LEFT JOIN LATERAL (
@@ -455,6 +502,8 @@ impl ImportRepository for EmailPgRepo {
                 target_link_id: row.target_link_id,
                 manifest: row.manifest,
                 state: row.state,
+                source: row.source,
+                rolled_back_at: row.rolled_back_at,
                 created_at: row.created_at,
                 updated_at: row.updated_at,
             })
@@ -504,6 +553,14 @@ impl ImportRepository for EmailPgRepo {
         .execute(&mut *tx)
         .await
         .map_err(database)?;
+        if next == ImportState::Running {
+            // Another job may have delivered these occurrences since this one
+            // was planned; with nothing left to upload the job is complete.
+            if job.has_source {
+                catch_up::adopt_pending(&mut tx, id, job.target_link_id).await?;
+            }
+            update_import_progress(&mut tx, id).await?;
+        }
         let result = read_job(&mut tx, actor.as_ref(), id).await?;
         tx.commit().await.map_err(database)?;
         Ok(result)
@@ -525,6 +582,16 @@ impl ImportRepository for EmailPgRepo {
                 .map(Some);
         }
         require_running(state(&job.state)?)?;
+        // The inbox lock makes this the last word on concurrent jobs that
+        // plan the same occurrence: only one of them creates its message.
+        if job.has_source
+            && catch_up::adopt(&mut tx, id, job.target_link_id, &[key.to_owned()]).await? > 0
+        {
+            update_import_progress(&mut tx, id).await?;
+            return finish_upload(tx, actor.as_ref(), id, key, receipt)
+                .await
+                .map(Some);
+        }
         let keys = object_keys(blobs);
         let registered = sqlx::query_scalar!(
             r#"
@@ -590,6 +657,14 @@ impl ImportRepository for EmailPgRepo {
             return finish_upload(tx, actor.as_ref(), id, key, receipt).await;
         }
         require_running(state(&job.state)?)?;
+        // The inbox lock makes this the last word on concurrent jobs that
+        // plan the same occurrence: only one of them creates its message.
+        if job.has_source
+            && catch_up::adopt(&mut tx, id, job.target_link_id, &[key.to_owned()]).await? > 0
+        {
+            update_import_progress(&mut tx, id).await?;
+            return finish_upload(tx, actor.as_ref(), id, key, receipt).await;
+        }
         let keys = object_keys(blobs);
         let safe = sqlx::query_scalar!(
             r#"
@@ -831,6 +906,23 @@ impl ImportRepository for EmailPgRepo {
         }
         tx.commit().await.map_err(database)?;
         Ok(())
+    }
+
+    async fn rollback_report(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+    ) -> Result<ImportRollbackReport, ImportError> {
+        rollback::report(&self.pool, actor, id).await
+    }
+
+    async fn rollback_batch(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+        after: i32,
+    ) -> Result<email_core::mail_import::rollback::RollbackBatch, ImportError> {
+        rollback::batch(&self.pool, actor, id, after).await
     }
 }
 

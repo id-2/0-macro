@@ -1,3 +1,7 @@
+import {
+  canUseWorkspaceLayouts,
+  openWorkspaceLayouts,
+} from '@app/features/workspace-layouts/open-workspace-layouts';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
@@ -6,6 +10,7 @@ import {
   sidebarContent,
 } from '@components/app/app-sidebar/sidebar';
 import { useSplitLayout } from '@components/app/split-layout/layout';
+import { fireAndForget } from '@core/util/fireAndForget';
 import DotsThreeIcon from '@icon/system/regular/dots-three.svg';
 import { Dropdown } from '@ui';
 import { createSignal, For, Show } from 'solid-js';
@@ -44,7 +49,7 @@ function navigateToItem(
 /**
  * The "More" menu button in the sidebar rail, shown below the main nav.
  * Lists rail items that don't fit, hidden items and Scheduling, and opens the
- * Customize sidebar modal.
+ * workspace layouts and Customize sidebar dialogs.
  */
 export function MoreMenu(props: MoreMenuProps) {
   const [customizeSidebarOpen, setCustomizeSidebarOpen] = createSignal(false);
@@ -109,6 +114,17 @@ export function MoreMenu(props: MoreMenuProps) {
           </Show>
 
           <Dropdown.Group>
+            <Show when={canUseWorkspaceLayouts()}>
+              <Dropdown.Item
+                onSelect={() =>
+                  fireAndForget(openWorkspaceLayouts(), 'workspace-layouts')
+                }
+              >
+                <span class="flex-1 truncate text-ink">
+                  {t('workspaceLayouts.title')}
+                </span>
+              </Dropdown.Item>
+            </Show>
             <Dropdown.Item onSelect={() => setCustomizeSidebarOpen(true)}>
               <span class="flex-1 truncate text-ink">
                 {t('nav.customizeSidebar')}

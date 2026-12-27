@@ -29,6 +29,8 @@ except ImportError:
 CHUNK = 1024 * 1024
 PROGRESS_ID = 0x52494D50
 MAX_JSON = 128 * 1024 * 1024
+# The import API stores at most this many folder cursors with a job.
+MAX_CURSORS = 1000
 FLAGS = {
     "\\seen": "$seen",
     "\\answered": "$answered",
@@ -505,6 +507,61 @@ def gmail_destinations(labels, label_map):
     return sorted(targets) or [GMAIL_ARCHIVE]
 
 
+def source_identity(origin, source):
+    """Opaque name of one account and source tag, shared by its snapshots."""
+    return archive.key("import-source-v1", origin, source)
+
+
+def load_since(path, source_key):
+    """Read what `rox_import.py since` reported about earlier imports."""
+    value = load_json(path)
+    if type(value) is not dict or value.get("version") != 1:
+        raise SourceError("invalid_since")
+    if value.get("kind") != "rox_import_since" or type(value.get("sources")) is not dict:
+        raise SourceError("invalid_since")
+    cursors, known = value["sources"].get(source_key), value.get("known")
+    if cursors is None:
+        # Another tag or account names every occurrence differently, so
+        # catching up from it would import the whole mailbox again.
+        raise SourceError("source_not_imported_before")
+    if (
+        type(cursors) is not list
+        or any(
+            type(c) is not dict
+            or not isinstance(c.get("folder"), str)
+            or type(c.get("uid_validity")) is not int
+            for c in cursors
+        )
+        or type(known) is not list
+        or any(not isinstance(k, str) or not re.fullmatch("[0-9a-f]{64}", k) for k in known)
+    ):
+        raise SourceError("invalid_since")
+    return {
+        "validity": {c["folder"]: c["uid_validity"] for c in cursors},
+        "known": sorted(set(known)),
+    }
+
+
+def folder_was_reset(client, origin, folders, since):
+    """Compare every folder's UIDVALIDITY with the one last imported."""
+    for name, _ in folders:
+        previous = since["validity"].get(archive.key(origin, name))
+        if previous is not None and select_snapshot(client, name)[0] != previous:
+            return True
+    return False
+
+
+def skip_known(saved, known, occurrence_key):
+    """Leave occurrences an earlier import already handled out of a snapshot."""
+    skipped = [uid for uid in saved["uids"] if occurrence_key(uid) in known]
+    if not skipped:
+        return
+    saved["skipped_uids"] = skipped
+    saved["uids"] = sorted(set(saved["uids"]) - set(skipped))
+    if "gmail_ids" in saved:
+        saved["gmail_ids"] = {str(uid): saved["gmail_ids"][str(uid)] for uid in saved["uids"]}
+
+
 def occurrence_ref(origin, name, saved, uid, gmail):
     """Opaque occurrence identity: X-GM-MSGID for Gmail, else folder and UID."""
     if gmail is not None:
@@ -919,12 +976,14 @@ def capture(
     keyword_map=None,
     folder_inventory=None,
     gmail=None,
+    since=None,
 ):
     """Authenticated connection seam, also used by deterministic local tests.
 
     folders is [(source mailbox name, [destination mailbox names]), ...].
     With gmail options, folders is exactly [(All Mail name, None)]: each
     message is read once and its X-GM-LABELS become its destination folders.
+    With since (from load_since), occurrences of earlier imports are skipped.
     The caller owns login/logout. Nothing in this function mutates IMAP state.
     """
     keyword_map = validate_keyword_map(keyword_map)
@@ -987,6 +1046,7 @@ def capture(
             keyword_map,
             folder_inventory,
             gmail,
+            since,
         )
 
 
@@ -1002,6 +1062,7 @@ def _capture(
     keyword_map,
     folder_inventory,
     gmail,
+    since,
 ):
     # Only tool-created temporary files in this owned directory are discarded.
     # They never appear in eml/, the progress database or an accepted manifest.
@@ -1027,6 +1088,9 @@ def _capture(
             for item in folder_inventory
             if item["selectable"]
         }
+    if since is not None:
+        # A retry must skip exactly what the frozen snapshot skipped.
+        config["since"] = archive.key(since)
     if checkpoint_path.exists() or checkpoint_path.is_symlink():
         checkpoint = load_json(checkpoint_path)
         if (
@@ -1041,6 +1105,14 @@ def _capture(
         checkpoint = {"config": config, "snapshots": {}}
         atomic_json(checkpoint_path, checkpoint)
     snapshots = checkpoint["snapshots"]
+    if since is not None and type(checkpoint.get("reset")) is not bool:
+        # Gmail message IDs survive a folder reset; folder UIDs do not.
+        checkpoint["reset"] = gmail is None and folder_was_reset(
+            client, origin, folders, since
+        )
+        atomic_json(checkpoint_path, checkpoint)
+    reset = since is not None and checkpoint["reset"]
+    known = set() if since is None or reset else set(since["known"])
     expected = {}
     for name, targets in folders:
         saved = snapshots.get(name)
@@ -1056,6 +1128,9 @@ def _capture(
         if any(
             type(uid) is not int or not 0 < uid < 2**32 for uid in saved["uids"]
         ) or saved["uids"] != sorted(set(saved["uids"])):
+            raise SourceError("invalid_checkpoint")
+        skipped = saved.get("skipped_uids", [])
+        if type(skipped) is not list or any(type(uid) is not int for uid in skipped):
             raise SourceError("invalid_checkpoint")
         if gmail is not None:
             ids = saved.get("gmail_ids")
@@ -1150,22 +1225,33 @@ def _capture(
                 )
                 saved = snapshots.get(name)
                 if saved is None:
-                    if (
-                        sum(len(s["uids"]) for s in snapshots.values())
-                        + len(current_uids)
-                        > max_messages
-                    ):
-                        raise SourceError("message_limit_exceeded")
                     saved = {"uidvalidity": validity, "uids": current_uids}
                     if gmail is not None:
                         # X-GM-MSGID, not the folder UID, names each occurrence,
                         # so later snapshots of one account share its identity.
                         saved["gmail_ids"] = fetch_gmail_ids(client, current_uids)
+                    skip_known(
+                        saved,
+                        known,
+                        lambda uid: archive.key(
+                            source,
+                            "eml",
+                            occurrence_ref(origin, name, saved, uid, gmail) + ".eml",
+                        ),
+                    )
+                    if (
+                        sum(len(s["uids"]) for s in snapshots.values())
+                        + len(saved["uids"])
+                        > max_messages
+                    ):
+                        raise SourceError("message_limit_exceeded")
                     snapshots[name] = saved
                     atomic_json(checkpoint_path, checkpoint)
                 elif saved["uidvalidity"] != validity:
                     raise SourceError("uidvalidity_changed")
-                added = len(set(current_uids) - set(saved["uids"]))
+                added = len(
+                    set(current_uids) - set(saved["uids"]) - set(saved.get("skipped_uids", []))
+                )
                 if added:
                     warnings.append(
                         {
@@ -1265,6 +1351,26 @@ def _capture(
             errors.append(
                 {"ref": archive.key(origin), "reason": "spool_size_limit_exceeded"}
             )
+        if len(folders) > MAX_CURSORS:
+            warnings.append({"ref": archive.key(origin), "reason": "catch_up_unavailable"})
+        elif not errors:
+            # Only a complete snapshot may say how far the source was read.
+            manifest["source"] = {
+                "key": source_identity(origin, source),
+                "kind": source_kind,
+                "reset": reset,
+                "cursors": [
+                    {
+                        "folder": archive.key(origin, name),
+                        "uid_validity": snapshots[name]["uidvalidity"],
+                        "last_uid": max(
+                            snapshots[name]["uids"] + snapshots[name].get("skipped_uids", []),
+                            default=0,
+                        ),
+                    }
+                    for name, _ in folders
+                ],
+            }
         manifest.update(complete=not errors, source_errors=errors, warnings=warnings)
         atomic_json(output / ".source.json", manifest)
         report = {
@@ -1273,6 +1379,10 @@ def _capture(
             "copied": copied,
             "repeated": repeated,
             "snapshot_messages": sum(len(s["uids"]) for s in snapshots.values()),
+            "already_imported": sum(
+                len(s.get("skipped_uids", [])) for s in snapshots.values()
+            ),
+            "source_reset": reset,
             "spool_bytes": storage_bytes,
             "errors": errors,
             "warnings": warnings,
@@ -1326,6 +1436,11 @@ def main(argv=None):
         type=Path,
         help="private JSON object: source flag -> explicit JMAP keyword",
     )
+    parser.add_argument(
+        "--since",
+        type=Path,
+        help="catch up: private file from `rox_import.py since`; skips imported mail",
+    )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--ca-file", help="optional additional trusted CA certificate")
     parser.add_argument(
@@ -1367,6 +1482,11 @@ def main(argv=None):
             auth["username"],
             args.plain_loopback,
         )
+        since = (
+            load_since(args.since, source_identity(origin, args.source))
+            if args.since
+            else None
+        )
         client = connect(host, port, auth, args.plain_loopback, args.ca_file)
         folder_inventory = None
         if gmail_mode:
@@ -1388,6 +1508,7 @@ def main(argv=None):
             keyword_map=keyword_map,
             folder_inventory=folder_inventory,
             gmail=gmail,
+            since=since,
         )
         print(json.dumps(report, separators=(",", ":")))
         return 0 if report["ok"] else 2

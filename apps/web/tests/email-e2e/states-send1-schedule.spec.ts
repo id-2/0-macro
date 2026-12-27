@@ -189,7 +189,7 @@ for (const provider of PROVIDERS) {
       await setScheduledDelivery(mailbox, id, 'unconfirmed');
       await check.click();
       await expect(bar(page, 'Delivery unconfirmed')).toContainText(
-        'This email may already have been sent. Check Sent. We will not resend automatically.'
+        'This email may already have been sent. Check Sent. It may still go out within a day.'
       );
       await expect(check).toHaveText('Check status');
       saw('STC-423');

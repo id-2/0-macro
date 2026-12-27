@@ -168,6 +168,7 @@ async fn run() -> anyhow::Result<()> {
         config.enable_ai_usage_enforcement,
         config.ai_pricing(),
         Arc::new(ai_billing_core::admission::NoRoutineRequests),
+        agent_session_outbound::pinned_sessions::pg_pinned_sessions(pool.clone()),
     );
     let documents = DocumentStorageServiceClient::new(
         config.document_storage_service_auth_key.clone(),

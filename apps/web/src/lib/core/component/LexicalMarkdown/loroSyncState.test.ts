@@ -1021,6 +1021,7 @@ function applyAuthorReplayScenario(options: {
 describe('replaying a local insertion in a moved list item', () => {
   it.each([
     'move',
+    'shallow snapshot',
     'move twice',
     'undo replay',
     'revoked',
@@ -1047,16 +1048,29 @@ describe('replaying a local insertion in a moved list item', () => {
     'changed wrapper type',
     'removed wrapper',
   ])('checks both histories and the live session for %s', async (scenario) => {
-    const author = new LoroDoc();
+    let author = new LoroDoc();
     const lists = author
       .getMap('root')
       .setContainer('children', new LoroMovableList());
     addReplayList(lists, 'left');
     addReplayList(lists, 'right');
-    const { text } = addReplayItem(author, 0, 'A😀Z', scenario);
+    let { text } = addReplayItem(author, 0, 'A😀Z', scenario);
     if (scenario === 'duplicate id')
       addReplayItem(author, 0, 'unrelated', scenario);
     author.commit();
+    if (scenario === 'shallow snapshot') {
+      // What the sync service sends when a document opens.
+      const opened = new LoroDoc();
+      opened.import(
+        author.export({
+          mode: 'shallow-snapshot',
+          frontiers: author.oplogFrontiers(),
+        })
+      );
+      text = opened.getText(text.id);
+      author.free();
+      author = opened;
+    }
     const mover = author.fork();
     const notices: RecoveredListEdit[] = [];
     let canEdit = true;
@@ -1137,6 +1151,7 @@ describe('replaying a local insertion in a moved list item', () => {
 
     const replays = [
       'move',
+      'shallow snapshot',
       'move twice',
       'link',
       'autolink',

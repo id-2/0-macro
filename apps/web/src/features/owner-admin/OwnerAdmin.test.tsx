@@ -274,7 +274,18 @@ describe('owner grouped navigation', () => {
     ).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Расход' }));
     expect(await screen.findByRole('heading', { name: 'Расход' })).toBeTruthy();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 403 }))
+    );
     fireEvent.keyDown(usage, { key: 'End' });
+    const monitoring = screen.getByRole('tab', {
+      name: 'Мониторинг (Grafana)',
+    });
+    expect(document.activeElement).toBe(monitoring);
+    expect(monitoring.getAttribute('aria-selected')).toBe('true');
+    expect((await screen.findByRole('alert')).textContent).toContain('403');
+    fireEvent.keyDown(monitoring, { key: 'ArrowUp' });
     const audit = screen.getByRole('tab', { name: 'Журнал' });
     expect(document.activeElement).toBe(audit);
     expect(audit.getAttribute('aria-selected')).toBe('true');

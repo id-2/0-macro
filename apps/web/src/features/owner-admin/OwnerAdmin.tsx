@@ -36,6 +36,7 @@ import {
 import { Directory } from './Directory';
 import { Keys } from './Keys';
 import { Limits } from './Limits';
+import { Monitoring } from './Monitoring';
 import { OwnerOverview } from './Overview';
 import { Services } from './Services';
 import { SupplyPools } from './SupplyPools';
@@ -63,6 +64,7 @@ export const OWNER_SECTIONS = [
   'capacity',
   'services',
   'audit',
+  'grafana',
 ] as const;
 
 export type OwnerSection = (typeof OWNER_SECTIONS)[number];
@@ -83,6 +85,7 @@ const SECTION_LABELS: Record<OwnerSection, string> = {
   capacity: 'Мощность',
   services: 'Сервисы',
   audit: 'Журнал',
+  grafana: 'Мониторинг (Grafana)',
 };
 
 type OwnerNavigationGroup = {
@@ -106,6 +109,7 @@ const OWNER_NAVIGATION: readonly [
   { label: 'Расход и мощность', sections: ['spend', 'capacity'] },
   { label: 'Сервисы и ключи', sections: ['services', 'keys', 'admins'] },
   { label: SECTION_LABELS.audit, sections: ['audit'] },
+  { label: SECTION_LABELS.grafana, sections: ['grafana'] },
 ];
 
 export function isOwnerSection(
@@ -1342,6 +1346,9 @@ export function OwnerAdminRoot() {
               </Match>
               <Match when={owner.section() === 'audit'}>
                 <Audit />
+              </Match>
+              <Match when={owner.section() === 'grafana'}>
+                <Monitoring />
               </Match>
             </Switch>
           </Show>

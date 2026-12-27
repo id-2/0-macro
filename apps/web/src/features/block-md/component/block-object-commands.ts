@@ -48,6 +48,24 @@ export function $selectedBlock(): LexicalNode | undefined {
   );
 }
 
+/** The block the selected text starts in, when it can be registered as an
+ * object. */
+export function $selectionStartObject():
+  | { nodeId: string; kind: DocumentObjectKind }
+  | undefined {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return;
+  const start = selection.isBackward() ? selection.focus : selection.anchor;
+  const block = $findMatchingParent(
+    start.getNode(),
+    (node) =>
+      $isListItemNode(node) || $isRootNode(node.getParent() ?? undefined)
+  );
+  const kind = block && $blockObjectKind(block);
+  const nodeId = block && $getId(block);
+  return kind && nodeId ? { nodeId, kind } : undefined;
+}
+
 /** Whether a block converts to a task: a top-level paragraph, or an item of a
  * top-level list that is not one already. */
 export function $canConvertToTask(node: LexicalNode) {

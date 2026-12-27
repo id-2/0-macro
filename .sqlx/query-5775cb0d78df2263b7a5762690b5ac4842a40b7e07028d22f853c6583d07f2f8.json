@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE agent_session SET pull_request_url = 'https://github.com/Example/App/pull/7' WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5775cb0d78df2263b7a5762690b5ac4842a40b7e07028d22f853c6583d07f2f8"
+}

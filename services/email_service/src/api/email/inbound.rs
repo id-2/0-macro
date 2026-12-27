@@ -29,6 +29,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use chrono::Utc;
+use mailparse::{DispositionType, MailHeaderMap, ParsedMail, body::Body};
 use rox_authorization_inbound::INTERNAL_API_KEY_HEADER;
 use rox_user_id::handle::{MailboxHandle, ROX_MAIL_DOMAIN};
 use sha2::{Digest, Sha256};
@@ -40,10 +41,12 @@ use crate::api::context::ApiContext;
 #[cfg(test)]
 use crate::composition::api::PgInboundStore;
 pub(crate) use crate::inbound_mail::parse_rox_recipient_handle;
-use crate::inbound_mail::strip_single_angle_brackets;
 pub use crate::inbound_mail::{
     BoxFuture, DeliveryRecord, InboundAttachmentMetadata, InboundEmailError, InboundMailboxLookup,
     InboundMailboxRecord, InboundMessageDraft, InboundMessageStore, StoredInboundMessage,
+};
+use crate::inbound_mail::{
+    header_decoding_is_cheap, mime_is_cheap_to_parse, remove_nul, strip_single_angle_brackets,
 };
 #[cfg(test)]
 use axum::http::StatusCode;
@@ -444,9 +447,10 @@ impl InboundEmailProcessor {
     ///   `In-Reply-To` / `References` strictly within the recipient's mailbox.
     pub async fn process_inbound(
         &self,
-        payload: InboundEmailPayload,
+        mut payload: InboundEmailPayload,
         now_unix_secs: i64,
     ) -> Result<InboundEmailResponse, InboundEmailError> {
+        payload.raw_mime = payload.raw_mime.map(remove_nul);
         let recipient_handle = parse_rox_recipient_handle(&payload.envelope_to)?;
         let expected_address = recipient_handle.email_address();
 
@@ -503,17 +507,19 @@ impl InboundEmailProcessor {
 
         let subject = payload
             .subject
+            .map(|subject| decode_header_value(&subject))
             .or_else(|| parsed_mime.as_ref().and_then(|mime| mime.subject.clone()))
             .unwrap_or_default();
         let subject = sanitize_header_text(&subject);
 
         let text_body = payload
             .text_body
-            .or_else(|| parsed_mime.as_ref().and_then(|mime| mime.text_body.clone()));
+            .or_else(|| parsed_mime.as_ref().and_then(|mime| mime.text_body.clone()))
+            .map(remove_nul);
         let html_body = payload
             .html_body
             .or_else(|| parsed_mime.as_ref().and_then(|mime| mime.html_body.clone()))
-            .map(|html| sanitize_html(&html));
+            .map(|html| sanitize_html(&remove_nul(html)));
 
         let mut attachments: Vec<InboundAttachmentMetadata> = payload
             .attachments
@@ -542,8 +548,8 @@ impl InboundEmailProcessor {
                 text_body,
                 html_body,
                 raw_mime: payload.raw_mime,
-                from_header: payload.from_header,
-                to_headers: payload.to_headers,
+                from_header: payload.from_header.map(remove_nul),
+                to_headers: payload.to_headers.into_iter().map(remove_nul).collect(),
                 attachments,
                 received_at_unix,
             })
@@ -929,172 +935,138 @@ struct ParsedMime {
     attachments: Vec<InboundAttachmentMetadata>,
 }
 
+/// Reads the message with every transfer encoding, charset and encoded header
+/// undone, as mail clients write anything but plain English with one of them.
 fn parse_safe_mime(raw_mime: &str) -> Result<ParsedMime, InboundEmailError> {
     if raw_mime.len() > MAX_RAW_MIME_BYTES {
         return Err(InboundEmailError::InvalidPayload(
             "MIME payload exceeds maximum size".to_owned(),
         ));
     }
-    let normalized = raw_mime.replace("\r\n", "\n");
-    let mut parsed = ParsedMime::default();
-    let mut part_count = 0usize;
-    parse_mime_entity(&normalized, 0, &mut part_count, &mut parsed, true)?;
+    let parsed =
+        mime_is_cheap_to_parse(raw_mime).then(|| mailparse::parse_mail(raw_mime.as_bytes()));
+    let Some(Ok(mail)) = parsed else {
+        // The letter must not be lost: its source is still readable.
+        return Ok(ParsedMime {
+            text_body: Some(raw_mime.to_owned()),
+            ..ParsedMime::default()
+        });
+    };
+
+    let mut parsed = ParsedMime {
+        message_id: mail.headers.get_first_value("Message-ID"),
+        in_reply_to: mail.headers.get_first_value("In-Reply-To"),
+        references: mail
+            .headers
+            .get_first_value("References")
+            .into_iter()
+            .collect(),
+        subject: mail.headers.get_first_value("Subject"),
+        ..ParsedMime::default()
+    };
+    let mut part_count = 0;
+    let mut stack = vec![(&mail, 0)];
+    while let Some((part, depth)) = stack.pop() {
+        if depth > MAX_MIME_DEPTH {
+            return Err(InboundEmailError::InvalidPayload(
+                "MIME nesting exceeds safe depth".to_owned(),
+            ));
+        }
+        part_count += 1;
+        if part_count > MAX_MIME_PARTS {
+            return Err(InboundEmailError::InvalidPayload(
+                "MIME part count exceeds safe limit".to_owned(),
+            ));
+        }
+        read_part(part, &mut parsed);
+        stack.extend(part.subparts.iter().rev().map(|child| (child, depth + 1)));
+    }
     Ok(parsed)
 }
 
-fn parse_mime_entity(
-    entity: &str,
-    depth: usize,
-    part_count: &mut usize,
-    out: &mut ParsedMime,
-    is_root: bool,
-) -> Result<(), InboundEmailError> {
-    if depth > MAX_MIME_DEPTH {
-        return Err(InboundEmailError::InvalidPayload(
-            "MIME nesting exceeds safe depth".to_owned(),
-        ));
-    }
-    *part_count += 1;
-    if *part_count > MAX_MIME_PARTS {
-        return Err(InboundEmailError::InvalidPayload(
-            "MIME part count exceeds safe limit".to_owned(),
-        ));
-    }
-
-    let (header_block, body) = match entity.split_once("\n\n") {
-        Some((h, b)) => (h, b),
-        None => ("", entity),
-    };
-    let headers = parse_headers(header_block);
-
-    if is_root {
-        if let Some(mid) = headers.get("message-id") {
-            out.message_id = Some(mid.clone());
-        }
-        if let Some(reply_to) = headers.get("in-reply-to") {
-            out.in_reply_to = Some(reply_to.clone());
-        }
-        if let Some(refs) = headers.get("references") {
-            out.references.push(refs.clone());
-        }
-        if let Some(subject) = headers.get("subject") {
-            out.subject = Some(subject.clone());
-        }
-    }
-
-    let content_type_header = headers
-        .get("content-type")
-        .map(String::as_str)
-        .unwrap_or("text/plain");
-    let media_type = content_type_header
-        .split(';')
-        .next()
-        .unwrap_or("text/plain")
-        .trim()
-        .to_ascii_lowercase();
-
+/// Takes one part as an attachment or as the message's text. The rule for an
+/// attachment is the one `rox_inbound_projection` stores files by.
+fn read_part(part: &ParsedMail<'_>, out: &mut ParsedMime) {
+    let media_type = part.ctype.mimetype.as_str();
     if media_type.starts_with("multipart/") {
-        if let Some(boundary) = extract_header_param(content_type_header, "boundary") {
-            let delimiter = format!("--{boundary}");
-            for raw_part in body.split(&delimiter).skip(1) {
-                if raw_part.starts_with("--") {
-                    break;
-                }
-                let trimmed_part = raw_part.strip_prefix('\n').unwrap_or(raw_part);
-                let trimmed_part = trimmed_part.trim_end_matches('\n');
-                if !trimmed_part.is_empty() {
-                    parse_mime_entity(trimmed_part, depth + 1, part_count, out, false)?;
-                }
-            }
-        }
-        return Ok(());
+        return;
     }
-
-    let disposition_header = headers
-        .get("content-disposition")
-        .map(String::as_str)
-        .unwrap_or("");
-    let disposition_kind = disposition_header
-        .split(';')
-        .next()
-        .unwrap_or("")
-        .trim()
-        .to_ascii_lowercase();
-    let filename = extract_header_param(disposition_header, "filename")
-        .or_else(|| extract_header_param(content_type_header, "name"));
-
-    let is_attachment = disposition_kind == "attachment"
-        || (disposition_kind == "inline" && filename.is_some())
-        || (!matches!(media_type.as_str(), "text/plain" | "text/html") && filename.is_some());
-
-    if is_attachment {
+    let disposition = part.get_content_disposition();
+    let filename = disposition
+        .params
+        .get("filename")
+        .or_else(|| part.ctype.params.get("name"));
+    let content_id = part.headers.get_first_value("Content-ID");
+    let is_text = matches!(media_type, "text/plain" | "text/html");
+    if filename.is_some()
+        || disposition.disposition == DispositionType::Attachment
+        || (!is_text && content_id.is_some())
+        || media_type == "message/rfc822"
+    {
+        let size = part
+            .get_body_raw()
+            .map_or(part.raw_bytes.len(), |body| body.len());
         out.attachments.push(InboundAttachmentMetadata {
-            filename: sanitize_filename(filename.as_deref().unwrap_or("attachment")),
-            content_type: media_type,
-            size_bytes: body.len() as u64,
-            content_id: headers
-                .get("content-id")
-                .map(|cid| cid.trim().trim_matches(['<', '>']).to_owned()),
-            is_inline: disposition_kind == "inline",
+            filename: sanitize_filename(filename.map_or("attachment", String::as_str)),
+            content_type: media_type.to_owned(),
+            size_bytes: size as u64,
+            content_id: content_id.map(|id| id.trim().trim_matches(['<', '>']).to_owned()),
+            // Without the header the parser answers "inline".
+            is_inline: disposition.disposition == DispositionType::Inline
+                && part
+                    .headers
+                    .get_first_header("Content-Disposition")
+                    .is_some(),
         });
-        return Ok(());
+        return;
     }
-
-    match media_type.as_str() {
-        "text/plain" => {
-            if out.text_body.is_none() {
-                out.text_body = Some(body.to_owned());
-            }
-        }
-        "text/html" => {
-            if out.html_body.is_none() {
-                out.html_body = Some(body.to_owned());
-            }
-        }
-        _ => {}
+    let body = match media_type {
+        "text/plain" => &mut out.text_body,
+        "text/html" => &mut out.html_body,
+        _ => return,
+    };
+    if body.is_none() {
+        let text = decode_text(part);
+        *body = Some(text.replace("\r\n", "\n").trim_end_matches('\n').to_owned());
     }
-
-    Ok(())
 }
 
-fn parse_headers(header_block: &str) -> HashMap<String, String> {
-    let mut headers: HashMap<String, String> = HashMap::new();
-    let mut current_key: Option<String> = None;
-
-    for line in header_block.lines() {
-        if (line.starts_with(' ') || line.starts_with('\t'))
-            && let Some(key) = &current_key
-        {
-            if let Some(existing) = headers.get_mut(key) {
-                existing.push(' ');
-                existing.push_str(line.trim());
-            }
-            continue;
-        }
-        if let Some((name, value)) = line.split_once(':') {
-            let key = name.trim().to_ascii_lowercase();
-            let val = value.trim().to_owned();
-            headers.insert(key.clone(), val);
-            current_key = Some(key);
-        } else {
-            current_key = None;
-        }
+/// The text of a part. The message reached us as a string, so whatever is not
+/// ASCII in it is UTF-8 already, whichever charset the part names. A body whose
+/// encoding is broken is kept as it was sent.
+fn decode_text(part: &ParsedMail<'_>) -> String {
+    let utf8 = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    let names_charset = part
+        .ctype
+        .params
+        .get("charset")
+        .is_some_and(|charset| !charset.eq_ignore_ascii_case("us-ascii"));
+    match part.get_body_encoded() {
+        Body::Base64(body) | Body::QuotedPrintable(body) => match body.get_decoded() {
+            Ok(bytes) if names_charset || std::str::from_utf8(&bytes).is_err() => body
+                .get_decoded_as_string()
+                .unwrap_or_else(|_| utf8(&bytes)),
+            Ok(bytes) => utf8(&bytes),
+            Err(_) => utf8(body.get_raw()),
+        },
+        Body::SevenBit(body) | Body::EightBit(body) if body.get_raw().is_ascii() => body
+            .get_as_string()
+            .unwrap_or_else(|_| utf8(body.get_raw())),
+        Body::SevenBit(body) | Body::EightBit(body) => utf8(body.get_raw()),
+        Body::Binary(body) => utf8(body.get_raw()),
     }
-    headers
 }
 
-fn extract_header_param(header_value: &str, param_name: &str) -> Option<String> {
-    for segment in header_value.split(';').skip(1) {
-        if let Some((k, v)) = segment.split_once('=')
-            && k.trim().eq_ignore_ascii_case(param_name)
-        {
-            let value = v.trim().trim_matches('"').trim();
-            if !value.is_empty() {
-                return Some(value.to_owned());
-            }
-        }
+/// A header value the caller copied from the message, with its encoded words
+/// undone.
+fn decode_header_value(raw: &str) -> String {
+    let line = raw.replace(['\r', '\n'], " ");
+    if !header_decoding_is_cheap(&line) {
+        return line;
     }
-    None
+    let header = format!("Value: {line}");
+    mailparse::parse_header(header.as_bytes())
+        .map_or_else(|_| raw.to_owned(), |(header, _)| header.get_value())
 }
 
 /// Strips active/dangerous HTML elements (`script`, `iframe`, `object`, `applet`,

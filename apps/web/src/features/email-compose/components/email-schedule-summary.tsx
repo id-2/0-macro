@@ -54,7 +54,7 @@ function describeSchedule(
           : 'Sending',
       detail:
         state.deliveryStatus === 'unconfirmed'
-          ? 'This email may already have been sent. Check Sent. We will not resend automatically.'
+          ? 'This email may already have been sent. Check Sent. It may still go out within a day.'
           : 'Delivery has started. Cancellation is no longer available.',
       actionLabel: 'Check status',
       accessibleActionLabel: 'Check delivery status',

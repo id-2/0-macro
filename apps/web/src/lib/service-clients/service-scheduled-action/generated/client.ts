@@ -17,6 +17,7 @@ import type {
   CatalogEntry,
   CheckRoutineRequest,
   CodeUpgrade,
+  ConfirmRoutinePlan,
   ConfirmSponsorshipRequest,
   CreateScheduledActionParams,
   Draft,
@@ -37,6 +38,8 @@ import type {
   ListSuggestionsParams,
   NameTopic,
   NewSuggestion,
+  PlanPreview,
+  PreviewTaskPlanRequest,
   RecordSuggestionsSeenParams,
   RegenerateSuggestionsParams,
   RegenerationCooldown,
@@ -49,6 +52,7 @@ import type {
   RoutineCatalogParams,
   RoutineCheck,
   RoutineLimitErrorBody,
+  RoutinePlan,
   RoutinePreferences,
   RoutineSuggestions,
   RoutinesUsage,
@@ -1463,6 +1467,84 @@ export const retireRoutineSuggestion = async (
   } as retireRoutineSuggestionResponse;
 };
 
+export type previewTaskPlanResponse200 = {
+  data: PlanPreview;
+  status: 200;
+};
+
+export type previewTaskPlanResponse400 = {
+  data: string;
+  status: 400;
+};
+
+export type previewTaskPlanResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type previewTaskPlanResponse402 = {
+  data: AiAdmissionErrorBody;
+  status: 402;
+};
+
+export type previewTaskPlanResponse500 = {
+  data: string;
+  status: 500;
+};
+
+export type previewTaskPlanResponse502 = {
+  data: string;
+  status: 502;
+};
+
+export type previewTaskPlanResponse503 = {
+  data: AiAdmissionErrorBody;
+  status: 503;
+};
+
+export type previewTaskPlanResponseSuccess = previewTaskPlanResponse200 & {
+  headers: Headers;
+};
+export type previewTaskPlanResponseError = (
+  | previewTaskPlanResponse400
+  | previewTaskPlanResponse401
+  | previewTaskPlanResponse402
+  | previewTaskPlanResponse500
+  | previewTaskPlanResponse502
+  | previewTaskPlanResponse503
+) & {
+  headers: Headers;
+};
+
+export type previewTaskPlanResponse =
+  | previewTaskPlanResponseSuccess
+  | previewTaskPlanResponseError;
+
+export const getPreviewTaskPlanUrl = () => {
+  return `/scheduled-actions/task-plans/preview`;
+};
+
+export const previewTaskPlan = async (
+  previewTaskPlanRequest: PreviewTaskPlanRequest,
+  options?: RequestInit
+): Promise<previewTaskPlanResponse> => {
+  const res = await fetch(getPreviewTaskPlanUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(previewTaskPlanRequest),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: previewTaskPlanResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as previewTaskPlanResponse;
+};
+
 export type listScheduledActionsUsageResponse200 = {
   data: RoutinesUsage;
   status: 200;
@@ -2325,6 +2407,182 @@ export const listScheduledActionHistory = async (
     status: res.status,
     headers: res.headers,
   } as listScheduledActionHistoryResponse;
+};
+
+/**
+ * @summary What the routine would do if its owner confirmed it now, with the version
+and confirmation id to confirm. Starts and stores nothing.
+ */
+export type getRoutinePlanResponse200 = {
+  data: RoutinePlan;
+  status: 200;
+};
+
+export type getRoutinePlanResponse400 = {
+  data: string;
+  status: 400;
+};
+
+export type getRoutinePlanResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type getRoutinePlanResponse404 = {
+  data: string;
+  status: 404;
+};
+
+export type getRoutinePlanResponse409 = {
+  data: string;
+  status: 409;
+};
+
+export type getRoutinePlanResponse500 = {
+  data: string;
+  status: 500;
+};
+
+export type getRoutinePlanResponseSuccess = getRoutinePlanResponse200 & {
+  headers: Headers;
+};
+export type getRoutinePlanResponseError = (
+  | getRoutinePlanResponse400
+  | getRoutinePlanResponse401
+  | getRoutinePlanResponse404
+  | getRoutinePlanResponse409
+  | getRoutinePlanResponse500
+) & {
+  headers: Headers;
+};
+
+export type getRoutinePlanResponse =
+  | getRoutinePlanResponseSuccess
+  | getRoutinePlanResponseError;
+
+export const getGetRoutinePlanUrl = (id: string) => {
+  return `/scheduled-actions/${id}/plan`;
+};
+
+export const getRoutinePlan = async (
+  id: string,
+  options?: RequestInit
+): Promise<getRoutinePlanResponse> => {
+  const res = await fetch(getGetRoutinePlanUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getRoutinePlanResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getRoutinePlanResponse;
+};
+
+/**
+ * @summary Run the plan the owner confirmed now, once per confirmation. The run is in
+the routine's history like any other started by hand.
+ */
+export type executeRoutinePlanResponse200 = {
+  data: InProgressExecution;
+  status: 200;
+};
+
+export type executeRoutinePlanResponse400 = {
+  data: string;
+  status: 400;
+};
+
+export type executeRoutinePlanResponse401 = {
+  data: string;
+  status: 401;
+};
+
+export type executeRoutinePlanResponse402 = {
+  data: AiAdmissionErrorBody;
+  status: 402;
+};
+
+export type executeRoutinePlanResponse403 = {
+  data: string;
+  status: 403;
+};
+
+export type executeRoutinePlanResponse404 = {
+  data: string;
+  status: 404;
+};
+
+export type executeRoutinePlanResponse409 = {
+  data: string;
+  status: 409;
+};
+
+export type executeRoutinePlanResponse422 = {
+  data: RoutineAppsErrorBody;
+  status: 422;
+};
+
+export type executeRoutinePlanResponse500 = {
+  data: string;
+  status: 500;
+};
+
+export type executeRoutinePlanResponse503 = {
+  data: AiAdmissionErrorBody;
+  status: 503;
+};
+
+export type executeRoutinePlanResponseSuccess =
+  executeRoutinePlanResponse200 & {
+    headers: Headers;
+  };
+export type executeRoutinePlanResponseError = (
+  | executeRoutinePlanResponse400
+  | executeRoutinePlanResponse401
+  | executeRoutinePlanResponse402
+  | executeRoutinePlanResponse403
+  | executeRoutinePlanResponse404
+  | executeRoutinePlanResponse409
+  | executeRoutinePlanResponse422
+  | executeRoutinePlanResponse500
+  | executeRoutinePlanResponse503
+) & {
+  headers: Headers;
+};
+
+export type executeRoutinePlanResponse =
+  | executeRoutinePlanResponseSuccess
+  | executeRoutinePlanResponseError;
+
+export const getExecuteRoutinePlanUrl = (id: string) => {
+  return `/scheduled-actions/${id}/plan/execute`;
+};
+
+export const executeRoutinePlan = async (
+  id: string,
+  confirmRoutinePlan: ConfirmRoutinePlan,
+  options?: RequestInit
+): Promise<executeRoutinePlanResponse> => {
+  const res = await fetch(getExecuteRoutinePlanUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(confirmRoutinePlan),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: executeRoutinePlanResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as executeRoutinePlanResponse;
 };
 
 /**

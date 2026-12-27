@@ -1,0 +1,23 @@
+[package]
+edition = "2024"
+name = "agent_evidence_outbound"
+publish = false
+version = "0.1.0"
+
+[dependencies]
+workspace-hack = { version = "0.1", path = "../../../../workspace_hack" }
+agent_changes_core = { workspace = true, default-features = false }
+agent_evidence_core = { workspace = true, default-features = false }
+agent_session_id = { workspace = true }
+rootcause = { workspace = true }
+rox_uuid = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true, features = ["json"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+agent_changes_outbound = { workspace = true, default-features = false }
+chrono = { workspace = true }
+rox_db_migrator = { workspace = true }
+tokio = { workspace = true, features = ["macros"] }

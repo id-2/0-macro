@@ -2693,6 +2693,148 @@
         }
       }
     },
+    "/agent-sessions/{session_id}/evidence": {
+      "get": {
+        "tags": ["agent-sessions"],
+        "summary": "What is recorded about the session's latest result: what the agent started\nfrom, what it did, what checked it, who approved it, and whether the record\nwas edited.",
+        "operationId": "get_agent_session_evidence",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "ID of the agent session",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSessionEvidenceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agent-sessions/{session_id}/evidence/review": {
+      "post": {
+        "tags": ["agent-sessions"],
+        "summary": "Record a person's decision on the session's latest result.",
+        "operationId": "review_agent_session_evidence",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "description": "ID of the agent session",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewAgentSessionEvidenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSessionEvidenceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The result changed since it was opened",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agent-sessions/{session_id}/log": {
       "get": {
         "tags": ["agent-sessions"],
@@ -6609,6 +6751,94 @@
           }
         }
       },
+      "AgentSessionEvidenceResponse": {
+        "type": "object",
+        "description": "Everything recorded about a session's latest result. Each of the nine\ngroups is either here or in `missing`.",
+        "required": ["missing", "verdict", "autoApprovable"],
+        "properties": {
+          "actions": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EvidenceActionsDto",
+                "description": "What the agent did."
+              }
+            ]
+          },
+          "autoApprovable": {
+            "type": "boolean",
+            "description": "Whether the result may be accepted without a person."
+          },
+          "changes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EvidenceChangesDto",
+                "description": "The result, with the source it started from."
+              }
+            ]
+          },
+          "checks": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EvidenceChecksDto",
+                "description": "How the result was checked."
+              }
+            ]
+          },
+          "integrity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EvidenceIntegrityDto",
+                "description": "Whether the log verifies."
+              }
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissingEvidenceDto"
+            },
+            "description": "The groups with nothing to show."
+          },
+          "review": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EvidenceReviewDto",
+                "description": "Who decided on the result."
+              }
+            ]
+          },
+          "setup": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EvidenceSetupDto",
+                "description": "Instructions and executor."
+              }
+            ]
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/EvidenceVerdictDto",
+            "description": "What it amounts to."
+          }
+        }
+      },
       "AgentSessionFoldedLogResponse": {
         "type": "object",
         "description": "Response body for one session's folded log.",
@@ -8942,6 +9172,290 @@
           }
         }
       },
+      "EvidenceActionDto": {
+        "type": "object",
+        "description": "A kind of recorded workspace action and how often it happened.",
+        "required": ["action", "entityType", "count"],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "The recorded action."
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How often."
+          },
+          "entityType": {
+            "type": "string",
+            "description": "What kind of entity it touched."
+          },
+          "verb": {
+            "type": ["string", "null"],
+            "description": "The SDK verb behind it, when one is known."
+          }
+        }
+      },
+      "EvidenceActionsDto": {
+        "type": "object",
+        "description": "What the agent did in the workspace.",
+        "required": ["counts", "invocations", "truncated"],
+        "properties": {
+          "counts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceActionDto"
+            },
+            "description": "Counts by verb, action and entity type."
+          },
+          "invocations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The code invocations behind them."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "The session did more than is counted here."
+          }
+        }
+      },
+      "EvidenceChangesDto": {
+        "type": "object",
+        "description": "The result: a captured diff between two commits.",
+        "required": [
+          "changesetId",
+          "additions",
+          "deletions",
+          "files",
+          "filesTotal",
+          "rules",
+          "changedRulePaths"
+        ],
+        "properties": {
+          "additions": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lines added across all files.",
+            "minimum": 0
+          },
+          "baseSha": {
+            "type": ["string", "null"],
+            "description": "The commit it started from."
+          },
+          "changedRulePaths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The first rule files it changed."
+          },
+          "changesetId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Names the result; a review sends it back."
+          },
+          "deletions": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lines removed across all files.",
+            "minimum": 0
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceFileDto"
+            },
+            "description": "The first changed files."
+          },
+          "filesTotal": {
+            "type": "integer",
+            "description": "How many files changed.",
+            "minimum": 0
+          },
+          "headSha": {
+            "type": ["string", "null"],
+            "description": "The commit it ends at."
+          },
+          "repository": {
+            "type": ["string", "null"],
+            "description": "The repository."
+          },
+          "rules": {
+            "$ref": "#/components/schemas/RuleChangesDto",
+            "description": "Whether it changed the rules it is judged by."
+          }
+        }
+      },
+      "EvidenceCheckDto": {
+        "type": "object",
+        "description": "One check run.",
+        "required": ["name", "status"],
+        "properties": {
+          "conclusion": {
+            "type": ["string", "null"],
+            "description": "GitHub's conclusion, once it ended."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "status": {
+            "type": "string",
+            "description": "GitHub's status, `completed` once it ended."
+          }
+        }
+      },
+      "EvidenceChecksDto": {
+        "type": "object",
+        "description": "The check runs of the result's head commit.",
+        "required": ["headSha", "runs"],
+        "properties": {
+          "headSha": {
+            "type": "string",
+            "description": "The commit they ran on."
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceCheckDto"
+            },
+            "description": "The runs, by name."
+          }
+        }
+      },
+      "EvidenceDecisionDto": {
+        "type": "string",
+        "description": "What a reviewer decided.",
+        "enum": ["approved", "changes_requested"]
+      },
+      "EvidenceFileDto": {
+        "type": "object",
+        "description": "One changed file.",
+        "required": ["path", "kind", "additions", "deletions"],
+        "properties": {
+          "additions": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lines added.",
+            "minimum": 0
+          },
+          "deletions": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lines removed.",
+            "minimum": 0
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FileChangeKindDto",
+            "description": "What happened to it."
+          },
+          "path": {
+            "type": "string",
+            "description": "Its path after the change, or before it for a deletion."
+          },
+          "previousPath": {
+            "type": ["string", "null"],
+            "description": "Where a renamed file came from."
+          }
+        }
+      },
+      "EvidenceGroupDto": {
+        "type": "string",
+        "description": "A group the card answers for.",
+        "enum": [
+          "source",
+          "instructions",
+          "executor",
+          "access",
+          "actions",
+          "changes",
+          "checks",
+          "review",
+          "integrity"
+        ]
+      },
+      "EvidenceIntegrityDto": {
+        "type": "object",
+        "description": "Whether the log is as it was written.",
+        "required": ["intact"],
+        "properties": {
+          "brokenAt": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "The first position that did not."
+          },
+          "intact": {
+            "type": "boolean",
+            "description": "Every event verified."
+          }
+        }
+      },
+      "EvidenceReviewDto": {
+        "type": "object",
+        "description": "The latest decision on this result.",
+        "required": ["reviewer", "decision"],
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/EvidenceDecisionDto",
+            "description": "What they decided."
+          },
+          "reviewer": {
+            "type": "string",
+            "description": "The user who decided."
+          }
+        }
+      },
+      "EvidenceSetupDto": {
+        "type": "object",
+        "description": "Who runs the session and on what terms.",
+        "required": ["agentId", "model", "harness", "compute"],
+        "properties": {
+          "agentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The agent."
+          },
+          "compute": {
+            "type": "string",
+            "description": "The compute tier of its sandbox."
+          },
+          "harness": {
+            "type": "string",
+            "description": "The harness that runs it."
+          },
+          "instructionsSha256": {
+            "type": ["string", "null"],
+            "description": "SHA-256 of its instructions; absent when it was given none."
+          },
+          "model": {
+            "type": "string",
+            "description": "The model selected for the session."
+          },
+          "taskId": {
+            "type": ["string", "null"],
+            "description": "The task it was linked to."
+          }
+        }
+      },
+      "EvidenceVerdictDto": {
+        "type": "string",
+        "description": "What the evidence amounts to.",
+        "enum": [
+          "tampered",
+          "no_result",
+          "outdated",
+          "changes_requested",
+          "approved",
+          "review_required",
+          "checks_failed",
+          "checks_pending",
+          "unverified",
+          "checks_passed"
+        ]
+      },
       "ExecutionActivity": {
         "type": "object",
         "description": "A bounded SDK operation observed during execution; not an authorization or write receipt.",
@@ -9823,6 +10337,26 @@
         },
         "additionalProperties": false
       },
+      "MissingEvidenceDto": {
+        "type": "object",
+        "description": "A group with nothing to show.",
+        "required": ["group", "reason"],
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/EvidenceGroupDto",
+            "description": "The group."
+          },
+          "reason": {
+            "$ref": "#/components/schemas/MissingEvidenceReasonDto",
+            "description": "Why."
+          }
+        }
+      },
+      "MissingEvidenceReasonDto": {
+        "type": "string",
+        "description": "Why a group has nothing to show.",
+        "enum": ["not_recorded", "not_supported"]
+      },
       "ModelHarnessDto": {
         "type": "string",
         "description": "Harness names accepted by the model discovery endpoint.",
@@ -10655,6 +11189,23 @@
           }
         }
       },
+      "ReviewAgentSessionEvidenceRequest": {
+        "type": "object",
+        "description": "Request body for `POST /agent-sessions/{session_id}/evidence/review`.",
+        "required": ["changesetId", "decision"],
+        "properties": {
+          "changesetId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The result the reviewer saw, from `changes.changesetId`."
+          },
+          "decision": {
+            "$ref": "#/components/schemas/EvidenceDecisionDto",
+            "description": "The decision."
+          }
+        },
+        "additionalProperties": false
+      },
       "ReviewDecision": {
         "oneOf": [
           {
@@ -10923,6 +11474,11 @@
       },
       "RoxUserIdStr": {
         "type": "string"
+      },
+      "RuleChangesDto": {
+        "type": "string",
+        "description": "Whether the result changed the rules it is judged by.",
+        "enum": ["unchanged", "changed", "unknown"]
       },
       "SandboxSize": {
         "type": "string",

@@ -18,6 +18,7 @@ import { RoutineBlockNotice } from '../components/routine-block-notice';
 import { CodeReviewNotice } from '../components/routine-code-review';
 import { RoutineDryRun } from '../components/routine-dry-run';
 import { RoutineEditor } from '../components/routine-editor';
+import { RoutinePlanPanel } from '../components/routine-plan';
 import { RoutineRunButton } from '../components/routine-run-button';
 import { RoutineSponsorshipConsent } from '../components/routine-schedule-settings';
 import { RoutineDetailSkeleton } from '../components/routine-skeletons';
@@ -47,6 +48,8 @@ import {
 } from '../core/routine-triggers';
 import { type RunItem, runStartLine } from '../core/run-start';
 import { describeHistoryStep, stepsForRun } from '../core/step-history';
+import { hasPlanSteps } from '../core/task-plan';
+import { createPlanConfirmation } from '../primitives/plan-confirmation';
 import {
   createRoutineDetail,
   RoutineConflictError,
@@ -177,6 +180,19 @@ export function RoutineDetailView(props: {
     onRename: (name) => props.onRename(name),
   });
   const [tab, setTab] = createSignal(props.initialTab ?? 'settings');
+  const plan = createPlanConfirmation({
+    configurationKey: () => schedule()?.configurationKey,
+    history: () => props.source.history(),
+    load: async () => await props.source.loadPlan?.(),
+    confirm: async (confirmation) =>
+      (await props.source.confirmPlan?.(confirmation)) ?? { kind: 'refused' },
+  });
+  /** Only a routine that is off, of the two steps a plan has, is confirmed. */
+  const showsPlan = () =>
+    isOwned() &&
+    !isActive() &&
+    Boolean(props.source.loadPlan) &&
+    hasPlanSteps(schedule()?.draft);
   const back = () => props.onBack();
   const prompt = () => {
     const draft = state();
@@ -493,6 +509,19 @@ export function RoutineDetailView(props: {
                     />
                   </>
                 )}
+              </Show>
+              <Show when={showsPlan()}>
+                <RoutinePlanPanel
+                  state={plan.state()}
+                  outdated={plan.outdated()}
+                  run={plan.run()}
+                  disabled={runDisabled()}
+                  onReview={plan.review}
+                  onConfirm={plan.confirm}
+                  onClose={plan.close}
+                  onOpenRun={(resource) => props.onOpenRun(resource, false)}
+                  onHistory={() => setTab('history')}
+                />
               </Show>
               <Show when={isOwned() && mixedAgents().length > 0}>
                 <props.slots.MixedBotNotice agentIds={mixedAgents()} />

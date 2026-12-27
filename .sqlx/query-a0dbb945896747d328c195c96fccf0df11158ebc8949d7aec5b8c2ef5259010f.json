@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE agent_result_evidence_event SET payload = replace(payload, '\"a\"', '\"z\"') WHERE agent_session_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a0dbb945896747d328c195c96fccf0df11158ebc8949d7aec5b8c2ef5259010f"
+}

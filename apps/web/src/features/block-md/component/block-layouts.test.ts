@@ -8,19 +8,35 @@ import { describe, expect, it } from 'vitest';
 import {
   $readWorkspace,
   editBlockData,
+  validateBlockData,
   validateWorkspace,
   type Workspace,
 } from './block-data';
 import {
+  GRAPH_NODE_HEIGHT,
+  GRAPH_NODE_WIDTH,
+  graphLayout,
+  graphOf,
+  graphSegments,
+} from './block-graph';
+import {
   calendarMonth,
-  dateFields,
   dayNumber,
+  fieldsOfType,
   kanbanField,
   outlineLanes,
   outlineTree,
   timelineBars,
   viewDateField,
 } from './block-layouts';
+import { pivotPage, pivotTable } from './block-pivot';
+import {
+  groupPins,
+  parsePlace,
+  placeBounds,
+  placedRows,
+  viewPlaceField,
+} from './block-places';
 import {
   BLOCK_LAYOUTS,
   type BlockViewConfig,
@@ -32,7 +48,7 @@ import {
 function row(
   key: string,
   fields: Record<string, string> = {},
-  types: Record<string, 'text' | 'date'> = {}
+  types: Record<string, 'text' | 'date' | 'number'> = {}
 ): BlockViewRow {
   return {
     key,
@@ -159,7 +175,7 @@ describe('date layouts', () => {
       row('b', { Due: '2026-01-01' }, { Due: 'date' }),
       row('c', { Start: '2026-01-01' }, { Start: 'date' }),
     ];
-    const fields = dateFields(rows);
+    const fields = fieldsOfType(rows, 'date');
     expect(fields).toEqual(['Due', 'Start']);
     expect(viewDateField({}, fields)).toBe('Due');
     expect(viewDateField({ date: 'Start' }, fields)).toBe('Start');
@@ -293,6 +309,175 @@ describe('outline layouts', () => {
   });
 });
 
+describe('graph of links', () => {
+  it('draws only blocks linked to another visible block', () => {
+    const rows = [row('a'), row('b'), row('c'), row('d')];
+    const { nodes, links, unlinked, truncated } = graphOf(rows, [
+      { source: 'a', target: 'b' },
+      { source: 'a', target: 'b' },
+      { source: 'b', target: 'c' },
+      { source: 'c', target: 'c' },
+      { source: 'd', target: 'hidden' },
+    ]);
+    expect(nodes.map((r) => r.key)).toEqual(['a', 'b', 'c']);
+    expect(links).toEqual([
+      { from: 'a', to: 'b' },
+      { from: 'b', to: 'c' },
+    ]);
+    expect(unlinked).toBe(1);
+    expect(truncated).toBe(false);
+  });
+
+  it('lays the same graph out the same way, inside its bounds', () => {
+    const keys = ['a', 'b', 'c', 'd'];
+    const links = [
+      { from: 'a', to: 'b' },
+      { from: 'b', to: 'c' },
+    ];
+    const first = graphLayout(keys, links);
+    expect(graphLayout(keys, links)).toEqual(first);
+    for (const point of first.positions.values()) {
+      expect(point.x).toBeGreaterThanOrEqual(0);
+      expect(point.y).toBeGreaterThanOrEqual(0);
+      expect(point.x + GRAPH_NODE_WIDTH).toBeLessThanOrEqual(first.width);
+      expect(point.y + GRAPH_NODE_HEIGHT).toBeLessThanOrEqual(first.height);
+    }
+  });
+
+  it('ends each link at the edge of its target box', () => {
+    const positions = new Map([
+      ['a', { x: 0, y: 0 }],
+      ['b', { x: 400, y: 0 }],
+      ['c', { x: 10, y: 5 }],
+    ]);
+    expect(
+      graphSegments(
+        [
+          { from: 'a', to: 'b' },
+          { from: 'a', to: 'c' },
+        ],
+        positions
+      )
+    ).toEqual([
+      {
+        x1: GRAPH_NODE_WIDTH / 2,
+        y1: GRAPH_NODE_HEIGHT / 2,
+        x2: 400,
+        y2: GRAPH_NODE_HEIGHT / 2,
+      },
+    ]);
+  });
+});
+
+describe('pivot', () => {
+  it('counts or sums blocks by two properties', () => {
+    const types = { Owner: 'text', Status: 'text', Hours: 'number' } as const;
+    const rows = [
+      row('a', { Owner: 'Ann', Status: 'Open', Hours: '2' }, types),
+      row('b', { Owner: 'Ann', Status: 'Done', Hours: '3.5' }, types),
+      row('c', { Owner: 'Bob', Status: 'Open', Hours: 'x' }, types),
+      row('d', { Status: 'Open', Hours: '1' }, types),
+    ];
+    const count = pivotTable(rows, 'field:Owner', 'field:Status');
+    expect(count.rows).toEqual(['Ann', 'Bob', '']);
+    expect(count.columns).toEqual(['Open', 'Done']);
+    expect(count.cell('Ann', 'Open')).toBe(1);
+    expect(count.cell('Bob', 'Done')).toBeUndefined();
+    expect(count.rowTotals.get('Ann')).toBe(2);
+    expect(count.columnTotals.get('Open')).toBe(3);
+    expect(count.total).toBe(4);
+    const sum = pivotTable(rows, 'field:Owner', 'field:Status', 'Hours');
+    expect(sum.cell('Ann', 'Done')).toBe(3.5);
+    expect(sum.cell('Bob', 'Open')).toBe(0);
+    expect(sum.total).toBe(6.5);
+  });
+
+  it('keeps cells apart whatever characters their values hold', () => {
+    const rows = [
+      row('a', { Owner: 'A\u0000B', Status: 'C' }),
+      row('b', { Owner: 'A', Status: 'B\u0000C' }),
+    ];
+    const count = pivotTable(rows, 'field:Owner', 'field:Status');
+    expect(count.cell('A\u0000B', 'C')).toBe(1);
+    expect(count.cell('A', 'B\u0000C')).toBe(1);
+  });
+
+  it('shows the last page when a filter leaves fewer values', () => {
+    const values = ['a', 'b', 'c', 'd', 'e'];
+    expect(pivotPage(values, 1, 2)).toEqual({
+      values: ['c', 'd'],
+      page: 1,
+      last: 2,
+      start: 2,
+    });
+    expect(pivotPage(values.slice(0, 3), 2, 2).values).toEqual(['c']);
+    expect(pivotPage([], 2, 2)).toEqual({
+      values: [],
+      page: 0,
+      last: 0,
+      start: 0,
+    });
+  });
+});
+
+describe('map', () => {
+  const at = (text: string, value: string, type: 'location' | 'text') => ({
+    ...row(text, {}),
+    text,
+    fields: { Where: value },
+    fieldTypes: { Where: type },
+  });
+
+  it('reads a location as decimal latitude and longitude', () => {
+    expect(parsePlace('48.8584, 2.2945')).toEqual({
+      lat: 48.8584,
+      lng: 2.2945,
+    });
+    expect(parsePlace(' -33.86 151.21 ')).toEqual({ lat: -33.86, lng: 151.21 });
+    for (const value of ['', 'Paris', '91, 0', '0, 181', '48.8584', '1, 2, 3'])
+      expect(parsePlace(value)).toBeUndefined();
+    const save = (value: string) =>
+      validateBlockData({
+        tags: [],
+        fields: [{ name: 'Where', type: 'location', value }],
+      });
+    expect(save('48.8584, 2.2945')).toBeDefined();
+    expect(save('')).toBeDefined();
+    expect(save('Paris')).toBeUndefined();
+  });
+
+  it('places only blocks that store the property as a location', () => {
+    const rows = [
+      at('Tower', '48.8584, 2.2945', 'location'),
+      at('Note', '48.8584, 2.2945', 'text'),
+      at('Later', '', 'location'),
+    ];
+    expect(placedRows(rows, 'Where').map((p) => p.row.text)).toEqual(['Tower']);
+    const fields = fieldsOfType(rows, 'location');
+    expect(viewPlaceField({}, fields)).toBe('Where');
+    expect(viewPlaceField({ place: 'Home' }, fields)).toBe('Home');
+  });
+
+  it('joins pins that would overlap and keeps every block in one pin', () => {
+    const points = placedRows(
+      [
+        at('Tower', '48.8584, 2.2945', 'location'),
+        at('Louvre', '48.8606, 2.3376', 'location'),
+        at('Kremlin', '55.752, 37.6175', 'location'),
+      ],
+      'Where'
+    );
+    const names = (zoom: number) =>
+      groupPins(points, zoom).map((pin) => pin.members.map((p) => p.row.text));
+    expect(names(4)).toEqual([['Tower', 'Louvre'], ['Kremlin']]);
+    expect(names(14)).toEqual([['Tower'], ['Louvre'], ['Kremlin']]);
+    expect(placeBounds(points)).toEqual([
+      [2.2945, 48.8584],
+      [37.6175, 55.752],
+    ]);
+  });
+});
+
 describe('kanban', () => {
   it('groups cards by the column property and moves only property values', () => {
     const rows = [
@@ -335,6 +520,9 @@ describe('switching layouts', () => {
       sort: 'field:Start',
       date: 'Start',
     };
+    const edges = rows
+      .slice(0, 400)
+      .map((r, i) => ({ source: r.key, target: String((i * 7 + 1) % 400) }));
     const times: number[] = [];
     for (let i = 0; i < 10; i++) {
       for (const layout of BLOCK_LAYOUTS) {
@@ -342,6 +530,15 @@ describe('switching layouts', () => {
         const { visible } = projectBlocks(rows, { ...base, layout }, 'en');
         if (layout === 'calendar') calendarMonth(visible, 'Start', 2026, 5);
         if (layout === 'timeline') timelineBars(visible, 'Start');
+        if (layout === 'pivot')
+          pivotTable(visible, 'field:Status', 'field:Start');
+        if (layout === 'graph') {
+          const graph = graphOf(visible, edges);
+          graphLayout(
+            graph.nodes.map((r) => r.key),
+            graph.links
+          );
+        }
         times.push(performance.now() - started);
       }
     }

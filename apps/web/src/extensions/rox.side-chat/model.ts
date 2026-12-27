@@ -128,7 +128,7 @@ export function messagesFromJournal(
 export async function loadSideTranscript(
   host: Host,
   sessionId: string,
-  limit = 100
+  limit = 500
 ): Promise<readonly ProjectedJournalEntry[]> {
   if (!host.permissions.has('sessions.read')) {
     throw new Error('PERMISSION_DENIED');

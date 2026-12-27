@@ -8,8 +8,10 @@ import agentAutoArchive from './ru/agent-auto-archive';
 import agentCards from './ru/agent-cards';
 import agentControls from './ru/agent-controls';
 import agentCreator from './ru/agent-creator';
+import agentEvidence from './ru/agent-evidence';
 import agentNavigation from './ru/agent-navigation';
 import agentNotificationSettings from './ru/agent-notification-settings';
+import agentObjectAccess from './ru/agent-object-access';
 import agentRequests from './ru/agent-requests';
 import agentScreen from './ru/agent-screen';
 import agentSetup from './ru/agent-setup';
@@ -103,6 +105,7 @@ import suggestions from './ru/suggestions';
 import syncedBlock from './ru/synced-block';
 import tabs from './ru/tabs';
 import taskDates from './ru/task-dates';
+import taskPlan from './ru/task-plan';
 import teamAgents from './ru/team-agents';
 import teamBotLimits from './ru/team-bot-limits';
 import teamJoin from './ru/team-join';
@@ -113,6 +116,7 @@ import timeTracking from './ru/time-tracking';
 import tutorials from './ru/tutorials';
 import video from './ru/video';
 import viewMenus from './ru/view-menus';
+import workspaceLayouts from './ru/workspace-layouts';
 export default {
   agentUi,
   channelUi,
@@ -131,6 +135,7 @@ export default {
   agentCards,
   agentControls,
   agentCreator,
+  agentEvidence,
   agentNavigation,
   agentNotificationSettings,
   agentRequests,
@@ -202,6 +207,7 @@ export default {
   scheduling,
   searchOperators,
   searchResults,
+  agentObjectAccess,
   settingsAgents,
   settingsBilling,
   settingsDownloads,
@@ -214,6 +220,7 @@ export default {
   skills,
   splitMenu,
   subRoutines,
+  taskPlan,
   suggestions,
   tabs,
   taskDates,
@@ -227,5 +234,6 @@ export default {
   tutorials,
   video,
   viewMenus,
+  workspaceLayouts,
   ...ruExtensionNamespaces,
 } satisfies PartialDictionary;

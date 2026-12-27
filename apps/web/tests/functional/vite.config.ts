@@ -25,6 +25,8 @@ const withoutShippingChecks = (plugins: PluginOption[] = []) =>
     );
 
 export default defineConfig(async (environment) => {
+  // The whiteboard tests add sections, arrows and images.
+  process.env.VITE_ENABLE_NEW_DOCUMENT_BLOCKS ??= 'true';
   const app = await createAppViteConfig()(environment);
   return {
     ...app,
@@ -43,11 +45,27 @@ export default defineConfig(async (environment) => {
       sourcemap: false,
       rolldownOptions: {
         input: {
+          documentCollaboration: resolve(
+            directory,
+            'document-collaboration/index.html'
+          ),
+          blockViewsPerformance: resolve(
+            directory,
+            'block-views-performance/index.html'
+          ),
+          blockViews: resolve(directory, 'block-views/index.html'),
+          assignAgents: resolve(directory, 'assign-agents/index.html'),
+          blockWhiteboard: resolve(directory, 'block-whiteboard/index.html'),
+          agentEvidence: resolve(directory, 'agent-evidence/index.html'),
           buttonGroupFocus: resolve(directory, 'button-group-focus/index.html'),
           crmPhonePicker: resolve(directory, 'crm-phone-picker/index.html'),
           crmEmailPrivacy: resolve(directory, 'crm-email-privacy/index.html'),
           emailDraftReply: resolve(directory, 'email-draft-reply/index.html'),
           crmContactEmail: resolve(directory, 'crm-contact-email/index.html'),
+          extensionTestBundle: resolve(
+            directory,
+            'extension-test-bundle/index.html'
+          ),
           pipelineViewSettings: resolve(
             directory,
             'pipeline-view-settings/index.html'
@@ -59,10 +77,12 @@ export default defineConfig(async (environment) => {
           whatsappLinked: resolve(directory, 'whatsapp-linked/index.html'),
           prPageLarge: resolve(directory, 'pr-page-large/index.html'),
           changesPaneLarge: resolve(directory, 'changes-pane-large/index.html'),
+          routineTaskPlan: resolve(directory, 'routine-task-plan/index.html'),
           settingsNavigation: resolve(
             directory,
             'settings-navigation/index.html'
           ),
+          workspaceLayouts: resolve(directory, 'workspace-layouts/index.html'),
           settingsSearchTarget: resolve(
             directory,
             'settings-search-target/index.html'

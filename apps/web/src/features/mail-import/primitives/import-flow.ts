@@ -13,12 +13,14 @@ import type {
 } from '../context/contracts';
 import {
   applyMailImportReceipt,
+  canRollBackMailImport,
   type MailFileDigest,
   type MailImportAction,
   type MailImportFailure,
   type MailImportItemReceipt,
   type MailImportJob,
   type MailImportPlan,
+  type MailImportRollback,
   matchPendingMailFiles,
   validateMailFiles,
 } from '../core/mail-import';
@@ -43,7 +45,12 @@ export type MailImportFlowState =
       job?: MailImportJob;
     }
   | { t: 'planning'; plan: MailImportPlan; files: readonly SelectedMail[] }
-  | ({ t: 'job'; failure?: MailImportFailure } & JobFiles)
+  | ({
+      t: 'job';
+      failure?: MailImportFailure;
+      /** A counted rollback waiting for the owner's confirmation. */
+      rollback?: MailImportRollback;
+    } & JobFiles)
   | ({ t: 'controlling'; action: MailImportAction } & JobFiles)
   | ({
       t: 'uploading';
@@ -52,7 +59,9 @@ export type MailImportFlowState =
       unresolved: readonly string[];
     } & JobFiles)
   // Locally merged receipts are not a global snapshot; read the job once.
-  | ({ t: 'refreshing'; unresolved: readonly string[] } & JobFiles);
+  | ({ t: 'refreshing'; unresolved: readonly string[] } & JobFiles)
+  | ({ t: 'previewing-rollback' } & JobFiles)
+  | ({ t: 'rolling-back'; rollback: MailImportRollback } & JobFiles);
 
 type FlowEvent =
   | { t: 'reset' }
@@ -64,6 +73,10 @@ type FlowEvent =
   | { t: 'confirm' }
   | { t: 'retry-plan' }
   | { t: 'control'; action: 'pause' | 'cancel' }
+  | { t: 'preview-rollback' }
+  | { t: 'rollback-previewed'; rollback: MailImportRollback }
+  | { t: 'dismiss-rollback' }
+  | { t: 'confirm-rollback' }
   | { t: 'uploaded'; receipt?: MailImportItemReceipt };
 
 function ready(
@@ -199,6 +212,7 @@ function transition(
       if (state.t === 'planning')
         return { state: ready(job, bindFiles(job, state.files)) };
       if (state.t === 'loading') return { state: ready(job, []) };
+      if (state.t === 'rolling-back') return { state: ready(job, state.files) };
       if (state.t === 'refreshing')
         return {
           state: ready(
@@ -284,6 +298,42 @@ function transition(
         },
       };
     })
+    .with({ t: 'preview-rollback' }, () => {
+      if (state.t !== 'job' || !canRollBackMailImport(state.job)) return;
+      return {
+        state: {
+          t: 'previewing-rollback' as const,
+          job: state.job,
+          files: state.files,
+        },
+      };
+    })
+    .with({ t: 'rollback-previewed' }, ({ rollback }) => {
+      if (state.t !== 'previewing-rollback') return;
+      return {
+        state: {
+          t: 'job' as const,
+          job: state.job,
+          files: state.files,
+          rollback,
+        },
+      };
+    })
+    .with({ t: 'dismiss-rollback' }, () => {
+      if (state.t !== 'job' || !state.rollback) return;
+      return { state: ready(state.job, state.files) };
+    })
+    .with({ t: 'confirm-rollback' }, () => {
+      if (state.t !== 'job' || !state.rollback) return;
+      return {
+        state: {
+          t: 'rolling-back' as const,
+          job: state.job,
+          files: state.files,
+          rollback: state.rollback,
+        },
+      };
+    })
     .with({ t: 'uploaded' }, ({ receipt }) => {
       if (state.t !== 'uploading') return;
       const applied =
@@ -322,6 +372,8 @@ const IMPORT_FLOW: MachineDef<MailImportFlowState, FlowEvent> = {
   controlling: { on: transition },
   uploading: { on: transition },
   refreshing: { on: transition },
+  'previewing-rollback': { on: transition },
+  'rolling-back': { on: transition },
 };
 
 /** A selected file is never uploaded by this operation. */
@@ -536,6 +588,46 @@ export function createMailImportFlow(
           },
           dispatch
         ),
+      'previewing-rollback': (state, dispatch) =>
+        scope(
+          { name: 'rollback_preview', jobId: state.job.id },
+          async (signal, send) => {
+            const result = await source.previewRollback(state.job.id, signal);
+            send(
+              result.isOk()
+                ? { t: 'rollback-previewed', rollback: result.value }
+                : { t: 'failed', failure: result.error }
+            );
+          },
+          dispatch
+        ),
+      'rolling-back': (state, dispatch) =>
+        scope(
+          {
+            name: 'rollback',
+            jobId: state.job.id,
+            count: state.rollback.removable,
+          },
+          async (signal, send, context) => {
+            const result = await source.rollBack(state.job.id, signal);
+            if (signal.aborted || !isCurrentAccount()) {
+              context.cancelled();
+              return;
+            }
+            // Every removed or kept message is recorded on the job, also when
+            // the reply was lost, so the job alone tells the outcome.
+            const saved = await reconcile(state.job.id, signal, context);
+            const job = saved.isOk() ? saved.value : undefined;
+            if (job && (result.isOk() || job.rolledBackAt))
+              return send({ t: 'loaded', job });
+            send({
+              t: 'failed',
+              failure: result.isErr() ? result.error : 'request-failed',
+              job,
+            });
+          },
+          dispatch
+        ),
     },
   });
   return {
@@ -562,6 +654,20 @@ export function createMailImportFlow(
           available: availableMailFiles(state.job, state.files).length,
           busy: undefined,
           failure: state.failure,
+          rollback: state.rollback,
+        }))
+        .with({ t: 'previewing-rollback' }, (state) => ({
+          kind: 'job',
+          job: state.job,
+          available: 0,
+          busy: 'rolling-back',
+        }))
+        .with({ t: 'rolling-back' }, (state) => ({
+          kind: 'job',
+          job: state.job,
+          available: 0,
+          busy: 'rolling-back',
+          rollback: state.rollback,
         }))
         .with({ t: 'controlling' }, (state) => ({
           kind: 'job',

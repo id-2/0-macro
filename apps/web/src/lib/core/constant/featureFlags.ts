@@ -450,6 +450,17 @@ export const ENABLE_MARKDOWN_SEARCH_TEXT = defineFlag({
   kind: 'transport',
 }).enabled;
 
+// Adds synced blocks and whiteboard sections, arrows, images and nested
+// boards to documents. Every build reads them. A tab still running a build
+// from before them deletes them, and edits made beside them, when it next
+// saves. Turn on once no such tab is open and no rollback to such a build is
+// planned: docs/runbooks/release-compatibility.md. Off in development too.
+export const ENABLE_NEW_DOCUMENT_BLOCKS = defineFlag({
+  env: 'ENABLE_NEW_DOCUMENT_BLOCKS',
+  default: false,
+  kind: 'transport',
+}).enabled;
+
 // TODO - comments are not stable in markdown multiplayer, they will need more work.
 export const ENABLE_MARKDOWN_COMMENTS = defineFlag({
   env: 'ENABLE_MARKDOWN_COMMENTS',
@@ -1349,13 +1360,13 @@ export const enableRoxOverhaulNav = defineFlag({
   default: true,
 });
 
-/** Home Bento v4: imprinted macOS status strip, Ask Rox 2/3 + Top 7 sessions 1/3, shortcuts, videos, announcements, drag/resize, dock panels. */
+/** Home Bento v4: status strip, Ask Rox 2/3 + Top 7 sessions 1/3, shortcuts, videos, recent items, drag/resize, activity panel. */
 export const enableRoxOverhaulHomeBento = defineFlag({
   env: 'ENABLE_ROX_OVERHAUL_HOME_BENTO',
   default: true,
 });
 
-/** Universal per-section quick widgets / actions bar across all 16 product screens. */
+/** Quick actions bar at the top of the sections in `SECTION_QUICK_ORDER`. */
 export const enableRoxOverhaulSectionQuickBar = defineFlag({
   env: 'ENABLE_ROX_OVERHAUL_SECTION_QUICK_BAR',
   default: true,

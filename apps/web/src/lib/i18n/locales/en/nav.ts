@@ -1,4 +1,28 @@
 export default {
+  roxIdle: 'Ready',
+  roxListening: 'Listening',
+  roxQueued: 'Queued',
+  roxThinking: 'Analyzing',
+  roxPlanning: 'Planning',
+  roxSearching: 'Searching',
+  roxReading: 'Reading',
+  roxMemory: 'Recalling',
+  roxComputing: 'Computing',
+  roxWriting: 'Writing an answer',
+  roxDelegating: 'Delegating',
+  roxParallel: 'Working in parallel',
+  roxTool: 'Using a tool',
+  roxSyncing: 'Syncing',
+  roxVerifying: 'Verifying',
+  roxApproval: 'Approval needed',
+  roxPaused: 'Paused',
+  roxDone: 'Done',
+  roxError: 'Failed',
+  roxCancelled: 'Canceled',
+  roxNav: '{{action}} · {{stage}}',
+  roxCounts:
+    '{{stage}} · Working {{active}} · Awaiting approval {{approvals}} · Errors {{errors}} · Queued {{queued}}',
+
   // Destinations
   home: 'Home',
   kb: 'Knowledge Base',

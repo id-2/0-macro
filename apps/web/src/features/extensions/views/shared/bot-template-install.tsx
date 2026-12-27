@@ -4,7 +4,7 @@ import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import { Button, EmptyStatePanel, Spinner } from '@ui';
 import { createUniqueId, For, type JSX, Match, Show, Switch } from 'solid-js';
 import { errorText } from '../../components/labels';
-import { appName, type BotTemplate } from '../../core/bots';
+import { appName, type BotTemplate, type InstalledBot } from '../../core/bots';
 import { pickText } from '../../core/localized';
 import type { BotPreview } from '../../core/types';
 import type { BotInstallView, BotStore } from '../../primitives/bots';
@@ -226,19 +226,48 @@ function Header(props: { template: BotTemplate; language: string }) {
   );
 }
 
+/** The person has this bot: a way to its chat instead of another copy. */
+function Owned(props: { bots: InstalledBot[]; screen: ExtensionsScreen }) {
+  return (
+    <Section title={t('extensions.bots_owned')}>
+      <ul class="flex flex-col divide-y divide-edge-muted rounded-lg border border-edge-muted">
+        <For each={props.bots}>
+          {(bot) => (
+            <li class="flex min-w-0 items-center gap-3 px-3 py-2 text-sm">
+              <BotAvatar src={bot.avatarUrl} class="size-6" />
+              <span class="min-w-0 flex-1 truncate text-ink">
+                {bot.name}
+                <Show when={bot.handle}>
+                  {(handle) => (
+                    <span class="text-ink-muted">
+                      {' '}
+                      {t('extensions.bots_tag', { handle: handle() })}
+                    </span>
+                  )}
+                </Show>
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                aria-label={t('extensions.bots_openChatNamed', {
+                  name: bot.name,
+                })}
+                onClick={() => props.screen.openBotChat(bot.botId)}
+              >
+                {t('extensions.bots_openChat')}
+              </Button>
+            </li>
+          )}
+        </For>
+      </ul>
+    </Section>
+  );
+}
+
 function Review(props: { bot: BotPreview; store: BotStore }) {
-  const copies = () =>
-    props.store
-      .copies()
-      .map((bot) => (bot.handle ? `${bot.name} (@${bot.handle})` : bot.name))
-      .join(', ');
   return (
     <>
-      <Show when={props.store.copies().length > 0}>
-        <p class="rounded-lg border border-edge-muted p-3 text-sm text-ink">
-          {t('extensions.bots_copy', { bots: copies() })}
-        </p>
-      </Show>
       <Connections bot={props.bot} store={props.store} />
       <Automations bot={props.bot} store={props.store} />
       <div>
@@ -320,6 +349,9 @@ export function BotTemplateInstall(props: {
             title={t('extensions.bots_notFoundTitle')}
             description={t('extensions.bots_notFoundBody')}
           />
+        </Match>
+        <Match when={viewOf(view(), 'owned')}>
+          {(owned) => <Owned bots={owned().bots} screen={props.screen} />}
         </Match>
         <Match when={view().t === 'planning'}>
           <Busy>{t('extensions.bots_planning')}</Busy>

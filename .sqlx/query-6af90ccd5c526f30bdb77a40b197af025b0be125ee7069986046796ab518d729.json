@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT message.subject, message.body_text, message.body_html_sanitized\n            FROM email_messages message\n            JOIN email_links link ON link.id = message.link_id\n            WHERE message.id = $1 AND link.rox_id = $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "subject",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "body_text",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "body_html_sanitized",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "6af90ccd5c526f30bdb77a40b197af025b0be125ee7069986046796ab518d729"
+}

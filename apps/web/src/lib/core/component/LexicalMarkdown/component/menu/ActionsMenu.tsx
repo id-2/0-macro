@@ -1,4 +1,5 @@
 import { type PortalScope, ScopedPortal } from '@core/component/ScopedPortal';
+import { ENABLE_NEW_DOCUMENT_BLOCKS } from '@core/constant/featureFlags';
 import clickOutside from '@core/directive/clickOutside';
 import { fuzzyFilter } from '@core/util/fuzzy';
 import { useIsKeyPressActive } from '@core/util/useIsKeyPressActive';
@@ -179,6 +180,7 @@ export function ActionMenu(props: {
     availableActions(merged, {
       databasesEnabled: true,
       promptBlocksEnabled: hasPromptBlocks(props.editor),
+      syncedBlocksEnabled: ENABLE_NEW_DOCUMENT_BLOCKS,
       ignoreActionIds: props.ignoreActionIds,
       hasNodes: (dependencies) => props.editor.hasNodes(dependencies),
     });

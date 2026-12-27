@@ -20,7 +20,7 @@ use permissions_types::share_permission::team_share::{
 };
 use project_id::ProjectId;
 use rox_event_broker_core::RoxEventBroker;
-use rox_user_id::user_id::RoxUserIdStr;
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use s3_key::BulkUploadStagingKey;
 use shared_types::folder::{FileSystemNodeWithIds, UploadFolderRequest, UploadFolderResponseData};
 use shared_types::item::{Item, ItemWithUserAccessLevel};
@@ -39,8 +39,8 @@ use super::events::{
     ProjectUploadedMetadata,
 };
 use super::models::{
-    CreateProjectArgs, EditProjectArgs, ProjectError, ProjectTree, PurgedProjectTree,
-    RevertDeleteResult, SoftDeleteResult, UploadFolderRepoArgs,
+    CreateProjectArgs, EditProjectArgs, ProjectError, ProjectItemKind, ProjectTree,
+    PurgedProjectTree, RevertDeleteResult, SoftDeleteResult, UploadFolderRepoArgs,
 };
 use super::ports::{
     BulkUploadRequestPort, FiledItemsUnfiler, ProjectRepo, ProjectSearchIndexer, ProjectService,
@@ -119,6 +119,26 @@ where
     Unf: FiledItemsUnfiler,
     B: RoxEventBroker,
 {
+    /// The ids among `documents` whose owners keep them from the agent
+    /// reading; a person or the service itself is kept from none.
+    async fn withheld_documents(
+        &self,
+        reader: &EntityAccessAuth,
+        documents: Vec<String>,
+    ) -> Result<HashSet<String>, ProjectError> {
+        match reader {
+            EntityAccessAuth::Authenticated(user)
+                if user.is_agent_account() && !documents.is_empty() =>
+            {
+                self.repo
+                    .documents_withheld_from(user.copied(), &documents)
+                    .await
+                    .map_err(|error| internal_error(error, "unable to check agent levels"))
+            }
+            _ => Ok(HashSet::new()),
+        }
+    }
+
     /// Create a project service from its repository and external-system ports.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -418,9 +438,20 @@ where
             .get_project_children(&receipt.entity().entity_id)
             .await
             .map_err(|error| internal_error(error, "unable to get project content"))?;
+        let documents = children
+            .iter()
+            .filter_map(|item| match item {
+                Item::Document(document) => Some(document.document_id.clone()),
+                _ => None,
+            })
+            .collect();
+        let withheld = self.withheld_documents(receipt.auth(), documents).await?;
 
         Ok(children
             .into_iter()
+            .filter(|item| {
+                !matches!(item, Item::Document(document) if withheld.contains(&document.document_id))
+            })
             .map(|item| {
                 let user_access_level = if internal || actor.is_some_and(|actor| owns(&item, actor))
                 {
@@ -441,10 +472,21 @@ where
         receipt: EntityAccessReceipt<ViewAccessLevel>,
         limit: usize,
     ) -> Result<ProjectTree, ProjectError> {
-        self.repo
+        let mut tree = self
+            .repo
             .get_project_tree(&receipt.entity().entity_id, limit)
             .await
-            .map_err(|error| internal_error(error, "unable to get project tree"))
+            .map_err(|error| internal_error(error, "unable to get project tree"))?;
+        let documents = tree
+            .items
+            .iter()
+            .filter(|item| item.kind == ProjectItemKind::Document)
+            .map(|item| item.id.clone())
+            .collect();
+        let withheld = self.withheld_documents(receipt.auth(), documents).await?;
+        tree.items
+            .retain(|item| item.kind != ProjectItemKind::Document || !withheld.contains(&item.id));
+        Ok(tree)
     }
 
     async fn get_project_permissions(

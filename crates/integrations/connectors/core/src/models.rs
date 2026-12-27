@@ -6,7 +6,7 @@
 
 use crate::catalog;
 use crate::ports::{ApiConnection, McpConnection};
-use rox_user_id::user_id::{AGENT_EMAIL_DOMAIN, RoxUserIdStr};
+use rox_user_id::user_id::RoxUserIdStr;
 use std::fmt;
 use std::sync::Arc;
 use url::Url;
@@ -1037,9 +1037,7 @@ pub struct ClosedConnections {
 /// Whether `user` is an agent teammate's account, the only kind someone
 /// else can manage. A person's account never is.
 pub fn is_agent_account(user: &RoxUserIdStr<'_>) -> bool {
-    user.as_ref()
-        .rsplit_once('@')
-        .is_some_and(|(_, domain)| domain.eq_ignore_ascii_case(AGENT_EMAIL_DOMAIN))
+    user.is_agent_account()
 }
 
 /// Why a connectors service call failed.

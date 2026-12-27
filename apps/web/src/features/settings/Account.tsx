@@ -355,7 +355,7 @@ export function Account() {
     setIsDeleting(true);
 
     try {
-      const deleted = await performAccountDeletion({
+      const outcome = await performAccountDeletion({
         captureFeedback: () => {
           if (deleteFeedbackCaptured()) return;
 
@@ -379,9 +379,13 @@ export function Account() {
         logout,
       });
 
-      if (!deleted) {
+      if (outcome !== 'deleted') {
         setIsDeleting(false);
-        toast.failure('Unable to delete your account. Please try again.');
+        toast.failure(
+          outcome === 'last_admin'
+            ? "You're the only administrator. Add another one before deleting your account."
+            : 'Unable to delete your account. Please try again.'
+        );
       }
     } catch {
       setIsDeleting(false);

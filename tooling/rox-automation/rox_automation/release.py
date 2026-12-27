@@ -25,6 +25,8 @@ from .frontend_release import (
     checked_payload,
     digest,
     ensure_state_dir,
+    inventory,
+    predecessor_identity,
     publish,
     read_json,
     read_receipt,
@@ -225,20 +227,30 @@ def verify(target: ReleaseTarget, source: Path, sha: str, origin: str) -> dict:
         return result
 
 
-def inspect(target: ReleaseTarget, source: Path, sha: str) -> dict:
+def inspect(target: ReleaseTarget, source: Path, sha: str, live_label: str | None = None) -> dict:
     """Return a guarded preflight identity for an explicit later publish request."""
     with release_lock(target, source):
         validate_source(source, sha)
-        manifest = validate_live_predecessor(target)
-        git_sha = manifest.get("gitSha")
-        require(isinstance(git_sha, str) and re.fullmatch(r"[0-9a-f]{7,40}", git_sha)
-                and type(manifest.get("bundleBuild")) is int and 0 < manifest["bundleBuild"] < 2**53,
+        files = inventory(target.live)
+        manifest = validate_live_predecessor(target, files=files)
+        identity = predecessor_identity(manifest, files)
+        git_sha = identity["gitSha"]
+        require(bool(git_sha) and type(manifest.get("bundleBuild")) is int and 0 < manifest["bundleBuild"] < 2**53,
                 "Live manifest lacks an exact release identity")
+        if live_label is None:
+            require(identity["kind"] == "commit",
+                    "Live manifest lacks an exact release identity: its gitSha is a label, not a commit. "
+                    "Confirm that build, then name it with --live-label")
+        else:
+            require(git_sha == live_label, "Live manifest does not carry the named label")
+        require(inventory(target.live) == files, "Live files changed during inspection")
         return {
             "phase": "preflight", "sha": sha, "releaseId": source.parent.name,
-            "currentIndexSha256": digest(target.live / "index.html"),
+            "currentIndexSha256": files["index.html"]["sha"],
+            "currentPayloadSha256": identity["payloadDigest"],
+            "currentIdentity": identity["kind"],
             "currentGitSha": git_sha,
-            "exactPredecessorSha": len(git_sha) == 40,
+            "exactPredecessorSha": identity["kind"] == "commit" and len(git_sha) == 40,
             "currentBundleBuild": manifest.get("bundleBuild"),
         }
 
@@ -251,8 +263,12 @@ def main(argv: list[str] | None = None) -> int:
         command = commands.add_parser(name)
         command.add_argument("--source", required=True, type=Path)
         command.add_argument("--sha", required=True)
+        if name == "inspect":
+            command.add_argument("--live-label", help="exact manifest gitSha of a confirmed live build that names no commit")
         if name == "publish":
             command.add_argument("--expected-index", required=True)
+            command.add_argument("--expected-payload",
+                                 help="reviewed currentPayloadSha256; required when the live build names no commit")
     args = parser.parse_args(argv)
     try:
         target, origin = load_config(args.config)
@@ -262,16 +278,17 @@ def main(argv: list[str] | None = None) -> int:
             validate_build_location(target, args.source)
             result = build(args.source, args.sha, origin)
         elif args.command == "publish":
-            result = publish(target, args.source, args.sha, args.expected_index)
+            result = publish(target, args.source, args.sha, args.expected_index, args.expected_payload)
         elif args.command == "rollback":
             result = rollback(target, args.source, args.sha)
         elif args.command == "inspect":
-            result = inspect(target, args.source, args.sha)
+            result = inspect(target, args.source, args.sha, args.live_label)
         else:
             result = verify(target, args.source, args.sha, origin)
         print(json.dumps({key: result[key] for key in (
             "releaseId", "release_id", "phase", "sha", "gitSha", "servedSha", "bundleBuild", "durationMs", "exitCode",
-            "currentIndexSha256", "currentGitSha", "exactPredecessorSha", "currentBundleBuild",
+            "currentIndexSha256", "currentPayloadSha256", "currentIdentity", "currentGitSha",
+            "exactPredecessorSha", "currentBundleBuild",
             "origin", "publicationPhase", "acceptance",
         ) if key in result}, sort_keys=True))
         code = result.get("exitCode", 0)

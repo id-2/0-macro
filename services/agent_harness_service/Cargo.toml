@@ -191,6 +191,9 @@ activity_outbound = {workspace = true,  default-features = false}
 agent_changes_core = {workspace = true, features = ["schema"], default-features = false}
 agent_changes_inbound = {workspace = true, default-features = false}
 agent_changes_outbound = {workspace = true, default-features = false}
+agent_evidence_core = {workspace = true, default-features = false}
+agent_evidence_inbound = {workspace = true, default-features = false}
+agent_evidence_outbound = {workspace = true, default-features = false}
 agent_egress_core = {workspace = true, default-features = false}
 agent_egress_inbound = {workspace = true, default-features = false}
 agent_egress_outbound = {workspace = true, default-features = false}

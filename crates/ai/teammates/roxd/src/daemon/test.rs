@@ -143,8 +143,8 @@ async fn startup_without_agents_serves_model_probes_and_stop_closes_the_runtime(
             assert_eq!(request.headers()["x-macro-harness-token"], "mhns_test");
             assert_eq!(
                 request.headers()["x-macro-runtime-accepts"],
-                "agents-changed,apply-agent",
-                "macrod must say it takes an agent teammate"
+                "agents-changed,leases,files,worktree",
+                "the daemon must advertise only what it can serve"
             );
             Ok(response)
         },
@@ -176,6 +176,8 @@ async fn startup_without_agents_serves_model_probes_and_stop_closes_the_runtime(
                     ToServerMessage::Event {
                         event: SystemEvent::AcpReady,
                     } => ready = true,
+                    // The lease inventory pushed on every dial.
+                    ToServerMessage::ExecutorEvent(_) => {}
                     ToServerMessage::ModelProbeResponse { result } => {
                         assert!(
                             ready,

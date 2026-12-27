@@ -12,7 +12,9 @@ import { createSignal, For, Show } from 'solid-js';
 
 export function SectionQuickBarSettings() {
   const prefs = useSectionQuickPrefs();
-  const [expanded, setExpanded] = createSignal<SectionQuickId | null>('home');
+  const [expanded, setExpanded] = createSignal<SectionQuickId | null>(
+    SECTION_QUICK_ORDER[0] ?? null
+  );
 
   const toggleExpand = (sectionId: SectionQuickId) => {
     setExpanded((prev) => (prev === sectionId ? null : sectionId));
@@ -27,7 +29,7 @@ export function SectionQuickBarSettings() {
           </h3>
           <p class="mt-0.5 text-xs text-ink-muted">
             Включайте панель, выбирайте карточки и меняйте их порядок для
-            каждого из 16 экранов.
+            каждого раздела.
           </p>
         </div>
         <button

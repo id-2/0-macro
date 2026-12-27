@@ -8,11 +8,11 @@ import {
   createSignal,
   createUniqueId,
   For,
+  type JSX,
   Match,
   on,
   Show,
   Switch,
-  type JSX,
 } from 'solid-js';
 import {
   type SetupCapability,
