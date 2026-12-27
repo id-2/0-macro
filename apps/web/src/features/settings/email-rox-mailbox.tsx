@@ -3,20 +3,24 @@ import { SERVER_HOSTS } from '@core/constant/servers';
 import { useChannelsContext } from '@core/context/channels';
 import { useEmail, useUserId } from '@core/context/user';
 import {
+  ROX_MAILBOX_FOLDERS,
   isAllowedHandle,
   mailboxAddress,
   mailboxNameError,
-  ROX_MAILBOX_FOLDERS,
-  type RoxMailboxPreferences,
   readRoxMailboxPreferences,
   writeRoxMailboxPreferences,
+  type RoxMailboxPreferences,
 } from '@core/email/rox-mailbox';
 import { useEmailLinks } from '@core/email-link';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { platformFetch } from '@core/util/platformFetch';
 import { Button, ToggleSwitch } from '@ui';
 import { createEffect, createSignal, For, Show } from 'solid-js';
-import { SettingsCard, SettingsRow, SettingsSection } from './primitives';
+import {
+  SettingsCard,
+  SettingsRow,
+  SettingsSection,
+} from './primitives';
 
 // Russian captions for the two addresses live only in
 // lib/i18n/locales/ru-pending/mail.json. This screen does not load that file.
@@ -63,7 +67,9 @@ export function RoxMailboxSettings() {
 
   const links = () => (query.isSuccess ? query.data.links : []);
   const roxLink = () =>
-    links().find((link) => link.provider === 'ROX' && link.rox_id === userId());
+    links().find(
+      (link) => link.provider === 'ROX' && link.rox_id === userId()
+    );
   const mailboxId = () => roxLink()?.id ?? 'pending';
   const roxAddress = () => {
     const linked = roxLink()?.email_address;
@@ -313,9 +319,7 @@ export function RoxMailboxSettings() {
                 onClick={() =>
                   save({
                     ...prefs(),
-                    rules: prefs().rules.filter(
-                      (existing) => existing !== rule
-                    ),
+                    rules: prefs().rules.filter((existing) => existing !== rule),
                   })
                 }
               >

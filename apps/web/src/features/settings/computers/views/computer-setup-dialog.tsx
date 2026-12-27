@@ -7,6 +7,7 @@ import { useSettingsState } from '@core/constant/SettingsState';
 import { isMobile } from '@core/mobile/isMobile';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
+import { type Span, Telemetry } from '@rox-one/observability';
 import {
   type AgentWithHarnessId,
   invalidateAgents,
@@ -19,7 +20,6 @@ import {
   useRetryComputerMutation,
 } from '@queries/computers/computers';
 import { invalidateHarnesses } from '@queries/harnesses/harnesses';
-import { type Span, Telemetry } from '@rox-one/observability';
 import type { ClaudeMode } from '@service-agent-harness/generated/schemas';
 import type { ComputerStatus } from '@service-auth/computers';
 import { ActionDialogShell, Button, Input, Spinner, Tabs } from '@ui';

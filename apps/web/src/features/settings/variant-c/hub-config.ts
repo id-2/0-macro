@@ -1,6 +1,5 @@
 import { t } from '@app/lib/i18n';
 import type { SettingsTab } from '@core/constant/SettingsState';
-import { settingsTabToSlug } from '@core/constant/settingsTabsConfig';
 import BellIcon from '@icon/system/regular/bell-simple.svg';
 import CreditCardIcon from '@icon/system/regular/credit-card.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
@@ -10,7 +9,6 @@ import TrayIcon from '@icon/system/regular/tray.svg';
 import UserIcon from '@icon/system/regular/user.svg';
 import UsersThreeIcon from '@icon/system/regular/users-three.svg';
 import type { Component } from 'solid-js';
-import { settingsHubSearch } from '../settings-hub-search';
 
 export type SettingsHubId =
   | 'account'
@@ -483,38 +481,6 @@ export function resolveHubTarget(
     }
   }
   return base;
-}
-
-/**
- * Where choosing a hub's sub-tab navigates: the page's own path, with the
- * sub-tab in the pane's search. The path alone can't tell apart sub-tabs that
- * share a page, nor a page shown inside another page's hub.
- */
-export function settingsHubDestination(
-  hub: SettingsHubId,
-  tab: SettingsTab,
-  subTab: string
-): { to: string; search: Record<string, Record<string, string[]>> } {
-  return {
-    to: `/settings/${settingsTabToSlug(tab)}`,
-    search:
-      hub === 'admin'
-        ? {}
-        : { [settingsHubSearch.namespace]: { hub: [hub], tab: [subTab] } },
-  };
-}
-
-/** The hub and sub-tab to show for a page and what its pane's search names. */
-export function resolveHubSearch(
-  tab: SettingsTab,
-  search: { hub: string; tab: string },
-  /** `?tab=` of links made before the sub-tab was kept in the pane. */
-  legacySubTab?: string
-): { hub: SettingsHubId; subTab: string } {
-  const named = SETTINGS_HUB_ITEMS.find((item) => item.id === search.hub);
-  if (named?.subTabs.some((subTab) => subTab.id === search.tab))
-    return { hub: named.id, subTab: search.tab };
-  return resolveHubTarget(tab, search.tab || legacySubTab);
 }
 
 /** Resolve a settings search result directly to the hub + subTab that mounts its target control. */

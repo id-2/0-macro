@@ -652,7 +652,8 @@ function IrreversibleWarning() {
           spending consents are revoked. They cannot be restored, even if the
           account is recovered. An owner can restore your account after
           verifying your identity within 30 days. Shared data is transferred or
-          kept where storage is required; personal data is erased after 30 days.
+          kept where storage is required; personal data is erased after 30
+          days.
         </span>
       </div>
     </div>

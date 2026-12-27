@@ -3,7 +3,6 @@ import {
   type TurnOffCalendarTarget,
 } from '@app/features/calendar/components/TurnOffCalendarDialog';
 import { formatLocale, t } from '@app/lib/i18n';
-import { RoxMark } from '@core/component/RoxMark';
 import { toast } from '@core/component/Toast/Toast';
 import {
   ENABLE_INBOX_RESYNC,
@@ -18,10 +17,12 @@ import {
 } from '@core/email-link/consent';
 import { fireAndForget } from '@core/util/fireAndForget';
 import GmailIcon from '@icon/gmail-color.svg';
+import { RoxMark } from '@core/component/RoxMark';
 import OutlookIcon from '@icon/outlook-color.svg';
 import ArrowsClockwiseIcon from '@icon/system/regular/arrows-clockwise.svg?component-solid';
 import CalendarSlashIcon from '@icon/system/regular/calendar-slash.svg?component-solid';
 import EnvelopeIcon from '@icon/system/regular/envelope.svg?component-solid';
+import { Telemetry } from '@rox-one/observability';
 import {
   fetchEmailConnectionProviders,
   useImapAvailable,
@@ -36,7 +37,6 @@ import {
   useEmailLinksQuery,
   useRemoveInboxMutation,
 } from '@queries/email/link';
-import { Telemetry } from '@rox-one/observability';
 import type { Link as EmailLink } from '@service-email/generated/schemas/link';
 import type { MailboxIssue } from '@service-email/generated/schemas/mailboxIssue';
 import { SyncStatus } from '@service-email/generated/schemas/syncStatus';
@@ -357,7 +357,8 @@ export function EmailCard(props: { class?: string } = {}) {
                 }
               >
                 Remove <span class="text-ink">{removeTarget()?.email}</span>?
-                This clears all of its email data from Rox and cannot be undone.
+                This clears all of its email data from Rox and cannot be
+                undone.
               </Show>
             </Dialog.Description>
             <div class="pt-3 justify-end items-center gap-3 inline-flex">

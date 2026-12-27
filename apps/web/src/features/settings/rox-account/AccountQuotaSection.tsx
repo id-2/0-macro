@@ -145,13 +145,10 @@ export function AccountQuotaSection() {
                 </SettingsRow>
                 <For each={snapshot().pools}>
                   {(pool) => {
-                    const unit = () =>
-                      publicQuotaLabel(copy().units, pool.unit);
+                    const unit = () => publicQuotaLabel(copy().units, pool.unit);
                     const period = () =>
                       publicQuotaLabel(copy().periods, pool.windowKind);
-                    const resetTime = pool.resetAt
-                      ? Date.parse(pool.resetAt)
-                      : NaN;
+                    const resetTime = pool.resetAt ? Date.parse(pool.resetAt) : NaN;
                     return (
                       <SettingsRow
                         label={pool.familyLabel}

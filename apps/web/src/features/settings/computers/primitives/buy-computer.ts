@@ -1,10 +1,10 @@
 import { fireAndForget } from '@core/util/fireAndForget';
+import { Telemetry } from '@rox-one/observability';
 import {
   fetchComputers,
   refetchComputerOffer,
   usePurchaseComputerMutation,
 } from '@queries/computers/computers';
-import { Telemetry } from '@rox-one/observability';
 import { createSignal, onCleanup } from 'solid-js';
 import { match } from 'ts-pattern';
 import { purchaseRefusalOf } from '../core/purchase-refusal';
