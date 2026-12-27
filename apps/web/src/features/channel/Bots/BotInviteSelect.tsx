@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
@@ -94,7 +95,7 @@ export function BotInviteSelect(props: {
       if (props.onInvited) props.onInvited();
       else focusInput();
     } catch {
-      toast.failure('Failed to invite bot');
+      toast.failure(t('settingsBots.inviteFailed'));
     }
   };
 
@@ -113,8 +114,8 @@ export function BotInviteSelect(props: {
           onChange={(bot) => setSelectedBot(bot ?? undefined)}
           placeholder={
             botsQuery.isLoading
-              ? 'Loading bots…'
-              : 'Search bots by name or handle'
+              ? t('settingsBots.loadingBotsLong')
+              : t('settingsBots.searchBots')
           }
           itemComponent={BotInviteItem}
           placement="bottom-start"
@@ -124,7 +125,7 @@ export function BotInviteSelect(props: {
           <Combobox.Control<Bot> class="block w-full">
             <Combobox.Input
               ref={inputRef}
-              aria-label="Search existing bots"
+              aria-label={t('settingsBots.searchExisting')}
               class={inputClasses({
                 size: 'lg',
                 class: 'rounded-full px-4',
@@ -140,8 +141,8 @@ export function BotInviteSelect(props: {
               <Combobox.Listbox class="peer max-h-64 overflow-y-auto empty:hidden" />
               <div class="hidden px-3 py-5 text-center text-xs text-ink-muted peer-empty:block">
                 {availableBots().length > 0
-                  ? 'No matching bots'
-                  : 'No bots available to invite'}
+                  ? t('settingsBots.noMatches')
+                  : t('settingsBots.noneToInvite')}
               </div>
             </Combobox.Content>
           </Combobox.Portal>
@@ -152,7 +153,9 @@ export function BotInviteSelect(props: {
         disabled={!selectedBot() || addBotMutation.isPending}
         onClick={() => fireAndForget(inviteBot(), 'channel-bots')}
       >
-        {addBotMutation.isPending ? 'Inviting…' : 'Invite bot'}
+        {addBotMutation.isPending
+          ? t('settingsBots.inviting')
+          : t('settingsBots.invite')}
       </Button>
     </div>
   );

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   requestBotCreation,
   requestBotDetail,
@@ -47,9 +48,9 @@ export function useChannelBotManagement(
   const copyWebhookUrl = async () => {
     try {
       await navigator.clipboard.writeText(channelWebhookUrl(options.channelId));
-      toast.success('Webhook URL copied');
+      toast.success(t('settingsBots.urlCopied'));
     } catch {
-      toast.failure('Failed to copy webhook URL');
+      toast.failure(t('settingsBots.urlCopyFailed'));
     }
   };
 
@@ -59,9 +60,9 @@ export function useChannelBotManagement(
 
   registerHotkey({
     scopeId: options.hotkeyScopeId,
-    description: 'Create bot for channel',
+    description: t('settingsBots.commandCreate'),
     icon: PlusIcon,
-    keywords: ['webhook', 'routine', 'agent'],
+    keywords: ['webhook', 'routine', 'agent', 'вебхук', 'агент'],
     displayPriority: 9,
     condition: canManageBots,
     keyDownHandler: () => {
@@ -72,9 +73,15 @@ export function useChannelBotManagement(
 
   registerHotkey({
     scopeId: options.hotkeyScopeId,
-    description: 'Invite bot to channel',
+    description: t('settingsBots.commandInvite'),
     icon: RobotIcon,
-    keywords: ['add bot', 'webhook', 'participant'],
+    keywords: [
+      'add bot',
+      'webhook',
+      'participant',
+      'добавить бота',
+      'участник',
+    ],
     displayPriority: 9,
     condition: canManageBots,
     keyDownHandler: () => {
@@ -85,9 +92,9 @@ export function useChannelBotManagement(
 
   registerHotkey({
     scopeId: options.hotkeyScopeId,
-    description: 'Copy channel webhook URL',
+    description: t('settingsBots.commandCopyUrl'),
     icon: CopyIcon,
-    keywords: ['bot', 'webhook', 'endpoint'],
+    keywords: ['bot', 'webhook', 'endpoint', 'бот', 'вебхук'],
     displayPriority: 8,
     keyDownHandler: () => {
       fireAndForget(copyWebhookUrl(), 'channel-bots');
