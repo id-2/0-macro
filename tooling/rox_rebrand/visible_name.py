@@ -37,6 +37,19 @@ SCOPES: tuple[str, ...] = (
     "crates/ai/primitives/agent_tools/src/self_knowledge",
     "crates/ai/primitives/agent_tools/src/search_tools",
     "crates/ai/sessions/agent_inmem/inbound/src/rig_engine/unseen",
+    # The name of the product's own tools on a card that asks for approval.
+    "crates/ai/sessions/agent_egress/core/src/approval.rs",
+    "crates/ai/sessions/agent_egress/core/src/service.rs",
+    "crates/ai/teammates/agent_egress/core/src/approval.rs",
+    "crates/ai/teammates/agent_egress/core/src/service.rs",
+    "crates/ai/sessions/agent_inmem/outbound/src/approval_gate.rs",
+    "crates/ai/sessions/agent_inmem/outbound/src/approval_gate/bots.rs",
+    # Errors a booking page and an event draft show as they are.
+    "crates/ai/code_mode/agent_code_mode/core/src/reviews/drafts.rs",
+    "crates/calendar/calendar_scheduling/core/src/models.rs",
+    # Refusals about a person's computers, shown as they are.
+    "crates/ai/cloud_agents/harnesses/core/src/ports.rs",
+    "crates/ai/cloud_agents/harnesses/inbound/src/axum_router",
     # The line a call adds to a calendar event.
     "crates/calendar/calendar_events/core/src/meeting_links",
     "crates/calendar/calendar_events/core/src/mutations/test/copy.rs",
@@ -44,7 +57,7 @@ SCOPES: tuple[str, ...] = (
     "crates/testing/email_e2e/tests/calendar_shares.rs",
 )
 EXTENSIONS: frozenset[str] = frozenset({
-    ".ts", ".tsx", ".js", ".html", ".kt", ".swift", ".xml", ".yml", ".rs", ".md",
+    ".ts", ".tsx", ".js", ".html", ".kt", ".swift", ".xml", ".plist", ".yml", ".rs", ".md",
 })
 # Notes for developers, not text people of the product read.
 DEVELOPER_DOCS: frozenset[str] = frozenset({"AGENTS.md", "CLAUDE.md", "README.md"})
@@ -61,10 +74,14 @@ READS_OLDER_TEXT: frozenset[str] = frozenset({
 })
 
 # ASCII classes on purpose: in Japanese the next letter follows without a space.
-# `Macro(`, `Macro<T>` and `Macro.x` are the SDK's class; `Macro</b>` is text.
+# `Macro(`, `Macro<T>` and `Macro.x` are the SDK's class and `X::Macro` is an
+# enum's variant; `Macro</b>` is text.
 NAME_RE = re.compile(
-    r"(?<![A-Za-z0-9_/.$-])Macro(?![A-Za-z0-9_-]|\(|<(?=[A-Z])|\.[A-Za-z_]|,? Inc\b)"
+    r"(?<![A-Za-z0-9_/.$-])(?<!::)Macro(?![A-Za-z0-9_-]|\(|<(?=[A-Z])|\.[A-Za-z_]|,? Inc\b)"
 )
+# A file that uses the SDK's class: there the word is code in too many shapes
+# (`{ Macro }`, `: Macro`) to tell it from text.
+SDK_CLASS_RE = re.compile(r"\bimport\b[^;'\"]*\bMacro\b[^;'\"]*from ['\"]@[\w-]+/sdk")
 # In Markdown and in Rust's raw strings a line starting with `#` is a heading.
 COMMENT_LINE_RE = re.compile(r"^\s*(?://|/\*|\*(?!\*)|\{/\*|<!--)")
 YAML_COMMENT_RE = re.compile(r"^\s*#")
@@ -104,7 +121,7 @@ def _rename_line(line: str, suffix: str) -> str:
 
 
 def rename_visible_name(rel: str, text: str) -> str:
-    if "Macro" not in text or not in_scope(rel):
+    if "Macro" not in text or not in_scope(rel) or SDK_CLASS_RE.search(text):
         return text
     suffix = Path(rel).suffix.lower()
     return "\n".join(_rename_line(line, suffix) for line in text.split("\n"))
@@ -121,12 +138,14 @@ def leftovers(root: Path) -> list[str]:
         if path.is_symlink() or not path.is_file():
             continue
         try:
-            lines = path.read_text(encoding="utf-8").split("\n")
+            text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
+            continue
+        if SDK_CLASS_RE.search(text):
             continue
         found += [
             f"{rel}:{number}: {line.strip()[:120]}"
-            for number, line in enumerate(lines, 1)
+            for number, line in enumerate(text.split("\n"), 1)
             if _rename_line(line, path.suffix.lower()) != line
         ]
     return found
