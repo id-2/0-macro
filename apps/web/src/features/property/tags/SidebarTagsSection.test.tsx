@@ -2,16 +2,27 @@
  * @vitest-environment jsdom
  */
 
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { TagSetResponse } from '@service-properties/generated/schemas/tagSetResponse';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   SidebarTagsSection,
   type SidebarTagsSectionProps,
   selectSidebarTag,
 } from './SidebarTagsSection';
 import { TagSetsProvider } from './tag-sets-context';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const mocks = vi.hoisted(() => ({
   tagEditorDialog: vi.fn(),

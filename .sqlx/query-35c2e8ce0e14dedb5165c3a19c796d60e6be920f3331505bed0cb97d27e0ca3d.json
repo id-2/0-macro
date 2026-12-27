@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                sc.channel_id,\n                t.id AS team_id,\n                t.name AS team_name,\n                t.slug AS team_slug,\n                members.count AS \"member_count!\",\n                unread.count AS \"unread_count!\",\n                last.sender_id AS \"last_sender_id?\",\n                last.content AS \"last_content?\",\n                last.created_at AS \"last_created_at?\"\n            FROM support_channel sc\n            JOIN team t ON t.id = sc.team_id AND t.archived_at IS NULL\n            LEFT JOIN support_channel_read r\n                ON r.channel_id = sc.channel_id AND r.operator_id = $2\n            CROSS JOIN LATERAL (\n                SELECT COUNT(*) AS count\n                FROM comms_channel_participants p\n                WHERE p.channel_id = sc.channel_id\n                  AND p.left_at IS NULL\n                  AND p.user_id <> $1\n            ) members\n            CROSS JOIN LATERAL (\n                SELECT COUNT(*) AS count\n                FROM comms_messages m\n                WHERE m.channel_message_parent_id = sc.channel_id\n                  AND m.deleted_at IS NULL\n                  AND m.kind = 'message'\n                  AND m.sender_id <> $1\n                  AND m.sender_id <> $2\n                  AND (r.last_read_at IS NULL OR m.created_at > r.last_read_at)\n            ) unread\n            LEFT JOIN LATERAL (\n                SELECT m.sender_id, LEFT(m.content, 300) AS content, m.created_at\n                FROM comms_messages m\n                WHERE m.channel_message_parent_id = sc.channel_id\n                  AND m.deleted_at IS NULL\n                  AND m.kind = 'message'\n                ORDER BY m.created_at DESC, m.id DESC\n                LIMIT 1\n            ) last ON TRUE\n            ORDER BY last.created_at DESC NULLS LAST, t.name, t.id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "channel_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "team_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "team_slug",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "member_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "unread_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "last_sender_id?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "last_content?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "last_created_at?",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "35c2e8ce0e14dedb5165c3a19c796d60e6be920f3331505bed0cb97d27e0ca3d"
+}

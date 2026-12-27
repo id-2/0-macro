@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { PickerSheet } from '@components/app/mobile/PickerSheet';
 import { EntityIcon } from '@core/component/EntityIcon';
 import { UserIcon } from '@core/component/UserIcon';
@@ -174,11 +175,17 @@ function EntityList(props: {
     props.onInput({ type, id });
   };
   return (
-    <Suspense fallback={<RoutinePickerSkeleton label="Loading items" search />}>
+    <Suspense
+      fallback={
+        <RoutinePickerSkeleton label={t('routinesUi.loadingItems')} search />
+      }
+    >
       <PropertyEntitySelector
         config={{
           isMultiSelect: false,
-          placeholder: `Find ${aEntityKnob(props.knob)}`,
+          placeholder: t('routinesUi.findItem', {
+            item: aEntityKnob(props.knob),
+          }),
           specificEntityType: types().length === 1 ? types()[0] : types(),
           fillHeight: isTouchDevice(),
         }}
@@ -194,7 +201,7 @@ const DATABASE_ROW_HEIGHT = 28;
 const TOUCH_DATABASE_ROW_HEIGHT = 52;
 
 function databaseName(database: { data: { name?: string | null } }) {
-  return database.data.name || 'Untitled database';
+  return database.data.name || t('routinesUi.untitledDatabase');
 }
 
 function DatabaseList(props: {
@@ -234,8 +241,8 @@ function DatabaseList(props: {
           type="text"
           value={query()}
           onInput={(event) => setQuery(event.currentTarget.value)}
-          placeholder="Find a database"
-          aria-label="Find a database"
+          placeholder={t('routinesUi.findADatabase')}
+          aria-label={t('routinesUi.findADatabase')}
         />
         <InputGroup.Addon align="inline-start">
           <MagnifyingGlassIcon aria-hidden="true" />
@@ -243,7 +250,11 @@ function DatabaseList(props: {
       </InputGroup>
       <Show
         when={databases().length}
-        fallback={<p class="px-1 text-sm text-ink-muted">No databases found</p>}
+        fallback={
+          <p class="px-1 text-sm text-ink-muted">
+            {t('routinesUi.noDatabasesFound')}
+          </p>
+        }
       >
         <RadioGroup
           class="min-h-0 overflow-y-auto touch:overscroll-none text-sm text-ink not-touch:max-h-48"
@@ -324,7 +335,7 @@ export function KnobEntitySheet(props: {
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => props.onInput(null)}
           >
-            Clear
+            {t('routinesUi.clear')}
           </Button>
         </div>
       </div>

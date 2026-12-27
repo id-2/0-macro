@@ -3,9 +3,11 @@ import type { AwarenessSource } from '../awareness';
 import type { Doc } from '../doc';
 import type { DocumentOp } from '../editor';
 import type { DocumentOpQueueParams } from '../queue';
+import type { SeenDocument } from '../seen-document';
 import type {
   CoderRunCode,
   DispatchEditTrace,
+  InTurn,
   RunCodeToolOptions,
   Writer,
 } from '../tools';
@@ -23,6 +25,10 @@ export type RunTaskDeps = {
   request?: string;
   params?: DocumentOpQueueParams;
   typingAnimations?: boolean;
+  inTurn?: InTurn;
+  /** What this coder has read, starting from what its instruction was written
+   *  for. */
+  seen?: SeenDocument;
   sleep?: (ms: number) => Promise<void>;
   signal?: AbortSignal;
   onOps?: RunCodeToolOptions['onOps'];
@@ -41,6 +47,7 @@ export type RunAgentOptions = {
   runner: RunCodeToolOptions['runner'];
   params?: DocumentOpQueueParams;
   typingAnimations?: boolean;
+  inTurn?: InTurn;
   sleep?: (ms: number) => Promise<void>;
   signal?: AbortSignal;
   onOps?: (ops: DocumentOp[]) => void;

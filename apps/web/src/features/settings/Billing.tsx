@@ -143,6 +143,9 @@ function LiveBilling(props: {
       existingSubscription: queryReadyGate(trialEligibility)
         ? trialEligibility.data.existingSubscription
         : false,
+      billingAvailable: queryReadyGate(trialEligibility)
+        ? trialEligibility.data.billingAvailable
+        : undefined,
       trialEligible:
         trialEligibility.isSuccess && queryReadyGate(trialEligibility)
           ? trialEligibility.data.eligible
@@ -157,6 +160,7 @@ function LiveBilling(props: {
 
   const handleCheckout = async (plan: PaidPlan, interval: BillingInterval) => {
     if (state().existingSubscription) return;
+    if (state().billingAvailable === false) return;
     const eligible = state().trialEligible;
     if (plan === 'premium' && eligible === undefined) return;
     try {

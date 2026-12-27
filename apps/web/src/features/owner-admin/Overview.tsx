@@ -1,6 +1,7 @@
 import { Button } from '@ui/components/Button';
 import { createMemo, For, Show } from 'solid-js';
 import type { SupplyDashboard, SupplyPoolRow } from './client';
+import { windowName } from './labels';
 import {
   OwnerEmpty,
   OwnerErrorView,
@@ -213,7 +214,7 @@ function PoolOverview(props: { pool: SupplyPoolRow; live: boolean }) {
         }
       >
         <p class="owner-note">
-          Окно {pool.window_kind} · буфер {pool.safe_buffer_pct}%
+          Окно {windowName(pool.window_kind)} · буфер {pool.safe_buffer_pct}%
         </p>
         <Show
           when={props.live && pool.capacity}

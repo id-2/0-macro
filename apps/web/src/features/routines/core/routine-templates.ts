@@ -52,7 +52,8 @@ export function templateChain(template: RoutineTemplate) {
   return {
     trigger: first ? describeTrigger(first) : '',
     action: template.action,
-    actionAi: /\bAI\b/.test(template.action),
+    // The catalog marks AI's work only in the words of its action.
+    actionAi: /\bAI\b|ИИ/.test(template.action),
   };
 }
 
@@ -97,7 +98,8 @@ export function templateDraft(
 
 /**
  * A new routine's first draft: blank, or started from a template, with
- * agent steps run by the plan's default model.
+ * agent steps run by the plan's default model. It starts switched off, so
+ * creating it runs nothing until its owner turns it on.
  */
 export function newRoutineDraft(
   template: RoutineTemplate | undefined,
@@ -107,7 +109,7 @@ export function newRoutineDraft(
     ...createEmptyDraft(context.defaultModel),
     triggers: [],
     steps: [],
-    enabled: true,
+    enabled: false,
   };
   return template
     ? templateDraft(template, blank, {

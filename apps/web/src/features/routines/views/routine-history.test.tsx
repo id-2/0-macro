@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { AgentSessionEntity, ChatEntity } from '@entity';
 import {
   cleanup,
@@ -7,7 +8,7 @@ import {
   within,
 } from '@solidjs/testing-library';
 import { createResource, createSignal, type JSX, Suspense } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HistoryStep } from '../core/history';
 import { toHistoryRecord } from '../queries/run-resource';
 import {
@@ -15,6 +16,9 @@ import {
   type HistoryRecord,
   RoutineHistory,
 } from './routine-history';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('@entity', () => ({
   formatDateAndTime: (value: string) => value,

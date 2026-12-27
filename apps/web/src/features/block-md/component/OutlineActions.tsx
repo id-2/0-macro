@@ -451,6 +451,7 @@ export function OutlineActions(props: {
                       }
                     >
                       <DocumentSearch
+                        focusOnOpen
                         hostDocumentId={props.documentId}
                         onPick={(id) =>
                           fireAndForget(

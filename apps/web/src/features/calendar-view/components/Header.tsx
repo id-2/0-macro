@@ -72,6 +72,7 @@ import {
   CalendarCreateEventItem,
 } from './CalendarCreateItems';
 import { CalendarCreateMenu } from './CalendarCreateMenu';
+import { CalendarGridTimeZone } from './CalendarGridTimeZone';
 import { type CalendarMode, CalendarModeTabs } from './CalendarModeTabs';
 import { CalendarSearch } from './CalendarSearch';
 import { MonthTitleWidth, monthTitlesOfYear } from './month-title-width';
@@ -460,6 +461,9 @@ export function Header(props: {
                   </MonthYearPickerPopover>
                 </span>
               </h1>
+              <Show when={!collapsed('title') && !searchCoversControls()}>
+                <CalendarGridTimeZone />
+              </Show>
               <div class="min-w-0 flex-1" />
               <div
                 class={cn(

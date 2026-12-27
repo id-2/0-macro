@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { ActionDialogShell, Button, Dialog, TextField } from '@ui';
 import type { ResultAsync } from 'neverthrow';
@@ -69,10 +70,10 @@ export function NewChatDialog(props: {
           <ActionDialogShell.Body>
             <ActionDialogShell.Header>
               <ActionDialogShell.Title>
-                New WhatsApp chat
+                {t('externalChat.newChatTitle')}
               </ActionDialogShell.Title>
               <ActionDialogShell.Description>
-                Message anyone on WhatsApp by their phone number.
+                {t('externalChat.newChatDescription')}
               </ActionDialogShell.Description>
             </ActionDialogShell.Header>
             <TextField
@@ -83,12 +84,12 @@ export function NewChatDialog(props: {
               }}
               validationState={failure() ? 'invalid' : 'valid'}
             >
-              <TextField.Label>Phone number</TextField.Label>
+              <TextField.Label>{t('externalChat.phoneNumber')}</TextField.Label>
               <TextField.Input
                 type="tel"
                 inputMode="tel"
                 autocomplete="tel"
-                placeholder="+ country code and number"
+                placeholder={t('externalChat.phonePlaceholder')}
                 readOnly={pending()}
                 autofocus
               />
@@ -102,14 +103,16 @@ export function NewChatDialog(props: {
               disabled={pending()}
               onClick={() => close(false)}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               variant="primary"
               disabled={pending() || typed().trim() === ''}
             >
-              {pending() ? 'Looking up…' : 'Start chat'}
+              {pending()
+                ? t('externalChat.lookingUp')
+                : t('externalChat.startChat')}
             </Button>
           </ActionDialogShell.Footer>
         </form>

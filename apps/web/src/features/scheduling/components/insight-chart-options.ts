@@ -15,7 +15,7 @@ const TIP = {
   fontSize: 12,
 };
 const integerTick = (value: number) =>
-  Number.isInteger(value) ? value.toLocaleString() : '';
+  Number.isInteger(value) ? value.toLocaleString(formatLocale()) : '';
 const dateLabel = (date: Date) =>
   new Intl.DateTimeFormat(formatLocale(), {
     timeZone: 'UTC',

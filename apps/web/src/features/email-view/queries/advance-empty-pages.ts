@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   type Accessor,
@@ -16,8 +17,8 @@ import { match } from 'ts-pattern';
 export const MAX_PAGES_PER_LOAD = 5;
 
 /** The Load More label once a load has read its pages without adding a row. */
-export const EMPTY_PAGES_LOAD_MORE_LABEL =
-  'No matches in the next pages. Search further';
+export const emptyPagesLoadMoreLabel = () =>
+  t('mailView.noMatchesSearchFurther');
 
 type Load = {
   visit: number;

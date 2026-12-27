@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { type Accessor, createSignal, onCleanup } from 'solid-js';
 import type {
@@ -30,8 +31,8 @@ export async function refuseAttachmentsOffline(
 ): Promise<boolean> {
   if (!connectivity.looksOffline()) return false;
   await notices.blockingNotice({
-    title: "You're offline",
-    body: "Attachments can't be added while you're offline. Reconnect and try again.",
+    title: t('mailCompose.offline'),
+    body: t('mailCompose.offlineAttachments'),
   });
   return true;
 }

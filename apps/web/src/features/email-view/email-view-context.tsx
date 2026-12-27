@@ -359,6 +359,9 @@ export const [EmailViewProvider, useEmailView] = createAssertedContextProvider<
     })
   );
   const state = persistedState;
+  const composing = () =>
+    matches().some((match) => match.id === emailComposeRoute.id);
+
   const [searchField, setSearchField] = createSignal<EmailSearchField>();
   const registerSearchField = (field: EmailSearchField) => {
     setSearchField(field);
@@ -493,9 +496,11 @@ export const [EmailViewProvider, useEmailView] = createAssertedContextProvider<
 
   createEffect(
     on(
-      () => availableTab(tabSearch.tab),
+      // A new email's route names no tab, so the one it was opened from stays
+      // and Back returns to it.
+      () => (composing() ? undefined : availableTab(tabSearch.tab)),
       (tab) => {
-        if (state.tab === tab) return;
+        if (!tab || state.tab === tab) return;
         setState(
           produce((draft) => {
             if (draft.tab === 'reminders' || tab === 'reminders')
@@ -658,9 +663,6 @@ export const [EmailViewProvider, useEmailView] = createAssertedContextProvider<
     const threadId = routeParams.threadId;
     return typeof threadId === 'string' ? { id: threadId } : undefined;
   });
-
-  const composing = () =>
-    matches().some((match) => match.id === emailComposeRoute.id);
 
   const opensInline = (options?: EntityDetailNavigationOptions) => {
     const event = options?.event;

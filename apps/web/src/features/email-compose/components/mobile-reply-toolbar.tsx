@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { HeaderIsland } from '@components/app/split-layout/components/HeaderIsland';
 import CaretLeft from '@icon/system/regular/caret-left.svg';
 import { Button } from '@ui';
@@ -21,8 +22,8 @@ export function MobileReplyToolbar(props: {
     <div class="sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 bg-surface px-(--mobile-chrome-gutter) pb-3 pt-[calc(var(--safe-top,0px)+12px)]">
       <HeaderIsland class="size-(--mobile-chrome-button-size) justify-center p-0">
         <Button
-          aria-label="Go Back"
-          tooltip="Go Back"
+          aria-label={t('mailCompose.goBack')}
+          tooltip={t('mailCompose.goBack')}
           variant="ghost"
           size="icon-sm"
           onClick={props.onBack}

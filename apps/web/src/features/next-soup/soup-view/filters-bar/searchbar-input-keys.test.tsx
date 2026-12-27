@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { HOTKEY_SCOPE_NEUTRAL_DATA_ATTRIBUTE } from '@core/dom-selectors';
 import { getActiveCommandsFromScope } from '@core/hotkey/getCommands';
 import { attachGlobalDOMScope, useHotKeyRoot } from '@core/hotkey/hotkeys';
@@ -18,6 +19,8 @@ import { type ComponentProps, createSignal, type JSX } from 'solid-js';
 import { afterEach, beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import { CHANNEL_FIND_SCOPE } from '../../../channel/Channel/channel-find-query';
 import { SearchbarInput } from './soup-view-search-bar';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 // The editor's popup menus need app providers; these keys never open them.
 vi.mock('@app/lib/analytics/analytics-context', () => ({

@@ -322,4 +322,14 @@ export default {
     'An MCP server you added. Agents call its tools when you ask them to.',
   roxAi: 'Rox AI',
   aboutConnection: 'About this connection',
+  whatsappOwner:
+    'Your personal WhatsApp. The connection belongs to your Rox account, one WhatsApp at a time.',
+  whatsappAccess:
+    'Rox joins as a linked device, like WhatsApp Web, and doesn’t use WhatsApp’s business API. It keeps your chat list and contact names so you can choose. It keeps messages only from chats you add, and you send from your own number. WhatsApp can sign a linked device out.',
+  whatsappSync:
+    'New messages in the chats you add arrive while WhatsApp is connected. You can stop syncing one chat in its details. Disappearing and view-once messages from added chats stay in Rox.',
+  whatsappHistory:
+    'Earlier messages are copied only when you start an import in Rox: up to 500 messages or 90 days per chat. Your phone sends them, so WhatsApp must be open there.',
+  whatsappDisconnect:
+    'Rox stops receiving and sending. Chats already in Rox, their history and the access you gave to others stay.',
 };

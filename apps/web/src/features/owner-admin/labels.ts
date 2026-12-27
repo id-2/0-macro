@@ -28,6 +28,14 @@ export const planName = labelFrom({
   max: 'Max',
 });
 
+export const windowName = labelFrom({
+  '5h': '5 часов',
+  '24h': '24 часа',
+  '7d': '7 дней',
+  '30d': '30 дней',
+  unlimited: 'всё время',
+});
+
 export const accountStatusName = labelFrom({
   active: 'Активен',
   pending: 'Ждёт подтверждения',
@@ -103,6 +111,7 @@ const AUDIT_ACTIONS = {
   allocations: 'Лимиты аккаунтов',
   team_limits: 'Лимиты команд',
   admins: 'Доступ в эту панель',
+  feed: 'Новостная лента',
 } as const;
 
 /** Actions the server accepts as a journal filter. */

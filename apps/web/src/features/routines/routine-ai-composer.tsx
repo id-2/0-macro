@@ -54,7 +54,7 @@ export function RoutineAiComposer(props: {
       {
         ...draft,
         name: draft.name || props.current().name,
-        enabled: props.current().enabled ?? true,
+        enabled: props.current().enabled ?? false,
       },
       description
     );

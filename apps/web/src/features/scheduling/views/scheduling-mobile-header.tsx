@@ -116,7 +116,7 @@ export function SchedulingMobileHeader(props: {
                     >
                       <MobileDrawer.Handle />
                       <MobileDrawer.Title class="px-6 pb-3 text-base font-semibold">
-                        Calendar owner
+                        {t('schedulingExtra.calendarOwner')}
                       </MobileDrawer.Title>
                       <MobileDrawer.ScrollBody>
                         <div class="mx-3 flex flex-col gap-1">

@@ -6,6 +6,7 @@ import type {
   AllocationsMatrixResponse,
   OwnerReason,
 } from './client';
+import { accountStatusName, planName, windowName } from './labels';
 import {
   type CommandDraft,
   CommandRunner,
@@ -54,6 +55,35 @@ function effectiveMode(item: AccountPoolAllocationItem) {
   return item.mode === 'inherit_preset' ? undefined : item.mode;
 }
 
+/**
+ * What the limit field starts from. Nothing assigned and nothing inherited
+ * leaves it empty: a 0 there would read as a limit someone set.
+ */
+function startingAmount(item: AccountPoolAllocationItem | undefined): string {
+  if (!item || item.effective_source === 'none') return '';
+  if (item.effective_source === 'preset') {
+    return String(item.effective_limit ?? '');
+  }
+  return item.has_override_row === false ? '' : String(item.limit_amount);
+}
+
+const hasOwnLimit = (item: AccountPoolAllocationItem | undefined) =>
+  !!item && item.has_override_row !== false && item.mode !== 'inherit_preset';
+
+/** Whether the person has a limit of their own, and what stands there. */
+function describeOwn(item: AccountPoolAllocationItem | undefined): string {
+  if (!item) return 'Лимит не назначен';
+  if (item.has_override_row === false || item.mode === 'inherit_preset') {
+    return item.effective_source === 'preset'
+      ? 'Личного лимита нет, действует лимит тарифа'
+      : 'Личного лимита нет, и тариф его не задаёт';
+  }
+  if (item.mode === 'pooled_cap' && item.limit_amount === 0) {
+    return 'Личный лимит 0: платные модели пула закрыты';
+  }
+  return MODE[item.mode];
+}
+
 /** The limit the gateway receives, with where it comes from. */
 function describeEffective(
   item: AccountPoolAllocationItem | undefined,
@@ -73,10 +103,15 @@ function describeEffective(
     return `Доля пула ${item.share_pct ?? 0}% ≈ ${amount} от настроенной ёмкости`;
   }
   if (item.effective_source === 'preset') {
-    return tier ? `По тарифу ${tier}: ${amount}` : `По тарифу: ${amount}`;
+    return tier
+      ? `По тарифу ${planName(tier)}: ${amount}`
+      : `По тарифу: ${amount}`;
   }
   return `Фиксированный: ${amount}`;
 }
+
+const planLabel = (tier: string | null | undefined) =>
+  tier ? planName(tier) : 'тариф не указан';
 
 function displayAccount(account: AccountAllocationRow) {
   return account.handle ? `@${account.handle}` : account.account_id;
@@ -189,13 +224,8 @@ export function AllocationsMatrix(props: {
   }) {
     const allocation = () =>
       row.account.allocations.find((a) => a.pool_id === row.pool.pool_id);
-    const inherited = () => allocation()?.effective_source === 'preset';
     const [amountText, setAmountText] = createSignal(
-      String(
-        (inherited()
-          ? allocation()?.effective_limit
-          : allocation()?.limit_amount) ?? 0
-      )
+      startingAmount(allocation())
     );
     const target = {
       account_id: row.account.account_id,
@@ -209,8 +239,8 @@ export function AllocationsMatrix(props: {
           {row.heading}
           <div class="owner-note">
             {row.showPool
-              ? `Окно ${row.pool.window_kind} · овербукинг пула ${commitment(row.pool.capacity.allocated, row.pool.capacity.effective_cap, row.pool.target_overcommit_pct).text}`
-              : (row.account.plan_tier ?? 'Тариф не указан')}
+              ? `Окно ${windowName(row.pool.window_kind)} · овербукинг пула ${commitment(row.pool.capacity.allocated, row.pool.capacity.effective_cap, row.pool.target_overcommit_pct).text}`
+              : planLabel(row.account.plan_tier)}
           </div>
         </th>
         <td>
@@ -221,6 +251,7 @@ export function AllocationsMatrix(props: {
               type="number"
               min="0"
               step="any"
+              placeholder="не задан"
               value={amountText()}
               onInput={(e) => {
                 const value = e.currentTarget.value;
@@ -256,13 +287,30 @@ export function AllocationsMatrix(props: {
             </Button>
           </div>
           <div class="owner-note">
-            {allocation()?.has_override_row === false
-              ? 'Персонального назначения нет'
-              : allocation()
-                ? MODE[allocation()!.mode]
-                : 'Не задано'}
+            {row.pool.unit.toUpperCase()} за {windowName(row.pool.window_kind)}
             {!row.pool.enabled ? ' · пул выключен' : ''}
           </div>
+          <div class="owner-note">{describeOwn(allocation())}</div>
+          <Show when={hasOwnLimit(allocation())}>
+            <button
+              type="button"
+              class="owner-chip"
+              onClick={(event) =>
+                queue(
+                  `Вернуть лимит тарифа для ${accountName}`,
+                  {
+                    action: 'set_allocation',
+                    ...target,
+                    mode: 'inherit_preset',
+                    limit_amount: 0,
+                  },
+                  event.currentTarget
+                )
+              }
+            >
+              Вернуть лимит тарифа
+            </button>
+          </Show>
         </td>
         <td>
           <div>
@@ -309,18 +357,19 @@ export function AllocationsMatrix(props: {
               type="button"
               variant="secondary"
               size="sm"
+              title="Действует только в этом пуле. Другие пулы продолжат работать."
               onClick={(event) => {
                 const nextPaused = !allocation()?.ai_paused;
                 queue(
                   nextPaused
-                    ? `Поставить ИИ на паузу для ${accountName}`
-                    : `Возобновить ИИ для ${accountName}`,
+                    ? `Приостановить пул «${row.pool.name}» для ${accountName}`
+                    : `Возобновить пул «${row.pool.name}» для ${accountName}`,
                   { action: 'set_ai_pause', ...target, ai_paused: nextPaused },
                   event.currentTarget
                 );
               }}
             >
-              {allocation()?.ai_paused ? 'Включить ИИ' : 'Пауза ИИ'}
+              {allocation()?.ai_paused ? 'Включить пул' : 'Пауза пула'}
             </Button>
           </div>
         </td>
@@ -417,7 +466,8 @@ export function AllocationsMatrix(props: {
             <AllocationPresets pools={pools()} reason={reason()} />
           </Show>
           <Show when={view() !== 'presets'}>
-            <Show when={pending()}>
+            {/* Keyed: pressing the same button again is a new command. */}
+            <Show when={pending()} keyed>
               {(command) => (
                 <section
                   class="owner-card"
@@ -437,7 +487,7 @@ export function AllocationsMatrix(props: {
                     Закрыть подтверждение
                   </Button>
                   <CommandRunner
-                    draft={command}
+                    draft={() => command}
                     onApplied={() => {
                       setDraft(undefined);
                       matrix.refetch();
@@ -486,8 +536,8 @@ export function AllocationsMatrix(props: {
                         </div>
                         <h3>{displayAccount(account)}</h3>
                         <div class="owner-note">
-                          Тариф: {account.plan_tier ?? 'не указан'} · Статус:{' '}
-                          {account.status}
+                          Тариф: {planLabel(account.plan_tier)} · Статус:{' '}
+                          {accountStatusName(account.status)}
                         </div>
                         <AllocationTable byPool={false}>
                           <For each={pools()}>
@@ -536,7 +586,7 @@ export function AllocationsMatrix(props: {
                         <article class="owner-card">
                           <div class="owner-card-head">
                             <h3>
-                              {pool.name} · окно {pool.window_kind}
+                              {pool.name} · окно {windowName(pool.window_kind)}
                             </h3>
                             <div class="owner-row-actions owner-actions-inline">
                               <span
@@ -929,7 +979,7 @@ function PresetForm(props: {
           <Show when={activePool()}>
             {(pool) => (
               <small id="owner-preset-unit">
-                {pool().unit.toUpperCase()} за окно {pool().window_kind}
+                {pool().unit.toUpperCase()} за {windowName(pool().window_kind)}
               </small>
             )}
           </Show>

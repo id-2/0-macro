@@ -1,8 +1,9 @@
+import { t } from '@app/lib/i18n';
 import type { ChatSendInput } from '@core/component/AI/component/input/buildRequest';
 import { getVisibleUserMessageAttachments } from '@core/component/AI/component/message/userMessageAttachments';
 import { itemToBlockName } from '@core/constant/allBlocks';
-import { buildMentionMarkdownString } from '@rox-one/lexical-core/utils/mentions';
 import { getItemPreview, isAccessiblePreviewItem } from '@queries/preview';
+import { buildMentionMarkdownString } from '@rox-one/lexical-core/utils/mentions';
 import { stringToItemType } from '@service-storage/itemType';
 
 /** Agent prompts carry context as markdown mentions instead of a separate attachment list. */
@@ -14,18 +15,15 @@ export async function buildAgentPrompt(
     request.attachments
   );
   if (images.length) {
-    throw new Error(
-      'Image attachments are not supported in agent sessions yet.'
-    );
+    throw new Error(t('aiStudio.attachImagesUnsupported'));
   }
   const mentions = await Promise.all(
     items.map(async (attachment) => {
       const type = stringToItemType(attachment.entity_type);
-      if (!type)
-        throw new Error('Could not attach this item to the agent session.');
+      if (!type) throw new Error(t('aiStudio.attachUnsupported'));
       const preview = await getItemPreview({ id: attachment.entity_id, type });
       if (!isAccessiblePreviewItem(preview)) {
-        throw new Error('Could not load an attachment. Please try again.');
+        throw new Error(t('aiStudio.attachFailed'));
       }
       return buildMentionMarkdownString({
         type: 'document',

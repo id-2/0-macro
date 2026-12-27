@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { CellWrite } from '@core/database-sql/generated/types';
 import { emailToRoxId, isRoxId, roxIdToEmail } from '@core/user/roxId';
 import { err, ok, type Result } from 'neverthrow';
@@ -343,19 +344,15 @@ export function planPipelineImport(
 
 export function pipelineImportMessage(failure: PipelineImportFailure): string {
   return match(failure)
-    .with(
-      { kind: 'no-record-column', recordType: 'company' },
-      () => 'Include a Domain column, with domains like acme.com.'
+    .with({ kind: 'no-record-column', recordType: 'company' }, () =>
+      t('crmExtra.includeDomain')
     )
-    .with(
-      { kind: 'no-record-column', recordType: 'contact' },
-      () => 'Include an Email column, with addresses like jane@acme.com.'
+    .with({ kind: 'no-record-column', recordType: 'contact' }, () =>
+      t('crmExtra.includeEmail')
     )
-    .with({ kind: 'no-rows' }, () => 'No rows name a company or contact.')
-    .with(
-      { kind: 'invalid-system-values' },
-      () =>
-        'Rows contain unsupported Outcome or currency values. Use the options shown in the pipeline.'
+    .with({ kind: 'no-rows' }, () => t('crmExtra.noNamedRows'))
+    .with({ kind: 'invalid-system-values' }, () =>
+      t('crmExtra.unsupportedValues')
     )
     .exhaustive();
 }

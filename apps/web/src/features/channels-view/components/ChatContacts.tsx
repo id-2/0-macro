@@ -1,6 +1,7 @@
 import { useViewShell, ViewSidebar } from '@app/components/view-shell';
 import type { ContactEntry } from '@app/features/contacts/core/contact-entries';
 import { ContactsPane } from '@app/features/contacts/views/contacts-pane';
+import { SupportChannelsLink } from '@app/features/support-desk/views/support-channel-list';
 import { t } from '@app/lib/i18n';
 import { pendingDirectMessageRecipient } from '@channel/primitives/pending-direct-messages';
 import { useSplitLayout } from '@components/app/split-layout/layout';
@@ -16,11 +17,14 @@ import { Tabs } from '@ui';
 import { createSignal, Show } from 'solid-js';
 import { useChannelsView } from '../channels-view-context';
 
-/** Switches Chat's list between conversations and contacts. */
+/**
+ * Switches Chat's list between conversations and contacts. The people who answer
+ * as support also reach the support channels from here.
+ */
 export function ChatListSwitch() {
   const { list, setList } = useChannelsView();
   return (
-    <div class="shrink-0 px-(--sidebar-gutter) touch:px-(--mobile-chrome-gutter) touch:pt-2 touch:pb-3">
+    <div class="flex shrink-0 flex-col gap-2 px-(--sidebar-gutter) touch:px-(--mobile-chrome-gutter) touch:pt-2 touch:pb-3">
       <Tabs
         aria-label={t('contacts.listSwitch')}
         fullWidth
@@ -30,9 +34,13 @@ export function ChatListSwitch() {
           { value: 'chats', label: t('contacts.chats') },
           { value: 'contacts', label: t('contacts.contacts') },
         ]}
-        value={list()}
+        // A list kept from when the viewer still answered as support.
+        value={list() === 'contacts' ? 'contacts' : 'chats'}
         onChange={setList}
       />
+      <Show when={list() !== 'contacts'}>
+        <SupportChannelsLink onOpen={() => setList('support')} />
+      </Show>
     </div>
   );
 }

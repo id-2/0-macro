@@ -5,6 +5,8 @@ use thiserror::Error;
 use url::Url;
 use uuid::Uuid;
 
+pub mod view;
+
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum FeedError {
     #[error("invalid vote direction: {0}; expected -1, 0, or 1")]
@@ -15,7 +17,20 @@ pub enum FeedError {
     CuratedNotPublishable,
     #[error("link must be an http or https URL")]
     InvalidLink,
+    #[error("title must have 1 to {MAX_TITLE_CHARS} characters")]
+    InvalidTitle,
+    #[error("text must have at most {MAX_BODY_CHARS} characters")]
+    BodyTooLong,
+    #[error("unsupported reaction")]
+    UnsupportedReaction,
 }
+
+/// Longest headline of a post, in characters.
+pub const MAX_TITLE_CHARS: usize = 300;
+/// Longest text of a post or a comment, in characters.
+pub const MAX_BODY_CHARS: usize = 5_000;
+/// The reactions a post accepts.
+pub const REACTIONS: [&str; 6] = ["❤️", "🔥", "💡", "👍", "🎯", "🚀"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -41,6 +56,71 @@ pub enum FeedSubscriptionKind {
     User,
 }
 
+/// Where a post is in its editorial life. Only a published post reaches
+/// readers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FeedItemStatus {
+    Draft,
+    Published,
+    Unpublished,
+    Archived,
+}
+
+impl FeedItemStatus {
+    /// The persisted and serialized key.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Draft => "draft",
+            Self::Published => "published",
+            Self::Unpublished => "unpublished",
+            Self::Archived => "archived",
+        }
+    }
+
+    /// Reads the persisted key.
+    #[must_use]
+    pub fn parse(raw: &str) -> Option<Self> {
+        [
+            Self::Draft,
+            Self::Published,
+            Self::Unpublished,
+            Self::Archived,
+        ]
+        .into_iter()
+        .find(|status| status.as_str() == raw)
+    }
+
+    /// Whether an editor may move a post from this status to `next`.
+    ///
+    /// A post readers have seen never becomes a draft again, and an archived
+    /// one returns through `Unpublished`, so that restoring it does not put it
+    /// in front of readers by itself.
+    #[must_use]
+    pub fn may_become(self, next: Self) -> bool {
+        match self {
+            Self::Draft => matches!(next, Self::Published | Self::Archived),
+            Self::Published => matches!(next, Self::Unpublished | Self::Archived),
+            Self::Unpublished => matches!(next, Self::Published | Self::Archived),
+            Self::Archived => next == Self::Unpublished,
+        }
+    }
+}
+
+/// One of the feeds a reader can open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum FeedChannel {
+    /// Rox and the community together.
+    #[default]
+    All,
+    /// Posts by Rox's editors.
+    Rox,
+    /// Posts by people.
+    Community,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FeedItem {
     pub id: Uuid,
@@ -60,6 +140,8 @@ pub struct FeedItem {
     pub downvotes: i64,
     pub views_count: i64,
     pub created_at: DateTime<Utc>,
+    pub published_at: DateTime<Utc>,
+    pub status: FeedItemStatus,
 }
 
 impl FeedItem {
@@ -70,12 +152,16 @@ impl FeedItem {
 
     /// Whether `viewer_id` may see this post, and so vote, bookmark or comment.
     ///
+    /// A draft, withdrawn or archived post is hidden from everybody, its author
+    /// included: only the owner's editing screen shows it.
+    ///
     /// A post stores its author but not the organization it was written for, so
     /// an `Org` post stays with its author: nothing here can tell who else
     /// belongs to that organization.
     #[must_use]
     pub fn visible_to(&self, viewer_id: Uuid) -> bool {
-        self.source_type != FeedSourceType::Org || self.author_id == Some(viewer_id)
+        self.status == FeedItemStatus::Published
+            && (self.source_type != FeedSourceType::Org || self.author_id == Some(viewer_id))
     }
 }
 
@@ -97,6 +183,32 @@ pub fn parse_feed_link(raw: &str) -> Result<Url, FeedError> {
     } else {
         Err(FeedError::InvalidLink)
     }
+}
+
+/// Trims a headline and refuses an empty or overlong one.
+pub fn parse_feed_title(raw: &str) -> Result<String, FeedError> {
+    let title = raw.trim();
+    if title.is_empty() || title.chars().count() > MAX_TITLE_CHARS {
+        return Err(FeedError::InvalidTitle);
+    }
+    Ok(title.to_owned())
+}
+
+/// Trims the text of a post, which may be empty, and refuses an overlong one.
+pub fn parse_feed_body(raw: &str) -> Result<String, FeedError> {
+    let body = raw.trim();
+    if body.chars().count() > MAX_BODY_CHARS {
+        return Err(FeedError::BodyTooLong);
+    }
+    Ok(body.to_owned())
+}
+
+/// Accepts one of [`REACTIONS`].
+pub fn parse_reaction(raw: &str) -> Result<&'static str, FeedError> {
+    REACTIONS
+        .into_iter()
+        .find(|reaction| *reaction == raw)
+        .ok_or(FeedError::UnsupportedReaction)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -294,7 +406,67 @@ mod tests {
             downvotes: 2,
             views_count: 100,
             created_at: Utc::now(),
+            published_at: Utc::now(),
+            status: FeedItemStatus::Published,
         }
+    }
+
+    #[test]
+    fn only_published_posts_reach_readers() {
+        let author = Uuid::now_v7();
+        for status in [
+            FeedItemStatus::Draft,
+            FeedItemStatus::Unpublished,
+            FeedItemStatus::Archived,
+        ] {
+            let mut item = sample_item(FeedSourceType::Curated, "ai");
+            item.author_id = Some(author);
+            item.status = status;
+            assert!(!item.visible_to(author), "{status:?}");
+            assert_eq!(FeedItemStatus::parse(status.as_str()), Some(status));
+        }
+        assert_eq!(FeedItemStatus::parse("deleted"), None);
+    }
+
+    #[test]
+    fn archived_posts_return_unpublished_and_seen_posts_never_become_drafts() {
+        use FeedItemStatus::{Archived, Draft, Published, Unpublished};
+        for (from, to) in [
+            (Draft, Published),
+            (Published, Unpublished),
+            (Unpublished, Published),
+            (Published, Archived),
+            (Archived, Unpublished),
+        ] {
+            assert!(from.may_become(to), "{from:?} to {to:?}");
+        }
+        for (from, to) in [
+            (Archived, Published),
+            (Published, Draft),
+            (Unpublished, Draft),
+            (Published, Published),
+        ] {
+            assert!(!from.may_become(to), "{from:?} to {to:?}");
+        }
+    }
+
+    #[test]
+    fn text_is_trimmed_and_bounded() {
+        assert_eq!(parse_feed_title("  Title "), Ok("Title".to_owned()));
+        assert_eq!(parse_feed_title("  "), Err(FeedError::InvalidTitle));
+        // Counted in characters: Cyrillic takes two bytes each.
+        assert!(parse_feed_title(&"я".repeat(MAX_TITLE_CHARS)).is_ok());
+        assert_eq!(
+            parse_feed_title(&"я".repeat(MAX_TITLE_CHARS + 1)),
+            Err(FeedError::InvalidTitle)
+        );
+        assert_eq!(parse_feed_body(""), Ok(String::new()));
+        assert_eq!(
+            parse_feed_body(&"я".repeat(MAX_BODY_CHARS + 1)),
+            Err(FeedError::BodyTooLong)
+        );
+        assert_eq!(parse_reaction("🔥"), Ok("🔥"));
+        assert_eq!(parse_reaction("x"), Err(FeedError::UnsupportedReaction));
     }
 
     #[test]

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { HeaderIsland } from '@components/app/split-layout/components/HeaderIsland';
 import Paperclip from '@icon/system/regular/paperclip.svg';
 import Trash from '@icon/system/regular/trash.svg';
@@ -34,8 +35,8 @@ export function MobileComposeActions(props: {
       </Show>
       <Show when={props.attachRef}>
         <Button
-          aria-label="Attach"
-          tooltip="Attach"
+          aria-label={t('mailCompose.attach')}
+          tooltip={t('mailCompose.attach')}
           ref={props.attachRef}
           variant="ghost"
           size="icon-sm"

@@ -1,4 +1,5 @@
 import type { EmailScheduleState } from '@app/features/email-compose/primitives/email-send-schedule';
+import { t } from '@app/lib/i18n';
 import { formatTimeZoneAbbreviation } from '@core/util/date';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ClockIcon from '@icon/system/regular/clock.svg';
@@ -36,10 +37,12 @@ function describeSchedule(
   if (state.type === 'editing') {
     if (state.intent.type === 'immediate') return undefined;
     return {
-      label: `Scheduled send: ${sendTimeLabel(state.intent.sendTime)}`,
+      label: t('mailCompose.scheduledSend', {
+        time: sendTimeLabel(state.intent.sendTime),
+      }),
       detail: undefined,
-      actionLabel: 'Cancel',
-      accessibleActionLabel: 'Clear send time',
+      actionLabel: t('mailCompose.cancel'),
+      accessibleActionLabel: t('mailCompose.clearSendTime'),
       action: () => props.onSelectTime(null),
     };
   }
@@ -50,14 +53,14 @@ function describeSchedule(
     return {
       label:
         state.deliveryStatus === 'unconfirmed'
-          ? 'Delivery unconfirmed'
-          : 'Sending',
+          ? t('mailCompose.deliveryUnconfirmed')
+          : t('mailCompose.sending'),
       detail:
         state.deliveryStatus === 'unconfirmed'
-          ? 'This email may already have been sent. Check Sent. It may still go out within a day.'
-          : 'Delivery has started. Cancellation is no longer available.',
-      actionLabel: 'Check status',
-      accessibleActionLabel: 'Check delivery status',
+          ? t('mailCompose.maybeSent')
+          : t('mailCompose.deliveryStartedNoCancel'),
+      actionLabel: t('mailCompose.checkStatus'),
+      accessibleActionLabel: t('mailCompose.checkDeliveryStatus'),
       action: props.onCheckStatus
         ? () =>
             fireAndForget(
@@ -69,11 +72,10 @@ function describeSchedule(
   }
   if (state.deliveryStatus === 'failed') {
     return {
-      label: 'Send failed before delivery',
-      detail:
-        'Cancel to restore this draft and review it before sending again.',
-      actionLabel: 'Restore draft',
-      accessibleActionLabel: 'Restore failed scheduled draft',
+      label: t('mailCompose.failedBeforeDelivery'),
+      detail: t('mailCompose.cancelToReview'),
+      actionLabel: t('mailCompose.restoreDraft'),
+      accessibleActionLabel: t('mailCompose.restoreFailedDraft'),
       action: () =>
         fireAndForget(
           props.onCancelSchedule(),
@@ -83,18 +85,24 @@ function describeSchedule(
   }
   if (state.proposedTime) {
     return {
-      label: `Scheduled for ${sendTimeLabel(state.confirmedTime)}`,
-      detail: `Update to ${sendTimeLabel(state.proposedTime)}; original remains active until Update succeeds`,
-      actionLabel: 'Cancel change',
-      accessibleActionLabel: 'Cancel schedule change',
+      label: t('mailCompose.scheduledForConfirmed', {
+        time: sendTimeLabel(state.confirmedTime),
+      }),
+      detail: t('mailCompose.updatePending', {
+        time: sendTimeLabel(state.proposedTime),
+      }),
+      actionLabel: t('mailCompose.cancelChange'),
+      accessibleActionLabel: t('mailCompose.cancelScheduleChange'),
       action: () => props.onSelectTime(null),
     };
   }
   return {
-    label: `Scheduled for ${sendTimeLabel(state.confirmedTime)}`,
+    label: t('mailCompose.scheduledForConfirmed', {
+      time: sendTimeLabel(state.confirmedTime),
+    }),
     detail: undefined,
-    actionLabel: 'Cancel',
-    accessibleActionLabel: 'Cancel scheduled send',
+    actionLabel: t('mailCompose.cancel'),
+    accessibleActionLabel: t('mailCompose.cancelScheduledSend'),
     action: () => fireAndForget(props.onCancelSchedule(), 'email-compose'),
   };
 }
@@ -139,7 +147,7 @@ function ScheduleSummaryAction(props: {
         onClick={props.summary.action}
       >
         {props.operation === 'cancelling'
-          ? 'Cancelling…'
+          ? t('mailCompose.cancelling')
           : props.summary.actionLabel}
       </Button>
     </Show>

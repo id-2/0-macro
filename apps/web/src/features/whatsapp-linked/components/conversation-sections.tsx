@@ -1,4 +1,5 @@
 import { CollapsibleSection } from '@app/components/view-shell';
+import { t } from '@app/lib/i18n';
 import UsersFourIcon from '@phosphor/users-four.svg';
 import { For, type JSX, Show } from 'solid-js';
 import type { ChatCommunity, ConversationSections } from '../core/chat';
@@ -68,11 +69,19 @@ export function ConversationSectionList<Item>(props: {
   );
   return (
     <>
-      {section(sectionId.direct, 'Direct messages', props.sections.direct)}
-      {section(sectionId.groups, 'Groups', props.sections.groups)}
+      {section(
+        sectionId.direct,
+        t('externalChat.directMessages'),
+        props.sections.direct
+      )}
+      {section(
+        sectionId.groups,
+        t('externalChat.groups'),
+        props.sections.groups
+      )}
       <Show when={props.sections.communities.length}>
         <ConversationSection
-          title="Communities"
+          title={t('externalChat.communities')}
           open={props.isOpen(sectionId.communities)}
           onOpenChange={(open) =>
             props.onOpenChange(sectionId.communities, open)

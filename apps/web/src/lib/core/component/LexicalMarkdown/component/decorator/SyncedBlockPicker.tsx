@@ -69,6 +69,9 @@ export function SyncedBlockPicker(props: {
 /** Search the markdown documents the user can open, except the host. */
 export function DocumentSearch(props: {
   hostDocumentId?: string;
+  /** Take the focus on opening. The `autofocus` attribute is ignored once the
+   *  page has had focus, and typing would then run keyboard shortcuts. */
+  focusOnOpen?: boolean;
   onPick: (documentId: string) => void;
 }) {
   const [query, setQuery] = createSignal('');
@@ -85,6 +88,9 @@ export function DocumentSearch(props: {
   return (
     <>
       <input
+        ref={(element) => {
+          if (props.focusOnOpen) queueMicrotask(() => element.focus());
+        }}
         class={inputClass}
         placeholder={t('syncedBlock.searchDocuments')}
         aria-label={t('syncedBlock.searchDocuments')}

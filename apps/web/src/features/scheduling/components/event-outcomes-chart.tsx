@@ -1,4 +1,4 @@
-import { t } from '@app/lib/i18n';
+import { formatLocale, t } from '@app/lib/i18n';
 import HashIcon from '@icon/system/regular/hash.svg';
 import PercentIcon from '@icon/system/regular/percent.svg';
 import { ButtonGroup } from '@ui';
@@ -37,9 +37,9 @@ export function EventOutcomesChart(props: { rows: InsightOutcomeRow[] }) {
       Math.min(0.025, (slice.endAngle - slice.startAngle) / 3)
     );
   const percentage = (row: InsightOutcomeRow) =>
-    `${total() ? Math.round((row.count / total()) * 100) : 0}%`;
+    total() ? `${Math.round((row.count / total()) * 100)}%` : '—';
   const label = (row: InsightOutcomeRow) =>
-    `${row.label}: ${row.count.toLocaleString()} (${percentage(row)})`;
+    `${row.label}: ${row.count.toLocaleString(formatLocale())} (${percentage(row)})`;
   return (
     <div class="flex min-w-0 flex-col items-center gap-5 p-5 @xl/insight-main:flex-row">
       <div class="relative size-48 shrink-0">
@@ -83,7 +83,7 @@ export function EventOutcomesChart(props: { rows: InsightOutcomeRow[] }) {
           </Show>
           <text text-anchor="middle" class="pointer-events-none fill-ink">
             <tspan x="0" y="0" class="text-3xl font-semibold tabular-nums">
-              {total().toLocaleString()}
+              {total().toLocaleString(formatLocale())}
             </tspan>
             <tspan x="0" y="22" class="fill-ink-muted text-xs">
               {t('scheduling.metricTotalEvents')}
@@ -130,7 +130,7 @@ export function EventOutcomesChart(props: { rows: InsightOutcomeRow[] }) {
                 <span class="flex-1 text-ink-muted">{row.label}</span>
                 <span class="min-w-9 shrink-0 text-right font-medium tabular-nums">
                   {display() === 'count'
-                    ? row.count.toLocaleString()
+                    ? row.count.toLocaleString(formatLocale())
                     : percentage(row)}
                 </span>
               </li>

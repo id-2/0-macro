@@ -1,11 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { composerMentions } from './mentions';
 import {
   describeSystemLine,
+  disappearingLabel,
   formatDuration,
   type SystemLine,
   systemLineSentence,
 } from './rich';
+
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const ana = { name: 'Ana' };
 const ben = { name: 'Ben' };
@@ -106,6 +111,28 @@ describe('system lines', () => {
         participants: [ben, { name: 'Cy' }, { name: 'Dee' }, { name: 'Eve' }],
       })
     ).toBe('Ana added Ben, Cy and 2 others');
+  });
+});
+
+describe('system lines in Russian', () => {
+  beforeEach(() => setInterfaceLanguage('ru'));
+
+  it('agrees with how many people the event names', () => {
+    const people = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({ name: `P${index}` }));
+    const left = (count: number) =>
+      sentence({ action: 'participants_left', participants: people(count) });
+    expect(left(1)).not.toBe(left(2).replace('P0 и P1', 'P0'));
+    expect(left(23)).toContain('P0, P1 и ещё 21');
+    expect(left(23).replace('P0, P1 и ещё 21', '')).toBe(
+      left(2).replace('P0 и P1', '')
+    );
+  });
+
+  it('declines a disappearing timer', () => {
+    expect(disappearingLabel('86400')).toBe('24 часа');
+    expect(disappearingLabel('604800')).toBe('7 дней');
+    expect(disappearingLabel('7776000')).toBe('90 дней');
   });
 });
 

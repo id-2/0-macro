@@ -182,7 +182,7 @@ export function createSuggestionActions(deps: SuggestionActionsDeps) {
       track('routine_suggestion_customized', item, {
         edited: editedIds.has(item.id),
       });
-      deps.customize(draftFor(item));
+      deps.customize({ ...draftFor(item), enabled: false });
     },
     dismiss,
   };

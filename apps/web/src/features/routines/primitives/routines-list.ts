@@ -1,4 +1,3 @@
-import { formatRelativeDate } from '@core/util/time';
 import { type Accessor, createMemo } from 'solid-js';
 import type { RoutineListSource } from '../context/routine-sources';
 import { isClaimActive } from '../core/claim';
@@ -11,6 +10,7 @@ import {
   summarizeTriggerLabels,
   triggerKind,
 } from '../core/routine-triggers';
+import { formatRunTime } from '../core/run-time';
 import {
   failedStep,
   runOutcome,
@@ -19,14 +19,10 @@ import {
 } from '../core/step-history';
 import type { RoutineRow } from '../core/types';
 
-/** Today's runs show their time; older ones their day. */
 function runTime(at: string): string {
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return '';
-  const today = new Date().toDateString() === date.toDateString();
-  return today
-    ? date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-    : formatRelativeDate(date);
+  return formatRunTime(date);
 }
 
 function lastRun(routine: RoutineSnapshot): RoutineRow['lastRun'] {

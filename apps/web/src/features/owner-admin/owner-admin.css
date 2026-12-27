@@ -49,6 +49,10 @@
 .owner-section > h3 { margin-block-start: 16px; }
 .owner-stack { display: grid; min-width: 0; gap: 12px; }
 .owner-stack > :is(h2, h3) { margin-block: 0; }
+.owner-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.owner-steps > li { display: grid; align-content: start; gap: 4px; border: 1px solid var(--owner-edge); border-radius: 12px; padding: 12px 14px; background: var(--owner-surface); }
+.owner-steps strong { font-weight: 500; }
+.owner-steps span { color: var(--owner-muted); }
 .owner-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 12px; align-items: start; }
 .owner-card { min-width: 0; border: 1px solid var(--owner-edge); border-radius: 12px; padding: 14px 16px; background: var(--owner-surface); }
 .owner-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 12px; flex-wrap: wrap; }

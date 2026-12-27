@@ -879,7 +879,9 @@ and stacked on narrow panels. The Pro card shows `Free for one month!` only afte
 the server-validated 30-day first-subscription trial; returning customers see
 paid terms and `Get Pro` opens ordinary paid checkout. Eligibility loading
 disables Pro checkout without showing a trial offer; a failed lookup adds
-`Try again`. Checkout revalidates eligibility, and a stale trial offer reports
+`Try again`. An account that is not set up in the payment provider yet gets
+`billingAvailable: false` instead of an error: plan cards stay visible with
+their buy buttons disabled and a note says why. Checkout revalidates eligibility, and a stale trial offer reports
 the server rejection rather than silently switching to an immediate charge.
 Returning to the tab or reconnecting refreshes the offer. Accounts with an
 existing recoverable subscription see `Manage` and payment-management guidance

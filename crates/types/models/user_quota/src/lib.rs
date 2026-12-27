@@ -37,6 +37,10 @@ pub struct UserQuota {
     /// Remaining available storage bytes (`max(0, quota_bytes - used_bytes - reserved_bytes)`).
     #[serde(default = "default_storage_quota_bytes")]
     pub available_bytes: i64,
+    /// Whether `used_bytes` covers every upload. `false` for an account whose
+    /// earlier uploads are not counted yet: its usage is only a lower bound.
+    #[serde(default)]
+    pub usage_complete: bool,
 }
 
 impl UserQuota {
@@ -70,6 +74,15 @@ impl UserQuota {
             used_bytes: normalized_used,
             reserved_bytes: normalized_reserved,
             available_bytes,
+            usage_complete: false,
+        }
+    }
+
+    /// Says whether `used_bytes` covers every upload.
+    pub fn with_usage_complete(self, usage_complete: bool) -> Self {
+        Self {
+            usage_complete,
+            ..self
         }
     }
 }

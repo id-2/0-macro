@@ -3,6 +3,7 @@ import { hasToolCall, stepCountIs, streamText } from 'ai';
 import type { SupervisedModels } from '../../run-edit';
 import type { LexicalSession } from '../ai-toolkit';
 import { INTERPRET_SYSTEM, SUPERVISOR_SYSTEM } from '../prompts';
+import { SeenDocument } from '../seen-document';
 import { TokenTracker } from '../token-tracker';
 import { createDispatchTool, createImBlockedTool } from '../tools';
 import { numberLines, serializeWithXml } from '../utils';
@@ -25,6 +26,7 @@ export async function supervisor(
   const tracker = new TokenTracker();
 
   const initialText = serialize(session);
+  const seen = SeenDocument.of(session);
   const docContext = `<document>\n${initialText}\n</document>`;
 
   let intent = '';
@@ -76,6 +78,8 @@ export async function supervisor(
         : request,
       params: opts.params,
       typingAnimations: opts.typingAnimations,
+      inTurn: opts.inTurn,
+      seen,
       sleep: opts.sleep,
       signal: opts.signal,
       makeWriter: opts.borrowWriter,

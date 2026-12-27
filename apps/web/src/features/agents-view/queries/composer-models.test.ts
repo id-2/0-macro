@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { ThrownResultError } from '@core/util/result';
 import { createRoot, createSignal } from 'solid-js';
 import { describe, expect, it, vi } from 'vitest';
@@ -114,7 +115,7 @@ describe('composer model discovery', () => {
       }));
       expect(source.models()).toEqual([]);
       expect(source.available()).toBe(false);
-      expect(source.message()).toBe('Loading models…');
+      expect(source.message()).toBe(t('aiStudio.modelsLoading'));
       setReady(true);
       expect(source.models()).toEqual(models);
       expect(source.available()).toBe(true);
@@ -144,7 +145,7 @@ describe('composer model discovery', () => {
         runtime: { label: 'Cursor', connected: true },
       }));
       expect(source.available()).toBe(false);
-      expect(source.message()).toBe('Could not load models from this machine.');
+      expect(source.message()).toBe(t('aiStudio.modelsFailed'));
       setError(
         new ThrownResultError([
           {
@@ -253,7 +254,7 @@ describe('composer model discovery', () => {
         runtime: { label: 'Laptop', connected: false },
       }));
       expect(source.models()).toEqual([]);
-      expect(source.message()).toBe('Connect the machine to load models.');
+      expect(source.message()).toBe(t('aiStudio.modelsConnect'));
       dispose();
     });
   });

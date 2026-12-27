@@ -266,6 +266,7 @@ interface SoupViewProps {
   renderContent?: (list: () => JSX.Element) => JSX.Element;
   /** Optional composed destination for ordinary row and keyboard activation. */
   onOpenEntity?: SoupViewListProps['onOpenEntity'];
+  emptyState?: SoupViewListProps['emptyState'];
   /** Pinned above the list's rows, such as a block's tutorial row. */
   listStart?: JSX.Element;
 }
@@ -594,6 +595,7 @@ export const SoupView = (props: SoupViewProps) => {
           }
         >
           <SoupViewList
+            emptyState={props.emptyState}
             listStart={props.listStart}
             onOpenEntity={props.onOpenEntity}
             bottomInset={
@@ -1460,7 +1462,10 @@ const SoupViewListContent = (props: SoupViewListProps) => {
                     >
                       {(emptyState) =>
                         emptyState()({
-                          filtered: hasActiveRefinements(),
+                          // A getter: the panel stays mounted while filters change.
+                          get filtered() {
+                            return hasActiveRefinements();
+                          },
                           clearFilters: resetToTabDefaults,
                         })
                       }

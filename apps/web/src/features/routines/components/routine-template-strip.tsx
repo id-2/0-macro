@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import ArrowRightIcon from '@icon/system/regular/arrow-right.svg';
 import BuildingsIcon from '@icon/system/regular/buildings.svg';
 import CheckSquareIcon from '@icon/system/regular/check-square.svg';
@@ -49,7 +50,7 @@ export function RoutineChain(props: {
   triggerIcon?: boolean;
 }) {
   return (
-    <span class="flex min-w-0 items-center gap-1.5 text-xs text-ink-muted">
+    <span class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink-muted">
       <Show when={props.triggerIcon !== false}>
         <Dynamic
           component={surfaceLook(props.surface).icon}
@@ -57,15 +58,18 @@ export function RoutineChain(props: {
           aria-hidden="true"
         />
       </Show>
-      <span class="truncate">{props.trigger}</span>
+      <span class="min-w-0 wrap-anywhere">{props.trigger}</span>
       <ArrowRightIcon
         class="size-2.5 shrink-0 text-ink-placeholder"
         aria-hidden="true"
       />
-      <Show when={props.actionAi}>
-        <SparkleIcon class="size-3 shrink-0 text-accent" aria-hidden="true" />
-      </Show>
-      <span class="truncate">{props.action}</span>
+      {/* One item, so the sparkle wraps along with what AI does. */}
+      <span class="flex min-w-0 items-center gap-1.5">
+        <Show when={props.actionAi}>
+          <SparkleIcon class="size-3 shrink-0 text-accent" aria-hidden="true" />
+        </Show>
+        <span class="min-w-0 wrap-anywhere">{props.action}</span>
+      </span>
     </span>
   );
 }
@@ -91,7 +95,9 @@ function TemplateCardButton(props: {
   return (
     <button
       type="button"
-      aria-label={`Start a routine from ${props.template.title}`}
+      aria-label={t('routinesUi.startARoutineFromName', {
+        name: props.template.title,
+      })}
       class="flex size-full min-w-0 flex-col items-start gap-1.5 rounded-xl px-4 py-3.5 text-left outline-none not-touch:hover:bg-hover focus-visible:ring-2 focus-visible:ring-edge-focus"
       onClick={() => props.onUse()}
     >
@@ -104,7 +110,7 @@ function TemplateCardButton(props: {
         aria-hidden="true"
       />
       <span class="text-sm font-medium text-ink">{props.template.title}</span>
-      <span class="line-clamp-2 text-xs leading-4 text-ink-muted">
+      <span class="text-xs leading-4 text-ink-muted wrap-anywhere">
         {props.template.description}
       </span>
       <span class="mt-1 min-w-0 max-w-full">
@@ -136,22 +142,25 @@ export function RoutineTemplateStrip(props: {
 }) {
   return (
     <section
-      aria-label="Templates"
-      class="grid min-w-0 gap-2.5 px-4 pb-2 pt-4 @max-[760px]/routines:px-3"
+      aria-label={t('routinesUi.templates')}
+      class="grid min-w-0 gap-2.5 pb-2 pt-4"
     >
       <div class="flex min-w-0 items-center gap-2">
-        <h2 class="text-sm font-semibold text-ink">Templates</h2>
+        <h2 class="text-sm font-semibold text-ink">
+          {t('routinesUi.templates')}
+        </h2>
         <Button
           variant="ghost"
           size="sm"
           class="ml-auto"
           onClick={() => props.onAll()}
         >
-          All templates
+          {t('routinesUi.allTemplates')}
         </Button>
       </div>
-      {/* Narrow panes scroll the cards sideways. */}
-      <div class="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2.5 @max-[760px]/routines:-mx-3 @max-[760px]/routines:auto-cols-[15rem] @max-[760px]/routines:grid-flow-col @max-[760px]/routines:grid-cols-none @max-[760px]/routines:overflow-x-auto @max-[760px]/routines:px-3 @max-[760px]/routines:pb-1">
+      {/* Four templates: one row, or two even ones. Narrow panes scroll the
+          cards sideways. */}
+      <div class="grid grid-cols-4 gap-2.5 @max-[960px]/routines:grid-cols-2 @max-[760px]/routines:-mx-3 @max-[760px]/routines:auto-cols-[15rem] @max-[760px]/routines:grid-flow-col @max-[760px]/routines:grid-cols-none @max-[760px]/routines:overflow-x-auto @max-[760px]/routines:px-3 @max-[760px]/routines:pb-1">
         <For each={props.templates}>
           {(template) => (
             <StarterTemplateCard

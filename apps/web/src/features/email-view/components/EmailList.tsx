@@ -470,7 +470,7 @@ export function EmailList(props: EmailListProps) {
     activation: {
       shouldHandleKeyEvent: emailListHandlesKeyEvent,
       createMetadata: (intent) => ({ newSplit: intent === 'alternate' }),
-      alternateDescription: 'Open in new split',
+      alternateDescription: t('mailView.openInNewSplit'),
     },
   });
 
@@ -782,7 +782,7 @@ export function EmailList(props: EmailListProps) {
           props.ref?.(element);
         }}
         role="grid"
-        aria-label="Email"
+        aria-label={t('viewMenus.mail')}
         aria-multiselectable="true"
         aria-activedescendant={list.focus.key()}
         tabIndex={0}
@@ -846,7 +846,7 @@ export function EmailList(props: EmailListProps) {
                 }
               >
                 <div class="min-h-0 flex-1 overflow-hidden touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)">
-                  <SoupListSkeleton label="Loading email" />
+                  <SoupListSkeleton label={t('mailView.loading')} />
                 </div>
               </Match>
 
@@ -857,7 +857,7 @@ export function EmailList(props: EmailListProps) {
                   ref={setEmptyViewport}
                   class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto text-sm text-ink-muted touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)"
                 >
-                  <span>Email couldn’t be loaded.</span>
+                  <span>{t('mailView.loadFailed')}</span>
                   <Button
                     variant="secondary"
                     size="sm"
@@ -865,7 +865,7 @@ export function EmailList(props: EmailListProps) {
                       fireAndForget(source.refresh(), 'email-view')
                     }
                   >
-                    Try again
+                    {t('mailView.tryAgain')}
                   </Button>
                 </div>
               </Match>
@@ -906,7 +906,9 @@ export function EmailList(props: EmailListProps) {
                   {/* A row subtree that suspends (the project crumb's preview query, say)
                       detaches only itself, not the list and its scroll position. */}
                   <Suspense
-                    fallback={<SoupListSkeleton label="Loading email" />}
+                    fallback={
+                      <SoupListSkeleton label={t('mailView.loading')} />
+                    }
                   >
                     <StickyVirtualizer
                       ref={registerVirtualizer}
@@ -1156,7 +1158,7 @@ export function EmailList(props: EmailListProps) {
                                     class="bg-surface"
                                   >
                                     <CaretDownIcon class="size-2.5" />
-                                    {loadMore().label ?? 'Load More'}
+                                    {loadMore().label ?? t('mailView.loadMore')}
                                   </Button>
                                 </div>
                               </div>

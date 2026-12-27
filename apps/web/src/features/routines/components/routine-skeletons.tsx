@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Skeleton } from '@ui/components/Skeleton';
 import { For, Show } from 'solid-js';
 
@@ -5,7 +6,7 @@ import { For, Show } from 'solid-js';
 export function RoutineDetailSkeleton(props: { label?: string }) {
   return (
     <Skeleton.Root
-      label={props.label ?? 'Loading routine'}
+      label={props.label ?? t('routinesUi.loadingRoutine')}
       class="mx-auto flex size-full max-w-3xl flex-col gap-4 overflow-hidden px-6 pt-8"
     >
       <Skeleton.Line size="title" width="1/2" />

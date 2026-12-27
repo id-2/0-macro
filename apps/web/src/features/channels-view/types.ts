@@ -1,7 +1,7 @@
 export type ChannelsTab = 'browse' | 'recents' | 'threads';
 
 /** What Chat's list pane shows. */
-export type ChannelsList = 'chats' | 'contacts';
+export type ChannelsList = 'chats' | 'contacts' | 'support';
 
 /** The All tab's conversation lists, each its own paginated query. */
 export type ChannelsGroup = 'team_channels' | 'channels' | 'direct_messages';

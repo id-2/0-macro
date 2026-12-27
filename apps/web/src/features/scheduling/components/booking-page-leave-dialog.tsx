@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { ActionDialogShell, Button, Dialog } from '@ui';
 import { Show } from 'solid-js';
 
@@ -23,11 +24,10 @@ export function BookingPageLeaveDialog(props: {
         <ActionDialogShell.Body>
           <ActionDialogShell.Header>
             <ActionDialogShell.Title>
-              Save booking page changes?
+              {t('schedulingExtra.leaveTitle')}
             </ActionDialogShell.Title>
             <ActionDialogShell.Description>
-              Your booking page has unsaved changes. Save them before leaving,
-              or discard them.
+              {t('schedulingExtra.leaveText')}
             </ActionDialogShell.Description>
           </ActionDialogShell.Header>
           <Show when={props.error}>
@@ -43,7 +43,7 @@ export function BookingPageLeaveDialog(props: {
             disabled={props.pending}
             onClick={props.onKeepEditing}
           >
-            Keep editing
+            {t('schedulingExtra.keepEditing')}
           </Button>
           <Button
             type="button"
@@ -51,7 +51,7 @@ export function BookingPageLeaveDialog(props: {
             disabled={props.pending}
             onClick={props.onDiscard}
           >
-            Discard
+            {t('schedulingExtra.discard')}
           </Button>
           <Button
             type="button"
@@ -59,7 +59,9 @@ export function BookingPageLeaveDialog(props: {
             disabled={props.pending || !props.canSave}
             onClick={props.onSave}
           >
-            {props.pending ? 'Saving…' : 'Save'}
+            {props.pending
+              ? t('schedulingExtra.saving')
+              : t('schedulingExtra.save')}
           </Button>
         </ActionDialogShell.Footer>
       </ActionDialogShell>

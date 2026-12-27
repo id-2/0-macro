@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { getMeetingUrl } from '@channel/Call/call-link';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
@@ -24,7 +25,7 @@ export function useActiveQuickCallsSource(
           }))
         : [],
     error: () =>
-      userId() && query.isError ? 'Could not load active calls.' : undefined,
+      userId() && query.isError ? t('meetings.activeFailed') : undefined,
     refresh: () => {
       fireAndForget(query.refetch(), 'meetings');
     },

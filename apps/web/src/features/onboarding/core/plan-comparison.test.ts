@@ -3,11 +3,12 @@ import {
   MODEL_PRETTYNAME,
 } from '@core/component/AI/constant/model';
 import { describe, expect, it } from 'vitest';
-import { PLAN_COMPARISON } from './plan-comparison';
+import { planComparison } from './plan-comparison';
 
-describe('PLAN_COMPARISON', () => {
+describe('planComparison', () => {
   it('names the model the backend gives the free plan', () => {
-    const models = PLAN_COMPARISON.find((row) => row.feature === 'AI models');
-    expect(models?.values.free).toBe(MODEL_PRETTYNAME[FREE_DEFAULT_MODEL]);
+    expect(planComparison().map((row) => row.values.free)).toContain(
+      MODEL_PRETTYNAME[FREE_DEFAULT_MODEL]
+    );
   });
 });

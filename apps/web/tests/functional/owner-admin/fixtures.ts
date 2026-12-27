@@ -356,14 +356,150 @@ const journal = {
   ],
 };
 
+const RULE = {
+  id: 'free-day',
+  level: 'plan',
+  subject: 'free',
+  priority: 10,
+  mandatory: false,
+  limits: [{ scope: 'channel', period: 'day', metric: 'requests', value: 100 }],
+};
+const BLOCK = {
+  id: 'no-images',
+  level: 'base',
+  subject: '*',
+  access: 'deny',
+  limits: [],
+};
+const live = { time_zone: 'UTC', rules: [RULE, BLOCK] };
+const oldRules = {
+  time_zone: 'UTC',
+  rules: [{ ...RULE, limits: [{ ...RULE.limits[0], value: 0 }] }],
+};
+const policy = (version: unknown) => ({
+  version: version ?? 2,
+  current_version: 2,
+  revision: 5,
+  live: version === 1 ? oldRules : live,
+  draft: null,
+  comparison: null,
+  history: [
+    { version: 2, published_at: at(600), rollback_of: null },
+    { version: 1, published_at: at(9000), rollback_of: null },
+  ],
+});
+
+const capacity = {
+  raw_cap: 100,
+  effective_cap: 90,
+  allocated: 60,
+  overcommit_pct: 67,
+  overcommit_state: 'guaranteed',
+};
+const pool = {
+  pool_id: 'pool_main',
+  name: 'Основной пул',
+  pool_kind: 'subscription',
+  unit: 'usd',
+  window_kind: '5h',
+  target_overcommit_pct: 140,
+  safe_buffer_pct: 10,
+  fallback_pool_id: null,
+  enabled: true,
+  capacity,
+};
+const supply = {
+  telemetry_state: 'unavailable',
+  free_fallback_pool_id: null,
+  total_fallback_requests_24h: 0,
+  pools: [
+    {
+      ...pool,
+      pool_role: 'primary',
+      telemetry_live: false,
+      routing_strategy: 'least_used',
+      fallback_on_user_quota: false,
+      fallback_on_pool_exhausted: false,
+      fallback_on_429: false,
+      healthy_sources: 1,
+      assigned_accounts: 3,
+      fallback_requests_24h: 0,
+      capacity: { ...capacity, used: 0, remaining: 0 },
+      sources: [
+        {
+          source_id: id(701),
+          pool_id: 'pool_main',
+          provider: 'claude_max',
+          source_kind: 'subscription',
+          route_provider: null,
+          telemetry_live: false,
+          display_name: 'Подписка 1',
+          secret_hint: null,
+          models: ['model-a'],
+          hard_cap_amount: 100,
+          used_in_window: 0,
+          max_concurrency: 2,
+          priority: 100,
+          status: 'healthy',
+        },
+      ],
+    },
+  ],
+};
+const limitOf = (tail: number, handle: string, rest: object) => ({
+  account_id: id(tail),
+  status: 'active',
+  handle,
+  plan_tier: 'premium',
+  allocations: [
+    {
+      pool_id: 'pool_main',
+      mode: 'inherit_preset',
+      has_override_row: false,
+      limit_amount: 0,
+      effective_source: 'none',
+      effective_limit: null,
+      active_boost: 0,
+      total_limit: null,
+      ai_paused: false,
+      ...rest,
+    },
+  ],
+});
+const allocations = {
+  pools: [pool],
+  usage_state: 'unavailable',
+  next_after: null,
+  presets: [],
+  accounts: [
+    limitOf(1, 'anna', { effective_mode: 'blocked', effective_limit: 0 }),
+    limitOf(2, 'boris', {
+      effective_mode: 'pooled_cap',
+      effective_source: 'preset',
+      effective_limit: 45,
+      total_limit: 45,
+    }),
+    limitOf(3, 'vera', {
+      mode: 'pooled_cap',
+      has_override_row: true,
+      effective_mode: 'pooled_cap',
+      effective_source: 'override',
+      effective_limit: 0,
+      total_limit: 0,
+    }),
+  ],
+};
+
 export function answer(
   domain: string,
   query: Record<string, unknown>
 ): unknown {
   if (domain === 'overview') return overview;
   if (domain === 'services') return services;
-  if (domain === 'supply')
-    return { telemetry_state: 'not_configured', pools: [] };
+  if (domain === 'supply') return supply;
+  if (domain === 'policy') return policy(query.version);
+  if (domain === 'allocations')
+    return query.view === 'presets' ? { presets: [] } : allocations;
   if (domain === 'audit') return journal;
   if (domain === 'membership') return query.team_id ? team : teams;
   if (domain === 'directory' && query.view === 'accounts') return accounts;
