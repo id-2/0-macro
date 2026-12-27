@@ -82,9 +82,11 @@ export async function discardStaticUpload(id: string): Promise<void> {
 
 export async function createStaticUploadFile(
   file: UploadFile,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  transferOwner?: 'caller'
 ): Promise<string> {
   signal?.throwIfAborted();
+  if (transferOwner === 'caller') return uploadStaticFile(file, signal);
   const finish = beginRoxTransfer('upload');
   try {
     const id = await uploadStaticFile(file, signal);
