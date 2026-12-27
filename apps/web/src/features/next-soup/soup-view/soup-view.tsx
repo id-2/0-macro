@@ -1456,7 +1456,10 @@ const SoupViewListContent = (props: SoupViewListProps) => {
                     >
                       {(emptyState) =>
                         emptyState()({
-                          filtered: hasActiveRefinements(),
+                          // A getter: the panel stays mounted while filters change.
+                          get filtered() {
+                            return hasActiveRefinements();
+                          },
                           clearFilters: resetToTabDefaults,
                         })
                       }

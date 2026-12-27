@@ -71,13 +71,11 @@ export default {
     'Показаны письма только из {{inboxes}}. В других ящиках они могут быть.',
   clearSearch: 'Очистить поиск',
   quickUnread: 'Непрочитанные',
-  quickUnreadDescription:
-    'Оставить только непрочитанные письма, повторное нажатие вернёт все',
+  quickUnreadDescription: 'Только непрочитанные; второе нажатие вернёт все',
   quickFavorites: 'Избранные',
   quickFavoritesDescription: 'Открыть письма, отмеченные звёздочкой',
   quickCompose: 'Написать письмо',
-  quickComposeDescription:
-    'Открыть пустой черновик; письмо уйдёт только после «Отправить»',
+  quickComposeDescription: 'Открыть черновик; без «Отправить» он не уйдёт',
   viewUnsupported:
     'В представлении есть неподдерживаемые или неверные фильтры почты.',
   viewTagConflict:

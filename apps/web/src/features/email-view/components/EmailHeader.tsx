@@ -17,7 +17,7 @@ import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { createLabelCollapse } from '@core/signal/create-label-collapse';
 import { Tabs } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
-import { createSignal, onCleanup, Show } from 'solid-js';
+import { createMemo, createSignal, onCleanup, Show } from 'solid-js';
 import { composeEmail } from '../compose-email';
 import {
   canSearchEmailTab,
@@ -164,12 +164,21 @@ export function EmailHeader(props: EmailHeaderProps) {
     watchContent: true,
   });
   // Icons only when the labels go: the tabs show an option's icon beside its label.
-  const inboxTabs = () =>
+  // The open tab also carries its icon, so its state does not rest on the fill
+  // alone. Getters keep each option's identity, so switching keeps the focus.
+  const inboxTabs = createMemo(() =>
     EMAIL_INBOX_TAB_IDS.filter(isVisible).map((id) => ({
       value: id,
-      label: EMAIL_TAB_LABELS[id],
-      icon: collapsed('tabs') ? EMAIL_TAB_ICONS[id] : undefined,
-    }));
+      get label() {
+        return EMAIL_TAB_LABELS[id];
+      },
+      get icon() {
+        return collapsed('tabs') || state.tab === id
+          ? EMAIL_TAB_ICONS[id]
+          : undefined;
+      },
+    }))
+  );
 
   useViewTabHotkeys<EmailTab>({
     scopeId: panel.splitHotkeyScope,

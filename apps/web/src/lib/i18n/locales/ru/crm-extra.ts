@@ -316,7 +316,6 @@ export default {
   noPeopleFiltered: 'Под фильтры никто не подходит',
   adjustFilters: 'Измените или сбросьте фильтры.',
   noPeople: 'Людей в CRM пока нет',
-  noPeopleHint: 'Здесь появятся люди, связанные с компаниями CRM.',
   addPerson: 'Добавить человека',
   noCompaniesFiltered: 'Под фильтры не подходит ни одна компания',
   noCustomers: 'Клиентов пока нет',

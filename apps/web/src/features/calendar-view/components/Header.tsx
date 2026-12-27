@@ -461,7 +461,7 @@ export function Header(props: {
                   </MonthYearPickerPopover>
                 </span>
               </h1>
-              <Show when={!isCompactHeader() && !searchCoversControls()}>
+              <Show when={!collapsed('title') && !searchCoversControls()}>
                 <CalendarGridTimeZone />
               </Show>
               <div class="min-w-0 flex-1" />

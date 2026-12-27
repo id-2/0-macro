@@ -312,7 +312,6 @@ export default {
   noPeopleFiltered: 'No people match these filters',
   adjustFilters: 'Try adjusting or clearing your filters.',
   noPeople: 'No people yet',
-  noPeopleHint: 'People connected to your CRM companies will appear here.',
   addPerson: 'Add person',
   noCompaniesFiltered: 'No companies match these filters',
   noCustomers: 'No customers yet',

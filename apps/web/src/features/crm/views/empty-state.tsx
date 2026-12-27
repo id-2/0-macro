@@ -123,11 +123,7 @@ export function CrmEmptyState(
       <Match when={activeTab() === 'people'}>
         <CrmListEmpty
           title={t('crmExtra.noPeople')}
-          description={
-            <>
-              {t('crmExtra.noPeopleHint')} {t('crmExtra.peopleVsContacts')}
-            </>
-          }
+          description={t('crmExtra.peopleVsContacts')}
           secondaryAction={{
             label: t('crmExtra.openChatContacts'),
             onClick: () => navigation.showContacts(),

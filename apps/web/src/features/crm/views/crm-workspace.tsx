@@ -627,11 +627,14 @@ export function CrmWorkspaceView(props: {
               </Suspense>
             </Show>
             <MobileListLayout header={mobileHeader()}>
-              <SectionQuickBar
-                sectionId="crm"
-                class="shrink-0"
-                actions={quickActions()}
-              />
+              {/* On touch the floating header covers it; pipelines are tabs there. */}
+              <Show when={!isTouchDevice()}>
+                <SectionQuickBar
+                  sectionId="crm"
+                  class="shrink-0"
+                  actions={quickActions()}
+                />
+              </Show>
               <Show
                 when={canAccess() || !!pipelineId()}
                 fallback={
