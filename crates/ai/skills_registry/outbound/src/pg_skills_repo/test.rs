@@ -568,7 +568,7 @@ async fn a_frontmatter_update_keeps_a_body_saved_while_it_waited(pool: PgPool) {
                     "SELECT EXISTS (SELECT 1 FROM pg_stat_activity \
                      WHERE datname = current_database() AND wait_event_type = 'Lock')",
                 )
-                .fetch_one(&mut *edit)
+                .fetch_one(&pool)
                 .await
                 .expect("read waits");
                 if waiting {

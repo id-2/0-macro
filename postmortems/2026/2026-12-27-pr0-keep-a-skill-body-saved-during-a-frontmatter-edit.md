@@ -2,12 +2,14 @@
 pr: 0
 title: "fix(skills): keep a body saved during a frontmatter edit"
 date: 2026-12-27
-area: ai
+area: skills
 paths:
   - "crates/ai/skills_registry/core/src/ports.rs"
   - "crates/ai/skills_registry/core/src/service.rs"
   - "crates/ai/skills_registry/core/src/testing.rs"
   - "crates/ai/skills_registry/outbound/src/pg_skills_repo.rs"
+crates:
+  - "skills_registry"
 severity: user-facing
 source: written
 ---
