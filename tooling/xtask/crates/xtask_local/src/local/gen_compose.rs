@@ -210,8 +210,13 @@ pub fn generate(
             mounts.iter().cloned().map(dct::Volumes::Simple).collect();
         if svc.compose_name == "document_storage_service" {
             // Another signed catalog, such as the one `test-catalog` writes.
+            // Compose reads a relative bind source from the project directory, so
+            // resolve it here, where the check below looks.
             let ext_dir = std::env::var_os("ROX_LOCAL_EXTENSIONS_CATALOG")
+                .filter(|dir| !dir.is_empty())
                 .map_or_else(|| repo_root().join("extensions"), PathBuf::from);
+            let ext_dir = std::path::absolute(&ext_dir)
+                .with_context(|| format!("resolving {}", ext_dir.display()))?;
             if ext_dir.is_dir() {
                 svc_volumes.push(dct::Volumes::Simple(format!(
                     "{}:/app/extensions:ro",

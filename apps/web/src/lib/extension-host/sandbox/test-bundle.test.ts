@@ -215,6 +215,50 @@ describe('signed test bundle', () => {
     );
   });
 
+  it('reports nothing for a command the host gave up on', async () => {
+    const { factory } = createSourceTransport();
+    const worker = await factory({
+      verifiedBytes: new TextEncoder().encode(workerSource),
+    } as Parameters<SandboxTransportFactory>[0]);
+    const sent: { kind: string; method?: string; callId?: string }[] = [];
+    worker.onMessage((message) => sent.push(message as (typeof sent)[number]));
+    const calls = () => sent.filter((message) => message.kind === 'hostCall');
+    const channel = 'rox.extension-sandbox.v1' as const;
+    const run = (requestId: string) =>
+      worker.postMessage({
+        channel,
+        kind: 'runCommand',
+        requestId,
+        handlerName: 'runBundlePing',
+      } as Parameters<typeof worker.postMessage>[0]);
+    const answer = (callId = '') =>
+      worker.postMessage({
+        channel,
+        kind: 'hostCallResult',
+        callId,
+        ok: true,
+        value: [],
+      });
+
+    run('late');
+    await vi.waitFor(() => expect(calls()).toHaveLength(1));
+    worker.postMessage({
+      channel,
+      kind: 'abortCall',
+      targetRequestId: 'late',
+    });
+    answer(calls()[0].callId);
+    await vi.waitFor(() =>
+      expect(sent.some((message) => message.kind === 'response')).toBe(true)
+    );
+    expect(calls().map((call) => call.method)).toEqual(['tasks.list']);
+
+    run('next');
+    await vi.waitFor(() => expect(calls()).toHaveLength(2));
+    answer(calls()[1].callId);
+    await vi.waitFor(() => expect(calls()[2]?.method).toBe('toast'));
+  });
+
   it('does not start a worker whose source differs from its digest', async () => {
     const t = start({
       packages: [enabled()],
