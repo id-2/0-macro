@@ -1,4 +1,5 @@
 import type { TagFilterMode } from '@app/features/next-soup/filters/filter-store/types';
+import { t } from '@app/lib/i18n';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
 import XIcon from '@icon/system/regular/x.svg';
 import { Combobox, useComboboxContext } from '@kobalte/core/combobox';
@@ -13,6 +14,7 @@ import {
   Show,
   Switch,
 } from 'solid-js';
+import { match } from 'ts-pattern';
 import { SearchableMultiSelect } from '../searchable-multi-select';
 import type { FacetModeVM, FacetOption, SearchFacetVM } from './search-facets';
 
@@ -70,7 +72,7 @@ const focusChipValue = (row: Element | null | undefined, label: string) =>
   );
 
 const filterRowOf = (element: Element | null | undefined) =>
-  element?.closest('[aria-label="Search filters"]');
+  element?.closest('[data-search-filters]');
 
 const SingleValueSegment = (props: {
   facet: Extract<SearchFacetVM, { kind: 'single' }>;
@@ -130,10 +132,12 @@ const SingleValueSegment = (props: {
   );
 };
 
-const MODE_OPTIONS: { id: TagFilterMode; label: string }[] = [
-  { id: 'any', label: 'any of' },
-  { id: 'all', label: 'all of' },
-];
+const MODE_OPTIONS: readonly TagFilterMode[] = ['any', 'all'];
+const modeLabel = (mode: TagFilterMode) =>
+  match(mode)
+    .with('any', () => t('searchFilters.anyOf'))
+    .with('all', () => t('searchFilters.allOf'))
+    .exhaustive();
 
 const ModeSegment = (props: { mode: FacetModeVM }) => (
   <Dropdown>
@@ -144,18 +148,18 @@ const ModeSegment = (props: { mode: FacetModeVM }) => (
       size="xs"
       data-owns-enter
     >
-      {MODE_OPTIONS.find((o) => o.id === props.mode.value())?.label}
+      {modeLabel(props.mode.value())}
     </Dropdown.Trigger>
     <Dropdown.Content portalScope="local">
       <Dropdown.Group>
         <For each={MODE_OPTIONS}>
           {(option) => (
             <Dropdown.Item
-              onSelect={() => props.mode.onSelect(option.id)}
+              onSelect={() => props.mode.onSelect(option)}
               closeOnSelect
             >
-              <span class="flex-1 truncate">{option.label}</span>
-              <SingleSelectCheck active={props.mode.value() === option.id} />
+              <span class="flex-1 truncate">{modeLabel(option)}</span>
+              <SingleSelectCheck active={props.mode.value() === option} />
             </Dropdown.Item>
           )}
         </For>
@@ -192,7 +196,7 @@ const MultiValueTrigger = (props: {
       variant="ghost"
       class={CHIP_BUTTON_FOCUS}
       size="xs"
-      aria-label={`Change ${props.label} filter`}
+      aria-label={t('searchFilters.change', { name: props.label })}
       tabIndex={0}
       data-owns-enter
       data-chip-value
@@ -325,7 +329,9 @@ export const SearchFacetChip = (props: SearchFacetChipProps) => (
         <ButtonGroup.Button
           variant="ghost"
           class={CHIP_BUTTON_FOCUS}
-          aria-label={`Clear ${props.facet.label} filter`}
+          aria-label={t('viewMenus.removeFilter', {
+            category: props.facet.label,
+          })}
           data-owns-enter
           size="icon-xs"
           onClick={(e) => {

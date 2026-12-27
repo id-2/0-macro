@@ -60,6 +60,9 @@ vi.mock('@app/features/command/Launcher', () => ({
   useCreateAction: () => vi.fn(),
   useCreatableEnabled: () => () => true,
 }));
+vi.mock('@app/features/calendar/hooks/use-calendar-ui-flag', () => ({
+  useCalendarSearchUiFlag: () => () => false,
+}));
 vi.mock('@channel/CreateChannelModal', () => ({
   openNewChannelModal: vi.fn(),
 }));
@@ -211,6 +214,45 @@ describe('Search empty state', () => {
       'Press ⌘K to jump to anything or run a command.'
     );
   });
+
+  it('starts a search from a type and hands the field the keyboard', () => {
+    view.awaiting = true;
+    render(() => <EmptyState listView="search" />);
+    expect(screen.getByRole('heading').textContent).toBe('Search all of Rox');
+    fireEvent.click(screen.getByRole('button', { name: 'Tasks' }));
+    expect(view.setSearchText).toHaveBeenCalledWith('type:task ');
+    expect(view.focusSearchField).toHaveBeenCalled();
+  });
+
+  it('speaks the interface language', () => {
+    setInterfaceLanguage('ru');
+    try {
+      view.awaiting = true;
+      render(() => <EmptyState listView="search" />);
+      const text = screen.getByRole('status').textContent ?? '';
+      expect(text).toContain('Поиск по всему Rox');
+      expect(text).toContain('Документация');
+      expect(text).not.toMatch(/Search|Press|Documentation/);
+    } finally {
+      setInterfaceLanguage('en');
+    }
+  });
+
+  it('says filters alone matched nothing and clears them', () => {
+    const clear = vi.fn();
+    render(() => (
+      <EmptyState
+        listView="search"
+        hasRefinementsFromBase
+        onClearFilters={clear}
+      />
+    ));
+    expect(screen.getByRole('heading').textContent).toBe(
+      'Nothing matches the filters'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(clear).toHaveBeenCalledOnce();
+  });
 });
 
 describe('Search with nothing found', () => {
@@ -219,11 +261,33 @@ describe('Search with nothing found', () => {
     view.awaiting = true;
     renderSearch();
     const state = screen.getByRole('status');
-    expect(state.textContent).toContain('No results for “-budget”');
+    // Nothing was searched, so it doesn't say that nothing was found.
+    expect(state.textContent).toContain('Add a word to search for');
+    expect(state.textContent).not.toContain('No results');
     expect(state.textContent).toContain(
       'Words after a minus are left out. Add a word to search for.'
     );
     expect(state.textContent).not.toContain('Press ⌘K');
+  });
+
+  it('offers the same words without the operators that narrow them', () => {
+    view.text = 'type:task "q3 plan" budget -draft';
+    renderSearch();
+    expect(screen.getByRole('status').textContent).toContain(
+      'Filters narrow this search.'
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Search without filters' })
+    );
+    expect(view.setSearchText).toHaveBeenCalledWith('"q3 plan" budget');
+  });
+
+  it('offers no wider search for plain words', () => {
+    view.text = 'budget';
+    renderSearch();
+    expect(
+      screen.queryByRole('button', { name: 'Search without filters' })
+    ).toBeNull();
   });
 
   it('names the channel that matched nothing and searches the closest', () => {
