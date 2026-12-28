@@ -136,3 +136,14 @@ test('fits a phone without sideways scrolling', async ({ page }) => {
     .evaluate((main) => main.scrollWidth - main.clientWidth);
   expect(overflow).toBe(0);
 });
+
+test('adds the feed from setup and shows its posts', async ({ page }) => {
+  await openHome(page);
+  await expect(page.getByTestId('feed-widget')).toHaveCount(0);
+  await customize(page).click();
+  await page.getByRole('checkbox', { name: 'Лента' }).first().press('Space');
+  await page.getByRole('button', { name: 'Готово' }).click();
+  await expect(
+    page.getByTestId('feed-widget').getByText('Что нового на Главной')
+  ).toBeVisible();
+});

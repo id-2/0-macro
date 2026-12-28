@@ -1,6 +1,8 @@
 import { useFeed } from '@app/features/feed/context/feed-context';
+import { useHomeLayout } from '@app/features/home/bento/use-home-layout';
 import { t } from '@app/lib/i18n';
 import { useOptionalSplitRouter } from '@app/lib/split-router';
+import { toast } from '@core/component/Toast/Toast';
 import {
   enableRoxOverhaulFeed,
   isFeatureEnabled,
@@ -53,6 +55,20 @@ function FeedAndSchedulingPanel() {
   const splitRouter = useOptionalSplitRouter();
   const navigate = useNavigate();
   const mobileSettings = useMobileSettings();
+  const homeLayout = useHomeLayout();
+  const feedOnHome = () =>
+    homeLayout.visibleWidgets().some((widget) => widget.id === 'feed');
+
+  const showFeedOnHome = (shown: boolean) => {
+    homeLayout.toggleWidget('feed', shown);
+    fireAndForget(
+      homeLayout.save().catch(() => {
+        homeLayout.cancel();
+        toast.failure(t('home.saveFailed'));
+      }),
+      'settings-hub'
+    );
+  };
 
   const openRoute = (path: '/feed' | '/scheduling') => {
     mobileSettings.close();
@@ -82,8 +98,9 @@ function FeedAndSchedulingPanel() {
                 size="md"
                 label={t('settingsNav.teamFeedShowOnHome')}
                 labelClass="sr-only"
-                checked={feed.session().settings.showOnHome}
-                onChange={(checked) => feed.session().setShowOnHome(checked)}
+                checked={feedOnHome()}
+                disabled={homeLayout.saving()}
+                onChange={showFeedOnHome}
               />
             </SettingsRow>
             <SettingsRow
