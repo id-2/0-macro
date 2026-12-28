@@ -54,7 +54,9 @@ local development guide. Every rule below is required for a production rollout.
     `SMTP_TLS=starttls`.
   - `document_storage_service` and `agent_harness_service`: `GROQ_API_KEY`,
     `GROQ_API_BASE`.
-  - `agent_harness_service`: `ROX_API_KEY`, `ROX_API_BASE`.
+  - `agent_harness_service` and `ai_editing_worker`: `ROX_API_KEY`,
+    `ROX_API_BASE`. The editing worker needs no other AI key for documents and
+    spreadsheets; canvas edits still need the vendor keys.
 - Set `USER_HOSTS_PUBLIC_ONLY=true` on `document_storage_service` and
   `agent_harness_service`. The host runs `ENVIRONMENT=local`, where users' MCP
   servers and webhooks may otherwise reach the stack's internal addresses. With

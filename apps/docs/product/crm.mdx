@@ -28,6 +28,10 @@ Each of a company's domains, under **Website** in **Record details** and in the 
 
 To add a domain, or give a new company one, type a domain like `example.com` or paste a website or email address: `https://www.example.com/pricing` becomes `example.com`. Spaces and other characters no web or email address holds are left out as you type. A value that can't be a domain is marked, and nothing is saved until it is one. When another company already has the domain, Rox names that company, or says a company you can't see has it.
 
+<Soon of="mcp">
+  Rox's public MCP server isn't open yet, so other AI clients can't connect to it for now.
+</Soon>
+
 Through MCP, ask your agent to set the company's logo from a public image URL or reset it to automatic. Logos can be PNG, JPG, WebP, or GIF images up to 2 MiB; URL imports save a copy in Rox. With the SDK, call `company.setLogoFromUrl(url)` or `company.resetLogo()`. For a local image, upload it with `macro.images.upload(bytes, { fileName, contentType })`, then pass the returned image to `company.setLogo(image)`.
 
 **Companies** lists every visible company and its **Last Interaction**. A company's deals, each with its stage, owner, and revenue, are its entries in [pipelines](#pipelines). Migrated deals appear on the company's **Pipelines** card rather than under **Properties**; some earlier values, such as stages that could not be mapped, do not appear there. Archived companies keep stored deal values private until you restore them.
@@ -159,6 +163,6 @@ Deleted companies and people are listed as **Deleted by** whoever deleted them. 
 
 Every company and contact has a discussion for notes that should stay on the record. @mention a teammate and they get a notification. The owners of the company's deals, or of the person's company's deals, are notified of new messages too. Opening a notification takes them to your message, on any device.
 
-<Note>
+<Open of="mcp">
   You can also work with the CRM through Rox's MCP server. Connect it in **Settings → MCP server**.
-</Note>
+</Open>

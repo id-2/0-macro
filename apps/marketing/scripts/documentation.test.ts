@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { docsHref, isDocsAsset } from './documentation';
+import { docsHref, isDocsAsset, resolveAvailability } from './documentation';
 
 describe('documentation URLs', () => {
   it('moves legacy guide links while retaining queries and headings', () => {
@@ -49,4 +49,15 @@ it('does not expose source files through asset path traversal', () => {
   expect(
     isDocsAsset(path.join(root, 'images/../../marketing/package.json'))
   ).toBe(false);
+});
+
+it('keeps only the text of the guides that is true today', () => {
+  const guide =
+    'Intro.\n\n<Soon of="mcp">\n  Not yet.\n</Soon>\n\n<Open of="mcp">\n  Connect it.\n</Open>\n';
+  expect(resolveAvailability(guide, { mcp: false })).toBe(
+    'Intro.\n\nNot yet.\n\n'
+  );
+  expect(resolveAvailability(guide, { mcp: true })).toBe(
+    'Intro.\n\n\nConnect it.\n'
+  );
 });

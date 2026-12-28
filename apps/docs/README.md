@@ -12,6 +12,10 @@ Edit the MDX here and the navigation in `docs.json`, then run `bun run dev` in
 The existing Mintlify component syntax is supported by the website's
 `DocumentationContent` components; no Mintlify runtime is needed.
 
+Wrap a notice about something that is not open yet in `<Soon of="mcp">` and text that is
+only true once it is in `<Open of="mcp">`; both follow the switch in
+`apps/marketing/seo/availability.json`.
+
 The outdated MCP tool reference is retired. Its former URLs redirect to MCP
 setup; clients discover current tools through the connected MCP server.
 

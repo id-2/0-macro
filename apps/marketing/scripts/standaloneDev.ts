@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import type { Plugin } from 'vite';
+import { openInstallerRedirects } from '../../../infra/stacks/website/edge-redirects';
+import availability from '../seo/availability.json';
 import downloadRedirects from '../seo/download-redirects.json';
 import redirects from '../seo/page-redirects.json';
 import { resolveAppBaseUrl } from '../src/app/utils/appBaseUrl';
@@ -14,9 +16,10 @@ function redirectAppRequest(
   appBaseUrl: string
 ) {
   const url = new URL(request.url ?? '/', 'http://localhost');
-  const download = (downloadRedirects as Record<string, string>)[
-    url.pathname.replace(/\/$/, '')
-  ];
+  const download = openInstallerRedirects(
+    downloadRedirects,
+    availability.installers
+  )[url.pathname.replace(/\/$/, '')];
   if (download && ['GET', 'HEAD'].includes(request.method ?? '')) {
     response.writeHead(302, {
       Location: download,

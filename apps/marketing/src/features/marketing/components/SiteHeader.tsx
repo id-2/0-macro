@@ -43,6 +43,19 @@ function preloadLinkedPage(event: Event) {
 }
 
 /** The website's one header. Below 1080px its menu opens over the whole page. */
+/** An entry of the menus that has no address yet. */
+function SoonLabel(props: { title: string; description?: string }) {
+  return (
+    <span>
+      <span class="rx-menu-soon">
+        {props.title}
+        <span class="rx-soon">Скоро</span>
+      </span>
+      <small>{props.description}</small>
+    </span>
+  );
+}
+
 export function SiteHeader(props: {
   currentPath?: string;
   /** Draws the line under the header once the page is scrolled beneath it. */
@@ -177,17 +190,29 @@ export function SiteHeader(props: {
                   <p class="rx-menu-heading">{group.title}</p>
                   <For each={group.items}>
                     {(item) => (
-                      <a
-                        class="rx-menu-link"
-                        href={item.href}
-                        aria-current={isCurrent(item.href)}
+                      <Show
+                        when={item.href}
+                        fallback={
+                          <div class="rx-menu-link">
+                            <SiteIcon name={item.icon} />
+                            <SoonLabel {...item} />
+                          </div>
+                        }
                       >
-                        <SiteIcon name={item.icon} />
-                        <span>
-                          {item.title}
-                          <small>{item.description}</small>
-                        </span>
-                      </a>
+                        {(href) => (
+                          <a
+                            class="rx-menu-link"
+                            href={href()}
+                            aria-current={isCurrent(href())}
+                          >
+                            <SiteIcon name={item.icon} />
+                            <span>
+                              {item.title}
+                              <small>{item.description}</small>
+                            </span>
+                          </a>
+                        )}
+                      </Show>
                     )}
                   </For>
                 </div>
@@ -212,13 +237,7 @@ export function SiteHeader(props: {
                   when={link.href}
                   fallback={
                     <div class="rx-menu-link">
-                      <span>
-                        <span class="rx-menu-soon">
-                          {link.title}
-                          <span class="rx-soon">Скоро</span>
-                        </span>
-                        <small>{link.description}</small>
-                      </span>
+                      <SoonLabel {...link} />
                     </div>
                   }
                 >
