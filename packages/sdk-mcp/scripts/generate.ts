@@ -7,15 +7,17 @@ import { dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript6';
 import { entityDirectories } from '../../code-mode-sdk/scripts/catalog';
-import type {
-  Catalog,
-  HandleReference,
-  HintClass,
-  Operation,
-  Parameter,
-  PathStep,
-  Property,
-  Schema,
+import {
+  type Catalog,
+  type HandleReference,
+  type HintClass,
+  MAX_ITEMS_INPUT,
+  OPERATION_INPUT,
+  type Operation,
+  type Parameter,
+  type PathStep,
+  type Property,
+  type Schema,
 } from '../src/catalog';
 import { buildTools } from '../src/tools';
 import { capabilityIndex } from './capabilities';
@@ -683,7 +685,7 @@ function groupOf(declaration: ts.ClassDeclaration) {
 const operations: Operation[] = [];
 const declarations = new Map<string, ts.MethodDeclaration>();
 const reached = new Set<ts.ClassDeclaration>();
-const RESERVED_INPUTS = new Set(['op', 'maxItems']);
+const RESERVED_INPUTS = new Set([OPERATION_INPUT, MAX_ITEMS_INPUT]);
 
 function addOperations(
   declaration: ts.ClassDeclaration,

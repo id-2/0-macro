@@ -48,6 +48,14 @@ Add an SDK method (`add-sdk-endpoint` skill) with its hint tag. Code mode picks
 it up from the SDK docs; the Worker picks it up from the generator, and the
 tool snapshots in `packages/sdk-mcp` show the change.
 
+The catalog projects each operation into a shared input field list for both
+MCP tool groupings and the runtime validator. Receiver references, optional
+parameters, rest arrays, and the synthetic iterable limit use the same
+field definitions. `maxItems` is optional, accepts integers from 1 to 200,
+and defaults to 50 at execution; the input schema, description, validator,
+and reserved parameter names derive from that declaration. This shares the
+input contract, not execution or authorization logic.
+
 ## Capability index
 
 From `packages/sdk-mcp`, run `bun run capabilities > /tmp/capabilities.json` for a
