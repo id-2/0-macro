@@ -2613,6 +2613,23 @@ impl LiveStarterChannelBackend {
     }
 }
 
+/// The member who owns a team's starter channel: the team's owner, else an
+/// admin, else any member.
+async fn team_channel_owner(pool: &PgPool, team_id: Uuid) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"
+        SELECT user_id
+        FROM team_user
+        WHERE team_id = $1
+        ORDER BY (team_role = 'owner') DESC, (team_role = 'admin') DESC, user_id
+        LIMIT 1
+        "#,
+        team_id,
+    )
+    .fetch_optional(pool)
+    .await
+}
+
 #[async_trait::async_trait]
 impl StarterChannelBackend for LiveStarterChannelBackend {
     #[allow(
@@ -2648,19 +2665,12 @@ impl StarterChannelBackend for LiveStarterChannelBackend {
             return Ok(existing_id);
         }
 
-        let Some(owner_raw) = sqlx::query_scalar::<_, String>(
-            r#"
-            SELECT user_id
-            FROM team_user
-            WHERE team_id = $1
-            ORDER BY (role::text = 'admin') DESC, created_at ASC
-            LIMIT 1
-            "#,
-        )
-        .bind(team_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|_| ProvisioningBackendError::Retryable("lookup_team_owner_failed".to_owned()))?
+        let Some(owner_raw) = team_channel_owner(&self.pool, team_id)
+            .await
+            .map_err(|error| {
+                tracing::warn!(?error, %team_id, "failed to look up the team channel's owner");
+                ProvisioningBackendError::Retryable("lookup_team_owner_failed".to_owned())
+            })?
         else {
             return Err(ProvisioningBackendError::Blocked(
                 "missing_team_owner".to_owned(),
@@ -2685,7 +2695,8 @@ impl StarterChannelBackend for LiveStarterChannelBackend {
                 },
             )
             .await
-            .map_err(|_| {
+            .map_err(|error| {
+                tracing::warn!(?error, %team_id, "failed to create the team channel");
                 ProvisioningBackendError::Retryable("create_team_channel_failed".to_owned())
             })?;
 
@@ -7196,6 +7207,66 @@ mod tests {
                 .unwrap()
                 .get(&team_id)
                 .copied())
+        }
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn a_team_channel_belongs_to_the_owner_then_an_admin_then_a_member(pool: PgPool) {
+        let team_id = Uuid::now_v7();
+        let owner = "macro|zoe@example.com";
+        for (user, name) in [
+            ("macro|amy@example.com", "amy"),
+            ("macro|max@example.com", "max"),
+            (owner, "zoe"),
+        ] {
+            let id = Uuid::now_v7();
+            sqlx::query!(
+                "INSERT INTO rox_user(id,username,email,stripe_customer_id) VALUES ($1,$2,$2,$2)",
+                id,
+                name,
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+            sqlx::query!(
+                r#"INSERT INTO "User"(id,email,rox_user_id) VALUES ($1,$2,$3)"#,
+                user,
+                name,
+                id,
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        assert_eq!(team_channel_owner(&pool, team_id).await.unwrap(), None);
+        sqlx::query!(
+            "INSERT INTO team(id,name,owner_id,slug) VALUES ($1,'Team',$2,'TEAM')",
+            team_id,
+            owner,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        for (user, role) in [
+            ("macro|amy@example.com", "member"),
+            ("macro|max@example.com", "admin"),
+            (owner, "owner"),
+        ] {
+            sqlx::query!(
+                "INSERT INTO team_user(user_id,team_id,team_role) VALUES ($1,$2,$3::text::team_role)
+                 ON CONFLICT (user_id,team_id) DO UPDATE SET team_role=EXCLUDED.team_role",
+                user,
+                team_id,
+                role,
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+            // Each one added outranks those before.
+            assert_eq!(
+                team_channel_owner(&pool, team_id).await.unwrap().as_deref(),
+                Some(user),
+            );
         }
     }
 
