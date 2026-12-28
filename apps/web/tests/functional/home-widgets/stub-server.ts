@@ -166,9 +166,7 @@ export const message = (
   key: `${turn}:${author}`,
   turn,
   author:
-    author === 'user'
-      ? { kind: 'user', userId: VIEWER }
-      : { kind: 'agent' },
+    author === 'user' ? { kind: 'user', userId: VIEWER } : { kind: 'agent' },
   requestId: null,
   parts: [{ kind: 'text', text }, ...(extra.parts ?? [])],
   stop: extra.stop ?? null,
@@ -262,7 +260,8 @@ export async function stubServer(
       return;
     }
     const { pathname } = url;
-    if (method !== 'GET' && SENDS_MAIL.test(pathname)) server.sent.push(pathname);
+    if (method !== 'GET' && SENDS_MAIL.test(pathname))
+      server.sent.push(pathname);
 
     if (pathname.endsWith('/home-layout')) {
       await route.fulfill({ json: { canEditTeam: false, personal: LAYOUT } });
@@ -362,7 +361,10 @@ export async function stubServer(
         await route.fulfill({
           json: {
             data: {
-              user: { id: VIEWER, soup: { items, stamps: [], nextCursor: null } },
+              user: {
+                id: VIEWER,
+                soup: { items, stamps: [], nextCursor: null },
+              },
             },
           },
         });

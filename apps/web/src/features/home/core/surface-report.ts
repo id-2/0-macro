@@ -26,14 +26,8 @@ export const addAction = (
 ): ActionTally => {
   const same = (used: HomeWidgetActionCount) =>
     used.widget === widget && used.action === action;
-  const count = Math.min(
-    (tally.find(same)?.count ?? 0) + times,
-    MAX_COUNT
-  );
-  return [
-    ...tally.filter((used) => !same(used)),
-    { widget, action, count },
-  ];
+  const count = Math.min((tally.find(same)?.count ?? 0) + times, MAX_COUNT);
+  return [...tally.filter((used) => !same(used)), { widget, action, count }];
 };
 
 /** Puts the counts of a report that failed back among the newer ones. */

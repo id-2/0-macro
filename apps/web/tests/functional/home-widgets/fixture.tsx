@@ -17,10 +17,10 @@ import type {
   SplitHandle,
   SplitManager,
 } from '@components/app/split-layout/layoutManager';
-import type { BlockOrchestrator } from '@core/orchestrator';
 import { ToastRegion } from '@core/component/Toast/ToastRegion';
 import { EmailLinksContextProvider } from '@core/context/emailLinks';
 import { UserContextProvider } from '@core/context/user';
+import type { BlockOrchestrator } from '@core/orchestrator';
 import { authKeys } from '@queries/auth/keys';
 import { queryClient } from '@queries/client';
 import { initializeGraphqlSoupCache } from '@service-storage/graphql-soup';

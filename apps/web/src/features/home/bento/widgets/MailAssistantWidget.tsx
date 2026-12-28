@@ -363,9 +363,7 @@ export function MailDraftButton(props: {
   return (
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 pb-1 touch:pb-2">
       <span role="status" class="text-xs text-ink-muted empty:hidden">
-        {props.state === 'writing'
-          ? t('homeWidgets.draftWriting')
-          : outcome()}
+        {props.state === 'writing' ? t('homeWidgets.draftWriting') : outcome()}
       </span>
       <Show when={canPrepare() && props.offline}>
         <span class="text-xs text-ink-muted">

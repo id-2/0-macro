@@ -92,9 +92,7 @@ export function WidgetSetupButton(props: {
       parts={props.parts(save)}
       rows={props.rows ?? ROWS}
       onRows={(rows) => save(props.onRows(rows))}
-      tracking={
-        props.setup.settings()?.tracking ?? STANDARD_SETTINGS.tracking
-      }
+      tracking={props.setup.settings()?.tracking ?? STANDARD_SETTINGS.tracking}
       onTracking={(tracking) => save({ tracking })}
       unavailable={props.setup.unavailable()}
       onAskAgent={askAgent}

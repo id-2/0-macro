@@ -101,7 +101,9 @@ const session = (page: Page, { name }: StubSession) =>
 const section = (page: Page, name: string) =>
   mail(page).getByRole('region', { name });
 
-test.beforeEach(({ page }) => page.setViewportSize({ width: 1280, height: 1000 }));
+test.beforeEach(({ page }) =>
+  page.setViewportSize({ width: 1280, height: 1000 })
+);
 
 test('mail shows the brief, who waits for a reply and the inbox', async ({
   page,

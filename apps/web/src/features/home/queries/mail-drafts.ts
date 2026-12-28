@@ -31,7 +31,8 @@ export function usePrepareDraft(threadId: Accessor<string>) {
       .with('created', 'rewritten', () => 'created' as const)
       .with('existing', () => 'existing' as const)
       .with('skipped', () => 'skipped' as const)
-      .exhaustive();
+      // An outcome this build does not know is not shown as a draft.
+      .exhaustive(() => 'failed' as const);
   };
   return {
     state,

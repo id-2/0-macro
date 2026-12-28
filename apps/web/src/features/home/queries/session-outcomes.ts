@@ -28,9 +28,8 @@ const readHistory = async (sessionId: string) =>
 
 function sessionReviewQueryOptions(sessionId: string, revision: string) {
   return queryOptions({
-    queryKey:
-      agentSessionOutcomeKeys.session(sessionId)._ctx.revision(revision)
-        .queryKey,
+    queryKey: agentSessionOutcomeKeys.session(sessionId)._ctx.revision(revision)
+      .queryKey,
     // Only the outcome is kept: a session's history can be long.
     queryFn: async (): Promise<SessionReview> => {
       const [messages, session] = await Promise.all([
