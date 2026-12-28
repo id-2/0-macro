@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -40,7 +41,7 @@ class NamespaceMigration(unittest.TestCase):
         for invalid in [None, {"label": "foo"}, [1], ["a/b"], ["MixedCase"]]:
             self.overlay.write_text(json.dumps(invalid))
             with self.assertRaises(ValueError):
-                migration.render(apply=True, overlay=self.overlay)
+                migration.registry(self.overlay)
         row = {"normalized": "fixture-private", "prior": "available", "batch": "a" * 64}
         with self.assertRaises(ValueError):
             migration.render(receipt=[row])
@@ -100,13 +101,32 @@ class NamespaceMigration(unittest.TestCase):
         before = execute(existing)
         prior = "SELECT state, reservation_id, expires_at FROM handles WHERE normalized = 'drive';"
         expired = execute(prior)
-        apply = migration.render(apply=True, overlay=self.overlay)
-        receipt = json.loads(execute(apply))
+        def apply(path, *, success=True):
+            result = subprocess.run(
+                [sys.executable, "-B", ROOT / "tooling/rox_namespace/migrate.py",
+                 "--apply", path, "--overlay", self.overlay],
+                env={**env, "PGHOST": str(data), "PGDATABASE": "postgres", "PGUSER": "tester"},
+                capture_output=True, text=True, timeout=45,
+            )
+            if success:
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+                return json.loads(path.read_text())
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("FileExistsError", result.stderr)
+
+        snapshot = "SELECT row_to_json(h) FROM handles h ORDER BY normalized;"
+        initial = execute(snapshot)
+        occupied = self.folder / "existing.json"
+        occupied.write_text("keep")
+        apply(occupied, success=False)
+        self.assertEqual(occupied.read_text(), "keep")
+        self.assertTrue(execute(snapshot) == initial)
+        receipt = apply(self.folder / "first.json")
         changed = {entry["normalized"] for entry in receipt}
         self.assertIn("fixture-private", changed)
         self.assertFalse({"stats", "chat"} & changed)
-        self.assertEqual(json.loads(execute(apply)), [])
-        snapshot = "SELECT row_to_json(h) FROM handles h ORDER BY normalized;"
+        self.assertEqual(apply(self.folder / "repeat.json"), [])
         current = execute(snapshot)
         undo = migration.render(receipt=receipt, overlay=self.overlay)
         # An identical copy can also share xmin, timestamps and row versions.

@@ -699,19 +699,42 @@ async fn activate_pending_registration(
     .map_err(database_error)?
     .ok_or_else(|| text(StatusCode::CONFLICT, "registration subject changed"))?;
 
-    if let Ok(handle) = MailboxHandle::parse_normalized(&user.username) {
-        complete_registration_in_tx(
-            conn,
-            &CompleteRegistrationInput {
-                account_id,
-                handle: handle.into_string(),
-                reservation_id: None,
-                rox_user_id: Some(user.id),
-            },
-        )
-        .await
-        .map_err(map_activation_error)?;
+    let claimed = if let Ok(handle) = MailboxHandle::parse_normalized(&user.username) {
+        // A stored username can predate the admission policy. Let the claim gate
+        // reconcile existing ownership. Activation writes before claiming, so
+        // undo that attempt before falling back to registration without a handle.
+        let protected = handle.reserved_for_claim();
+        let input = CompleteRegistrationInput {
+            account_id,
+            handle: handle.into_string(),
+            reservation_id: None,
+            rox_user_id: Some(user.id),
+        };
+        if protected {
+            let mut tx = sqlx::Connection::begin(&mut *conn)
+                .await
+                .map_err(database_error)?;
+            match complete_registration_in_tx(&mut tx, &input).await {
+                Ok(_) => {
+                    tx.commit().await.map_err(database_error)?;
+                    true
+                }
+                Err(ActivationError::Handle(HandleError::InvalidOrReserved)) => {
+                    tx.rollback().await.map_err(database_error)?;
+                    false
+                }
+                Err(error) => return Err(map_activation_error(error)),
+            }
+        } else {
+            complete_registration_in_tx(conn, &input)
+                .await
+                .map_err(map_activation_error)?;
+            true
+        }
     } else {
+        false
+    };
+    if !claimed {
         sqlx::query!(
             "UPDATE accounts SET status='active', activated_at=coalesce(activated_at,now()) WHERE id=$1",
             account_id,
@@ -1362,6 +1385,15 @@ mod tests {
     async fn owner_directory_direct_passkey_registration_requires_verified_email_and_passkey(
         db: sqlx::PgPool,
     ) {
+        direct_registration_without_handle(&db, "direct@example.org").await;
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn direct_passkey_registration_does_not_issue_a_protected_username(db: sqlx::PgPool) {
+        direct_registration_without_handle(&db, "stats").await;
+    }
+
+    async fn direct_registration_without_handle(db: &sqlx::PgPool, username: &str) {
         let mut tx = db.begin().await.unwrap();
         let account = Uuid::now_v7();
         let subject = Uuid::now_v7();
@@ -1388,8 +1420,9 @@ mod tests {
         .unwrap();
         sqlx::query!(
             "INSERT INTO rox_user(id,username,email,stripe_customer_id,signup_confirmed)
-             VALUES ($1,$2,$2,'cus_direct',false)",
+             VALUES ($1,$2,$3,'cus_direct',false)",
             subject,
+            username,
             email,
         )
         .execute(&mut *tx)
@@ -1456,6 +1489,18 @@ mod tests {
         assert_eq!(row.status, "active");
         assert_eq!(row.state, "accepted");
         assert_eq!(row.tier, "premium");
+        assert!(
+            sqlx::query_scalar!(
+                r#"SELECT NOT EXISTS(SELECT FROM handles WHERE account_id=$1)
+                   AND EXISTS(SELECT FROM rox_user WHERE id=$2 AND mailbox_handle_claimed_at IS NULL)
+                   AS "unclaimed!""#,
+                account,
+                subject,
+            )
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap()
+        );
     }
 
     #[test]

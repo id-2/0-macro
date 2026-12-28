@@ -35,12 +35,18 @@ the statistics proxy before routing traffic.
 No schema changes or historical migration edits. Run from the root, using the
 already configured libpq service for the intended database. Verify that service
 and database separately. Keep output outside version control. Use a private
-folder and enable pipeline failure propagation.
+directory on durable storage that supports file and directory fsync. Export
+`PGSERVICE` for both clients and set `RECEIPT_ROOT` to that private directory.
+The apply step requires Psycopg 3 (tested with `psycopg[binary]>=3.2,<4`).
+The plan and guarded undo still use only Python's standard library and psql.
 
 ```bash
 set -euo pipefail
 umask 077
-logdir="$(mktemp -d)"
+: "${PGSERVICE:?export the verified libpq service}"
+: "${RECEIPT_ROOT:?choose a durable private directory}"
+logdir="$(mktemp -d "$RECEIPT_ROOT/namespace.XXXXXXXX")"
+receipt="$RECEIPT_ROOT/${logdir##*/}.json"
 python3 -B tooling/rox_namespace/migrate.py |
   psql -X -qAt --set ON_ERROR_STOP=on > "$logdir/before.txt"
 ```
@@ -52,14 +58,20 @@ to choose another name if necessary. Re-run after expiration. Deploy the
 admission rules to all writers before the data backfill and drain old writers.
 
 ```bash
-python3 -B tooling/rox_namespace/migrate.py --apply |
-  psql -X -qAt --set ON_ERROR_STOP=on > "$logdir/receipt.json"
+python3 -B tooling/rox_namespace/migrate.py --apply "$receipt"
 python3 -B tooling/rox_namespace/migrate.py |
   psql -X -qAt --set ON_ERROR_STOP=on > "$logdir/after.txt"
 ```
 
-Keep a different receipt for each successful run. The private receipt may
-contain expired reservation identifiers. Never log or publish it. The operation
+The apply command creates a new private file and syncs it and its directory
+before requesting commit. An existing file or failed sync aborts the write.
+If interrupted, preserve the original directory even if the client reported
+failure. A receipt can exist before commit. Recheck database state with the
+plan and compare the receipt revisions before deciding whether to undo. Never
+rely on a retry to reconstruct prior state. Keep each run's receipt separately.
+
+The private receipt may contain expired reservation identifiers. Never log or
+publish it. The operation
 rechecks state under non-waiting, write-excluding locks on the three ownership
 tables. Readers continue. Run at low write traffic. A busy table, missing
 mailbox directory, insufficient privileges or a two-second statement timeout
@@ -85,7 +97,7 @@ or distinguish identical physical copies of a cluster. Protect the file and
 verify the server independently before running any generated SQL.
 
 ```bash
-python3 -B tooling/rox_namespace/migrate.py --rollback "$logdir/receipt.json" |
+python3 -B tooling/rox_namespace/migrate.py --rollback "$receipt" |
   psql -X -qAt --set ON_ERROR_STOP=on > "$logdir/undo.txt"
 ```
 
@@ -101,6 +113,7 @@ The operation neither reopens retired identities nor renews expired claims.
 Run `python3 -B -m unittest discover -s checks/tests -p 'test_rox_namespace*.py' -v`.
 For the integration test, set `ROX_NAMESPACE_PG_BIN` to the directory containing
 `initdb`, `pg_ctl` and `psql` from PostgreSQL 17. Run as a non-root user.
+Install the same Psycopg 3 dependency as for the apply step.
 The test initializes a temporary local cluster with TCP disabled, checks the
 data directory before writing, and removes its fixture after shutdown.
 Without this variable only the PostgreSQL test is skipped.
