@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 128
 title: "fix(auth): keep sign-in service answers out of logs and errors"
 date: 2026-12-28
 area: "auth"
@@ -20,7 +20,7 @@ paths:
   - "crates/clients/vendors/fusionauth/src/oauth.rs"
   - "crates/clients/vendors/fusionauth/src/oauth/test.rs"
   - "crates/clients/vendors/fusionauth/src/password.rs"
-  - "postmortems/2026/2026-12-28-pr0-keep-sign-in-service-answers-out-of-logs-and-errors.md"
+  - "postmortems/2026/2026-12-28-pr128-keep-sign-in-service-answers-out-of-logs-and-errors.md"
   - "services/mcp_auth_proxy_service/src/outbound/fusionauth/test.rs"
 severity: internal
 source: written
@@ -28,7 +28,7 @@ source: written
 
 # fix(auth): keep sign-in service answers out of logs and errors
 
-[#0](https://github.com/rox-one/rox/pull/0).
+[#128](https://github.com/rox-one/rox/pull/128).
 
 ## Symptom
 
