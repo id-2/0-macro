@@ -6,8 +6,10 @@
  */
 import type {
   BatchSendMessageBody,
+  ErrorResponse,
   SendMessageBody,
   SendMessageResponse,
+  TeamPresence,
 } from './schemas';
 
 const getHeaders = (
@@ -242,6 +244,60 @@ export const sendMessageHandler = async (
     status: res.status,
     headers: res.headers,
   } as sendMessageHandlerResponse;
+};
+
+/**
+ * @summary Who on the caller's team is online, and when the others were last seen.
+ */
+export type getTeamPresenceResponse200 = {
+  data: TeamPresence;
+  status: 200;
+};
+
+export type getTeamPresenceResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type getTeamPresenceResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type getTeamPresenceResponseSuccess = getTeamPresenceResponse200 & {
+  headers: Headers;
+};
+export type getTeamPresenceResponseError = (
+  | getTeamPresenceResponse401
+  | getTeamPresenceResponse500
+) & {
+  headers: Headers;
+};
+
+export type getTeamPresenceResponse =
+  | getTeamPresenceResponseSuccess
+  | getTeamPresenceResponseError;
+
+export const getGetTeamPresenceUrl = () => {
+  return `/team/presence`;
+};
+
+export const getTeamPresence = async (
+  options?: RequestInit
+): Promise<getTeamPresenceResponse> => {
+  const res = await fetch(getGetTeamPresenceUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getTeamPresenceResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getTeamPresenceResponse;
 };
 
 export type getEntityHandlerResponse200 = {

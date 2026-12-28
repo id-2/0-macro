@@ -176,7 +176,9 @@ async fn refresh(
             aadsts: body
                 .as_ref()
                 .and_then(|body| body.error_codes.first().copied()),
-            error: body.and_then(|body| body.error),
+            error: body
+                .and_then(|body| body.error)
+                .filter(|error| crate::error::safe::is_oauth_code(error)),
         };
         return Err(match refusal.error.as_deref() {
             Some("invalid_grant" | "interaction_required" | "consent_required") => {

@@ -20,4 +20,7 @@ export default {
   previewReadSubject: 'Заметки со стратсессии',
   previewReadSnippet:
     'Спасибо всем! Краткие итоги того, о чём мы договорились.',
+  threadOrder: 'Порядок писем в цепочке',
+  oldestFirst: 'Сначала старые',
+  recentFirst: 'Сначала новые',
 };

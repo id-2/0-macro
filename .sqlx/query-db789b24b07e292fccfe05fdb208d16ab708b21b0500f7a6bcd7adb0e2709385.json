@@ -1,0 +1,96 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH seat AS MATERIALIZED (\n                -- A change of role ends one interval and starts the next.\n                SELECT history.user_profile_id as user_id,\n                       MIN(history.valid_from) as counted_since,\n                       range_agg(tstzrange(history.valid_from, history.valid_until)) as during\n                FROM owner_team_membership_history history\n                WHERE history.team_id = $1\n                  AND ($3::text IS NULL OR history.user_profile_id = $3)\n                GROUP BY history.user_profile_id\n            )\n            SELECT\n                member.user_id,\n                seat.counted_since as \"counted_since?\",\n                ai.input_tokens as \"input_tokens!\",\n                ai.output_tokens as \"output_tokens!\",\n                ai.cached_tokens as \"cached_tokens!\",\n                ai.agent_sessions as \"agent_sessions!\",\n                ai.routine_runs as \"routine_runs!\",\n                disk.used_bytes as \"used_bytes?\",\n                disk.quota_bytes as \"quota_bytes?\",\n                disk.usage_complete as \"usage_complete?\",\n                EXISTS (\n                    SELECT 1 FROM harness_account_logins login\n                    WHERE login.signed_in_by = member.user_id\n                      AND login.provider = 'claude'\n                      AND login.signed_out_at IS NULL\n                      AND (login.expires_at IS NULL OR login.expires_at > now())\n                ) as \"claude!\",\n                EXISTS (\n                    SELECT 1 FROM codex_connections codex\n                    WHERE codex.user_id = member.user_id\n                      AND codex.encrypted_state IS NOT NULL\n                ) as \"codex!\",\n                EXISTS (\n                    SELECT 1 FROM cursor_configs cursor_config\n                    WHERE cursor_config.user_id = member.user_id\n                ) as \"cursor!\"\n            FROM team_user member\n            JOIN \"User\" person ON person.id = member.user_id\n            LEFT JOIN seat ON seat.user_id = member.user_id\n            CROSS JOIN LATERAL (\n                SELECT\n                    COALESCE(SUM(usage.input_tokens), 0)::bigint as input_tokens,\n                    COALESCE(SUM(usage.output_tokens), 0)::bigint as output_tokens,\n                    COALESCE(SUM(\n                        usage.cache_read_input_tokens + usage.cache_write_input_tokens\n                    ), 0)::bigint as cached_tokens,\n                    COUNT(DISTINCT usage.agent_session_id) as agent_sessions,\n                    COUNT(DISTINCT usage.routine_run_id) as routine_runs\n                FROM unnest(seat.during) as stay(during)\n                JOIN ai_usage usage\n                  ON usage.user_id = member.user_id\n                 -- Bounds the index range by itself: the planner can't use a\n                 -- stay's own start for that.\n                 AND usage.created_at >= $2\n                 AND usage.created_at >= lower(stay.during)\n                 AND usage.created_at < COALESCE(upper(stay.during), 'infinity')\n            ) ai\n            LEFT JOIN account_user_links link ON link.user_profile_id = member.user_id\n            LEFT JOIN storage_accounts disk\n                ON disk.owner_kind = 'account' AND disk.owner_id = link.account_id\n            WHERE member.team_id = $1\n              AND ($3::text IS NULL OR member.user_id = $3)\n              AND NOT person.\"isAgent\"\n              AND person.\"deactivatedAt\" IS NULL\n            ORDER BY member.user_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "counted_since?",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "input_tokens!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "output_tokens!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "cached_tokens!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "agent_sessions!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "routine_runs!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "used_bytes?",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "quota_bytes?",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "usage_complete?",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 10,
+        "name": "claude!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 11,
+        "name": "codex!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 12,
+        "name": "cursor!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "db789b24b07e292fccfe05fdb208d16ab708b21b0500f7a6bcd7adb0e2709385"
+}

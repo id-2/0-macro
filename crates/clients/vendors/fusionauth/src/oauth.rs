@@ -105,18 +105,17 @@ async fn complete(
         status @ (reqwest::StatusCode::BAD_REQUEST | reqwest::StatusCode::UNAUTHORIZED) => {
             let headers = res.headers().clone();
             let body = res.text().await.map_err(FusionAuthClientError::transport)?;
-            match serde_json::from_str::<OAuth2TokenError>(&body) {
-                Ok(refusal) => {
+            match OAuth2TokenError::from_body(&body) {
+                Some(refusal) => {
                     tracing::warn!(
                         %status,
                         error = %refusal.error,
                         error_reason = refusal.error_reason.as_deref(),
-                        error_description = refusal.error_description.as_deref(),
                         "fusionauth refused the oauth2 token request"
                     );
                     Err(FusionAuthClientError::OAuth2TokenRefused(refusal))
                 }
-                Err(_) => Err(FusionAuthClientError::unexpected(status, &headers, body)),
+                None => Err(FusionAuthClientError::unexpected(status, &headers, body)),
             }
         }
         _ => Err(FusionAuthClientError::unexpected_response(res).await),

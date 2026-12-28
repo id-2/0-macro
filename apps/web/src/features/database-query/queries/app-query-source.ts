@@ -24,7 +24,7 @@ import { ResultAsync } from 'neverthrow';
 import type { Accessor } from 'solid-js';
 import type { QueryCapabilities } from '../context/query-context';
 import {
-  generationFailure,
+  assistantFailure,
   parseQueryProposal,
   type QueryFailure,
   type QueryProposal,
@@ -55,17 +55,15 @@ function generateDatabaseQuery(
   const parent = Telemetry.captureContext();
   return ResultAsync.fromPromise(
     import('@service-cognition/database-query'),
-    (thrown) =>
-      generationFailure(
-        thrown instanceof Error ? thrown.message : String(thrown)
-      )
+    // The app's own code could not be fetched.
+    () => assistantFailure('NETWORK_ERROR')
   )
     .andThen((cognition) =>
       parent
         .run(() => cognition.generateDatabaseQuery(input, model))
         .mapErr((failure) => {
           handleAiUsageLimitError(failure.errors);
-          return generationFailure(serviceError(failure.errors).message);
+          return assistantFailure(serviceError(failure.errors).code);
         })
     )
     .andThen(parseQueryProposal);

@@ -34,6 +34,8 @@ Billing: the [Stripe event inbox](architecture/stripe-event-inbox.md).
 
 Code mode: [code execution](architecture/code-execution.md) (the separate service, its bubblewrap sandbox, limits and pool).
 
+RoxD storage modes: [local, cloud and hybrid design](design/roxd-modes.md) (proposal).
+
 Macro computers: [architecture](architecture/macro-computers.md), the
 [setup trace runbook](runbooks/computer-setup-traces.md), the
 [Firecracker security model](architecture/firecracker-computers-security.md), the
@@ -75,5 +77,7 @@ CAPTCHA vision lab: [Kimi vision smoke test on loopback challenge families](desi
 CRM: [selective email contribution design](design/crm-selective-email-contribution.md).
 
 Routines: [redesign from the bug history](design/routines-redesign.md) (proposed).
+
+AI usage level: [what a person's use of AI has reached and the next step](design/ai-usage-level.md) (proposed).
 
 Artifacts: [platform design](design/artifacts-platform.md) (concept agreed; implementation in progress).

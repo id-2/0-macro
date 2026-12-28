@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import '@app/lib/i18n/vitest.setup';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
+  assistantFailure,
   isScalarAnswer,
   parseQueryProposal,
   type QueryAnswer,
+  type QueryFailure,
   queryErrorMessage,
   queryFailureDetail,
   unquoteIdentifier,
@@ -344,5 +348,59 @@ describe('queryFailureDetail', () => {
       })
     ).toBe('query is too long');
     expect(queryFailureDetail({ kind: 'read-only' })).toBeUndefined();
+  });
+});
+
+/** Words the Russian interface keeps in Latin letters. */
+const KEPT_WORDS = /\b(?:SQL|SELECT)\b/g;
+
+describe('failures in the interface language', () => {
+  afterEach(() => setInterfaceLanguage('en'));
+
+  it('explains every failure in Russian', () => {
+    setInterfaceLanguage('ru');
+    const service = (code: string) => ({ code, message: 'internal detail' });
+    const failures: QueryFailure[] = [
+      { kind: 'crash', message: 'internal detail' },
+      { kind: 'cancelled' },
+      { kind: 'fetch', message: 'internal detail' },
+      { kind: 'rejected', message: 'internal detail' },
+      { kind: 'scope-changed', message: 'internal detail' },
+      { kind: 'read-only' },
+      { kind: 'table-unavailable' },
+      { kind: 'other-database' },
+      { kind: 'unverified-source' },
+      { kind: 'ambiguous-source' },
+      assistantFailure('NETWORK_ERROR'),
+      assistantFailure('SERVER_ERROR'),
+      ...['NOT_FOUND', 'QUERY_TOO_LONG', 'NETWORK_ERROR', 'OTHER'].map(
+        (code): QueryFailure => ({ kind: 'question', error: service(code) })
+      ),
+      ...['GONE', 'NETWORK_ERROR', 'OTHER'].map(
+        (code): QueryFailure => ({ kind: 'databases', error: service(code) })
+      ),
+    ];
+    const messages = failures.map((failure) =>
+      queryErrorMessage(failure, false).replace(KEPT_WORDS, '')
+    );
+    expect(messages.filter((text) => /[A-Za-z]{2,}/.test(text))).toEqual([]);
+    expect(
+      queryErrorMessage(
+        {
+          kind: 'engine',
+          error: {
+            stage: 'resolve',
+            kind: 'typeMismatch',
+            column: 'Бюджет',
+            expected: 'number',
+            hint: 'compare it to a number',
+          },
+          message: '"Бюджет" is a number column',
+        },
+        false
+      )
+    ).toBe(
+      'Не удалось вычислить ответ: в столбце «Бюджет» хранятся значения типа «число», они не подходят к этому вопросу.'
+    );
   });
 });

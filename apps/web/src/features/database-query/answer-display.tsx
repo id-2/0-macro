@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   DatabaseLinkValue,
   DatabaseMentionValue,
@@ -39,7 +40,7 @@ function AnswerRowLink(props: AnswerRow) {
       const handle = await orchestrator.getBlockHandle(databaseId, 'database');
       await handle?.goToLocationFromParams({ tableId, rowId: props.id });
     } catch {
-      toast.failure('This record could not be opened.');
+      toast.failure(t('databaseAnswers.recordOpenFailed'));
     }
   }
   return (
