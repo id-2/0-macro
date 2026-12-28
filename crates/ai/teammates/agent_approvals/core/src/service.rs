@@ -22,6 +22,8 @@ use uuid::Uuid;
 #[cfg(any(test, feature = "test-utils"))]
 pub mod fakes;
 #[cfg(test)]
+mod property_tests;
+#[cfg(test)]
 mod test;
 
 /// Current time source; injected so tests control expiry without sleeping.
