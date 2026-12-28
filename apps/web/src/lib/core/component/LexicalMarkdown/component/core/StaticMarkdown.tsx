@@ -1012,7 +1012,9 @@ const DetailsSummary: TypedRenderableElement<DetailsSummaryNode> = {
 };
 
 const Code: TypedRenderableElement<CodeNode> = {
-  guard: (node: LexicalNode): node is CodeNode => node.__type === 'code',
+  // Editors save code blocks as `custom-code` (CustomCodeNode).
+  guard: (node: LexicalNode): node is CodeNode =>
+    node.__type === 'code' || node.__type === 'custom-code',
   render: (props) => {
     let language = props.node.__language ?? DEFAULT_LANGUAGE;
     const text = props.node.getTextContent();
