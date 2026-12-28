@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 99
 title: "fix(skills): keep a body saved during a frontmatter edit"
 date: 2026-12-27
 area: skills

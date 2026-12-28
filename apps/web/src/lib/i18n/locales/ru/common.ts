@@ -186,4 +186,6 @@ export default {
   translationFailedDescription: 'Оригинал не изменён. Повторите попытку.',
   documentation: 'Документация',
   continueInSplit: 'Продолжить редактирование в панели',
+  scrollToBottom: 'Прокрутить вниз',
+  scrollToTop: 'Прокрутить вверх',
 };

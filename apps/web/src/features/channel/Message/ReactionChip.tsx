@@ -1,3 +1,4 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import { touchHandler } from '@core/directive/touchHandler';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { idToDisplayName } from '@core/user';
@@ -50,19 +51,16 @@ export function formatReactorNames(
 
   const names = [
     ...ordered.map((id) =>
-      id === currentUserId ? 'You' : (externalNames[id] ?? idToDisplayName(id))
+      id === currentUserId
+        ? t('channelView.you')
+        : (externalNames[id] ?? idToDisplayName(id))
     ),
-    ...(others === 0
-      ? []
-      : [others === 1 ? '1 other person' : `${others} other people`]),
+    ...(others === 0 ? [] : [t('channelView.otherPeople', { count: others })]),
   ];
 
-  if (names.length === 1) return names[0]!;
-  if (names.length === 2) return `${names[0]} and ${names[1]}`;
-
-  const allButLast = names.slice(0, -1);
-  const last = names[names.length - 1];
-  return `${allButLast.join(', ')}, and ${last}`;
+  return new Intl.ListFormat(formatLocale(), { type: 'conjunction' }).format(
+    names
+  );
 }
 
 function ReactionTooltipContent(props: {
@@ -74,7 +72,8 @@ function ReactionTooltipContent(props: {
   return (
     <span>
       {formatReactorNames(props.users, props.currentUserId, props.names)}{' '}
-      reacted with <span class="text-base">{props.emoji}</span>
+      {t('channelView.reactedWith')}{' '}
+      <span class="text-base">{props.emoji}</span>
     </span>
   );
 }

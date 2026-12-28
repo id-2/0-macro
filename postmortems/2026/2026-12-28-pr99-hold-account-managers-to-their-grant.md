@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 99
 title: "fix(access): hold account managers to their grant where no extractor does"
 date: 2026-12-28
 area: access

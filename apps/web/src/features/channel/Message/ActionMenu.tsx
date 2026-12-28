@@ -343,7 +343,7 @@ function ActionMenuContent(props: ActionMenuProps) {
       }}
       trigger={renderIcon(AddEmojiIcon, 'size-4')}
       triggerProps={{
-        'aria-label': 'More reactions',
+        'aria-label': t('channelView.moreReactions'),
         variant: 'ghost',
         size: props.inline ? 'icon-xs' : 'icon-sm',
       }}
@@ -361,7 +361,7 @@ function ActionMenuContent(props: ActionMenuProps) {
                   recordEmojiUsage(emoji);
                   handleReaction(emoji, event);
                 }}
-                aria-label={`React ${emoji}`}
+                aria-label={t('channelView.reactWith', { emoji })}
                 data-message-action="react-quick"
                 data-emoji={emoji}
               >
@@ -571,7 +571,7 @@ function ActionMenuContent(props: ActionMenuProps) {
         {/* The card is the surface: no floating toolbar frame of its own. */}
         <div
           role="toolbar"
-          aria-label="Message actions"
+          aria-label={t('channelView.messageActions')}
           data-message-hover-actions
           class={cn('flex shrink-0 items-center gap-0.5', props.class)}
           onClick={(event) => event.stopPropagation()}
