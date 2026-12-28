@@ -195,8 +195,8 @@ const accounts = {
   next_offset: null,
   items: PEOPLE.map((handle, index) => ({
     account_id: id(index + 1),
-    handle,
-    display_name: `Человек ${index + 1}`,
+    handle: index === 4 ? null : handle,
+    display_name: index === 4 ? null : `Человек ${index + 1}`,
     status: index === 4 ? 'pending' : 'active',
     created_at: at(60 * 24 * (index + 3)),
     registered_at: at(60 * 24 * (index === 1 ? 400 : index + 3)),
@@ -595,6 +595,31 @@ export function answer(
   if (domain === 'membership') return query.team_id ? team : teams;
   if (domain === 'directory' && query.view === 'accounts') return accounts;
   if (domain === 'directory' && query.view === 'activity') return activity;
+  if (domain === 'admins')
+    return {
+      bootstrap_email: 'owner@example.org',
+      active_owner_count: 1,
+      admins: [
+        {
+          admin_id: '1',
+          granted_at: '2026-12-01T10:00:00Z',
+          email: 'owner@example.org',
+          role: 'owner',
+          active: true,
+          note: '',
+        },
+        {
+          admin_id: '2',
+          granted_at: '2026-12-01T10:00:00Z',
+          email: 'a.long.operator.address@example.org',
+          role: 'admin',
+          active: true,
+          note: 'Оператор биллинга и команд',
+        },
+      ],
+    };
   if (domain === 'directory' && query.view === 'usage') return spend;
+  if (domain === 'directory' && query.view === 'bots_spend')
+    return { cost_usd: 7.25, calls: 40, unpriced_calls: 3 };
   return { items: [], teams: [], next_offset: null };
 }

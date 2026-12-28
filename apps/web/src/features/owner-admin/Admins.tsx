@@ -4,6 +4,7 @@ import type {
   PlatformAdminRow,
   PlatformAdminsResponse,
 } from './client';
+import { reasonName } from './labels';
 import {
   type CommandDraft,
   CommandRunner,
@@ -13,6 +14,12 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
+
+const GRANT_REASONS: readonly OwnerReason[] = [
+  'access_review',
+  'account_management',
+  'security_review',
+];
 
 /**
  * Platform admin access manager: lists admitted owners/admins (bootstrapped
@@ -36,7 +43,9 @@ export function Admins() {
         .client()
         .readDomain(ctx, owner.csrf() ?? '', 'admins', {})
         .then((page) => {
-          owner.setFreshness(`доступы от ${new Date().toLocaleTimeString()}`);
+          owner.setFreshness(
+            `доступы от ${new Date().toLocaleTimeString('ru-RU')}`
+          );
           return page as PlatformAdminsResponse;
         })
   );
@@ -139,7 +148,7 @@ export function Admins() {
               when={admins().length > 0}
               fallback={<OwnerEmpty label="Список администраторов пуст." />}
             >
-              <table class="owner-table">
+              <table class="owner-table owner-table-stack">
                 <thead>
                   <tr>
                     <th>Email</th>
@@ -158,17 +167,17 @@ export function Admins() {
                         activeOwnerCount() <= 1;
                       return (
                         <tr>
-                          <td>
+                          <td data-label="Email">
                             <code>{admin.email}</code>
                           </td>
-                          <td>
+                          <td data-label="Роль">
                             <span
                               class={`owner-badge ${admin.role === 'owner' ? 'owner-badge-ok' : 'owner-badge-warn'}`}
                             >
                               {admin.role === 'owner' ? 'Владелец' : 'Админ'}
                             </span>
                           </td>
-                          <td>
+                          <td data-label="Статус">
                             {admin.active ? (
                               <span class="owner-badge owner-badge-ok">
                                 Активен
@@ -179,8 +188,8 @@ export function Admins() {
                               </span>
                             )}
                           </td>
-                          <td>{admin.note || '—'}</td>
-                          <td>
+                          <td data-label="Примечание">{admin.note || 'нет'}</td>
+                          <td data-label="Действия">
                             <Show when={admin.active}>
                               <button
                                 type="button"
@@ -252,9 +261,9 @@ export function Admins() {
                     setReason(e.currentTarget.value as OwnerReason)
                   }
                 >
-                  <option value="access_review">access_review</option>
-                  <option value="account_management">account_management</option>
-                  <option value="security_review">security_review</option>
+                  <For each={GRANT_REASONS}>
+                    {(name) => <option value={name}>{reasonName(name)}</option>}
+                  </For>
                 </select>
               </label>
             </div>

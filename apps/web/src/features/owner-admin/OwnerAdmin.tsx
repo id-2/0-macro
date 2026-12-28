@@ -1232,6 +1232,16 @@ export function OwnerAdminRoot() {
     void owner.section();
     setSearch('');
   });
+  // On a phone the tabs are one scrolling row, so the open one may be outside.
+  const keepInView = (tab: HTMLElement, isOpen: () => boolean) =>
+    createEffect(
+      on(isOpen, (open) => {
+        if (open)
+          requestAnimationFrame(() =>
+            tab.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+          );
+      })
+    );
   const directorySection = () =>
     DIRECTORY_SECTIONS.find((name) => name === owner.section());
   const denied = createMemo(() => {
@@ -1247,6 +1257,7 @@ export function OwnerAdminRoot() {
           <For each={OWNER_NAVIGATION}>
             {(item, index) => (
               <button
+                ref={(tab) => keepInView(tab, () => group() === item)}
                 type="button"
                 role="tab"
                 id={`owner-tab-${item.sections[0]}`}

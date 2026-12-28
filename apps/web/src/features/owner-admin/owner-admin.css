@@ -148,7 +148,15 @@
   .owner-body { flex-direction: column; }
   .owner-nav { flex-direction: row; width: auto; overflow-x: auto; border-inline-end: 0; border-block-end: 1px solid var(--owner-edge); padding: 8px 10px; }
   .owner-nav-item { white-space: nowrap; }
-  .owner-main { padding: 12px 12px 48px; }
+  /* The app's own bottom bar and its button float over the page. */
+  .owner-main { padding: 12px 12px calc(var(--mobile-content-inset-bottom, 0px) + 48px); }
+  /* A wide table becomes one block per row, each value under its heading. */
+  .owner-table-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .owner-table-stack :is(tbody, tr, td) { display: block; }
+  .owner-table-stack tr { padding-block: 6px; }
+  .owner-table-stack tr + tr { border-block-start: 1px solid var(--owner-edge); }
+  .owner-table-stack td { border: 0; padding: 4px 0; }
+  .owner-table-stack td:not(:empty)::before { content: attr(data-label); display: block; font-size: 12px; color: var(--owner-muted); }
   .owner-topbar-end { margin-inline-start: 0; }
   .owner-split-open > .owner-list { display: none; }
   .owner-split > .owner-card { flex-basis: 100%; }

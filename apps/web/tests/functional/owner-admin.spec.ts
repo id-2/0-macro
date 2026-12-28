@@ -174,3 +174,24 @@ for (const width of [390, 1280]) {
     ).toBeVisible();
   });
 }
+
+test('keeps the open tab and the revoke action on a phone screen', async ({
+  page,
+}) => {
+  await openConsole(page, 'admins', 390);
+  await expect(
+    page
+      .getByRole('tablist', { name: 'Разделы владельца' })
+      .getByRole('tab', { selected: true })
+  ).toBeInViewport({ ratio: 1 });
+  const revoke = page.getByRole('button', { name: 'Отозвать' }).last();
+  await revoke.scrollIntoViewIfNeeded();
+  await expect(revoke).toBeInViewport({ ratio: 1 });
+  await openConsole(page, 'spend', 390);
+  await expect(page.getByText('7,25 $')).toBeVisible();
+  await expect(
+    page
+      .getByRole('tablist', { name: 'Разделы владельца' })
+      .getByRole('tab', { selected: true })
+  ).toBeInViewport({ ratio: 1 });
+});
