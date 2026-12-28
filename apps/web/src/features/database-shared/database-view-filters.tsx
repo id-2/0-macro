@@ -398,7 +398,6 @@ function ConditionEditor(props: {
             label="Filter property"
             value={props.condition.column}
             class="w-28 min-w-0 mobile:w-full"
-            truncatedTooltip
             options={props.columns.map((item) => ({
               value: item.id,
               label: item.name,
@@ -416,7 +415,6 @@ function ConditionEditor(props: {
                 label="Filter condition"
                 value={operatorChoiceOf(current(), props.condition.test)?.id}
                 class="w-36 min-w-0 mobile:w-full"
-                truncatedTooltip
                 options={filterOperators(current()).map((choice) => ({
                   value: choice.id,
                   label: choice.label,
