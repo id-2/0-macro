@@ -21,6 +21,7 @@ These types are not in the hand-copied table.
 | `GoogleGenerativeAiApiUrl` | `crates/testing/model_emulator` |
 | `CapsolverApiUrl` | `crates/testing/capsolver_emulator` |
 | `DeadSimpleApiUrl` | `crates/testing/agent_mailbox_fake_vendor` |
+| `TelegramBotApiUrl`, `MaxBotApiUrl`, `LarkApiUrl` | `wiremock` in the tests of `crates/comms/messenger_bot/outbound` |
 | `TypesafeApiUrl` | the model stand-in of `crates/testing/email_e2e` |
 
 A third-party host a browser also opens gets two types, because a container and
