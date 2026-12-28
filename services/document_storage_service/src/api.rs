@@ -590,6 +590,12 @@ fn api_router(state: ApiContext, agent_permissions: bool) -> Router {
             ),
         )
         .nest(
+            "/messenger-bots",
+            messenger_bot_inbound::router::messenger_bot_router(
+                state.external_chat_state.bots.clone(),
+            ),
+        )
+        .nest(
             "/reminders",
             reminders_inbound::axum_router::reminders_router(state.reminders_state.clone()),
         )

@@ -12,6 +12,7 @@ import PulseIcon from '@icon/system/regular/pulse.svg';
 import PushPinIcon from '@icon/system/regular/push-pin.svg';
 import RobotIcon from '@icon/system/regular/robot.svg';
 import SparkleIcon from '@icon/system/regular/sparkle.svg';
+import UsersIcon from '@icon/system/regular/users.svg';
 import VideoIcon from '@icon/system/regular/video-camera.svg';
 import type { Component, JSX } from 'solid-js';
 import type { HomeWidgetId, HomeWidgetSpan } from './types';
@@ -144,6 +145,14 @@ export const HOME_WIDGET_CATALOG: readonly HomeWidgetMeta[] = [
     hint: 'home.feedHint',
     icon: NewspaperIcon,
     defaultSpan: '1/2',
+    defaultEnabled: false,
+  },
+  {
+    id: 'team-online',
+    title: 'home.teamOnlineTitle',
+    hint: 'home.teamOnlineHint',
+    icon: UsersIcon,
+    defaultSpan: '1/3',
     defaultEnabled: false,
   },
 ];

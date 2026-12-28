@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
 import CheckIcon from '@icon/system/regular/check.svg';
 import DatabaseIcon from '@icon/system/regular/database.svg';
@@ -10,7 +11,12 @@ import { Tooltip } from '@ui/components/Tooltip';
 import { createSignal, Show } from 'solid-js';
 
 type DatabaseChoice = { id: string; name: string };
-const AUTOMATIC: DatabaseChoice = { id: '', name: 'Automatic' };
+const AUTOMATIC: DatabaseChoice = {
+  id: '',
+  get name() {
+    return t('databaseAnswers.automatic');
+  },
+};
 
 export function QueryDatabasePicker(props: {
   databases: DatabaseChoice[];
@@ -27,14 +33,22 @@ export function QueryDatabasePicker(props: {
       ? (props.databases.find((database) => database.id === props.value)
           ?.name ??
         props.resolvedName ??
-        (props.loading ? undefined : 'Database unavailable'))
-      : (props.resolvedName ?? 'Automatic');
+        (props.loading ? undefined : t('databaseAnswers.databaseUnavailable')))
+      : (props.resolvedName ?? t('databaseAnswers.automatic'));
   const description = () =>
     props.value
-      ? `${name() ?? ''} · All tables`
+      ? t('databaseAnswers.allTables', { name: name() ?? '' })
       : props.resolvedName
-        ? `${name() ?? ''} · Chosen automatically`
-        : 'Let AI choose a database';
+        ? t('databaseAnswers.chosenAutomatically', { name: name() ?? '' })
+        : t('databaseAnswers.letAiChoose');
+
+  const triggerLabel = () =>
+    t(
+      !props.value && props.resolvedName
+        ? 'databaseAnswers.databaseNamedAutomatic'
+        : 'databaseAnswers.databaseNamed',
+      { name: name() ?? '' }
+    );
 
   return (
     <Popover
@@ -54,7 +68,7 @@ export function QueryDatabasePicker(props: {
       >
         <Popover.Trigger
           disabled={props.disabled}
-          aria-label={`Database: ${name() ?? ''}${!props.value && props.resolvedName ? ' (automatic)' : ''}`}
+          aria-label={triggerLabel()}
           class="flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-md px-1.5 text-xs text-ink-muted outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/50 disabled:opacity-40 data-expanded:bg-hover"
         >
           <Show
@@ -66,7 +80,7 @@ export function QueryDatabasePicker(props: {
           <Show
             when={name()}
             fallback={
-              <Skeleton.Root label="Loading databases">
+              <Skeleton.Root label={t('databaseAnswers.loadingDatabases')}>
                 <Skeleton.Line size="xs" width={72} />
               </Skeleton.Root>
             }
@@ -84,7 +98,9 @@ export function QueryDatabasePicker(props: {
               'min(24rem, var(--kb-popper-content-available-height, calc(100dvh - 1rem)), calc(100dvh - 1rem))',
           }}
         >
-          <Popover.Title class="sr-only">Choose database</Popover.Title>
+          <Popover.Title class="sr-only">
+            {t('databaseAnswers.chooseDatabase')}
+          </Popover.Title>
           <DatabaseChoices
             databases={props.databases}
             value={props.value}
@@ -157,7 +173,9 @@ function DatabaseChoices(props: {
             {itemProps.item.rawValue.name}
           </Combobox.ItemLabel>
           <Show when={!itemProps.item.rawValue.id}>
-            <span class="shrink-0 text-xs text-ink-muted">AI chooses</span>
+            <span class="shrink-0 text-xs text-ink-muted">
+              {t('databaseAnswers.aiChooses')}
+            </span>
           </Show>
           <Combobox.ItemIndicator class="flex size-4 shrink-0 items-center">
             <CheckIcon class="size-3.5" />
@@ -168,8 +186,8 @@ function DatabaseChoices(props: {
       <div class="flex shrink-0 items-center gap-2 border-b border-edge-muted px-3 py-2">
         <SearchIcon class="size-3.5 shrink-0 text-ink-muted" />
         <Combobox.Input
-          aria-label="Search databases"
-          placeholder="Find a database…"
+          aria-label={t('databaseAnswers.searchDatabases')}
+          placeholder={t('databaseAnswers.findDatabase')}
           class="h-7 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-ink-placeholder"
           onKeyDown={(event) => {
             if (event.key !== 'Tab') event.stopPropagation();
@@ -177,15 +195,19 @@ function DatabaseChoices(props: {
         />
       </div>
       <Combobox.Listbox
-        aria-label="Databases"
+        aria-label={t('databaseAnswers.databases')}
         class="min-h-0 max-h-64 overflow-y-auto overscroll-contain p-1"
       />
       <Show when={props.loading}>
-        <Skeleton.List label="Loading databases" count={3} class="p-1" />
+        <Skeleton.List
+          label={t('databaseAnswers.loadingDatabases')}
+          count={3}
+          class="p-1"
+        />
       </Show>
       <Show when={!matching().length && !props.loading}>
         <p role="status" class="px-3 py-4 text-center text-xs text-ink-muted">
-          No databases found
+          {t('databaseAnswers.noDatabasesFound')}
         </p>
       </Show>
     </Combobox>

@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO external_chat_attachment (chat_id, person_id, source_id, ordinal, blob_id, sha256, state, locator, mime,\n            filename, size, width, height, duration_seconds, presentation)\n        SELECT m.chat_id, m.person_id, m.source_id, $2, $3, decode(repeat('00', 32), 'hex'), $4, $5, $6, $7, $8, $9, $10, $11, $12\n        FROM external_chat_message m WHERE m.id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int2",
+        "Uuid",
+        "Text",
+        "Bytea",
+        "Text",
+        "Text",
+        "Int8",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "87056d32b5889f0c04ffb1a362ea13f5f8d8af652acc215d7568e9e120a685af"
+}

@@ -28,8 +28,8 @@ const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/;
 const FORBIDDEN_BRAND_RE = new RegExp(['s', 'l', 'a', 'c', 'k'].join(''), 'i');
 
 describe('Rox extended theme collections', () => {
-  test('keeps the 13 default themes unchanged alongside 56 extended themes', () => {
-    expect(DEFAULT_THEMES).toHaveLength(13);
+  test('keeps the 14 default themes unchanged alongside 56 extended themes', () => {
+    expect(DEFAULT_THEMES).toHaveLength(14);
     // The id is saved in people's settings, so it keeps the older name.
     expect(DEFAULT_THEMES[0]?.id).toBe('Macro Dark');
     expect(DEFAULT_THEMES[0]?.name).toBe('Rox Dark');

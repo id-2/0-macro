@@ -112,7 +112,8 @@ test('more chart types are inserted from the Insert menu and downloaded', async 
   // Three series make a high-low-close chart; two cannot.
   await chart.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Edit chart' });
-  await dialog.getByLabel('Type').selectOption('stock');
+  await dialog.getByRole('button', { name: /^Type / }).click();
+  await page.getByRole('option', { name: 'Stock', exact: true }).click();
   await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(chart.locator('path title', { hasText: /, low / })).toHaveCount(
     5
@@ -178,7 +179,8 @@ test('100% stacked columns and combo charts are inserted from the menu', async (
   await expect(combo).toBeFocused();
   await combo.press('Enter');
   const edit = page.getByRole('dialog', { name: 'Edit chart' });
-  await edit.getByLabel('Type').selectOption('combo');
+  await edit.getByRole('button', { name: /^Type / }).click();
+  await page.getByRole('option', { name: 'Combo', exact: true }).click();
   await edit.getByRole('button', { name: 'Apply' }).click();
   await expect(combo).toBeFocused();
   // The last series is the line; the earlier series stay columns.

@@ -295,6 +295,8 @@ export function LayersPanel(props: {
                 <div class="flex items-center gap-2">
                   <div class="min-w-0 flex-1">
                     <SelectField
+                      label="Blending mode"
+                      hideLabel
                       value={row().blend}
                       options={BLEND_MODES.filter(
                         (m) => m !== 'passThrough' || row().kind === 'group'

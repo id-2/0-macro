@@ -140,6 +140,7 @@ export default defineConfig(async (environment) => {
             'outlook-teams-focus/index.html'
           ),
           whatsappLinked: resolve(directory, 'whatsapp-linked/index.html'),
+          messengerBots: resolve(directory, 'messenger-bots/index.html'),
           moveToFolder: resolve(directory, 'move-to-folder/index.html'),
           appNavigation: resolve(directory, 'app-navigation/index.html'),
           homeDashboard: resolve(directory, 'home-dashboard/index.html'),
@@ -184,6 +185,7 @@ export default defineConfig(async (environment) => {
             'task-status-settings/index.html'
           ),
           taskTree: resolve(directory, 'task-tree/index.html'),
+          teamConsumption: resolve(directory, 'team-consumption/index.html'),
         },
       },
     },

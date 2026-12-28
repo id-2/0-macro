@@ -1,6 +1,3 @@
-import CaretDown from '@icon/system/regular/caret-down.svg';
-import Check from '@icon/system/regular/check.svg';
-import type { CollectionNode } from '@kobalte/core';
 import type { TableCellText } from '@rox-one/spreadsheet/table-filters';
 import {
   GROUP_SUMMARIES,
@@ -10,12 +7,10 @@ import {
   summarize,
 } from '@rox-one/spreadsheet/table-groups';
 import { Button } from '@ui/components/Button';
-import { Select, SelectFieldTrigger } from '@ui/components/Select';
+import { OptionSelect } from '@ui/components/OptionSelect';
 import { For, Show } from 'solid-js';
 import type { TableGroupView } from '../core/table-types';
 import { SpreadsheetDialog } from './SpreadsheetDialog';
-
-type Choice = { value: number | GroupSummary; label: string };
 
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat('en-US', {
@@ -23,52 +18,30 @@ const percent = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 1,
 });
 
-function Picker(props: {
+function Picker<Value extends number | GroupSummary>(props: {
   label: string;
-  choices: Choice[];
-  value: Choice['value'];
-  onChange: (value: Choice['value']) => void;
+  choices: { value: Value; label: string }[];
+  value: Value;
+  onChange: (value: Value) => void;
 }) {
   return (
     <label class="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-ink-muted">
       {props.label}
-      <Select<Choice>
-        options={props.choices}
-        value={props.choices.find((choice) => choice.value === props.value)}
-        onChange={(choice) => {
-          if (choice && choice.value !== props.value)
-            props.onChange(choice.value);
+      <OptionSelect
+        label={props.label}
+        size="row"
+        options={props.choices.map(({ value, label }) => ({
+          value: String(value),
+          label,
+        }))}
+        value={String(props.value)}
+        onChange={(key) => {
+          const choice = props.choices.find(
+            ({ value }) => String(value) === key
+          );
+          if (choice) props.onChange(choice.value);
         }}
-        optionValue="value"
-        optionTextValue="label"
-        itemComponent={(item: { item: CollectionNode<Choice> }) => (
-          <Select.Item
-            item={item.item}
-            class="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-xs outline-none data-highlighted:bg-hover"
-          >
-            <Select.ItemLabel>{item.item.rawValue.label}</Select.ItemLabel>
-            <Select.ItemIndicator>
-              <Check class="size-3" />
-            </Select.ItemIndicator>
-          </Select.Item>
-        )}
-      >
-        <Select.Trigger
-          as={SelectFieldTrigger}
-          aria-label={props.label}
-          class="flex h-8 w-full items-center justify-between gap-2 rounded-md border border-edge-muted px-2 text-sm font-normal text-ink"
-        >
-          <Select.Value<Choice>>
-            {(state) => (
-              <span class="truncate">{state.selectedOption().label}</span>
-            )}
-          </Select.Value>
-          <CaretDown class="size-3 shrink-0 text-ink-muted" />
-        </Select.Trigger>
-        <Select.Content class="max-h-72" portalScope="local">
-          <Select.Listbox />
-        </Select.Content>
-      </Select>
+      />
     </label>
   );
 }
@@ -135,16 +108,13 @@ export function TableGroupByDialog(props: {
                   label="Group by"
                   choices={columnChoices()}
                   value={view().column}
-                  onChange={(column) =>
-                    typeof column === 'number' && props.onChange({ column })
-                  }
+                  onChange={(column) => props.onChange({ column })}
                 />
                 <Picker
                   label="Summarize"
                   choices={columnChoices()}
                   value={view().summaryColumn}
                   onChange={(summaryColumn) =>
-                    typeof summaryColumn === 'number' &&
                     props.onChange({ summaryColumn })
                   }
                 />
@@ -155,9 +125,7 @@ export function TableGroupByDialog(props: {
                     label: GROUP_SUMMARY_LABELS[value],
                   }))}
                   value={view().summary}
-                  onChange={(summary) =>
-                    typeof summary === 'string' && props.onChange({ summary })
-                  }
+                  onChange={(summary) => props.onChange({ summary })}
                 />
               </div>
               <div class="max-h-[50dvh] overflow-auto rounded-md border border-edge-muted">

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT chat_id AS \"chat_id!\" FROM messenger_bot_chat WHERE account_id = $1 AND chat_id IS NOT NULL ORDER BY chat_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "chat_id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "2580b7054f749252f7f8a1c68f0a56b850ddf5a4f00167520445014bdbd5d74b"
+}

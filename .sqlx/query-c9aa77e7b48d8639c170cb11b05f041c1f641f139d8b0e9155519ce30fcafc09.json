@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE external_chat_message SET body = '', revision_content = NULL, deleted_at = $3,\n            effect_revision = effect_revision + 1, notification_retry_at = now()\n        WHERE chat_id = $1 AND source_id = $2 AND deleted_at IS NULL RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c9aa77e7b48d8639c170cb11b05f041c1f641f139d8b0e9155519ce30fcafc09"
+}

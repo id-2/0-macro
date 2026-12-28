@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messenger_bot_send SET state = 'failed', error_code = 'send_expired', updated_at = now()\n            WHERE id IN (SELECT id FROM messenger_bot_send\n                WHERE state = 'pending' AND created_at <= now() - make_interval(secs => $1) FOR UPDATE SKIP LOCKED)\n            RETURNING chat_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "chat_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "af3f54ef1789447535f9520ed7abf15ea52e9b89690adeea1552ccc3fd9181fd"
+}

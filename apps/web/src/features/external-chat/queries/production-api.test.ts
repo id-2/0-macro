@@ -470,7 +470,7 @@ it('tells refusals from unknown outcomes and keeps the reason DSS gave', async (
     )._unsafeUnwrapErr()
   ).toEqual({
     kind: 'refused',
-    reason: 'Connect your WhatsApp in External to send.',
+    reason: 'Connect your account in External to send.',
   });
   for (const code of [
     'NETWORK_ERROR',

@@ -268,6 +268,8 @@ function syncCommittedColors(): void {
     ink: formatOklch(colors.ink),
     muted: formatOklch(colors['ink-muted']),
     input: formatOklch(colors.input),
+    backdropTop: themeColorTokens()['backdrop-top'],
+    backdropBottom: themeColorTokens()['backdrop-bottom'],
   });
   setCommittedThemeAccent(formatOklch(colors.accent));
 }
@@ -309,7 +311,7 @@ export function updateTheme(id: string, name: string): void {
 export function deleteTheme(id: string): void {
   setUserThemes(userThemes().filter((theme) => theme.id !== id));
   // A deleted theme can no longer serve as a per-mode default; fall back to the
-  // built-in Macro light/dark themes.
+  // current built-in defaults (Rox Sky and Rox Dark).
   if (lightModeTheme() === id) {
     setLightModeTheme(DEFAULT_LIGHT_THEME);
   }

@@ -1323,6 +1323,14 @@ impl CalendarEventSource {
             Self::Rox(_) => "rox",
         }
     }
+    /// The calendar system holding the event.
+    pub fn provider(&self) -> CalendarProvider {
+        match self {
+            Self::Google(_) => CalendarProvider::Google,
+            Self::Outlook(_) => CalendarProvider::Outlook,
+            Self::Rox(_) => CalendarProvider::Rox,
+        }
+    }
     /// Provider identity and raw source facts, independent of its transport.
     pub fn details(&self) -> &ProviderEventSource {
         match self {

@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (message_id) message_id AS \"message_id!\", state FROM messenger_bot_send\n            WHERE message_id = ANY($3) AND user_id = $2 AND chat_id = $1\n            ORDER BY message_id, created_at DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "state",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "29a3cb63d6aafa3b26d5acb81584cc73576d691a53a96184d50886b14f51c83a"
+}

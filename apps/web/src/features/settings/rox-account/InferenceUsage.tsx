@@ -1,6 +1,6 @@
 import { t } from '@app/lib/i18n';
-import { Button } from '@ui';
-import { createSignal, For, Match, Show, Switch } from 'solid-js';
+import { Button, OptionSelect } from '@ui';
+import { createSignal, Match, Show, Switch } from 'solid-js';
 import {
   SettingsCard,
   SettingsPage,
@@ -104,21 +104,21 @@ export function InferenceUsage(props: InferenceUsageProps) {
             label={t('roxAccount.inferenceUsagePeriodLabel')}
           >
             <div class="flex flex-wrap items-center gap-2">
-              <select
-                aria-label={t('roxAccount.inferenceUsagePeriodLabel')}
-                class="settings-input"
+              <OptionSelect<'7d' | '30d'>
+                label={t('roxAccount.inferenceUsagePeriodLabel')}
+                options={[
+                  {
+                    value: '7d',
+                    label: t('roxAccount.inferenceUsagePeriod7d'),
+                  },
+                  {
+                    value: '30d',
+                    label: t('roxAccount.inferenceUsagePeriod30d'),
+                  },
+                ]}
                 value={period()}
-                onChange={(event) =>
-                  setPeriod(event.currentTarget.value as '7d' | '30d')
-                }
-              >
-                <option value="7d">
-                  {t('roxAccount.inferenceUsagePeriod7d')}
-                </option>
-                <option value="30d">
-                  {t('roxAccount.inferenceUsagePeriod30d')}
-                </option>
-              </select>
+                onChange={setPeriod}
+              />
 
               <Show
                 when={
@@ -132,47 +132,41 @@ export function InferenceUsage(props: InferenceUsageProps) {
                     | Extract<InferenceUsageState, { kind: 'zero' }>;
                   return (
                     <>
-                      <select
-                        aria-label={t(
-                          'roxAccount.inferenceUsageKeyFilterLabel'
-                        )}
-                        class="settings-input"
+                      <OptionSelect
+                        label={t('roxAccount.inferenceUsageKeyFilterLabel')}
+                        class="max-w-56"
+                        options={[
+                          {
+                            value: '',
+                            label: t('roxAccount.inferenceUsageAllKeys'),
+                          },
+                          ...data.keys.map((key) => ({
+                            value: key.id,
+                            label: key.revoked
+                              ? `${key.label} (${t('roxAccount.inferenceKeysStatusRevoked')})`
+                              : key.label,
+                          })),
+                        ]}
                         value={selectedKeyId()}
-                        onChange={(event) =>
-                          setSelectedKeyId(event.currentTarget.value)
-                        }
-                      >
-                        <option value="">
-                          {t('roxAccount.inferenceUsageAllKeys')}
-                        </option>
-                        <For each={data.keys}>
-                          {(key) => (
-                            <option value={key.id}>
-                              {key.revoked
-                                ? `${key.label} (${t('roxAccount.inferenceKeysStatusRevoked')})`
-                                : key.label}
-                            </option>
-                          )}
-                        </For>
-                      </select>
+                        onChange={setSelectedKeyId}
+                      />
 
-                      <select
-                        aria-label={t(
-                          'roxAccount.inferenceUsageModelFilterLabel'
-                        )}
-                        class="settings-input"
+                      <OptionSelect
+                        label={t('roxAccount.inferenceUsageModelFilterLabel')}
+                        class="max-w-56"
+                        options={[
+                          {
+                            value: '',
+                            label: t('roxAccount.inferenceUsageAllModels'),
+                          },
+                          ...data.models.map((model) => ({
+                            value: model,
+                            label: model,
+                          })),
+                        ]}
                         value={selectedModel()}
-                        onChange={(event) =>
-                          setSelectedModel(event.currentTarget.value)
-                        }
-                      >
-                        <option value="">
-                          {t('roxAccount.inferenceUsageAllModels')}
-                        </option>
-                        <For each={data.models}>
-                          {(model) => <option value={model}>{model}</option>}
-                        </For>
-                      </select>
+                        onChange={setSelectedModel}
+                      />
                     </>
                   );
                 })()}

@@ -6,124 +6,26 @@
 
 import { mentionPattern } from '../../core/mentions';
 import type { Mention } from '../../core/rich';
+import { literal, markdownToText, urlLink } from '../markdown';
 
-const FENCE = /^```/;
-
-/** Markdown inline syntax the composer writes, one alternative per group. */
-const MARKDOWN_INLINE =
-  /<m-link>(.*?)<\/m-link>|(`+)([^`]|[^`][\s\S]*?[^`])\2|\\([\\`*_{}[\]()#+\-.!~>|<])|\*\*((?:[^*]|\*[^*\s](?:[^*]*?[^*\s])?\*)+?)\*\*|__([\s\S]+?)__|\*([^*\s](?:[\s\S]*?[^*\s])?)\*|_([^_\s](?:[\s\S]*?[^_\s])?)_|~~([\s\S]+?)~~|\[([^\]]+)\]\(([^)\s]+)\)|<(https?:\/\/[^>\s]+)>/g;
-
-function markdownInline(text: string): string {
-  return text.replace(
-    MARKDOWN_INLINE,
-    (
-      _match,
-      macroLink: string | undefined,
-      _ticks: string | undefined,
-      code: string | undefined,
-      escaped: string | undefined,
-      starBold: string | undefined,
-      underscoreBold: string | undefined,
-      starItalic: string | undefined,
-      underscoreItalic: string | undefined,
-      strike: string | undefined,
-      linkText: string | undefined,
-      linkUrl: string | undefined,
-      autolink: string | undefined
-    ) => {
-      if (macroLink !== undefined) return composerLink(macroLink);
-      if (code !== undefined) return `\`${code}\``;
-      if (escaped !== undefined) return escaped;
-      const bold = starBold ?? underscoreBold;
-      if (bold !== undefined) return `*${markdownInline(bold)}*`;
-      const italic = starItalic ?? underscoreItalic;
-      if (italic !== undefined) return `_${markdownInline(italic)}_`;
-      if (strike !== undefined) return `~${markdownInline(strike)}~`;
-      if (linkText !== undefined && linkUrl !== undefined)
-        return spelledLink(linkText, linkUrl, markdownInline(linkText));
-      return autolink ?? '';
-    }
-  );
-}
-
-/** A link as WhatsApp text: its URL alone when the text is the URL, else both. */
-function spelledLink(text: string, url: string, formatted = text): string {
-  if (!text) return url;
-  return text === url || `https://${text}` === url
-    ? text
-    : `${formatted} (${url})`;
-}
-
-/**
- * The composer's `<m-link>` tag (a pasted, typed or edited link, or a URL the
- * user unlinked) as WhatsApp text. Its `text` is plain, not Markdown.
- */
-function composerLink(json: string): string {
-  let data: { url?: unknown; text?: unknown; unlinked?: unknown };
-  try {
-    data = JSON.parse(json);
-  } catch {
-    return '';
-  }
-  const text = typeof data.text === 'string' ? data.text : '';
-  const url = typeof data.url === 'string' ? data.url : '';
-  if (data.unlinked === true || !url) return text;
-  return spelledLink(text, url);
-}
-
-function markdownLine(line: string): string {
-  const heading = /^#{1,6}\s+(.*)$/.exec(line);
-  if (heading) return `*${markdownInline(heading[1] ?? '')}*`;
-  return markdownInline(line.replace(/^(\s*)[*+]\s+/, '$1- '));
-}
+/** WhatsApp's markers around formatted text. */
+const WHATSAPP_MARKS = {
+  bold: '*',
+  italic: '_',
+  strike: '~',
+  code: '`',
+  fence: '```',
+};
 
 /** Composer Markdown to the text WhatsApp sends and formats. */
 export function markdownToWhatsApp(markdown: string): string {
-  const out: string[] = [];
-  let code: string[] | undefined;
-  for (const line of markdown.split('\n')) {
-    if (FENCE.test(line)) {
-      if (code) {
-        out.push(`\`\`\`${code.join('\n')}\`\`\``);
-        code = undefined;
-      } else code = [];
-      continue;
-    }
-    if (code) code.push(line);
-    else out.push(markdownLine(line));
-  }
-  // An unterminated fence still sends its lines as monospace.
-  if (code) out.push(`\`\`\`${code.join('\n')}\`\`\``);
-  return out.join('\n').trim();
+  return markdownToText(markdown, WHATSAPP_MARKS);
 }
 
 /** WhatsApp's markers, bounded by a non-word character or the line edge. */
 const WHATSAPP_INLINE =
   /(`[^`\n]+`)|((?:https?:\/\/|www\.)[^\s<>]*[^\s<>.,;:!?'")\]*_~])|(^|[^\p{L}\p{N}*_~])([*_~])(?!\s)([^\n]*?[^\s*_~]|[^\s*_~])\4(?![\p{L}\p{N}*_~])/gu;
 
-/** ASCII punctuation, minus the `@` that mentions are found by. */
-const PUNCTUATION = /[!-/:-?[-`{-~]/g;
-
-/**
- * Received text as literal Markdown text: every punctuation mark becomes a
- * numeric character reference, which the Markdown importer decodes back to
- * the character after it has looked for syntax. No sender-written Markdown,
- * HTML or Macro tag (`<m-user-mention>`, `[[…]]`, `$$…$$`) can take effect.
- */
-function literal(text: string): string {
-  return text.replace(
-    PUNCTUATION,
-    (character) => `&#${character.charCodeAt(0)};`
-  );
-}
-
-/** A bare URL as a Markdown link, so it renders like Chat's links (with their preview). */
-function urlLink(url: string): string {
-  const href = (url.startsWith('www.') ? `https://${url}` : url)
-    .replace(/\(/g, '%28')
-    .replace(/\)/g, '%29');
-  return `[${literal(url)}](${href})`;
-}
 const MARKDOWN_FOR: Record<string, string> = { '*': '**', _: '*', '~': '~~' };
 
 /** `macro|ana@example.com` → its email; the mention chip resolves the name. */
