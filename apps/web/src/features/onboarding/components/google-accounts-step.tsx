@@ -4,7 +4,6 @@ import CheckIcon from '@icon/system/regular/check.svg';
 import EnvelopeIcon from '@icon/system/regular/envelope.svg';
 import HandIcon from '@icon/system/regular/hand-palm.svg';
 import LockIcon from '@icon/system/regular/lock-key.svg';
-import ShieldIcon from '@icon/system/regular/shield-check.svg';
 import { Spinner } from '@ui/components/Spinner';
 import { type JSX, Match, onCleanup, onMount, Show, Switch } from 'solid-js';
 import { ContinueButton } from './controls';
@@ -303,7 +302,7 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
 
       <section
         aria-label="Гарантии конфиденциальности"
-        class="mt-9 grid w-full grid-cols-1 gap-6 border-t border-edge-muted pt-6 min-[360px]:grid-cols-3 min-[360px]:gap-3 sm:gap-6"
+        class="mt-9 grid w-full grid-cols-1 gap-6 border-t border-edge-muted pt-6 min-[360px]:grid-cols-2 min-[360px]:gap-3 sm:gap-6"
       >
         <div data-privacy-item class="flex min-w-0 flex-col items-center">
           <LockIcon class="size-5 text-ink-muted" aria-hidden="true" />
@@ -314,17 +313,6 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
             Соглашения с
             <br />
             OpenAI и Anthropic
-          </p>
-        </div>
-        <div data-privacy-item class="flex min-w-0 flex-col items-center">
-          <ShieldIcon class="size-5 text-ink-muted" aria-hidden="true" />
-          <h2 class="mt-3 text-xs font-medium leading-5 text-ink">
-            Проверенная безопасность
-          </h2>
-          <p class="mt-1 text-[11px] leading-[1.6] text-ink-extra-muted sm:text-xs">
-            SOC 2 · ISO 27001
-            <br />
-            CASA Tier 2
           </p>
         </div>
         <div data-privacy-item class="flex min-w-0 flex-col items-center">

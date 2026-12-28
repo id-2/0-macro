@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   type MacrodStatus,
@@ -11,6 +12,7 @@ import {
   useCreateAgentMutation,
 } from '@queries/agents/agents';
 import { agentModelsQueryOptions } from '@queries/agents/models';
+import { PAIRED_RUNTIME_HARNESS } from '@queries/agents/paired-runtime';
 import { queryClient } from '@queries/client';
 import {
   fetchCurrentHarnesses,
@@ -20,8 +22,8 @@ import type { Accessor } from 'solid-js';
 import type { SetupCapabilities } from '../core/setup';
 
 /**
- * Connecting covers pairing, which the app approves on its own, plus a first
- * adapter install; past this the daemon is stuck, not slow.
+ * Connecting covers a first adapter install; past this the daemon is stuck,
+ * not slow. The time the user takes to confirm the pairing does not count.
  */
 const CONNECT_TIMEOUT_MS = 3 * 60 * 1000;
 
@@ -36,22 +38,28 @@ async function waitForRunning(
     resolveRunning = resolve;
     rejectRunning = reject;
   });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeOut = () =>
+    rejectRunning(new Error(t('localRuntime.connectTimeout')));
   const handle = (status: MacrodStatus) => {
     onPhase(status.phase);
+    if (status.phase === 'pairing') {
+      clearTimeout(timer);
+      timer = undefined;
+    } else {
+      timer ??= setTimeout(timeOut, CONNECT_TIMEOUT_MS);
+    }
     if (status.phase === 'running' && status.harnessId) {
       resolveRunning(status);
     } else if (status.phase === 'error') {
-      rejectRunning(
-        new Error(status.lastError ?? 'This computer stopped running agents.')
-      );
+      rejectRunning(new Error(status.lastError ?? t('localRuntime.stopped')));
+    } else if (status.phase === 'stopped') {
+      // Declining the pairing stops the daemon.
+      rejectRunning(new Error(t('localRuntime.pairDeclined')));
     }
   };
 
   const unlisten = await onMacrodStatus(handle);
-  const timer = setTimeout(
-    () => rejectRunning(new Error('Connecting this computer took too long.')),
-    CONNECT_TIMEOUT_MS
-  );
   try {
     // Listen first, then read: an event between the two is in the snapshot.
     handle(await macrodStatus());
@@ -99,7 +107,7 @@ export function useSetupCapabilities(
         name: agent.name,
         handle: agent.handle,
         description: agent.description,
-        harness: 'macrod',
+        harness: PAIRED_RUNTIME_HARNESS,
         harnessId: agent.harnessId,
         defaultModel: agent.defaultModel,
         instructions: '',

@@ -1,7 +1,9 @@
+import { desktopAppLink } from '@core/auth/desktop-app-link';
+
 /** The browser page a desktop inbox connect returns to, on the web origin. */
 export const DESKTOP_INBOX_LINK_RETURN_PATH = '/app/inbox-link-return.html';
 
-const DESKTOP_INBOX_LINK_CALLBACK = 'macro:///inbox-link-callback';
+const DESKTOP_INBOX_LINK_CALLBACK = desktopAppLink('/inbox-link-callback');
 
 /** The query keys the auth service's callback sets on the return URL. */
 const CALLBACK_KEYS = [
@@ -35,7 +37,7 @@ function errorText(error: string): string {
 
 /**
  * Standalone browser page for a desktop inbox connect; no Macro browser login
- * is needed. The provider's consent ends here instead of on a `macro://`
+ * is needed. The provider's consent ends here instead of on a `rox://`
  * redirect, which would leave the provider's last page on screen: the page
  * says how the connect ended and hands the callback to the app.
  */

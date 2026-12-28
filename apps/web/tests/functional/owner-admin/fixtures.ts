@@ -195,8 +195,8 @@ const accounts = {
   next_offset: null,
   items: PEOPLE.map((handle, index) => ({
     account_id: id(index + 1),
-    handle,
-    display_name: `Человек ${index + 1}`,
+    handle: index === 4 ? null : handle,
+    display_name: index === 4 ? null : `Человек ${index + 1}`,
     status: index === 4 ? 'pending' : 'active',
     created_at: at(60 * 24 * (index + 3)),
     registered_at: at(60 * 24 * (index === 1 ? 400 : index + 3)),
@@ -521,15 +521,134 @@ const allocations = {
   ],
 };
 
+const TB = 1_000_000_000_000;
+const plan = (
+  tier: string,
+  sale: string,
+  prices: [number, number | null],
+  routines: number,
+  ai: number,
+  people: object | null,
+  terms: object = {}
+) => ({
+  tier,
+  sale,
+  built_in: {
+    monthly_price_cents: prices[0],
+    annual_price_per_month_cents: prices[1],
+    max_active_routines: routines,
+    storage_quota_bytes: TB,
+    included_ai_cents: ai,
+  },
+  terms: { revision: 1, sale_closed: false, ...terms },
+  changed_at: null,
+  people,
+});
+const plans = {
+  generated_at: at(0),
+  storage_max_bytes: 100 * TB,
+  people_unknown: null,
+  plans: [
+    plan('free', 'free', [0, null], 10, 100, { total: 96, assigned: 0 }),
+    plan('premium', 'open', [4000, null], 1000, 2000, null),
+    {
+      ...plan(
+        'business',
+        'price_not_charged_yet',
+        [9000, 8000],
+        3000,
+        6000,
+        { total: 9, assigned: 6 },
+        {
+          revision: 3,
+          description: 'Для команд, которым нужен общий счёт и поддержка.',
+          benefits: ['Всё из Pro', 'Единый счёт на команду'],
+          monthly_price_cents: 9900,
+          storage_quota_bytes: 2 * TB,
+        }
+      ),
+      changed_at: at(600),
+    },
+    plan(
+      'max',
+      'closed',
+      [22_000, 20_000],
+      10_000,
+      20_000,
+      { total: 0, assigned: 0 },
+      { revision: 2, sale_closed: true }
+    ),
+  ],
+};
+
+const untouched = { revision: 1, changed_at: null };
+const defaults = {
+  areas: {
+    spaces: {
+      revision: 2,
+      changed_at: '2026-12-27T18:00:00Z',
+      value: { hidden: ['calls'] },
+    },
+    plugins: { ...untouched, value: {} },
+    themes: { ...untouched, value: {} },
+    models: { ...untouched, value: {} },
+    skills: { ...untouched, value: {} },
+    home: { ...untouched, value: { widgets: null } },
+  },
+  skills: [
+    {
+      id: id(71),
+      slug: 'summary',
+      title: 'Краткое содержание',
+      description: 'Сжимает длинный текст',
+      source: 'built_in',
+      chose_on: 4,
+      chose_off: 2,
+    },
+  ],
+  plugins: null,
+  generated_at: '2026-12-27T21:00:00Z',
+};
+
+const botsSpend = { cost_usd: 7.25, calls: 40, unpriced_calls: 3 };
+
+const admins = {
+  bootstrap_email: 'owner@example.org',
+  active_owner_count: 1,
+  admins: [
+    {
+      admin_id: '1',
+      granted_at: '2026-12-01T10:00:00Z',
+      email: 'owner@example.org',
+      role: 'owner',
+      active: true,
+      note: '',
+    },
+    {
+      admin_id: '2',
+      granted_at: '2026-12-01T10:00:00Z',
+      email: 'a.long.operator.address@example.org',
+      role: 'admin',
+      active: true,
+      note: 'Оператор биллинга и команд',
+    },
+  ],
+};
+
+const overviews: Record<string, unknown> = {
+  bots_spend: botsSpend,
+  people_spend: peopleSpend,
+};
+
 export function answer(
   domain: string,
   query: Record<string, unknown>
 ): unknown {
-  if (domain === 'overview' && query.view === 'people_spend')
-    return peopleSpend;
-  if (domain === 'overview') return overview;
+  if (domain === 'overview') return overviews[String(query.view)] ?? overview;
   if (domain === 'services') return services;
   if (domain === 'supply') return supply;
+  if (domain === 'plans') return plans;
+  if (domain === 'defaults') return defaults;
   if (domain === 'policy') return policy(query.version);
   if (domain === 'allocations')
     return query.view === 'presets' ? { presets: [] } : allocations;
@@ -537,6 +656,7 @@ export function answer(
   if (domain === 'membership') return query.team_id ? team : teams;
   if (domain === 'directory' && query.view === 'accounts') return accounts;
   if (domain === 'directory' && query.view === 'activity') return activity;
+  if (domain === 'admins') return admins;
   if (domain === 'directory' && query.view === 'usage') return spend;
   return { items: [], teams: [], next_offset: null };
 }

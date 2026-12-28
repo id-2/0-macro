@@ -201,12 +201,12 @@ export function FeatureConstellation(
       role={props.linked ? 'navigation' : props.onSelect ? 'group' : 'img'}
       aria-label={
         props.linked
-          ? 'Explore Macro features'
+          ? 'Explore Rox features'
           : props.onSelect
             ? 'Features to try first'
             : `${items()
                 .map((feature) => feature.label)
-                .join(', ')}, connected in Macro`
+                .join(', ')}, connected in Rox`
       }
     >
       <div class="feature-flow-light" aria-hidden="true">
@@ -321,7 +321,7 @@ export function FeatureOverview(props: {
       <header class="relative mx-auto mt-4 pb-6 text-center sm:mt-6">
         <h1
           tabindex="-1"
-          class="font-[Roboto_Slab_Variable] text-[30px] font-[315] leading-[1.2] tracking-[-.025em] outline-none [text-wrap:balance] sm:text-[36px]"
+          class="font-[family-name:var(--site-heading-font)] text-[30px] font-normal leading-[1.2] tracking-[-.025em] outline-none [text-wrap:balance] sm:text-[36px]"
         >
           Which features do you want to try first?
         </h1>

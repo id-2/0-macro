@@ -10,11 +10,6 @@ use super::models::ScheduledAction;
 #[cfg(test)]
 mod test;
 
-const FREE_ACTIVE_ROUTINES: u32 = 10;
-const PRO_ACTIVE_ROUTINES: u32 = 1_000;
-const BUSINESS_ACTIVE_ROUTINES: u32 = 3_000;
-const MAX_ACTIVE_ROUTINES: u32 = 10_000;
-
 /// The active routines an owner's plan allows at once. A write that would
 /// make one more routine active beyond it is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,13 +19,13 @@ pub struct RoutineLimit {
 }
 
 impl RoutineLimit {
+    /// The built-in limit of `plan`.
     pub const fn for_plan(plan: PlanTier) -> Self {
-        let max_active = match plan {
-            PlanTier::Free => FREE_ACTIVE_ROUTINES,
-            PlanTier::Premium => PRO_ACTIVE_ROUTINES,
-            PlanTier::Business => BUSINESS_ACTIVE_ROUTINES,
-            PlanTier::Max => MAX_ACTIVE_ROUTINES,
-        };
+        Self::set_by_owner(plan, plan.default_max_active_routines())
+    }
+
+    /// The limit the platform owner set for `plan`.
+    pub const fn set_by_owner(plan: PlanTier, max_active: u32) -> Self {
         Self { plan, max_active }
     }
 

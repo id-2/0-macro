@@ -3,28 +3,44 @@ use std::time::Duration;
 
 use anyhow::Context as _;
 use aws_sdk_sqs::types::Message;
+use document_storage_service_client::DocumentStorageServiceClient;
 use lambda_runtime::tracing;
-use rox_env_var::maybe_env_vars;
+use rox_env_var::{env_vars, maybe_env_vars};
+use service_urls::DocumentStorageServiceUrl;
 
 use crate::AppContext;
 use crate::inbound::s3_notification::object_created_events_from_body;
+use crate::outbound::ContentUploadRelay;
 
 const LOCALSTACK_ACCOUNT_ID: &str = "000000000000";
 const QUEUE_NAME: &str = "document-upload-finalizer-queue";
+
+env_vars! {
+    struct DocumentStorageServiceAuthKey;
+}
 
 maybe_env_vars! {
     struct DocumentUploadFinalizerQueueUrl;
     struct LocalAwsUrl;
 }
 
-/// Run the LocalStack SQS polling adapter.
+/// Run the SQS polling adapter of the local and self-hosted stacks.
+///
+/// On AWS the bucket's events also start the `search_upload_handler` Lambda,
+/// which relays each content upload to search indexing. These stacks have no
+/// such Lambda, so this worker relays the uploads it finalized.
 pub async fn run_local_sqs_worker(context: Arc<AppContext>) -> Result<(), anyhow::Error> {
     let queue_url = DocumentUploadFinalizerQueueUrl::new()
         .map(|queue_url| queue_url.to_string())
         .unwrap_or_else(default_queue_url);
     let sqs_client = aws_sdk_sqs::Client::new(&rox_aws_config::get_macro_aws_config().await);
 
-    poll_forever(context, sqs_client, queue_url).await
+    let content_uploads = ContentUploadRelay::new(DocumentStorageServiceClient::new(
+        DocumentStorageServiceAuthKey::new()?.to_string(),
+        DocumentStorageServiceUrl::new()?.to_string(),
+    ));
+
+    poll_forever(context, content_uploads, sqs_client, queue_url).await
 }
 
 fn default_queue_url() -> String {
@@ -39,6 +55,7 @@ fn default_queue_url() -> String {
 
 async fn poll_forever(
     context: Arc<AppContext>,
+    content_uploads: ContentUploadRelay,
     sqs_client: aws_sdk_sqs::Client,
     queue_url: String,
 ) -> Result<(), anyhow::Error> {
@@ -60,7 +77,7 @@ async fn poll_forever(
         };
 
         for message in response.messages.unwrap_or_default() {
-            let processed = handle_message(context.clone(), &message).await;
+            let processed = handle_message(context.clone(), &content_uploads, &message).await;
 
             match processed {
                 Ok(()) => delete_message(&sqs_client, &queue_url, &message).await,
@@ -89,7 +106,11 @@ async fn delete_message(sqs_client: &aws_sdk_sqs::Client, queue_url: &str, messa
     }
 }
 
-async fn handle_message(context: Arc<AppContext>, message: &Message) -> Result<(), anyhow::Error> {
+async fn handle_message(
+    context: Arc<AppContext>,
+    content_uploads: &ContentUploadRelay,
+    message: &Message,
+) -> Result<(), anyhow::Error> {
     let Some(body) = &message.body else {
         tracing::warn!(
             ?message,
@@ -112,6 +133,10 @@ async fn handle_message(context: Arc<AppContext>, message: &Message) -> Result<(
             .handle_object_created(event)
             .await
             .with_context(|| format!("failed to finalize upload for s3 key {key}"))?;
+        content_uploads
+            .relay(&key)
+            .await
+            .context("failed to relay content upload")?;
     }
 
     Ok(())

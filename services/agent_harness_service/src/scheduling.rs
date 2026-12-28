@@ -1437,7 +1437,8 @@ where
                 db.clone(),
                 teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
             ),
-        ))
+        )
+        .with_terms(Arc::new(ai_billing_outbound::PgPlanTerms::new(db.clone()))))
         .with_conditions_enabled(conditions_enabled)
         .with_target_validation(
             TargetValidation::new(Arc::clone(&sessions)).with_knob_entities(knob_entities),

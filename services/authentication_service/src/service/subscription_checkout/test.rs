@@ -306,3 +306,30 @@ async fn missing_billing_customer_is_answered_without_offering_a_trial() {
     assert!(!eligibility.billing_available);
     assert!(service.gateway.created.lock().unwrap().is_empty());
 }
+
+/// Sells every plan but one.
+#[derive(Debug)]
+struct Closed(SeatPlan);
+
+impl SeatPlanSales for Closed {
+    fn on_sale(&self, plan: SeatPlan) -> teams_core::seat_plan_sales::OnSaleFuture<'_> {
+        Box::pin(async move { Ok(plan != self.0) })
+    }
+}
+
+#[tokio::test]
+async fn a_plan_off_sale_starts_no_checkout() {
+    let service = CheckoutService::new(FakeGateway::default())
+        .with_sales(Arc::new(Closed(SeatPlan::Premium)));
+    assert!(matches!(
+        service.create(request(false)).await,
+        Err(CheckoutError::PlanUnavailable)
+    ));
+    assert!(service.gateway.created.lock().unwrap().is_empty());
+
+    let other = CheckoutRequest {
+        plan: SeatPlan::Business,
+        ..request(false)
+    };
+    service.create(other).await.unwrap();
+}

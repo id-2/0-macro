@@ -34,9 +34,9 @@ const replacementApps: ReplacementApp[] = [
 
 export default function ReplaceAppsPage() {
   setPageSeo({
-    title: 'Replace 27+ apps with Macro',
+    title: 'Replace 27+ apps with Rox',
     description:
-      'Bring your team’s work into one connected workspace. Compare the cost of your current tools with Macro using our savings calculator.',
+      'Bring your team’s work into one connected workspace. Compare the cost of your current tools with Rox using our savings calculator.',
     path: '/replace-apps',
   });
   return (
@@ -51,7 +51,7 @@ export default function ReplaceAppsPage() {
         <section class="replacement-calculator" aria-label="Compare app costs">
           <SavingsCalculator apps={replacementApps} />
           <a class="replacement-pricing-link" href="/pricing">
-            See all Macro plans →
+            See all Rox plans →
           </a>
         </section>
       </div>

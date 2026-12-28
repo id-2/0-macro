@@ -26,7 +26,7 @@ import {
 } from 'solid-js';
 import IconGithub from '../../../assets/icons/icon-github.svg';
 import IconClaude from '../../../assets/icons/wide-claude.svg';
-import avatarJulia from '../../../assets/people/julia.webp';
+import avatarJulia from '../../../assets/people/julia-initials.svg?url';
 import { isMobileViewport } from '../../utils/utilBreakpoint';
 import {
   CtaIcon,
@@ -39,7 +39,7 @@ import { LiveDocEditor, TryMePointer } from '../utils/UtilLiveEditor';
 import { PhoneFrame, PhoneScreenContent } from '../utils/UtilPhoneFrame';
 
 const _HERO_DEMO_VIDEO_ID = 'hyU1XYmxkYM'; // "What We Learned from Notion"
-const ROX_REPO_URL = 'https://github.com/macro-inc/macro';
+const ROX_REPO_URL = 'https://github.com/rox-one/rox';
 
 // ---------------------------------------------------------------------------
 // Shared style fragments (matching the homepage / email / tasks bento language)
@@ -132,7 +132,7 @@ export function GithubStarButton() {
   const [stars, setStars] = createSignal<string | null>(null);
   onMount(() => {
     let cancelled = false;
-    fetch('https://api.github.com/repos/macro-inc/macro')
+    fetch('https://api.github.com/repos/rox-one/rox')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data || typeof data.stargazers_count !== 'number')
@@ -950,8 +950,8 @@ export function HeroDocWindow() {
               <PinnedProp label="Urgency" value="High" accent />
             </div>
             <p style={bodyText}>
-              We ship the V1 of Macro as the open-source company OS. Looping in{' '}
-              <MentionPill kind="person" label="Julia Westphal" initials="JW" />{' '}
+              We ship the V1 of Rox as the open-source company OS. Looping in{' '}
+              <MentionPill kind="person" label="Julia Wagner" initials="JW" />{' '}
               to own GTM and <MentionPill kind="agent" label="research agent" />{' '}
               to pull the competitive landscape. Everything in this doc stays
               @linked to tasks, channels, and agents.
@@ -1452,7 +1452,7 @@ export function HomeMobileDocsShot() {
                   margin: '0',
                 }}
               >
-                @mention any Macro entity
+                @mention any Rox entity
               </h4>
               <div class="home-mobile-docs-mentions">
                 <span class="home-mobile-docs-mention">
@@ -1554,7 +1554,7 @@ export function HeroDocCollabWindow() {
   // the document's first heading as the visitor edits it. Seeded with the
   // editor's own starting heading so the chrome is right before the iframe
   // loads (and stays right for the prerender and mobile fallbacks).
-  const [docTitle, setDocTitle] = createSignal('Why Macro Docs?');
+  const [docTitle, setDocTitle] = createSignal('Why Rox Docs?');
   // Where the intro sentence ends, measured inside the editor iframe, so the
   // "START TYPING" arrow can point at it instead of floating mid-document.
   const [anchor, setAnchor] = createSignal<{ x: number; y: number } | null>(
@@ -1743,7 +1743,7 @@ export function HeroDocCollabWindow() {
                         margin: '0',
                       }}
                     >
-                      Why Macro Docs?
+                      Why Rox Docs?
                     </h3>
                     <p
                       class="docs-gfx-collab-body-text"
@@ -1983,7 +1983,7 @@ function AtLinkPill() {
     >
       <Avatar initials="JW" size={compact() ? 17 : 21} color="var(--b3)" />
       <span style={{ color: 'var(--a0)', 'font-weight': '500' }}>
-        Julia Westphal
+        Julia Wagner
       </span>
     </span>
   );
@@ -2096,7 +2096,7 @@ export function ConnectedGraphic() {
                 'font-weight': '500',
               }}
             >
-              Julia Westphal
+              Julia Wagner
             </span>
             <span
               style={{
@@ -3617,13 +3617,13 @@ export function DocsAgentTeammateGraphic(
         }
       `}</style>
       <DocCropBand
-        label="Website launch plan: agents correct the launch date to Thursday and check it against Austin Barron’s email"
+        label="Website launch plan: agents correct the launch date to Thursday and check it against Austin Baker’s email"
         peak={46}
       >
         <p style={cropLine(true)}>
           Website launch plan. Gabriel owns the checklist, Teo is checking the
-          invite flow, and Austin Barron is waiting for the final plan before
-          the team call.
+          invite flow, and Austin Baker is waiting for the final plan before the
+          team call.
         </p>
         <p style={cropLine()}>
           The team will run through onboarding before we share the plan. Every
@@ -3637,8 +3637,8 @@ export function DocsAgentTeammateGraphic(
             </AgentSelection>
           </CropFocus>
           {cropShort(
-            ', matching the email sent to Austin Barron',
-            ', per Austin Barron’s email'
+            ', matching the email sent to Austin Baker',
+            ', per Austin Baker’s email'
           )}
           <Show when={!props.launchReview}>
             <CropFocus>
@@ -3665,7 +3665,7 @@ export function DocsAgentTeammateGraphic(
           . Invited teammates should land in onboarding with their team intact.
         </p>
         <p style={cropLine(true)}>
-          Share the updated plan in the launch channel. Send Austin Barron the
+          Share the updated plan in the launch channel. Send Austin Baker the
           link once the invite check is complete, keeping the original email
           attached.
         </p>
@@ -3757,7 +3757,7 @@ export function CommentsGraphic() {
                   'font-weight': '500',
                 }}
               >
-                Julia Westphal
+                Julia Wagner
               </span>
               <span
                 style={{
@@ -3956,8 +3956,7 @@ export function PropertiesPanel() {
         <div style={rowStyle}>
           <span style={keyStyle}>Owner</span>
           <span style={valStyle}>
-            <Avatar initials="JW" size={18} image={avatarJulia} /> Julia
-            Westphal
+            <Avatar initials="JW" size={18} image={avatarJulia} /> Julia Wagner
           </span>
         </div>
         <div style={rowStyle}>
@@ -4224,7 +4223,7 @@ function _ImportGraphic() {
             >
               Engineering
             </span>{' '}
-            workspace as Macro docs. Skip anything archived.
+            workspace as Rox docs. Skip anything archived.
           </span>
         </div>
 
@@ -4255,7 +4254,7 @@ function _ImportGraphic() {
                 'font-weight': '500',
               }}
             >
-              Macro Agent
+              Rox Agent
             </span>
           </div>
 
@@ -4423,7 +4422,7 @@ function _ImportGraphic() {
 type Cell = boolean | 'partial' | string;
 
 const comparisonColumns = [
-  'Macro',
+  'Rox',
   'Notion',
   'Obsidian',
   'Google Docs',
@@ -4706,14 +4705,14 @@ function _ComparisonTable() {
 
 const faqItems: { q: string; a: JSX.Element }[] = [
   {
-    q: 'How is Macro different from Notion?',
+    q: 'How is Rox different from Notion?',
     a: (
       <>
         Notion asks you to build your own tools out of markdown pages and
-        databases. Macro gives you purpose-built blocks (docs, tasks, CRM,
-        email, and channels) that share one data model and one search index. You
-        give up some freeform database flexibility, but each block works like a
-        real product and agents can read all of it as one context. See our{' '}
+        databases. Rox gives you purpose-built blocks (docs, tasks, CRM, email,
+        and channels) that share one data model and one search index. You give
+        up some freeform database flexibility, but each block works like a real
+        product and agents can read all of it as one context. See our{' '}
         <a href="https://youtu.be/hyU1XYmxkYM" target="_blank" rel="noreferrer">
           comparison video
         </a>
@@ -4750,9 +4749,9 @@ const faqItems: { q: string; a: JSX.Element }[] = [
     a: (
       <>
         Edits from teammates appear almost instantly, as if you were on the same
-        machine, and edits to the same line resolve without thrashing. Macro
-        uses CRDTs so multiple people can type in the same doc simultaneously,
-        and you can keep working with no network connection.
+        machine, and edits to the same line resolve without thrashing. Rox uses
+        CRDTs so multiple people can type in the same doc simultaneously, and
+        you can keep working with no network connection.
       </>
     ),
   },
@@ -4774,18 +4773,18 @@ const faqItems: { q: string; a: JSX.Element }[] = [
     a: (
       <>
         Documents use standard access levels: owner, editor, commenter, and
-        viewer. You can share with people outside Macro by email, or with a
-        public URL link if you enable the Public Link. People who aren't signed
-        in see a preview without having to create an account.
+        viewer. You can share with people outside Rox by email, or with a public
+        URL link if you enable the Public Link. People who aren't signed in see
+        a preview without having to create an account.
       </>
     ),
   },
   {
-    q: 'Is Macro open source?',
+    q: 'Is Rox open source?',
     a: (
       <>
-        Yes. Macro is fully open source under the AGPLv3 (as of May 31 2026),
-        not "open core." To build on Macro under a different license, contact{' '}
+        Yes. Rox is fully open source under the AGPLv3 (as of May 31 2026), not
+        "open core." To build on Rox under a different license, contact{' '}
         <a href="mailto:licensing@rox.one">licensing@rox.one</a>.
       </>
     ),
@@ -4849,7 +4848,7 @@ function _FaqSection() {
           style={{
             'font-family': 'display',
             'font-size': mobile() ? '34px' : '42px',
-            'font-weight': 'calc(315 + var(--cream-slab-weight-increase, 0))',
+            'font-weight': 'var(--site-heading-weight)',
             'letter-spacing': '-0.018em',
             'line-height': 1.1,
             margin: 0,

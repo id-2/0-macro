@@ -55,6 +55,13 @@ SCOPES: tuple[str, ...] = (
     "crates/calendar/calendar_events/core/src/mutations/test/copy.rs",
     "crates/calendar/calendar_events/inbound/src/toolset/test.rs",
     "crates/testing/email_e2e/tests/calendar_shares.rs",
+    # The public site and the documentation it shows.
+    "apps/marketing/index.html",
+    "apps/marketing/start.html",
+    "apps/marketing/public/",
+    "apps/marketing/scripts/",
+    "apps/marketing/src/",
+    "apps/docs/",
 )
 # Programs whose answers, prompts and errors reach people, in files that are
 # mostly code. Only the word inside a string literal is text there.
@@ -103,10 +110,14 @@ SOURCE_SKIPPED_PARTS: tuple[str, ...] = (
 )
 EXTENSIONS: frozenset[str] = frozenset({
     ".ts", ".tsx", ".js", ".html", ".kt", ".swift", ".xml", ".plist", ".yml", ".rs", ".md",
+    ".mdx", ".svg", ".vtt",
 })
 # Notes for developers, not text people of the product read.
 DEVELOPER_DOCS: frozenset[str] = frozenset({"AGENTS.md", "CLAUDE.md", "DESIGN.md", "README.md"})
-SKIPPED_PARTS: tuple[str, ...] = ("/generated/", "/node_modules/", "/testdata/", "/fixtures/", "/xlsx-fixtures/")
+# `apps/docs/changelog/` quotes the titles of pull requests in the project Rox
+# started from.
+SKIPPED_PARTS: tuple[str, ...] = (
+    "apps/docs/changelog/", "/generated/", "/node_modules/", "/testdata/", "/fixtures/", "/xlsx-fixtures/")
 
 # Files that must read the name older versions wrote.
 READS_OLDER_TEXT: frozenset[str] = frozenset({
@@ -133,7 +144,7 @@ YAML_COMMENT_RE = re.compile(r"^\s*#")
 # Saved values: the ids of themes, a folder in the home directory, and the name
 # support channels had.
 SAVED_VALUE_RE = re.compile(
-    r"""(?<!name: ['"])Macro (?:Light\b|Dark\b|\$\{mode )|join\("Macro"\)|Macro Support x |(?<=LABEL: &str = ")Join Macro call|PRODID:-//Macro//"""
+    r"""(?<!name: ['"])Macro (?:Light\b|Dark\b|\$\{mode )|join\("Macro"\)|Macro Support x |(?<=LABEL: &str = ")Join Macro call|PRODID:-//Macro//|\bid: 'Macro'|DefaultTheme = 'Macro'|applyTheme\('Macro'|themeId = 'Macro'"""
 )
 THEME_NAME_RE = re.compile(r"(\bname: ')Macro(-Gruvbox')")
 

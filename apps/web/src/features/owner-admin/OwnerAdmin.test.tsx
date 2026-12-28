@@ -21,7 +21,8 @@ import {
 import { Services } from './Services';
 import { Usage } from './Usage';
 
-vi.mock('@queries/auth/ai-billing', () => ({
+vi.mock('@queries/auth/ai-billing', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useAiBillingPlansQuery: () => ({
     data: {
       plans: [
@@ -712,22 +713,22 @@ describe('source gaps', () => {
 
 describe('bots’ spend', () => {
   it('stands apart from the ledger’s total and says what has no price', async () => {
+    const asked: Record<string, unknown>[] = [];
     const client = mockClient({
-      readDomain: async () => ({
-        items: [{ usage_id: 1, model: 'chat-model', cost_usd: 2 }],
-        next_offset: null,
-      }),
+      readDomain: async (_ctx, _csrf, _domain, query) => {
+        if (query.view === 'bots_spend') {
+          asked.push(query);
+          return { cost_usd: 7.25, calls: 40, unpriced_calls: 3 };
+        }
+        return {
+          items: [{ usage_id: 1, model: 'chat-model', cost_usd: 2 }],
+          next_offset: null,
+        };
+      },
     });
-    const asked: { from: string; until: string }[] = [];
     render(() => (
       <OwnerAdminProvider client={client} initialSection="spend">
-        <Usage
-          search=""
-          loadBots={async (_ctx, window) => {
-            asked.push(window);
-            return { usd: 7.25, calls: 40, unpriced: 3 };
-          }}
-        />
+        <Usage search="" />
       </OwnerAdminProvider>
     ));
 
@@ -739,9 +740,9 @@ describe('bots’ spend', () => {
     // The console opens on seven days.
     const [window] = asked;
     if (!window) throw new Error('The bots’ spend was not read');
-    expect(Date.parse(window.until) - Date.parse(window.from)).toBe(
-      7 * 24 * 3_600_000
-    );
+    expect(
+      Date.parse(String(window.until)) - Date.parse(String(window.from))
+    ).toBe(7 * 24 * 3_600_000);
   });
 });
 

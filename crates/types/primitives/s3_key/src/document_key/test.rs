@@ -504,3 +504,21 @@ fn temp_office_export_keys_parse_for_all_office_extensions() {
     assert!(DocumentKey::from_s3_key("temp_files/.xlsx").is_err());
     assert!(DocumentKey::from_s3_key("temp_files/doc456.pdf").is_err());
 }
+
+#[test]
+fn only_a_version_or_converted_pdf_is_content() {
+    const PREFIX: &str = "macro|someone@example.com/01a0914f-1fde-7873-80ba-6eef315d3b50";
+    let is_content = |key: &str| DocumentKey::from_s3_key(key).unwrap().is_content();
+
+    assert!(is_content(&format!("{PREFIX}/789")));
+    assert!(is_content(&format!("{PREFIX}/converted.pdf")));
+    assert!(!is_content(&format!("{PREFIX}/original.docx")));
+    assert!(!is_content(&format!("{PREFIX}/upgraded.docx")));
+    for ext in ["docx", "pptx", "xlsx", "xlsm"] {
+        assert!(!is_content(&format!(
+            "temp_files/{DOCUMENT_ID}-office-deadbeef.{ext}"
+        )));
+    }
+    let sha = "7b5ce90c96ec3c24d8764ba75076bc0c2c5256b2d44e71cf9a8f001ea21ed678";
+    assert!(!is_content(&build_office_asset_key(DOCUMENT_ID, sha)));
+}

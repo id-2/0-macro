@@ -1,16 +1,10 @@
 import { A } from '@solidjs/router';
-import { type Component, createSignal, Show } from 'solid-js';
-import LogoA16z from '../../assets/logos/a16z-artdeco.svg';
-import LogoBoxGroup from '../../assets/logos/boxgroup.svg';
-import LogoNyu from '../../assets/logos/nyu.svg';
-import LogoWaterloo from '../../assets/logos/waterloo.svg';
-import partnerAnnouncementVideo from '../../assets/partners/partnership-program-announcement.mp4';
-import partnerAnnouncementPoster from '../../assets/partners/partnership-program-poster.jpg';
+import type { Component } from 'solid-js';
 import { HomeSectionRule } from '../components/sections/HomeSectionRule';
 import { type FaqItem, SectionFaq } from '../components/sections/SectionFaq';
 import { demoHref } from '../utils/utilCta';
 import { setPageSeo } from '../utils/utilSeo';
-import '../../routes/posts/posts-shell.css';
+import './posts-shell.css';
 import './partners-hero.css';
 
 const SUPPORT_EMAIL = 'support@rox.one';
@@ -126,45 +120,6 @@ function PartnerCtaBar() {
   );
 }
 
-function PartnerAnnouncementPlayer() {
-  let videoRef!: HTMLVideoElement;
-  const [playing, setPlaying] = createSignal(false);
-  function handlePlay() {
-    videoRef
-      .play()
-      .then(() => setPlaying(true))
-      .catch(() => setPlaying(false));
-  }
-
-  return (
-    <div class="partners-video-frame">
-      <video
-        ref={videoRef}
-        controls={playing()}
-        onEnded={() => setPlaying(false)}
-        onError={() => setPlaying(false)}
-        playsinline
-        poster={partnerAnnouncementPoster}
-        preload="metadata"
-        src={partnerAnnouncementVideo}
-        aria-label="Partnership program announcement from Rox"
-      />
-      <Show when={!playing()}>
-        <button
-          class="partners-play"
-          onClick={handlePlay}
-          aria-label="Play Rox Partnership Overview"
-        >
-          <span class="partners-play-icon" aria-hidden="true">
-            ▶
-          </span>
-          <span>Rox Partnership Overview</span>
-        </button>
-      </Show>
-    </div>
-  );
-}
-
 export const RoutePartners: Component = () => {
   setPageSeo({
     title: 'Rox Partner Program — Refer, Implement, and Build on Rox',
@@ -186,9 +141,9 @@ export const RoutePartners: Component = () => {
           margin-top: 28px;
         }
         .posts-article-header .posts-title {
-          font-family: display, Georgia, serif;
+          font-family: var(--site-heading-font);
           font-size: clamp(22px, 2.8vw, 28px);
-          font-weight: calc(370 + var(--cream-slab-weight-increase, 0));
+          font-weight: var(--site-heading-weight);
           letter-spacing: -0.012em;
           line-height: 1.25;
           margin-left: 0;
@@ -212,112 +167,8 @@ export const RoutePartners: Component = () => {
           text-align: left;
           text-wrap: pretty;
         }
-        .posts-article-header .posts-hero-art {
-          margin-bottom: 0;
-          padding: 0;
-        }
         .posts-article-header .posts-lede {
           margin-top: 28px;
-        }
-        .partners-logos {
-          align-items: center;
-          display: flex;
-          flex-wrap: wrap;
-          gap: 22px 36px;
-          justify-content: center;
-          list-style: none;
-          margin: 36px 0 0;
-          overflow: visible;
-          padding: 0;
-          width: 100%;
-        }
-        .partners-logos li {
-          align-items: center;
-          display: flex;
-          flex: none;
-          overflow: visible;
-        }
-        .partners-logos svg {
-          color: var(--c1);
-          display: block;
-          flex: none;
-          height: 22px;
-          max-width: none;
-          opacity: 0.88;
-          overflow: visible;
-          width: auto;
-        }
-        .partners-logos .partners-logo-boxgroup {
-          aspect-ratio: 145 / 56;
-          height: 28px;
-        }
-        .partners-logos .partners-logo-a16z {
-          aspect-ratio: 75.8 / 24;
-          height: 20px;
-        }
-        .partners-logos .partners-logo-waterloo {
-          aspect-ratio: 192.05 / 23.61;
-          height: 16px;
-        }
-        .partners-logos .partners-logo-nyu {
-          aspect-ratio: 105.71 / 36;
-          height: 22px;
-        }
-        @media (max-width: 699px) {
-          .partners-logos { gap: 18px 24px; margin-top: 28px; }
-          .partners-logos svg { height: 16px; }
-          .partners-logos .partners-logo-boxgroup { height: 22px; }
-          .partners-logos .partners-logo-waterloo { height: 13px; }
-          .partners-logos .partners-logo-a16z { height: 16px; }
-          .partners-logos .partners-logo-nyu { height: 18px; }
-        }
-        .partners-video-frame {
-          aspect-ratio: 16 / 9;
-          background: var(--b0);
-          border-radius: 0;
-          overflow: hidden;
-          position: relative;
-          width: 100%;
-        }
-        .partners-video-frame--idle::before,
-        .partners-video-frame--idle::after {
-          content: '';
-          pointer-events: none;
-          position: absolute;
-          top: 0;
-          bottom: 0;
-          width: 28%;
-          z-index: 1;
-        }
-        .partners-video-frame--idle::before {
-          background: linear-gradient(
-            to right,
-            var(--b0) 0%,
-            var(--b0) 14%,
-            transparent 100%
-          );
-          left: 0;
-        }
-        .partners-video-frame--idle::after {
-          background: linear-gradient(
-            to left,
-            var(--b0) 0%,
-            var(--b0) 14%,
-            transparent 100%
-          );
-          right: 0;
-        }
-        .partners-video-frame--idle video {
-          filter: grayscale(1);
-        }
-        .partners-video-frame video {
-          background: var(--b1);
-          border: 0;
-          display: block;
-          height: 100%;
-          object-fit: cover;
-          object-position: center center;
-          width: 100%;
         }
         .partners-steps {
           color: var(--c4);
@@ -355,9 +206,6 @@ export const RoutePartners: Component = () => {
           max-width: none;
           text-align: center;
           width: 100%;
-        }
-        .partners-audience-block .partners-logos {
-          margin-top: 28px;
         }
         @media (max-width: 699px) {
           .partners-steps {
@@ -413,9 +261,6 @@ export const RoutePartners: Component = () => {
               <PartnerCtaBar />
             </div>
           </div>
-          <div class="posts-hero-art">
-            <PartnerAnnouncementPlayer />
-          </div>
         </header>
 
         <div class="post-body">
@@ -425,32 +270,6 @@ export const RoutePartners: Component = () => {
               developers, IT consultants, open source contributors, influencers,
               venture funds, accelerators, and incubators.
             </p>
-            <ul class="partners-logos" aria-label="Backed by">
-              <li>
-                <LogoBoxGroup
-                  class="partners-logo-boxgroup"
-                  aria-label="BoxGroup"
-                />
-              </li>
-              <li>
-                <LogoA16z
-                  class="partners-logo-a16z"
-                  aria-label="Andreessen Horowitz"
-                />
-              </li>
-              <li>
-                <LogoWaterloo
-                  class="partners-logo-waterloo"
-                  aria-label="University of Waterloo"
-                />
-              </li>
-              <li>
-                <LogoNyu
-                  class="partners-logo-nyu"
-                  aria-label="New York University"
-                />
-              </li>
-            </ul>
           </div>
 
           <h2>Why become a Rox partner?</h2>

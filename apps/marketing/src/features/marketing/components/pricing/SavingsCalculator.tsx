@@ -320,14 +320,14 @@ export function SavingsCalculator(
                   </span>
                 </div>
                 <div class="pricing-savings-macro" aria-live="polite">
-                  <span>Macro</span>
+                  <span>Rox</span>
                   <span>{formatUsd(summary().macroCents)} per year</span>
                 </div>
               </>
             }
           >
             <div class="replacement-ledger-row">
-              <span>Macro cost</span>
+              <span>Rox cost</span>
               <span aria-live="polite">
                 {formatUsd(summary().macroCents)}
                 <small> / year</small>
@@ -337,7 +337,7 @@ export function SavingsCalculator(
               <span>
                 {savings() >= 0
                   ? 'Estimated savings'
-                  : 'Additional cost with Macro'}
+                  : 'Additional cost with Rox'}
               </span>
               <span class="replacement-ledger-total" aria-live="polite">
                 {formatUsd(Math.abs(savings()))}
@@ -359,7 +359,7 @@ export function SavingsCalculator(
         >
           Estimates use published plans and count bundled apps once.
         </Show>{' '}
-        Macro Pro is {PLAN_PRICES.pro.monthly} per seat per month.
+        Rox Pro is {PLAN_PRICES.pro.monthly} per seat per month.
       </p>
     </div>
   );

@@ -9,10 +9,10 @@ import { featureScreens, phoneScreens } from '../core/feature-screens';
 const githubFaq = [
   {
     q: 'How do I connect GitHub?',
-    a: 'Link your GitHub account in Macro’s Settings. Your GitHub permissions determine which repositories and pull requests you can access.',
+    a: 'Link your GitHub account in Rox’s Settings. Your GitHub permissions determine which repositories and pull requests you can access.',
   },
   {
-    q: 'What can I do with pull requests in Macro?',
+    q: 'What can I do with pull requests in Rox?',
     a: 'Open a linked pull request from chat, inspect its changes, and read the discussion alongside your work. Your repositories, branches, CI, and repository settings stay on GitHub.',
   },
   {
@@ -22,7 +22,7 @@ const githubFaq = [
         Include the task ID in the branch name, PR title, or description.
         Opening the PR moves the task to In Review; merging completes it.
         Closing without merging returns it to Not Started. See{' '}
-        <a href="/tasks">Macro Tasks</a>.
+        <a href="/tasks">Rox Tasks</a>.
       </>
     ),
   },
@@ -38,17 +38,17 @@ const githubFaq = [
   },
   {
     q: 'Who can merge a pull request?',
-    a: 'Users with the required GitHub access can merge eligible pull requests in Macro after confirming. GitHub’s branch protections still apply. Macro’s Merge button requires a ready PR with passing checks.',
+    a: 'Users with the required GitHub access can merge eligible pull requests in Rox after confirming. GitHub’s branch protections still apply. Rox’s Merge button requires a ready PR with passing checks.',
   },
   {
-    q: 'Can I submit a code review in Macro?',
-    a: 'You can inspect changes and read the review discussion in Macro. Submit formal approvals and review comments on GitHub.',
+    q: 'Can I submit a code review in Rox?',
+    a: 'You can inspect changes and read the review discussion in Rox. Submit formal approvals and review comments on GitHub.',
   },
   {
-    q: 'Can I try Macro for free?',
+    q: 'Can I try Rox for free?',
     a: (
       <>
-        Yes. Macro has a free plan with usage limits. See{' '}
+        Yes. Rox has a free plan with usage limits. See{' '}
         <a href="/pricing">plans and limits</a> for details.
       </>
     ),
@@ -57,7 +57,7 @@ const githubFaq = [
 
 export function RouteGithub() {
   setPageSeo({
-    title: 'GitHub in Macro | Pull Requests, Code Changes, and Tasks',
+    title: 'GitHub in Rox | Pull Requests, Code Changes, and Tasks',
     description:
       'Bring GitHub pull requests into your unified inbox alongside messages, tasks, and important emails. Open linked tasks and PRs in split screen.',
     path: '/github',
@@ -68,32 +68,32 @@ export function RouteGithub() {
         <ProductHero
           product="GitHub"
           title="From bug report to merged PR."
-          description="Review diffs, read comments, and merge PRs inside Macro so engineering stays right beside the thread."
+          description="Review diffs, read comments, and merge PRs inside Rox so engineering stays right beside the thread."
           cta="github_hero_get_started"
           tutorial="github"
         />
         <FeaturePageSection
           id="pr-links"
           title={'Link the task, the chat,\nand the pull request.'}
-          description="Paste a GitHub URL in Macro Chat or Macro Docs for live PR status on hover. The linked Macro Tasks item updates itself when the PR opens or merges."
+          description="Paste a GitHub URL in Rox Chat or Rox Docs for live PR status on hover. The linked Rox Tasks item updates itself when the PR opens or merges."
           screen={featureScreens['pr-links']}
         />
         <FeaturePageSection
           id="coding-agents"
-          title="@mention Cursor, merge from Macro Chat."
-          description="Tag Cursor or another coding agent right inside Macro Chat to investigate and open a branch. Review the diff and merge the PR without leaving the channel."
+          title="@mention Cursor, merge from Rox Chat."
+          description="Tag Cursor or another coding agent right inside Rox Chat to investigate and open a branch. Review the diff and merge the PR without leaving the channel."
           screen={featureScreens['coding-agents']}
         />
         <FeaturePageSection
           id="pr-tasks"
-          title="Macro Tasks move as the pull request moves."
-          description="The linked task moves through In Progress, In Review, and Completed as you create, review, and merge a pull request. Click the GitHub pill to jump between the task and PR in split screen without leaving Macro."
+          title="Rox Tasks move as the pull request moves."
+          description="The linked task moves through In Progress, In Review, and Completed as you create, review, and merge a pull request. Click the GitHub pill to jump between the task and PR in split screen without leaving Rox."
           screen={featureScreens['pr-tasks']}
         />
         <FeaturePageSection
           id="review-inbox"
           title="Pull requests in your inbox."
-          description="GitHub’s notification inbox is easy to miss. PR comments and @mentions land straight in Macro Home beside your team chat, Macro Tasks, and priority Macro Mail."
+          description="GitHub’s notification inbox is easy to miss. PR comments and @mentions land straight in Rox Home beside your team chat, Rox Tasks, and priority Rox Mail."
           screen={featureScreens['review-inbox']}
         />
         <FeaturePhoneScreens
@@ -101,9 +101,9 @@ export function RouteGithub() {
           product="GitHub"
         />
         <FeaturePageFaq
-          guide={{ href: '/github#guide', label: 'GitHub' }}
+          guide={{ href: '/docs/integrations/github', label: 'GitHub' }}
           id="github-faq"
-          title="Questions about Macro for GitHub"
+          title="Questions about Rox for GitHub"
           items={githubFaq}
         />
       </div>

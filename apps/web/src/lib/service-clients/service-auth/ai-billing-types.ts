@@ -96,6 +96,12 @@ export interface AiPlanCatalogEntry {
   /** Monthly Auto-Reload limit a payer on this plan starts from; absent for
    * plans that cannot reload. */
   auto_reload_default_monthly_limit_cents?: number | null;
+  /** Routines one account keeps active at once. Absent from an older server. */
+  max_active_routines?: number;
+  /** Storage per person; absent while the operator has not set it. */
+  storage_quota_bytes?: number | null;
+  description?: string | null;
+  benefits?: string[] | null;
 }
 
 /** Thresholds automatic reload starts from before the payer sets their own. */

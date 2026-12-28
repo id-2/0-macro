@@ -88,11 +88,7 @@ for (const previous of indexedRoutes) {
   if (previous.path !== '/') {
     const expectedTitle =
       updatedTitles[previous.path] ?? renamed(previous.title);
-    // Articles keep the company name they were written with.
-    const title = previous.path.startsWith('/posts/')
-      ? renamed(doc.title)
-      : doc.title;
-    assert.equal(title, expectedTitle, `${previous.path}: title changed`);
+    assert.equal(doc.title, expectedTitle, `${previous.path}: title changed`);
   }
   for (const type of previous.schemaTypes)
     assert(
@@ -153,13 +149,14 @@ for (const route of routes.filter(
     `${route}: expected one H1`
   );
   assert(
-    (doc.querySelector('.documentation-body')?.textContent.length ?? 0) > 40,
+    (doc.querySelector('.documentation-body, .docs-home')?.textContent.length ??
+      0) > 40,
     `${route}: missing guide content`
   );
   assert(
     !doc
       .querySelector('.documentation-body')
-      ?.textContent.includes('Loading guide…'),
+      ?.textContent.includes('Загружаем страницу…'),
     `${route}: unresolved guide`
   );
   assert.equal(
@@ -283,7 +280,6 @@ for (const route of [
   '/github',
   '/pricing',
   '/partners',
-  '/posts',
   '/docs/switch-to-macro',
 ]) {
   assert(

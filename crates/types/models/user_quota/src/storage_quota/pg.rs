@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::{DateTime, Duration, Utc};
-use sqlx::{PgConnection, PgPool, Row};
+use sqlx::{PgConnection, PgExecutor, PgPool, Row};
 use uuid::Uuid;
 
 use super::{
@@ -643,6 +643,34 @@ pub async fn leave_team_in_tx(
     })
 }
 
+/// Raises `account_id`'s personal storage to what the owner set for their
+/// plan, bought or assigned. Storage already given is never taken back, and
+/// without a value from the owner nothing changes.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "RX-09 storage tables are not yet in the offline .sqlx cache"
+)]
+pub async fn raise_personal_quota_to_plan(
+    db: impl PgExecutor<'_>,
+    account_id: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query(
+        r#"
+        UPDATE storage_accounts s
+        SET quota_bytes = t.storage_quota_bytes, version = s.version + 1, updated_at = now()
+        FROM owner_effective_entitlement($1, now()) e
+        JOIN owner_plan_terms t
+          ON t.tier = CASE e.plan_tier WHEN 'rox_pilot' THEN 'free' ELSE e.plan_tier END
+        WHERE s.owner_kind = 'account' AND s.owner_id = $1
+          AND s.quota_bytes < t.storage_quota_bytes
+        "#,
+    )
+    .bind(account_id)
+    .execute(db)
+    .await
+    .map(|updated| updated.rows_affected() > 0)
+}
+
 /// Atomically reserves logical and physical storage bytes inside a PostgreSQL transaction.
 #[expect(
     clippy::disallowed_methods,
@@ -673,6 +701,7 @@ pub async fn reserve_upload_in_tx(
     match input.owner.kind {
         StorageOwnerKind::Account => {
             // Lock order: storage_accounts(account) -> team_storage_contributions -> storage_reservations -> physical_pool_state.
+            raise_personal_quota_to_plan(&mut *conn, input.owner.id).await?;
             let account = lock_storage_account_in_tx(conn, input.owner).await?;
             let contrib = lock_account_contribution_in_tx(conn, input.owner.id).await?;
             let allocated = contrib.map_or(0, |c| c.allocated_bytes);

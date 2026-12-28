@@ -14,12 +14,12 @@ const callsFaq = [
       <>
         Start from Calls, a channel, or a direct message. You can also create a
         meeting link for an instant or scheduled call. See the{' '}
-        <a href="/calls#guide">calls guide</a>.
+        <a href="/docs/product/calls">calls guide</a>.
       </>
     ),
   },
   {
-    q: 'Can someone join without a Macro account?',
+    q: 'Can someone join without a Rox account?',
     a: 'Yes. Guests can join standalone meeting links in their browser without an account. Channel-linked calls require sign-in.',
   },
   {
@@ -32,7 +32,7 @@ const callsFaq = [
       <>
         Yes. Ask an agent to use an accessible transcript to draft a follow-up,
         create tasks, or update customer records. See{' '}
-        <a href="/agents">Macro Agents</a>.
+        <a href="/agents">Rox Agents</a>.
       </>
     ),
   },
@@ -42,7 +42,7 @@ const callsFaq = [
   },
   {
     q: 'Can I use transcripts from another meeting app?',
-    a: 'You can bring a transcript into Macro as a document and use it as agent context. This is separate from recording a call in Macro.',
+    a: 'You can bring a transcript into Rox as a document and use it as agent context. This is separate from recording a call in Rox.',
   },
   {
     q: 'Which plan includes calls?',
@@ -57,7 +57,7 @@ const callsFaq = [
 
 export function RouteCalls() {
   setPageSeo({
-    title: 'Macro Calls — Team-level memory',
+    title: 'Rox Calls — Team-level memory',
     description:
       'Calls right in your channels. Recordings, speaker-identified transcripts, and summaries give your agents team-level memory.',
     path: '/calls',
@@ -80,28 +80,28 @@ export function RouteCalls() {
         />
         <FeaturePageSection
           id="call-followup"
-          title="Macro Agents get the transcript and summary."
-          description="Every transcript is speaker-identified and paired with a company-level summary. Ask Macro Agents to turn what was decided into Macro Tasks, update Macro CRM, or draft follow-up Macro Mail."
+          title="Rox Agents get the transcript and summary."
+          description="Every transcript is speaker-identified and paired with a company-level summary. Ask Rox Agents to turn what was decided into Rox Tasks, update Rox CRM, or draft follow-up Rox Mail."
           screen={featureScreens['call-followup']}
         />
         <FeaturePageSection
           id="call-start"
           title="As easy as a Slack huddle."
-          description="Jump into a huddle from any Macro Chat channel or DM in one click without sending a calendar invite or meeting link."
+          description="Jump into a huddle from any Rox Chat channel or DM in one click without sending a calendar invite or meeting link."
           screen={featureScreens['call-start']}
         />
         <FeaturePageSection
           id="call-external"
           title="External calls shared by link."
-          description="Need to meet with a customer or candidate? Send a standalone browser link like Google Meet that works with no Macro account or download."
+          description="Need to meet with a customer or candidate? Send a standalone browser link like Google Meet that works with no Rox account or download."
           screen={featureScreens['call-external']}
         />
         <FeaturePhoneScreens screens={phoneScreens['calls']} product="Calls" />
         <CallsComparison />
         <FeaturePageFaq
-          guide={{ href: '/calls#guide', label: 'calls' }}
+          guide={{ href: '/docs/product/calls', label: 'calls' }}
           id="calls-faq-title"
-          title="Questions about Macro Calls"
+          title="Questions about Rox Calls"
           items={callsFaq}
         />
         <HomepageClosing />

@@ -63,6 +63,7 @@ import create from './en/create';
 import crm from './en/crm';
 import crmExtra from './en/crm-extra';
 import crmRecord from './en/crm-record';
+import dailyBrief from './en/daily-brief';
 import databaseAnswers from './en/database-answers';
 import databaseView from './en/database-view';
 import dictation from './en/dictation';
@@ -256,6 +257,7 @@ import settingsTags from './en/settings-tags';
 import settingsTasks from './en/settings-tasks';
 import settingsTeam from './en/settings-team';
 import settingsUsage from './en/settings-usage';
+import signIn from './en/sign-in';
 import skills from './en/skills';
 import slashMenu from './en/slash-menu';
 import splitMenu from './en/split-menu';
@@ -363,6 +365,7 @@ export default {
   supportDesk,
   crm,
   crmRecord,
+  dailyBrief,
   databaseAnswers,
   dictation,
   documentLoading,
@@ -497,6 +500,7 @@ export default {
   settingsNativeApp,
   settingsNav,
   settingsTasks,
+  signIn,
   skills,
   splitMenu,
   subRoutines,
