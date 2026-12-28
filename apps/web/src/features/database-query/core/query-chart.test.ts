@@ -1,3 +1,4 @@
+import '@app/lib/i18n/vitest.setup';
 import { describe, expect, it } from 'vitest';
 import { unknownNames } from './answer-cell';
 import { parseQueryProposal, type QueryAnswer } from './query';

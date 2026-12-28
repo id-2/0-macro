@@ -1,6 +1,6 @@
 #![deny(missing_docs)]
-//! External chats: chats that live at another service (WhatsApp is the one
-//! provider), added to Macro as independently shared entities. This crate is
+//! External chats: chats that live at another service (WhatsApp, or a messenger
+//! reached through a person's own bot), added to Macro as independently shared entities. This crate is
 //! the provider-neutral part: timeline and read state, sharing, deliberate
 //! sends and uploads, notification effects and the `/external-chats` routes.
 //! A provider implements [`domain::ports::ChatProvider`].
@@ -16,6 +16,8 @@ pub mod effects;
 pub mod media;
 /// Port traits, including the provider port.
 pub mod ports;
+/// Several providers served as one.
+pub mod providers;
 /// DSS use cases.
 pub mod service;
 /// Pixel size and length of files sent from Macro.

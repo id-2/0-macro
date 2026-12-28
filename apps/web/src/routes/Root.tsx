@@ -57,7 +57,7 @@ import {
   type RouterProps,
   type RouteSectionProps,
 } from '@solidjs/router';
-import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME } from '@theme/constants';
+import { DEFAULT_DARK_THEME, NEUTRAL_LIGHT_THEME } from '@theme/constants';
 import {
   applyTheme,
   ensureMinimalThemeContrast,
@@ -135,7 +135,7 @@ const ROUTES: RouteDefinition[] = [
 
 function embeddedSiteTheme() {
   const scheme = document.documentElement.dataset.siteColorScheme;
-  if (scheme === 'light') return DEFAULT_LIGHT_THEME;
+  if (scheme === 'light') return NEUTRAL_LIGHT_THEME;
   if (scheme === 'dark') return DEFAULT_DARK_THEME;
 }
 
@@ -182,10 +182,6 @@ function useUserInfoSideEffects() {
           email: user.email,
           os,
         });
-      } else {
-        // Already identified, including as the mobile-capture email on this
-        // browser. identify() will not switch that browser to the account id.
-        analytics.linkMobileCapturePerson(user.id, user.email);
       }
 
       const planKey = `${user.id}:${user.licenseStatus}`;

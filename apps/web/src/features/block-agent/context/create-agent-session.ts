@@ -1,4 +1,5 @@
 import { isPersonalBotSession } from '@app/features/agents-view/core/agent-kind';
+import { t } from '@app/lib/i18n';
 import { trackDesktopPlan } from '@app/lib/tauri/desktop-activity-plans';
 import { useFlow, usePending } from '@app/observability/flow';
 import { createCompanyLogoCompletions } from '../state/company-logo-completions';
@@ -26,7 +27,7 @@ import {
   retainRecentlyViewed,
 } from '@core/agent-session/recently-viewed';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { isDesktopPlatform } from '@core/util/platform';
+import { isPlatform } from '@core/util/platform';
 import type { AgentSessionRenamedEvent } from '@queries/agent-session/realtime-protocol';
 import {
   subscribeAgentSessionRenamed,
@@ -176,7 +177,7 @@ export function createAgentSession(
     };
   };
   const [metadata, setMetadata] = createSignal<SessionMetadata>();
-  if (isDesktopPlatform()) {
+  if (isPlatform(['desktop', 'ios'])) {
     trackDesktopPlan(options.userId, sessionId, () =>
       metadata()?.turn === 'running' ? list.at(-1) : undefined
     );
@@ -475,7 +476,7 @@ export function createAgentSession(
     },
     selectModel: async (model, effort) => {
       const current = live();
-      if (!current) throw new Error('The agent session is not ready.');
+      if (!current) throw new Error(t('agentSession.notReady'));
       await configureSessionModel(
         {
           id: current.id,

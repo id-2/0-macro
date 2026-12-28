@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT f.layout_revision, f.positions,\n               array_agg(n.node_id ORDER BY n.step_index) AS \"node_ids!\",\n               array_agg(n.kind ORDER BY n.step_index) AS \"kinds!\"\n        FROM scheduled_action_flow f\n        JOIN scheduled_action_flow_node n USING (schedule_id, revision)\n        WHERE f.schedule_id = $1 AND f.revision = $2\n        GROUP BY f.schedule_id, f.revision\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "layout_revision",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "positions",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 2,
+        "name": "node_ids!",
+        "type_info": "UuidArray"
+      },
+      {
+        "ordinal": 3,
+        "name": "kinds!",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "9fdd9c0ab5d9d16b6ba22af1287a5af5a5f31ecde27584c14204433ad6206c62"
+}

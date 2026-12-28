@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Badge, Card, cn } from '@ui';
 import { For, Show } from 'solid-js';
 import type { StepStatus, WidgetOf } from '../view';
@@ -20,13 +21,13 @@ function stepDotClass(status: StepStatus): string {
 function stepStatusLabel(status: StepStatus): string {
   switch (status) {
     case 'done':
-      return 'Done';
+      return t('agentInteractions.stepDone');
     case 'current':
-      return 'Current';
+      return t('agentInteractions.stepCurrent');
     case 'blocked':
-      return 'Blocked';
+      return t('agentInteractions.stepBlocked');
     default:
-      return 'Pending';
+      return t('agentInteractions.stepPending');
   }
 }
 

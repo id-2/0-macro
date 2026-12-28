@@ -47,12 +47,10 @@ function connectionDescription(
   account?: string
 ): string {
   return match(status)
-    .with('connected', () => account || 'Open connection settings')
-    .with('off', () => 'Disabled · Open settings')
-    .with(
-      'action-required',
-      'not-connected',
-      () => 'Needs attention · Open settings'
+    .with('connected', () => account || t('agentSession.openConnection'))
+    .with('off', () => t('agentSession.connectionOff'))
+    .with('action-required', 'not-connected', () =>
+      t('agentSession.connectionAttention')
     )
     .exhaustive();
 }
@@ -163,8 +161,8 @@ export function AgentComposerAddMenu(props: {
         ),
         {
           id: 'library',
-          label: 'Add from library',
-          description: 'Reference docs, people, or channels',
+          label: t('agentSession.addLibrary'),
+          description: t('agentSession.addLibraryHint'),
           icon: <BooksIcon />,
           hint: '@',
           onSelect: props.openLibrary,
@@ -172,8 +170,10 @@ export function AgentComposerAddMenu(props: {
         },
         {
           id: 'skills',
-          label: props.session ? 'Skills & commands' : 'Use a skill',
-          description: 'Browse available skills',
+          label: props.session
+            ? t('agentSession.skillsCommands')
+            : t('agentSession.useSkill'),
+          description: t('agentSession.browseSkills'),
           icon: <LightningIcon />,
           hint: '/',
           onSelect: props.openSkills,
@@ -182,7 +182,7 @@ export function AgentComposerAddMenu(props: {
       ],
     },
     {
-      label: 'Connections',
+      label: t('agentSession.connections'),
       items: [
         ...connections.model().capabilities.map((connection) => ({
           id: connection.id,
@@ -222,7 +222,7 @@ export function AgentComposerAddMenu(props: {
           ? [
               {
                 id: 'loading',
-                label: 'Loading connections…',
+                label: t('agentSession.loadingConnections'),
                 icon: <PlugsIcon />,
                 disabled: true,
                 onSelect: () => {},
@@ -233,8 +233,8 @@ export function AgentComposerAddMenu(props: {
           ? [
               {
                 id: 'retry',
-                label: 'Retry connections',
-                description: 'Connections could not be loaded',
+                label: t('agentSession.retryConnections'),
+                description: t('agentSession.connectionsFailed'),
                 icon: <PlugsIcon />,
                 onSelect: connections.retry,
               },
@@ -242,15 +242,15 @@ export function AgentComposerAddMenu(props: {
           : []),
         {
           id: 'connect',
-          label: 'Add connections',
-          description: 'Connect more apps to Rox',
+          label: t('agentSession.addConnections'),
+          description: t('agentSession.addConnectionsHint'),
           icon: <PlusIcon />,
           onSelect: () => openTarget({ kind: 'overview' }),
         },
         {
           id: 'manage',
-          label: 'Manage connections',
-          description: 'Accounts, permissions, and settings',
+          label: t('agentSession.manageConnections'),
+          description: t('agentSession.manageConnectionsHint'),
           icon: <PlugsIcon />,
           onSelect: () => openTarget({ kind: 'overview' }),
         },
@@ -298,16 +298,18 @@ export function AgentComposerAddMenu(props: {
           >
             <div class="flex items-center justify-between gap-3 border-b border-edge-muted px-5 py-3">
               <Dialog.Title class="text-base font-medium">
-                {selected.kind === 'overview' ? 'Connections' : selected.title}
+                {selected.kind === 'overview'
+                  ? t('agentSession.connections')
+                  : selected.title}
               </Dialog.Title>
               <Dialog.CloseButton as={Button} variant="ghost" size="sm">
-                Done
+                {t('agentSession.done')}
               </Dialog.CloseButton>
             </div>
             <Suspense
               fallback={
                 <Skeleton.List
-                  label="Loading connection settings"
+                  label={t('agentSession.loadingConnection')}
                   variant="entity"
                   count={5}
                   class="p-5"
@@ -352,7 +354,7 @@ export function AgentComposerAddMenu(props: {
                         )}
                       fallback={
                         <p class="text-sm text-ink-muted">
-                          This connection is no longer available.
+                          {t('agentSession.connectionGone')}
                         </p>
                       }
                     >

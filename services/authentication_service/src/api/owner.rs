@@ -1326,7 +1326,7 @@ async fn apply(
         Operation::Read(read) => {
             // `transact` reads a summary once the journal lock is released.
             match read.domain {
-                Domain::Overview => owner_overview::window_hours(&read.query).map(|_| Value::Null),
+                Domain::Overview => owner_overview::check(&read.query).map(|()| Value::Null),
                 Domain::Services => owner_services::check(&read.query).map(|()| Value::Null),
                 Domain::Feed => owner_feed::check(&read.query).map(|()| Value::Null),
                 domain => domain.read(conn, read.query).await,

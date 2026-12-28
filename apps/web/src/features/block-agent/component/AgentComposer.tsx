@@ -26,11 +26,13 @@ import {
 
 import { isMacroHarness } from '@app/features/agents-view/core/agent-kind';
 import { useOptionalChanges } from '@app/features/changes/context/changes-controller';
+import type { LibraryDelivery } from '@app/features/request-builder/core/feedback';
 import { createChatUsage } from '@app/features/usage/chat-usage';
 import {
   type InputAttachmentData,
   uploadInputAttachments,
 } from '@channel/Input';
+import type { IssueResult } from '@core/agent-session/AgentSession';
 import { toast } from '@core/component/Toast/Toast';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -115,16 +117,36 @@ export function AgentComposer(props: {
   // The fold speculates the action the moment it is issued, so success is
   // observed there; only a refusal needs saying here. Resolves true when the
   // action was refused, so the caller can hand back what it carried.
-  const act = async (action: AgentAction, failure: string) => {
-    if (action.type === 'stop' ? viewOnly() : readOnly()) return false;
+  const act = async (
+    action: AgentAction,
+    failure: string,
+    delivery?: LibraryDelivery
+  ) => {
+    if (action.type === 'stop' ? viewOnly() : readOnly()) {
+      delivery?.();
+      return false;
+    }
+    // The viewer may leave this chat before the POST returns. Only the
+    // accepted action id links a confirmed turn back to this submission.
+    const target = sessionId();
+    let result: IssueResult | undefined;
     try {
-      const result = await issue(action);
-      // A stopped agent says why in the transcript instead.
-      if (!result?.isErr() || result.error.some(isNoRuntimeAccessError))
-        return false;
+      result = await issue(action);
     } catch {
       // Refused below, like an error result.
     }
+    if (result && !result.isErr() && target) {
+      delivery?.({
+        sessionId: target,
+        actionId: result.value.actionId,
+        queued: result.value.status === 'queued',
+      });
+      return false;
+    }
+    delivery?.();
+    // A stopped agent says why in the transcript instead.
+    if (result?.isErr() && result.error.some(isNoRuntimeAccessError))
+      return false;
     toast.failure(failure);
     return true;
   };
@@ -147,9 +169,7 @@ export function AgentComposer(props: {
     // The runtime refuses it too; saying so here keeps the pick from looking
     // like it failed for no reason.
     if (pinned() && model !== metadata()?.model) {
-      toast.failure(
-        'Processing is pinned to the selected model. Allow helper models to change models.'
-      );
+      toast.failure(t('agentSession.pinnedModel'));
       return false;
     }
     const resetSpeed = !selection && isMacroHarness(session()?.harness);
@@ -164,7 +184,7 @@ export function AgentComposer(props: {
       toast.failure(
         error instanceof Error
           ? error.message
-          : 'The model settings could not be changed'
+          : t('agentSession.modelSettingsFailed')
       );
       return false;
     } finally {
@@ -198,7 +218,7 @@ export function AgentComposer(props: {
       toast.failure(
         error instanceof Error
           ? error.message
-          : 'The processing setting could not be changed'
+          : t('agentSession.processingFailed')
       );
     } finally {
       setConfiguring(false);
@@ -329,9 +349,15 @@ export function AgentComposer(props: {
   const send = async (
     markdown: string,
     attachments: InputAttachmentData[],
-    turnOptions?: PromptTurnOptions
+    turnOptions?: PromptTurnOptions,
+    delivery?: LibraryDelivery
   ): Promise<boolean> => {
-    if (readOnly() || configuring()) return false;
+    if (readOnly() || configuring()) {
+      delivery?.();
+      return false;
+    }
+    const target = sessionId();
+    const owner = userId();
     const meta = metadata();
     const tiers = speedOption();
     const tier = speed();
@@ -346,14 +372,21 @@ export function AgentComposer(props: {
       try {
         await selectModel(meta.model, { configId: tiers.id, value: tier });
       } catch {
-        persistedDraft.setDraft(markdown);
-        toast.failure('The speed setting could not be applied. Please retry.');
+        delivery?.();
+        if (sessionId() === target && userId() === owner)
+          persistedDraft.setDraft(markdown);
+        toast.failure(t('agentSession.speedFailed'));
         return false;
       } finally {
         setConfiguring(false);
       }
     }
+    if (sessionId() !== target || userId() !== owner) {
+      delivery?.();
+      return false;
+    }
     if (readOnly()) {
+      delivery?.();
       persistedDraft.setDraft(markdown);
       return false;
     }
@@ -369,10 +402,12 @@ export function AgentComposer(props: {
     // typed meanwhile.
     const refused = act(
       promptActionOf(prompt, attachments, turnOptions),
-      'The message could not be sent'
+      t('agentSession.messageNotSent'),
+      delivery
     );
     attachmentTracker.clearAttachments();
     if (!(await refused)) return true;
+    if (sessionId() !== target || userId() !== owner) return false;
     persistedDraft.restoreFailed(prompt);
     attachmentTracker.restoreFailed(attachments);
     return false;
@@ -454,14 +489,14 @@ export function AgentComposer(props: {
         />
       </Show>
       <Show when={resuming()}>
-        <ComposerNotice text="Waking the agent's sandbox…" active />
+        <ComposerNotice text={t('agentSession.waking')} active />
       </Show>
       <Show when={pendingElicitation() && !ownerOnly()}>
         <ComposerNotice
           text={
             interactions.canAnswer()
-              ? 'The agent is waiting for your answer above; Skip lets it continue without one. Messages sent now are queued.'
-              : 'The agent is waiting for an editor to answer above. Messages sent now are queued.'
+              ? t('agentSession.waitingYourAnswer')
+              : t('agentSession.waitingEditorAnswer')
           }
         />
       </Show>
@@ -507,6 +542,7 @@ export function AgentComposer(props: {
             : {})}
           readOnly={readOnly()}
           sessionId={session() ? sessionId() : undefined}
+          feedbackOwner={userId()}
           autofocus={props.autofocus}
           busy={busy()}
           // Prompts go straight to the service, so sending needs a session to

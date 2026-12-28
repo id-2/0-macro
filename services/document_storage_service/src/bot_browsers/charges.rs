@@ -5,16 +5,13 @@
 //! charged twice or lost, whichever instance gets there first.
 
 use ai_usage_core::{
-    AiFeature, CompletionUsage, ModelPricing, Price, RoutineUsage, Usage, UsageAmount,
+    AiFeature, BROWSER_TIME, CompletionUsage, ModelPricing, Price, RoutineUsage, Usage, UsageAmount,
 };
 use ai_usage_outbound::PgUsageRepo;
 use anyhow::Context;
 use bot_id::BotId;
 use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
-
-/// What browser time is recorded as, in place of a model.
-pub(super) const BROWSER_TIME: &str = "cloudflare-browser-run";
 
 /// One credit is one micro-dollar, so an amount says its cost by itself.
 const DOLLARS_PER_CREDIT: f32 = 0.000_001;

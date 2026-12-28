@@ -198,7 +198,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
   return (
     <div
       data-testid="home-bento-view"
-      class="flex size-full min-h-0 min-w-0 bg-panel text-ink"
+      class="flex size-full min-h-0 min-w-0 bg-panel theme-backdrop text-ink"
     >
       <div class="@container/home flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <header class="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-1 touch:pt-(--mobile-content-inset-top)">
@@ -240,7 +240,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
         </Show>
 
         <main
-          class="min-h-0 flex-1 overflow-y-auto px-4 py-3"
+          class="min-h-0 flex-1 overflow-y-auto px-4 py-3 touch:pb-[calc(max(var(--safe-bottom,0px),var(--mobile-content-inset-bottom,0px))+16px)]"
           onDragOver={(event) => {
             if (draggedId()) event.preventDefault();
           }}
@@ -341,7 +341,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
               <XIcon class="size-4" />
             </Button>
           </div>
-          <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+          <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3 touch:pb-[calc(max(var(--safe-bottom,0px),var(--mobile-content-inset-bottom,0px))+16px)]">
             {props.renderActivityDock()}
           </div>
         </aside>

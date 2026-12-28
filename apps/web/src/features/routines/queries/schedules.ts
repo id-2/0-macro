@@ -316,18 +316,17 @@ export function useCreateScheduleMutation(
   }));
 }
 
+type ScheduleUpdate = {
+  scheduleId: string;
+  body: ActionConfigurationUpdate;
+  expectedRevision?: number;
+};
+
 export function useUpdateScheduleMutation(
-  callbacks?: MutationCallbacks<
-    ScheduledAction,
-    Error,
-    { scheduleId: string; body: ActionConfigurationUpdate }
-  >
+  callbacks?: MutationCallbacks<ScheduledAction, Error, ScheduleUpdate>
 ) {
   return useMutation(() => ({
-    mutationFn: async (args: {
-      scheduleId: string;
-      body: ActionConfigurationUpdate;
-    }) =>
+    mutationFn: async (args: ScheduleUpdate) =>
       throwOnErr(async () => await scheduledActionClient.updateSchedule(args)),
     ...withCallbacks(
       {
@@ -341,7 +340,11 @@ export function useUpdateScheduleMutation(
   }));
 }
 
-type ScheduleActivation = { scheduleId: string; enabled: boolean };
+type ScheduleActivation = {
+  scheduleId: string;
+  enabled: boolean;
+  expectedRevision?: number;
+};
 type ScheduleActivationContext = { previousEnabled: boolean | undefined };
 
 /**

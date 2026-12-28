@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { isFeatureEnabled, showDatabaseSql } from '@core/constant/featureFlags';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowClockwiseIcon from '@icon/system/regular/arrow-clockwise.svg';
@@ -9,17 +10,15 @@ import {
   DATABASE_QUERY_CHART_MODES,
   type DatabaseQueryDisplayMode,
   isDatabaseQueryChartMode,
-  isDatabaseQueryDisplayMode,
 } from '@rox-one/lexical-core/nodes/databaseQueryData';
 import { Telemetry } from '@rox-one/observability';
-import { TruncatedText } from '@ui';
+import { OptionSelect, TruncatedText } from '@ui';
 import { Button } from '@ui/components/Button';
 import { Hotkey } from '@ui/components/Hotkey';
 import {
   type Accessor,
   createSignal,
   createUniqueId,
-  For,
   type JSX,
   onMount,
   Show,
@@ -92,8 +91,8 @@ export function QueryEditor(props: {
     }).map((value) => ({
       value,
       label: match(value)
-        .with('scalar', () => 'Inline answer')
-        .with('table', () => 'Result table')
+        .with('scalar', () => t('databaseAnswers.inlineAnswer'))
+        .with('table', () => t('databaseAnswers.resultTable'))
         .with(P.union(...DATABASE_QUERY_CHART_MODES), chartModeLabel)
         .exhaustive(),
     }));
@@ -208,16 +207,16 @@ export function QueryEditor(props: {
         }}
       >
         <label class="sr-only" for={promptId}>
-          What would you like to know?
+          {t('databaseAnswers.askLabel')}
         </label>
         <div class="rounded-lg border border-edge bg-input p-3 transition-colors focus-within:border-ink/30 focus-within:ring-2 focus-within:ring-ink/10">
           <div class="relative">
             <textarea
               ref={promptInput}
               id={promptId}
-              aria-label="Ask your database"
+              aria-label={t('databaseAnswers.askYourDatabase')}
               class="min-h-16 w-full resize-none bg-transparent text-sm text-ink outline-none placeholder:text-transparent"
-              placeholder="Ask anything about your data…"
+              placeholder={t('databaseAnswers.askPlaceholder')}
               value={composer.prompt()}
               onInput={(event) => composer.setPrompt(event.currentTarget.value)}
               on:keydown={(event) => {
@@ -249,19 +248,19 @@ export function QueryEditor(props: {
                   fallback={
                     <>
                       {props.saveOnGenerate
-                        ? 'Regenerate'
+                        ? t('databaseAnswers.regenerate')
                         : composer.preview() && composer.needsGeneration()
-                          ? 'Update answer'
-                          : 'Ask'}{' '}
+                          ? t('databaseAnswers.updateAnswer')
+                          : t('databaseAnswers.ask')}{' '}
                       <ArrowUpIcon class="size-3.5" />
                     </>
                   }
                 >
                   {props.saving
-                    ? 'Saving…'
+                    ? t('databaseAnswers.saving')
                     : composer.phase() === 'generating'
-                      ? 'Thinking…'
-                      : 'Finding answer…'}
+                      ? t('databaseAnswers.thinking')
+                      : t('databaseAnswers.findingAnswerShort')}
                 </Show>
               </Button>
             </div>
@@ -294,13 +293,16 @@ export function QueryEditor(props: {
             aria-expanded={sqlOpen()}
             onClick={() => setSqlOpen(!sqlOpen())}
           >
-            <CodeIcon class="size-3.5" /> {sqlOpen() ? 'Hide SQL' : 'SQL'}
+            <CodeIcon class="size-3.5" />{' '}
+            {sqlOpen()
+              ? t('databaseAnswers.hideSql')
+              : t('databaseAnswers.sql')}
           </button>
         </Show>
       </div>
       <Show when={!sourceAvailable()}>
         <p class="text-xs text-ink-muted">
-          Choose an available database to update this answer.
+          {t('databaseAnswers.chooseAvailableDatabase')}
         </p>
       </Show>
       <Show when={showSql && sqlOpen()}>
@@ -313,7 +315,7 @@ export function QueryEditor(props: {
           />
           <div class="mt-1.5 flex items-center justify-between gap-2">
             <p class="text-[11px] text-ink-muted">
-              Read-only SQL · ⌘ / Ctrl + Enter to run
+              {t('databaseAnswers.sqlHint')}
             </p>
             <Button
               variant="ghost"
@@ -321,7 +323,7 @@ export function QueryEditor(props: {
               disabled={busy() || !composer.sql().trim()}
               onClick={() => fireAndForget(composer.run(), 'database-query')}
             >
-              <PlayIcon class="size-3.5" /> Run SQL
+              <PlayIcon class="size-3.5" /> {t('databaseAnswers.runSql')}
             </Button>
           </div>
         </div>
@@ -331,7 +333,7 @@ export function QueryEditor(props: {
           class="self-start text-xs text-ink-muted underline decoration-edge underline-offset-2 hover:text-ink"
           onClick={composer.undoChanges}
         >
-          Undo
+          {t('databaseAnswers.undo')}
         </button>
       </Show>
       <Show when={composer.error()}>
@@ -349,7 +351,7 @@ export function QueryEditor(props: {
               }
             >
               <details class="mt-2 text-xs">
-                <summary>Technical details</summary>
+                <summary>{t('databaseAnswers.technicalDetails')}</summary>
                 <pre class="mt-1 whitespace-pre-wrap break-words">
                   {composer.errorDetail()}
                 </pre>
@@ -360,7 +362,7 @@ export function QueryEditor(props: {
       </Show>
       <Show when={composer.phase() === 'running'}>
         <p role="status" class="text-xs text-ink-muted">
-          Finding your answer…
+          {t('databaseAnswers.findingAnswer')}
         </p>
       </Show>
       <Show when={composer.preview()}>
@@ -369,50 +371,40 @@ export function QueryEditor(props: {
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
               <Show
                 when={displayOptions().length > 1}
-                fallback={<span class="font-medium text-ink">Answer</span>}
+                fallback={
+                  <span class="font-medium text-ink">
+                    {t('databaseAnswers.answer')}
+                  </span>
+                }
               >
-                <select
-                  aria-label="Display answer as"
+                <OptionSelect
+                  label={t('databaseAnswers.displayAnswerAs')}
+                  size="sm"
+                  options={displayOptions()}
                   value={displayMode()}
                   disabled={busy()}
-                  onChange={(event) => {
-                    const mode = event.currentTarget.value;
-                    if (isDatabaseQueryDisplayMode(mode))
-                      composer.setDisplayMode(mode);
-                  }}
-                  class="h-7 min-w-0 rounded-md border border-transparent bg-transparent px-1 text-xs font-medium text-ink outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ink/25"
-                >
-                  <For each={displayOptions()}>
-                    {(option) => (
-                      <option
-                        value={option.value}
-                        selected={displayMode() === option.value}
-                      >
-                        {option.label}
-                      </option>
-                    )}
-                  </For>
-                </select>
+                  onChange={composer.setDisplayMode}
+                />
               </Show>
               <div class="flex items-center gap-2 text-ink-muted">
                 <Show when={!composer.isCurrentPreview()}>
                   <span>
                     {busy()
-                      ? 'Updating…'
+                      ? t('databaseAnswers.updating')
                       : composer.sourceChanged()
-                        ? 'Source changed · update answer'
+                        ? t('databaseAnswers.sourceChanged')
                         : composer.needsGeneration()
-                          ? 'Question changed · update answer'
+                          ? t('databaseAnswers.questionChanged')
                           : preview().sql !== composer.sql().trim()
-                            ? 'SQL changed · run SQL'
-                            : 'Previous answer'}
+                            ? t('databaseAnswers.sqlChanged')
+                            : t('databaseAnswers.previousAnswer')}
                   </span>
                 </Show>
                 <Show when={!needsGeneration()}>
                   <button
                     type="button"
-                    aria-label="Refresh answer"
-                    title="Refresh answer"
+                    aria-label={t('databaseAnswers.refreshAnswer')}
+                    title={t('databaseAnswers.refreshAnswer')}
                     disabled={busy() || !sourceAvailable()}
                     class="rounded p-1 text-ink-muted hover:bg-hover hover:text-ink disabled:opacity-40"
                     onClick={() =>
@@ -436,10 +428,10 @@ export function QueryEditor(props: {
             <Show when={canAccept()}>
               <div class="flex flex-wrap items-center justify-end gap-2 border-t border-edge-muted pt-3">
                 <Button variant="ghost" size="sm" onClick={editPrompt}>
-                  Edit
+                  {t('databaseAnswers.edit')}
                 </Button>
                 <Button variant="primary" size="sm" onClick={accept}>
-                  {props.saveLabel ?? 'Insert'}
+                  {props.saveLabel ?? t('databaseAnswers.insert')}
                   <Hotkey shortcut="enter" theme="current" aria-hidden="true" />
                 </Button>
               </div>

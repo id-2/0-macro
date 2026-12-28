@@ -1,11 +1,5 @@
 import { formatLocale, t } from '@app/lib/i18n';
 import CaretLeftIcon from '@icon/system/regular/caret-left.svg';
-import CheckIcon from '@icon/system/regular/check.svg';
-import CircleDashedIcon from '@icon/system/regular/circle-dashed.svg';
-import ClockIcon from '@icon/system/regular/clock.svg';
-import MinusIcon from '@icon/system/regular/minus.svg';
-import StopIcon from '@icon/system/regular/stop.svg';
-import XIcon from '@icon/system/regular/x.svg';
 import { Button, cn } from '@ui';
 import {
   type Accessor,
@@ -13,12 +7,11 @@ import {
   createSignal,
   For,
   type JSX,
-  Match,
   Show,
   Suspense,
-  Switch,
 } from 'solid-js';
-import { outcomeLabel, RunDetail } from '../components/routine-run-detail';
+import { RunDetail } from '../components/routine-run-detail';
+import { RunOutcomeIcon } from '../components/run-outcome-icon';
 import type { ResultLinks } from '../context/routine-slots';
 import type {
   HistoryRecord,
@@ -29,7 +22,6 @@ import type {
 import {
   describeSkip,
   failedStep,
-  type RunOutcome,
   runDays,
   runOutcome,
 } from '../core/step-history';
@@ -43,6 +35,7 @@ import { type RunItem, runItem } from '../core/run-start';
 export type { HistoryMetadata } from '../context/history';
 
 type RoutineHistoryProps = {
+  onCanvas?: (record: HistoryRecord) => void;
   records: readonly HistoryRecord[];
   isPending: boolean;
   createChatMetadata: (id: string) => Accessor<HistoryMetadata>;
@@ -60,34 +53,6 @@ type RoutineHistoryProps = {
   onOpenItem?: (item: RunItem, newSplit: boolean) => void;
 };
 
-function OutcomeIcon(props: { outcome: RunOutcome }) {
-  return (
-    <span class="mt-0.5 flex size-4 items-center justify-center">
-      <Switch>
-        <Match when={props.outcome === 'succeeded'}>
-          <CheckIcon class="size-4 text-success" />
-        </Match>
-        <Match when={props.outcome === 'failed'}>
-          <XIcon class="size-4 text-failure" />
-        </Match>
-        <Match when={props.outcome === 'skipped'}>
-          <CircleDashedIcon class="size-3.5 text-ink-muted" />
-        </Match>
-        <Match when={props.outcome === 'nothing'}>
-          <MinusIcon class="size-3.5 text-ink-muted" />
-        </Match>
-        <Match when={props.outcome === 'stopped'}>
-          <StopIcon class="size-3.5 text-ink-muted" />
-        </Match>
-        <Match when={props.outcome === 'running'}>
-          <ClockIcon class="size-3.5 text-ink-muted" />
-        </Match>
-      </Switch>
-      <span class="sr-only">{outcomeLabel(props.outcome)}</span>
-    </span>
-  );
-}
-
 function runTime(record: HistoryRecord): string | undefined {
   if (!record.startedAt) return undefined;
   const date = new Date(record.startedAt);
@@ -100,6 +65,7 @@ function runTime(record: HistoryRecord): string | undefined {
 }
 
 type RunRowProps = {
+  onCanvas?: RoutineHistoryProps['onCanvas'];
   record: HistoryRecord;
   title: string;
   /** The run's title is still loading: a line stands in for it. */
@@ -129,7 +95,7 @@ function LoadingRunTitle() {
 function RunRow(props: RunRowProps) {
   const content = () => (
     <>
-      <OutcomeIcon outcome={runOutcome(props.record)} />
+      <RunOutcomeIcon outcome={runOutcome(props.record)} />
       <span
         class={cn(
           'min-w-0 truncate text-sm',
@@ -191,6 +157,23 @@ function RunRow(props: RunRowProps) {
             {content()}
           </button>
         )}
+      </Show>
+      <Show
+        when={
+          props.onCanvas &&
+          props.record.revision !== undefined &&
+          !hasStepDetail(props.record)
+        }
+      >
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          class="ml-6"
+          onClick={() => props.onCanvas?.(props.record)}
+        >
+          {t('routinesUi.flowOpen')}
+        </Button>
       </Show>
     </div>
   );
@@ -276,6 +259,7 @@ function SkippedRow(props: { record: HistoryRecord; skip: HistorySkip }) {
 
 /** A run that only ran its agent: its row opens the conversation. */
 function SessionRow(props: {
+  onCanvas?: RoutineHistoryProps['onCanvas'];
   record: HistoryRecord;
   resource: HistoryResource;
   createMetadata: (id: string) => Accessor<HistoryMetadata>;
@@ -294,6 +278,7 @@ function SessionRow(props: {
   return (
     <RunRow
       record={props.record}
+      onCanvas={props.onCanvas}
       title={title()}
       titleLoading={metadata().status === 'pending'}
       summary={
@@ -331,6 +316,7 @@ function RunEntry(props: {
           fallback={
             <RunRow
               record={props.record}
+              onCanvas={props.history.onCanvas}
               title={emptyRunTitle(props.record)}
               summary={
                 failedRun(props.record)
@@ -343,6 +329,7 @@ function RunEntry(props: {
         >
           <RunRow
             record={props.record}
+            onCanvas={props.history.onCanvas}
             title={lines().title}
             summary={lines().summary}
             failure={lines().failure}
@@ -367,6 +354,7 @@ function RunEntry(props: {
         >
           <SessionRow
             record={props.record}
+            onCanvas={props.history.onCanvas}
             resource={resource}
             createMetadata={
               resource.type === 'chat'
@@ -594,6 +582,17 @@ export function RoutineHistory(props: RoutineHistoryProps): JSX.Element {
                 <CaretLeftIcon class="size-4" />
                 {t('routinesUi.runs')}
               </Button>
+              <Show when={props.onCanvas && record().revision !== undefined}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  class="mx-3 mt-3"
+                  onClick={() => props.onCanvas?.(record())}
+                >
+                  {t('routinesUi.flowOpen')}
+                </Button>
+              </Show>
               <RunDetail
                 record={record()}
                 title={stepLines(record(), describe).title}

@@ -23,7 +23,9 @@
  */
 
 import { handleAiUsageLimitError } from '@app/features/paywall/ai-usage-limit-handling';
+import type { LibraryDelivery } from '@app/features/request-builder/core/feedback';
 import { analytics } from '@app/lib/analytics';
+import { t } from '@app/lib/i18n';
 import { AgentSession } from '@core/agent-session/AgentSession';
 import {
   type PromptSubmitSurface,
@@ -126,6 +128,8 @@ export type StartPendingSessionOptions = {
   processingOverride?: { configId: string; value: string };
   /** Release the submitting composer's attachments after the first prompt is accepted. */
   onDelivered?: () => void;
+  /** Local receipt only. The accepted id can differ after a warm claim fails. */
+  onLibraryDelivery?: LibraryDelivery;
   /** Restore the submitting draft when creation, configuration, or first delivery fails. */
   onFailure?: () => void;
   /**
@@ -210,6 +214,7 @@ export function startPendingSession(
     trace?.end('failed', cause ?? new Error(message));
     releaseNavigation();
     setError(message);
+    options.onLibraryDelivery?.();
     options.onFailure?.();
   };
   const expiry = setTimeout(
@@ -278,7 +283,7 @@ export function startPendingSession(
               handleAiUsageLimitError(result.error);
               fail(
                 result.error.map((error) => error.message).join(' ') ||
-                  'The agent session could not be created.'
+                  t('agentSession.notCreated')
               );
               return;
             }
@@ -355,6 +360,11 @@ export function startPendingSession(
                     userId,
                     trace,
                   });
+                  options.onLibraryDelivery?.({
+                    sessionId: created,
+                    actionId: promptActionId,
+                    queued: false,
+                  });
                   options.onDelivered?.();
                 } else if (firstPrompt) {
                   const delivered = await issueSessionAction(
@@ -365,9 +375,14 @@ export function startPendingSession(
                   if (delivered.isErr()) {
                     fail(
                       delivered.error.map((error) => error.message).join(' ') ||
-                        'The first message could not be sent.'
+                        t('agentSession.firstNotSent')
                     );
                   } else {
+                    options.onLibraryDelivery?.({
+                      sessionId: created,
+                      actionId: delivered.value.actionId,
+                      queued: delivered.value.status === 'queued',
+                    });
                     options.onDelivered?.();
                   }
                 }
@@ -375,7 +390,7 @@ export function startPendingSession(
                 fail(
                   error instanceof Error
                     ? error.message
-                    : 'The selected settings could not be applied.',
+                    : t('agentSession.settingsNotApplied'),
                   error
                 );
               } finally {
@@ -386,10 +401,7 @@ export function startPendingSession(
             }
           })
           .catch((error: unknown) =>
-            fail(
-              'Could not reach the agent service. Check your connection and try again.',
-              error
-            )
+            fail(t('agentSession.serviceUnreachable'), error)
           )
       ),
       'agent-session'

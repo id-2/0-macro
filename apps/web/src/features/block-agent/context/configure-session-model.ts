@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { AgentSession } from '@core/agent-session/AgentSession';
 import { assertConcreteModel } from '@core/component/AI/constant/model-channels';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -33,12 +34,12 @@ export function sessionConfigReported(
         finish(
           error instanceof Error
             ? error
-            : new Error('Could not read the session configuration.')
+            : new Error(t('agentSession.configUnread'))
         );
       }
     };
     const timeout = setTimeout(
-      () => finish(new Error('The agent did not report its configuration.')),
+      () => finish(new Error(t('agentSession.configMissing'))),
       60_000
     );
     const unsubscribe = session.subscribe(() =>
@@ -65,9 +66,7 @@ export async function configureSessionModel(
   if (model && (await session.snapshot()).metadata.model !== model) {
     await confirmSessionControl(session, { type: 'setModel', model });
     if ((await session.snapshot()).metadata.model !== model) {
-      throw new Error(
-        'The agent did not confirm the selected model. Select a model and try again.'
-      );
+      throw new Error(t('agentSession.modelUnconfirmed'));
     }
   }
   if (!effort) return;
@@ -88,7 +87,7 @@ export async function configureSessionModel(
       effort.configId === 'speed' || effort.configId === 'processing'
         ? effort.configId
         : 'effort';
-    throw new Error(`The selected model no longer supports this ${setting}.`);
+    throw new Error(t('agentSession.settingUnsupported', { setting }));
   }
   if (option.currentValue === effort.value) return;
   await confirmSessionControl(session, {

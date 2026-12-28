@@ -1,3 +1,4 @@
+import type { LibraryDelivery } from '@app/features/request-builder/core/feedback';
 import type { InputAttachmentData } from '@channel/Input/types';
 import type { AgentCommandItem } from '@core/component/LexicalMarkdown/plugins';
 import type { PromptTurnOptions } from '@service-agent-harness/generated/schemas';
@@ -14,6 +15,8 @@ export type QuoteInsert = (text: string) => void;
 export interface AgentInputProps {
   /** Session id for extension composer banners and accessories. */
   sessionId?: string;
+  /** The account whose local suggestion ratings this composer records. */
+  feedbackOwner?: string;
   /** Image capability of the selected model; unknown runtimes omit it. */
   supportsImages?: boolean | null;
   modelName?: string;
@@ -46,7 +49,8 @@ export interface AgentInputProps {
   onSend: (
     markdown: string,
     attachments: InputAttachmentData[],
-    options?: PromptTurnOptions
+    options?: PromptTurnOptions,
+    delivery?: LibraryDelivery
   ) => void | Promise<boolean>;
   /** An active built-in session whose current model supports the override. */
   turnOptionsSessionId?: string;

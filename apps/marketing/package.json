@@ -11,6 +11,8 @@
     "check:seo": "bun scripts/verify-seo.ts",
     "check:seo:live": "bun scripts/verify-seo-live.ts",
     "check:agent-ui": "bun scripts/check-agent-ui.ts",
+    "changelog": "bun scripts/update-changelog.ts",
+    "plugins": "bun scripts/update-plugins.ts",
     "check:docs-redirects": "bun scripts/verify-docs-redirects.ts"
   },
   "dependencies": {

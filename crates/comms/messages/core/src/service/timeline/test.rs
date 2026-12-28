@@ -43,6 +43,7 @@ fn message(id: u128) -> MessageListItem {
             created_at: at,
             updated_at: at,
             deleted_at: None,
+            detached_text: None,
         },
         thread: MessageThreadPreview {
             reply_count: 0,

@@ -62,6 +62,8 @@ type SkillInspectorPaneProps = {
   onShowInList?: () => void;
   onRetry?: () => void;
   onBackMobile: () => void;
+  /** The touch shell's header holds Back. */
+  backInShell?: boolean;
   onToggle: (skillId: string, enabled: boolean) => void;
   onFork: (detail: RegisteredSkillDetail) => void;
   onEditRevision: (detail: RegisteredSkillDetail) => void;
@@ -121,15 +123,17 @@ export function SkillInspectorPane(props: SkillInspectorPaneProps) {
 function InspectorBar(props: SkillInspectorPaneProps) {
   return (
     <header class="flex h-14 shrink-0 items-center gap-2 border-b border-edge-muted px-4 lg:px-5">
-      <Button
-        size="icon-md"
-        variant="ghost"
-        class="lg:hidden touch:size-11"
-        aria-label={t('skills.backToCatalog')}
-        onClick={() => props.onBackMobile()}
-      >
-        <ArrowLeftIcon class="size-4" />
-      </Button>
+      <Show when={!props.backInShell}>
+        <Button
+          size="icon-md"
+          variant="ghost"
+          class="lg:hidden touch:size-11"
+          aria-label={t('skills.backToCatalog')}
+          onClick={() => props.onBackMobile()}
+        >
+          <ArrowLeftIcon class="size-4" />
+        </Button>
+      </Show>
       <Show when={props.detail}>
         {(detail) => (
           <>
@@ -244,7 +248,7 @@ function InspectorBody(
 
   return (
     <div class="min-h-0 flex-1 overflow-y-auto">
-      <div class="flex flex-col gap-4 px-4 py-4 lg:px-5">
+      <div class="flex flex-col gap-4 px-4 py-4 touch:pb-[calc(max(var(--safe-bottom,0px),var(--mobile-content-inset-bottom,0px))+16px)] lg:px-5">
         <Show
           when={
             props.visibility === 'outside-tab' ||

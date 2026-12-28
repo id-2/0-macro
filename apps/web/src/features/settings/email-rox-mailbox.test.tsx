@@ -75,7 +75,7 @@ it('shows the sign-in address apart from the Rox mailbox and keeps the copy on t
     screen.getByRole('switch', { name: 'Copy incoming mail to a channel' })
   ).toBeTruthy();
   expect(
-    screen.getByRole('combobox', { name: 'Channel for the inbox copy' })
+    screen.getByRole('button', { name: /^Channel for the inbox copy/ })
   ).toBeTruthy();
   expect(screen.getByText('Inbox')).toBeTruthy();
   expect(screen.getByText('Automatic tags')).toBeTruthy();

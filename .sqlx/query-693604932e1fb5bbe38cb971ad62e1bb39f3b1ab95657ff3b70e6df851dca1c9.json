@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM messenger_bot_account WHERE user_id = $1 AND provider = $2 AND base_url = $3 AND bot_id = $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "693604932e1fb5bbe38cb971ad62e1bb39f3b1ab95657ff3b70e6df851dca1c9"
+}

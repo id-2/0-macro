@@ -1962,7 +1962,8 @@ Layout and test hooks:
   Effect Options (`pptx-animation-options`) holds directions
   (`pptx-animation-option-<value>`) and, for text, Sequence As One Object /
   By Paragraph (`pptx-animation-sequence-object|paragraph`). Timing: Start
-  (`pptx-animation-start` select: onClick, withPrevious, afterPrevious),
+  (`pptx-animation-start`, a button that opens a list: On Click, With
+  Previous, After Previous),
   Duration and Delay in seconds (`pptx-animation-duration`,
   `pptx-animation-delay`), Move Earlier/Later (`pptx-animation-earlier|later`).
   Preview (`pptx-animation-preview`) plays the slide in place. The Animation
@@ -1982,7 +1983,8 @@ Layout and test hooks:
   from the center, with the selection shaded as `pptx-ruler-span`), Gridlines
   (`pptx-view-gridlines`, drawn as `pptx-gridlines`), and Grid settings
   (`pptx-view-grid-settings`: Snap objects to grid `pptx-view-snap-grid`,
-  spacing `pptx-view-grid-spacing` in points, and smart guides
+  spacing `pptx-view-grid-spacing`, a list in inches such as `1/2"`, and smart
+  guides
   `pptx-view-smart-guides`, and Display drawing guides
   `pptx-view-drawing-guides`). Snapping moves the dragged box's top-left corner
   to the grid where no smart guide is within reach; Alt-drag snaps to
@@ -3827,6 +3829,12 @@ retains the draft. The timeline initially loads a bounded page with up to three
 preview replies per thread. Expand a thread to load its replies;
 `Load earlier messages` pages backward. Live updates preserve unsent replies
 and edits while updating the surrounding thread.
+
+Deleting all of a comment's marked text moves its thread into `Discussion`, under
+`The commented text was deleted from the document.` and a quote of that text (no
+quote when no copy was kept). Undo, or pasting the cut text back in the same
+session, returns the thread to the text and removes the note. Discussions that
+were never on text, and threads detached before this was recorded, show no note.
 
 Discussion and comment headers show when a message was sent
 [as channels do](channels.md#message-times).

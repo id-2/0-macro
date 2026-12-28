@@ -2,6 +2,7 @@ import { createQueryKeys } from '@lukemorales/query-key-factory';
 import type { KbSmartGroupPredicate } from '@service-storage/generated/schemas/kbSmartGroupPredicate';
 import type { KbSortField } from '@service-storage/generated/schemas/kbSortField';
 import type { KbSortDirection } from '@service-storage/kb';
+import type { KbRecordType } from '../core/record-type';
 
 export type KbScope =
   | { kind: 'inbox' }
@@ -17,6 +18,7 @@ export const kbKeys = createQueryKeys('kb', {
     params: {
       scope: KbScope;
       query: string;
+      type: KbRecordType | undefined;
       sort: KbSortField | undefined;
       sortDirection: KbSortDirection | undefined;
       smartGroupPredicate: KbSmartGroupPredicate | null | undefined;

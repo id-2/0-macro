@@ -6,6 +6,11 @@ import {
   type AgentWithHarnessId,
   useAgentsQuery,
 } from '@queries/agents/agents';
+import {
+  assertQueryAccount,
+  type QueryAccount,
+} from '@queries/auth/account-scope';
+import { useQueryAccount } from '@queries/auth/use-query-account';
 import { appConnectorKey } from '@queries/connectors';
 import { connectConnector } from '@queries/connectors/connect';
 import type {
@@ -121,13 +126,26 @@ export function isOwnBot(
   );
 }
 
-/** The bots the viewer installed from templates. */
-export function templateBotsQueryOptions(send: ExtensionTransport) {
+function templateBotsQueryOptions(
+  send: ExtensionTransport,
+  owner: QueryAccount | undefined
+) {
   return queryOptions({
-    queryKey: TEMPLATE_BOTS_KEY,
-    queryFn: ({ signal }) =>
-      unwrap(send({ method: 'GET', path: '/bots', signal })),
+    queryKey: [...TEMPLATE_BOTS_KEY, owner?.userId, owner?.session],
+    enabled: !!owner,
+    queryFn: async ({ signal }) => {
+      assertQueryAccount(owner);
+      const rows = await unwrap(send({ method: 'GET', path: '/bots', signal }));
+      assertQueryAccount(owner);
+      return rows;
+    },
   });
+}
+
+/** The bots the viewer installed from templates. */
+export function useTemplateBotsQuery(send: ExtensionTransport) {
+  const account = useQueryAccount();
+  return useQuery(() => templateBotsQueryOptions(send, account()));
 }
 
 /** Creates its queries under the owner that calls it. */
@@ -136,10 +154,12 @@ export function createBotsSource(
   send: ExtensionTransport
 ): BotsSource {
   const userId = useUserId();
+  const owner = useQueryAccount();
   const timeZone = useDefaultTimeZone();
   const taskDates = useFeatureFlag(enableTaskDateTriggers);
 
   return {
+    session: () => owner()?.session,
     timeZone,
     // Unknown is not off: nothing is said until the flag is read.
     taskDates: () => taskDates().enabled || taskDates().loading,
@@ -171,7 +191,7 @@ export function createBotsSource(
       };
     },
     installed() {
-      const query = useQuery(() => templateBotsQueryOptions(send));
+      const query = useTemplateBotsQuery(send);
       return loadable(
         query,
         () => true,
@@ -191,7 +211,7 @@ export function createBotsSource(
       const agents = await storageServiceClient.getAgents();
       if (agents.isErr()) return undefined;
       const agent = agents.value.find(({ bot }) => bot.id === botId);
-      return agent && toOwnBot(agent);
+      return agent && isOwnBot(agent, userId()) ? toOwnBot(agent) : undefined;
     },
     async update(botId, version, parts) {
       const result = await settle(

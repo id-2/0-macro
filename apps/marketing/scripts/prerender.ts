@@ -1,5 +1,6 @@
 import downloadRedirects from '../seo/download-redirects.json';
 import redirects from '../seo/page-redirects.json';
+import { LIGHT_PATHS } from '../src/features/setup/sitePalette';
 /**
  * Build-time Solid SSR for the homepage and public feature pages.
  *
@@ -35,6 +36,7 @@ const {
   themeHtmlStyle,
   criticalCss,
   documentationRoutes,
+  pluginRoutes,
 } = (await import(
   // @ts-expect-error -- untyped build artifact; the cast restores the types
   '../dist-prerender/prerenderEntry.js'
@@ -84,6 +86,9 @@ const STATIC_ROUTES = [
   '/sdk',
 
   '/pricing',
+  '/changelog',
+  '/directory',
+  '/plugins',
   '/download',
   '/tour',
   '/partners',
@@ -123,6 +128,9 @@ const ROUTE_MODULES: Array<[RegExp, string]> = [
   [/^\/github$/, 'src/features/marketing/views/ProductReviewsPage.tsx'],
   [/^\/sdk$/, 'src/features/marketing/views/SdkPage.tsx'],
   [/^\/pricing$/, 'src/app/routes/RoutePricing.tsx'],
+  [/^\/changelog$/, 'src/features/changelog/views/ChangelogPage.tsx'],
+  [/^\/directory$/, 'src/features/directory/views/DirectoryPage.tsx'],
+  [/^\/plugins(\/.+)?$/, 'src/features/plugins/views/PluginsPage.tsx'],
   [/^\/download$/, 'src/app/routes/RouteDownload.tsx'],
   [/^\/tour$/, 'src/features/marketing/views/SalesPage.tsx'],
   [/^\/partners$/, 'src/app/routes/RoutePartners.tsx'],
@@ -191,6 +199,9 @@ const ROUTE_LABELS: Record<string, string> = {
   '/github': 'GitHub',
   '/sdk': 'Rox SDK',
   '/pricing': 'Pricing',
+  '/changelog': 'Что нового',
+  '/directory': 'Rox Directory',
+  '/plugins': 'Расширения и боты',
   '/download': 'Download',
   '/tour': 'Rox tour',
   '/partners': 'Partner Program',
@@ -283,7 +294,13 @@ function buildBreadcrumb(route: string, seo: PageSeo): object | null {
     { name: 'Home', url: `${BASE_URL}/` },
   ];
 
-  if (route === '/partners/terms') {
+  if (/^\/plugins\/.+$/.test(route)) {
+    trail.push({
+      name: ROUTE_LABELS['/plugins'],
+      url: `${BASE_URL}/plugins`,
+    });
+    trail.push({ name: seo.title, url: canonicalUrl(seo.path) });
+  } else if (route === '/partners/terms') {
     trail.push({
       name: ROUTE_LABELS['/partners'],
       url: `${BASE_URL}/partners`,
@@ -425,6 +442,10 @@ function buildHtml(
     .replace(/[ \t]*<title>.*?<\/title>\n?/s, '')
     .replace(/[ \t]*<(?:meta|link)\s[^>]*data-seo[^>]*>\n?/g, '');
 
+  // Without scripts nothing else would give a light-only page its colors.
+  if (LIGHT_PATHS.test(route))
+    html = html.replace('<html ', '<html data-palette="cream" ');
+
   // Bake the theme into the head, keeping charset ahead of large attributes.
   // Runtime theme changes still take precedence through <html>'s inline style.
   html = html.replace(
@@ -530,7 +551,7 @@ async function main(): Promise<void> {
   const template = fs.readFileSync(templatePath, 'utf-8');
   const manifest: Manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
 
-  const routes = [...STATIC_ROUTES, ...documentationRoutes];
+  const routes = [...STATIC_ROUTES, ...pluginRoutes, ...documentationRoutes];
   const rendered: Array<{ route: string; seo: PageSeo; html: string }> = [];
 
   for (const route of routes) {

@@ -6,6 +6,7 @@ import type { ScheduleDraft } from '@app/features/routines/core/draft';
 import { planDraftRequest } from '@app/features/routines/core/task-plan';
 import { createTaskPlan } from '@app/features/routines/primitives/task-plan';
 import { composeRoutine } from '@app/features/routines/queries/compose-routine';
+import { routineFlowApi } from '@app/features/routines/queries/routine-flow';
 import {
   createRoutineCreatorSource,
   createRoutineDetailSource,
@@ -122,6 +123,7 @@ function RoutinePage(props: { id: string }) {
       <div class="h-[600px]">
         <RoutineDetailView
           source={source}
+          flowApi={flowId ? routineFlowApi : undefined}
           userId={() => OWNER}
           defaultModel="test-model"
           decisionsEnabled
@@ -141,9 +143,14 @@ function RoutinePage(props: { id: string }) {
   );
 }
 
+// A fixture URL may select only the synthetic routine in the browser spec.
+const flowId = new URLSearchParams(location.search).has('flow')
+  ? '11223344-5566-4777-8000-000000000000'
+  : undefined;
+
 function RoutineTaskPlanFixture() {
   document.documentElement.dataset.touchDevice = String(isTouchDevice());
-  const [created, setCreated] = createSignal<string>();
+  const [created, setCreated] = createSignal<string | undefined>(flowId);
   return (
     <QueryClientProvider client={queryClient}>
       <main class="min-h-screen bg-panel p-2 text-ink">

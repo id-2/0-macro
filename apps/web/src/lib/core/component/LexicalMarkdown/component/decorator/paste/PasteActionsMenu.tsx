@@ -1,7 +1,8 @@
+import { t } from '@app/lib/i18n';
 import { isInBlock } from '@core/block';
 import { blockElementSignal } from '@core/signal/blockElement';
 import Copy from '@icon/system/regular/copy.svg';
-import DotsThree from '@icon/system/regular/list.svg';
+import DotsThree from '@icon/system/regular/dots-three.svg';
 import TextT from '@icon/system/regular/text-t.svg';
 import TrashSimple from '@icon/system/regular/trash-simple.svg';
 import { Dropdown } from '@ui';
@@ -20,7 +21,11 @@ export function PasteActionsMenu(props: {
   return (
     <div class={props.class} on:click={(e) => e.stopPropagation()}>
       <Dropdown open={open()} onOpenChange={setOpen}>
-        <Dropdown.Trigger size="icon-sm" variant="ghost">
+        <Dropdown.Trigger
+          aria-label={t('messageActions.moreActions')}
+          size="icon-sm"
+          variant="ghost"
+        >
           <DotsThree class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
         </Dropdown.Trigger>
         <Dropdown.Content mount={portalMount()}>

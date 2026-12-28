@@ -13,6 +13,11 @@ import {
   consumeServerSeo,
   type PageSeo,
 } from '../src/app/utils/utilSeo';
+import {
+  type Catalog,
+  packagePath,
+} from '../src/features/plugins/core/catalog';
+import catalog from '../src/features/plugins/data/catalog.json';
 import { themes } from '../src/lib/theme/signals/themeSignals';
 
 export type { PageSeo };
@@ -24,6 +29,11 @@ export async function renderPage(
   const html = await renderToStringAsync(() => <App url={url} />);
   return { html, seo: consumeServerSeo() };
 }
+
+/** A page for every package of the catalog. */
+export const pluginRoutes: string[] = (catalog as Catalog).packages.map(
+  packagePath
+);
 
 /**
  * The CSS custom properties that the theme system applies to <html> at

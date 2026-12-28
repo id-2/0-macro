@@ -69,6 +69,15 @@ const RouteStartupsRedirect = lazy(() =>
     default: module.RouteStartupsRedirect,
   }))
 );
+const RouteChangelog = lazy(
+  () => import('../../features/changelog/views/ChangelogPage')
+);
+const RouteDirectory = lazy(
+  () => import('../../features/directory/views/DirectoryPage')
+);
+const RoutePlugins = lazy(
+  () => import('../../features/plugins/views/PluginsPage')
+);
 const RouteTasks = lazy(() =>
   import('../routes/RouteTasks').then((module) => ({
     default: module.RouteTasks,
@@ -133,6 +142,9 @@ export function preloadProductRoute(pathname: string) {
   const routes = new Map([
     ['/replace-apps', RouteReplaceApps],
     ['/pricing', RoutePricing],
+    ['/changelog', RouteChangelog],
+    ['/directory', RouteDirectory],
+    ['/plugins', RoutePlugins],
     ['/tasks', RouteTasks],
     ['/email', RouteEmail],
     ['/documents', RouteDocuments],
@@ -153,6 +165,8 @@ export function preloadProductRoute(pathname: string) {
     ['/skills', RouteWorkspaceFeature],
     ['/sdk', RouteSdk],
   ]);
+  // Every package has a page of its own.
+  if (pathname.startsWith('/plugins/')) return RoutePlugins.preload();
   return routes.get(pathname.replace(/\/$/, ''))?.preload();
 }
 
@@ -204,7 +218,9 @@ const RootLayout: ParentComponent = (props) => {
   createEffect(() => {
     void location.search;
     void location.pathname;
-    if (!isServer) applyPalette(preferredPalette(), location.pathname);
+    if (!isServer) {
+      applyPalette(preferredPalette(location.pathname), location.pathname);
+    }
   });
   let scrollRef!: HTMLDivElement;
   const [headerCtaActive, setHeaderCtaActive] = createSignal(false);
@@ -356,6 +372,9 @@ export const App: Component<{
       <Route path="/sdk" component={RouteSdk} />
 
       <Route path="/pricing" component={RoutePricing} />
+      <Route path="/changelog" component={RouteChangelog} />
+      <Route path="/directory" component={RouteDirectory} />
+      <Route path="/plugins/:package?" component={RoutePlugins} />
       <Route path="/download" component={RouteDownload} />
       {/* Paid-social landing page: noindex and kept out of the nav. */}
       <Route path="/tour" component={RouteTour} />

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useLocale } from '@kobalte/core/i18n';
 import { cn, Slider, Tooltip } from '@ui';
 import { createSignal, createUniqueId, For, type JSX, Show } from 'solid-js';
@@ -81,7 +82,10 @@ export function BookingValueSlider(props: {
   };
   const spokenValue = () =>
     overflow()
-      ? `${valueLabel('long')}, exact value ${describe(props.value, 'long')}`
+      ? t('schedulingExtra.spokenExactValue', {
+          range: valueLabel('long'),
+          value: describe(props.value, 'long'),
+        })
       : valueLabel('long');
   const sliderMinimum = () =>
     Math.floor(props.min / (props.sliderStep ?? 1)) * (props.sliderStep ?? 1);

@@ -166,6 +166,11 @@ export type {
   NumberUnitInputUnitProps,
 } from './components/NumberUnitInput';
 export { NumberUnitInput } from './components/NumberUnitInput';
+export type {
+  OptionSelectOption,
+  OptionSelectProps,
+} from './components/OptionSelect';
+export { OptionSelect } from './components/OptionSelect';
 export { Panel } from './components/Panel';
 export type { PillButtonProps, PillButtonTone } from './components/PillButton';
 export { PillButton } from './components/PillButton';

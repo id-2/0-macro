@@ -1,5 +1,9 @@
 /** A bot's live browser, its requests for help, and its sites and logins. */
 export default {
+  connections: 'Browser and connections',
+  connection: 'Bot browser',
+  unavailable: 'Browser access is not configured on this server.',
+  checkAgain: 'Check again',
   theBot: 'The bot',
   title: 'Browser of {{name}}',
   screen: 'Live screen of the browser of {{name}}',

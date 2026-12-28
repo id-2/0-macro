@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { t } from '@app/lib/i18n';
 import { err as resultErr, ok as resultOk } from 'neverthrow';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -90,7 +91,9 @@ function getReconnectAction(): ToastAction {
     | undefined;
   if (!config) throw new Error('Expected GitHub reauthentication toast');
 
-  const action = config.actions.find((item) => item.label === 'Reconnect');
+  const action = config.actions.find(
+    (item) => item.label === t('reconnectPrompt.action')
+  );
   if (!action) throw new Error('Expected reconnect toast action');
 
   return action;

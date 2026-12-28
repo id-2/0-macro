@@ -13,6 +13,7 @@ Frontend feature module for Rox Knowledge Base (`/kb`): Universal Inbox capture,
 ## Boundaries
 
 - Domain/helpers: `core/kb-uri.ts`, `core/source-capture.ts` (what the capture form will do), and `core/file-capture.ts` (reused by `features/command/kb-items.ts`).
+- What the app does with a record's document (open it, put it on a board) comes in as `documentActions` from `route-views.tsx`, so the view needs no split layout. Cards reach a board through `block-canvas/primitives/pending-cards.ts`.
 - Routing & chrome: `routes/routes.ts`, `routes/lazy-route-views.ts`, `components/app/sidebar-next/nav-items.ts`, and `components/app/split-layout/componentRegistry.tsx`.
 
 ## Checks

@@ -167,6 +167,7 @@
   "enable-routine-background-drafts": {"description": "New routine drafts in the background: the dialog shows the draft's progress, it keeps going after the dialog closes, and a toast says when it is ready.", "local": true, "dev": true},
   "enable-routine-code-steps": {"description": "Code steps in routines.", "local": true},
   "enable-routine-conditions": {"description": "Conditions in routines.", "local": true},
+  "enable-routine-flow": {"description": "The canvas tab of a routine: its steps as a board, their order, and trials of a saved version. Needs the Flow routes of the scheduled-action service.", "local": true, "dev": true},
   "enable-routine-sharing": {"description": "Sharing routines as templates.", "local": true},
   "enable-routine-starter-templates": {"description": "Macro's built-in routine templates (Sort my inbox, Morning brief, ...): the desktop preview, Discover library, and New routine's Templates section.", "local": true, "dev": true},
   "enable-routine-sub-routines": {"description": "Sub-routine definitions (a routine's `sub_routines` and a spawned routine's `inputs`), written only once every replica reads them.", "local": true},

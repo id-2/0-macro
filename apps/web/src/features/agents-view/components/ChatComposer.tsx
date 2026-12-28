@@ -8,6 +8,7 @@ import {
   DictationPanel,
 } from '@app/features/dictation/components/dictation-controls';
 import { createComposerDictation } from '@app/features/dictation/composer-dictation';
+import type { LibraryDelivery } from '@app/features/request-builder/core/feedback';
 import { ComposerSourceBanner } from '@app/lib/extension-host/views/composer-banner';
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { interfaceLanguage, t } from '@app/lib/i18n';
@@ -47,7 +48,7 @@ import {
   onMount,
   Show,
 } from 'solid-js';
-import { IMAGE_INPUT_WARNING } from '../../block-agent/state/image-input';
+import { imageInputWarning } from '../../block-agent/state/image-input';
 import { AgentComposerAddMenu } from '../../block-agent/ui/AgentComposerAddMenu';
 import { openComposerTypeahead } from '../../block-agent/ui/open-composer-typeahead';
 import { createComposerRequestOptions } from '../../request-builder/composer-request-options';
@@ -83,7 +84,8 @@ export function ChatComposer(props: {
   onSend: (
     prompt: string,
     attachments: InputAttachmentData[],
-    options?: PromptTurnOptions
+    options?: PromptTurnOptions,
+    delivery?: LibraryDelivery
   ) => void | Promise<boolean>;
   /** A person or agent picked from the @ menu, by principal id. */
   onMentionUser?: (userId: string) => void;
@@ -101,6 +103,7 @@ export function ChatComposer(props: {
    * one they last only as long as the composer.
    */
   optionsKey?: string;
+  feedbackOwner?: string;
   /** Opens the agent editor from the Options panel. */
   onOpenAgentSettings?: () => void;
 }) {
@@ -119,7 +122,7 @@ export function ChatComposer(props: {
       props.supportsImages === false
         ? files.filter((file) => getAttachmentKindFromFile(file) !== 'image')
         : files;
-    if (accepted.length !== files.length) toast.failure(IMAGE_INPUT_WARNING);
+    if (accepted.length !== files.length) toast.failure(imageInputWarning());
     if (accepted.length) props.onAttachFiles?.(accepted);
   };
   const [isDraggedOver, setIsDraggedOver] = createSignal(false);
@@ -194,6 +197,8 @@ export function ChatComposer(props: {
   const [exported, setExported] = createSignal(props.draft);
   const requestOptions = createComposerRequestOptions({
     key: () => props.optionsKey,
+    owner: () => props.feedbackOwner,
+    onOpen: focus,
     // A new chat's composer starts a new chat with every send, so options for
     // "the next messages in this chat" exist only in an open session.
     canKeep: () => !!props.session,
@@ -359,22 +364,28 @@ export function ChatComposer(props: {
     )
       return;
     const request = requestOptions.compile(prompt, attachments());
+    // Capture the applied selection before the editor loses its draft.
+    const delivery = requestOptions.sent();
     sending = true;
     props.onDraftChange('');
     sending = false;
     editor.controls.clear();
     setExported('');
-    // A failed send hands the compiled text back to the draft, so cleared
-    // options come back inside it.
-    requestOptions.sent();
     if (request.turnOptions) {
       setHighEffort(false);
       const sentIn = props.session?.turnOptionsSessionId;
-      const sent = props.onSend(
-        request.prompt,
-        request.attachments,
-        request.turnOptions
-      );
+      const sent = delivery
+        ? props.onSend(
+            request.prompt,
+            request.attachments,
+            request.turnOptions,
+            delivery
+          )
+        : props.onSend(
+            request.prompt,
+            request.attachments,
+            request.turnOptions
+          );
       // A send that failed gets the one-shot option back with its text, which
       // returns to the session it was sent in, not one opened meanwhile.
       if (sent)
@@ -386,7 +397,9 @@ export function ChatComposer(props: {
           'chat-composer'
         );
     } else {
-      const sent = props.onSend(request.prompt, request.attachments);
+      const sent = delivery
+        ? props.onSend(request.prompt, request.attachments, undefined, delivery)
+        : props.onSend(request.prompt, request.attachments);
       if (sent) fireAndForget(sent, 'chat-composer');
     }
   };
@@ -850,6 +863,7 @@ export function ChatSessionInput(props: AgentInputProps) {
       onDraftChange={setDraft}
       selector={props.modelControl}
       onSend={props.onSend}
+      feedbackOwner={props.feedbackOwner}
       session={props}
       supportsImages={props.supportsImages}
       modelName={props.modelName}

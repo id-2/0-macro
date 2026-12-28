@@ -320,3 +320,146 @@ async fn saving_a_bots_routine_reviews_its_owners_limit() {
 
     assert_eq!(world.reasons(held), [BlockReason::DailyLimit]);
 }
+
+#[tokio::test]
+async fn a_versioned_preview_checks_the_saved_target_before_starting_a_run() {
+    use crate::dry_run::TrialRequest;
+
+    let trials = Arc::new(Trials::default());
+    let service = trying(&trials);
+    let id = created(&service, bots_routine()).await;
+    let action = service.repo.get_action(&id).await.unwrap().unwrap();
+    let request = TrialRequest {
+        expected_revision: action.configuration_revision,
+        idempotency_key: RUN,
+    };
+    assert_policy(
+        service
+            .start_trial(
+                owner_receipt(id),
+                TrialRequest {
+                    expected_revision: request.expected_revision.next().unwrap(),
+                    ..request
+                },
+            )
+            .await,
+        ActionPolicyError::UpdateConflict,
+    );
+    block(&service, id, &[BlockReason::DailyLimit]);
+    assert_policy(
+        service.start_trial(owner_receipt(id), request).await,
+        ActionPolicyError::Blocked(vec![BlockReason::DailyLimit]),
+    );
+    block(&service, id, &[]);
+    service.repo.actions.lock().unwrap()[0].task = code_routine().task;
+    assert_policy(
+        service.start_trial(owner_receipt(id), request).await,
+        ActionPolicyError::BotRoutineOnlyAsksBot,
+    );
+    assert!(service.executor.trials.lock().unwrap().is_empty());
+    assert!(service.executor.calls.lock().unwrap().is_empty());
+    assert!(trials.allowed.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_preview_receives_no_instructions_or_execution_mode_from_the_editor() {
+    use crate::dry_run::TrialRequest;
+    use serde_json::json;
+
+    let mut input = json!({ "expectedRevision": 1, "idempotencyKey": RUN });
+    assert!(serde_json::from_value::<TrialRequest>(input.clone()).is_ok());
+    input["mode"] = json!("live");
+    assert!(serde_json::from_value::<TrialRequest>(input).is_err());
+    for invalid in [
+        json!({ "expectedRevision": 0, "idempotencyKey": RUN }),
+        json!({ "expectedRevision": 1 }),
+        json!({ "expectedRevision": 1, "idempotencyKey": RUN, "task": {} }),
+    ] {
+        assert!(serde_json::from_value::<TrialRequest>(invalid).is_err());
+    }
+}
+
+#[test]
+fn an_addressed_preview_exposes_only_the_action_kind() {
+    let draft = DraftedAction {
+        action_type: Some("send_email".into()),
+        summary: "Send email to ada@example.com".into(),
+        recipients: vec!["ada@example.com".into()],
+        details: Default::default(),
+        content: Some(serde_json::json!({"body": "private"})),
+    };
+    let view = crate::dry_run::TrialDraft::from(draft);
+    assert_eq!(
+        serde_json::to_value(view).unwrap(),
+        serde_json::json!({"summary": "send_email"})
+    );
+}
+
+#[tokio::test]
+async fn a_lost_receipt_can_be_recovered_after_the_daily_limit_is_spent() {
+    let trials = Arc::new(Trials::default());
+    let service = trying(&trials);
+    let id = created(&service, bots_routine()).await;
+    let action = service.repo.get_action(&id).await.unwrap().unwrap();
+    let request = crate::dry_run::TrialRequest {
+        expected_revision: action.configuration_revision,
+        idempotency_key: Uuid::from_u128(300),
+    };
+    *service.repo.trial_receipt.lock().unwrap() = Some((id, request, RUN));
+    block(&service, id, &[BlockReason::DailyLimit]);
+    let receipt = service
+        .start_trial(owner_receipt(id), request)
+        .await
+        .unwrap();
+    assert_eq!(receipt.run_id, RUN);
+    let fresh = crate::dry_run::TrialRequest {
+        idempotency_key: Uuid::from_u128(301),
+        ..request
+    };
+    assert_policy(
+        service.start_trial(owner_receipt(id), fresh).await,
+        ActionPolicyError::Blocked(vec![BlockReason::DailyLimit]),
+    );
+    assert!(service.executor.trials.lock().unwrap().is_empty());
+    assert!(trials.allowed.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_stale_trial_is_an_unknown_outcome_and_never_an_expired_approval() {
+    use crate::dry_run::{TrialMode, TrialReceipt, TrialView};
+    use crate::models::MAX_ACTION_TIME;
+
+    let now = Utc::now();
+    let mut view = TrialView {
+        receipt: TrialReceipt {
+            run_id: RUN,
+            revision: 1,
+            mode: TrialMode::DryRun,
+        },
+        status: RunStatus::Running,
+        started_at: now,
+        finished_at: None,
+        claim_expired: false,
+        drafts: Vec::new(),
+    };
+    view.check_claim(None, now);
+    assert!(!view.claim_expired);
+    view.started_at = now - MAX_ACTION_TIME - chrono::Duration::seconds(1);
+    view.check_claim(Some(now), now);
+    assert!(!view.claim_expired);
+    view.check_claim(Some(view.started_at + MAX_ACTION_TIME), now);
+    assert!(view.claim_expired);
+    assert_eq!(view.status, RunStatus::Running);
+    assert!(view.finished_at.is_none());
+    let json = serde_json::to_value(&view).unwrap();
+    assert_eq!(json["claimExpired"], true);
+    view.check_claim(None, now);
+    assert!(view.claim_expired);
+    view.status = RunStatus::WaitingForOwner;
+    view.check_claim(None, now);
+    assert!(!view.claim_expired);
+    view.status = RunStatus::Completed;
+    view.finished_at = Some(now);
+    view.check_claim(None, now);
+    assert!(!view.claim_expired);
+}

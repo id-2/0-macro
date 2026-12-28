@@ -75,6 +75,7 @@ fn item(root: Message, anchor: Option<ThreadAnchor>, replies: Vec<Message>) -> M
             created_at: root.created_at,
             updated_at: root.updated_at,
             deleted_at: None,
+            detached_text: None,
         },
         thread: MessageThreadPreview {
             reply_count: replies.len() as i64,

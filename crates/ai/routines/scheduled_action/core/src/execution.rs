@@ -15,7 +15,9 @@ use rox_uuid::{Uuid, generate_uuid_v7};
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use tracing::Instrument;
 
-use crate::dry_run::{DefinitionDigest, DryRun, NewDryRun, RoutinePermissions};
+use crate::dry_run::{
+    DefinitionDigest, DryRun, NewDryRun, RoutinePermissions, TrialAdmission, TrialRequest,
+};
 use crate::event_runs::{
     ClaimToken, ClaimedEventRun, ConfigurationRevision, EventExecutionResult, EventExecutor,
     EventRunOutcome, Unfinished,
@@ -746,12 +748,27 @@ where
         self.start(action, Start::Confirmed(confirmation)).await
     }
 
+    async fn execute_trial(
+        &self,
+        action: ScheduledAction,
+        trial: NewDryRun,
+        request: TrialRequest,
+    ) -> Result<InProgressExecution> {
+        if request.expected_revision != action.configuration_revision {
+            return Err(ActionPolicyError::UpdateConflict.into());
+        }
+        anyhow::ensure!(!trial.by_person, "preview cannot grant consent");
+        self.start(action, Start::Trial(Box::new(trial), Some(request)))
+            .await
+    }
+
     async fn execute_dry_run(
         &self,
         action: ScheduledAction,
         dry_run: NewDryRun,
     ) -> Result<InProgressExecution> {
-        self.start(action, Start::Trial(Box::new(dry_run))).await
+        self.start(action, Start::Trial(Box::new(dry_run), None))
+            .await
     }
 }
 
@@ -759,7 +776,7 @@ where
 enum Start {
     /// It is due, or its owner started it by hand.
     Now,
-    Trial(Box<NewDryRun>),
+    Trial(Box<NewDryRun>, Option<TrialRequest>),
     /// Its owner confirmed its plan under this id.
     Confirmed(Uuid),
 }
@@ -770,12 +787,12 @@ where
     Live: ScheduledActionLiveUpdate,
     Runner: ScheduledAgentRunner,
 {
-    /// Start a run of `action` as `start` asks, and return once it is prepared.
+    /// Return once a versioned preview is admitted, or another run is prepared.
     async fn start(&self, action: ScheduledAction, start: Start) -> Result<InProgressExecution> {
-        let (trial, confirmation) = match start {
-            Start::Now => (None, None),
-            Start::Trial(trial) => (Some(trial), None),
-            Start::Confirmed(confirmation) => (None, Some(confirmation)),
+        let (trial, confirmation, request) = match start {
+            Start::Now => (None, None, None),
+            Start::Trial(trial, request) => (Some(trial), None, request),
+            Start::Confirmed(confirmation) => (None, Some(confirmation), None),
         };
         action.owner_user()?;
         anyhow::ensure!(!self.cancellation.is_cancelled(), "executor is stopping");
@@ -821,18 +838,38 @@ where
             // is stored.
             let watch = executor.stops.watch();
             let claim = bounded(deadline, executor.cancellation.cancelled(), async {
-                if dry_run.is_some() {
-                    let revision = action.configuration_revision;
-                    return executor.repo.claim_dry_run(&id, revision).await;
+                if let Some(trial) = dry_run {
+                    if let Some(request) = request {
+                        return executor
+                            .repo
+                            .admit_trial(id, request, trial.definition, start_time)
+                            .await;
+                    }
+                    return executor
+                        .repo
+                        .claim_dry_run(&id, action.configuration_revision)
+                        .await
+                        .map(TrialAdmission::Started);
                 }
                 executor
                     .repo
                     .claim_action(&id, action.configuration_revision, action.next_run_at)
                     .await
+                    .map(TrialAdmission::Started)
             })
             .await;
+            let receipt = |run_id| InProgressExecution {
+                action_id: id,
+                chat_id: None,
+                resource: None,
+                run_id: Some(run_id),
+            };
             let token = match claim {
-                Ok(token) => token,
+                Ok(TrialAdmission::Started(token)) => token,
+                Ok(TrialAdmission::Replay(run_id)) => {
+                    let _ = ready_tx.send(Ok(receipt(run_id)));
+                    return;
+                }
                 Err(error) => {
                     let _ = ready_tx.send(Err(error));
                     return;
@@ -846,10 +883,15 @@ where
                 (None, Some(confirmation)) => RunKey::Confirmed(confirmation),
                 (None, None) => RunKey::of(&firing, token.as_uuid()),
             };
-            let acted_before = match executor
-                .begin(id, key, token.as_uuid(), start_time, dry_run)
-                .await
-            {
+            // Versioned previews were recorded atomically with their claim.
+            let begun = if request.is_some() {
+                Ok(BeginRun::Started)
+            } else {
+                executor
+                    .begin(id, key, token.as_uuid(), start_time, dry_run)
+                    .await
+            };
+            let acted_before = match begun {
                 Ok(BeginRun::Started) => Vec::new(),
                 Ok(BeginRun::ActedBefore(actions)) => actions,
                 Ok(BeginRun::AlreadyRan) if confirmation.is_some() => {
@@ -905,7 +947,14 @@ where
                     return;
                 }
             }
-            let mut ready_tx = Some(ready_tx);
+            // Return the durable id before preparation. Even a preparation
+            // failure is then inspectable and retrying cannot run it twice.
+            let mut ready_tx = if request.is_some() {
+                let _ = ready_tx.send(Ok(receipt(token.as_uuid())));
+                None
+            } else {
+                Some(ready_tx)
+            };
             let waits_for_events =
                 action.trigger.event_filters().is_some() && !action.trigger.has_schedule();
             let mut handle = ExecutionHandle {

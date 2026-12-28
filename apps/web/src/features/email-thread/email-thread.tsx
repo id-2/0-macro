@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { useUserContext } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
@@ -94,7 +95,7 @@ export function EmailThread(props: EmailThreadProps) {
         await navigator.clipboard.writeText(subject);
         return true;
       } catch {
-        compose.notices.feedback.failure('Unable to copy subject');
+        compose.notices.feedback.failure(t('emailThread.copySubjectFailed'));
         return false;
       }
     },
@@ -130,7 +131,10 @@ export function EmailThread(props: EmailThreadProps) {
       renderTags: () => (
         <Suspense
           fallback={
-            <Skeleton.Root label="Loading tags" class="inline-flex">
+            <Skeleton.Root
+              label={t('emailThread.loadingTags')}
+              class="inline-flex"
+            >
               <Skeleton.Box radius="full" class="h-6 w-24" />
             </Skeleton.Root>
           }

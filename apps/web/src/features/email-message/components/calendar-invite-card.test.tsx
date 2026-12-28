@@ -1,12 +1,15 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal, type JSX } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { InvitationResolution } from '../core/calendar-invitation';
 import {
   invitationFixture,
   invitationFixtures,
 } from '../core/calendar-invitation-fixtures';
 import { CalendarInviteCard } from './calendar-invite-card';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('@ui', async () => ({
   ...(await vi.importActual('@app/components/ui/components/Avatar')),

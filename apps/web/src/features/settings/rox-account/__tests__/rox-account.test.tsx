@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { chooseSelectOption } from '@app/features/settings/tests/select-helpers';
 import 'fake-indexeddb/auto';
 import {
   interfaceLanguageReady,
@@ -110,7 +111,12 @@ vi.mock('@queries/user-api-keys/user-api-keys', () => ({
   }),
 }));
 
-vi.mock('@ui', () => ({
+vi.mock('@ui', async () => ({
+  OptionSelect: (
+    await vi.importActual<typeof import('@ui/components/OptionSelect')>(
+      '@ui/components/OptionSelect'
+    )
+  ).OptionSelect,
   cn: (...values: unknown[]) => values.filter(Boolean).join(' '),
   Layer: (props: ParentProps) => props.children,
   Surface: (props: ParentProps) => <div>{props.children}</div>,
@@ -1165,17 +1171,13 @@ describe('T22: Inference Usage states (unavailable vs zero vs disabled vs ready)
 
     // 3. Disabled service state.
     setUsageMode('disabled');
-    const periodSelect = screen.getByRole('combobox', {
-      name: 'Период',
-    }) as HTMLSelectElement;
-    periodSelect.value = '7d';
-    fireEvent.change(periodSelect);
+    const periodSelect = screen.getByRole('button', { name: /^Период/ });
+    chooseSelectOption(periodSelect, 'Последние 7 дней');
     expect(await screen.findByText('Услуга отключена')).toBeTruthy();
 
     // 4. Ready state: null latency renders '—' distinct from 0 errors; CSV & JSON export omit secrets/prompts.
     setUsageMode('ready');
-    periodSelect.value = '30d';
-    fireEvent.change(periodSelect);
+    chooseSelectOption(periodSelect, 'Последние 30 дней');
     expect(await screen.findByText('$42.50')).toBeTruthy();
     expect(
       document.querySelector('[data-metric="median-latency"]')?.textContent
@@ -1436,6 +1438,35 @@ describe('S9: personal model limits', () => {
       await screen.findByText('Нет данных о лимитах моделей')
     ).toBeTruthy();
     expect(document.activeElement).toBe(refresh);
+  });
+
+  it('asks once for a failing snapshot while the identity settles', async () => {
+    const fetchAccountQuotas = vi.fn(async () => {
+      throw new Error('unavailable');
+    });
+    const client = makeClient({ fetchAccountQuotas });
+    const [account, setAccount] = createSignal(ACCOUNT_ALICE);
+
+    render(() => (
+      <AccountScopeProvider account={account} client={client}>
+        <InferenceUsage />
+      </AccountScopeProvider>
+    ));
+    expect(
+      await screen.findByText('Не удалось загрузить лимиты моделей')
+    ).toBeTruthy();
+
+    // The teams queries settle one after another, each with a new object.
+    setAccount({ ...ACCOUNT_ALICE, teams: [] });
+    setAccount({ ...ACCOUNT_ALICE });
+    await Promise.resolve();
+    expect(fetchAccountQuotas).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Обновить лимиты' }));
+    await vi.waitFor(() => expect(fetchAccountQuotas).toHaveBeenCalledTimes(2));
+
+    setAccount(ACCOUNT_BOB);
+    await vi.waitFor(() => expect(fetchAccountQuotas).toHaveBeenCalledTimes(3));
   });
 
   it('shows no data when the injected client does not implement quotas', async () => {

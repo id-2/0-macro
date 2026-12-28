@@ -3,6 +3,7 @@ mod api;
 mod config;
 mod constants;
 mod context;
+mod cors;
 mod model;
 mod service;
 use std::{future::IntoFuture, sync::Arc, time::Duration};
@@ -12,12 +13,7 @@ use crate::{
     context::{AppState, AuthorizationService},
 };
 use anyhow::{Context, Result};
-use axum::http::{
-    Method,
-    header::{AUTHORIZATION, CONTENT_TYPE},
-};
 use config::Config;
-use constants::ORIGINS;
 use entity_access_core::service::EntityAccessServiceImpl;
 use entity_access_outbound::PgAccessRepository;
 use rox_auth::middleware::decode_jwt::JwtValidationArgs;
@@ -28,7 +24,6 @@ use service::dynamodb::create_dynamo_db_connection_manager;
 use service::redis::poll_messages;
 use sqlx::postgres::PgPoolOptions;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
-use tower_http::cors::CorsLayer;
 use {
     frecency_core::services::EventIngestorImpl, frecency_core::services::PullAggregatorImpl,
     frecency_inbound::polling_aggregator::FrecencyAggregatorWorkerHandle,
@@ -37,7 +32,9 @@ use {
 };
 use {
     last_online_tracker_core::services::LastOnlineService,
+    last_online_tracker_core::team_presence::TeamPresenceServiceImpl,
     last_online_tracker_inbound::LastOnlineWorker,
+    last_online_tracker_outbound::pg_team_seen_repo::PgTeamSeenRepo,
     last_online_tracker_outbound::redis::RedisLastOnlineRepo,
     last_online_tracker_outbound::time::DefaultTime as LastOnlineDefaultTime,
 };
@@ -77,19 +74,7 @@ async fn main() -> Result<()> {
         JwtValidationArgs::new_with_secret_manager(config.environment, &secretsmanager_client)
             .await?;
 
-    // allow requests from any origin
-    let cors = CorsLayer::new()
-        .allow_credentials(true)
-        .allow_headers(vec![AUTHORIZATION, CONTENT_TYPE])
-        .allow_methods(vec![
-            Method::GET,
-            Method::POST,
-            Method::PUT,
-            Method::PATCH,
-            Method::DELETE,
-            Method::OPTIONS,
-        ])
-        .allow_origin(ORIGINS);
+    let cors = cors::cors_layer();
 
     let dynamodb_client = aws_sdk_dynamodb::Client::new(&aws_config);
 
@@ -123,6 +108,12 @@ async fn main() -> Result<()> {
         .connect(config.rox_db_url.as_ref())
         .await?;
 
+    let team_presence = Arc::new(TeamPresenceServiceImpl::new(
+        LastOnlineDefaultTime,
+        RedisLastOnlineRepo::new(redis_connection.clone()),
+        PgTeamSeenRepo::new(pgpool.clone()),
+    ));
+
     let stream_service = RedisPostgresStreamRepo::new((*redis_client).clone(), pgpool.clone());
     let stream_manager = RedisPostgresStreamManager::new(stream_service.obj());
 
@@ -146,6 +137,7 @@ async fn main() -> Result<()> {
         frecency_ingestor_service: EventIngestorImpl::new(FrecencyPgStorage::new(pgpool.clone())),
         stream_manager,
         last_online_worker,
+        team_presence,
         seen_recorder,
     };
 

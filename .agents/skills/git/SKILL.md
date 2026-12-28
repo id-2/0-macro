@@ -64,6 +64,10 @@ The PR title follows the same form; squash merges use it as the commit on `main`
 - **body:** why the change was needed and anything a reviewer can't see in the
   diff. Wrap at 72 columns.
 
+A pull request that changes what users see fills in `Что нового` in the
+template: the public changelog takes its text from there. The format and the
+rules are in [`apps/marketing/README.md`](../../../apps/marketing/README.md#changelog).
+
 ## Privacy
 
 Everything written into the repository or onto GitHub is public: PR titles and

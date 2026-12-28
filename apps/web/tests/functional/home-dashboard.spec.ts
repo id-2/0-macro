@@ -147,3 +147,17 @@ test('adds the feed from setup and shows its posts', async ({ page }) => {
     page.getByTestId('feed-widget').getByText('Что нового на Главной')
   ).toBeVisible();
 });
+
+test('adds the team online widget from setup', async ({ page }) => {
+  await openHome(page, 390);
+  await expect(page.getByTestId('team-online-widget')).toHaveCount(0);
+  await customize(page).click();
+  await page
+    .getByRole('checkbox', { name: 'Команда онлайн' })
+    .first()
+    .press('Space');
+  await page.getByRole('button', { name: 'Готово' }).click();
+  const widget = page.getByTestId('team-online-widget');
+  await expect(widget.getByText('В сети')).toBeVisible();
+  await expect(widget.getByText('Второй участник')).toBeVisible();
+});

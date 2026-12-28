@@ -628,7 +628,8 @@ test('shows the ruler and gridlines and snaps moves to the grid', async ({
   await page.getByTestId('pptx-view-grid-settings').click();
   await page.getByTestId('pptx-view-snap-grid').check();
   await page.getByTestId('pptx-view-smart-guides').uncheck();
-  await page.getByTestId('pptx-view-grid-spacing').selectOption('36');
+  await page.getByTestId('pptx-view-grid-spacing').click();
+  await page.getByRole('option', { name: '1/2"', exact: true }).click();
   await page.keyboard.press('Escape');
   // Select the first card and drag it.
   const card = await screen(page, 140, 250);

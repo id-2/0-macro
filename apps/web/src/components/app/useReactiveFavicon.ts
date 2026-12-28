@@ -1,5 +1,6 @@
 import { createCrossTabBus } from '@core/cross-tab/cross-tab-bus';
 import { attachFavicon } from '@core/identity/favicon';
+import { markMaterial } from '@core/identity/material';
 import { observeTransfers } from '@core/util/rox-activity';
 import type { NotificationSource } from '@notifications';
 import { committedThemeAccent } from '@theme/signals/themeSignals';
@@ -73,6 +74,7 @@ export function useReactiveFavicon(
     if (!link) return;
     const icon = attachFavicon(link);
     if (!icon) return;
+    createEffect(() => icon.setMaterial(markMaterial()));
     const unsubscribe = observeTransfers(icon.setState);
     createEffect(() =>
       icon.setBadge(

@@ -33,6 +33,7 @@ files:
   - apps/web/src/features/task-templates/queries/**
   - 'apps/web/src/features/task-templates/{primitives,components}/**'
   - 'apps/web/src/features/task-templates/{views,context}/**'
+  - 'apps/web/src/features/examples/{primitives,components,views}/**'
   - apps/web/src/features/entity-appearance/queries/**
   - apps/web/src/features/entity-appearance/primitives/**
   - apps/web/src/features/entity-appearance/components/**

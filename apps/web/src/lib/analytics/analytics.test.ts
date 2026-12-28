@@ -433,82 +433,43 @@ describe('PostHog team group', () => {
   });
 });
 
-describe('mobile capture linked to the account', () => {
-  it('merges the normalized email into the account after identify', async () => {
+describe('PostHog identity', () => {
+  it('identifies a person by a hash and never sends the email', async () => {
     const { analytics } = await import('./analytics');
-    analytics.identify('macro|person@example.com', {
-      email: 'Person@Example.com',
-    });
-
-    expect(mocks.identify).toHaveBeenCalledWith('macro|person@example.com', {
-      email: 'person@example.com',
-    });
-    expect(mocks.gtag).toHaveBeenCalledWith(
-      'config',
-      expect.any(String),
-      expect.objectContaining({
-        user_id: 'macro|person@example.com',
-        email: 'person@example.com',
-      })
-    );
-    expect(mocks.capture).toHaveBeenCalledWith('$merge_dangerously', {
-      alias: 'person@example.com',
-    });
-    expect(mocks.distinctId).toBe('macro|person@example.com');
-
-    analytics.identify('macro|person@example.com', {
-      email: 'Person@Example.com',
-    });
-    expect(mocks.capture).toHaveBeenCalledTimes(1);
-  });
-
-  it('merges the account into a browser already identified as that email', async () => {
-    mocks.distinctId = 'person@example.com';
-    mocks.identified = true;
-    const { analytics } = await import('./analytics');
-
-    analytics.identify('macro|person@example.com', {
-      email: 'Person@Example.com',
-    });
-
-    expect(mocks.distinctId).toBe('person@example.com');
-    expect(mocks.capture).toHaveBeenCalledWith('$merge_dangerously', {
-      alias: 'macro|person@example.com',
-    });
-  });
-
-  it('does not merge a browser identified as a different account', async () => {
-    mocks.distinctId = 'macro|other@example.com';
-    mocks.identified = true;
-    const { analytics } = await import('./analytics');
-
-    analytics.linkMobileCapturePerson(
-      'macro|person@example.com',
-      'person@example.com'
-    );
-
-    expect(mocks.capture).not.toHaveBeenCalled();
-  });
-
-  it('sets mobile-capture properties once and does not merge the email into itself', async () => {
-    const { analytics } = await import('./analytics');
-    analytics.identify('visitor@example.com', {
-      email: 'Visitor@Example.com',
-      setOnce: {
-        mobile_capture_at: '2026-10-14T12:00:00.000Z',
-        mobile_capture_device: 'mobile',
-      },
+    analytics.identify('macro|user@example.com', {
+      email: 'User@Example.com',
+      os: 'macOS',
     });
 
     expect(mocks.identify).toHaveBeenCalledWith(
-      'visitor@example.com',
-      { email: 'visitor@example.com' },
-      {
-        mobile_capture_at: '2026-10-14T12:00:00.000Z',
-        mobile_capture_device: 'mobile',
-      }
+      '40ee6e4ff273c794401bce3b33dd7ce1e5012d30e4e958c50197b69687feeaad',
+      { os: 'macOS' }
     );
     expect(mocks.capture).not.toHaveBeenCalled();
+  });
+
+  it('records no screens or page text and hashes emails in events', async () => {
+    vi.stubEnv('VITE_POSTHOG_API_KEY', 'test-key');
+    vi.stubEnv('VITE_POSTHOG_HOST', 'https://analytics.example');
+    await import('./analytics');
+    const config = mocks.init.mock.calls[0][1];
+    expect(config).toMatchObject({
+      disable_session_recording: true,
+      mask_all_text: true,
+      mask_all_element_attributes: true,
+    });
+
+    const sent = config.before_send({
+      event: '$pageview',
+      properties: {
+        title: 'A private document',
+        $current_url: 'https://app.example/people/user%40example.com',
+        members: ['user@example.com'],
+      },
+      $set: { contact: 'user@example.com' },
+    });
+    expect(sent.properties.title).toBeUndefined();
+    expect(JSON.stringify(sent)).not.toMatch(/user(@|%40)example/);
   });
 });
 

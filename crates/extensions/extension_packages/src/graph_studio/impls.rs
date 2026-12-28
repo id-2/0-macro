@@ -113,7 +113,7 @@ pub struct WorkflowRun {
     pub steps: Vec<TimelineStep>,
 }
 
-/// Validates that a graph is non-empty, acyclic, and every node is reachable from entry.
+/// Checks node and edge identity, references, reachability, and cycles.
 pub fn validate_graph(graph: &WorkflowGraph) -> Vec<ValidationIssue> {
     if graph.nodes.is_empty() {
         return vec![ValidationIssue {
@@ -122,25 +122,62 @@ pub fn validate_graph(graph: &WorkflowGraph) -> Vec<ValidationIssue> {
         }];
     }
 
-    let node_ids: BTreeSet<&str> = graph.nodes.iter().map(|n| n.id.as_str()).collect();
+    let mut issues = Vec::new();
     let mut adj: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for node in &graph.nodes {
-        adj.entry(node.id.as_str()).or_default();
-    }
-    for edge in &graph.edges {
-        if node_ids.contains(edge.from.as_str()) && node_ids.contains(edge.to.as_str()) {
-            adj.entry(edge.from.as_str())
-                .or_default()
-                .push(edge.to.as_str());
+        if node.id.trim().is_empty() {
+            issues.push(ValidationIssue {
+                code: "invalid_node_id".to_owned(),
+                node_ids: Vec::new(),
+            });
+        } else if adj.insert(node.id.as_str(), Vec::new()).is_some() {
+            issues.push(ValidationIssue {
+                code: "duplicate_node".to_owned(),
+                node_ids: vec![node.id.clone()],
+            });
         }
     }
 
-    let mut issues = Vec::new();
-    let entry = if node_ids.contains(graph.entry_node_id.as_str()) {
-        graph.entry_node_id.as_str()
-    } else {
-        graph.nodes[0].id.as_str()
-    };
+    let entry = graph.entry_node_id.as_str();
+    if !adj.contains_key(entry) {
+        issues.push(ValidationIssue {
+            code: "missing_entry".to_owned(),
+            node_ids: vec![graph.entry_node_id.clone()],
+        });
+    }
+    let mut seen = BTreeSet::new();
+    for edge in &graph.edges {
+        let from = edge.from.as_str();
+        let to = edge.to.as_str();
+        let missing_target = !adj.contains_key(to);
+        let targets = adj.get_mut(from);
+        if targets.is_none() {
+            issues.push(ValidationIssue {
+                code: "missing_source".to_owned(),
+                node_ids: vec![edge.from.clone(), edge.to.clone()],
+            });
+        }
+        if missing_target {
+            issues.push(ValidationIssue {
+                code: "missing_target".to_owned(),
+                node_ids: vec![edge.from.clone(), edge.to.clone()],
+            });
+        } else if let Some(targets) = targets {
+            if seen.insert((from, to)) {
+                targets.push(to);
+            } else {
+                issues.push(ValidationIssue {
+                    code: "duplicate_edge".to_owned(),
+                    node_ids: vec![edge.from.clone(), edge.to.clone()],
+                });
+            }
+        }
+    }
+
+    // Reachability and cycle reports require unambiguous node identities.
+    if !issues.is_empty() {
+        return issues;
+    }
 
     let mut reachable = BTreeSet::new();
     let mut queue = VecDeque::new();

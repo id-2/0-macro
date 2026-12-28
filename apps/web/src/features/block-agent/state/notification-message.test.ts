@@ -1,7 +1,11 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { FoldedMessage } from '@service-agent-fold/generated/types';
 import { match } from 'ts-pattern';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { notificationMessageParts } from './notification-message';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const NOTIFICATION = [
   '<system_notification source="github" repo="github.com/macro-inc/macro" conclusion="success" checks="27" subscriptionType="github:ci:branch">',

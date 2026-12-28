@@ -176,7 +176,7 @@ const moreLinks: { href: string; title: string; desktopOnly?: boolean }[] = [
   { href: '/docs/account/teams', title: 'Teams & Admin' },
   { href: '/docs/security', title: 'Security' },
   { href: '/docs/support', title: 'Get support' },
-  { href: '/docs/changelog/introduction', title: 'Changelog' },
+  { href: '/changelog', title: 'Changelog' },
   { href: '/partners', title: 'Partners' },
   // The desktop download page is not offered on phones.
   { href: '/download', title: 'Download Rox', desktopOnly: true },
