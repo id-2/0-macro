@@ -1,6 +1,8 @@
 use documents_core::content::DocumentContent;
 use documents_core::models::DocumentError;
+use documents_core::storage_usage::{StorageUsageRepo as _, StoredVersion};
 use documents_outbound::pg_document_repo::PgDocumentRepo;
+use documents_outbound::pg_storage_usage::PgStorageUsageRepo;
 use documents_outbound::s3_utf8_object_reader::S3Utf8ObjectReader;
 use entity_registry_core::BotFacts;
 use model_owner::Owner;
@@ -55,12 +57,16 @@ impl DocumentObjectReader for S3DocumentObjectReader {
 #[derive(Clone)]
 pub struct PgDocumentUploadPort<B> {
     repo: PgDocumentRepo<B>,
+    storage_usage: PgStorageUsageRepo,
 }
 
 impl<B> PgDocumentUploadPort<B> {
     /// Construct a Postgres document upload port.
-    pub fn new(repo: PgDocumentRepo<B>) -> Self {
-        Self { repo }
+    pub fn new(repo: PgDocumentRepo<B>, storage_usage: PgStorageUsageRepo) -> Self {
+        Self {
+            repo,
+            storage_usage,
+        }
     }
 }
 
@@ -75,6 +81,19 @@ impl<B: BotFacts + Clone + 'static> DocumentUploadMetadataPort for PgDocumentUpl
             Err(sqlx::Error::RowNotFound) => Ok(None),
             Err(error) => Err(DocumentError::Internal(error.into())),
         }
+    }
+
+    async fn record_stored_version(
+        &self,
+        document_id: &str,
+        version: StoredVersion,
+        size_bytes: i64,
+    ) -> Result<(), DocumentError> {
+        self.storage_usage
+            .record_stored_version(document_id, version, size_bytes)
+            .await
+            .map(|_| ())
+            .map_err(|error| DocumentError::Internal(error.into()))
     }
 }
 
