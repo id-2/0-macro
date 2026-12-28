@@ -396,6 +396,7 @@ export default defineConfig({
         test: {
           include: ['src/features/channel/**/*.{test,spec}.{ts,tsx}'],
           name: 'channel',
+          setupFiles: ['./src/lib/i18n/vitest.setup.ts'],
         },
       },
       {

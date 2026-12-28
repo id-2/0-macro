@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { createLivePreviewBatcher } from '@queries/preview/live-batcher';
 import {
   cleanup,
@@ -7,7 +8,7 @@ import {
   waitFor,
 } from '@solidjs/testing-library';
 import { createSignal, For, onCleanup } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { DatabaseMentionPickerProps } from '../../database-shared/cell-editors';
 import { DatabaseMentionLabel } from '../../database-shared/database-mention-label';
 import type {
@@ -15,6 +16,8 @@ import type {
   DatabaseViewColumn,
 } from '../core/database-view';
 import { GridCell, GridCellPreview } from './grid-cell';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 afterEach(() => {
   cleanup();

@@ -1,6 +1,9 @@
 export type CanvasInsertMode = 'media' | 'image' | 'reference';
+/** What a picker looks for: something to insert, or a board to insert it on. */
+export type CanvasPickerMode = CanvasInsertMode | 'board';
 
-export function canInsertAsset(mode: CanvasInsertMode, blockType: string) {
+export function canInsertAsset(mode: CanvasPickerMode, blockType: string) {
+  if (mode === 'board') return blockType === 'canvas';
   if (mode === 'reference' || blockType === 'image') return true;
   return mode === 'media' && blockType === 'video';
 }

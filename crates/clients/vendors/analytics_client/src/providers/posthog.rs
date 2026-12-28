@@ -1,10 +1,12 @@
 //! PostHog analytics provider.
 
+mod person_id;
 #[cfg(test)]
 mod test;
 
 use std::time::Duration;
 
+use person_id::{hash_emails, hash_emails_in};
 use serde::Serialize;
 
 /// Longest a capture may take. Analytics run beside product requests, so a
@@ -42,7 +44,7 @@ impl PostHogProvider {
 
     /// Captures an event to PostHog.
     ///
-    /// - `distinct_id`: Unique identifier for the user (e.g., email or user ID)
+    /// - `distinct_id`: The user ID; PostHog receives its hash, never the email in it
     /// - `event_name`: Name of the event (e.g., "subscription_created")
     /// - `properties`: Additional event properties
     #[tracing::instrument(
@@ -95,7 +97,8 @@ fn is_connection_error(error: &reqwest::Error) -> bool {
 
 /// The capture request body. Server events never carry the user's IP, so
 /// GeoIP is off: otherwise PostHog would place every user at the server and
-/// overwrite their person location.
+/// overwrite their person location. User ids and emails, in the distinct id
+/// and in any property, leave only as hashes ([`person_id`]).
 fn capture_payload(
     api_key: &str,
     distinct_id: &str,
@@ -103,15 +106,16 @@ fn capture_payload(
     properties: impl Serialize,
 ) -> serde_json::Value {
     let mut properties = match serde_json::to_value(properties) {
-        Ok(serde_json::Value::Object(properties)) => properties,
-        _ => serde_json::Map::new(),
+        Ok(properties @ serde_json::Value::Object(_)) => properties,
+        _ => serde_json::json!({}),
     };
-    properties.insert("$geoip_disable".to_owned(), true.into());
+    hash_emails_in(&mut properties);
+    properties["$geoip_disable"] = true.into();
 
     serde_json::json!({
         "api_key": api_key,
         "event": event_name,
-        "distinct_id": distinct_id,
+        "distinct_id": hash_emails(distinct_id),
         "properties": properties,
     })
 }

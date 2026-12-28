@@ -73,6 +73,8 @@ export type ImportPage = {
   jobs: readonly ImportJob[];
   limits: ImportLimits;
   sourceBinding: ImportSourceBinding;
+  /** False when the server refuses new imports; older receipts stay readable. */
+  importEnabled: boolean;
   nextCursor: string | undefined;
 };
 

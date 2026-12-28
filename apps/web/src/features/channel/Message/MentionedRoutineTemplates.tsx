@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { getDocumentMentions } from '@core/util/documentMentions';
 import { lazyNamed } from '@core/util/lazyNamed';
 import { Skeleton } from '@ui';
@@ -25,7 +26,7 @@ export function MentionedRoutineTemplates(props: { content: string }) {
     <Show when={routineIds().length > 0}>
       <Suspense
         fallback={
-          <Skeleton.Root label="Loading routine">
+          <Skeleton.Root label={t('channelView.loadingRoutine')}>
             <Skeleton.Box radius="lg" class="h-16 w-full max-w-md" />
           </Skeleton.Root>
         }

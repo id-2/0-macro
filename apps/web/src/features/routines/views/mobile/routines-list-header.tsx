@@ -159,17 +159,18 @@ export function MobileRoutinesListLayout(props: RoutinesListMobileLayoutProps) {
                 class="-ml-(--mobile-chrome-gutter) min-w-0 flex-1"
                 contentClass="px-(--mobile-chrome-gutter)"
                 leading={props.leading}
-                items={
-                  props.discover
+                items={[
+                  { value: 'all', label: t('routinesList.all') },
+                  { value: 'runs', label: t('routinesList.runs') },
+                  ...(props.discover
                     ? [
-                        { value: 'all', label: t('routinesList.all') },
                         {
-                          value: 'discover',
+                          value: 'discover' as const,
                           label: t('routineSuggestions.discover'),
                         },
                       ]
-                    : []
-                }
+                    : []),
+                ]}
                 value={props.tab}
                 onChange={props.onTabChange}
               />

@@ -781,6 +781,10 @@ apply only to the viewer's own inboxes: Calendar is off, Enable calendar, and Re
 retain their provider-specific consent. Setup always sits above the grid rather than
 covering an empty calendar. Phone setup cards use the calendar's rounded card edge
 and put the text above the action.
+Only one of these prompts shows at a time: while the calendar view's banner offers
+to repair an inbox, the sidebar card and that inbox's app-wide toast stay hidden.
+**Maybe later** on the mailbox reconnect toast lasts until the end of the day,
+reloads included.
 An own inbox whose calendar used to sync but lost calendar access without the
 user turning it off (a Google grant from before Macro narrowed its calendar
 scopes, which the server turns off and clears hourly) shows **Calendar for

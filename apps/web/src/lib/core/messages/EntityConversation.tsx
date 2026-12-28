@@ -138,6 +138,20 @@ export type ConversationPresentation = {
   content: () => JSX.Element;
 };
 
+/** Says that a discussion's text was deleted, and what that text was. */
+function DeletedTextNote(props: { text: string }) {
+  return (
+    <div class="mt-4 text-xs text-ink-muted" data-deleted-text-note>
+      <p>{t('common.discussionTextDeleted')}</p>
+      <Show when={props.text}>
+        <blockquote class="mt-1 whitespace-pre-wrap break-words border-l-2 border-edge-muted pl-2">
+          {props.text}
+        </blockquote>
+      </Show>
+    </div>
+  );
+}
+
 function conversationRoots(pages: MessageTimelinePage[] | undefined) {
   return (
     pages
@@ -217,19 +231,26 @@ export function EntityConversation(props: EntityConversationProps) {
       </Show>
       <For each={[...messagesById().keys()]}>
         {(id) => (
-          <MessageThread
-            data={messagesById().get(id)!}
-            canWrite={props.canWrite}
-            canModerate={props.canModerate}
-            targetRequestKey={props.targetRequestKey}
-            targetId={
-              target.rootId() === id && !props.targetCleared
-                ? target.messageId()
-                : null
-            }
-            onClearTarget={props.onClearTarget}
-            buildLink={props.buildLink}
-          />
+          <>
+            <Show when={messagesById().get(id)?.state.detached_text != null}>
+              <DeletedTextNote
+                text={messagesById().get(id)?.state.detached_text ?? ''}
+              />
+            </Show>
+            <MessageThread
+              data={messagesById().get(id)!}
+              canWrite={props.canWrite}
+              canModerate={props.canModerate}
+              targetRequestKey={props.targetRequestKey}
+              targetId={
+                target.rootId() === id && !props.targetCleared
+                  ? target.messageId()
+                  : null
+              }
+              onClearTarget={props.onClearTarget}
+              buildLink={props.buildLink}
+            />
+          </>
         )}
       </For>
       <Show when={!unavailable() && query.hasPreviousPage}>

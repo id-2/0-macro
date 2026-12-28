@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Select as UiSelect } from '@ui';
 import { Show } from 'solid-js';
 import { useViewState } from '../state';
@@ -26,7 +27,7 @@ export function SelectWidget(props: SelectWidgetProps) {
         optionValue="value"
         optionTextValue="label"
         value={selected() ?? null}
-        placeholder={props.placeholder ?? 'Select an option'}
+        placeholder={props.placeholder ?? t('agentInteractions.selectOption')}
         aria-label={props.label ?? props.bind}
         onChange={(option) => {
           if (option) viewState?.set(props.bind, option.value);

@@ -253,6 +253,7 @@ impl ImportService for Service {
             next_cursor: None,
             limits: ImportLimits::default(),
             source_binding: SourceBinding::ConfirmedUnknown,
+            import_enabled: true,
         })
     }
 }

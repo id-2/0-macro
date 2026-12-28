@@ -260,12 +260,12 @@ export function useEmailThreadTools(props: EmailThreadToolsOptions) {
     }
     const releaseHistory = removeTrashedEmailsFromHistory([thread.db_id]);
 
-    const toastId = toast.success('Moved to Trash', {
+    const toastId = toast.success(t('emailThread.movedToTrash'), {
       dismissStyle: 'icon',
       actionLayout: 'inline',
       actions: [
         {
-          label: 'Undo',
+          label: t('emailThread.undo'),
           icon: ArrowCounterClockwise,
           onClick: () => {
             if (toastId != null) toast.dismiss(toastId);
@@ -274,9 +274,10 @@ export function useEmailThreadTools(props: EmailThreadToolsOptions) {
             const undone = undoTrashWithNotice(handle, {
               restored: () => {
                 releaseHistory();
-                if (!props.onTrashUndone) toast.success('Restored from Trash');
+                if (!props.onTrashUndone)
+                  toast.success(t('emailThread.restoredFromTrash'));
               },
-              failed: () => toast.failure('Failed to restore from Trash'),
+              failed: () => toast.failure(t('emailThread.restoreFailed')),
             });
             props.onTrashUndone?.(thread.db_id, undone);
             fireAndForget(undone, 'email.trash.undo');
@@ -291,7 +292,7 @@ export function useEmailThreadTools(props: EmailThreadToolsOptions) {
     handle.done.catch(() => {
       // A failed Trash puts the thread back, as Undo does.
       releaseHistory();
-      toast.failure('Failed to move to Trash');
+      toast.failure(t('emailThread.trashFailed'));
     });
   };
 
@@ -326,7 +327,7 @@ export function useEmailThreadTools(props: EmailThreadToolsOptions) {
 
   const shareTool: BlockTool = {
     group: 'sharing',
-    label: 'Share',
+    label: t('emailThread.share'),
     icon: IconShared,
     action: openShare,
     condition: () => ENABLE_EMAIL_SHARING,
@@ -351,14 +352,14 @@ export function useEmailThreadTools(props: EmailThreadToolsOptions) {
       },
     },
     markDone: {
-      label: 'Mark Done',
+      label: t('emailThread.toolMarkDone'),
       icon: CheckCircleIcon,
       action: toggleMarkDone,
       condition: () => isOwnThread() && !isDone(),
       hotkeyToken: TOKENS.entity.action.markDone,
     },
     markNotDone: {
-      label: 'Mark Not Done',
+      label: t('emailThread.toolMarkNotDone'),
       icon: ArrowCounterClockwise,
       action: toggleMarkDone,
       condition: () =>
@@ -366,21 +367,21 @@ export function useEmailThreadTools(props: EmailThreadToolsOptions) {
       hotkeyToken: TOKENS.entity.action.markNotDone,
     },
     markUnread: {
-      label: 'Mark Unread',
+      label: t('emailThread.toolMarkUnread'),
       icon: EnvelopeDotIcon,
       action: toggleMarkUnread,
       condition: () => isOwnThread() && !emailCtx.isThreadMarkedUnread(),
       hotkeyToken: TOKENS.entity.action.markUnread,
     },
     markRead: {
-      label: 'Mark Read',
+      label: t('emailThread.toolMarkRead'),
       icon: EnvelopeOpenIcon,
       action: toggleMarkUnread,
       condition: () => isOwnThread() && emailCtx.isThreadMarkedUnread(),
       hotkeyToken: TOKENS.entity.action.markRead,
     },
     askMacro: {
-      label: 'Ask Rox',
+      label: t('emailThread.askRox'),
       icon: ChatWithAgentIcon,
       action: () => {
         const threadId = emailCtx.thread()?.db_id;
@@ -405,7 +406,7 @@ export function useEmailThreadTools(props: EmailThreadToolsOptions) {
       condition: offersDraftReply,
     },
     createTask: {
-      label: 'Create task',
+      label: t('emailThread.createTask'),
       icon: TaskIcon,
       action: () => props.onCreateTask?.(),
       condition: () => !!props.onCreateTask && !!emailCtx.thread()?.db_id,
@@ -422,7 +423,7 @@ export function useEmailThreadTools(props: EmailThreadToolsOptions) {
     share: shareTool,
     moveToFolder: {
       group: 'file',
-      label: 'Move to folder',
+      label: t('emailThread.moveToFolder'),
       icon: FolderIcon,
       action: moveToFolder,
       condition: () => {
@@ -450,7 +451,7 @@ export function useEmailThreadTools(props: EmailThreadToolsOptions) {
     },
     trash: {
       group: 'delete',
-      label: 'Delete',
+      label: t('emailThread.delete'),
       icon: TrashIcon,
       action: trashThread,
       condition: isOwnThread,
@@ -458,7 +459,7 @@ export function useEmailThreadTools(props: EmailThreadToolsOptions) {
     },
     senderToSignal: {
       group: 'sender',
-      label: 'Sender → Signal',
+      label: t('emailThread.senderToSignal'),
       icon: SignalIcon,
       action: () => emailCtx.markSenderSignal(),
       condition: () =>
@@ -468,7 +469,7 @@ export function useEmailThreadTools(props: EmailThreadToolsOptions) {
     },
     senderToNoise: {
       group: 'sender',
-      label: 'Sender → Noise',
+      label: t('emailThread.senderToNoise'),
       icon: NoiseIcon,
       action: () => emailCtx.markSenderNoise(),
       condition: () =>
@@ -490,7 +491,7 @@ export function useEmailThreadTools(props: EmailThreadToolsOptions) {
     },
     blockSender: {
       group: 'sender',
-      label: 'Block Sender',
+      label: t('emailThread.toolBlockSender'),
       icon: ProhibitIcon,
       action: () => emailCtx.blockSender(),
       condition: () => isOwnThread() && emailCtx.canActOnSender(),

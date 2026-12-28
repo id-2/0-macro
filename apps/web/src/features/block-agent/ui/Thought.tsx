@@ -1,13 +1,14 @@
 /**
  * The agent's reasoning, modeled on the chat block's `ThinkingBlock`
  * (`@core/component/AI/component/message/ThinkingBlock.tsx`): a bare,
- * borderless row — a "Thinking"/"Thought" label that shimmers while this
+ * borderless row — a t('agentSession.thinking')/t('agentSession.thought') label that shimmers while this
  * thought is still the tail of an open turn, then a caret on hover —
  * expanding to the reasoning text. While live it leads with the same
  * mark that `WorkingLine` used. Earlier thoughts settle the moment the
  * next part arrives, the same rule production chat uses for `ThinkingBlock`.
  */
 
+import { t } from '@app/lib/i18n';
 import { createSignal, Show } from 'solid-js';
 import { DisclosureCaret } from './DisclosureCaret';
 import { TextShimmer } from './TextShimmer';
@@ -15,7 +16,7 @@ import { WorkingDots } from './WorkingDots';
 
 export interface ThoughtProps {
   text: string;
-  /** This thought is still the tail of an open turn: "Thinking" and shimmer. */
+  /** This thought is still the tail of an open turn: t('agentSession.thinking') and shimmer. */
   active?: boolean;
   defaultOpen?: boolean;
 }
@@ -35,7 +36,11 @@ export function Thought(props: ThoughtProps) {
           <WorkingDots />
         </Show>
         <TextShimmer
-          text={props.active ? 'Thinking' : 'Thought'}
+          text={
+            props.active
+              ? t('agentSession.thinking')
+              : t('agentSession.thought')
+          }
           active={props.active ?? false}
         />
         <DisclosureCaret open={expanded()} />

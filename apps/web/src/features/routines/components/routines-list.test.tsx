@@ -67,7 +67,12 @@ const rows: RoutineRow[] = [
     does: 'Sum up my day',
     ai: 'Ask AI',
     group: 'schedule',
-    lastRun: { at: '9:00 AM', outcome: 'succeeded', summary: 'Asked AI' },
+    lastRun: {
+      startedAt: '2026-11-02T09:00:00Z',
+      at: '9:00 AM',
+      outcome: 'succeeded',
+      summary: 'Asked AI',
+    },
     status: 'Active',
     enabled: true,
     editable: true,
@@ -84,6 +89,7 @@ const rows: RoutineRow[] = [
     ai: 'Ask AI',
     group: 'activity',
     lastRun: {
+      startedAt: '2026-11-01T09:00:00Z',
       at: 'Monday',
       outcome: 'failed',
       summary: 'Failed: No label named "Receipts" in this thread\'s inbox.',

@@ -16,6 +16,7 @@ import {
   Suspense,
 } from 'solid-js';
 import { Portal } from 'solid-js/web';
+import { createComposerLift } from './composer-lift';
 import { createMobileToastSwipe } from './create-mobile-toast-swipe';
 import {
   EMPTY_DESKTOP_PROMPT_REACH,
@@ -95,6 +96,11 @@ export function ToastRegion() {
   });
   onCleanup(() => setMobilePromptReach(0));
 
+  const composerLift = createComposerLift(
+    desktopStack,
+    () => desktopStackSize.height ?? 0
+  );
+
   // Mirror the mobile reach rule on desktop and tablets: publish the prompt
   // stack's settled viewport-edge footprint once animations finish, never per
   // frame, and keep it zero while only transient toasts or trays show.
@@ -143,7 +149,7 @@ export function ToastRegion() {
     const effectiveWidth =
       stackWidth > 0 ? stackWidth : Math.max(promptWidth, reminderWidth);
     setDesktopPromptReach({
-      bottom: Math.ceil(resolvedBottom + effectiveHeight),
+      bottom: Math.ceil(resolvedBottom + composerLift() + effectiveHeight),
       right: Math.ceil(resolvedRight + effectiveWidth),
     });
   });
@@ -156,9 +162,11 @@ export function ToastRegion() {
         capped at one visible card. Ordinary notices form an expandable three-card stack. Background imports, upload progress, then background work, sit nearest the corner.
         Tablets get this stack too; it stays above their floating bottom
         chrome (a thread's reply and navigation bar), as the phone stack does.
+        Over a composer it stands on it, so Send stays in reach.
       */}
       <div
         ref={setDesktopStack}
+        style={{ 'margin-bottom': `${composerLift()}px` }}
         class="fixed bottom-5 touch:bottom-[max(1.25rem,calc(var(--mobile-content-inset-bottom,0px)+12px))] right-5 m-0 w-[380px] max-w-[calc(100vw-32px)] list-none outline-none pointer-events-none z-toast-region flex flex-col items-stretch gap-4"
       >
         <Toast.Region

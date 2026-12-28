@@ -255,7 +255,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
         </Show>
 
         <main
-          class="min-h-0 flex-1 overflow-y-auto px-4 py-3"
+          class="min-h-0 flex-1 overflow-y-auto px-4 py-3 touch:pb-[calc(max(var(--safe-bottom,0px),var(--mobile-content-inset-bottom,0px))+16px)]"
           onDragOver={(event) => {
             if (draggedId()) event.preventDefault();
           }}
@@ -356,7 +356,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
               <XIcon class="size-4" />
             </Button>
           </div>
-          <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+          <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3 touch:pb-[calc(max(var(--safe-bottom,0px),var(--mobile-content-inset-bottom,0px))+16px)]">
             {props.renderActivityDock()}
           </div>
         </aside>

@@ -1,3 +1,4 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import { formatCompactRelativeTimestamp } from '@entity/utils/timestamp';
 import CheckCircle from '@icon/system/regular/check-circle.svg';
 import ClipboardText from '@icon/system/regular/clipboard-text.svg';
@@ -33,86 +34,98 @@ function reviewSummary(
   const approved = payload.items.filter(
     (item) => item.status === 'completed' || item.status === 'submitting'
   ).length;
-  const actor = payload.by === viewerId ? 'You' : 'Owner';
-  const count = `${total} ${total === 1 ? 'item' : 'items'}`;
+  const count = t('agentSession.items', { count: total });
+  const own = payload.by === viewerId;
   let summary: string;
   if (payload.outcome === 'dismissed') {
-    summary = `${actor} dismissed ${count}`;
+    summary = own
+      ? t('agentSession.youDismissed', { items: count })
+      : t('agentSession.ownerDismissed', { items: count });
   } else if (payload.outcome === 'refused') {
     // Nothing started; the review is open again, unchanged.
-    return { summary: 'Not started · review still open', failed: true };
+    return { summary: t('agentSession.reviewNotStarted'), failed: true };
   } else if (settled) {
-    summary = `Review finished · ${completed} of ${count} completed`;
-  } else if (payload.outcome === 'approved') {
-    summary = `${actor} approved ${count}`;
+    summary = t('agentSession.reviewFinished', { completed, items: count });
   } else {
-    summary = `${actor} approved ${approved} of ${count}`;
+    const items =
+      payload.outcome === 'approved'
+        ? count
+        : t('agentSession.someOf', { some: approved, items: count });
+    summary = own
+      ? t('agentSession.youApproved', { items })
+      : t('agentSession.ownerApproved', { items });
   }
-  if (failed) summary += ` · ${failed} failed`;
-  if (uncertain) summary += ` · ${uncertain} unconfirmed`;
-  return { summary, failed: failed > 0 || uncertain > 0 };
-}
-
-function countLabel(count: number, one: string, many: string) {
-  return `${count} ${count === 1 ? one : many}`;
+  const parts = [summary];
+  if (failed) parts.push(t('agentSession.failedCount', { count: failed }));
+  if (uncertain)
+    parts.push(t('agentSession.unconfirmedCount', { count: uncertain }));
+  return { summary: parts.join(' · '), failed: failed > 0 || uncertain > 0 };
 }
 
 /** Events stored before Linear and Jira imports carry no source: Notion's. */
 function importLabel(source: ImportWorkspace = 'notion') {
+  const from = (app: string) => t('agentSession.importFrom', { app });
   return match(source)
-    .with('notion', () => 'Import')
-    .with('linear', () => 'Linear import')
-    .with('jira', () => 'Jira import')
-    .with('asana', () => 'Asana import')
-    .with('hubspot', () => 'HubSpot import')
-    .with('attio', () => 'Attio import')
-    .with('clickup', () => 'ClickUp import')
-    .with('google_drive', () => 'Google Drive import')
+    .with('notion', () => t('agentSession.import'))
+    .with('linear', () => from('Linear'))
+    .with('jira', () => from('Jira'))
+    .with('asana', () => from('Asana'))
+    .with('hubspot', () => from('HubSpot'))
+    .with('attio', () => from('Attio'))
+    .with('clickup', () => from('ClickUp'))
+    .with('google_drive', () => from('Google Drive'))
     .exhaustive();
 }
 
 function importPlanSummary(plan: ImportPlan) {
   // Tracker plans copy projects and turn issues into tasks.
   const counts = match(plan.source ?? 'notion')
-    .with('notion', () => {
-      let notion = `${plan.copy} to copy`;
-      if (plan.taskLists)
-        notion += ` · ${countLabel(plan.taskLists, 'task list', 'task lists')}`;
-      return notion;
-    })
-    .with('linear', 'jira', 'asana', 'clickup', () =>
-      [
-        countLabel(plan.taskLists, 'task', 'tasks'),
-        ...(plan.copy ? [countLabel(plan.copy, 'project', 'projects')] : []),
-      ].join(' · ')
-    )
-    .with('hubspot', 'attio', () => countLabel(plan.copy, 'record', 'records'))
-    .with('google_drive', () => countLabel(plan.copy, 'item', 'items'))
+    .with('notion', () => [
+      t('agentSession.toCopy', { count: plan.copy }),
+      ...(plan.taskLists
+        ? [t('agentSession.taskLists', { count: plan.taskLists })]
+        : []),
+    ])
+    .with('linear', 'jira', 'asana', 'clickup', () => [
+      t('agentSession.tasks', { count: plan.taskLists }),
+      ...(plan.copy ? [t('agentSession.projects', { count: plan.copy })] : []),
+    ])
+    .with('hubspot', 'attio', () => [
+      t('agentSession.records', { count: plan.copy }),
+    ])
+    .with('google_drive', () => [t('agentSession.items', { count: plan.copy })])
     .exhaustive();
-  let summary = `${importLabel(plan.source)} plan ready · ${counts}`;
-  if (plan.byHand)
-    summary += ` · ${plan.byHand} ${plan.byHand === 1 ? 'needs' : 'need'} you`;
+  const summary = [
+    t('agentSession.importPlanReady', { import: importLabel(plan.source) }),
+    ...counts,
+    ...(plan.byHand ? [t('agentSession.needYou', { count: plan.byHand })] : []),
+  ].join(' · ');
   return { summary, failed: false };
 }
 
 /** Counts only: an import report's error text can quote source content. */
 function importSettlementSummary(report: ImportSettlement) {
-  const ending = match(report.outcome)
-    .with('completed', () => 'finished')
-    .with('failed', () => 'failed')
-    .with('cancelled', () => 'cancelled')
+  const label = { import: importLabel(report.source) };
+  const heading = match(report.outcome)
+    .with('completed', () => t('agentSession.importFinished', label))
+    .with('failed', () => t('agentSession.importFailed', label))
+    .with('cancelled', () => t('agentSession.importCancelled', label))
     .exhaustive();
-  const heading = `${importLabel(report.source)} ${ending}`;
-  let summary = `${heading} · ${report.imported} of ${report.planned} imported`;
   const failures = report.failureCount ?? report.failures.length;
-  if (failures) summary += ` · ${failures} failed`;
-  if (report.partialDatabaseRows) {
-    const rows = report.partialDatabaseRows;
-    summary += ` · ${rows} ${rows === 1 ? 'row' : 'rows'} from unfinished databases`;
-  }
-  const handCount = report.handItems.length;
-  if (handCount)
-    summary += ` · ${handCount} ${handCount === 1 ? 'needs' : 'need'} you`;
+  const summary = [
+    heading,
+    t('agentSession.importedOf', {
+      imported: report.imported,
+      planned: report.planned,
+    }),
+    ...(failures ? [t('agentSession.failedCount', { count: failures })] : []),
+    ...(report.partialDatabaseRows
+      ? [t('agentSession.partialRows', { count: report.partialDatabaseRows })]
+      : []),
+    ...(report.handItems.length
+      ? [t('agentSession.needYou', { count: report.handItems.length })]
+      : []),
+  ].join(' · ');
   return {
     summary,
     failed: report.outcome === 'failed' || failures > 0,
@@ -130,7 +143,7 @@ export function SessionEventRow(props: {
     match(props.event)
       .with({ kind: 'app.connected' }, (event) => ({
         icon: Plug,
-        summary: `${event.payload.app} connected`,
+        summary: t('agentSession.appConnected', { app: event.payload.app }),
         failed: false,
         review: false,
       }))
@@ -159,7 +172,7 @@ export function SessionEventRow(props: {
       }))
       .exhaustive((_unknown) => ({
         icon: Info,
-        summary: 'System event',
+        summary: t('agentSession.systemEvent'),
         failed: false,
         review: false,
       }));
@@ -167,7 +180,7 @@ export function SessionEventRow(props: {
     const date = new Date(props.event.createdAt);
     return Number.isNaN(date.getTime())
       ? props.event.createdAt
-      : date.toLocaleString(undefined, {
+      : date.toLocaleString(formatLocale(), {
           dateStyle: 'full',
           timeStyle: 'long',
         });
@@ -200,7 +213,7 @@ export function SessionEventRow(props: {
             class="shrink-0"
             onClick={() => open()(props.event.subjectId)}
           >
-            View review
+            {t('agentSession.viewReview')}
           </Button>
         )}
       </Show>

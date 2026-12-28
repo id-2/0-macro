@@ -1534,19 +1534,25 @@ export function CallCardLayout(props: InboxCardLayoutProps) {
 
     if (entity.type === 'call' && entity.status === 'MISSED') {
       return {
-        title: entity.name ? `Missed call in ${entity.name}` : 'Missed call',
+        title: entity.name
+          ? t('callsView.missedCallIn', { name: entity.name })
+          : t('callsView.missedCall'),
       };
     }
 
     if (entity.type === 'call' && entity.status === 'UNATTENDED') {
       return {
         title: entity.name
-          ? `Call unattended in ${entity.name}`
-          : 'Call unattended',
+          ? t('callsView.unattendedIn', { name: entity.name })
+          : t('callsView.callUnattended'),
       };
     }
 
-    return { title: entity.name ? `Call in ${entity.name}` : 'Call' };
+    return {
+      title: entity.name
+        ? t('callsView.callIn', { name: entity.name })
+        : t('callsView.call'),
+    };
   });
 
   const participantIds = () =>
@@ -1556,11 +1562,13 @@ export function CallCardLayout(props: InboxCardLayoutProps) {
     const entity = props.item.entity;
     if (entity.type !== 'call') {
       return getNotificationTag(props.item.notification) === 'call_started'
-        ? 'In progress'
+        ? t('callsView.inProgress')
         : undefined;
     }
     if (entity.durationMs != null) return formatCallDuration(entity.durationMs);
-    return entity.isActive ? 'In progress' : 'No duration';
+    return entity.isActive
+      ? t('callsView.inProgress')
+      : t('callsView.noDuration');
   };
 
   return (

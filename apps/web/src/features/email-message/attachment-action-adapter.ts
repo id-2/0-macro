@@ -1,17 +1,18 @@
 import { preloadFileViewer } from '@app/components/entity-detail/preload-file-viewer';
+import { t } from '@app/lib/i18n';
 import { beginInteraction } from '@app/observability/flow';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { toast } from '@core/component/Toast/Toast';
 import { fileTypeToBlockName } from '@core/constant/allBlocks';
 import { startFileDownload } from '@core/util/createFileDownload';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { type Span, Telemetry } from '@rox-one/observability';
 import { emailAttachmentDownloadSource } from '@queries/email/attachment-download';
 import { getEmailAttachmentDocument } from '@queries/email/integration';
 import {
   discardPrefetchedDocumentFile,
   prefetchDocumentFile,
 } from '@queries/storage/binary-document';
+import { type Span, Telemetry } from '@rox-one/observability';
 import { FileTypeMap } from '@service-storage/fileTypeMap';
 import type { FileType } from '@service-storage/generated/schemas/fileType';
 import { type EmailAttachment, isCalendarFile } from './core/email-message';
@@ -60,9 +61,9 @@ export function createEmailAttachmentOpener() {
     fireAndForget(preloadFileViewer(blockName), 'email-attachment');
     const response = await findDriveCopy(attachmentId, span);
     if (response.isErr()) {
-      span.error('Attachment unavailable');
-      toast.failure('Attachment unavailable', {
-        subtext: 'Please try again',
+      span.error(t('emailMessage.attachmentUnavailable'));
+      toast.failure(t('emailMessage.attachmentUnavailable'), {
+        subtext: t('emailMessage.tryAgain'),
       });
       return Telemetry.error(
         new Error(

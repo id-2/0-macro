@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import { Button } from '@ui/components/Button';
@@ -43,11 +44,11 @@ export function AddColumnButton(props: {
             variant="ghost"
             size="sm"
             disabled={pending()}
-            aria-label={props.label ?? 'Add column'}
+            aria-label={props.label ?? t('databaseView.addColumn')}
             onClick={() => fireAndForget(add(), 'database')}
           >
             <PlusIcon class="size-3.5" />
-            {props.label ?? 'Add column'}
+            {props.label ?? t('databaseView.addColumn')}
           </Button>
         }
       >
@@ -55,8 +56,8 @@ export function AddColumnButton(props: {
           variant="ghost"
           size="icon-sm"
           disabled={pending()}
-          aria-label={props.label ?? 'Add column'}
-          tooltip={props.label ?? 'Add column'}
+          aria-label={props.label ?? t('databaseView.addColumn')}
+          tooltip={props.label ?? t('databaseView.addColumn')}
           onClick={() => fireAndForget(add(), 'database')}
         >
           <PlusIcon class="size-3.5" />

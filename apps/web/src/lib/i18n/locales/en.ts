@@ -1,21 +1,27 @@
 import accountManager from './en/account-manager';
 import actionFields from './en/action-fields';
 import activity from './en/activity';
+import activityYou from './en/activity-you';
 import agentAssignee from './en/agent-assignee';
 import agentAutoArchive from './en/agent-auto-archive';
 import agentCards from './en/agent-cards';
+import agentChip from './en/agent-chip';
 import agentControls from './en/agent-controls';
 import agentCreator from './en/agent-creator';
 import agentEvidence from './en/agent-evidence';
+import agentInteractions from './en/agent-interactions';
 import agentNavigation from './en/agent-navigation';
 import agentNotificationSettings from './en/agent-notification-settings';
 import agentObjectAccess from './en/agent-object-access';
+import agentOrigin from './en/agent-origin';
 import agentPermissions from './en/agent-permissions';
 import agentPermissionsChat from './en/agent-permissions-chat';
 import agentRequests from './en/agent-requests';
 import agentScreen from './en/agent-screen';
+import agentSession from './en/agent-session';
 import agentSessionLoad from './en/agent-session-load';
 import agentSetup from './en/agent-setup';
+import agentToolWording from './en/agent-tool-wording';
 import agentUi from './en/agent-ui';
 import agentWork from './en/agent-work';
 import agentsView from './en/agents-view';
@@ -42,6 +48,7 @@ import channelLabels from './en/channel-labels';
 import channelNotificationStacks from './en/channel-notification-stacks';
 import channelSections from './en/channel-sections';
 import channelUi from './en/channel-ui';
+import channelView from './en/channel-view';
 import channelsUi from './en/channels-ui';
 import codexConnection from './en/codex-connection';
 import commandMenu from './en/command-menu';
@@ -57,6 +64,7 @@ import crm from './en/crm';
 import crmExtra from './en/crm-extra';
 import crmRecord from './en/crm-record';
 import databaseAnswers from './en/database-answers';
+import databaseView from './en/database-view';
 import dictation from './en/dictation';
 import documentLoading from './en/document-loading';
 import drive from './en/drive';
@@ -64,6 +72,8 @@ import dynamicUiWidgets from './en/dynamic-ui-widgets';
 import emailAccounts from './en/email-accounts';
 import emailConnect from './en/email-connect';
 import emailEmpty from './en/email-empty';
+import emailMessage from './en/email-message';
+import emailReminder from './en/email-reminder';
 import emailThread from './en/email-thread';
 import emailViews from './en/email-views';
 import entityActions from './en/entity-actions';
@@ -200,6 +210,7 @@ import planRaise from './en/plan-raise';
 import prPage from './en/pr-page';
 import promptBlock from './en/prompt-block';
 import propertyPopover from './en/property-popover';
+import reconnectPrompt from './en/reconnect-prompt';
 import reviewsView from './en/reviews-view';
 import routineCatalog from './en/routine-catalog';
 import routineDrafts from './en/routine-drafts';
@@ -270,6 +281,9 @@ import video from './en/video';
 import viewMenus from './en/view-menus';
 import workspaceLayouts from './en/workspace-layouts';
 export default {
+  databaseView,
+  emailReminder,
+  emailMessage,
   crmExtra,
   schedulingExtra,
   calendarExtra,
@@ -279,6 +293,7 @@ export default {
   agentUi,
   aiStudio,
   channelUi,
+  channelView,
   routinesUi,
   routineCatalog,
   connectorImport,
@@ -292,6 +307,7 @@ export default {
   accountManager,
   actionFields,
   activity,
+  activityYou,
   agentAssignee,
   agentAutoArchive,
   agentCards,
@@ -305,6 +321,11 @@ export default {
   agentRequests,
   agentSessionLoad,
   agentScreen,
+  agentSession,
+  agentToolWording,
+  agentInteractions,
+  agentChip,
+  agentOrigin,
   agentSetup,
   agentWork,
   aiToolRows,
@@ -321,6 +342,7 @@ export default {
   artifacts,
   calendar,
   calendarPrompt,
+  reconnectPrompt,
   calls,
   callsView,
   channelComposer,

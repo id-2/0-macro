@@ -198,7 +198,9 @@ function QueuedRow(props: QueuedRowProps) {
       ? (draft() ?? stripAgentContext(props.item.prompt ?? '')).trim()
       : '';
   const previewLabel = () =>
-    isPrompt() ? 'Attached files' : 'Compact the conversation';
+    isPrompt()
+      ? t('agentSession.attachedFiles')
+      : t('agentSession.compactConversation');
   const open = () => {
     props.onExpandedChange(true);
     focusBody?.();
@@ -265,7 +267,11 @@ function QueuedRow(props: QueuedRowProps) {
         {/* One slot, one text: the preview and the editor take turns in it. */}
         <div class="min-w-0 flex-1">
           <Tooltip
-            label={isPrompt() ? 'Edit queued message' : 'Open queued action'}
+            label={
+              isPrompt()
+                ? t('agentSession.editQueued')
+                : t('agentSession.openQueued')
+            }
             as="div"
             // A block-level trigger: the default inline-flex one sizes to the
             // unbroken preview text, so the preview never truncates and runs
@@ -338,27 +344,27 @@ function QueuedRow(props: QueuedRowProps) {
             <span
               class="shrink-0 text-xs text-failure-ink"
               role="status"
-              title="This message could not be sent. It is still queued."
+              title={t('agentSession.stillQueued')}
             >
-              Not sent
+              {t('agentSession.notSent')}
             </span>
           </Show>
           <Show when={props.onSteer}>
             <Button
-              aria-label="Steer"
+              aria-label={t('agentSession.steer')}
               variant="ghost"
               size="xs"
-              tooltip="Interrupt the current turn and send this message next"
+              tooltip={t('agentSession.steerHint')}
               disabled={props.disabled}
               onClick={() => props.onSteer?.()}
               class="shrink-0"
             >
-              Steer
+              {t('agentSession.steer')}
             </Button>
           </Show>
           <Button
-            aria-label="Remove queued message"
-            tooltip="Remove queued message"
+            aria-label={t('agentSession.removeQueued')}
+            tooltip={t('agentSession.removeQueued')}
             variant="ghost"
             size="icon-sm"
             disabled={props.disabled}
@@ -602,7 +608,7 @@ function CompactBody(props: QueuedRowProps) {
         }
       }}
     >
-      Compact the conversation
+      {t('agentSession.compactConversation')}
     </div>
   );
 }

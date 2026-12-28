@@ -165,7 +165,7 @@ export function ChannelDetailTitle(props: ChannelDetailHeaderProps) {
         <ChannelTitleIcon channelId={props.channelId} />
       </TeammateHeaderFace>
       <span class="truncate text-sm font-semibold">
-        {channelName() ?? 'New Channel'}
+        {channelName() ?? t('channelView.newChannel')}
       </span>
     </div>
   );
@@ -216,7 +216,7 @@ export function ChannelDetailTabs(props: {
   return (
     <Tabs
       ref={setTabsElement}
-      aria-label="Channel sections"
+      aria-label={t('channelView.channelTabs')}
       size="sm"
       touch="inset"
       class="shrink-0"
@@ -298,12 +298,12 @@ export function ChannelDetailActions(
         <Suspense fallback={null}>
           <ChannelInviteButton
             channelId={props.channelId}
-            channelName={channelName() ?? 'New Channel'}
+            channelName={channelName() ?? t('channelView.newChannel')}
             channelType={channelType()}
           />
         </Suspense>
       </Show>
-      <HeaderActionGroup label="Conversation actions">
+      <HeaderActionGroup label={t('channelView.conversationActions')}>
         <Show when={screenHarnessId()}>
           {(harnessId) => (
             <Suspense fallback={null}>
@@ -356,7 +356,11 @@ function DesktopChannelDetailTopBar(
       >
         <div class="flex min-w-0 shrink items-center gap-1">
           <Suspense
-            fallback={<Skeleton.Breadcrumb label="Loading conversation name" />}
+            fallback={
+              <Skeleton.Breadcrumb
+                label={t('channelView.loadingConversationName')}
+              />
+            }
           >
             <Show
               when={props.leading}
@@ -424,7 +428,7 @@ function TouchChannelDetailTopBar(props: ChannelDetailHeaderProps) {
             onFind={find}
             triggerProps={{
               class: 'min-w-0 max-w-full gap-2',
-              'aria-label': 'Channel actions',
+              'aria-label': t('channelView.channelActions'),
             }}
             views={{
               options: tabs(),
@@ -478,7 +482,7 @@ function TouchChannelDetailTopBar(props: ChannelDetailHeaderProps) {
             <Suspense fallback={null}>
               <ChannelInviteButton
                 channelId={props.channelId}
-                channelName={channelName() ?? 'New Channel'}
+                channelName={channelName() ?? t('channelView.newChannel')}
                 channelType={channelType()}
               />
             </Suspense>
@@ -520,7 +524,7 @@ function ChannelDetailContent(props: ChannelDetailProps) {
   // Above the sidebar's provider: a teammate DM's name is its teammate's.
   const teammate = useDmTeammate(() => channelId);
   const channelName = () => teammate()?.name ?? directoryName();
-  useSplitDisplayName(() => channelName() ?? 'New Channel');
+  useSplitDisplayName(() => channelName() ?? t('channelView.newChannel'));
   const analytics = useAnalytics();
   // Keyed by channel id, so this counts one open per channel shown.
   onMount(() => {
@@ -708,7 +712,9 @@ function ChannelDetailContent(props: ChannelDetailProps) {
                 <Suspense
                   fallback={
                     <div class="flex h-12 shrink-0 items-center px-3">
-                      <Skeleton.Breadcrumb label="Loading conversation name" />
+                      <Skeleton.Breadcrumb
+                        label={t('channelView.loadingConversationName')}
+                      />
                     </div>
                   }
                 >
@@ -716,7 +722,7 @@ function ChannelDetailContent(props: ChannelDetailProps) {
                     render={props.children}
                     context={{
                       channelId,
-                      name: () => channelName() ?? 'New Channel',
+                      name: () => channelName() ?? t('channelView.newChannel'),
                     }}
                   />
                 </Suspense>
@@ -738,7 +744,7 @@ function ChannelDetailContent(props: ChannelDetailProps) {
                   <Suspense
                     fallback={
                       <Skeleton.List
-                        label="Loading attachments"
+                        label={t('channelView.loadingAttachments')}
                         variant="entity"
                         count={6}
                         class="p-2"
@@ -754,7 +760,7 @@ function ChannelDetailContent(props: ChannelDetailProps) {
                   <Suspense
                     fallback={
                       <Skeleton.List
-                        label="Loading calls"
+                        label={t('channelView.loadingCalls')}
                         variant="entity"
                         count={6}
                         class="p-2"
@@ -770,7 +776,7 @@ function ChannelDetailContent(props: ChannelDetailProps) {
                   <Suspense
                     fallback={
                       <Skeleton.List
-                        label="Loading participants"
+                        label={t('channelView.loadingParticipants')}
                         variant="entity"
                         count={6}
                         class="p-2"
@@ -796,7 +802,7 @@ function ChannelDetailContent(props: ChannelDetailProps) {
                   <Suspense
                     fallback={
                       <Skeleton.Media
-                        label="Loading call"
+                        label={t('channelView.loadingCall')}
                         aspect="16/9"
                         class="p-4"
                       />

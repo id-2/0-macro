@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Skeleton } from '@ui/components/Skeleton';
 
 /**
@@ -19,7 +20,7 @@ export function TranscriptSkeletonTurns() {
 export function AgentSessionBlockSkeleton() {
   return (
     <Skeleton.Root
-      label="Loading conversation"
+      label={t('agentSession.loadingConversation')}
       class="flex size-full min-h-0 flex-col overflow-hidden touch:pb-(--mobile-content-inset-bottom)"
     >
       <span class="flex h-10 shrink-0 items-center gap-2 px-3">

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { getWebOrigin } from '@core/util/webOrigin';
@@ -47,9 +48,9 @@ export function ChannelJoinLinkButton(props: {
   };
 
   const buttonLabel = () => {
-    if (getJoinLinkMutation.isPending) return 'Generating link';
-    if (copied()) return 'Copied';
-    return 'Copy invite link';
+    if (getJoinLinkMutation.isPending) return t('channelView.generatingLink');
+    if (copied()) return t('channelView.copied');
+    return t('channelView.copyInviteLink');
   };
 
   const copyJoinLink = async () => {
@@ -64,7 +65,7 @@ export function ChannelJoinLinkButton(props: {
       );
     } catch (error) {
       console.error('Failed to copy channel join link', error);
-      toast.failure('Failed to copy channel join link');
+      toast.failure(t('channelView.copyInviteLinkFailed'));
       return;
     }
 

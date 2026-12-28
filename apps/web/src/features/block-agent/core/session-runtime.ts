@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { CODEX_BOT_ID } from '@core/constant/codexAgent';
 import { CURSOR_BOT_ID } from '@core/constant/cursorAgent';
 import { ROX_CODER_BOT_ID } from '@core/constant/macroCoder';
@@ -34,5 +35,5 @@ export function sessionRunsOnMachine(session: {
 }
 
 /** Why a public link on such a session offers only view access. */
-export const MACHINE_SESSION_PUBLIC_LINK_REASON =
-  'Sessions that run on a machine can only be shared publicly as view-only. Share it with your team or a channel to let others edit.';
+export const machineSessionPublicLinkReason = () =>
+  t('agentSession.machineViewOnly');

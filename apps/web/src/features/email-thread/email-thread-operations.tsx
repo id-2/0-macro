@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { queryReadyGate } from '@queries/gate';
 import type {
   MailboxAction,
@@ -9,17 +10,27 @@ import { useThreadOperations } from './queries/thread-operations';
 function actionDescription(action: MailboxAction): string {
   switch (action.kind) {
     case 'read':
-      return action.value ? 'Mark as read' : 'Mark as unread';
+      return action.value
+        ? t('emailThread.actionMarkRead')
+        : t('emailThread.actionMarkUnread');
     case 'flagged':
-      return action.value ? 'Star messages' : 'Unstar messages';
+      return action.value ? t('emailThread.star') : t('emailThread.unstar');
     case 'archived':
-      return action.value ? 'Archive' : 'Restore to Inbox';
+      return action.value
+        ? t('emailThread.archive')
+        : t('emailThread.restoreToInbox');
     case 'trashed':
-      return action.value ? 'Move to Trash' : 'Restore to Inbox';
+      return action.value
+        ? t('emailThread.moveToTrash')
+        : t('emailThread.restoreToInbox');
     case 'junk':
-      return action.value ? 'Move to Junk' : 'Restore from Junk';
+      return action.value
+        ? t('emailThread.moveToJunk')
+        : t('emailThread.restoreFromJunk');
     case 'category':
-      return `${action.value.present ? 'Add' : 'Remove'} category “${action.value.name}”`;
+      return action.value.present
+        ? t('emailThread.addCategory', { name: action.value.name })
+        : t('emailThread.removeCategory', { name: action.value.name });
   }
 }
 
@@ -54,8 +65,8 @@ export function MailboxOperationsNotice(props: {
             <p>
               {actionDescription(operation.action)}:{' '}
               {operation.state === 'pending'
-                ? 'Waiting for mailbox confirmation.'
-                : 'Could not apply this change. Try the action again.'}
+                ? t('emailThread.waitingMailbox')
+                : t('emailThread.applyFailed')}
             </p>
           )}
         </For>
