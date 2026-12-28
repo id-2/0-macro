@@ -68,6 +68,7 @@
     {"route":"tasks-time","navigable":true,"segments":["tasks","time",":"]},
     {"route":"reviews-pr","navigable":true,"segments":["reviews","pr",":"]},
     {"route":"external-chat","navigable":true,"segments":["external","chat",":"]},
+    {"route":"external-bot","navigable":true,"segments":["external","bot",":"]},
     {"route":"view-calendar-share-accept","navigable":false,"segments":["calendar","share",":"]},
     {"route":"calls-call","navigable":true,"segments":["calls","call",":"]},
     {"route":"companies-pipeline","navigable":true,"segments":["companies","pipeline",":"]},
