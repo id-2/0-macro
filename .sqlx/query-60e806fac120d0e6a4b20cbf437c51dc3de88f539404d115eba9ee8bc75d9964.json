@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messenger_bot_account SET state = 'disconnected', generation = generation + 1, token_ciphertext = NULL,\n                encryption_version = NULL, kms_key_id = NULL, lease_token = NULL, last_error = NULL,\n                updated_at = now()\n            WHERE user_id = $1 AND provider = $2 AND generation = $3 AND state IN ('connected', 'signed_out')\n            RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "60e806fac120d0e6a4b20cbf437c51dc3de88f539404d115eba9ee8bc75d9964"
+}

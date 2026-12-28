@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messenger_bot_account SET lease_token = NULL, next_poll_at = now() WHERE id = $1 AND lease_token = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "97e217d911ad0baeb996071f714114757968085280d352b8eb3ed493cc5063de"
+}

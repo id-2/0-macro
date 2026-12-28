@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM messenger_bot_account WHERE id = $1 AND user_id = $2 AND generation = $3 AND state = 'connected'\n            FOR NO KEY UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ed8cbeb991d02b8fbc0a0a027060ca3b5e74a6d2606bfa6acd9f608ddb652ba7"
+}

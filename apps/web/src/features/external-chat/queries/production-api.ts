@@ -121,7 +121,9 @@ function content(request: ChatSend): ExternalChatReplyContent {
     }))
     .exhaustive((unknown) => {
       // ChatSend is built by this client, so an unknown kind is a bug here.
-      throw new Error(`Unsupported WhatsApp send: ${JSON.stringify(unknown)}`);
+      throw new Error(
+        `Unsupported external chat send: ${JSON.stringify(unknown)}`
+      );
     });
 }
 
@@ -247,6 +249,7 @@ export const externalChatApi: ExternalChatApi = {
         : undefined,
       unreadCount: view.unreadCount,
       pictureUrl: pictureUrl(view.pictureFileId),
+      membersUnknown: view.kind === 'group' && !view.members,
       members: (view.members?.participants ?? []).map((person) => ({
         id: person.jid,
         // The server names everyone (provider name, else phone number).
@@ -266,6 +269,8 @@ export const externalChatApi: ExternalChatApi = {
         : undefined,
       limits: {
         textBytes: view.limits.textLimitBytes,
+        textChars: view.limits.textLimitChars ?? undefined,
+        captionChars: view.limits.captionLimitChars ?? undefined,
         attachmentBytes: view.limits.attachmentLimitBytes,
         attachmentTypes: view.limits.attachmentTypes,
         editSeconds: view.limits.mutationWindowSeconds,

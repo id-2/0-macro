@@ -5,6 +5,8 @@ import { markdownToWhatsApp, whatsappToMarkdown } from './formatting';
 export const whatsappProvider: ChatProvider = {
   ...providerIdentity('whatsapp'),
   badgeClass: 'bg-[#25D366] text-[#fff]',
+  sendsAs: 'person',
+  fileReplies: true,
   formatting: {
     toMarkdown: whatsappToMarkdown,
     fromMarkdown: markdownToWhatsApp,
