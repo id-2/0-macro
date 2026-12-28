@@ -496,7 +496,8 @@ async fn teams_row(
         .unwrap_or(0);
     let invites = count_rows(conn, "team_invite", "created_at >= $1", Some(since))
         .await?
-        .unwrap_or(0);
+        .map(|invites| format!(", {invites} invites sent in the period"))
+        .unwrap_or_default();
     let queue = pending_queue(
         conn,
         "owner_team_event_outbox",
@@ -509,7 +510,10 @@ async fn teams_row(
     }
     Ok(service_row(
         "teams",
-        observed("available", format!("{teams} teams ({archived} archived)")),
+        observed(
+            "available",
+            format!("{teams} teams ({archived} archived){invites}"),
+        ),
         json!({"state": "full", "detail": "teams, seats, invites and outbox backlog"}),
         Some(conflicts),
         None,

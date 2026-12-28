@@ -44,8 +44,8 @@ use crate::service::{
     },
     owner_allocations, owner_capacity,
     owner_change::{Change, ChangeError},
-    owner_directory, owner_feed, owner_membership, owner_overview, owner_plans, owner_policy,
-    owner_services, owner_supply, owner_team_limits,
+    owner_defaults, owner_directory, owner_feed, owner_membership, owner_overview, owner_plans,
+    owner_policy, owner_services, owner_supply, owner_team_limits,
 };
 
 pub(super) const CSRF: &str = "x-rox-owner-csrf";
@@ -609,6 +609,7 @@ impl AuditFilter {
                         | "admins"
                         | "feed"
                         | "plans"
+                        | "defaults"
                         | "overview"
                 )
             )
@@ -676,6 +677,7 @@ enum Domain {
     Admins,
     Feed,
     Plans,
+    Defaults,
     Overview,
 }
 
@@ -693,6 +695,7 @@ impl Domain {
             Self::Admins => "admins",
             Self::Feed => "feed",
             Self::Plans => "plans",
+            Self::Defaults => "defaults",
             Self::Overview => "overview",
         }
     }
@@ -710,6 +713,7 @@ impl Domain {
             Self::Admins => owner_admins::read(conn, query).await,
             Self::Feed => owner_feed::read(conn, query).await,
             Self::Plans => owner_plans::read(conn, query).await,
+            Self::Defaults => owner_defaults::read(conn, query).await,
             Self::Overview => owner_overview::read(conn, query).await,
         }
     }
@@ -760,6 +764,10 @@ impl Domain {
                 let (change, action) = owner_plans::prepare(conn, input).await?;
                 (change, Prepared::Plans(action))
             }
+            Self::Defaults => {
+                let (change, action) = owner_defaults::prepare(conn, input).await?;
+                (change, Prepared::Defaults(action))
+            }
             Self::Capacity | Self::Overview => {
                 return Err(ChangeError::Invalid);
             }
@@ -780,6 +788,7 @@ enum Prepared {
     Admins(owner_admins::Prepared),
     Feed(owner_feed::Prepared),
     Plans(owner_plans::Prepared),
+    Defaults(owner_defaults::Prepared),
 }
 
 impl Prepared {
@@ -800,6 +809,7 @@ impl Prepared {
             Self::Admins(action) => action.apply(conn, owner, command_id).await,
             Self::Feed(action) => action.apply(conn, owner, command_id).await,
             Self::Plans(action) => action.apply(conn, command_id).await,
+            Self::Defaults(action) => action.apply(conn, command_id).await,
         }
     }
 }
@@ -1225,7 +1235,11 @@ async fn transact(
         Ok(Operation::Read(read))
             if matches!(
                 read.domain,
-                Domain::Overview | Domain::Services | Domain::Feed | Domain::Plans
+                Domain::Overview
+                    | Domain::Services
+                    | Domain::Feed
+                    | Domain::Plans
+                    | Domain::Defaults
             ) =>
         {
             Some((read.domain, read.query.clone()))
@@ -1346,6 +1360,7 @@ async fn apply(
                 Domain::Services => owner_services::check(&read.query).map(|()| Value::Null),
                 Domain::Feed => owner_feed::check(&read.query).map(|()| Value::Null),
                 Domain::Plans => owner_plans::check(&read.query).map(|()| Value::Null),
+                Domain::Defaults => owner_defaults::check(&read.query).map(|()| Value::Null),
                 domain => domain.read(conn, read.query).await,
             }
             .map_err(Failure::from)
@@ -1372,7 +1387,7 @@ async fn read_events(
         'event_id',event_id,'request_id',request_id,'occurred_at',occurred_at,
         'phase',phase,'operation',operation,'action',action,'command_id',command_id,
         'scope',scope,'reason',reason,'outcome',outcome,'replay_of',replay_of)
-        || CASE WHEN $2 AND action IN ('directory','membership','policy','services','capacity','supply','allocations','team_limits','admins','feed','plans') THEN '{}'::jsonb
+        || CASE WHEN $2 AND action IN ('directory','membership','policy','services','capacity','supply','allocations','team_limits','admins','feed','plans','defaults') THEN '{}'::jsonb
            ELSE jsonb_build_object('before',before_value,'after',after_value) END
         || CASE WHEN $2 THEN '{}'::jsonb ELSE jsonb_build_object(
             'actor_account_id',actor_account_id,'target_id',target_id) END AS event

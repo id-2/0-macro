@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT effect AS \"effect!\", permission_ceiling FROM extension_team_policies\n               WHERE package_id = $1\n                 AND (team_id IN (SELECT team_id FROM team_user WHERE user_id = $2) OR team_id = $3)\n               UNION ALL\n               -- What the platform owner took away for everyone.\n               SELECT 'deny', NULL FROM owner_global_defaults\n               WHERE area = 'plugins' AND value -> 'unavailable' ? $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "effect!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "permission_ceiling",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "74898053b498ce7bcd8382703f9a49912c7f9d2fee3265212975cdf6e10aae09"
+}
