@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT tier, description, benefits, sale_closed, monthly_price_cents,\n                    annual_price_per_month_cents, max_active_routines, storage_quota_bytes\n             FROM owner_plan_terms",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tier",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "benefits",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 3,
+        "name": "sale_closed",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "monthly_price_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "annual_price_per_month_cents",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "max_active_routines",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "storage_quota_bytes",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "4b3edd444d40564c754dfbb109964e1dc547f98672d72c3621c388eef58ef3c0"
+}
