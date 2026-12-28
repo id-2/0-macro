@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod test;
+
 use axum::{
     Json, Router,
     extract::{FromRef, Path, Query, State},
@@ -5,7 +8,11 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-use messages_core::{api::MessageServiceApi, models::*, ports::*};
+use entity_access_inbound::axum_extractors::{
+    ExtractorError, entity_scopes, message_sender_entity_access_receipt,
+    principal_entity_access_receipt, refuse_out_of_scope,
+};
+use messages_core::{api::MessageServiceApi, mentions::MessageReferenceKind, models::*, ports::*};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use uuid::Uuid;
@@ -159,16 +166,22 @@ pub struct ParentPath {
 
 /// HTTP failure mapping; business decisions are made by the domain service.
 #[derive(Debug, thiserror::Error)]
-#[error(transparent)]
-pub struct MessageHttpError(MessageError);
-impl From<MessageError> for MessageHttpError {
-    fn from(value: MessageError) -> Self {
-        Self(value)
-    }
+pub enum MessageHttpError {
+    /// The message service refused or failed.
+    #[error(transparent)]
+    Message(#[from] MessageError),
+    /// An account manager's grant doesn't reach the parent; the response names
+    /// the scope it lacks.
+    #[error(transparent)]
+    OutOfScope(ExtractorError),
 }
 impl IntoResponse for MessageHttpError {
     fn into_response(self) -> Response {
-        let (status, message) = match self.0 {
+        let error = match self {
+            Self::Message(error) => error,
+            Self::OutOfScope(refusal) => return refusal.into_response(),
+        };
+        let (status, message) = match error {
             MessageError::NotFound => (StatusCode::NOT_FOUND, "message or parent not found"),
             MessageError::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
             MessageError::Invalid(message) => (StatusCode::BAD_REQUEST, message),
@@ -213,10 +226,9 @@ async fn receipt_with_sender<
         MessageParent::CrmContact(_) => EntityType::CrmContact,
         MessageParent::Call(_) => EntityType::Call,
     };
-    use {
-        entity_access_inbound::axum_extractors::message_sender_entity_access_receipt,
-        entity_access_inbound::axum_extractors::principal_entity_access_receipt,
-    };
+    // The receipt below refuses these too, but without naming the scope.
+    refuse_out_of_scope(Some(&user.authorization), entity_scopes(kind))
+        .map_err(MessageHttpError::OutOfScope)?;
     let receipt = async {
         // A merged company's or contact's discussion moved with it, so its old
         // id reads and writes the discussion of the record it was merged into.
@@ -238,6 +250,32 @@ async fn receipt_with_sender<
     })
 }
 
+/// Hold what a message refers to within an account manager's grant, since a
+/// channel's members get access to it. As for an item the sender can't view, an
+/// attachment is refused and a mention stays in the text but isn't recorded.
+fn hold_references_to_grant(
+    principal: &RoxAuthorization,
+    mentions: &mut Vec<SimpleMention>,
+    attachments: &[NewAttachment],
+) -> Result<(), MessageHttpError> {
+    let within_grant = |kind: &str| {
+        // Delivery shares some kinds the message vocabulary doesn't have, such
+        // as databases. A kind neither knows is a display chip and shares nothing.
+        match MessageReferenceKind::parse(kind) {
+            Some(kind) => kind.entity_type(),
+            None => kind.parse().ok(),
+        }
+        .map_or(Ok(()), |entity_type| {
+            refuse_out_of_scope(Some(principal), entity_scopes(entity_type))
+        })
+    };
+    for attachment in attachments {
+        within_grant(&attachment.entity_type).map_err(MessageHttpError::OutOfScope)?;
+    }
+    mentions.retain(|mention| within_grant(&mention.entity_type).is_ok());
+    Ok(())
+}
+
 fn path_id(path: &ParentPath) -> Result<Uuid, MessageHttpError> {
     path.id
         .ok_or_else(|| MessageError::Invalid("message id required").into())
@@ -256,6 +294,7 @@ where
     Auth: RoxAuthorizationService,
 {
     input.attribution = sender_attribution(&user.authorization);
+    hold_references_to_grant(&user.authorization, &mut input.mentions, &input.attachments)?;
     Ok(Json(
         state
             .service
@@ -322,12 +361,24 @@ pub async fn edit<A, Auth>(
     State(state): State<MessagesRouterState<A, Auth>>,
     user: RoxAuthorizationExtractor<Auth, AnyPrincipal>,
     Path(path): Path<ParentPath>,
-    Json(input): Json<MessagePatch>,
+    Json(mut input): Json<MessagePatch>,
 ) -> Result<Json<Message>, MessageHttpError>
 where
     A: EntityAccessService,
     Auth: RoxAuthorizationService,
 {
+    let added = match &input.attachments {
+        AttachmentChange::Preserve => &[][..],
+        AttachmentChange::Replace(attachments)
+        | AttachmentChange::Delta {
+            add: attachments, ..
+        } => attachments,
+    };
+    hold_references_to_grant(
+        &user.authorization,
+        input.mentions.as_mut().unwrap_or(&mut Vec::new()),
+        added,
+    )?;
     Ok(Json(
         state
             .service

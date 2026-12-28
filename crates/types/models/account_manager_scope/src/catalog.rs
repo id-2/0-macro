@@ -11,7 +11,7 @@
 //! outside the item, GraphQL and soup `items`, `/events/stream`), every
 //! route that changes the account itself, and every route that can't be undone
 //! or outlasts revocation (permanent deletes, channel join links, adding
-//! channel participants) are `NEVER`. Routes that refuse a manager only for
+//! channel participants, sharing an item with a channel) are `NEVER`. Routes that refuse a manager only for
 //! some bodies (opening a public link, granting access) stay scoped: their
 //! handlers refuse.
 
@@ -450,7 +450,7 @@ pub(crate) const CATALOG: &[(&str, &str, Requirement)] = &[
     ("GET", "/channels/{channel_id}/participants", CHANNELS),
     ("POST", "/channels/{channel_id}/participants", NEVER),
     ("PUT", "/channels/{channel_id}/profile_picture", CHANNELS),
-    ("POST", "/channels/{channel_id}/shares", CHANNELS),
+    ("POST", "/channels/{channel_id}/shares", NEVER),
     ("POST", "/channels/{channel_id}/webhook", NEVER),
     // chat
     ("DELETE", "/chat/{chat_id}", NEVER),
@@ -704,7 +704,7 @@ pub(crate) const CATALOG: &[(&str, &str, Requirement)] = &[
     ),
     ("POST", "/documents/preview", DOCUMENTS_OR_TASKS),
     ("POST", "/documents/similarity_search", TASKS),
-    ("GET", "/documents/slug/{slug}", DOCUMENTS_OR_TASKS),
+    ("GET", "/documents/slug/{slug}", TASKS),
     ("GET", "/documents/system_skills", DOCUMENTS),
     ("POST", "/documents/upload", DOCUMENTS),
     ("DELETE", "/documents/{document_id}", DOCUMENTS_OR_TASKS),

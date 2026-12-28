@@ -259,6 +259,9 @@ await doc.shareWithChannel(channel);
 await event.shareWithChannel(channel);
 ```
 
+An account manager can't use `shareWithChannel` (403). What its own messages
+mention or attach is shared only when the grant's scopes reach it.
+
 ### Listing and searching
 
 List/search methods that can page return a genreator that auto-paginates:

@@ -16,9 +16,12 @@ use documents_core::{
 };
 use model_error_response::ErrorResponse;
 use {
-    entity_access_core::models::AccessError, entity_access_core::models::EntityType,
+    entity_access_core::models::AccessError,
+    entity_access_core::models::EntityType,
     entity_access_core::ports::EntityAccessService,
-    entity_access_inbound::axum_extractors::message_sender_entity_access_receipt,
+    entity_access_inbound::axum_extractors::{
+        document_scopes, message_sender_entity_access_receipt, refuse_out_of_scope,
+    },
 };
 use {
     messages_core::models::Message, messages_core::models::SimpleMention,
@@ -202,6 +205,13 @@ pub async fn comment_on_text_handler<
         .internal_get_basic_document(&document_id)
         .await
         .map_err(TextCommentError::Document)?;
+    // Only now is the document known to be a task or not, which an account
+    // manager's grant tells apart.
+    refuse_out_of_scope(
+        Some(&caller.authorization),
+        document_scopes(document.sub_type),
+    )
+    .map_err(|_| TextCommentError::Message(MessageError::Forbidden))?;
     let comment = comment_on_text(
         state.editing_worker.as_ref(),
         state.messages.as_ref(),

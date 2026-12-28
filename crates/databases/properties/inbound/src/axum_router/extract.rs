@@ -114,7 +114,38 @@ pub(crate) fn target_entity_type(entity_type: PropertyTargetEntityType) -> Acces
     }
 }
 
-pub(crate) async fn mint_authenticated_receipt<T, A>(
+/// Mint a receipt for an entity a request names in its body or by a property's
+/// id, which no extractor has checked: an account manager's grant must reach
+/// the entity's kind, and the acting user needs access to it.
+pub(crate) async fn mint_caller_receipt<T, A>(
+    entity_access_service: &A,
+    caller: &RoxAuthorization,
+    entity_id: &str,
+    entity_type: AccessEntityType,
+) -> Result<EntityAccessReceipt<T>, PropertiesErr>
+where
+    T: RequiredPermission,
+    A: EntityAccessService,
+{
+    entity_access_inbound::axum_extractors::refuse_out_of_scope(
+        Some(caller),
+        entity_access_inbound::axum_extractors::entity_scopes(entity_type),
+    )
+    .map_err(|_| PropertiesErr::PermissionDenied)?;
+    let user = caller
+        .acting_user()
+        .ok_or(PropertiesErr::PermissionDenied)?;
+
+    mint_authenticated_receipt(
+        entity_access_service,
+        &user.rox_user_id,
+        entity_id,
+        entity_type,
+    )
+    .await
+}
+
+async fn mint_authenticated_receipt<T, A>(
     entity_access_service: &A,
     user_id: &RoxUserIdStr<'_>,
     entity_id: &str,
@@ -132,7 +163,7 @@ where
     Ok(receipt)
 }
 
-pub(crate) async fn mint_view_receipt<A>(
+async fn mint_view_receipt<A>(
     entity_access_service: &A,
     user_id: Option<&RoxUserIdStr<'_>>,
     entity_id: &str,

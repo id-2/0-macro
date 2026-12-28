@@ -34,6 +34,7 @@ rate_limit_inbound = {workspace = true, default-features = false}
 
 [dev-dependencies]
 channel_sender = { workspace = true }
+model_user = { workspace = true }
 rox_user_id = { workspace = true }
 permissions_types = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
