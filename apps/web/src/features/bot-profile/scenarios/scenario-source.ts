@@ -5,8 +5,8 @@ import { extensionsPath } from '@app/features/extensions/core/route';
 import {
   isOwnBot,
   type TemplateBotDto,
-  templateBotsQueryOptions,
   toTemplates,
+  useTemplateBotsQuery,
 } from '@app/features/extensions/queries/bots';
 import { draftToCreateBody } from '@app/features/routines/queries/routine-draft';
 import {
@@ -72,9 +72,7 @@ function useCatalogBots() {
     ...catalogQueryOptions(extensionsClient, profileId() ?? '', {}),
     enabled: profileId() !== undefined,
   }));
-  const added = useQuery(() =>
-    templateBotsQueryOptions(documentStorageTransport)
-  );
+  const added = useTemplateBotsQuery(documentStorageTransport);
 
   return {
     templates: createMemo((): BotTemplate[] | undefined =>

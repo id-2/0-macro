@@ -203,6 +203,20 @@ pub(super) fn refuse_model(actor: Actor, task: &serde_json::Value, consent: Cons
     Ok(())
 }
 
+/// A preview can only use the bound bot's draft-only channel. Never
+/// dispatch code, a direct model prompt, another bot or a child definition.
+pub(super) fn check_trial_target(action: &ScheduledAction) -> Result<()> {
+    let bot = action
+        .bot
+        .as_ref()
+        .ok_or(ActionPolicyError::NotBotRoutine)?;
+    let agents = TaskAgents::of(&action.task).ok_or(ActionPolicyError::BotRoutineOnlyAsksBot)?;
+    if agents.other_work || agents.bots.as_slice() != [bot.bot_id] {
+        return Err(ActionPolicyError::BotRoutineOnlyAsksBot.into());
+    }
+    Ok(())
+}
+
 /// The agents a task's steps run, its sub-routines' included, and whether any
 /// of its steps is code or a model prompted directly.
 struct TaskAgents {

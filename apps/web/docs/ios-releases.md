@@ -42,6 +42,57 @@ The internal iOS product name stays `macro`. The home screen displays Rox.
 Keep AppIcon opaque and unbadged. Follow the [native artwork guide](../tauri/src-tauri/README.md#app-icons-and-launch-screens)
 to regenerate the icon and launch-screen assets together.
 
+## Activity widgets and Dynamic Island
+
+The optional `RoxWidgets` extension adds a small Home Screen widget,
+a rectangular Lock Screen widget and one aggregate Live Activity. The host
+still targets iOS 15. The extension targets iOS 17+. Older binaries and builds
+without the extension do not expose the setting or call the new command.
+The widget overlay links [RoxSpatial](../../../tooling/rox_identity/spatial.md)
+for full-color glass artwork. Lock Screen and Island templates stay monochrome.
+A previous Titanium value in a snapshot resolves to Clear.
+
+For local verification on macOS, run these commands from the repository root.
+
+- `bun tooling/rox_identity/check-apple.mjs` checks metadata, App Groups and
+  generated optics, then tests the shared package and builds the SwiftUI target.
+- Add `--simulator` to build the unsigned overlay and verify the host and all
+  three embedded extensions. This requires XcodeGen and the iOS toolchain.
+- Use `--signed /path/to/host.app` on an existing device build of the overlay to
+  verify signatures, signed App Groups, versions and bundle IDs without signing
+  or uploading an app. The script prints a separate warning if the ordinary
+  project identifiers differ. Before changing distribution identifiers, compare
+  the intended update path against the last signed archive.
+
+For manual builds from `apps/web` on macOS with XcodeGen available:
+
+1. Run `swift test --package-path tauri/ios_push_plugin/store` and
+   `just ios-widgets` for the unsigned arm64 simulator. The wrapper uses
+   `project.widgets.yml` to add the fourth target for that build, preserves
+   the two existing extensions and restores the project afterwards. Run one
+   build at a time in this checkout and keep Xcode closed during generation.
+2. For a device build, register `com.rox.one.RoxWidgets` under the app's
+   existing team and enable the existing `group.com.rox.one` App Group for
+   this extension. Use a matching profile with that capability. Build with
+   `just ios-widgets ios-build`. Check the embedded extension under
+   `PlugIns/RoxWidgets.appex`, its version, its signed App Group entitlement,
+   and the host's `NSSupportsLiveActivities` flag.
+3. Only for an authorized release after provisioning, use
+   `just ios-widgets ios-release` with the committed release numbers. It runs
+   the normal **upload** workflow with `--no-bump`. Manual signing discovers
+   the additional ID from the generated project. Standard CI and ordinary
+   `just ios-release` builds keep the three existing bundle IDs and omit
+   this extension until the release lane explicitly opts in.
+
+Test both languages, status-only and numeric consent, an approval, a failed
+session, a measured transfer, dismissal, logout, account change and disabling
+the setting. The expanded Island opens the agent list or the currently
+resolvable request. It cannot approve or reject work on a locked device.
+The host publishes local observations only. There are no remote activity
+tokens. When the host is suspended, ongoing data expires after five minutes,
+and idle or terminal data after one minute. The system schedules redraws,
+so immediate clearance from the display cannot be guaranteed.
+
 ## The flow for a PR with breaking native changes
 
 1. **`iOS Native Check`**, a job of the web app PR checks

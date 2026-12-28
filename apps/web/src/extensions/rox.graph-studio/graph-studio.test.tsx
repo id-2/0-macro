@@ -10,6 +10,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   computeGraphLayout,
   DEFAULT_GRAPH,
+  loadGraph,
+  loadRuns,
+  recordSimulatedRun,
+  removeDanglingEdges,
+  saveGraph,
+  separateDuplicates,
   validateWorkflowGraph,
 } from './model';
 import { StudioPanel } from './views';
@@ -248,6 +254,143 @@ describe('rox.graph-studio', () => {
     const layout = computeGraphLayout(DEFAULT_GRAPH);
     expect(layout.nodes).toHaveLength(4);
     expect(layout.edges).toHaveLength(3);
+  });
+
+  it('rejects a missing entry instead of starting at the first node', () => {
+    expect(
+      validateWorkflowGraph({ ...DEFAULT_GRAPH, entryNodeId: 'gone' })
+    ).toEqual({
+      valid: false,
+      issues: [{ code: 'missing_entry', nodeIds: ['gone'] }],
+    });
+  });
+
+  it('blocks dangling endpoints even when every node is reachable', async () => {
+    const graph = {
+      ...DEFAULT_GRAPH,
+      edges: [
+        ...DEFAULT_GRAPH.edges,
+        { from: 'lost', to: 'n-qa' },
+        { from: 'n-plan', to: 'removed' },
+      ],
+    };
+    expect(validateWorkflowGraph(graph)).toEqual({
+      valid: false,
+      issues: [
+        { code: 'missing_source', nodeIds: ['lost', 'n-qa'] },
+        { code: 'missing_target', nodeIds: ['n-plan', 'removed'] },
+      ],
+    });
+
+    const host = makeHost();
+    await expect(recordSimulatedRun(host, graph)).rejects.toThrow();
+    expect(await loadRuns(host)).toEqual([]);
+  });
+
+  it('rejects duplicate node IDs, blank IDs and repeated directed edges', () => {
+    const result = validateWorkflowGraph({
+      ...DEFAULT_GRAPH,
+      nodes: [
+        ...DEFAULT_GRAPH.nodes,
+        { id: 'n-plan', label: 'Other', kind: 'parallel' },
+        { id: '  ', label: 'Untitled', kind: 'step' },
+      ],
+      edges: [...DEFAULT_GRAPH.edges, { from: 'n-plan', to: 'n-build' }],
+    });
+    expect(result.issues).toEqual([
+      { code: 'duplicate_node', nodeIds: ['n-plan'] },
+      { code: 'invalid_node_id', nodeIds: [] },
+      { code: 'duplicate_edge', nodeIds: ['n-plan', 'n-build'] },
+    ]);
+  });
+
+  it('repairs legacy duplicates on demand without discarding either node', () => {
+    const graph = {
+      ...DEFAULT_GRAPH,
+      entryNodeId: 'a',
+      nodes: ['a', 'a', 'a-2'].map((id) => ({
+        id,
+        label: id,
+        kind: 'step' as const,
+      })),
+      edges: [
+        { from: 'a', to: 'a-2' },
+        { from: 'a', to: 'a-2' },
+      ],
+    };
+    const fixed = separateDuplicates(graph);
+    expect(fixed.nodes.map((n) => n.id)).toEqual(['a', 'a-3', 'a-2']);
+    expect(fixed.edges).toEqual([{ from: 'a', to: 'a-2' }]);
+    expect(separateDuplicates(fixed)).toEqual(fixed);
+    expect(graph.edges).toHaveLength(2);
+    expect(validateWorkflowGraph(fixed).issues).toEqual([
+      { code: 'unreachable', nodeIds: ['a-3'] },
+    ]);
+  });
+
+  it('never reconnects a missing endpoint while repairing IDs', () => {
+    const graph = {
+      ...DEFAULT_GRAPH,
+      entryNodeId: 'a-2',
+      nodes: ['a', 'a', '  '].map((id) => ({
+        id,
+        label: id,
+        kind: 'step' as const,
+      })),
+      edges: [
+        { from: 'a', to: 'a-3' },
+        { from: 'node-2', to: 'a' },
+      ],
+    };
+    const fixed = separateDuplicates(graph);
+    expect(fixed.nodes.map((n) => n.id)).toEqual(['a', 'a-4', 'node-3']);
+    expect(fixed.entryNodeId).toBe('a-2');
+    expect(validateWorkflowGraph(fixed).valid).toBe(false);
+    expect(removeDanglingEdges(fixed).edges).toEqual([]);
+    expect(graph.edges).toHaveLength(2);
+  });
+
+  it('repairs the entry and removes broken links only on confirmation', async () => {
+    const host = makeHost();
+    const graph = {
+      ...DEFAULT_GRAPH,
+      entryNodeId: 'gone',
+      edges: [...DEFAULT_GRAPH.edges, { from: 'missing', to: 'gone' }],
+    };
+    await saveGraph(host, graph);
+    render(() => <StudioPanel host={host} />);
+    const remove = await screen.findByText('remove_broken');
+    expect(await loadGraph(host)).toEqual(graph);
+    fireEvent.click(remove);
+    fireEvent.click(screen.getByText('cancel_repair'));
+    expect(await loadGraph(host)).toEqual(graph);
+    const [entry] = screen.getAllByText('make_entry');
+    if (!entry) throw new Error('Missing start selector');
+    fireEvent.click(entry);
+    fireEvent.click(screen.getByText('remove_broken'));
+    fireEvent.click(screen.getByText('confirm_remove_broken'));
+    expect(await loadGraph(host)).toEqual(DEFAULT_GRAPH);
+    expect(await loadRuns(host)).toEqual([]);
+  });
+
+  it('allows branches to join and distinguishes IDs containing arrows', () => {
+    expect(
+      validateWorkflowGraph({
+        ...DEFAULT_GRAPH,
+        entryNodeId: 'a',
+        nodes: ['a', 'a->b', 'b->c', 'c'].map((id) => ({
+          id,
+          label: id,
+          kind: 'step' as const,
+        })),
+        edges: [
+          { from: 'a', to: 'b->c' },
+          { from: 'a', to: 'a->b' },
+          { from: 'a->b', to: 'c' },
+          { from: 'b->c', to: 'c' },
+        ],
+      }).valid
+    ).toBe(true);
   });
 
   it('renders SVG diagram, adds a node, and queues a run into the timeline', async () => {

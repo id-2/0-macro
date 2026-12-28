@@ -348,5 +348,12 @@ before this rule; the oldest is returned.
   or send one.
 
 - `components/rail/bot-pin-strip.tsx` + `primitives/my-bots.ts`: the viewer's
-  personal bots above the lists. `useMyBots` also gives a viewer without a bot
-  their first one; the Agents workspace shares it.
+  personal bots above the lists. Chat and Agents share a setup query per
+  sign-in, including if an existing bot still needs its conversation and
+  pin. The server opens all claimed chats before attempting pins. A ready
+  response refreshes favorites, and the directory only if a chat was
+  missing. Read-only observers never start setup. Touch pins show a
+  favorite once, falling back to the bot row when no pin is visible.
+- `features/bot-profile/browser/chat-browser.tsx` opens any profile tab
+  directly from the owner's personal DM. Checking availability does not
+  start a browser session. See [browser configuration](../runbooks/bot-browsers.md).

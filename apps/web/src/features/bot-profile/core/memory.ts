@@ -18,5 +18,9 @@ export type BotMemory = {
 
 /** An entry is one line, so pasted line breaks become spaces. */
 export function entryText(value: string): string {
-  return value.replace(/\s*\n\s*/g, ' ').trim();
+  return value
+    .split(/[\r\n\u2028\u2029]+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(' ');
 }
