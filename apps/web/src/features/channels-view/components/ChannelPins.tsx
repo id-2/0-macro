@@ -1,12 +1,11 @@
+import type { MyBot } from '@app/features/agents-view/core/my-bots';
 import { t } from '@app/lib/i18n';
 import { type ChannelEntity, Entity } from '@entity';
 import { cn } from '@ui';
 import type { ParentProps } from 'solid-js';
-import { Match, Switch } from 'solid-js';
+import { Match, Show, Switch } from 'solid-js';
+import { BotAvatar, botLabel } from './rail/bot-avatar';
 import { ChannelMentionCount } from './rail/ChannelCountPill';
-
-/** How many favorites the legacy mobile Channels grid pins above its conversations. */
-export const MAX_PINNED_CHANNELS = 6;
 
 /**
  * Pinned conversations three across, like iMessage: a short last row
@@ -29,7 +28,10 @@ export function ChannelPinGrid(props: ParentProps<{ horizontal?: boolean }>) {
   );
 }
 
+type PersonalPin = { bot: MyBot; active: boolean };
+export type BotPinForChat = (channelId: string) => PersonalPin | undefined;
 export function ChannelPin(props: {
+  botPin?: PersonalPin;
   channel: ChannelEntity;
   unread: boolean;
   /** Unread messages that mention the viewer; replaces the unread dot. */
@@ -41,17 +43,31 @@ export function ChannelPin(props: {
     <div data-soup-entity data-press-surface class="rounded-xl py-1">
       <button
         type="button"
+        aria-current={props.botPin?.active ? 'page' : undefined}
         class="flex w-full min-w-0 flex-col items-center gap-2 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-accent"
         onClick={(event) => props.onActivate(event)}
       >
-        <span class="relative size-22 shrink-0">
-          <span class="grid size-full place-items-center overflow-hidden rounded-full bg-surface-2 text-ink-muted [&_img]:size-full [&_img]:object-cover [&_svg]:size-9">
-            <Entity.Icon
-              entity={props.channel}
-              suppressClick
-              showTooltip={false}
-            />
-          </span>
+        <span
+          class={cn(
+            'relative size-22 shrink-0 rounded-full',
+            props.botPin?.active &&
+              'ring-2 ring-accent ring-offset-2 ring-offset-panel'
+          )}
+        >
+          <Show
+            when={props.botPin}
+            fallback={
+              <span class="grid size-full place-items-center overflow-hidden rounded-full bg-surface-2 text-ink-muted [&_img]:size-full [&_img]:object-cover [&_svg]:size-9">
+                <Entity.Icon
+                  entity={props.channel}
+                  suppressClick
+                  showTooltip={false}
+                />
+              </span>
+            }
+          >
+            {(pin) => <BotAvatar bot={pin().bot} />}
+          </Show>
           <Switch>
             <Match when={(props.mentions ?? 0) > 0}>
               {/* A one-digit count is a 20px circle centered on the dot's center. */}
@@ -76,7 +92,14 @@ export function ChannelPin(props: {
               : 'text-ink-muted'
           )}
         >
-          {props.channel.name}
+          <Show when={props.botPin} fallback={props.channel.name}>
+            {(pin) => (
+              <>
+                <span aria-hidden="true">{pin().bot.name}</span>
+                <span class="sr-only">{botLabel(pin().bot)}</span>
+              </>
+            )}
+          </Show>
         </span>
       </button>
     </div>

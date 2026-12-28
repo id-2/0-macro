@@ -40,6 +40,7 @@ import {
 } from '../../../../core/member-discovery';
 import type { ChannelsDataSource, ChannelsSources } from '../../../../queries';
 import { deduplicateChannels } from '../../../../queries';
+import type { BotPinForChat } from '../../../ChannelPins';
 import {
   ChannelsMobileView,
   type MobileRowsOnScreen,
@@ -63,6 +64,7 @@ export function MobileSectionsView(props: {
   /** Above the favorites, scrolling with the list. */
   top?: JSX.Element;
   pinned: readonly ChannelEntity[];
+  botPin?: BotPinForChat;
   localChannels: Accessor<ChannelEntity[]>;
   openPreview?: (channel: ChannelEntity) => boolean;
 }) {
@@ -358,6 +360,7 @@ export function MobileSectionsView(props: {
         source={source}
         top={props.top}
         pinned={props.pinned}
+        botPin={props.botPin}
         openPreview={props.openPreview}
         searchQuery=""
         onClearSearch={() => {}}
