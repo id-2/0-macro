@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 121
 title: "fix(extensions): check access to every session and project an extension reads"
 date: 2026-12-28
 area: extensions
