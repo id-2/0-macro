@@ -189,7 +189,7 @@ impl<
     }
     async fn resize(&self, _session: AgentSessionId, _size: SandboxSize) -> Result<()> {
         Err(HarnessError::Container(
-            "Codex cloud compute cannot be resized from Macro".into(),
+            "Codex cloud compute cannot be resized from Rox".into(),
         ))
     }
 }

@@ -1,3 +1,4 @@
+import { ContentScale } from '@app/components/view-shell';
 import { Match, Suspense, Switch } from 'solid-js';
 import { TaskList, type TaskListProps } from './components/task-list/TaskList';
 import { TaskParentDropProvider } from './components/task-list/task-parent-drop';
@@ -27,18 +28,20 @@ export function TasksContent(props: TaskListProps) {
     <Suspense
       fallback={props.loadingContent ?? <TasksSkeleton layout={state.layout} />}
     >
-      <Switch>
-        <Match when={state.layout === 'board'}>
-          <TasksBoard ref={props.ref} />
-        </Match>
-        <Match when={state.layout === 'gantt'}>
-          <TasksGantt ref={props.ref} />
-        </Match>
-        <Match when={state.layout === 'tree'}>
-          <TaskParentDropProvider>{taskList()}</TaskParentDropProvider>
-        </Match>
-        <Match when={state.layout === 'list'}>{taskList()}</Match>
-      </Switch>
+      <ContentScale>
+        <Switch>
+          <Match when={state.layout === 'board'}>
+            <TasksBoard ref={props.ref} />
+          </Match>
+          <Match when={state.layout === 'gantt'}>
+            <TasksGantt ref={props.ref} />
+          </Match>
+          <Match when={state.layout === 'tree'}>
+            <TaskParentDropProvider>{taskList()}</TaskParentDropProvider>
+          </Match>
+          <Match when={state.layout === 'list'}>{taskList()}</Match>
+        </Switch>
+      </ContentScale>
     </Suspense>
   );
 }

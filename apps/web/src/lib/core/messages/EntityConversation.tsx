@@ -26,6 +26,7 @@ import type {
   MessageTimelinePage,
   PostMessage,
 } from '@service-storage/messages';
+import { Skeleton } from '@ui/components/Skeleton';
 import {
   type Accessor,
   createMemo,
@@ -175,7 +176,12 @@ export function EntityConversation(props: EntityConversationProps) {
   const content = () => (
     <StaticMarkdownContext>
       <Show when={!target.resolved() || query.isPending}>
-        <p class="text-xs text-ink-muted">{t('common.loadingConversation')}</p>
+        <Skeleton.List
+          variant="message"
+          count={2}
+          class="-mx-4"
+          label={t('common.loadingConversation')}
+        />
       </Show>
       <Show when={query.isError || unavailable()}>
         <MessageLoadError

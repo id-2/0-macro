@@ -57,6 +57,10 @@ use {
     gtm_invite_outbound::pg_gtm_invite_repo::PgGtmInviteRepo,
 };
 use {
+    home_layouts_core::service::HomeLayoutsServiceImpl,
+    home_layouts_outbound::pg_home_layouts_repo::PgHomeLayoutsRepo,
+};
+use {
     native_app_service_core::service::NativeAppServiceImpl,
     native_app_service_outbound::DefaultBundleFetcher,
 };
@@ -203,6 +207,7 @@ pub(crate) type ReferralServiceType =
 
 pub(crate) type GtmInviteServiceType = GtmInviteServiceImpl<PgGtmInviteRepo>;
 
+pub(crate) type HomeLayoutsServiceType = HomeLayoutsServiceImpl<PgHomeLayoutsRepo>;
 pub(crate) type WorkspaceLayoutsServiceType = WorkspaceLayoutsServiceImpl<PgWorkspaceLayoutsRepo>;
 pub(crate) type UserLanguageServiceType = crate::service::default_bot::LanguageNamesDefaultBot<
     UserLanguageServiceImpl<PgUserLanguageRepo>,
@@ -306,10 +311,6 @@ pub(crate) type TeamAgentOwnerTimeZoneType = team_agents_core::owner_time_zone::
             calendar_events_outbound::pg::PgCalendarRepository,
         >,
     >,
->;
-
-pub(crate) type FavoritesServiceType = favorites_core::service::FavoritesServiceImpl<
-    favorites_outbound::pg_favorites_repo::PgFavoritesRepo,
 >;
 
 /// Session authorization that additionally enforces account state (RX owner admin U8).
@@ -534,8 +535,6 @@ pub(crate) struct ApiContext {
     pub enterprise: Arc<crate::outbound::enterprise::EnterpriseServiceType>,
     pub domain_notice_service: Arc<DomainNoticeServiceType>,
     pub channel_service: Arc<ChannelServiceType>,
-    pub channel_messages: Arc<dyn messages_core::api::MessageCommands>,
-    pub favorites_service: Arc<FavoritesServiceType>,
     pub entity_access_service: Arc<EntityAccessServiceType>,
     pub native_app_service: Arc<NativeAppServiceImpl<DefaultBundleFetcher>>,
     pub analytics_client: Arc<AnalyticsClient>,
@@ -543,6 +542,7 @@ pub(crate) struct ApiContext {
     pub referral_service: Arc<ReferralServiceType>,
     pub gtm_invite_service: Arc<GtmInviteServiceType>,
     pub user_language_service: Arc<UserLanguageServiceType>,
+    pub home_layouts_service: Arc<HomeLayoutsServiceType>,
     pub workspace_layouts_service: Arc<WorkspaceLayoutsServiceType>,
     pub system_status_service: Arc<SystemStatusServiceType>,
     pub rate_limit_service: RateLimiter,
@@ -620,7 +620,7 @@ pub struct TokenContext {
 
 impl ApiContext {
     /// Builds live [`crate::service::provisioning::ProvisioningDependencies`] bound to
-    /// `document_storage_service` and `channels` / support welcome delivery.
+    /// `document_storage_service` and `channels`.
     pub(crate) fn provisioning_dependencies(
         &self,
     ) -> crate::service::provisioning::ProvisioningDependencies {
@@ -628,16 +628,13 @@ impl ApiContext {
             self.db.clone(),
             self.document_storage_rpc_client.clone(),
             self.channel_service.clone(),
-            self.channel_messages.clone(),
-            self.favorites_service.clone(),
-            self.entity_access_service.clone(),
         )
     }
 
     /// Spawns an immediate scoped provisioning worker tick for `owner_id` so newly
     /// activated accounts (Passkey or SSO) get their `@rox.one` mailbox, personal
-    /// calendar, personal folder, starter docs/tasks, and welcome channel without
-    /// waiting for the 5-second background poll interval.
+    /// calendar, personal folder, and starter docs/tasks without waiting for the
+    /// 5-second background poll interval.
     pub(crate) fn spawn_provisioning_tick_for_owner(&self, owner_id: uuid::Uuid) {
         let db = self.db.clone();
         let deps = self.provisioning_dependencies();

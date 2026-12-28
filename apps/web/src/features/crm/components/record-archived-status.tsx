@@ -70,7 +70,7 @@ export function RecordArchivedStatus(props: {
 export function ArchivedRecordBadge() {
   return (
     <Badge variant="outline" size="xs">
-      Archived
+      {t('crmExtra.archived')}
     </Badge>
   );
 }

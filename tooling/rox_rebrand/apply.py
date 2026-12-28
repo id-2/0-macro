@@ -31,7 +31,7 @@ from rules import (  # noqa: E402
     NPM_SCOPE_FROM,
     NPM_SCOPE_TO,
     PRESERVED_IDENTIFIERS,
-    PRESERVED_JWT_IDENTIFIERS_BY_PATH,
+    PRESERVED_WIRE_IDENTIFIERS_BY_PATH,
     PROTECTED_PATH_PREFIXES,
     RENAMED_CRATE_BASES,
     SKIP_DIRS,
@@ -481,7 +481,7 @@ def rewrite_text_content(rel: str, text: str) -> str:
     if Path(rel).name == "Cargo.lock":
         return rewrite_cargo_lock(text)
     orig = text
-    preserved = PRESERVED_JWT_IDENTIFIERS_BY_PATH.get(rel, frozenset())
+    preserved = PRESERVED_WIRE_IDENTIFIERS_BY_PATH.get(rel, frozenset())
 
     # 1. Upstream auto-deploy / noisy schedule workflow neutralization
     if rel.startswith(".github/workflows/"):

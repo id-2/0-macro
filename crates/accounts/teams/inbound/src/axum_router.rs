@@ -250,7 +250,7 @@ where
 }
 
 /// Why a program may not change who is on the team or what they can reach.
-const PROGRAM_TEAM_REFUSAL: &str = "An agent's program cannot join a team, invite people, make a join link, or change members' roles, plans, CRM access or the team's sharing defaults. Tell the user to do it in Macro, under Settings, Team.";
+const PROGRAM_TEAM_REFUSAL: &str = "An agent's program cannot join a team, invite people, make a join link, or change members' roles, plans, CRM access or the team's sharing defaults. Tell the user to do it in Rox, under Settings, Team.";
 
 /// Joining a team (accepting an invitation or using a join link), inviting
 /// people, minting a lasting join link, changing members' roles,

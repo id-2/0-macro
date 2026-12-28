@@ -240,7 +240,7 @@ impl ProgramExecutor for RejectsTypes {
         assert_eq!(shape, code_execution_core::ContextShape::default());
         Err(code_execution_core::ExecutionFailure::new(
             code_execution_core::FailureCode::Compile,
-            "The program wasn't run: it doesn't type-check against the Macro SDK.",
+            "The program wasn't run: it doesn't type-check against the Rox SDK.",
         )
         .into())
     }
@@ -279,7 +279,7 @@ async fn a_program_with_type_errors_fails_before_minting_a_credential() {
         receipt
             .error
             .unwrap()
-            .contains("doesn't type-check against the Macro SDK")
+            .contains("doesn't type-check against the Rox SDK")
     );
     assert!(credentials.0.lock().unwrap().is_empty());
 }

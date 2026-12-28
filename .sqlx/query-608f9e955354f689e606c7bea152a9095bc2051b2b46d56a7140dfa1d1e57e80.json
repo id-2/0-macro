@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT t.id, t.name, t.slug\n            FROM team t\n            WHERE t.archived_at IS NULL\n              AND NOT EXISTS (SELECT 1 FROM support_channel sc WHERE sc.team_id = t.id)\n            ORDER BY t.id\n            LIMIT $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "slug",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "608f9e955354f689e606c7bea152a9095bc2051b2b46d56a7140dfa1d1e57e80"
+}

@@ -89,7 +89,7 @@ impl FilterCompiler for ModelFilterCompiler {
             )?,
             name: "event_filter".to_owned(),
             description: Some(
-                "The request as a Macro event filter, or why it cannot be one.".to_owned(),
+                "The request as a Rox event filter, or why it cannot be one.".to_owned(),
             ),
         };
         // Withheld, so the query and the filter stay off spans and a failed

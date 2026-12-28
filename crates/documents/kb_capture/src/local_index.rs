@@ -127,6 +127,11 @@ pub struct LocalIndexSnapshot {
     pub files: BTreeMap<String, IndexedLocalFile>,
     /// Unix timestamp (milliseconds) when this scan completed.
     pub scanned_at_ms: u64,
+    /// Whether the scan saw every file. `false` when it stopped at
+    /// [`LocalIndexConfig::max_files`] or could not read something: a file missing from
+    /// `files` may then still exist.
+    #[serde(default)]
+    pub complete: bool,
 }
 
 /// Kind of incremental filesystem change detected between two scans or on a watcher event.
@@ -169,6 +174,10 @@ pub struct LocalIndexScanReport {
 
 /// Scan `root` in place (without copying files) and compute `Added` / `Modified` / `Removed`
 /// deltas relative to `previous`.
+///
+/// A previously indexed file is `Removed` only when the filesystem says it is gone, never because
+/// this scan stopped early or could not read it. A root that turns up empty is an error, since a
+/// disconnected disk leaves an empty folder behind.
 pub fn rescan_directory(
     root: &Path,
     previous: Option<&LocalIndexSnapshot>,
@@ -184,19 +193,31 @@ pub fn rescan_directory(
 
     let scanned_at_ms = now_epoch_ms();
     let mut current_files = BTreeMap::new();
-    walk_directory_in_place(
+    let complete = walk_directory_in_place(
         &canonical_root,
-        &canonical_root,
+        fs::read_dir(&canonical_root)?,
         previous,
         config,
         &mut current_files,
-    )?;
+    );
+    if let Some(prev) = previous {
+        retain_unconfirmed(&canonical_root, prev, &mut current_files);
+        // Checked last, so a disk disconnected during the scan is noticed too.
+        if prev
+            .files
+            .keys()
+            .any(|rel| !current_files.contains_key(rel))
+        {
+            ensure_root_available(&canonical_root)?;
+        }
+    }
 
     let deltas = diff_snapshots(previous, &canonical_root, &current_files);
     let snapshot = LocalIndexSnapshot {
         root_path: canonical_root,
         files: current_files,
         scanned_at_ms,
+        complete,
     };
 
     Ok(LocalIndexScanReport { snapshot, deltas })
@@ -244,11 +265,14 @@ impl LocalFolderIndex {
     }
 
     /// Process targeted filesystem watcher path events incrementally without walking unchanged subtrees.
+    ///
+    /// Discard the index after an error: it may hold part of the batch.
     pub fn apply_paths_event(
         &mut self,
         changed_paths: &[PathBuf],
     ) -> Result<Vec<LocalIndexDelta>, KbCaptureError> {
         let root = self.snapshot.root_path.clone();
+        let indexed_before = self.snapshot.files.len();
         let mut deltas = Vec::new();
         let mut touched_rel_paths = BTreeSet::new();
 
@@ -269,7 +293,8 @@ impl LocalFolderIndex {
 
             if canonical_target.is_dir() {
                 // A directory event (e.g. folder rename/paste) delegates to rescan so nested files are picked up.
-                return self.rescan();
+                deltas.extend(self.rescan()?);
+                return Ok(deltas);
             }
 
             let rel_key = to_forward_slash_path(rel);
@@ -283,13 +308,18 @@ impl LocalFolderIndex {
                     if self.snapshot.files.len() >= self.config.max_files
                         && !self.snapshot.files.contains_key(&rel_key)
                     {
+                        self.snapshot.complete = false;
                         continue;
                     }
-                    let Some(indexed) =
-                        index_single_file(&canonical_target, &rel_key, &meta, &self.config)?
-                    else {
-                        continue;
-                    };
+                    let indexed =
+                        match index_single_file(&canonical_target, &rel_key, &meta, &self.config) {
+                            Ok(Some(indexed)) => indexed,
+                            Ok(None) => continue,
+                            Err(_) => {
+                                self.snapshot.complete = false;
+                                continue;
+                            }
+                        };
                     match self.snapshot.files.get(&rel_key) {
                         None => {
                             let ext_path = indexed.external_path.clone();
@@ -319,6 +349,7 @@ impl LocalFolderIndex {
                         }
                     }
                 }
+                Err(_) if !is_gone(&canonical_target) => continue,
                 _ => {
                     if let Some(removed) = self.snapshot.files.remove(&rel_key) {
                         deltas.push(LocalIndexDelta {
@@ -355,33 +386,91 @@ impl LocalFolderIndex {
             }
         }
 
+        // The watcher naming the only file is enough to believe that it was deleted.
+        if indexed_before > 1
+            && deltas
+                .iter()
+                .any(|delta| delta.kind == LocalIndexDeltaKind::Removed)
+        {
+            ensure_root_available(&root)?;
+        }
+
         self.snapshot.scanned_at_ms = now_epoch_ms();
         Ok(deltas)
     }
 }
 
+/// Whether `path` is known not to exist, as opposed to being unreadable right now.
+fn is_gone(path: &Path) -> bool {
+    match fs::symlink_metadata(path) {
+        Ok(meta) => !meta.is_file(),
+        Err(err) => matches!(
+            err.kind(),
+            std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+        ),
+    }
+}
+
+/// Keep every previously indexed file that this scan missed but the filesystem still has.
+fn retain_unconfirmed(
+    root: &Path,
+    previous: &LocalIndexSnapshot,
+    current: &mut BTreeMap<String, IndexedLocalFile>,
+) {
+    // On a case-insensitive filesystem the old spelling of a renamed file still resolves.
+    let respelled: BTreeSet<String> = current.keys().map(|rel| rel.to_lowercase()).collect();
+    for (rel, file) in &previous.files {
+        if !current.contains_key(rel)
+            && !respelled.contains(&rel.to_lowercase())
+            && !is_gone(&root.join(rel))
+        {
+            current.insert(rel.clone(), file.clone());
+        }
+    }
+}
+
+/// Fail when the folder is missing or holds nothing but hidden and system files: its disk is more
+/// likely disconnected than every file deleted.
+fn ensure_root_available(root: &Path) -> Result<(), KbCaptureError> {
+    let available = fs::read_dir(root)?
+        .filter_map(Result::ok)
+        .any(|entry| !should_ignore_relative(Path::new(&entry.file_name())));
+    if available {
+        return Ok(());
+    }
+    Err(KbCaptureError::Io(std::io::Error::new(
+        std::io::ErrorKind::NotFound,
+        "the folder is empty; its disk may be disconnected",
+    )))
+}
+
+/// Index `dir_entries` and the folders below them into `out`; returns whether every file was seen.
 fn walk_directory_in_place(
     root: &Path,
-    dir: &Path,
+    dir_entries: fs::ReadDir,
     previous: Option<&LocalIndexSnapshot>,
     config: &LocalIndexConfig,
     out: &mut BTreeMap<String, IndexedLocalFile>,
-) -> Result<(), KbCaptureError> {
-    if out.len() >= config.max_files {
-        return Ok(());
+) -> bool {
+    let mut complete = true;
+    let mut entries = Vec::new();
+    for entry in dir_entries {
+        match entry {
+            Ok(entry) => entries.push(entry),
+            Err(_) => complete = false,
+        }
     }
-
-    let mut entries: Vec<fs::DirEntry> = fs::read_dir(dir)?.filter_map(Result::ok).collect();
     entries.sort_by_key(|entry| entry.file_name());
 
     for entry in entries {
         if out.len() >= config.max_files {
-            break;
+            return false;
         }
         let file_name = entry.file_name();
         let name_str = file_name.to_string_lossy();
         let path = entry.path();
         let Ok(meta) = fs::symlink_metadata(&path) else {
+            complete = false;
             continue;
         };
         // Never follow symlinks when indexing external folders in place.
@@ -392,7 +481,10 @@ fn walk_directory_in_place(
             if IGNORED_DIRECTORY_NAMES.contains(&name_str.as_ref()) || name_str.starts_with('.') {
                 continue;
             }
-            walk_directory_in_place(root, &path, previous, config, out)?;
+            complete &= match fs::read_dir(&path) {
+                Ok(children) => walk_directory_in_place(root, children, previous, config, out),
+                Err(_) => false,
+            };
         } else if meta.is_file() {
             if IGNORED_FILE_NAMES.contains(&name_str.as_ref()) || name_str.starts_with('.') {
                 continue;
@@ -419,12 +511,16 @@ fn walk_directory_in_place(
                 continue;
             }
 
-            if let Some(indexed) = index_single_file(&path, &rel_key, &meta, config)? {
-                out.insert(rel_key, indexed);
+            match index_single_file(&path, &rel_key, &meta, config) {
+                Ok(Some(indexed)) => {
+                    out.insert(rel_key, indexed);
+                }
+                Ok(None) => {}
+                Err(_) => complete = false,
             }
         }
     }
-    Ok(())
+    complete
 }
 
 fn index_single_file(

@@ -10,6 +10,7 @@ import {
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import {
+  createSearchParams,
   useParams,
   useNavigate as useSplitNavigate,
 } from '@app/lib/split-router';
@@ -19,8 +20,8 @@ import { SplitPanel } from '@components/app/split-panel';
 import {
   enableAgentNotifications,
   enableConversationDefaults,
-  enableRoxSettingsVariantC,
   enableCustomTaskStatuses,
+  enableRoxSettingsVariantC,
   enableWhatsappLinked,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
@@ -45,6 +46,8 @@ import {
 } from '@core/signal/settingsTab';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { isPlatform } from '@core/util/platform';
+import CaretRightIcon from '@icon/system/regular/caret-right.svg';
+import ShieldIcon from '@icon/system/regular/shield-check.svg';
 import { useOutlookAvailable } from '@queries/auth/outlook-link';
 import { useRoxComputersRollout } from '@queries/computers/computers';
 import { useSearchParams } from '@solidjs/router';
@@ -55,6 +58,7 @@ import {
   createSignal,
   type JSX,
   Match,
+  onCleanup,
   onMount,
   Show,
   Switch,
@@ -78,12 +82,17 @@ import { SettingsTabContent } from './SettingsTabContent';
 import { TeamSidebarAction } from './TeamSidebarAction';
 import { useTeamSettingsGroups } from './teamSettingsGroups';
 import {
-  getHubItem,
   hubSubTabToLegacyTab,
-  resolveHubTarget,
+  resolveSearchResultTarget,
   SETTINGS_HUB_ITEMS,
   type SettingsHubId,
 } from './variant-c/hub-config';
+import { registerHubHotkeys } from './variant-c/hub-hotkeys';
+import {
+  routedHubTarget,
+  settingsHubPath,
+  settingsHubSearch,
+} from './variant-c/hub-route';
 import { SettingsHubContent } from './variant-c/SettingsHubContent';
 import { SettingsSidebarV2 } from './variant-c/SettingsSidebarV2';
 
@@ -146,12 +155,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const splitNavigate = useSplitNavigate();
   const { groups, searchGroups, isAvailable } = useSettingsTabs();
   const variantCEnabled = () => isFeatureEnabled(enableRoxSettingsVariantC);
-  const [searchParams] = useSearchParams();
-  const [hubSubTabOverride, setHubSubTabOverride] = createSignal<{
-    tab: SettingsTab;
-    hub: SettingsHubId;
-    subTab: string;
-  }>();
+  const [hubSearch] = createSearchParams(settingsHubSearch);
   const navGroups = useTeamSettingsGroups(groups);
   // Hotkeys and touch pills follow the visible nav, which hides team pages
   // from people without a team.
@@ -165,17 +169,9 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const outlook = useOutlookAvailable();
   const macroComputers = useRoxComputersRollout();
 
-  const activeHubTarget = createMemo(() => {
-    const legacyTab = activeTabId() ?? 'Account';
-    const rawSubTab = searchParams.tab;
-    const querySubTab = typeof rawSubTab === 'string' ? rawSubTab : undefined;
-    const base = resolveHubTarget(legacyTab, querySubTab);
-    const override = hubSubTabOverride();
-    if (override && override.tab === legacyTab && override.hub === base.hub) {
-      return { hub: override.hub, subTab: override.subTab };
-    }
-    return base;
-  });
+  const activeHubTarget = createMemo(() =>
+    routedHubTarget(activeTabId() ?? 'Account', hubSearch.tab)
+  );
 
   const activeNavigationTab = () =>
     variantCEnabled() ? activeHubTarget().hub : activeTabId();
@@ -196,6 +192,20 @@ export function SettingsPanel(props: SettingsPanelProps) {
       customTaskStatuses: customTaskStatuses().enabled,
     })
   );
+
+  // The picked search result, while the page or hub section it is on shows.
+  const shownSearchSelection = () => {
+    const result = searchSelection();
+    if (!result) return;
+    if (!variantCEnabled()) {
+      return result.tab === activeTabId() ? result : undefined;
+    }
+    const target = resolveSearchResultTarget(result);
+    const shown = activeHubTarget();
+    return target.hub === shown.hub && target.subTab === shown.subTab
+      ? result
+      : undefined;
+  };
 
   const isItemActive = (tab: SettingsTab) => activeTabId() === tab;
 
@@ -245,7 +255,6 @@ export function SettingsPanel(props: SettingsPanelProps) {
 
   const selectRoutedTab = (tab: SettingsTab) => {
     setSearchSelection(undefined);
-    setHubSubTabOverride(undefined);
     selectTab(tab, (next) => {
       fireAndForget(
         splitNavigate(`/settings/${settingsTabToSlug(next)}`),
@@ -260,16 +269,19 @@ export function SettingsPanel(props: SettingsPanelProps) {
     subTab: string
   ) => {
     setSearchSelection(undefined);
-    setHubSubTabOverride({ tab, hub, subTab });
     selectTab(tab, (next) => {
-      const slug =
-        hub === 'admin'
-          ? 'admin'
-          : (getHubItem(hub)?.slug ?? settingsTabToSlug(next));
-      const query = hub === 'admin' ? '' : `?tab=${encodeURIComponent(subTab)}`;
-      fireAndForget(splitNavigate(`/settings/${slug}${query}`), 'settings');
+      fireAndForget(
+        splitNavigate(settingsHubPath(hub, next, subTab)),
+        'settings'
+      );
     });
   };
+
+  if (variantCEnabled()) {
+    registerHubHotkeys(settingsHotkeyScope, (hub) =>
+      selectVariantCHub(hub.id, hub.defaultTab, hub.defaultSubTab)
+    );
+  }
 
   const handleVariantCSubTab = (subTab: string) => {
     const hub = activeHubTarget().hub;
@@ -299,11 +311,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const content = () => (
     <Show when={activeTabId()}>
       {(tab) => (
-        <SettingsSearchTarget
-          result={
-            searchSelection()?.tab === tab() ? searchSelection() : undefined
-          }
-        >
+        <SettingsSearchTarget result={shownSearchSelection()}>
           <Show
             when={variantCEnabled()}
             fallback={<SettingsTabContent tab={tab()} teamId={params.teamId} />}
@@ -345,11 +353,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
                     <SettingsSidebar
                       groups={navGroups()}
                       results={searchResults()}
-                      selectedResultId={
-                        searchSelection()?.tab === activeTabId()
-                          ? searchSelection()?.id
-                          : undefined
-                      }
+                      selectedResultId={shownSearchSelection()?.id}
                       onSelectResult={(result) => {
                         selectRoutedTab(result.tab);
                         setSearchSelection({ ...result });
@@ -385,11 +389,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
                   <SettingsSidebarV2
                     activeHub={activeHubTarget().hub}
                     results={searchResults()}
-                    selectedResultId={
-                      searchSelection()?.tab === activeTabId()
-                        ? searchSelection()?.id
-                        : undefined
-                    }
+                    selectedResultId={shownSearchSelection()?.id}
                     onSelectResult={(result) => {
                       setSearchSelection({ ...result });
                     }}
@@ -528,8 +528,10 @@ function SettingsNavigationBar() {
 function OwnerConsoleSidebarShortcut(props: { onOpen: () => void }) {
   const [admitted, setAdmitted] = createSignal(false);
 
+  const controller = new AbortController();
+  onCleanup(() => controller.abort());
+
   onMount(() => {
-    const controller = new AbortController();
     const client = createHttpOwnerAdminClient();
     client
       .fetchSession({ signal: controller.signal })
@@ -539,17 +541,21 @@ function OwnerConsoleSidebarShortcut(props: { onOpen: () => void }) {
       .catch(() => {
         // Non-owners receive 401/403; keep the shortcut completely hidden.
       });
-    return () => controller.abort();
   });
 
   return (
     <Show when={admitted()}>
       <button
         type="button"
-        class="w-full rounded-md border border-edge-muted bg-surface-subtle px-2.5 py-1.5 text-left text-xs font-medium text-ink hover:bg-surface"
+        class="group flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-xs text-ink-muted outline-none transition-colors hover:bg-hover hover:text-ink focus-visible:bg-hover focus-visible:text-ink focus-visible:ring-2 focus-visible:ring-accent/40 active:bg-active touch:h-11"
         onClick={() => props.onOpen()}
       >
-        Панель владельца
+        <ShieldIcon aria-hidden="true" class="size-4 shrink-0" />
+        <span class="min-w-0 flex-1">{t('settingsNav.ownerConsole')}</span>
+        <CaretRightIcon
+          aria-hidden="true"
+          class="size-3 shrink-0 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+        />
       </button>
     </Show>
   );

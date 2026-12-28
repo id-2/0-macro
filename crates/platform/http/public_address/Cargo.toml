@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 rox_env = { workspace = true }
+rox_env_var = { workspace = true }
 reqwest = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["net"] }

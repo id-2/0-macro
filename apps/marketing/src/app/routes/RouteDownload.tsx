@@ -1,6 +1,5 @@
 import AppStoreQr from '@assets/mobile-qr/app-store.svg';
 import PlayStoreQr from '@assets/mobile-qr/play-store.svg';
-import RoxLogo from '@icon/macro-logo.svg';
 import ArrowUpRight from '@phosphor/arrow-up-right.svg';
 import { Tabs } from '@ui/components/Tabs';
 import { createSignal, For, type JSX, onMount, Show } from 'solid-js';
@@ -77,9 +76,15 @@ export function RouteDownload() {
     <FeaturePage>
       <div class="downloads-page">
         <header class="downloads-header">
-          <div class="downloads-app-icon" aria-hidden="true">
-            <RoxLogo />
-          </div>
+          {/* Some browsers ignore motion preferences inside an external SVG. */}
+          <picture class="downloads-app-icon" aria-hidden="true">
+            <source
+              media="(prefers-reduced-motion: no-preference)"
+              type="image/svg+xml"
+              srcset="/rox-intro.svg"
+            />
+            <img src="/logo-rox-256.png" alt="" width="88" height="88" />
+          </picture>
           {/* Phones get the mobile apps, never the desktop installers. */}
           <h1>
             Download Rox
@@ -222,9 +227,9 @@ function VisitorInstaller(props: {
 }
 
 /**
- * Every installer as an equal choice, for a computer Macro has no installer
+ * Every installer as an equal choice, for a computer Rox has no installer
  * for (Windows, ChromeOS) or one it can't detect, with the web app as the way
- * to use Macro there.
+ * to use Rox there.
  */
 function AnyInstaller(props: {
   visitor: VisitorPlatform | undefined;

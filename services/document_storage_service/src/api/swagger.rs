@@ -592,6 +592,7 @@ impl Modify for StableTags {
         messages_inbound::axum_router::react,
         messages_inbound::axum_router::get_thread,
         messages_inbound::axum_router::patch_thread,
+        messages_inbound::axum_router::move_thread,
         messages_inbound::axum_router::delete_thread,
         messages_inbound::axum_router::typing,
         messages_inbound::axum_router::legacy,
@@ -806,6 +807,15 @@ impl Modify for StableTags {
         channel_labels_inbound::axum_router::rename_channel_label_handler,
         channel_labels_inbound::axum_router::delete_channel_label_handler,
         channel_labels_inbound::axum_router::set_channel_label_handler,
+
+        // support desk
+        support_desk_inbound::axum_router::viewer,
+        support_desk_inbound::axum_router::list,
+        support_desk_inbound::axum_router::participants,
+        support_desk_inbound::axum_router::timeline,
+        support_desk_inbound::axum_router::thread,
+        support_desk_inbound::axum_router::reply,
+        support_desk_inbound::axum_router::mark_read,
 
         // channel sections
         channel_labels_inbound::axum_router::list_channel_sections_handler,
@@ -1471,6 +1481,7 @@ impl Modify for StableTags {
             messages_core::models::ThreadAnchor,
             messages_core::models::NewThreadAnchor,
             messages_core::models::ThreadPatch,
+            messages_core::models::ThreadMove,
             messages_core::models::PostMessage,
             messages_core::models::BotSenderProfile,
             messages_core::models::ImportedAuthor,

@@ -1,3 +1,4 @@
+import { holdPageForEdit } from '@core/util/reloadForNewerBuild';
 import { Telemetry } from '@rox-one/observability';
 import {
   type Accessor,
@@ -15,7 +16,6 @@ import {
   type AcceptedDraftWrites,
   type createTableController,
   type DatabaseSaveFailure,
-  holdPageForEdit,
 } from './table-controller';
 
 function draftSaveMessage(failure: DatabaseSaveFailure): string {

@@ -8,15 +8,21 @@ import { useInlinePreviewLayout } from '@app/components/view-shell/use-inline-pr
 import { useCalendarSources } from '@app/features/calendar/hooks/use-calendar-sources';
 import { useCalendarPreferences } from '@app/features/calendar/utils/preferences';
 import { runCreateAction } from '@app/features/command/Launcher';
+import { ManageMeetingsDialog } from '@app/features/meetings/manage-meetings-dialog';
 import { createCallSidebarClock } from '@app/features/meetings/primitives/call-sidebar';
 import { useUpcomingCalendarEventsSource } from '@app/features/meetings/queries/upcoming-calendar-events';
 import { getViewPreset } from '@app/features/next-soup/sidebar/soup-filter-presets';
 import { SoupRowMetadataProvider } from '@app/features/next-soup/soup-view/soup-row-metadata-provider';
 import { SoupView } from '@app/features/next-soup/soup-view/soup-view';
-import { MobileSoupViewTabs } from '@app/features/next-soup/soup-view/soup-view-tabs';
+import { useSoupView } from '@app/features/next-soup/soup-view/soup-view-context';
+import {
+  MobileSoupViewTabs,
+  useApplyPreset,
+} from '@app/features/next-soup/soup-view/soup-view-tabs';
 import { callsTour } from '@app/features/next-soup/tour';
 import { ViewTour } from '@app/features/tours/ViewTour';
 import { TutorialRow } from '@app/features/video-tutorials';
+import { formatLocale, t } from '@app/lib/i18n';
 import {
   SplitRouter,
   useNavigate,
@@ -35,8 +41,11 @@ import {
 import { useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { openExternalUrl } from '@core/util/url';
 import { Skeleton } from '@ui';
-import { createMemo, onMount, Show, Suspense } from 'solid-js';
+import { createMemo, createSignal, onMount, Show, Suspense } from 'solid-js';
+import { match } from 'ts-pattern';
+import { CallsEmptyState } from '../components/CallsEmptyState';
 import {
   type CallsQuickActionId,
   CallsQuickActionsPanel,
@@ -47,6 +56,7 @@ import {
   type UpcomingMeeting,
   UpcomingMeetingCard,
 } from '../components/UpcomingMeetingCard';
+import { CALL_AUDIENCES } from '../core/call-filters';
 
 /**
  * Calls list. Desktop navigates and filters from a sidebar; touch keeps the
@@ -62,6 +72,8 @@ export function CallsView() {
   const navigate = useNavigate();
   const history = usePaneHistory();
   const layout = useSplitLayout();
+  const view = useSoupView();
+  const { applyTabPreset } = useApplyPreset();
   const userId = useUserId();
   const now = createCallSidebarClock();
   const { sourceById } = useCalendarSources();
@@ -87,52 +99,64 @@ export function CallsView() {
     const endMs = Date.parse(
       event.allDay ? `${event.end}T00:00:00` : event.end
     );
-    const timeFormatter = new Intl.DateTimeFormat(undefined, {
-      hour: '2-digit',
-      minute: '2-digit',
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return null;
+    const start = new Date(startMs);
+    // The last day of an all-day event is the one before its exclusive end.
+    const end = new Date(event.allDay ? Math.max(startMs, endMs - 1) : endMs);
+    const isToday = start.toDateString() === now().toDateString();
+    const day = new Intl.DateTimeFormat(formatLocale(), {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
     });
-    const timeRange =
-      event.allDay || !Number.isFinite(startMs) || !Number.isFinite(endMs)
-        ? 'Весь день'
-        : `${timeFormatter.format(new Date(startMs))} – ${timeFormatter.format(new Date(endMs))}`;
-    const startsInMinutes = Number.isFinite(startMs)
-      ? Math.max(0, Math.round((startMs - now().getTime()) / 60_000))
-      : undefined;
+    const time = new Intl.DateTimeFormat(
+      formatLocale(),
+      isToday
+        ? { hour: '2-digit', minute: '2-digit' }
+        : {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+          }
+    );
     return {
       id: event.id,
-      title: event.title || 'Встреча',
-      timeRange,
-      startsInMinutes,
-      attendeeCount: 2,
-      aiNotesEnabled: true,
+      title: event.title || t('callsView.untitledMeeting'),
+      when: event.allDay
+        ? `${day.formatRange(start, end)}, ${t('callsView.allDay')}`
+        : time.formatRange(start, end),
+      startsInMinutes: Math.round((startMs - now().getTime()) / 60_000),
+      attendeeCount: upcoming.findEvent(event.id)?.attendees.length,
+      joinable: Boolean(event.url),
     };
   });
-  const handleQuickAction = (actionId: CallsQuickActionId) => {
-    switch (actionId) {
-      case 'schedule':
-        navigateToSidebarView({
-          viewId: 'calendar',
-          shiftKey: false,
-          openWithSplit: layout.openWithSplit,
-          referredFrom: 'sidebar',
-        });
-        return;
-      case 'new-meeting':
-      case 'join-by-code':
-      case 'share-screen':
+  const openCalendar = () =>
+    navigateToSidebarView({
+      viewId: 'calendar',
+      shiftKey: false,
+      openWithSplit: layout.openWithSplit,
+      referredFrom: 'sidebar',
+    });
+  const [managingLinks, setManagingLinks] = createSignal(false);
+  const handleQuickAction = (actionId: CallsQuickActionId) =>
+    match(actionId)
+      .with('new-meeting', () => {
         runCreateAction('call');
-        return;
-      default:
+      })
+      .with('schedule', openCalendar)
+      .with('call-links', () => {
+        setManagingLinks(true);
+      })
+      .with('missed', () => {
         openList();
-    }
-  };
+        applyTabPreset('calls', 'missed');
+      })
+      .exhaustive();
   const handleJoinMeeting = (meeting: UpcomingMeeting) => {
-    const matched = upcoming.events().find((ev) => ev.id === meeting.id);
-    if (matched?.url && /^https?:\/\//i.test(matched.url)) {
-      window.open(matched.url, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    runCreateAction('call');
+    const url = upcoming.events().find((event) => event.id === meeting.id)?.url;
+    if (url) openExternalUrl(url);
   };
   const openList = () => {
     if (!params.callId) return;
@@ -149,6 +173,18 @@ export function CallsView() {
     }
     fireAndForget(navigate({ route: callsRoute, params: {} }), 'calls-view');
   };
+  const activeFilterNames = () => {
+    const names: string[] = CALL_AUDIENCES.filter((audience) =>
+      view.soup.predicates.isActive(audience.id)
+    ).map((audience) => audience.label);
+    if (view.queryFilters.state.include.callChannelId?.length) {
+      names.push(t('callsView.filterChannel'));
+    }
+    if (view.tagFilter.activeIds().length > 0) {
+      names.push(t('callsView.filterTags'));
+    }
+    return names;
+  };
   const list = () => (
     <SoupView
       viewName="Calls"
@@ -156,6 +192,22 @@ export function CallsView() {
       initialClientFilters={preset?.clientFilters}
       initialGroupBy={preset?.groupBy}
       tour={<ViewTour tour={callsTour} />}
+      emptyState={(state) => (
+        <CallsEmptyState
+          tab={view.activeTab()}
+          query={view.searchText()}
+          filtered={state.filtered}
+          filterNames={activeFilterNames()}
+          onClearFilters={state.clearFilters}
+          onClearSearch={() => view.setSearchText('')}
+          onShowAll={() => {
+            // Filters carry over between tabs, so drop them first.
+            state.clearFilters();
+            view.setSearchText('');
+            applyTabPreset('calls', 'all');
+          }}
+        />
+      )}
       header={
         isTouchDevice() ? (
           false
@@ -195,7 +247,10 @@ export function CallsView() {
               <div class="lg:col-span-7">
                 <UpcomingMeetingCard
                   meeting={featuredMeeting()}
+                  loading={upcoming.loading()}
+                  failed={Boolean(upcoming.error())}
                   onJoin={handleJoinMeeting}
+                  onOpenCalendar={openCalendar}
                 />
               </div>
             </div>
@@ -235,9 +290,9 @@ export function CallsView() {
           <ViewBreadcrumbs.ReturnButton
             isActive={item.isActive()}
             onClick={item.onSelect}
-            tooltip="Calls"
+            tooltip={t('callsView.title')}
           >
-            Calls
+            {t('callsView.title')}
           </ViewBreadcrumbs.ReturnButton>
         )}
       </ViewBreadcrumbs.Item>
@@ -253,7 +308,7 @@ export function CallsView() {
               <Suspense
                 fallback={
                   <Skeleton.List
-                    label="Loading calls"
+                    label={t('callsView.loading')}
                     count={8}
                     class="gap-(--sidebar-row-gap) px-(--sidebar-gutter) pt-12"
                   />
@@ -268,6 +323,11 @@ export function CallsView() {
           </ViewShell.Root>
         </SplitPanel.Body>
       </SplitPanel.Root>
+      <Show when={managingLinks()}>
+        <Suspense fallback={null}>
+          <ManageMeetingsDialog onClose={() => setManagingLinks(false)} />
+        </Suspense>
+      </Show>
     </ViewBreadcrumbs.Root>
   );
 }

@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { FloatRegion } from '@components/app/mobile/float-regions/FloatRegion';
 import { FloatRegions } from '@components/app/mobile/float-regions/float-region-state';
 import {
@@ -15,7 +16,7 @@ import {
   type ParentProps,
   Show,
 } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { message } from '../../email-message/tests/messages';
 import type { EmailDraftStorage } from '../context/compose-capabilities';
 import { useCompose } from '../context/compose-context';
@@ -23,6 +24,8 @@ import { EMAIL_COMPOSE_TO_INPUT_ID } from '../core/constants';
 import { createComposeContext } from '../tests/capabilities';
 import { createEmailEditor, setEmailEditorText } from '../tests/editor';
 import { EmailComposeView } from './email-compose';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('@components/app/split-layout/components/SplitHeader', () => ({
   SplitHeaderLeft: () => null,

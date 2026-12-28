@@ -1,6 +1,6 @@
 import {
   createAutomaticReloadHold,
-  holdAutomaticReload,
+  holdPageForEdit,
 } from '@core/util/reloadForNewerBuild';
 import { type Span, Telemetry } from '@rox-one/observability';
 import type { DatabaseOpsError } from '@service-storage/databases';
@@ -70,26 +70,6 @@ const GROUP_UNMOUNTED: DatabaseOpsError = {
   message: 'The table was closed before the group was added.',
   refusal: null,
 };
-
-/**
- * Until an edit is written, the page does not reload by itself into a newer
- * build, and a reload or close asks first. The release can run twice.
- */
-export function holdPageForEdit() {
-  const releaseReload = holdAutomaticReload();
-  const warn = (event: BeforeUnloadEvent) => {
-    event.preventDefault();
-    event.returnValue = '';
-  };
-  window.addEventListener('beforeunload', warn);
-  let held = true;
-  return () => {
-    if (!held) return;
-    held = false;
-    releaseReload();
-    window.removeEventListener('beforeunload', warn);
-  };
-}
 
 /** The same edit: one object, or a later value for the same cell. */
 function sameEdit(left: DatabaseRowMutation, right: DatabaseRowMutation) {

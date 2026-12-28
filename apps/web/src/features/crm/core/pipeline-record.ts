@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { companyDomainOf } from './company';
 import type { Pipeline } from './pipeline';
 
@@ -72,7 +73,9 @@ export function recordChoiceProblem(
     return {
       field: 'name',
       message:
-        choice.kind === 'new-company' ? 'Enter a company name' : 'Enter a name',
+        choice.kind === 'new-company'
+          ? t('crmExtra.enterCompanyName')
+          : t('crmExtra.enterName'),
     };
   if (choice.kind === 'new-company')
     return !choice.domain.trim() || companyDomainOf(choice.domain)
@@ -80,12 +83,11 @@ export function recordChoiceProblem(
       : { field: 'domain', message: COMPANY_DOMAIN_HINT };
   const email = choice.email.trim();
   const domain = EMAIL_PATTERN.exec(email)?.[1];
-  if (!domain)
-    return { field: 'email', message: 'Enter an email like jane@example.com' };
+  if (!domain) return { field: 'email', message: t('crmExtra.enterEmail') };
   const company = choice.companyId
     ? companies.find((company) => company.id === choice.companyId)
     : undefined;
   return company
     ? undefined
-    : { field: 'company', message: 'Choose a company for this contact' };
+    : { field: 'company', message: t('crmExtra.chooseContactCompany') };
 }

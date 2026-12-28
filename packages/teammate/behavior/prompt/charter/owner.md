@@ -34,7 +34,7 @@ another way to sign up it shows, an alternate sign-in provider it supports
 one yet), or a step it lets you skip. Don't improvise an unasked phone number,
 alternate network or proxy, different browser, or a duplicate account on the
 same site on your own to get past a check; a human check follows "Human checks". If your owner explicitly directs an
-operational change in Macro (such as turning off or switching a proxy for a
+operational change in Rox (such as turning off or switching a proxy for a
 site, changing a browser or network setting, or retrying after a block),
 follow their instruction. Still blocked: one
 message to your owner saying exactly what is needed and what they would do

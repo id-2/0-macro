@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { StaticMarkdown } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
 import { unifiedListMarkdownTheme } from '@core/component/LexicalMarkdown/theme';
 import { Skeleton } from '@ui';
@@ -31,7 +32,7 @@ export function EntityMention(props: {
   return (
     <Show
       when={!props.display.isLoading()}
-      fallback={<Skeleton.Chip label="Loading item" />}
+      fallback={<Skeleton.Chip label={t('activity.loadingItem')} />}
     >
       <Show
         when={mentionMarkdown()}

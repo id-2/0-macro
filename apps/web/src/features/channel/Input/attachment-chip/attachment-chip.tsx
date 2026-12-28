@@ -1,6 +1,8 @@
+import { t } from '@app/lib/i18n';
 import { EntityIcon } from '@core/component/EntityIcon';
+import { RoxMark } from '@core/component/RoxMark';
 import Close from '@icon/system/regular/x.svg';
-import { Button, Spinner } from '@ui';
+import { Button } from '@ui';
 import { Show } from 'solid-js';
 import type { InputAttachmentData } from '../types';
 
@@ -16,7 +18,12 @@ export function AttachmentChip(props: AttachmentChipProps) {
     <>
       <Show
         when={!props.attachment.pending}
-        fallback={<Spinner size="sm" label="Uploading" class="size-3.5" />}
+        fallback={
+          <span role="status" class="inline-flex shrink-0 align-middle">
+            <RoxMark monochrome state="upload" size={14} />
+            <span class="sr-only">{t('settingsAgents.uploading')}</span>
+          </span>
+        }
       >
         <EntityIcon
           targetType={props.attachment.iconType ?? 'unknown'}
@@ -49,7 +56,9 @@ export function AttachmentChip(props: AttachmentChipProps) {
         variant="ghost"
         size="icon-xs"
         class="-my-0.5"
-        aria-label={`Remove ${props.attachment.name}`}
+        aria-label={t('channelView.removeNamed', {
+          name: props.attachment.name,
+        })}
         onClick={(event) => {
           event.stopPropagation();
           props.onRemove(props.attachment);

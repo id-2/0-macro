@@ -147,7 +147,7 @@ function QuestionField(props: {
         id={inputId}
         data-booking-question-input
         value={props.question.label}
-        placeholder="What would you like to discuss?"
+        placeholder={t('schedulingExtra.questionPlaceholder')}
         disabled={props.disabled}
         aria-invalid={props.error ? true : undefined}
         aria-describedby={props.error ? errorId : undefined}
@@ -827,17 +827,24 @@ export function EventEditor(props: EventEditorProps) {
                   onCopyLink={props.onCopyLink}
                   statusControl={
                     !props.isNew ? (
-                      <ToggleSwitch
-                        size="md"
-                        label={t('scheduling.statusEnabled')}
-                        class="self-start"
-                        labelClass="sr-only"
-                        checked={props.draft.enabled}
-                        disabled={props.saving}
-                        onChange={(enabled) =>
-                          props.onUpdate('enabled', enabled)
-                        }
-                      />
+                      <div class="flex flex-col gap-2">
+                        <ToggleSwitch
+                          size="md"
+                          label={t('scheduling.statusEnabled')}
+                          class="self-start"
+                          labelClass="sr-only"
+                          checked={props.draft.enabled}
+                          disabled={props.saving}
+                          onChange={(enabled) =>
+                            props.onUpdate('enabled', enabled)
+                          }
+                        />
+                        <p class="text-xs text-ink-muted" aria-live="polite">
+                          {props.draft.enabled
+                            ? t('schedulingExtra.toggleOnHint')
+                            : t('schedulingExtra.toggleOffHint')}
+                        </p>
+                      </div>
                     ) : undefined
                   }
                 />
@@ -878,8 +885,34 @@ export function EventEditor(props: EventEditorProps) {
             {EVENT_EDITOR_STEPS[stepIndex()].heading}
           </h3>
         </div>
-        <EventEditorProgress step={stepIndex()} />
+        <div class="flex shrink-0 items-center gap-2">
+          <span class="text-xs text-ink-muted tabular-nums">
+            {t('schedulingExtra.stepCount', {
+              step: stepIndex() + 1,
+              total: EVENT_EDITOR_STEPS.length,
+            })}
+          </span>
+          <EventEditorProgress step={stepIndex()} />
+        </div>
       </header>
+      <Show when={props.isNew}>
+        <div
+          data-booking-draft-status
+          class="flex shrink-0 flex-col gap-1 px-5 pb-4 text-xs text-ink-muted sm:px-6"
+        >
+          <p class="font-medium text-ink">{t('schedulingExtra.draftStatus')}</p>
+          <p>{t('schedulingExtra.draftHint')}</p>
+          <Show when={schedule()}>
+            {(schedule) => (
+              <p>
+                {t('schedulingExtra.draftZone', {
+                  zone: schedule().timeZone.replaceAll('_', ' '),
+                })}
+              </p>
+            )}
+          </Show>
+        </div>
+      </Show>
       <Show when={props.step === 'questions'}>
         <p
           data-booking-attendee-note

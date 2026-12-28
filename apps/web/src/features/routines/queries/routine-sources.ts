@@ -105,7 +105,8 @@ function toRoutine(schedule: ScheduledActionResponse): RoutineSnapshot {
 const REFUSED_READ_CODES = ['UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND'];
 
 type DetailCallbacks = {
-  onError(title: string, error: unknown): void;
+  /** `error` is left out when the title says all there is to know. */
+  onError(title: string, error?: unknown): void;
   onDuplicated(id: string): void;
 };
 
@@ -177,7 +178,9 @@ export function createRoutineDetailSource(
   });
   const confirmSponsorshipMutation = useConfirmSponsorshipMutation({
     onError: (error) =>
-      callbacks.onError('Failed to confirm payment sponsorship', error),
+      thrownResultErrorHasCode(error, 'CONFLICT')
+        ? callbacks.onError(t('routinesList.sponsorshipTermsChanged'))
+        : callbacks.onError('Failed to confirm payment sponsorship', error),
   });
   const revokeSponsorshipMutation = useRevokeSponsorshipMutation({
     onError: (error) =>
@@ -223,7 +226,7 @@ export function createRoutineDetailSource(
   const save = async (draft: ScheduleDraft) => {
     const previous = raw();
     const body = previous && draftToUpdateBody(draft, previous);
-    if (!body) throw new Error('Choose a valid execution target.');
+    if (!body) throw new Error(t('routinesUi.chooseAValidExecutionTarget'));
     // An edit that changes nothing (a blur, a value picked again) writes
     // nothing, so queued runs keep their configuration.
     if (isUnchangedUpdate(body, previous)) return toRoutine(previous);
@@ -341,7 +344,7 @@ export function createRoutineCreatorSource(): RoutineCreatorSource {
     // Every value the template couldn't fill in must be filled in first.
     if (templateReview(draft, new Date())?.missing.length)
       return Promise.reject(
-        new Error('Fill in the values the template couldn’t.')
+        new Error(t('routinesUi.fillInTheValuesTheTemplateCouldn'))
       );
     return Telemetry.span('routine.template.activate', async (span) => {
       span.setAttr('routine.template_id', draft.template.id);

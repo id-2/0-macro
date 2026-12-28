@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   $createClassedBlockNode,
   $isClassedBlockNode,
@@ -5,7 +6,15 @@ import {
 } from '@rox-one/lexical-core';
 import { $getRoot, $isElementNode, type LexicalEditor } from 'lexical';
 import { createRoot, createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { MAX_ATTACHMENTS_BYTES_SIZE } from '../core/constants';
 import { createComposeContext } from '../tests/capabilities';
 import { mountEmailComposer } from '../tests/composer';
@@ -15,6 +24,8 @@ import {
   appendAttachmentLinks,
   createAttachmentLinkOffer,
 } from './attachment-links';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const disposers: (() => void)[] = [];
 beforeEach(() => vi.useFakeTimers());

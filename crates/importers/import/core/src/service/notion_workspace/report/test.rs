@@ -112,7 +112,7 @@ fn a_folder_refused_for_depth_says_to_move_the_folders_up_not_to_check_access() 
     ] {
         assert_eq!(
             super::super::failure_text(&error, ImportSource::Notion),
-            "Macro folders can’t nest this deep. Move the import’s Notion folders nearer the top of your folders and import again."
+            "Rox folders can’t nest this deep. Move the import’s Notion folders nearer the top of your folders and import again."
         );
     }
     // An inaccessible folder keeps its own text.
@@ -1006,8 +1006,8 @@ fn typed_people_counts_from_identically_named_sources_stay_distinct() {
     assert_eq!(
         report.warnings,
         vec![
-            "2 people assignments in database “Tasks”, property “Owner”, could not be matched to Macro users and were omitted.",
-            "2 people assignments in database “Tasks”, property “Owner”, could not be matched to Macro users and were omitted.",
+            "2 people assignments in database “Tasks”, property “Owner”, could not be matched to Rox users and were omitted.",
+            "2 people assignments in database “Tasks”, property “Owner”, could not be matched to Rox users and were omitted.",
         ]
     );
 }

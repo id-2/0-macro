@@ -8,9 +8,11 @@ import { enableChatSidebarSections } from '@core/constant/featureFlags';
 import ChatIcon from '@icon/system/regular/chat-circle.svg';
 import HashIcon from '@icon/system/regular/hash.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
+import ContactsIcon from '@icon/system/regular/users.svg';
 import { Dropdown } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
 import { Show } from 'solid-js';
+import { useChannelsView } from '../channels-view-context';
 import { CHANNELS_TOUR } from '../tour';
 
 /** Channel, direct-message, and section creation in the Chat navigation. */
@@ -19,6 +21,7 @@ export function ConversationsCreateMenu(props: {
   onCreateSection?: () => void;
   sectionDisabledReason?: string;
 }) {
+  const { setList } = useChannelsView();
   const sections = useFeatureFlag(enableChatSidebarSections);
   const label = () => t('channelSections.createChannelOrDirectMessage');
   let creatingSection = false;
@@ -70,6 +73,10 @@ export function ConversationsCreateMenu(props: {
           <Dropdown.Item onSelect={() => runCreateAction('channel')}>
             <ChatIcon class="size-3.5 shrink-0 text-ink-muted" />
             {t('channelSections.newDirectMessage')}
+          </Dropdown.Item>
+          <Dropdown.Item onSelect={() => setList('contacts')}>
+            <ContactsIcon class="size-3.5 shrink-0 text-ink-muted" />
+            {t('contacts.contacts')}
           </Dropdown.Item>
         </Dropdown.Group>
         <Show when={sections().enabled && props.onCreateSection}>

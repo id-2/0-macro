@@ -208,7 +208,7 @@ impl IntoResponse for ToolApprovalApiError {
             )
                 .into_response(),
             ToolApprovalError::NeedsPerson => {
-                (StatusCode::FORBIDDEN, "a person must answer this in Macro").into_response()
+                (StatusCode::FORBIDDEN, "a person must answer this in Rox").into_response()
             }
             ToolApprovalError::Egress(error) => {
                 tracing::error!(error = ?error, "answering a tool approval failed");

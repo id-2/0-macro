@@ -37,7 +37,7 @@ export function CompactRoutineCard(
           </h3>
         </div>
         <Show when={props.summary}>
-          <p class="line-clamp-2 break-words text-xs leading-5 text-ink-muted">
+          <p class="break-words text-xs leading-5 text-ink-muted">
             {props.summary}
           </p>
         </Show>

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { EventInput } from '@fullcalendar/core';
 import type { CalendarAttendee } from '@service-storage/generated/schemas/calendarAttendee';
 import type { CalendarEventSourceContent } from '@service-storage/generated/schemas/calendarEventSourceContent';
@@ -208,7 +209,9 @@ export const NO_VIEWER_CAPABILITIES: ViewerCapabilities = {
 /** Shared presentation source until calendar/account metadata is exposed. */
 export const DEFAULT_CALENDAR_SOURCE: CalendarSource = {
   id: 'calendar',
-  name: 'Calendar',
+  get name() {
+    return t('calendarExtra.viewTitle');
+  },
   color: 'var(--color-accent)',
 };
 

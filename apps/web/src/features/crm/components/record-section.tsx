@@ -39,9 +39,10 @@ export function RecordSection(
       <div class="flex min-h-12 min-w-0 shrink-0 flex-wrap items-center gap-3 px-4 py-2 touch:flex-nowrap touch:pt-[calc(var(--mobile-content-inset-top,0px)+1rem)] touch:pb-4">
         <SearchBar
           size="sm"
-          label={`Search ${props.title.toLowerCase()}`}
+          label={t('crmExtra.searchIn', { name: props.title })}
           placeholder={
-            props.searchPlaceholder ?? `Search ${props.title.toLowerCase()}…`
+            props.searchPlaceholder ??
+            t('crmExtra.searchIn', { name: props.title })
           }
           class="w-64 max-w-full touch:w-auto touch:min-w-0 touch:flex-1"
           value={props.search}

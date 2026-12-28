@@ -1,21 +1,21 @@
 import { MediaImage } from '@channel/Media/MediaImage';
 import { MediaVideo } from '@channel/Media/MediaVideo';
 import { EntityIcon } from '@core/component/EntityIcon';
+import { RoxMark } from '@core/component/RoxMark';
 import {
   staticFileIdEndpoint,
   staticFileSizedEndpoint,
 } from '@core/constant/servers';
 import WaveformIcon from '@icon/system/regular/waveform.svg';
-import { Spinner } from '@ui';
 import { Match, Show, Switch } from 'solid-js';
 import type { InputAttachmentData } from './types';
 
 const TILE_SIZE = 28;
 
-function PendingThumbnail() {
+function PendingThumbnail(props: { uploading: boolean }) {
   return (
     <div class="flex size-full items-center justify-center">
-      <Spinner size="sm" decorative class="size-3" />
+      <RoxMark state={props.uploading ? 'upload' : 'loading'} size={12} />
     </div>
   );
 }
@@ -24,7 +24,7 @@ function AttachmentThumbnail(props: { attachment: InputAttachmentData }) {
   const isPending = () => !!props.attachment.pending;
 
   return (
-    <Switch fallback={<PendingThumbnail />}>
+    <Switch fallback={<PendingThumbnail uploading={isPending()} />}>
       <Match
         when={
           props.attachment.kind === 'image' &&
@@ -39,7 +39,7 @@ function AttachmentThumbnail(props: { attachment: InputAttachmentData }) {
           class="size-full object-cover"
           width={TILE_SIZE}
           height={TILE_SIZE}
-          fallback={<PendingThumbnail />}
+          fallback={<PendingThumbnail uploading={isPending()} />}
         />
       </Match>
       <Match when={props.attachment.kind === 'video' && !isPending()}>

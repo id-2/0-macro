@@ -24,6 +24,9 @@ members = [
   "crates/accounts/gtm_invite/core",
   "crates/accounts/gtm_invite/inbound",
   "crates/accounts/gtm_invite/outbound",
+  "crates/accounts/home_layouts/core",
+  "crates/accounts/home_layouts/inbound",
+  "crates/accounts/home_layouts/outbound",
   "crates/accounts/last_online_tracker/core",
   "crates/accounts/last_online_tracker/inbound",
   "crates/accounts/last_online_tracker/outbound",
@@ -90,8 +93,6 @@ members = [
   "crates/ai/folds/agent_fold_wasm",
   "crates/ai/folds/claude_fold",
   "crates/ai/folds/codex_fold",
-  "crates/ai/roxd/cli",
-  "crates/ai/roxd/core",
   "crates/ai/primitives/agent_loop",
   "crates/ai/primitives/cognition/core",
   "crates/ai/primitives/cognition/inbound",
@@ -126,15 +127,17 @@ members = [
   "crates/ai/routines/scheduled_action/core",
   "crates/ai/routines/scheduled_action/inbound",
   "crates/ai/routines/scheduled_action/outbound",
+  "crates/ai/roxd/cli",
+  "crates/ai/roxd/core",
   "crates/ai/sessions/agent_changes/core",
   "crates/ai/sessions/agent_changes/inbound",
   "crates/ai/sessions/agent_changes/outbound",
-  "crates/ai/sessions/agent_evidence/core",
-  "crates/ai/sessions/agent_evidence/inbound",
-  "crates/ai/sessions/agent_evidence/outbound",
   "crates/ai/sessions/agent_egress/core",
   "crates/ai/sessions/agent_egress/inbound",
   "crates/ai/sessions/agent_egress/outbound",
+  "crates/ai/sessions/agent_evidence/core",
+  "crates/ai/sessions/agent_evidence/inbound",
+  "crates/ai/sessions/agent_evidence/outbound",
   "crates/ai/sessions/agent_harness/core",
   "crates/ai/sessions/agent_harness/inbound",
   "crates/ai/sessions/agent_harness/outbound",
@@ -274,6 +277,9 @@ members = [
   "crates/comms/slack_integration/core",
   "crates/comms/slack_integration/inbound",
   "crates/comms/slack_integration/outbound",
+  "crates/comms/support_desk/core",
+  "crates/comms/support_desk/inbound",
+  "crates/comms/support_desk/outbound",
   "crates/comms/whatsapp/whatsapp_linked/core",
   "crates/comms/whatsapp/whatsapp_linked/inbound",
   "crates/comms/whatsapp/whatsapp_linked/outbound",
@@ -466,10 +472,10 @@ members = [
   "crates/integrations/integrations/outbound",
   "crates/integrations/sources/source_composio",
   "crates/integrations/sources/source_custom",
-  "crates/integrations/sources/source_rox_connect",
   "crates/integrations/sources/source_nango",
   "crates/integrations/sources/source_native",
   "crates/integrations/sources/source_pipedream",
+  "crates/integrations/sources/source_rox_connect",
   "crates/integrations/unfurl/core",
   "crates/integrations/unfurl/inbound",
   "crates/integrations/unfurl/outbound",
@@ -595,8 +601,8 @@ members = [
   "crates/testing/capsolver_emulator",
   "crates/testing/connectors_e2e",
   "crates/testing/email_e2e",
-  "crates/testing/fake_executor",
   "crates/testing/email_rpc_stand_in",
+  "crates/testing/fake_executor",
   "crates/testing/gmail_emulator",
   "crates/testing/local_e2e",
   "crates/testing/model_emulator",
@@ -1455,6 +1461,9 @@ harnessd_protocol = { path = "crates/ai/teammates/harnessd_protocol" }
 harnesses_core = { path = "crates/ai/cloud_agents/harnesses/core", default-features = false }
 harnesses_inbound = { path = "crates/ai/cloud_agents/harnesses/inbound", default-features = false }
 harnesses_outbound = { path = "crates/ai/cloud_agents/harnesses/outbound", default-features = false }
+home_layouts_core = { path = "crates/accounts/home_layouts/core", default-features = false }
+home_layouts_inbound = { path = "crates/accounts/home_layouts/inbound", default-features = false }
+home_layouts_outbound = { path = "crates/accounts/home_layouts/outbound", default-features = false }
 hosted_runtimes_core = { path = "crates/ai/teammates/hosted_runtimes/core", default-features = false }
 hosted_runtimes_inbound = { path = "crates/ai/teammates/hosted_runtimes/inbound", default-features = false }
 hosted_runtimes_outbound = { path = "crates/ai/teammates/hosted_runtimes/outbound", default-features = false }
@@ -1708,6 +1717,9 @@ suggestions_core = { path = "crates/ai/suggestions/suggestions/core", default-fe
 suggestions_db_utils = { path = "crates/ai/suggestions/suggestions_db_utils" }
 suggestions_inbound = { path = "crates/ai/suggestions/suggestions/inbound", default-features = false }
 suggestions_outbound = { path = "crates/ai/suggestions/suggestions/outbound", default-features = false }
+support_desk_core = { path = "crates/comms/support_desk/core", default-features = false }
+support_desk_inbound = { path = "crates/comms/support_desk/inbound", default-features = false }
+support_desk_outbound = { path = "crates/comms/support_desk/outbound", default-features = false }
 sync_service_bebop_schema = { path = "services/sync_service/bebop_schema" }
 sync_service_client = { path = "crates/clients/services/sync_service_client" }
 system_properties_core = { path = "crates/databases/system_properties/core", default-features = false }

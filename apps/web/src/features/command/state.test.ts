@@ -3,6 +3,11 @@ import {
   COMMAND_MENU_CATEGORY_SCOPE,
 } from '@app/constants/hotkeys';
 import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
+import {
   getActiveCommandsFromScope,
   getShortcutSheet,
 } from '@core/hotkey/getCommands';
@@ -14,9 +19,21 @@ import {
 import { getCommandsForHotkey } from '@core/hotkey/utils';
 import type { EntityData } from '@entity';
 import { createRoot } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { registerCommandMenuCategoryHotkeys } from './category-hotkeys';
 import { CommandState } from './state';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 describe('command menu hint', () => {
   it('lasts until the menu closes', () => {

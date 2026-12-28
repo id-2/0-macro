@@ -5,6 +5,8 @@
 //! read through [`AccessFacts`]; which sources run, how a filter narrows a
 //! source and how its query is shaped is decided here.
 
+use std::collections::BTreeSet;
+
 use item_filters::{
     CalendarEventFilters, CallFilters, ChannelFilters, ChatFilters, DocumentFilters, EmailFilters,
     EmailTextMatch, EmailTextPart, ProjectFilters,
@@ -63,6 +65,8 @@ pub struct CalendarScope {
 pub struct SearchInbox {
     /// The inbox, by link: mail matches by the inbox holding it.
     pub link_id: Uuid,
+    /// Its email address.
+    pub address: String,
     /// The inbox is being disconnected: its documents stay until its rows are
     /// purged, but its mail stops matching at once.
     pub deleting: bool,
@@ -486,6 +490,16 @@ pub fn mail_senders(
     }
 }
 
+/// The domains of `inboxes`, each once.
+fn own_domains(inboxes: &[SearchInbox]) -> Vec<String> {
+    let domains: BTreeSet<String> = inboxes
+        .iter()
+        .filter_map(|inbox| inbox.address.rsplit_once('@'))
+        .map(|(_, domain)| domain.to_lowercase())
+        .collect();
+    domains.into_iter().collect()
+}
+
 /// Resolves the email threads `filters` reach for the caller, or `None` when
 /// emails are left out or no thread can match. `from_me` asks for mail from
 /// one of the caller's own inboxes (true) or from none of them (false), and
@@ -566,6 +580,7 @@ async fn email_search_args<Facts: AccessFacts, Source: EmailSearchSource>(
                 .map(|inbox| inbox.link_id.to_string())
                 .collect(),
             include_labels: filters.include_labels.clone(),
+            own_domains: own_domains(&inboxes),
             exclude_labels: filters.exclude_labels.clone(),
             importance: filters.importance,
             text_conditions: filters.text_matches.iter().map(text_condition).collect(),

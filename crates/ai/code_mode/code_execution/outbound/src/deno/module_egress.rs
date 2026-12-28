@@ -449,7 +449,7 @@ impl Refusal {
     fn message(self, limits: &ModuleEgressLimits) -> String {
         match self {
             Self::RoxHost => {
-                "a module can't reach Macro: call the SDK from the program instead, and pass the module what it needs as data".to_owned()
+                "a module can't reach Rox: call the SDK from the program instead, and pass the module what it needs as data".to_owned()
             }
             Self::ProviderHost => {
                 "a module can't reach a load balancer or CDN by its provider's host name (elb.amazonaws.com, cloudfront.net, awsglobalaccelerator.com): use the site's own domain".to_owned()

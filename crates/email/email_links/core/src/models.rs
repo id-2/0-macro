@@ -8,6 +8,8 @@ use uuid::Uuid;
 pub struct SearchInbox {
     /// The link id.
     pub id: Uuid,
+    /// The inbox's address.
+    pub email_address: String,
     /// `deleting_at` is set: the mailbox is being disconnected and its rows
     /// purged, and its documents stay in the search index until that ends.
     pub deleting: bool,

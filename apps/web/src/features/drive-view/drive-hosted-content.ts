@@ -52,6 +52,20 @@ export function driveFolderContent(folderId: string): SplitContent {
   };
 }
 
+/** A split showing what the viewer pinned in Drive. */
+export function drivePinsContent(): SplitContent {
+  return {
+    type: 'component',
+    id: 'documents',
+    entryMetadata: {
+      route: paneRoute(
+        { id: 'drive', params: {} },
+        { id: 'drive-tab', params: { tab: 'starred' } }
+      ),
+    },
+  };
+}
+
 /** Construct Drive-owned split content before the layout mounts a block. */
 export function driveHostedContent(
   content: { type: string; id: string },

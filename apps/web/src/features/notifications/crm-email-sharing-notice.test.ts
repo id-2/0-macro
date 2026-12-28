@@ -1,6 +1,7 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { mapGraphqlNotification } from '@queries/notification/graphql/map-notification';
 import type { GraphqlCrmEmailSharingChangeReason } from '@service-storage/graphql/generated/graphql';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   getNotificationAction,
   getNotificationContent,
@@ -38,6 +39,10 @@ const mapped = (
   });
 
 const notice = mapped('COMPANIES_MERGED');
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
 
 describe('CRM email sharing notice', () => {
   it('reads the notice from GraphQL with only its team and reason', () => {

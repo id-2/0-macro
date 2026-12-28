@@ -266,7 +266,7 @@ pub struct PermissionGate {
 /// The line above an analyzer refusal's diagnostics: the tool call itself
 /// worked, the program was refused before anything ran. Without it, a model
 /// read a refusal as its own failed tool call ("wrong tool name").
-pub const CANNOT_ANALYZE: &str = "The program wasn't run: it isn't written in Macro's SDK language, so its SDK calls couldn't be checked. Fix what's below and send it again.";
+pub const CANNOT_ANALYZE: &str = "The program wasn't run: it isn't written in Rox's SDK language, so its SDK calls couldn't be checked. Fix what's below and send it again.";
 
 /// What a flag-on `ExecuteCode` says on a server without the gate wired.
 pub const PERMISSIONS_UNAVAILABLE: &str =
@@ -594,8 +594,8 @@ pub(super) fn unheld(asked: &[GatedMethod]) -> GateStop {
     GateStop {
         error: format!(
             "This program did not run: it needs a person's approval for: {}, and nobody can \
-             be asked from here. The person can allow these methods for this agent in Macro \
-             (Settings > Agents), or ask again in a Macro chat. Don't try to do the same thing \
+             be asked from here. The person can allow these methods for this agent in Rox \
+             (Settings > Agents), or ask again in a Rox chat. Don't try to do the same thing \
              another way.",
             listed(asked)
         ),
@@ -621,7 +621,7 @@ fn listed(methods: &[GatedMethod]) -> String {
 pub(super) fn blocked_text_outside_macro(denied: &[GatedMethod]) -> String {
     format!(
         "This program did not run: this agent is not allowed to use {}. Nothing ran. Do not \
-         try to do this another way. The person can change this agent's permissions in Macro \
+         try to do this another way. The person can change this agent's permissions in Rox \
          (Settings > Agents).",
         listed(denied)
     )

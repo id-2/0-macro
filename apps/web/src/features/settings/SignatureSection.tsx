@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { isMobile } from '@core/mobile/isMobile';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -59,9 +60,9 @@ function saveSignatureErrorMessage(error: Error): string {
     error instanceof ThrownResultError
       ? error.errors.find((e) => e.code === SIGNATURE_IMAGES_UNRESOLVED_CODE)
       : undefined;
-  if (!unresolved) return 'Failed to save signature. Please try again.';
+  if (!unresolved) return t('settingsSignature.saveFailed');
 
-  return 'Unable to save images. Add accessible image URLs in HTML, or use the image button in Rich text.';
+  return t('settingsSignature.imagesFailed');
 }
 
 /**
@@ -127,14 +128,16 @@ export function SignatureSection(props: {
             : aliasSignature(data.settings.alias_signatures, alias)
         );
       }
-      toast.success(saved ? 'Signature saved' : 'Signature removed');
+      toast.success(
+        saved ? t('settingsSignature.saved') : t('settingsSignature.removed')
+      );
     },
     onError: (error, { settings }) => {
       const saved = patchedSignature(settings);
       if (saved === undefined) {
-        toast.failure('Failed to update setting.');
+        toast.failure(t('settingsSignature.settingFailed'));
       } else if (saved === '') {
-        toast.failure('Failed to remove signature. Please try again.');
+        toast.failure(t('settingsSignature.removeFailed'));
       } else {
         setSaveError(saveSignatureErrorMessage(error));
       }
@@ -150,17 +153,16 @@ export function SignatureSection(props: {
           editorApi?.setContent(result.settings.signature ?? '');
         }
       } else if (result.reason === 'no_signature') {
-        toast.failure('No signature found in Gmail');
+        toast.failure(t('settingsSignature.notFoundGmail'));
       } else if (result.reason === 'unresolved_images') {
         setSaveError(
           "Couldn't import images from your Gmail signature. Add accessible image URLs in HTML, or use the image button in Rich text."
         );
       } else {
-        toast.failure('Failed to import signature. Please try again.');
+        toast.failure(t('settingsSignature.importFailed'));
       }
     },
-    onError: () =>
-      toast.failure('Failed to import signature. Please try again.'),
+    onError: () => toast.failure(t('settingsSignature.importFailed')),
   });
 
   const saveSignature = () => {

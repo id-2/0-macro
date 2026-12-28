@@ -1,11 +1,10 @@
-import { inEnglish } from '@app/lib/i18n';
+import { t } from '@app/lib/i18n';
 import type { PropertyDefinitionDomain } from '@property/types';
 import {
   formatBoolean,
   formatDate,
   formatNumber,
   formatOptionValue,
-  UNTRANSLATED_LOCALE,
 } from '@property/utils/formatting';
 import type { SelectedOption } from '@property/utils/task-status';
 import { readStoredDate } from '@property/utils/whole-day';
@@ -67,7 +66,7 @@ export function selectOptionEntries(
       return [
         {
           id,
-          label: inEnglish(() => formatOptionValue(option)),
+          label: formatOptionValue(option),
           color: option.color ?? null,
           status: {
             id,
@@ -113,54 +112,46 @@ export function propertyValueLabel(
   const tagged = asTaggedValue(raw);
   if (!tagged) return undefined;
 
-  // The activity feed is not translated yet: its values stay in English.
-  return inEnglish(() =>
-    match(tagged.type)
-      .with('String', () =>
-        typeof tagged.value === 'string' ? tagged.value : undefined
-      )
-      .with('Number', () =>
-        typeof tagged.value === 'number'
-          ? formatNumber(tagged.value)
-          : undefined
-      )
-      .with('Boolean', () =>
-        typeof tagged.value === 'boolean'
-          ? formatBoolean(tagged.value)
-          : undefined
-      )
-      .with('Date', () =>
-        typeof tagged.value === 'string'
-          ? formatDate(
-              readStoredDate(tagged.value, tagged.hasTime),
-              UNTRANSLATED_LOCALE
-            )
-          : undefined
-      )
-      .with('SelectOption', () => {
-        if (!Array.isArray(tagged.value)) return undefined;
-        const labels = tagged.value
-          .filter((id): id is string => typeof id === 'string')
-          .map((id) => {
-            const option = definition?.options?.find((o) => o.id === id);
-            return option ? formatOptionValue(option) : undefined;
-          })
-          .filter((label): label is string => label !== undefined);
-        return labels.length > 0 ? labels.join(', ') : undefined;
-      })
-      .with('Link', () =>
-        Array.isArray(tagged.value)
-          ? tagged.value.filter((v) => typeof v === 'string').join(', ') ||
-            undefined
-          : undefined
-      )
-      .with('EntityReference', () =>
-        Array.isArray(tagged.value) && tagged.value.length > 0
-          ? tagged.value.length === 1
-            ? 'an item'
-            : `${tagged.value.length} items`
-          : undefined
-      )
-      .otherwise(() => undefined)
-  );
+  return match(tagged.type)
+    .with('String', () =>
+      typeof tagged.value === 'string' ? tagged.value : undefined
+    )
+    .with('Number', () =>
+      typeof tagged.value === 'number' ? formatNumber(tagged.value) : undefined
+    )
+    .with('Boolean', () =>
+      typeof tagged.value === 'boolean'
+        ? formatBoolean(tagged.value)
+        : undefined
+    )
+    .with('Date', () =>
+      typeof tagged.value === 'string'
+        ? formatDate(readStoredDate(tagged.value, tagged.hasTime))
+        : undefined
+    )
+    .with('SelectOption', () => {
+      if (!Array.isArray(tagged.value)) return undefined;
+      const labels = tagged.value
+        .filter((id): id is string => typeof id === 'string')
+        .map((id) => {
+          const option = definition?.options?.find((o) => o.id === id);
+          return option ? formatOptionValue(option) : undefined;
+        })
+        .filter((label): label is string => label !== undefined);
+      return labels.length > 0 ? labels.join(', ') : undefined;
+    })
+    .with('Link', () =>
+      Array.isArray(tagged.value)
+        ? tagged.value.filter((v) => typeof v === 'string').join(', ') ||
+          undefined
+        : undefined
+    )
+    .with('EntityReference', () =>
+      Array.isArray(tagged.value) && tagged.value.length > 0
+        ? tagged.value.length === 1
+          ? t('activity.valueItem')
+          : t('activity.valueItems', { count: tagged.value.length })
+        : undefined
+    )
+    .otherwise(() => undefined);
 }

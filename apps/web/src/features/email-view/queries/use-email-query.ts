@@ -54,7 +54,7 @@ import {
 import type { EmailTab, EmailViewState } from '../types';
 import {
   advanceEmptyPages,
-  EMPTY_PAGES_LOAD_MORE_LABEL,
+  emptyPagesLoadMoreLabel,
 } from './advance-empty-pages';
 import {
   buildEmailSoupInput,
@@ -756,7 +756,7 @@ export function useEmailDataSource(
           scopeId: `email:${state.tab}`,
           isLoading: isLoadingMore(),
           ...(emptyPages.stoppedShort()
-            ? { label: EMPTY_PAGES_LOAD_MORE_LABEL }
+            ? { label: emptyPagesLoadMoreLabel() }
             : {}),
         })
       );

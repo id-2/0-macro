@@ -68,7 +68,7 @@ vi.mock('@core/constant/featureFlags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@core/constant/featureFlags')>()),
   // Of the flags read untracked, only Slides is on, unless a test turns it off.
   isFeatureEnabled: (flag: { key?: string }) =>
-    flag.key === 'enable-slides' && host.slidesFlag,
+    flag.key === 'enable-slides-v2' && host.slidesFlag,
 }));
 vi.mock('@block-md/observability', () => ({}));
 vi.mock('@channel/CreateChannelModal', () => ({}));
@@ -95,6 +95,9 @@ vi.mock('@rox-one/lexical-core/markdown-golden', () => ({}));
 vi.mock('@ui', () => ({}));
 vi.mock('@ui/components/Hotkey', () => ({}));
 vi.mock('./mobile/MobileCreateSheet', () => ({}));
+vi.mock('./use-new-agent-command', () => ({
+  useNewAgentCommand: () => ({ id: 'New agent', enabled: () => false }),
+}));
 vi.mock('./DetailsLauncher', () => ({
   default: (props: LauncherInnerProps) => (
     <button onClick={() => props.onClose(false)}>

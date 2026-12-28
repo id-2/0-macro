@@ -101,7 +101,7 @@ pub enum MailboxError {
     ClaimsUnfinished(i32),
     /// The draft was edited outside Macro, or may have been, so neither copy
     /// overwrites the other.
-    #[error("the draft changed outside Macro")]
+    #[error("the draft changed outside Rox")]
     DraftChanged(drafts::models::DraftChange),
 }
 

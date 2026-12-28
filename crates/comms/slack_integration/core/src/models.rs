@@ -81,7 +81,7 @@ uuid_id!(
 );
 uuid_id!(
     TeamId,
-    "Macro team identity, derived from an admin receipt, not request JSON."
+    "Rox team identity, derived from an admin receipt, not request JSON."
 );
 uuid_id!(
     CreateToken,
@@ -774,6 +774,8 @@ pub struct ImportPage {
     pub limits: ImportLimits,
     /// Binding summary used by the picker confirmation.
     pub source_binding: SourceBinding,
+    /// Whether this team may start an import; existing receipts stay readable.
+    pub import_enabled: bool,
 }
 
 /// Signed upload permission returned just before PUT; never persisted as an identity.

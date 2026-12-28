@@ -1155,7 +1155,7 @@ test("every prompt's system prompt says the time, and a session under way is sen
     preamble: systemPrompt,
     // Pi tags each section with its name, so the model reads <current_time>.
     current_time: expect.stringContaining(
-      "<current_time>\nIt is Thursday, December 3, 2026 at 5:04 PM UTC. Macro doesn't know your owner's time zone"
+      "<current_time>\nIt is Thursday, December 3, 2026 at 5:04 PM UTC. Rox doesn't know your owner's time zone"
     ),
   });
   expect(seen).toEqual([

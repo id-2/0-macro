@@ -40,6 +40,7 @@ import {
   Suspense,
   untrack,
 } from 'solid-js';
+import { TaskActiveFilters } from './components/TaskActiveFilters';
 import { TasksHeader, TaskViewBreadcrumbItem } from './components/TasksHeader';
 import { TasksMobileControls } from './components/TasksMobileControls';
 
@@ -51,6 +52,10 @@ import {
   projectTabForScope,
 } from './core/task-navigation';
 import { taskQuickActions } from './task-quick-actions';
+import {
+  pressedTaskQuickActions,
+  taskQuickToggles,
+} from './task-quick-toggles';
 import { TasksContent } from './tasks-content';
 import { TaskRowsSkeleton, TasksSkeleton } from './tasks-skeleton';
 import { TasksViewProvider, useTasksView } from './tasks-view-context';
@@ -186,7 +191,7 @@ function TasksViewRoot() {
     openTask,
   } = view;
   const quickActions = () =>
-    taskQuickActions(view, { board: !isTouchDevice() });
+    taskQuickToggles(view, taskQuickActions(view, { board: !isTouchDevice() }));
   const params = useParams<{ projectId?: string }>();
   const timeView = useTasksTimeView();
   const navigate = useNavigate();
@@ -225,40 +230,49 @@ function TasksViewRoot() {
       <TasksHeader focusSearchResults={() => listElement()?.focus()} />
       <ViewTour tour={tasksTour} actions={<ImportLinearAction />} />
       <ViewShell.Content class="flex flex-col">
-        <SectionQuickBar
-          sectionId="tasks"
-          class="shrink-0"
-          actions={quickActions()}
-        />
-        <Show
-          when={savedViewReady()}
-          fallback={
-            <Show
-              when={unavailable()}
-              fallback={<TasksSkeleton layout={state.layout} />}
-            >
-              <TaskSavedViewFailure />
-            </Show>
-          }
+        {/* On touch the header floats over the content: this row clears it, so
+            nothing below has to. */}
+        <div class="shrink-0 touch:pt-(--mobile-content-inset-top)">
+          <SectionQuickBar
+            sectionId="tasks"
+            class="shrink-0"
+            compact
+            actions={quickActions()}
+            pressed={pressedTaskQuickActions(state)}
+          />
+        </div>
+        <div
+          class="flex min-h-0 flex-1 flex-col"
+          style={{
+            '--mobile-content-inset-top': isTouchDevice() ? '0px' : undefined,
+          }}
         >
-          <div class="min-h-0 flex-1">
-            <TasksContent
-              ref={setListElement}
-              listStart={
-                // Task rows lead with priority and status icons; the inset
-                // puts the play icon over the status icon and the label
-                // over the task titles, while the row's hover still spans
-                // the list like the task rows'.
-                <>
-                  <TaskSavedViewWarning />
-                  <div class="[--tutorial-row-inset:2.25rem]">
-                    <TutorialRow tutorial="tasks" />
-                  </div>
-                </>
-              }
-            />
-          </div>
-        </Show>
+          <Show
+            when={savedViewReady()}
+            fallback={
+              <Show
+                when={unavailable()}
+                fallback={<TasksSkeleton layout={state.layout} />}
+              >
+                <TaskSavedViewFailure />
+              </Show>
+            }
+          >
+            {/* The lesson is not a task, so it stays out of the task grid. */}
+            <Show when={state.layout === 'list'}>
+              <div class="shrink-0 px-2 empty:hidden">
+                <TutorialRow tutorial="tasks" />
+              </div>
+            </Show>
+            <TaskActiveFilters focusList={() => listElement()?.focus()} />
+            <div class="min-h-0 flex-1">
+              <TasksContent
+                ref={setListElement}
+                listStart={<TaskSavedViewWarning />}
+              />
+            </div>
+          </Show>
+        </div>
       </ViewShell.Content>
     </MobileListLayout>
   );

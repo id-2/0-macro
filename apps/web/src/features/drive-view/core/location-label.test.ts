@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { describe, expect, it } from 'vitest';
 import {
   driveCreateDestinationLabel,
@@ -13,19 +14,19 @@ describe('drive location labels', () => {
 
   it('labels tabs including starred and trash', () => {
     expect(driveLocationLabel({ kind: 'tab', tab: 'owned' }, folders)).toBe(
-      'My Files'
+      t('drive.myFiles')
     );
     expect(driveLocationLabel({ kind: 'tab', tab: 'recent' }, folders)).toBe(
-      'Recent'
+      t('drive.recent')
     );
     expect(driveLocationLabel({ kind: 'tab', tab: 'shared' }, folders)).toBe(
-      'Shared with me'
+      t('drive.sharedWithMe')
     );
     expect(driveLocationLabel({ kind: 'tab', tab: 'starred' }, folders)).toBe(
-      'Starred'
+      t('drive.starred')
     );
     expect(driveLocationLabel({ kind: 'tab', tab: 'trash' }, folders)).toBe(
-      'Trash'
+      t('drive.trash')
     );
   });
 
@@ -34,11 +35,15 @@ describe('drive location labels', () => {
       'Specs'
     );
     expect(driveLocationLabel({ kind: 'folder', id: null }, folders)).toBe(
-      'Drive'
+      t('drive.driveRoot')
     );
-    expect(driveCreateDestinationLabel(undefined, folders)).toBe('Drive');
+    expect(driveCreateDestinationLabel(undefined, folders)).toBe(
+      t('drive.driveRoot')
+    );
     expect(driveCreateDestinationLabel('f1', folders)).toBe('Product');
-    expect(driveCreateDestinationLabel('missing', folders)).toBe('Folder');
+    expect(driveCreateDestinationLabel('missing', folders)).toBe(
+      t('drive.kindFolder')
+    );
     expect(driveFolderName('f1', folders)).toBe('Product');
     expect(driveFolderName(undefined, folders)).toBeUndefined();
     expect(driveFolderName('missing', folders)).toBeUndefined();

@@ -31,12 +31,12 @@ pub enum NotionError {
     /// Notion refused the connection's token (`401 unauthorized`): it was
     /// revoked or expired.
     #[error(
-        "Notion no longer accepts Macro's connection (it was revoked or expired); reconnect Notion"
+        "Notion no longer accepts Rox's connection (it was revoked or expired); reconnect Notion"
     )]
     AccessLost,
     /// The request never reached Notion: the connection's proxy answered 404
     /// without Notion's error shape, so it could not use the account.
-    #[error("Macro couldn't use your Notion connection; reconnect Notion")]
+    #[error("Rox couldn't use your Notion connection; reconnect Notion")]
     ConnectionUnavailable,
     /// The connection may not read this.
     #[error("the Notion connection may not read this object")]

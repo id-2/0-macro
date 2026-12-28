@@ -60,6 +60,9 @@ vi.mock('@core/component/EntityIcon', () => ({
 vi.mock('@core/util/create', () => ({}));
 vi.mock('@rox-one/lexical-core/markdown-golden', () => ({}));
 vi.mock('./mobile/MobileCreateSheet', () => ({}));
+vi.mock('./use-new-agent-command', () => ({
+  useNewAgentCommand: () => ({ id: 'New agent', enabled: () => false }),
+}));
 vi.mock('./DetailsLauncher', () => ({}));
 vi.mock('./CarouselLauncher', () => ({}));
 

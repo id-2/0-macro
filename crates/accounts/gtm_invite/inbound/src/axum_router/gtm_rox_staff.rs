@@ -32,7 +32,7 @@ pub enum GtmMacroStaffRejection {
     #[error("authorization failed")]
     Authorization(#[from] RoxAuthorizationRejection),
     /// The authenticated user is not Macro staff.
-    #[error("only Macro staff can manage invite links")]
+    #[error("only Rox staff can manage invite links")]
     NotStaff,
 }
 

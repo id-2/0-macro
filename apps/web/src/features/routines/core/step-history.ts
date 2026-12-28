@@ -1,3 +1,4 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import { isSameDay, isSameYear, subDays } from 'date-fns';
 import { match } from 'ts-pattern';
 import type { HistoryRecord, HistorySkip, HistoryStep } from './history';
@@ -36,10 +37,13 @@ export function describeHistoryStep(
   const step = stepAtPath(steps, record.path);
   return match(record)
     .with({ kind: 'agent' }, (record) =>
-      record.error ? `AI failed: ${record.error}` : 'Asked AI'
+      record.error
+        ? t('routinesUi.aiFailedError', { error: record.error })
+        : t('routinesUi.askedAi')
     )
     .with({ kind: 'code' }, (record) => {
-      const title = (step?.kind === 'code' && step.title.trim()) || 'Ran code';
+      const title =
+        (step?.kind === 'code' && step.title.trim()) || t('routinesUi.ranCode');
       return record.error ? `${title} failed: ${record.error}` : title;
     })
     .exhaustive();
@@ -76,8 +80,8 @@ export function runOutcome(record: HistoryRecord): RunOutcome {
 /** Why a trigger's condition kept a run from starting. */
 export function describeSkip(skip: HistorySkip): string {
   return skip.reason === 'not_met'
-    ? 'Condition not met'
-    : 'Condition couldn’t be checked';
+    ? t('routinesUi.conditionNotMet')
+    : t('routinesUi.conditionCouldnTBeChecked');
 }
 
 /** The step that failed a run, if one did. */
@@ -95,22 +99,24 @@ export function summarizeRun(
       ? 'Skipped: condition not met'
       : 'Skipped: condition couldn’t be checked';
   }
-  if (record.stopped) return 'Stopped';
+  if (record.stopped) return t('routinesUi.stopped');
   if (record.success === false) {
     const reason = failedStep(record)?.error ?? record.error;
-    return reason ? `Failed: ${reason}` : 'Failed';
+    return reason
+      ? t('routinesUi.failedReason', { reason })
+      : t('routinesUi.failed');
   }
   const [first] = record.steps ?? [];
-  return first ? describeHistoryStep(first, steps) : 'Ran';
+  return first ? describeHistoryStep(first, steps) : t('routinesUi.ran');
 }
 
 /** Runs of one day, newest first, under the day's label. */
 export type RunDay = { key: string; label: string; records: HistoryRecord[] };
 
 function dayLabel(date: Date, now: Date): string {
-  if (isSameDay(date, now)) return 'Today';
-  if (isSameDay(date, subDays(now, 1))) return 'Yesterday';
-  return new Intl.DateTimeFormat(undefined, {
+  if (isSameDay(date, now)) return t('routinesUi.today');
+  if (isSameDay(date, subDays(now, 1))) return t('routinesUi.yesterday');
+  return new Intl.DateTimeFormat(formatLocale(), {
     weekday: 'short',
     month: 'short',
     day: 'numeric',

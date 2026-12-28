@@ -20,7 +20,7 @@ pub const SIGN_IN_SENDERS: [&str; 4] = [
 
 /// What a program reads instead of a sign-in email's subject and text.
 pub const HIDDEN_SIGN_IN_EMAIL: &str =
-    "Macro sign-in email (hidden from programs; the user can read it in Macro)";
+    "Rox sign-in email (hidden from programs; the user can read it in Rox)";
 
 /// Whether an email came from one of Macro's sign-in senders. Takes a bare
 /// address or a `Name <address>` mailbox.

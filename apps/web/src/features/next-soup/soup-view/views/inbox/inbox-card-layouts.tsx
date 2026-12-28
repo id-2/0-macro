@@ -63,7 +63,7 @@ import {
   getNotificationAgentSender,
   getNotificationSenderFallbackName,
   getNotificationUserSenderId,
-  UNKNOWN_SENDER_NAME,
+  unknownSenderName,
 } from '@notifications/notification-sender';
 import {
   PropertiesProvider,
@@ -1700,7 +1700,7 @@ export function ReactionCardLayout(props: InboxCardLayoutProps) {
       icon={<InboxAvatar senderId={senderId()} />}
       // A name still loading is blank; only a reaction with no sender is
       // from someone unnamed.
-      title={senderName() ?? (senderId() ? '' : UNKNOWN_SENDER_NAME)}
+      title={senderName() ?? (senderId() ? '' : unknownSenderName())}
     >
       <Show when={reaction()}>
         {(content) => (
@@ -1781,7 +1781,7 @@ export function AccountManagerNoticeCardLayout(props: InboxCardLayoutProps) {
   const title = () => {
     const content = notice();
     if (!content) return undefined;
-    const name = agentName() ?? UNKNOWN_SENDER_NAME;
+    const name = agentName() ?? unknownSenderName();
     return `${name} ${accountManagerNoticeAction(content.stage)}`;
   };
 

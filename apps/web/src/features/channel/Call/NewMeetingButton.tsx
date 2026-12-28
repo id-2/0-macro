@@ -26,6 +26,16 @@ export function NewMeetingButton(props: NewMeetingActions) {
   );
 }
 
+/** Names an action and says whether it calls anyone right away. */
+function ItemText(props: { label: string; hint: string }) {
+  return (
+    <span class="flex min-w-0 flex-col gap-0.5 whitespace-normal py-0.5">
+      <span>{props.label}</span>
+      <span class="text-xs text-ink-muted">{props.hint}</span>
+    </span>
+  );
+}
+
 function NewMeetingMenu(props: NewMeetingActions) {
   const [managing, setManaging] = createSignal(false);
   return (
@@ -54,23 +64,35 @@ function NewMeetingMenu(props: NewMeetingActions) {
           <Dropdown.Trigger
             as={ViewCreateButton}
             presentation={props.presentation}
-            aria-label="New call"
+            aria-label={t('meetings.newCall')}
             menu
           />
         </Show>
-        <Dropdown.Content class="min-w-60" blockingBackdrop>
+        <Dropdown.Content
+          class="w-80 max-w-[calc(100vw-2rem)]"
+          blockingBackdrop
+        >
           <Dropdown.Group>
             <Dropdown.Item closeOnSelect onSelect={props.onInstantCall}>
               <PhoneIcon class="size-4 shrink-0" />
-              <span>{t('channelUi.startInstantCall')}</span>
+              <ItemText
+                label={t('channelUi.startInstantCall')}
+                hint={t('meetings.instantHint')}
+              />
             </Dropdown.Item>
             <Dropdown.Item closeOnSelect onSelect={props.onChannelCall}>
               <UsersIcon class="size-4 shrink-0" />
-              <span>{t('channelUi.callChannelOrContact')}</span>
+              <ItemText
+                label={t('channelUi.callChannelOrContact')}
+                hint={t('meetings.channelHint')}
+              />
             </Dropdown.Item>
             <Dropdown.Item closeOnSelect onSelect={() => setManaging(true)}>
               <VideoCameraIcon class="size-4 shrink-0" />
-              <span>{t('channelUi.manageCallLinks')}</span>
+              <ItemText
+                label={t('channelUi.manageCallLinks')}
+                hint={t('meetings.manageHint')}
+              />
             </Dropdown.Item>
           </Dropdown.Group>
         </Dropdown.Content>

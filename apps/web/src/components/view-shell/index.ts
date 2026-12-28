@@ -1,9 +1,11 @@
+export { type ActiveFilter, ActiveFilters } from './ActiveFilters';
 export type { AiFilterOutcome } from './AiFilterInput';
 export {
   CollapsibleSection,
   type CollapsibleSectionRootProps,
 } from './CollapsibleSection';
 export { CollectionEmpty, CollectionPanes } from './CollectionPanes';
+export { ContentScale, ContentScaleDropdown } from './ContentScale';
 export {
   createCollapsedSidebarSectionsStorage,
   setSidebarSectionCollapsed,
@@ -33,6 +35,7 @@ export {
   SelectionRow,
 } from './ListViewMenu';
 export { MobileFilterDrawer } from './MobileFilterDrawer';
+export { useContentScale } from './primitives/content-scale';
 export { SearchBar, type SearchBarProps } from './SearchBar';
 export { useTouchTopBarsFloat } from './touch-top-bar';
 export { VIEW_SHELL_TOUR } from './tour';

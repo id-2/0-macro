@@ -110,6 +110,8 @@ const SENDS: &[(&str, &str)] = &[
     ("PATCH", "/messages/{type}/{id}/items/{id}"),
     ("POST", "/messages/{type}/{id}/items/{id}/reactions"),
     ("PATCH", "/messages/{type}/{id}/threads/{id}"),
+    // Shows a discussion to the readers of another document.
+    ("POST", "/messages/{type}/{id}/threads/{id}/move"),
     ("POST", "/messages/{type}/{id}/typing"),
     ("POST", "/channels"),
     ("POST", "/channels/activity"),
@@ -283,6 +285,8 @@ const SENDS: &[(&str, &str)] = &[
     ("POST", "/scheduled-actions/{id}/dry-run"),
     ("POST", "/scheduled-actions/{id}/execute"),
     ("POST", "/scheduled-actions/{id}/plan/execute"),
+    // Runs nothing, but spends the person's AI allowance on a plan to run.
+    ("POST", "/scheduled-actions/task-plans/preview"),
     ("PUT", "/scheduled-actions/{id}/template"),
     ("POST", "/scheduled-actions/{id}/template/activate"),
     ("POST", "/call/record/{id}/decline"),
@@ -329,7 +333,8 @@ const SENDS: &[(&str, &str)] = &[
 /// and tell its owner, deleting CRM records, which the CRM Trash purges and
 /// which can block a domain's mail for the whole team, and disconnecting a
 /// connector, which revokes
-/// the provider's grant to the account. A page at "Can use" may
+/// the provider's grant to the account, forgetting the apps connected before,
+/// a saved workspace or Home layout, and rolling a mail import back. A page at "Can use" may
 /// move things to the trash but never makes these. Paths as the SDK sends
 /// them; the harness test `an_artifact_page_deletes_nothing_for_good` holds
 /// the list to the SDK's catalog.
@@ -353,6 +358,12 @@ const PERMANENT_DELETES: &[(&str, &str)] = &[
     ("POST", "/crm/mailbox-removals"),
     ("POST", "/crm/record-deletions"),
     ("DELETE", "/connectors/{kind}/{id}"),
+    ("DELETE", "/connectors/previous"),
+    ("DELETE", "/user/workspace-layouts/{id}"),
+    ("DELETE", "/user/home-layout"),
+    ("DELETE", "/team/home-layout"),
+    // Takes every message of an import back out of the mailbox.
+    ("POST", "/email/imports/{id}/rollback"),
     ("DELETE", "/properties/definitions/{id}"),
     ("DELETE", "/properties/definitions/{id}/options/{id}"),
     ("DELETE", "/saved_views/{id}"),
@@ -368,14 +379,11 @@ const PERMANENT_DELETES: &[(&str, &str)] = &[
     ("DELETE", "/time/planned/{id}"),
     ("DELETE", "/email/drafts/{id}"),
     ("DELETE", "/email/links/{id}"),
-    // Removes the messages the import created.
-    ("POST", "/email/imports/{id}/rollback"),
     ("DELETE", "/messages/{type}/{id}/items/{id}"),
     ("DELETE", "/messages/{type}/{id}/threads/{id}"),
     ("DELETE", "/call/guest-chat/{id}/messages/{id}"),
     ("DELETE", "/external-chats/{id}"),
     ("DELETE", "/user/me"),
-    ("DELETE", "/user/workspace-layouts/{id}"),
     ("DELETE", "/team"),
     ("DELETE", "/team_agents/{id}"),
 ];

@@ -37,7 +37,7 @@ const PRESENT_VIEW_DESCRIPTION: &str = concat!(
     "Entity-backed widgets take real workspace entity ids obtained from other tools such as ListEntities or search; never invent ids. Prefer list sources with kind \"items\" and those entity references. ",
     "To present calendar events, use an events widget with the eventIds a calendar tool returned: it renders an agenda loaded live from the calendar, so never restate the times in prose. Present one to four specific items - a document or spreadsheet, a database, an email thread, an event, a routine - in a cards widget, and a longer set in a list widget. ",
     "To present tags - the user's own, or a taxonomy or ontology of any depth - use a tags widget, never a table or a list in markdown. Nest narrower tags under the tags they belong to, and give a tag that exists the tagId a tag tool returned. ",
-    "For a chart, graph or plot of numbers the program worked out - a count per day, a total per person - present a chart widget; never draw bars in markdown. Keep to 300 labels by bucketing finer data by week or month. Chart the rows of a Macro database with a saved query instead. ",
+    "For a chart, graph or plot of numbers the program worked out - a count per day, a total per person - present a chart widget; never draw bars in markdown. Keep to 300 labels by bucketing finer data by week or month. Chart the rows of a Rox database with a saved query instead. ",
     "In a direct message with the user, the view is posted with your reply. ",
     "The view is checked against this schema before it is presented: a view that does not match throws with what to fix. Present it again rather than running the program again.",
 );

@@ -539,11 +539,10 @@ cost nothing beyond the model calls.
 - **Clean runs.** Every attempt seeds its persona again with the seed CLI's
   `apply`, which replaces the persona's seeded rows. A person signs up
   through the signup webhook on their first seed and keeps that account (the
-  bench waits for a first signup's support channel, which lands with the last
-  of its sample content, and stops if the webhook refused the person's
-  signup); signing up anew
-  each time would pile up a support channel and a billing customer per
-  attempt. The bench waits out a generation an earlier attempt gave up on,
+  bench waits for the "Rox how to guide" to become a favorite, the last of a
+  first signup's sample content, and stops if the webhook refused the
+  person's signup); signing up anew each time would pile up sample documents
+  and a billing customer per attempt. The bench waits out a generation an earlier attempt gave up on,
   until the harness has ended and deleted its sessions (up to 25 minutes
   after a killed run),
   then deletes what earlier generations left: the person's rows in every

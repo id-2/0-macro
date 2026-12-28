@@ -76,7 +76,7 @@ export const settingDocs: Readonly<
       'browser: typing key by key (the type step, and the fast loop on a split code)',
   },
   voice: {
-    description: `The voice you speak with on calls: a \`model\` from \`listVoices\` (let someone hear a few first with \`sendVoiceSamples\`). Kept in ${voiceFile}, which Macro commits for you; your next call speaks with it.`,
+    description: `The voice you speak with on calls: a \`model\` from \`listVoices\` (let someone hear a few first with \`sendVoiceSamples\`). Kept in ${voiceFile}, which Rox commits for you; your next call speaks with it.`,
     readBy: 'calls: joining a call',
   },
 };

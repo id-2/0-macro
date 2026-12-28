@@ -1,0 +1,106 @@
+export default {
+  exhausted: "You've used this month's included AI",
+  freeExhausted: "You've used this month's free AI",
+  overage: "You've hit your AI spending limit",
+  paymentFailed: 'Your last AI usage charge failed',
+  subscribe: 'Subscribe to a paid plan to keep going.',
+  addToContinue: 'Add credits to keep going now.',
+  checkOptions: 'Check your plan and usage options to keep going.',
+  includedResets: 'Your included AI resets {{date}}.',
+  cantCharge:
+    "We couldn't charge your card. Add a payment method, then try again.",
+  teamDeclined:
+    "Your team's card was declined. Ask your team owner to update it.",
+  declined: 'Your card was declined. Add a payment method, then try again.',
+  teamLimitReset:
+    'Your team has used its {{limit}} monthly credit limit. It resets {{date}}. Ask your team owner to raise it.',
+  teamLimit:
+    'Your team has used its {{limit}} monthly credit limit. Ask your team owner to raise it.',
+  ownLimit:
+    "You've used your {{limit}} monthly credit limit. Raise it in usage settings.",
+  viewPlans: 'View plans',
+  openUsage: 'Open usage settings',
+  opening: 'Opening…',
+  addPayment: 'Add payment method',
+  charging: 'Charging…',
+  buy: 'Buy {{amount}} in credits',
+  turningOn: 'Turning on…',
+  turnOn: 'Turn on auto-reload',
+  howToAdd: 'How to add credits',
+  oneTime: 'One-time',
+  auto: 'Auto-reload',
+  reload: 'Reload',
+  reloadRule: '{{target}} when below {{minimum}}',
+  monthlyLimit: 'Monthly limit',
+  monthlySpendLimit: 'Monthly spend limit',
+  none: 'None',
+  payment: 'Payment',
+  cardOnFile: 'Card on file',
+  amount: 'Amount',
+  creditAmount: 'Credit amount',
+  teamMonthlyLimit: 'Team monthly limit',
+  left: '{{left}} of {{limit}} left',
+  ownerCard: "Team owner's card",
+  autoHint:
+    'Leave the limit blank for no limit. Change or turn off auto-reload anytime in usage settings.',
+  teamHint:
+    'Credits are shared with your team and charged to its card right away.',
+  ownHint: 'Charged to your card right away. Credits are added immediately.',
+  usageSettings: 'Usage settings',
+  dismiss: 'Dismiss',
+  manageTitle: 'Manage your plan',
+  upgradeTitle: 'Upgrade your plan',
+  upgradeFrom: 'Upgrade from {{plan}}',
+  subtitle: 'Get more AI power and room to grow.',
+  learnMore: 'Learn more',
+  loadingPlans: 'Loading your plans',
+  plansFailed: "Couldn't load your available plans. Please try again.",
+  retry: 'Try again',
+  teamManaged:
+    'Your plan is managed by your team. Contact your team owner to make changes.',
+  cantChange: 'This account can’t make billing changes.',
+  highest: "You're already on Max, our highest plan.",
+  managePlan: 'Manage plan',
+  cycleTitle: 'Choose billing cycle for {{plan}}',
+  cycleHint: 'Select annual or monthly billing before continuing to checkout.',
+  cycleLabel: 'Billing cycle',
+  annually: 'Billed annually',
+  monthly: 'Billed monthly',
+  monthlyHint: 'Pay month to month',
+  perYear: '{{price}} per year',
+  perSeatYear: '{{price}} per seat / year',
+  save: 'Save {{price}}/yr',
+  totalSeats: {
+    one: 'Charged today for {{count}} seat: {{total}}',
+    other: 'Charged today for {{count}} seats: {{total}}',
+  },
+  total: 'Charged today: {{total}}',
+  taxes:
+    'Taxes, if any, are added at checkout. The subscription renews automatically until you cancel it.',
+  cancel: 'Cancel',
+  continue: 'Continue to checkout',
+  projectLimit:
+    'Upgrade to create more folders and keep organizing your workspace.',
+  fileLimit: 'Upgrade for more storage and room for all of your documents.',
+  chatLimit:
+    'Upgrade to keep creating agent chats with access to every AI model.',
+  smartModels: 'Upgrade to use Rox’s most capable AI models.',
+  canvas:
+    'Upgrade to generate diagrams, whiteboards, and visual drafts with AI.',
+  savedPrompt: 'Upgrade to save reusable prompts for faster workflows.',
+  removeSignature: 'Upgrade to send emails without the Rox signature.',
+  multiInbox: 'Upgrade your plan to connect more than two inboxes.',
+  teams:
+    'Upgrade to create a team, invite members, and manage access together.',
+  routineLimit:
+    'Upgrade to keep more routines active at once, or pause one you no longer need.',
+  imageLimit: {
+    one: 'You’ve used {{count}} AI image processing request today. Upgrade for higher limits.',
+    other:
+      'You’ve used {{count}} AI image processing requests today. Upgrade for higher limits.',
+  },
+  agentNotIncluded: 'Rox AI isn’t included',
+  agentNotIncludedHint:
+    'Agent accounts don’t include Rox AI. Use your own model key.',
+  gotIt: 'Got it',
+};

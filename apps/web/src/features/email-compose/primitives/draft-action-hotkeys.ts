@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { registerHotkey } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
 import { openFilePicker } from '@core/util/filePicker';
@@ -21,7 +22,7 @@ export function registerDraftActionHotkeys(options: {
   registerHotkey({
     hotkey: ['shift+cmd+.', 'shift+cmd+,', 'shift+cmd+d'],
     scopeId: options.scopeId,
-    description: 'Discard draft',
+    description: t('mailCompose.discardDraft'),
     keyDownHandler: () => {
       if ((options.discardDisabled ?? options.disabled)()) return false;
       options.discard();
@@ -37,7 +38,7 @@ export function registerDraftActionHotkeys(options: {
   registerHotkey({
     hotkey: 'shift+cmd+u',
     scopeId: options.scopeId,
-    description: 'Attach files',
+    description: t('mailCompose.attachFiles'),
     keyDownHandler: () => {
       if (options.disabled()) return false;
       openFilePicker({ multiple: true, nativeUpload: true }, attach);

@@ -287,37 +287,27 @@ export function InstallSteps(props: { children: JSX.Element }) {
         </span>
         <div aria-hidden="true" class="h-px flex-1 bg-edge-muted" />
       </div>
-      <ol aria-label="Machine setup steps" class="list-none">
-        <SetupStep number={1} title="Install roxd">
-          <p>On macOS or Linux, run in a terminal:</p>
+      <ol aria-label={t('settingsMachines.setupSteps')} class="list-none">
+        <SetupStep number={1} title={t('settingsMachines.installRoxd')}>
+          <p>{t('settingsMachines.installUnix')}</p>
           <SetupCommand
             prompt="$"
             command={`curl -fsSL ${INSTALL_SCRIPT_BASE}/macrod-install.sh | sh`}
           />
-          <p>On Windows, run in PowerShell:</p>
+          <p>{t('settingsMachines.installWindows')}</p>
           <SetupCommand
             prompt=">"
             command={`irm ${INSTALL_SCRIPT_BASE}/macrod-install.ps1 | iex`}
           />
-          <p>Run it again later to update roxd.</p>
+          <p>{t('settingsMachines.updateRoxd')}</p>
         </SetupStep>
-        <SetupStep number={2} title="Run roxd">
-          <p>
-            Open a terminal in the folder where roxd should keep its
-            configuration and run:
-          </p>
+        <SetupStep number={2} title={t('settingsMachines.runRoxd')}>
+          <p>{t('settingsMachines.runRoxdHelp')}</p>
           <SetupCommand prompt="$" command="roxd" />
-          <p>
-            Choose your agent, workspace, and access in Quickstart, then select{' '}
-            <span class="font-medium text-ink">Create and pair</span>. Keep
-            roxd running.
-          </p>
+          <p>{t('settingsMachines.quickstartHelp')}</p>
         </SetupStep>
-        <SetupStep number={3} title="Enter your pairing code">
-          <p>
-            Enter the device code from your terminal to review and connect this
-            machine.
-          </p>
+        <SetupStep number={3} title={t('settingsMachines.enterCode')}>
+          <p>{t('settingsMachines.enterCodeHelp')}</p>
           {props.children}
         </SetupStep>
       </ol>

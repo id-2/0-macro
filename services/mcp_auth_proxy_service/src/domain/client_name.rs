@@ -8,7 +8,8 @@
 mod test;
 
 use bot_id::{
-    ROX_AI_HANDLE, ROX_AI_NAME, ROX_CODER_NAME, ROX_NEW_HANDLE, ROX_SYSTEM_HANDLE, ROX_SYSTEM_NAME,
+    ROX_AI_HANDLE, ROX_AI_LEGACY_HANDLE, ROX_AI_NAME, ROX_CODER_NAME, ROX_NEW_HANDLE,
+    ROX_SYSTEM_HANDLE, ROX_SYSTEM_NAME,
 };
 
 /// The longest name a client keeps.
@@ -26,6 +27,7 @@ const ALLOWED_PUNCTUATION: &[char] = &['-', '_', '.', ',', ':', '(', ')', '&', '
 const RESERVED_NAMES: &[&str] = &[
     ROX_AI_NAME,
     ROX_AI_HANDLE,
+    ROX_AI_LEGACY_HANDLE,
     ROX_NEW_HANDLE,
     ROX_CODER_NAME,
     ROX_SYSTEM_NAME,
@@ -37,7 +39,11 @@ const RESERVED_NAMES: &[&str] = &[
     "Rox Support",
     "Rox Security",
     // The product's older name, which people may still take for it.
+    "Macro",
     "Macro AI",
+    "Macro Coder",
+    "Macro System",
+    "macro-new",
     "Macro Agent",
     "Macro Coding Agent",
     "Macro Team",

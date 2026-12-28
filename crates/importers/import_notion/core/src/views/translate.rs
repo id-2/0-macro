@@ -145,7 +145,7 @@ fn translate_view(view: &NotionView, lookup: &ColumnLookup<'_>) -> TranslatedVie
                 &mut losses,
                 setting_kind(key),
                 key,
-                "View setting has no Macro equivalent",
+                "View setting has no Rox equivalent",
             );
         }
     }

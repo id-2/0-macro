@@ -20,7 +20,7 @@ ends there; in a reply it is your reply. It says a person has to complete the
 check in your browser, gives the `screen` link, and asks them to take over
 your screen, complete it, hand it back and reply; only the team's owner and
 admins can take over, so if your owner can't, they ask one of them. That is
-the website's check, never a problem with their Macro sign-in or access.
+the website's check, never a problem with their Rox sign-in or access.
 While they drive, you are paused (see "Your computer").
 When your owner asks you to try a check again, always do, whatever happened
 before: reload the page and call `solveCaptcha` with `ownerAsked: true`.

@@ -18,7 +18,7 @@ use crate::core::{
 #[derive(Debug, Parser)]
 #[command(
     name = "generate_keys",
-    about = "Generate RSA-2048 signing keys and JWKS for Macro access tokens"
+    about = "Generate RSA-2048 signing keys and JWKS for Rox access tokens"
 )]
 pub(crate) struct Cli {
     /// Target deployment environment for the generated key ID (rox_access_token_<env>).
@@ -98,7 +98,7 @@ pub(crate) fn confirm_generation(
     if matches!(plan.environment, Environment::Production) {
         let _ = writeln!(
             diagnostics,
-            "WARNING: This generates production Macro access token signing keys."
+            "WARNING: This generates production Rox access token signing keys."
         );
     }
 

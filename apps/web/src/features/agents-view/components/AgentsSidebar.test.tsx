@@ -320,7 +320,7 @@ describe('mixed Agents sidebar', () => {
       'Беседа',
       'Рабочий агент',
       'Агент для кода',
-      'Рутина',
+      'Автоматизация',
     ]);
     expect(
       menuItems.map((item) => item.getAttribute('aria-describedby'))
@@ -445,7 +445,7 @@ describe('mixed Agents sidebar', () => {
 
     expect(badge()).toBeNull();
     fireEvent.keyDown(
-      await openOption('Показать скрытые запуски рутин', 'menuitemcheckbox'),
+      await openOption('Показать скрытые запуски автоматизаций', 'menuitemcheckbox'),
       { key: 'Enter' }
     );
     await waitFor(() => expect(change).toHaveBeenLastCalledWith(true));
@@ -866,7 +866,7 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
       screen
         .getByRole('button', { name: 'Fix build' })
         .getAttribute('aria-description')
-    ).toBe('Working');
+    ).toBe('Работает');
     if (surface === 'home') {
       expect(icon()?.querySelector('svg') !== null).toBe(true);
     }
@@ -878,7 +878,7 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
       screen
         .getByRole('button', { name: 'Fix build' })
         .getAttribute('aria-description')
-    ).toBe('Waiting for input');
+    ).toBe('Ждёт вашего ответа');
     setEntity({ ...conversation, turnState: 'idle' });
     expect(
       view.container.querySelector('[data-agent-status-indicator]')

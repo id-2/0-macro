@@ -5,6 +5,7 @@ import {
   getHubLabel,
   getVisibleSubTabs,
   hubSubTabToLegacyTab,
+  hubTabIndexForKey,
   resolveHubTarget,
   resolveSearchResultTarget,
   SETTINGS_HUB_ITEMS,
@@ -196,6 +197,15 @@ describe('Settings Variant C hub config', () => {
     expect(
       resolveSearchResultTarget({ tab: 'Team', target: 'rox-feed' })
     ).toEqual({ hub: 'team', subTab: 'feed' });
+  });
+
+  it('moves through hub tabs by key and wraps at the ends', () => {
+    expect(hubTabIndexForKey('ArrowRight', 0, 5)).toBe(1);
+    expect(hubTabIndexForKey('ArrowRight', 4, 5)).toBe(0);
+    expect(hubTabIndexForKey('ArrowLeft', 0, 5)).toBe(4);
+    expect(hubTabIndexForKey('Home', 3, 5)).toBe(0);
+    expect(hubTabIndexForKey('End', 0, 5)).toBe(4);
+    expect(hubTabIndexForKey('Enter', 0, 5)).toBeUndefined();
   });
 
   it('hides account apps tab when neither Downloads nor Native App tab is available', () => {

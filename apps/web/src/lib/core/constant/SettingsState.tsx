@@ -1,4 +1,5 @@
 import { useMobileSettings } from '@app/features/settings/context/mobile-settings';
+import { settingsHubSearch } from '@app/features/settings/variant-c/hub-route';
 import {
   routeParams,
   type SplitLocation,
@@ -114,7 +115,10 @@ export const useSettingsState = () => {
       location !== undefined &&
       paneRootMatch(location.route)?.id === 'settings';
     const showsTab = routeParams(location?.route).tab === slug;
-    if (showsSettings && showsTab) return;
+    // A hub section of its own can show on the same page; opening the tab leaves it.
+    const showsSection =
+      location?.search?.[settingsHubSearch.namespace] !== undefined;
+    if (showsSettings && showsTab && !showsSection) return;
 
     globalSplitManager()
       ?.getSplit(split.id)

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { QuickActionTile, SectionQuickId } from './types';
 
 export type SectionQuickMeta = {
@@ -24,12 +25,12 @@ export const SECTION_QUICK_META: Record<SectionQuickId, SectionQuickMeta> = {
   mail: {
     id: 'mail',
     label: 'Почта',
-    description: 'Новое письмо',
+    description: 'Новое письмо, непрочитанные и избранные',
   },
   agents: {
     id: 'agents',
     label: 'Агенты',
-    description: 'Создание агента',
+    description: 'Новый агент, готовые инструкции и запуски',
   },
   crm: {
     id: 'crm',
@@ -86,11 +87,39 @@ export const SECTION_QUICK_TILES: Record<SectionQuickId, QuickActionTile[]> = {
   mail: [
     {
       id: 'mail-compose',
-      title: 'Написать письмо',
-      description: 'Открыть редактор нового сообщения',
+      get title() {
+        return t('mailView.quickCompose');
+      },
+      get description() {
+        return t('mailView.quickComposeDescription');
+      },
       icon: 'note-pencil',
       tone: 'accent',
       actionKey: 'compose',
+    },
+    {
+      id: 'mail-unread',
+      get title() {
+        return t('mailView.quickUnread');
+      },
+      get description() {
+        return t('mailView.quickUnreadDescription');
+      },
+      icon: 'list-checks',
+      tone: 'success',
+      actionKey: 'filter-unread',
+    },
+    {
+      id: 'mail-favorites',
+      get title() {
+        return t('mailView.quickFavorites');
+      },
+      get description() {
+        return t('mailView.quickFavoritesDescription');
+      },
+      icon: 'star',
+      tone: 'neutral',
+      actionKey: 'open-favorites',
     },
   ],
   agents: [
@@ -101,6 +130,22 @@ export const SECTION_QUICK_TILES: Record<SectionQuickId, QuickActionTile[]> = {
       icon: 'robot',
       tone: 'accent',
       actionKey: 'new-agent',
+    },
+    {
+      id: 'agents-prompts',
+      title: 'Библиотека промптов',
+      description: 'Готовые инструкции для агентов в разделе «Навыки»',
+      icon: 'book-open',
+      tone: 'warning',
+      actionKey: 'open-prompts',
+    },
+    {
+      id: 'agents-logs',
+      title: 'Журнал запусков',
+      description: 'Когда запускались автоматизации и чем всё закончилось',
+      icon: 'pulse',
+      tone: 'neutral',
+      actionKey: 'open-logs',
     },
   ],
   crm: [
@@ -143,7 +188,7 @@ export const SECTION_QUICK_TILES: Record<SectionQuickId, QuickActionTile[]> = {
     {
       id: 'passwords-shared',
       title: 'Общие доступы',
-      description: 'Пароли, выданные команде по проектам',
+      description: 'Записи, открытые команде или выбранным людям',
       icon: 'users',
       tone: 'neutral',
       actionKey: 'filter-shared',

@@ -239,7 +239,7 @@ fn every_user_id_macro_accepts_is_hidden() {
         "macro|q@a-b.c-d",
         "macro|{t}~@e.co",
     ] {
-        RoxUserIdStr::try_from(id.to_owned()).expect("Macro accepts it");
+        RoxUserIdStr::try_from(id.to_owned()).expect("Rox accepts it");
         let hidden = without_people(&serde_json::json!({ id: id }), &subscriber());
         assert_eq!(hidden, serde_json::json!({ "someone": "someone" }), "{id}");
     }

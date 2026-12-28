@@ -21,15 +21,24 @@ const CONTENT = {
       return t('crm.searchSalesEmail');
     },
     graphic: EmptyStateEmailGraphic,
-    action: 'New email',
+    get filteredTitle() {
+      return t('crmExtra.noEmailFiltered');
+    },
+    get emptyTitle() {
+      return t('crmExtra.noEmailLinked');
+    },
+    get action() {
+      return t('crmExtra.newEmail');
+    },
     get mobileAction() {
       return t('create.emailLabel');
     },
     get mobileAriaLabel() {
       return t('mobile.newEmail');
     },
-    description:
-      'Email your CRM companies and people to see those conversations here.',
+    get description() {
+      return t('crmExtra.emailActivityHint');
+    },
   },
   notes: {
     get title() {
@@ -39,15 +48,24 @@ const CONTENT = {
       return t('crm.searchSalesNotes');
     },
     graphic: EmptyStateDocGraphic,
-    action: 'New note',
+    get filteredTitle() {
+      return t('crmExtra.noNotesFiltered');
+    },
+    get emptyTitle() {
+      return t('crmExtra.noNotesLinked');
+    },
+    get action() {
+      return t('crmExtra.newNote');
+    },
     get mobileAction() {
       return t('create.noteLabel');
     },
     get mobileAriaLabel() {
       return t('mobile.newNote');
     },
-    description:
-      'Create a note and link a company or person through its Companies or Contacts property.',
+    get description() {
+      return t('crmExtra.notesActivityHint');
+    },
   },
   calls: {
     get title() {
@@ -57,15 +75,24 @@ const CONTENT = {
       return t('crm.searchSalesCalls');
     },
     graphic: EmptyStateCallsGraphic,
-    action: 'New call',
+    get filteredTitle() {
+      return t('crmExtra.noCallsFiltered');
+    },
+    get emptyTitle() {
+      return t('crmExtra.noCalls');
+    },
+    get action() {
+      return t('crmExtra.newCall');
+    },
     get mobileAction() {
       return t('mobile.call');
     },
     get mobileAriaLabel() {
       return t('mobile.newCall');
     },
-    description:
-      'Start a call with your CRM contacts, or link a company or person to an existing call.',
+    get description() {
+      return t('crmExtra.callsActivityHint');
+    },
   },
 };
 
@@ -119,7 +146,7 @@ function ActivityList(props: {
       onCreate={create}
       controls={
         <ActivityControls
-          label={props.tab}
+          label={content().title}
           state={state}
           filters={filters}
           setSort={(sort) => setState('sort', sort)}
@@ -144,15 +171,18 @@ function ActivityList(props: {
             when={filters.activeCount() === 0}
             fallback={
               <CrmListEmpty
-                title={`No ${props.tab} match these filters`}
-                description="Clear your filters to see all CRM-linked items."
-                action={{ label: 'Clear filters', onClick: filters.clear }}
+                title={content().filteredTitle}
+                description={t('crmExtra.clearFiltersHint')}
+                action={{
+                  label: t('crmExtra.clearFilters'),
+                  onClick: filters.clear,
+                }}
               />
             }
           >
             <CrmListEmpty
               graphic={content().graphic}
-              title={`No ${props.tab} linked yet`}
+              title={content().emptyTitle}
               description={content().description}
               action={{ label: content().action, onClick: create }}
             />

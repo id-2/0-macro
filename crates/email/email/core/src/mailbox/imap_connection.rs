@@ -78,11 +78,11 @@ pub enum ConnectionRecoveryTick {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ImapConnectionError {
-    #[error("Use a personal Macro session to connect this mailbox")]
+    #[error("Use a personal Rox session to connect this mailbox")]
     PersonRequired,
     #[error("IMAP connections are not enabled")]
     Disabled,
-    #[error("Verify this email address in Macro before connecting its mailbox")]
+    #[error("Verify this email address in Rox before connecting its mailbox")]
     AddressUnverified,
     #[error("This address is already connected through a different provider")]
     ProviderConflict,

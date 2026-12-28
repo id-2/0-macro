@@ -98,5 +98,8 @@ fn a_bulk_fan_out_delivery_starts_its_own_trace_linked_to_its_producer() {
     assert_ne!(delivery.span_context.trace_id(), sent_from.trace_id());
     assert_eq!(delivery.parent_span_id, SpanId::INVALID);
     assert_eq!(delivery.links.len(), 1);
-    assert_eq!(delivery.links[0].span_context, sent_from);
+    // Carried in a message attribute, the link is to a remote context.
+    let linked = &delivery.links[0].span_context;
+    assert_eq!(linked.trace_id(), sent_from.trace_id());
+    assert_eq!(linked.span_id(), sent_from.span_id());
 }

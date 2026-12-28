@@ -44,13 +44,13 @@ pub fn user_session_toolset(kind: CodeModeKind) -> AsyncToolCollection<UserCodeM
 pub struct UserPermissionsExecuteCode {
     /// The program in Macro's SDK language.
     #[schemars(
-        description = "The program in Macro's SDK language, at most 64 KiB: a module whose one export is async function main({macro, module}: CodeContext), returning {data: ...}. Code mode reads the SDK methods it may call and checks them against this agent's permissions before it runs."
+        description = "The program in Rox's SDK language, at most 64 KiB: a module whose one export is async function main({macro, module}: CodeContext), returning {data: ...}. Code mode reads the SDK methods it may call and checks them against this agent's permissions before it runs."
     )]
     pub sdk: String,
     /// Plain TypeScript the program calls.
     #[serde(default)]
     #[schemars(
-        description = "Optional plain TypeScript module, at most 64 KiB, exporting functions the program calls as await module.<name>(...) with plain data. It has no Macro access, no credentials and no SDK."
+        description = "Optional plain TypeScript module, at most 64 KiB, exporting functions the program calls as await module.<name>(...) with plain data. It has no Rox access, no credentials and no SDK."
     )]
     pub module: Option<String>,
     /// Deadline for the run, from when it starts.

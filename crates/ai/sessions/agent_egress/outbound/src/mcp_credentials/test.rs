@@ -468,7 +468,7 @@ async fn an_app_nothing_serves_answers_that_it_is_not_available() {
         .expect("answered");
     let call = body_json(call).await;
     let text = call["result"]["content"][0]["text"].as_str().expect("text");
-    assert!(text.contains("not available in Macro right now"), "{text}");
+    assert!(text.contains("not available in Rox right now"), "{text}");
     assert!(!text.contains("m-connect-app"), "{text}");
     assert!(forwarded.lock().expect("lock").is_none());
 }

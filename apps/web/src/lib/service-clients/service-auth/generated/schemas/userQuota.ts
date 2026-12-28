@@ -29,6 +29,9 @@ export interface UserQuota {
   quota_bytes?: number;
   /** In-flight reserved upload bytes from `storage_accounts`. */
   reserved_bytes?: number;
+  /** Whether `used_bytes` covers every upload. `false` for an account whose
+earlier uploads are not counted yet: its usage is only a lower bound. */
+  usage_complete?: boolean;
   /** Committed storage usage in bytes from `storage_accounts`. */
   used_bytes?: number;
 }

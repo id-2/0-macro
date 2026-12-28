@@ -19,7 +19,7 @@ pub(crate) fn rox_user(
     let user = rox_rpc::convert::required(user, field)?;
     RoxUserIdStr::parse_from_str(&user.id)
         .map(CowLike::into_owned)
-        .map_err(|_| invalid(field, "expected a Macro user ID"))
+        .map_err(|_| invalid(field, "expected a Rox user ID"))
 }
 
 pub(crate) fn uuid(value: &str, field: &'static str) -> Result<Uuid, ConversionError> {

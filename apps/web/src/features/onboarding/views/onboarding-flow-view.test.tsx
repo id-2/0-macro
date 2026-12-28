@@ -341,7 +341,7 @@ describe('onboarding flow', () => {
         .map((e) => e.data)
     ).toContainEqual({ step: 'personal', index: 2, state: 'skipped' });
     expect(screen.queryByText('Get more with Pro.')).toBeNull();
-    expect(screen.queryByText('Free Claude & GPT for 30 days.')).toBeNull();
+    expect(screen.queryByText('Claude и GPT бесплатно на 30 дней.')).toBeNull();
   });
 
   it('skips the personal account when the work account was skipped', async () => {
@@ -468,7 +468,7 @@ describe('onboarding flow', () => {
 
     click('Продолжить');
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/home'));
-    expect(screen.queryByText('Free Claude & GPT for 30 days.')).toBeNull();
+    expect(screen.queryByText('Claude и GPT бесплатно на 30 дней.')).toBeNull();
   });
 
   it('keeps the on-team panel when copying the invite link fails', async () => {
@@ -587,7 +587,7 @@ describe('onboarding flow', () => {
     setup({ step: 'plan' });
     await heading('Создайте организацию.');
     expect(screen.queryByText('Get more with Pro.')).toBeNull();
-    expect(screen.queryByText('Free Claude & GPT for 30 days.')).toBeNull();
+    expect(screen.queryByText('Claude и GPT бесплатно на 30 дней.')).toBeNull();
   });
 
   it('shows a connected work inbox when the link opens that step', async () => {
@@ -628,7 +628,7 @@ describe('onboarding flow', () => {
     await heading(/Подключите рабочую/);
     expect(screen.queryByText('Get more with Pro.')).toBeNull();
     expect(screen.queryByText('Your workspace is ready.')).toBeNull();
-    expect(screen.queryByText('Free Claude & GPT for 30 days.')).toBeNull();
+    expect(screen.queryByText('Claude и GPT бесплатно на 30 дней.')).toBeNull();
   });
 
   it('keeps a deep-linked step after the link is gone and the session is new', async () => {
@@ -685,7 +685,7 @@ describe('onboarding flow', () => {
     });
     await heading('Создайте рабочее пространство');
     expect(
-      screen.queryByRole('button', { name: 'Start 30 day trial' })
+      screen.queryByRole('button', { name: 'Начать 30 дней бесплатно' })
     ).toBeNull();
     expect(redirect).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
@@ -800,11 +800,11 @@ describe('onboarding flow', () => {
     );
     expect(fake.calls()).toContain('completeOnboarding');
     expect(
-      screen.queryByRole('button', { name: 'Start 30 day trial' })
+      screen.queryByRole('button', { name: 'Начать 30 дней бесплатно' })
     ).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
     expect(
-      screen.queryByRole('button', { name: 'Continue with Free' })
+      screen.queryByRole('button', { name: 'Продолжить с Free' })
     ).toBeNull();
     expect(screen.queryByText('Get more with Pro.')).toBeNull();
     expect(redirect).not.toHaveBeenCalled();
@@ -861,7 +861,7 @@ describe('onboarding flow', () => {
     );
     expect(screen.queryByRole('table')).toBeNull();
     expect(
-      screen.queryByRole('button', { name: 'Start 30 day trial' })
+      screen.queryByRole('button', { name: 'Начать 30 дней бесплатно' })
     ).toBeNull();
     expect(redirect).not.toHaveBeenCalled();
     expect(fake.events()).toContainEqual({

@@ -125,11 +125,11 @@ export function createCrmUserCardActions(
               };
             })
             .with({ kind: 'linkedin' }, () => ({
-              label: 'Open LinkedIn',
+              label: t('crmExtra.openLinkedin'),
               icon: OpenExternal,
             }))
             .with({ kind: 'contact' }, () => ({
-              label: 'Open contact',
+              label: t('crmExtra.openContact'),
               icon: WideContact,
             }))
             .exhaustive(),

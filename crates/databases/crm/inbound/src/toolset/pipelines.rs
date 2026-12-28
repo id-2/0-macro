@@ -206,7 +206,7 @@ pub struct ToolNewField {
     pub name: String,
     /// Its type.
     #[schemars(
-        description = "text, number, checkbox, date, link, select (one label from a list, like a stage or priority), multi_select (several labels), person (one Macro user) or people (several)."
+        description = "text, number, checkbox, date, link, select (one label from a list, like a stage or priority), multi_select (several labels), person (one Rox user) or people (several)."
     )]
     #[serde(rename = "type")]
     pub field_type: ToolNewFieldType,

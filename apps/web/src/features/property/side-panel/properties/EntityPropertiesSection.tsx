@@ -5,7 +5,6 @@ import {
 } from '@components/app/side-panel/SidePanel';
 import { fireAndForget } from '@core/util/fireAndForget';
 import Plus from '@icon/system/regular/plus.svg';
-import { Telemetry } from '@rox-one/observability';
 import { Property as PropertyNS, useProperty } from '@property';
 import { AddPropertyButton } from '@property/component/AddPropertyButton';
 import { AddPropertyPopover } from '@property/component/add-property/AddPropertyPopover';
@@ -46,6 +45,7 @@ import {
 import { type DateField, dateFieldOf } from '@property/utils/start-due';
 import { useBulkSaveEntityPropertiesMutation } from '@queries/properties/entity';
 import { useTagsQuery } from '@queries/properties/tags';
+import { Telemetry } from '@rox-one/observability';
 import type { EntityType } from '@service-properties/generated/schemas/entityType';
 import { Key } from '@solid-primitives/keyed';
 import { Badge, Button, Layer, TruncatedText } from '@ui';

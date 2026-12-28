@@ -118,6 +118,7 @@ fn test_email_search_args_quoted_phrase_uses_phrase_query_in_sqs() -> anyhow::Re
         bcc: vec![],
         recipients: vec![],
         label_link_ids: vec![],
+        own_domains: Vec::new(),
         include_labels: vec![],
         exclude_labels: vec![],
         importance: None,
@@ -166,6 +167,7 @@ fn test_email_search_args_build_injects_simple_query_string() -> anyhow::Result<
         bcc: vec![],
         recipients: vec![],
         label_link_ids: vec![],
+        own_domains: Vec::new(),
         include_labels: vec![],
         exclude_labels: vec![],
         importance: None,
@@ -878,6 +880,7 @@ fn terms_json(terms: &[&str], match_type: &str) -> serde_json::Value {
         match_type,
         EMAIL_KEYWORD_FIELDS,
         EMAIL_TEXT_FIELDS,
+        &[],
         false,
     )
     .to_json()
@@ -981,6 +984,62 @@ fn words_match_together_in_the_address_fields_or_in_the_text_fields() {
     }
 }
 
+/// The queries over the address fields `terms` match in, given the searcher's
+/// own domains.
+fn address_queries(terms: &[&str], match_type: &str, own_domains: &[&str]) -> usize {
+    let terms: Vec<String> = terms.iter().map(|term| term.to_string()).collect();
+    let domains: Vec<String> = own_domains.iter().map(|name| name.to_string()).collect();
+    let words = domain_words(&domains);
+    let json = terms_query(
+        &terms,
+        match_type,
+        EMAIL_KEYWORD_FIELDS,
+        EMAIL_TEXT_FIELDS,
+        &words,
+        false,
+    )
+    .to_json();
+    let queries = json["bool"]["should"].as_array().expect("one group");
+    // The last is the query over the text fields.
+    queries.len() - 1
+}
+
+#[test]
+fn a_word_of_the_searchers_own_domain_matches_no_address_by_segment() {
+    let own = &["Mail.Example-Corp.test"];
+    for match_type in ["partial", "exact"] {
+        for terms in [
+            vec!["example"],
+            vec!["Corp"],
+            vec!["(mail)"],
+            vec!["example-corp"],
+            vec!["example", "corp"],
+        ] {
+            assert_eq!(
+                address_queries(&terms, match_type, own),
+                1,
+                "{terms:?} in {match_type} match"
+            );
+        }
+        for terms in [
+            vec!["lunch"],
+            vec!["exam"],
+            vec!["example", "lunch"],
+            vec!["example-corp.test"],
+            vec!["@example"],
+            vec!["example corp"],
+        ] {
+            assert_eq!(
+                address_queries(&terms, match_type, own),
+                2,
+                "{terms:?} in {match_type} match"
+            );
+        }
+        assert_eq!(address_queries(&["example"], match_type, &[]), 2);
+    }
+    assert_eq!(address_queries(&["example"], "regexp", own), 1);
+}
+
 #[test]
 fn regexp_input_that_uses_syntax_stays_whole_beside_an_address() {
     assert_eq!(
@@ -994,7 +1053,7 @@ fn regexp_input_that_uses_syntax_stays_whole_beside_an_address() {
 fn a_hyphenated_word_matches_its_words_together_in_one_field() {
     let terms = vec!["menu".to_string(), "follow-up".to_string()];
 
-    let json = terms_query(&terms, "partial", &[], &["subject", "content"], false).to_json();
+    let json = terms_query(&terms, "partial", &[], &["subject", "content"], &[], false).to_json();
 
     assert_eq!(
         json,
@@ -1032,7 +1091,7 @@ fn a_hyphenated_word_matches_its_words_together_in_one_field() {
 fn a_hyphenated_word_alone_needs_no_query_string() {
     let terms = vec!["re-org".to_string()];
 
-    let json = terms_query(&terms, "partial", &[], &["subject"], false).to_json();
+    let json = terms_query(&terms, "partial", &[], &["subject"], &[], false).to_json();
 
     assert_eq!(
         json["bool"]["should"][0],
@@ -1064,7 +1123,7 @@ fn a_term_of_one_word_or_an_exact_short_or_quoted_one_stays_in_the_query_string(
     ] {
         let terms: Vec<String> = terms.into_iter().map(str::to_string).collect();
 
-        let json = terms_query(&terms, match_type, &[], &["subject"], false).to_json();
+        let json = terms_query(&terms, match_type, &[], &["subject"], &[], false).to_json();
 
         assert_eq!(
             json["bool"]["should"][0]["simple_query_string"]["query"], query,
@@ -1087,7 +1146,7 @@ fn a_run_unicode_splits_into_words_matches_as_a_phrase_prefix() {
     ] {
         let terms = vec![term.to_string()];
 
-        let json = terms_query(&terms, "partial", &[], &["subject"], false).to_json();
+        let json = terms_query(&terms, "partial", &[], &["subject"], &[], false).to_json();
 
         assert_eq!(
             json["bool"]["should"][0]["bool"]["must"][0]["bool"]["should"][0],
@@ -1166,6 +1225,7 @@ fn regexp_syntax_runs_as_typed_over_every_address_field() {
         "regexp",
         EMAIL_KEYWORD_FIELDS,
         EMAIL_TEXT_FIELDS,
+        &[],
         false,
     )
     .to_json();
@@ -1308,7 +1368,7 @@ fn a_term_that_may_be_one_token_is_read_by_the_analyzer() {
     ] {
         let terms = vec![term.to_string()];
 
-        let json = terms_query(&terms, "partial", &[], &["subject"], false).to_json();
+        let json = terms_query(&terms, "partial", &[], &["subject"], &[], false).to_json();
 
         assert_eq!(
             json["bool"]["should"][0]["bool"]["must"][0]["bool"]["should"][0],

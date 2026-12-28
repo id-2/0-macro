@@ -33,8 +33,9 @@ open (archived ones only for team admins and owners; a link share alone does not
 count; forms never appear), with each row naming the teammate. Team has no heatmap or Most active
 section. Each server page reads a bounded slice of the team's history, so a page
 can add few rows or none; the list keeps showing `Loading…` and paging on its own
-until rows arrive or the history ends, and only then reads `No activity from your
-team yet.` (also when the user is not on a team). Switching tabs opens the other feed at
+until rows arrive or the history ends, and only then reads `No team activity to
+show` with a line on what appears there (also when the user is not on a team).
+Empty is a valid state: the user's own actions are on You. Switching tabs opens the other feed at
 the top; switching back shows the pages already loaded. Team needs a backend that
 accepts `scope: TEAM` on `user.activity`; against an older one only that tab
 fails, with the feed's unavailable copy.
@@ -88,6 +89,15 @@ day; mounting the same cached overview must not shift or omit a day. The shared
 activity date owner (`activity/core/activity-dates.ts`) uses UTC calendar
 arithmetic, without a timezone lookup per cell; test it in a DST timezone.
 
+Each row names the type of its item with the name. An item without a name to show says why:
+`document: deleted or not shared with you`, `document without a name`, `could not load`, or
+`name not available` for types whose activity records only the action. Only an item the user can
+open is a button.
+
+The heatmap needs no hover: it states its period, arrow keys move between days, a click or a
+focused day writes its date and count under the board (`[data-activity-readout]`), and **Actions by
+day as a list** opens a table of the days with what one action is.
+
 GitHub-style actions heatmap (one a11y node per day — makes snapshots huge; prefer saving the
 snapshot to a file), then a `Most active` section header (styled like the feed's day headers)
 over a wrapping row of pill chips (entity icon, name, action count; click opens the entity,
@@ -112,7 +122,7 @@ clips at its right edge, record included), so the row count is lower than the ev
 carries the fold size). The whole page is one virtualized list: only rows near the viewport
 are in the DOM, and scrolling near the bottom fetches the next page automatically (a
 `Loading…` tail appears while it lands). If a page fails, the tail reads `Couldn't load more.`
-with a `Retry` button and automatic paging stops until it is pressed. There is no `Show more`
+with a `Try again` button and automatic paging stops until it is pressed. There is no `Show more`
 button.
 Once the heatmap card scrolls away, the day header for the topmost visible row stays pinned at
 the top of the list (`[data-activity-pinned-day]`, a non-interactive copy), so a snapshot taken

@@ -57,7 +57,7 @@ export const PROTECTED_RESOURCE_PATH = "/.well-known/oauth-protected-resource";
 /** Where OpenAI checks that the app's MCP server is on a domain it owns. */
 export const OPENAI_APPS_CHALLENGE_PATH = "/.well-known/openai-apps-challenge";
 
-const SERVER_INFO = { name: "macro", title: "Macro", version: "1.0.0" };
+const SERVER_INFO = { name: "macro", title: "Rox", version: "1.0.0" };
 const SETUP_PROMPT = "rox-setup";
 const START_INSTRUCTIONS =
 	"When the user asks to set up Rox, call rox_onboarding_status and rox_onboarding_start (or use /rox-setup). Ask before importing and do not copy secrets.";
@@ -167,7 +167,7 @@ const PEOPLE_LISTED = {
 	name: PEOPLE_TOOL,
 	title: "Look up people",
 	description:
-		"Other tools return people as tokens (person_u_… for a Macro user, person_e_… for an email address) instead of their user ids and emails. Pass those tokens back as they are wherever a tool takes a user id or email (assigning, mentioning, sharing, filtering by person). Call this tool only when the user asks for someone's contact details or needs their email address: it returns each token's name and email.",
+		"Other tools return people as tokens (person_u_… for a Rox user, person_e_… for an email address) instead of their user ids and emails. Pass those tokens back as they are wherever a tool takes a user id or email (assigning, mentioning, sharing, filtering by person). Call this tool only when the user asks for someone's contact details or needs their email address: it returns each token's name and email.",
 	inputSchema: {
 		type: "object" as const,
 		properties: {
@@ -261,7 +261,7 @@ function protectedResourceMetadata(config: Config) {
 		resource: config.RESOURCE_URL,
 		authorization_servers: [config.AUTHORIZATION_SERVER_URL],
 		bearer_methods_supported: ["header"],
-		resource_name: "Macro",
+		resource_name: "Rox",
 	};
 }
 
@@ -281,7 +281,7 @@ function signIn(
 	span.setAttr("mcp.outcome", "unauthorized");
 	return new RelayedError(
 		ErrorCode.InternalError,
-		"Sign in to Macro.",
+		"Sign in to Rox.",
 		undefined,
 	);
 }
@@ -293,7 +293,7 @@ function unauthorized(config: Config) {
 		config.RESOURCE_URL,
 	);
 	return Response.json(
-		{ error: "invalid_token", error_description: "Sign in to Macro." },
+		{ error: "invalid_token", error_description: "Sign in to Rox." },
 		{
 			status: 401,
 			headers: {
@@ -663,7 +663,7 @@ export function createHandler(config: Config, withToolSpan = traceToolCall) {
 				span.setAttr("mcp.outcome", "upstream");
 				throw new RelayedError(
 					ErrorCode.InternalError,
-					"Macro couldn't answer the events request.",
+					"Rox couldn't answer the events request.",
 					undefined,
 				);
 			}
@@ -685,7 +685,7 @@ export function createHandler(config: Config, withToolSpan = traceToolCall) {
 				span.setAttr("mcp.outcome", "profile_ignored");
 				throw new RelayedError(
 					ErrorCode.InternalError,
-					"Macro's events service isn't ready for ChatGPT yet.",
+					"Rox's events service isn't ready for ChatGPT yet.",
 					undefined,
 				);
 			}

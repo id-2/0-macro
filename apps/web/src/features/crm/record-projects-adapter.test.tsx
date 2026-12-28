@@ -1,6 +1,7 @@
 import type { ProjectsContext } from '@app/features/projects/context/projects-context';
 import type { ProjectFilters } from '@app/features/projects/core/project';
 import type { ProjectRowProps } from '@app/features/projects/project-row';
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { SYSTEM_PROPERTY_IDS } from '@property/identifiers';
 import {
   cleanup,
@@ -10,9 +11,11 @@ import {
   waitFor,
 } from '@solidjs/testing-library';
 import { createSignal, For, type JSX } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { CrmRecordScope } from './core/record';
 import { CrmRecordProjects } from './record-projects-adapter';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const { openWithSplit, popoverSplit, linkedProjects, readFilters } = vi.hoisted(
   () => ({
@@ -28,6 +31,10 @@ const { openWithSplit, popoverSplit, linkedProjects, readFilters } = vi.hoisted(
 );
 
 // The production entry's sources, answering only for a record's projects.
+vi.mock('@queries/team/teams', async (original) => ({
+  ...(await original<typeof import('@queries/team/teams')>()),
+  useUserTeamsQuery: () => ({ isSuccess: true, data: [] }),
+}));
 vi.mock('@app/features/projects/queries/project-sources', () => {
   const unused = (): never => {
     throw new Error('Unused capability');

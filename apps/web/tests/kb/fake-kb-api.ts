@@ -17,6 +17,7 @@ import type { KbSeeAlsoItem } from '@service-storage/generated/schemas/kbSeeAlso
 import type { KbSmartGroup } from '@service-storage/generated/schemas/kbSmartGroup';
 import type { KbSmartGroupRunResult } from '@service-storage/generated/schemas/kbSmartGroupRunResult';
 import type { KbTag } from '@service-storage/generated/schemas/kbTag';
+import type { KbTagCount } from '@service-storage/generated/schemas/kbTagCount';
 import type { KbTagsResponse } from '@service-storage/generated/schemas/kbTagsResponse';
 import type { RunSmartGroupRequest } from '@service-storage/generated/schemas/runSmartGroupRequest';
 import type { UpdateKbRecordCommand } from '@service-storage/generated/schemas/updateKbRecordCommand';
@@ -437,6 +438,20 @@ export function createFakeKbApi() {
   };
 
   return {
+    async listTags(databaseId?: string | null): Promise<KbTagCount[]> {
+      const counts = new Map<string, number>();
+      for (const record of records) {
+        if (databaseId && record.kbDatabaseId !== databaseId) continue;
+        for (const tag of record.tags) {
+          counts.set(tag, (counts.get(tag) ?? 0) + 1);
+        }
+      }
+      return [...counts].map(([name, recordCount]) => ({
+        ...ensureTag(name),
+        recordCount,
+      }));
+    },
+
     async bootstrap() {
       const groupDtos: KbGroup[] = groups.map((g) => ({
         projectId: g.projectId,

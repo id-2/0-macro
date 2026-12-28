@@ -118,7 +118,7 @@ async fn first_proof<P: EmailCodeSignupPort>(
     }
     // The parse error quotes the address, so it is not logged.
     let Ok(user_id) = RoxUserIdStr::try_from_email(login.email) else {
-        tracing::error!("email-code login address is not a Macro user id");
+        tracing::error!("email-code login address is not a Rox user id");
         return EmailCodeSignupOutcome::ClaimFailed;
     };
     match port

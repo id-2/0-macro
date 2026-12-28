@@ -533,13 +533,15 @@ async fn a_new_version_of_a_pdf_missing_from_the_index_indexes_its_served_versio
 
     let requests = requests.lock().unwrap().clone();
     let lines: Vec<&str> = requests.iter().map(|(line, _)| line.as_str()).collect();
-    assert_eq!(lines.len(), 4, "{lines:?}");
+    assert_eq!(lines.len(), 5, "{lines:?}");
     assert_eq!(lines[0], "POST /documents/_search");
     assert!(
         lines[1].starts_with(&format!("GET /{BUCKET}/")) && lines[1].ends_with("/document-one/1"),
         "{lines:?}"
     );
-    assert_eq!(lines[3], "POST /documents/_bulk");
+    // The document's tagged blocks go with its old text.
+    assert_eq!(lines[3], "POST /blocks/_delete_by_query");
+    assert_eq!(lines[4], "POST /documents/_bulk");
 }
 
 /// A repair that cannot tell whether the PDF is indexed leaves it to the
@@ -599,14 +601,15 @@ async fn an_unreadable_pdf_is_indexed_by_name_only(pool: sqlx::PgPool) {
 
     let requests = requests.lock().unwrap().clone();
     let lines: Vec<&str> = requests.iter().map(|(line, _)| line.as_str()).collect();
-    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert_eq!(lines.len(), 4, "{lines:?}");
     assert!(
         lines[0].starts_with(&format!("GET /{BUCKET}/")) && lines[0].ends_with("/document-one/1"),
         "{lines:?}"
     );
     assert_eq!(lines[1], "POST /documents/_delete_by_query");
-    assert_eq!(lines[2], "POST /documents/_bulk");
-    let bulk: Vec<serde_json::Value> = requests[2]
+    assert_eq!(lines[2], "POST /blocks/_delete_by_query");
+    assert_eq!(lines[3], "POST /documents/_bulk");
+    let bulk: Vec<serde_json::Value> = requests[3]
         .1
         .lines()
         .map(|line| serde_json::from_str(line).unwrap())
@@ -745,7 +748,11 @@ async fn a_binary_file_named_as_html_is_indexed_by_name_only(pool: sqlx::PgPool)
 
     assert_eq!(
         lines[1..],
-        ["POST /documents/_delete_by_query", "POST /documents/_bulk"],
+        [
+            "POST /documents/_delete_by_query",
+            "POST /blocks/_delete_by_query",
+            "POST /documents/_bulk"
+        ],
         "{lines:?}"
     );
     assert_eq!(bulk.len(), 2, "only the parent doc is written: {bulk:?}");
@@ -1328,7 +1335,7 @@ async fn fake_live_word(
 }
 
 const LIVE_BLOCKS: &str = r#"{"blocks":[
-    {"id":"1","text":"MUTUAL NON-DISCLOSURE AGREEMENT, edited in Macro"},
+    {"id":"1","text":"MUTUAL NON-DISCLOSURE AGREEMENT, edited in Rox"},
     {"id":"2","text":""},
     {"id":"7","text":"Each party keeps the other's information confidential."}
 ]}"#;
@@ -1426,7 +1433,7 @@ async fn a_word_room_change_indexes_the_live_paragraphs_by_block(pool: sqlx::PgP
         chunks,
         [(
             "block:1",
-            "MUTUAL NON-DISCLOSURE AGREEMENT, edited in Macro\nEach party keeps the other's information confidential."
+            "MUTUAL NON-DISCLOSURE AGREEMENT, edited in Rox\nEach party keeps the other's information confidential."
         )]
     );
     assert!(

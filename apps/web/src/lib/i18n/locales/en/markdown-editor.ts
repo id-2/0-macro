@@ -302,6 +302,8 @@ export default {
   moveToDocumentLost:
     'Could not move the block, and its document closed before it could be put back.',
   moveToDocumentLostCopied: 'Its text is on the clipboard.',
+  moveToDocumentDiscussionFailed:
+    'Block moved, but some of its comments stayed in this document.',
   moveToDocumentLinkFailed:
     'The block moved, but its permanent link still points here.',
   outlinePermalinkCopyFailed: 'Could not copy the permanent link.',

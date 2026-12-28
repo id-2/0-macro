@@ -198,7 +198,7 @@ where
     ) -> Result<McpResolution, EgressError> {
         let McpCaller::Session { agent, session } = caller else {
             return Err(EgressError::Unroutable(
-                "Macro's own MCP server is reached only from an agent session".into(),
+                "Rox's own MCP server is reached only from an agent session".into(),
             ));
         };
 
@@ -231,7 +231,7 @@ fn token_expiry(token: &str) -> Result<DateTime<Utc>, EgressError> {
 
     let unreadable = |detail: &str| {
         EgressError::Upstream(rootcause::report!(
-            "minted Macro API token is unreadable: {detail}"
+            "minted Rox API token is unreadable: {detail}"
         ))
     };
 
@@ -436,7 +436,7 @@ impl RoxApiTokenSigner {
         )
         .map_err(|error| {
             EgressError::Internal(rootcause::report!(
-                "could not sign a Macro API token: {error}"
+                "could not sign a Rox API token: {error}"
             ))
         })
     }

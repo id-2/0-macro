@@ -193,9 +193,7 @@ pub fn mcp_guides() -> &'static str {
     static MCP: LazyLock<String> = LazyLock::new(|| {
         MCP_GUIDES
             .iter()
-            .filter_map(|name| {
-                entity_guide(name).map(|guide| format!("\n# Macro {name}\n{guide}\n"))
-            })
+            .filter_map(|name| entity_guide(name).map(|guide| format!("\n# Rox {name}\n{guide}\n")))
             .collect()
     });
     &MCP
@@ -226,8 +224,7 @@ pub fn inline_guides(host: GuideHost) -> &'static str {
             .filter(|doc| doc.name != SEARCH_ENTITY)
             .filter(|doc| host == GuideHost::Code || !SDK_ONLY_GUIDES.contains(&doc.name.as_str()))
             .filter_map(|doc| {
-                guide_with_skill(doc, host)
-                    .map(|guide| format!("\n# Macro {}\n{guide}\n", doc.name))
+                guide_with_skill(doc, host).map(|guide| format!("\n# Rox {}\n{guide}\n", doc.name))
             })
             .collect()
     }
@@ -758,8 +755,8 @@ fn routed_sections<'a>(
     (sections, names)
 }
 
-const ROUTED_CATALOG: &str = "Use the real Macro SDK in ExecuteCode. Entity indexes and key symbol references for this task are ALREADY loaded below — go straight to ONE ExecuteCode call (batching independent reads with Promise.all(...)) whenever the methods and types you need are already shown here. Only call ReadCodeDocs for a specific symbol whose reference is NOT shown below, and only call DescribeCodeTools for an entity NOT loaded below.\nAvailable entities:\n";
-const GUIDE_FIRST_CATALOG: &str = "Use the real Macro SDK in ExecuteCode. Go straight to one ExecuteCode call (batch independent reads with Promise.all(...)) whenever the methods and types you need are shown below. Use DescribeCodeTools for an entity whose index is missing, even if its area guide is present. Use ReadCodeDocs for a specific symbol whose reference is missing.\nAvailable entities:\n";
+const ROUTED_CATALOG: &str = "Use the real Rox SDK in ExecuteCode. Entity indexes and key symbol references for this task are ALREADY loaded below — go straight to ONE ExecuteCode call (batching independent reads with Promise.all(...)) whenever the methods and types you need are already shown here. Only call ReadCodeDocs for a specific symbol whose reference is NOT shown below, and only call DescribeCodeTools for an entity NOT loaded below.\nAvailable entities:\n";
+const GUIDE_FIRST_CATALOG: &str = "Use the real Rox SDK in ExecuteCode. Go straight to one ExecuteCode call (batch independent reads with Promise.all(...)) whenever the methods and types you need are shown below. Use DescribeCodeTools for an entity whose index is missing, even if its area guide is present. Use ReadCodeDocs for a specific symbol whose reference is missing.\nAvailable entities:\n";
 
 const AREA_GUIDANCE_HEADER: &str = "\n## SDK area guidance\n";
 
@@ -797,7 +794,7 @@ fn guide_first_sections<'a>(
         .iter()
         .filter_map(|doc| {
             guide_with_skill(doc, GuideHost::Code)
-                .map(|guide| format!("\n# Macro {}\n{guide}\n", doc.name))
+                .map(|guide| format!("\n# Rox {}\n{guide}\n", doc.name))
         })
         .collect();
     let guide_count = sections.len();

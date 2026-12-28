@@ -764,7 +764,7 @@ fn save_manifest(
 fn render_report(report: &SetupReport, options: &SetupMcpOptions) -> String {
     let mut out = String::new();
     if report.skipped_macro_computer && !options.status && !options.uninstall {
-        out.push_str("Skipped MCP auto-configuration on hosted Macro computer.\n");
+        out.push_str("Skipped MCP auto-configuration on hosted Rox computer.\n");
         return out;
     }
     if options.status {

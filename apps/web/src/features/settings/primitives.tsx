@@ -50,10 +50,10 @@ export function SettingsPageLayout(props: {
           embedded
             ? inSheet
               ? '@container px-3 pt-4 pb-6'
-              : '@container px-12 pt-6 pb-8 @max-[480px]/settings-page:px-4'
+              : '@container px-12 pt-5 pb-8 @max-[480px]/settings-page:px-4'
             : inSheet
               ? '@container px-3 pt-2 pb-[max(24px,var(--mobile-sheet-safe-padding))]'
-              : '@container px-12 pt-8 pb-24 @max-[480px]/settings-page:px-4 touch:px-5 touch:pt-[calc(var(--mobile-content-inset-top,0px)+2rem)] touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+3rem)]',
+              : '@container px-12 pt-5 pb-24 @max-[480px]/settings-page:px-4 touch:px-5 touch:pt-[calc(var(--mobile-content-inset-top,0px)+2rem)] touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+3rem)]',
           props.contentClass
         )}
       >
@@ -127,7 +127,7 @@ export function SettingsPage(props: {
                   {props.icon}
                 </div>
               </Show>
-              <h1 class="min-w-0 text-[26px]/tight font-medium tracking-[-0.025em] text-ink">
+              <h1 class="min-w-0 text-[22px]/tight font-medium tracking-[-0.025em] text-ink">
                 {props.title}
               </h1>
             </div>
@@ -143,7 +143,7 @@ export function SettingsPage(props: {
           <div class="max-w-full shrink-0 pt-1">{props.actions}</div>
         </Show>
       </header>
-      <SettingsSections class={cn(inSheet ? 'mt-3' : 'mt-6', props.bodyClass)}>
+      <SettingsSections class={cn(inSheet ? 'mt-3' : 'mt-4', props.bodyClass)}>
         {props.children}
       </SettingsSections>
     </SettingsPageLayout>
@@ -386,7 +386,7 @@ export function ChoiceRow(props: {
 }) {
   return (
     <label
-      class="flex min-w-0 items-start gap-3 rounded-lg border border-edge-muted has-checked:border-accent has-checked:bg-accent-bg"
+      class="flex min-w-0 items-start gap-3 rounded-lg border border-edge-muted has-checked:border-accent/50 has-checked:bg-selected"
       classList={{
         'cursor-not-allowed': props.disabled,
         'p-4': props.suggested,
@@ -409,7 +409,7 @@ export function ChoiceRow(props: {
           {props.title}
           <Show when={props.suggested}>
             <span class="rounded-full bg-ink/6 px-2 py-0.5 text-xs font-medium text-ink-muted">
-              Suggested
+              {t('settingsNav.suggested')}
             </span>
           </Show>
         </span>

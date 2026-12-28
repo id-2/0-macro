@@ -2,7 +2,7 @@ import { createListController } from '@app/components/list';
 import { SearchBar } from '@app/components/view-shell';
 import { toEntityActionListState } from '@app/features/next-soup/actions';
 import { MaybeSoupEntityActionDrawerManager } from '@app/features/soup';
-import { interfaceLanguage, t } from '@app/lib/i18n';
+import { t } from '@app/lib/i18n';
 import { usePending } from '@app/observability/flow';
 import { Key } from '@solid-primitives/keyed';
 import { Button } from '@ui';
@@ -111,19 +111,29 @@ export function ArchivedConversations(props: {
         {props.importedArchives}
         <div class="flex flex-col gap-1">
           <h2 class="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-ink-muted">
-            {interfaceLanguage() === 'en' ? 'Archived in Rox' : 'Архив Rox'}
-            <span class="text-ink-extra-muted tabular-nums">{rows().length}</span>
+            {t('agentWork.archiveRox')}
+            {/* Unknown until it loads; more than shown while pages remain. */}
+            <Show when={!pending() && !props.error}>
+              <span class="text-ink-extra-muted tabular-nums">
+                {rows().length}
+                {props.hasNextPage ? '+' : ''}
+              </span>
+            </Show>
           </h2>
-          <div
-            class="flex shrink-0 items-center gap-4 px-3 text-xs font-medium text-ink-extra-muted"
-            aria-hidden="true"
-          >
-            <span class="min-w-0 flex-1">{t('agentWork.nameColumn')}</span>
-            <span class="w-[220px] shrink-0">{t('agentWork.codeColumn')}</span>
-            <span class="w-40 shrink-0 text-right">
-              {t('agentWork.archivedColumn')}
-            </span>
-          </div>
+          <Show when={rows().length > 0}>
+            <div
+              class="flex shrink-0 items-center gap-4 px-3 text-xs font-medium text-ink-extra-muted"
+              aria-hidden="true"
+            >
+              <span class="min-w-0 flex-1">{t('agentWork.nameColumn')}</span>
+              <span class="w-[220px] shrink-0">
+                {t('agentWork.codeColumn')}
+              </span>
+              <span class="w-40 shrink-0 text-right">
+                {t('agentWork.archivedColumn')}
+              </span>
+            </div>
+          </Show>
           <div class="flex flex-col gap-1">
             <Key each={rows()} by="id">
               {(row) => (
@@ -137,11 +147,34 @@ export function ArchivedConversations(props: {
               )}
             </Key>
             <Show when={!pending() && !props.error && rows().length === 0}>
-              <p class="py-8 text-center text-sm text-ink-muted">
-                {interfaceLanguage() === 'en'
-                  ? 'No archived Rox conversations match.'
-                  : 'В архиве Rox нет подходящих диалогов.'}
-              </p>
+              <Show
+                when={props.search.trim()}
+                fallback={
+                  <div class="grid justify-items-center gap-1 py-8 text-center text-sm">
+                    <p class="font-medium text-ink">
+                      {t('agentWork.archiveRoxEmpty')}
+                    </p>
+                    <p class="text-ink-muted">
+                      {t('agentWork.archiveRoxEmptyHint')}
+                    </p>
+                  </div>
+                }
+              >
+                {(search) => (
+                  <div class="grid justify-items-center gap-2 py-8 text-center text-sm">
+                    <p class="text-ink-muted wrap-anywhere">
+                      {t('agentWork.archiveRoxNoMatches', { search: search() })}
+                    </p>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => props.onSearchChange('')}
+                    >
+                      {t('agentWork.clearArchiveSearch')}
+                    </Button>
+                  </div>
+                )}
+              </Show>
             </Show>
             <Show when={pending()}>
               <ConversationSkeleton rows={3} />

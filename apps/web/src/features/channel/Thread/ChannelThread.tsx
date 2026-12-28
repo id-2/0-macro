@@ -341,7 +341,7 @@ export function ChannelThread(props: ThreadProps) {
             onClick={(event) =>
               replyAction()?.({ message: props.data(), event })
             }
-            aria-label="Reply"
+            aria-label={t('messageActions.reply')}
           />
         </Show>
       </Thread.ActionsFooter>
@@ -391,7 +391,7 @@ export function ChannelThread(props: ThreadProps) {
               <Suspense
                 fallback={
                   <Skeleton.List
-                    label="Loading message"
+                    label={t('channelView.loadingMessage')}
                     variant="channel-message"
                     count={1}
                   />

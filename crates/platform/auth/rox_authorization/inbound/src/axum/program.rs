@@ -57,4 +57,4 @@ pub fn is_in_person(user: &RoxUserAuthentication, headers: &HeaderMap) -> bool {
 
 /// The refusal a sign-in route gives a program: one that reads the code from
 /// the user's inbox would hold the account.
-pub const PROGRAM_SIGN_IN_REFUSAL: &str = "An agent's program cannot sign in to Macro: the sign-in code would give it the account. Tell the user to sign in themselves.";
+pub const PROGRAM_SIGN_IN_REFUSAL: &str = "An agent's program cannot sign in to Rox: the sign-in code would give it the account. Tell the user to sign in themselves.";

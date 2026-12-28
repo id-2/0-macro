@@ -275,7 +275,7 @@ async fn wake_agent<Waker: AgentWaker, Auth: RoxAuthorizationService>(
     let Ok(agent) = RoxUserIdStr::try_from(user_id) else {
         return (
             StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "message": "user_id is not a Macro user id" })),
+            Json(serde_json::json!({ "message": "user_id is not a Rox user id" })),
         )
             .into_response();
     };

@@ -3,6 +3,7 @@ import { displaySubject } from '@app/features/email-compose/core/subject-text';
 import type { EmailThreadHost } from '@app/features/email-thread/context/email-thread-context';
 import { createEmailThreadSource } from '@app/features/email-thread/queries/thread-source';
 import { useBlockEntityCommands } from '@app/features/next-soup/actions';
+import { t } from '@app/lib/i18n';
 import { createSearchParams, useRouteParams } from '@app/lib/split-router';
 import { usePending } from '@app/observability/flow';
 import { emailThreadRoute } from '@app/routes/routes';
@@ -202,7 +203,7 @@ export function EmailDetailView(props: {
   // back to the list when the thread failed to load and never rendered.
   registerScopeSignalHotkey(hotkeyScope, {
     hotkey: 'escape',
-    description: 'Collapse message or back to list',
+    description: t('mailView.collapseOrBack'),
     // Escape unwinds thread state first (reply, expanded body, focused
     // message). Once nothing is left to unwind it goes back to the list
     // this thread was opened from.
@@ -227,7 +228,7 @@ export function EmailDetailView(props: {
       registerEmailHotkeys(hotkeyScope(), handlers);
       registerScopeSignalHotkey(hotkeyScope, {
         hotkey: 'enter',
-        description: 'Reply all to message',
+        description: t('mailView.replyAll'),
         keyDownHandler: handlers.activate,
         hotkeyToken: TOKENS.block.focus,
         hide: true,

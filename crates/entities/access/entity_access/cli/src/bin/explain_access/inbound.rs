@@ -92,7 +92,7 @@ impl From<Outcome> for ExitCode {
 
 fn parse_user_id(value: &str) -> Result<RoxUserIdStr<'static>, &'static str> {
     RoxUserIdStr::try_from(value.to_owned())
-        .map_err(|_| "expected a Macro user ID, for example `macro|alice@example.com`")
+        .map_err(|_| "expected a Rox user ID, for example `macro|alice@example.com`")
 }
 
 fn parse_entity_id(value: &str) -> Result<String, &'static str> {

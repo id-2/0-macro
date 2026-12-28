@@ -3106,7 +3106,7 @@ async fn a_user_tool_review_is_a_tool_scoped_form_elicitation_naming_the_tool() 
     assert_eq!(
         user_tool.get("name").and_then(|name| name.as_str()),
         Some("CreateCalendarEvent"),
-        "a Macro client learns which tool's composer to show"
+        "a Rox client learns which tool's composer to show"
     );
     assert_eq!(
         user_tool.get("draft"),

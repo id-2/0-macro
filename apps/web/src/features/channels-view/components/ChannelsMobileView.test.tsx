@@ -1,3 +1,9 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+  t,
+} from '@app/lib/i18n';
 import type { ChannelEntity } from '@entity/types/entity';
 import type { Notification } from '@entity/types/notification';
 import type { ChannelLabel } from '@service-storage/generated/schemas/channelLabel';
@@ -11,7 +17,16 @@ import {
 } from '@solidjs/testing-library';
 import { createMemo, createRoot, createSignal, For, type JSX } from 'solid-js';
 import { createStore } from 'solid-js/store';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { resolveChannelLabelMemberships } from '../core/smart-tags';
 import type { ChannelsDataSource } from '../queries';
 
@@ -138,6 +153,9 @@ vi.mock('./rail/hooks/useChannelRailActivity', () => ({
 import { ChannelsMobileView } from './ChannelsMobileView';
 import { channelsForMobileSection } from './rail/next/mobile/mobile-section-tabs';
 
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
+
 const channel: ChannelEntity = {
   id: 'one',
   type: 'channel',
@@ -184,7 +202,7 @@ describe('mobile channel activation', () => {
     ));
 
     expect(
-      screen.getByRole('tree', { name: 'Recent conversations' })
+      screen.getByRole('tree', { name: t('channelsUi.recentConversations') })
     ).toBeTruthy();
     expect(screen.queryByRole('tablist')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'One' }));
@@ -276,13 +294,13 @@ describe('mobile channel activation', () => {
         />
       ));
       expect(
-        screen.getByRole('tree', { name: 'Recent conversations' })
+        screen.getByRole('tree', { name: t('channelsUi.recentConversations') })
       ).toBeTruthy();
       expect(screen.queryByRole('tablist')).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'One' }));
       await waitFor(() =>
         expect(mocks.failure).toHaveBeenCalledExactlyOnceWith(
-          'Unable to open conversation. Please try again.'
+          t('channelsUi.openFailed')
         )
       );
       expect(log).toHaveBeenCalledWith('Failed to open conversation', error);
@@ -481,7 +499,9 @@ describe('mobile channel pins', () => {
       />
     ));
 
-    const pins = screen.getByRole('group', { name: 'Pinned conversations' });
+    const pins = screen.getByRole('group', {
+      name: t('channelsUi.pinnedConversations'),
+    });
     expect(pins.textContent).toContain('Two');
     expect(screen.getAllByRole('button', { name: 'Two' })).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'One' })).toBeTruthy();
@@ -532,13 +552,15 @@ describe('mobile channel pins', () => {
       name: '3 unread mentions',
     });
     expect(rowCount.textContent).toBe('3');
-    const pins = screen.getByRole('group', { name: 'Pinned conversations' });
+    const pins = screen.getByRole('group', {
+      name: t('channelsUi.pinnedConversations'),
+    });
     const pinCount = within(pins).getByRole('img', {
       name: 'More than 9 unread mentions',
     });
     expect(pinCount.textContent).toBe('9+');
     // A pin with mentions shows the count in place of its unread dot.
-    expect(within(pins).queryByLabelText('Unread')).toBeNull();
+    expect(within(pins).queryByLabelText(t('channelsUi.unread'))).toBeNull();
   });
 
   it.each([false, true])(
@@ -566,7 +588,7 @@ describe('mobile channel pins', () => {
       ));
 
       expect(
-        screen.getByRole('group', { name: 'Pinned conversations' })
+        screen.getByRole('group', { name: t('channelsUi.pinnedConversations') })
       ).toBeTruthy();
       expect(screen.getAllByRole('button', { name: 'Two' })).toHaveLength(2);
       expect(screen.getByRole('button', { name: 'Join call-1' })).toBeTruthy();
@@ -584,7 +606,7 @@ describe('mobile channel pins', () => {
     ));
 
     expect(
-      screen.queryByRole('group', { name: 'Pinned conversations' })
+      screen.queryByRole('group', { name: t('channelsUi.pinnedConversations') })
     ).toBeNull();
     expect(screen.getByRole('button', { name: 'Two' })).toBeTruthy();
   });

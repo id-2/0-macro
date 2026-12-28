@@ -95,8 +95,8 @@ export function PipelineImport(props: {
             <PipelineImportFailures
               addLabel={
                 props.pipeline.recordType === 'company'
-                  ? 'Add deal'
-                  : 'Add contact'
+                  ? t('crmExtra.addDeal')
+                  : t('crmExtra.addContact')
               }
               failures={result()?.invalid}
             />

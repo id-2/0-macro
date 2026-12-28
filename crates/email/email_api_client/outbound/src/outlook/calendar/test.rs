@@ -404,7 +404,7 @@ async fn a_listing_carries_each_members_time_when_macro_can_read_it() {
             ("series", Some((at(20, 9, 0), at(20, 9, 30)))),
             ("unzoned", None),
         ],
-        "a time Macro cannot read leaves the member untimed rather than failing the page"
+        "a time Rox cannot read leaves the member untimed rather than failing the page"
     );
 }
 
@@ -1145,7 +1145,7 @@ fn until_before_the_daily_start_excludes_that_whole_date() {
 fn a_new_events_description_keeps_its_line_breaks() {
     let body = patch_body(
         &CalendarEventPatch {
-            description: Some("Agenda\nNotes\n\nManage this booking: https://macro.example/booking/1\n<p>Join Macro call: <a href=\"https://macro.example/meet/1\">https://macro.example/meet/1</a></p>".into()),
+            description: Some("Agenda\nNotes\n\nManage this booking: https://macro.example/booking/1\n<p>Join Rox call: <a href=\"https://macro.example/meet/1\">https://macro.example/meet/1</a></p>".into()),
             ..Default::default()
         },
         None,
@@ -1154,7 +1154,7 @@ fn a_new_events_description_keeps_its_line_breaks() {
 
     assert_eq!(
         body["body"],
-        json!({"contentType":"html","content":"Agenda<br>Notes<br><br>Manage this booking: https://macro.example/booking/1\n<p>Join Macro call: <a href=\"https://macro.example/meet/1\">https://macro.example/meet/1</a></p>"})
+        json!({"contentType":"html","content":"Agenda<br>Notes<br><br>Manage this booking: https://macro.example/booking/1\n<p>Join Rox call: <a href=\"https://macro.example/meet/1\">https://macro.example/meet/1</a></p>"})
     );
 }
 

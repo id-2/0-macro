@@ -394,7 +394,7 @@ pub(crate) fn macrod_support(app: AppHandle) -> MacrodSupport {
         .path()
         .home_dir()
         .ok()
-        .map(|home| home.join("Macro").to_string_lossy().into_owned());
+        .map(|home| home.join("Rox").to_string_lossy().into_owned());
     MacrodSupport {
         supported,
         default_workspace,

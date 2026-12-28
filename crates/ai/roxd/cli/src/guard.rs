@@ -93,7 +93,7 @@ impl RuntimeGuard {
             tracing::warn!(
                 method,
                 mcp_server = %name,
-                "dropped an MCP server Macro asked to run as a local command"
+                "dropped an MCP server Rox asked to run as a local command"
             );
         }
 

@@ -124,7 +124,7 @@ export function ProjectRow(props: ProjectRowProps) {
         onMouseMove={props.onFocus}
         data-press-surface
         class={cn(
-          'soup-list-entity @container/entity relative flex min-h-10 w-[calc(100%-0.5rem)] flex-col rounded-xl py-0.5 mx-1 mobile:mx-0 mobile:py-0',
+          'soup-list-entity @container/entity relative flex min-h-9 w-[calc(100%-0.5rem)] flex-col rounded-xl py-0.5 mx-1 mobile:mx-0 mobile:py-0',
           {
             'bg-list-selected': props.checked,
             'bg-list-selected-highlighted':

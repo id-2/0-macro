@@ -1,6 +1,6 @@
 import { useShareRequests } from '@app/features/access-requests/access-requests';
 import { shareEntity } from '@app/features/access-requests/core/types';
-import { t } from '@app/lib/i18n';
+import { formatLocale, t } from '@app/lib/i18n';
 import { lazy } from '@core/util/lazy';
 import type { Harness as RegisteredHarness } from '@service-storage/client';
 import { Button, cn } from '@ui';
@@ -73,8 +73,12 @@ export function MachineCardError(props: { children: JSX.Element }) {
 
 function lastConnectedText(harness: RegisteredHarness): string {
   return harness.last_connected_at
-    ? `Last connected ${new Date(harness.last_connected_at).toLocaleString()}`
-    : 'Never connected';
+    ? t('settingsMachines.lastConnected', {
+        date: new Date(harness.last_connected_at).toLocaleString(
+          formatLocale()
+        ),
+      })
+    : t('settingsMachines.neverConnected');
 }
 
 /**
@@ -87,7 +91,11 @@ export function RuntimeName(props: { harness: RegisteredHarness }) {
       dot={
         <StatusDot
           state={props.harness.connected ? 'connected' : 'disconnected'}
-          label={props.harness.connected ? 'Connected' : 'Offline'}
+          label={
+            props.harness.connected
+              ? t('settingsMachines.connected')
+              : t('settingsMachines.offline')
+          }
         />
       }
       name={props.harness.name}
@@ -209,7 +217,7 @@ export function ConnectedRuntimesSection(props: {
           </For>
           <Show when={props.error}>
             <MachineCardError>
-              Could not load your machines. Try refreshing this page.
+              {t('settingsMachines.machinesLoadFailed')}
             </MachineCardError>
           </Show>
         </SettingsCard>
@@ -251,7 +259,11 @@ function PairedRuntimeRow(props: {
       dot={
         <StatusDot
           state={props.harness.connected ? 'connected' : 'disconnected'}
-          label={props.harness.connected ? 'Connected' : 'Offline'}
+          label={
+            props.harness.connected
+              ? t('settingsMachines.connected')
+              : t('settingsMachines.offline')
+          }
         />
       }
       meta={
@@ -280,13 +292,13 @@ function PairedRuntimeRow(props: {
           <RuntimeOptions harness={props.harness} />
           <Show when={isOwner()}>
             <ConnectAction
-              label="Rename"
+              label={t('settingsMachines.rename')}
               variant="neutral"
               onClick={props.onRename}
             />
             <Show when={!isComputer()}>
               <ConnectAction
-                label="Remove"
+                label={t('settingsMachines.remove')}
                 variant="danger"
                 onClick={props.onRemove}
               />

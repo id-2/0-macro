@@ -130,7 +130,7 @@ pub fn compose<Auth: ProviderTokens + AccountLinks>(
     redis: Arc<redis::Client>,
     auth_service: Auth,
 ) -> Result<Composed, Report> {
-    let policy = AddressPolicy::for_environment(config.environment);
+    let policy = AddressPolicy::for_user_hosts(config.environment).map_err(Report::new)?;
     let client_metadata = serde_json::to_value(&config.mcp_oauth_client).map_err(Report::new)?;
     let http = McpHttp::new(policy).map_err(Report::new)?;
     let shipped = Arc::new(ShippedMetadata::load()?);

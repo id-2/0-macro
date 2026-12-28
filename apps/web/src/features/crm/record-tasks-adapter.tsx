@@ -1,3 +1,4 @@
+import { ContentScale } from '@app/components/view-shell';
 import { TasksControls } from '@app/features/tasks-view/components/TasksControls';
 import { TaskList } from '@app/features/tasks-view/components/task-list/TaskList';
 import { useTasksDataSource } from '@app/features/tasks-view/queries/use-tasks-query';
@@ -6,6 +7,7 @@ import {
   useTasksView,
 } from '@app/features/tasks-view/tasks-view-context';
 import type { TaskCreateOptions } from '@app/features/tasks-view/types';
+import { t } from '@app/lib/i18n';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import EmptyStateTasksGraphic from '@design/empty-state-tasks.svg';
 import { TagSetsQueryProvider } from '@property/tags/tag-sets-context';
@@ -67,7 +69,7 @@ export function CrmRecordTasks(props: {
                   {
                     type: 'document',
                     id: task.id,
-                    name: task.fallbackName ?? 'Task',
+                    name: task.fallbackName ?? t('crmExtra.taskFallback'),
                     fileType: 'md',
                     subType: { type: 'task' },
                   },
@@ -111,46 +113,56 @@ function RecordTasksBody(props: {
 
   return (
     <RecordSection
-      title="Tasks"
+      title={t('crmExtra.tasks')}
       search={state.search}
       onSearchChange={(search) => setState('search', search)}
       onSearchEscape={() => listElement?.focus()}
       actions={<TasksControls />}
-      createAction={{ label: 'New task', onClick: props.onCreateTask }}
+      createAction={{
+        label: t('crmExtra.newTask'),
+        onClick: props.onCreateTask,
+      }}
       toolbarCreate
     >
-      <TaskList
-        loadingContent={<CrmListSkeleton label="Loading tasks" />}
-        errorContent={
-          <CrmListError
-            title="Tasks couldn’t be loaded."
-            onRetry={() => {
-              props.onFailure();
-              return source.refresh();
-            }}
-          />
-        }
-        emptyContent={
-          state.search.trim() && source.hasMore() ? (
-            <span>Search more results to find matching tasks.</span>
-          ) : state.search.trim() ? (
-            <CrmListSearchEmpty
-              title="No tasks match this search"
-              onClearSearch={() => setState('search', '')}
+      <ContentScale>
+        <TaskList
+          loadingContent={
+            <CrmListSkeleton label={t('crmExtra.loadingTasks')} />
+          }
+          errorContent={
+            <CrmListError
+              title={t('crmExtra.tasksFailed')}
+              onRetry={() => {
+                props.onFailure();
+                return source.refresh();
+              }}
             />
-          ) : (
-            <CrmListEmpty
-              title="No tasks yet"
-              graphic={EmptyStateTasksGraphic}
-              description="Tasks associated with this record will appear here."
-              action={{ label: 'New task', onClick: props.onCreateTask }}
-            />
-          )
-        }
-        ref={(element) => {
-          listElement = element;
-        }}
-      />
+          }
+          emptyContent={
+            state.search.trim() && source.hasMore() ? (
+              <span>{t('crmExtra.searchMoreTasks')}</span>
+            ) : state.search.trim() ? (
+              <CrmListSearchEmpty
+                title={t('crmExtra.noTasksMatch')}
+                onClearSearch={() => setState('search', '')}
+              />
+            ) : (
+              <CrmListEmpty
+                title={t('crmExtra.noTasks')}
+                graphic={EmptyStateTasksGraphic}
+                description={t('crmExtra.noTasksHint')}
+                action={{
+                  label: t('crmExtra.newTask'),
+                  onClick: props.onCreateTask,
+                }}
+              />
+            )
+          }
+          ref={(element) => {
+            listElement = element;
+          }}
+        />
+      </ContentScale>
     </RecordSection>
   );
 }

@@ -179,7 +179,7 @@ async fn requester_app_nothing_serves_says_it_is_not_available_without_a_connect
     let result = body_json(response).await;
     assert_eq!(result["result"]["isError"], true);
     let text = result["result"]["content"][0]["text"].as_str().unwrap();
-    assert!(text.contains("not available in Macro right now"), "{text}");
+    assert!(text.contains("not available in Rox right now"), "{text}");
     assert!(!text.contains("m-connect-app"), "{text}");
     assert!(transport.0.lock().unwrap().is_empty());
 }

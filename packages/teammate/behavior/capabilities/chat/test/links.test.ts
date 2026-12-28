@@ -28,7 +28,7 @@ test('channels, projects and the SDK’s mail form get their own block names; a 
   expect(mentionOf(`${app}/app/mail/${doc}`, app)).toBe(chip(doc, 'email'));
 });
 
-test('other sites, another environment’s app, and Macro pages that are no one item stay links', () => {
+test('other sites, another environment’s app, and Rox pages that are no one item stay links', () => {
   const text = [
     `https://rox.one/app/md/${doc}`,
     `[my screen](${app}/app/screen/${doc}?mode=drive)`,
@@ -38,7 +38,7 @@ test('other sites, another environment’s app, and Macro pages that are no one 
   expect(mentionLinks(text, app)).toBe(text);
 });
 
-test('code and existing tags are left as they are, even when they hold a Macro link', () => {
+test('code and existing tags are left as they are, even when they hold a Rox link', () => {
   const text = [
     `\`${app}/app/md/${doc}\``,
     '```',

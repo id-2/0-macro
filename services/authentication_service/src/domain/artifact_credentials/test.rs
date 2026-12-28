@@ -65,7 +65,7 @@ async fn a_credential_signs_the_viewer_the_artifact_and_its_scope() {
             &issued.token,
         )
         .unwrap() else {
-            panic!("an artifact credential is a Macro API token");
+            panic!("an artifact credential is a Rox API token");
         };
         assert_eq!(claims.rox_user_id, VIEWER);
         assert_eq!(claims.fusion_user_id, "fusion-viewer");

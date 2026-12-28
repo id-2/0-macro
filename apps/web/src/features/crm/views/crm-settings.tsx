@@ -198,10 +198,10 @@ function StageEditorRow(props: {
       )}
     >
       <Show when={sortable}>
-        <Tooltip label="Drag to reorder, or use the arrow keys">
+        <Tooltip label={t('crmExtra.dragReorder')}>
           <Button
             {...(sortable?.dragActivators ?? {})}
-            aria-label={`Reorder ${props.label}. Press the up or down arrow keys to move it.`}
+            aria-label={t('crmExtra.reorderStage', { name: props.label })}
             variant="ghost"
             size="icon-sm"
             class="-mx-1.5 cursor-grab touch-none text-ink-extra-muted active:cursor-grabbing"
@@ -214,8 +214,8 @@ function StageEditorRow(props: {
       <StageIcon index={props.index} />
       <InlineStageInput
         value={value()}
-        label={`Rename ${props.label}`}
-        placeholder="Stage name"
+        label={t('crmExtra.renameStage', { name: props.label })}
+        placeholder={t('crmExtra.stageName')}
         onInput={(next) => props.onDraft(next)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
@@ -228,9 +228,9 @@ function StageEditorRow(props: {
       />
       <div class="flex shrink-0 items-center gap-0.5">
         <Show when={isEditing()}>
-          <Tooltip label="Save">
+          <Tooltip label={t('crmExtra.save')}>
             <Button
-              aria-label="Save stage name"
+              aria-label={t('crmExtra.saveStageName')}
               variant="primary"
               size="icon-sm"
               disabled={!hasChanged()}
@@ -240,9 +240,9 @@ function StageEditorRow(props: {
               <CheckIcon class="size-4" />
             </Button>
           </Tooltip>
-          <Tooltip label="Cancel">
+          <Tooltip label={t('crmExtra.cancel')}>
             <Button
-              aria-label="Cancel rename"
+              aria-label={t('crmExtra.cancelRename')}
               variant="ghost"
               size="icon-sm"
               disabled={props.pending}
@@ -253,9 +253,9 @@ function StageEditorRow(props: {
           </Tooltip>
         </Show>
         <Show when={reorderMode === 'buttons'}>
-          <Tooltip label="Move up">
+          <Tooltip label={t('crmExtra.moveUp')}>
             <Button
-              aria-label={`Move ${props.label} up`}
+              aria-label={t('crmExtra.moveStageUp', { name: props.label })}
               variant="ghost"
               size="icon-sm"
               disabled={props.pending || isFirst()}
@@ -264,9 +264,9 @@ function StageEditorRow(props: {
               <CaretUpIcon class="size-4" />
             </Button>
           </Tooltip>
-          <Tooltip label="Move down">
+          <Tooltip label={t('crmExtra.moveDown')}>
             <Button
-              aria-label={`Move ${props.label} down`}
+              aria-label={t('crmExtra.moveStageDown', { name: props.label })}
               variant="ghost"
               size="icon-sm"
               disabled={props.pending || isLast()}
@@ -278,12 +278,14 @@ function StageEditorRow(props: {
         </Show>
         <Tooltip
           label={
-            isLastStage() ? 'At least one stage is required' : 'Delete stage'
+            isLastStage()
+              ? t('crmExtra.oneStageRequired')
+              : t('crmExtra.deleteStage')
           }
         >
           <Button
             ref={props.deleteRef}
-            aria-label={`Delete ${props.label}`}
+            aria-label={t('crmExtra.deleteStageNamed', { name: props.label })}
             variant="ghost"
             size="icon-sm"
             class="text-ink-extra-muted not-touch:hover:text-failure"
@@ -357,17 +359,16 @@ export function StagesSection() {
 
   const editing = () => defaultStages.isCustomized() && canEdit();
   const description = () => {
-    const scope =
-      "New pipelines start with these stages. Changing them changes no existing pipeline; edit a pipeline's stages from its Stage field.";
+    const scope = t('crmExtra.stagesScope');
     if (loading() || canEdit()) return scope;
     return crmPermissions.permissions().editStages === 'owner'
-      ? `${scope} Only the team owner can change them.`
-      : `${scope} Only team admins can change them.`;
+      ? t('crmExtra.stagesOwnerOnly', { scope })
+      : t('crmExtra.stagesAdminOnly', { scope });
   };
 
   return (
     <SettingsSection
-      title="Default stages for new pipelines"
+      title={t('crmExtra.defaultStages')}
       description={description()}
       actions={
         <Show when={canEdit() && !loading() && !failed()}>
@@ -381,7 +382,7 @@ export function StagesSection() {
                 loading={pending()}
                 onClick={handleCustomize}
               >
-                Customize
+                {t('crmExtra.customize')}
               </Button>
             }
           >
@@ -392,7 +393,7 @@ export function StagesSection() {
               disabled={blocked()}
               onClick={() => setShowResetModal(true)}
             >
-              Reset to defaults
+              {t('crmExtra.resetToDefaults')}
             </Button>
           </Show>
         </Show>
@@ -404,7 +405,7 @@ export function StagesSection() {
             <SettingsRow
               label={
                 <span role="alert" class="text-failure">
-                  Stages could not be loaded.
+                  {t('crmExtra.stagesFailed')}
                 </span>
               }
             >
@@ -416,14 +417,14 @@ export function StagesSection() {
                     fireAndForget(defaultStages.retry(), 'crm-default-stages')
                   }
                 >
-                  Try again
+                  {t('crmExtra.tryAgain')}
                 </Button>
               </Show>
             </SettingsRow>
           </Match>
           <Match when={loading()}>
             <Skeleton.Root
-              label="Loading stages"
+              label={t('crmExtra.loadingStages')}
               class="flex flex-col px-4 py-2"
             >
               <For each={[96, 120, 80, 104]}>
@@ -463,8 +464,8 @@ export function StagesSection() {
               <PlusIcon class="size-3.5 shrink-0 text-ink-muted" />
               <InlineStageInput
                 value={newStageName()}
-                label="New stage name"
-                placeholder="Add stage"
+                label={t('crmExtra.newStageName')}
+                placeholder={t('crmExtra.addStage')}
                 onInput={setNewStageName}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleAddStage();
@@ -477,7 +478,7 @@ export function StagesSection() {
                 disabled={newStageName().trim() === '' || pending()}
                 onClick={handleAddStage}
               >
-                Add
+                {t('crmExtra.add')}
               </Button>
             </div>
           </Match>
@@ -497,9 +498,9 @@ export function StagesSection() {
       <ConfirmDialog
         open={!!stageToDelete()}
         onOpenChange={(open) => !open && setStageToDelete(null)}
-        title="Delete stage"
+        title={t('crmExtra.deleteStage')}
         tone="danger"
-        confirmLabel="Delete"
+        confirmLabel={t('crmExtra.delete')}
         pending={replaceMutation.isPending}
         onConfirm={handleDeleteStage}
         onCloseAutoFocus={returnFocusTo(
@@ -513,11 +514,9 @@ export function StagesSection() {
         )}
         body={
           <>
-            New pipelines no longer start with{' '}
-            <span class="font-medium text-ink">
-              {stageToDelete()?.label ?? ''}
-            </span>
-            . Existing pipelines keep their stages.
+            {t('crmExtra.deleteStageBody', {
+              name: stageToDelete()?.label ?? '',
+            })}
           </>
         }
       />
@@ -525,21 +524,16 @@ export function StagesSection() {
       <ConfirmDialog
         open={showResetModal()}
         onOpenChange={setShowResetModal}
-        title="Reset default stages"
+        title={t('crmExtra.resetStages')}
         tone="danger"
-        confirmLabel="Reset"
+        confirmLabel={t('crmExtra.reset')}
         pending={resetMutation.isPending}
         onConfirm={handleReset}
         onCloseAutoFocus={returnFocusTo(
           () => resetButton,
           () => customizeButton
         )}
-        body={
-          <>
-            New pipelines start with Rox's default stages again. Existing
-            pipelines keep their stages.
-          </>
-        }
+        body={<>{t('crmExtra.resetStagesBody')}</>}
       />
     </SettingsSection>
   );
@@ -644,7 +638,7 @@ function NoTeamState() {
       <SettingsSection>
         <SettingsCard>
           <div class="px-6 py-8 text-center text-sm text-ink-muted">
-            Join or create a team to set up the CRM.
+            {t('crmExtra.joinTeamCrm')}
           </div>
         </SettingsCard>
       </SettingsSection>
@@ -729,7 +723,7 @@ function CrmContent(props: CrmSettingsProps) {
             >
               <Suspense
                 fallback={
-                  <Skeleton.Root label="Loading member access">
+                  <Skeleton.Root label={t('crmExtra.loadingMemberAccess')}>
                     <Skeleton.Box radius="xl" class="h-24 w-full" />
                   </Skeleton.Root>
                 }
@@ -787,7 +781,7 @@ export function Crm(
     <Suspense
       fallback={
         <Skeleton.Root
-          label="Loading CRM settings"
+          label={t('crmExtra.loadingCrmSettings')}
           class="flex flex-col gap-4 p-6"
         >
           <Skeleton.Line size="lg" width={120} />

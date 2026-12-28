@@ -31434,6 +31434,64 @@
         }
       }
     },
+    "/messages/{parent_type}/{parent_id}/threads/{id}/move": {
+      "post": {
+        "tags": [
+          "messages::inbound::axum_router"
+        ],
+        "summary": "Move a document discussion to the document its marked text moved to.",
+        "operationId": "entity_message_move_thread",
+        "parameters": [
+          {
+            "name": "parent_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThreadMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/messages/{parent_type}/{parent_id}/timeline": {
       "get": {
         "tags": ["messages::inbound::axum_router"],
@@ -72370,8 +72428,12 @@
       "ImportPage": {
         "type": "object",
         "description": "Admin list result, also supplying upload limits before a job exists.",
-        "required": ["jobs", "limits", "sourceBinding"],
+        "required": ["jobs", "limits", "sourceBinding", "importEnabled"],
         "properties": {
+          "importEnabled": {
+            "type": "boolean",
+            "description": "Whether this team may start an import; existing receipts stay readable."
+          },
           "jobs": {
             "type": "array",
             "items": {
@@ -94583,6 +94645,48 @@
           "channel_type": {
             "$ref": "#/components/schemas/ChannelType",
             "description": "Whether the share is with a conversation or a group."
+          }
+        }
+      },
+      "ThreadMove": {
+        "type": "object",
+        "description": "Where a document discussion goes when the text or block it is on moves.",
+        "required": [
+          "document_id"
+        ],
+        "properties": {
+          "block_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The block there, for a discussion on a whole block."
+          },
+          "document_id": {
+            "type": "string",
+            "description": "Document that now holds the marked text or block. The discussion's own\ndocument puts a detached discussion back on its text."
+          },
+          "mark_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Mark that covers the text there, for a discussion on text."
+          },
+          "marked_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The marked text; trimmed and bounded like a new discussion's."
+          },
+          "nonce": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Client nonce for the shared thread update events."
           }
         }
       },

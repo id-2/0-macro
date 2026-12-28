@@ -45,7 +45,7 @@ pub enum DatabaseWriteFailure {
     FolderUnavailable,
     /// The folder would sit deeper than Macro folders nest
     /// ([`FOLDER_DEPTH_LIMIT`]); retrying cannot change that.
-    #[error("the folder would sit deeper than Macro folders can nest")]
+    #[error("the folder would sit deeper than Rox folders can nest")]
     FolderTooDeep,
     /// A source version changed during its reservation.
     #[error("the source database changed during reservation")]
@@ -105,7 +105,7 @@ pub enum ImportError {
     /// The CRM record an earlier write of this object made was deleted in
     /// Macro since, or the user can no longer see it; it is not made again.
     #[error(
-        "an earlier import made this record, and it was deleted in Macro since or you can no longer see it, so it is not made again"
+        "an earlier import made this record, and it was deleted in Rox since or you can no longer see it, so it is not made again"
     )]
     CrmRecordUnavailable,
     /// A fenced ledger write could not take its rows within its lock or

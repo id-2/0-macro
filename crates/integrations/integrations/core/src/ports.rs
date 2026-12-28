@@ -61,7 +61,7 @@ pub enum SourceRefusal {
     RefusedConnect(String),
     /// The authorization server refused how Macro asked it to connect (its
     /// client or request settings); the cause is the report's child.
-    #[error("the authorization server refused Macro's connect request")]
+    #[error("the authorization server refused Rox's connect request")]
     Misconfigured,
     /// Only the account signed in to the browser can make this connection
     /// (an account link page links whoever is signed in), so it can't be

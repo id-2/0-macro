@@ -91,7 +91,7 @@ impl RoxAuthorizationService for Authorization {
             MANAGER_API_KEY => Some(AccountManagerCredential {
                 grant_id: Uuid::nil(),
                 manager_user_id: RoxUserIdStr::try_from("macro|manager@example.com".to_owned())
-                    .expect("valid Macro user id"),
+                    .expect("valid Rox user id"),
                 via: rox_authorization_core::models::AccountManagerVia::LegacyKey,
                 scopes: rox_authorization_core::models::ScopeSet::ALL,
             }),

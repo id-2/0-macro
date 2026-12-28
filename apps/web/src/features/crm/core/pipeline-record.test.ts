@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { includeCurrentUser } from './pipeline';
 import {
   contactCompany,
@@ -6,6 +7,8 @@ import {
   recordChoiceProblem,
   recordDetail,
 } from './pipeline-record';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const companies = [{ id: 'acme', domain: 'Acme.com' }];
 
@@ -96,7 +99,7 @@ describe('recordChoiceProblem', () => {
       )
     ).toEqual({
       field: 'email',
-      message: 'Enter an email like jane@example.com',
+      message: 'Enter an email like jane@acme.com',
     });
     expect(
       recordChoiceProblem(

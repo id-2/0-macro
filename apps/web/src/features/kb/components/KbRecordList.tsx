@@ -1,6 +1,7 @@
 import { formatLocale, t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { fireAndForget } from '@core/util/fireAndForget';
+import ArrowDownIcon from '@icon/system/regular/arrow-down.svg';
 import FileTextIcon from '@icon/system/regular/file-text.svg';
 import ListIcon from '@icon/system/regular/list.svg';
 import MagnifyingGlassIcon from '@icon/system/regular/magnifying-glass.svg';
@@ -13,6 +14,9 @@ import { Skeleton } from '@ui/components/Skeleton';
 import { createSignal, For, Match, Show, Switch } from 'solid-js';
 import { match } from 'ts-pattern';
 import { useKb } from '../context/KbContext';
+import { kbDatabaseLabel } from '../core/database-label';
+import { MAX_KB_FILE_CAPTURE_BYTES } from '../core/file-capture';
+import type { KbScope } from '../queries/use-kb';
 
 const SORT_FIELDS: readonly KbSortField[] = [
   'updated_at',
@@ -28,6 +32,80 @@ function sortFieldLabel(field: KbSortField): string {
     .with('name', () => t('kb.listSortName'))
     .with('updated_at', () => t('kb.listSortUpdatedAt'))
     .exhaustive();
+}
+
+function emptyCollectionCopy(kind: KbScope['kind']): {
+  title: string;
+  description: string;
+} {
+  return match(kind)
+    .with('inbox', () => ({
+      title: t('kb.listEmptyInboxTitle'),
+      description: t('kb.listEmptyInboxDescription'),
+    }))
+    .with('smartGroup', () => ({
+      title: t('kb.listEmptySmartGroupTitle'),
+      description: t('kb.listEmptySmartGroupDescription'),
+    }))
+    .with('tag', () => ({
+      title: t('kb.listEmptyTagTitle'),
+      description: t('kb.listEmptyTagDescription'),
+    }))
+    .with('database', 'group', () => ({
+      title: t('kb.listEmptyTitle'),
+      description: t('kb.listEmptyDescription'),
+    }))
+    .exhaustive();
+}
+
+/** The files a drop or an upload takes, and how large they may be. */
+function dropzoneHint(): string {
+  return t('kb.listDropzoneHint', {
+    limit: MAX_KB_FILE_CAPTURE_BYTES / (1024 * 1024),
+  });
+}
+
+/** A place with no records yet, and what puts one there. */
+function KbEmptyCollection(props: { scope: KbScope; onUpload: () => void }) {
+  const kb = useKb();
+  const copy = () => emptyCollectionCopy(props.scope.kind);
+  // A new record lands in the Inbox or a group; it would not show up here.
+  const takesRecords = () =>
+    props.scope.kind !== 'smartGroup' && props.scope.kind !== 'tag';
+  return (
+    <EmptyStatePanel
+      title={copy().title}
+      description={copy().description}
+      primaryAction={
+        takesRecords()
+          ? {
+              label: t('kb.actionUploadFiles'),
+              icon: UploadSimpleIcon,
+              onClick: () => props.onUpload(),
+            }
+          : undefined
+      }
+      secondaryAction={
+        takesRecords()
+          ? {
+              label: t('kb.actionQuickNote'),
+              icon: PlusIcon,
+              onClick: () => kb.setDialog({ kind: 'quick-capture' }),
+            }
+          : undefined
+      }
+    >
+      <Show when={takesRecords()}>
+        <div
+          class="flex flex-col gap-1 text-xs/5 text-ink-muted"
+          data-testid="kb-empty-formats"
+        >
+          <p>{dropzoneHint()}</p>
+          <p>{t('kb.listProcessingHint')}</p>
+        </div>
+      </Show>
+    </EmptyStatePanel>
+  );
 }
 
 export function KbRecordList() {
@@ -46,12 +124,10 @@ export function KbRecordList() {
     const boot = kb.bootstrapQuery.data;
     return match(current)
       .with({ kind: 'inbox' }, () => t('kb.navInbox'))
-      .with(
-        { kind: 'database' },
-        (s) =>
-          boot?.databases.find((db) => db.id === s.databaseId)?.name ??
-          t('kb.navDatabases')
-      )
+      .with({ kind: 'database' }, (s) => {
+        const database = boot?.databases.find((db) => db.id === s.databaseId);
+        return database ? kbDatabaseLabel(database) : t('kb.navDatabases');
+      })
       .with(
         { kind: 'group' },
         (s) =>
@@ -116,7 +192,7 @@ export function KbRecordList() {
           <Button
             size="icon-sm"
             variant="ghost"
-            class="lg:hidden"
+            class="@min-[62rem]/kb:hidden"
             aria-label={t('kb.openNavigation')}
             data-testid="kb-mobile-nav-trigger"
             onClick={() => kb.setMobileNavOpen(true)}
@@ -168,6 +244,7 @@ export function KbRecordList() {
           <InputGroup.Input
             value={kb.searchText()}
             placeholder={t('kb.listSearchPlaceholder')}
+            aria-label={t('kb.listSearchLabel')}
             data-testid="kb-search-input"
             onInput={(e) => kb.handleSearchInput(e.currentTarget.value)}
           />
@@ -176,17 +253,36 @@ export function KbRecordList() {
           </Show>
         </InputGroup>
 
-        <div class="flex items-center gap-1">
+        <div
+          role="group"
+          aria-label={t('kb.listSortBy')}
+          class="flex flex-wrap items-center gap-1"
+        >
           <For each={SORT_FIELDS}>
             {(field) => (
               <Button
                 size="xs"
                 variant={kb.sortField() === field ? 'secondary' : 'ghost'}
                 disabled={isSortDisabled()}
+                aria-pressed={kb.sortField() === field}
                 data-testid={`kb-sort-${field}`}
                 onClick={() => toggleSort(field)}
               >
                 {sortFieldLabel(field)}
+                <Show when={kb.sortField() === field}>
+                  <ArrowDownIcon
+                    class={cn(
+                      'size-3',
+                      kb.sortDirection() === 'asc' && 'rotate-180'
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span class="sr-only">
+                    {kb.sortDirection() === 'asc'
+                      ? t('kb.listSortAsc')
+                      : t('kb.listSortDesc')}
+                  </span>
+                </Show>
               </Button>
             )}
           </For>
@@ -206,10 +302,12 @@ export function KbRecordList() {
         />
       </div>
 
-      {/* Condensed Dropzone strip + Sortable List */}
-      <div class="border-b border-edge-muted px-3 py-1.5 text-[11px] text-ink-extra-muted">
-        {t('kb.listDropzoneHint')}
-      </div>
+      {/* What can be dropped here; an empty collection says it itself */}
+      <Show when={records().length > 0}>
+        <div class="border-b border-edge-muted px-3 py-1.5 text-xs text-ink-muted">
+          {dropzoneHint()}
+        </div>
+      </Show>
 
       <div class="min-h-0 flex-1 overflow-y-auto">
         <Switch>
@@ -233,14 +331,31 @@ export function KbRecordList() {
           </Match>
 
           <Match when={records().length === 0}>
-            <EmptyStatePanel
-              title={t('kb.listEmptyTitle')}
-              description={t('kb.listEmptyDescription')}
-              primaryAction={{
-                label: t('kb.actionQuickNote'),
-                onClick: () => kb.setDialog({ kind: 'quick-capture' }),
-              }}
-            />
+            {/* A search that found nothing is not an empty collection: it is
+                undone, not filled. */}
+            <Show
+              when={kb.debouncedSearch()}
+              fallback={
+                <KbEmptyCollection
+                  scope={kb.scope()}
+                  onUpload={() => fileInputRef?.click()}
+                />
+              }
+            >
+              {(query) => (
+                <EmptyStatePanel
+                  title={t('kb.listNoMatchesTitle')}
+                  description={t('kb.listNoMatchesDescription', {
+                    query: query(),
+                    scope: scopeTitle(),
+                  })}
+                  primaryAction={{
+                    label: t('kb.listClearSearch'),
+                    onClick: () => kb.handleSearchInput(''),
+                  }}
+                />
+              )}
+            </Show>
           </Match>
 
           <Match when={records().length > 0}>
@@ -252,12 +367,13 @@ export function KbRecordList() {
                     <button
                       type="button"
                       data-testid={`kb-record-row-${item.id}`}
+                      aria-current={selected() ? 'true' : undefined}
                       onClick={() => kb.selectRecord(item.id)}
                       class={cn(
-                        'flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors',
+                        'flex w-full items-center gap-2.5 px-3 py-2 text-left outline-none transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent/70',
                         selected()
-                          ? 'bg-surface-active'
-                          : 'hover:bg-surface-hover'
+                          ? 'bg-accent/10 hover:bg-accent/14'
+                          : 'hover:bg-hover'
                       )}
                     >
                       <FileTextIcon class="size-4 shrink-0 text-ink-muted" />
@@ -290,7 +406,7 @@ export function KbRecordList() {
                           </p>
                         </Show>
                         <div class="mt-0.5 flex flex-wrap items-center gap-1">
-                          <span class="text-[11px] text-ink-extra-muted">
+                          <span class="text-[11px] text-ink-muted">
                             {item.groupName ?? t('kb.listUnfiled')}
                           </span>
                           <For each={item.tags.slice(0, 3)}>
@@ -302,7 +418,7 @@ export function KbRecordList() {
                           </For>
                         </div>
                       </div>
-                      <span class="shrink-0 text-[11px] tabular-nums text-ink-extra-muted">
+                      <span class="shrink-0 text-[11px] tabular-nums text-ink-muted">
                         {dateFormatter().format(new Date(item.updatedAt))}
                       </span>
                     </button>
@@ -316,7 +432,7 @@ export function KbRecordList() {
                 }
               >
                 <div
-                  class="flex items-center justify-between gap-2 border-t border-edge-muted bg-surface-subtle px-3 py-2 text-xs text-ink-muted"
+                  class="flex items-center justify-between gap-2 border-t border-edge-muted bg-hover px-3 py-2 text-xs text-ink-muted"
                   data-testid="kb-load-more-error"
                 >
                   <span>{t('kb.loadError')}</span>

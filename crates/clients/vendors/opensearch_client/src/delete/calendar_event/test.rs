@@ -116,9 +116,9 @@ async fn delete_calendar_events_by_owner_id_refreshes_and_deletes_matching_owner
         requests[0].0
     );
     assert!(
-        requests[1]
-            .0
-            .starts_with("POST /calendar_events/_delete_by_query?refresh=true"),
+        requests[1].0.starts_with(
+            "POST /calendar_events/_delete_by_query?ignore_unavailable=false&max_docs=10000&refresh=true"
+        ),
         "{}",
         requests[1].0
     );

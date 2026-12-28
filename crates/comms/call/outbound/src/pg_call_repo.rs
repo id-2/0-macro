@@ -2148,6 +2148,9 @@ impl CallRepository for PgCallRepo {
                         SELECT share_permission_id FROM calls WHERE id = $1
                         UNION ALL
                         SELECT share_permission_id FROM call_records WHERE id = $1
+                        UNION ALL
+                        SELECT share_permission_id FROM call_entities
+                        WHERE id = $1 AND created_via <> 'native'
                     ) call_permission
                     JOIN "SharePermission" sp ON sp.id = call_permission.share_permission_id
                     LIMIT 1

@@ -266,7 +266,7 @@ impl Conversation {
 
     fn system_prompt(&self) -> SystemPrompt {
         let mut prompt = SystemPrompt::default();
-        prompt.push_shared(PromptSection::Identity, "# Identity\nYou are Macro.\n");
+        prompt.push_shared(PromptSection::Identity, "# Identity\nYou are Rox.\n");
         prompt.push(
             PromptSection::SessionInstructions,
             "\n<session_instructions>\nHelp with decks.\n</session_instructions>",

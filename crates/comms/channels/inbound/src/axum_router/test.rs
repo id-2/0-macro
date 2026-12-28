@@ -1997,6 +1997,114 @@ async fn an_account_manager_cannot_add_channel_participants() {
     }
 }
 
+/// An item an account manager shares with a channel stays open to its members
+/// after the manager's revocation, and may be outside its grant, so a manager's
+/// key may not share one. The person's own credentials reach the service, which
+/// shares nothing here.
+#[tokio::test]
+async fn an_account_manager_cannot_share_an_item_with_a_channel() {
+    for (credential, name, value, expected) in refusal_cases() {
+        let service = RecordingMutationService::default();
+        let shares = service.shares.clone();
+        let response = keyed_router(service)
+            .oneshot(
+                Request::post(format!("/{}/shares", Uuid::new_v4()))
+                    .header(name, &value)
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        serde_json::json!({
+                            "entityType": "document",
+                            "entityId": Uuid::new_v4(),
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let refused = expected == StatusCode::FORBIDDEN;
+        assert_eq!(
+            response.status() == StatusCode::FORBIDDEN,
+            refused,
+            "{credential}"
+        );
+        assert_eq!(shares.lock().unwrap().is_empty(), refused, "{credential}");
+    }
+}
+
+/// [`TEST_USER_ID`] acting through an account manager with only channels, or
+/// in their own session.
+fn caller(manager: bool) -> rox_authorization_core::models::RoxUserAuthentication {
+    use rox_authorization_core::models::{
+        AccountManagerCredential, AccountManagerScope, AccountManagerVia, CredentialOrigin,
+    };
+    let origin = if manager {
+        CredentialOrigin::AccountManager(AccountManagerCredential {
+            grant_id: Uuid::nil(),
+            manager_user_id: RoxUserIdStr::try_from("macro|agent@example.com").unwrap(),
+            via: AccountManagerVia::Delegated,
+            scopes: ScopeSet::of(&[AccountManagerScope::Channels]),
+        })
+    } else {
+        CredentialOrigin::Session
+    };
+    RoxUserAuthentication {
+        origin,
+        agent_id: None,
+        agent_via: None,
+        routine_id: None,
+        artifact_id: None,
+        rox_user_id: RoxUserIdStr::try_from(TEST_USER_ID.to_owned()).unwrap(),
+        user_context: model_user::UserContext {
+            user_id: TEST_USER_ID.to_owned(),
+            fusion_user_id: "test-fusion-user".to_owned(),
+            permissions: None,
+            organization_id: None,
+        },
+    }
+}
+
+#[tokio::test]
+async fn a_channels_manager_changes_no_mentions_of_a_document() {
+    let service = TestAccessService::allow();
+    let edits = |manager| {
+        let service = &service;
+        async move {
+            require_document_edit_access(service, &caller(manager), "document", "doc")
+                .await
+                .is_ok()
+        }
+    };
+    assert!(!edits(true).await);
+    assert!(edits(false).await);
+}
+
+#[test]
+fn a_channels_manager_sees_no_references_from_outside_channels() {
+    let comment_on = |kind: &str| {
+        AttachmentEntityReference::Comment(AttachmentCommentReference {
+            parent_entity_type: kind.into(),
+            parent_entity_id: "parent".into(),
+            message_id: Uuid::nil(),
+            thread_id: None,
+            sender_id: TEST_USER_ID.into(),
+            message_content: "text".into(),
+            message_created_at: Utc::now(),
+            attachment_created_at: Utc::now(),
+        })
+    };
+    let manager = RoxAuthorization::User(caller(true));
+    let person = RoxAuthorization::User(caller(false));
+    for kind in ["document", "initiative", "crm_company", "call", "unknown"] {
+        assert!(
+            !reference_within_grant(&manager, &comment_on(kind)),
+            "{kind}"
+        );
+        assert!(reference_within_grant(&person, &comment_on(kind)), "{kind}");
+    }
+}
+
 // --- Batch preview tests ---
 
 /// Records the size of each preview batch it is asked for.

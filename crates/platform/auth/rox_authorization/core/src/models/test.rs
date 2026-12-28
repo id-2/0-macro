@@ -20,7 +20,7 @@ fn user_authentication() -> RoxUserAuthentication {
         routine_id: None,
         artifact_id: None,
         rox_user_id: RoxUserIdStr::try_from("macro|user@example.com".to_string())
-            .expect("valid Macro user id"),
+            .expect("valid Rox user id"),
         user_context: UserContext {
             user_id: "macro|user@example.com".to_string(),
             fusion_user_id: "fusion-user-id".to_string(),
@@ -198,7 +198,7 @@ fn an_account_manager_credential_is_never_the_person() {
             crate::models::AccountManagerCredential {
                 grant_id: Uuid::from_u128(9),
                 manager_user_id: RoxUserIdStr::try_from("macro|agent@example.com".to_string())
-                    .expect("valid Macro user id"),
+                    .expect("valid Rox user id"),
                 via,
                 scopes: crate::models::ScopeSet::ALL,
             },

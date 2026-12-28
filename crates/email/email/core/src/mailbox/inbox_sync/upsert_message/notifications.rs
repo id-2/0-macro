@@ -82,7 +82,7 @@ where
     if sender_contact.is_some_and(|contact| raises_no_new_email_notification(&contact.email)) {
         tracing::debug!(
             thread_id = %message.thread_db_id,
-            "skipping new-email notification for a Macro system or sign-in sender"
+            "skipping new-email notification for a Rox system or sign-in sender"
         );
         return Ok(());
     }

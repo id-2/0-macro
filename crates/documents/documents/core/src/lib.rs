@@ -59,6 +59,7 @@ pub mod permission_token;
 pub mod response;
 /// A skill's one-line routing description.
 pub mod skill_description;
+pub mod storage_usage;
 /// Comment threads anchored to quoted text, for the tool and HTTP callers.
 #[cfg(feature = "ai_tools")]
 pub mod text_comment;

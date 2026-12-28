@@ -472,7 +472,7 @@ fn anthropic_breakpoint_stripping_keeps_nested_payload_keys() {
         }],
         "system": [{
             "type": "text",
-            "text": "You are Macro.",
+            "text": "You are Rox.",
             "cache_control": {"type": "ephemeral"}
         }],
         "messages": [{

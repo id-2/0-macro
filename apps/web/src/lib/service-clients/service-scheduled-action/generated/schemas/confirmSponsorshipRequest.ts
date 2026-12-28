@@ -17,4 +17,10 @@ export interface ConfirmSponsorshipRequest {
    * @nullable
    */
   endsAt?: string | null;
+  /**
+   * The `scopeDigest` of the view the person is agreeing to. The routine may have changed
+since they opened it; then the confirmation is refused. Absent from older clients.
+   * @nullable
+   */
+  scopeDigest?: string | null;
 }

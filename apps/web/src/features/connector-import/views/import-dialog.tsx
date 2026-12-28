@@ -4,12 +4,14 @@ import { toast } from '@core/component/Toast/Toast';
 import { connectFailureMessage } from '@core/connectors/connect-failure';
 import { fireAndForget } from '@core/util/fireAndForget';
 import CaretRightIcon from '@icon/system/regular/caret-right.svg';
+import XIcon from '@icon/system/regular/x.svg';
 import { appConnectorKey } from '@queries/connectors';
-import { ActionDialogShell, Dialog } from '@ui';
+import { ActionDialogShell, Button, Dialog } from '@ui';
 import { createSignal, For, type JSX, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { ProviderRow, type ProviderRowState } from '../components/provider-row';
 import { SecurityNote } from '../components/security-note';
+import { SlackAccessSummary } from '../components/slack-access-summary';
 import { useConnectorImport } from '../context/connector-import-context';
 import { agentImportHandoff } from '../core/agent-handoff';
 import { servedProviders } from '../core/catalog';
@@ -141,10 +143,21 @@ function ImportDialogBody(props: {
       >
         <ActionDialogShell.Body class="space-y-4">
           <ActionDialogShell.Header>
-            <LogoStack
-              logos={providers()}
-              class="mb-3 [--logo-stack-separator:var(--color-dialog)]"
-            />
+            <div class="mb-3 flex items-start justify-between gap-3">
+              <LogoStack
+                logos={providers()}
+                class="[--logo-stack-separator:var(--color-dialog)]"
+              />
+              <Dialog.CloseButton
+                as={Button}
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('connectorImport.closeDialog')}
+                tooltip={t('connectorImport.closeDialog')}
+              >
+                <XIcon class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
+              </Dialog.CloseButton>
+            </div>
             <ActionDialogShell.Title>
               {props.config.action}
             </ActionDialogShell.Title>
@@ -179,6 +192,9 @@ function ImportDialogBody(props: {
               )}
             </For>
           </ul>
+          <Show when={props.config.category === 'channels'}>
+            <SlackAccessSummary />
+          </Show>
           <Show when={props.alternatives?.length}>
             <div class="flex flex-col gap-2">
               <For each={props.alternatives}>

@@ -190,7 +190,7 @@ words, never the prompt's hidden context. The sent prompt is fully opaque from
 the first paint, and its `Context` chip is already in place, so nothing shifts
 when the server confirms it.
 
-A session started by mentioning the agent in a thread (for example `@macro` in a
+A session started by mentioning the agent in a thread (for example `@rox` in a
 channel) gets no opener. Its thread reply is one message that updates only as
 each passage finishes, so the line would arrive with the text after it. The
 reply starts with the chosen model's answer.
@@ -2815,6 +2815,44 @@ the context that suits it. Fields you have not edited are replaced straight
 away; before replacing instructions or a format you changed, the panel asks.
 Templates never change the typed message or its attachments, and hold no user
 content: they are static text in `request-builder/core/templates.ts`.
+
+### Suggestions while drafting
+
+The **Options** button shows a dot when the draft matches a library workflow.
+Open the panel to see the matched phrase, the proposed prompt, rule, checklist,
+workflow and evaluation metric. For example, asking to review a pull request
+selects a read-only review. Asking to open one selects preparation steps.
+A message that mentions two tasks can offer up to three different workflows.
+There is no suggestion when no phrase matches.
+
+**Customize** lets you exclude individual cards, cycle their alternatives,
+fill in prompt fields, and review the proposed text. Empty fields refer to the
+corresponding data in the request. They do not expose examples or read files.
+The catalog text is in Russian, with Russian and English matching. You can also
+enter a workflow ID such as `W013` in the draft.
+
+**Add to instructions** appends the selection to your existing instructions.
+The normal preview and send paths handle it as editable text. You can update
+the addition or undo it until you edit those instructions yourself. Closing
+Options discards unconfirmed choices. Applied text follows the same per-chat
+retention and logout rules as other instructions. **Use for next messages in
+this chat** also retains applied text when the next draft has a different topic.
+Suggestions do not grant permissions, execute workflows or record metrics.
+
+Matching uses the first 4,096 characters of the draft in the browser. It never
+queries personal prompt history, reads attachments or sends the draft to a
+separate service. The larger card catalog loads only when Options shows a match.
+If loading fails, templates and manual instructions remain available.
+
+To refresh the reviewed v2 catalog, run
+`node apps/web/scripts/import-request-library.mjs /path/to/catalog.json`
+from the repository root. Review the generated changes in
+`apps/web/src/features/request-builder/core/request-library.json` before
+committing. The import
+includes only text and field labels for the five supported roles, card IDs,
+source references and workflow links. Keep the preferred cards and matching
+phrases in `request-profiles.json`, and regression cases in `routing-cases.json`.
+
 
 ## Reading skills
 

@@ -7,9 +7,22 @@ from pathlib import Path
 
 from apply import rewrite_text_content, run_engine
 import visible_name
+from visible_name import rename_visible_name
 
 
 class RoxRebrandTests(unittest.TestCase):
+    def test_runtime_target_survives_the_asset_rebrand(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for schema in ("packages/sdk/specs/agent-harness.json", "apps/web/src/lib/service-clients/service-agent-harness/openapi.json"):
+                path = root / schema
+                path.parent.mkdir(parents=True)
+                path.write_text('{"enum":["in-memory","macrod"],"icon":"/macro-favicon.svg"}')
+                run_engine(root)
+                self.assertEqual(json.loads(path.read_text()), {
+                    "enum": ["in-memory", "macrod"], "icon": "/rox-mark.png"
+                })
+
     def test_authored_postmortem_content_survives_legacy_import_cleanup(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -567,6 +580,11 @@ checksum = "unchanged-third-party-checksum"
             with self.subTest(rel):
                 self.assertEqual(rewrite_text_content(rel, text), text)
 
+    def test_older_installed_programs_are_still_recognized(self):
+        text = '"roxd" | "macrod" => Self::Macrod,'
+        rel = "crates/ai/sessions/agent_harness/core/src/telemetry.rs"
+        self.assertEqual(rewrite_text_content(rel, text), text)
+
     def test_older_session_links_keep_the_former_domain(self):
         text = r"/https:\/\/(?:[\w-]+\.)?(?:rox\.one|macro\.com)\/app\/agent/"
         self.assertEqual(rewrite_text_content("apps/web/src/features/block-pr/data/pr-origin.ts", text), text)
@@ -761,6 +779,35 @@ checksum = "unchanged-third-party-checksum"
             self.assertTrue((sqlx_dir / f"query-{exp_h}.json").is_file())
             self.assertEqual(sum(run_engine(root, check_only=True).values()), 0)
 
+    def test_visible_name_in_programs_changes_only_string_literals(self):
+        rust = (
+            '// Macro owns this.\n'
+            'const LOST: &str = "Macro cannot read this";\n'
+            'let raw = r#"{"text":"Macro is thinking"}"#;\n'
+            'let client = Macro::new();\n'
+            'let sql = "SELECT id FROM t WHERE name = \'Macro\'";\n'
+            'let ns = "Macro/Email";\n'
+        )
+        self.assertEqual(
+            rename_visible_name("crates/ai/example/core/src/lib.rs", rust),
+            rust.replace('"Macro cannot', '"Rox cannot').replace('"text":"Macro', '"text":"Rox'),
+        )
+
+    def test_visible_name_keeps_the_sdk_class_and_names_looked_up_later(self):
+        for text in (
+            "const hint = 'import { Macro } from \"@rox-one/sdk\"';\n",
+            "const folder = 'Macro Archive';\n",
+            "const channel = 'Macro Support x someone';\n",
+        ):
+            self.assertEqual(rename_visible_name("services/example/src/a.ts", text), text)
+
+    def test_visible_name_changes_prompts_and_leaves_developer_documents(self):
+        text = "Use the real Macro SDK: import {Macro} from sdk.\n"
+        self.assertEqual(
+            rename_visible_name("crates/ai/example/src/prompt.md", text),
+            "Use the real Rox SDK: import {Macro} from sdk.\n",
+        )
+        self.assertEqual(rename_visible_name("crates/ai/example/SPEC.md", text), text)
 
 if __name__ == "__main__":
     unittest.main()

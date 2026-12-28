@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { usePropertyEntityDisplay } from '@property/hooks/usePropertyEntityDisplay';
 import { queryReadyGate } from '@queries/gate';
 import { Skeleton } from '@ui/components/Skeleton';
@@ -52,7 +53,7 @@ function ResolvedPipelineRecord(props: PipelineRecordProps) {
   return (
     <Show
       when={record.name()}
-      fallback={<Skeleton.Chip label="Loading record" />}
+      fallback={<Skeleton.Chip label={t('crmExtra.loadingRecord')} />}
     >
       {(name) => (
         <DatabaseMentionLabel

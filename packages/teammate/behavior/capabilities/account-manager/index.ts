@@ -144,7 +144,7 @@ export const managedMacro = async (
 export const accountManagerModule = module({
   name: 'accountManager',
   summary:
-    "Request, inspect, approve, use (`managedMacro`), and revoke delegated access to a person's Macro account.",
+    "Request, inspect, approve, use (`managedMacro`), and revoke delegated access to a person's Rox account.",
   docs: fill(docs),
   file: import.meta.path,
   functions: {

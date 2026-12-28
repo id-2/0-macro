@@ -33,7 +33,6 @@ import { toast } from '@core/component/Toast/Toast';
 import { registerHotkey, useHotkeyDOMScope } from '@core/hotkey/hotkeys';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { Telemetry } from '@rox-one/observability';
 import {
   getDefaultPinnedProperties,
   SYSTEM_PROPERTY_IDS,
@@ -42,6 +41,7 @@ import type { PropertyDefinitionDomain } from '@property/types';
 import { queryReadyGate } from '@queries/gate';
 import { useUpsertToHistoryMutation } from '@queries/history/history';
 import { useUserTeamsQuery } from '@queries/team/teams';
+import { Telemetry } from '@rox-one/observability';
 import { debounce } from '@solid-primitives/scheduled';
 import { useQueryClient } from '@tanstack/solid-query';
 import type { LexicalEditor } from 'lexical';
@@ -243,7 +243,7 @@ export function createTaskComposer(
   const sharesWithTeam = () => (team() ? shareWithTeam() : false);
   const sharingHint = () =>
     shareWithTeam()
-      ? t('tasksView.visibleToTeam')
+      ? t('tasksProjects.taskSharedWithTeam')
       : t('tasksView.visibleToSharedOnly');
   const [taskCreating, setIsCreating] = createSignal(false);
   const isCreating = () => taskCreating() || isSavingTemplate();

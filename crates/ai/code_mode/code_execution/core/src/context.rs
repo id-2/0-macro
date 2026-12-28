@@ -9,7 +9,7 @@ const BASE: &str = r#"import type { CodeExecution, Macro, RoxOpts } from '@rox-o
 declare global {
   /** What an ExecuteCode program's `main` receives. */
   interface CodeContext {
-    /** Macro's SDK, authenticated as the acting account. */
+    /** Rox's SDK, authenticated as the acting account. */
     macro: Macro;
     /** A short-lived credential for `new Macro({ token, hosts, webAppUrl })`. Never print, return or persist it. */
     token: string;
@@ -75,7 +75,7 @@ const SDK_BASE: &str = r#"import type { CodeExecution, Macro } from '@rox-one/sd
 declare global {
   /** What an SDK-language program's `main` receives. */
   interface CodeContext {
-    /** Macro's SDK, authenticated as the acting account. */
+    /** Rox's SDK, authenticated as the acting account. */
     macro: Macro;
   }
 "#;

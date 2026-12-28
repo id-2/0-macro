@@ -127,7 +127,7 @@ export const macroAreas = [
   'tasks',
   'calendar',
   'databases',
-  'search across Macro',
+  'search across Rox',
 ] as const;
 
 export const whenOutOfCredits =

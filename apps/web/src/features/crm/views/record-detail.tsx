@@ -147,7 +147,10 @@ export function CrmRecordDetail(props: CrmRecordDetailProps) {
         order={0}
       >
         {(item) => (
-          <Tooltip label={`Back to ${props.viewName}`} class="min-w-0">
+          <Tooltip
+            label={t('crmExtra.backTo', { name: props.viewName })}
+            class="min-w-0"
+          >
             <ViewBreadcrumbs.Button
               isActive={item.isActive()}
               onClick={item.onSelect}
@@ -201,7 +204,7 @@ export function CrmRecordDetail(props: CrmRecordDetailProps) {
           <div class="flex h-12 min-w-0 shrink-0 items-center gap-2 px-3 touch:gap-3 touch:border-b touch:border-edge-muted touch:px-4 touch:h-auto touch:min-h-12 touch:pt-[calc(var(--mobile-content-inset-top,var(--safe-top,0px))+0.5rem)] touch:pb-2 mobile:flex-wrap">
             {props.navigation}
             <ViewBreadcrumbs.Outlet
-              aria-label="CRM record location"
+              aria-label={t('crmExtra.recordLocation')}
               class="min-w-0 shrink mobile:flex-1"
             />
             <div class="min-w-0 not-touch:overflow-x-auto mobile:order-last mobile:flex mobile:basis-full">
@@ -359,7 +362,13 @@ function RecordContent(props: {
       >
         <Suspense
           fallback={
-            <CrmRecordSkeleton label={`Loading ${props.record.type}`} />
+            <CrmRecordSkeleton
+              label={
+                props.record.type === 'company'
+                  ? t('crmExtra.loadingCompany')
+                  : t('crmExtra.loadingContact')
+              }
+            />
           }
         >
           <ParamsProvider state={params}>{props.children}</ParamsProvider>

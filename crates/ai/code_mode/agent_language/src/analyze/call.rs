@@ -539,7 +539,7 @@ impl Analyzer<'_> {
                     ErrorCode::ModuleArg,
                     expression.span,
                     found,
-                    "the module has no Macro access; only plain data crosses",
+                    "the module has no Rox access; only plain data crosses",
                     Some(match kind {
                         Kind::Promise(_) => format!("await it first: `await module.{name}(await {text})`"),
                         _ => format!("read what it needs first: `await module.{name}({{ name: await {text}.name() }})`"),

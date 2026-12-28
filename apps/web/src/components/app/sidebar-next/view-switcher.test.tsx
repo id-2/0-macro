@@ -1,3 +1,8 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import 'fake-indexeddb/auto';
 import { AnalyticsContextProvider } from '@app/lib/analytics/analytics-context';
 import { PosthogProvider } from '@app/lib/analytics/posthog';
@@ -29,9 +34,12 @@ import {
 } from '@solidjs/testing-library';
 import { QueryClientProvider } from '@tanstack/solid-query';
 import { createSignal, Show } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { SidebarPrefsProvider } from './use-sidebar-prefs';
 import { ViewSwitcher } from './view-switcher';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 // The menu's scroll lock restores the page's scroll on close.
 vi.stubGlobal('scrollTo', () => {});

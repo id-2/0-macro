@@ -396,7 +396,6 @@ export default {
 
   // HTML files in the code block.
   showHtmlCode: 'Show code',
-  showHtmlRendered: 'Show rendered',
   copyAsPrompt: 'Copy as prompt',
   agentOptions: 'Agent options',
   mcpSetupInstructions: 'MCP setup instructions',
@@ -411,4 +410,5 @@ export default {
   },
   hideSidePanel: 'Hide Side Panel',
   showSidePanel: 'Show Side Panel',
+  showHtmlRendered: 'Show rendered',
 };

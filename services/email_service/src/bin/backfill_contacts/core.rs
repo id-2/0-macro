@@ -328,7 +328,7 @@ where
                 status: BackfillItemStatus::Failed,
                 contacts_discovered: 0,
                 contacts_published: 0,
-                error: Some("contact email could not be parsed as a Macro user ID".to_owned()),
+                error: Some("contact email could not be parsed as a Rox user ID".to_owned()),
             };
         }
     };

@@ -691,7 +691,7 @@ pub enum AgentMailboxError {
     #[error("the mail provider has no mailbox left for this account")]
     MailboxLimit,
     /// The provider refused Macro's key: a deployment fault.
-    #[error("the mail provider refused Macro's key")]
+    #[error("the mail provider refused Rox's key")]
     KeyRefused,
     /// The provider is unreachable or throttled; the same request can be retried.
     #[error("the mail provider is unavailable; retry with the same idempotency key")]

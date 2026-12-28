@@ -88,7 +88,9 @@ export const authExcluded = [
   'deleteAgentApiKey',
   'deleteCursorApiKey',
   'deleteGithubLink',
+  'deletePersonalHomeLayout',
   'deleteTeam',
+  'deleteTeamHomeLayout',
   'deleteTeamInviteLink',
   'deleteUser',
   'deleteWorkspaceLayout',
@@ -106,6 +108,7 @@ export const authExcluded = [
   // Internal progress reader for the same web-only PR lifecycle actions.
   'getGithubPullRequestMergeStatus',
   'getGtmInviteOffer',
+  'getHomeLayouts',
   'getLegacyUserPermissions',
   'getPermissions',
   // Renewal and scheduled-plan details are part of the app's billing settings.
@@ -145,6 +148,8 @@ export const authExcluded = [
   'passkeyChallenge',
   'passkeyLookup',
   'passkeyRegister',
+  'putPersonalHomeLayout',
+  'putTeamHomeLayout',
   'reserveRegistrationHandle',
   'passwordLogin',
   'passwordlessCallback',
@@ -438,6 +443,9 @@ export const staticFilesBacklog =
   [] as const satisfies readonly (keyof StaticFilesSdk)[];
 
 export const storageExcluded = [
+  // A discussion follows its text or block when the editor moves it; moved on
+  // its own it would leave them behind.
+  'entityMessageMoveThread',
   // Agent permission settings are the person's: the web app edits them, and
   // agents reach their own permissions only through the code-mode gate.
   'chooseAgentPermissionPolicy',

@@ -5,6 +5,7 @@ mod test;
 
 use std::collections::HashSet;
 
+use email_utils::bounded_html;
 use scraper::{ElementRef, Html, Node, Selector};
 use url::Url;
 
@@ -31,6 +32,9 @@ const NOISE_ROLES: &[&str] = &[
 /// Extract a clean [`ClippedArticle`] (title, canonical URL, author, published metadata,
 /// outbound links, readable Markdown, and plain text) from raw HTML.
 ///
+/// The page is parsed within [`bounded_html`]'s limits, as its author decides how deep it
+/// nests and the renderer below recurses: what follows a passed limit is left out.
+///
 /// Rejects `source_url` immediately if it points at a non-HTTP(S) scheme or an internal/private
 /// SSRF target.
 pub fn extract_readable_article(
@@ -38,7 +42,7 @@ pub fn extract_readable_article(
     source_url: &str,
 ) -> Result<ClippedArticle, KbCaptureError> {
     let validated_source = validate_public_capture_url(source_url)?;
-    let document = Html::parse_document(html);
+    let document = bounded_html::parse_document(html).html;
 
     let canonical_url = resolve_canonical_url(&document, &validated_source);
     let title = extract_title(&document, &canonical_url);
@@ -83,14 +87,14 @@ pub fn extract_readable_article(
 pub(crate) fn html_fragment_to_markdown(html: &str, base_url: Option<&Url>) -> String {
     let fallback_base = Url::parse("https://example.invalid/").expect("static fallback URL");
     let effective_base = base_url.unwrap_or(&fallback_base);
-    let fragment = Html::parse_fragment(html);
+    let document = bounded_html::parse_document(html).html;
     let mut ctx = RenderContext {
         base_url: effective_base,
         outbound_links: Vec::new(),
         seen_links: HashSet::new(),
         inside_article_tag: true,
     };
-    let rendered = render_children_block(fragment.root_element(), &mut ctx);
+    let rendered = render_children_block(document.root_element(), &mut ctx);
     normalize_markdown(&rendered)
 }
 

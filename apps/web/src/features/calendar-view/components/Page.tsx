@@ -226,14 +226,14 @@ function CalendarPageDataStatus(props: {
             >
               <div class="flex max-w-sm flex-col items-center gap-3">
                 <div class="text-sm font-semibold text-ink">
-                  Calendar unavailable
+                  {t('calendarExtra.unavailable')}
                 </div>
                 <p class="text-xs text-ink-muted">
-                  We couldn’t load your calendar events. Try again.
+                  {t('calendarExtra.unavailableText')}
                 </p>
                 <Button
-                  aria-label="Retry loading calendar"
-                  tooltip="Retry loading calendar"
+                  aria-label={t('calendarExtra.retryLoading')}
+                  tooltip={t('calendarExtra.retryLoading')}
                   variant="primary"
                   size="sm"
                   onClick={() =>
@@ -243,7 +243,7 @@ function CalendarPageDataStatus(props: {
                     )
                   }
                 >
-                  Retry
+                  {t('calendarExtra.retry')}
                 </Button>
               </div>
             </div>

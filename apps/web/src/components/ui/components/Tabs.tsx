@@ -433,14 +433,14 @@ function PillOption<T extends string>(props: {
         class={cn(
           'flex min-w-0 flex-1 items-center justify-center gap-2 font-medium whitespace-nowrap select-none',
           props.choices
-            ? 'h-6 self-center rounded-full border border-edge-button bg-control px-2.5 text-xs leading-4 touch:h-7 touch:px-3 touch:text-xs group-data-checked/choice:bg-selected group-data-checked/choice:border-accent group-data-checked/choice:text-accent'
+            ? 'h-6 self-center rounded-full border border-edge-button bg-control px-2.5 text-xs leading-4 touch:h-7 touch:px-3 touch:text-xs group-data-checked/choice:bg-selected group-data-checked/choice:border-accent/50 group-data-checked/choice:text-accent-ink'
             : cn(
                 'self-stretch',
                 (!square() || props.size === 'composer') &&
                   tabContentClasses(props.size)
               ),
           props.filledChoices &&
-            'h-7 bg-button-secondary-bg border-transparent text-ink-muted group-data-checked/choice:bg-accent group-data-checked/choice:border-transparent group-data-checked/choice:text-button-accent-ink',
+            'h-7 bg-button-secondary-bg border-transparent text-ink-muted group-data-checked/choice:bg-accent-bg group-data-checked/choice:border-accent/50 group-data-checked/choice:text-accent-ink',
           props.joined && 'py-0'
         )}
       >

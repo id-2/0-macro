@@ -1,10 +1,18 @@
 import type { BundledRuntime } from '@app/features/local-runtime/core/setup';
 import { LocalRuntimeSetupPanel } from '@app/features/local-runtime/views/local-runtime-setup-panel';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import type { MacrodStatus } from '@macro/tauri/macrod';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RuntimeSetupSteps } from './runtime-setup-steps';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const RUNNING: MacrodStatus = {
   phase: 'running',

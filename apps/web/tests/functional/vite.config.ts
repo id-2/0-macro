@@ -141,18 +141,34 @@ export default defineConfig(async (environment) => {
           ),
           whatsappLinked: resolve(directory, 'whatsapp-linked/index.html'),
           moveToFolder: resolve(directory, 'move-to-folder/index.html'),
+          appNavigation: resolve(directory, 'app-navigation/index.html'),
+          homeDashboard: resolve(directory, 'home-dashboard/index.html'),
+          shellChrome: resolve(directory, 'shell-chrome/index.html'),
           prPageLarge: resolve(directory, 'pr-page-large/index.html'),
           changesPaneLarge: resolve(directory, 'changes-pane-large/index.html'),
+          previewAndStageControls: resolve(
+            directory,
+            'preview-and-stage-controls/index.html'
+          ),
           routineTaskPlan: resolve(directory, 'routine-task-plan/index.html'),
           channelOpenLarge: resolve(directory, 'channel-open-large/index.html'),
           settingsNavigation: resolve(
             directory,
             'settings-navigation/index.html'
           ),
+          settingsHubTabs: resolve(
+            directory,
+            'settings-navigation/hub-tabs.html'
+          ),
+          ownerAdmin: resolve(directory, 'owner-admin/index.html'),
           workspaceLayouts: resolve(directory, 'workspace-layouts/index.html'),
           sectionChannelsPicker: resolve(
             directory,
             'section-channels-picker/index.html'
+          ),
+          integrationsCatalog: resolve(
+            directory,
+            'integrations-catalog/index.html'
           ),
           settingsSearchTarget: resolve(
             directory,

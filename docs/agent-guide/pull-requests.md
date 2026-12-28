@@ -6,6 +6,13 @@ Opening **Reviews** from the mobile dock or its **More** drawer starts on **Pull
 requests** (the **All** scope). Explicit review-tab links keep their selected
 scope; desktop's default scope remains **Involves me**.
 
+Without a linked GitHub account the view says so and offers **Connect GitHub**
+in place of the board; it never shows empty columns or zero counts for data it
+cannot read. Loading, a failed load (with a retry), no pull requests, and no
+match for the filters each have their own state, and the applied filters are
+listed above the board. The board's columns scroll sideways, with buttons and
+from the keyboard, and their widths follow the pane.
+
 The sidebar **Labels** section lists GitHub labels, not Macro tags. Keep this
 section separate from Macro tag lists. GitHub labels are also available in
 **Filter pull requests → Label** on desktop and **Open pull request filters →

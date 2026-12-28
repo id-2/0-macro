@@ -7,6 +7,7 @@ import type {
   ImportProvider,
 } from '@app/features/connector-import/core/providers';
 import { useImportFlags } from '@app/features/connector-import/primitives/import-flags';
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { lazyNamed } from '@core/util/lazyNamed';
 import { Telemetry } from '@rox-one/observability';
@@ -75,9 +76,11 @@ function OfferedImport(props: {
   return (
     <>
       <ConnectAction
-        label="Import"
+        label={t('settingsIntegrations.importAction')}
         variant="neutral"
-        ariaLabel={`Import from ${props.name}`}
+        ariaLabel={t('settingsIntegrations.importNamed', {
+          name: props.name,
+        })}
         onClick={() => {
           const active = document.activeElement;
           setOpener(active instanceof HTMLElement ? active : undefined);
@@ -120,15 +123,21 @@ export function connectorDescription(
   flagOn: FlagOn
 ): string {
   const found = availableImportSource(appSlug, flagOn);
-  if (!found) {
-    return `Agents can use ${name} when you ask them to. Nothing is copied into Rox.`;
-  }
-  const destination = match(found.config.category)
-    .with('files', () => 'your Drive')
-    .with('tasks', () => 'Tasks')
-    .with('crm', () => 'the CRM')
-    .with('channels', () => 'Rox')
+  if (!found) return t('settingsIntegrations.agentAppDescription', { name });
+  // The items end up inside the sentence.
+  const { detail } = found.provider;
+  const items = `${detail.charAt(0).toLowerCase()}${detail.slice(1)}`;
+  const params = { name, items };
+  return match(found.config.category)
+    .with('files', () =>
+      t('settingsIntegrations.importFilesDescription', params)
+    )
+    .with('tasks', () =>
+      t('settingsIntegrations.importTasksDescription', params)
+    )
+    .with('crm', () => t('settingsIntegrations.importCrmDescription', params))
+    .with('channels', () =>
+      t('settingsIntegrations.importChannelsDescription', params)
+    )
     .exhaustive();
-  const items = found.provider.detail;
-  return `Import ${items.charAt(0).toLowerCase()}${items.slice(1)} into ${destination}, or connect so agents can use ${name} without copying anything.`;
 }

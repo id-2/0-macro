@@ -294,9 +294,9 @@ async fn address_book_names_are_read_through_the_viewers_mailboxes(
         ALTER TABLE email_links SET (autovacuum_enabled = false);
         BEGIN;
         SET LOCAL session_replication_role = 'replica';
-        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_primary)
         SELECT md5('link' || n)::uuid, 'macro|owner' || n || '@example.com', 'fa_owner_' || n,
-               'owner' || n || '@example.com', 'GMAIL'
+               'owner' || n || '@example.com', 'GMAIL', true
         FROM generate_series(1, 5000) n;
         INSERT INTO email_contacts (id, link_id, email_address, name)
         SELECT md5('contact' || n)::uuid, md5('link' || (n % 5000 + 1))::uuid,

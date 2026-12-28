@@ -1,4 +1,5 @@
 import { MobileFilterDrawer } from '@app/components/view-shell/MobileFilterDrawer';
+import { t } from '@app/lib/i18n';
 import { shownPage } from '@components/app/mobile/close-on-navigation';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -97,13 +98,13 @@ export function EmailFilterDrawer() {
         <EmailSavedViewCreateBanner dialogOwner={owner} onCreate={onCreate} />
       )}
       footerEnd={() => editingSavedView() && <EmailSavedViewActions />}
-      triggerLabel="Open email filters"
-      label="Email filters"
+      triggerLabel={t('mailView.openFilters')}
+      label={t('mailView.filters')}
       activeCount={filters.activeCount()}
       onClear={clearFilters}
     >
       <MobileDrawer.Label class="pt-4">
-        {showFacetFilters() ? 'Filters' : 'Inboxes'}
+        {showFacetFilters() ? t('viewMenus.filters') : t('viewMenus.inboxes')}
       </MobileDrawer.Label>
       <Accordion
         multiple

@@ -39,6 +39,7 @@ impl EmailCorrespondentSource for EmailCorrespondentsPgSource {
             .into_iter()
             .map(|link| SearchInbox {
                 link_id: link.id,
+                address: link.email_address,
                 deleting: link.deleting,
             })
             .collect())

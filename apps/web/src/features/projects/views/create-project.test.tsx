@@ -1,6 +1,6 @@
 import { Dialog } from '@app/components/ui/components/Dialog';
 import { Layer } from '@app/components/ui/components/Layer';
-import { setInterfaceLanguage } from '@app/lib/i18n';
+import { setInterfaceLanguage, t } from '@app/lib/i18n';
 import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
 import { focusPopoverInput } from '@components/app/split-layout/utils/focusPopoverInput';
 import type { EditorControls } from '@core/component/LexicalMarkdown/builder/types';
@@ -206,6 +206,7 @@ function setup(
     properties?: Property[];
     startDatesEnabled?: boolean;
     templates?: ProjectTemplates;
+    hasTeam?: boolean;
     // The depth of the menu the dialog was opened from.
     openerDepth?: 2;
   } = {}
@@ -226,6 +227,7 @@ function setup(
     createCommands: () => service,
     startDatesEnabled: () => dates.startDatesEnabled ?? false,
     templates: dates.templates,
+    hasTeam: () => dates.hasTeam,
   };
   const onSubmit = vi.fn((_submission: ProjectComposerSubmission) => {});
   const onClose = vi.fn();
@@ -945,3 +947,17 @@ it.each([TemplatePicker, TemplateDropdown])(
     expect(open()).toBe(false);
   }
 );
+
+it.each([
+  { hasTeam: false, toggles: 0 },
+  { hasTeam: true, toggles: 1 },
+  { hasTeam: undefined, toggles: 1 },
+])('offers team sharing only where there is a team ($hasTeam)', (scenario) => {
+  setup(commands(), undefined, false, { hasTeam: scenario.hasTeam });
+  expect(
+    screen.queryAllByLabelText(t('tasksView.shareWithMyTeam'))
+  ).toHaveLength(scenario.toggles);
+  expect(!!screen.queryByText(t('tasksProjects.projectWithoutTeam'))).toBe(
+    scenario.hasTeam === false
+  );
+});

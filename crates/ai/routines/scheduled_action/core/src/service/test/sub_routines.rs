@@ -1313,7 +1313,7 @@ async fn saving_refuses_a_sub_routine_whose_schedule_or_look_a_routine_cant_have
             .await,
         ActionPolicyError::InvalidSubRoutine {
             id: "check_replies".into(),
-            reason: "Unknown Macro icon".into(),
+            reason: "Unknown Rox icon".into(),
         },
     );
 

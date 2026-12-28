@@ -1,9 +1,13 @@
 import { SearchBar } from '@app/components/view-shell';
 import { ViewSkeleton } from '@app/components/view-shell/ViewSkeleton';
+import { connectionFacts } from '@app/features/settings/connections/connection-facts';
+import { IntegrationDetailsDialog } from '@app/features/settings/connections/integration-details';
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { isMobile } from '@core/mobile/isMobile';
 import { fireAndForget } from '@core/util/fireAndForget';
 import NotePencilIcon from '@phosphor/note-pencil.svg';
+import WhatsappIcon from '@phosphor/whatsapp-logo.svg';
 import { Button, ConfirmDialog } from '@ui';
 import { createSignal, Match, onMount, Show, Switch } from 'solid-js';
 import { match } from 'ts-pattern';
@@ -21,6 +25,7 @@ import { addFailureMessage } from '../core/add';
 import {
   chatSections,
   conversationSections,
+  noneChosen,
   type WhatsAppChat,
 } from '../core/chat';
 import { createPairingFlow } from '../primitives/pairing-flow';
@@ -36,18 +41,31 @@ function Notice(props: { children: string }) {
   );
 }
 
-function LoadFailure(props: { what: string; onRetry: () => void }) {
+function LoadFailure(props: { message: string; onRetry: () => void }) {
   return (
     <div class="flex items-center gap-3 px-4 py-2 text-sm text-ink-muted">
-      <span role="alert">Couldn't load {props.what}.</span>
+      <span role="alert">{props.message}</span>
       <Button
         type="button"
         size="sm"
         variant="secondary"
         onClick={props.onRetry}
       >
-        Try again
+        {t('common.tryAgain')}
       </Button>
+    </div>
+  );
+}
+
+/** Connected, and nothing is synced yet: what choosing a chat does. */
+function NoneChosen() {
+  return (
+    <div
+      role="status"
+      class="mx-4 mt-3 flex flex-col gap-1 rounded-xl border border-edge-muted px-4 py-3 text-sm"
+    >
+      <p class="font-medium text-ink">{t('externalChat.noneChosenTitle')}</p>
+      <p class="leading-5 text-ink-muted">{t('externalChat.noneChosenBody')}</p>
     </div>
   );
 }
@@ -95,6 +113,8 @@ export function WhatsAppPage(props: {
       .exhaustive();
   };
   const [confirmingDisconnect, setConfirmingDisconnect] = createSignal(false);
+  const [aboutOpener, setAboutOpener] = createSignal<HTMLElement>();
+  const [aboutOpen, setAboutOpen] = createSignal(false);
   const [startingChat, setStartingChat] = createSignal(false);
   const [adding, setAdding] = createSignal<ReadonlySet<string>>(new Set());
   const [addErrors, setAddErrors] = createSignal<Record<string, string>>({});
@@ -103,15 +123,15 @@ export function WhatsAppPage(props: {
     const result = await whatsapp.disconnect(generation);
     setConfirmingDisconnect(false);
     if (result.isErr()) {
-      toast.failure("Couldn't disconnect WhatsApp. Try again.");
+      toast.failure(t('externalChat.disconnectFailed'));
       return;
     }
     // WhatsApp unlinks the device asynchronously; its Linked devices list is
     // the authority either way.
     toast.success(
       result.value.remoteUnlinkRequested
-        ? 'Disconnected. Rox will disappear from WhatsApp → Linked devices on your phone shortly.'
-        : 'Disconnected in Rox. To finish, remove Rox under WhatsApp → Linked devices on your phone.'
+        ? t('externalChat.disconnected')
+        : t('externalChat.disconnectedLocally')
     );
   };
 
@@ -136,18 +156,18 @@ export function WhatsAppPage(props: {
   };
 
   return (
-    <div class="flex min-w-0 flex-col">
+    <div class="@container flex min-w-0 flex-col">
       <Switch>
         <Match when={whatsapp.account.isPending}>
           <ViewSkeleton.Rows
-            label="Loading your WhatsApp connection"
+            label={t('externalChat.loadingAccount')}
             count={2}
             class="px-2 py-3"
           />
         </Match>
         <Match when={!status()}>
           <LoadFailure
-            what="your WhatsApp connection"
+            message={t('externalChat.accountLoadFailed')}
             onRetry={whatsapp.account.refetch}
           />
         </Match>
@@ -158,8 +178,8 @@ export function WhatsAppPage(props: {
                 <div class="flex min-w-0 flex-wrap items-center gap-3 touch:flex-col-reverse touch:flex-nowrap touch:items-stretch">
                   <div class="flex min-w-64 max-w-md flex-1 items-center gap-2 touch:min-w-0 touch:max-w-none">
                     <SearchBar
-                      label="Search WhatsApp chats"
-                      placeholder="Search chats and contacts"
+                      label={t('externalChat.search')}
+                      placeholder={t('externalChat.searchPlaceholder')}
                       value={query()}
                       onValueChange={setQuery}
                       class="min-w-0 flex-1"
@@ -168,11 +188,13 @@ export function WhatsAppPage(props: {
                       type="button"
                       variant="secondary"
                       size="sm"
-                      aria-label="New chat"
+                      aria-label={t('externalChat.newChat')}
                       onClick={() => setStartingChat(true)}
                     >
                       <NotePencilIcon class="size-3.5" />
-                      <span class="mobile:hidden">New chat</span>
+                      <span class="@max-md:hidden mobile:hidden">
+                        {t('externalChat.newChat')}
+                      </span>
                     </Button>
                   </div>
                   <div class="ml-auto min-w-0 touch:ml-0">
@@ -181,6 +203,10 @@ export function WhatsAppPage(props: {
                       pending={
                         whatsapp.isDisconnecting() || whatsapp.isConnecting()
                       }
+                      onAbout={(opener) => {
+                        setAboutOpener(opener);
+                        setAboutOpen(true);
+                      }}
                       onDisconnect={() => setConfirmingDisconnect(true)}
                     />
                   </div>
@@ -194,6 +220,9 @@ export function WhatsAppPage(props: {
                     const kinds = () => conversationSections(sections().listed);
                     return (
                       <>
+                        <Show when={noneChosen(list()) && !searching()}>
+                          <NoneChosen />
+                        </Show>
                         {/* External's sidebar (or the phone's drill-in list)
                             already lists added chats; here only search hits. */}
                         <div class="flex flex-col gap-(--sidebar-section-gap) px-2 pt-3">
@@ -225,7 +254,7 @@ export function WhatsAppPage(props: {
                         <Show when={sections().contacts.length}>
                           <div class="px-2 pt-(--sidebar-section-gap)">
                             <ConversationSection
-                              title="Contacts"
+                              title={t('externalChat.contacts')}
                               open={
                                 searching() ||
                                 whatsapp.sections.isOpen(CONTACTS_SECTION)
@@ -238,7 +267,7 @@ export function WhatsAppPage(props: {
                               }
                             >
                               <ChatList
-                                label="Contacts"
+                                label={t('externalChat.contacts')}
                                 chats={sections().contacts}
                                 adding={adding()}
                                 errors={addErrors()}
@@ -261,8 +290,10 @@ export function WhatsAppPage(props: {
                         >
                           <p class="px-4 py-2 text-sm text-ink-extra-muted">
                             {searching()
-                              ? 'No chats or contacts match your search. To message someone else, start a new chat with their number.'
-                              : 'Every WhatsApp chat you can add is already in Rox.'}
+                              ? t('externalChat.noMatches')
+                              : list().length
+                                ? t('externalChat.allAdded')
+                                : t('externalChat.noChatsAtAll')}
                           </p>
                         </Show>
                         <Show when={sections().unsupported.length}>
@@ -276,12 +307,36 @@ export function WhatsAppPage(props: {
                   }}
                 </Match>
                 <Match when={chats.isPending}>
-                  <ViewSkeleton.Rows label="Loading chats" class="px-2 pt-3" />
+                  <ViewSkeleton.Rows
+                    label={t('externalChat.loadingChats')}
+                    class="px-2 pt-3"
+                  />
                 </Match>
                 <Match when={chats.isError}>
-                  <LoadFailure what="your chats" onRetry={chats.refetch} />
+                  <LoadFailure
+                    message={t('externalChat.chatsLoadFailed')}
+                    onRetry={chats.refetch}
+                  />
                 </Match>
               </Switch>
+              <IntegrationDetailsDialog
+                open={aboutOpen()}
+                onOpenChange={setAboutOpen}
+                opener={aboutOpener()}
+                icon={<WhatsappIcon class="text-ink" />}
+                name="WhatsApp"
+                meta={
+                  <>
+                    <span>{t('externalChat.connected')}</span>
+                    <Show when={current().account.phone}>
+                      {(phone) => <span class="ph-no-capture">{phone()}</span>}
+                    </Show>
+                  </>
+                }
+                description={t('externalChat.aboutDescription')}
+                facts={connectionFacts({ kind: 'whatsapp' })}
+                categories={[]}
+              />
               <NewChatDialog
                 open={startingChat()}
                 onOpenChange={setStartingChat}
@@ -294,9 +349,10 @@ export function WhatsAppPage(props: {
               <ConfirmDialog
                 open={confirmingDisconnect()}
                 onOpenChange={setConfirmingDisconnect}
-                title="Disconnect WhatsApp?"
-                body="Rox stops syncing and sending from this account. Chats and their history stay in Rox."
-                confirmLabel="Disconnect"
+                title={t('externalChat.disconnectTitle')}
+                body={t('externalChat.disconnectBody')}
+                confirmLabel={t('externalChat.disconnect')}
+                cancelLabel={t('common.cancel')}
                 tone="danger"
                 pending={whatsapp.isDisconnecting()}
                 onConfirm={() => disconnect(current().account.generation)}
@@ -314,7 +370,7 @@ export function WhatsAppPage(props: {
                 onConnect={() => pairing.start()}
               />
               <Show when={pairing.startFailed() && !pairing.open()}>
-                <Notice>Couldn't start linking WhatsApp. Try again.</Notice>
+                <Notice>{t('externalChat.startFailed')}</Notice>
               </Show>
             </div>
           )}

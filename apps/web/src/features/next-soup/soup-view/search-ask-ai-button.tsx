@@ -2,6 +2,7 @@ import {
   openChatWithInputReplacingSplit,
   openChatWithMessageReplacingSplit,
 } from '@app/features/chat/ChatWithAgentButton';
+import { t } from '@app/lib/i18n';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { registerHotkey } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
@@ -34,7 +35,7 @@ export function SearchAskAiButton() {
     hotkey: 'cmd+enter',
     hotkeyToken: TOKENS.soup.askAi,
     scopeId: panel.splitHotkeyScope,
-    description: 'Ask AI',
+    description: () => t('searchResults.askAi'),
     keyDownHandler: () => {
       fireAndForget(askAi(), 'soup-view');
       return true;
@@ -51,7 +52,7 @@ export function SearchAskAiButton() {
       disabled={isAsking()}
       onClick={askAi}
     >
-      <span class="font-medium">Ask AI</span>
+      <span class="font-medium">{t('searchResults.askAi')}</span>
       <Hotkey shortcut={askAiHotkey.hotkey()} theme="subtle" />
     </Button>
   );

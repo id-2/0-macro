@@ -54,7 +54,7 @@ export function ContactVisibilityButton(props: {
       {(current) => (
         <ContactVisibilityControl
           contactId={current().id}
-          name={current().name ?? current().email ?? 'Contact'}
+          name={current().name ?? current().email ?? t('crmExtra.contact')}
           hidden={hidden()}
           parentArchived={parentHidden()}
           parentPending={companyPending()}

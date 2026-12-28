@@ -284,6 +284,8 @@ vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       flags: {
         'enable-task-tree': true,
         'enable-task-columns': taskColumnsFlag,
+        // On by default; its settings request has no answer here.
+        'enable-channel-notification-settings-v2': false,
       },
     });
   }

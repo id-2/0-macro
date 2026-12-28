@@ -1586,7 +1586,7 @@ it('keeps the list composer expanded across model selection and dismisses an orp
   input.tabIndex = -1;
   input.focus();
   const trigger = screen.getByRole('button', {
-    name: 'Choose an agent or model',
+    name: 'Выберите агента или модель',
   });
   fireEvent.click(trigger);
   let search = await screen.findByRole('textbox');

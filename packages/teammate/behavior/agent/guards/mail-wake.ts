@@ -171,7 +171,7 @@ const deniedFunctions: readonly (readonly [readonly string[], string])[] = [
       'revokeAccountAccess',
       'managedMacro',
     ],
-    'a mail run touches no managed Macro account',
+    'a mail run touches no managed Rox account',
   ],
 ];
 
@@ -217,7 +217,7 @@ const fileReason =
   "a mail run doesn't change your charter, your identity, your code or your config";
 const gitReason = 'a mail run pushes and merges nothing';
 const sdkReason =
-  'a mail run only reads Macro through the SDK: tell your owner with dmOwner';
+  'a mail run only reads Rox through the SDK: tell your owner with dmOwner';
 
 /**
  * A method that changes something in Macro, by its name, as the SDK's

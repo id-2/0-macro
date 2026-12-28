@@ -82,7 +82,7 @@ vi.mock('@core/context/user', () => ({
 const flags = vi.hoisted(() => ({ taskTree: true, taskColumns: true }));
 vi.mock('@app/lib/analytics/posthog', () => ({
   useFeatureFlag: (flag: { key: string }) => () => {
-    if (flag.key === 'enable-task-tree') return { enabled: flags.taskTree };
+    if (flag.key === 'enable-task-tree-v2') return { enabled: flags.taskTree };
     if (flag.key === 'enable-task-columns')
       return { enabled: flags.taskColumns };
     return { enabled: true };

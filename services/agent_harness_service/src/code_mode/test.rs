@@ -355,8 +355,6 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         "email.deleteScheduledDraft",
         // Cancelling the caller's queued mail stops a send.
         "email.cancelAgentMailboxQueuedSend",
-        // Its route refuses every program.
-        "email.rollbackMailImport",
         "email.recoverDraftTransfer",
         "email.addDraftAttachment",
         "email.removeDraftAttachment",
@@ -375,8 +373,6 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         // A user's own notification settings for one channel reach nobody.
         "notification.updateChannelNotificationSettings",
         "notification.resetChannelNotificationSettings",
-        // Splits a task into steps for the caller and saves nothing.
-        "scheduled-action.previewTaskPlan",
         "scheduled-action.dismissRoutineSuggestion",
         "scheduled-action.retireRoutineSuggestion",
         "scheduled-action.suggestRoutine",
@@ -446,6 +442,8 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         "email.createMailImport",
         "email.controlMailImport",
         "email.uploadMailImportItem",
+        // Taking those copies back out of the mailbox reaches nobody.
+        "email.rollbackMailImport",
         // Registers only the caller's expected mail; no mail or channel content is shared.
         "email.expectAgentMailboxMail",
         "storage.setCrmContactEmail",
@@ -1025,7 +1023,7 @@ async fn a_run_signs_its_sessions_scope_into_its_credential(pool: sqlx::PgPool) 
             assert!(token.agent_correlation_id.is_some());
             (token.agent_scope, token.permission_gated == Some(true))
         }
-        JwtToken::RoxAccessToken(_) => panic!("a code-mode credential is a Macro API token"),
+        JwtToken::RoxAccessToken(_) => panic!("a code-mode credential is a Rox API token"),
     };
     for (scope, name) in [
         (Some(SessionScope::Generation), Some("generation")),

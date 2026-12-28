@@ -26,7 +26,13 @@ import {
   SplitPanelContext,
   type SplitPanelContextType,
 } from '@components/app/split-layout/context';
-import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@solidjs/testing-library';
 import {
   type ComponentProps,
   createResource,
@@ -38,7 +44,8 @@ import {
   type ParentProps,
   Suspense,
 } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { routineContent } from '../../routines/routine-navigation';
 import { EMPTY_CONVERSATION_FILTERS } from '../core/conversation-filters';
 import {
   type AgentsRoute,
@@ -1258,3 +1265,33 @@ it.each([
     expect(state.mounts).toEqual(['a']);
   }
 );
+
+describe('quick actions', () => {
+  it.each([
+    {
+      tile: 'Новый агент',
+      opens: {
+        id: 'agents',
+        params: { agentPage: 'agents', createAgentKind: 'agent' },
+      },
+    },
+    { tile: 'Библиотека промптов', opens: { id: 'skills' } },
+    { tile: 'Журнал запусков', opens: routineContent() },
+  ])('$tile leaves the page it was pressed on', ({ tile, opens }) => {
+    const opened: unknown[] = [];
+    state.open.current = (next) => opened.push(next);
+    state.replace.current = (next) => opened.push(next);
+    render(() => <AgentsView />);
+    const bar = within(
+      screen.getByRole('region', { name: /^Быстрые действия/ })
+    );
+    // A real, enabled button, so Tab reaches it and Enter and Space press it.
+    const button = bar.getByRole<HTMLButtonElement>('button', {
+      name: new RegExp(tile),
+    });
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toMatchObject(opens);
+  });
+});

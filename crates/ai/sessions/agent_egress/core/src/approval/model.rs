@@ -195,7 +195,7 @@ pub enum ToolApprovalError {
     /// Only a person, in their own Macro session, may approve or decline a
     /// hold on an agent's permissions; an agent's or a program's credential
     /// may only cancel it.
-    #[error("a person must answer this in Macro")]
+    #[error("a person must answer this in Rox")]
     NeedsPerson,
     /// The store failed.
     #[error(transparent)]

@@ -1,4 +1,6 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import type { BillingInterval } from '@service-auth/generated/schemas/billingInterval';
+import { match } from 'ts-pattern';
 
 /** API tier identifiers remain stable; `premium` is displayed as Pro. */
 export type PlanTier = 'free' | 'premium' | 'business' | 'max';
@@ -54,12 +56,14 @@ export function isUpgrade(from: PlanTier, to: PlanTier): boolean {
 export type IncludedAiCentsByTier = Partial<Record<PlanTier, number>>;
 
 /** "$20" for whole dollars, "$12.50" otherwise; undefined while unknown. */
+export function formatPlanPrice(cents: number): string;
+export function formatPlanPrice(cents: number | undefined): string | undefined;
 export function formatPlanPrice(cents: number | undefined): string | undefined {
   if (cents === undefined) return undefined;
   const dollars = cents / 100;
   return Number.isInteger(dollars)
-    ? `$${dollars.toLocaleString()}`
-    : `$${dollars.toLocaleString(undefined, {
+    ? `$${dollars.toLocaleString(formatLocale())}`
+    : `$${dollars.toLocaleString(formatLocale(), {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       })}`;
@@ -138,111 +142,212 @@ interface PlanFeature {
   aiUsageBilling?: boolean;
 }
 
-/** Product copy for included usage, relative to Pro rather than dollar allowances. */
-export const PLAN_USAGE_LABELS: Record<PlanTier, string> = {
-  free: 'Limited usage',
-  premium: 'Standard usage',
-  business: '3× usage',
-  max: '10× usage',
-};
-
 /** Routines each plan keeps active at once; mirrors `RoutineLimit::for_plan` in `crates/ai/routines/scheduled_action`. */
-export const PLAN_ACTIVE_ROUTINES: Record<PlanTier, string> = {
-  free: '10',
-  premium: '1,000',
-  business: '3,000',
-  max: '10,000',
+const ACTIVE_ROUTINES: Record<PlanTier, number> = {
+  free: 10,
+  premium: 1000,
+  business: 3000,
+  max: 10_000,
 };
 
-const PLAN_BENEFITS: Record<PlanTier, (usage: string | undefined) => string[]> =
-  {
-    free: (usage) => [
-      'Access to Haiku',
-      ...(usage ? [usage] : []),
-      'MCP access',
-      `${PLAN_ACTIVE_ROUTINES.free} active routines`,
-      '2 connected email accounts',
-      '5 GB storage',
-    ],
-    premium: (usage) => [
-      'All agents',
-      'All models',
-      ...(usage ? [usage] : []),
-      `${PLAN_ACTIVE_ROUTINES.premium} active routines`,
-      'Unlimited connected email accounts',
-      '100 GB storage',
-    ],
-    business: () => [
-      'Everything in Pro',
-      '3x more AI usage than Pro',
-      `${PLAN_ACTIVE_ROUTINES.business} active routines`,
-      'SSO/SAML, signed DPA, security and IT reviews',
-      'Annual contracts and invoicing',
-      'White-glove onboarding and priority support',
-    ],
-    max: () => [
-      'Everything in Business',
-      '10x more AI usage than Pro',
-      `${PLAN_ACTIVE_ROUTINES.max} active routines`,
-      '1 TB storage',
-    ],
-  };
+/** The storage each plan is sold with, in GB. The server's plan catalog has no
+ * storage yet, so this is copy, not a limit read from it. */
+const PLAN_STORAGE_GB: Record<PlanTier, number> = {
+  free: 5,
+  premium: 100,
+  business: 500,
+  max: 1000,
+};
 
-/** Shared Billing/paywall bullets; only Free and Pro usage labels require the flag. */
-export function planBenefits(
-  tier: PlanTier,
-  aiUsageBilling: boolean
-): string[] {
-  return PLAN_BENEFITS[tier](
-    aiUsageBilling ? PLAN_USAGE_LABELS[tier] : undefined
+const byTier = (
+  value: (tier: PlanTier) => string
+): Record<PlanTier, string> => ({
+  free: value('free'),
+  premium: value('premium'),
+  business: value('business'),
+  max: value('max'),
+});
+
+/** Included AI usage in words, relative to Pro rather than dollar allowances. */
+export const planUsageLabels = () => ({
+  free: t('onboardingPlans.usageFree'),
+  premium: t('onboardingPlans.usagePremium'),
+  business: t('onboardingPlans.usageBusiness'),
+  max: t('onboardingPlans.usageMax'),
+});
+
+export const planActiveRoutines = () =>
+  byTier((tier) => ACTIVE_ROUTINES[tier].toLocaleString(formatLocale()));
+
+export const planStorageLabels = () =>
+  byTier((tier) => {
+    const gb = PLAN_STORAGE_GB[tier];
+    return gb >= 1000
+      ? t('onboardingPlans.tb', { count: gb / 1000 })
+      : t('onboardingPlans.gb', { count: gb });
+  });
+
+/** What the server's plan catalog says about one plan. */
+export type PlanTerms = {
+  monthlyCents: number;
+  /** Absent for plans not sold annually. */
+  annualPerMonthCents?: number;
+  includedAiCents: number;
+  /** Whether a new purchase or plan move may pick this plan today. */
+  purchasable: boolean;
+};
+
+/**
+ * Terms by tier from the server's catalog, which owns prices and AI
+ * allowances. Empty until it loads; the constants above stand in until then.
+ */
+export type PlanCatalog = Partial<Record<PlanTier, PlanTerms>>;
+
+export function toPlanCatalog(
+  entries: readonly {
+    tier: PlanTier;
+    monthly_price_cents: number;
+    annual_price_per_month_cents?: number | null;
+    included_ai_cents_per_seat: number;
+    purchasable: boolean;
+  }[]
+): PlanCatalog {
+  return Object.fromEntries(
+    entries.map((entry) => [
+      entry.tier,
+      {
+        monthlyCents: entry.monthly_price_cents,
+        annualPerMonthCents: entry.annual_price_per_month_cents ?? undefined,
+        includedAiCents: entry.included_ai_cents_per_seat,
+        purchasable: entry.purchasable,
+      },
+    ])
   );
 }
 
-const PLAN_FEATURE_ROWS: PlanFeature[] = [
-  {
-    label: 'AI Agent',
-    values: {
-      free: 'Haiku',
-      premium: 'All models',
-      business: 'All models',
-      max: 'All models',
-    },
-  },
-  {
-    label: 'Beyond included',
-    aiUsageBilling: true,
-    values: {
-      free: 'Upgrade to continue',
-      premium: 'Credits or usage billing',
-      business: 'Credits or usage billing',
-      max: 'Credits or usage billing',
-    },
-  },
-  { label: 'Active routines', values: PLAN_ACTIVE_ROUTINES },
-  {
-    label: 'Onboarding',
-    values: {
-      free: 'Self-serve',
-      premium: 'Self-serve',
-      business: 'White-glove',
-      max: 'White-glove',
-    },
-  },
-  {
-    label: 'Storage',
-    values: {
-      free: '5 GB',
-      premium: '100 GB',
-      business: '500 GB',
-      max: '1 TB',
-    },
-  },
-];
+/** A plan's price per seat per month at `interval`, cents, from the catalog
+ * when it has loaded. */
+export function planPriceCentsAt(
+  tier: PlanTier,
+  interval: BillingInterval,
+  catalog?: PlanCatalog
+): number {
+  const terms = catalog?.[tier];
+  if (!terms) return planPriceAt(tier, interval) * 100;
+  return interval === 'year'
+    ? (terms.annualPerMonthCents ?? terms.monthlyCents)
+    : terms.monthlyCents;
+}
+
+/** A plan's AI allowance as a multiple of Pro's. */
+function usageTimesPro(
+  tier: 'business' | 'max',
+  catalog: PlanCatalog | undefined
+): number {
+  const own = catalog?.[tier]?.includedAiCents;
+  const pro = catalog?.premium?.includedAiCents;
+  if (own && pro) return Math.round((own / pro) * 10) / 10;
+  return tier === 'max' ? 10 : 3;
+}
+
+/** The plan's AI allowance in words, with its unit and period. */
+function planUsage(tier: PlanTier, catalog: PlanCatalog | undefined): string {
+  if (tier === 'free') return t('settingsPlans.usageFree');
+  if (tier === 'premium') return t('settingsPlans.usagePro');
+  return t('settingsPlans.usageTimes', {
+    count: usageTimesPro(tier, catalog),
+  });
+}
+
+/** Billing and paywall bullets; the Free and Pro usage lines need the flag. */
+export function planBenefits(
+  tier: PlanTier,
+  aiUsageBilling: boolean,
+  catalog?: PlanCatalog
+): string[] {
+  const usage = planUsage(tier, catalog);
+  const routines = t('settingsPlans.routines', {
+    count: ACTIVE_ROUTINES[tier],
+  });
+  return match(tier)
+    .with('free', () => [
+      t('settingsPlans.modelR1'),
+      ...(aiUsageBilling ? [usage] : []),
+      t('settingsPlans.mcp'),
+      routines,
+      t('settingsPlans.inboxes', { count: 2 }),
+      t('settingsPlans.storageGb', { count: PLAN_STORAGE_GB.free }),
+    ])
+    .with('premium', () => [
+      t('settingsPlans.allAgents'),
+      t('settingsPlans.allModels'),
+      ...(aiUsageBilling ? [usage] : []),
+      routines,
+      t('settingsPlans.inboxesUnlimited'),
+      t('settingsPlans.storageGb', { count: PLAN_STORAGE_GB.premium }),
+    ])
+    .with('business', () => [
+      t('settingsPlans.everythingIn', { plan: PREMIUM_PLAN.name }),
+      usage,
+      routines,
+      t('settingsPlans.security'),
+      t('settingsPlans.invoicing'),
+      t('settingsPlans.support'),
+    ])
+    .with('max', () => [
+      t('settingsPlans.everythingIn', { plan: BUSINESS_PLAN.name }),
+      usage,
+      routines,
+      t('settingsPlans.storageTb', { count: PLAN_STORAGE_GB.max / 1000 }),
+    ])
+    .exhaustive();
+}
 
 /** AI usage rows appear only while usage billing is enabled. */
 export function planFeatures(aiUsageBilling: boolean): PlanFeature[] {
-  return [
-    { label: 'AI usage', values: PLAN_USAGE_LABELS, aiUsageBilling: true },
-    ...PLAN_FEATURE_ROWS,
-  ].filter((row) => !row.aiUsageBilling || aiUsageBilling);
+  const rows: PlanFeature[] = [
+    {
+      label: t('onboardingPlans.featureUsage'),
+      values: planUsageLabels(),
+      aiUsageBilling: true,
+    },
+    {
+      label: t('onboardingPlans.featureAgent'),
+      values: planModels(),
+    },
+    {
+      label: t('onboardingPlans.featureBeyond'),
+      aiUsageBilling: true,
+      values: byTier((tier) =>
+        tier === 'free'
+          ? t('onboardingPlans.upgradeToContinue')
+          : t('onboardingPlans.creditsOrUsage')
+      ),
+    },
+    {
+      label: t('onboardingPlans.featureRoutines'),
+      values: planActiveRoutines(),
+    },
+    {
+      label: t('onboardingPlans.featureOnboarding'),
+      values: planOnboarding(),
+    },
+    {
+      label: t('onboardingPlans.featureStorage'),
+      values: planStorageLabels(),
+    },
+  ];
+  return rows.filter((row) => !row.aiUsageBilling || aiUsageBilling);
 }
+
+export const planModels = () =>
+  byTier((tier) =>
+    tier === 'free' ? 'Rox R1 Max' : t('onboardingPlans.allModels')
+  );
+
+export const planOnboarding = () =>
+  byTier((tier) =>
+    PLAN_BY_TIER[tier].service === 'white-glove'
+      ? t('onboardingPlans.whiteGlove')
+      : t('onboardingPlans.selfServe')
+  );

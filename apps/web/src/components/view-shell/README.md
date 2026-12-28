@@ -69,6 +69,17 @@ in their default slots. Temporarily hidden sections retain their saved positions
 Pinned controls and footer controls do not move. Sections move
 as existing DOM nodes, not CSS `order`, preserving input state and reading order.
 
+## Content size and active filters
+
+Wrap a dense list, board or timeline in `ContentScale` and put
+`ContentScaleDropdown` in the view's header. The choice is one per device
+(`useContentScale`); touch always draws at the standard size. Size fixed column
+widths with `calc(<width> * var(--content-scale, 1))`, and pass pixel heights a
+virtualizer or canvas needs through `scaled()`.
+
+`ActiveFilters` draws one removable chip per condition with the result count. It
+is a status row under the header, so keep other controls out of it.
+
 ## Navigation layout
 
 Desktop multi-split close controls live in the outer frame corner. The inherited split controller sets `closeButtonPlacement` to `frame` to suppress duplicate header/sidebar close buttons; touch layouts retain header placement.

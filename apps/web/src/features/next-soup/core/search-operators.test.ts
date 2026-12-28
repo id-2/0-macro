@@ -24,6 +24,7 @@ import {
   searchTypeToken,
   splitOperatorTerms,
   splitSearchTerms,
+  textWithoutOperators,
   withOrsBetween,
 } from './search-operators';
 
@@ -1157,5 +1158,21 @@ describe('searchTypeToken', () => {
     expect(
       searchOperatorIndexes(read('type:doc type:task launch')).sort()
     ).toEqual(['document-or-file', 'task']);
+  });
+});
+
+describe('textWithoutOperators', () => {
+  it.each([
+    ['type:task "q3 plan" budget -draft', '"q3 plan" budget -draft'],
+    ['cats OR dogs type:doc', 'cats OR dogs'],
+    ['cats type:task OR type:doc dogs', 'cats dogs'],
+    ['type:task OR cats', 'cats'],
+    ['type:task', ''],
+  ])('leaves %s as %s', (text, left) => {
+    expect(textWithoutOperators(text)).toBe(left);
+  });
+
+  it('has nothing to drop from plain words', () => {
+    expect(textWithoutOperators('"budget"  OR plan')).toBeUndefined();
   });
 });

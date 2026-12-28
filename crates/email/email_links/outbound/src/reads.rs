@@ -208,8 +208,9 @@ pub(crate) async fn fetch_inboxes_for_rox_id(
     Ok(service_links?)
 }
 
-/// The inboxes [`fetch_inboxes_for_rox_id`] returns, with only the link id
-/// email search scopes by and whether each is being disconnected.
+/// The inboxes [`fetch_inboxes_for_rox_id`] returns, with only what email
+/// search reads: the link id it scopes by, the address, and whether each is
+/// being disconnected.
 pub(crate) async fn fetch_search_inboxes_for_rox_id(
     pool: &PgPool,
     rox_id: &str,
@@ -221,11 +222,11 @@ pub(crate) async fn fetch_search_inboxes_for_rox_id(
     let inboxes = sqlx::query_as!(
         SearchInbox,
         r#"
-        SELECT el.id AS "id!", el.deleting_at IS NOT NULL AS "deleting!"
+        SELECT el.id AS "id!", el.email_address AS "email_address!", el.deleting_at IS NOT NULL AS "deleting!"
         FROM email_links el
         WHERE el.rox_id = $1
         UNION
-        SELECT el.id, el.deleting_at IS NOT NULL
+        SELECT el.id, el.email_address, el.deleting_at IS NOT NULL
         FROM email_links el
         JOIN rox_user_links mul ON el.id = mul.link_id
         WHERE mul.primary_rox_id = $1

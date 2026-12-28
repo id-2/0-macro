@@ -8,7 +8,7 @@ import { mask, unmask } from '../lib/text-mask';
 const format = z
   .enum(['markdown', 'email-markdown', 'email-html'])
   .describe(
-    '`markdown`: Macro Markdown. `email-markdown`: Macro-authored or plain-text email, which also keys `>` quotes and the `--` signature. `email-html`: a sanitized email body.'
+    '`markdown`: Rox Markdown. `email-markdown`: Macro-authored or plain-text email, which also keys `>` quotes and the `--` signature. `email-html`: a sanitized email body.'
   );
 const maxPartChars = z
   .number()

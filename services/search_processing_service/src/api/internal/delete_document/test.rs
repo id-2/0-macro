@@ -53,11 +53,12 @@ async fn a_deleted_document_answers_no_content() {
 
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     let calls = calls.lock().unwrap().clone();
-    assert_eq!(calls.len(), 1);
-    let (index, body) = &calls[0];
-    assert_eq!(index, "documents");
-    let body: serde_json::Value = serde_json::from_str(body).unwrap();
-    assert_eq!(body["query"]["term"]["entity_id"], "doc-1");
+    let indexes: Vec<&str> = calls.iter().map(|(index, _)| index.as_str()).collect();
+    assert_eq!(indexes, ["documents", "blocks"]);
+    for (index, body) in &calls {
+        let body: serde_json::Value = serde_json::from_str(body).unwrap();
+        assert_eq!(body["query"]["term"]["entity_id"], "doc-1", "{index}");
+    }
 }
 
 #[tokio::test]

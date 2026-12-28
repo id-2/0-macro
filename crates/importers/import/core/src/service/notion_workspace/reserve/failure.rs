@@ -144,7 +144,7 @@ pub(super) fn classify(error: &anyhow::Error) -> Failure {
                 // Only when the import's folders were moved deeper than it
                 // made them, which moving them back up undoes.
                 DatabaseWriteFailure::FolderTooDeep => Failure::RunWide(
-                    "Macro folders can’t nest this deep; move the import’s Notion folders nearer the top of your folders and retry this import",
+                    "Rox folders can’t nest this deep; move the import’s Notion folders nearer the top of your folders and retry this import",
                 ),
                 DatabaseWriteFailure::Authentication => Failure::RunWide(
                     "database service authentication is unavailable; retry this import",
@@ -194,7 +194,7 @@ fn notion(error: &NotionError) -> Failure {
             "Notion authentication is unavailable. Reconnect Notion and retry this import",
         ),
         NotionError::ConnectionUnavailable => Failure::RunWide(
-            "Macro couldn't use the Notion connection. Reconnect Notion and retry this import",
+            "Rox couldn't use the Notion connection. Reconnect Notion and retry this import",
         ),
         NotionError::RateLimited { .. } | NotionError::Upstream { status: 429, .. } => {
             Failure::RunWide("Notion rate limited the request; retry this import")

@@ -1,9 +1,11 @@
 import {
+  formatPlanPrice,
   isUpgrade,
   type PaidPlanTier,
   PLAN_BY_TIER,
+  type PlanCatalog,
   type PlanTier,
-  planPriceAt,
+  planPriceCentsAt,
 } from '@app/features/paywall/plans';
 import { formatLocale, t } from '@app/lib/i18n';
 import type { BillingInterval } from '@service-auth/generated/schemas/billingInterval';
@@ -44,10 +46,10 @@ export function planChangeEndsTrial(
 function planPrice(
   plan: PaidPlanTier,
   interval: BillingInterval,
-  perSeat: boolean
+  perSeat: boolean,
+  catalog?: PlanCatalog
 ): string {
-  // Plan prices are whole US dollars, written as the plan cards write them.
-  const price = `$${planPriceAt(plan, interval)}`;
+  const price = formatPlanPrice(planPriceCentsAt(plan, interval, catalog));
   const annual =
     interval === 'year' && PLAN_BY_TIER[plan].annualPrice !== undefined;
   if (perSeat) {
@@ -149,7 +151,7 @@ export function seatRaiseConfirmation(input: {
  * whole team's trial.
  */
 export function planRaiseTrialWarning(
-  state: Pick<BillingState, 'teamRole'>,
+  state: Pick<BillingState, 'teamRole' | 'catalog'>,
   to: PaidPlanTier,
   interval: BillingInterval
 ): ConfirmDialogDisplayProps {
@@ -165,7 +167,7 @@ export function planRaiseTrialWarning(
     title: t('planRaise.trialTitleSolo'),
     body: t('planRaise.trialSolo', {
       plan,
-      price: planPrice(to, interval, false),
+      price: planPrice(to, interval, false, state.catalog),
     }),
     confirmLabel: t('planRaise.trialUpgradeConfirm'),
   };

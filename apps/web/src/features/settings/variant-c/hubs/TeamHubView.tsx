@@ -1,6 +1,8 @@
-import { useFeedStore } from '@app/features/feed/use-feed-store';
+import { useFeed } from '@app/features/feed/context/feed-context';
+import { useHomeLayout } from '@app/features/home/bento/use-home-layout';
 import { t } from '@app/lib/i18n';
 import { useOptionalSplitRouter } from '@app/lib/split-router';
+import { toast } from '@core/component/Toast/Toast';
 import {
   enableRoxOverhaulFeed,
   isFeatureEnabled,
@@ -49,10 +51,24 @@ type TeamHubViewProps = {
 };
 
 function FeedAndSchedulingPanel() {
-  const feed = useFeedStore();
+  const feed = useFeed();
   const splitRouter = useOptionalSplitRouter();
   const navigate = useNavigate();
   const mobileSettings = useMobileSettings();
+  const homeLayout = useHomeLayout();
+  const feedOnHome = () =>
+    homeLayout.visibleWidgets().some((widget) => widget.id === 'feed');
+
+  const showFeedOnHome = (shown: boolean) => {
+    homeLayout.toggleWidget('feed', shown);
+    fireAndForget(
+      homeLayout.save().catch(() => {
+        homeLayout.cancel();
+        toast.failure(t('home.saveFailed'));
+      }),
+      'settings-hub'
+    );
+  };
 
   const openRoute = (path: '/feed' | '/scheduling') => {
     mobileSettings.close();
@@ -82,8 +98,9 @@ function FeedAndSchedulingPanel() {
                 size="md"
                 label={t('settingsNav.teamFeedShowOnHome')}
                 labelClass="sr-only"
-                checked={feed.state().showOnHome}
-                onChange={(checked) => feed.setShowOnHome(checked)}
+                checked={feedOnHome()}
+                disabled={homeLayout.saving()}
+                onChange={showFeedOnHome}
               />
             </SettingsRow>
             <SettingsRow
@@ -91,10 +108,10 @@ function FeedAndSchedulingPanel() {
               description={t('settingsNav.teamFeedViewModeDescription')}
             >
               <Tabs
-                aria-label="Feed view mode"
-                value={feed.state().viewMode}
+                aria-label={t('settingsNav.teamFeedViewMode')}
+                value={feed.session().settings.viewMode}
                 onChange={(val) =>
-                  feed.setViewMode(val === 'rss' ? 'rss' : 'cards')
+                  feed.session().setViewMode(val === 'rss' ? 'rss' : 'cards')
                 }
                 options={[
                   { value: 'rss', label: t('settingsNav.teamFeedViewRss') },
@@ -104,9 +121,13 @@ function FeedAndSchedulingPanel() {
             </SettingsRow>
             <SettingsRow
               label={t('settingsNav.teamFeedCategories')}
-              description={t('settingsNav.teamFeedCategoriesCount', {
-                count: feed.state().subscribedCategories.length,
-              })}
+              description={
+                feed.session().settings.categories.length > 0
+                  ? t('settingsNav.teamFeedCategoriesCount', {
+                      count: feed.session().settings.categories.length,
+                    })
+                  : t('settingsNav.teamFeedCategoriesAll')
+              }
             >
               <Button
                 variant="secondary"

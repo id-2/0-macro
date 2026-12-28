@@ -82,6 +82,7 @@ import {
   pipelineTab,
 } from '../core/navigation';
 import type { Pipeline } from '../core/pipeline';
+import { pipelineToOpen } from '../core/pipeline-tile';
 import type { CrmRecordRef } from '../core/record';
 import { createCrmExportLoader } from '../primitives/export-source';
 import { createSharedPipelineNavigation } from '../primitives/shared-pipelines';
@@ -159,7 +160,7 @@ function PeopleSearchBar(props: {
     scopeId: view.host.scopeId,
     enabled: view.host.isActive,
     search: {
-      description: 'Search people',
+      description: t('crmExtra.searchPeople'),
       run: () => {
         input?.focus();
         input?.select();
@@ -170,8 +171,8 @@ function PeopleSearchBar(props: {
   return (
     <SearchBar
       ref={(element) => (input = element)}
-      label="Search people"
-      placeholder="Search people"
+      label={t('crmExtra.searchPeople')}
+      placeholder={t('crmExtra.searchPeople')}
       value={props.value}
       onValueChange={props.onValueChange}
       onEscape={view.host.focus}
@@ -327,9 +328,26 @@ export function CrmWorkspaceView(props: {
     if (pipelineTab(id) === view.activeTab()) view.host.record.close();
     else view.setActiveTab(pipelineTab(id));
   };
-  const quickActions = () => {
-    const first = pipelines.pipelines()[0];
-    return first ? { 'open-pipeline': () => selectPipeline(first.id) } : {};
+  const lastOpened = useCrmContext().createLastPipeline();
+  // Returns to the pipeline the person last worked in. With none to open, the
+  // press says why and offers the next step instead of doing nothing.
+  const openPipelineTile = () => {
+    const target = pipelineToOpen(pipelines.pipelines(), lastOpened.id());
+    if (target) return selectPipeline(target.id);
+    if (pipelines.loading()) {
+      toast.alert(t('crmExtra.pipelinesStillLoading'));
+      return;
+    }
+    if (pipelines.error()) {
+      toast.failure(t('crmExtra.pipelineFailed'));
+      return;
+    }
+    if (!canCreatePipeline()) {
+      toast.alert(t('crmExtra.pipelineNoneReadOnly'));
+      return;
+    }
+    toast.alert(t('crmExtra.pipelineNone'));
+    setCreatingPipeline(true);
   };
 
   const [renamingPipeline, setRenamingPipeline] = createSignal<Pipeline>();
@@ -413,6 +431,9 @@ export function CrmWorkspaceView(props: {
     const pipeline = pipelines.pipelines().find((each) => each.id === id);
     if (pipeline) setPipelineSheet(pipeline);
   };
+  // An open pipeline has nothing to go to, so the tile leaves with it.
+  const quickActions = () =>
+    canAccess() && !pipelineId() ? { 'open-pipeline': openPipelineTile } : {};
   const listsFlag = useCrmContext().listsEnabled();
   const listsEnabled = () => canAccess() && listsFlag();
   const lists = useCrmLists(() => (listsEnabled() ? teamId() : undefined));
@@ -437,7 +458,7 @@ export function CrmWorkspaceView(props: {
       !settings.isOpen(),
     pipelineId,
     source: pipelines,
-    lastOpened: useCrmContext().createLastPipeline(),
+    lastOpened,
     land: (id) =>
       view.withReplaceHistory(() => view.setActiveTab(pipelineTab(id))),
   });
@@ -495,7 +516,7 @@ export function CrmWorkspaceView(props: {
     [...CRM_RECORDS, ...CRM_ACTIVITY_TABS].find(
       (record) => record.id === activeRecord()
     )?.label ??
-    'Companies';
+    t('crmExtra.companies');
   const navigate = (id: string) => {
     settings.close();
     if (!listsFlag() && id.startsWith('list:')) id = 'active';
@@ -577,7 +598,7 @@ export function CrmWorkspaceView(props: {
         <Show when={canAccess() && !pipelineId() && !activityTab()}>
           <Suspense
             fallback={
-              <Skeleton.Root label="Loading filters">
+              <Skeleton.Root label={t('crmExtra.loadingFilters')}>
                 <Skeleton.Box
                   radius="full"
                   class="size-(--mobile-chrome-button-size)"
@@ -595,7 +616,10 @@ export function CrmWorkspaceView(props: {
       >
         <Suspense
           fallback={
-            <Skeleton.Root label="Loading filters" class="flex gap-2">
+            <Skeleton.Root
+              label={t('crmExtra.loadingFilters')}
+              class="flex gap-2"
+            >
               <Skeleton.Box radius="full" class="h-8 w-20" />
               <Skeleton.Box radius="full" class="h-8 w-24" />
             </Skeleton.Root>
@@ -626,7 +650,9 @@ export function CrmWorkspaceView(props: {
       resizable
     >
       <ViewShell.Aside>
-        <Suspense fallback={<CrmListSkeleton label="Loading CRM" />}>
+        <Suspense
+          fallback={<CrmListSkeleton label={t('crmExtra.loadingCrm')} />}
+        >
           <CrmSidebar
             canAccess={accessState() !== 'denied'}
             promotion={
@@ -640,8 +666,8 @@ export function CrmWorkspaceView(props: {
                 alternatives={[
                   {
                     icon: FileCsvIcon,
-                    label: 'Upload a CSV',
-                    description: 'Import companies from a spreadsheet export.',
+                    label: t('crmExtra.uploadCsv'),
+                    description: t('crmExtra.uploadCsvHint'),
                     onSelect: () => setImporting(true),
                   },
                 ]}
@@ -716,17 +742,24 @@ export function CrmWorkspaceView(props: {
           <>
             <CrmEmailOptInBanner enabled={canAccess()}>
               <MobileListLayout header={mobileHeader()}>
-                <SectionQuickBar
-                  sectionId="crm"
-                  class="shrink-0"
-                  actions={quickActions()}
-                />
+                {/* On touch the floating header covers it; pipelines are tabs there. */}
+                <Show when={!isTouchDevice()}>
+                  <SectionQuickBar
+                    sectionId="crm"
+                    class="shrink-0"
+                    actions={quickActions()}
+                  />
+                </Show>
                 <Show
                   when={canAccess() || !!pipelineId()}
                   fallback={
                     <Show
                       when={!sharedPipelines.landing()}
-                      fallback={<CrmListSkeleton label="Loading pipeline" />}
+                      fallback={
+                        <CrmListSkeleton
+                          label={t('crmExtra.loadingPipeline')}
+                        />
+                      }
                     >
                       <Show when={!isTouchDevice()}>
                         <ViewShell.Header>
@@ -794,7 +827,7 @@ export function CrmWorkspaceView(props: {
                           variant="ghost"
                           onClick={() => navigate('active')}
                         >
-                          Back to companies
+                          {t('crmExtra.backToCompanies')}
                         </Button>
                       </Show>
                     </Show>
@@ -803,7 +836,9 @@ export function CrmWorkspaceView(props: {
                     {(tab) => (
                       <Suspense
                         fallback={
-                          <CrmListSkeleton label="Loading CRM activity" />
+                          <CrmListSkeleton
+                            label={t('crmExtra.loadingActivity')}
+                          />
                         }
                       >
                         <CrmActivityView
@@ -839,8 +874,8 @@ export function CrmWorkspaceView(props: {
                           <HeaderActionGroup
                             label={
                               peopleActive()
-                                ? 'People view options'
-                                : 'Company view options'
+                                ? t('crmExtra.peopleViewOptions')
+                                : t('crmExtra.companyViewOptions')
                             }
                             size="md"
                           >
@@ -856,7 +891,7 @@ export function CrmWorkspaceView(props: {
                                   variant="ghost"
                                   onClick={editActiveList}
                                 >
-                                  Edit list
+                                  {t('crmExtra.editList')}
                                 </ButtonGroup.Button>
                               </Show>
                             </Show>

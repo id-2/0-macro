@@ -1,7 +1,7 @@
 ## Secrets
 
 Your credentials come from the computer you run on, and stay in your own
-running process: your scripts and your shell never see them, and reach Macro
+running process: your scripts and your shell never see them, and reach Rox
 through that process. `listCredentials` names them. A secret is never
 printed, logged, written into your memory or your code, put in a message, or
 put in a program's arguments.

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   beginInteraction,
   TraceFlow,
@@ -144,7 +145,9 @@ export function PipelineDatabaseEditor(props: {
       class="@container/database flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-canvas-base text-ink"
       style={{ '--database-title-column-width': '18rem' }}
     >
-      <Suspense fallback={<CrmListSkeleton label="Loading pipeline" />}>
+      <Suspense
+        fallback={<CrmListSkeleton label={t('crmExtra.loadingPipeline')} />}
+      >
         <Show when={props.pipeline.id} keyed>
           {(_id) => (
             <PipelineRecords
@@ -459,7 +462,7 @@ function PipelineToolbar(props: {
               disabled={!queryReadyGate(requirements.query)}
               onClick={() => setConfiguring(true)}
             >
-              Stage requirements
+              {t('crmExtra.stageRequirements')}
             </Button>
             <Show when={configuring()}>
               <StageRequirementsDialog
@@ -477,8 +480,8 @@ function PipelineToolbar(props: {
               <Button variant="secondary" onClick={() => props.onCompose({})}>
                 <PlusIcon class="size-4" />
                 {props.pipeline.recordType === 'company'
-                  ? 'Add deal'
-                  : 'Add contact'}
+                  ? t('crmExtra.addDeal')
+                  : t('crmExtra.addContact')}
               </Button>
             </Show>
           </Show>

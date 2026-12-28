@@ -209,7 +209,7 @@ impl OutlookApiClientRepository {
                 .is_some_and(|ps| ps.iter().any(|p| p.as_str() == Some("teamsForBusiness")))
             {
                 return Err(unsupported(
-                    "This Microsoft calendar cannot create Teams meetings. Use a Macro call or an existing meeting link.",
+                    "This Microsoft calendar cannot create Teams meetings. Use a Rox call or an existing meeting link.",
                 ));
             }
         }
@@ -635,7 +635,7 @@ fn preserve_meeting_details(
         Err(_) => {
             tracing::warn!(
                 body_bytes = description.len(),
-                "kept an edited Outlook meeting description whose meeting block Macro cannot separate"
+                "kept an edited Outlook meeting description whose meeting block Rox cannot separate"
             );
             Ok(description.into())
         }

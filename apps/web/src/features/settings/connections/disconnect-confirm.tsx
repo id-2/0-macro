@@ -24,6 +24,7 @@ export function DisconnectConfirmDialog(props: {
         props.request?.confirmLabel ??
         t('settingsIntegrations.disconnectConfirm')
       }
+      cancelLabel={t('common.cancel')}
       tone="danger"
       onConfirm={() => {
         const request = props.request;

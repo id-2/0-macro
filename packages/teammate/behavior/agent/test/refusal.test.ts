@@ -61,7 +61,7 @@ test('a refusal is its code, never the prose or a longer word', () => {
   ).toBeUndefined();
   expect(
     refusalOf(
-      'provider_error: 403 {"type":"error","error":{"type":"permission_error","message":"this agent may not spend Macro credits"}}'
+      'provider_error: 403 {"type":"error","error":{"type":"permission_error","message":"this agent may not spend Rox credits"}}'
     )
   ).toBeUndefined();
   expect(refusalOf('provider_error: 500 {"error": broken')).toBeUndefined();

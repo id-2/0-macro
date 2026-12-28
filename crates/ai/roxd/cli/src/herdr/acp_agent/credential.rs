@@ -176,7 +176,7 @@ impl Adapter {
         if stale {
             tracing::warn!(
                 session = %session.id,
-                "the native agent holds a Macro credential the session has replaced; it is relaunched before the next Macro prompt"
+                "the native agent holds a Rox credential the session has replaced; it is relaunched before the next Rox prompt"
             );
         }
         session.credential_stale.store(stale, Ordering::SeqCst);
@@ -305,7 +305,7 @@ impl Adapter {
             tracing::Span::current().record("outcome", "relaunched");
             tracing::info!(
                 session = %session.id,
-                "relaunched the native agent with the session's current Macro credential"
+                "relaunched the native agent with the session's current Rox credential"
             );
             Ok(())
         }
@@ -317,7 +317,7 @@ impl Adapter {
                 parent: &span,
                 session = %session.id,
                 error = %error.message,
-                "failed to relaunch the native agent with its current Macro credential"
+                "failed to relaunch the native agent with its current Rox credential"
             );
         })
     }

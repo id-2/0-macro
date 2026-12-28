@@ -5,7 +5,7 @@ use call_core::models::CallRecordingSettings;
 
 /// Why a program may not change recording choices: they decide what is
 /// captured of other people, which only the person makes.
-const PROGRAM_SETTINGS_REFUSAL: &str = "An agent's program cannot change call recording settings. Tell the user to change them in Macro's Settings.";
+const PROGRAM_SETTINGS_REFUSAL: &str = "An agent's program cannot change call recording settings. Tell the user to change them in Rox's Settings.";
 
 /// Handler for `GET /call/settings`.
 #[utoipa::path(

@@ -33,10 +33,10 @@ import { blockNameToDefaultFile } from '@core/constant/allBlocks';
 import { ENABLE_MARKDOWN_SIDE_PANEL } from '@core/constant/featureFlags';
 import { createMethodRegistration } from '@core/orchestrator';
 import type { DocumentEntity } from '@entity';
-import { Telemetry } from '@rox-one/observability';
 import { DocumentNotificationReadMarker } from '@notifications';
 import { useItemRawName } from '@queries/preview';
 import { invalidateDocumentLoadBundle } from '@queries/storage/documentLoad/documentLoadBundle';
+import { Telemetry } from '@rox-one/observability';
 import { Button } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import {
@@ -79,7 +79,10 @@ export function MarkdownDetailBodyState(props: {
         />
       }
     >
-      <div class="grid size-full place-items-center text-ink-muted">
+      <div
+        role="alert"
+        class="grid size-full place-items-center text-ink-muted"
+      >
         <div class="flex max-w-xl flex-col items-center gap-3 px-6 text-center">
           <span>{fileDisplayFailedMessage(kind())}</span>
           <Button variant="secondary" size="sm" onClick={props.onAction}>

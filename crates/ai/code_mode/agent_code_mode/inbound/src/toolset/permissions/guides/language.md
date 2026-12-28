@@ -1,9 +1,9 @@
-# Macro's SDK language
+# Rox's SDK language
 
 ExecuteCode takes two pieces:
 
-- `sdk`, the program: the only code that touches Macro, in Macro's SDK language. The language is TypeScript minus the few things that would hide which SDK methods a program calls. Before it runs, it is analyzed for every SDK method it may call, each is checked against this agent's permissions, and it is type-checked against the SDK.
-- `module`, optional: ordinary TypeScript for libraries and heavy text work, with no Macro access. The program calls its exports as `await module.<name>(...)` with plain data. See the module topic.
+- `sdk`, the program: the only code that touches Rox, in Rox's SDK language. The language is TypeScript minus the few things that would hide which SDK methods a program calls. Before it runs, it is analyzed for every SDK method it may call, each is checked against this agent's permissions, and it is type-checked against the SDK.
+- `module`, optional: ordinary TypeScript for libraries and heavy text work, with no Rox access. The program calls its exports as `await module.<name>(...)` with plain data. See the module topic.
 
 ```typescript
 // Rename the onboarding task and return its link.

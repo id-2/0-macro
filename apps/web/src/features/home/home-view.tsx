@@ -1,26 +1,16 @@
 import { useViewShell } from '@app/components/view-shell';
 import { SidebarCreateHeader } from '@app/components/view-shell/SidebarCreateButton';
 import { useInlinePreviewLayout } from '@app/components/view-shell/use-inline-preview-layout';
-import {
-  createPersistedComposerDraft,
-  HOME_CONVERSATION_DRAFT_KEY,
-} from '@app/features/agents-view/primitives/composer-draft';
-import { createAgentRosterSource } from '@app/features/agents-view/queries/agent-roster-source';
-import { startPendingSession } from '@app/features/block-agent/context/pending-session';
 import { calendarSearch } from '@app/features/calendar-view/calendar-url';
-import { openEntityInSplitFromUnifiedList } from '@app/features/next-soup/utils';
 import { ViewTour } from '@app/features/tours/ViewTour';
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { interfaceLanguage } from '@app/lib/i18n';
 import { createSearchParams, SplitRouter } from '@app/lib/split-router';
 import { TraceFlow } from '@app/observability/flow';
 import { homeCalendarRoute } from '@app/routes/routes';
-import { globalSplitManager } from '@app/signal/splitLayout';
-import { navigateToSidebarView } from '@components/app/app-sidebar/sidebar';
 import { useGlobalBlockOrchestrator } from '@components/app/GlobalAppState';
 import { PreviewFrame, PreviewPanel } from '@components/app/PreviewPanel';
 import type { PreviewSelection } from '@components/app/previewTarget';
-import { useSplitLayout } from '@components/app/split-layout/layout';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { SplitPanel } from '@components/app/split-panel';
 import { StaticMarkdownContext } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
@@ -28,27 +18,11 @@ import {
   enableRoxOverhaulHomeBento,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
-import { useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
-import { fireAndForget } from '@core/util/fireAndForget';
 import { lazyNamed } from '@core/util/lazyNamed';
-import {
-  type EntityData,
-  isTaskEntity,
-  ListEntityMetadataQueryProvider,
-} from '@entity';
-import {
-  QUICK_ACCESS_FEED_OPTIONS,
-  useSoupItemsQuery,
-} from '@queries/soup/items';
+import { ListEntityMetadataQueryProvider } from '@entity';
 import { Skeleton } from '@ui';
-import { formatDistanceToNowStrict } from 'date-fns';
-import { createMemo, For, onMount, Show, Suspense } from 'solid-js';
-import { conversationState } from '../agents-view/core/conversation-state';
-import { HomeBentoView } from './bento/HomeBentoView';
-import { recentListLabels } from './bento/recent-list-labels';
-import type { RecentSessionItem } from './bento/widgets/AskRoxAndSessionsRow';
-import type { DenseWidgetItem } from './bento/widgets/OperationalWidgets';
+import { onMount, Show, Suspense } from 'solid-js';
 import { HomeChatStart } from './components/HomeChatStart';
 import { HomeList } from './components/HomeList';
 import { HomeListLayout } from './components/HomeListLayout';
@@ -58,12 +32,12 @@ import { HomeSetupPromotion } from './components/HomeSetupPromotion';
 import { HomeTabs } from './components/HomeTabs';
 import { HomeViewLayout } from './components/HomeViewLayout';
 import { type AgentSetup, createAgentSetup } from './create-agent-setup';
+import { HomeDashboard } from './home-dashboard';
 import {
   type HomePreviewOptions,
   HomeViewProvider,
   useHomeView,
 } from './home-view-context';
-import { HOME_BENTO_INPUT } from './queries/home-bento-query';
 import { homeTour } from './tour';
 import type { HomeViewStateOptions } from './types';
 
@@ -378,210 +352,6 @@ export function HomeDetailRouteView() {
   );
 }
 
-function formatShortAge(value: EntityData['updatedAt']): string | undefined {
-  if (!value) return undefined;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return undefined;
-  try {
-    return formatDistanceToNowStrict(date, { addSuffix: false });
-  } catch {
-    return undefined;
-  }
-}
-
-function HomeBentoConnected() {
-  const layout = useSplitLayout();
-  const userId = useUserId();
-  const roster = createAgentRosterSource();
-  const { setDraft } = createPersistedComposerDraft(
-    HOME_CONVERSATION_DRAFT_KEY,
-    userId
-  );
-  const recentSoup = useSoupItemsQuery(
-    () => HOME_BENTO_INPUT,
-    () => QUICK_ACCESS_FEED_OPTIONS
-  );
-
-  const openSection = (viewId: string) => {
-    navigateToSidebarView({
-      viewId,
-      shiftKey: false,
-      openWithSplit: layout.openWithSplit,
-      referredFrom: 'sidebar',
-    });
-  };
-
-  const openEntity = (entity: EntityData) =>
-    fireAndForget(
-      openEntityInSplitFromUnifiedList(entity, {}),
-      'home-open-entity'
-    );
-
-  // The list isn't readable while its first request is pending.
-  const liveEntities = createMemo(() =>
-    recentSoup.isPending ? [] : (recentSoup.data?.entities ?? [])
-  );
-
-  /** A widget's newest entities of its kind, each opening on click. */
-  const widgetItems = (
-    belongs: (entity: EntityData) => boolean,
-    fallbackName: string,
-    badge?: (entity: EntityData) => string
-  ): DenseWidgetItem[] =>
-    liveEntities()
-      .filter(belongs)
-      .slice(0, 5)
-      .map((entity) => ({
-        id: entity.id,
-        label: entity.name || fallbackName,
-        detail: formatShortAge(entity.updatedAt),
-        badge: badge?.(entity),
-        onClick: () => openEntity(entity),
-      }));
-
-  const sessionEntities = createMemo(() =>
-    liveEntities()
-      .filter(
-        (entity) => entity.type === 'chat' || entity.type === 'agent_session'
-      )
-      .filter((entity) => entity.name)
-      .slice(0, 7)
-  );
-  const recentSessions = createMemo<RecentSessionItem[]>(() =>
-    sessionEntities().map((session) => ({
-      id: session.id,
-      name: session.name,
-      updatedLabel: formatShortAge(session.updatedAt),
-    }))
-  );
-
-  const driveItems = createMemo(() =>
-    widgetItems(
-      (entity) => entity.type === 'document' && !isTaskEntity(entity),
-      'Без названия'
-    )
-  );
-  const chatItems = createMemo(() =>
-    widgetItems((entity) => entity.type === 'channel', 'Канал')
-  );
-  const taskItems = createMemo(() => widgetItems(isTaskEntity, 'Задача'));
-  const pinnedBaseItems = createMemo(() =>
-    widgetItems((entity) => entity.type === 'database', 'База данных')
-  );
-  const agentsMailItems = createMemo(() =>
-    widgetItems(
-      (entity) => entity.type === 'agent_session' || entity.type === 'email',
-      'Без названия',
-      (entity) => (entity.type === 'email' ? 'Почта' : 'Агент')
-    )
-  );
-  const crmItems = createMemo(() =>
-    widgetItems(
-      (entity) =>
-        entity.type === 'crm_company' || entity.type === 'crm_contact',
-      'Контакт',
-      (entity) => (entity.type === 'crm_company' ? 'Компания' : 'Контакт')
-    )
-  );
-  const calendarItems = createMemo(() =>
-    widgetItems(
-      (entity) => entity.type === 'calendar_event' || entity.type === 'call',
-      'Событие',
-      (entity) => (entity.type === 'call' ? 'Звонок' : 'Встреча')
-    )
-  );
-
-  const activityItems = createMemo(() =>
-    liveEntities()
-      .filter((entity) => entity.name)
-      .slice(0, 8)
-  );
-
-  const listLabels = createMemo(() => recentListLabels(recentSoup));
-  const workingAgents = createMemo(() =>
-    listLabels().pending
-      ? undefined
-      : liveEntities().filter(
-          (entity) =>
-            entity.type === 'agent_session' &&
-            conversationState(entity.status, entity.turnState) === 'working'
-        ).length
-  );
-
-  return (
-    <HomeBentoView
-      statusMetrics={{
-        workingAgents: workingAgents(),
-        syncLabel: listLabels().sync,
-      }}
-      pendingLabel={listLabels().pending}
-      recentSessions={recentSessions()}
-      driveItems={driveItems()}
-      chatItems={chatItems()}
-      taskItems={taskItems()}
-      pinnedBaseItems={pinnedBaseItems()}
-      agentsMailItems={agentsMailItems()}
-      crmItems={crmItems()}
-      calendarItems={calendarItems()}
-      onOpenSection={openSection}
-      onOpenSession={(session) => {
-        const entity = sessionEntities().find(({ id }) => id === session.id);
-        if (entity) openEntity(entity);
-      }}
-      onAskRoxSubmit={(prompt) => {
-        const firstAgent = roster.roster()[0];
-        if (firstAgent) {
-          const id = startPendingSession({
-            botId: firstAgent.botId,
-            prompt,
-            userId: userId(),
-            submitSurface: 'home',
-          });
-          globalSplitManager()?.openWithSplit(
-            { type: 'agent', id },
-            { activate: true }
-          );
-          return;
-        }
-
-        // Preserve user's prompt in the shared Home composer draft when no
-        // agent runtime is ready yet instead of discarding it.
-        setDraft(prompt);
-        openSection('agents');
-      }}
-      renderActivityDock={() => (
-        <Show
-          when={activityItems().length > 0}
-          fallback={
-            <div class="py-3 text-[11px] text-ink-extra-muted">
-              {listLabels().pending ?? 'Пока нет активности'}
-            </div>
-          }
-        >
-          <div class="flex flex-col divide-y divide-edge-muted/50">
-            <For each={activityItems()}>
-              {(ev) => (
-                <button
-                  type="button"
-                  onClick={() => openEntity(ev)}
-                  class="flex items-start justify-between gap-2 py-2 text-left transition-colors hover:bg-hover/40"
-                >
-                  <div class="min-w-0 flex-1 truncate text-[11px] leading-snug text-ink">
-                    {ev.name}
-                  </div>
-                  <span class="shrink-0 text-[10px] tabular-nums text-ink-extra-muted">
-                    {formatShortAge(ev.updatedAt)}
-                  </span>
-                </button>
-              )}
-            </For>
-          </div>
-        </Show>
-      )}
-    />
-  );
-}
-
 /** Composable heterogeneous Home built on the shared view and Soup primitives. */
 export function HomeView(props: HomeViewProps) {
   return (
@@ -591,7 +361,7 @@ export function HomeView(props: HomeViewProps) {
           when={isFeatureEnabled(enableRoxOverhaulHomeBento)}
           fallback={<HomeViewRoot />}
         >
-          <HomeBentoConnected />
+          <HomeDashboard />
         </Show>
       </HomeViewProvider>
     </Suspense>

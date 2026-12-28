@@ -395,6 +395,8 @@
         VITE_POSTHOG_API_KEY = posthogApiKey;
         VITE_OTEL_EXPORTER_URL = otelExporterUrl;
         VITE_OTEL_ENV = otelEnv;
+        # Tauri's beforeBuildCommand, which sets this elsewhere, is off here.
+        VITE_ROX_SELF_HOSTED_ORIGIN = "https://app.rox.one";
 
         buildPhase = ''
           runHook preBuild
@@ -512,6 +514,7 @@
         # fails when a crate reads a file at compile time that this list and
         # `cefAppSrc` below leave out; keep entries as `../path` or fileFilter.
         extraFileset = lib.fileset.unions [
+          ../apps/web/tauri/src-tauri/src/desktop/activity/art
           ../static_assets/schema.graphql
           # cache-turso embeds its SQL with `include_str!`.
           (lib.fileset.fileFilter (file: file.hasExt "sql") ../crates/local_cache/cache_turso/src)
@@ -622,6 +625,7 @@
       };
 
       tauriBundlerSource = pkgs.cargo-tauri.src;
+      tauriTraySoname = "libayatana-appindicator3.so.1";
       tauriAppRunSource = pkgs.fetchurl {
         url = "https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64";
         hash = "sha256-8wFApDoKWeRtshve/fdJuenyxpRukq+rus+YuK5z+08=";
@@ -765,6 +769,7 @@
               "--executable", "${pkgs.webkitgtk_4_1}/libexec/webkit2gtk-4.1/WebKitNetworkProcess",
               "--executable", "${pkgs.webkitgtk_4_1}/libexec/webkit2gtk-4.1/WebKitGPUProcess",
               "--library", "${pkgs.webkitgtk_4_1}/lib/webkit2gtk-4.1/injected-bundle/libwebkit2gtkinjectedbundle.so",
+              "--library", "${lib.getLib pkgs.libayatana-appindicator}/lib/${tauriTraySoname}",
               "--library", "${appimageGioModulePath}/libgiognutls.so",
               "--library", "${appimageGioModulePath}/libgiognomeproxy.so",
               "--library", "${appimageGioModulePath}/libgiolibproxy.so",
@@ -848,6 +853,11 @@
             install -m0755 ${tauriPortableLibproxy}/lib/libproxy/libpxbackend-1.0.so "$appdir/usr/lib/libpxbackend-1.0.so"
             export PATH="${lib.makeBinPath [ pkgs.patchelf ]}:$PATH"
             ${pkgs.python3}/bin/python3 ${./appimage/relocate.py} "$appdir"
+            # The tray opens this soname with dlopen, even on hosts without Ayatana.
+            if [ ! -f "$appdir/usr/lib/${tauriTraySoname}" ]; then
+              echo "AppImage is missing the tray library ${tauriTraySoname}" >&2
+              exit 1
+            fi
           fi
           exec @plugin@ "''${args[@]}"
           EOF

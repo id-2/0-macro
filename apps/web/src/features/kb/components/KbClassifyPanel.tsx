@@ -94,7 +94,7 @@ export function KbClassifyPanel(props: KbClassifyPanelProps) {
                 {(candidate) => (
                   <div
                     data-testid={`kb-classify-group-${candidate.groupId}`}
-                    class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-edge-muted bg-surface-subtle px-2.5 py-1.5"
+                    class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-edge-muted bg-hover px-2.5 py-1.5"
                   >
                     <div class="flex min-w-0 items-center gap-1.5">
                       <FolderSimpleIcon class="size-3.5 shrink-0 text-ink-muted" />

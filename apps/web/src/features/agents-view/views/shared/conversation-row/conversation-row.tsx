@@ -11,11 +11,16 @@ import {
   type ConversationSort,
   sortConversationTimestamp,
 } from '../../../core/conversation-list';
-import { conversationState } from '../../../core/conversation-state';
+import {
+  conversationState,
+  conversationStateLabel,
+} from '../../../core/conversation-state';
 import { compactAge } from '../../../core/format-age';
 import type { AgentsMode } from '../../../core/mode';
 import type { AgentConversationEntity } from '../../../core/recent-conversations';
+import { createSeen } from '../../../primitives/create-seen';
 import { conversationCodeDetails } from '../../../queries/conversation-code-details';
+import { useConversationModel } from '../../../queries/conversation-model';
 import { ConversationCodeLink } from '../conversation-code-link/conversation-code-link';
 
 export function ConversationRow(props: {
@@ -47,8 +52,47 @@ export function ConversationRow(props: {
       ? t('agentWork.untitledConversation')
       : t('agentWork.untitledChat'));
 
+  const { seen, observe } = createSeen();
+  const model = useConversationModel(() => props.conversation, seen);
+  const agent = () =>
+    props.conversation.type === 'agent_session'
+      ? props.conversation.bot?.name
+      : undefined;
+  const kindLabel = () =>
+    props.conversation.type === 'agent_session'
+      ? t('agentWork.agent')
+      : t('agentWork.chat');
+  const statusLabel = () => {
+    if (props.conversation.type !== 'agent_session') return undefined;
+    return failed()
+      ? t('agentWork.rowFailed')
+      : conversationStateLabel(state());
+  };
+  const timestamp = () =>
+    sortConversationTimestamp(props.conversation, props.sort);
+  const facts = () => {
+    const facts: string[] = [];
+    const agentName = agent();
+    const modelName = model();
+    if (agentName) facts.push(t('agentWork.rowAgent', { name: agentName }));
+    if (modelName) facts.push(t('agentWork.rowModel', { name: modelName }));
+    if (timestamp())
+      facts.push(
+        t('agentWork.rowUpdated', {
+          time: new Date(timestamp()).toLocaleString(formatLocale(), {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          }),
+        })
+      );
+    return facts;
+  };
+
   return (
     <ConversationRowRoot
+      ref={observe}
+      statusLabel={statusLabel()}
+      facts={facts()}
       id={props.conversation.id}
       title={title()}
       kind={props.mode}
@@ -61,25 +105,23 @@ export function ConversationRow(props: {
       onOpen={props.onOpen}
     >
       <ConversationRowStatus />
-      <ConversationRowTitle />
-      <Show
-        when={
-          props.conversation.type === 'agent_session' &&
-          props.conversation.source === 'routine'
-        }
+      <ConversationRowTitle
+        age={compactAge(timestamp(), Date.now(), formatLocale())}
+        detail={model() ?? agent() ?? kindLabel()}
       >
-        <RoutineIcon
-          aria-label={t('agentWork.routineRun')}
-          class="pointer-events-none relative size-3.5 shrink-0 text-ink-extra-muted"
-        />
-      </Show>
-      <ConversationRowTrailing
-        age={compactAge(
-          sortConversationTimestamp(props.conversation, props.sort),
-          Date.now(),
-          formatLocale()
-        )}
-      >
+        <Show
+          when={
+            props.conversation.type === 'agent_session' &&
+            props.conversation.source === 'routine'
+          }
+        >
+          <RoutineIcon
+            aria-label={t('agentWork.routineRun')}
+            class="size-3.5 shrink-0 text-ink-extra-muted"
+          />
+        </Show>
+      </ConversationRowTitle>
+      <ConversationRowTrailing>
         <Show when={details()}>
           {(code) => (
             <Show when={code().pullRequest || code().branch}>

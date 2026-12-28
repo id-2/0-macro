@@ -1,5 +1,9 @@
 import { MAX_PAGES_PER_LOAD } from '@app/features/email-view/queries/advance-empty-pages';
-import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import { ThrownResultError } from '@core/util/result';
 import { isSearchEntity } from '@entity/types/search';
 import { cleanup, render, screen } from '@solidjs/testing-library';
@@ -27,6 +31,9 @@ import { NO_SEARCH_OPERATOR_NAMES } from '../core/search-operator-filters';
 import { compileSearchQuery, SEARCH_INDEX_SEEDS } from '../core/search-query';
 import { createSoupState, type SoupState } from '../create-soup-state';
 import { SoupViewContextProvider, useSoupView } from './soup-view-context';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 // The provider builds its query options during setup. solid-query evaluates an
 // options accessor synchronously inside the hook call (createMemo), so anything
@@ -307,7 +314,7 @@ vi.mock('@app/features/next-soup/use-soup-filter-persistence', () => ({
 vi.mock('@app/lib/analytics/posthog', () => ({
   useFeatureFlag: (flag: { key: string }) => () => ({
     enabled:
-      flag.key === 'enable-search-operators' &&
+      flag.key === 'enable-search-operators-v2' &&
       (mocks.typedSearchAccessor?.() ?? mocks.typedSearch),
   }),
 }));

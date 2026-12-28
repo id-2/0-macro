@@ -86,7 +86,7 @@ export function MobileAgentComposer() {
   return (
     <Suspense
       fallback={
-        <Skeleton.Root label={t('agentsView.loadingComposer')}>
+        <Skeleton.Root label={t('aiStudio.loadingComposer')}>
           <Skeleton.Box
             radius="full"
             class="h-(--mobile-chrome-button-size) w-full"

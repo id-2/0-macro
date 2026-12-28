@@ -49,6 +49,10 @@ export function ViewSwitcher(props: ViewSwitcherProps) {
   const isCurrent = (item: SidebarNextMenuItem) =>
     sidebarContent(item.id, item.params).id === panel.handle.content().id;
 
+  /** The rail's own glyph, so a title reads as the section it came from. */
+  const currentIcon = () =>
+    [...visibleNavItems(gates()), ...hiddenItems()].find(isCurrent)?.icon;
+
   // Capture shift before onSelect fires (which omits the event).
   let shiftHeld = false;
   const captureSplitIntent = (event: PointerEvent | KeyboardEvent) => {
@@ -119,6 +123,15 @@ export function ViewSwitcher(props: ViewSwitcherProps) {
         data-view-switcher=""
       >
         <span class="flex min-w-0 items-center gap-2 text-sm font-semibold tracking-[-0.03em] text-ink">
+          <Show when={currentIcon()}>
+            {(icon) => (
+              <Dynamic
+                component={icon()}
+                aria-hidden="true"
+                class="size-4 shrink-0 text-ink-extra-muted"
+              />
+            )}
+          </Show>
           <Label />
         </span>
         <Show when={props.caret}>

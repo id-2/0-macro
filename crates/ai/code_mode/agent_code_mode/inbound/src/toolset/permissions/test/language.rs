@@ -166,7 +166,7 @@ fn no_flag_on_text_teaches_flag_off_typescript() {
             "ExecuteCode's description lacks {rule:?}"
         );
     }
-    assert!(PERMISSIONS_PROMPT.contains("Macro's SDK language"));
+    assert!(PERMISSIONS_PROMPT.contains("Rox's SDK language"));
 }
 
 #[test]
@@ -301,5 +301,5 @@ fn discovery_lists_the_language_topics() {
         assert!(schema.contains(&format!("\"{topic}\"")), "{topic}");
     }
     assert!(!schema.contains("\"templates\""));
-    assert!(describe.description.contains("Macro's SDK language"));
+    assert!(describe.description.contains("Rox's SDK language"));
 }

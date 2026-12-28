@@ -118,6 +118,7 @@ fn routes_that_outlast_revocation_are_never() {
         ("DELETE", "/chat/abc/permanent"),
         ("GET", "/channels/abc/join-link"),
         ("POST", "/channels/abc/participants"),
+        ("POST", "/channels/abc/shares"),
         ("DELETE", "/initiatives/abc"),
         ("POST", "/channels/abc/webhook"),
         ("GET", "/databases/abc/webhooks"),

@@ -60,7 +60,7 @@ fn main() {}
     );
     assert!(
         runs.iter()
-            .any(|r| r.text == "Macro" && r.link_url.as_deref() == Some("https://rox.one"))
+            .any(|r| r.text == "Rox" && r.link_url.as_deref() == Some("https://rox.one"))
     );
 
     let rendered = doc.to_markdown();

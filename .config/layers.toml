@@ -72,6 +72,7 @@ may_depend_on_packages = ["agent_fold_core"]
 [[layer]]
 name = "domain"
 paths = [
+  "crates/rox_feed",
   "crates/rox_db/**",
   "crates/ai/**",
   "crates/billing/**",
@@ -311,3 +312,8 @@ reason = "uses SoupProjectionHydration and SoupDocumentServerFacts; move them to
 from = "sync_service_client"
 to = "document_sync_core"
 reason = "implements the SyncWakeupService port; move the adapter into sync_service_hex's outbound"
+
+[[allow]]
+from = "fake_executor"
+to = "macrod_cli"
+reason = "drives the real roxd program with a scripted agent; the tests are about that program"

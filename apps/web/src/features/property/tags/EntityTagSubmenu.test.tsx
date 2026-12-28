@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { TagSetResponse } from '@service-properties/generated/schemas/tagSetResponse';
 import {
   cleanup,
@@ -10,9 +11,11 @@ import {
 import { Dropdown } from '@ui';
 import { ImperativeDialogHost } from '@ui/components/ImperativeDialog';
 import { createSignal, Show } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { EntityTagSubmenu } from './EntityTagSubmenu';
 import type { DocTags } from './tag-picker-session';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const mocks = vi.hoisted(() => ({
   source: vi.fn(),

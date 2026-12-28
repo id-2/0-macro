@@ -1,4 +1,7 @@
-import { ROX_AGENT_HANDLE } from '@core/constant/macroAgent';
+import {
+  ROX_AGENT_HANDLE,
+  ROX_AGENT_LEGACY_HANDLE,
+} from '@core/constant/macroAgent';
 import { isMacroNewId } from '@core/constant/macroNew';
 import { type UserItem, useQuickAccess } from '@core/context/quickAccess';
 import { UNANSWERED_SEARCH_LIMIT_MS } from '@core/context/quickAccess/projected-list';
@@ -199,21 +202,22 @@ export function useUsersMention(
             quickAccess.interactionForUser(user.id) ?? user.lastInteraction,
         },
         searchText: isMacroNewId(user.id)
-          ? `${user.name || user.email} | ${ROX_AGENT_HANDLE}`
+          ? `${user.name || user.email} | ${ROX_AGENT_HANDLE} | ${ROX_AGENT_LEGACY_HANDLE}`
           : `${user.name || user.email} | ${user.email}`,
       };
     });
   });
 
-  // The agent answers to its handle as well as its name. The row ranks by the
-  // one being typed.
+  // The agent answers to its old handle as well as its name. The row ranks by
+  // the one being typed.
   const rankedName = (item: UserItem) => {
     const name = item.data.name || item.data.email;
     if (!isMacroNewId(item.id)) return name;
     const term = searchTerm().trim().toLowerCase();
-    const typesHandle =
-      ROX_AGENT_HANDLE.includes(term) && !name.toLowerCase().startsWith(term);
-    return typesHandle ? ROX_AGENT_HANDLE : name;
+    const typesLegacyHandle =
+      ROX_AGENT_LEGACY_HANDLE.includes(term) &&
+      !name.toLowerCase().startsWith(term);
+    return typesLegacyHandle ? ROX_AGENT_LEGACY_HANDLE : name;
   };
 
   const userSearch = () => {

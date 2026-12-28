@@ -143,7 +143,13 @@ export default {
     'В сессии произошла ошибка. Отправьте ещё одно сообщение, чтобы продолжить',
   agentTurnFailedReply:
     'Возникла ошибка, и работа была остановлена до завершения.',
-  agentStatusReady: 'Готов',
+  agentStatusReady: 'Готов к продолжению',
+  agentLastRun: 'Последний запуск',
+  agentLastRunFinished: 'Завершён',
+  agentLastRunFailed: 'Остановлен с ошибкой',
+  agentLastRunCancelled: 'Остановлен',
+  agentLastRunLimited: 'Остановлен на лимите',
+  agentLastRunRefused: 'Запрос отклонён',
   agentStatusStarting: 'Запуск',
   agentStatusDisconnected: 'Отключён',
   hotkeyThen: '→',
@@ -180,4 +186,6 @@ export default {
   translationFailedDescription: 'Оригинал не изменён. Повторите попытку.',
   documentation: 'Документация',
   continueInSplit: 'Продолжить редактирование в панели',
+  scrollToBottom: 'Прокрутить вниз',
+  scrollToTop: 'Прокрутить вверх',
 };

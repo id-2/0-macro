@@ -1,7 +1,10 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { CrmCompanyEntity, EntityData } from '@entity';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { CrmWorkspace } from '../context/workspace-context';
 import { createCrmExportLoader } from './export-source';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const company = (id: string, loaded = true): CrmCompanyEntity => ({
   type: 'crm_company',

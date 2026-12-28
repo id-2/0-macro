@@ -1,6 +1,11 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { createRoot, createSignal } from 'solid-js';
-import { expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 
 vi.mock(
   '@app/features/next-soup/soup-view/filters-bar/search-operator-values',
@@ -20,6 +25,9 @@ import {
   MobileSearchStarters,
 } from './MobileSearchStarters';
 import { SEARCH_DATE_SPANS } from './search-starters';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const suggest = (initial: string) => {
   const [query, setQuery] = createSignal(initial);

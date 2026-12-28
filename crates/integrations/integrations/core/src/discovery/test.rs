@@ -105,7 +105,7 @@ fn a_page_lists_apps_found_by_name_before_those_found_by_description() {
         notices: Vec::new(),
         provider: crate::source::Provider {
             key: "macro",
-            name: "Macro",
+            name: "Rox",
             third_party: false,
         },
     };

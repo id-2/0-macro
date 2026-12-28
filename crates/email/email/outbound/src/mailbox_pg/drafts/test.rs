@@ -1339,7 +1339,7 @@ async fn native_draft_first_edit_adopts_proven_organization_versions_before_proj
         Some("v1")
     );
     let mut edited = input.clone();
-    edited.subject = "First Macro edit".into();
+    edited.subject = "First Rox edit".into();
     repo.insert_message(
         &edited,
         &UpsertedContacts {

@@ -979,7 +979,7 @@ impl RoxAuthorizationService for FakeAuthorizationService {
             MANAGER_API_KEY => Some(rox_authorization_core::models::AccountManagerCredential {
                 grant_id: uuid::Uuid::nil(),
                 manager_user_id: RoxUserIdStr::parse_from_str("macro|manager@example.com")
-                    .expect("valid Macro user id")
+                    .expect("valid Rox user id")
                     .into_owned(),
                 via: rox_authorization_core::models::AccountManagerVia::LegacyKey,
                 scopes: rox_authorization_core::models::ScopeSet::ALL,

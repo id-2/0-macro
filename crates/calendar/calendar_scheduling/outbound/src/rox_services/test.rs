@@ -75,7 +75,7 @@ fn a_calendar_refusal_ends_recovery_and_an_outage_does_not() {
 
 #[test]
 fn an_idempotent_replay_keeps_the_link_already_on_the_event() {
-    let description = format!(r#"<p>Join Macro call: <a href="{URL}">{URL}</a></p>"#);
+    let description = format!(r#"<p>Join Rox call: <a href="{URL}">{URL}</a></p>"#);
     assert!(carries_url(None, Some(&description), URL));
     assert_eq!(
         first_macro_call_url(Some("Office"), Some(&description)).as_deref(),

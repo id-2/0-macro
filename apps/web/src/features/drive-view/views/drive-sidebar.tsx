@@ -165,18 +165,18 @@ export function DriveSidebarContent(props: { onNavigate?: () => void }) {
       <Show when={sidebar.favorites().length > 0}>
         <CollapsibleSection.Root
           sectionId="favorites"
-          sectionLabel={t('drive.favorites')}
+          sectionLabel={t('drive.starred')}
           open={state.value().favoritesOpen}
           onOpenChange={state.setFavoritesOpen}
         >
           <CollapsibleSection.Header>
             <CollapsibleSection.Trigger>
-              <span class="min-w-0 truncate">{t('drive.favorites')}</span>
+              <span class="min-w-0 truncate">{t('drive.starred')}</span>
               <CollapsibleSection.Indicator />
             </CollapsibleSection.Trigger>
           </CollapsibleSection.Header>
           <CollapsibleSection.Content>
-            <ViewSidebar.Nav aria-label={t('drive.favoritesNavLabel')}>
+            <ViewSidebar.Nav aria-label={t('drive.starred')}>
               <For each={sidebar.favorites()}>
                 {(favorite) => (
                   <DriveFavorite
@@ -338,7 +338,7 @@ function DriveImportPromotion() {
         {
           icon: FolderIcon,
           get label() {
-            return t('drive.uploadAFolder');
+            return t('drive.uploadFolder');
           },
           get description() {
             return t('drive.uploadFolderDescription');

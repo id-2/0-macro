@@ -17,9 +17,8 @@
    Deployed auth also answers 429 to a new address (an existing one still gets its code)
    while more than 10 new addresses asked for codes in five minutes, or 35 in an hour,
    across the service; the local stack builds without it.
-5. First login auto-creates the user, seeds onboarding content (a "Rox Support x <name>"
-   channel, a "Rox how to guide" doc favorite, three sample tasks), and lands on
-   `/app/home`. The starter documents share a personal `docs` tag; the
+5. First login auto-creates the user, seeds onboarding content (a "Rox how to guide"
+   doc favorite, three sample tasks), and lands on `/app/home`. The starter documents share a personal `docs` tag; the
    guide's `#` example is an inline mention of that same tag. A tag attachment
    failure does not block the remaining content; signup retries repair tags
    without resetting task priorities. The guide waits until its tag IDs resolve.

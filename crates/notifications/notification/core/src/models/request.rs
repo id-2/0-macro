@@ -11,6 +11,7 @@ use crate::models::{
 use cowlike::CowLike;
 use entity_kind::Entity;
 use itertools::Itertools;
+use model_user::Language;
 use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -101,6 +102,9 @@ pub(crate) struct BuildApnsOutput<U> {
     /// Recipients who disabled this setting get no mobile push.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) preference: Option<MobilePushPreference>,
+    /// The title in other languages than `notif`'s.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) localized_titles: Vec<(Language, String)>,
 }
 
 /// Full notification request with optional delivery channel builders.
@@ -167,6 +171,7 @@ impl<'a, T: NotificationExtIos, U> SendNotificationRequest<'a, T, U> {
             collapse_key,
         };
         let preference = req.notification.content.mobile_push_preference();
+        let localized_titles = req.notification.content.localized_titles();
         let build_apns = req
             .notification
             .content
@@ -175,6 +180,7 @@ impl<'a, T: NotificationExtIos, U> SendNotificationRequest<'a, T, U> {
                 notif: apns,
                 attr: attrs,
                 preference,
+                localized_titles,
             });
 
         SendNotificationRequest {

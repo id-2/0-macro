@@ -70,10 +70,7 @@ async fn queued_one_turn_options_stay_on_their_own_prompt() {
     // owner may attach the option, so it cannot widen anyone's turn.
     let mut program = typed(prompt("for the owner", Some(HIGH)), owner.clone(), 2);
     program.prompter = PrompterKind::Program;
-    for refused in [
-        typed(prompt("me too", Some(HIGH)), staff_sender(), 2),
-        program,
-    ] {
+    for refused in [typed(prompt("me too", Some(HIGH)), sender(), 2), program] {
         assert!(matches!(
             service
                 .execute_here(id, HarnessCommand::Deliver(refused))
@@ -105,7 +102,7 @@ async fn a_stored_one_turn_option_is_checked_again_when_it_dispatches() {
     // Rows the acceptance checks never saw, read back from the store after a
     // restart: someone other than the owner asking for a deeper turn, and a
     // program asking for one in the owner's name.
-    let foreign = typed(prompt("think harder for me", Some(HIGH)), staff_sender(), 1);
+    let foreign = typed(prompt("think harder for me", Some(HIGH)), sender(), 1);
     let mut program = typed(prompt("think harder for them", Some(HIGH)), owner, 1);
     program.prompter = PrompterKind::Program;
     let rows = [&foreign, &program].map(|command| StoredQueuedAction {

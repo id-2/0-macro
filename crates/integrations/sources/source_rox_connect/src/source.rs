@@ -104,7 +104,7 @@ pub const INFO: SourceInfo = SourceInfo {
     id: ID,
     provider: Provider {
         key: "macro",
-        name: "Macro",
+        name: "Rox",
         third_party: false,
     },
     api: ApiTraits {

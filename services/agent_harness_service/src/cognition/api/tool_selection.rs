@@ -18,7 +18,7 @@ pub(crate) type SelectedTools<Context> = Arc<dyn ai_toolset::ToolSet<Context> + 
 /// work, from `DatabaseNamespace`'s `@agent` guidance.
 static DATABASE_TOOL_USE_PROMPT: LazyLock<String> = LazyLock::new(|| {
     format!(
-        "{}# Macro databases\n{}\n",
+        "{}# Rox databases\n{}\n",
         agent_prompts::BASE_PROMPT,
         agent_code_mode_core::entity_guide("databases").unwrap_or_default()
     )

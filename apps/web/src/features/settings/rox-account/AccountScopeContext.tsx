@@ -1,6 +1,8 @@
 import { t } from '@app/lib/i18n';
 import { useEmail, useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
+import UserIcon from '@icon/system/regular/user.svg';
+import UsersThreeIcon from '@icon/system/regular/users-three.svg';
 import { useCurrentTeamQuery, useUserTeamsQuery } from '@queries/team/teams';
 import type { Team } from '@service-auth/generated/schemas/team';
 import type { TeamWithMembers } from '@service-auth/generated/schemas/teamWithMembers';
@@ -52,6 +54,9 @@ export type AccountScopeContextValue = {
 };
 
 const AccountScopeContext = createContext<AccountScopeContextValue>();
+
+const SCOPE_TAB_CLASS =
+  'flex min-h-8 min-w-0 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent touch:min-h-11';
 
 type TeamWithOptionalRole = Team & {
   role?: unknown;
@@ -483,8 +488,9 @@ export function useScopedQuery<T>(
 }
 
 /**
- * Visible Personal / Team switcher that always displays whose resource is
- * being edited and who pays. Supports full keyboard navigation (`role="tablist"`).
+ * Personal / Team switcher for the settings pages whose data belongs to an
+ * owner: overview, privacy, security, storage, model keys and usage, contacts.
+ * Supports full keyboard navigation (`role="tablist"`).
  */
 export function ScopeSwitcher(props: {
   compact?: boolean;
@@ -501,13 +507,8 @@ export function ScopeSwitcher(props: {
   let personalTabRef: HTMLButtonElement | undefined;
   let teamTabRef: HTMLButtonElement | undefined;
 
-  const ownerBanner = createMemo(() => {
-    const team = activeTeam();
-    if (isTeamScope() && team) {
-      return t('roxAccount.scopeOwnerTeam', { team: team.name });
-    }
-    return t('roxAccount.scopeOwnerPersonal');
-  });
+  const activeScopeName = () =>
+    (isTeamScope() && activeTeam()?.name) || t('roxAccount.scopePersonal');
 
   const handleTabKeyDown = (event: KeyboardEvent) => {
     if (!hasTeam()) return;
@@ -541,14 +542,15 @@ export function ScopeSwitcher(props: {
       data-rox-scope-switcher
       data-scope-kind={isTeamScope() ? 'team' : 'personal'}
       class={cn(
-        'flex flex-col gap-2 rounded-xl border border-edge-muted bg-panel p-2.5',
-        props.compact && 'p-2',
+        'flex flex-col gap-2 rounded-xl',
+        !props.compact && 'border border-edge-muted bg-panel p-2.5',
         props.class
       )}
     >
       <div
         role="tablist"
         aria-label={t('roxAccount.scopeSwitcherLabel')}
+        title={t('roxAccount.scopeSwitcherHint')}
         class="grid grid-cols-2 gap-1 rounded-lg bg-ink/5 p-0.5"
         onKeyDown={handleTabKeyDown}
       >
@@ -560,13 +562,14 @@ export function ScopeSwitcher(props: {
           tabIndex={!isTeamScope() ? 0 : -1}
           onClick={() => scope.switchToPersonal()}
           class={cn(
-            'rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent',
+            SCOPE_TAB_CLASS,
             !isTeamScope()
               ? 'bg-panel text-ink shadow-xs'
-              : 'text-ink-muted hover:text-ink'
+              : 'text-ink-muted hover:bg-hover hover:text-ink'
           )}
         >
-          {t('roxAccount.scopePersonal')}
+          <UserIcon aria-hidden="true" class="size-3.5 shrink-0" />
+          <span class="truncate">{t('roxAccount.scopePersonal')}</span>
         </button>
         <Show
           when={hasTeam()}
@@ -577,9 +580,13 @@ export function ScopeSwitcher(props: {
               aria-selected={false}
               disabled
               tabIndex={-1}
-              class="cursor-not-allowed rounded-md px-2.5 py-1.5 text-xs font-medium text-ink-extra-muted"
+              class={cn(
+                SCOPE_TAB_CLASS,
+                'cursor-not-allowed text-ink-extra-muted'
+              )}
             >
-              {t('roxAccount.scopeTeam')}
+              <UsersThreeIcon aria-hidden="true" class="size-3.5 shrink-0" />
+              <span class="truncate">{t('roxAccount.scopeTeam')}</span>
             </button>
           }
         >
@@ -589,15 +596,19 @@ export function ScopeSwitcher(props: {
             role="tab"
             aria-selected={isTeamScope()}
             tabIndex={isTeamScope() ? 0 : -1}
+            title={activeTeam()?.name}
             onClick={() => scope.switchToTeam(activeTeam()?.id)}
             class={cn(
-              'truncate rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent',
+              SCOPE_TAB_CLASS,
               isTeamScope()
                 ? 'bg-panel text-ink shadow-xs'
-                : 'text-ink-muted hover:text-ink'
+                : 'text-ink-muted hover:bg-hover hover:text-ink'
             )}
           >
-            {activeTeam()?.name ?? t('roxAccount.scopeTeam')}
+            <UsersThreeIcon aria-hidden="true" class="size-3.5 shrink-0" />
+            <span class="truncate">
+              {activeTeam()?.name ?? t('roxAccount.scopeTeam')}
+            </span>
           </button>
         </Show>
       </div>
@@ -615,12 +626,8 @@ export function ScopeSwitcher(props: {
         </select>
       </Show>
 
-      <div
-        data-rox-scope-banner
-        aria-live="polite"
-        class="text-xs leading-snug text-ink-muted"
-      >
-        {ownerBanner()}
+      <div data-rox-scope-status aria-live="polite" class="sr-only">
+        {t('roxAccount.scopeActiveContext', { scope: activeScopeName() })}
       </div>
 
       <Show when={!hasTeam()}>
@@ -646,29 +653,6 @@ export function ScopeSwitcher(props: {
           </div>
         </div>
       </Show>
-    </div>
-  );
-}
-
-/**
- * Compact context banner placed inside Rox Account settings pages so the user
- * always knows whose resource is being edited and who pays.
- */
-export function ScopeOwnershipNotice() {
-  const scope = useOptionalAccountScope();
-  if (!scope) return null;
-  const label = () => {
-    const team = scope.activeTeam();
-    return scope.scopeKind() === 'team' && team
-      ? t('roxAccount.scopeOwnerTeam', { team: team.name })
-      : t('roxAccount.scopeOwnerPersonal');
-  };
-  return (
-    <div
-      data-rox-owner-notice
-      class="rounded-lg border border-edge-muted bg-ink/3 px-3 py-2 text-xs font-medium text-ink-muted"
-    >
-      {label()}
     </div>
   );
 }

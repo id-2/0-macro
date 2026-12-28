@@ -252,6 +252,21 @@ maybe_env_vars! {
     struct RoxExtensionsIncludeControl;
 }
 
+/// Webhook endpoints are hosts users choose, so they follow the same address
+/// policy as users' MCP servers.
+fn webhook_endpoint_scheme_policy(
+    policy: public_address::AddressPolicy,
+) -> webhook_core::models::WebhookEndpointSchemePolicy {
+    match policy {
+        public_address::AddressPolicy::AnyAddress => {
+            webhook_core::models::WebhookEndpointSchemePolicy::HttpAndHttps
+        }
+        public_address::AddressPolicy::PublicOnly => {
+            webhook_core::models::WebhookEndpointSchemePolicy::HttpsOnly
+        }
+    }
+}
+
 fn find_default_extensions_catalog_dir() -> Option<std::path::PathBuf> {
     if let Ok(cwd) = std::env::current_dir() {
         for ancestor in cwd.ancestors() {
@@ -1601,11 +1616,8 @@ async fn run_server() -> anyhow::Result<()> {
     let call_webhook_state = WebhookRouterState::new(call_service.clone());
 
     let webhook_repository = webhook_outbound::PgRepository::new(db.clone());
-    let webhook_endpoint_scheme_policy = if matches!(env, Environment::Local) {
-        webhook_core::models::WebhookEndpointSchemePolicy::HttpAndHttps
-    } else {
-        webhook_core::models::WebhookEndpointSchemePolicy::HttpsOnly
-    };
+    let webhook_endpoint_scheme_policy =
+        webhook_endpoint_scheme_policy(public_address::AddressPolicy::for_user_hosts(env)?);
     let webhook_http_client =
         webhook_outbound::ReqwestWebhookDeliveryClient::new_with_endpoint_scheme_policy(
             webhook_endpoint_scheme_policy,
@@ -1969,16 +1981,27 @@ async fn run_server() -> anyhow::Result<()> {
     // side effects no longer carry their own trigger queue.
     let (bot_trigger_sender, bot_trigger_receiver) = tokio::sync::mpsc::unbounded_channel();
 
+    let support_desk = crate::support_desk::from_config(&config, db.clone()).await?;
+    if crate::support_desk::creates_channels(&config) {
+        consumer_tracker.spawn(crate::support_desk::provision_channels(
+            support_desk.clone(),
+            consumer_cancellation_token.clone(),
+        ));
+    }
+
     let channel_side_effects = ChannelSideEffectService::new(
         PgChannelSideEffectContext::new(db.clone()),
         ConnectionGatewayChannelRealtimePublisher::new(conn_gateway_client.clone()),
-        NotificationChannelSender::new(notification_ingress_service.clone()).with_completion(
-            NotificationReaderCompletion::new(
-                graphql_notification_reader.clone(),
-                Arc::new(notification_outbound::withdrawal::PgNotificationWithdrawal(
-                    db.clone(),
-                )),
+        support_desk_inbound::notifications::SupportNotificationSender::new(
+            NotificationChannelSender::new(notification_ingress_service.clone()).with_completion(
+                NotificationReaderCompletion::new(
+                    graphql_notification_reader.clone(),
+                    Arc::new(notification_outbound::withdrawal::PgNotificationWithdrawal(
+                        db.clone(),
+                    )),
+                ),
             ),
+            support_desk.clone(),
         ),
         ContactsChannelDispatcher::new(Arc::new(contacts_core::list_writes::ListWritesGate {
             inner: contacts_core::service::SqsContactsIngress {
@@ -2114,6 +2137,12 @@ async fn run_server() -> anyhow::Result<()> {
     ));
     let messages_state = messages_inbound::axum_router::MessagesRouterState {
         service: message_service.clone(),
+        access: entity_access_service.clone(),
+        authorization: authorization_state.clone(),
+    };
+    let support_state = support_desk_inbound::axum_router::SupportRouterState {
+        desk: support_desk,
+        messages: message_service.clone(),
         access: entity_access_service.clone(),
         authorization: authorization_state.clone(),
     };
@@ -4023,6 +4052,7 @@ async fn run_server() -> anyhow::Result<()> {
             authorization_state.clone(),
         ),
         messages_state,
+        support_state,
         guest_chat_service,
         annotation_service,
         bots_state: bots_inbound::axum_router::BotsRouterState::new(
@@ -4266,3 +4296,6 @@ mod extensions_wiring_test {
         );
     }
 }
+
+#[cfg(test)]
+mod test;

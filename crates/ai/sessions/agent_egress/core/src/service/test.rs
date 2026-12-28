@@ -722,7 +722,7 @@ async fn a_tools_call_to_an_app_nothing_serves_says_it_is_not_available() {
         .as_str()
         .expect("a text content block");
     assert!(
-        text.contains("Datadog is not available in Macro right now"),
+        text.contains("Datadog is not available in Rox right now"),
         "{text}"
     );
     assert!(!text.contains("m-connect-app"), "{text}");
@@ -1736,6 +1736,40 @@ async fn preview_uses_only_the_authenticated_session_token_at_a_fixed_destinatio
         "Bearer session-token"
     );
     assert!(service.credentials.asked.lock().unwrap().is_empty());
+}
+
+/// The forwarder tells the stack's own service from a host a user chose by
+/// this mark, so only the configured cleartext destination carries it.
+#[tokio::test]
+async fn only_a_local_stacks_own_service_is_marked() {
+    for (url, local_cleartext) in [
+        ("http://preview-gateway:8080/mcp", true),
+        ("https://preview-control.example/mcp", false),
+    ] {
+        let service = EgressServiceImpl::new(
+            StubSessions::granting(),
+            SpyCredentials::knowing(),
+            SpyGithubTokens::default(),
+            SpyForwarder::answering(&[]),
+        )
+        .with_preview_mcp(url.parse().unwrap(), local_cleartext)
+        .unwrap();
+        service
+            .proxy(
+                &SessionToken::new("session-token"),
+                EgressTarget::McpServer(McpDestination::Preview),
+                request(Method::POST, &[]),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            service
+                .forward
+                .forwarded(|parts| parts.extensions.get::<LocalServiceCall>().is_some()),
+            local_cleartext,
+            "{url}"
+        );
+    }
 }
 
 fn asker() -> RoxUserIdStr<'static> {

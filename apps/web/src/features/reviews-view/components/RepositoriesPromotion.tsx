@@ -4,19 +4,15 @@ import {
   allOf,
   SidebarPromotion,
 } from '@app/features/sidebar-promotion/sidebar-promotion';
-import { authorizeGithub } from '@core/auth/authorize-github';
-import { toast } from '@core/component/Toast/Toast';
+import { t } from '@app/lib/i18n';
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
-import {
-  useGithubLinkStatusQuery,
-  useInitGithubLinkMutation,
-  useReauthenticateGithubMutation,
-} from '@queries/auth';
+import { useGithubLinkStatusQuery } from '@queries/auth';
 import { untrack } from 'solid-js';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { createGithubConnect } from '../primitives/create-github-connect';
 
 /** The GitHub App install page, where orgs and repositories are chosen. */
 const GITHUB_APP_INSTALL_URL = `${SERVER_HOSTS['document-storage-service']}/github/install-sync`;
@@ -28,8 +24,7 @@ const GITHUB_APP_INSTALL_URL = `${SERVER_HOSTS['document-storage-service']}/gith
  */
 export function RepositoriesPromotion(props: { class?: string }) {
   const githubLink = useGithubLinkStatusQuery();
-  const initGithubLink = useInitGithubLinkMutation();
-  const reauthenticateGithub = useReauthenticateGithubMutation();
+  const authorize = createGithubConnect();
   const userId = useUserId();
   // Gate the status read so a pending query never suspends the sidebar; until
   // it loads, the card keeps the status this browser last saw.
@@ -39,26 +34,6 @@ export function RepositoriesPromotion(props: { class?: string }) {
     () => (githubLink.isPending ? undefined : githubLink.data?.status),
     z.enum(['linked', 'reauthentication_required', 'unlinked'])
   );
-
-  // Settings → GitHub runs the same two grants; an expired link must be
-  // reauthenticated rather than linked again.
-  const authorize = async (reconnect: boolean) => {
-    try {
-      await authorizeGithub(
-        (callbackUrl) =>
-          reconnect
-            ? reauthenticateGithub.mutateAsync(callbackUrl)
-            : initGithubLink.mutateAsync(callbackUrl),
-        reconnect ? 'Failed to reconnect GitHub' : 'Failed to connect GitHub'
-      );
-    } catch {
-      toast.failure(
-        reconnect
-          ? 'Failed to start GitHub reconnect flow'
-          : 'Failed to start GitHub connect flow'
-      );
-    }
-  };
 
   const action = () =>
     match(status())
@@ -86,7 +61,9 @@ export function RepositoriesPromotion(props: { class?: string }) {
       headline={COPY.headline}
       pitch={COPY.pitch}
       class={props.class}
-      dismissLabel={`Dismiss ${COPY.headline.toLowerCase()}`}
+      dismissLabel={t('reviewsView.dismissPromotion', {
+        name: COPY.headline,
+      })}
       action={action()}
     />
   );

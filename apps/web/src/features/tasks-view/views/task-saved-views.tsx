@@ -1,4 +1,3 @@
-import { savedViewCopyName } from '@app/features/saved-views/core/saved-view';
 import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { toast } from '@core/component/Toast/Toast';
@@ -30,7 +29,10 @@ import {
   SavedViewListRow,
 } from '../../saved-views/components/saved-view-list';
 import { SavedViewMenuItems } from '../../saved-views/components/saved-view-menu';
-import type { SavedView } from '../../saved-views/core/saved-view';
+import {
+  type SavedView,
+  savedViewCopyName,
+} from '../../saved-views/core/saved-view';
 import {
   savedViewErrorMessage,
   useUpdateSavedView,

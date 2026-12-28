@@ -17,6 +17,7 @@ rox_env = { workspace = true }
 rox_env_var = { workspace = true }
 rox_user_id = { workspace = true }
 model_notifications = { workspace = true }
+model_user = { workspace = true }
 notification_core = { workspace = true, default-features = false }
 notification_outbound = { workspace = true, default-features = true }
 pagination_types = { workspace = true }

@@ -826,9 +826,13 @@ async fn steering_during_a_billing_outage_preserves_the_waiting_order() {
 #[tokio::test]
 async fn admission_changes_during_dispatch_never_reach_the_runtime() {
     for failure in [denied(), AiAdmissionError::Unavailable] {
-        // Fail before composition, before announcement, or after announcement
-        // immediately before delivery. The last case must clean up the reply.
-        for allowed_checks in 0..3 {
+        // Every waiting entry is checked under its own identity, then the head
+        // again before its announcement and before delivery. Fail before
+        // composition (at either waiting entry), before announcement, or after
+        // announcement. The last case must clean up the reply.
+        for (allowed_checks, composed, announcements) in
+            [(0, 0, 0), (1, 0, 0), (2, 1, 0), (3, 1, 1)]
+        {
             let (service, repo, admission) = bench(None);
             let id = session(&repo, BotId::TEST_A, "in-memory", Owner::User(sender())).await;
             let ids = enqueue_waiting(&service, id).await;
@@ -843,12 +847,9 @@ async fn admission_changes_during_dispatch_never_reach_the_runtime() {
             assert!(!service.inner.busy.is_pending(id));
             assert_eq!(service.inner.containers.resumed(), 0);
             assert!(service.inner.egress.provisioned().is_empty());
-            assert_eq!(
-                service.inner.prompt_composer.calls().len(),
-                usize::from(allowed_checks > 0)
-            );
+            assert_eq!(service.inner.prompt_composer.calls().len(), composed);
             let announced = service.inner.announcer.announced_messages();
-            assert_eq!(announced.len(), usize::from(allowed_checks == 2));
+            assert_eq!(announced.len(), announcements);
             let remaining = repo.list_queued_actions(id).await.unwrap();
             if failure.is_retryable() {
                 assert_eq!(
@@ -926,7 +927,7 @@ async fn restored_announced_work_resolves_without_inventing_a_turn() {
     let id = session(&repo, BotId::TEST_A, "in-memory", Owner::User(sender())).await;
     let ids = enqueue_waiting(&service, id).await;
     // The prompt was announced but billing failed immediately before dispatch.
-    admission.responses.lock().unwrap().extend([None, None]);
+    admission.responses.lock().unwrap().extend([None; 3]);
     *admission.failure.lock().unwrap() = Some(AiAdmissionError::Unavailable);
     assert!(service.execute_here(id, turn_ended()).await.is_err());
     let announcement = service.inner.announcer.announced_messages()[0];
@@ -947,7 +948,7 @@ async fn recovery_dispatches_the_original_head_without_duplicate_announcements()
     let (service, repo, admission) = bench(None);
     let id = disconnected_session(&repo, &service.inner.containers).await;
     let ids = enqueue_waiting(&service, id).await;
-    admission.responses.lock().unwrap().extend([None, None]);
+    admission.responses.lock().unwrap().extend([None; 3]);
     *admission.failure.lock().unwrap() = Some(AiAdmissionError::Unavailable);
     assert!(service.execute_here(id, turn_ended()).await.is_err());
     assert_eq!(service.inner.announcer.announced().len(), 1);

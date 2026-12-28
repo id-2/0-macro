@@ -38,7 +38,7 @@ export const ownerTimeZoneOutcome = 'agent.owner_time_zone.outcome';
  */
 export class OwnerTimeZoneUnavailable extends Error {
   constructor() {
-    super("Macro couldn't be read for the owner's time zone");
+    super("Rox couldn't be read for the owner's time zone");
     this.name = 'OwnerTimeZoneUnavailable';
   }
 }
@@ -115,7 +115,7 @@ export const ownerTimeZone = ({
     const unknown = given !== undefined && zone === undefined;
     if (unknown)
       console.warn(
-        "Macro named an owner's time zone this runtime doesn't know; using UTC"
+        "Rox named an owner's time zone this runtime doesn't know; using UTC"
       );
     last = { zone, at: now() };
     return { zone, unknown };
@@ -127,7 +127,7 @@ export const ownerTimeZone = ({
       let timer: ReturnType<typeof setTimeout> | undefined;
       const late = new Promise<never>((_, reject) => {
         timer = setTimeout(
-          () => reject(new Error('Macro did not answer in time')),
+          () => reject(new Error('Rox did not answer in time')),
           learnTimeoutMs
         );
       });

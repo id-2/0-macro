@@ -84,6 +84,12 @@ vi.mock('./uploadDocx', () => ({ uploadDocx: vi.fn() }));
 
 import { createNativeStagedUploadFile } from '@core/mobile/nativeStagedUpload';
 import { ThrownResultError } from '@core/util/result';
+import {
+  beginRoxTransfer,
+  observeTransfers,
+  type TransferState,
+  transferCounts,
+} from '@core/util/rox-activity';
 import { cacheSessionGeneration } from '@graphql-cache/session-generation';
 import {
   readPendingFolderUploads,
@@ -144,6 +150,28 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 describe('native shared document upload', () => {
+  it('leaves caller-owned outcomes pending but tracks other hidden uploads', async () => {
+    const states: TransferState[] = [];
+    const counts: number[] = [];
+    const stop = observeTransfers((state) => {
+      states.push(state);
+      counts.push(transferCounts().uploads);
+    });
+    const finish = beginRoxTransfer('upload');
+    try {
+      await upload(stagedPdf(), {
+        hideProgressIndicator: true,
+        transferOwner: 'caller',
+      });
+      finish('cancel');
+      await upload(stagedPdf(), { hideProgressIndicator: true });
+      expect(states).toEqual(['upload', 'idle', 'upload', 'success']);
+      expect(counts).toEqual([1, 0, 1, 0]);
+    } finally {
+      finish();
+      stop();
+    }
+  });
   it('uses the staged checksum and streams native bytes without reading the JS placeholder', async () => {
     const result = await upload(stagedPdf(), { hideProgressIndicator: true });
     expect(result).toMatchObject({ type: 'document', documentId: 'doc' });

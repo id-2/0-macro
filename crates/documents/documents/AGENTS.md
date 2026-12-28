@@ -31,6 +31,10 @@ Photoshop). Layers: [`core`](core/AGENTS.md), [`inbound`](inbound/AGENTS.md), [`
   `link_live_document_email`, whose lock orders the link against the drain.
 - Presentation edits go only through the live room (`ports::LivePresentationStore`,
   office_runtime's CAS loop); decks without a room are read from the v0 upload, never written.
+- Every upload that stays in storage is recorded once in
+  `document_storage_usage` (`storage_usage::StorageUsageRepo`); triggers keep
+  `storage_accounts.used_bytes` in step. Never write that counter for a
+  document yourself. Earlier uploads: [recount](../../../docs/runbooks/storage-usage-recount.md).
 - Wire `DocumentAudience` wherever sharing can change, so `document.updated`
   names users who lost access.
 - Scoped agent sessions can't change sharing (`refuse_sharing`); creating or

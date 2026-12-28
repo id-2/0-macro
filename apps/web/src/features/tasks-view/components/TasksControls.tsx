@@ -1,4 +1,5 @@
 import {
+  ContentScaleDropdown,
   ListFilterDropdown,
   ListGroupDropdown,
   ListSortDropdown,
@@ -15,7 +16,7 @@ import TreeIcon from '@icon/system/regular/tree-structure.svg';
 import { useStartDateEnabled } from '@property/hooks/useStartDateEnabled';
 import { ButtonGroup, cn } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
-import { createSignal, Show } from 'solid-js';
+import { createSignal, type JSX, Show } from 'solid-js';
 import { taskGroupOptions, taskSortOptions } from '../constants';
 import { TASK_BOARD_GROUP_OPTIONS } from '../core/task-board';
 import { useTaskFilters } from '../filters/use-task-filters';
@@ -28,6 +29,10 @@ import { TaskDueDateRangeDialog } from './task-due-date-range-dialog';
 export type TasksControlsProps = {
   /** On touch, the filter trigger sits in an in-flow header row. */
   inline?: boolean;
+  /** Names the layouts beside their icons. */
+  layoutLabels?: boolean;
+  /** Names the current sort and grouping beside their icons. */
+  optionLabels?: boolean;
   /** Hides the layout switch (List, Board, Tree, Gantt) when the header has no room. */
   hideLayout?: boolean;
   /** Hides the view options (sort and group, or the Display menu) when the header has no room. */
@@ -46,6 +51,8 @@ export function TasksControls(props: TasksControlsProps) {
       }
     >
       <DesktopTasksControls
+        layoutLabels={props.layoutLabels}
+        optionLabels={props.optionLabels}
         hideLayout={props.hideLayout}
         hideViewOptions={props.hideViewOptions}
       />
@@ -53,9 +60,31 @@ export function TasksControls(props: TasksControlsProps) {
   );
 }
 
-function DesktopTasksControls(
-  props: Pick<TasksControlsProps, 'hideLayout' | 'hideViewOptions'>
-) {
+function LayoutButton(props: {
+  label: string;
+  icon: JSX.Element;
+  pressed: boolean;
+  showLabel?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <ButtonGroup.Button
+      aria-label={props.label}
+      tooltip={props.showLabel ? undefined : props.label}
+      variant="ghost"
+      size={props.showLabel ? 'md' : 'icon-md'}
+      aria-pressed={props.pressed}
+      onClick={() => props.onClick()}
+    >
+      {props.icon}
+      <Show when={props.showLabel}>
+        <span class="whitespace-nowrap">{props.label}</span>
+      </Show>
+    </ButtonGroup.Button>
+  );
+}
+
+function DesktopTasksControls(props: Omit<TasksControlsProps, 'inline'>) {
   const startDates = useStartDateEnabled();
   const panel = useSplitPanelOrThrow();
   const {
@@ -156,55 +185,44 @@ function DesktopTasksControls(
                 onOpenChange={handleMenuOpenChange('sort')}
                 triggerRef={(element) => (sortTrigger = element)}
               />
+              <ContentScaleDropdown grouped />
             </HeaderActionGroup>
           </div>
         }
       >
         <div class={cn('contents', props.hideLayout && 'hidden')}>
           <HeaderActionGroup label={t('tasksView.taskLayout')} size="md">
-            <ButtonGroup.Button
-              aria-label={t('viewMenus.layoutList')}
-              tooltip={t('viewMenus.layoutList')}
-              variant="ghost"
-              size="icon-md"
-              aria-pressed={state.layout === 'list'}
+            <LayoutButton
+              label={t('viewMenus.layoutList')}
+              icon={<ListIcon class="size-4" />}
+              pressed={state.layout === 'list'}
+              showLabel={props.layoutLabels}
               onClick={() => setState('layout', 'list')}
-            >
-              <ListIcon class="size-4" />
-            </ButtonGroup.Button>
-            <ButtonGroup.Button
-              aria-label={t('viewMenus.layoutBoard')}
-              tooltip={t('viewMenus.layoutBoard')}
-              variant="ghost"
-              size="icon-md"
-              aria-pressed={state.layout === 'board'}
+            />
+            <LayoutButton
+              label={t('viewMenus.layoutBoard')}
+              icon={<BoardIcon class="size-4" />}
+              pressed={state.layout === 'board'}
+              showLabel={props.layoutLabels}
               onClick={() => setState('layout', 'board')}
-            >
-              <BoardIcon class="size-4" />
-            </ButtonGroup.Button>
+            />
             <Show when={treeEnabled()}>
-              <ButtonGroup.Button
-                aria-label={t('tasksView.layoutTree')}
-                tooltip={t('tasksView.layoutTree')}
-                variant="ghost"
-                size="icon-md"
-                aria-pressed={state.layout === 'tree'}
+              <LayoutButton
+                label={t('tasksView.layoutTree')}
+                icon={<TreeIcon class="size-4" />}
+                pressed={state.layout === 'tree'}
+                showLabel={props.layoutLabels}
                 onClick={() => setState('layout', 'tree')}
-              >
-                <TreeIcon class="size-4" />
-              </ButtonGroup.Button>
+              />
             </Show>
             <Show when={ganttEnabled()}>
-              <ButtonGroup.Button
-                aria-label={t('viewMenus.layoutGantt')}
-                tooltip={t('viewMenus.layoutGantt')}
-                variant="ghost"
-                size="icon-md"
-                aria-pressed={state.layout === 'gantt'}
+              <LayoutButton
+                label={t('viewMenus.layoutGantt')}
+                icon={<GanttIcon class="size-4" />}
+                pressed={state.layout === 'gantt'}
+                showLabel={props.layoutLabels}
                 onClick={() => setState('layout', 'gantt')}
-              >
-                <GanttIcon class="size-4" />
-              </ButtonGroup.Button>
+              />
             </Show>
           </HeaderActionGroup>
         </div>
@@ -225,12 +243,14 @@ function DesktopTasksControls(
             </Show>
             <ListGroupDropdown
               grouped
+              showValue={props.optionLabels}
               size="icon-md"
               label={t('viewMenus.groupBy')}
               value={state.groupBy}
               options={groupOptions()}
               onChange={(groupBy) => setState('groupBy', groupBy)}
             />
+            <ContentScaleDropdown grouped />
           </HeaderActionGroup>
         </div>
       </Show>

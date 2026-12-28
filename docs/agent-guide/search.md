@@ -12,6 +12,12 @@ desktop Search lists nothing and shows its empty state, which points to `⌘K`
 filter live as you type; no Enter needed. `Ctrl+K` is usually faster for
 jump-to-entity; `/` opens workspace search when no editor is focused.
 
+The empty state says what Search covers and offers types to start from
+(`soup-view/search-start-state.tsx`): with typed search on, one writes its
+`type:` operator in the field; off, it sets the Type filter. A search that
+finds nothing while filters narrow it says so and offers **Search without
+filters**, and one that still waits for a word (`-budget`) asks for the word.
+
 Typed search is behind the `enable-search-operators` flag: on in dev and local
 builds, the Experimental Features cohort in production. With it off, the Search
 view shows its facet filter row under the header instead (`Type`, then the
@@ -359,6 +365,11 @@ list shows as Soup rows by id, cache first (a folder by `projectIdSelf`, since
 `folderId` names its subfolders). The chats folded behind `N more chats` are
 read on their own once that row lists them, so the rows already read stay. Other list views (Home, Chat, Drive) still feature every name
 match (at most 100 channels) under `Featured Results`, and read only their documents back.
+
+A word also finds mail by the addresses on it, except a word of the domain of
+one of the person's own inboxes (`example` for `ana@example.com`): every message
+there has that domain, so the word finds what says it, people named so and
+`example@…` addresses. The whole domain (`example.com`) still finds the mail.
 
 Routines are found by name in a typed `Ctrl+K` **All** query, in touch Search's
 **All** name results, and in the desktop Search page's `Best Matches`. They

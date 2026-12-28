@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { CustomScrollbar } from '@core/component/CustomScrollbar';
 import { EntityIcon } from '@core/component/EntityIcon';
 import { HoverCard } from '@core/component/HoverCard';
@@ -120,7 +121,7 @@ function RecipientChip(props: {
       </Show>
       <button
         type="button"
-        aria-label={`Remove ${props.label}`}
+        aria-label={t('channelsUi.recipientRemove', { name: props.label })}
         class="size-5 shrink-0 rounded-full p-1 not-touch:hover:bg-hover not-touch:hover:text-failure keyboard:focus-visible:bg-hover keyboard:focus-visible:text-failure keyboard:focus-visible:ring-2 keyboard:focus-visible:ring-edge-focus"
         // Keep focus in the field so the next recipient can be typed straight away.
         onPointerDown={(event) => event.preventDefault()}
@@ -254,7 +255,10 @@ function RecipientComboboxItem(props: RecipientComboboxItemProps): JSX.Element {
                       </Show>
                     }
                   >
-                    <strong class="font-semibold">Invite</strong> {email}
+                    <strong class="font-semibold">
+                      {t('channelsUi.recipientInvite')}
+                    </strong>{' '}
+                    {email}
                   </Show>
                 </p>
               </Combobox.ItemLabel>
@@ -485,7 +489,9 @@ export function RecipientSelector<K extends CombinedRecipientKind>(
   }
 
   const placeholderText = () => {
-    return props.selectedOptions.length === 0 ? 'Select recipients' : undefined;
+    return props.selectedOptions.length === 0
+      ? t('channelsUi.recipientSelect')
+      : undefined;
   };
 
   const userId = useUserId();
@@ -510,7 +516,7 @@ export function RecipientSelector<K extends CombinedRecipientKind>(
       if (inputEl) inputEl.value = '';
 
       setIsOpen(false);
-      return toast.failure('You cannot add yourself');
+      return toast.failure(t('channelsUi.recipientSelf'));
     }
 
     // We can only select one channel at a time

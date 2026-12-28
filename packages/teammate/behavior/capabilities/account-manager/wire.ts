@@ -85,7 +85,7 @@ export const SdkApiErrorSchema = z.object({
 export const checkPerson = (person: string): RoxUserId => {
   const parsed = RoxUserId.safeParse(person);
   if (!parsed.success)
-    throw new Error(`person: expected a Macro user id (macro|...)`);
+    throw new Error(`person: expected a Rox user id (macro|...)`);
   return parsed.data;
 };
 

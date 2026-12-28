@@ -1,7 +1,25 @@
-import { t } from '@app/lib/i18n';
+import { type TranslationKey, t } from '@app/lib/i18n';
 import { Badge, Button, Select } from '@ui';
 import { For, Show } from 'solid-js';
 import type { SlotHolderEntry } from '../core/types';
+
+const PLACE_KEYS: Record<string, TranslationKey> = {
+  'chat-code-block': 'extensions.place_codeBlock',
+  'document-preview': 'extensions.place_documentPreview',
+  'task-card': 'extensions.place_taskCard',
+  'tool-result-view': 'extensions.place_toolResult',
+  'message-directive': 'extensions.place_messageDirective',
+  'diff-renderer': 'extensions.place_diff',
+  'pending-interaction': 'extensions.place_pendingInteraction',
+  'provider-icon': 'extensions.place_providerIcon',
+};
+
+/** The place in words, with the file type or name it is narrowed to. */
+function placeLabel(entry: SlotHolderEntry): string {
+  const key = PLACE_KEYS[entry.slotId];
+  if (!key) return entry.holderKey;
+  return entry.qualifier ? `${t(key)} (${entry.qualifier})` : t(key);
+}
 
 type ChoiceOption = {
   value: string;
@@ -23,7 +41,7 @@ export function PlacesSwitcher(props: {
       { value: 'builtin', label: t('extensions.placesChoiceBuiltin') },
       ...entry.candidates.map((candidate) => ({
         value: candidate,
-        label: candidate,
+        label: entry.names?.[candidate] ?? candidate,
       })),
     ];
   }
@@ -32,7 +50,7 @@ export function PlacesSwitcher(props: {
     <Show when={props.entries.length > 0}>
       <section
         aria-labelledby="places-switcher-title"
-        class="mb-4 flex flex-col gap-3 rounded-lg border border-edge-muted bg-surface p-3"
+        class="mt-4 flex flex-col gap-3 rounded-2xl border border-edge-muted bg-surface p-4"
         data-section="places"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -44,7 +62,7 @@ export function PlacesSwitcher(props: {
           </Badge>
         </div>
         <p class="text-xs text-ink-muted">{t('extensions.placesSubtitle')}</p>
-        <ul class="flex flex-col divide-y divide-edge-muted">
+        <ul class="flex flex-col divide-y divide-divider">
           <For each={props.entries}>
             {(entry) => {
               const options = () => optionsFor(entry);
@@ -57,12 +75,14 @@ export function PlacesSwitcher(props: {
                   data-slot-holder={entry.holderKey}
                 >
                   <div class="min-w-0 flex-1">
-                    <p class="truncate font-mono text-xs font-medium text-ink">
-                      {entry.holderKey}
+                    <p class="text-sm font-medium text-ink wrap-anywhere">
+                      {placeLabel(entry)}
                     </p>
                     <p class="text-xs text-ink-muted">
                       {entry.winner
-                        ? t('extensions.placesWinner', { name: entry.winner })
+                        ? t('extensions.placesWinner', {
+                            name: entry.names?.[entry.winner] ?? entry.winner,
+                          })
                         : t('extensions.placesChoiceBuiltin')}
                     </p>
                   </div>
@@ -82,7 +102,7 @@ export function PlacesSwitcher(props: {
                         );
                       }}
                       aria-label={t('extensions.placesChoiceLabel', {
-                        slot: entry.holderKey,
+                        slot: placeLabel(entry),
                       })}
                     >
                       <Select.Trigger>

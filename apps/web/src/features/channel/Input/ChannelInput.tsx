@@ -28,7 +28,7 @@ import {
   updateDragInsertPreviewFromCoordinates,
 } from '@core/component/LexicalMarkdown/utils/dragInsertUtils';
 import { handleUserMention } from '@core/component/LexicalMarkdown/utils/mentionsUtils';
-import { isMacroAgentId } from '@core/constant/macroAgent';
+import { isMacroAgentId, ROX_AGENT_HANDLE } from '@core/constant/macroAgent';
 import { isMacroNewId } from '@core/constant/macroNew';
 import { registerHotkey, useHotkeyDOMScope } from '@core/hotkey/hotkeys';
 import { createMessageComposer } from '@core/messages/create-message-composer';
@@ -534,7 +534,7 @@ export function ChannelInput(props: ChannelInputProps) {
       });
     }
   };
-  // Whichever Macro the `@macro` typeahead offers: the classic chat reply or
+  // Whichever Rox the `@rox` typeahead offers: the classic chat reply or
   // the agent-session bot, depending on rollout.
   const roxUser = () =>
     (transformUsers
@@ -660,7 +660,7 @@ export function ChannelInput(props: ChannelInputProps) {
                   id: 'ask-macro',
                   label: t('channelComposer.askMacro'),
                   icon: <EntityIcon targetType="agent" size="xs" />,
-                  hint: '@macro',
+                  hint: `@${ROX_AGENT_HANDLE}`,
                   onSelect: () =>
                     runInEditor(
                       () =>

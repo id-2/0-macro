@@ -323,7 +323,7 @@ impl HarnessAdapter for CodexAdapter {
             },
             SlashCommandSpec {
                 name: "effort",
-                description: "Show or change this session's Codex reasoning effort in Macro",
+                description: "Show or change this session's Codex reasoning effort in Rox",
                 input_hint: Some("low|medium|high|xhigh|max|ultra|default|status (optional)"),
             },
             SlashCommandSpec {

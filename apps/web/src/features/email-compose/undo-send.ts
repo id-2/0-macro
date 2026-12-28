@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { queryClient } from '@queries/client';
 import { saveEmailComposeDraft } from '@queries/email/graphql/compose';
@@ -176,11 +177,11 @@ export async function runUndoSend(options: {
         (e) => e.code === 'HTTP_ERROR' && e.message.includes('status: 400')
       );
       if (alreadySent) {
-        toast.failure('Too late to undo', {
-          subtext: 'The email was already sent',
+        toast.failure(t('mailCompose.tooLate'), {
+          subtext: t('mailCompose.emailAlreadySent'),
         });
       } else {
-        toast.failure('Failed to undo send');
+        toast.failure(t('mailCompose.undoFailed'));
       }
       return;
     }
@@ -191,7 +192,7 @@ export async function runUndoSend(options: {
 
     await options.onUndone();
 
-    toast.success('Send cancelled');
+    toast.success(t('mailCompose.sendCancelled'));
   } catch (e) {
     if (cancelled) {
       announceCancelledWithoutDraft(e, 'reopen');
@@ -203,7 +204,7 @@ export async function runUndoSend(options: {
         ? e
         : new Error(`Failed to undo send for draft ${draftId}`)
     );
-    toast.failure('Failed to undo send');
+    toast.failure(t('mailCompose.undoFailed'));
   }
 }
 

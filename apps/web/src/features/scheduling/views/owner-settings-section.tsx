@@ -318,9 +318,7 @@ export function OwnerSettingsSection(props: {
                     fireAndForget(
                       action(async () => {
                         if (p().eventTypes.some((e) => e.scheduleId === s.id))
-                          throw new Error(
-                            'Move booking links to another schedule first.'
-                          );
+                          throw new Error(t('schedulingExtra.moveLinksFirst'));
                         const schedules = p().schedules.filter(
                           (x) => x.id !== s.id
                         );

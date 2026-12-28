@@ -42,7 +42,7 @@ pub async fn get_user_quota(
 
     let storage_row = sqlx::query(
         r#"
-        SELECT sa.quota_bytes, sa.used_bytes, sa.reserved_bytes
+        SELECT sa.quota_bytes, sa.used_bytes, sa.reserved_bytes, sa.usage_complete
         FROM account_user_links l
         INNER JOIN storage_accounts sa
           ON sa.owner_kind = 'account'
@@ -56,13 +56,14 @@ pub async fn get_user_quota(
     .fetch_optional(db)
     .await?;
 
-    let (quota_bytes, used_bytes, reserved_bytes) = match storage_row {
+    let (quota_bytes, used_bytes, reserved_bytes, usage_complete) = match storage_row {
         Some(row) => (
             row.try_get::<i64, _>("quota_bytes")?,
             row.try_get::<i64, _>("used_bytes")?,
             row.try_get::<i64, _>("reserved_bytes")?,
+            row.try_get::<bool, _>("usage_complete")?,
         ),
-        None => (DEFAULT_STORAGE_QUOTA_BYTES, 0, 0),
+        None => (DEFAULT_STORAGE_QUOTA_BYTES, 0, 0, false),
     };
 
     Ok(UserQuota::with_storage_account(
@@ -71,5 +72,6 @@ pub async fn get_user_quota(
         quota_bytes,
         used_bytes,
         reserved_bytes,
-    ))
+    )
+    .with_usage_complete(usage_complete))
 }

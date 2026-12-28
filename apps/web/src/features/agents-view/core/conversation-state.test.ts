@@ -39,9 +39,9 @@ describe('conversationState', () => {
   });
 
   it('labels each state', () => {
-    expect(conversationStateLabel('starting')).toBe('Starting');
-    expect(conversationStateLabel('working')).toBe('Working');
-    expect(conversationStateLabel('dormant')).toBe('Dormant');
-    expect(conversationStateLabel('waiting')).toBe('Waiting for input');
+    expect(conversationStateLabel('starting')).toBe('Запускается');
+    expect(conversationStateLabel('working')).toBe('Работает');
+    expect(conversationStateLabel('dormant')).toBe('Готов к продолжению');
+    expect(conversationStateLabel('waiting')).toBe('Ждёт вашего ответа');
   });
 });

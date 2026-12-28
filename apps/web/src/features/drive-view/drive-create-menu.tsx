@@ -16,6 +16,7 @@ import PlusIcon from '@icon/system/regular/plus.svg';
 import UploadIcon from '@icon/system/regular/upload-simple.svg';
 import { Dropdown } from '@ui';
 import { For, Show } from 'solid-js';
+import { CreateMenuChoices } from './components/create-menu-scroll-hint';
 import { useDriveView } from './context/drive-context';
 import { driveCreateDestinationLabel } from './core/location-label';
 
@@ -103,7 +104,11 @@ export function DriveCreateMenu(props: {
   };
 
   return (
-    <Dropdown placement={isToolbar() ? 'bottom-end' : 'bottom-start'}>
+    // Not modal, so the page's other New button opens on the first press.
+    <Dropdown
+      modal={false}
+      placement={isToolbar() ? 'bottom-end' : 'bottom-start'}
+    >
       <Show
         when={!isTouchDevice()}
         fallback={
@@ -123,45 +128,47 @@ export function DriveCreateMenu(props: {
         />
       </Show>
       <Dropdown.Content class="w-[32rem] max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto">
-        <Dropdown.Group>
-          <Dropdown.GroupLabel class="min-w-0 gap-1.5">
-            <span class="shrink-0">{t('create.createIn')}</span>
-            <FolderIcon aria-hidden="true" class="size-3.5 shrink-0" />
-            <span class="min-w-0 truncate font-medium text-ink-muted">
-              {destination()}
-            </span>
-          </Dropdown.GroupLabel>
-          <For each={options()}>
-            {(option) => (
-              <CreateMenuItem
-                icon={option.icon ?? FileIcon}
-                title={option.label}
-                description={t(
-                  creationDescriptions[option.blockName] ??
-                    'create.guideInThisFolder'
-                )}
-                singleLine
-                onSelect={() => select(option.blockName)}
-              />
-            )}
-          </For>
-        </Dropdown.Group>
-        <Dropdown.Group>
-          <CreateMenuItem
-            icon={UploadIcon}
-            title={t('create.uploadFiles')}
-            description={t('create.guideUploadFiles')}
-            singleLine
-            onSelect={actions.uploadFiles}
-          />
-          <CreateMenuItem
-            icon={FolderIcon}
-            title={t('create.uploadFolder')}
-            description={t('create.guideUploadFolder')}
-            singleLine
-            onSelect={actions.uploadFolder}
-          />
-        </Dropdown.Group>
+        <CreateMenuChoices>
+          <Dropdown.Group>
+            <Dropdown.GroupLabel class="min-w-0 gap-1.5">
+              <span class="shrink-0">{t('create.createIn')}</span>
+              <FolderIcon aria-hidden="true" class="size-3.5 shrink-0" />
+              <span class="min-w-0 truncate font-medium text-ink-muted">
+                {destination()}
+              </span>
+            </Dropdown.GroupLabel>
+            <For each={options()}>
+              {(option) => (
+                <CreateMenuItem
+                  icon={option.icon ?? FileIcon}
+                  title={option.label}
+                  description={t(
+                    creationDescriptions[option.blockName] ??
+                      'create.guideInThisFolder'
+                  )}
+                  singleLine
+                  onSelect={() => select(option.blockName)}
+                />
+              )}
+            </For>
+          </Dropdown.Group>
+          <Dropdown.Group>
+            <CreateMenuItem
+              icon={UploadIcon}
+              title={t('create.uploadFiles')}
+              description={t('create.guideUploadFiles')}
+              singleLine
+              onSelect={actions.uploadFiles}
+            />
+            <CreateMenuItem
+              icon={FolderIcon}
+              title={t('create.uploadFolder')}
+              description={t('create.guideUploadFolder')}
+              singleLine
+              onSelect={actions.uploadFolder}
+            />
+          </Dropdown.Group>
+        </CreateMenuChoices>
       </Dropdown.Content>
     </Dropdown>
   );

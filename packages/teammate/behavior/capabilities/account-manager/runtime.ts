@@ -199,7 +199,7 @@ const isLapsedAccess = (grant: GrantSnapshot): boolean =>
 
 /** What the person does to bring lapsed access back. */
 const renewHint = (person: string): string =>
-  `Ask ${person} to renew it in Macro (Settings → Account Managers, or Renew on the account manager card in your DM); your access works again once they do. Access lasts 30 days from approval and stops after a week unused.`;
+  `Ask ${person} to renew it in Rox (Settings → Account Managers, or Renew on the account manager card in your DM); your access works again once they do. Access lasts 30 days from approval and stops after a week unused.`;
 
 /** Whether any path segment could climb out of the target service's own base URL. */
 const hasPathTraversal = (segments: readonly string[]): boolean =>
@@ -881,7 +881,7 @@ export const accountManagerRuntime = ({
         );
         if (found === undefined || found[1] === undefined)
           return Response.json(
-            { message: `no Macro service named ${service}` },
+            { message: `no Rox service named ${service}` },
             { status: 404 }
           );
         span.set('account_manager.service', service);
@@ -892,7 +892,7 @@ export const accountManagerRuntime = ({
             span.set('account_manager.outcome', 'expired');
             return Response.json(
               {
-                message: `Your access to ${checked}'s Macro account expired. ${renewHint(checked)}`,
+                message: `Your access to ${checked}'s Rox account expired. ${renewHint(checked)}`,
               },
               { status: 401, headers: { [expiredHeader]: '1' } }
             );
@@ -937,7 +937,7 @@ export const accountManagerRuntime = ({
           });
           return Response.json(
             {
-              message: `Could not reach Macro (${service}) for managed account ${checked}`,
+              message: `Could not reach Rox (${service}) for managed account ${checked}`,
             },
             { status: 502 }
           );
@@ -959,7 +959,7 @@ export const accountManagerRuntime = ({
             });
             return Response.json(
               {
-                message: `Your access to ${checked}'s Macro account expired. ${renewHint(checked)}`,
+                message: `Your access to ${checked}'s Rox account expired. ${renewHint(checked)}`,
               },
               { status: 401, headers: { [expiredHeader]: '1' } }
             );
@@ -975,7 +975,7 @@ export const accountManagerRuntime = ({
             });
             return Response.json(
               {
-                message: `Access to ${checked}'s Macro account was revoked or has ended. Ask them with requestAccountAccess if you still need access.`,
+                message: `Access to ${checked}'s Rox account was revoked or has ended. Ask them with requestAccountAccess if you still need access.`,
               },
               { status: 401, headers: { [revokedHeader]: '1' } }
             );

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import FileIcon from '@phosphor/file.svg';
 import WarningIcon from '@phosphor/warning-circle.svg';
 import { Spinner } from '@ui/components/Spinner';
@@ -62,19 +63,23 @@ export function InboundAttachmentPlaceholder(props: {
         <Match when={props.state === 'loading'}>
           <Spinner decorative class="size-4 shrink-0" />
           <span role="status" class="min-w-0 truncate">
-            Loading {props.fileName}…
+            {t('externalConversation.loadingFile', { file: props.fileName })}
           </span>
         </Match>
         <Match when={props.state === 'unavailable'}>
           <WarningIcon class="size-4 shrink-0" aria-hidden="true" />
           <span class="min-w-0 truncate">
-            Attachment unavailable: {props.fileName}
+            {t('externalConversation.fileUnavailable', {
+              file: props.fileName,
+            })}
           </span>
         </Match>
         <Match when={props.state === 'unsupported'}>
           <WarningIcon class="size-4 shrink-0" aria-hidden="true" />
           <span class="min-w-0 truncate">
-            {props.fileName} can't be shown in Rox
+            {t('externalConversation.fileUnsupported', {
+              file: props.fileName,
+            })}
           </span>
         </Match>
       </Switch>
