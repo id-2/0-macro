@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { MacrodStatus } from '@macro/tauri/macrod';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { describe, expect, it, vi } from 'vitest';
@@ -64,14 +65,28 @@ describe('LocalRuntimeSetupPanel', () => {
     ));
 
     expect(
-      await screen.findByText('Found Claude Code on this computer.')
+      await screen.findByText(t('localRuntime.found', { agent: 'Claude Code' }))
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Set up Claude Code' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: t('localRuntime.setUpWith', { agent: 'Claude Code' }),
+      })
+    );
 
-    expect(await screen.findByText('@claude-code is ready')).toBeTruthy();
-    expect(screen.getByText('Sessions run in /home/me/Macro.')).toBeTruthy();
+    expect(
+      await screen.findByText(
+        t('localRuntime.readyTitle', { handle: 'claude-code' })
+      )
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        t('localRuntime.readyWorkspace', { workspace: '/home/me/Macro' })
+      )
+    ).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start a session' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: t('localRuntime.startSession') })
+    );
     expect(onOpenSession).toHaveBeenCalledWith({
       botId: 'bot-1',
       name: 'Claude Code',
@@ -98,8 +113,14 @@ describe('LocalRuntimeSetupPanel', () => {
     ));
 
     expect(await screen.findByText('the pairing code expired')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('@claude-code is ready')).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: t('localRuntime.tryAgain') })
+    );
+    expect(
+      await screen.findByText(
+        t('localRuntime.readyTitle', { handle: 'claude-code' })
+      )
+    ).toBeTruthy();
   });
 
   it('does not start setup when closed while it is still looking for agents', async () => {
@@ -142,8 +163,10 @@ describe('LocalRuntimeSetupPanel', () => {
     ));
 
     expect(
-      await screen.findByRole('button', { name: 'Scan again' })
+      await screen.findByRole('button', { name: t('localRuntime.scanAgain') })
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Set up/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: t('localRuntime.setUp') })
+    ).toBeNull();
   });
 });

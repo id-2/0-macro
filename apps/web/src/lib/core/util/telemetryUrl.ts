@@ -31,7 +31,8 @@ export function redactPrivatePageTokens(value: string): string {
  * events, such as the signup conversion, with the code removed. A teammate's
  * People read loses its agent id and person key, as the harness's own spans
  * do. A link to a bot's live screen (`*.browser.run`) loses all of its address:
- * whoever has it sees the bot's browser.
+ * whoever has it sees the bot's browser. A computer's pairing code goes too:
+ * until it expires, any account that has it can take the computer.
  */
 export function redactLinkTokens(value: string): string {
   return redactPrivatePageTokens(value)
@@ -42,6 +43,11 @@ export function redactLinkTokens(value: string): string {
         `/teammates/:agent/people${key ? '/:person' : ''}`
     )
     .replace(/((?:[?&]|%3F|%26)token(?:=|%3D))[^&%#\s"']+/gi, '$1:sessionCode')
+    .replace(
+      /((?:[?&]|%(?:25)*(?:3F|26))pair(?:=|%(?:25)*3D))[^&%#\s"']+/gi,
+      '$1:pairingCode'
+    )
+    .replace(/(\/harness-pairings\/)[^/?#\s"']+/g, '$1:pairingCode')
     .replace(
       /((?:https?|wss?):\/\/(?:[\w-]+\.)*browser\.run)[/?#][^\s"'<>]*/gi,
       '$1/:screen'
