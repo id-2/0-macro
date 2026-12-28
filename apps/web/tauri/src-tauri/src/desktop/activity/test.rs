@@ -56,8 +56,57 @@ fn launch_is_one_shot_and_interruptible() {
         10,
     );
     assert_eq!(wait.signal, Signal::Waiting);
-    assert_eq!(wait.wake_ms, None);
+    assert!(wait.wake_ms.is_some());
     assert_eq!(clock.tick(user(), false, 100).signal, Signal::Idle);
+}
+
+#[test]
+fn short_signals_arrive_once_then_stop_even_when_counts_change() {
+    for (mut report, signal, end) in [
+        (
+            Report {
+                waiting: 1,
+                ..user()
+            },
+            Signal::Waiting,
+            560,
+        ),
+        (
+            Report {
+                failed: 1,
+                ..user()
+            },
+            Signal::Error,
+            360,
+        ),
+        (
+            Report {
+                transfer: Transfer::Success,
+                ..user()
+            },
+            Signal::Success,
+            450,
+        ),
+    ] {
+        let mut clock = Playback::launch();
+        let first = clock.tick(report, false, 100);
+        assert_eq!(first.signal, signal);
+        assert_eq!(first.frame_ms, 0);
+        assert!(first.wake_ms.is_some());
+        report.running = 9;
+        assert_eq!(clock.tick(report, false, 99 + end).wake_ms, Some(1));
+        let rest = clock.tick(report, false, 100 + end);
+        assert_eq!(
+            (rest.signal, rest.frame_ms, rest.wake_ms),
+            (signal, 0, None)
+        );
+        assert_eq!(clock.tick(report, true, 150 + end), rest);
+        assert_eq!(clock.tick(report, false, 200 + end), rest);
+        assert_eq!(clock.tick(report, false, u64::MAX), rest);
+        assert_eq!(Playback::launch().tick(report, true, 0), rest);
+        report.reduced_motion = true;
+        assert_eq!(Playback::launch().tick(report, false, 0), rest);
+    }
 }
 
 #[test]
