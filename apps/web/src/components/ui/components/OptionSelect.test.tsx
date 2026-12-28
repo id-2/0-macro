@@ -81,7 +81,8 @@ describe('OptionSelect', () => {
     const { trigger } = setup();
     fireEvent.keyDown(trigger, { key: 'Enter' });
     fireEvent.keyDown(await focusedOption('Board'), { key: 'L' });
-    await focusedOption('List');
+    const list = await focusedOption('List');
+    expect(document.activeElement).toBe(list);
   });
 
   it('chooses an option whose value is empty', async () => {
