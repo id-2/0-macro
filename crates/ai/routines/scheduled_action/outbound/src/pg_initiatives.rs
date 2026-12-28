@@ -101,6 +101,12 @@ impl InitiativeStore for PgInitiatives {
             JOIN agent_configs AS agent ON agent.bot_id = bot.id
             WHERE initiative.enabled AND bot.personal AND bot.owner_user_id IS NOT NULL
               AND bot.deleted_at IS NULL AND bot.paused_at IS NULL
+              AND NOT EXISTS (
+                  SELECT 1 FROM account_user_links link JOIN accounts account ON account.id = link.account_id
+                  WHERE account.status = 'closed'
+                    AND (link.user_profile_id = bot.owner_user_id
+                         OR link.rox_user_id = (SELECT p.rox_user_id FROM "User" p WHERE p.id = bot.owner_user_id))
+              )
             ORDER BY bot.id
             "#,
         )
@@ -129,6 +135,12 @@ impl InitiativeStore for PgInitiatives {
             WHERE initiative.bot_id = $1 AND bot.id = initiative.bot_id
               AND initiative.enabled AND bot.deleted_at IS NULL AND bot.paused_at IS NULL
               AND (initiative.last_day IS NULL OR initiative.last_day < $2)
+              AND NOT EXISTS (
+                  SELECT 1 FROM account_user_links link JOIN accounts account ON account.id = link.account_id
+                  WHERE account.status = 'closed'
+                    AND (link.user_profile_id = bot.owner_user_id
+                         OR link.rox_user_id = (SELECT p.rox_user_id FROM "User" p WHERE p.id = bot.owner_user_id))
+              )
             "#,
             bot.as_uuid(),
             day,
@@ -147,6 +159,12 @@ impl InitiativeStore for PgInitiatives {
                 JOIN bots AS bot ON bot.id = initiative.bot_id
                 WHERE initiative.bot_id = $1 AND initiative.enabled
                   AND bot.deleted_at IS NULL AND bot.paused_at IS NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM account_user_links link JOIN accounts account ON account.id = link.account_id
+                      WHERE account.status = 'closed'
+                        AND (link.user_profile_id = bot.owner_user_id
+                             OR link.rox_user_id = (SELECT p.rox_user_id FROM "User" p WHERE p.id = bot.owner_user_id))
+                  )
             ) AS "on!"
             "#,
             bot.as_uuid(),

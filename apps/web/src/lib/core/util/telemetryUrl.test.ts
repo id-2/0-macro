@@ -87,6 +87,28 @@ describe('meeting URL telemetry', () => {
     expect(redactLinkTokens(input)).toBe(expected);
   });
 
+  it.each([
+    [
+      '/app/settings/runtimes?pair=ABCD-1234',
+      '/app/settings/runtimes?pair=:pairingCode',
+    ],
+    [
+      '/app/login?pair=ABCD-1234&redirect=%2Fsettings%2Fruntimes%3Fpair%3DABCD-1234',
+      '/app/login?pair=:pairingCode&redirect=%2Fsettings%2Fruntimes%3Fpair%3D:pairingCode',
+    ],
+    [
+      '/login/sso?original_url=%2Flogin%3Fredirect%3D%252Fruntimes%253Fpair%253DABCD-1234',
+      '/login/sso?original_url=%2Flogin%3Fredirect%3D%252Fruntimes%253Fpair%253D:pairingCode',
+    ],
+    [
+      'https://app.rox.one/dss/harness-pairings/ABCD-1234/approve',
+      'https://app.rox.one/dss/harness-pairings/:pairingCode/approve',
+    ],
+    ['/app/drive?repair=kept', '/app/drive?repair=kept'],
+  ])('redacts a computer pairing code in %s', (input, expected) => {
+    expect(redactLinkTokens(input)).toBe(expected);
+  });
+
   it('reports sign-in return pages instead of treating them as private', () => {
     const page = '/#/login?token=fake-session-code&signed_up=true';
     expect(redactPrivatePageTokens(page)).toBe(page);

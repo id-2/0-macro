@@ -1399,7 +1399,7 @@ async fn run_history_is_the_last_run_and_the_last_success_ignoring_skipped_runs(
 }
 
 /// Gives `owner` an account with `status`.
-async fn give_account(pool: &PgPool, owner: &str, status: &str) -> Uuid {
+pub(crate) async fn give_account(pool: &PgPool, owner: &str, status: &str) -> Uuid {
     let account = Uuid::new_v4();
     sqlx::query("INSERT INTO accounts (id, status) VALUES ($1, $2)")
         .bind(account)
@@ -1419,7 +1419,7 @@ async fn give_account(pool: &PgPool, owner: &str, status: &str) -> Uuid {
     account
 }
 
-async fn set_account_status(pool: &PgPool, account: Uuid, status: &str) {
+pub(crate) async fn set_account_status(pool: &PgPool, account: Uuid, status: &str) {
     sqlx::query("UPDATE accounts SET status = $2 WHERE id = $1")
         .bind(account)
         .bind(status)
