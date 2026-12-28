@@ -10,7 +10,11 @@ use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use crate::models::{ApplicableHomeLayouts, HomeLayout, HomeLayoutError};
-use crate::ports::{HomeLayoutOwner, HomeLayoutsRepo, HomeLayoutsService, StoredHomeLayouts};
+use crate::ports::{
+    HomeLayoutOwner, HomeLayoutsRepo, HomeLayoutsService, HomeWidgetsRepo, HomeWidgetsService,
+    StoredHomeLayouts,
+};
+use crate::widgets::{HomeSurfaceReport, HomeWidgetSettings, HomeWidgetSettingsPatch, HomeWidgets};
 
 /// Concrete Home layouts service backed by a [HomeLayoutsRepo].
 #[derive(Debug, Clone)]
@@ -113,5 +117,54 @@ impl<R: HomeLayoutsRepo> HomeLayoutsService for HomeLayoutsServiceImpl<R> {
             .delete(&HomeLayoutOwner::Team(team_id(&team)?))
             .await
             .map_err(internal)
+    }
+}
+
+/// Concrete widget settings service backed by a [HomeWidgetsRepo].
+#[derive(Debug, Clone)]
+pub struct HomeWidgetsServiceImpl<R> {
+    repo: R,
+}
+
+impl<R: HomeWidgetsRepo> HomeWidgetsServiceImpl<R> {
+    /// Create a widget settings service backed by the provided repository.
+    pub fn new(repo: R) -> Self {
+        Self { repo }
+    }
+}
+
+impl<R: HomeWidgetsRepo> HomeWidgetsService for HomeWidgetsServiceImpl<R> {
+    #[tracing::instrument(name = "home_widgets.read", err, skip_all)]
+    async fn read(&self, user_id: &RoxUserIdStr<'_>) -> Result<HomeWidgets, HomeLayoutError> {
+        self.repo.read(user_id).await.map_err(internal)
+    }
+
+    #[tracing::instrument(name = "home_widgets.change", skip_all, fields(
+        mail = patch.mail.is_some(),
+        sessions = patch.sessions.is_some(),
+        tracking = patch.tracking.is_some(),
+    ))]
+    async fn change(
+        &self,
+        user_id: &RoxUserIdStr<'_>,
+        patch: HomeWidgetSettingsPatch,
+    ) -> Result<HomeWidgetSettings, HomeLayoutError> {
+        patch.validate()?;
+        self.repo.change(user_id, &patch).await.map_err(internal)
+    }
+
+    #[tracing::instrument(name = "home_widgets.record", skip_all, fields(
+        surface = report.surface.as_ref(),
+        widgets = report.widgets.len(),
+        actions = report.actions.len(),
+    ))]
+    async fn record(
+        &self,
+        user_id: &RoxUserIdStr<'_>,
+        mut report: HomeSurfaceReport,
+    ) -> Result<(), HomeLayoutError> {
+        report.validate()?;
+        report.keep_known_actions();
+        self.repo.record(user_id, &report).await.map_err(internal)
     }
 }

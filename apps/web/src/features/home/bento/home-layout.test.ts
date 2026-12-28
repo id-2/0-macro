@@ -63,3 +63,17 @@ it('keeps order and widths over a trip to the server', () => {
   );
   expect(fromLayout({ widgets: toPlacements(moved) })).toEqual(moved);
 });
+
+it('puts a widget added to the standard layout last', () => {
+  const layout = fromLayout({
+    widgets: [
+      { id: 'mail-assistant', enabled: true, span: '1/2' },
+      { id: 'session-review', enabled: true, span: '1/2' },
+    ],
+  });
+  expect(shownIds(layout)).toEqual([
+    ...shownIds(createDefaultHomeLayout().widgets),
+    'mail-assistant',
+    'session-review',
+  ]);
+});

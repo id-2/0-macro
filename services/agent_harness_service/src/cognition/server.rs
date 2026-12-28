@@ -1047,6 +1047,10 @@ pub async fn build(config: Config, deps: CognitionDeps<'_>) -> anyhow::Result<Co
         skills_registry_tool_context,
         initiative_tool_context,
         time_tracking_tool_context,
+        home_widgets_tool_context: agent_tools::build_home_widgets_tool_context(
+            db.clone(),
+            entity_access_service.clone(),
+        ),
         team_tool_context: agent_tools::build_team_tool_context(db.clone()),
         crm_tool_context,
         pipeline_tool_context,

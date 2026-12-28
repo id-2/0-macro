@@ -3,6 +3,7 @@ import AddressBookIcon from '@icon/system/regular/address-book.svg';
 import CalendarIcon from '@icon/system/regular/calendar-blank.svg';
 import ChatsIcon from '@icon/system/regular/chats-circle.svg';
 import CheckIcon from '@icon/system/regular/check-square.svg';
+import ChecksIcon from '@icon/system/regular/checks.svg';
 import DatabaseIcon from '@icon/system/regular/database.svg';
 import EnvelopeIcon from '@icon/system/regular/envelope.svg';
 import FileIcon from '@icon/system/regular/file-text.svg';
@@ -144,6 +145,22 @@ export const HOME_WIDGET_CATALOG: readonly HomeWidgetMeta[] = [
     title: 'home.feedTitle',
     hint: 'home.feedHint',
     icon: NewspaperIcon,
+    defaultSpan: '1/2',
+    defaultEnabled: false,
+  },
+  {
+    id: 'mail-assistant',
+    title: 'homeWidgets.mailTitle',
+    hint: 'homeWidgets.mailHint',
+    icon: EnvelopeIcon,
+    defaultSpan: '1/2',
+    defaultEnabled: false,
+  },
+  {
+    id: 'session-review',
+    title: 'homeWidgets.sessionsTitle',
+    hint: 'homeWidgets.sessionsHint',
+    icon: ChecksIcon,
     defaultSpan: '1/2',
     defaultEnabled: false,
   },

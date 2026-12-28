@@ -121,6 +121,9 @@ pub use initiatives::{
     ToolInitiativeService, ToolInitiativeToolContext, build_initiative_tool_context,
 };
 
+mod home_widgets;
+pub use home_widgets::{ToolHomeWidgetsToolContext, build_home_widgets_tool_context};
+
 mod time_entries;
 pub use time_entries::{ToolTimeTrackingToolContext, build_time_tracking_tool_context};
 
@@ -2703,6 +2706,8 @@ pub struct ToolServiceContext {
     pub initiative_tool_context: ToolInitiativeToolContext,
     /// Time logged on tasks.
     pub time_tracking_tool_context: ToolTimeTrackingToolContext,
+    /// The person's configurable Home widgets.
+    pub home_widgets_tool_context: ToolHomeWidgetsToolContext,
     pub team_tool_context: ToolTeamToolContext,
     pub crm_tool_context: ToolCrmToolContext,
     /// CRM pipelines: deals by record, fields by name.

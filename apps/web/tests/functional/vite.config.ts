@@ -146,6 +146,7 @@ export default defineConfig(async (environment) => {
           appNavigation: resolve(directory, 'app-navigation/index.html'),
           dailyBrief: resolve(directory, 'daily-brief/index.html'),
           homeDashboard: resolve(directory, 'home-dashboard/index.html'),
+          homeWidgets: resolve(directory, 'home-widgets/index.html'),
           shellChrome: resolve(directory, 'shell-chrome/index.html'),
           prPageLarge: resolve(directory, 'pr-page-large/index.html'),
           changesPaneLarge: resolve(directory, 'changes-pane-large/index.html'),

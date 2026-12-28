@@ -61,8 +61,10 @@ use {
     gtm_invite_outbound::pg_gtm_invite_repo::PgGtmInviteRepo,
 };
 use {
-    home_layouts_core::service::HomeLayoutsServiceImpl,
-    home_layouts_outbound::pg_home_layouts_repo::PgHomeLayoutsRepo,
+    home_layouts_core::service::{HomeLayoutsServiceImpl, HomeWidgetsServiceImpl},
+    home_layouts_outbound::{
+        pg_home_layouts_repo::PgHomeLayoutsRepo, pg_home_widgets_repo::PgHomeWidgetsRepo,
+    },
 };
 use {
     native_app_service_core::service::NativeAppServiceImpl,
@@ -220,6 +222,7 @@ pub(crate) type TeamUsageServiceType = TeamUsageServiceImpl<PgTeamUsageRepo>;
 pub(crate) type TeamConsumptionServiceType = TeamConsumptionServiceImpl<PgTeamUsageRepo>;
 pub(crate) type DailyBriefsServiceType = DailyBriefsServiceImpl<PgDailyBriefsRepo>;
 pub(crate) type HomeLayoutsServiceType = HomeLayoutsServiceImpl<PgHomeLayoutsRepo>;
+pub(crate) type HomeWidgetsServiceType = HomeWidgetsServiceImpl<PgHomeWidgetsRepo>;
 pub(crate) type WorkspaceLayoutsServiceType = WorkspaceLayoutsServiceImpl<PgWorkspaceLayoutsRepo>;
 pub(crate) type UserLanguageServiceType = crate::service::default_bot::LanguageNamesDefaultBot<
     UserLanguageServiceImpl<PgUserLanguageRepo>,
@@ -558,6 +561,7 @@ pub(crate) struct ApiContext {
     pub team_consumption_service: Arc<TeamConsumptionServiceType>,
     pub daily_briefs_service: Arc<DailyBriefsServiceType>,
     pub home_layouts_service: Arc<HomeLayoutsServiceType>,
+    pub home_widgets_service: Arc<HomeWidgetsServiceType>,
     pub workspace_layouts_service: Arc<WorkspaceLayoutsServiceType>,
     pub system_status_service: Arc<SystemStatusServiceType>,
     pub rate_limit_service: RateLimiter,

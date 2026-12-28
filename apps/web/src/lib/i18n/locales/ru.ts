@@ -87,6 +87,7 @@ import feed from './ru/feed';
 import feedCategories from './ru/feed-categories';
 import githubConnect from './ru/github-connect';
 import home from './ru/home';
+import homeWidgets from './ru/home-widgets';
 import imap from './ru/imap';
 import importJobs from './ru/import-jobs';
 import kb from './ru/kb';
@@ -278,6 +279,7 @@ export default {
   entityIcons,
   githubConnect,
   home,
+  homeWidgets,
   imap,
   importJobs,
   kb,

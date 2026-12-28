@@ -81,6 +81,10 @@ import type {
   GtmInviteOfferStatus,
   HandleErrorResponse,
   HomeLayout,
+  HomeSurfaceReport,
+  HomeWidgetSettings,
+  HomeWidgetSettingsPatch,
+  HomeWidgets,
   InitGithubLinkParams,
   InitGithubLinkResponse,
   InitGmailLinkParams,
@@ -10360,6 +10364,187 @@ export const deletePersonalHomeLayout = async (
     status: res.status,
     headers: res.headers,
   } as deletePersonalHomeLayoutResponse;
+};
+
+export type getHomeWidgetsResponse200 = {
+  data: HomeWidgets;
+  status: 200;
+};
+
+export type getHomeWidgetsResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type getHomeWidgetsResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type getHomeWidgetsResponseSuccess = getHomeWidgetsResponse200 & {
+  headers: Headers;
+};
+export type getHomeWidgetsResponseError = (
+  | getHomeWidgetsResponse401
+  | getHomeWidgetsResponse500
+) & {
+  headers: Headers;
+};
+
+export type getHomeWidgetsResponse =
+  | getHomeWidgetsResponseSuccess
+  | getHomeWidgetsResponseError;
+
+export const getGetHomeWidgetsUrl = () => {
+  return `/user/home-widgets`;
+};
+
+/**
+ * @summary The caller's Home widget settings, and what is remembered about their use.
+ */
+export const getHomeWidgets = async (
+  options?: RequestInit
+): Promise<getHomeWidgetsResponse> => {
+  const res = await fetch(getGetHomeWidgetsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getHomeWidgetsResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getHomeWidgetsResponse;
+};
+
+export type patchHomeWidgetsResponse200 = {
+  data: HomeWidgetSettings;
+  status: 200;
+};
+
+export type patchHomeWidgetsResponse400 = {
+  data: ErrorResponse;
+  status: 400;
+};
+
+export type patchHomeWidgetsResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type patchHomeWidgetsResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type patchHomeWidgetsResponseSuccess = patchHomeWidgetsResponse200 & {
+  headers: Headers;
+};
+export type patchHomeWidgetsResponseError = (
+  | patchHomeWidgetsResponse400
+  | patchHomeWidgetsResponse401
+  | patchHomeWidgetsResponse500
+) & {
+  headers: Headers;
+};
+
+export type patchHomeWidgetsResponse =
+  | patchHomeWidgetsResponseSuccess
+  | patchHomeWidgetsResponseError;
+
+export const getPatchHomeWidgetsUrl = () => {
+  return `/user/home-widgets`;
+};
+
+/**
+ * @summary Change the caller's Home widget settings. What the body leaves out stays.
+Turning a tracking choice off deletes what it had collected.
+ */
+export const patchHomeWidgets = async (
+  homeWidgetSettingsPatch: HomeWidgetSettingsPatch,
+  options?: RequestInit
+): Promise<patchHomeWidgetsResponse> => {
+  const res = await fetch(getPatchHomeWidgetsUrl(), {
+    ...options,
+    ...jsonRequestOptions('PATCH', homeWidgetSettingsPatch, options?.headers),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: patchHomeWidgetsResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as patchHomeWidgetsResponse;
+};
+
+export type reportHomeWidgetsResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type reportHomeWidgetsResponse400 = {
+  data: ErrorResponse;
+  status: 400;
+};
+
+export type reportHomeWidgetsResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type reportHomeWidgetsResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type reportHomeWidgetsResponseSuccess = reportHomeWidgetsResponse204 & {
+  headers: Headers;
+};
+export type reportHomeWidgetsResponseError = (
+  | reportHomeWidgetsResponse400
+  | reportHomeWidgetsResponse401
+  | reportHomeWidgetsResponse500
+) & {
+  headers: Headers;
+};
+
+export type reportHomeWidgetsResponse =
+  | reportHomeWidgetsResponseSuccess
+  | reportHomeWidgetsResponseError;
+
+export const getReportHomeWidgetsUrl = () => {
+  return `/user/home-widgets/report`;
+};
+
+/**
+ * @summary Take what one of the caller's surfaces saw: which widgets it shows, in
+what order and state. Action counts and the workspace are kept only when
+the caller lets them be.
+ */
+export const reportHomeWidgets = async (
+  homeSurfaceReport: HomeSurfaceReport,
+  options?: RequestInit
+): Promise<reportHomeWidgetsResponse> => {
+  const res = await fetch(getReportHomeWidgetsUrl(), {
+    ...options,
+    ...jsonRequestOptions('POST', homeSurfaceReport, options?.headers),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: reportHomeWidgetsResponse['data'] = body
+    ? JSON.parse(body)
+    : undefined;
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as reportHomeWidgetsResponse;
 };
 
 export type getUserLanguageResponse200 = {

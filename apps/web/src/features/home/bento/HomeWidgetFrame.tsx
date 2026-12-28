@@ -28,6 +28,8 @@ export function HomeWidgetFrame(props: {
   meta?: string;
   checkedAt?: Date;
   actions?: readonly HomeWidgetAction[];
+  /** Icon controls after the links, such as the widget's own settings. */
+  controls?: JSX.Element;
   children: JSX.Element;
 }) {
   const catalog = () => HOME_WIDGET_META_MAP[props.id];
@@ -78,6 +80,7 @@ export function HomeWidgetFrame(props: {
               </Button>
             )}
           </For>
+          {props.controls}
         </div>
       </header>
       <div class="flex min-h-0 flex-1 flex-col">{props.children}</div>
@@ -112,7 +115,7 @@ function HomeListRow(props: { item: HomeListItem }) {
   );
 }
 
-function HomeListError(props: { retry?: () => void }) {
+export function HomeListError(props: { retry?: () => void }) {
   return (
     <div role="alert" class="flex flex-wrap items-center gap-2 px-2 py-2">
       <WarningIcon class="size-4 shrink-0 text-failure" aria-hidden="true" />
@@ -121,6 +124,29 @@ function HomeListError(props: { retry?: () => void }) {
         {(retry) => (
           <Button variant="secondary" size="xs" onClick={() => retry()()}>
             {t('home.retry')}
+          </Button>
+        )}
+      </Show>
+    </div>
+  );
+}
+
+/** Why a widget lists nothing and what to do about it. */
+export function HomeWidgetNotice(props: {
+  text: string;
+  action?: HomeWidgetAction;
+}) {
+  return (
+    <div class="flex flex-1 flex-col items-start justify-center gap-2 px-2 py-2">
+      <p class="text-sm text-ink-muted">{props.text}</p>
+      <Show when={props.action}>
+        {(action) => (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => action().onClick()}
+          >
+            {action().label}
           </Button>
         )}
       </Show>
@@ -150,20 +176,7 @@ export function HomeWidgetList(props: {
         <HomeListError retry={props.state.retry} />
       </Match>
       <Match when={props.state.items.length === 0}>
-        <div class="flex flex-1 flex-col items-start justify-center gap-2 px-2 py-2">
-          <p class="text-sm text-ink-muted">{props.empty}</p>
-          <Show when={props.emptyAction}>
-            {(action) => (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => action().onClick()}
-              >
-                {action().label}
-              </Button>
-            )}
-          </Show>
-        </div>
+        <HomeWidgetNotice text={props.empty} action={props.emptyAction} />
       </Match>
       <Match when={true}>
         <Show when={props.state.stale}>
