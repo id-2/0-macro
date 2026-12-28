@@ -6,7 +6,15 @@ import PulseIcon from '@icon/system/regular/pulse.svg';
 import SlidersIcon from '@icon/system/regular/sliders-horizontal.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import { Button, cn } from '@ui';
-import { createMemo, createSignal, For, type JSX, Show } from 'solid-js';
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  type JSX,
+  on,
+  Show,
+} from 'solid-js';
 import {
   WidgetCatalog,
   WidgetControls,
@@ -26,6 +34,8 @@ const SPAN_CLASS: Record<HomeWidgetSpan, string> = {
 export type HomeBentoViewProps = {
   renderWidget: (id: HomeWidgetId) => JSX.Element;
   renderActivityDock: () => JSX.Element;
+  /** Told which widgets Home shows, first to last, once arranging is over. */
+  onShown?: (ids: readonly HomeWidgetId[]) => void;
 };
 
 type HomeLayout = ReturnType<typeof useHomeLayout>;
@@ -167,6 +177,11 @@ export function HomeBentoView(props: HomeBentoViewProps) {
   let customizeButton: HTMLButtonElement | undefined;
 
   const visibleIds = createMemo(() => layout.visibleWidgets().map((w) => w.id));
+  createEffect(
+    on([visibleIds, layout.editing], ([ids, editing]) => {
+      if (!editing) props.onShown?.(ids);
+    })
+  );
   const activityOpen = () => layout.layout().activeDockPanel === 'activity';
 
   const announcePlace = (id: HomeWidgetId) =>

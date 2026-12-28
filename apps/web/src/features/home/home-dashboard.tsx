@@ -3,27 +3,17 @@ import {
   createPersistedComposerDraft,
   HOME_CONVERSATION_DRAFT_KEY,
 } from '@app/features/agents-view/primitives/composer-draft';
-import { createAgentRosterSource } from '@app/features/agents-view/queries/agent-roster-source';
-import { startPendingSession } from '@app/features/block-agent/context/pending-session';
 import {
   driveFolderContent,
   drivePinsContent,
 } from '@app/features/drive-view/drive-hosted-content';
 import { useOpenFeedPage } from '@app/features/feed/context/feed-context';
 import { FeedWidget } from '@app/features/feed/FeedWidget';
-import { openEntityInSplitFromUnifiedList } from '@app/features/next-soup/utils';
-import {
-  tasksTabSearch,
-  tasksTabSearchCodec,
-} from '@app/features/tasks-view/tasks-tab-search';
 import { formatLocale, t } from '@app/lib/i18n';
-import { globalSplitManager } from '@app/signal/splitLayout';
 import {
   favoriteSplitContent,
   useFavoriteDisplayName,
 } from '@app/util/favorites';
-import { navigateToSidebarView } from '@components/app/app-sidebar/sidebar';
-import { useSplitLayout } from '@components/app/split-layout/layout';
 import { toast } from '@core/component/Toast/Toast';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { useUserId } from '@core/context/user';
@@ -61,6 +51,14 @@ import {
   type RoxdMachine,
   StatusWidget,
 } from './bento/widgets/StatusWidget';
+import {
+  HomeSurfaceProvider,
+  useHomeSurface,
+  useWidgetState,
+} from './context/home-surface-context';
+import { useHomeChat, useHomeNavigation } from './home-navigation';
+import { useHomeSurfaceTracker } from './home-surface';
+import { ConnectedMailAssistantWidget } from './mail-assistant';
 import { HOME_BENTO_INPUT } from './queries/home-bento-query';
 import {
   HOME_AGENTS_MAIL_INPUT,
@@ -76,6 +74,7 @@ import {
   useHomeEntities,
   useMyOpenTasks,
 } from './queries/use-home-lists';
+import { ConnectedSessionReviewWidget } from './session-review';
 
 const LIST_ROWS = 6;
 const ACTIVITY_ROWS = 12;
@@ -127,39 +126,6 @@ const kindBadge = (entity: EntityData): string | undefined =>
     .with('calendar_event', () => t('home.badgeMeeting'))
     .with('call', () => t('home.badgeCall'))
     .otherwise(() => undefined);
-
-function useHomeNavigation() {
-  const layout = useSplitLayout();
-  const openSection = (
-    viewId: string,
-    search?: Parameters<typeof navigateToSidebarView>[0]['search']
-  ) => {
-    navigateToSidebarView({
-      viewId,
-      search,
-      shiftKey: false,
-      openWithSplit: layout.openWithSplit,
-      referredFrom: 'sidebar',
-    });
-  };
-  return {
-    openContent: layout.openWithSplit,
-    openSection,
-    openEntity: (entity: EntityData) =>
-      fireAndForget(
-        openEntityInSplitFromUnifiedList(entity, {}),
-        'home-open-entity'
-      ),
-    /** The open tasks of the viewer: the set the task widget counts. */
-    openMyTasks: () =>
-      openSection('tasks', {
-        [tasksTabSearch.namespace]: tasksTabSearchCodec.serialize({
-          ...tasksTabSearch.defaults,
-          tab: 'my-tasks',
-        }),
-      }),
-  };
-}
 
 type RowText = {
   badge?: (entity: EntityData) => string | undefined;
@@ -217,7 +183,17 @@ function RecentWidget(props: {
     () => props.input,
     () => props.belongs
   );
-  const rows = createRows(list, LIST_ROWS, navigation.openEntity, props.text);
+  const surface = useHomeSurface();
+  const open = (entity: EntityData) => {
+    surface.count(props.id, 'open_item');
+    navigation.openEntity(entity);
+  };
+  const rows = createRows(list, LIST_ROWS, open, props.text);
+  useWidgetState(props.id, () => {
+    if (rows.status !== 'ready')
+      return rows.status === 'error' ? 'error' : undefined;
+    return rows.items.length > 0 ? 'ready' : 'empty';
+  });
   return (
     <HomeWidgetFrame
       id={props.id}
@@ -325,36 +301,25 @@ function DrivePinsWidget() {
 function ConnectedAskRoxWidget() {
   const navigation = useHomeNavigation();
   const userId = useUserId();
-  const roster = createAgentRosterSource();
+  const chat = useHomeChat();
   const { draft, setDraft } = createPersistedComposerDraft(
     HOME_CONVERSATION_DRAFT_KEY,
     userId
   );
 
   const startChat = (prompt: string) => {
-    const agent = roster.roster()[0];
-    const splits = globalSplitManager();
-    if (!agent || !splits) {
+    const start = chat();
+    if (!start) {
       // Agents opens on its composer; the message stays in the draft here.
       navigation.openSection('agents');
       return;
     }
     setDraft('');
-    const id = startPendingSession({
-      botId: agent.botId,
-      prompt,
-      userId: userId(),
-      submitSurface: 'home',
-      onFailure: () => {
-        // Never over a message the person has started since.
-        if (!draft()) setDraft(prompt);
-        toast.failure(t('home.askFailed'));
-      },
+    start(prompt, () => {
+      // Never over a message the person has started since.
+      if (!draft()) setDraft(prompt);
+      toast.failure(t('home.askFailed'));
     });
-    splits.openWithSplit(
-      { type: 'agent', id },
-      { activate: true, preferNewSplit: true }
-    );
   };
 
   return (
@@ -502,6 +467,8 @@ function HomeWidget(props: { id: HomeWidgetId }) {
     .with('my-tasks', () => <MyTasksWidget />)
     .with('drive-pinned', () => <DrivePinsWidget />)
     .with('feed', () => <FeedHomeWidget />)
+    .with('mail-assistant', () => <ConnectedMailAssistantWidget />)
+    .with('session-review', () => <ConnectedSessionReviewWidget />)
     .with('shortcuts', () => <ShortcutsWidget />)
     .with('video-lessons', () => <VideoLessonsWidget />)
     .with('recent-sessions', (id) => (
@@ -585,10 +552,14 @@ function HomeWidget(props: { id: HomeWidgetId }) {
 
 /** Home as a grid of widgets, each reading its own data while it is shown. */
 export function HomeDashboard() {
+  const tracker = useHomeSurfaceTracker();
   return (
-    <HomeBentoView
-      renderWidget={(id) => <HomeWidget id={id} />}
-      renderActivityDock={() => <ActivityDock />}
-    />
+    <HomeSurfaceProvider tracker={tracker}>
+      <HomeBentoView
+        renderWidget={(id) => <HomeWidget id={id} />}
+        renderActivityDock={() => <ActivityDock />}
+        onShown={tracker.setShown}
+      />
+    </HomeSurfaceProvider>
   );
 }

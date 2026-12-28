@@ -40,6 +40,12 @@ export const HOME_AGENTS_MAIL_INPUT = latest(
   { skipTargets: ['ef'] }
 );
 
+/** The mail in the inbox: received and not done. */
+export const HOME_INCOMING_MAIL_INPUT = latest(20, {
+  include: { emailDone: false },
+  emailView: 'inbox',
+});
+
 export const HOME_CRM_INPUT = latest(
   20,
   { include: { crmContactHidden: false } },

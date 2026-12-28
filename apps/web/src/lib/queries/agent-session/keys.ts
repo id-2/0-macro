@@ -57,3 +57,16 @@ export const agentSessionAutoArchiveKeys = createQueryKeys(
     detail: (sessionId: string) => ({ queryKey: [sessionId] }),
   }
 );
+
+/**
+ * How a session's latest turn ended. `revision` is when the session last
+ * changed, so a list that hears of a change reads the outcome again.
+ */
+export const agentSessionOutcomeKeys = createQueryKeys('agentSessionOutcome', {
+  session: (sessionId: string) => ({
+    queryKey: [sessionId],
+    contextQueries: {
+      revision: (revision: string) => ({ queryKey: [revision] }),
+    },
+  }),
+});

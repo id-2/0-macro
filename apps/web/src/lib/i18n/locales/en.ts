@@ -176,6 +176,7 @@ import feed from './en/feed';
 import feedCategories from './en/feed-categories';
 import githubConnect from './en/github-connect';
 import home from './en/home';
+import homeWidgets from './en/home-widgets';
 import imap from './en/imap';
 import importJobs from './en/import-jobs';
 import kb from './en/kb';
@@ -407,6 +408,7 @@ export default {
   extensions,
   githubConnect,
   home,
+  homeWidgets,
   imap,
   importJobs,
   kb,
