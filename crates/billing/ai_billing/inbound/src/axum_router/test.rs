@@ -1,10 +1,9 @@
-use super::{ReturnUrlError, UpdateAutoReloadRequest, get_plans_handler, validate_return_url};
+use super::{ReturnUrlError, UpdateAutoReloadRequest, plan_catalog, validate_return_url};
 use ai_billing_core::{
     AUTO_RELOAD_DEFAULT_MINIMUM_CENTS, AUTO_RELOAD_DEFAULT_TARGET_CENTS,
     AUTO_RELOAD_TARGET_MAX_CENTS, AiPricing, AutoReloadThresholds, IncludedAllowanceCents,
-    OverageMarkupPercent, PlanAllowances, PlanTier,
+    OverageMarkupPercent, PlanAllowances, PlanTerms, PlanTermsByTier, PlanTier,
 };
-use axum::extract::State;
 
 #[test]
 fn return_urls_must_be_https_on_the_calling_origin() {
@@ -63,10 +62,10 @@ fn catalog_pricing() -> AiPricing {
     )
 }
 
-#[tokio::test]
-async fn plan_catalog_lists_every_tier_and_marks_the_purchasable_ones() {
+#[test]
+fn plan_catalog_lists_every_tier_and_marks_the_purchasable_ones() {
     let pricing = catalog_pricing();
-    let catalog = get_plans_handler(State(pricing)).await.0;
+    let catalog = plan_catalog(pricing, &PlanTermsByTier::default());
     let summary = catalog
         .plans
         .iter()
@@ -130,9 +129,9 @@ async fn plan_catalog_lists_every_tier_and_marks_the_purchasable_ones() {
     );
 }
 
-#[tokio::test]
-async fn plan_catalog_lists_annual_prices_only_for_plans_sold_annually() {
-    let catalog = get_plans_handler(State(catalog_pricing())).await.0;
+#[test]
+fn plan_catalog_lists_annual_prices_only_for_plans_sold_annually() {
+    let catalog = plan_catalog(catalog_pricing(), &PlanTermsByTier::default());
     let prices = catalog
         .plans
         .iter()
@@ -190,7 +189,7 @@ mod account_manager {
     use super::super::{AiBillingRouterState, ai_billing_router};
     use ai_billing_core::{
         AllowanceDecision, AllowancePosition, AutoReloadThresholds, BillingError, BillingService,
-        CreditPurchase, Result as BillingResult, UsageSnapshot,
+        BuiltInPlanTerms, CreditPurchase, Result as BillingResult, UsageSnapshot,
     };
     use axum::{
         Router,
@@ -366,6 +365,7 @@ mod account_manager {
         ai_billing_router(AiBillingRouterState {
             service: Arc::new(FreePlanBilling),
             pricing: super::catalog_pricing(),
+            plan_terms: Arc::new(BuiltInPlanTerms),
             authorization_state: RoxAuthorizationState::new(Arc::new(Authorization)),
         })
     }
@@ -455,5 +455,38 @@ mod account_manager {
                 "{method} {path} session"
             );
         }
+    }
+}
+
+#[test]
+fn plan_catalog_publishes_the_owners_terms_and_never_an_uncharged_price() {
+    let terms: PlanTermsByTier = [(
+        PlanTier::Business,
+        PlanTerms {
+            description: Some("For teams".into()),
+            benefits: Some(vec!["Everything".into()]),
+            monthly_price_cents: Some(12_000),
+            max_active_routines: Some(5),
+            storage_quota_bytes: Some(2_000_000_000_000),
+            ..PlanTerms::default()
+        },
+    )]
+    .into_iter()
+    .collect();
+    let catalog = plan_catalog(catalog_pricing(), &terms);
+    let [_, premium, business, _] = catalog.plans.as_slice() else {
+        panic!("four plans");
+    };
+    assert_eq!(business.monthly_price_cents, 9_000);
+    assert!(!business.purchasable);
+    assert_eq!(business.description.as_deref(), Some("For teams"));
+    assert_eq!(business.max_active_routines, 5);
+    assert_eq!(business.storage_quota_bytes, Some(2_000_000_000_000));
+
+    // A client tells "not set" from a value by the field's presence.
+    let untouched = serde_json::to_value(premium).unwrap();
+    assert_eq!(untouched["max_active_routines"], 1_000);
+    for absent in ["description", "benefits", "storage_quota_bytes"] {
+        assert!(untouched.get(absent).is_none(), "{absent}");
     }
 }

@@ -91,7 +91,7 @@ async fn fetch_skill_detail_tx(
             r.content_sha256 AS latest_content_sha256,
             r.markdown_body AS latest_markdown_body,
             r.frontmatter_json AS latest_frontmatter_json,
-            COALESCE(ui.enabled, ti.enabled, TRUE) AS "effective_enabled!",
+            COALESCE(ui.enabled, ti.enabled, NOT d.value -> 'off' ? s.id::text, TRUE) AS "effective_enabled!",
             COALESCE(ui.pinned_revision_id, ti.pinned_revision_id) AS effective_pinned_revision_id,
             (
                 SELECT COUNT(*) FROM skill_bindings sb
@@ -102,6 +102,8 @@ async fn fetch_skill_detail_tx(
             s.archived_at
         FROM skills s
         JOIN skill_revisions r ON r.id = s.latest_revision_id
+        LEFT JOIN owner_global_defaults d
+            ON d.area = 'skills' AND s.scope_kind IN ('system', 'extension')
         LEFT JOIN skill_installations ui
             ON ui.skill_id = s.id AND ui.installer_kind = 'user' AND ui.user_id = $1
         LEFT JOIN LATERAL (
@@ -114,6 +116,7 @@ async fn fetch_skill_detail_tx(
             LIMIT 1
         ) ti ON TRUE
         WHERE s.id = $2
+          AND COALESCE(NOT d.value -> 'unavailable' ? s.id::text, TRUE)
           AND (
               s.scope_kind IN ('system', 'extension')
               OR (s.scope_kind = 'personal' AND s.owner_user_id = $1)
@@ -343,7 +346,7 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
                 r.id AS latest_revision_id,
                 r.revision_number AS latest_revision_number,
                 r.content_sha256 AS latest_content_sha256,
-                COALESCE(ui.enabled, ti.enabled, TRUE) AS "effective_enabled!",
+                COALESCE(ui.enabled, ti.enabled, NOT d.value -> 'off' ? s.id::text, TRUE) AS "effective_enabled!",
                 COALESCE(ui.pinned_revision_id, ti.pinned_revision_id) AS effective_pinned_revision_id,
                 (
                     SELECT COUNT(*) FROM skill_bindings sb
@@ -354,6 +357,8 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
                 s.archived_at
             FROM skills s
             JOIN skill_revisions r ON r.id = s.latest_revision_id
+            LEFT JOIN owner_global_defaults d
+                ON d.area = 'skills' AND s.scope_kind IN ('system', 'extension')
             LEFT JOIN skill_installations ui
                 ON ui.skill_id = s.id AND ui.installer_kind = 'user' AND ui.user_id = $1
             LEFT JOIN LATERAL (
@@ -370,6 +375,7 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
                 OR (s.scope_kind = 'personal' AND s.owner_user_id = $1)
                 OR (s.scope_kind = 'team' AND s.owner_team_id IN (SELECT team_id FROM caller_teams))
             )
+              AND COALESCE(NOT d.value -> 'unavailable' ? s.id::text, TRUE)
               AND ($2::boolean OR s.archived_at IS NULL)
               AND ($3::text IS NULL OR s.scope_kind = $3)
               AND ($4::uuid IS NULL OR s.owner_team_id = $4)
@@ -381,7 +387,7 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
                   OR lower(s.description) LIKE $6
                   OR EXISTS (SELECT 1 FROM unnest(s.tags) AS t WHERE lower(t) LIKE $6)
               )
-              AND (NOT $7::boolean OR COALESCE(ui.enabled, ti.enabled, TRUE))
+              AND (NOT $7::boolean OR COALESCE(ui.enabled, ti.enabled, NOT d.value -> 'off' ? s.id::text, TRUE))
             ORDER BY
                 CASE s.scope_kind
                     WHEN 'personal' THEN 0
@@ -455,8 +461,11 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
             )
             SELECT s.id
             FROM skills s
+            LEFT JOIN owner_global_defaults d
+                ON d.area = 'skills' AND s.scope_kind IN ('system', 'extension')
             WHERE s.slug = $2
               AND s.archived_at IS NULL
+              AND COALESCE(NOT d.value -> 'unavailable' ? s.id::text, TRUE)
               AND (
                   s.scope_kind IN ('system', 'extension')
                   OR (s.scope_kind = 'personal' AND s.owner_user_id = $1)
@@ -1057,7 +1066,9 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
                 r.revision_number,
                 r.content_sha256,
                 r.markdown_body,
-                COALESCE(ui.enabled, ti.enabled, TRUE) AS "runtime_enabled!",
+                COALESCE(NOT d.value -> 'unavailable' ? s.id::text, TRUE)
+                    AND COALESCE(ui.enabled, ti.enabled, NOT d.value -> 'off' ? s.id::text, TRUE)
+                    AS "runtime_enabled!",
                 (
                     s.scope_kind = 'team'
                     AND NOT EXISTS (SELECT 1 FROM caller_teams ct WHERE ct.team_id = s.owner_team_id)
@@ -1065,6 +1076,8 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
             FROM skill_session_journal j
             JOIN skills s ON s.id = j.skill_id
             JOIN skill_revisions r ON r.id = j.revision_id
+            LEFT JOIN owner_global_defaults d
+                ON d.area = 'skills' AND s.scope_kind IN ('system', 'extension')
             LEFT JOIN skill_installations ui
                 ON ui.skill_id = s.id AND ui.installer_kind = 'user' AND ui.user_id = $1
             LEFT JOIN LATERAL (
@@ -1126,6 +1139,8 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
             )
             SELECT s.id, s.slug, s.title, s.description, s.updated_at
             FROM skills s
+            LEFT JOIN owner_global_defaults d
+                ON d.area = 'skills' AND s.scope_kind IN ('system', 'extension')
             LEFT JOIN skill_installations ui
                 ON ui.skill_id = s.id AND ui.installer_kind = 'user' AND ui.user_id = $1
             LEFT JOIN LATERAL (
@@ -1139,12 +1154,13 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
             ) ti ON TRUE
             WHERE s.archived_at IS NULL
               AND s.latest_revision_id IS NOT NULL
+              AND COALESCE(NOT d.value -> 'unavailable' ? s.id::text, TRUE)
               AND (
                   s.scope_kind IN ('system', 'extension')
                   OR (s.scope_kind = 'personal' AND s.owner_user_id = $1)
                   OR (s.scope_kind = 'team' AND s.owner_team_id IN (SELECT team_id FROM caller_teams))
               )
-              AND COALESCE(ui.enabled, ti.enabled, TRUE)
+              AND COALESCE(ui.enabled, ti.enabled, NOT d.value -> 'off' ? s.id::text, TRUE)
             ORDER BY s.updated_at DESC, s.id ASC
             LIMIT $2
             "#,
@@ -1179,6 +1195,8 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
             )
             SELECT s.id, s.slug, s.title, r.id AS revision_id, r.markdown_body, r.content_sha256
             FROM skills s
+            LEFT JOIN owner_global_defaults d
+                ON d.area = 'skills' AND s.scope_kind IN ('system', 'extension')
             LEFT JOIN skill_installations ui
                 ON ui.skill_id = s.id AND ui.installer_kind = 'user' AND ui.user_id = $1
             LEFT JOIN LATERAL (
@@ -1195,6 +1213,7 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
                AND r.skill_id = s.id
             WHERE s.id = $2
               AND s.archived_at IS NULL
+              AND COALESCE(NOT d.value -> 'unavailable' ? s.id::text, TRUE)
               AND (
                   s.scope_kind IN ('system', 'extension')
                   OR (s.scope_kind = 'personal' AND s.owner_user_id = $1)
@@ -1242,6 +1261,8 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
             FROM skill_bindings b
             JOIN skills s ON s.id = b.skill_id
             JOIN skill_revisions r ON r.id = b.pinned_revision_id
+            LEFT JOIN owner_global_defaults d
+                ON d.area = 'skills' AND s.scope_kind IN ('system', 'extension')
             LEFT JOIN skill_installations ui
                 ON ui.skill_id = s.id AND ui.installer_kind = 'user' AND ui.user_id = $1
             LEFT JOIN LATERAL (
@@ -1257,7 +1278,8 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
               AND b.target_id = $3
               AND s.archived_at IS NULL
               AND (s.scope_kind <> 'team' OR s.owner_team_id IN (SELECT team_id FROM caller_teams))
-              AND COALESCE(ui.enabled, ti.enabled, TRUE)
+              AND COALESCE(NOT d.value -> 'unavailable' ? s.id::text, TRUE)
+              AND COALESCE(ui.enabled, ti.enabled, NOT d.value -> 'off' ? s.id::text, TRUE)
             ORDER BY b.created_at ASC
             LIMIT 64
             "#,

@@ -1,5 +1,6 @@
 import { LocalRuntimeSetup } from '@app/features/local-runtime/local-runtime-setup';
 import { useBundledRuntime } from '@app/features/local-runtime/queries/bundled-runtime';
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import LaptopIcon from '@icon/system/regular/laptop.svg';
@@ -48,7 +49,7 @@ export function LocalRuntimeCard() {
       {(runtime) => (
         <div>
           <h2 class="mb-3 px-6 text-sm font-semibold text-ink">
-            This computer
+            {t('localRuntime.thisComputer')}
           </h2>
           <SettingsCard inset="wide">
             <ThisComputerRuntime
@@ -65,8 +66,8 @@ export function LocalRuntimeCard() {
  * One-click local runtime on the desktop app: the bundled macrod daemon is
  * configured, paired, and supervised without the user touching a terminal.
  * Setup runs through the shared `LocalRuntimeSetupPanel`, which also creates
- * an agent on the runtime; the app-wide `MacrodPairingApprover` approves the
- * daemon's pairing code, so no code is ever typed. A configured daemon that
+ * an agent on the runtime; the app-wide `MacrodPairingApprover` asks before it
+ * approves the daemon's pairing code, so no code is ever typed. A configured daemon that
  * is not running gets `Start`. Mount only where the bundled daemon is
  * available (`useBundledRuntime`).
  */
@@ -140,7 +141,7 @@ export function ThisComputerRuntime(props: {
     try {
       await macrodStart({});
     } catch (error) {
-      toast.failure(errorMessage(error, 'Could not start this computer'));
+      toast.failure(errorMessage(error, t('localRuntime.startFailed')));
     } finally {
       setBusy(false);
     }
@@ -152,7 +153,7 @@ export function ThisComputerRuntime(props: {
     try {
       await macrodStop();
     } catch (error) {
-      toast.failure(errorMessage(error, 'Could not stop this computer'));
+      toast.failure(errorMessage(error, t('localRuntime.stopFailed')));
     } finally {
       setBusy(false);
     }
@@ -173,7 +174,7 @@ export function ThisComputerRuntime(props: {
         <div class="flex min-h-5 items-center justify-between gap-3">
           <div class="flex min-w-0 items-center gap-2">
             <h2 class="min-w-0 text-sm/5 font-medium text-ink">
-              Run agents on this computer
+              {t('localRuntime.title')}
             </h2>
             <StatusDot
               state={
@@ -185,10 +186,10 @@ export function ThisComputerRuntime(props: {
               }
               label={
                 phase() === 'running'
-                  ? 'Running'
+                  ? t('localRuntime.statusRunning')
                   : phase() === 'error'
-                    ? 'Error'
-                    : 'Not running'
+                    ? t('localRuntime.statusError')
+                    : t('localRuntime.statusStopped')
               }
             />
           </div>
@@ -200,14 +201,12 @@ export function ThisComputerRuntime(props: {
               disabled={busy()}
               onClick={() => fireAndForget(stop(), 'local-runtime-card')}
             >
-              Stop
+              {t('localRuntime.stop')}
             </Button>
           </Show>
         </div>
         <p class="mt-1 text-sm text-ink-muted">
-          Rox runs agents you already have installed — Claude Code, Codex, and
-          more — right here on your machine, using your own subscriptions and
-          your local files.
+          {t('localRuntime.cardDescription')}
         </p>
 
         <Switch>
@@ -230,12 +229,14 @@ export function ThisComputerRuntime(props: {
               <Spinner size="sm" decorative />
               <Switch>
                 <Match when={phase() === 'installing-adapter'}>
-                  Installing the agent adapter…
+                  {t('localRuntime.stepConnectInstalling', {
+                    agent: snapshot()?.agentName ?? '',
+                  })}
                 </Match>
                 <Match when={phase() === 'pairing'}>
-                  Connecting this computer to your account…
+                  {t('localRuntime.stepConnectPairing')}
                 </Match>
-                <Match when>Starting…</Match>
+                <Match when>{t('localRuntime.starting')}</Match>
               </Switch>
             </div>
           </Match>
@@ -267,10 +268,10 @@ export function ThisComputerRuntime(props: {
               fallback={
                 <div class="mt-4 flex flex-wrap items-center gap-3">
                   <p class="text-sm text-ink-muted">
-                    <span class="font-medium text-ink">
-                      {snapshot()?.agentName ?? 'Your agent'}
-                    </span>{' '}
-                    is connected, but no Rox agent runs on it yet.
+                    {t('localRuntime.noRoxAgent', {
+                      agent:
+                        snapshot()?.agentName ?? t('localRuntime.yourAgent'),
+                    })}
                   </p>
                   <Button
                     type="button"
@@ -278,27 +279,26 @@ export function ThisComputerRuntime(props: {
                     size="sm"
                     onClick={() => setSetup({ running: snapshot() })}
                   >
-                    Create agent
+                    {t('localRuntime.createAgent')}
                   </Button>
                 </div>
               }
             >
               {(agent) => (
-                <p class="mt-4 text-sm text-ink-muted">
-                  <span class="font-medium text-ink">
-                    @{agent().bot.handle}
-                  </span>{' '}
-                  is ready
+                <div class="mt-4 flex flex-col gap-1 text-sm text-ink-muted">
+                  <p>
+                    {t('localRuntime.agentReady', {
+                      handle: agent().bot.handle,
+                    })}
+                  </p>
                   <Show when={snapshot()?.workspace}>
                     {(dir) => (
-                      <>
-                        {' '}
-                        in <span class="font-mono text-xs">{dir()}</span>
-                      </>
+                      <p>
+                        {t('localRuntime.readyWorkspace', { workspace: dir() })}
+                      </p>
                     )}
                   </Show>
-                  . Keep the app open while you use it.
-                </p>
+                </div>
               )}
             </Show>
           </Match>
@@ -306,8 +306,7 @@ export function ThisComputerRuntime(props: {
           <Match when={phase() === 'error'}>
             <div class="mt-4 flex flex-wrap items-center gap-3">
               <p class="text-sm text-failure">
-                {snapshot()?.lastError ??
-                  'This computer stopped running agents.'}
+                {snapshot()?.lastError ?? t('localRuntime.stopped')}
               </p>
               <Button
                 type="button"
@@ -320,7 +319,7 @@ export function ThisComputerRuntime(props: {
                     : setSetup({})
                 }
               >
-                Try again
+                {t('localRuntime.tryAgain')}
               </Button>
             </div>
           </Match>
@@ -328,7 +327,7 @@ export function ThisComputerRuntime(props: {
           <Match when={configured()}>
             <div class="mt-4 flex flex-wrap items-center gap-3">
               <p class="text-sm text-ink-muted">
-                This computer is set up but not running.
+                {t('localRuntime.setUpNotRunning')}
               </p>
               <Button
                 type="button"
@@ -339,7 +338,7 @@ export function ThisComputerRuntime(props: {
                   fireAndForget(startExisting(), 'local-runtime-card')
                 }
               >
-                {busy() ? 'Starting…' : 'Start'}
+                {busy() ? t('localRuntime.starting') : t('localRuntime.start')}
               </Button>
             </div>
           </Match>
@@ -352,7 +351,7 @@ export function ThisComputerRuntime(props: {
                 size="sm"
                 onClick={() => setSetup({})}
               >
-                Set up
+                {t('localRuntime.setUp')}
               </Button>
             </div>
           </Match>

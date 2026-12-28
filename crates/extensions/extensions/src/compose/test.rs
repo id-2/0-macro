@@ -1158,6 +1158,23 @@ async fn http_effective_and_r1_fields_on_postgres(pool: PgPool) {
         effective.packages[0].granted_capabilities,
         vec!["tasks.read".to_owned(), "tasks.write".to_owned()]
     );
+
+    // 6. A plugin the platform owner made unavailable stops for everyone, and
+    //    its installs stay.
+    sqlx::query!(
+        r#"UPDATE owner_global_defaults SET value = jsonb_build_object('unavailable', $1::text[])
+           WHERE area = 'plugins'"#,
+        &[PKG_TASKS.to_owned()]
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert!(http.effective(&caller).await.unwrap().packages.is_empty());
+    let health = http
+        .diagnostics(&caller, personal_profile.0, Some(PKG_TASKS.to_owned()))
+        .await
+        .unwrap();
+    assert_eq!(health[0].policy.code.as_deref(), Some("policy_denied"));
 }
 
 // ----------------------------------------------------------------------------

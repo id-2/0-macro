@@ -112,6 +112,7 @@ export const authExcluded = [
   // Internal progress reader for the same web-only PR lifecycle actions.
   'getGithubPullRequestMergeStatus',
   'getGtmInviteOffer',
+  'getGlobalDefaults',
   'getHomeLayouts',
   // Settings of the app's own Home widgets, and what Home reports about them.
   'getHomeWidgets',

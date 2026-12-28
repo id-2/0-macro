@@ -705,7 +705,7 @@ fn stopped_by_user(app: &AppHandle) -> bool {
 
 /// At app launch: resume the daemon whenever a config exists and the user has
 /// not stopped it, so agents are reachable without opening settings. A config
-/// whose credential lapsed re-pairs, and the webview approves the new code.
+/// whose credential lapsed re-pairs, and the webview asks the user before approving the new code.
 pub(crate) fn autostart(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {

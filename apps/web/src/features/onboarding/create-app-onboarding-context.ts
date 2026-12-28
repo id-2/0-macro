@@ -89,7 +89,6 @@ function heldApps(connectors: readonly Connector[]): HeldApp[] {
 const CONNECTED_TOOLS_POLL_MS = 5_000;
 
 type UserInfoResult = {
-  isLoading: boolean;
   isError: boolean;
   isPending: boolean;
   error: Error | null;
@@ -119,12 +118,15 @@ async function createdTeamId(creation: Promise<{ id: string }>) {
   }
 }
 
-function toViewerState(result: UserInfoResult): ViewerState {
+/** The viewer behind onboarding's always-enabled user-info query. */
+export function toViewerState(result: UserInfoResult): ViewerState {
   // Guarded: an unguarded `data` read suspends while the query is pending.
   const data = queryReadyGate(result) ? result.data : undefined;
   // A signed-out visitor's request 401s rather than answering unauthenticated.
+  // Pending counts as loading even while nothing is fetching: the first account
+  // seen in a browser clears the query memory just before it is read again.
   const authenticated = deriveIsAuthenticated({
-    isLoading: result.isLoading,
+    isLoading: result.isPending,
     isError: result.isError,
     error: result.error,
     data,

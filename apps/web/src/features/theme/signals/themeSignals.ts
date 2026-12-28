@@ -1,3 +1,4 @@
+import { globalDefaults } from '@app/signal/global-defaults';
 import { makePersisted } from '@solid-primitives/storage';
 import { createMemo, createRoot, createSignal } from 'solid-js';
 import {
@@ -110,16 +111,41 @@ export const [committedThemeAccent, setCommittedThemeAccent] = createSignal(
 // Per-mode theme preferences, persisted to localStorage. The active one is
 // applied by systemThemeEffect / resolveActiveThemeId (themeUtils.ts): the light
 // theme when themeMode is 'light' (or 'system' + OS light), the dark theme when
-// 'dark' (or 'system' + OS dark).
-export const [lightModeTheme, setLightModeTheme] = makePersisted(
-  createSignal<string>(firstVisit ? DEFAULT_LIGHT_THEME : NEUTRAL_LIGHT_THEME),
+// 'dark' (or 'system' + OS dark). Null until the person picks one: they then
+// follow the platform owner's theme for the mode, or the built-in one.
+const [ownLightTheme, setLightModeTheme] = makePersisted(
+  createSignal<string | null>(null),
   { name: 'rox-light-mode-theme' }
 );
-
-export const [darkModeTheme, setDarkModeTheme] = makePersisted(
-  createSignal<string>(DEFAULT_DARK_THEME),
+const [ownDarkTheme, setDarkModeTheme] = makePersisted(
+  createSignal<string | null>(null),
   { name: 'rox-dark-mode-theme' }
 );
+
+export { setDarkModeTheme, setLightModeTheme };
+
+/** The built-in light theme this browser started with. Apart from the person's
+ *  own pick, so the platform owner's theme still reaches people who made none. */
+const [builtInLightTheme, setBuiltInLightTheme] = makePersisted(
+  createSignal<string>(NEUTRAL_LIGHT_THEME),
+  { name: 'rox-built-in-light-theme' }
+);
+
+const startingTheme = (
+  mode: ThemeV3['mode'],
+  ownerChoice: string | null | undefined,
+  builtIn: string
+) =>
+  themes().find((theme) => theme.id === ownerChoice && theme.mode === mode)
+    ?.id ?? builtIn;
+
+export const lightModeTheme = () =>
+  ownLightTheme() ??
+  startingTheme('light', globalDefaults().lightTheme, builtInLightTheme());
+
+export const darkModeTheme = () =>
+  ownDarkTheme() ??
+  startingTheme('dark', globalDefaults().darkTheme, DEFAULT_DARK_THEME);
 
 /** The "Active theme" mode: pin a fixed light or dark theme, or follow the OS
  *  ('system'). Drives which per-mode theme (lightModeTheme/darkModeTheme) is
@@ -154,11 +180,9 @@ export const [themeMode, setThemeMode] = makePersisted(
   { name: 'macro-theme-mode' }
 );
 
-// A new person starts in the light-blue theme whatever the OS prefers. Stored at
-// once, because the next visit no longer counts as the first.
+// Stored at once, because the next visit no longer counts as the first.
 if (firstVisit) {
-  setLightModeTheme(DEFAULT_LIGHT_THEME);
-  setThemeMode('light');
+  setBuiltInLightTheme(DEFAULT_LIGHT_THEME);
 }
 
 const supportsMatchMedia =

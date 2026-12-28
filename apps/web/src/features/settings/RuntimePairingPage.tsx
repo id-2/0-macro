@@ -5,8 +5,8 @@ import {
 import { useBundledRuntime } from '@app/features/local-runtime/queries/bundled-runtime';
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
+import { useSignedInAccountLabel } from '@core/user/signed-in-account';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { ThrownResultError } from '@core/util/result';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import {
   useApproveHarnessPairingMutation,
@@ -28,13 +28,10 @@ import {
   RuntimeSetupSteps,
   type ThisComputerSetup,
 } from './components/runtime-setup-steps';
+import { pairingFailureMessage } from './pairing-failure';
 import { ChoiceRow, SettingsPage, SettingsSurface } from './primitives';
 
 type HarnessShare = 'Private' | 'Team';
-
-function failureMessage(error: unknown, fallback: string): string {
-  return (error instanceof ThrownResultError && error.message) || fallback;
-}
 
 function expiresInMinutes(expiresAt: string): number {
   return Math.max(
@@ -84,6 +81,7 @@ export function RuntimePairingPage(props: {
   const pairingFormShown = () =>
     machineSetupRoute(bundled(), otherMachine()) === 'install';
 
+  const account = useSignedInAccountLabel();
   const pairingQuery = useHarnessPairingQuery(committedCode);
   const approveMutation = useApproveHarnessPairingMutation();
   const currentTeamQuery = useCurrentTeamQuery();
@@ -101,7 +99,10 @@ export function RuntimePairingPage(props: {
 
   const lookupError = () =>
     committedCode() !== undefined && pairingQuery.isError
-      ? failureMessage(pairingQuery.error, t('settingsMachines.pairingInvalid'))
+      ? pairingFailureMessage(
+          pairingQuery.error,
+          t('settingsMachines.lookupFailed')
+        )
       : undefined;
   const errorMessage = () => approveError() ?? lookupError();
 
@@ -142,7 +143,7 @@ export function RuntimePairingPage(props: {
       toast.success(t('settingsMachines.machineConnected'));
     } catch (error) {
       setApproveError(
-        failureMessage(error, t('settingsMachines.pairingInvalid'))
+        pairingFailureMessage(error, t('settingsMachines.approveFailed'))
       );
     }
   };
@@ -204,6 +205,11 @@ export function RuntimePairingPage(props: {
                     </div>
                     <p class="text-xs text-ink-muted">
                       {t('settingsMachines.confirmCode')}
+                    </p>
+                    <p class="text-xs text-ink-muted">
+                      {t('settingsMachines.approveAccount', {
+                        account: account(),
+                      })}
                     </p>
                   </div>
 

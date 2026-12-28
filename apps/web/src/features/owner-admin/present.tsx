@@ -1,4 +1,6 @@
 import { For, type JSX, Show } from 'solid-js';
+import { anyName, modelName, widgetName } from './defaults-names';
+import { planName, saleName } from './labels';
 import { OwnerUnknown, useOwnerAdmin } from './OwnerAdmin';
 
 const NUMBER = new Intl.NumberFormat('ru-RU');
@@ -42,6 +44,15 @@ export function formatUsd(value: number): string {
     maximumFractionDigits: digits,
   });
   return `${amount} $`;
+}
+
+/** Decimal units, as quotas are sold: 1 ТБ is 10^12 bytes. */
+export function formatStorage(bytes: number): string {
+  const [size, unit] = bytes >= 1e12 ? [1e12, 'ТБ'] : [1e9, 'ГБ'];
+  const amount = (bytes / size).toLocaleString('ru-RU', {
+    maximumFractionDigits: 2,
+  });
+  return `${amount} ${unit}`;
 }
 
 export function formatDuration(ms: number): string {
@@ -204,7 +215,74 @@ const FIELD_LABELS: Record<string, string> = {
   votes: 'Голоса',
   reactions: 'Реакции',
   scope: 'Охват',
+  sale: 'Продажа',
+  sale_closed: 'Продажа закрыта',
+  benefits: 'Преимущества',
+  monthly_price_cents: 'Цена помесячно',
+  annual_price_per_month_cents: 'Цена при оплате за год, в месяц',
+  max_active_routines: 'Активных автоматизаций, не больше',
+  storage_quota_bytes: 'Хранилище на человека',
+  area: 'Настройка',
+  unavailable: 'Убрано для всех',
+  off: 'Выключено, пока человек не включит сам',
+  light: 'Начальная светлая тема',
+  dark: 'Начальная тёмная тема',
+  chat: 'Модель нового чата',
+  widgets: 'Виджеты главной',
+  published: 'Навык для всех',
+  title: 'Название',
+  slug: 'Имя для вызова',
+  tags: 'Метки',
+  sha256: 'Отпечаток текста',
 };
+
+/** Fields whose raw value needs its unit or name to be read. */
+const FIELD_FORMATS: Readonly<
+  Record<string, ((value: unknown) => string | undefined) | undefined>
+> = {
+  monthly_price_cents: centsText,
+  annual_price_per_month_cents: centsText,
+  storage_quota_bytes: (value) =>
+    typeof value === 'number' ? formatStorage(value) : undefined,
+  tier: (value) => (typeof value === 'string' ? planName(value) : undefined),
+  sale: (value) => (typeof value === 'string' ? saleName(value) : undefined),
+  benefits: (value) => (Array.isArray(value) ? value.join('; ') : undefined),
+  tags: (value) => (Array.isArray(value) ? value.join(', ') : undefined),
+  hidden: idsText,
+  unavailable: idsText,
+  off: idsText,
+  light: (value) => (typeof value === 'string' ? anyName(value) : undefined),
+  dark: (value) => (typeof value === 'string' ? anyName(value) : undefined),
+  chat: (value) => (typeof value === 'string' ? modelName(value) : undefined),
+  widgets: widgetsText,
+};
+
+function centsText(value: unknown): string | undefined {
+  return typeof value === 'number' ? formatUsd(value / 100) : undefined;
+}
+
+const SKILL_ID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/;
+
+/** Names for ids. Skills have none here, so they are counted. */
+function idsText(value: unknown): string | undefined {
+  if (!Array.isArray(value)) return undefined;
+  if (value.length === 0) return 'ничего';
+  const ids = value.map(String);
+  return ids.every((id) => SKILL_ID.test(id))
+    ? `навыков: ${formatCount(ids.length)}`
+    : ids.map(anyName).join(', ');
+}
+
+function widgetsText(value: unknown): string | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const shown = value.filter((widget) => widget?.enabled);
+  return shown.map((widget) => widgetName(String(widget.id))).join(', ');
+}
+
+function fieldValue(row: DiffRow, value: unknown): string {
+  const field = row.path.split('.').at(-1) ?? '';
+  return FIELD_FORMATS[field]?.(value) ?? valueText(value);
+}
 
 function fieldLabel(path: string): string {
   if (!path) return 'Значение';
@@ -252,9 +330,9 @@ export function OwnerDiff(props: { before: unknown; after: unknown }) {
                 {(row) => (
                   <tr>
                     <td>{fieldLabel(row.path)}</td>
-                    <td>{valueText(row.before)}</td>
+                    <td>{fieldValue(row, row.before)}</td>
                     <td>
-                      <strong>{valueText(row.after)}</strong>
+                      <strong>{fieldValue(row, row.after)}</strong>
                     </td>
                   </tr>
                 )}

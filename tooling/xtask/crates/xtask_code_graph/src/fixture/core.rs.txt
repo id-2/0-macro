@@ -1,0 +1,16 @@
+pub trait NoteRepository {
+    fn delete(&self, id: i64);
+}
+
+pub struct NoteService<R> {
+    notes: R,
+}
+
+impl<R: NoteRepository> NoteService<R> {
+    pub fn remove(&self, id: i64) {
+        self.notes.delete(id);
+    }
+}
+
+#[cfg(test)]
+mod test;

@@ -14,8 +14,12 @@ async function load() {
 
 beforeEach(() => localStorage.clear());
 
-it('starts a new browser in the light-blue theme and keeps it on the next visit', async () => {
-  const start = { theme: 'Rox Sky', mode: 'light', light: 'Rox Sky' };
+it('starts a new browser in the neutral light theme, following the device', async () => {
+  const start = {
+    theme: 'Macro Light',
+    mode: 'system',
+    light: 'Macro Light',
+  };
   expect(await load()).toEqual(start);
   expect(await load()).toEqual(start);
 });
@@ -43,4 +47,15 @@ it('keeps a dark theme pinned before the mode setting existed', async () => {
   localStorage.setItem('macro-selected-theme', '"Ember"');
   localStorage.setItem('macro-theme-should-match-system', 'false');
   expect((await load()).mode).toBe('dark');
+});
+
+it("follows the owner's light theme on a new browser until the person picks one", async () => {
+  await load();
+  localStorage.setItem(
+    'rox-global-defaults',
+    JSON.stringify({ lightTheme: 'Paper' })
+  );
+  expect((await load()).theme).toBe('Paper');
+  localStorage.setItem('rox-light-mode-theme', '"Rox Sky"');
+  expect((await load()).theme).toBe('Rox Sky');
 });

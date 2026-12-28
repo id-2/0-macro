@@ -63,7 +63,7 @@ export function TeamLimits(props: { search: string }) {
         })
         .then((page) => {
           owner.setFreshness(
-            `лимиты команд от ${new Date().toLocaleTimeString()}`
+            `лимиты команд от ${new Date().toLocaleTimeString('ru-RU')}`
           );
           return page as TeamLimitsResponse;
         })
