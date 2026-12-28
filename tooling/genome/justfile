@@ -1,0 +1,40 @@
+set positional-arguments
+
+# Project the current catalog without running untrusted tools.
+run *args:
+    @python3 -B genome.py "$@"
+
+check:
+    @python3 -B genome.py check
+
+# Optional cross-check when the factory tooling is present. Uses synthetic inputs.
+check-factory:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="$(mktemp -d)"
+    trap 'rm -rf "$out"' EXIT
+    cat > "$out/demand" <<'EOF'
+    [
+      {"org":"org1","app":"follow-up","needs":[["rox.factory","0.1.0","board"],["example","1","extract"]]},
+      {"org":"org2","app":"inbox","needs":[["example","1","extract"]]},
+      {"org":"org3","app":"digest","needs":[["example","1","extract"],["example","1","format"]]}
+    ]
+    EOF
+    python3 -B genome.py gaps "$out/demand" > "$out/ranking"
+    jq -e '.[0].soleBlockerFor == ["follow-up","inbox"]' "$out/ranking" > /dev/null
+    just -f ../factory/justfile scenario 1000 > "$out/events"
+    jq --slurpfile g "$out/ranking" '.[0:2] | .[1].data.study = $g[0][0].study | .[1].data.task = "build1"' "$out/events" > "$out/input"
+    just -f ../factory/justfile run preview "$out" "$out/input" > "$out/forecast"
+    test ! -f "$out/factory-v1.json"
+    just -f ../factory/justfile run apply "$out" "$out/input" > "$out/actual"
+    cmp "$out/forecast" "$out/actual"
+    cat > "$out/selection" <<'EOF'
+    {
+      "from":["rox.factory","0.1.0","board"],
+      "to":["rox.factory","0.1.0","assign"],
+      "result":{"tasks":[{"id":"build1","title":"Example","role":"planner","blocked":false,"blockedReason":null}],"verdicts":[]},
+      "select":"build1","inputs":{"role":"builder"}
+    }
+    EOF
+    python3 -B genome.py bind "$out/selection" --grant tasks.read --grant tasks.write > "$out/request"
+    jq -e --slurpfile b "$out/request" '.tasks.build1.assign == $b[0].proposedInput and $b[0].authorized == false' "$out/actual"
