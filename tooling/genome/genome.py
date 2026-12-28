@@ -49,6 +49,9 @@ def verify(index):
     rejects(bind, index, dict(request, inputs={"graphId": "other"}), grants)
     rejects(bind, index, dict(request, result={"graphs": [row, row]}), grants)
     rejects(bind, index, dict(request, result={"graphs": [dict(row, valid=False)]}), grants)
+    inconsistent = dict(row, issues=[{"code": "cycle", "nodeIds": ["n"]}])
+    rejects(bind, index, dict(request, result={"graphs": [inconsistent]}), grants)
+    rejects(bind, index, dict(request, select=" ", result={"graphs": [dict(row, id=" ")]}), grants)
     evidence = index["rox.autoresearch", "0.1.0", "evidence"]["outputSchema"]
     sample = {"studyId": "study", "paused": False, "baselineValue": 1, "trials": []}
     validate(evidence, sample)

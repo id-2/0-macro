@@ -72,7 +72,7 @@ def plans(index, grants):
             keys = [*path, target]
             wires = [*bindings, {"read": field, "chooseOne": "[]" in field,
                                  "supply": slot, "domain": domain,
-                                 "where": {"valid": True} if domain == "GraphId" else {},
+                                 "where": {"valid": True, "issues": []} if domain == "GraphId" else {},
                                  "validate": index[target]["inputSchema"]["properties"][slot]}]
             required = {cap for k in keys for cap in index[k]["requires"]}
             steps = []
@@ -212,11 +212,12 @@ def bind(index, request, grants):
         check(isinstance(selector, str) and selector, "choose one source id")
         rows = [row for row in payload[collection] if row[field] == selector]
         check(len(rows) == 1, "missing or ambiguous source id")
-        check(wire["where"].items() <= rows[0].items(), "ineligible selection")
+        check(all(rows[0][k] == v for k, v in wire["where"].items()), "ineligible selection")
         value = rows[0][field]
     else:
         check(selector is None, "unexpected selector")
         value = payload[wire["read"]]
+    check(value.strip(), "empty source identifier")
     inputs = request["inputs"]
     check(isinstance(inputs, dict) and wire["supply"] not in inputs, "duplicate or invalid inputs")
     proposed = {**inputs, wire["supply"]: value}
