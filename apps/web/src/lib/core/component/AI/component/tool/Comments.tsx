@@ -214,6 +214,45 @@ export const commentOnTextHandler = createToolRenderer({
   },
 });
 
+export const suggestEditHandler = createToolRenderer({
+  name: 'SuggestEdit',
+  render: (ctx) => {
+    const [expanded, setExpanded] = createSignal(false);
+    return (
+      <BaseTool
+        icon={PencilSimple}
+        renderContext={ctx.renderContext}
+        type="call"
+        response={
+          expanded() ? (
+            <CommentBody
+              markedText={ctx.response?.data.originalText}
+              content={ctx.tool.data.replacement}
+            />
+          ) : undefined
+        }
+      >
+        <div class="flex min-w-0 flex-1 items-center justify-between gap-3">
+          <span class="min-w-0">
+            {ctx.response
+              ? t('common.suggestedEditToolDone')
+              : t('common.suggestedEditToolRunning')}{' '}
+            <ItemLink
+              item={{ id: ctx.tool.data.documentId, type: 'document' }}
+              fallback={t('common.suggestedEditToolDocument')}
+            />
+          </span>
+          <Tool.ResultToggle
+            expanded={expanded()}
+            onToggle={() => setExpanded((value) => !value)}
+            showToggle={!!ctx.tool.data.replacement}
+          />
+        </div>
+      </BaseTool>
+    );
+  },
+});
+
 export const resolveCommentHandler = createToolRenderer({
   name: 'ResolveComment',
   render: (ctx) => {

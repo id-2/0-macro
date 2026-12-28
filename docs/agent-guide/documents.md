@@ -3716,6 +3716,21 @@ and disabled, and an offline agent is disabled. Nothing starts until the comment
 is posted. Each mentioned agent then starts its own session and answers in that
 comment's thread. Replies have no button: type `@` to mention more agents.
 
+### Suggested edits
+
+An agent in a markdown thread on selected text can suggest a replacement for it.
+The reply shows the text it read struck through, the replacement, and **Waiting for a
+decision** (`data-suggested-edit`, `data-status`). **Accept** and **Reject** appear only
+for people who can edit the document; agents, bots and API keys are refused by the
+server. Several agents can suggest edits on one passage, each under its own reply.
+Accept replaces the text only while it still reads as it did when the edit was
+suggested; otherwise a toast says the text has changed, the document stays as it is,
+and the edit can still be rejected. An accept whose outcome was lost shows **Being
+applied** with only **Accept**, which finishes it. Editor undo does not take back an
+accepted edit. Once the text is deleted the thread moves to Discussion, where its
+suggestions can be read but not decided. At most 50 can wait in one thread. Another viewer's card updates on a new
+reply or when their window regains focus.
+
 Discussion and thread loading errors use compact muted text and a separate
 **Retry** button. Retry is disabled while fetching. A missing parent or thread
 shows an unavailable message without Retry; a deleted task cannot load comments

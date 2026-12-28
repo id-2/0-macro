@@ -95,7 +95,11 @@ pub(super) async fn host(pool: &PgPool) -> Host {
         documents_outbound::editing_worker_client::ReqwestEditingWorkerClient::from_url(http.uri()),
         "test".into(),
         build_message_service_without_side_effects(pool.clone(), Arc::new(lexical.clone())),
-        documents_outbound::adapters::ClientDocumentAdapters::new(lexical.clone(), sync.clone()),
+        documents_outbound::adapters::ClientDocumentAdapters::new(
+            lexical.clone(),
+            sync.clone(),
+            pool.clone(),
+        ),
     );
     documents.creator = documents_core::create::DocumentCreator::new(
         documents.service.clone(),

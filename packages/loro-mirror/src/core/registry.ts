@@ -47,6 +47,11 @@ export class ContainerRegistry {
     return isContainerSchema(child) ? child : undefined;
   }
 
+  /** Registers `id` and the containers under it that are not yet known. */
+  registerNew(id: ContainerID, schema: ContainerSchemaType | undefined) {
+    this.walk(id, schema, false);
+  }
+
   /** Registers `id` and every container under it. */
   register(id: ContainerID, schema: ContainerSchemaType | undefined) {
     this.walk(id, schema, true);
@@ -73,8 +78,16 @@ export class ContainerRegistry {
         this.walk(childId, childSchema, walkKnown);
     };
     if (container instanceof LoroTree && schema && isLoroTreeSchema(schema)) {
-      for (const node of container.getNodes())
-        walkChild(node.data.id, schema.nodeSchema);
+      const { nodeSchema } = schema;
+      // Node data without containers of its own has nothing more to look up,
+      // and asking a large tree's every node for its keys is slow.
+      const isLeaf = !Object.values(nodeSchema.definition).some(
+        isContainerSchema
+      );
+      for (const node of container.getNodes()) {
+        if (isLeaf) this.set(node.data.id, nodeSchema);
+        else walkChild(node.data.id, nodeSchema);
+      }
     } else if (container instanceof LoroMap) {
       for (const key of container.keys()) {
         const value = container.get(key);

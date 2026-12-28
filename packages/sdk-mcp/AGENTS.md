@@ -35,6 +35,9 @@ tag changes the snapshots: review the diff, then `bunx vitest run -u`.
 
 ## Gotchas
 
+- Keep operation input fields in `src/catalog.ts` shared by the schema writer
+  and validator. Change iterable limits there, not in either projection.
+
 - After SDK method or hint-tag changes, regenerate the catalog, review both tool snapshots and grouped membership expectations, then run the package checks.
 - A failed `webUrl()` lookup never replaces a completed operation's result.
 - Results serialize handles through `toJSON`; any other class instance becomes

@@ -1,11 +1,10 @@
-//! Tint the existing R at measured percentages, preserving its transparent
-//! corners and bevel. These pixels are produced off the AppKit thread.
-use std::{io::Cursor, sync::OnceLock};
+//! Compose the current letter, status and measured lanes off the AppKit thread.
+use super::Signal;
+use std::{collections::HashMap, io::Cursor, sync::Arc};
 
 const SIZE: u32 = 256;
-const MASK: &[u8] = include_bytes!("progress.bin");
-const TRACK: [u8; 3] = [160, 184, 203];
-const INKS: [[u8; 3]; 3] = [[37, 78, 113], [40, 111, 159], [73, 88, 130]];
+const TRACK: [u8; 3] = [197, 221, 237];
+const INKS: [[u8; 3]; 3] = [[57, 127, 175], [53, 144, 157], [103, 107, 174]];
 
 fn decode(frame: &[u8]) -> Option<Vec<u8>> {
     let mut reader = png::Decoder::new(Cursor::new(frame)).read_info().ok()?;
@@ -18,55 +17,84 @@ fn decode(frame: &[u8]) -> Option<Vec<u8>> {
         .then_some(pixels)
 }
 
-/// One task owns the whole path. A second takes the bowl and leg. With
-/// three tasks, the vertical, bowl and leg show independent measurements.
-pub(in super::super) fn render(
+// Cache at most one cycle of encoded frames. Key the cache independently of
+// the last *presented* frame: the main thread can reject a stale render.
+#[derive(Default)]
+pub(in super::super) struct Frames {
+    style: Option<(super::glass::Surface, Signal)>,
+    measurements: Vec<u8>,
+    images: HashMap<usize, Arc<[u8]>>,
+}
+
+impl Frames {
+    pub(in super::super) fn get(
+        &mut self,
+        values: &[u8],
+        surface: super::glass::Surface,
+        signal: Signal,
+        ms: u64,
+    ) -> Option<Arc<[u8]>> {
+        if self.style != Some((surface, signal)) || values != self.measurements {
+            self.images.clear();
+            self.measurements.clear();
+            self.measurements.extend_from_slice(values);
+            self.style = Some((surface, signal));
+        }
+        let index = super::frame_index(ms);
+        if let Some(png) = self.images.get(&index) {
+            return Some(Arc::clone(png));
+        }
+        let png: Arc<[u8]> = render(values, surface, signal, ms)?.into();
+        self.images.insert(index, Arc::clone(&png));
+        Some(png)
+    }
+}
+
+pub(super) fn render(
     values: &[u8],
     surface: super::glass::Surface,
-    state: &str,
+    signal: Signal,
     ms: u64,
 ) -> Option<Vec<u8>> {
-    if values.len() > 3 {
+    if values.len() > INKS.len() {
         return None;
     }
-    static BASE: OnceLock<Option<Vec<u8>>> = OnceLock::new();
-    let mut pixels = if values.is_empty() {
-        decode(super::dock(state, ms))?
-    } else {
-        BASE.get_or_init(|| decode(super::dock("idle", 0)))
-            .as_ref()?
-            .clone()
-    };
-    surface.apply(&mut pixels, SIZE as usize, 26, state, ms);
+    let mut pixels = decode(super::dock(super::frame_index(ms)))?;
+    surface.apply(&mut pixels, SIZE as usize, 26, ms);
+    if let Some(index) = super::badge(signal) {
+        super::composite(&mut pixels, &decode(super::dock(index))?, false);
+    }
     if !values.is_empty() {
-        tint(&mut pixels, values)?;
+        lanes(&mut pixels, values);
     }
     encode(&pixels)
 }
 
-fn tint(pixels: &mut [u8], values: &[u8]) -> Option<()> {
-    for point in MASK.chunks_exact(5) {
-        let x = usize::from(point[0]);
-        let y = usize::from(point[1]);
-        let lane = usize::from(point[2]);
-        let along = usize::from(point[3]);
-        let alpha = u16::from(point[4]);
-        let (slot, threshold) = match (values.len(), lane) {
-            (1, _) => (0, (100 * lane + along) / 3),
-            (2, 1 | 2) => (1, (100 * (lane - 1) + along) / 2),
-            _ => (lane, along),
-        };
-        let color = if usize::from(*values.get(slot)?) > threshold {
-            INKS[slot]
-        } else {
-            TRACK
-        };
-        let start = 4 * (y * SIZE as usize + x);
-        for (old, new) in pixels[start..start + 3].iter_mut().zip(color) {
-            *old = ((u16::from(*old) * (255 - alpha) + u16::from(new) * alpha) / 255) as u8;
+// Independent rounded lanes below the moving baseline keep progress visible
+// through O and X. A missing measurement draws nothing, never an estimate.
+fn lanes(pixels: &mut [u8], values: &[u8]) {
+    let width = 132 / values.len();
+    for (slot, percent) in values.iter().enumerate() {
+        let left = 62 + slot * width + 3;
+        let right = left + width - 6;
+        for y in 200usize..208 {
+            for x in left..right {
+                let dx = (x - left).min(right - 1 - x);
+                let dy = (y - 200).min(207 - y);
+                let r = (3.5 - dx as f32).max(0.0).hypot(3.5 - dy as f32);
+                let alpha = (4.5 - r).clamp(0.0, 1.0);
+                let color = if (x - left) * 100 < usize::from(*percent) * (right - left) {
+                    INKS[slot]
+                } else {
+                    TRACK
+                };
+                let start = 4 * (y * SIZE as usize + x);
+                for (old, new) in pixels[start..start + 3].iter_mut().zip(color) {
+                    *old = (f32::from(*old) * (1.0 - alpha) + f32::from(new) * alpha).round() as u8;
+                }
+            }
         }
     }
-    Some(())
 }
 
 fn encode(pixels: &[u8]) -> Option<Vec<u8>> {

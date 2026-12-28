@@ -21,6 +21,7 @@ import { CallKitSync } from '@channel/Call/use-callkit';
 import { RecordingConsentHost } from '@channel/Call/views/RecordingConsentHost';
 import { dismissBootShell } from '@components/app/boot-shell';
 import { PageContent, RootFrame } from '@components/app/Layout';
+import { useDocumentFavicon } from '@components/app/useReactiveFavicon';
 import { useSessionWebsockets } from '@core/auth/session-websockets';
 import { ToastRegion } from '@core/component/Toast/ToastRegion';
 import { ChannelDirectoryProvider } from '@core/context/channels';
@@ -34,7 +35,7 @@ import { formatTabTitle, tabTitleSignal } from '@core/signal/tabTitle';
 import { setCookie } from '@core/util/cookies';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { licenseChannel } from '@core/util/licenseUpdateBroadcastChannel';
-import { isTauri } from '@core/util/platform';
+import { isDesktopPlatform, isTauri } from '@core/util/platform';
 import { transformShortIdInUrlPathname } from '@core/util/url';
 import { EntityProvider } from '@entity';
 import { MaybeTauriProvider } from '@macro/tauri';
@@ -78,6 +79,7 @@ import {
   Show,
   Switch,
 } from 'solid-js';
+import { observeGuestMotion } from '../lib/tauri/desktop-activity';
 import { perfMark } from '../observability/perf-marks';
 import { AppRouterView } from './app-router-view';
 import { WelcomePage } from './pages';
@@ -265,6 +267,8 @@ function AppRouteFrame(props: RouteSectionProps) {
 }
 
 export function Root() {
+  useDocumentFavicon();
+  if (isDesktopPlatform()) observeGuestMotion();
   setHotkeyRoot(useHotKeyRoot());
 
   clearBodyInlineStyleColor();

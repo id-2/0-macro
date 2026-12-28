@@ -19904,6 +19904,7 @@ export const ReadExtension = z
             z.literal('parts'),
             z.literal('permissions'),
             z.literal('versions'),
+            z.literal('agent_tools'),
             z.literal('readme'),
           ];
           const errors = schemas.reduce<z.ZodError[]>(
@@ -19955,6 +19956,53 @@ export const PackageDetails = z.object({
           reason: z.string(),
         })
       ),
+      z.null(),
+    ])
+    .optional(),
+  agentTools: z
+    .union([
+      z.object({
+        version: z.string(),
+        tools: z
+          .union([
+            z.array(
+              z.object({
+                contributionId: z.string(),
+                modelName: z.union([z.string(), z.null()]).optional(),
+                part: z.union([z.string(), z.null()]).optional(),
+                description: z.string(),
+                inputSchema: z.any(),
+                hint: z.any().superRefine((x, ctx) => {
+                  const schemas = [
+                    z.literal('readonly'),
+                    z.literal('write'),
+                    z.literal('destructive'),
+                  ];
+                  const errors = schemas.reduce<z.ZodError[]>(
+                    (errors, schema) =>
+                      ((result) =>
+                        result.error ? [...errors, result.error] : errors)(
+                        schema.safeParse(x)
+                      ),
+                    []
+                  );
+                  if (schemas.length - errors.length !== 1) {
+                    ctx.addIssue({
+                      path: ctx.path,
+                      code: 'invalid_union',
+                      unionErrors: errors,
+                      message: 'Invalid input: Should pass single schema',
+                    });
+                  }
+                }),
+                requires: z.array(z.string()),
+                alwaysListed: z.boolean(),
+              })
+            ),
+            z.null(),
+          ])
+          .optional(),
+      }),
       z.null(),
     ])
     .optional(),
@@ -24707,6 +24755,20 @@ export const ShareWithChannelResponse = z.object({
     }
   }),
   summary: z.string(),
+});
+
+export const SuggestEdit = z.object({
+  documentId: z.string().uuid(),
+  threadId: z.string().uuid(),
+  replacement: z.string(),
+  reason: z.string(),
+});
+
+export const SuggestEditResponse = z.object({
+  documentId: z.string().uuid(),
+  threadId: z.string().uuid(),
+  commentId: z.string().uuid(),
+  originalText: z.string(),
 });
 
 export const UpdateAgentSessionSharing = z

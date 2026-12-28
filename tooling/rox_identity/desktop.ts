@@ -1,6 +1,5 @@
 // Run `bun tooling/rox_identity/desktop.ts` after changing the mark or motion.
 // Use --check to compare the checked-in packs without writing them.
-import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -8,198 +7,148 @@ import { finishes } from "../../apps/web/src/lib/core/identity/finish";
 import {
 	errorInk,
 	frame,
-	initial,
-	introMs,
 	pen,
-	thinkingMs,
-	transferMs,
+	signatureMs,
+	still,
 } from "../../apps/web/src/lib/core/identity/motion";
+import { spatial } from "../../apps/web/src/lib/core/identity/spatial";
 
 const web = new URL("../../apps/web/", import.meta.url);
 const out = new URL("tauri/src-tauri/src/desktop/activity/art/", web);
-// The native shader uses the plate and ink's disjoint red ranges as
-// coverage data. Keep the encoding separate from the translucent launcher.
-const master = readFileSync(new URL("desktop-mask.svg", import.meta.url), "utf8");
 const check = process.argv.includes("--check");
 const dockSize = 256;
 const traySize = 36;
 const inset = Math.round(dockSize * 0.1);
-if (
-	!master.includes(`stroke-width="${pen}"`) ||
-	master.match(/<path /g)?.length !== 1
-) {
-	throw new Error("Expected the shared single-path launcher artwork");
-}
 
-type Sample = { d: string; error?: boolean };
-const frames: Sample[] = [];
-const tracks: string[] = [];
-function track(
-	name: string,
-	duration: number,
-	count: number,
-	draw: (ms: number) => string,
-) {
-	const samples = Array.from({ length: count }, (_, i) => {
-		const d = draw((i * duration) / count);
-		const error = name === "error";
-		const id = frames.findIndex((item) => item.d === d && item.error === error);
-		return id >= 0 ? id : frames.push({ d, error }) - 1;
-	});
-	tracks.push(
-		`pub(super) const ${name.toUpperCase()}: (u64, &[usize]) = (${duration}, &[${samples}]);`,
-	);
-}
-
-// Sampling includes the first pose so the same tracks serve reduced motion.
-track("idle", 1, 1, () => initial);
-track("intro", introMs, 42, (ms) => frame("intro", ms));
-track("running", thinkingMs, 56, (ms) => frame("thinking", ms));
-for (const direction of ["upload", "download"] as const) {
-	track(direction, transferMs, 16, (ms) => frame(direction, ms));
-}
-
-// One accent on arrival. Only move the centreline, never scale the pen.
-// Each signal reads correctly on the first frame and lands back there.
-function pulse(t: number) {
-	return Math.sin(Math.PI * Math.min(1, Math.max(0, t))) ** 2;
-}
-track("waiting", 560, 12, (ms) => {
-	const left = 8 * pulse(ms / 390);
-	const right = 8 * pulse((ms - 140) / 390);
-	return `M36 ${25.1 + left}V${74.9 - left}M64 ${25.1 + right}V${74.9 - right}`;
+// One shared clock, independent of authentication, counters or alerts. Store
+// each hold only once. Repeating sample indices let native timers sleep.
+const frames: string[] = [];
+const slots = 90;
+const samples = Array.from({ length: slots }, (_, i) => {
+	const path = frame("idle", (i * signatureMs) / slots);
+	const index = frames.indexOf(path);
+	return index < 0 ? frames.push(path) - 1 : index;
 });
-track("success", 450, 10, (ms) => {
-	if (ms === 0) return frame("success", 0);
-	const lift = 6 * pulse(ms / 450);
-	const tip = 5 * pulse((ms - 60) / 360);
-	return `M25.1 ${51 - lift}L42 ${68 - lift}L${74.9 + tip / 2} ${34 - tip}`;
-});
-track("error", 360, 8, (ms) => {
-	if (ms === 0) return frame("error", 0);
-	const dip = 5 * pulse(ms / 360);
-	return `M50 ${25.1 + dip}V${54 + dip / 2}M50 74V74.9`;
-});
+if (frames.length < 3) throw new Error("Missing identity loop");
 
-function tile({ d, error }: Sample) {
-	// The resting pose shares the launch contour. Its palette is applied in Rust.
-	const svg =
-		d === initial ? master : master.replace(/ d="[^"]+"/, ` d="${d}"`);
-	return Buffer.from(error ? svg.replace("url(#coverage)", errorInk) : svg);
+const signals = {
+	running: still("thinking"),
+	upload: still("upload"),
+	download: still("download"),
+	waiting: "M36 25V75M64 25V75",
+	success: still("success"),
+	error: still("error"),
+};
+
+// A small independent badge preserves state without interrupting a letter.
+// The monochrome template uses white as knockout coverage at composition time.
+function badge(name: string, path: string, mode: "mono" | "tray" | "dock") {
+	const mono = mode === "mono";
+	const colors: Record<string, string> = {
+		error: errorInk,
+		waiting: "#745AA0",
+		success: "#20816B",
+	};
+	const color = colors[name] ?? "#347CAE";
+	const view = mono ? "10 10 80 80" : "0 0 100 100";
+	// AppKit reserves the upper-right corner for the unread count. Keep
+	// the Dock signal in the opposite margin, clear of the moving glyph.
+	const transform = {
+		mono: "translate(62 10) scale(.28)",
+		tray: "translate(66 2) scale(.32)",
+		dock: "translate(3 3) scale(.26)",
+	}[mode];
+	return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="${view}">
+	<g transform="${transform}">
+		<circle cx="50" cy="50" r="46" fill="${mono ? "black" : color}" stroke="white" stroke-width="8"/>
+		<path d="${path}" fill="none" stroke="white" stroke-width="${mono ? 13 : 10}" stroke-linejoin="round" stroke-linecap="round"/>
+	</g></svg>`);
 }
 
-// A sparse mask follows the design's centreline. The desktop never parses
-// SVG or guesses the amount of progress from a frame number or pixel colour.
-async function progressMask() {
-	const path = master.match(/<path [^>]+\/>/)?.[0];
-	if (!path || dockSize !== 256)
-		throw new Error("Expected the 256px Dock grid");
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 100 100">
-        ${path.replace('stroke="inherit"', 'stroke="white"')}</svg>`;
-	const size = dockSize - inset * 2;
-	const alpha = await sharp(Buffer.from(svg))
-		.resize(size)
-		.ensureAlpha()
-		.extractChannel("alpha")
-		.raw()
-		.toBuffer();
-	const mask: number[] = [];
-	for (const [index, coverage] of alpha.entries()) {
-		if (!coverage) continue;
-		const px = index % size;
-		const py = Math.floor(index / size);
-		const x = ((px + 0.5) * 100) / size;
-		const y = ((py + 0.5) * 100) / size;
-		let lane: number;
-		let phase: number;
-		if (x <= 30.2) {
-			lane = 0;
-			phase = (80 - y) / 60;
-		} else if (y > 57.84) {
-			lane = 2;
-			phase = (x + y - 110) / 47;
-		} else {
-			// Two straight runs joined by a semicircle around the counter.
-			lane = 1;
-			const run = 61.08 - 30.2;
-			const radius = 13.82;
-			const length = 2 * run + Math.PI * radius;
-			if (x > 61.08) {
-				phase =
-					(run + radius * (Math.atan2(y - 38.92, x - 61.08) + Math.PI / 2)) /
-					length;
-			} else {
-				phase = (x - 30.2) / length;
-				if (y > 38.92) phase = 1 - phase;
-			}
-		}
-		// Thresholds are exclusive: 0% dims the entire stroke and 100% fills it.
-		mask.push(
-			px + inset,
-			py + inset,
-			lane,
-			Math.min(99, Math.max(0, Math.floor(phase * 100))),
-			coverage,
-		);
-	}
-	return Buffer.from(mask);
+// Black is the exact glyph, white the plate. The red channel then provides
+// antialiasing coverage without any baked-in shading inside the letters.
+function tile(path: string, mono: boolean) {
+	const view = mono ? "10 10 80 80" : "0 0 100 100";
+	const plate = `<rect width="100" height="100" rx="${spatial.radius}" fill="white"/>`;
+	return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="${view}">
+	${mono ? "" : plate}
+	<path d="${path}" fill="none" stroke="black" stroke-width="${pen}" stroke-linecap="round" stroke-linejoin="round"/>
+	</svg>`);
 }
 
 const dock: Buffer[] = [];
 const offsets = [0];
 const tray: Buffer[] = [];
 const template: Buffer[] = [];
-for (const sample of frames) {
-	const svg = tile(sample);
-	const png = await sharp(svg)
-		.resize(dockSize - 2 * inset)
-		.ensureAlpha()
-		.extend({
+
+async function capture(svg: Buffer, mono: Buffer, dockOverlay?: Buffer) {
+	const image = dockOverlay
+		? sharp(dockOverlay).ensureAlpha()
+		: sharp(svg).resize(dockSize - 2 * inset).ensureAlpha().extend({
 			top: inset,
 			bottom: inset,
 			left: inset,
 			right: inset,
 			background: "#00000000",
-		})
-		.png({ compressionLevel: 9 })
-		.toBuffer();
+		});
+	const png = await image.png({ compressionLevel: 9 }).toBuffer();
 	dock.push(png);
 	offsets.push(offsets[offsets.length - 1] + png.length);
 	tray.push(await sharp(svg).resize(traySize).ensureAlpha().raw().toBuffer());
-
-	// AppKit tints template alpha to match the menu bar's appearance.
-	const mono = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="10 10 80 80">
-    <path d="${sample.d}" fill="none" stroke="black" stroke-width="${pen}"
-          stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>`;
 	template.push(
-		await sharp(Buffer.from(mono))
-			.resize(traySize)
-			.ensureAlpha()
-			.raw()
-			.toBuffer(),
+		await sharp(mono).resize(traySize).ensureAlpha().raw().toBuffer(),
 	);
 }
 
-// The native player applies the shared finish to the sampled silhouettes.
-// A handful of palette values replaces three complete sets of PNGs.
+for (const path of frames) await capture(tile(path, false), tile(path, true));
+const badgeIds: string[] = [];
+for (const [name, path] of Object.entries(signals)) {
+	badgeIds.push(
+		`pub(super) const ${name.toUpperCase()}: usize = ${dock.length};`,
+	);
+	await capture(
+		badge(name, path, "tray"),
+		badge(name, path, "mono"),
+		badge(name, path, "dock"),
+	);
+}
+
 function rgb(hex: string) {
 	if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error("Expected a hex color");
-	return "[" + Buffer.from(hex.slice(1), "hex").join(",") + "]";
+	return "[" + Buffer.from(hex.slice(1), "hex").join(", ") + "]";
 }
 const glass = (["clear", "frost", "prism"] as const).map((name) => {
 	const p = finishes[name];
-	return `pub(super) const ${name.toUpperCase()}: super::glass::Finish =
-        super::glass::Finish { sky: ${rgb(p.sky)}, base: ${rgb(p.base)},
-        shade: ${rgb(p.shade)}, specular: ${rgb(p.specular)}, opacity: ${p.opacity} };`;
+	return `pub(super) const ${name.toUpperCase()}: super::glass::Finish = super::glass::Finish {
+    sky: ${rgb(p.sky)},
+    base: ${rgb(p.base)},
+    ink: ${rgb(p.ink)},
+    opacity: ${p.opacity},
+};`;
 });
 
+// Emit complete Rust items so regeneration needs no host Rust toolchain.
+function array(values: number[]) {
+	const lines = ["   "];
+	for (const n of values) {
+		const item = ` ${n},`;
+		if (lines[lines.length - 1].length + item.length > 99) lines.push("   ");
+		lines[lines.length - 1] += item;
+	}
+	return lines.join("\n");
+}
 const index = `// Generated by bun tooling/rox_identity/desktop.ts.
 pub(super) const TRAY_SIZE: u32 = ${traySize};
-${tracks.join("\n")}
+pub(super) const PERIOD_MS: u64 = ${signatureMs};
+pub(super) const SAMPLES: &[usize] = &[
+${array(samples)}
+];
+${badgeIds.join("\n")}
 ${glass.join("\n")}
 #[cfg(any(target_os = "macos", test))]
-pub(super) const DOCK_OFFSETS: &[usize] = &[${offsets}];
+pub(super) const DOCK_OFFSETS: &[usize] = &[
+${array(offsets)}
+];
 `;
 
 function emit(name: string, data: Buffer) {
@@ -213,13 +162,9 @@ function emit(name: string, data: Buffer) {
 }
 if (!check) mkdirSync(out, { recursive: true });
 emit("dock.bin", Buffer.concat(dock));
-emit("progress.bin", await progressMask());
 emit("tray.rgba", Buffer.concat(tray));
 emit("template.rgba", Buffer.concat(template));
-emit(
-	"tracks.rs",
-	execFileSync("rustfmt", ["--edition", "2024", "--emit", "stdout"], {
-		input: index,
-	}),
+emit("tracks.rs", Buffer.from(index));
+console.log(
+	`${frames.length} frames + ${badgeIds.length} status overlays in ${fileURLToPath(out)}`,
 );
-console.log(`${frames.length} distinct frames in ${fileURLToPath(out)}`);

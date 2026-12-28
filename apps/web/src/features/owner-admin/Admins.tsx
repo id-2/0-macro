@@ -14,6 +14,7 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
+import { OwnerSelect } from './OwnerSelect';
 
 const GRANT_REASONS: readonly OwnerReason[] = [
   'access_review',
@@ -228,21 +229,19 @@ export function Admins() {
                   onInput={(e) => setEmail(e.currentTarget.value)}
                 />
               </label>
-              <label>
-                Роль
-                <select
-                  aria-label="Роль администратора"
-                  value={role()}
-                  onChange={(e) =>
-                    setRole(e.currentTarget.value as 'admin' | 'owner')
-                  }
-                >
-                  <option value="admin">
-                    Админ (управление пулами, лимитами, людьми)
-                  </option>
-                  <option value="owner">Владелец (полные права)</option>
-                </select>
-              </label>
+              <OwnerSelect<'admin' | 'owner'>
+                label="Роль"
+                name="Роль администратора"
+                options={[
+                  {
+                    value: 'admin',
+                    label: 'Админ (управление пулами, лимитами, людьми)',
+                  },
+                  { value: 'owner', label: 'Владелец (полные права)' },
+                ]}
+                value={role()}
+                onChange={setRole}
+              />
               <label>
                 Примечание
                 <input
@@ -252,20 +251,16 @@ export function Admins() {
                   onInput={(e) => setNote(e.currentTarget.value)}
                 />
               </label>
-              <label>
-                Основание
-                <select
-                  aria-label="Основание выдачи доступа"
-                  value={reason()}
-                  onChange={(e) =>
-                    setReason(e.currentTarget.value as OwnerReason)
-                  }
-                >
-                  <For each={GRANT_REASONS}>
-                    {(name) => <option value={name}>{reasonName(name)}</option>}
-                  </For>
-                </select>
-              </label>
+              <OwnerSelect
+                label="Основание"
+                name="Основание выдачи доступа"
+                options={GRANT_REASONS.map((name) => ({
+                  value: name,
+                  label: reasonName(name),
+                }))}
+                value={reason()}
+                onChange={setReason}
+              />
             </div>
             <Show when={grantDraft()}>
               {(draft) => (

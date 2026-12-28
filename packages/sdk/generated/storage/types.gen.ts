@@ -8831,6 +8831,16 @@ export type DateRange = {
 export type DateRangeOperator = 'contains' | 'doesNotContain' | 'endsBefore' | 'endsOnOrAfter' | 'startsAfter' | 'startsOnOrBefore';
 
 /**
+ * A decision on a suggested edit.
+ */
+export type DecideSuggestedEditRequest = {
+    /**
+     * Accept or reject.
+     */
+    decision: SuggestedEditDecision;
+};
+
+/**
  * How far a user's default bot has come.
  */
 export type DefaultBotState = 'creating' | 'ready';
@@ -31001,6 +31011,83 @@ export type SuccessResponse = {
 };
 
 /**
+ * An edit suggested in a discussion.
+ */
+export type SuggestedEdit = {
+    /**
+     * When it was suggested.
+     */
+    createdAt: string;
+    /**
+     * When it was accepted or rejected.
+     */
+    decidedAt?: string | null;
+    /**
+     * Who accepted or rejected it.
+     */
+    decidedBy?: string | null;
+    /**
+     * The reply that carries the suggestion.
+     */
+    messageId: string;
+    /**
+     * The text as it read when the edit was suggested.
+     */
+    originalText: string;
+    /**
+     * What the text would read instead.
+     */
+    replacementText: string;
+    /**
+     * Where it stands.
+     */
+    status: SuggestedEditStatus;
+    /**
+     * The discussion it was made in.
+     */
+    threadId: string;
+};
+
+/**
+ * What a person decided about a suggested edit.
+ */
+export type SuggestedEditDecision = 'accept' | 'reject';
+
+/**
+ * A decision that was not carried out.
+ */
+export type SuggestedEditFailure = {
+    /**
+     * What went wrong.
+     */
+    error: SuggestedEditFailureCode;
+    /**
+     * What happened, in a sentence; internal causes are logged, not returned.
+     */
+    message: string;
+};
+
+/**
+ * Why a decision was not carried out.
+ */
+export type SuggestedEditFailureCode = 'text_changed' | 'text_gone' | 'busy' | 'already_decided' | 'unsupported' | 'write_failed';
+
+/**
+ * The edits suggested in a discussion.
+ */
+export type SuggestedEditList = {
+    /**
+     * Oldest first.
+     */
+    items: Array<SuggestedEdit>;
+};
+
+/**
+ * Where a suggested edit stands.
+ */
+export type SuggestedEditStatus = 'pending' | 'applying' | 'accepted' | 'rejected';
+
+/**
  * Lifecycle state of a collab surface.
  *
  * `Pending` means the row exists but the sync-service session may not: the
@@ -44481,6 +44568,43 @@ export type ReadDesignResponses = {
 
 export type ReadDesignResponse = ReadDesignResponses[keyof ReadDesignResponses];
 
+export type ListSuggestedEditsData = {
+    body?: never;
+    path: {
+        /**
+         * Document identity
+         */
+        document_id: string;
+        /**
+         * Root message of the discussion
+         */
+        thread_id: string;
+    };
+    query?: never;
+    url: '/documents/{document_id}/discussions/{thread_id}/suggested-edits';
+};
+
+export type ListSuggestedEditsErrors = {
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Document access denied
+     */
+    403: unknown;
+    /**
+     * Document or discussion not found
+     */
+    404: unknown;
+};
+
+export type ListSuggestedEditsResponses = {
+    200: SuggestedEditList;
+};
+
+export type ListSuggestedEditsResponse = ListSuggestedEditsResponses[keyof ListSuggestedEditsResponses];
+
 export type ExportDocumentData = {
     body?: never;
     path: {
@@ -45458,6 +45582,61 @@ export type ReadSpreadsheetResponses = {
 };
 
 export type ReadSpreadsheetResponse = ReadSpreadsheetResponses[keyof ReadSpreadsheetResponses];
+
+export type DecideSuggestedEditData = {
+    body: DecideSuggestedEditRequest;
+    path: {
+        /**
+         * Document identity
+         */
+        document_id: string;
+        /**
+         * The reply that carries the suggestion
+         */
+        message_id: string;
+    };
+    query?: never;
+    url: '/documents/{document_id}/suggested-edits/{message_id}/decision';
+};
+
+export type DecideSuggestedEditErrors = {
+    /**
+     * Not a decision
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Edit access denied, or the caller is not a signed-in person
+     */
+    403: unknown;
+    /**
+     * Document or suggested edit not found
+     */
+    404: unknown;
+    /**
+     * The text changed or is gone, another edit is being applied, or it was already decided the other way
+     */
+    409: SuggestedEditFailure;
+    /**
+     * The edit would change more than plain text
+     */
+    422: SuggestedEditFailure;
+    /**
+     * The write failed and may have applied
+     */
+    502: SuggestedEditFailure;
+};
+
+export type DecideSuggestedEditError = DecideSuggestedEditErrors[keyof DecideSuggestedEditErrors];
+
+export type DecideSuggestedEditResponses = {
+    200: SuggestedEdit;
+};
+
+export type DecideSuggestedEditResponse = DecideSuggestedEditResponses[keyof DecideSuggestedEditResponses];
 
 export type GetDocumentTeamShareData = {
     body?: never;

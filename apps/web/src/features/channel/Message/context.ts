@@ -1,5 +1,10 @@
 import type { MessageActions, MessageData } from '@core/messages/types';
-import { type Accessor, createContext, useContext } from 'solid-js';
+import {
+  type Accessor,
+  type Component,
+  createContext,
+  useContext,
+} from 'solid-js';
 
 const MessageContext = createContext<Accessor<MessageData>>();
 const MessageActionsContext = createContext<MessageActions>();
@@ -28,6 +33,12 @@ const SearchHighlightTermsContext = createContext<SearchHighlightTermsLookup>();
  */
 const CollapseLongContentContext = createContext(false);
 
+/** What the surface around the messages shows under each one's text. */
+const MessageAdditionContext = createContext<
+  Component<{ messageId: string }> | undefined
+>();
+
+export const MessageAdditionProvider = MessageAdditionContext.Provider;
 export const MessageProvider = MessageContext.Provider;
 export const MessageActionsProvider = MessageActionsContext.Provider;
 export const MessageActionMenuVisibilityProvider =
@@ -40,6 +51,10 @@ export const CollapseLongContentProvider = CollapseLongContentContext.Provider;
 
 export function useCollapseLongContent(): boolean {
   return useContext(CollapseLongContentContext);
+}
+
+export function useMessageAddition() {
+  return useContext(MessageAdditionContext);
 }
 
 export function useSearchHighlightTermsLookup():

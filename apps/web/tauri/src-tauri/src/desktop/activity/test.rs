@@ -46,7 +46,7 @@ fn launch_is_one_shot_and_interruptible() {
     assert_eq!(clock.tick(user(), false, INTRO_MS - 1).wake_ms, Some(1));
     let rest = clock.tick(user(), false, INTRO_MS);
     assert_eq!(rest.signal, Signal::Idle);
-    assert_eq!(rest.wake_ms, None);
+    assert!(rest.wake_ms.is_some());
     let mut clock = Playback::launch();
     let wait = clock.tick(
         Report {
@@ -62,73 +62,45 @@ fn launch_is_one_shot_and_interruptible() {
 }
 
 #[test]
-fn short_signals_arrive_once_then_stop_even_when_counts_change() {
-    for (mut report, signal, end) in [
-        (
-            Report {
-                waiting: 1,
-                ..user()
-            },
-            Signal::Waiting,
-            560,
-        ),
-        (
-            Report {
-                failed: 1,
-                ..user()
-            },
-            Signal::Error,
-            360,
-        ),
-        (
-            Report {
-                transfer: Transfer::Success,
-                ..user()
-            },
-            Signal::Success,
-            450,
-        ),
-    ] {
-        let mut clock = Playback::launch();
-        let first = clock.tick(report, false, 100);
-        assert_eq!(first.signal, signal);
-        assert_eq!(first.frame_ms, 0);
-        assert!(first.wake_ms.is_some());
-        report.running = 9;
-        assert_eq!(clock.tick(report, false, 99 + end).wake_ms, Some(1));
-        let rest = clock.tick(report, false, 100 + end);
-        assert_eq!(
-            (rest.signal, rest.frame_ms, rest.wake_ms),
-            (signal, 0, None)
-        );
-        assert_eq!(clock.tick(report, true, 150 + end), rest);
-        assert_eq!(clock.tick(report, false, 200 + end), rest);
-        assert_eq!(clock.tick(report, false, u64::MAX), rest);
-        assert_eq!(Playback::launch().tick(report, true, 0), rest);
-        report.reduced_motion = true;
-        assert_eq!(Playback::launch().tick(report, false, 0), rest);
+fn the_same_loop_survives_sign_in_alerts_progress_and_sign_out() {
+    let mut clock = Playback::launch();
+    let mut report = user();
+    let initial = clock.tick(report.disconnected(), false, 0);
+    assert!(initial.wake_ms.is_some());
+    for t in [1200, 2400, 3600, 8400, 8940, 11400] {
+        let before = clock.tick(report, false, t);
+        report.waiting = 1;
+        assert_eq!(clock.tick(report, false, t).signal, Signal::Waiting);
+        report.waiting = 0;
+        report.failed = 1;
+        let failed = clock.tick(report, false, t);
+        assert_eq!(failed.signal, Signal::Error);
+        assert_eq!(failed.frame_ms, before.frame_ms);
+        report.failed = 0;
+        report.running = 1;
+        report.progress = vec![43].try_into().expect("measured percentage");
+        assert_eq!(clock.tick(report, false, t).frame_ms, before.frame_ms);
+        let signed_out = clock.tick(report.disconnected(), false, t);
+        assert_eq!(signed_out.signal, Signal::Idle);
+        assert_eq!(signed_out.frame_ms, t);
+        assert!(signed_out.wake_ms.is_some());
     }
 }
 
 #[test]
-fn long_jobs_settle_without_polling_even_when_counts_keep_changing() {
+fn long_jobs_never_exhaust_the_loop_even_when_counts_keep_changing() {
     let mut clock = Playback::launch();
     let mut r = Report {
         running: 1,
         ..user()
     };
-    let first = clock.tick(r, false, 500);
-    assert!(first.wake_ms.is_some());
+    clock.tick(r, false, 0);
     r.running = 100;
-    assert_eq!(clock.tick(r, false, 1550).frame_ms, 1181);
-    let rest = clock.tick(r, false, 500 + 7460);
-    assert_eq!(rest.signal, Signal::Running);
-    assert_eq!(rest.wake_ms, None);
-    assert_eq!(rest.frame_ms, 0);
+    assert_eq!(clock.tick(r, false, 1050).frame_ms, 1181);
+    assert!(clock.tick(r, false, 86_400_000).wake_ms.is_some());
     r.downloads = 1;
-    assert!(clock.tick(r, false, 9000).wake_ms.is_some());
-    assert_eq!(clock.tick(r, false, 12300).wake_ms, None);
-    assert_eq!(clock.tick(r, false, u64::MAX).frame_ms, 0);
+    assert!(clock.tick(r, false, 86_412_000).wake_ms.is_some());
+    assert!(clock.tick(r, false, u64::MAX).wake_ms.is_some());
 }
 
 #[test]
@@ -231,7 +203,7 @@ fn wire_message_is_bounded_and_sign_out_discards_all_activity() {
     let report = Report::parse(json).unwrap();
     assert_eq!(report.locale, Locale::Ru);
     assert_eq!(report.signal().label(report.locale), "Нужно решение");
-    assert_eq!(report.signal().track(), "waiting");
+    assert_eq!(report.signal(), Signal::Waiting);
     assert_eq!(
         Report::parse(&json.replace("true", "false")),
         Some(Report {
@@ -273,7 +245,7 @@ fn progress_is_validated_and_never_masks_an_alert_or_crosses_sign_out() {
 }
 
 #[test]
-fn workload_changes_tempo_without_resetting_the_current_pose_or_reviving_a_loop() {
+fn workload_changes_tempo_without_resetting_the_current_pose() {
     let mut clock = Playback::launch();
     let mut report = Report {
         running: 1,
@@ -286,13 +258,13 @@ fn workload_changes_tempo_without_resetting_the_current_pose_or_reviving_a_loop(
     report.running = 100;
     assert_eq!(clock.tick(report, false, 1300).frame_ms, 1562);
     assert_eq!(clock.tick(report, false, 2100).frame_ms, 2662);
-    assert_eq!(clock.tick(report, false, 5589).wake_ms, Some(1));
-    assert_eq!(clock.tick(report, false, 5590).wake_ms, None);
-    report.running = 1;
-    assert_eq!(clock.tick(report, false, 5591).wake_ms, None);
+    let ongoing = clock.tick(report, false, 5590);
+    assert!(ongoing.wake_ms.is_some());
     report.uploads = 8;
-    assert_eq!(clock.tick(report, false, 7000).wake_ms, Some(51));
-    assert_eq!(clock.tick(report, false, 9400).wake_ms, None);
+    let transfer = clock.tick(report, false, 5590);
+    assert_eq!(transfer.frame_ms, ongoing.frame_ms);
+    assert_eq!(transfer.signal, Signal::Upload);
+    assert!(clock.tick(report, false, 9400).wake_ms.is_some());
 }
 
 #[test]

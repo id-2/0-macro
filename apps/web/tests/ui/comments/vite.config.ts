@@ -14,6 +14,7 @@ export default defineConfig(async (env) =>
       entries: [
         'tests/ui/comments/hover.html',
         'tests/ui/comments/hover-toolbar.html',
+        'tests/ui/comments/suggested-edits.html',
       ],
     },
   })

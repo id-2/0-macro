@@ -803,6 +803,11 @@ const CHANGE_SETTINGS: Operations = &[
 /// Writes no mode and no grant lets through without a question.
 const ALWAYS_ASK: Operations = &[
     ("POST", "/crm/merges"),
+    // Refused to agents: a person accepts or rejects what they suggest.
+    (
+        "POST",
+        "/documents/{document_id}/suggested-edits/{message_id}/decision",
+    ),
     // Fetches whatever address it is given and keeps the result.
     ("POST", "/kb/v1/capture"),
     ("POST", "/properties/tags/merge"),

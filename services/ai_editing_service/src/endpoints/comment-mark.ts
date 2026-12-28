@@ -17,15 +17,22 @@ const CommentMarkBody = z.object({
       occurrence: z.number().int().min(1).nullish(),
     }),
     z.object({ action: z.literal('remove'), markId: z.uuid() }),
+    z.object({
+      action: z.literal('replace'),
+      markId: z.uuid(),
+      text: z.string().min(1).max(10_000),
+      expected: z.string().nullish(),
+      dryRun: z.boolean().optional(),
+    }),
   ]),
 });
 
 const commentMark = new Hono<{ Bindings: Bindings }>();
 
 /**
- * Place or remove the comment mark an inline comment is anchored to. A mark
- * that cannot be placed exactly answers 422 with the reason and leaves the
- * document untouched.
+ * Place or remove the comment mark an inline comment is anchored to, or replace
+ * the text it covers. A change that cannot be made exactly answers 422 with the
+ * reason and leaves the document untouched.
  */
 commentMark.post('/', zValidator('json', CommentMarkBody), async (c) => {
   const env = getEnv(c.env);

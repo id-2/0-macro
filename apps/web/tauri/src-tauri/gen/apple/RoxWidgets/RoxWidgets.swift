@@ -59,11 +59,10 @@ private extension RoxPhase {
 
 private struct Mark: View {
     let size: CGFloat
+    let status: RoxStatus?
 
     var body: some View {
-        Image("CallMark")
-            .renderingMode(.template)
-            .resizable().scaledToFit()
+        RoxSpatialGlyph(size: size * 1.55, symbol: status?.phase.mark ?? .r)
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
@@ -135,7 +134,7 @@ private struct WidgetFace: View {
             if family == .accessoryRectangular {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 4) {
-                        Mark(size: 16)
+                        Mark(size: 16, status: status)
                         Text("Rox").bold()
                         Spacer(minLength: 2)
                         Detail(status: status).font(.caption2)
@@ -149,7 +148,7 @@ private struct WidgetFace: View {
                             RoxSpatialMark(size: 36, material: material, symbol: status?.phase.mark ?? .r)
                                 .accessibilityHidden(true)
                         } else {
-                            Mark(size: 36)
+                            Mark(size: 36, status: status)
                         }
                         Spacer()
                         Text("Rox").font(.headline)
@@ -213,7 +212,7 @@ private struct RoxLiveActivity: Widget {
             let status = context.isStale ? nil : context.state
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    HStack { Mark(size: 22); Text("Rox").bold() }.foregroundStyle(Ice.paper)
+                    HStack { Mark(size: 22, status: status); Text("Rox").bold() }.foregroundStyle(Ice.paper)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Detail(status: status).foregroundStyle(Ice.rim)
@@ -237,7 +236,7 @@ private struct RoxLiveActivity: Widget {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } compactLeading: {
-                Mark(size: 20).foregroundStyle(Ice.paper)
+                Mark(size: 20, status: status).foregroundStyle(Ice.paper)
             } compactTrailing: {
                 if let percent = status?.percent {
                     Text("\(percent)%").font(.caption2).monospacedDigit().privacySensitive()
@@ -246,7 +245,7 @@ private struct RoxLiveActivity: Widget {
                         .accessibilityLabel(Text(status?.phase.title ?? "No recent activity"))
                 }
             } minimal: {
-                Mark(size: 18).foregroundStyle(Ice.paper).accessibilityHidden(false)
+                Mark(size: 18, status: status).foregroundStyle(Ice.paper).accessibilityHidden(false)
                     .accessibilityLabel(Text("Rox"))
             }
             .keylineTint(Ice.rim)

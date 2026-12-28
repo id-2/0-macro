@@ -86,12 +86,8 @@ export function productSvg(
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round">
  ${surface(id, material)}
- <defs><g id="form" stroke-width="${pen}"><path class="still" d="${initial}"/>${animation}</g></defs>
- <g transform="${symbol ? 'translate(-1 -1) scale(.84)' : 'scale(1)'}">
- <use xlink:href="#form" y="2.15" stroke="#345978" opacity=".16"/>
- <use xlink:href="#form" y=".92" stroke="${color.shade}"/>
- <use xlink:href="#form" y="-.55" stroke="#FFFFFF"/>
- <use xlink:href="#form" stroke="url(#rox-metal)"/>
+ <g stroke="${color.ink}" stroke-width="${pen}" transform="${symbol ? 'translate(-1 -1) scale(.84)' : 'scale(1)'}">
+ <path class="still" d="${initial}"/>${animation}
  </g>
  ${symbol ? `<circle cx="79" cy="79" r="16.8" fill="${color.shade}" stroke="white" stroke-width="1.35"/><path d="${symbol}" transform="translate(67 67)" stroke="#fff" stroke-width="2.25"/>` : ''}
  </svg>`;

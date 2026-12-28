@@ -11,6 +11,9 @@ export const messageKeys = createQueryKeys('messages', {
   threadReplies: (parent: MessageParent, rootId: string) => ({
     queryKey: [parent, rootId],
   }),
+  suggestedEdits: (documentId: string, rootId: string) => ({
+    queryKey: [documentId, rootId],
+  }),
   postedComment: (documentId: string, markId: string) => ({
     queryKey: [documentId, markId],
   }),

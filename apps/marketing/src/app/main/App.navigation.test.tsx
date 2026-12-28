@@ -15,7 +15,6 @@ vi.mock('../../features/marketing/views/HomePage', () => ({
 vi.mock('../../features/marketing/views/ProductChannelsPage', () => ({
   RouteChannels: () => <h1>Channels</h1>,
 }));
-vi.mock('../utils/utilFavicon', () => ({ utilFaviconEffect: () => {} }));
 vi.mock('../../lib/theme/utils/themeUtils', () => ({
   applyTheme: () => {},
 }));

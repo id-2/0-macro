@@ -1,7 +1,7 @@
 /** Geometry is in 100-unit tile space. Depth specifies the fraction of the
  * main reflection's travel seen by each layer. Also used by RoxSpatialMark. */
 export const spatial = {
-  radius: 21.2,
+  radius: 26,
   lightX: 21,
   lightY: 18,
   travelX: 36,

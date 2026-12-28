@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE document_suggested_edits\n            SET status = 'pending', claimed_at = NULL\n            WHERE message_id = $1 AND status = 'applying' AND claimed_at = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "03d11217f204fd7f5b05f97c1ac68794716a6467bb81e3c3c3ccd14a1e5b94a2"
+}

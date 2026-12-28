@@ -18,7 +18,7 @@
         document.documentElement.dataset.siteColorScheme = siteColorScheme;
       }
     </script>
-    <link rel="icon" href="/rox-mark.png" type="image/png" />
+    <link rel="icon" href="/rox-mark.svg?v=a82a6ec3a64f" type="image/svg+xml" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
     <!-- The first API calls wait for the bundle; open their connection meanwhile. -->
@@ -100,13 +100,6 @@
         position: absolute;
         inset: 0;
       }
-      @media (prefers-reduced-motion: no-preference) {
-        .bs-mark #bs-form { animation: bs-trace 1.25s ease-in-out infinite; }
-        @keyframes bs-trace {
-          0%, 100% { stroke-dashoffset: 0; }
-          50% { stroke-dashoffset: .32; }
-        }
-      }
       @media (prefers-reduced-motion: reduce) {
         #boot-shell { transition: none; }
       }
@@ -125,39 +118,7 @@
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="boot-shell" aria-hidden="true">
-      <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="bs-mark" viewBox="0 0 100 100" aria-hidden="true">
-        <defs>
-          <linearGradient id="bs-plate" x1="0" y1="0" x2="0" y2="1">
-           <stop stop-color="#FFF"/><stop offset=".45" stop-color="#E7FAFF"/><stop offset=".89" stop-color="#D2E9FA"/><stop offset="1" stop-color="#8CC6F3"/>
-          </linearGradient>
-          <linearGradient id="bs-metal" gradientUnits="userSpaceOnUse" x1="29" y1="16" x2="63" y2="85">
-            <stop stop-color="#215982"/><stop offset=".21" stop-color="#7AC6E9"/><stop offset=".32" stop-color="#215982"/><stop offset=".51" stop-color="#194365"/><stop offset=".7" stop-color="#215982"/><stop offset=".81" stop-color="#7AC6E9"/><stop offset="1" stop-color="#215982"/>
-          </linearGradient><linearGradient id="bs-edge" x1=".16" y1="0" x2=".82" y2="1">
-            <stop stop-color="white"/><stop offset=".16" stop-color="#fff" stop-opacity=".54"/><stop offset=".38" stop-color="#538DB8" stop-opacity=".63"/><stop offset=".56" stop-color="white"/><stop offset=".8" stop-color="#538DB8" stop-opacity=".3"/><stop offset="1" stop-color="white"/></linearGradient>
-            <radialGradient id="bs-lens" cx=".5" cy=".4" r=".63">
-            <stop offset=".55" stop-color="#FFF" stop-opacity="0"/><stop offset=".85" stop-color="#538DB8" stop-opacity=".18"/><stop offset=".94" stop-color="white" stop-opacity=".31"/><stop offset="1" stop-color="white" stop-opacity=".67"/></radialGradient>
-            <radialGradient id="bs-pool" gradientUnits="userSpaceOnUse" cx="21" cy="18" r="57">
-              <stop stop-color="white" stop-opacity=".92"/><stop offset="1" stop-color="#FFF" stop-opacity="0"/>
-            </radialGradient>
-            <linearGradient id="bs-shine" gradientUnits="userSpaceOnUse" x1="23" y1="4" x2="72" y2="83">
-             <stop stop-color="white" stop-opacity="0"/><stop offset=".28" stop-color="white" stop-opacity="0"/><stop offset=".4" stop-color="white" stop-opacity=".42"/><stop offset=".415" stop-color="white" stop-opacity=".21"/><stop offset=".6" stop-color="#FFF" stop-opacity="0"/><stop offset=".9" stop-color="#7AC6E9" stop-opacity=".22"/><stop offset="1" stop-color="#FFF" stop-opacity=".05"/>
-            </linearGradient></defs>
-          <rect x=".65" y=".65" width="98.7" height="98.7" rx="21.2" fill="url(#bs-plate)" fill-opacity="0.52" stroke="#538DB8" stroke-opacity=".68" stroke-width="1.25"/>
-          <rect x=".65" y=".65" width="98.7" height="98.7" rx="21.2" fill="url(#bs-lens)"/>
-          <rect x=".65" y=".65" width="98.7" height="98.7" rx="21.2" fill="url(#bs-pool)"/>
-          <rect x="1.25" y="1.25" width="97.5" height="97.5" rx="20.65" fill="none" stroke="url(#bs-edge)" stroke-width="1.8"/>
-          <rect x="3.3" y="3.3" width="93.4" height="93.4" rx="18.7" fill="none" stroke="#fff" stroke-opacity=".64" stroke-width=".5"/>
-          <path d="M7 20Q9 6 25 5H74Q87 5 91 14" fill="none" stroke="white" stroke-opacity=".69" stroke-width="1.2"/>
-          <path d="M10 88Q14 96 28 96H73Q87 96 93 85" fill="none" stroke="white" stroke-opacity=".65" stroke-width=".86"/>
-          <rect x=".65" y=".65" width="98.7" height="98.7" rx="21.2" fill="url(#bs-shine)"/>
-        <defs>
-          <path pathLength="1" stroke-dasharray="1 1" id="bs-form" fill="none" stroke="inherit" stroke-width="10.2" stroke-linecap="round" stroke-linejoin="round" d="M25.1 25.1V74.9M25.1 25.1H61.08C68.71 25.1 74.9 31.29 74.9 38.92S68.71 52.74 61.08 52.74H25.1M52.12 52.74L74.9 74.9"/>
-        </defs>
-        <use xlink:href="#bs-form" y="2.15" stroke="#345978" opacity=".12"/>
-        <use xlink:href="#bs-form" y=".92" stroke="#304F68"/>
-        <use xlink:href="#bs-form" y="-.55" stroke="#FFFFFF"/>
-        <use xlink:href="#bs-form" stroke="url(#bs-metal)"/>
-      </svg>
+      <img class="bs-mark" src="/rox-mark.svg?v=a82a6ec3a64f" fetchpriority="high" alt="" />
     </div>
     <script>
       // Paint the boot shell in the saved theme. Signed-out visitors land on a

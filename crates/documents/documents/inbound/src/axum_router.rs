@@ -6,6 +6,9 @@
 //! - `GET /slug/{slug}` - get document by team slug
 //! - `POST /{document_id}/ai-edit` — edit a markdown document by instructions
 //! - `POST /{document_id}/comments/text` — start a comment thread on a quoted passage
+//! - `GET /{document_id}/discussions/{thread_id}/suggested-edits`,
+//!   `POST /{document_id}/suggested-edits/{message_id}/decision` — the edits
+//!   suggested in a discussion, and a person's decision on one
 //! - `POST /{document_id}/spreadsheet/read`, `/calculate`, `/edits`, `/ai-edit` —
 //!   read, calculate and edit a native spreadsheet, by operations or instructions
 //! - `POST /create_spreadsheet` — create a native spreadsheet
@@ -79,6 +82,8 @@ pub mod put_snapshot;
 pub mod skill_description;
 #[cfg(feature = "ai_tools")]
 pub mod spreadsheet;
+#[cfg(feature = "ai_tools")]
+pub mod suggested_edits;
 pub mod sync_content_updated;
 pub mod system_skills;
 pub mod task_duplicates;
@@ -581,6 +586,21 @@ where
         axum::routing::get(markdown_body::get_markdown_handler::<T, Svc, Auth, Adapters>)
             .put(markdown_body::write_markdown_handler::<T, Svc, Auth, Adapters>),
     );
+
+    #[cfg(feature = "ai_tools")]
+    let document_id_routes = document_id_routes
+        .route(
+            "/{document_id}/discussions/{thread_id}/suggested-edits",
+            axum::routing::get(
+                suggested_edits::list_suggested_edits_handler::<T, Svc, Auth, Adapters>,
+            ),
+        )
+        .route(
+            "/{document_id}/suggested-edits/{message_id}/decision",
+            axum::routing::post(
+                suggested_edits::decide_suggested_edit_handler::<T, Svc, Auth, Adapters>,
+            ),
+        );
 
     let document_id_routes = document_id_routes
         .route(
