@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 138
 title: "perf(canvas): keep boards with thousands of nodes responsive"
 date: 2026-12-28
 area: "canvas"
@@ -14,7 +14,7 @@ source: written
 
 # perf(canvas): keep boards with thousands of nodes responsive
 
-[#0](https://github.com/rox-one/rox/pull/0). The commit
+[#138](https://github.com/rox-one/rox/pull/138). The commit
 `fix(canvas): show saved code blocks in text that is not being edited`.
 
 ## Symptom
