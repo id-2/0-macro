@@ -389,6 +389,7 @@ function Surface(props: {
     >
       <GraphicsSurface
         editor={editor}
+        drawVisible
         class={state.tool() === 'eraser' ? '!cursor-crosshair' : undefined}
         selectionHitArea={
           state.shapes().some((item) => item.type === 'document')

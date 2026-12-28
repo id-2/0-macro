@@ -1,4 +1,5 @@
 import { HomeLayoutEditor } from '@app/features/home/bento/HomeLayoutEditor';
+import { OptionSelect } from '@ui/components/OptionSelect';
 import {
   createMemo,
   createSignal,
@@ -44,6 +45,7 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
+import { OwnerSelect } from './OwnerSelect';
 import { PublishSkill } from './PublishSkill';
 import { formatCount, OwnerTime } from './present';
 
@@ -263,18 +265,17 @@ function ThemesEditor(props: EditorProps<'themes'>) {
   });
   const options = themeOptions();
   const starting = (mode: 'light' | 'dark', label: string) => (
-    <label>
-      {label}
-      <select
-        value={form[mode]}
-        onChange={(event) => setForm(mode, event.currentTarget.value)}
-      >
-        <option value="">Встроенная</option>
-        <For each={options.filter((theme) => theme.mode === mode)}>
-          {(theme) => <option value={theme.id}>{theme.name}</option>}
-        </For>
-      </select>
-    </label>
+    <OwnerSelect
+      label={label}
+      options={[
+        { value: '', label: 'Встроенная' },
+        ...options
+          .filter((theme) => theme.mode === mode)
+          .map((theme) => ({ value: theme.id, label: theme.name })),
+      ]}
+      value={form[mode]}
+      onChange={(next) => setForm(mode, next)}
+    />
   );
   return (
     <>
@@ -310,18 +311,18 @@ function ModelsEditor(props: EditorProps<'models'>) {
   return (
     <>
       <div class="owner-form">
-        <label>
-          Модель нового чата с Rox
-          <select
-            value={chat()}
-            onChange={(event) => setChat(event.currentTarget.value)}
-          >
-            <option value="">Как встроено, по тарифу</option>
-            <For each={options()}>
-              {(model) => <option value={model.id}>{model.name}</option>}
-            </For>
-          </select>
-        </label>
+        <OwnerSelect
+          label="Модель нового чата с Rox"
+          options={[
+            { value: '', label: 'Как встроено, по тарифу' },
+            ...options().map((model) => ({
+              value: model.id,
+              label: model.name,
+            })),
+          ]}
+          value={chat()}
+          onChange={setChat}
+        />
       </div>
       <DefaultsCommand
         draft={modelsDraft(props.current, chat())}
@@ -377,17 +378,15 @@ function SkillsEditor(
                 </div>
               </div>
               <span class="owner-form">
-                <select
-                  aria-label={`Навык ${skill.title}`}
+                <OptionSelect
+                  label={`Навык ${skill.title}`}
+                  size="row"
+                  options={Object.entries(SKILL_STATES).map(
+                    ([value, label]) => ({ value, label })
+                  )}
                   value={stateOf(skill.id)}
-                  onChange={(event) =>
-                    choose(skill.id, event.currentTarget.value)
-                  }
-                >
-                  <For each={Object.entries(SKILL_STATES)}>
-                    {([state, label]) => <option value={state}>{label}</option>}
-                  </For>
-                </select>
+                  onChange={(next) => choose(skill.id, next)}
+                />
               </span>
             </li>
           )}

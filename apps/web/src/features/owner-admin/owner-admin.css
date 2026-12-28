@@ -21,7 +21,7 @@
   background: var(--owner-base);
 }
 .owner-admin code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; overflow-wrap: anywhere; }
-.owner-admin :is(button, input, select, textarea, summary, a, [tabindex]):focus-visible { outline: 2px solid var(--owner-accent); outline-offset: 2px; }
+.owner-admin :is(button, input, textarea, summary, a, [tabindex]):focus-visible { outline: 2px solid var(--owner-accent); outline-offset: 2px; }
 .owner-admin :is(p, h2, h3, h4) { margin: 0; }
 .owner-admin summary { cursor: pointer; }
 
@@ -120,7 +120,7 @@
 .owner-confirm { display: flex; gap: 8px; align-items: flex-start; }
 .owner-form { display: grid; gap: 10px; margin: 10px 0; }
 .owner-form label { display: grid; gap: 4px; min-width: 0; color: var(--owner-muted); font-size: 12px; }
-.owner-admin :is(.owner-form :is(input:not([type='checkbox'], [type='radio']), select, textarea), .owner-search, .owner-interval select, .owner-limit-input) { min-width: 0; font: inherit; font-size: 13px; padding: 6px 9px; border: 1px solid var(--owner-edge); border-radius: 8px; background: var(--owner-surface); color: var(--owner-ink); }
+.owner-admin :is(.owner-form :is(input:not([type='checkbox'], [type='radio']), [aria-haspopup='listbox'], textarea), .owner-search, .owner-interval [aria-haspopup='listbox'], .owner-limit-input) { min-width: 0; font: inherit; font-size: 13px; padding: 6px 9px; border: 1px solid var(--owner-edge); border-radius: 8px; background: var(--owner-surface); color: var(--owner-ink); }
 .owner-form-grid { grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
 .owner-form .owner-inline-check, .owner-inline-check { display: flex; gap: 6px; align-items: center; }
 .owner-limit-input { width: 7.5em; }

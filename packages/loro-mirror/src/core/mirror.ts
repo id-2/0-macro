@@ -30,7 +30,7 @@ import {
 } from '../schema';
 import { diffContainer } from './diff';
 import { ContainerRegistry } from './registry';
-import { readContainer, readDocument, updateTree } from './tree';
+import { readContainer, readDocument, TreeNodeData, updateTree } from './tree';
 import { validateProposedTrees } from './tree-validation';
 import {
   getRootContainerByType,
@@ -164,6 +164,17 @@ export type SubscriberCallback<T> = (
   metadata: UpdateMetadata
 ) => void;
 
+/** The document's state as a mirror of it would show it, for one reading. */
+export function readState<S extends SchemaType>(
+  doc: LoroDoc,
+  schema: S
+): InferType<S> {
+  return {
+    ...getDefaultValue(schema),
+    ...readDocument(doc, schema, new TreeNodeData()),
+  } as InferType<S>;
+}
+
 /**
  * Mirror class that provides bidirectional sync between application state and Loro
  */
@@ -180,6 +191,7 @@ export class Mirror<S extends SchemaType> {
   private disposed = false;
 
   private containerRegistry: ContainerRegistry;
+  private treeNodeData = new TreeNodeData();
 
   getContainerIds(): ContainerID[] {
     return this.containerRegistry.ids();
@@ -228,7 +240,11 @@ export class Mirror<S extends SchemaType> {
     }
 
     // Get the initial state of the doc
-    const currentDocState = readDocument(this.doc, this.schema);
+    const currentDocState = readDocument(
+      this.doc,
+      this.schema,
+      this.treeNodeData
+    );
 
     // Update the state with the doc's current state
     const newState = produce<InferType<S>>((draft) => {
@@ -272,13 +288,19 @@ export class Mirror<S extends SchemaType> {
    * Handle events from the LoroDoc
    */
   private handleLoroEvent = (event: LoroEventBatch) => {
-    if (this.disposed || this.syncing) return;
+    if (this.disposed) return;
+    this.treeNodeData.onBatch(event);
+    if (this.syncing) return;
     if (event.origin === 'to-loro') return;
 
     this.syncing = true;
     try {
       // Get the current state of the doc
-      const currentDocState = readDocument(this.doc, this.schema);
+      const currentDocState = readDocument(
+        this.doc,
+        this.schema,
+        this.treeNodeData
+      );
 
       // Update the state with the current doc state
       const newState = produce<InferType<S>>((draft) => {
@@ -595,7 +617,7 @@ export class Mirror<S extends SchemaType> {
     this.applyChangesToLoro(
       diffContainer(
         this.doc,
-        readContainer(list, schema),
+        readContainer(list, schema, this.treeNodeData),
         value,
         list.id,
         schema,
@@ -647,7 +669,7 @@ export class Mirror<S extends SchemaType> {
     this.syncing = true;
     try {
       // Get the current state from the document
-      const docState = readDocument(this.doc, this.schema);
+      const docState = readDocument(this.doc, this.schema, this.treeNodeData);
 
       // Update the application state
       const newState = produce<InferType<S>>((draft) => {
@@ -968,8 +990,9 @@ export class Mirror<S extends SchemaType> {
     updateTree(
       container,
       schema,
-      readContainer(container, schema),
+      readContainer(container, schema, this.treeNodeData),
       value,
+      this.treeNodeData,
       (map, before, next, nodeSchema) => {
         this.containerRegistry.set(map.id, schema.nodeSchema);
         this.applyChangesToLoro(
@@ -985,7 +1008,7 @@ export class Mirror<S extends SchemaType> {
         );
       }
     );
-    this.containerRegistry.register(container.id, schema);
+    this.containerRegistry.registerNew(container.id, schema);
   }
 
   /**

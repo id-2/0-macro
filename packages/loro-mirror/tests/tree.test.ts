@@ -1,6 +1,12 @@
 import { LoroDoc, LoroText, UndoManager } from 'loro-crdt';
 import { describe, expect, it, vi } from 'vitest';
-import { type InferType, Mirror, schema, validateSchema } from '../src';
+import {
+  type InferType,
+  Mirror,
+  readState,
+  schema,
+  validateSchema,
+} from '../src';
 
 const nodeSchema = schema.LoroMap({
   id: schema.String({ required: true }),
@@ -427,4 +433,70 @@ it('accepts structurally shared empty child arrays while retaining native identi
   ).toEqual(ids);
   mirror.dispose();
   doc.free();
+});
+
+describe('node data that did not change', () => {
+  const find = (doc: LoroDoc, id: string) =>
+    doc
+      .getTree('scene')
+      .getNodes()
+      .find((candidate) => candidate.data.get('id') === id)!;
+
+  it('keeps its identity through local, native and undone changes', () => {
+    const doc = new LoroDoc();
+    const mirror = new Mirror({ doc, schema: documentSchema });
+    mirror.setState({ scene: [node('a', [node('child')]), node('b')] });
+    const undo = new UndoManager(doc, { mergeInterval: 0 });
+    const kept = mirror.getState().scene[1].data;
+
+    mirror.setState((state) => {
+      state.scene[0].children[0].data.title = 'local';
+    });
+    find(doc, 'child').data.set('title', 'native');
+    doc.commit();
+    expect(mirror.getState().scene[0].children[0].data.title).toBe('native');
+
+    doc.getTree('scene').delete(find(doc, 'a').id);
+    doc.commit();
+    expect(mirror.getState().scene).toHaveLength(1);
+    undo.undo();
+    undo.undo();
+
+    expect(mirror.getState().scene[0].children[0].data.title).toBe('local');
+    expect(mirror.getState().scene[1].data).toBe(kept);
+    expect(mirror.getState()).toEqual(readState(doc, documentSchema));
+    mirror.dispose();
+    doc.free();
+  });
+
+  it('is read again after a change made in the same step as an unrelated one', () => {
+    const doc = new LoroDoc();
+    const mirror = new Mirror({ doc, schema: documentSchema });
+    mirror.setState({ scene: [node('a'), node('b')] });
+    // Pending: no event has told the mirror about it yet.
+    find(doc, 'a').data.set('title', 'pending');
+    mirror.setState((state) => {
+      state.scene[1].data.title = 'local';
+    });
+    expect(mirror.syncFromLoro()).toEqual(readState(doc, documentSchema));
+    expect(find(doc, 'b').data.get('title')).toBe('local');
+    mirror.dispose();
+    doc.free();
+  });
+
+  it('is still checked when a write brings the same invalid value twice', () => {
+    const doc = new LoroDoc();
+    const mirror = new Mirror({ doc, schema: documentSchema });
+    const invalid = { scene: [{ data: { id: 'a' }, children: [] }] };
+    for (const _ of [1, 2])
+      expect(validateSchema(documentSchema, invalid).valid).toBe(false);
+    mirror.setState({ scene: [node('a')] });
+    const [a] = mirror.getState().scene;
+    expect(
+      validateSchema(documentSchema, { scene: [a, { ...a, children: [] }] })
+        .valid
+    ).toBe(false);
+    mirror.dispose();
+    doc.free();
+  });
 });

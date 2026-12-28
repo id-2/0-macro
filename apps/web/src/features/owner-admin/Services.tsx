@@ -12,6 +12,7 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
+import { OwnerSelect } from './OwnerSelect';
 import {
   formatCount,
   formatCounted,
@@ -119,20 +120,17 @@ export function Services(props: { search: string }) {
           </p>
         </div>
         <div class="owner-row-actions owner-actions-inline">
-          <label class="owner-interval">
-            Период
-            <select
-              aria-label="Период карты"
-              value={windowHours()}
-              onChange={(event) =>
-                setWindowHours(Number(event.currentTarget.value))
-              }
-            >
-              <For each={WINDOWS}>
-                {({ hours, label }) => <option value={hours}>{label}</option>}
-              </For>
-            </select>
-          </label>
+          <OwnerSelect
+            inline
+            label="Период"
+            name="Период карты"
+            options={WINDOWS.map(({ hours, label }) => ({
+              value: String(hours),
+              label,
+            }))}
+            value={String(windowHours())}
+            onChange={(hours) => setWindowHours(Number(hours))}
+          />
           <Button
             type="button"
             size="sm"
@@ -533,20 +531,17 @@ function ContributionCap(props: { onChanged: () => void }) {
             onInput={(event) => setGigabytes(event.currentTarget.value)}
           />
         </label>
-        <label>
-          Причина для журнала
-          <select
-            aria-label="Основание команды"
-            value={reason()}
-            onChange={(event) =>
-              setReason(event.currentTarget.value as OwnerReason)
-            }
-          >
-            <option value="account_management">Обслуживание аккаунта</option>
-            <option value="entitlement_change">Изменение доступа</option>
-            <option value="security_review">Проверка безопасности</option>
-          </select>
-        </label>
+        <OwnerSelect<OwnerReason>
+          label="Причина для журнала"
+          name="Основание команды"
+          options={[
+            { value: 'account_management', label: 'Обслуживание аккаунта' },
+            { value: 'entitlement_change', label: 'Изменение доступа' },
+            { value: 'security_review', label: 'Проверка безопасности' },
+          ]}
+          value={reason()}
+          onChange={setReason}
+        />
       </div>
       <CommandRunner draft={draft} onApplied={props.onChanged} compact />
     </details>

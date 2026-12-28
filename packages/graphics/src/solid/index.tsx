@@ -2,6 +2,7 @@ import {
   batch,
   createMemo,
   createRenderEffect,
+  createSelector,
   createSignal,
   For,
   type JSX,
@@ -10,7 +11,6 @@ import {
   Show,
   untrack,
 } from 'solid-js';
-import { createStore, reconcile } from 'solid-js/store';
 import {
   attachCameraControls,
   type GraphicsHover,
@@ -32,6 +32,8 @@ import {
 } from '../core/selection-handles';
 import { isShape, isShapeKind, shapeDefinition } from '../core/shapes/registry';
 import { selectedShapeIds } from '../core/style-selection';
+import type { ViewSize } from '../core/visible-scene';
+import { createSceneMounts } from './create-scene-mounts';
 import { createShapeView } from './create-shape-view';
 import { DotGrid } from './dot-grid-view';
 import { RadiusHandles } from './radius-handles';
@@ -42,6 +44,7 @@ import {
   type ItemRenderers,
   ShapeView,
 } from './shape-renderers';
+import { TextVisibleContext } from './shapes/text';
 
 export {
   defaultRenderers,
@@ -54,7 +57,6 @@ export { RectangleView } from './shapes/rectangle';
 export { TextView } from './shapes/text';
 
 import {
-  drawableIds,
   resolvedShape,
   roots,
   type SceneOverrides,
@@ -109,24 +111,61 @@ function ConnectorEndTarget(props: ConnectorEndProps) {
 
 export function createGraphicsProjection(editor: GraphicsEditor) {
   const [camera, setCamera] = createSignal(editor.getCamera());
-  const [document, setDocument] = createStore(editor.document);
-  // Core geometry caches rely on immutable identities. The store is still useful
-  // for fine-grained UI reads, but unwraps frozen geometries into mutable proxies.
+  // What every drawn item reads has a signal of its own, so that the many
+  // camera and session changes of one gesture do not reach items they leave
+  // as they are.
+  const [scale, setScale] = createSignal(editor.getCamera().scale);
+  const [gestureDocument, setGestureDocument] = createSignal(
+    editor.getSession().transform?.document
+  );
+  const [moving, setMoving] = createSignal(
+    editor.getSession().transform?.kind === 'move'
+  );
   const [snapshot, setSnapshot] = createSignal(editor.document);
   const [session, setSession] = createSignal(editor.getSession());
   const [preview, setPreview] = createSignal(editor.getPreview());
-  onCleanup(editor.subscribeCamera(setCamera));
   onCleanup(
-    editor.subscribeDocument((next) =>
+    editor.subscribeCamera((next) =>
       batch(() => {
-        setDocument(reconcile(next));
-        setSnapshot(next);
+        setCamera(next);
+        setScale(next.scale);
       })
     )
   );
-  onCleanup(editor.subscribeSession(setSession));
+  onCleanup(editor.subscribeDocument(setSnapshot));
+  onCleanup(
+    editor.subscribeSession((next) =>
+      batch(() => {
+        setSession(next);
+        setGestureDocument(next.transform?.document);
+        setMoving(next.transform?.kind === 'move');
+      })
+    )
+  );
   onCleanup(editor.subscribePreview(setPreview));
-  return { camera, document, snapshot, session, preview };
+  /** The current snapshot, read as a value. An edit replaces only the items it
+   * changes, so a memo over one item keeps its identity. */
+  const document: GraphicsDocument = {
+    get rootId() {
+      return snapshot().rootId;
+    },
+    get surface() {
+      return snapshot().surface;
+    },
+    get items() {
+      return snapshot().items;
+    },
+  };
+  return {
+    camera,
+    scale,
+    document,
+    snapshot,
+    session,
+    gestureDocument,
+    moving,
+    preview,
+  };
 }
 /** Scene paint order is independent of DOM containment; nodes retain keyed mounts. */
 export function GraphicsSurface(props: {
@@ -144,11 +183,26 @@ export function GraphicsSurface(props: {
   attachControls?: (element: HTMLElement) => () => void;
   /** A feature-owned draft scene. It never replaces the editor document/history. */
   documentPreview?: GraphicsDocument;
+  /**
+   * Keep only the part of a large scene around the view in the page. A host
+   * that reads or captures the drawn items leaves this off.
+   */
+  drawVisible?: boolean;
 }) {
   const projection = createGraphicsProjection(props.editor);
   const [hover, setHover] = createSignal<GraphicsHover>();
+  const [size, setSize] = createSignal<ViewSize>();
   let viewport!: HTMLDivElement;
   onMount(() => {
+    if (props.drawVisible) {
+      const measure = () => {
+        const { clientWidth: width, clientHeight: height } = viewport;
+        if (width && height) setSize({ width, height });
+      };
+      const observer = new ResizeObserver(measure);
+      observer.observe(viewport);
+      onCleanup(() => observer.disconnect());
+    }
     onCleanup(
       attachCameraControls(viewport, props.editor, {
         ...props.input,
@@ -163,14 +217,23 @@ export function GraphicsSurface(props: {
   const scene = createMemo(
     () =>
       props.documentPreview ??
-      projection.session().transform?.document ??
+      projection.gestureDocument() ??
       projection.snapshot()
   );
   const emptyOverrides: SceneOverrides = Object.freeze({});
   const overrides = createMemo(
     () => projection.session().transform?.nodes ?? emptyOverrides
   );
-  const cameraScale = createMemo(() => projection.camera().scale);
+  const mounts = createSceneMounts({
+    enabled: () => !!props.drawVisible,
+    scene,
+    overrides,
+    camera: projection.camera,
+    size,
+  });
+  const isTransformed = createSelector(mounts.transformed, (id: string, ids) =>
+    ids.has(id)
+  );
   // A surface that leaves one finger to the page lets it pan and scroll on;
   // otherwise every touch is the canvas's.
   const yieldsToPage = () => props.input?.yieldToPage?.();
@@ -187,9 +250,7 @@ export function GraphicsSurface(props: {
   const selectedShapes = createMemo(() =>
     selectedShapeIds(scene(), selected())
   );
-  const moving = createMemo(
-    () => projection.session().transform?.kind === 'move'
-  );
+  const moving = projection.moving;
   const movingShapes = createMemo(
     () => new Set(moving() ? selectedShapes() : [])
   );
@@ -326,6 +387,7 @@ export function GraphicsSurface(props: {
     <div
       ref={viewport}
       class={props.class}
+      data-graphics-pending={mounts.pending() ? '' : undefined}
       tabIndex={0}
       role="region"
       aria-label="Graphics canvas"
@@ -382,14 +444,17 @@ export function GraphicsSurface(props: {
             </Show>
           )}
         </Show>
-        <For each={drawableIds(scene())}>
+        <For each={mounts.ids()}>
           {(id) => {
             const initial = scene().items[id];
             if (!isShape(initial)) return null;
             const isConnector = () => scene().items[id]?.type === 'connector';
+            const textVisible = mounts.createTextVisible(id);
+            const ownOverrides = () =>
+              isTransformed(id) ? overrides() : emptyOverrides;
             // Connectors can change their routes when either bound end moves.
             const shapeOverrides = () =>
-              isConnector() ? overrides() : contentOverrides();
+              isConnector() || !moving() ? ownOverrides() : emptyOverrides;
             const item = createMemo(
               () => resolvedShape(scene(), id, shapeOverrides()) ?? initial
             );
@@ -418,11 +483,12 @@ export function GraphicsSurface(props: {
             const view = createShapeView(renderedItem, () =>
               isConnector()
                 ? renderedItem().transform
-                : (resolvedShape(scene(), id, overrides()) ?? initial).transform
+                : (resolvedShape(scene(), id, ownOverrides()) ?? initial)
+                    .transform
             );
             const scale = createMemo(
               () =>
-                cameraScale() *
+                projection.scale() *
                 (boundConnector() ? 1 : Math.hypot(world()[0], world()[1]))
             );
             return (
@@ -441,7 +507,13 @@ export function GraphicsSurface(props: {
                   'pointer-events': 'auto',
                 }}
               >
-                <ShapeView renderers={renderers} item={view} scale={scale()} />
+                <TextVisibleContext.Provider value={textVisible}>
+                  <ShapeView
+                    renderers={renderers}
+                    item={view}
+                    scale={scale()}
+                  />
+                </TextVisibleContext.Provider>
               </div>
             );
           }}
@@ -486,10 +558,10 @@ export function GraphicsSurface(props: {
         <Show when={!props.hideSelection && props.input?.tool?.() === 'select'}>
           <g
             transform={cssMatrix([
-              cameraScale(),
+              projection.scale(),
               0,
               0,
-              cameraScale(),
+              projection.scale(),
               projection.camera().x,
               projection.camera().y,
             ])}
