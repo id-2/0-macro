@@ -73863,6 +73863,10 @@
             },
             "description": "Optional 1536-dim query embedding for hybrid cosine rerank."
           },
+          "quotes": {
+            "type": ["boolean", "null"],
+            "description": "`true` finds only quote cards, the records saved from a document's block;\n`false` leaves them out."
+          },
           "sort": {
             "oneOf": [
               {

@@ -537,7 +537,9 @@ export function BookingWorkspaceView(props: {
                       {tab().label}
                     </ViewSidebar.Title>
                     <Button
-                      aria-label={`About ${tab().label.toLowerCase()}`}
+                      aria-label={t('schedulingExtra.aboutTab', {
+                        name: tab().label.toLowerCase(),
+                      })}
                       variant="ghost"
                       size="icon-sm"
                       tooltip={tab().description}

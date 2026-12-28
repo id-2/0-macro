@@ -517,6 +517,39 @@ html:not([data-touch-device="true"]) .calendar-view .fc .fc-more-popover:has(.ca
 	display: none;
 }
 
+/* A half-hour slot on a short screen is lower than a title and a time stacked,
+   which would cut the time in half. The title and the start share one line. */
+@container (max-height: 33px) {
+	.calendar-view .fc .fc-timegrid-event .calendar-event-content-layout {
+		flex-direction: row;
+		align-items: center;
+		gap: 0.25rem;
+	}
+
+	.calendar-view .fc .fc-timegrid-event .calendar-event-title-row {
+		flex-shrink: 1;
+	}
+
+	.calendar-view .fc .fc-timegrid-event .calendar-event-time {
+		margin-top: 0;
+	}
+
+	.calendar-view .fc .fc-timegrid-event .calendar-event-time-start {
+		display: inline;
+	}
+
+	.calendar-view .fc .fc-timegrid-event .calendar-event-time-range,
+	.calendar-view .fc .fc-timegrid-event .calendar-event-location {
+		display: none;
+	}
+}
+
+@container (max-height: 33px) and (max-width: 90px) {
+	.calendar-view .fc .fc-timegrid-event .calendar-event-time {
+		display: none;
+	}
+}
+
 /* The same compact Month treatment applies inside the native more popover. */
 .calendar-view .fc .calendar-month-event:has(.calendar-event-response-dot):not(.calendar-event-out-of-office):not(:has(.calendar-event-content-selected)) {
 	--calendar-event-declined-glyph: var(--color-surface);

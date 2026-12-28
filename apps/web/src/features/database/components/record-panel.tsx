@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import ArrowBendDownRightIcon from '@icon/system/regular/arrow-bend-down-right.svg';
 import ArrowDownIcon from '@icon/system/regular/arrow-down.svg';
 import ArrowUpIcon from '@icon/system/regular/arrow-up.svg';
@@ -94,24 +95,27 @@ export function RecordPanel(props: RecordPanelProps) {
         </span>
         <span class="text-[11px] text-ink-placeholder" role="status">
           {props.pending
-            ? 'Saving…'
+            ? t('databaseView.saving')
             : props.saveError
-              ? 'Change not saved'
+              ? t('databaseView.notSaved')
               : props.canEdit
-                ? 'Saved'
-                : 'View only'}
+                ? t('databaseView.saved')
+                : t('databaseView.viewOnly')}
         </span>
         <Show when={props.position >= 0}>
           <span class="mr-1 text-[11px] tabular-nums text-ink-placeholder">
-            {props.position + 1} of {props.total}
+            {t('databaseView.recordPosition', {
+              position: props.position + 1,
+              total: props.total,
+            })}
           </span>
         </Show>
         <Show when={props.onCopyLink}>
           {(onCopyLink) => (
             <Button
               variant="ghost"
-              aria-label="Copy link"
-              tooltip="Copy link"
+              aria-label={t('databaseView.copyLink')}
+              tooltip={t('databaseView.copyLink')}
               size="icon-sm"
               onClick={() => onCopyLink()()}
             >
@@ -123,8 +127,8 @@ export function RecordPanel(props: RecordPanelProps) {
           {(onShare) => (
             <Button
               variant="ghost"
-              aria-label="Share database"
-              tooltip="Share database"
+              aria-label={t('databaseView.shareDatabase')}
+              tooltip={t('databaseView.shareDatabase')}
               size="icon-sm"
               onClick={() => onShare()()}
             >
@@ -134,8 +138,11 @@ export function RecordPanel(props: RecordPanelProps) {
         </Show>
         <Button
           variant="ghost"
-          aria-label="Previous record"
-          tooltip={{ content: 'Previous record', disabled: true }}
+          aria-label={t('databaseView.previousRecord')}
+          tooltip={{
+            content: t('databaseView.previousRecord'),
+            disabled: true,
+          }}
           size="icon-sm"
           disabled={props.position <= 0}
           onClick={() => props.onNavigate(-1)}
@@ -144,8 +151,8 @@ export function RecordPanel(props: RecordPanelProps) {
         </Button>
         <Button
           variant="ghost"
-          aria-label="Next record"
-          tooltip={{ content: 'Next record', disabled: true }}
+          aria-label={t('databaseView.nextRecord')}
+          tooltip={{ content: t('databaseView.nextRecord'), disabled: true }}
           size="icon-sm"
           disabled={props.position < 0 || props.position >= props.total - 1}
           onClick={() => props.onNavigate(1)}
@@ -153,7 +160,7 @@ export function RecordPanel(props: RecordPanelProps) {
           <ArrowDownIcon class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
         </Button>
         <Dialog.CloseButton
-          aria-label="Close record"
+          aria-label={t('databaseView.closeRecord')}
           class={buttonClasses({ size: 'icon-sm' })}
         >
           <XIcon class="size-3.5 shrink-0 touch:size-6" />
@@ -167,7 +174,9 @@ export function RecordPanel(props: RecordPanelProps) {
             renderMentionValue={props.renderMentionValue}
           />
         </Dialog.Title>
-        <Dialog.Description class="sr-only">Record details</Dialog.Description>
+        <Dialog.Description class="sr-only">
+          {t('databaseView.recordDetails')}
+        </Dialog.Description>
         <Key each={[props.row]} by="rowId">
           {(row) => (
             <RecordFields
@@ -193,7 +202,7 @@ export function RecordPanel(props: RecordPanelProps) {
               onClick={props.onRequestDelete}
             >
               <TrashIcon class="size-3 touch:size-6 shrink-0 pointer-events-none" />{' '}
-              Delete record
+              {t('databaseView.deleteRecord')}
             </Button>
           </div>
         </Show>
@@ -210,7 +219,7 @@ export function RecordPanel(props: RecordPanelProps) {
             disabled={props.pending}
             onClick={props.onRetry}
           >
-            Retry
+            {t('databaseView.retry')}
           </Button>
         </div>
       </Show>

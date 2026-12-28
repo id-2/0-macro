@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { getRecipientDisplayName } from './email-user';
 import { getFirstName } from './name';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 describe('getFirstName', () => {
   it('returns the first name from a standard "FirstName LastName" format', () => {
