@@ -71,9 +71,9 @@ import {
   onCleanup,
   type Setter,
 } from 'solid-js';
-import { FLUSH_COLLABORATION_COMMAND } from './flush';
 import { registerListWriter } from './list-insertion';
 import { publishDocumentActivity } from './workspace-presence';
+import { deliverEditorState, FLUSH_COLLABORATION_COMMAND } from './flush';
 
 type MutatedNodes = UpdateListenerPayload['mutatedNodes'];
 type LoroState = Parameters<LoroManager['syncToLoro']>[0];
@@ -208,9 +208,12 @@ export function CollabProvider(props: CollabProviderProps) {
               complete(false);
               return;
             }
-            await writeEditorState(state);
-            await walSyncer.flush();
-            complete((await walSyncer.summary()).dirty === 0);
+            complete(
+              await deliverEditorState({
+                write: () => writeEditorState(state),
+                wal: walSyncer,
+              })
+            );
           } catch (error) {
             Telemetry.error(error, { surface: 'comment-flush' });
             complete(false);

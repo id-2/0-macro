@@ -144,10 +144,12 @@ pub struct ApiStates<T, R, Opener, Bots, Requests, Access, Auth, Models, Changes
     updates: Router,
     auto_archive: Router,
     tool_approvals: Router,
+    bot_action_modes: Router,
     app_connections: Router,
     teammates: Router,
     code_executions: Router,
     activity: Router,
+    subagents: Router,
     notifications: Router,
     operational_telemetry: Router,
     changes: AgentChangesRouterState<Changes, Access, Auth>,
@@ -213,10 +215,12 @@ impl<T, R, Opener, Bots, Requests, Access, Auth, Models, Changes>
             updates: Router::new(),
             auto_archive: Router::new(),
             tool_approvals: Router::new(),
+            bot_action_modes: Router::new(),
             app_connections: Router::new(),
             teammates: Router::new(),
             code_executions: Router::new(),
             activity: Router::new(),
+            subagents: Router::new(),
             notifications: Router::new(),
             operational_telemetry: Router::new(),
             changes,
@@ -329,6 +333,12 @@ impl<T, R, Opener, Bots, Requests, Access, Auth, Models, Changes>
         self
     }
 
+    /// Attach owner-authorized live subagent status and stop routes.
+    pub fn with_subagents(mut self, router: Router) -> Self {
+        self.subagents = router;
+        self
+    }
+
     pub fn with_code_executions(mut self, router: Router) -> Self {
         self.code_executions = router;
         self
@@ -391,6 +401,12 @@ impl<T, R, Opener, Bots, Requests, Access, Auth, Models, Changes>
     /// Attach the routes answering tool calls held for the owner's approval.
     pub fn with_tool_approvals(mut self, router: Router) -> Self {
         self.tool_approvals = router;
+        self
+    }
+
+    /// Attach the `/bots/{bot_id}/...` routes for a bot's permissions and requests.
+    pub fn with_bot_action_modes(mut self, router: Router) -> Self {
+        self.bot_action_modes = router;
         self
     }
 
@@ -547,35 +563,50 @@ where
         .merge(states.pull_requests)
         .merge(states.session_tasks)
         .merge(states.updates)
-        .merge(states.tool_approvals)
         .merge(states.app_connections)
         .merge(states.code_executions)
         .merge(states.activity)
+        .merge(states.subagents)
         .merge(states.notifications)
         .merge(agent_changes_router(states.changes));
+    mount_agent_sessions(
+        agent_sessions,
+        states.tool_approvals,
+        states.bot_action_modes,
+    )
+    .merge(tool_actions)
+    .merge(agent_sandbox_size_router(states.read.clone()))
+    .merge(agent_coding_preferences_router(states.read.clone()))
+    .merge(agent_defaults_router(states.read))
+    .merge(states.auto_archive)
+    .merge(agent_models_router(states.models))
+    .merge(agent_repositories_router(states.repositories))
+    .merge(states.coding_agents)
+    .merge(states.claude_access)
+    .merge(states.capabilities)
+    .merge(states.voices)
+    .merge(states.browser_network)
+    .merge(states.runtime_operations)
+    .merge(states.guests)
+    .merge(states.mode_choice)
+    .merge(states.conversations)
+    .merge(states.teammates)
+    .nest("/universal_input", states.universal_input)
+    .nest("/email_reply", states.email_reply)
+    .nest("/runtime", runtime_gateway_router(states.gateway))
+    .merge(states.operational_telemetry)
+}
+
+/// Held tool calls are answered under their session. A bot's permissions carry
+/// their own `/bots/...` paths, so they mount at the root.
+fn mount_agent_sessions(
+    agent_sessions: Router,
+    tool_approvals: Router,
+    bot_action_modes: Router,
+) -> Router {
     Router::new()
-        .nest("/agent-sessions", agent_sessions)
-        .merge(tool_actions)
-        .merge(agent_sandbox_size_router(states.read.clone()))
-        .merge(agent_coding_preferences_router(states.read.clone()))
-        .merge(agent_defaults_router(states.read))
-        .merge(states.auto_archive)
-        .merge(agent_models_router(states.models))
-        .merge(agent_repositories_router(states.repositories))
-        .merge(states.coding_agents)
-        .merge(states.claude_access)
-        .merge(states.capabilities)
-        .merge(states.voices)
-        .merge(states.browser_network)
-        .merge(states.runtime_operations)
-        .merge(states.guests)
-        .merge(states.mode_choice)
-        .merge(states.conversations)
-        .merge(states.teammates)
-        .nest("/universal_input", states.universal_input)
-        .nest("/email_reply", states.email_reply)
-        .nest("/runtime", runtime_gateway_router(states.gateway))
-        .merge(states.operational_telemetry)
+        .nest("/agent-sessions", agent_sessions.merge(tool_approvals))
+        .merge(bot_action_modes)
 }
 
 async fn health(State(ready): State<tokio::sync::watch::Receiver<bool>>) -> StatusCode {

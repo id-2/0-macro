@@ -810,6 +810,10 @@ fn tag_option(
             value.to_string(),
         ),
         color: Some(color.to_string()),
+        group: None,
+        owner: None,
+        source_option_id: None,
+        archived: false,
         created_at: chrono::Utc::now(),
         updated_at: chrono::Utc::now(),
     }
@@ -1373,4 +1377,56 @@ async fn tool_blocking_delta_dispatches_with_view_receipt_and_acting_user() {
         "{}",
         err.description
     );
+}
+
+/// The bulk routes and the delete by a property's id take the entity from the
+/// request, so no extractor holds an account manager to its grant for them.
+#[tokio::test]
+async fn an_account_manager_gets_receipts_only_for_the_kinds_its_grant_covers() {
+    use rox_authorization_core::models::{
+        AccountManagerCredential, AccountManagerScope, AccountManagerVia, CredentialOrigin,
+        RoxAuthorization, RoxUserAuthentication, ScopeSet,
+    };
+
+    let user = |origin| {
+        RoxAuthorization::User(RoxUserAuthentication {
+            origin,
+            agent_id: None,
+            agent_via: None,
+            routine_id: None,
+            artifact_id: None,
+            rox_user_id: RoxUserIdStr::try_from(VALID_USER_ID.to_string()).expect("valid user id"),
+            user_context: model_user::UserContext {
+                user_id: VALID_USER_ID.to_string(),
+                fusion_user_id: "fusion-valid-user".to_string(),
+                organization_id: None,
+                permissions: None,
+            },
+        })
+    };
+    let manager = user(CredentialOrigin::AccountManager(AccountManagerCredential {
+        grant_id: Uuid::nil(),
+        manager_user_id: RoxUserIdStr::try_from("macro|agent@example.com").expect("valid user id"),
+        scopes: ScopeSet::of(&[AccountManagerScope::Databases]),
+        via: AccountManagerVia::Delegated,
+    }));
+    let person = user(CredentialOrigin::Session);
+    let service = FakeEntityAccessService::default();
+
+    for (entity_type, in_grant) in [
+        (EntityType::DatabaseRow, true),
+        (EntityType::Document, false),
+        (EntityType::EmailThread, false),
+        (EntityType::CrmCompany, false),
+        (EntityType::Call, false),
+    ] {
+        for (caller, allowed) in [(&manager, in_grant), (&person, true)] {
+            let receipt = super::extract::mint_caller_receipt::<
+                entity_access_core::models::EditAccessLevel,
+                _,
+            >(&service, caller, "entity", entity_type)
+            .await;
+            assert_eq!(receipt.is_ok(), allowed, "{entity_type:?}");
+        }
+    }
 }

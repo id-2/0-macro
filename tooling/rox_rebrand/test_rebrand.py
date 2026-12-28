@@ -5,7 +5,8 @@ import tomllib
 import unittest
 from pathlib import Path
 
-from apply import run_engine, rewrite_text_content
+from apply import rewrite_text_content, run_engine
+import visible_name
 from visible_name import rename_visible_name
 
 
@@ -502,6 +503,92 @@ checksum = "unchanged-third-party-checksum"
             res2 = run_engine(root, check_only=True)
             self.assertEqual(sum(res2.values()), 0, f"Expected idempotent second pass, got {res2}")
 
+    def test_names_written_inside_patterns_are_renamed(self):
+        cases = {
+            r"/^https:\/\/docs\.macro\.com(?:\/|$)/": r"/^https:\/\/docs\.rox\.one(?:\/|$)/",
+            r'IsMatch(host, "(^|\\.)macro\\.com$")': r'IsMatch(host, "(^|\\.)rox\\.one$")',
+            r"/@macro-inc\/muppet\/utilities\b/": r"/@rox-one\/muppet\/utilities\b/",
+            "$1/node_modules/@macro-inc\"": "$1/node_modules/@rox-one\"",
+            "join(modules, '@macro-inc', 'teammate')": "join(modules, '@rox-one', 'teammate')",
+            # Other people's names, and words that only start alike.
+            r"grep 'macro-inc\.cachix\.org'": r"grep 'macro-inc\.cachix\.org'",
+            "github.com/macro-inc/macro": "github.com/macro-inc/macro",
+            "@macro-incubator/x": "@macro-incubator/x",
+            r"macro\.commit": r"macro\.commit",
+        }
+        for before, after in cases.items():
+            with self.subTest(before):
+                renamed = rewrite_text_content("packages/example/pattern.txt", before)
+                self.assertEqual(renamed, after)
+                self.assertEqual(rewrite_text_content("packages/example/pattern.txt", renamed), after)
+
+    def test_scripts_without_an_extension_and_lockfiles_follow_the_packages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files = {
+                "nix/files/start-agent": (
+                    "tool=$runtime/node_modules/@macro-inc/teammate/patches.ts # macro_state\n",
+                    "tool=$runtime/node_modules/@rox-one/teammate/patches.ts # macro_state\n",
+                ),
+                "docker/service.Dockerfile": (
+                    "RUN mkdir -p node_modules/@macro-inc\n", "RUN mkdir -p node_modules/@rox-one\n",
+                ),
+                "packages/teammate/bun.lock": (
+                    '"name": "@macro-inc/teammate",\n', '"name": "@rox-one/teammate",\n',
+                ),
+                "crates/x/fixtures/real/search.sse": (
+                    "data: @macro-inc/teammate\n", "data: @macro-inc/teammate\n",
+                ),
+            }
+            for rel, (before, _) in files.items():
+                path = root / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(before, encoding="utf-8")
+            run_engine(root, check_only=False)
+            for rel, (_, after) in files.items():
+                with self.subTest(rel):
+                    self.assertEqual((root / rel).read_text(encoding="utf-8"), after)
+            self.assertEqual(sum(run_engine(root, check_only=True).values()), 0)
+
+    def test_the_computer_program_is_called_roxd(self):
+        rel = "crates/ai/roxd/install/install.sh"
+        for before, after in (
+            ('"$install_dir/macrod" setup-mcp', '"$install_dir/roxd" setup-mcp'),
+            ("macrod.exe", "roxd.exe"),
+            ("binaries/macrod", "binaries/roxd"),
+            ("run `macrod service-unit install`", "run `roxd service-unit install`"),
+            ("macrod --version", "roxd --version"),
+            # Installed copies look for these, so they keep their names.
+            ("~/.macrod/macrod.toml", "~/.macrod/macrod.toml"),
+            ("macrod-install.sh", "macrod-install.sh"),
+            ("macrod-core.exe", "macrod-core.exe"),
+            ("macrod.service", "macrod.service"),
+            ("com.macro.macrod", "com.macro.macrod"),
+        ):
+            with self.subTest(before):
+                self.assertEqual(visible_name.rename_program(rel, before), after)
+        self.assertEqual(
+            visible_name.rename_program("docs/plans/old.md", "macrod.exe"), "macrod.exe"
+        )
+
+    def test_the_harness_value_the_service_accepts_stays(self):
+        text = '"enum": ["in-memory", "cursor", "macrod"]'
+        for rel in (
+            "apps/web/src/lib/service-clients/service-agent-harness/openapi.json",
+            "packages/sdk/specs/agent-harness.json",
+        ):
+            with self.subTest(rel):
+                self.assertEqual(rewrite_text_content(rel, text), text)
+
+    def test_older_installed_programs_are_still_recognized(self):
+        text = '"roxd" | "macrod" => Self::Macrod,'
+        rel = "crates/ai/sessions/agent_harness/core/src/telemetry.rs"
+        self.assertEqual(rewrite_text_content(rel, text), text)
+
+    def test_older_session_links_keep_the_former_domain(self):
+        text = r"/https:\/\/(?:[\w-]+\.)?(?:rox\.one|macro\.com)\/app\/agent/"
+        self.assertEqual(rewrite_text_content("apps/web/src/features/block-pr/data/pr-origin.ts", text), text)
+
     def test_tree_sitter_node_kinds_in_lint_rules_are_not_renamed(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -614,6 +701,7 @@ checksum = "unchanged-third-party-checksum"
             ("apps/web/tauri/p/Calls.kt", 'label("Incoming Macro call")', 'label("Incoming Rox call")'),
             ("apps/web/tauri/res/values/strings.xml", '<string name="app_name">Macro</string>', '<string name="app_name">Rox</string>'),
             (web, "'Ask @Macro to do it'", "'Ask @Rox to do it'"),
+            ("apps/web/tauri/src-tauri/gen/apple/ShareExtension/Info.plist", "<string>Share to Macro</string>", "<string>Share to Rox</string>"),
             ("crates/email/invite_email/templates/invite.html", "<title>You're invited to Macro</title>", "<title>You're invited to Rox</title>"),
             ("crates/ai/sessions/agent_prompts/src/about.rs", "## What Macro is", "## What Rox is"),
             ("crates/ai/sessions/agent_prompts/src/delegating.md", "- **Macro** items", "- **Rox** items"),
@@ -626,6 +714,8 @@ checksum = "unchanged-third-party-checksum"
         for rel, text in (
             (web, "  // Macro opens the link."),
             (web, "function open(client: Macro<Opts>) {"),
+            (web, "import { type Macro } from '@rox-one/sdk';\nfunction open(client: Macro) {"),
+            ("crates/ai/sessions/agent_egress/core/src/service.rs", "McpDestination::Macro | McpDestination::Preview => {"),
             ("crates/ai/sessions/agent_prompts/AGENTS.md", "What Macro's agents are told."),
             ("crates/calendar/calendar_events/core/src/meeting_links.rs", 'const OLDER_JOIN_LINE_LABEL: &str = "Join Macro call";'),
             (web, "headers: { 'X-Macro-Passwords': '1' },"),

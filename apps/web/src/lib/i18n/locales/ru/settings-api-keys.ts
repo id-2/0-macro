@@ -37,4 +37,10 @@ export default {
   retry: 'Повторить',
   nameEmpty: 'Введите название ключа',
   nameTooLong: 'Не больше {{max}} знаков',
+  expiration: 'Срок действия',
+  neverExpires: 'Без срока действия',
+  expired: 'Истёк',
+  expiredAt: 'Истёк {{date}}',
+  expiresAt: 'Действует до {{date}}',
+  expiresOn: 'Ключ будет действовать до {{date}}.',
 };

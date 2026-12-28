@@ -1,4 +1,9 @@
 import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
+import {
   cleanup,
   fireEvent,
   render,
@@ -7,7 +12,16 @@ import {
 } from '@solidjs/testing-library';
 import { invoke } from '@tauri-apps/api/core';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { BundleUpdateStatus } from './TauriProvider';
 import {
   createWaitingForWifiPrompt,
@@ -18,9 +32,16 @@ import {
   WIFI_OFFER_SNOOZE_MS,
 } from './WaitingForWifiUpdateDialog';
 
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
+
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('@rox-one/observability', () => ({
-  Telemetry: { error: vi.fn() },
+  Telemetry: {
+    error: vi.fn(),
+    span: (_name: string, run: (span: unknown) => unknown) =>
+      run({ setAttr: vi.fn(), error: vi.fn() }),
+  },
 }));
 // The phone drawer never finishes its transitions in jsdom; the desktop
 // dialog marks itself closed, so closing is observable.

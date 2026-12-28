@@ -1,13 +1,20 @@
 import { t } from '@app/lib/i18n';
 import RoxLogo from '@icon/rox-logo.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
+import type { ConnectorSource } from '@queries/connectors';
 import { Badge, cn } from '@ui';
 import { Spinner } from '@ui/components/Spinner';
-import { type Component, createSignal, type JSX, Show } from 'solid-js';
+import { type Component, createSignal, For, type JSX, Show } from 'solid-js';
 import { match } from 'ts-pattern';
 import { settingsTarget } from '../core/settings-target';
 import { type ConnectionState, StatusDot } from '../integration-ui';
 import type { ConnectionFact } from './connection-facts';
+import {
+  type ConnectionSource,
+  SourceBadge,
+  SourceNotice,
+  type SourceSubject,
+} from './connection-source';
 import { IntegrationDetailsDialog } from './integration-details';
 
 /**
@@ -24,10 +31,32 @@ export type IntegrationStatus =
   | 'setup';
 
 /**
- * How an integration reaches Macro: built into Macro (`native`), or as tools
- * agents call through an MCP server (`mcp`).
+ * How an integration works: built into Macro (`native`), as tools agents call
+ * through an MCP server (`mcp`), or through the app's REST API (`api`). Who
+ * provides the connection is the Provider column's job.
  */
-export type IntegrationKind = 'native' | 'mcp';
+export type IntegrationKind = 'native' | 'mcp' | 'api';
+
+/**
+ * The kinds of what a connection provides: `mcp`, `api`, or both. A
+ * provider offering neither gets none rather than a wrong one.
+ */
+export function surfaceKinds(surfaces: {
+  mcp: boolean;
+  api: boolean;
+}): IntegrationKind[] {
+  const kinds: IntegrationKind[] = [];
+  if (surfaces.mcp) kinds.push('mcp');
+  if (surfaces.api) kinds.push('api');
+  return kinds;
+}
+
+/** An item's kinds, whether it has one, several, or none. */
+export function kindsOf(
+  kind: IntegrationKind | readonly IntegrationKind[] | undefined
+): readonly IntegrationKind[] {
+  return typeof kind === 'string' ? [kind] : (kind ?? []);
+}
 
 /** What a row's actions can do with the row itself. */
 export type IntegrationRowHandle = {
@@ -41,7 +70,8 @@ type IntegrationContent = {
   target?: string;
   /** Shown right after the name, e.g. a Beta badge. */
   badge?: JSX.Element;
-  kind: IntegrationKind;
+  /** One chip per kind, in order. */
+  kind?: IntegrationKind | readonly IntegrationKind[];
   /** Rendered on the row and again in the details. */
   icon: () => JSX.Element;
   /** The accounts connected, shown above the description. */
@@ -56,6 +86,10 @@ type IntegrationContent = {
   status: IntegrationStatus;
   /** Overrides the status word, e.g. "Reconnect required". */
   statusLabel?: string;
+  /** Lines under the description (an outage, a nudge to reconnect). */
+  notices?: JSX.Element;
+  /** Greyed, as an app that can't be connected now. Off rows are always. */
+  muted?: boolean;
   /** Connects it from the details; absent when it can't be connected now. */
   onConnect?: () => void;
 };
@@ -63,6 +97,8 @@ type IntegrationContent = {
 /** One row of the Integrations list. */
 export type IntegrationItem = IntegrationContent & {
   id: string;
+  /** Who serves it, when it is a connection. */
+  source?: ConnectorSource;
   /** Rendered in the row's trailing cell; reads its own reactive state. */
   Actions: Component<IntegrationRowHandle>;
 };
@@ -84,9 +120,45 @@ function statusWord(
 }
 
 export function kindWord(kind: IntegrationKind): string {
-  return kind === 'mcp'
-    ? t('settingsIntegrations.kindMcp')
-    : t('settingsIntegrations.kindNative');
+  return match(kind)
+    .with('native', () => t('settingsIntegrations.kindNative'))
+    .with('mcp', () => t('settingsIntegrations.kindMcp'))
+    .with('api', () => t('settingsIntegrations.kindApi'))
+    .exhaustive();
+}
+
+/** A kind's chip. MCP and API are proper nouns; their tooltips say more. */
+function KindChip(props: { kind: IntegrationKind }) {
+  const chip = () =>
+    match(props.kind)
+      .with('native', () => ({
+        label: t('settingsIntegrations.kindNative'),
+        title: undefined,
+        agents: undefined,
+      }))
+      .with('mcp', (kind) => ({
+        label: 'MCP',
+        title: t('settingsIntegrations.kindMcpTitle'),
+        agents: kind,
+      }))
+      .with('api', (kind) => ({
+        label: 'API',
+        title: t('settingsIntegrations.kindApiTitle'),
+        agents: kind,
+      }))
+      .exhaustive();
+  return (
+    <Badge
+      variant="outline"
+      size="xs"
+      class="shrink-0 gap-1 text-ink-muted"
+      title={chip().title}
+      data-kind={chip().agents}
+    >
+      <KindIcon kind={props.kind} />
+      {chip().label}
+    </Badge>
+  );
 }
 
 /** Whether the row is a connection the user holds, in any state. */
@@ -99,22 +171,25 @@ export function isHeld(status: IntegrationStatus): boolean {
 
 /** Matches the name, accounts, description and categories, ignoring case. */
 export function matchesIntegration(
-  item: Pick<
-    IntegrationItem,
-    'name' | 'accounts' | 'description' | 'categories'
-  >,
+  item: Pick<IntegrationItem, 'name' | 'description'> &
+    Partial<Pick<IntegrationItem, 'accounts' | 'categories'>>,
   query: string
 ): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
-  return [item.name, item.accounts ?? '', item.description, ...item.categories]
+  return [
+    item.name,
+    item.accounts ?? '',
+    item.description,
+    ...(item.categories ?? []),
+  ]
     .join(' ')
     .toLowerCase()
     .includes(needle);
 }
 
 /**
- * The list's columns. As the list narrows, how the integration works moves
+ * The list's columns. As the list narrows, who provides the integration moves
  * beside the name first, then its status, so neither is ever lost.
  */
 function Columns(props: {
@@ -131,7 +206,7 @@ function Columns(props: {
       class={cn(
         'grid items-center gap-3 grid-cols-[minmax(0,1fr)_auto]',
         '@[640px]/integrations:grid-cols-[minmax(0,1fr)_9.5rem_16rem]',
-        '@[860px]/integrations:grid-cols-[minmax(0,1fr)_9rem_10.5rem_16rem]',
+        '@[860px]/integrations:grid-cols-[minmax(0,1fr)_7rem_10.5rem_16rem]',
         props.class
       )}
     >
@@ -171,7 +246,7 @@ function IntegrationsListHeader() {
     >
       <span role="columnheader">{t('settingsIntegrations.columnName')}</span>
       <span role="columnheader" class="hidden @[860px]/integrations:block">
-        {t('settingsIntegrations.columnConnection')}
+        {t('settingsIntegrations.columnProvider')}
       </span>
       <span role="columnheader" class="hidden @[640px]/integrations:block">
         {t('settingsIntegrations.columnStatus')}
@@ -183,14 +258,14 @@ function IntegrationsListHeader() {
   );
 }
 
-/** A native integration carries the Rox mark, an MCP one a plug. */
+/** A native integration carries the Rox mark, one agents use a plug. */
 function KindIcon(props: { kind: IntegrationKind }) {
   return (
     <Show
-      when={props.kind === 'mcp'}
-      fallback={<RoxLogo class="size-3.5 shrink-0" aria-hidden="true" />}
+      when={props.kind === 'native'}
+      fallback={<PlugIcon class="size-3.5 shrink-0" aria-hidden="true" />}
     >
-      <PlugIcon class="size-3.5 shrink-0" aria-hidden="true" />
+      <RoxLogo class="size-3.5 shrink-0" aria-hidden="true" />
     </Show>
   );
 }
@@ -229,8 +304,8 @@ function StatusMark(props: { status: IntegrationStatus }) {
 
 export function IntegrationListRow(
   props: IntegrationContent & {
-    /** Soften the row when the integration is paused. */
-    muted?: boolean;
+    /** Who serves it, in the Provider column (beside the name when narrow). */
+    provider?: { source: ConnectionSource | undefined; subject: SourceSubject };
     /** The trailing cell. */
     children?: (row: IntegrationRowHandle) => JSX.Element;
   }
@@ -270,16 +345,19 @@ export function IntegrationListRow(
                 {props.name}
               </span>
               {props.badge}
-              <span class="flex @[860px]/integrations:hidden">
-                <Badge
-                  variant="outline"
-                  size="xs"
-                  class="shrink-0 gap-1 text-ink-muted"
-                >
-                  <KindIcon kind={props.kind} />
-                  {kindWord(props.kind)}
-                </Badge>
-              </span>
+              <For each={kindsOf(props.kind)}>
+                {(kind) => <KindChip kind={kind} />}
+              </For>
+              <Show when={props.provider}>
+                {(provider) => (
+                  <span class="flex min-w-0 @[860px]/integrations:hidden">
+                    <SourceBadge
+                      source={provider().source}
+                      subject={provider().subject}
+                    />
+                  </span>
+                )}
+              </Show>
             </div>
             <span class="flex items-center gap-1.5 text-xs text-ink-muted @[640px]/integrations:hidden">
               <StatusText status={props.status} label={props.statusLabel} />
@@ -292,6 +370,7 @@ export function IntegrationListRow(
             <span class="ph-no-capture max-w-full break-words text-xs leading-4.5 text-ink-muted">
               {props.description}
             </span>
+            {props.notices}
             <button
               type="button"
               aria-haspopup="dialog"
@@ -309,8 +388,14 @@ export function IntegrationListRow(
           role="cell"
           class="hidden min-w-0 items-center gap-1.5 text-xs text-ink-muted @[860px]/integrations:flex"
         >
-          <KindIcon kind={props.kind} />
-          {kindWord(props.kind)}
+          <Show when={props.provider}>
+            {(provider) => (
+              <SourceBadge
+                source={provider().source}
+                subject={provider().subject}
+              />
+            )}
+          </Show>
         </div>
         <div
           role="cell"
@@ -329,14 +414,18 @@ export function IntegrationListRow(
         open={detailsOpen()}
         onOpenChange={setDetailsOpen}
         opener={opener()}
-        icon={<>{detailsOpen() && props.icon()}</>}
+        icon={detailsOpen() && props.icon()}
         name={props.name}
         meta={
           <>
-            <span class="flex items-center gap-1.5">
-              <KindIcon kind={props.kind} />
-              {kindWord(props.kind)}
-            </span>
+            <For each={kindsOf(props.kind)}>
+              {(kind) => (
+                <span class="flex items-center gap-1.5">
+                  <KindIcon kind={kind} />
+                  {kindWord(kind)}
+                </span>
+              )}
+            </For>
             <span class="flex items-center gap-1.5">
               <StatusText status={props.status} label={props.statusLabel} />
             </span>
@@ -344,6 +433,16 @@ export function IntegrationListRow(
         }
         description={props.description}
         about={props.about}
+        notice={
+          <Show when={props.provider?.source}>
+            {(source) => (
+              <SourceNotice
+                source={source()}
+                subject={props.provider?.subject ?? { app: props.name }}
+              />
+            )}
+          </Show>
+        }
         facts={props.facts}
         categories={props.categories}
         onConnect={props.onConnect}
@@ -368,8 +467,13 @@ export function IntegrationItemRow(props: { item: IntegrationItem }) {
       facts={props.item.facts}
       status={props.item.status}
       statusLabel={props.item.statusLabel}
+      notices={props.item.notices}
+      provider={{
+        source: props.item.source,
+        subject: { app: props.item.name },
+      }}
       onConnect={props.item.onConnect}
-      muted={props.item.status === 'disconnected'}
+      muted={props.item.muted || props.item.status === 'disconnected'}
     >
       {(row) => <props.item.Actions openDetails={row.openDetails} />}
     </IntegrationListRow>

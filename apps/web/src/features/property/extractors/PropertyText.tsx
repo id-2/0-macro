@@ -42,8 +42,6 @@ type Props = {
   resolveSingleEntity?: boolean;
   /** Omit the resolved entity icon when the caller renders it separately. */
   hideIcon?: boolean;
-  /** Render the user's full display name instead of first name alone. */
-  fullUserName?: boolean;
 };
 
 /**
@@ -145,7 +143,6 @@ function PropertyTextValue(props: Props & { userId?: string }) {
           id={id}
           fallback={props.fallback}
           class={props.class}
-          fullName={props.fullUserName}
         />
       )}
     </Show>
@@ -168,14 +165,20 @@ function UserPropertyText(props: {
   id: string;
   fallback?: JSX.Element;
   class?: string;
-  fullName?: boolean;
 }) {
-  const display = usePropertyUserDisplay(() => props.id);
-  const text = () => (props.fullName ? display.name() : display.shortName());
+  const { shortName: text, invited } = usePropertyUserDisplay(() => props.id);
 
   return (
     <Show when={text()} fallback={props.fallback ?? null}>
-      <span class={cn('truncate', props.class)}>{text()}</span>
+      <Show
+        when={invited()}
+        fallback={<span class={cn('truncate', props.class)}>{text()}</span>}
+      >
+        <span class={cn('inline-flex min-w-0 gap-1', props.class)}>
+          <span class="truncate">{text()}</span>
+          <span class="shrink-0 text-ink-muted">{t('viewMenus.invited')}</span>
+        </span>
+      </Show>
     </Show>
   );
 }

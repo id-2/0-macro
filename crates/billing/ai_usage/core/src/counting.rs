@@ -54,8 +54,9 @@ impl AiUsageEnforcement {
 /// session is background work its opener chose not to bill; a routine code
 /// upgrade rewrites a routine for a newer SDK, which the user did not ask for;
 /// a free-model reply draft is written by the model every plan gets; a bot's
-/// background work has a daily limit of its own.
-pub const NON_BILLABLE_AI_FEATURES: [AiFeature; 12] = [
+/// background work has a daily limit of its own; message translation is a
+/// display aid Rox pays for.
+pub const NON_BILLABLE_AI_FEATURES: [AiFeature; 13] = [
     AiFeature::Memory,
     AiFeature::AiProjection,
     AiFeature::CallSummary,
@@ -68,6 +69,7 @@ pub const NON_BILLABLE_AI_FEATURES: [AiFeature; 12] = [
     AiFeature::RoutineCodeUpgrade,
     AiFeature::EmailDraftReplyFree,
     AiFeature::BotBackground,
+    AiFeature::MessageTranslation,
 ];
 
 /// Whether a feature's usage is billable, independent of enforcement or identity.
@@ -85,7 +87,8 @@ pub const fn is_billable_feature(feature: AiFeature) -> bool {
         | AiFeature::NonBillableAgentSession
         | AiFeature::RoutineCodeUpgrade
         | AiFeature::EmailDraftReplyFree
-        | AiFeature::BotBackground => false,
+        | AiFeature::BotBackground
+        | AiFeature::MessageTranslation => false,
         AiFeature::Chat
         | AiFeature::Automation
         | AiFeature::DynamicCompletionsApi

@@ -7,8 +7,8 @@
 #[cfg(test)]
 mod test;
 
-use connectors_core::models::ConnectorKey;
-use connectors_inbound::ConnectorChange;
+use integrations_core::models::ConnectorKey;
+use integrations_inbound::ConnectorChange;
 use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 use sqlx::PgPool;
@@ -52,7 +52,13 @@ impl IntegrationEvent {
     pub fn of(key: &ConnectorKey) -> Self {
         match key {
             ConnectorKey::App(app) => Self {
-                provider: app.as_str().to_owned(),
+                // Slack's old slug is the same app. Other legacy ids keep
+                // their own name, so a product stays countable on its own.
+                provider: match app.as_str() {
+                    "slack_v2" => "slack",
+                    slug => slug,
+                }
+                .to_owned(),
                 connection_type: "app",
             },
             ConnectorKey::Server(url) => Self::mcp_server(url.as_str()),
@@ -83,13 +89,9 @@ pub struct IntegrationAnalytics {
 impl IntegrationAnalytics {
     /// PostHog analytics when `POSTHOG_API_KEY` is set, attributing each event
     /// to the user's team; otherwise analytics that record nothing.
-    pub fn from_config(config: &Config, db: &PgPool) -> Self {
-        let analytics = ProductAnalytics::new(
-            config.posthog_api_key.value(),
-            config.posthog_host.value(),
-            config.environment,
-            db,
-        );
+    pub fn from_config(config: &Config, url: service_urls::PosthogUrl, db: &PgPool) -> Self {
+        let analytics =
+            ProductAnalytics::new(config.posthog_api_key.value(), url, config.environment, db);
         if !analytics.is_enabled() {
             tracing::info!("POSTHOG_API_KEY unset; integration analytics disabled");
         }
@@ -108,7 +110,7 @@ impl IntegrationAnalytics {
     }
 
     /// A connectors hook recording `change` for each connection it reports.
-    pub fn hook(&self, change: IntegrationChange) -> connectors_inbound::ConnectorHook {
+    pub fn hook(&self, change: IntegrationChange) -> integrations_inbound::ConnectorHook {
         let analytics = self.clone();
         std::sync::Arc::new(move |connection: ConnectorChange| {
             analytics.record(

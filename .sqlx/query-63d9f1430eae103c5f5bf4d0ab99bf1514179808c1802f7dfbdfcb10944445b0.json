@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO comms_channels (id, name, owner_id, team_id, channel_type, auto_join_team)\n            VALUES (\n                $1, $2, $3, $4,\n                CASE WHEN $4::uuid IS NULL THEN 'private' ELSE 'team' END::comms_channel_type,\n                $4::uuid IS NOT NULL\n            )\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "63d9f1430eae103c5f5bf4d0ab99bf1514179808c1802f7dfbdfcb10944445b0"
+}

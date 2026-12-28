@@ -73,6 +73,15 @@ pub struct RoxAccountFlags {
     pub diagnostic_dry_run_mode: bool,
 }
 
+/// Whether the source turned the account switch `key` on. These keys are not
+/// declared in `feature-flags.json`, so no [`crate::Flag`] names them.
+fn switch_on(snapshot: &FlagSnapshot, key: &str) -> bool {
+    matches!(
+        snapshot.flags.get(key),
+        Some(FlagValue::Boolean(true) | FlagValue::Variant(_))
+    )
+}
+
 impl RoxAccountFlags {
     /// Construct a flag set with all rollout capabilities enabled for general availability.
     ///
@@ -98,17 +107,17 @@ impl RoxAccountFlags {
     /// Missing keys fail closed (`false`).
     pub fn from_snapshot(snapshot: &FlagSnapshot) -> Self {
         Self {
-            strict_activation_enabled: snapshot.is_enabled(ROX_FLAG_STRICT_ACTIVATION),
-            resource_provisioning_enabled: snapshot.is_enabled(ROX_FLAG_RESOURCE_PROVISIONING),
-            public_profiles_enabled: snapshot.is_enabled(ROX_FLAG_PUBLIC_PROFILES),
-            team_invites_v2_enabled: snapshot.is_enabled(ROX_FLAG_TEAM_INVITES_V2),
-            rox_mailbox_enabled: snapshot.is_enabled(ROX_FLAG_ROX_MAILBOX),
-            storage_quotas_enabled: snapshot.is_enabled(ROX_FLAG_STORAGE_QUOTAS),
-            google_drive_writes_enabled: snapshot.is_enabled(ROX_FLAG_GOOGLE_DRIVE_WRITES),
-            inference_key_issuance_enabled: snapshot.is_enabled(ROX_FLAG_INFERENCE_KEY_ISSUANCE),
-            inference_paid_spend_enabled: snapshot.is_enabled(ROX_FLAG_INFERENCE_PAID_SPEND),
-            new_signups_paused: snapshot.is_enabled(ROX_FLAG_NEW_SIGNUPS_PAUSED),
-            diagnostic_dry_run_mode: snapshot.is_enabled(ROX_FLAG_DIAGNOSTIC_DRY_RUN),
+            strict_activation_enabled: switch_on(snapshot, ROX_FLAG_STRICT_ACTIVATION),
+            resource_provisioning_enabled: switch_on(snapshot, ROX_FLAG_RESOURCE_PROVISIONING),
+            public_profiles_enabled: switch_on(snapshot, ROX_FLAG_PUBLIC_PROFILES),
+            team_invites_v2_enabled: switch_on(snapshot, ROX_FLAG_TEAM_INVITES_V2),
+            rox_mailbox_enabled: switch_on(snapshot, ROX_FLAG_ROX_MAILBOX),
+            storage_quotas_enabled: switch_on(snapshot, ROX_FLAG_STORAGE_QUOTAS),
+            google_drive_writes_enabled: switch_on(snapshot, ROX_FLAG_GOOGLE_DRIVE_WRITES),
+            inference_key_issuance_enabled: switch_on(snapshot, ROX_FLAG_INFERENCE_KEY_ISSUANCE),
+            inference_paid_spend_enabled: switch_on(snapshot, ROX_FLAG_INFERENCE_PAID_SPEND),
+            new_signups_paused: switch_on(snapshot, ROX_FLAG_NEW_SIGNUPS_PAUSED),
+            diagnostic_dry_run_mode: switch_on(snapshot, ROX_FLAG_DIAGNOSTIC_DRY_RUN),
         }
     }
 

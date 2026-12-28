@@ -224,12 +224,12 @@ in
     (set "peer" (apm "host") [
       on
       (unset "peer")
-      ''IsMatch(${apm "host"}, "^[a-z][a-z-]*(\\.[a-z][a-z-]*)*\\.macro\\.com$|^localhost$")''
+      ''IsMatch(${apm "host"}, "^[a-z][a-z-]*(\\.[a-z][a-z-]*)*\\.rox\\.one$|^localhost$")''
     ])
     (set "peer" ''"rox.one"'' [
       on
       (unset "peer")
-      ''IsMatch(${apm "host"}, "(^|\\.)macro\\.com$")''
+      ''IsMatch(${apm "host"}, "(^|\\.)rox\\.one$")''
     ])
     (set "peer" ''ExtractPatterns(${apm "host"}, "${provider}")["domain"]'' [
       on

@@ -5,7 +5,8 @@ mod test;
 
 use crate::{
     models::{
-        SupportChannelSummary, SupportError, SupportParticipant, SupportSettings, SupportViewer,
+        SUPPORT_NAME, SupportChannelSummary, SupportError, SupportOwner, SupportParticipant,
+        SupportSettings, SupportViewer,
     },
     ports::{PresenceReader, SupportRepo},
 };
@@ -17,7 +18,7 @@ use uuid::Uuid;
 /// Clients ping every minute at the latest, so two missed pings mean offline.
 const ONLINE_WINDOW: TimeDelta = TimeDelta::seconds(150);
 
-/// Workspaces that get a channel in one provisioning round.
+/// Workspaces, and people without one, that get a channel in one round.
 const PROVISION_BATCH: i64 = 100;
 
 /// A support channel an operator may act in, as the support user. Only
@@ -46,9 +47,9 @@ impl OperatorChannel {
 pub struct ProvisionOutcome {
     /// Channels created.
     pub created: u64,
-    /// Workspace members added to their existing channel.
+    /// People added to their existing channel.
     pub joined: u64,
-    /// Channels renamed after their workspace.
+    /// Channels renamed after their owner.
     pub renamed: u64,
 }
 
@@ -262,30 +263,49 @@ impl<R: SupportRepo, P: PresenceReader> SupportDeskService<R, P> {
         notified
     }
 
-    /// Give workspaces their support channel and keep members and names
-    /// current. Refuses to run without the support account.
+    /// Give workspaces, and people without one, their support channel and keep
+    /// members and names current. Creates the support account when needed.
     #[tracing::instrument(err, skip_all, name = "support_desk.provision")]
     pub async fn provision(&self) -> Result<ProvisionOutcome, SupportError> {
         let settings = self
             .settings
             .as_ref()
             .ok_or_else(|| anyhow::anyhow!("the support account is not configured"))?;
-        if !self.repo.user_exists(&settings.support_user).await? {
-            return Err(anyhow::anyhow!("the support account does not exist").into());
+        if self
+            .repo
+            .ensure_account(&settings.support_user, SUPPORT_NAME)
+            .await?
+        {
+            tracing::info!("created the support account");
         }
 
         let mut outcome = ProvisionOutcome::default();
-        for team in self.repo.teams_without_channel(PROVISION_BATCH).await? {
-            // One broken workspace must not keep the others without support.
+        let staff: Vec<_> = settings
+            .operators
+            .iter()
+            .chain([&settings.support_user])
+            .cloned()
+            .collect();
+        for client in self
+            .repo
+            .clients_without_channel(&staff, PROVISION_BATCH)
+            .await?
+        {
+            // One broken client must not keep the others without support.
             match self
                 .repo
-                .create_channel(&team, &settings.support_user)
+                .create_channel(&client, &settings.support_user)
                 .await
             {
                 Ok(Some(_)) => outcome.created += 1,
                 Ok(None) => {}
                 Err(error) => {
-                    tracing::error!(?error, team_id = %team.id, "could not create a support channel");
+                    let team_id = match &client.owner {
+                        SupportOwner::Team(id) => Some(id.to_string()),
+                        // A person's id is an email address.
+                        SupportOwner::Person(_) => None,
+                    };
+                    tracing::error!(?error, team_id, "could not create a support channel");
                 }
             }
         }
@@ -294,7 +314,7 @@ impl<R: SupportRepo, P: PresenceReader> SupportDeskService<R, P> {
             .add_missing_members(&settings.support_user)
             .await?;
         for channel in self.repo.channel_names().await? {
-            let name = channel.team.channel_name();
+            let name = channel.client.channel_name();
             if name != channel.stored {
                 self.repo.rename_channel(channel.channel_id, &name).await?;
                 outcome.renamed += 1;

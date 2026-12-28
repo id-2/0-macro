@@ -9,7 +9,10 @@ env:
   RUST_BACKTRACE: '1'
   RUSTFLAGS: -C link-arg=-fuse-ld=lld
 on:
-  workflow_call: {}
+  workflow_call:
+    secrets:
+      DOPPLER_TOKEN:
+        description: Token for Doppler config validation.
 jobs:
   path-check:
     runs-on: ubuntu-latest
@@ -17,6 +20,7 @@ jobs:
       should_run: ${{ steps.filter.outputs.should_run == 'true' && 'true' || 'false' }}
       doppler_candidates: ${{ steps.filter.outputs.doppler_candidates }}
       rpc_kms_interop: ${{ steps.filter.outputs.rpc_kms_interop }}
+      sqlx_core_pool: ${{ steps.filter.outputs.sqlx_core_pool }}
       query_data: ${{ steps.filter.outputs.query_data }}
       graphql_schema: ${{ steps.filter.outputs.graphql_schema }}
       rust_packages: ${{ steps.nextest-filter.outputs.rust_packages }}
@@ -54,6 +58,10 @@ jobs:
               - '.sqlx/**'
               - 'crates/**'
               - 'services/**'
+              - 'vendor/chrono-tz/**'
+              - 'vendor/sqlx-core/**'
+              - 'vendor/sqlx-postgres/**'
+              - 'vendor/utoipa-swagger-ui/**'
               - 'tooling/xtask/**'
               - 'static_assets/**'
               - 'nix/**'
@@ -85,6 +93,12 @@ jobs:
               - 'crates/platform/http/rox_rpc/**'
               - 'infra/stacks/internal-pki/**'
               - 'tooling/xtask/crates/xtask_workflows/src/workflows/scripts/check_rpc_kms_interop.sh'
+            sqlx_core_pool:
+              - 'vendor/sqlx-core/**'
+              - 'crates/platform/db/readonly_pool/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'tooling/xtask/crates/xtask_workflows/src/workflows/scripts/check_sqlx_core_pool.sh'
             graphql_schema:
               - 'static_assets/schema.graphql'
               - 'tooling/xtask/crates/xtask_graphql_schema_compat/**'
@@ -100,6 +114,16 @@ jobs:
           # turns a rename into a delete+add pair so the old path is attributed to its
           # package (otherwise git reports only the new name).
 
+          # The checkout keeps no credential, and a private repository refuses a fetch
+          # without one.
+          fetch() {
+            local auth
+            auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+            git -c "http.https://github.com/.extraheader=" \
+              -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" \
+              fetch --no-tags "$@"
+          }
+
           # Main tests set MAIN_TESTS_BASE to the commit `main` last passed at, with
           # its history fetched; empty, there is none, and every test runs.
           if [ -n "${MAIN_TESTS_BASE+set}" ]; then
@@ -112,7 +136,7 @@ jobs:
           elif [ -z "${GITHUB_BASE_REF:-}" ]; then
             compare_rev="$(git rev-parse HEAD~1)"
           else
-            git fetch --no-tags origin "$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
+            fetch origin "$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
 
             # The checkout holds only the PR merge commit and its two parents. Normally
             # the first parent is on the base branch, so the merge-base is immediate.
@@ -123,7 +147,7 @@ jobs:
             for deepen in 0 200 2000; do
               if [ "$deepen" -gt 0 ]; then
                 echo "No merge-base with origin/${GITHUB_BASE_REF} yet; deepening PR history by ${deepen}"
-                git fetch --no-tags --deepen="$deepen" origin "$GITHUB_SHA" || break
+                fetch --deepen="$deepen" origin "$GITHUB_SHA" || break
               fi
               if compare_rev="$(git merge-base "origin/${GITHUB_BASE_REF}" HEAD)"; then
                 break
@@ -141,6 +165,8 @@ jobs:
           printf '%s\n' "$compare_rev" > /tmp/base-revision
           git diff --name-only --no-renames "$compare_rev" "$GITHUB_SHA" > /tmp/changed-files
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: nextest-filter
         name: compute nextest package filter
         if: steps.filter.outputs.should_run == 'true'
@@ -428,6 +454,24 @@ jobs:
             echo "Expected the exact KMS mTLS test to run and pass" >&2
             exit 1
           fi
+      - name: verify sqlx-core pool num_idle underflow regression
+        if: needs.path-check.outputs.sqlx_core_pool == 'true'
+        run: |
+          set -euo pipefail
+
+          sqlx_pool_test_output=$(
+            cargo test --locked -p readonly_pool --lib \
+              test::pool_release_try_acquire_stress_never_underflows_num_idle \
+              -- --exact --color never
+          ) || {
+            printf '%s\n' "$sqlx_pool_test_output"
+            exit 1
+          }
+          printf '%s\n' "$sqlx_pool_test_output"
+          if ! grep -Fq 'test result: ok. 1 passed;' <<< "$sqlx_pool_test_output"; then
+            echo "Expected the sqlx-core pool underflow regression test to run and pass" >&2
+            exit 1
+          fi
       - name: clippy
         run: |
           set -euo pipefail
@@ -497,7 +541,7 @@ jobs:
   doppler-config:
     needs:
       - path-check
-    if: needs.path-check.outputs.should_run == 'true' && needs.path-check.outputs.doppler_candidates == 'true' && ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.path-check.outputs.should_run == 'true' && needs.path-check.outputs.doppler_candidates == 'true' && ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     env:
       CARGO_TARGET_REBUILD_ALL: ${{ needs.path-check.outputs.query_data == 'true' && 'the pull request changes query data' || '' }}
@@ -523,6 +567,16 @@ jobs:
           # turns a rename into a delete+add pair so the old path is attributed to its
           # package (otherwise git reports only the new name).
 
+          # The checkout keeps no credential, and a private repository refuses a fetch
+          # without one.
+          fetch() {
+            local auth
+            auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+            git -c "http.https://github.com/.extraheader=" \
+              -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" \
+              fetch --no-tags "$@"
+          }
+
           # Main tests set MAIN_TESTS_BASE to the commit `main` last passed at, with
           # its history fetched; empty, there is none, and every test runs.
           if [ -n "${MAIN_TESTS_BASE+set}" ]; then
@@ -535,7 +589,7 @@ jobs:
           elif [ -z "${GITHUB_BASE_REF:-}" ]; then
             compare_rev="$(git rev-parse HEAD~1)"
           else
-            git fetch --no-tags origin "$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
+            fetch origin "$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
 
             # The checkout holds only the PR merge commit and its two parents. Normally
             # the first parent is on the base branch, so the merge-base is immediate.
@@ -546,7 +600,7 @@ jobs:
             for deepen in 0 200 2000; do
               if [ "$deepen" -gt 0 ]; then
                 echo "No merge-base with origin/${GITHUB_BASE_REF} yet; deepening PR history by ${deepen}"
-                git fetch --no-tags --deepen="$deepen" origin "$GITHUB_SHA" || break
+                fetch --deepen="$deepen" origin "$GITHUB_SHA" || break
               fi
               if compare_rev="$(git merge-base "origin/${GITHUB_BASE_REF}" HEAD)"; then
                 break
@@ -564,6 +618,8 @@ jobs:
           printf '%s\n' "$compare_rev" > /tmp/base-revision
           git diff --name-only --no-renames "$compare_rev" "$GITHUB_SHA" > /tmp/changed-files
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Free disk space
         run: |-
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL

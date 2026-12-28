@@ -3,14 +3,19 @@ import type { DatabaseEntity } from '@entity';
 import { useDrivePins } from '@queries/favorites/drive-pins';
 import {
   QUICK_ACCESS_FEED_OPTIONS,
+  type SoupItemsQuery,
+  type SoupItemsQueryOptions,
   useSoupItemsQuery,
 } from '@queries/soup/items';
 import { createGraphqlFoldersQuery } from '@queries/storage/graphql-folders';
-import { createEffect, createMemo } from 'solid-js';
+import { type Accessor, createEffect, createMemo } from 'solid-js';
 import type { DriveSidebarSource } from '../context/drive-source';
 import { buildDriveSidebarDatabasesInput } from './drive-query';
 
-export function createDriveSidebarSource(): DriveSidebarSource {
+export function createDriveSidebarSource(options: {
+  /** Whether the sidebar lists databases: the redesign's lists none. */
+  databases: Accessor<boolean>;
+}): DriveSidebarSource {
   const folders = createGraphqlFoldersQuery();
 
   return {
@@ -21,19 +26,42 @@ export function createDriveSidebarSource(): DriveSidebarSource {
       await folders.refetch({ requestPolicy: 'network-only' });
     },
     favorites: useDrivePins().pins,
-    ...createSidebarDatabases(),
+    ...createSidebarDatabases(options.databases),
   };
 }
 
-function createSidebarDatabases() {
-  const query = useSoupItemsQuery(buildDriveSidebarDatabasesInput, () => ({
+/** Reads the sidebar's databases: `useSoupItemsQuery` in the app. */
+export type ReadSidebarDatabases = (
+  input: typeof buildDriveSidebarDatabasesInput,
+  options: Accessor<SoupItemsQueryOptions>
+) => Pick<
+  SoupItemsQuery,
+  | 'data'
+  | 'error'
+  | 'isPending'
+  | 'isPlaceholderData'
+  | 'isFetching'
+  | 'isFetchNextPageError'
+  | 'hasNextPage'
+  | 'fetchNextPage'
+  | 'refresh'
+>;
+
+/** Every database, while `listed`; nothing is read while it is not. */
+export function createSidebarDatabases(
+  listed: Accessor<boolean>,
+  read: ReadSidebarDatabases = useSoupItemsQuery
+) {
+  const query = read(buildDriveSidebarDatabasesInput, () => ({
     ...QUICK_ACCESS_FEED_OPTIONS,
+    enabled: listed(),
     meta: { itemFilter: (entity) => entity.type === 'database' },
   }));
   // The sidebar lists every database, as its REST list did: read on past
   // the first page until the last one.
   createEffect(() => {
     if (
+      listed() &&
       query.hasNextPage &&
       !query.isFetching &&
       !query.isPlaceholderData &&
@@ -42,7 +70,7 @@ function createSidebarDatabases() {
       fireAndForget(query.fetchNextPage(), 'drive-sidebar-databases');
   });
   const databases = createMemo(() =>
-    query.isPending || query.isPlaceholderData
+    !listed() || query.isPending || query.isPlaceholderData
       ? []
       : (query.data?.entities ?? []).filter(
           (entity): entity is DatabaseEntity => entity.type === 'database'

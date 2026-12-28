@@ -13,6 +13,7 @@ use {
 };
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
+    rox_authorization_inbound::NotAccountManager,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::UserOrInternal,
 };
@@ -193,6 +194,7 @@ pub async fn create_handler<
     Auth: RoxAuthorizationService,
 >(
     access: RoxUserTeamExtractorV2<MemberTeamRole, Eas, Auth>,
+    _holder: super::NotAccountManagerExtractor<Auth>,
     State(state): State<TeamRouterState<T, Eas, Auth>>,
 ) -> Result<
     (StatusCode, Json<CreatedTeamInviteLinkResponse>),
@@ -297,7 +299,7 @@ pub async fn join_handler<
     Auth: RoxAuthorizationService,
 >(
     State(state): State<TeamRouterState<T, Eas, Auth>>,
-    authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<Auth, NotAccountManager<UserOrInternal>>,
     Json(TeamInviteLinkTokenRequest { token }): Json<TeamInviteLinkTokenRequest>,
 ) -> Result<
     Json<JoinTeamByInviteLinkResponse>,

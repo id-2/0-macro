@@ -16,7 +16,7 @@ use channels_outbound::{
     pg_channels_repo::PgChannelsRepo, pg_side_effect_context::PgChannelSideEffectContext,
 };
 use connection_gateway_client::ConnectionGatewayClient;
-use document_storage_service_client::DocumentStorageServiceClient;
+use document_storage_rpc::client::DocumentStorageRpcClient;
 use entity_access_core::service::EntityAccessServiceImpl;
 use entity_access_outbound::PgAccessRepository;
 use loops_client::LoopsClient;
@@ -26,10 +26,13 @@ use notification_outbound::rate_limit::RedisRateLimitAdapter;
 use rate_limit_core::service::RateLimitServiceImpl;
 use rox_auth::middleware::decode_jwt::JwtValidationArgs;
 use secretsmanager_client::SecretManager;
-use service_urls::AppServiceUrl;
 use service_urls::{
-    ConnectionGatewayUrl, DocumentStorageServiceUrl, EmailServiceUrl, GoogleOauthAuthorizationUrl,
-    StaticFilePublicUrl, StaticFileServiceUrl,
+    AppServiceUrl, AuthServiceRpcUrl, DocumentStorageServiceRpcIdentity,
+    DocumentStorageServiceRpcUrl,
+};
+use service_urls::{
+    ConnectionGatewayUrl, EmailServiceUrl, GoogleOauthAuthorizationUrl, StaticFilePublicUrl,
+    StaticFileServiceUrl,
 };
 use sqlx::postgres::PgPoolOptions;
 use static_file_service_client::StaticFileServiceClient;
@@ -93,10 +96,6 @@ use {
     gtm_invite_outbound::pg_gtm_invite_repo::PgGtmInviteRepo,
 };
 use {
-    team_usage_core::service::TeamUsageServiceImpl,
-    team_usage_outbound::pg_team_usage_repo::PgTeamUsageRepo,
-};
-use {
     home_layouts_core::service::HomeLayoutsServiceImpl,
     home_layouts_outbound::pg_home_layouts_repo::PgHomeLayoutsRepo,
 };
@@ -133,6 +132,9 @@ use crate::{
 use std::{sync::Arc, time::Duration};
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
+mod internal_rpc;
+use internal_rpc::InternalRpcServer;
+
 /// Build the service from the environment and serve until shutdown.
 // Not a `pub async fn`: see CS-73.
 pub fn run() -> impl Future<Output = anyhow::Result<()>> {
@@ -142,14 +144,17 @@ pub fn run() -> impl Future<Output = anyhow::Result<()>> {
 async fn run_server() -> anyhow::Result<()> {
     let env = Environment::new_or_prod();
 
+    // Parse our configuration from the environment and require internal RPC
+    // mTLS credentials unconditionally before allocating AWS/DB clients.
+    let config = Config::from_env().context("expected to be able to generate config")?;
+    let internal_rpc_credentials = Config::load_internal_rpc_credentials()?;
+
     // One SDK config is sufficient for every AWS client in this process.
     let aws_config = rox_aws_config::get_macro_aws_config().await;
     let secretsmanager_client = secretsmanager_client::SecretsManager::new(
         aws_sdk_secretsmanager::Client::new(&aws_config),
     );
 
-    // Parse our configuration from the environment.
-    let config = Config::from_env().context("expected to be able to generate config")?;
     // Fail closed: once enabled, a missing Core URL or management token stops startup.
     let owner_supply_core = if crate::config::owner_supply_sync_enabled()? {
         Some(
@@ -297,21 +302,20 @@ async fn run_server() -> anyhow::Result<()> {
         None => auth_client,
     };
     tracing::trace!("initialized auth client");
-    // Gates new Outlook connections per user (`enable-outlook`). Without a
-    // PostHog key, or without POSTHOG_HOST, the deployment switch alone decides.
-    let feature_flags = config
-        .posthog_api_key()
-        .zip(config.posthog_host())
-        .map(|(key, host)| {
-            feature_flags_outbound::posthog::PostHogFeatureFlags::new(
-                host,
-                key.to_owned(),
-                Duration::from_secs(3),
-                config.environment,
-            )
-        })
-        .transpose()
-        .map_err(|error| anyhow!("invalid feature flag configuration: {error}"))?;
+    // Gates new Outlook connections per user (`enable-outlook`), among others.
+    let flag_settings = feature_flags_outbound::FlagSettings::new(
+        config.feature_flags_source,
+        config.feature_flags_refresh_secs,
+        config.environment,
+    )
+    .map_err(|error| anyhow::anyhow!("invalid feature flag configuration: {error}"))?;
+    let feature_flags = feature_flags_outbound::FeatureFlagsClient::new(
+        &flag_settings,
+        config.posthog_api_key.as_ref(),
+        Duration::from_secs(3),
+    )
+    .map_err(|error| anyhow!("invalid feature flag configuration: {error}"))?;
+    let flag_refresh = flag_settings.refresh();
     let microsoft_auth = microsoft_token_cipher.map(|cipher| {
         use crate::{
             domain::microsoft::{MicrosoftAuth, MicrosoftAuthService},
@@ -339,14 +343,25 @@ async fn run_server() -> anyhow::Result<()> {
     let static_file_public_url = StaticFilePublicUrl::new()?.to_string();
     let google_authorization_url = url::Url::parse(GoogleOauthAuthorizationUrl::new()?.as_str())
         .context("Google OAuth authorization URL is not a URL")?;
-    let document_storage_service_client = DocumentStorageServiceClient::new(
-        config.service_internal_auth_key.to_string().clone(),
-        DocumentStorageServiceUrl::new()?.to_string(),
-    );
-    tracing::trace!("initialized document storage service client");
+    let document_storage_rpc_client = DocumentStorageRpcClient::connect(
+        &DocumentStorageServiceRpcUrl::new_for_environment(config.environment)?,
+        &DocumentStorageServiceRpcIdentity::new_for_environment(config.environment)?,
+        &internal_rpc_credentials,
+    )
+    .context("failed to configure document storage RPC client")?;
+    tracing::trace!("initialized document storage RPC client");
+
+    let email_rpc_client = email_service_rpc::client::EmailRpcClient::connect(
+        &service_urls::EmailServiceRpcUrl::new_for_environment(config.environment)?,
+        &service_urls::EmailServiceRpcIdentity::new_for_environment(config.environment)?,
+        &internal_rpc_credentials,
+    )
+    .context("failed to configure email service RPC client")?;
+    tracing::trace!("initialized email service RPC client");
 
     let email_service_client =
         email_outbound::EmailServiceHttpClient::new(EmailServiceUrl::new()?.to_string());
+    let email_links = email_links_outbound::PgEmailLinks::new(db.clone());
     tracing::trace!("initialized email service client");
 
     let rox_cache_client = rox_cache_client::RoxCache::new(config.redis_uri.to_string().as_str());
@@ -440,16 +455,10 @@ async fn run_server() -> anyhow::Result<()> {
                 None
             }
         },
-        posthog: config
-            .posthog_api_key()
-            .zip(config.posthog_host())
-            .map(|(api_key, host)| {
-                tracing::info!("configuring PostHog");
-                PostHogConfig {
-                    api_key: api_key.to_string(),
-                    host: host.to_string(),
-                }
-            }),
+        posthog: Some(PostHogConfig {
+            api_key: config.posthog_api_key.as_ref().to_owned(),
+            host: service_urls::PosthogUrl::new()?,
+        }),
     }));
     tracing::trace!("initialized analytics client");
 
@@ -523,7 +532,7 @@ async fn run_server() -> anyhow::Result<()> {
                 rox_queues::ContactsQueue::new().to_string(),
             ),
         },
-        writes: ContactListWrites::new(config.environment, feature_flags.clone()),
+        writes: ContactListWrites::new(Some(feature_flags.clone()), flag_refresh),
     });
     let contacts_enqueuer = ContactsIngressEnqueuer::new(contacts_ingress.clone());
     let team_analytics = AnalyticsClientTeamAnalytics::new(analytics_client.clone());
@@ -540,10 +549,9 @@ async fn run_server() -> anyhow::Result<()> {
         config.service_internal_auth_key.to_string(),
         ConnectionGatewayUrl::new()?.to_string(),
     ));
-    // Authentication creates channels and posts support welcome messages in-process, so its
-    // channel service must dispatch the same realtime, notification, contact, and broker side
-    // effects as the document-storage channel API. Channel broker events drive live search
-    // indexing.
+    // Authentication creates channels in-process, so its channel service must dispatch the
+    // same realtime, notification, contact, and broker side effects as the document-storage
+    // channel API. Channel broker events drive live search indexing.
     let channel_side_effects = ChannelSideEffectService::new(
         PgChannelSideEffectContext::new(db.clone()),
         ConnectionGatewayChannelRealtimePublisher::new(connection_gateway_client.clone()),
@@ -556,46 +564,6 @@ async fn run_server() -> anyhow::Result<()> {
         PgChannelsRepo::new(db.clone()),
         channel_event_dispatcher.clone(),
         PgChannelReferenceSharePermissions::new(db.clone(), entity_access_service_impl.clone()),
-    );
-    // The welcome message goes through the shared message service so it gets the
-    // same persistence and delivery as every other channel message.
-    let channel_messages: Arc<dyn messages_core::api::MessageCommands> = Arc::new(
-        messages_core::service::MessageService::new(
-            messages_outbound::pg_message_repo::PgMessageRepository::new(db.clone())
-                .with_initiatives(project_outbound::InitiativeMessageParentReader::new(
-                    project_outbound::PgInitiativeRepo::new(db.clone()),
-                ))
-                .with_crm(crm_outbound::lookup::PgCrmParentReader::new(db.clone())),
-            messages_core::effects::MessageEffects::new(
-                messages_outbound::broker::BrokerMessagePublisher::new(rox_event_broker.clone()),
-                messages_core::ports::NoMessageEventPublisher,
-                channels_core::message_delivery::ChannelMessageDelivery::new(
-                    PgChannelsRepo::new(db.clone()),
-                    channel_event_dispatcher.clone(),
-                    PgChannelReferenceSharePermissions::new(
-                        db.clone(),
-                        entity_access_service_impl.clone(),
-                    ),
-                    messages_outbound::connection_gateway::ConnectionGatewayMessages(
-                        connection_gateway_client.clone(),
-                    ),
-                    channels_outbound::pg_agent_creations::PgAgentCreations::new(db.clone()),
-                ),
-            ),
-        )
-        .with_group_recipients(channels_core::group_mentions::ChannelGroupRecipients(
-            PgChannelsRepo::new(db.clone()),
-        ))
-        .with_references(
-            messages_outbound::entity_access_audience::EntityAccessMessageReferences(
-                (*entity_access_service_impl).clone(),
-            ),
-        )
-        .with_media_sizes(
-            messages_outbound::static_media_sizes::StaticFileMediaSizes::new(
-                (*static_file_service_client).clone(),
-            ),
-        ),
     );
 
     let foreign_entity_service =
@@ -693,10 +661,7 @@ async fn run_server() -> anyhow::Result<()> {
                 teams_repo_impl.clone(),
             ),
             plan_gateway,
-            feature_flags
-                .clone()
-                .map(hosted_runtimes_core::rollout::ComputerRollout::new)
-                .unwrap_or_default()
+            hosted_runtimes_core::rollout::ComputerRollout::new(feature_flags.clone())
                 .with_allowlist(config.computer_rollout_allowlist()?),
         ),
     );
@@ -753,17 +718,14 @@ async fn run_server() -> anyhow::Result<()> {
     if settlement_sweep.is_none() {
         tracing::info!("ai billing settlement sweep not started: ENABLE_AI_USAGE_BILLING is off");
     }
-    let document_storage_service_client = Arc::new(document_storage_service_client);
+    let document_storage_rpc_client = Arc::new(document_storage_rpc_client);
     // The harness and scheduled-action services validate the fleet-wide
     // internal key, not this service's own inbound key.
     let internal_key = config.service_internal_auth_key.to_string();
     let harness_url = service_urls::AgentHarnessServiceUrl::new()?.to_string();
     let scheduled_action_url = service_urls::ScheduledActionServiceUrl::new()?.to_string();
-    let agent_mailboxes = crate::outbound::agent_mailboxes::EmailServiceAgentMailboxes::new(
-        &service_urls::EmailServiceUrl::new()?,
-        internal_key.clone(),
-    )
-    .map_err(|error| anyhow::anyhow!("{error:?}"))?;
+    let agent_mailboxes =
+        crate::outbound::agent_mailboxes::EmailServiceAgentMailboxes::new(email_rpc_client.clone());
     let agent_connections = crate::outbound::agent_connections::CognitionAgentConnections::new(
         &service_urls::DocumentCognitionServiceUrl::new()?,
         internal_key.clone(),
@@ -776,7 +738,7 @@ async fn run_server() -> anyhow::Result<()> {
         ),
         PgBotsRepo::new(db.clone()),
         EntityRegistryServiceImpl::new(PgEntityRegistryRepository::new(db.clone())),
-        document_storage_service_client.clone(),
+        document_storage_rpc_client.clone(),
         TeamOwnedEntityCleanupConfig {
             internal_key: internal_key.clone(),
             harness_url: harness_url.clone(),
@@ -790,13 +752,9 @@ async fn run_server() -> anyhow::Result<()> {
         )),
     )
     .map_err(|error| anyhow::anyhow!("{error:?}"))?;
-    let crm_access_rollout: Arc<dyn teams_core::crm_member_access::CrmAccessRollout> =
-        match feature_flags.clone() {
-            Some(flags) => Arc::new(crate::outbound::crm_member_access::FlaggedCrmAccessRollout(
-                flags,
-            )),
-            None => Arc::new(teams_core::crm_member_access::DisabledCrmAccessRollout),
-        };
+    let crm_access_rollout: Arc<dyn teams_core::crm_member_access::CrmAccessRollout> = Arc::new(
+        crate::outbound::crm_member_access::FlaggedCrmAccessRollout(feature_flags.clone()),
+    );
     let teams_service_impl = TeamServiceImpl::new_with_analytics(
         teams_repo_impl.clone(),
         customer_repo_impl,
@@ -815,11 +773,9 @@ async fn run_server() -> anyhow::Result<()> {
     .with_owned_entity_cleanup(team_owned_entity_cleanup)
     .with_crm_access_rollout(crm_access_rollout)
     .with_invite_rewarder(Arc::new(invite_rewards));
-    let computer_rollout = feature_flags
-        .clone()
-        .map(hosted_runtimes_core::rollout::ComputerRollout::new)
-        .unwrap_or_default()
-        .with_allowlist(config.computer_rollout_allowlist()?);
+    let computer_rollout =
+        hosted_runtimes_core::rollout::ComputerRollout::new(feature_flags.clone())
+            .with_allowlist(config.computer_rollout_allowlist()?);
     let computer_repo = hosted_runtimes_outbound::pg::PgComputerRepo::new(db.clone());
     let teams_service = Arc::new(teams_service_impl);
     let team_join_notifications = tokio::spawn(team_join_notifications::run(
@@ -857,7 +813,7 @@ async fn run_server() -> anyhow::Result<()> {
             hosted_runtimes_outbound::pg::PgComputerRepo::new(db.clone()),
         ),
         agent_credentials::rollout::PgAgentCreators::new(db.clone()),
-        feature_flags.clone(),
+        Some(feature_flags.clone()),
         team_agents_outbound::setup_notices::IngressSetupNotices::new(
             notification_ingress_service.clone(),
             team_agents_outbound::pg_team_agents_repo::PgTeamAgentsRepo::new(db.clone()),
@@ -871,12 +827,8 @@ async fn run_server() -> anyhow::Result<()> {
     ));
     let team_agent_oversight = Arc::new(team_agents_core::oversight::AgentOversight::new(
         team_agents_outbound::pg_team_agents_repo::PgTeamAgentsRepo::new(db.clone()),
-        feature_flags.clone(),
-        team_agents_outbound::email_service_mail::EmailServiceMailReader::new(
-            &service_urls::EmailServiceUrl::new()?,
-            internal_key.clone(),
-        )
-        .map_err(|error| anyhow::anyhow!("{error:?}"))?,
+        Some(feature_flags.clone()),
+        team_agents_outbound::email_service_mail::EmailServiceMailReader::new(email_rpc_client),
         team_agents_outbound::billing_model_costs::BillingAgentModelCosts(
             ai_billing_outbound::PgUsageReader::new(db.clone()),
         ),
@@ -884,7 +836,7 @@ async fn run_server() -> anyhow::Result<()> {
     let team_agent_own_costs = Arc::new(team_agents_core::own_costs::AgentOwnCosts::new(
         team_agents_outbound::pg_team_agents_repo::PgTeamAgentsRepo::new(db.clone()),
         agent_credentials::rollout::PgAgentCreators::new(db.clone()),
-        feature_flags.clone(),
+        Some(feature_flags.clone()),
         team_agents_outbound::billing_model_costs::BillingAgentModelCosts(
             ai_billing_outbound::PgUsageReader::new(db.clone()),
         ),
@@ -894,7 +846,7 @@ async fn run_server() -> anyhow::Result<()> {
             team_agents_outbound::pg_team_agents_repo::PgTeamAgentsRepo::new(db.clone()),
             team_agents_outbound::team_membership::TeamsMembership::new(teams_service.clone()),
             agent_credentials::rollout::PgAgentCreators::new(db.clone()),
-            feature_flags.clone(),
+            Some(feature_flags.clone()),
             team_agents_outbound::calendar_time_zones::CalendarTimeZones(
                 calendar_events_core::service::CalendarService::new(
                     calendar_events_outbound::pg::PgCalendarRepository::new(db.clone()),
@@ -920,7 +872,8 @@ async fn run_server() -> anyhow::Result<()> {
                 Arc::new(contacts_outbound::repository::DbContactsRepository::new(
                     db.clone(),
                 )),
-                contacts_core::list_reads::ContactListReads::optional(feature_flags.clone()),
+                contacts_core::list_reads::ContactListReads::new(feature_flags.clone())
+                    .with_refresh(flag_refresh),
             ),
         ),
         teams_core::join_announcement::JoinAnnouncementServiceImpl::new(
@@ -1030,7 +983,7 @@ async fn run_server() -> anyhow::Result<()> {
     let user_deletion = Arc::new(
         crate::outbound::user_deletion::UserDeletionAdapter::new(
             db.clone(),
-            document_storage_service_client.clone(),
+            document_storage_rpc_client.clone(),
             teams_service.clone(),
             onboarding_outbound::pg_onboarding_repo::PgOnboardingRepo::new(db.clone()),
             contacts_ingress,
@@ -1152,7 +1105,6 @@ async fn run_server() -> anyhow::Result<()> {
             bots.clone(),
         ));
 
-    let team_usage_service = Arc::new(TeamUsageServiceImpl::new(PgTeamUsageRepo::new(db.clone())));
     let home_layouts_service = Arc::new(HomeLayoutsServiceImpl::new(PgHomeLayoutsRepo::new(
         db.clone(),
     )));
@@ -1169,11 +1121,8 @@ async fn run_server() -> anyhow::Result<()> {
     let provisioning_worker_stop = CancellationToken::new();
     let provisioning_deps = crate::service::provisioning::ProvisioningDependencies::from_services(
         db.clone(),
-        document_storage_service_client.clone(),
+        document_storage_rpc_client.clone(),
         channel_service.clone(),
-        channel_messages.clone(),
-        favorites_service.clone(),
-        entity_access_service_impl.clone(),
     );
     let provisioning_worker = crate::service::provisioning::spawn_provisioning_worker_with_deps(
         db.clone(),
@@ -1223,212 +1172,273 @@ async fn run_server() -> anyhow::Result<()> {
     } else {
         (tokio::task::JoinSet::new(), None)
     };
-    let server_result = api::setup_and_serve(
-        ApiContext {
-            admin_sources: Arc::new(
-                crate::service::owner_admins::sources::AdminSources::from_env(),
+    let github_link_service = Arc::new(github_link_service_impl);
+    let ai_payment_gateway = Arc::new(ai_payment_gateway);
+    let inbox_grant_relocations = crate::rpc::account_links::InboxGrantRelocations::default();
+    let sign_in_code_tasks = TaskTracker::new();
+    let api_context = ApiContext {
+        admin_sources: Arc::new(crate::service::owner_admins::sources::AdminSources::from_env()),
+        sign_in_code_tasks: sign_in_code_tasks.clone(),
+        inbox_connections: Arc::new(email_core::inbox_entitlement::InboxConnectionService(
+            email_outbound::EmailPgRepo::new(
+                db.clone(),
+                std::sync::Arc::new(entity_access_outbound::PgAccessRepository::new(db.clone())),
             ),
-            inbox_connections: Arc::new(email_core::inbox_entitlement::InboxConnectionService(
-                email_outbound::EmailPgRepo::new(
-                    db.clone(),
-                    std::sync::Arc::new(entity_access_outbound::PgAccessRepository::new(
-                        db.clone(),
-                    )),
-                ),
-            )),
-            db,
-            github_link_service: Arc::new(github_link_service_impl),
-            auth_client,
-            microsoft_auth,
-            cursor_api_key_cipher,
-            agent_api_keys,
-            bots,
-            default_bots,
-            codex_connection,
-            rox_cache_client: Arc::new(rox_cache_client),
-            stripe_client,
-            subscription_checkout,
-            subscription_plan,
-            subscription_status,
-            document_storage_service_client,
-            static_file_service_client,
-            static_file_public_url,
-            user_deletion,
-            email_service_client: Arc::new(email_service_client),
-            ses_client,
-            notification_ingress_service,
-            sqs_client,
-            environment: config.environment,
-            signup_policy,
-            rate_limit_service: rate_limit,
-            event_broker: rox_event_broker.clone(),
-            email_connection_flags: feature_flags,
-            calendar_scope_enabled: config.calendar_scope_enabled,
-            google_authorization_url,
-            account_link_state_key,
-            jwt_args,
-            authorization_state,
-            artifact_credentials,
-            token_context: RoxApiTokenContext {
-                issuer: RoxApiTokenIssuer::new()?,
-                rox_api_token_private_key,
-                expiry_seconds: RoxApiTokenExpirySeconds::new()?
-                    .as_ref()
-                    .parse()
-                    .context("failed to parse ROX_API_TOKEN_EXPIRY_SECONDS as usize")?,
-            },
-            internal_api_key,
-            stripe_webhook_secret,
-            user_roles_and_permissions_service: Arc::new(user_roles_and_permissions_service),
-            teams_service,
-            enterprise,
-            stripe_inbox,
-            computer_service,
-            team_agents_service,
-            team_agent_oversight,
-            team_agent_own_costs,
-            team_agent_owner_time_zone,
-            shown_emails,
-            domain_notice_service,
-            channel_service,
-            channel_messages,
-            favorites_service,
-            entity_access_service: entity_access_service_impl,
-            referral_service: Arc::new(referral_service),
-            user_language_service,
-            team_usage_service,
-            home_layouts_service,
-            workspace_layouts_service,
-            gtm_invite_service,
-            system_status_service,
-            native_app_service: Arc::new(NativeAppServiceImpl {
-                bundle_fetcher: DefaultBundleFetcher::new(
-                    AppServiceUrl::new_for_environment(config.environment)
-                        .context("failed to resolve app service URL")?
-                        .parse_url()
-                        .context("failed to parse app service URL")?,
-                ),
-                bundle_policy: native_app_service_outbound::bundle_update_policy_from_env()
-                    .map_err(|err| anyhow!("failed to load bundle update policy: {err}"))?,
-                platform_data: PlatformData {
-                    ios_development_team_id: IOS_DEVELOPMENT_TEAM_ID.to_string(),
-                    ios_app_bundle_id: IOS_APP_BUNDLE_ID.to_string(),
-                },
-            }),
-            loops_client: Arc::new(loops_client),
-            analytics_client,
-            stripe_prices,
-            ai_billing_service,
-            ai_payment_gateway: Arc::new(ai_payment_gateway),
+        )),
+        mobile_welcome_email_claims:
+            onboarding_outbound::pg_mobile_welcome_email_claims::PgMobileWelcomeEmailClaims::new(
+                db.clone(),
+            ),
+        db,
+        github_link_service,
+        auth_client,
+        microsoft_auth,
+        cursor_api_key_cipher,
+        agent_api_keys,
+        bots,
+        default_bots,
+        codex_connection,
+        rox_cache_client: Arc::new(rox_cache_client),
+        stripe_client,
+        subscription_checkout,
+        subscription_plan,
+        subscription_status,
+        document_storage_rpc_client,
+        static_file_service_client,
+        static_file_public_url,
+        user_deletion,
+        email_service_client: Arc::new(email_service_client),
+        email_links,
+        ses_client,
+        notification_ingress_service,
+        sqs_client,
+        environment: config.environment,
+        signup_policy,
+        rate_limit_service: rate_limit,
+        event_broker: rox_event_broker.clone(),
+        email_connection_flags: Some(feature_flags),
+        calendar_scope_enabled: config.calendar_scope_enabled,
+        google_authorization_url,
+        account_link_state_key,
+        jwt_args,
+        authorization_state,
+        artifact_credentials,
+        token_context: RoxApiTokenContext {
+            issuer: RoxApiTokenIssuer::new()?,
+            rox_api_token_private_key,
+            expiry_seconds: RoxApiTokenExpirySeconds::new()?
+                .as_ref()
+                .parse()
+                .context("failed to parse ROX_API_TOKEN_EXPIRY_SECONDS as usize")?,
         },
-        config.port,
-    )
-    .await;
+        internal_api_key,
+        stripe_webhook_secret,
+        user_roles_and_permissions_service: Arc::new(user_roles_and_permissions_service),
+        teams_service,
+        enterprise,
+        stripe_inbox,
+        computer_service,
+        team_agents_service,
+        team_agent_oversight,
+        team_agent_own_costs,
+        team_agent_owner_time_zone,
+        shown_emails,
+        domain_notice_service,
+        channel_service,
+        entity_access_service: entity_access_service_impl,
+        referral_service: Arc::new(referral_service),
+        user_language_service,
+        home_layouts_service,
+        workspace_layouts_service,
+        gtm_invite_service,
+        system_status_service,
+        native_app_service: Arc::new(NativeAppServiceImpl {
+            bundle_fetcher: DefaultBundleFetcher::new(
+                AppServiceUrl::new_for_environment(config.environment)
+                    .context("failed to resolve app service URL")?
+                    .parse_url()
+                    .context("failed to parse app service URL")?,
+            ),
+            bundle_policy: native_app_service_outbound::bundle_update_policy_from_env()
+                .map_err(|err| anyhow!("failed to load bundle update policy: {err}"))?,
+            platform_data: PlatformData {
+                ios_development_team_id: IOS_DEVELOPMENT_TEAM_ID.to_string(),
+                ios_app_bundle_id: IOS_APP_BUNDLE_ID.to_string(),
+            },
+        }),
+        loops_client: Arc::new(loops_client),
+        analytics_client,
+        stripe_prices,
+        ai_billing_service,
+    };
 
-    owner_supply_sync_stop.cancel();
-    // Bounded like every other worker: a Core call stuck past cancellation must not
-    // hold shutdown. Drain every task in the set, not only the first to finish.
-    let allocation_drain = async {
-        while let Some(joined) = owner_supply_sync.join_next().await {
-            if joined.is_err() {
-                tracing::warn!("owner supply allocation sync stopped unexpectedly");
+    let rpc_port = AuthServiceRpcUrl::new_for_environment(config.environment)?
+        .parse_url()?
+        .port_or_known_default()
+        .context("AuthServiceRpcUrl must resolve to a port")?;
+    let rpc = Arc::new(crate::rpc::AuthRpc {
+        auth_client: api_context.auth_client.clone(),
+        microsoft_auth: api_context.microsoft_auth.clone(),
+        github: api_context.github_link_service.clone(),
+        billing: api_context.ai_billing_service.clone(),
+        payments: ai_payment_gateway,
+        relocations: inbox_grant_relocations.clone(),
+    });
+    let team_agents_rpc = Arc::new(crate::rpc::team_agents::TeamAgentRpc(
+        api_context.team_agents_service.clone(),
+    ));
+    let internal_rpc_server =
+        InternalRpcServer::start(&internal_rpc_credentials, rpc, team_agents_rpc, rpc_port).await?;
+
+    let shutdown = CancellationToken::new();
+    let signal_task = tokio::spawn({
+        let shutdown = shutdown.clone();
+        async move {
+            rox_entrypoint::shutdown_signal().await;
+            shutdown.cancel();
+        }
+    });
+    let rpc_drain = async {
+        shutdown.cancelled().await;
+        internal_rpc_server.stop().await;
+    };
+    let http_server =
+        api::setup_and_serve(api_context, config.port, shutdown.clone().cancelled_owned());
+    let listener_drain = async {
+        let (server_result, ()) = tokio::join!(
+            async {
+                // Also stop RPC and background workers if HTTP fails to start.
+                let mut http_server = std::pin::pin!(http_server);
+                tokio::select! {
+                    result = &mut http_server => {
+                        shutdown.cancel();
+                        result
+                    }
+                    () = shutdown.cancelled() => {
+                        tokio::time::timeout(AUTH_LISTENER_DRAIN_TIMEOUT, http_server)
+                            .await
+                            .context("timed out waiting for the auth HTTP listener to finish")?
+                    }
+                }
+            },
+            rpc_drain,
+        );
+
+        // The listener has stopped, so no request starts another code send.
+        sign_in_code_tasks.close();
+        drain_auth_tasks(
+            "sign-in codes",
+            &sign_in_code_tasks,
+            SIGN_IN_CODE_DRAIN_TIMEOUT,
+        )
+        .await;
+
+        server_result
+    };
+
+    let background_drain = async {
+        shutdown.cancelled().await;
+        stripe_inbox_stop.cancel();
+        computer_workers_stop.cancel();
+        invite_reminders_stop.cancel();
+        // An interrupted closure keeps the receipts it has; the next sweep goes on.
+        closure_sweep.abort();
+        grant_cleanup.abort();
+        team_join_notifications.abort();
+        identity_link_release.abort();
+        // Settlement steps commit independently and the next sweep resumes.
+        if let Some(sweep) = settlement_sweep {
+            sweep.abort();
+        }
+        tokio::join!(
+            async {
+                // Wait for any inbox grant relocation caught between unlink and
+                // relink to finish before exiting.
+                if tokio::time::timeout(AUTH_WORKER_DRAIN_TIMEOUT, inbox_grant_relocations.finish())
+                    .await
+                    .is_err()
+                {
+                    tracing::warn!("timed out waiting for inbox grant relocations to finish");
+                }
+            },
+            drain_auth_tasks(
+                "stripe inbox",
+                &stripe_inbox_tasks,
+                AUTH_WORKER_DRAIN_TIMEOUT
+            ),
+            drain_auth_tasks(
+                "computer workers",
+                &computer_workers,
+                AUTH_WORKER_DRAIN_TIMEOUT
+            ),
+            drain_auth_tasks(
+                "invite reminders",
+                &invite_reminders,
+                INVITE_REMINDER_DRAIN_TIMEOUT
+            ),
+        );
+    };
+
+    // Owner and provisioning workers stop with the listener, within the same
+    // bound as the workers beside them.
+    let owner_drain = async {
+        shutdown.cancelled().await;
+        owner_supply_sync_stop.cancel();
+        provisioning_worker_stop.cancel();
+        invitation_delivery.abort();
+        team_invitation_delivery.abort();
+        owner_team_event_delivery.abort();
+        if let Some(backfill) = account_state_backfill {
+            backfill.abort();
+            let _ = backfill.await;
+        }
+        // Drain every task in the set, not only the first to finish.
+        let allocation_drain = async {
+            while let Some(joined) = owner_supply_sync.join_next().await {
+                if joined.is_err() {
+                    tracing::warn!("owner supply allocation sync stopped unexpectedly");
+                }
             }
+        };
+        let config_drain = async {
+            let Some(mut worker) = owner_supply_config_sync else {
+                return;
+            };
+            match tokio::time::timeout(PROVISIONING_WORKER_DRAIN_TIMEOUT, &mut worker).await {
+                Ok(Ok(())) => {}
+                Ok(Err(_)) => {
+                    tracing::warn!("owner supply configuration sync stopped unexpectedly");
+                }
+                Err(_) => {
+                    worker.abort();
+                    tracing::warn!("timed out draining owner supply configuration sync");
+                }
+            }
+        };
+        // Bounded like every other worker: a Core call stuck past cancellation
+        // must not hold shutdown.
+        let (allocations, (), provisioning) = tokio::join!(
+            tokio::time::timeout(PROVISIONING_WORKER_DRAIN_TIMEOUT, allocation_drain),
+            config_drain,
+            tokio::time::timeout(PROVISIONING_WORKER_DRAIN_TIMEOUT, provisioning_worker),
+        );
+        if allocations.is_err() {
+            owner_supply_sync.abort_all();
+            tracing::warn!(
+                timeout_seconds = PROVISIONING_WORKER_DRAIN_TIMEOUT.as_secs(),
+                "timed out draining owner supply allocation sync"
+            );
+        }
+        if provisioning.is_err() {
+            tracing::warn!(
+                timeout_seconds = PROVISIONING_WORKER_DRAIN_TIMEOUT.as_secs(),
+                "timed out waiting for the provisioning worker to finish"
+            );
         }
     };
-    if tokio::time::timeout(PROVISIONING_WORKER_DRAIN_TIMEOUT, allocation_drain)
-        .await
-        .is_err()
-    {
-        owner_supply_sync.abort_all();
-        tracing::warn!(
-            timeout_seconds = PROVISIONING_WORKER_DRAIN_TIMEOUT.as_secs(),
-            "timed out draining owner supply allocation sync"
-        );
-    }
-    if let Some(mut worker) = owner_supply_config_sync {
-        match tokio::time::timeout(PROVISIONING_WORKER_DRAIN_TIMEOUT, &mut worker).await {
-            Ok(Ok(())) => {}
-            Ok(Err(_)) => tracing::warn!("owner supply configuration sync stopped unexpectedly"),
-            Err(_) => {
-                worker.abort();
-                tracing::warn!("timed out draining owner supply configuration sync");
-            }
-        }
-    }
 
-    invitation_delivery.abort();
-    let _ = invitation_delivery.await;
-    team_invitation_delivery.abort();
-    let _ = team_invitation_delivery.await;
-    // An interrupted closure keeps the receipts it has; the next sweep goes on.
-    closure_sweep.abort();
-    let _ = closure_sweep.await;
-    grant_cleanup.abort();
-    let _ = grant_cleanup.await;
-    owner_team_event_delivery.abort();
-    let _ = owner_team_event_delivery.await;
-    team_join_notifications.abort();
-    let _ = team_join_notifications.await;
-    identity_link_release.abort();
-    let _ = identity_link_release.await;
-
-    provisioning_worker_stop.cancel();
-    if tokio::time::timeout(PROVISIONING_WORKER_DRAIN_TIMEOUT, provisioning_worker)
-        .await
-        .is_err()
-    {
-        tracing::warn!(
-            timeout_seconds = PROVISIONING_WORKER_DRAIN_TIMEOUT.as_secs(),
-            "timed out waiting for the provisioning worker to finish"
-        );
-    }
-    if let Some(backfill) = account_state_backfill {
-        backfill.abort();
-        let _ = backfill.await;
-    }
-    // A sweep interrupted here leaves nothing half done: each settlement
-    // step commits on its own and the next sweep, on any replica, resumes.
-    if let Some(sweep) = settlement_sweep {
-        sweep.abort();
-    }
-
-    // Lets an inbox pass finish its applies; an interrupted one is only
-    // retried, since cursors advance after each apply.
-    stripe_inbox_stop.cancel();
-    if tokio::time::timeout(STRIPE_INBOX_DRAIN_TIMEOUT, stripe_inbox_tasks.wait())
-        .await
-        .is_err()
-    {
-        tracing::warn!(
-            timeout_seconds = STRIPE_INBOX_DRAIN_TIMEOUT.as_secs(),
-            "timed out waiting for the stripe inbox worker to finish"
-        );
-    }
-
-    // Lets a computer worker pass in progress finish and record it.
-    computer_workers_stop.cancel();
-    if tokio::time::timeout(COMPUTER_WORKERS_DRAIN_TIMEOUT, computer_workers.wait())
-        .await
-        .is_err()
-    {
-        tracing::warn!(
-            timeout_seconds = COMPUTER_WORKERS_DRAIN_TIMEOUT.as_secs(),
-            "timed out waiting for the computer workers to finish"
-        );
-    }
-
-    // Lets a sweep in progress finish: its reminders are already counted as
-    // sent, so abandoning the batch would drop them.
-    invite_reminders_stop.cancel();
-    if tokio::time::timeout(INVITE_REMINDER_DRAIN_TIMEOUT, invite_reminders.wait())
-        .await
-        .is_err()
-    {
-        tracing::warn!(
-            timeout_seconds = INVITE_REMINDER_DRAIN_TIMEOUT.as_secs(),
-            "timed out waiting for the team invite reminder sweep to finish"
-        );
-    }
+    let (server_result, (), ()) = tokio::join!(listener_drain, background_drain, owner_drain);
+    signal_task.abort();
 
     tracing::info!("waiting for event broker publishes to drain");
     event_broker_tracker.close();
@@ -1446,10 +1456,31 @@ async fn run_server() -> anyhow::Result<()> {
     server_result
 }
 
-const EVENT_BROKER_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
+async fn drain_auth_tasks(name: &'static str, tasks: &TaskTracker, timeout: Duration) {
+    if tokio::time::timeout(timeout, tasks.wait()).await.is_err() {
+        tracing::warn!(
+            worker = name,
+            timeout_seconds = timeout.as_secs(),
+            "timed out draining auth work"
+        );
+    }
+}
+
+// The first 25 seconds cover concurrent listener (then sign-in code), worker
+// and relocation drains. The broker drains last, leaving the 40s stopTimeout
+// 5s of headroom.
+const AUTH_LISTENER_DRAIN_TIMEOUT: Duration = Duration::from_secs(20);
+/// Sign-in codes still being emailed once the listener stops.
+const SIGN_IN_CODE_DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
+const AUTH_WORKER_DRAIN_TIMEOUT: Duration = Duration::from_secs(25);
 const INVITE_REMINDER_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
-const COMPUTER_WORKERS_DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
-const STRIPE_INBOX_DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
+const EVENT_BROKER_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
+const _: () = assert!(
+    AUTH_WORKER_DRAIN_TIMEOUT.as_secs()
+        >= AUTH_LISTENER_DRAIN_TIMEOUT.as_secs() + SIGN_IN_CODE_DRAIN_TIMEOUT.as_secs()
+        && AUTH_WORKER_DRAIN_TIMEOUT.as_secs() >= INVITE_REMINDER_DRAIN_TIMEOUT.as_secs()
+        && AUTH_WORKER_DRAIN_TIMEOUT.as_secs() + EVENT_BROKER_DRAIN_TIMEOUT.as_secs() <= 35
+);
 const PROVISIONING_WORKER_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
 /// Stripe reads per replica for the inbox: its 20 req/s share of the live
 /// limit, over up to ten replicas.

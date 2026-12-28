@@ -30,6 +30,7 @@ use {
 use {rate_limit_inbound::RateLimitExtractable, rate_limit_inbound::rate_limit_middleware};
 use {
     rox_authorization_core::ports::RoxAuthorizationService, rox_authorization_inbound::ActingUser,
+    rox_authorization_inbound::NotAccountManager,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState,
 };
@@ -219,7 +220,8 @@ where
         .with_state(state)
 }
 
-/// Create a webhook.
+/// Create a webhook. An account manager may not: the webhook would keep
+/// delivering the account's events after the manager's access is revoked.
 #[utoipa::path(
     post,
     path = "/webhook/webhooks",
@@ -235,7 +237,7 @@ where
 )]
 pub async fn create_webhook<S: WebhookService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<S>>,
-    authorization: RoxAuthorizationExtractor<Auth, ActingUser>,
+    authorization: RoxAuthorizationExtractor<Auth, NotAccountManager<ActingUser>>,
     Json(request): Json<CreateWebhookRequest>,
 ) -> Result<(StatusCode, Json<CreateWebhookResponse>), WebhookHandlerError> {
     let webhook = service
@@ -294,7 +296,8 @@ pub async fn list_webhooks<S: WebhookService, Auth: RoxAuthorizationService>(
     ))
 }
 
-/// Patch a webhook.
+/// Patch a webhook. An account manager may not, for the reason it may not
+/// create one.
 #[utoipa::path(
     patch,
     path = "/webhook/webhooks/{webhook_id}",
@@ -311,7 +314,7 @@ pub async fn list_webhooks<S: WebhookService, Auth: RoxAuthorizationService>(
 )]
 pub async fn patch_webhook<S: WebhookService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<S>>,
-    authorization: RoxAuthorizationExtractor<Auth, ActingUser>,
+    authorization: RoxAuthorizationExtractor<Auth, NotAccountManager<ActingUser>>,
     Path(path): Path<WebhookPath>,
     Json(request): Json<PatchWebhookRequest>,
 ) -> Result<Json<Webhook>, WebhookHandlerError> {

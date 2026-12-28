@@ -55,11 +55,30 @@ pub(super) enum Actor {
     Program,
     /// A program that acts for one of the owner's personal bots.
     PersonalBot,
+    /// An account manager. It may do no more than a program, and nothing to a
+    /// routine that writes as the owner except switch it off.
+    AccountManager {
+        /// Whether the request also acts for one of the owner's personal bots,
+        /// which holds it to what such a bot may do.
+        personal_bot: bool,
+    },
 }
 
 impl Actor {
     pub(super) fn is_person(self) -> bool {
         self == Self::Person
+    }
+
+    pub(super) fn is_account_manager(self) -> bool {
+        matches!(self, Self::AccountManager { .. })
+    }
+
+    /// Whether the request acts for one of the owner's personal bots.
+    fn is_personal_bot(self) -> bool {
+        matches!(
+            self,
+            Self::PersonalBot | Self::AccountManager { personal_bot: true }
+        )
     }
 
     /// Whether a routine that runs no personal bot takes this for its owner.
@@ -72,6 +91,16 @@ impl Actor {
             Requester::Person => Self::Person,
             Requester::Credential => Self::Credential,
             Requester::Program => Self::Program,
+            Requester::AccountManager => Self::AccountManager {
+                personal_bot: false,
+            },
+        }
+    }
+
+    fn with_bot(requester: Requester) -> Self {
+        match requester {
+            Requester::AccountManager => Self::AccountManager { personal_bot: true },
+            Requester::Person | Requester::Credential | Requester::Program => Self::PersonalBot,
         }
     }
 }
@@ -109,7 +138,7 @@ pub(super) fn new_binding(
     consent: Consent,
 ) -> Result<(Option<BotRoutine>, bool)> {
     let Some(bot) = bot else {
-        if actor == Actor::PersonalBot {
+        if actor.is_personal_bot() {
             return Err(needs_owner(OwnerDecision::CreateRoutine));
         }
         return Ok((None, enabled));
@@ -137,7 +166,7 @@ pub(super) fn changed_binding(
         return Ok(binding);
     }
     let person = actor.is_person();
-    let guarded = !person && (binding.is_some() || actor == Actor::PersonalBot);
+    let guarded = !person && (binding.is_some() || actor.is_personal_bot());
 
     if guarded && change.enables {
         return Err(needs_owner(OwnerDecision::EnableRoutine));
@@ -164,7 +193,7 @@ pub(super) fn changed_binding(
 /// ignored when it runs: a program should know. The app sends none, and what a
 /// saved routine's own steps make for the bot goes on as before.
 pub(super) fn refuse_model(actor: Actor, task: &serde_json::Value, consent: Consent) -> Result<()> {
-    let of_saved_steps = consent == Consent::WithParent && actor != Actor::PersonalBot;
+    let of_saved_steps = consent == Consent::WithParent && !actor.is_personal_bot();
     if actor.is_person() || of_saved_steps {
         return Ok(());
     }
@@ -247,7 +276,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         if let Some(agent) = caller.agent
             && bots.personal.is_personal(owner, agent).await?
         {
-            return Ok(Actor::PersonalBot);
+            return Ok(Actor::with_bot(caller.requester));
         }
         let session = match (&self.run_sessions, caller.correlation) {
             (Some(sessions), Some(correlation)) => sessions.session_of(correlation).await?,
@@ -256,7 +285,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         if let Some(session) = session
             && bots.personal.of_session(session).await?.is_some()
         {
-            return Ok(Actor::PersonalBot);
+            return Ok(Actor::with_bot(caller.requester));
         }
         Ok(Actor::without_bot(caller.requester))
     }
@@ -343,7 +372,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         if parent.bot.as_ref().is_some_and(untried) {
             return Ok(Consent::Needed);
         }
-        if actor != Actor::PersonalBot {
+        if !actor.is_personal_bot() {
             return Ok(Consent::WithParent);
         }
 

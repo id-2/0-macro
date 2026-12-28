@@ -2,7 +2,7 @@
 mod test;
 
 use analytics_client::MetaActionSource;
-use std::{collections::HashSet, future::Future, time::Duration};
+use std::{future::Future, time::Duration};
 
 use crate::service::default_bot::give_default_bot;
 use crate::service::signup_policy::SignupPolicy;
@@ -12,7 +12,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rand::Rng;
+use rand::RngExt;
 use {
     rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
 };
@@ -27,9 +27,6 @@ use crate::service::user::signup_meta::{
 use crate::service::user::signup_recovery::{
     ExistingAccountResolution, IncomingSignup, SignupRecoveryError, resolve_existing_signup_account,
 };
-use crate::service::user::support_channel_welcome::{
-    AuthorizedSupportChannelMessages, post_support_channel_welcome,
-};
 use crate::{
     api::{
         context::{ApiContext, AuthorizationService},
@@ -37,46 +34,14 @@ use crate::{
     },
     rate_limit_config::RATE_LIMIT_CONFIG,
 };
-use channels_core::{
-    models::{CreateChannelRequest, CreateChannelType},
-    ports::ChannelService,
-};
-use entity_kind::EntityType;
-use favorites_core::ports::FavoritesService;
 use fusionauth::error::FusionAuthClientError;
-use rox_user_id::{
-    email::{Email, ReadEmailParts},
-    user_id::RoxUserIdStr,
-};
+use rox_user_id::{email::Email, user_id::RoxUserIdStr};
 use shared_types::authentication::webhooks::{
     FusionAuthUserWebhook, User as FusionAuthWebhookUser,
 };
 use teams_core::team_repo::TeamService;
 use tracing::Instrument;
 use upstream_error::UpstreamError;
-
-/// Rox team members added to every new user's support channel.
-pub(crate) const ROX_SUPPORT_EMAILS: [&str; 15] = [
-    "jacob@rox.one",
-    "julia@rox.one",
-    "teo@rox.one",
-    "valentina@rox.one",
-    "chaitanya@rox.one",
-    "austin@rox.one",
-    "eric.hayes@rox.one",
-    "gab@rox.one",
-    "hutch@rox.one",
-    "jackson@rox.one",
-    "peter@rox.one",
-    "rahul@rox.one",
-    "sean@rox.one",
-    "wolf@rox.one",
-    "zhamilya@rox.one",
-];
-
-pub(crate) fn support_channel_name<T: AsRef<str>>(email: &Email<T>) -> String {
-    format!("Rox Support x {}", email.local_part())
-}
 
 /// Name the identity provider gave us, as (first, last).
 ///
@@ -121,8 +86,7 @@ fn signup_requested_agent(user: &FusionAuthWebhookUser) -> bool {
 }
 
 /// Whether post-signup business effects (domain team auto-join, starter documents,
-/// support channel, Loops marketing sequence, experiments, and referral rewards)
-/// may run inside the FusionAuth `user.create` webhook.
+/// Loops marketing sequence, experiments, and referral rewards) may run inside the FusionAuth `user.create` webhook.
 ///
 /// Unactivated (`pending`) accounts must wait for transactional activation
 /// (`account.activated.v1`) so abandoning registration never triggers external
@@ -166,9 +130,8 @@ pub(crate) async fn is_account_active_for_profile(
     fields(
         event_id = %req.event.id,
         event_type = %req.event.event_type,
-        email = %req.event.user.email,
         fusionauth_user_id = %req.event.user.id,
-        username = ?req.event.user.username,
+        has_username = req.event.user.username.is_some(),
         verified = req.event.user.verified,
         ip_address = %req.event.info.ip_address,
     )
@@ -274,7 +237,7 @@ where
 
 #[tracing::instrument(
     skip(ctx, req),
-    fields(email = %req.event.user.email, fusionauth_user_id = %req.event.user.id),
+    fields(fusionauth_user_id = %req.event.user.id),
     err
 )]
 async fn verify_user_email_webhook(
@@ -299,7 +262,7 @@ async fn verify_user_email_webhook(
 
 #[tracing::instrument(
     skip(ctx, req),
-    fields(email = %req.event.user.email, fusionauth_user_id = %req.event.user.id),
+    fields(fusionauth_user_id = %req.event.user.id),
     err
 )]
 async fn create_user_webhook_complete(
@@ -343,10 +306,8 @@ async fn create_user_webhook_complete(
 #[tracing::instrument(
     skip(ctx, req),
     fields(
-        email = %req.event.user.email,
         fusionauth_user_id = %req.event.user.id,
         ip_address = %req.event.info.ip_address,
-        user_id = tracing::field::Empty,
         organization_id = tracing::field::Empty,
         is_agent = tracing::field::Empty,
         email_code_signup = created_by_email_code(req.event.user.data.as_ref()),
@@ -471,7 +432,6 @@ async fn create_user_webhook(
     )
     .await?;
 
-    span.record("user_id", user_id.as_str());
     if let Some(organization_id) = organization_id {
         span.record("organization_id", organization_id);
     }
@@ -494,7 +454,7 @@ async fn create_user_webhook(
     }
 
     // Gate all post-signup business effects (conversion analytics, experiments,
-    // domain team auto-join, starter documents, support channel, Loops marketing,
+    // domain team auto-join, starter documents, Loops marketing,
     // and referral rewards) until the account has completed transactional
     // activation (`account.activated.v1`).
     let account_is_active = is_account_active_for_profile(&ctx.db, &user_id)
@@ -627,8 +587,7 @@ async fn create_user_webhook(
         // code proves the address.
         spawn_domain_team_join(ctx, &user_id);
 
-        // Agents get an SDK token instead: no marketing sequence, sample content,
-        // or support channel.
+        // Agents get an SDK token instead: no marketing sequence or sample content.
         spawn_human_signup_content(ctx, &user_id, &email);
     } else {
         tracing::info!(
@@ -741,13 +700,6 @@ pub(crate) fn spawn_domain_team_join(ctx: &ApiContext, user_id: &str) {
 /// Marketing and sample content for a person's new account. Fire-and-forget:
 /// none of it may block signing in.
 fn spawn_human_signup_content(ctx: &ApiContext, user_id: &str, email: &str) {
-    let support_channel_name = match Email::parse_from_str(email) {
-        Ok(email) => support_channel_name(&email),
-        Err(e) => {
-            tracing::error!(error=?e, "unable to parse email for support channel");
-            return;
-        }
-    };
     let user_id = user_id.to_string();
 
     // The bot this person starts with. Opening their chats finishes it if this
@@ -790,83 +742,22 @@ fn spawn_human_signup_content(ctx: &ApiContext, user_id: &str, email: &str) {
 
     // Seed the starter documents (the "Rox how to guide" and the starter
     // tasks it links to, with the guide pinned to the new user's sidebar
-    // favorites), then create a private support channel connecting the new
-    // user with the Rox support team and post the welcome script — which
-    // mentions the guide, so seeding runs first. Fire-and-forget: neither a
-    // failed seeding (retried, then skipped) nor a failed channel creation
-    // may block user creation.
+    // favorites). Fire-and-forget: a failed seeding (retried, then skipped)
+    // may not block user creation.
     tokio::spawn({
-        let document_storage_service_client = ctx.document_storage_service_client.clone();
-        let channel_service = ctx.channel_service.clone();
-        let channel_messages = ctx.channel_messages.clone();
-        let entity_access_service = ctx.entity_access_service.clone();
-        let favorites_service = ctx.favorites_service.clone();
-        let user_id = user_id.clone();
-        let support_channel_name = support_channel_name.clone();
+        let db = ctx.db.clone();
+        let document_storage_rpc_client = ctx.document_storage_rpc_client.clone();
         async move {
-            initialize_starter_docs_with_retries(&document_storage_service_client, &user_id)
-                .await;
-
             let owner_id = match RoxUserIdStr::try_from(user_id) {
                 Ok(owner_id) => owner_id,
                 Err(e) => {
-                    tracing::error!(error=?e, "unable to parse user id for support channel");
+                    tracing::error!(error=?e, "unable to parse user id for starter docs");
                     return;
                 }
             };
 
-            let participants = match ROX_SUPPORT_EMAILS
-                .into_iter()
-                .map(RoxUserIdStr::try_from_email)
-                .collect::<Result<HashSet<_>, _>>()
-            {
-                Ok(participants) => participants,
-                Err(e) => {
-                    tracing::error!(error=?e, "unable to parse support user ids for support channel");
-                    return;
-                }
-            };
-
-            let participants_count = participants.len();
-            let channel = match channel_service
-                .create_system_channel(
-                    owner_id.clone(),
-                    CreateChannelRequest {
-                        name: Some(support_channel_name),
-                        channel_type: CreateChannelType::Private,
-                        team_id: None,
-                        auto_join_team: false,
-                        participants,
-                    },
-                )
-                .await
-            {
-                Ok(channel) => channel,
-                Err(e) => {
-                    tracing::error!(error=?e, "failed to create Rox support channel");
-                    return;
-                }
-            };
-            tracing::info!(channel_id=%channel.id, participant_count=participants_count, "created Rox support channel");
-
-            let channel_entity = EntityType::Channel.with_entity_str(&channel.id);
-            if let Err(e) = favorites_service
-                .add_favorite_with_established_access(&owner_id, &channel_entity)
-                .await
-            {
-                tracing::error!(error=?e, channel_id=%channel.id, "failed to favorite Rox support channel");
-            }
-
-            let welcome_gateway =
-                AuthorizedSupportChannelMessages::new(channel_messages, entity_access_service);
-            let _ = post_support_channel_welcome(&welcome_gateway, &channel.id, owner_id)
-                .await
-                .inspect(|_| {
-                    tracing::info!(channel_id=%channel.id, "posted Rox support welcome message");
-                })
-                .inspect_err(|e| {
-                    tracing::error!(error=?e, channel_id=%channel.id, "failed to post Rox support welcome message");
-                });
+            initialize_starter_docs_with_retries(&db, &document_storage_rpc_client, &owner_id)
+                .await;
         }
         .in_current_span()
     });
@@ -880,7 +771,7 @@ pub(in crate::api) async fn revert_unconfirmed_agent(ctx: &ApiContext, user_id: 
         .await
     {
         Ok(true) => {
-            tracing::warn!(user_id, "reverted unconfirmed agent account to a person");
+            tracing::warn!("reverted unconfirmed agent account to a person");
             if is_account_active_for_profile(&ctx.db, user_id)
                 .await
                 .unwrap_or(false)
@@ -889,7 +780,7 @@ pub(in crate::api) async fn revert_unconfirmed_agent(ctx: &ApiContext, user_id: 
             }
         }
         Ok(false) => {}
-        Err(e) => tracing::error!(error=?e, user_id, "unable to revert unconfirmed agent account"),
+        Err(e) => tracing::error!(error=?e, "unable to revert unconfirmed agent account"),
     }
 }
 
@@ -897,22 +788,70 @@ pub(in crate::api) async fn revert_unconfirmed_agent(ctx: &ApiContext, user_id: 
 /// page. FusionAuth creates the account before the sign-in returns, and its
 /// webhook cannot see the sign-in's state, so the flag is set here. A failure
 /// here must not block signing in.
-pub(in crate::api) async fn mark_sso_signup_as_agent(ctx: &ApiContext, user_id: &str, email: &str) {
+pub(in crate::api) async fn mark_sso_signup_as_agent(ctx: &ApiContext, email: &str) {
     match rox_db_client::user::mark_agent::mark_agent(&ctx.db, email).await {
-        Ok(()) => tracing::info!(user_id, "marked new SSO account as an agent"),
-        Err(e) => tracing::error!(error=?e, user_id, "unable to mark new SSO account as an agent"),
+        Ok(()) => tracing::info!("marked new SSO account as an agent"),
+        Err(e) => tracing::error!(error=?e, "unable to mark new SSO account as an agent"),
     }
 }
 
+/// What the starter documents' ids derive from. The provisioning worker makes
+/// the same documents under its operation's id, so an account that has that
+/// operation shares its seed and gets them once. `None` for an account whose
+/// activation hasn't queued the operation yet: the worker makes them, and a
+/// second set under another seed would be duplicates. A profile without an
+/// account gets a random seed.
+async fn starter_docs_seed(
+    db: &sqlx::Pool<sqlx::Postgres>,
+    user_id: &RoxUserIdStr<'_>,
+) -> Result<Option<uuid::Uuid>, sqlx::Error> {
+    let operation = sqlx::query_scalar::<_, Option<uuid::Uuid>>(
+        r#"
+        SELECT p.operation_id
+        FROM account_user_links l
+        LEFT JOIN provisioning_operations p
+          ON p.owner_id = l.account_id
+         AND p.owner_kind = 'account'
+         AND p.resource_kind = 'starter_content'
+         AND p.slot = 'default'
+        WHERE LOWER(l.user_profile_id) = LOWER($1)
+        LIMIT 1
+        "#,
+    )
+    .bind(user_id.as_ref())
+    .fetch_optional(db)
+    .await?;
+    // A secret, not an id: version 4 is all random, where version 7 would
+    // carry the signup time.
+    Ok(operation.unwrap_or_else(|| Some(uuid::Uuid::new_v4())))
+}
+
 /// Seed the starter documents with retries.
+///
+/// Their ids derive from one seed every attempt shares ([`starter_docs_seed`]):
+/// a retry finds what an earlier attempt made, and nobody can work an id out
+/// from the user.
 async fn initialize_starter_docs_with_retries(
-    client: &document_storage_service_client::DocumentStorageServiceClient,
-    user_id: &str,
+    db: &sqlx::Pool<sqlx::Postgres>,
+    client: &document_storage_rpc::client::DocumentStorageRpcClient,
+    user_id: &RoxUserIdStr<'_>,
 ) {
+    use document_storage_rpc::Cleanup as _;
     const MAX_ATTEMPTS: u32 = 3;
     const RETRY_DELAY_SECS: u64 = 2;
+    let id_seed = match starter_docs_seed(db, user_id).await {
+        Ok(Some(id_seed)) => id_seed,
+        Ok(None) => {
+            tracing::info!("starter docs left to the provisioning worker");
+            return;
+        }
+        Err(e) => {
+            tracing::error!(error=?e, "unable to read the starter docs seed");
+            return;
+        }
+    };
     for attempt in 1..=MAX_ATTEMPTS {
-        match client.initialize_starter_docs(user_id).await {
+        match client.initialize_starter_docs(user_id, id_seed).await {
             Ok(_) => {
                 tracing::info!(attempt, "initialized starter docs");
                 return;

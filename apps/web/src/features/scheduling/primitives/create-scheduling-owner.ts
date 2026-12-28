@@ -2,6 +2,7 @@ import { t } from '@app/lib/i18n';
 import { type Accessor, createSignal } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import type { SchedulingCapabilities } from '../context/scheduling-context';
+import { BookingSettingsError } from '../core/booking-error';
 import {
   type AvailabilitySchedule,
   type EventType,
@@ -34,6 +35,7 @@ export function createSchedulingOwner(
       : schedules;
   };
   const [error, setError] = createSignal('');
+  const [pageError, setPageError] = createSignal<BookingSettingsError>();
   const [creating, setCreating] = createSignal(false);
   const [busyBooking, setBusyBooking] = createSignal('');
   const [profileDraft, setProfileDraftValue] =
@@ -42,6 +44,7 @@ export function createSchedulingOwner(
     draft: Pick<SchedulingProfile, 'name' | 'description'> | undefined
   ) => {
     const profile = source.profile();
+    setPageError(undefined);
     setProfileDraftValue(
       draft &&
         profile &&
@@ -120,7 +123,19 @@ export function createSchedulingOwner(
     const draft = profileDraft();
     if (!profile || !draft)
       throw new Error('Your booking page is not available yet.');
-    await save({ ...profile, ...draft });
+    setPageError(undefined);
+    try {
+      await save({ ...profile, ...draft });
+    } catch (cause) {
+      if (
+        profileDraft() === draft &&
+        cause instanceof BookingSettingsError &&
+        (cause.rule === 'pageName' || cause.rule === 'pageDescription')
+      ) {
+        setPageError(cause);
+      }
+      throw cause;
+    }
     // Preserve any newer edits made while the save was in flight.
     if (profileDraft() === draft) setProfileDraft(undefined);
   };
@@ -129,6 +144,7 @@ export function createSchedulingOwner(
     try {
       await fn();
     } catch (e) {
+      if (e && e === pageError()) return;
       setError(
         e instanceof Error ? e.message : t('schedulingExtra.changesSaveFailed')
       );
@@ -229,6 +245,7 @@ export function createSchedulingOwner(
     creating,
     busyBooking,
     profileDraft,
+    pageError,
     setProfileDraft,
     hasProfileChanges,
     revertProfile,

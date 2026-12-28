@@ -56,8 +56,57 @@ fn launch_is_one_shot_and_interruptible() {
         10,
     );
     assert_eq!(wait.signal, Signal::Waiting);
-    assert_eq!(wait.wake_ms, None);
+    assert!(wait.wake_ms.is_some());
     assert_eq!(clock.tick(user(), false, 100).signal, Signal::Idle);
+}
+
+#[test]
+fn short_signals_arrive_once_then_stop_even_when_counts_change() {
+    for (mut report, signal, end) in [
+        (
+            Report {
+                waiting: 1,
+                ..user()
+            },
+            Signal::Waiting,
+            560,
+        ),
+        (
+            Report {
+                failed: 1,
+                ..user()
+            },
+            Signal::Error,
+            360,
+        ),
+        (
+            Report {
+                transfer: Transfer::Success,
+                ..user()
+            },
+            Signal::Success,
+            450,
+        ),
+    ] {
+        let mut clock = Playback::launch();
+        let first = clock.tick(report, false, 100);
+        assert_eq!(first.signal, signal);
+        assert_eq!(first.frame_ms, 0);
+        assert!(first.wake_ms.is_some());
+        report.running = 9;
+        assert_eq!(clock.tick(report, false, 99 + end).wake_ms, Some(1));
+        let rest = clock.tick(report, false, 100 + end);
+        assert_eq!(
+            (rest.signal, rest.frame_ms, rest.wake_ms),
+            (signal, 0, None)
+        );
+        assert_eq!(clock.tick(report, true, 150 + end), rest);
+        assert_eq!(clock.tick(report, false, 200 + end), rest);
+        assert_eq!(clock.tick(report, false, u64::MAX), rest);
+        assert_eq!(Playback::launch().tick(report, true, 0), rest);
+        report.reduced_motion = true;
+        assert_eq!(Playback::launch().tick(report, false, 0), rest);
+    }
 }
 
 #[test]
@@ -197,4 +246,50 @@ fn wire_message_is_bounded_and_sign_out_discards_all_activity() {
     ] {
         assert!(Report::parse(&invalid).is_none());
     }
+}
+
+#[test]
+fn progress_is_validated_and_never_masks_an_alert_or_crosses_sign_out() {
+    let json = r#"{"connected":true,"running":3,"waiting":0,"failed":0,"downloads":0,"uploads":0,"transfer":"idle","reducedMotion":true,"locale":"ru","progress":[0,37,100],"uploadProgress":[49]}"#;
+    let Some(mut report) = Report::parse(json) else {
+        panic!("valid snapshot rejected")
+    };
+    assert_eq!(report.visible_progress(), &[0, 37, 100]);
+    report.running = 2;
+    assert!(report.visible_progress().is_empty());
+    report.uploads = 1;
+    assert_eq!(report.visible_progress(), &[49]);
+    report.downloads = 1;
+    assert!(report.visible_progress().is_empty());
+    report.downloads = 0;
+    report.waiting = 1;
+    assert!(report.visible_progress().is_empty());
+    assert_eq!(report.disconnected().progress, Default::default());
+    assert_eq!(report.next_document().upload_progress, Default::default());
+    for invalid in ["[1,2,3,4]", "[101]", "[-1]", "[1.2]", "[null]"] {
+        assert!(Report::parse(&json.replace("[0,37,100]", invalid)).is_none());
+    }
+}
+
+#[test]
+fn workload_changes_tempo_without_resetting_the_current_pose_or_reviving_a_loop() {
+    let mut clock = Playback::launch();
+    let mut report = Report {
+        running: 1,
+        ..user()
+    };
+    clock.tick(report, false, 0);
+    let before = clock.tick(report, false, 500);
+    report.running = 3;
+    assert_eq!(clock.tick(report, false, 500).frame_ms, before.frame_ms);
+    report.running = 100;
+    assert_eq!(clock.tick(report, false, 1300).frame_ms, 1400);
+    assert_eq!(clock.tick(report, false, 2100).frame_ms, 2400);
+    assert_eq!(clock.tick(report, false, 6147).wake_ms, Some(1));
+    assert_eq!(clock.tick(report, false, 6148).wake_ms, None);
+    report.running = 1;
+    assert_eq!(clock.tick(report, false, 6149).wake_ms, None);
+    report.uploads = 8;
+    assert_eq!(clock.tick(report, false, 7000).wake_ms, Some(56));
+    assert_eq!(clock.tick(report, false, 9640).wake_ms, None);
 }

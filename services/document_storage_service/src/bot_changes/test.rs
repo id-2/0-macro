@@ -13,7 +13,7 @@ use bots_core::{
     proposals::{BotCaller, BotRoutinePriority, ProposalStatus, ProposeBotChangeRequest},
     service::{BotServiceImpl, UncheckedMcpApps},
 };
-use connectors_outbound::composition::Connectors;
+use integrations_core::mcp_runtime::Connectors;
 use entity_access_core::{
     models::{EntityAccessReceipt, ViewAccessLevel},
     service::EntityAccessServiceImpl,

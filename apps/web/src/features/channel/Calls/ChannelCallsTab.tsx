@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import '@entity/composed/ListEntity.css';
 import {
   createListController,
@@ -204,7 +205,7 @@ function ChannelCallsList(props: { channelId: string }) {
     },
     activation: {
       createMetadata: (intent) => ({ newSplit: intent === 'alternate' }),
-      alternateDescription: 'Open in new split',
+      alternateDescription: t('channelView.openInNewSplit'),
     },
   });
 
@@ -252,8 +253,8 @@ function ChannelCallsList(props: { channelId: string }) {
       <div class="flex size-full min-h-0 min-w-0 flex-col">
         <div class="shrink-0 pb-2">
           <SearchBar
-            label="Search calls"
-            placeholder="Search calls"
+            label={t('channelView.searchCalls')}
+            placeholder={t('channelView.searchCalls')}
             value={searchText()}
             onValueChange={setSearchText}
             onEscape={() => grid()?.focus()}
@@ -262,7 +263,7 @@ function ChannelCallsList(props: { channelId: string }) {
         <div
           ref={setGrid}
           role="grid"
-          aria-label="Calls"
+          aria-label={t('channelView.calls')}
           aria-multiselectable="true"
           aria-activedescendant={list.focus.key()}
           tabIndex={0}
@@ -277,15 +278,15 @@ function ChannelCallsList(props: { channelId: string }) {
                   rows().length === 0
                 }
               >
-                <SoupListSkeleton label="Loading calls" />
+                <SoupListSkeleton label={t('channelView.loadingCalls')} />
               </Match>
 
               <Match when={!forceEmptyState() && source.error()}>
                 <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-sm text-ink-muted">
                   <span>
                     {searchQuery()
-                      ? 'Search couldn’t be completed.'
-                      : 'Calls couldn’t be loaded.'}
+                      ? t('channelView.callsSearchFailed')
+                      : t('channelView.callsLoadFailed')}
                   </span>
                   <Button
                     variant="secondary"
@@ -294,7 +295,7 @@ function ChannelCallsList(props: { channelId: string }) {
                       fireAndForget(source.refresh(), 'channel-calls')
                     }
                   >
-                    Try again
+                    {t('common.tryAgain')}
                   </Button>
                 </div>
               </Match>
@@ -309,13 +310,15 @@ function ChannelCallsList(props: { channelId: string }) {
                     }
                     title={
                       searchQuery()
-                        ? `No results for "${searchQuery()}"`
-                        : 'No calls in this channel'
+                        ? t('channelView.noCallsMatch', {
+                            query: searchQuery(),
+                          })
+                        : t('channelView.noCalls')
                     }
                     description={
                       searchQuery()
-                        ? 'Search matches call names and transcripts in this channel.'
-                        : 'Recordings, transcriptions, and summaries of calls in this channel will appear here.'
+                        ? t('channelView.callsSearchHint')
+                        : t('channelView.callsHint')
                     }
                     documentationUrl={LIST_VIEW_DOCS_URL.calls}
                   />
@@ -329,7 +332,9 @@ function ChannelCallsList(props: { channelId: string }) {
                   onScroll={checkNearEnd}
                 >
                   <Suspense
-                    fallback={<SoupListSkeleton label="Loading calls" />}
+                    fallback={
+                      <SoupListSkeleton label={t('channelView.loadingCalls')} />
+                    }
                   >
                     <Virtualizer
                       ref={setVirtualizer}
@@ -425,7 +430,7 @@ function ChannelCallsList(props: { channelId: string }) {
                                     class="bg-surface"
                                   >
                                     <CaretDownIcon class="size-2.5" />
-                                    Load More
+                                    {t('channelView.loadMore')}
                                   </Button>
                                 </div>
                               </div>

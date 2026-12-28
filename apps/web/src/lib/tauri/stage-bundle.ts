@@ -1,8 +1,8 @@
 import { fireAndForget } from '@core/util/fireAndForget';
 import { Telemetry } from '@rox-one/observability';
-import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { match } from 'ts-pattern';
+import { invoke } from './invoke';
 import type { BundleUpdateStatus } from './TauriProvider';
 
 /** How long Restart to update waits for the deployed web bundle. */

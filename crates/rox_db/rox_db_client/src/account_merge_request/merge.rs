@@ -47,9 +47,13 @@ pub async fn merge_accounts(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rox_db_migrator::ROX_DB_MIGRATIONS;
     use sqlx::{Pool, Postgres};
 
-    #[sqlx::test(fixtures(path = "../../fixtures", scripts("account_merge_request")))]
+    #[sqlx::test(
+        migrator = "ROX_DB_MIGRATIONS",
+        fixtures(path = "../../fixtures", scripts("account_merge_request"))
+    )]
     async fn test_merge_accounts(pool: Pool<Postgres>) -> anyhow::Result<()> {
         let mut transaction = pool.begin().await?;
 

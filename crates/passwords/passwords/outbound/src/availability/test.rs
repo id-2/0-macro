@@ -1,4 +1,5 @@
 use super::*;
+use feature_flags_core::FlagValue;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -102,8 +103,7 @@ async fn local_snapshot_turns_on_the_agent_teammates_key_and_nothing_else() {
         .into_owned();
     let snapshot = LocalPasswordsFlags.load(&user).await.unwrap();
     assert!(snapshot.product_enabled(AGENT_TEAMMATES_FLAG));
-    assert!(snapshot.is_enabled(AGENT_TEAMMATES_FLAG.read_key()));
-    assert!(!snapshot.is_enabled(RETIRED_HUMAN_KEY));
+    assert_eq!(snapshot.len(), 1);
 }
 
 #[tokio::test]

@@ -14,7 +14,6 @@ import {
 /** Rows of the shared plan catalog the signup comparison shows. */
 const SIGNUP_ROWS = [
   'emailAccounts',
-  'emailFooter',
   'models',
   'routines',
   'storage',

@@ -29,6 +29,11 @@ export interface KbLocalFolderSummary {
   rootPath: string;
   fileCount: number;
   scannedAtMs: number;
+  /**
+   * Whether the scan saw every file, so that a missing one was deleted. Absent
+   * in desktop builds that can't tell.
+   */
+  complete?: boolean;
 }
 
 export interface KbLocalFolderScanResult {
@@ -156,6 +161,8 @@ export async function syncKbLocalFolderDeltas(
 /**
  * Reconcile records with a folder's full file list (`list_kb_local_folder_files`):
  * new or changed files are synced and records whose file is gone are removed.
+ * Nothing is removed after a scan that may have missed files, or when the
+ * folder turns up empty, as one on a disconnected disk does.
  */
 export async function reconcileKbLocalFolder(
   snapshot: KbLocalFolderScanResult,
@@ -163,8 +170,9 @@ export async function reconcileKbLocalFolder(
   deps: KbLocalFolderSyncDeps
 ): Promise<KbLocalFolderSyncSummary> {
   const present = new Set(snapshot.deltas.map((delta) => delta.relativePath));
+  const removable = snapshot.summary.complete === true && present.size > 0;
   const gone: KbLocalIndexDelta[] = Object.keys(records)
-    .filter((relativePath) => !present.has(relativePath))
+    .filter((relativePath) => removable && !present.has(relativePath))
     .map((relativePath) => ({
       kind: 'removed',
       relativePath,

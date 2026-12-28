@@ -1,3 +1,4 @@
+import '@app/lib/i18n/vitest.setup';
 import { describe, expect, it } from 'vitest';
 import {
   type ConversationFacts,
@@ -96,10 +97,10 @@ describe('groupConversations', () => {
         group.items.map((item) => item.id),
       ])
     ).toEqual([
-      ['Ждёт вас', true, ['review']],
-      ['Работает', true, ['hiring']],
+      ['Needs you', true, ['review']],
+      ['Working', true, ['hiring']],
       // Recent grows with every loaded page, so it carries no count.
-      ['Недавние', false, ['kanban']],
+      ['Recent', false, ['kanban']],
     ]);
   });
 
@@ -112,9 +113,9 @@ describe('groupConversations', () => {
         'status'
       ).map((group) => [group.label, group.items.map((item) => item.id)])
     ).toEqual([
-      ['Ждёт вас', ['review']],
-      ['Работает', ['hiring']],
-      ['Недавние', ['kanban', 'idle']],
+      ['Needs you', ['review']],
+      ['Working', ['hiring']],
+      ['Recent', ['kanban', 'idle']],
     ]);
   });
 
@@ -124,7 +125,7 @@ describe('groupConversations', () => {
       groupConversations(waiting, (item) => item.facts, 'status').map(
         (group) => group.label
       )
-    ).toEqual(['Ждёт вас']);
+    ).toEqual(['Needs you']);
   });
 
   it('leaves a list that is all Recent without a heading', () => {

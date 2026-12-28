@@ -395,7 +395,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         receipt: &EntityAccessReceipt<OwnerAccessLevel>,
         requester: Requester,
     ) -> Result<ScheduledAction> {
-        if requester == Requester::Program {
+        if matches!(requester, Requester::Program | Requester::AccountManager) {
             return Err(ActionPolicyError::SponsorshipSessionRequired.into());
         }
         let action = self.load_granted(receipt).await?;
@@ -594,7 +594,12 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         Plans: RoutinePlans,
     {
         if !actor.speaks_for_owner() && writes_as_owner(&input.task) {
-            return Err(ActionPolicyError::OwnerIdentityNeedsPerson.into());
+            return Err(if actor.is_account_manager() {
+                ActionPolicyError::OwnerIdentityNeedsAccountHolder
+            } else {
+                ActionPolicyError::OwnerIdentityNeedsPerson
+            }
+            .into());
         }
         refuse_nul(&input)?;
         let owner = principal.owner();
@@ -877,6 +882,16 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         Rollout: EventRoutineRollout,
         Plans: RoutinePlans,
     {
+        // An account manager may only switch off a routine that writes as
+        // the owner: it may not edit, switch on or create one.
+        if actor.is_account_manager()
+            && (writes_as_owner(&input.task) || writes_as_owner(&action.task))
+            && !(!input.enabled
+                && same_task(&action.task, &named_steps(&input.task))
+                && same_trigger(&action.trigger, &input.trigger))
+        {
+            return Err(ActionPolicyError::OwnerIdentityNeedsAccountHolder.into());
+        }
         if !actor.speaks_for_owner()
             && writes_as_owner(&input.task)
             && (!writes_as_owner(&action.task)
@@ -1296,7 +1311,8 @@ pub(crate) fn missing_apps(
 ) -> Vec<AgentMcpServer> {
     let mut kept: Vec<AgentMcpServer> = Vec::new();
     for app in apps {
-        let slug = app.app_slug.trim();
+        // A legacy product id is required as its integration.
+        let slug = integrations_core::models::integration_slug(app.app_slug.trim());
         let name = app.server_name.trim();
         let shaped = !slug.is_empty()
             && slug.len() <= MAX_APP_TEXT
@@ -1557,9 +1573,14 @@ where
         key: Option<SubRoutineKey>,
     ) -> Result<SavedAction> {
         let span = tracing::Span::current();
-        if caller.requester == Requester::Program && writes_as_owner(&input.task) {
+        // The owner's API key counts as the owner here.
+        if matches!(
+            caller.requester,
+            Requester::Program | Requester::AccountManager
+        ) && writes_as_owner(&input.task)
+        {
             span.record("routine.create.outcome", "refused_owner_identity");
-            return Err(ActionPolicyError::OwnerIdentityNeedsPerson.into());
+            return Err(owner_identity_refusal(caller.requester).into());
         }
         let actor = self.creator(principal, caller).await?;
         let saved = match self.creating_run(principal, caller).await? {
@@ -1871,7 +1892,9 @@ where
     ) -> Result<InProgressExecution> {
         let action = self.load_granted(&receipt).await?;
         let actor = self.actor(action.owner_user()?, caller.into()).await?;
-        if actor == Actor::Credential && self.runs_personal_bot(&action).await? {
+        if (actor == Actor::Credential || actor.is_account_manager())
+            && self.runs_personal_bot(&action).await?
+        {
             return Err(needs_owner(OwnerDecision::RunRoutine));
         }
         refuse_blocked(&action)?;
@@ -2039,6 +2062,17 @@ where
                 .await;
         }
         Ok(view)
+    }
+}
+
+/// Why a requester other than the person may not make a routine write as
+/// its owner.
+fn owner_identity_refusal(requester: Requester) -> ActionPolicyError {
+    match requester {
+        Requester::AccountManager => ActionPolicyError::OwnerIdentityNeedsAccountHolder,
+        Requester::Person | Requester::Credential | Requester::Program => {
+            ActionPolicyError::OwnerIdentityNeedsPerson
+        }
     }
 }
 

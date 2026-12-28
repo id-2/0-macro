@@ -3,13 +3,20 @@ import {
   publishSessionTurn,
   resetSessionTurns,
 } from '@core/agent-session/session-turn';
+import { trackUpload } from '@core/component/UploadProgress/uploadProgress';
 import { beginRoxTransfer } from '@core/util/rox-activity';
+import type {
+  FoldedMessage,
+  PlanEntryStatus,
+} from '@service-agent-fold/generated/types';
 import { createRoot, createSignal } from 'solid-js';
+import { createStore, reconcile } from 'solid-js/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   connectDesktopActivity,
   createDesktopReporter,
 } from './desktop-activity';
+import { trackDesktopPlan } from './desktop-activity-plans';
 
 const native = vi.hoisted(() => ({
   sends: vi.fn(
@@ -50,7 +57,7 @@ function mount(user = 'viewer') {
         row = fn;
         return () => {};
       },
-      open: (action) => opened.push(action),
+      open: (action, _, session) => opened.push(session?.() ?? action),
     });
   });
   return { row, opened, setLanguage };
@@ -60,6 +67,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   report = createDesktopReporter();
 });
+
 afterEach(() => {
   stop();
   native.sends.mockClear();
@@ -300,4 +308,168 @@ it('retries menu setup on focus and acknowledges the latest counts only after se
   expect(latest()).toMatchObject({ connected: true, running: 0, waiting: 1 });
   native.handlers.get('rox-desktop-open')?.({ payload: 'agents' });
   expect(opened).toEqual(['agents']);
+});
+
+it('opens the oldest unresolved session locally and falls back when it settles', async () => {
+  const { row, opened } = mount();
+  await vi.advanceTimersByTimeAsync(0);
+  const open = (payload: unknown) =>
+    native.handlers.get('rox-desktop-open')?.({ payload });
+  row('other', 'private-foreign', 'blocked');
+  row('viewer', 'private-history', 'failed');
+  row('viewer', 'private-first', 'blocked');
+  row('viewer', 'private-second', 'blocked');
+  row('viewer', 'private-first', 'blocked');
+  open('waiting');
+  open('failed');
+  open({ action: 'failed', id: 'arbitrary' });
+  row('viewer', 'private-first', 'failed');
+  open('waiting');
+  open('failed');
+  row('viewer', 'private-first', 'running');
+  open('failed');
+  row('viewer', 'private-second', 'failed');
+  open('waiting');
+  open('failed');
+  await vi.advanceTimersByTimeAsync(5000);
+  open('failed');
+  expect(opened).toEqual([
+    'private-first',
+    'agents',
+    'private-second',
+    'private-first',
+    'agents',
+    'agents',
+    'private-second',
+    'agents',
+  ]);
+  expect(JSON.stringify(native.sends.mock.calls)).not.toContain('private');
+});
+
+function agentPlan(
+  session: string,
+  ...statuses: PlanEntryStatus[]
+): FoldedMessage {
+  return {
+    agentSessionId: session,
+    author: { kind: 'agent' },
+    key: '5:agent',
+    turn: 5,
+    requestId: null,
+    pending: false,
+    postedAt: null,
+    stop: null,
+    phase: null,
+    segments: [],
+    parts: [
+      {
+        kind: 'plan',
+        entries: [
+          { content: 'private-old', priority: 'high', status: 'completed' },
+        ],
+      },
+      {
+        kind: 'plan',
+        entries: statuses.map((status) => ({
+          content: 'private-entry',
+          priority: 'medium',
+          status,
+        })),
+      },
+    ],
+  };
+}
+
+it('negotiates bounded plan and byte snapshots and coalesces rapid updates', async () => {
+  const { row } = mount();
+  const stopUpload = beginRoxTransfer('upload');
+  const upload = trackUpload('private-file', 300);
+  // Streaming folds reconcile an existing message in place.
+  const [messages, setMessages] = createStore<FoldedMessage[]>([
+    agentPlan('private-a', 'completed', 'pending', 'in_progress'),
+  ]);
+  const setFirst = (message: FoldedMessage) =>
+    setMessages(reconcile([message], { key: 'key' }));
+  const closePlans = createRoot((dispose) => {
+    trackDesktopPlan(
+      () => 'viewer',
+      () => 'private-a',
+      () => messages.at(-1)
+    );
+    trackDesktopPlan(
+      () => 'other',
+      () => 'private-a',
+      () => agentPlan('private-a', 'completed')
+    );
+    trackDesktopPlan(
+      () => 'viewer',
+      () => 'private-c',
+      () => agentPlan('private-c', 'pending')
+    );
+    trackDesktopPlan(
+      () => 'viewer',
+      () => 'private-b',
+      () => agentPlan('private-b', 'completed', 'pending')
+    );
+    trackDesktopPlan(
+      () => 'viewer',
+      () => 'private-d',
+      () => agentPlan('private-d', 'completed')
+    );
+    return dispose;
+  });
+  try {
+    for (const id of ['a', 'b', 'c', 'd', 'a'])
+      row('viewer', 'private-' + id, 'running');
+    upload.sending(30);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(latest()).not.toHaveProperty('progress');
+    expect(latest()).not.toHaveProperty('uploadProgress');
+    const { generation } = latest() as { generation: number };
+    const negotiate = (value: number, supportsProgress?: boolean) =>
+      native.handlers.get('rox-desktop-open')?.({
+        payload: { generation: value, supportsProgress },
+      });
+    negotiate(generation, true);
+    negotiate(generation, true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(native.sends).toHaveBeenCalledTimes(2);
+    expect(latest()).toMatchObject({
+      progress: [33, 50, 0],
+      uploadProgress: [10],
+    });
+    for (let i = 31; i <= 200; i++) upload.sending(i);
+    setFirst(agentPlan('private-a', 'completed', 'completed', 'in_progress'));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(native.sends).toHaveBeenCalledTimes(3);
+    expect(latest()).toMatchObject({
+      progress: [66, 50, 0],
+      uploadProgress: [66],
+    });
+    row('viewer', 'private-b', 'blocked');
+    setFirst(agentPlan('private-a'));
+    upload.processing();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(latest()).toMatchObject({ progress: [0, 100] });
+    expect(latest()).not.toHaveProperty('uploadProgress');
+    setFirst({
+      ...agentPlan('private-a', 'completed'),
+      stop: { kind: 'end_turn' },
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(native.sends).toHaveBeenCalledTimes(4);
+    expect(JSON.stringify(native.sends.mock.calls)).not.toContain('private');
+    closePlans();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(latest()).not.toHaveProperty('progress');
+    negotiate(generation + 1);
+    negotiate(generation, true);
+    upload.sending(300);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(latest()).not.toHaveProperty('uploadProgress');
+  } finally {
+    closePlans();
+    upload.done();
+    stopUpload();
+  }
 });

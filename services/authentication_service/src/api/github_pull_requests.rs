@@ -175,7 +175,7 @@ pub fn router() -> Router<ApiContext> {
         (status = 503, body = UpstreamErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, authorization, request), fields(user_id = %authorization.authorization.user.rox_user_id), err)]
+#[tracing::instrument(skip(ctx, authorization, request), fields(fusionauth_user_id = %authorization.authorization.user.user_context.fusion_user_id), err)]
 pub async fn handler(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
@@ -215,7 +215,7 @@ pub async fn handler(
         (status = 503, body = UpstreamErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, authorization, request), fields(user_id = %authorization.authorization.user.rox_user_id), err)]
+#[tracing::instrument(skip(ctx, authorization, request), fields(fusionauth_user_id = %authorization.authorization.user.user_context.fusion_user_id), err)]
 pub async fn merge_handler(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
@@ -343,7 +343,7 @@ pub async fn auto_merge_handler(
         (status = 503, body = UpstreamErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, authorization, request), fields(user_id = %authorization.authorization.user.rox_user_id), err)]
+#[tracing::instrument(skip(ctx, authorization, request), fields(fusionauth_user_id = %authorization.authorization.user.user_context.fusion_user_id), err)]
 pub async fn draft_handler(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
@@ -378,7 +378,7 @@ pub async fn draft_handler(
         (status = 503, body = UpstreamErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, authorization, request), fields(user_id = %authorization.authorization.user.rox_user_id), err)]
+#[tracing::instrument(skip(ctx, authorization, request), fields(fusionauth_user_id = %authorization.authorization.user.user_context.fusion_user_id), err)]
 pub async fn state_handler(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
@@ -413,7 +413,7 @@ pub async fn state_handler(
         (status = 503, body = UpstreamErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, authorization, request), fields(user_id = %authorization.authorization.user.rox_user_id), err)]
+#[tracing::instrument(skip(ctx, authorization, request), fields(fusionauth_user_id = %authorization.authorization.user.user_context.fusion_user_id), err)]
 pub async fn mergeability_handler(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,

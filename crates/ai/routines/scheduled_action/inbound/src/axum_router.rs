@@ -771,16 +771,19 @@ pub(crate) fn caller(
     }
 }
 
-/// A person in the app ([`is_in_person`]), another credential of theirs that
-/// names no program, or a program acting for them: an agent's or a routine's run
+/// A person in the app ([`is_in_person`]), an account manager holding a
+/// credential for their account, another credential of theirs that names no
+/// program, or a program acting for them: an agent's or a routine's run
 /// (signed claims or the code-execution mark), a bot, or an internal service.
-/// The service tells the first two apart only for what runs a personal bot.
+/// The service tells a person and their other credential apart only for what
+/// runs a personal bot.
 pub(crate) fn requester(
     user: Option<&UserOrInternalAuthorization>,
     headers: &axum::http::HeaderMap,
 ) -> Requester {
     match user {
         Some(user) if is_in_person(&user.user, headers) => Requester::Person,
+        Some(user) if user.user.account_manager().is_some() => Requester::AccountManager,
         Some(user)
             if matches!(user.caller, UserOrInternalCaller::User)
                 && !is_program_run(user.user.attribution(), headers) =>
@@ -1662,6 +1665,7 @@ impl IntoResponse for ScheduledActionApiError {
                 ActionPolicyError::NotSuggesting
                 | ActionPolicyError::NeedsOwner(_)
                 | ActionPolicyError::OwnerIdentityNeedsPerson
+                | ActionPolicyError::OwnerIdentityNeedsAccountHolder
                 | ActionPolicyError::SponsorshipSessionRequired => StatusCode::FORBIDDEN,
                 ActionPolicyError::NoFutureFirings
                 | ActionPolicyError::EventManagementDisabled

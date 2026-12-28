@@ -10,16 +10,7 @@ import {
   ListLayoutProvider,
 } from '@entity';
 import { Avatar } from '@ui';
-import {
-  createMemo,
-  createRenderEffect,
-  createSignal,
-  For,
-  Match,
-  on,
-  Show,
-  Switch,
-} from 'solid-js';
+import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 import { useInfiniteScrollSentinel } from '../../../lib/primitives/infinite-scroll-sentinel';
 import {
   CrmListEmpty,
@@ -33,6 +24,8 @@ import { RecordSection } from '../components/record-section';
 import { RecordVisibilityFilter } from '../components/record-visibility-filter';
 import { useCrmContext } from '../context/crm-context';
 import type { CrmContact } from '../core/contact';
+import { whenListFails } from '../primitives/list-failure';
+import { createArchivedChoice } from './archived-choice';
 import { useCompanyContactsQuery, useIsTeamAdmin } from './use-crm';
 
 function ContactRow(props: {
@@ -95,25 +88,16 @@ const CONTACT_SEARCH_DEBOUNCE_MS = 250;
 export function CompanyContactsSection(props: {
   company?: CrmCompanyEntity;
   onOpenContact?: (contact: CrmContact) => void;
+  onFailure?: () => void;
 }) {
   const context = useCrmContext();
   const { openWithSplit } = context.createNavigation();
   const isAdmin = useIsTeamAdmin();
-  const [archivedCompany, setArchivedCompany] = createSignal<string>();
-  const archived = () =>
-    isAdmin() && !!props.company && archivedCompany() === props.company?.id;
-  createRenderEffect(
-    on(
-      [
-        context.userId,
-        isAdmin,
-        () => props.company?.teamId,
-        () => props.company?.id,
-      ],
-      () => setArchivedCompany(undefined),
-      { defer: true }
-    )
-  );
+  const [archived, setArchived] = createArchivedChoice({
+    userId: context.userId,
+    isAdmin: () => isAdmin(),
+    record: () => props.company,
+  });
   const [search, setSearch] = createSignal('');
   const serverSearch = debouncedDependent(
     () => search().trim(),
@@ -129,6 +113,10 @@ export function CompanyContactsSection(props: {
       : undefined
   );
   usePending('crm.company.contacts', () => !props.company || source.isPending);
+  whenListFails(
+    () => source.isError,
+    () => props.onFailure?.()
+  );
   const [listRef, setListRef] = createSignal<HTMLElement>();
   const [sentinelRef, setSentinelRef] = createSignal<HTMLDivElement>();
   useInfiniteScrollSentinel({
@@ -163,9 +151,7 @@ export function CompanyContactsSection(props: {
       actions={
         <RecordVisibilityFilter
           archived={archived()}
-          onChange={(value) =>
-            setArchivedCompany(value ? props.company?.id : undefined)
-          }
+          onChange={setArchived}
           disabled={!isAdmin()}
         />
       }
@@ -187,7 +173,10 @@ export function CompanyContactsSection(props: {
         <Match when={source.isError}>
           <CrmListError
             title={t('crmExtra.contactsFailed')}
-            onRetry={() => source.refetch()}
+            onRetry={() => {
+              props.onFailure?.();
+              return source.refetch();
+            }}
           />
         </Match>
         <Match when={!filtered().length && source.isSearching}>

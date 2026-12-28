@@ -189,7 +189,7 @@ fn the_sources_are_laid_over_the_base_as_the_derivation_lays_them() {
             "444 ./node_modules/left-pad/index.js pad",
             "555 .",
             "555 ./node_modules",
-            "555 ./node_modules/@macro-inc",
+            "555 ./node_modules/@rox-one",
             "555 ./node_modules/@rox-one/sdk",
             "555 ./node_modules/@rox-one/teammate",
             "555 ./node_modules/left-pad",

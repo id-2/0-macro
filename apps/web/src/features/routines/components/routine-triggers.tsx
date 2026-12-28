@@ -12,6 +12,7 @@ import {
   type ButtonVariant,
   badgeTriggerClasses,
   cn,
+  Tooltip,
 } from '@ui';
 import {
   type Accessor,
@@ -66,6 +67,31 @@ function TriggerIcon(props: { trigger: RoutineTriggerDraft; class: string }) {
   return <Dynamic component={icon()} class={props.class} />;
 }
 
+/** A trigger's one-line summary; the line shows whole as a tooltip only while it is cut off. */
+function EventLabelSlot(props: { children: JSX.Element; class?: string }) {
+  let slot!: HTMLSpanElement;
+  const [text, setText] = createSignal('');
+  return (
+    <Tooltip.Root
+      measureTarget={() => slot}
+      onOpenChange={(open) => {
+        if (open) setText(slot.textContent ?? '');
+      }}
+    >
+      <Tooltip.Trigger
+        as="span"
+        ref={slot}
+        class={cn('min-w-0 truncate', props.class)}
+      >
+        {props.children}
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content>{text()}</Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
+
 /** Whether an event trigger watches particular items, read as "in …". */
 function hasScope(trigger: EventTriggerDraft) {
   return !isGlobalEvent(trigger.events) || trigger.ids !== undefined;
@@ -114,9 +140,7 @@ function EventSettings(
             })}
             onClick={() => setChoosing(!choosing())}
           >
-            <span class="min-w-0 truncate">
-              {props.renderEventLabel(trigger)}
-            </span>
+            <EventLabelSlot>{props.renderEventLabel(trigger)}</EventLabelSlot>
             <CaretDownIcon
               class={cn(
                 'size-3 shrink-0 transition-transform',
@@ -591,7 +615,7 @@ function ScopeToken(
           ),
         })}
       >
-        <span class="min-w-0 truncate">{props.renderEventLabel(trigger)}</span>
+        <EventLabelSlot>{props.renderEventLabel(trigger)}</EventLabelSlot>
         <CaretDownIcon class="size-3 shrink-0 text-ink-muted" />
       </Popover.Trigger>
       <Popover.Portal mount={menuMount(triggerRef)}>
@@ -640,9 +664,7 @@ function SettingsToken(
         }),
         content: (
           <>
-            <span class="min-w-0 truncate">
-              {props.renderEventLabel(trigger)}
-            </span>
+            <EventLabelSlot>{props.renderEventLabel(trigger)}</EventLabelSlot>
             <CaretDownIcon class="size-3 shrink-0 text-ink-muted" />
           </>
         ),
@@ -739,9 +761,9 @@ function TriggerSentence(
                         <span class="text-sm text-ink-muted">
                           {t('routinesUi.in')}
                         </span>
-                        <span class="truncate px-1 text-sm font-medium text-ink">
+                        <EventLabelSlot class="px-1 text-sm font-medium text-ink">
                           {props.renderEventLabel(value)}
-                        </span>
+                        </EventLabelSlot>
                       </span>
                     </Match>
                     <Match when={eventScopeKind(value()) === 'GITHUB'}>

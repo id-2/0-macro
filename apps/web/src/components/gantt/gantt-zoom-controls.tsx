@@ -35,14 +35,14 @@ export function GanttZoomControls() {
     >
       <div
         role="group"
-        aria-label={t('tasksView.timelineZoom')}
+        aria-label={gantt.say(() => t('tasksView.timelineZoom'))}
         class="group/zoom pointer-events-none flex min-w-0 max-w-full flex-wrap items-center justify-center gap-2 hover:pointer-events-auto focus-within:pointer-events-auto"
       >
         <div class="flex shrink-0 items-center gap-1">
           <Button
-            aria-label={t('tasksView.timelineZoomOut')}
+            aria-label={gantt.say(() => t('tasksView.timelineZoomOut'))}
             tooltip={{
-              content: t('tasksView.timelineZoomOut'),
+              content: gantt.say(() => t('tasksView.timelineZoomOut')),
               disabled: !canZoomOut(),
             }}
             size="icon-lg"
@@ -57,9 +57,9 @@ export function GanttZoomControls() {
             <MinusIcon class="size-5" />
           </Button>
           <Button
-            aria-label={t('tasksView.timelineZoomIn')}
+            aria-label={gantt.say(() => t('tasksView.timelineZoomIn'))}
             tooltip={{
-              content: t('tasksView.timelineZoomIn'),
+              content: gantt.say(() => t('tasksView.timelineZoomIn')),
               disabled: !canZoomIn(),
             }}
             size="icon-lg"
@@ -75,15 +75,19 @@ export function GanttZoomControls() {
           </Button>
         </div>
         <Button
-          aria-label={t('tasksView.timelineResetZoom')}
+          aria-label={gantt.say(() => t('tasksView.timelineResetZoom'))}
           size="lg"
           variant="ghost"
-          tooltip={t('tasksView.timelineResetZoomTo100')}
+          tooltip={gantt.say(() => t('tasksView.timelineResetZoomTo100'))}
           disabled={unavailable()}
           class="pointer-events-auto min-w-16 shrink-0 border-edge-muted bg-surface px-2 text-sm shadow-md tabular-nums"
           onClick={() => zoomTo(baseline)}
         >
-          <span class="truncate">{percentage()}%</span>
+          <span class="truncate">
+            {new Intl.NumberFormat(gantt.locale(), { style: 'percent' }).format(
+              percentage() / 100
+            )}
+          </span>
         </Button>
       </div>
     </div>
