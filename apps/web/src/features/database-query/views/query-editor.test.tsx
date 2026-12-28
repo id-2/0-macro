@@ -1,4 +1,5 @@
 import { chooseSelectOption } from '@app/features/settings/tests/select-helpers';
+import '@app/lib/i18n/vitest.setup';
 import { showDatabaseSql } from '@core/constant/featureFlags';
 import { fireEvent, render, waitFor } from '@solidjs/testing-library';
 import { errAsync, okAsync, ResultAsync } from 'neverthrow';

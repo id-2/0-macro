@@ -4,6 +4,7 @@ use anyhow::Context;
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 use reqwest::Url;
 
+use crate::error::safe::request_failure;
 use crate::{
     Result, UnauthedClient,
     error::{FusionAuthClientError, GenericErrorResponse},
@@ -265,16 +266,23 @@ async fn fetch_json<T: serde::de::DeserializeOwned>(
         .timeout(Duration::from_secs(30))
         .send()
         .await
-        .with_context(|| format!("failed to fetch Microsoft {resource}"))?;
+        .map_err(|error| {
+            anyhow::anyhow!(
+                "failed to fetch Microsoft {resource}: {}",
+                request_failure(&error)
+            )
+        })?;
     let status = response.status();
     if !status.is_success() {
         anyhow::bail!("Microsoft {resource} request failed with status {status}");
     }
 
-    response
-        .json::<T>()
-        .await
-        .with_context(|| format!("failed to parse Microsoft {resource} response"))
+    response.json::<T>().await.map_err(|error| {
+        anyhow::anyhow!(
+            "failed to parse Microsoft {resource} response: {}",
+            request_failure(&error)
+        )
+    })
 }
 
 pub(crate) fn decode_microsoft_id_token(

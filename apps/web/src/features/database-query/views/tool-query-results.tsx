@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   DATABASE_QUERY_CHART_MODES,
   type DatabaseQueryDisplayMode,
@@ -28,8 +29,8 @@ export function ToolQueryResults(props: {
       (value): DisplayOption => ({
         value,
         label: match(value)
-          .with('scalar', () => 'Answer')
-          .with('table', () => 'Table')
+          .with('scalar', () => t('databaseAnswers.answer'))
+          .with('table', () => t('databaseAnswers.table'))
           .with(P.union(...DATABASE_QUERY_CHART_MODES), chartModeLabel)
           .exhaustive(),
       })
@@ -43,14 +44,14 @@ export function ToolQueryResults(props: {
     <div class="min-w-0 space-y-3 p-3">
       <div class="flex items-center justify-between gap-3">
         <OptionSelect
-          label="Display database results"
+          label={t('databaseAnswers.displayResults')}
           size="sm"
           options={modes()}
           value={current().value}
           onChange={setDisplay}
         />
         <span class="text-xs text-ink-muted">
-          {rowCount()} {rowCount() === 1 ? 'row' : 'rows'}
+          {t('databaseAnswers.rowCount', { count: rowCount() })}
         </span>
       </div>
       <QueryResults
@@ -62,7 +63,7 @@ export function ToolQueryResults(props: {
       />
       <Show when={props.showSql}>
         <details class="text-xs text-ink-muted">
-          <summary>View SQL</summary>
+          <summary>{t('databaseAnswers.viewSql')}</summary>
           <pre class="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-hover p-2">
             {props.sql}
           </pre>

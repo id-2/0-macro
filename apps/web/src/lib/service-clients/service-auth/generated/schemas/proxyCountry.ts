@@ -7,7 +7,7 @@
 
 /**
  * A country a residential exit can be in: one of the ISO 3166-1 countries
-Rox buys exits in, as its alpha-2 code.
+ * Rox buys exits in, as its alpha-2 code.
  */
 export type ProxyCountry = (typeof ProxyCountry)[keyof typeof ProxyCountry];
 

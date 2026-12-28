@@ -1621,3 +1621,212 @@ async fn only_a_rules_creator_decides_what_a_scheduled_rule_does_as_them(pool: P
     .await
     .expect("the creator changes it");
 }
+
+/// A service, a rule that tags invoices, and 601 records of which only the ones
+/// numbered above 598 are invoices: past the 500 a run once stopped at.
+async fn tag_rule_over_601_records(
+    pool: &PgPool,
+) -> (
+    KbServiceImpl<
+        PgKbRepo,
+        kb_core::ports::InMemoryKbBlobStore,
+        kb_core::ports::NoopKbEmbedder,
+        kb_core::ports::InMemoryKbRoutineRunner,
+    >,
+    kb_core::models::KbSmartRule,
+) {
+    insert_user(pool, ALICE).await;
+    let svc = KbServiceImpl::with_adapters(
+        PgKbRepo::new(pool.clone()),
+        kb_core::ports::InMemoryKbBlobStore::new(),
+        kb_core::ports::NoopKbEmbedder,
+        kb_core::ports::InMemoryKbRoutineRunner::default(),
+    );
+    let boot = svc.bootstrap(ALICE).await.expect("bootstrap");
+    let rule = svc
+        .create_smart_rule(
+            ALICE,
+            CreateKbSmartRuleCommand {
+                database_id: boot.default_database_id,
+                name: "Tag invoices".into(),
+                enabled: true,
+                trigger_kind: KbSmartRuleTrigger::Manual,
+                schedule_interval_minutes: None,
+                filter_query: "invoice".into(),
+                actions: vec![KbSmartRuleAction::AddTags {
+                    tags: vec!["paid".into()],
+                }],
+            },
+        )
+        .await
+        .expect("create rule");
+    sqlx::query(
+        r#"
+        WITH docs AS (
+            INSERT INTO "Document" (id, name, owner, "fileType")
+            SELECT gen_random_uuid()::text, 'note ' || n, $1, 'md'
+            FROM generate_series(1, 601) n
+            RETURNING id, name
+        )
+        INSERT INTO kb_record_meta (document_id, kb_database_id, extracted_text, created_at)
+        SELECT id, $2,
+               CASE WHEN split_part(name, ' ', 2)::int > 598 THEN 'invoice' ELSE 'other' END,
+               NOW() + make_interval(secs => split_part(name, ' ', 2)::int)
+        FROM docs
+        "#,
+    )
+    .bind(ALICE)
+    .bind(boot.default_database_id)
+    .execute(pool)
+    .await
+    .expect("insert records");
+    (svc, rule)
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_rule_run_reaches_every_record_of_a_large_database(pool: PgPool) {
+    let (svc, rule) = tag_rule_over_601_records(&pool).await;
+
+    let run = svc.run_smart_rule(ALICE, rule.id).await.expect("first run");
+    assert_eq!(run.matched_count, 3);
+    assert_eq!(run.modified_record_ids.len(), 3);
+
+    // The tags of the first run are seen, so a second one changes nothing.
+    let again = svc
+        .run_smart_rule(ALICE, rule.id)
+        .await
+        .expect("second run");
+    assert_eq!(again.matched_count, 3);
+    assert!(again.modified_record_ids.is_empty());
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_record_that_fails_does_not_keep_later_ones_from_a_rule(pool: PgPool) {
+    let (svc, rule) = tag_rule_over_601_records(&pool).await;
+    sqlx::raw_sql(
+        r#"
+        CREATE FUNCTION refuse_note_599() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            IF EXISTS (SELECT 1 FROM "Document" WHERE id = NEW.entity_id AND name = 'note 599') THEN
+                RAISE EXCEPTION 'refused';
+            END IF;
+            RETURN NEW;
+        END $$;
+        CREATE TRIGGER refuse_note_599 BEFORE INSERT OR UPDATE ON entity_properties
+            FOR EACH ROW EXECUTE FUNCTION refuse_note_599();
+        "#,
+    )
+    .execute(&pool)
+    .await
+    .expect("make one record fail");
+
+    svc.run_smart_rule(ALICE, rule.id)
+        .await
+        .expect_err("the failure is reported");
+
+    let tagged: Vec<String> = sqlx::query_scalar(
+        r#"SELECT d.name FROM entity_properties ep JOIN "Document" d ON d.id = ep.entity_id ORDER BY d.name"#,
+    )
+    .fetch_all(&pool)
+    .await
+    .expect("tagged records");
+    assert_eq!(tagged, ["note 600", "note 601"]);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_rule_edited_during_its_run_changes_nothing_more(pool: PgPool) {
+    let (svc, rule) = tag_rule_over_601_records(&pool).await;
+    let mut run = svc.run_smart_rule(ALICE, rule.id).await.expect("run");
+    let record = run.modified_record_ids.clone();
+    let root: String = sqlx::query_scalar("SELECT root_project_id FROM kb_databases WHERE id = $1")
+        .bind(rule.database_id)
+        .fetch_one(&pool)
+        .await
+        .expect("root folder");
+    let repo = PgKbRepo::new(pool.clone());
+    repo.apply_smart_rule_batch(ALICE, &root, &record, &mut run)
+        .await
+        .map(|applied| assert!(applied))
+        .expect("the rule is unchanged");
+
+    svc.update_smart_rule(
+        ALICE,
+        rule.id,
+        UpdateKbSmartRuleCommand {
+            name: Some("Tag receipts".into()),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("edit rule");
+
+    let stopped = repo
+        .apply_smart_rule_batch(ALICE, &root, &record, &mut run)
+        .await;
+    assert!(!stopped.expect("the batch reads the rule"));
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_failing_record_does_not_cost_the_moved_ones_their_routine(pool: PgPool) {
+    let (_, tag_rule) = tag_rule_over_601_records(&pool).await;
+    let runner = kb_core::ports::InMemoryKbRoutineRunner::default();
+    let svc = KbServiceImpl::with_adapters(
+        PgKbRepo::new(pool.clone()),
+        kb_core::ports::InMemoryKbBlobStore::new(),
+        kb_core::ports::NoopKbEmbedder,
+        runner.clone(),
+    );
+    let group = svc
+        .create_group(
+            ALICE,
+            CreateKbGroupCommand {
+                database_id: tag_rule.database_id,
+                parent_group_id: None,
+                name: "Invoices".into(),
+                icon: None,
+            },
+        )
+        .await
+        .expect("create group");
+    let routine_id = Uuid::now_v7();
+    let rule = svc
+        .create_smart_rule(
+            ALICE,
+            CreateKbSmartRuleCommand {
+                database_id: tag_rule.database_id,
+                name: "File invoices".into(),
+                enabled: true,
+                trigger_kind: KbSmartRuleTrigger::Manual,
+                schedule_interval_minutes: None,
+                filter_query: "invoice state:inbox".into(),
+                actions: vec![
+                    KbSmartRuleAction::MoveToGroup {
+                        group_id: group.project_id,
+                    },
+                    KbSmartRuleAction::RunRoutine { routine_id },
+                ],
+            },
+        )
+        .await
+        .expect("create rule");
+    sqlx::raw_sql(
+        r#"
+        CREATE FUNCTION refuse_note_599() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            IF NEW.name = 'note 599' THEN RAISE EXCEPTION 'refused'; END IF;
+            RETURN NEW;
+        END $$;
+        CREATE TRIGGER refuse_note_599 BEFORE UPDATE ON "Document"
+            FOR EACH ROW EXECUTE FUNCTION refuse_note_599();
+        "#,
+    )
+    .execute(&pool)
+    .await
+    .expect("make one record fail");
+
+    svc.run_smart_rule(ALICE, rule.id)
+        .await
+        .expect_err("the failure is reported");
+
+    assert_eq!(runner.started(), vec![(ALICE.to_string(), routine_id)]);
+}

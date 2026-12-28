@@ -1,3 +1,4 @@
+import '@app/lib/i18n/vitest.setup';
 import { setInterfaceLanguage } from '@app/lib/i18n';
 import { afterEach, describe, expect, it } from 'vitest';
 import { referenceList, resultCell, resultCellText } from './answer-cell';
