@@ -61,7 +61,7 @@ export function CodeExecutionToolCall(props: {
       </Show>
       <Show when={activity().length === 0 && calls().length === 0 && ended()}>
         <ToolCard
-          title="Workspace activity"
+          title={t('agentSession.workspaceActivity')}
           status={props.common.status}
           trailing={props.common.trailing}
         />
@@ -78,18 +78,21 @@ export function CodeExecutionToolCall(props: {
       </For>
       <Show when={props.record?.activityTruncated}>
         <p class="text-xs text-ink-extra-muted">
-          Only the first 128 steps are listed.
+          {t('agentSession.firstSteps')}
         </p>
       </Show>
       <Show when={props.loading}>
-        <Skeleton.Root label="Loading tool results" class="flex flex-col">
+        <Skeleton.Root
+          label={t('agentSession.loadingToolResults')}
+          class="flex flex-col"
+        >
           <Skeleton.Line size="xs" width="2/3" />
           <Skeleton.Line size="xs" width="1/2" />
         </Skeleton.Root>
       </Show>
       <Show when={props.unavailable}>
         <p class="text-xs text-ink-extra-muted" role="status">
-          Tool results are unavailable.
+          {t('agentSession.toolResultsUnavailable')}
         </p>
       </Show>
       <For each={calls()}>
@@ -127,7 +130,7 @@ function ActivityRow(props: { item: ExecutionActivity; turnActive: boolean }) {
       title={props.item.label}
       status={status()}
       muted={uncertain()}
-      trailing={uncertain() ? 'Outcome unknown' : undefined}
+      trailing={uncertain() ? t('agentSession.outcomeUnknown') : undefined}
     />
   );
 }
@@ -145,9 +148,9 @@ function RecordedCall(props: {
     unsuccessful: props.call.status !== 'completed',
     stopped: false,
     trailing: props.call.outputOmitted
-      ? 'Result omitted'
+      ? t('agentSession.resultOmitted')
       : props.call.status === 'unknown' || props.call.status === 'running'
-        ? 'Outcome unknown'
+        ? t('agentSession.outcomeUnknown')
         : undefined,
   });
   return (

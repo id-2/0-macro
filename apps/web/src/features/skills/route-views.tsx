@@ -2,11 +2,14 @@ import {
   AppView,
   withAuth,
 } from '@components/app/split-layout/split-router/app-route-shell';
+import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { useLocation } from '@solidjs/router';
-import { createMemo } from 'solid-js';
+import { createMemo, Show } from 'solid-js';
 import { parseSkillsFilterTab } from './core/skills-catalog';
 import { SkillsViewSkeleton } from './skills-view-skeleton';
-import { type SkillsInitialParams, SkillsView } from './views/SkillsView';
+import { MobileSkillsView } from './views/mobile/skills-view';
+import { SkillsView } from './views/SkillsView';
+import type { SkillsInitialParams } from './views/shared/skills-workspace';
 
 export const SkillsRouteView = withAuth<SkillsInitialParams>((props) => {
   const location = useLocation();
@@ -20,7 +23,12 @@ export const SkillsRouteView = withAuth<SkillsInitialParams>((props) => {
 
   return (
     <AppView id="skills">
-      <SkillsView initial={initial()} />
+      <Show
+        when={isTouchDevice()}
+        fallback={<SkillsView initial={initial()} />}
+      >
+        <MobileSkillsView initial={initial()} />
+      </Show>
     </AppView>
   );
 }, SkillsViewSkeleton);

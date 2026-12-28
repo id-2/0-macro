@@ -21,11 +21,16 @@ use service_urls::{
 };
 use sqlx::postgres::PgPoolOptions;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
+use tracing::Instrument as _;
+use uuid::Uuid;
 use {
     calendar_events_core::mutations::CalendarMutationServiceImpl,
     calendar_events_core::service::CalendarService,
     calendar_events_outbound::google::GoogleCalendarClient,
     calendar_events_outbound::pg::PgCalendarRepository,
+    calendar_events_outbound::rox_provider::{
+        RoxGuestMail, RoxGuestMailKind, RoxInviteEmailSender,
+    },
 };
 use {
     rox_authorization_core::models::InternalAuthConfig,
@@ -306,6 +311,7 @@ async fn main() -> anyhow::Result<()> {
             http_client: http_client.clone(),
             api_key: resend_api_key,
             base_url,
+            tracker: event_broker_tracker.clone(),
         }));
     }
     let calendar_mutation_service = Arc::new(
@@ -430,77 +436,147 @@ async fn main() -> anyhow::Result<()> {
     api_result
 }
 
+#[derive(Clone)]
 struct ResendInviteEmailSender {
     http_client: reqwest::Client,
     api_key: String,
     base_url: String,
+    /// Waited for at shutdown as long as `EVENT_BROKER_DRAIN_TIMEOUT` allows;
+    /// mail still unsent then is lost.
+    tracker: TaskTracker,
 }
 
-impl calendar_events_outbound::rox_provider::RoxInviteEmailSender for ResendInviteEmailSender {
-    fn send_invite(
-        &self,
-        organizer_email: String,
-        organizer_name: Option<String>,
-        recipients: Vec<String>,
-        subject: String,
-        ics_content: String,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> {
-        let http_client = self.http_client.clone();
-        let api_key = self.api_key.clone();
-        let base_url = self.base_url.clone();
-        Box::pin(async move {
-            use base64::Engine as _;
-            let email = organizer_email.trim();
-            let from = match organizer_name
-                .as_deref()
-                .map(|n| n.replace(['\r', '\n'], " "))
-                .map(|n| n.trim().to_owned())
-                .filter(|n| !n.is_empty())
-            {
-                Some(name) => {
-                    let needs_quotes = name.chars().any(|c| {
-                        matches!(
-                            c,
-                            '"' | '\\' | ',' | ';' | '<' | '>' | '(' | ')' | ':' | '@' | '.'
-                        )
-                    });
-                    if needs_quotes {
-                        let escaped = name.replace('\\', "\\\\").replace('"', "\\\"");
-                        format!("\"{escaped}\" <{email}>")
-                    } else {
-                        format!("{name} <{email}>")
-                    }
-                }
-                None => email.to_owned(),
-            };
-            let encoded_ics =
-                base64::engine::general_purpose::STANDARD.encode(ics_content.as_bytes());
+/// The most recipients Resend takes in one email.
+const RESEND_MAX_RECIPIENTS: usize = 50;
+/// How often one email is tried while Resend refuses it for the request rate.
+const RESEND_ATTEMPTS: u32 = 5;
+/// The wait after a rate refusal that names none, and the longest one honored.
+const RESEND_RETRY: Duration = Duration::from_secs(1);
+const RESEND_MAX_RETRY: Duration = Duration::from_secs(10);
+
+impl RoxInviteEmailSender for ResendInviteEmailSender {
+    fn send(&self, calendar_id: Uuid, provider_event_id: &str, mail: Vec<RoxGuestMail>) {
+        let sender = self.clone();
+        let span = tracing::info_span!(
+            "calendar.mail_guests",
+            %calendar_id,
+            provider_event_id,
+            message_count = mail.len(),
+            recipient_count = mail.iter().map(|mail| mail.recipients.len()).sum::<usize>(),
+            failed_email_count = tracing::field::Empty,
+        );
+        // One after another: a series with many occurrences of its own would
+        // otherwise run into the request rate at once.
+        let deliver = async move {
+            let mut failed = 0_usize;
+            for mail in mail {
+                failed += sender.deliver(mail).await;
+            }
+            tracing::Span::current().record("failed_email_count", failed);
+        };
+        self.tracker.spawn(deliver.instrument(span));
+    }
+}
+
+impl ResendInviteEmailSender {
+    /// Sends one message, and returns how many of its emails failed.
+    async fn deliver(&self, mail: RoxGuestMail) -> usize {
+        use base64::Engine as _;
+
+        let from = sender_address(mail.organizer_name.as_deref(), &mail.organizer_email);
+        let title = match mail.occurrence_date {
+            Some(day) => format!("{} ({day})", mail.title),
+            None => mail.title,
+        };
+        let (subject, text, method) = match mail.kind {
+            RoxGuestMailKind::Invitation => (
+                title.clone(),
+                format!("Calendar invitation: {title}"),
+                "REQUEST",
+            ),
+            RoxGuestMailKind::Cancellation => (
+                format!("Cancelled: {title}"),
+                format!("This meeting was cancelled: {title}"),
+                "CANCEL",
+            ),
+            RoxGuestMailKind::Removal => (
+                format!("No longer invited: {title}"),
+                format!("You are no longer invited to this meeting: {title}"),
+                "CANCEL",
+            ),
+        };
+        let encoded_ics = base64::engine::general_purpose::STANDARD.encode(&mail.ics);
+        let mut failed = 0;
+        for recipients in mail.recipients.chunks(RESEND_MAX_RECIPIENTS) {
             let body = serde_json::json!({
                 "from": from,
                 "to": recipients,
                 "subject": subject,
-                "text": format!("Calendar invitation: {subject}"),
+                "text": text,
                 "attachments": [{
                     "filename": "invite.ics",
                     "content": encoded_ics,
-                    "content_type": "text/calendar; method=REQUEST"
+                    "content_type": format!("text/calendar; method={method}")
                 }]
             });
-            let result = http_client
-                .post(format!("{base_url}/emails"))
-                .bearer_auth(api_key)
-                .json(&body)
+            if !self.post(&body).await {
+                failed += 1;
+            }
+        }
+        failed
+    }
+
+    /// Posts one email, waiting out rate refusals, and returns whether Resend
+    /// took it.
+    async fn post(&self, body: &serde_json::Value) -> bool {
+        for attempt in 1..=RESEND_ATTEMPTS {
+            let result = self
+                .http_client
+                .post(format!("{}/emails", self.base_url))
+                .bearer_auth(&self.api_key)
+                .json(body)
                 .send()
                 .await;
-            match result {
-                Ok(resp) if !resp.status().is_success() => {
-                    tracing::warn!(status = %resp.status(), "Resend rejected calendar .ics invite");
-                }
+            let response = match result {
+                Ok(response) => response,
                 Err(error) => {
-                    tracing::warn!(error = ?error, "failed to deliver calendar .ics invite via Resend");
+                    tracing::warn!(error = ?error.without_url(), "failed to deliver calendar guest mail via Resend");
+                    return false;
                 }
-                Ok(_) => {}
+            };
+            let status = response.status();
+            if status.is_success() {
+                return true;
             }
-        })
+            if status != reqwest::StatusCode::TOO_MANY_REQUESTS || attempt == RESEND_ATTEMPTS {
+                tracing::warn!(%status, attempt, "Resend rejected calendar guest mail");
+                return false;
+            }
+            let wait = response
+                .headers()
+                .get(reqwest::header::RETRY_AFTER)
+                .and_then(|value| value.to_str().ok())
+                .and_then(|value| value.parse().ok())
+                .map_or(RESEND_RETRY, Duration::from_secs);
+            tokio::time::sleep(wait.min(RESEND_MAX_RETRY)).await;
+        }
+        false
+    }
+}
+
+/// The `From` header for an organizer, whose name is quoted where it has to be.
+fn sender_address(name: Option<&str>, email: &str) -> String {
+    let email = email.trim();
+    let name = name
+        .map(|name| name.replace(['\r', '\n'], " ").trim().to_owned())
+        .filter(|name| !name.is_empty());
+    let Some(name) = name else {
+        return email.to_owned();
+    };
+    if name.contains(['"', '\\', ',', ';', '<', '>', '(', ')', ':', '@', '.']) {
+        let escaped = name.replace('\\', "\\\\").replace('"', "\\\"");
+        format!("\"{escaped}\" <{email}>")
+    } else {
+        format!("{name} <{email}>")
     }
 }

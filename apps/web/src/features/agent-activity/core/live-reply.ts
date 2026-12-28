@@ -1,3 +1,4 @@
+import { type TranslationKey, t } from '@app/lib/i18n';
 import type {
   ActivityRow,
   FoldedMessage,
@@ -39,12 +40,12 @@ export function segmentRows(
   return found?.kind === 'activity' ? found.rows : undefined;
 }
 
-const PHASE_LINES: Record<TurnPhase, string> = {
-  thinking: 'Thinking',
-  writing: 'Writing',
-  working: 'Working',
-  waiting: 'Waiting for an answer',
-};
+const PHASE_LINES = {
+  thinking: 'agentSession.thinking',
+  writing: 'agentSession.writing',
+  working: 'agentSession.working',
+  waiting: 'agentSession.waitingAnswer',
+} as const satisfies Record<TurnPhase, TranslationKey>;
 
 /**
  * What a turn is doing, as a step: all its typing tells a viewer who cannot
@@ -53,7 +54,7 @@ const PHASE_LINES: Record<TurnPhase, string> = {
 export function phaseRow(phase: TurnPhase): ActivityRow {
   return {
     id: phase,
-    label: PHASE_LINES[phase],
+    label: t(PHASE_LINES[phase]),
     detail: null,
     status: 'running',
   };

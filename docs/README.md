@@ -34,6 +34,8 @@ Billing: the [Stripe event inbox](architecture/stripe-event-inbox.md).
 
 Code mode: [code execution](architecture/code-execution.md) (the separate service, its bubblewrap sandbox, limits and pool).
 
+RoxD storage modes: [local, cloud and hybrid design](design/roxd-modes.md) (proposal).
+
 Macro computers: [architecture](architecture/macro-computers.md), the
 [setup trace runbook](runbooks/computer-setup-traces.md), the
 [Firecracker security model](architecture/firecracker-computers-security.md), the

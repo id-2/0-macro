@@ -25,6 +25,7 @@ fn build_count_query(config: &KbSmartGroupConfig) -> KbSearchQuery {
         sort_direction: Some(config.sort_direction),
         limit: Some(1),
         cursor: None,
+        quotes: None,
         query_embedding: None,
     }
 }
@@ -269,6 +270,7 @@ impl PgKbRepo {
                 sort_direction: Some(config.sort_direction),
                 limit: Some(effective_limit),
                 cursor: cursor.map(str::to_string),
+                quotes: None,
                 query_embedding: None,
             },
         )

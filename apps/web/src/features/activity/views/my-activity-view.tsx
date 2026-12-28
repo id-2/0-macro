@@ -47,7 +47,7 @@ import {
   shouldFetchMore,
 } from '../core/feed-rows';
 import { placeholderOverview } from '../core/placeholder-overview';
-import { createActorName } from '../primitives/actor-name';
+import { createActorName, isViewer } from '../primitives/actor-name';
 import { createEntityOpener } from '../primitives/entity-opener';
 import {
   createMyActivityState,
@@ -420,6 +420,7 @@ function NamedActivityRow(props: {
         <ActivityTimelineRowView
           entry={props.entry}
           actorName={name()}
+          viewer={isViewer(context, entryHead(props.entry).actorId)}
           rail={props.rail}
           typeLabel={entityTypeLabel(entryHead(props.entry).entityType)}
         />

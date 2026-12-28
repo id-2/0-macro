@@ -113,6 +113,30 @@ export default {
   listNoMatchesDescription:
     'В разделе «{{scope}}» нет записей по запросу «{{query}}».',
   listClearSearch: 'Очистить поиск',
+  typeFilterLabel: 'Тип записи',
+  typeAll: 'Все типы',
+  typeDocument: 'Документы',
+  typeQuote: 'Цитаты',
+  typePdf: 'PDF',
+  typeImage: 'Изображения',
+  typeWeb: 'Файлы HTML',
+  typeEmail: 'Письма',
+  listNoTypeMatchesDescription:
+    'Записей этого типа здесь нет. Покажите все типы, чтобы увидеть остальные.',
+  listShowAllTypes: 'Показать все типы',
+  actionOpenDocument: 'Открыть документ',
+  actionAddToBoard: 'Добавить на доску',
+  boardPickerTitle: 'Добавить на доску',
+  boardPickerSearch: 'Поиск досок',
+  boardPickerPlaceholder: 'Найти доску…',
+  boardPickerList: 'Доски',
+  boardPickerEmpty:
+    'Доски не найдены. Сначала создайте холст, затем добавьте на него карточку.',
+  boardPickerMore: 'Показать ещё',
+  boardPickerError: 'Не удалось загрузить доски.',
+  boardReadOnly:
+    'Эта доска доступна только для просмотра, карточка не добавлена.',
+  boardNotOpened: 'Доска не открылась, карточка не добавлена.',
   listCaptureToast: {
     one: 'В базу знаний добавлена {{count}} запись',
     few: 'В базу знаний добавлены {{count}} записи',

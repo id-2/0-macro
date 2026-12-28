@@ -45,6 +45,12 @@ export interface KbSearchQuery {
    * @nullable
    */
   queryEmbedding?: number[] | null;
+  /**
+   * `true` finds only quote cards, the records saved from a document's block;
+   * `false` leaves them out.
+   * @nullable
+   */
+  quotes?: boolean | null;
   sort?: null | KbSortField;
   sortDirection?: null | KbSortDirection;
   /** Optional case-insensitive tag name filters. */

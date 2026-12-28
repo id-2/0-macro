@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { openReferencedChannelMessage } from '@block-channel/utils/link';
 import type { EntityIconSelector } from '@core/component/EntityIcon';
 import { useItemPreviewData } from '@core/component/ItemPreview';
@@ -9,7 +10,7 @@ import { Match, Switch } from 'solid-js';
 import { type MessageRow, messageRow } from '../core/message-row';
 import { PlainRow } from './PlainRow';
 
-const KIND = 'Channel message';
+const kind = () => t('agentInteractions.channelMessage');
 
 function userName(senderId: string): string {
   return getDisplayName(tryRoxId(senderId)) || senderId.replace('macro|', '');
@@ -57,21 +58,28 @@ export function ChannelMessageRowView(props: {
   const ready = () => (props.row.state === 'ready' ? props.row : undefined);
   return (
     <Switch
-      fallback={<PlainRow icon="channel" title="Message" meta={KIND} muted />}
+      fallback={
+        <PlainRow
+          icon="channel"
+          title={t('agentInteractions.message')}
+          meta={kind()}
+          muted
+        />
+      }
     >
       <Match when={props.row.state === 'no_access'}>
         <PlainRow
           icon="channel"
-          title="Message"
-          meta={`${KIND} · You don't have access`}
+          title={t('agentInteractions.message')}
+          meta={t('agentInteractions.noAccess', { kind: kind() })}
           muted
         />
       </Match>
       <Match when={props.row.state === 'deleted'}>
         <PlainRow
           icon="channel"
-          title="Message"
-          meta={`${KIND} · Deleted`}
+          title={t('agentInteractions.message')}
+          meta={t('agentInteractions.deleted', { kind: kind() })}
           muted
           deleted
         />
@@ -84,7 +92,10 @@ export function ChannelMessageRowView(props: {
                 <PlainRow
                   icon={props.icon}
                   title={message().author}
-                  label={`Open message from ${message().author} in ${channel().channelName}`}
+                  label={t('agentInteractions.openMessage', {
+                    author: message().author,
+                    channel: channel().channelName,
+                  })}
                   body={
                     message().snippet ? (
                       <StaticMarkdown
@@ -104,7 +115,7 @@ export function ChannelMessageRowView(props: {
               <PlainRow
                 icon={props.icon}
                 title={channel().channelName}
-                meta={KIND}
+                meta={kind()}
                 onOpen={(event) => props.onOpen(undefined, event)}
               />
             </Match>

@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { EntityData } from '@entity';
 import {
   clearNotifiedFloors,
@@ -13,7 +14,15 @@ import type { CodeReviewStack } from '@service-storage/generated/schemas';
 import type { GraphqlEmailView } from '@service-storage/graphql/generated/graphql';
 import type { GraphqlSoupItem } from '@service-storage/graphql-soup';
 import fc from 'fast-check';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { soupEntityKey } from './entity-input';
 import { goldenFileText, readGoldenGroups } from './golden-codec';
 import {
@@ -27,6 +36,8 @@ import {
   fragmentRecordArbitraries,
   soupItemRecordArbitraries,
 } from './soup-record-arbitrary';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 // The mapper calls these; stand-ins keep the UI barrels out and still show
 // what it passed.
