@@ -32,7 +32,8 @@ export function createRegisterKeeper(doc: LoroDoc, origin: string) {
     for (const [id, registers] of hidden) {
       if (tree.isNodeDeleted(id)) continue;
       const data = tree.getNodeByID(id)?.data;
-      if (!data) continue;
+      // With its id, Loro brought the node back as its author saw it.
+      if (!data || data.get('id') !== undefined) continue;
       for (const [key, value] of Object.entries(registers)) {
         if (data.get(key) !== undefined) continue;
         data.set(key, value as Parameters<typeof data.set>[1]);
