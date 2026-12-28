@@ -117,6 +117,14 @@ pub async fn check_username_exists(
     db: &sqlx::Pool<sqlx::Postgres>,
     username: &str,
 ) -> anyhow::Result<bool> {
+    let canonical = username.trim().to_ascii_lowercase();
+    if rox_user_id::handle::RESERVED_HANDLES
+        .binary_search(&canonical.as_str())
+        .is_ok()
+    {
+        return Ok(true);
+    }
+
     let result = sqlx::query!(
         r#"
         SELECT id
@@ -124,7 +132,7 @@ pub async fn check_username_exists(
         WHERE lower(username) = lower($1)
           AND mailbox_handle_claimed_at IS NOT NULL
         "#,
-        username
+        canonical
     )
     .fetch_optional(db)
     .await?;

@@ -1,85 +1,19 @@
+import { RESERVED_HANDLES } from './reserved-handles.generated';
+
+export { RESERVED_HANDLES };
+
 export const ROX_MAIL_DOMAIN = 'rox.one';
 
-/** Service, operations, and `rox-one-web` route names reserved by Rox. */
-export const RESERVED_HANDLES: Record<string, true> = {
-  postmaster: true,
-  abuse: true,
-  admin: true,
-  administrator: true,
-  root: true,
-  support: true,
-  noreply: true,
-  'no-reply': true,
-  dmarc: true,
-  security: true,
-  hostmaster: true,
-  webmaster: true,
-  'mailer-daemon': true,
-  info: true,
-  billing: true,
-  help: true,
-  rox: true,
-  team: true,
-  system: true,
-  mail: true,
-  www: true,
-  api: true,
-  mx: true,
-  smtp: true,
-  imap: true,
-  jmap: true,
-  autoconfig: true,
-  autodiscover: true,
-  'mta-sts': true,
-  sales: true,
-  legal: true,
-  privacy: true,
-  news: true,
-  newsletter: true,
-  bounce: true,
-  bounces: true,
-  devnull: true,
-  nobody: true,
-  test: true,
-  official: true,
-  staff: true,
-  owner: true,
-  // rox-one-web site routes and service paths
-  app: true,
-  login: true,
-  account: true,
-  docs: true,
-  download: true,
-  terms: true,
-  pricing: true,
-  status: true,
-  posts: true,
-  calls: true,
-  tasks: true,
-  calendar: true,
-  forms: true,
-  crm: true,
-  spreadsheets: true,
-  agents: true,
-  canvas: true,
-  routines: true,
-  github: true,
-  partners: true,
-  skills: true,
-  documents: true,
-  jobs: true,
-  drive: true,
-  email: true,
-  channels: true,
-  snippets: true,
-  databases: true,
-  'booking-links': true,
-  'delete-account': true,
-  'replace-apps': true,
-};
+/** Rust trim() uses Unicode White_Space and lowercases ASCII only. */
+export function normalizeMailboxHandle(value: string): string {
+  return value
+    .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
+    .replace(/[A-Z]/g, (char) => char.toLowerCase());
+}
 
-/** [a-z0-9._-], 3–32 chars, no leading/trailing dot, no `..`, not reserved. */
-export function isAllowedHandle(handle: string): boolean {
+/** New claims only. Never use this to decide whether to deliver existing mail. */
+export function isAllowedHandle(value: string): boolean {
+  const handle = normalizeMailboxHandle(value);
   return (
     /^[a-z0-9._-]{3,32}$/.test(handle) &&
     !handle.startsWith('.') &&
@@ -90,5 +24,9 @@ export function isAllowedHandle(handle: string): boolean {
 }
 
 export function mailboxAddress(handle: string): string {
-  return `${handle}@${ROX_MAIL_DOMAIN}`;
+  return `${normalizeMailboxHandle(handle)}@${ROX_MAIL_DOMAIN}`;
+}
+
+export function profileUrl(handle: string): string {
+  return `https://${ROX_MAIL_DOMAIN}/@${encodeURIComponent(normalizeMailboxHandle(handle))}`;
 }

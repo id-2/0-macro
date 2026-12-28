@@ -128,6 +128,23 @@ fn address_and_profile_url_use_the_first_party_domain() {
     assert_eq!(handle.email_address(), format!("ada@{ROX_MAIL_DOMAIN}"));
     assert_eq!(
         handle.profile_url(),
-        format!("https://{ROX_MAIL_DOMAIN}/ada")
+        format!("https://{ROX_MAIL_DOMAIN}/@ada")
     );
+}
+
+#[test]
+fn protects_service_names_without_invalidating_existing_mailboxes() {
+    for name in [" STATS ", "ChangeLog", "Rox.One", "catch-all", "worker"] {
+        assert!(MailboxHandle::parse_claim(name).is_err());
+        let issued = MailboxHandle::parse_normalized(name).expect("read existing");
+        assert!(issued.reserved_for_claim());
+    }
+    let valid = MailboxHandle::parse_claim("  Ada.Lovelace  ").expect("valid");
+    assert_eq!(valid.profile_url(), "https://rox.one/@ada.lovelace");
+    assert!(MailboxHandle::parse_claim("аda").is_err());
+    for name in HISTORICAL_EXCLUSIONS {
+        if name.len() >= 3 {
+            assert!(RESERVED_HANDLES.binary_search(name).is_ok());
+        }
+    }
 }

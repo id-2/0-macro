@@ -1,6 +1,10 @@
 import { fireOnboardingConfetti } from '@app/features/auth/motion/confetti';
 import { pushOnboardingToast } from '@app/features/auth/motion/onboarding-toast-stack';
-import { isAllowedHandle, mailboxAddress } from '@core/constant/mailbox-handle';
+import {
+  isAllowedHandle,
+  mailboxAddress,
+  normalizeMailboxHandle,
+} from '@core/constant/mailbox-handle';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { createSignal, Show } from 'solid-js';
 import { ContinueButton } from '../components/controls';
@@ -16,7 +20,7 @@ export function HandleStep(props: { onContinue: () => void }) {
   const [error, setError] = createSignal<string>();
 
   const submit = async () => {
-    const value = handle();
+    const value = normalizeMailboxHandle(handle());
     if (claiming() || !isAllowedHandle(value)) return;
     setClaiming(true);
     setError();
@@ -68,11 +72,11 @@ export function HandleStep(props: { onContinue: () => void }) {
           autofocus
           required
           minlength={3}
-          maxlength={32}
-          pattern="[a-z0-9._-]+"
           value={handle()}
           disabled={claiming()}
-          onInput={(event) => setHandle(event.currentTarget.value)}
+          onInput={(event) =>
+            setHandle(normalizeMailboxHandle(event.currentTarget.value))
+          }
           class="min-h-12 rounded-lg border border-edge bg-surface px-4 text-base text-ink disabled:opacity-50"
         />
       </label>

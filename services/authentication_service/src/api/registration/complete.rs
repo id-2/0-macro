@@ -298,7 +298,7 @@ pub async fn handler(
         ));
     }
 
-    let handle = MailboxHandle::parse_normalized(&req.handle).map_err(|_| {
+    let handle = MailboxHandle::parse_claim(&req.handle).map_err(|_| {
         handle_error_response(
             StatusCode::BAD_REQUEST,
             HandleError::InvalidOrReserved.code(),
