@@ -9,6 +9,7 @@ import {
   readArtifactLibrary,
   subscribeArtifactLibrary,
 } from './artifact-library';
+import { createRegisterKeeper } from './history-registers';
 import { readScene, type SceneProjection, writeScene } from './scene-mapping';
 import { canvasSchema } from './schema';
 
@@ -101,6 +102,7 @@ function graphicsBackend(
     maxUndoSteps: 100,
     excludeOriginPrefixes: [GRAPHICS_METADATA_ORIGIN],
   });
+  const keepingRegisters = createRegisterKeeper(doc, GRAPHICS_METADATA_ORIGIN);
   let disposed = false;
   let applyingLocal = false;
   const listeners = new Set<(source: Source) => void>();
@@ -175,13 +177,13 @@ function graphicsBackend(
     undo() {
       if (!disposed && history.canUndo())
         local('history', () => {
-          history.undo();
+          keepingRegisters(() => history.undo());
         });
     },
     redo() {
       if (!disposed && history.canRedo())
         local('history', () => {
-          history.redo();
+          keepingRegisters(() => history.redo());
         });
     },
     subscribe(listener: (source: Source) => void) {

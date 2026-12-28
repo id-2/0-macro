@@ -500,3 +500,30 @@ describe('node data that did not change', () => {
     doc.free();
   });
 });
+
+it('leaves out a native node without its identity, and writes keep it', () => {
+  const doc = new LoroDoc();
+  const mirror = new Mirror({ doc, schema: documentSchema });
+  mirror.setState({
+    scene: [node('a'), node('erased', [node('child')]), node('b')],
+  });
+  const tree = doc.getTree('scene');
+  const erased = tree
+    .getNodes()
+    .find((handle) => handle.data.get('id') === 'erased')!;
+  erased.data.delete('id');
+  doc.commit();
+  expect(mirror.getState().scene).toEqual([node('a'), node('b')]);
+
+  mirror.setState({ scene: [node('b'), node('a'), node('c')] });
+  expect(tree.isNodeDeleted(erased.id)).toBe(false);
+  expect(erased.children()).toHaveLength(1);
+
+  erased.data.set('id', 'erased');
+  doc.commit();
+  expect(mirror.getState().scene).toContainEqual(
+    node('erased', [node('child')])
+  );
+  mirror.dispose();
+  doc.free();
+});
