@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO document_storage_usage\n                (document_id, version_kind, version_id, account_id, size_bytes)\n            SELECT d.id, $2, $3, l.account_id, $4\n            FROM \"Document\" d\n            JOIN account_user_links l ON l.user_profile_id = d.owner\n            WHERE d.id = $1\n              AND NOT EXISTS (\n                  SELECT 1 FROM storage_object_providers p WHERE p.object_id = d.id\n              )\n            ON CONFLICT (document_id, version_kind, version_id)\n            DO UPDATE SET size_bytes = EXCLUDED.size_bytes\n            WHERE document_storage_usage.size_bytes <> EXCLUDED.size_bytes\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a442620058cbbcdf73103aa288a569b467d69361e6de1ec23d32728ee2a41bea"
+}

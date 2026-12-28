@@ -19,6 +19,10 @@ lists what this group may depend on. `just hakari` reports edges that break it.
 | [`gtm_invite/core`](gtm_invite/core/) (package `gtm_invite_core`) | Part of `gtm_invite`: the domain: models, ports and services. No I/O. |
 | [`gtm_invite/inbound`](gtm_invite/inbound/) (package `gtm_invite_inbound`) | Part of `gtm_invite`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
 | [`gtm_invite/outbound`](gtm_invite/outbound/) (package `gtm_invite_outbound`) | Part of `gtm_invite`: the outbound adapters behind the core's ports: storage, queues and external clients. |
+| [`home_layouts`](home_layouts/AGENTS.md) | Which widgets Home shows: a person's own layout, a team's default and the installation's default. |
+| [`home_layouts/core`](home_layouts/core/AGENTS.md) (package `home_layouts_core`) | Part of `home_layouts`: the domain: models, ports and services. No I/O. |
+| [`home_layouts/inbound`](home_layouts/inbound/AGENTS.md) (package `home_layouts_inbound`) | Part of `home_layouts`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
+| [`home_layouts/outbound`](home_layouts/outbound/AGENTS.md) (package `home_layouts_outbound`) | Part of `home_layouts`: the outbound adapters behind the core's ports: storage, queues and external clients. |
 | [`last_online_tracker`](last_online_tracker/AGENTS.md) | Belongs to notifications/presence: tracks each user's last-seen timestamp in Redis, written off the hot path through a background worker, for presence and notification … |
 | [`last_online_tracker/core`](last_online_tracker/core/AGENTS.md) (package `last_online_tracker_core`) | Part of `last_online_tracker`: the domain: models, ports and services. No I/O. |
 | [`last_online_tracker/inbound`](last_online_tracker/inbound/AGENTS.md) (package `last_online_tracker_inbound`) | Part of `last_online_tracker`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |

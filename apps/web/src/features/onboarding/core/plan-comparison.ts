@@ -1,70 +1,67 @@
-import { PLAN_ACTIVE_ROUTINES, PLAN_USAGE_LABELS } from '../../paywall/plans';
+import { t } from '@app/lib/i18n';
+import {
+  type PlanTier,
+  planActiveRoutines,
+  planModels,
+  planOnboarding,
+  planStorageLabels,
+  planUsageLabels,
+} from '../../paywall/plans';
+
+type ComparisonRow = { feature: string; values: Record<PlanTier, string> };
 
 /**
- * Feature comparison shown below the unchanged trial offer. Phones show the
- * same copy in a table that scrolls sideways.
+ * Feature comparison shown below the unchanged trial offer, in the interface
+ * language. Phones show the same copy in a table that scrolls sideways.
  */
-export const PLAN_COMPARISON = [
-  {
-    feature: 'AI usage',
-    values: PLAN_USAGE_LABELS,
-  },
-  {
-    feature: 'Connected email accounts',
-    values: {
-      free: 'Up to 2',
-      premium: 'Unlimited',
-      business: 'Unlimited',
-      max: 'Unlimited',
+export function planComparison(): ComparisonRow[] {
+  const included = t('onboardingPlans.included');
+  const notIncluded = t('onboardingPlans.notIncluded');
+  const unlimited = t('onboardingPlans.unlimited');
+  return [
+    {
+      feature: t('onboardingPlans.featureUsage'),
+      values: planUsageLabels(),
     },
-  },
-  {
-    feature: 'AI models',
-    values: {
-      free: 'Rox R1 Max',
-      premium: 'All models',
-      business: 'All models',
-      max: 'All models',
+    {
+      feature: t('onboardingPlans.featureInboxes'),
+      values: {
+        free: t('onboardingPlans.upTo', { count: 2 }),
+        premium: unlimited,
+        business: unlimited,
+        max: unlimited,
+      },
     },
-  },
-  {
-    feature: 'Active routines',
-    values: PLAN_ACTIVE_ROUTINES,
-  },
-  {
-    feature: 'Storage',
-    values: {
-      free: '5 GB',
-      premium: '100 GB',
-      business: '500 GB',
-      max: '1 TB',
+    { feature: t('onboardingPlans.featureModels'), values: planModels() },
+    {
+      feature: t('onboardingPlans.featureRoutines'),
+      values: planActiveRoutines(),
     },
-  },
-  {
-    feature: 'Calls, recording & transcription',
-    values: {
-      free: 'Not included',
-      premium: 'Included',
-      business: 'Included',
-      max: 'Included',
+    {
+      feature: t('onboardingPlans.featureStorage'),
+      values: planStorageLabels(),
     },
-  },
-  {
-    feature: 'SSO/SAML, signed DPA & IT reviews',
-    values: {
-      free: 'Not included',
-      premium: 'Not included',
-      business: 'Included',
-      max: 'Included',
+    {
+      feature: t('onboardingPlans.featureCalls'),
+      values: {
+        free: notIncluded,
+        premium: included,
+        business: included,
+        max: included,
+      },
     },
-  },
-  {
-    feature: 'Onboarding & support',
-    values: {
-      free: 'Self-serve',
-      premium: 'Self-serve',
-      business: 'White-glove',
-      max: 'White-glove',
+    {
+      feature: t('onboardingPlans.featureSecurity'),
+      values: {
+        free: notIncluded,
+        premium: notIncluded,
+        business: included,
+        max: included,
+      },
     },
-  },
-] as const;
+    {
+      feature: t('onboardingPlans.featureSupport'),
+      values: planOnboarding(),
+    },
+  ];
+}

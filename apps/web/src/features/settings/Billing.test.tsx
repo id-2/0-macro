@@ -314,3 +314,24 @@ it('prices cards from the server catalog, with the full team total', () => {
     "This plan can't be bought right now."
   );
 });
+
+it('explains missing billing instead of selling a plan checkout would refuse', () => {
+  Object.assign(mocks.eligibility, {
+    data: {
+      eligible: false,
+      existingSubscription: false,
+      billingAvailable: false,
+    },
+  });
+  render(() => <Billing />);
+  expect(
+    screen.getByText(/Payment isn’t set up for this account yet/)
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  for (const name of ['Get Pro', 'Get Business', 'Get Max']) {
+    const button = screen.getByRole('button', { name });
+    expect(button.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(button);
+  }
+  expect(mocks.checkout).not.toHaveBeenCalled();
+});

@@ -57,6 +57,10 @@ use {
     gtm_invite_outbound::pg_gtm_invite_repo::PgGtmInviteRepo,
 };
 use {
+    home_layouts_core::service::HomeLayoutsServiceImpl,
+    home_layouts_outbound::pg_home_layouts_repo::PgHomeLayoutsRepo,
+};
+use {
     native_app_service_core::service::NativeAppServiceImpl,
     native_app_service_outbound::DefaultBundleFetcher,
 };
@@ -203,6 +207,7 @@ pub(crate) type ReferralServiceType =
 
 pub(crate) type GtmInviteServiceType = GtmInviteServiceImpl<PgGtmInviteRepo>;
 
+pub(crate) type HomeLayoutsServiceType = HomeLayoutsServiceImpl<PgHomeLayoutsRepo>;
 pub(crate) type WorkspaceLayoutsServiceType = WorkspaceLayoutsServiceImpl<PgWorkspaceLayoutsRepo>;
 pub(crate) type UserLanguageServiceType = crate::service::default_bot::LanguageNamesDefaultBot<
     UserLanguageServiceImpl<PgUserLanguageRepo>,
@@ -543,6 +548,7 @@ pub(crate) struct ApiContext {
     pub referral_service: Arc<ReferralServiceType>,
     pub gtm_invite_service: Arc<GtmInviteServiceType>,
     pub user_language_service: Arc<UserLanguageServiceType>,
+    pub home_layouts_service: Arc<HomeLayoutsServiceType>,
     pub workspace_layouts_service: Arc<WorkspaceLayoutsServiceType>,
     pub system_status_service: Arc<SystemStatusServiceType>,
     pub rate_limit_service: RateLimiter,

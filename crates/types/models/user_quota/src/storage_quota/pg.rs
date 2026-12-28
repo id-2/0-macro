@@ -1404,7 +1404,7 @@ pub async fn delete_object_in_tx(
     decode_storage_account(&updated_row)
 }
 
-/// Reconciles `storage_accounts` counters against `storage_object_providers` and active reservations.
+/// Reconciles `storage_accounts` counters against `storage_object_providers`, `document_storage_usage` and active reservations.
 #[expect(
     clippy::disallowed_methods,
     reason = "RX-09 storage tables are not yet in the offline .sqlx cache"
@@ -1415,9 +1415,15 @@ pub async fn reconcile_owner_usage_in_tx(
 ) -> Result<ReconciliationReport, StorageQuotaError> {
     let observed_object_bytes: i64 = sqlx::query_scalar(
         r#"
-        SELECT COALESCE(SUM(size_bytes), 0)::BIGINT
-        FROM storage_object_providers
-        WHERE owner_kind = $1 AND owner_id = $2
+        SELECT (
+            SELECT COALESCE(SUM(size_bytes), 0)
+            FROM storage_object_providers
+            WHERE owner_kind = $1 AND owner_id = $2
+        )::BIGINT + (
+            SELECT COALESCE(SUM(size_bytes), 0)
+            FROM document_storage_usage
+            WHERE $1 = 'account' AND account_id = $2
+        )::BIGINT
         "#,
     )
     .bind(owner.kind.as_str())

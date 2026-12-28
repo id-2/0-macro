@@ -32,6 +32,7 @@ enum Call {
     Swap(FileType, FileType),
     CreateInstance,
     CreateBom,
+    CountStored(StoredVersion, i64),
 }
 
 #[derive(Default)]
@@ -76,6 +77,17 @@ impl DocumentUploadMetadataPort for FakeDocuments<'_> {
     ) -> Result<Option<DocumentBasic>, DocumentError> {
         assert_eq!(document_id, DOCUMENT_ID);
         Ok(Some(self.document()))
+    }
+
+    async fn record_stored_version(
+        &self,
+        document_id: &str,
+        version: StoredVersion,
+        size_bytes: i64,
+    ) -> Result<(), DocumentError> {
+        assert_eq!(document_id, DOCUMENT_ID);
+        self.log.push(Call::CountStored(version, size_bytes));
+        Ok(())
     }
 }
 
@@ -218,6 +230,15 @@ impl MarkdownInitializationPort for NoMarkdown {
 }
 
 async fn handle(file_type: Option<&str>, content: DocumentContent, key: String) -> Vec<Call> {
+    handle_sized(file_type, content, key, None).await
+}
+
+async fn handle_sized(
+    file_type: Option<&str>,
+    content: DocumentContent,
+    key: String,
+    size_bytes: Option<i64>,
+) -> Vec<Call> {
     let log = Log::default();
     let finalizer = DocumentUploadFinalizer::new(
         FakeDocuments {
@@ -233,6 +254,7 @@ async fn handle(file_type: Option<&str>, content: DocumentContent, key: String) 
             ObjectCreated {
                 bucket: BUCKET.to_string(),
                 key,
+                size_bytes,
             },
             &NoMarkdown,
         )
@@ -398,4 +420,35 @@ async fn unparseable_keys_are_ignored() {
         let calls = handle(Some("doc"), DocumentContent::pending(), key.clone()).await;
         assert!(calls.is_empty(), "{key}");
     }
+}
+
+#[tokio::test]
+async fn only_uploaded_versions_count_towards_storage() {
+    let counted = |calls: Vec<Call>| {
+        calls
+            .into_iter()
+            .filter(|call| matches!(call, Call::CountStored(..)))
+            .collect::<Vec<_>>()
+    };
+
+    let upload = handle_sized(
+        Some("pdf"),
+        DocumentContent::pending(),
+        versioned_key(3),
+        Some(2_048),
+    )
+    .await;
+    assert_eq!(
+        counted(upload),
+        vec![Call::CountStored(StoredVersion::Instance(3), 2_048)]
+    );
+
+    let conversion = handle_sized(
+        Some("docx"),
+        DocumentContent::pending(),
+        format!("{OWNER}/{DOCUMENT_ID}/converted.pdf"),
+        Some(2_048),
+    )
+    .await;
+    assert!(counted(conversion).is_empty());
 }
