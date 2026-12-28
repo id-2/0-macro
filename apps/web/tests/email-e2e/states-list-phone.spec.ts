@@ -69,7 +69,7 @@ test.describe('the phone list of a Gmail inbox', () => {
     saw('STL-405');
 
     await trigger.tap();
-    await drawer.getByRole('button', { name: 'Clear all' }).tap();
+    await drawer.getByRole('button', { name: 'Clear filters' }).tap();
     did('AL-032');
     await drawer.getByRole('button', { name: 'Close filters' }).tap();
     await expect(drawer).toHaveCount(0);

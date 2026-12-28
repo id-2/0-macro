@@ -50,7 +50,7 @@ type MobileFilterDrawerProps = {
   onContentPresentChange?: (present: boolean) => void;
   /** Overlays the bottom of the scroll content, immediately above the footer. */
   contentOverlay?: () => JSX.Element;
-  /** Additional controls beside Clear all, also shown without active filters. */
+  /** Additional controls beside the clear button, also shown without active filters. */
   footer?: JSX.Element;
   /** Trailing actions rendered within the drawer's dialog scope. */
   footerEnd?: () => JSX.Element;
@@ -172,7 +172,7 @@ function Footer(
               class="min-h-10 px-4 text-failure-ink not-touch:not-disabled:hover:text-failure-ink"
               onClick={() => props.onClear()}
             >
-              {props.clearLabel ?? 'Clear all'}
+              {props.clearLabel ?? t('viewMenus.clearFilters')}
             </Button>
           </Show>
           <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
