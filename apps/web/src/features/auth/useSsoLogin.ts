@@ -202,16 +202,14 @@ export function useSsoLogin(opts?: {
       return;
     }
 
-    if (location.state?.originalLocation) {
-      const { pathname, search, hash } = location.state.originalLocation;
-
-      authUrl.searchParams.set(
-        'original_url',
-        `${window.location.origin}${pathname}${search}${hash}`
-      );
-    } else {
-      authUrl.searchParams.set('original_url', window.location.href);
-    }
+    const from = location.state?.originalLocation;
+    const returnUrl = from
+      ? `${window.location.origin}${from.pathname}${from.search}${from.hash}`
+      : window.location.href;
+    // Encoded once more: the auth service URL-decodes `original_url` again
+    // after reading it from the query (`UrlEncoded<Url>`), which would split a
+    // `?redirect=` that has its own `&` or `#`.
+    authUrl.searchParams.set('original_url', encodeURIComponent(returnUrl));
 
     analytics.track(analyticsEvent, { method: idp_name }, analyticsProviders);
 
