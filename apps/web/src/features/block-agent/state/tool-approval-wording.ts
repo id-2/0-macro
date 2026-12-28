@@ -202,6 +202,7 @@ const ROX_TOOLS: Record<RoxToolName, Wording | null> = {
   ShareWithChannel: (whose) =>
     `share an item from ${whose} account with a channel`,
   Subagent: (whose) => `start a helper agent with ${whose} access`,
+  SuggestEdit: (whose) => `suggest an edit in ${whose} documents`,
   Delegate: (whose) => `run a subagent with ${whose} access`,
   StopRun: (whose) => `stop a subagent in ${whose} session`,
   MessageRun: (whose) => `message a subagent in ${whose} session`,
