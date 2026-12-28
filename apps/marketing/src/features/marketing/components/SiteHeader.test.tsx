@@ -6,19 +6,16 @@ import {
   within,
 } from '@solidjs/testing-library';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { PRODUCT_GROUPS, RESOURCE_LINKS } from '../core/site-links';
 import { SiteHeader } from './SiteHeader';
 
 vi.mock('./DemoBookingDialog', () => ({ DemoBookingDialog: () => null }));
 
-function stubMatchMedia(matches: (query: string) => boolean) {
-  vi.stubGlobal('matchMedia', (query: string) =>
-    Object.assign(new EventTarget(), { matches: matches(query) })
-  );
-}
-
 beforeEach(() => {
   localStorage.clear();
-  stubMatchMedia(() => false);
+  vi.stubGlobal('matchMedia', () =>
+    Object.assign(new EventTarget(), { matches: false })
+  );
 });
 afterEach(() => {
   cleanup();
@@ -26,98 +23,133 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('opens a searchable documentation sidebar on click and restores focus on Escape', async () => {
+const menuButton = (name: string) => screen.getByRole('button', { name });
+
+it('opens one menu at a time and returns focus on Escape', () => {
   render(() => <SiteHeader />);
-  const toggle = screen.getByRole('button', { name: 'Open navigation' });
-  expect(screen.queryByRole('navigation')).toBeNull();
-  fireEvent.click(toggle);
-  const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-  const search = within(nav).getByRole('searchbox');
-  fireEvent.input(search, { target: { value: 'Add Rox MCP' } });
-  expect(
-    (
-      await within(nav).findByRole('link', { name: /Add Rox MCP/ })
-    ).getAttribute('href')
-  ).toBe('/docs/AI/mcp/overview');
-  expect(
-    within(nav).queryByRole('link', { name: 'Welcome to Rox' })
-  ).toBeNull();
-  fireEvent.keyDown(search, { key: 'Escape' });
-  expect(search).toHaveProperty('value', '');
-  expect(document.activeElement).toBe(search);
-  fireEvent.keyDown(search, { key: 'Escape' });
-  expect(screen.queryByRole('navigation')).toBeNull();
-  expect(document.activeElement).toBe(toggle);
+  const products = menuButton('Продукт');
+  const resources = menuButton('Ресурсы');
+  expect(products.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryByRole('link', { name: /^Почта/ })).toBeNull();
+
+  fireEvent.click(products);
+  const links = PRODUCT_GROUPS.flatMap((group) => group.items);
+  for (const item of links)
+    expect(
+      screen
+        .getByRole('link', { name: `${item.title} ${item.description}` })
+        .getAttribute('href')
+    ).toBe(item.href);
+
+  fireEvent.click(resources);
+  expect(products.getAttribute('aria-expanded')).toBe('false');
+  expect(resources.getAttribute('aria-expanded')).toBe('true');
+
+  fireEvent.keyDown(resources, { key: 'Escape' });
+  expect(resources.getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(resources);
 });
 
-it('opens and focuses search with Command or Control K/F, and navigates results', async () => {
+it('shows an entry without an address as coming soon, not as a link', () => {
   render(() => <SiteHeader />);
-  for (const modifier of ['metaKey', 'ctrlKey']) {
-    for (const key of ['k', 'f']) {
-      const event = new KeyboardEvent('keydown', {
-        key,
-        [modifier]: true,
-        bubbles: true,
-        cancelable: true,
-      });
-      window.dispatchEvent(event);
-      expect(event.defaultPrevented).toBe(true);
-      const search = screen.getByRole('searchbox');
-      expect(document.activeElement).toBe(search);
-      fireEvent.input(search, { target: { value: 'calednar' } });
-      await screen.findByRole('link', { name: /^Calendar Features$/ });
-      fireEvent.keyDown(search, { key: 'ArrowDown' });
-      expect(document.activeElement?.getAttribute('href')).toBe('/calendar');
-      fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
-      expect(document.activeElement).toBe(search);
-      fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
-      expect(search).toHaveProperty('value', '');
-      expect(document.activeElement).toBe(search);
-    }
+  fireEvent.click(menuButton('Ресурсы'));
+  const planned = RESOURCE_LINKS.filter((link) => !link.href);
+  expect(planned.length).toBeGreaterThan(0);
+  for (const link of planned) {
+    expect(screen.getByText(link.title).closest('a')).toBeNull();
+    expect(
+      within(screen.getByText(link.title)).getByText('Скоро')
+    ).toBeTruthy();
   }
 });
 
-it('keeps desktop navigation open across content clicks and page mounts', () => {
-  stubMatchMedia((query) => query === '(min-width: 768px)');
-  render(() => <SiteHeader currentPath="/docs/product/email" />);
-  expect(screen.queryByRole('button', { name: 'Close navigation' })).toBeNull();
-  expect(
-    screen.getByRole('link', { current: 'page' }).getAttribute('aria-current')
-  ).toBe('page');
+it('closes an open menu on a press outside the header', () => {
+  render(() => <SiteHeader />);
+  fireEvent.click(menuButton('Продукт'));
   fireEvent.pointerDown(document.body);
-  expect(screen.getByRole('navigation')).toBeTruthy();
-  localStorage.setItem('macro-website-navigation-open', 'false');
-  fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
-  expect(screen.getByRole('navigation')).toBeTruthy();
-  cleanup();
-  render(() => <SiteHeader currentPath="/email" />);
-  expect(screen.getByRole('navigation')).toBeTruthy();
+  expect(menuButton('Продукт').getAttribute('aria-expanded')).toBe('false');
 });
 
-it('keeps the mobile guide visible until navigation is opened', () => {
-  stubMatchMedia((query) => query === '(max-width: 767px)');
-  render(() => <SiteHeader currentPath="/docs/product/email" />);
-  expect(screen.queryByRole('navigation')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
-  expect(screen.getByRole('navigation')).toBeTruthy();
-  fireEvent.click(screen.getByRole('link', { name: 'Pricing' }));
-  expect(screen.queryByRole('navigation')).toBeNull();
+it('closes an open menu when keyboard focus leaves the header', () => {
+  render(() => (
+    <>
+      <SiteHeader />
+      <button type="button">Дальше по странице</button>
+    </>
+  ));
+  const products = menuButton('Продукт');
+  fireEvent.click(products);
+  products.focus();
+  menuButton('Ресурсы').focus();
+  expect(products.getAttribute('aria-expanded')).toBe('true');
+  menuButton('Дальше по странице').focus();
+  expect(products.getAttribute('aria-expanded')).toBe('false');
 });
 
-it('routes feature discovery to visual pages while keeping full guides accessible', async () => {
+it('marks the section of the current page, not only the exact address', () => {
   render(() => <SiteHeader currentPath="/docs/product/email" />);
-  fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
-  const nav = screen.getByRole('navigation');
-  const emailLinks = within(nav).getAllByRole('link', { name: 'Email' });
-  expect(emailLinks.map((link) => link.getAttribute('href'))).toEqual([
-    '/email',
-  ]);
-  fireEvent.input(within(nav).getByRole('searchbox'), {
-    target: { value: 'Keyboard-driven email' },
-  });
-  expect(
-    (
-      await within(nav).findByRole('link', { name: /^Email Features$/ })
-    ).getAttribute('href')
-  ).toBe('/email');
+  const current = screen.getAllByRole('link', { current: 'page' });
+  expect(current.map((link) => link.getAttribute('href'))).toEqual(['/docs']);
+});
+
+it('opens and closes the phone menu and returns focus to its button', () => {
+  render(() => <SiteHeader />);
+  const burger = menuButton('Открыть меню');
+  fireEvent.click(burger);
+  expect(burger.getAttribute('aria-expanded')).toBe('true');
+  expect(burger.getAttribute('aria-label')).toBe('Закрыть меню');
+  fireEvent.keyDown(burger, { key: 'Escape' });
+  expect(burger.getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(burger);
+});
+
+it.each(['metaKey', 'ctrlKey'])(
+  'opens search with %s and K, and walks its results',
+  async (modifier) => {
+    render(() => <SiteHeader />);
+    const opener = menuButton('Ресурсы');
+    opener.focus();
+    const press = {
+      key: 'k',
+      code: 'KeyK',
+      [modifier]: true,
+      bubbles: true,
+      cancelable: true,
+    };
+    const event = new KeyboardEvent('keydown', press);
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+
+    const search = await screen.findByRole('searchbox');
+    window.dispatchEvent(new KeyboardEvent('keydown', press));
+    expect(screen.getAllByRole('searchbox')).toHaveLength(1);
+    fireEvent.focus(search);
+    fireEvent.input(search, { target: { value: 'календрь' } });
+    await screen.findByRole('link', { name: 'Календарь Продукт' });
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    expect(document.activeElement?.getAttribute('href')).toBe('/calendar');
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(search);
+
+    // The first Escape clears the text, the next one closes the dialog.
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(search).toHaveProperty('value', '');
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    await vi.waitFor(() => expect(document.activeElement).toBe(opener));
+  }
+);
+
+it('finds a guide by its English text and by its Russian title', async () => {
+  render(() => <SiteHeader />);
+  fireEvent.click(menuButton('Поиск по сайту'));
+  const search = await screen.findByRole('searchbox');
+  fireEvent.focus(search);
+  for (const value of ['подключение по mcp', 'mcp server']) {
+    fireEvent.input(search, { target: { value } });
+    const results = await screen.findAllByRole('link', { name: /MCP/ });
+    expect(results.map((link) => link.getAttribute('href'))).toContain(
+      '/docs/AI/mcp/overview'
+    );
+  }
 });

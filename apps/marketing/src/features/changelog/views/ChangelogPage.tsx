@@ -75,6 +75,7 @@ export default function ChangelogPage() {
     description:
       'Новые возможности, улучшения и исправления Rox, которые уже работают в приложении.',
     path: '/changelog',
+    lang: 'ru',
     // An empty page has nothing to offer in search results.
     noindex: releases.length === 0,
   });

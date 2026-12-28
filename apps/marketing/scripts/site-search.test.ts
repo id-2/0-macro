@@ -5,28 +5,23 @@ import {
   sourceSearchText,
 } from './site-search';
 
-it('removes noisy references and merges guide content into its feature', () => {
-  const feature = {
+it('drops release notes, tool references and legal pages', () => {
+  const page = {
     href: '/spreadsheets',
-    title: 'Spreadsheets',
-    context: 'Features',
+    title: 'Таблицы',
+    context: 'Продукт',
     text: 'Agent editing',
   };
+  const guide = { ...page, href: '/docs/product/spreadsheets' };
   const pages = curateSearchPages([
-    feature,
-    {
-      ...feature,
-      href: '/spreadsheets#guide',
-      context: 'Blocks',
-      text: 'Excel import',
-    },
-    { ...feature, href: '/docs/changelog/2026-05' },
-    { ...feature, href: '/docs/AI/mcp/tools/read-spreadsheet' },
-    { ...feature, href: '/partners', context: 'Company' },
-    { ...feature, href: '/privacy', context: 'Legal' },
+    page,
+    guide,
+    { ...page, href: '/docs/changelog/2026-05' },
+    { ...page, href: '/docs/AI/mcp/tools/read-spreadsheet' },
+    { ...page, href: '/partners', context: 'Company' },
+    { ...page, href: '/privacy', context: 'Legal' },
   ]);
-  expect(pages).toEqual([{ ...feature, text: 'Agent editing Excel import' }]);
-  expect(feature.text).toBe('Agent editing');
+  expect(pages).toEqual([page, guide]);
 });
 
 it('extracts body copy without importing the component', () => {

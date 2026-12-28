@@ -4417,6 +4417,7 @@ dependencies = [
  "favorites_outbound",
  "feature_flags_core",
  "feature_flags_outbound",
+ "folder_core",
  "foreign_entity_core",
  "foreign_entity_outbound",
  "fusionauth",
@@ -4447,6 +4448,7 @@ dependencies = [
  "maud",
  "mockall",
  "model_notifications",
+ "model_owner",
  "native_app_service_core",
  "native_app_service_inbound",
  "native_app_service_outbound",
@@ -4505,6 +4507,8 @@ dependencies = [
  "sfs_types",
  "sha2 0.10.9",
  "shared_types",
+ "skills_registry_core",
+ "skills_registry_outbound",
  "sqlx",
  "sqs_client",
  "static_file_service_client",
@@ -11076,6 +11080,7 @@ dependencies = [
  "aws-sdk-sqs",
  "aws_lambda_events",
  "bots_outbound",
+ "document_storage_service_client",
  "documents_core",
  "documents_outbound",
  "entity_registry_core",
@@ -11100,6 +11105,7 @@ dependencies = [
  "tokio",
  "tracing",
  "urlencoding",
+ "wiremock",
  "workspace-hack",
 ]
 
@@ -18864,12 +18870,15 @@ dependencies = [
  "embedding",
  "entity_access_db_utils",
  "entity_access_outbound",
+ "folder_core",
  "hex",
  "kb_capture",
  "kb_core",
+ "model_owner",
  "pgvector",
  "routines_core",
  "rox_db_migrator",
+ "rox_event_broker_core",
  "rox_user_id",
  "rox_uuid",
  "saved_views_core",
@@ -29771,6 +29780,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "streaming-iterator"
+version = "0.1.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2b2231b7c3057d5e4ad0156fb3dc807d900806020c5ffa3ee6ff2c8c76fb8520"
+
+[[package]]
 name = "strict-num"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -32345,6 +32360,46 @@ dependencies = [
  "tracing-subscriber",
  "wasm-bindgen",
  "web-sys",
+]
+
+[[package]]
+name = "tree-sitter"
+version = "0.26.13"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "17ebdd3a5a7e28a1890b876fdbd0c3c0fe0a6336cffaa104f11b9f720c9daa29"
+dependencies = [
+ "cc",
+ "regex",
+ "regex-syntax",
+ "serde_json",
+ "streaming-iterator",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-language"
+version = "0.1.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d0af592be68c579aa78a16846bd19422978c3c52e438523d45ff5d1bff1f9d4a"
+
+[[package]]
+name = "tree-sitter-rust"
+version = "0.24.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "439e577dbe07423ec2582ac62c7531120dbfccfa6e5f92406f93dd271a120e45"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
+]
+
+[[package]]
+name = "tree-sitter-typescript"
+version = "0.23.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c5f76ed8d947a75cc446d5fccd8b602ebf0cde64ccf2ffa434d873d7a575eff"
+dependencies = [
+ "cc",
+ "tree-sitter-language",
 ]
 
 [[package]]
@@ -35341,6 +35396,24 @@ checksum = "66fee0b777b0f5ac1c69bb06d361268faafa61cd4682ae064a171c16c433e9e4"
 [[package]]
 name = "xtask"
 version = "0.1.0"
+
+[[package]]
+name = "xtask_code_graph"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "rootcause",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "strum 0.27.2",
+ "tempfile",
+ "toml 0.8.23",
+ "tree-sitter",
+ "tree-sitter-rust",
+ "tree-sitter-typescript",
+ "xtask_paths",
+]
 
 [[package]]
 name = "xtask_deps"

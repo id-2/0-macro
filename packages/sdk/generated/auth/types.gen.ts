@@ -1774,6 +1774,34 @@ export type GithubPullRequestUser = {
     login?: string | null;
 };
 
+/**
+ * The part of the owner's settings the app itself applies. Plugins and skills
+ * are applied by the servers that own them, Home by its own layouts.
+ */
+export type GlobalDefaults = {
+    /**
+     * Model, or release channel, new chats with Rox start on for people
+     * without a default of their own.
+     */
+    chatModel?: string | null;
+    /**
+     * Theme of dark mode for people who have not picked one.
+     */
+    darkTheme?: string | null;
+    /**
+     * Navigation ids left out of the menu.
+     */
+    hiddenSpaces: Array<string>;
+    /**
+     * Theme of light mode for people who have not picked one.
+     */
+    lightTheme?: string | null;
+    /**
+     * Themes the picker leaves out.
+     */
+    unavailableThemes: Array<string>;
+};
+
 export type GmailLinkStatusResponse = {
     /**
      * Whether the user must reauthenticate their Gmail link.
@@ -2120,6 +2148,12 @@ export type MemberUsage = {
      * Model accounts of their own that are connected now.
      */
     connectedModels: Array<ConnectedModel>;
+    /**
+     * Since when their AI usage is counted here: when they are known to have
+     * joined the team. Nothing means it is not recorded, so nothing is
+     * counted.
+     */
+    countedSince?: string | null;
     disk?: null | MemberDisk;
     /**
      * Tokens sent to models, without those read from or written to a cache.
@@ -2191,6 +2225,11 @@ export type PasswordlessRequest = {
      */
     email: string;
     /**
+     * Email a code only if this address already has an account, and never
+     * create one. The answer is the same whether or not it has one.
+     */
+    existing_account_only?: boolean;
+    /**
      * Required when this address creates a new account; ignored for an
      * existing account, whose username remains unchanged until it claims one.
      */
@@ -2209,11 +2248,6 @@ export type PasswordlessRequest = {
      * The referral code
      */
     referral_code?: string | null;
-    /**
-     * Email a code only if this address already has an account, and never
-     * create one. The answer is the same whether or not it has one.
-     */
-    existing_account_only?: boolean;
 };
 
 export type PasswordlessStartedResponse = {
@@ -2384,10 +2418,23 @@ export type PlanCatalogEntry = {
      */
     auto_reload_default_monthly_limit_cents?: number | null;
     /**
+     * The owner's list of what the plan gives, replacing the client's own.
+     * Absent until set.
+     */
+    benefits?: Array<string> | null;
+    /**
+     * The owner's description of the plan. Absent until set.
+     */
+    description?: string | null;
+    /**
      * Included AI per seat per period, in cents at provider cost. For the
      * free plan this is its monthly hard cap.
      */
     included_ai_cents_per_seat: number;
+    /**
+     * How many routines a person on this plan may keep active at once.
+     */
+    max_active_routines: number;
     /**
      * Month-to-month subscription price per seat, cents.
      */
@@ -2396,6 +2443,10 @@ export type PlanCatalogEntry = {
      * Whether a new purchase or plan move may pick this plan today.
      */
     purchasable: boolean;
+    /**
+     * Personal storage of the plan, bytes. Absent until the owner sets it.
+     */
+    storage_quota_bytes?: number | null;
     /**
      * The tier.
      */
@@ -4648,6 +4699,15 @@ export type GetAiBillingPlansData = {
     url: '/ai-billing/plans';
 };
 
+export type GetAiBillingPlansErrors = {
+    /**
+     * Internal server error
+     */
+    500: AiBillingErrorBody;
+};
+
+export type GetAiBillingPlansError = GetAiBillingPlansErrors[keyof GetAiBillingPlansErrors];
+
 export type GetAiBillingPlansResponses = {
     /**
      * Plan catalog
@@ -5213,6 +5273,30 @@ export type SetGithubPullRequestStateResponses = {
 };
 
 export type SetGithubPullRequestStateResponse2 = SetGithubPullRequestStateResponses[keyof SetGithubPullRequestStateResponses];
+
+export type GetGlobalDefaultsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/global-defaults';
+};
+
+export type GetGlobalDefaultsErrors = {
+    /**
+     * Not signed in
+     */
+    401: unknown;
+    /**
+     * The settings couldn't be read
+     */
+    500: unknown;
+};
+
+export type GetGlobalDefaultsResponses = {
+    200: GlobalDefaults;
+};
+
+export type GetGlobalDefaultsResponse = GetGlobalDefaultsResponses[keyof GetGlobalDefaultsResponses];
 
 export type ListGtmInviteLinksData = {
     body?: never;

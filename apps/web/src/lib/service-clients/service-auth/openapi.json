@@ -506,6 +506,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiBillingErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -1958,6 +1968,31 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/global-defaults": {
+      "get": {
+        "tags": ["crate::api::global_defaults"],
+        "summary": "What the platform owner set for everyone.",
+        "operationId": "get_global_defaults",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GlobalDefaults"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "500": {
+            "description": "The settings couldn't be read"
           }
         }
       }
@@ -12882,6 +12917,39 @@
           }
         }
       },
+      "GlobalDefaults": {
+        "type": "object",
+        "description": "The part of the owner's settings the app itself applies. Plugins and skills\nare applied by the servers that own them, Home by its own layouts.",
+        "required": ["hiddenSpaces", "unavailableThemes"],
+        "properties": {
+          "chatModel": {
+            "type": ["string", "null"],
+            "description": "Model, or release channel, new chats with Rox start on for people\nwithout a default of their own."
+          },
+          "darkTheme": {
+            "type": ["string", "null"],
+            "description": "Theme of dark mode for people who have not picked one."
+          },
+          "hiddenSpaces": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Navigation ids left out of the menu."
+          },
+          "lightTheme": {
+            "type": ["string", "null"],
+            "description": "Theme of light mode for people who have not picked one."
+          },
+          "unavailableThemes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Themes the picker leaves out."
+          }
+        }
+      },
       "GmailLinkStatusResponse": {
         "type": "object",
         "required": ["reauthentication_required"],
@@ -13732,7 +13800,8 @@
           "tier",
           "monthly_price_cents",
           "included_ai_cents_per_seat",
-          "purchasable"
+          "purchasable",
+          "max_active_routines"
         ],
         "properties": {
           "annual_price_per_month_cents": {
@@ -13745,10 +13814,27 @@
             "format": "int64",
             "description": "Monthly automatic reload limit a payer on this plan starts from,\ncents. Absent for plans that cannot reload."
           },
+          "benefits": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
+            "description": "The owner's list of what the plan gives, replacing the client's own.\nAbsent until set."
+          },
+          "description": {
+            "type": ["string", "null"],
+            "description": "The owner's description of the plan. Absent until set."
+          },
           "included_ai_cents_per_seat": {
             "type": "integer",
             "format": "int64",
             "description": "Included AI per seat per period, in cents at provider cost. For the\nfree plan this is its monthly hard cap."
+          },
+          "max_active_routines": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many routines a person on this plan may keep active at once.",
+            "minimum": 0
           },
           "monthly_price_cents": {
             "type": "integer",
@@ -13758,6 +13844,11 @@
           "purchasable": {
             "type": "boolean",
             "description": "Whether a new purchase or plan move may pick this plan today."
+          },
+          "storage_quota_bytes": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "Personal storage of the plan, bytes. Absent until the owner sets it."
           },
           "tier": {
             "$ref": "#/components/schemas/PlanTier",

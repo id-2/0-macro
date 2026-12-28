@@ -17,10 +17,11 @@ pub(super) fn map_sqlx_error(err: sqlx::Error) -> KbError {
     KbError::Internal(err.into())
 }
 
+/// The caller's default Inbox and whether this call created it.
 pub(super) async fn ensure_default_inbox_tx(
     tx: &mut Transaction<'_, Postgres>,
     user_id: &str,
-) -> Result<KbDatabase, KbError> {
+) -> Result<(KbDatabase, bool), KbError> {
     if let Some(existing) = sqlx::query!(
         r#"
         SELECT id, user_id, team_id, root_project_id, name, description, is_default_inbox, created_at, updated_at
@@ -34,7 +35,7 @@ pub(super) async fn ensure_default_inbox_tx(
     .await
     .map_err(anyhow::Error::from)?
     {
-        return Ok(KbDatabase {
+        return Ok((KbDatabase {
             id: existing.id,
             user_id: existing.user_id,
             team_id: existing.team_id,
@@ -44,7 +45,7 @@ pub(super) async fn ensure_default_inbox_tx(
             is_default_inbox: existing.is_default_inbox,
             created_at: existing.created_at,
             updated_at: existing.updated_at,
-        });
+        }, false));
     }
 
     let db_id = Uuid::now_v7();
@@ -118,17 +119,20 @@ pub(super) async fn ensure_default_inbox_tx(
         .map_err(anyhow::Error::from)?
         .ok_or_else(|| KbError::Internal(anyhow::anyhow!("failed to resolve default inbox db")))?;
 
-        return Ok(KbDatabase {
-            id: winner.id,
-            user_id: winner.user_id,
-            team_id: winner.team_id,
-            root_project_id: winner.root_project_id,
-            name: winner.name,
-            description: winner.description,
-            is_default_inbox: winner.is_default_inbox,
-            created_at: winner.created_at,
-            updated_at: winner.updated_at,
-        });
+        return Ok((
+            KbDatabase {
+                id: winner.id,
+                user_id: winner.user_id,
+                team_id: winner.team_id,
+                root_project_id: winner.root_project_id,
+                name: winner.name,
+                description: winner.description,
+                is_default_inbox: winner.is_default_inbox,
+                created_at: winner.created_at,
+                updated_at: winner.updated_at,
+            },
+            false,
+        ));
     }
 
     sqlx::query!(
@@ -145,17 +149,20 @@ pub(super) async fn ensure_default_inbox_tx(
     .await
     .map_err(anyhow::Error::from)?;
 
-    Ok(KbDatabase {
-        id: db_id,
-        user_id: user_id.to_string(),
-        team_id: None,
-        root_project_id,
-        name: "Inbox".to_string(),
-        description: "Universal Inbox".to_string(),
-        is_default_inbox: true,
-        created_at: now,
-        updated_at: now,
-    })
+    Ok((
+        KbDatabase {
+            id: db_id,
+            user_id: user_id.to_string(),
+            team_id: None,
+            root_project_id,
+            name: "Inbox".to_string(),
+            description: "Universal Inbox".to_string(),
+            is_default_inbox: true,
+            created_at: now,
+            updated_at: now,
+        },
+        true,
+    ))
 }
 
 pub(super) async fn check_project_edit_tx(

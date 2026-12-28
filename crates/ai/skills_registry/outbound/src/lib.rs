@@ -3,3 +3,5 @@
 
 #[cfg(feature = "postgres")]
 pub mod pg_skills_repo;
+#[cfg(feature = "postgres")]
+pub mod shared_skills;

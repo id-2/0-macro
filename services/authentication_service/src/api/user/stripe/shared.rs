@@ -212,6 +212,7 @@ impl From<CheckoutError<StripeCheckoutError>> for StripeOperationError {
                 Self::AlreadySubscribed
             }
             CheckoutError::Gateway(StripeCheckoutError::CheckoutConflict) => Self::CheckoutConflict,
+            CheckoutError::Sales(error) => Self::PlanChangeGateway(error),
             CheckoutError::Gateway(error) => Self::CheckoutGateway(error),
         }
     }

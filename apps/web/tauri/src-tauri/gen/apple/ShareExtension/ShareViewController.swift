@@ -9,7 +9,9 @@ private let log = Logger(subsystem: "com.rox.one.ShareExtension", category: "sha
 class ShareViewController: UIViewController {
 
     private let appGroupId = "group.com.rox.one"
-    private let appURLScheme = "macro"
+    /// Must be a scheme the app registers (`CFBundleURLSchemes`), or iOS refuses
+    /// the open.
+    private let appURLScheme = "rox"
     /// How long to wait for iOS to report whether it opened Macro before
     /// telling the person to open it themselves.
     private let openResultTimeout: TimeInterval = 5

@@ -73,3 +73,42 @@ async fn overview_rejects_unknown_fields_and_windows(db: PgPool) {
         ));
     }
 }
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn bots_spend_counts_only_background_work_of_the_period(pool: PgPool) {
+    let mut conn = pool.acquire().await.unwrap();
+    for (feature, age_hours, total) in [
+        ("bot_background", 1, Some(0.5)),
+        ("bot_background", 2, None),
+        ("bot_background", 200, Some(9.0)),
+        ("chat", 1, Some(4.0)),
+    ] {
+        sqlx::query(
+            "INSERT INTO ai_usage(id,feature,user_id,model,input_tokens,output_tokens,created_at,total,count_usage)
+             VALUES ($1,$2,'macro|bots@example.org','test-model',1,1,now()-make_interval(hours=>$3),$4::float8,true)",
+        )
+        .bind(Uuid::now_v7())
+        .bind(feature)
+        .bind(age_hours)
+        .bind(total)
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    }
+    let until = Utc::now();
+    let from = until - Duration::hours(168);
+    let query = json!({"view":"bots_spend","from":from,"until":until});
+    assert!(check(&query).is_ok());
+    let spend = read(&mut conn, query).await.unwrap();
+    assert_eq!(spend["calls"], 2);
+    assert_eq!(spend["cost_usd"], 0.5);
+    assert_eq!(spend["unpriced_calls"], 1);
+    // The sum is everyone's, so a person's filter must not look applied.
+    for refused in [
+        json!({"view":"bots_spend","from":from}),
+        json!({"view":"bots_spend","from":until,"until":from}),
+        json!({"view":"bots_spend","from":from,"until":until,"account_id":Uuid::now_v7()}),
+    ] {
+        assert!(matches!(check(&refused), Err(ChangeError::Invalid)));
+    }
+}

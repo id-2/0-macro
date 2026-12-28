@@ -1,0 +1,175 @@
+# Patterns that turn code into effects, and the tables code cannot be read for.
+#
+# A rule marks every function outside tests that matches all of its keys:
+#   calls    the function calls one of these names (last part of the path)
+#   beside   it also calls one of these
+#   urls     it holds an address with one of these parts
+#   paths    its file starts with one of these
+#   without  it calls none of these
+#   except   its file starts with none of these
+#   imports  its file imports from one of these, or names one in a path
+# `{package}` in a label is the crate or package of the match. A rule states a
+# likely effect, so its edges are never better than "inferred".
+
+# --- Paid model calls -------------------------------------------------------
+
+[[rule]]
+effect = "paid_llm"
+label = "text model request ({package})"
+urls = ["/v1/messages", "/v1/responses", "/chat/completions", ":generateContent", ":streamGenerateContent"]
+beside = ["post", "post_stream", "request", "send", "fetch"]
+
+[[rule]]
+effect = "paid_llm"
+label = "text model request ({package})"
+calls = ["completion", "stream", "prompt", "stream_prompt"]
+paths = ["crates/ai/primitives/agent_loop/src/completion", "crates/ai/primitives/agent_loop/src/model/", "crates/ai/primitives/agent_loop/src/telemetry", "crates/ai/primitives/agent_loop/src/structured_output"]
+
+[[rule]]
+effect = "paid_llm"
+label = "embedding request ({package})"
+calls = ["embeddings"]
+paths = ["crates/ai/primitives/embedding/src/"]
+
+[[rule]]
+effect = "paid_llm"
+label = "speech recognition request ({package})"
+calls = ["transcription"]
+paths = ["crates/ai/primitives/dictation/outbound/src/"]
+
+[[rule]]
+effect = "paid_llm"
+label = "image generation request ({package})"
+calls = ["send"]
+paths = ["crates/ai/primitives/image_generation/outbound/src/"]
+
+[[rule]]
+effect = "paid_llm"
+label = "rerank request ({package})"
+calls = ["send"]
+paths = ["crates/projects/tasks/task_dedup/outbound/src/cohere"]
+
+[[rule]]
+effect = "paid_llm"
+label = "model gateway forwards a request ({package})"
+calls = ["send", "execute"]
+paths = ["crates/ai/teammates/brain_gateway/outbound/src/", "services/agent_harness_service/src/anthropic_gateway", "services/agent_harness_service/src/fireworks_gateway"]
+
+[[rule]]
+effect = "paid_llm"
+label = "text model request ({package})"
+calls = ["generateText", "streamText", "generateObject", "streamObject"]
+imports = ["ai"]
+
+# --- Data leaving the process -----------------------------------------------
+
+[[rule]]
+effect = "sends_data"
+label = "HTTP to another Rox service ({package})"
+calls = ["send", "execute"]
+beside = ["json", "body", "header", "headers", "bearer_auth", "query", "multipart", "form", "post", "put", "patch", "delete", "request", "inject_trace_headers"]
+paths = ["crates/clients/services/"]
+
+[[rule]]
+effect = "sends_data"
+label = "HTTP to an outside address ({package})"
+calls = ["send", "execute"]
+beside = ["json", "body", "header", "headers", "bearer_auth", "multipart", "form", "post", "put", "patch", "request", "inject_trace_headers"]
+paths = ["crates/", "services/", "tooling/"]
+except = ["crates/clients/services/", "crates/aws/"]
+without = ["put_object", "delete_object", "delete_objects", "get_object", "copy_object", "send_message", "send_message_batch", "send_email", "publish", "put_item", "delete_item", "update_item"]
+
+[[rule]]
+effect = "sends_data"
+label = "object storage write ({package})"
+calls = ["put_object", "copy_object", "create_multipart_upload", "upload_part"]
+paths = ["crates/", "services/"]
+
+[[rule]]
+effect = "sends_data"
+label = "queue message ({package})"
+calls = ["send_message", "send_message_batch"]
+beside = ["send"]
+paths = ["crates/aws/", "crates/platform/", "services/", "crates/"]
+imports = ["aws_sdk_sqs"]
+
+[[rule]]
+effect = "sends_data"
+label = "email ({package})"
+calls = ["send_email", "send_raw_email"]
+beside = ["send"]
+paths = ["crates/", "services/"]
+imports = ["aws_sdk_sesv2", "aws_sdk_ses"]
+
+[[rule]]
+effect = "sends_data"
+label = "push notification ({package})"
+calls = ["publish"]
+beside = ["send"]
+paths = ["crates/", "services/"]
+imports = ["aws_sdk_sns"]
+
+[[rule]]
+effect = "sends_data"
+label = "event stream message ({package})"
+calls = ["send"]
+beside = ["to"]
+paths = ["crates/platform/events/", "crates/platform/"]
+imports = ["rdkafka"]
+
+[[rule]]
+effect = "sends_data"
+label = "HTTP request ({package})"
+calls = ["fetch", "sendBeacon"]
+paths = ["apps/", "packages/", "services/"]
+
+# --- Deletion outside SQL ---------------------------------------------------
+
+[[rule]]
+effect = "deletes"
+label = "stored files ({package})"
+calls = ["delete_object", "delete_objects", "delete_bucket"]
+paths = ["crates/", "services/"]
+
+[[rule]]
+effect = "deletes"
+label = "DynamoDB items ({package})"
+calls = ["delete_item"]
+paths = ["crates/", "services/"]
+
+[[rule]]
+effect = "deletes"
+label = "search documents ({package})"
+calls = ["delete_by_query"]
+paths = ["crates/", "services/"]
+
+# --- Tables of the repository -----------------------------------------------
+
+# `SERVER_HOSTS` key in the web app, and the specification that describes it.
+[service_hosts]
+agent-harness = "agent-harness"
+auth-service = "auth"
+calendar-service = "calendar"
+cognition-service = "cognition"
+connection-gateway = "connection"
+contacts = "contacts"
+document-storage-service = "storage"
+email-service = "email"
+notification-service = "notification"
+scheduled-action = "scheduled-action"
+static-file = "static-files"
+unfurl-service = "unfurl"
+
+# A path the gateway adds or the specification keeps.
+[service_prefixes]
+calendar = "/calendar"
+email = "/email"
+scheduled-action = "/scheduled-actions"
+
+# Where migrations live; the file name starts with its version.
+[migrations]
+directories = [
+  "crates/rox_db/rox_db_client/migrations",
+  "services/sync_service/database/user-peer-mapping/migrations",
+  "services/ai_editing_service/migrations",
+]

@@ -2,7 +2,6 @@ export type SearchPage = {
   href: string;
   title: string;
   context: string;
-  iconHref?: string;
   text: string;
 };
 
@@ -14,6 +13,18 @@ function words(value: string): string[] {
       .replace(/[\u0300-\u036f]/g, '')
       .match(/[\p{L}\p{N}]+/gu) ?? []
   );
+}
+
+// Words that carry no topic, so «как пригласить команду» still finds the page.
+const FILLER = new Set(
+  'как где что кто чем и или в во на с со к для по из у о об мне я the a an to in on of how do i my is'.split(
+    ' '
+  )
+);
+
+/** Russian endings change with the case: «команду» has to find «команда». */
+function stem(word: string): string {
+  return /^\p{Script=Cyrillic}{6,}$/u.test(word) ? word.slice(0, -2) : word;
 }
 
 // Same one-edit tolerance as the app's Settings search, without its app imports.
@@ -38,6 +49,7 @@ function matchWord(query: string, candidate: string, fuzzy: boolean): number {
   if (query === candidate) return 12;
   if (candidate.startsWith(query)) return 9;
   if (query.length >= 3 && candidate.includes(query)) return 6;
+  if (candidate.startsWith(stem(query))) return 5;
   return fuzzy && nearWord(query, candidate) ? 4 : 0;
 }
 
@@ -49,7 +61,9 @@ export function createPageSearch(pages: readonly SearchPage[]) {
     text: [...new Set(words(page.text))],
   }));
   return (query: string): SearchPage[] => {
-    const tokens = words(query);
+    const all = words(query);
+    const topics = all.filter((word) => !FILLER.has(word));
+    const tokens = topics.length ? topics : all;
     if (!tokens.length) return [];
     return index
       .map(({ page, title, context, text }) => {

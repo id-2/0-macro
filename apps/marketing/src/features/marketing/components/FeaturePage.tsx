@@ -19,7 +19,6 @@ import './product-feature-section.css';
 import './product-page-preview.css';
 import './demo-glass.css';
 import { PageOutline } from '../../documentation/components/PageOutline';
-import { BENEFIT_PAGES } from '../core/benefit-pages';
 import type { FeatureScreen } from '../core/feature-screens';
 import type { TutorialVideoId } from '../core/tutorial-videos';
 import { FeatureDemoArt, type FeatureDemoComposition } from './FeatureDemoArt';
@@ -38,13 +37,11 @@ const scopedUi = uiStyles
   .replace(/@(font-face|property)[^{]*\{[^}]*\}/g, '')
   .replaceAll(':root', ':scope');
 
-export function FeatureUiStyles(
-  props: { scope?: '.feature-page' | '.macro-homepage' } = {}
-) {
+function FeatureUiStyles() {
   return (
     <>
       <style>{uiProperties}</style>
-      <style>{`@scope (${props.scope ?? '.feature-page'}) { ${scopedUi} ${palette.replaceAll(':root', ':scope')} }`}</style>
+      <style>{`@scope (.feature-page) { ${scopedUi} ${palette.replaceAll(':root', ':scope')} }`}</style>
     </>
   );
 }
@@ -64,8 +61,7 @@ export function FeaturePage(props: {
       documents: 'docs',
       'booking-links': 'scheduling',
     };
-    const benefit = BENEFIT_PAGES[location.pathname.replace(/^\/docs\//, '')];
-    const id = benefit?.tutorial ?? aliases[slug] ?? slug;
+    const id = aliases[slug] ?? slug;
     const theme =
       Object.entries(wallpapers).find(([key]) => key === id)?.[1] ??
       wallpapers.home;
@@ -257,7 +253,7 @@ export function FeaturePageFaq(props: {
       <Show when={props.guide}>
         {(guide) => (
           <p class="feature-page-reading-links">
-            <a href="#guide">Read the {guide().label} guide ↗</a>
+            <a href={guide().href}>Read the {guide().label} guide ↗</a>
           </p>
         )}
       </Show>

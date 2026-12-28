@@ -1,0 +1,123 @@
+/* Shared look of the website chrome, the home page and the documentation.
+   The light values apply under data-palette='cream', the site's default. */
+:root {
+  --rx-bg: #000;
+  --rx-ink: #fff;
+  --rx-muted: #a9b4bf;
+  --rx-line: #232c35;
+  --rx-line-strong: #3a4651;
+  --rx-card: #11171d;
+  --rx-raised: #1a2129;
+  --rx-soft: #14202b;
+  --rx-soft-ink: #b9dcf5;
+  --rx-accent: #8fc7ee;
+  --rx-mark: #7fa8c4;
+  --rx-button: #fff;
+  --rx-button-ink: #0b0f14;
+  --rx-shadow: 0 24px 60px rgb(0 0 0 / 60%);
+  /* A dark panel keeps the same ink in both palettes. */
+  --rx-panel: #11171d;
+  --rx-panel-raised: #171e26;
+  --rx-panel-line: #2a343e;
+  --rx-panel-ink: #fff;
+  --rx-panel-muted: #a9b4bf;
+  --rx-panel-accent: #8fc7ee;
+  --rx-mail: #7db4e6;
+  --rx-task: #5bc596;
+  --rx-call: #eb9b66;
+  --rx-doc: #b8a0e8;
+  --rx-font: "Inter Variable", Inter, "Helvetica Neue", Arial, sans-serif;
+  --rx-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* Headings of the product, pricing and text pages. */
+  --site-heading-font: var(--rx-font);
+  --site-heading-weight: 400;
+  --rx-width: 1280px;
+  --rx-pad: clamp(20px, 2.8vw, 40px);
+  --rx-gap: clamp(72px, 8.9vw, 128px);
+  --rx-header: 72px;
+}
+html[data-palette="cream"] {
+  --rx-bg: #fff;
+  --rx-ink: #0b0f14;
+  --rx-muted: #56616d;
+  --rx-line: #e1e7ed;
+  --rx-line-strong: #c9d2db;
+  --rx-card: #f3f6f9;
+  --rx-raised: #fff;
+  --rx-soft: #eaf5fe;
+  --rx-soft-ink: #27506f;
+  --rx-accent: #2f5f86;
+  --rx-mark: #486780;
+  --rx-button: #0b0f14;
+  --rx-button-ink: #fff;
+  --rx-shadow: 0 24px 60px rgb(20 40 60 / 12%);
+  --rx-panel: #0d1218;
+  --rx-panel-raised: #141b22;
+  --rx-mail: #2c6aa8;
+  --rx-task: #1b7a50;
+  --rx-call: #a4521b;
+  --rx-doc: #6b4fa3;
+}
+
+.rx-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--rx-button);
+  border-radius: 999px;
+  background: var(--rx-button);
+  color: var(--rx-button-ink);
+  font: 500 15px/20px var(--rx-font);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rx-button-big {
+  height: 52px;
+  padding: 0 24px;
+  font-size: 17px;
+}
+.rx-button-line {
+  border-color: var(--rx-line-strong);
+  background: var(--rx-bg);
+  color: var(--rx-ink);
+}
+.rx-button-on-dark {
+  border-color: #fff;
+  background: #fff;
+  color: #0b0f14;
+}
+.rx-button-ghost {
+  border-color: #4a5560;
+  background: transparent;
+  color: #fff;
+}
+.rx-button:hover {
+  opacity: 0.85;
+}
+.rx-button:focus-visible {
+  outline: 2px solid var(--rx-accent);
+  outline-offset: 2px;
+}
+.rx-soon {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--rx-soft);
+  color: var(--rx-soft-ink);
+  font-size: 12px;
+  line-height: 18px;
+}
+.rx-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

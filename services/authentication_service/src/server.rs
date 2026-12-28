@@ -660,9 +660,16 @@ async fn run_server() -> anyhow::Result<()> {
             seat_prices.clone(),
         ),
     );
-    let subscription_plan = Arc::new(crate::service::subscription_plan::PlanService::new(
-        plan_gateway.clone(),
-    ));
+    // The owner panel writes the plan terms; every way to pick a plan reads them.
+    let plan_terms: Arc<dyn ai_billing_core::PlanTermsSource> =
+        Arc::new(ai_billing_outbound::PgPlanTerms::new(db.clone()));
+    let seat_plan_sales: Arc<dyn teams_core::seat_plan_sales::SeatPlanSales> = Arc::new(
+        crate::outbound::seat_plan_sales::OwnerSeatPlanSales(plan_terms.clone()),
+    );
+    let subscription_plan = Arc::new(
+        crate::service::subscription_plan::PlanService::new(plan_gateway.clone())
+            .with_sales(seat_plan_sales.clone()),
+    );
     let subscription_status = Arc::new(
         crate::service::subscription_status::SubscriptionStatusService::new(
             ai_billing_outbound::RolesTeamsEntitlementSource::new(
@@ -675,15 +682,17 @@ async fn run_server() -> anyhow::Result<()> {
         ),
     );
     let gtm_invite_service = Arc::new(gtm_invite_service);
-    let subscription_checkout =
-        Arc::new(crate::service::subscription_checkout::CheckoutService::new(
+    let subscription_checkout = Arc::new(
+        crate::service::subscription_checkout::CheckoutService::new(
             crate::outbound::subscription_checkout::StripeCheckoutGateway::new(
                 db.clone(),
                 stripe_client.clone(),
                 gtm_invite_service.clone(),
                 seat_prices.clone(),
             ),
-        ));
+        )
+        .with_sales(seat_plan_sales.clone()),
+    );
     let ai_payment_gateway = ai_billing_outbound::StripePaymentGateway::new(stripe_client.clone());
     let ai_pricing = config.ai_pricing();
     let ai_billing_service = Arc::new(
@@ -781,6 +790,7 @@ async fn run_server() -> anyhow::Result<()> {
     ))
     .with_owned_entity_cleanup(team_owned_entity_cleanup)
     .with_crm_access_rollout(crm_access_rollout)
+    .with_seat_plan_sales(seat_plan_sales)
     .with_invite_rewarder(Arc::new(invite_rewards));
     let computer_rollout =
         hosted_runtimes_core::rollout::ComputerRollout::new(feature_flags.clone())
@@ -1136,6 +1146,7 @@ async fn run_server() -> anyhow::Result<()> {
         db.clone(),
         document_storage_rpc_client.clone(),
         channel_service.clone(),
+        rox_event_broker.clone(),
     );
     let provisioning_worker = crate::service::provisioning::spawn_provisioning_worker_with_deps(
         db.clone(),
@@ -1290,6 +1301,7 @@ async fn run_server() -> anyhow::Result<()> {
         analytics_client,
         stripe_prices,
         ai_billing_service,
+        plan_terms,
     };
 
     let rpc_port = AuthServiceRpcUrl::new_for_environment(config.environment)?

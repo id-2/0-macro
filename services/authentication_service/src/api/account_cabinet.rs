@@ -41,7 +41,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::{PgPool, Row};
 use teams_core::team_service::invite_link_v2::{InviteLinkV2Keyring, TEAM_BASE_QUOTA_BYTES};
-use user_quota::storage_quota::{PERSONAL_QUOTA_BYTES, PgStorageQuotaStore, StorageQuotaError};
+use user_quota::storage_quota::{
+    PERSONAL_QUOTA_BYTES, PgStorageQuotaStore, StorageQuotaError, raise_personal_quota_to_plan,
+};
 use uuid::Uuid;
 
 use crate::{
@@ -2576,6 +2578,9 @@ async fn load_storage_snapshot(
     caller: &AuthenticatedAccount,
     known_plan_tier: Option<&str>,
 ) -> Result<StoragePersonalSnapshot, CabinetError> {
+    raise_personal_quota_to_plan(db, caller.account_id)
+        .await
+        .map_err(|err| CabinetError::internal("failed to apply the plan's storage", err))?;
     let storage_row = sqlx::query(
         r#"
         SELECT quota_bytes, used_bytes, reserved_bytes

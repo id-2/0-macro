@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { ThrownResultError } from '@core/util/result';
 import type { MacrodStatus } from '@macro/tauri/macrod';
 import { createRoot } from 'solid-js';
@@ -336,7 +337,7 @@ describe('createLocalRuntimeSetup', () => {
     expect(setup.state()).toEqual({
       kind: 'failed',
       step: 'agent',
-      message: 'Your agent did not report any models.',
+      message: t('localRuntime.agentNoModels'),
     });
     dispose();
   });

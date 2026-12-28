@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE skills SET latest_revision_id = $2, title = $3, description = $4, tags = $5,\n                           updated_at = now()\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f8091f74f77c041fc313ecb552bc7b79a766e9edc22d43429476c6f1255cf2e5"
+}

@@ -69,13 +69,21 @@ fn is_allowed_original_url_with_local_origin(url: &Url, local_origin: Option<&Ur
     }
 
     match url.scheme() {
-        // The app owns the custom scheme and handles all macro URI routes itself.
-        "macro" => true,
+        // The app owns its custom schemes and handles every route on them itself:
+        // `rox` on the desktop, `macro` on phones and older desktop builds.
+        "rox" | "macro" => true,
         "tauri" => url.host_str() == Some("localhost"),
         "http" => matches!(url.host_str(), Some("localhost" | "tauri.localhost")),
         "https" => matches!(
             url.host_str(),
-            Some("localhost" | "tauri.localhost" | "dev.rox.one" | "rox.one" | "www.rox.one")
+            Some(
+                "localhost"
+                    | "tauri.localhost"
+                    | "dev.rox.one"
+                    | "app.rox.one"
+                    | "rox.one"
+                    | "www.rox.one"
+            )
         ),
         _ => false,
     }
@@ -288,7 +296,8 @@ pub async fn handler(
             .into_response()
     })?;
 
-    tracing::info!(sso_url=%sso_url, "SSO URL");
+    // Not the URL: its state holds the return page, whose query can be a secret.
+    tracing::info!("redirecting to the identity provider");
 
     Ok(Redirect::temporary(&sso_url).into_response())
 }

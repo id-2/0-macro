@@ -19,17 +19,6 @@ html[data-palette="cream"]:has(.light-page)
 	:is(body, #root, #app-scroll-root) {
 	background: var(--light-page);
 }
-html[data-palette="cream"]:has(.light-page) .site-documentation-header {
-	--doc-nav-background: var(--light-page);
-}
-html[data-palette="cream"]:has(.light-page) .site-page-vignette::before {
-	background: linear-gradient(
-		var(--light-page),
-		color-mix(in srgb, var(--light-page) 80%, transparent) 45%,
-		transparent
-	);
-}
-html:has(.light-page) .site-page-vignette::after,
 .marketing-content:has(.light-page)::before,
 .marketing-content:has(.light-page)::after {
 	content: none;

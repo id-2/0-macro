@@ -73,6 +73,7 @@ import type {
   GithubPullRequestMergeabilityResponse,
   GithubPullRequestMergeOptions,
   GithubPullRequestNumber,
+  GlobalDefaults,
   GmailLinkStatusResponse,
   GtmInviteLink,
   GtmInviteLinkList,
@@ -759,11 +760,21 @@ export type getAiBillingPlansResponse200 = {
   status: 200;
 };
 
+export type getAiBillingPlansResponse500 = {
+  data: AiBillingErrorBody;
+  status: 500;
+};
+
 export type getAiBillingPlansResponseSuccess = getAiBillingPlansResponse200 & {
   headers: Headers;
 };
+export type getAiBillingPlansResponseError = getAiBillingPlansResponse500 & {
+  headers: Headers;
+};
 
-export type getAiBillingPlansResponse = getAiBillingPlansResponseSuccess;
+export type getAiBillingPlansResponse =
+  | getAiBillingPlansResponseSuccess
+  | getAiBillingPlansResponseError;
 
 export const getGetAiBillingPlansUrl = () => {
   return `/ai-billing/plans`;
@@ -2435,6 +2446,60 @@ export const setGithubPullRequestState = async (
     status: res.status,
     headers: res.headers,
   } as setGithubPullRequestStateResponse;
+};
+
+export type getGlobalDefaultsResponse200 = {
+  data: GlobalDefaults;
+  status: 200;
+};
+
+export type getGlobalDefaultsResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getGlobalDefaultsResponse500 = {
+  data: void;
+  status: 500;
+};
+
+export type getGlobalDefaultsResponseSuccess = getGlobalDefaultsResponse200 & {
+  headers: Headers;
+};
+export type getGlobalDefaultsResponseError = (
+  | getGlobalDefaultsResponse401
+  | getGlobalDefaultsResponse500
+) & {
+  headers: Headers;
+};
+
+export type getGlobalDefaultsResponse =
+  | getGlobalDefaultsResponseSuccess
+  | getGlobalDefaultsResponseError;
+
+export const getGetGlobalDefaultsUrl = () => {
+  return `/global-defaults`;
+};
+
+/**
+ * @summary What the platform owner set for everyone.
+ */
+export const getGlobalDefaults = async (
+  options?: RequestInit
+): Promise<getGlobalDefaultsResponse> => {
+  const res = await fetch(getGetGlobalDefaultsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getGlobalDefaultsResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getGlobalDefaultsResponse;
 };
 
 export type listGtmInviteLinksResponse200 = {

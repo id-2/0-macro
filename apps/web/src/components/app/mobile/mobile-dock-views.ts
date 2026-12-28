@@ -1,6 +1,7 @@
 import { useCustomersEntry } from '@app/features/crm/customers-entry';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
+import { isSpaceHidden } from '@app/signal/global-defaults';
 import { getIconConfig } from '@core/component/EntityIcon';
 import {
   enableTasksReviews,
@@ -193,5 +194,6 @@ export function useMobileDockViews() {
     )
       .filter((view) => view.id !== 'companies' || customers())
       .filter((view) => view.id !== 'external' || external().enabled)
+      .filter((view) => !isSpaceHidden(view.id))
   );
 }

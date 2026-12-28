@@ -57,6 +57,9 @@ Agent permissions: [the code-mode gate](architecture/agent-permissions-gate.md)
 
 MCP servers: [public MCP and the ChatGPT server](architecture/mcp-surfaces.md).
 
+Dependency graph: [which tests a change needs, where branches meet, what a
+permission opens](development/code-graph.md).
+
 Observability: [Grafana for Datadog users](guides/grafana-for-datadog-users.md)
 (service pages, traces, logs and queries in Grafana).
 

@@ -17,25 +17,27 @@ setup; clients discover current tools through the connected MCP server.
 
 ## Publication and domain cutover
 
-The website build renders product guides into the owning feature page's expandable
-**Setup and reference** section. They remain MDX sources here, but no longer have
-duplicate standalone HTML pages or sitemap entries. The compiler omits their old
-demos and screenshots because the feature page already presents the current UI.
-Standalone guides remain under `/docs`. Assets use `/docs-assets`; Markdown
-exports keep their source paths, and the LLM indexes link to canonical pages.
+The website build renders every guide at `/docs/<slug>`; the matching product page
+links there. The compiler omits the old demos and screenshots of a guide that has a
+product page, because that page already presents the current UI. Assets use
+`/docs-assets`; Markdown exports keep their source paths, and the LLM indexes link
+to canonical pages.
+
+`docs.json` is also the website's menu: nine sections, each with an icon. A guide's
+`sidebarTitle` is its Russian name in the menu and its page heading, `title` stays the
+English name, and `keywords` lists words people search for that the text does not use.
+The order there sets the previous and next links.
 
 `apps/marketing/seo/page-redirects.json` drives permanent 308 redirects on the
 website's local servers and CloudFront function. The build also emits static
 fallbacks for other hosts. Deploy the website stack together with the site to
-activate the edge records. `/docs`, the old introduction, and `/migrate` lead to
-the switching guide; product guides lead to features. The retired FAQ leads to
-Pricing, with its remaining guidance in Email, the switching guide, Teams & Admin,
-and Security. Queries survive redirects,
-and legacy feature heading fragments open the embedded reference section.
+activate the edge records. `/migrate` leads to the switching guide. The retired FAQ
+leads to Pricing, with its remaining guidance in Email, the switching guide, Teams &
+Admin, and Security. Queries and fragments survive redirects, and the retired
+`#guide` anchors of product pages open the guide.
 
 `docs.json` contains the permanent redirect records for the old Mintlify host,
-pointing directly at the final destination. Keep both maps in sync, with the catch-all last so specific page rules take precedence. The website
-still uses its navigation for standalone guides.
+pointing directly at the final destination. Keep both maps in sync, with the catch-all last so specific page rules take precedence. 
 
 The migration includes the 214 URLs published in the old host's sitemap on
 2026-11-06 (`apps/marketing/seo/legacy-docs-paths.json`). Pages absent from this

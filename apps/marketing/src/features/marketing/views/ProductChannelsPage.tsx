@@ -59,7 +59,7 @@ export function RouteChannels() {
         comparisons={chatComparisons}
       />
       <FeaturePageFaq
-        guide={{ href: '/channels#guide', label: 'chat' }}
+        guide={{ href: '/docs/product/channels', label: 'chat' }}
         id="channels-faq-title"
         title="Questions about Rox Chat"
         items={[

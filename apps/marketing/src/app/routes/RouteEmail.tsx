@@ -24,10 +24,10 @@ const faqItems = [
     q: 'Which email accounts can I connect?',
     a: (
       <>
-        Rox supports Google (Gmail and Google Workspace) and Microsoft
-        (Outlook and Microsoft 365). Connect an account in Settings and keep
-        using Gmail, Outlook, or Superhuman alongside Rox. See the{' '}
-        <a href="/email#guide">email setup guide</a>.
+        Rox supports Google (Gmail and Google Workspace) and Microsoft (Outlook
+        and Microsoft 365). Connect an account in Settings and keep using Gmail,
+        Outlook, or Superhuman alongside Rox. See the{' '}
+        <a href="/docs/product/email">email setup guide</a>.
       </>
     ),
   },
@@ -87,9 +87,9 @@ const faqItems = [
     q: 'How do I disconnect an account?',
     a: (
       <>
-        Disconnect in Rox’s Settings or revoke access from your Google
-        account. Disconnecting does not delete data already stored in Rox. See
-        the <a href="/privacy">Privacy Policy</a> for deletion details.
+        Disconnect in Rox’s Settings or revoke access from your Google account.
+        Disconnecting does not delete data already stored in Rox. See the{' '}
+        <a href="/privacy">Privacy Policy</a> for deletion details.
       </>
     ),
   },
@@ -207,7 +207,7 @@ export function RouteEmail() {
       <FeaturePhoneScreens screens={phoneScreens['email']} product="Mail" />
       <EmailComparison />
       <FeaturePageFaq
-        guide={{ href: '/email#guide', label: 'email' }}
+        guide={{ href: '/docs/product/email', label: 'email' }}
         id="email-faq-title"
         title="Questions about Rox Mail"
         items={faqItems}

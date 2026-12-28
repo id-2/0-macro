@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
-import { type BotsSpend, fetchBotsSpend } from './bot-spend';
+import { z } from 'zod';
 import {
   AccountPicker,
   fromLocalInput,
@@ -59,14 +59,35 @@ type UsagePage = {
 };
 
 type Period = { from: string; until: string };
-type LoadBots = typeof fetchBotsSpend;
+
+/** What everyone's bots spent on their own, or why it wasn't counted. */
+const BotsSpend = z.union([
+  z.object({ unknown: z.string() }),
+  z.object({
+    cost_usd: z.number(),
+    calls: z.number(),
+    /** Calls whose price isn't known, so they are missing from the sum. */
+    unpriced_calls: z.number(),
+  }),
+]);
 
 /** What bots spent on their own over the page's period, apart from the chat. */
-function BotsSpendLine(props: { period: Period; load: LoadBots }) {
-  const result = useOwnerQuery<BotsSpend>(
+function BotsSpendLine(props: { period: Period }) {
+  const owner = useOwnerAdmin();
+  const result = useOwnerQuery(
     () => `bots:${props.period.from}:${props.period.until}`,
-    (ctx) => props.load(ctx, props.period)
+    async (ctx) =>
+      BotsSpend.parse(
+        await owner.client().readDomain(ctx, owner.csrf() ?? '', 'overview', {
+          view: 'bots_spend',
+          ...props.period,
+        })
+      )
   );
+  const spent = () => {
+    const found = result.data();
+    return found && 'calls' in found ? found : undefined;
+  };
 
   return (
     <div>
@@ -81,15 +102,18 @@ function BotsSpendLine(props: { period: Period; load: LoadBots }) {
             Прочитать расход ботов ещё раз
           </button>
         </Show>
-        <Show when={result.data()}>
+        <Show when={result.data() && !spent()}>
+          <OwnerUnknown label="Не посчитан: запрос не уложился во время. Выберите период короче" />
+        </Show>
+        <Show when={spent()}>
           {(spend) => (
             <>
-              <strong>{formatUsd(spend().usd)}</strong>
+              <strong>{formatUsd(spend().cost_usd)}</strong>
               <span class="owner-note">
                 {' '}
-                · обращений к ИИ: {spend().calls}
-                {spend().unpriced > 0
-                  ? ` · без цены: ${spend().unpriced}, в сумму не вошли`
+                · обращений к ИИ: {formatCount(spend().calls)}
+                {spend().unpriced_calls > 0
+                  ? ` · без цены: ${formatCount(spend().unpriced_calls)}, в сумму не вошли`
                   : ''}
               </span>
             </>
@@ -139,7 +163,7 @@ function Cost(props: { rows: readonly UsageRow[] }) {
  * Spend: the usage ledger with filters, totals of the loaded rows and of the
  * selected ones. Unknown prices stay unknown: they never collapse to 0.
  */
-export function Usage(props: { search: string; loadBots?: LoadBots }) {
+export function Usage(props: { search: string }) {
   const owner = useOwnerAdmin();
   const [from, setFrom] = createSignal('');
   const [model, setModel] = createSignal('');
@@ -275,10 +299,7 @@ export function Usage(props: { search: string; loadBots?: LoadBots }) {
         </div>
       </Show>
       <dl class="owner-kv">
-        <BotsSpendLine
-          period={period()}
-          load={props.loadBots ?? fetchBotsSpend}
-        />
+        <BotsSpendLine period={period()} />
       </dl>
       <PeopleSpend period={period()} />
       <h3>Отдельные обращения</h3>
