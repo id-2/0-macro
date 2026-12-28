@@ -128,7 +128,7 @@ export function Harness(
         setPairingDialog({ initialCode: pair });
       } else if (authenticated === false && !hasLoginCookie()) {
         // With a login cookie, SessionExpiredRedirect does this.
-        navigate(signInPath('/login', window.location), { replace: true });
+        navigate(signInPath('/login'), { replace: true });
       }
     })
   );

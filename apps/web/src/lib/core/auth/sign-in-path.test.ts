@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { signInPath } from './sign-in-path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const platform = vi.hoisted(() => ({ tauri: false }));
+vi.mock('@core/util/platform', () => ({ isTauri: () => platform.tauri }));
+
+import { currentPage, signInPath } from './sign-in-path';
 
 const at = (pathname: string, search = '', hash = '') => ({
   pathname,
@@ -40,5 +44,33 @@ describe('signInPath', () => {
     expect(signInPath('/login', at('/app/', '?referral_code=r1'))).toBe(
       '/login?referral_code=r1'
     );
+  });
+});
+
+describe('currentPage', () => {
+  afterEach(() => {
+    platform.tauri = false;
+    window.location.hash = '';
+  });
+
+  it('reads the page of a native app from the router hash', () => {
+    platform.tauri = true;
+    window.location.hash = '/settings/runtimes?pair=ABCD-1234';
+
+    expect(currentPage()).toMatchObject({
+      pathname: '/settings/runtimes',
+      search: '?pair=ABCD-1234',
+      hash: '',
+    });
+  });
+
+  it('is the root of a native app before the router sets a page', () => {
+    platform.tauri = true;
+
+    expect(currentPage()).toMatchObject({ pathname: '/', search: '' });
+  });
+
+  it('is the address itself in a browser', () => {
+    expect(currentPage()).toBe(window.location);
   });
 });

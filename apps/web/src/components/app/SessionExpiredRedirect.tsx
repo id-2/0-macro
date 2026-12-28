@@ -1,14 +1,14 @@
 import { ROUTER_BASE, toBaseRelative } from '@app/constants/routerBase';
 import { reloadApp } from '@app/observability/reload';
 import { clearLocalAuthSession } from '@core/auth/logout';
-import { signInPath } from '@core/auth/sign-in-path';
+import { currentPage, signInPath } from '@core/auth/sign-in-path';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { confirmSessionExpired } from '@core/util/fetchWithToken';
 import { isTauri } from '@core/util/platform';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import { authKeys, invalidateUserInfo } from '@queries/auth/user-info';
 import { queryClient } from '@queries/client';
-import { Navigate, useLocation, useNavigate } from '@solidjs/router';
+import { Navigate, useNavigate } from '@solidjs/router';
 import { createResource, Show } from 'solid-js';
 
 export function getCurrentQueryString(routerSearch: string) {
@@ -25,11 +25,9 @@ export function getCurrentQueryString(routerSearch: string) {
  * /login, which comes back to it, so a pairing or shared link survives.
  */
 export function SessionExpiredRedirect() {
-  const location = useLocation();
   const navigate = useNavigate();
   const signIn = () => {
-    // The native router keeps its location in the hash.
-    const from = isNativeMobilePlatform() ? location : window.location;
+    const from = currentPage();
     const entry = toBaseRelative(from.pathname) === '/' ? '/welcome' : '/login';
     return signInPath(entry, from);
   };

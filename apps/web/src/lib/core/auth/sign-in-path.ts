@@ -1,7 +1,14 @@
 import { toBaseRelative } from '@app/constants/routerBase';
+import { isTauri } from '@core/util/platform';
 
-/** The page sign-in starts from: `window.location` or the router's location. */
+/** The page sign-in starts from. */
 export type SignInOrigin = Pick<Location, 'pathname' | 'search' | 'hash'>;
+
+/** The page on screen. The native apps keep the router's location in the hash. */
+export function currentPage(): SignInOrigin {
+  if (!isTauri()) return window.location;
+  return new URL(window.location.hash.slice(1) || '/', window.location.origin);
+}
 
 /**
  * A sign-in entry that comes back to the page it was opened from, through the
@@ -11,7 +18,7 @@ export type SignInOrigin = Pick<Location, 'pathname' | 'search' | 'hash'>;
  */
 export function signInPath(
   entry: '/login' | '/welcome',
-  from: SignInOrigin
+  from: SignInOrigin = currentPage()
 ): string {
   const path = toBaseRelative(from.pathname);
   const params = new URLSearchParams(from.search);
