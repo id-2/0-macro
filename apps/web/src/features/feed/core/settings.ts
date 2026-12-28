@@ -10,7 +10,6 @@ export type FeedViewMode = 'rss' | 'cards';
 const settingsSchema = z.object({
   tab: z.enum(FEED_TABS).catch('all'),
   viewMode: z.enum(['rss', 'cards']).catch('rss'),
-  showOnHome: z.boolean().catch(true),
   /** Chosen categories; none chosen means every category. */
   categories: z.array(z.string()).catch([]),
 });
@@ -21,14 +20,12 @@ export type FeedSettings = z.infer<typeof settingsSchema>;
 export const DEFAULT_FEED_SETTINGS: FeedSettings = {
   tab: 'all',
   viewMode: 'rss',
-  showOnHome: true,
   categories: [],
 };
 
 const legacySchema = z.object({
   source: z.enum(['curated', 'community']).optional().catch(undefined),
   viewMode: z.enum(['rss', 'cards']).catch('rss'),
-  showOnHome: z.boolean().catch(true),
   subscribedCategories: z.array(z.string()).catch([]),
 });
 
@@ -60,7 +57,7 @@ export function migrateLegacyFeedSettings(
 ): FeedSettings | undefined {
   const parsed = legacySchema.safeParse(readJson(raw));
   if (!parsed.success) return undefined;
-  const { source, viewMode, showOnHome, subscribedCategories } = parsed.data;
+  const { source, viewMode, subscribedCategories } = parsed.data;
   const untouched =
     [...subscribedCategories].sort().join(',') === LEGACY_DEFAULT_CATEGORIES;
   return {
@@ -68,7 +65,6 @@ export function migrateLegacyFeedSettings(
     // says anything about the person.
     tab: source === 'community' ? 'community' : 'all',
     viewMode,
-    showOnHome,
     categories: untouched ? [] : subscribedCategories,
   };
 }

@@ -146,6 +146,9 @@ export default {
   shortcutSettings: 'Settings',
   shortcutUndo: 'Undo',
   shortcutAll: 'All shortcuts',
+  feedTitle: 'Feed',
+  feedHint:
+    'Rox news and community posts, newest first. Open a post to read it in the feed.',
   videosTitle: 'Video lessons',
   videosHint: 'Short videos about Home, agents and databases.',
   videosTouch: 'Video lessons can be watched on a computer.',
