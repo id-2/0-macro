@@ -1062,4 +1062,6 @@ const OWNER_ONLY: Operations = &[
     ("DELETE", "/user/home-layout"),
     ("PUT", "/team/home-layout"),
     ("DELETE", "/team/home-layout"),
+    ("PATCH", "/user/home-widgets"),
+    ("POST", "/user/home-widgets/report"),
 ];

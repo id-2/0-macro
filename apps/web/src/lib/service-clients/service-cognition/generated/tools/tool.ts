@@ -59,6 +59,10 @@ type ToolParserMap = {
     call: types.ConfigureBot;
     response: types.ConfigureBotResponse;
   };
+  ConfigureHomeWidgets: {
+    call: types.ConfigureHomeWidgets;
+    response: types.ConfigureHomeWidgetsResponse;
+  };
   ConnectMcpServer: {
     call: types.ConnectMcpServer;
     response: types.ConnectMcpServerResponse;
@@ -489,6 +493,10 @@ type ToolParserMap = {
     response: types.SurfacesReport;
   };
   ReadForm: { call: types.ReadForm; response: types.ReadResult };
+  ReadHomeWidgets: {
+    call: types.ReadHomeWidgets;
+    response: types.ReadHomeWidgetsResponse;
+  };
   ReadIllustratorDocument: {
     call: types.ReadIllustratorDocument;
     response: types.ReadIllustratorDocumentResponse;
@@ -618,6 +626,10 @@ type ToolParserMap = {
     call: types.ShareWithChannel;
     response: types.ShareWithChannelResponse;
   };
+  ShowPermissions: {
+    call: types.ShowPermissions;
+    response: types.PermissionsShown;
+  };
   skills_list: {
     call: types.SkillsListTool;
     response: types.SkillsListToolResponse;
@@ -633,10 +645,6 @@ type ToolParserMap = {
   skills_unload: {
     call: types.SkillsUnloadTool;
     response: types.SkillsSessionToolResponse;
-  };
-  ShowPermissions: {
-    call: types.ShowPermissions;
-    response: types.PermissionsShown;
   };
   StopRun: { call: types.StopRun; response: types.SubagentRun };
   Subagent: { call: types.Subagent; response: types.SubagentResponse };
@@ -737,6 +745,10 @@ const toolParserMap = {
   ConfigureBot: {
     call: schemas.ConfigureBot,
     response: schemas.ConfigureBotResponse,
+  },
+  ConfigureHomeWidgets: {
+    call: schemas.ConfigureHomeWidgets,
+    response: schemas.ConfigureHomeWidgetsResponse,
   },
   ConnectMcpServer: {
     call: schemas.ConnectMcpServer,
@@ -1216,6 +1228,10 @@ const toolParserMap = {
     response: schemas.SurfacesReport,
   },
   ReadForm: { call: schemas.ReadForm, response: schemas.ReadResult },
+  ReadHomeWidgets: {
+    call: schemas.ReadHomeWidgets,
+    response: schemas.ReadHomeWidgetsResponse,
+  },
   ReadIllustratorDocument: {
     call: schemas.ReadIllustratorDocument,
     response: schemas.ReadIllustratorDocumentResponse,
@@ -1363,6 +1379,10 @@ const toolParserMap = {
     call: schemas.ShareWithChannel,
     response: schemas.ShareWithChannelResponse,
   },
+  ShowPermissions: {
+    call: schemas.ShowPermissions,
+    response: schemas.PermissionsShown,
+  },
   skills_list: {
     call: schemas.SkillsListTool,
     response: schemas.SkillsListToolResponse,
@@ -1378,10 +1398,6 @@ const toolParserMap = {
   skills_unload: {
     call: schemas.SkillsUnloadTool,
     response: schemas.SkillsSessionToolResponse,
-  },
-  ShowPermissions: {
-    call: schemas.ShowPermissions,
-    response: schemas.PermissionsShown,
   },
   StopRun: { call: schemas.StopRun, response: schemas.SubagentRun },
   Subagent: { call: schemas.Subagent, response: schemas.SubagentResponse },
@@ -1496,6 +1512,10 @@ type ToolDataMap = {
   ConfigureBot: {
     call: types.ConfigureBot;
     response: types.ConfigureBotResponse;
+  };
+  ConfigureHomeWidgets: {
+    call: types.ConfigureHomeWidgets;
+    response: types.ConfigureHomeWidgetsResponse;
   };
   ConnectMcpServer: {
     call: types.ConnectMcpServer;
@@ -1927,6 +1947,10 @@ type ToolDataMap = {
     response: types.SurfacesReport;
   };
   ReadForm: { call: types.ReadForm; response: types.ReadResult };
+  ReadHomeWidgets: {
+    call: types.ReadHomeWidgets;
+    response: types.ReadHomeWidgetsResponse;
+  };
   ReadIllustratorDocument: {
     call: types.ReadIllustratorDocument;
     response: types.ReadIllustratorDocumentResponse;
@@ -2056,6 +2080,10 @@ type ToolDataMap = {
     call: types.ShareWithChannel;
     response: types.ShareWithChannelResponse;
   };
+  ShowPermissions: {
+    call: types.ShowPermissions;
+    response: types.PermissionsShown;
+  };
   skills_list: {
     call: types.SkillsListTool;
     response: types.SkillsListToolResponse;
@@ -2071,10 +2099,6 @@ type ToolDataMap = {
   skills_unload: {
     call: types.SkillsUnloadTool;
     response: types.SkillsSessionToolResponse;
-  };
-  ShowPermissions: {
-    call: types.ShowPermissions;
-    response: types.PermissionsShown;
   };
   StopRun: { call: types.StopRun; response: types.SubagentRun };
   Subagent: { call: types.Subagent; response: types.SubagentResponse };

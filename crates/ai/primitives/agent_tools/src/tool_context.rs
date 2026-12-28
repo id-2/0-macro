@@ -121,6 +121,9 @@ pub use initiatives::{
     ToolInitiativeService, ToolInitiativeToolContext, build_initiative_tool_context,
 };
 
+mod home_widgets;
+pub use home_widgets::{ToolHomeWidgetsToolContext, build_home_widgets_tool_context};
+
 mod time_entries;
 pub use time_entries::{ToolTimeTrackingToolContext, build_time_tracking_tool_context};
 
@@ -877,12 +880,8 @@ pub fn agent_scope_matches(
     provider: Option<&str>,
 ) -> bool {
     let project_ok = scope.projects.is_empty()
-        || project_id.is_some_and(|project| {
-            scope
-                .projects
-                .iter()
-                .any(|allowed| allowed == project)
-        });
+        || project_id
+            .is_some_and(|project| scope.projects.iter().any(|allowed| allowed == project));
     let provider_ok = scope.providers.is_empty()
         || provider.is_some_and(|current| {
             scope
@@ -981,8 +980,12 @@ impl skills_core::ports::ExtensionSkillSource for ExtensionPackageSkills {
         >,
     > {
         Box::pin(async move {
-            self.load_for(user_id, self.project_id.as_deref(), self.provider.as_deref())
-                .await
+            self.load_for(
+                user_id,
+                self.project_id.as_deref(),
+                self.provider.as_deref(),
+            )
+            .await
         })
     }
 }
@@ -2699,6 +2702,8 @@ pub struct ToolServiceContext {
     pub initiative_tool_context: ToolInitiativeToolContext,
     /// Time logged on tasks.
     pub time_tracking_tool_context: ToolTimeTrackingToolContext,
+    /// The person's configurable Home widgets.
+    pub home_widgets_tool_context: ToolHomeWidgetsToolContext,
     pub team_tool_context: ToolTeamToolContext,
     pub crm_tool_context: ToolCrmToolContext,
     /// CRM pipelines: deals by record, fields by name.
@@ -2913,9 +2918,7 @@ impl ToolServiceContext {
         let skills = (*self.skill_tool_context.service)
             .clone()
             .with_extension_skills(Arc::new(ExtensionPackageSkills::with_turn_context(
-                management,
-                project_id,
-                provider,
+                management, project_id, provider,
             )));
         self.skill_tool_context = SkillToolContext::new(skills);
         self
