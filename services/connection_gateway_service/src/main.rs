@@ -3,6 +3,7 @@ mod api;
 mod config;
 mod constants;
 mod context;
+mod cors;
 mod model;
 mod service;
 use std::{future::IntoFuture, sync::Arc, time::Duration};
@@ -12,12 +13,7 @@ use crate::{
     context::{AppState, AuthorizationService},
 };
 use anyhow::{Context, Result};
-use axum::http::{
-    Method,
-    header::{AUTHORIZATION, CONTENT_TYPE},
-};
 use config::Config;
-use constants::ORIGINS;
 use entity_access_core::service::EntityAccessServiceImpl;
 use entity_access_outbound::PgAccessRepository;
 use rox_auth::middleware::decode_jwt::JwtValidationArgs;
@@ -28,7 +24,6 @@ use service::dynamodb::create_dynamo_db_connection_manager;
 use service::redis::poll_messages;
 use sqlx::postgres::PgPoolOptions;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
-use tower_http::cors::CorsLayer;
 use {
     frecency_core::services::EventIngestorImpl, frecency_core::services::PullAggregatorImpl,
     frecency_inbound::polling_aggregator::FrecencyAggregatorWorkerHandle,
@@ -79,19 +74,7 @@ async fn main() -> Result<()> {
         JwtValidationArgs::new_with_secret_manager(config.environment, &secretsmanager_client)
             .await?;
 
-    // allow requests from any origin
-    let cors = CorsLayer::new()
-        .allow_credentials(true)
-        .allow_headers(vec![AUTHORIZATION, CONTENT_TYPE])
-        .allow_methods(vec![
-            Method::GET,
-            Method::POST,
-            Method::PUT,
-            Method::PATCH,
-            Method::DELETE,
-            Method::OPTIONS,
-        ])
-        .allow_origin(ORIGINS);
+    let cors = cors::cors_layer();
 
     let dynamodb_client = aws_sdk_dynamodb::Client::new(&aws_config);
 

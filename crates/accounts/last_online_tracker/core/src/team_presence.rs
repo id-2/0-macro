@@ -21,7 +21,8 @@ const ONLINE_WINDOW: TimeDelta = TimeDelta::seconds(150);
 #[serde(rename_all = "camelCase")]
 pub struct TeamMemberPresence {
     /// The member.
-    pub user_id: String,
+    #[schema(value_type = String)]
+    pub user_id: RoxUserIdStr<'static>,
     /// Whether a signed-in client of theirs is connected now.
     pub online: bool,
     /// When a signed-in client of theirs was last connected. This is not the
@@ -51,17 +52,27 @@ pub struct SeenTeamMember {
 
 /// Reads a team's people.
 pub trait TeamSeenRepo: Send + Sync + 'static {
+    /// The error type returned by repository operations.
+    type Err: std::error::Error + Send + Sync + 'static;
+
     /// The people on the team, without its agents and closed accounts.
     fn team_people(
         &self,
         team_id: Uuid,
-    ) -> impl Future<Output = Result<Vec<SeenTeamMember>, Report>> + Send;
+    ) -> impl Future<Output = Result<Vec<SeenTeamMember>, Self::Err>> + Send;
 }
 
 /// Why presence could not be read.
 #[derive(Debug, thiserror::Error)]
-#[error("team presence is unavailable: {0:?}")]
-pub struct TeamPresenceError(pub Report);
+pub enum TeamPresenceError {
+    /// Any internal error.
+    #[error("internal team presence error: {0:?}")]
+    Internal(Report),
+}
+
+fn internal(error: impl std::error::Error + Send + Sync + 'static) -> TeamPresenceError {
+    TeamPresenceError::Internal(Report::new(error).into_dynamic())
+}
 
 /// Presence for a team's own members.
 pub trait TeamPresenceService: Send + Sync + 'static {
@@ -89,17 +100,21 @@ impl<T: SystemTime, L: LastOnlineRepo, S: TeamSeenRepo> TeamPresenceServiceImpl<
         }
     }
 
-    async fn read(&self, team_id: Uuid) -> Result<TeamPresence, Report> {
-        let people = self.seen.team_people(team_id).await?;
+    async fn read(&self, team_id: Uuid) -> Result<TeamPresence, TeamPresenceError> {
+        let people = self.seen.team_people(team_id).await.map_err(internal)?;
         let ids: Vec<_> = people.iter().map(|person| person.user_id.clone()).collect();
-        let live = self.last_online.get_last_online_many(&ids).await?;
+        let live = self
+            .last_online
+            .get_last_online_many(&ids)
+            .await
+            .map_err(TeamPresenceError::Internal)?;
         let now = self.time.now();
 
         let members = people
             .into_iter()
             .zip(live)
             .map(|(person, live)| TeamMemberPresence {
-                user_id: person.user_id.to_string(),
+                user_id: person.user_id,
                 online: live.is_some_and(|at| now - at < ONLINE_WINDOW),
                 last_seen_at: live.max(person.seen_at),
             })
@@ -119,8 +134,7 @@ impl<T: SystemTime, L: LastOnlineRepo, S: TeamSeenRepo> TeamPresenceService
         &self,
         team: EntityAccessReceipt<MemberTeamRole>,
     ) -> Result<TeamPresence, TeamPresenceError> {
-        let team_id = Uuid::parse_str(&team.entity().entity_id)
-            .map_err(|error| TeamPresenceError(error.into()))?;
-        self.read(team_id).await.map_err(TeamPresenceError)
+        let team_id = Uuid::parse_str(&team.entity().entity_id).map_err(internal)?;
+        self.read(team_id).await
     }
 }

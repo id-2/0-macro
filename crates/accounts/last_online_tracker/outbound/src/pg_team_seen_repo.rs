@@ -4,7 +4,6 @@
 mod test;
 
 use last_online_tracker_core::team_presence::{SeenTeamMember, TeamSeenRepo};
-use rootcause::Report;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -23,8 +22,10 @@ impl PgTeamSeenRepo {
 }
 
 impl TeamSeenRepo for PgTeamSeenRepo {
+    type Err = sqlx::Error;
+
     #[tracing::instrument(err, skip_all, fields(%team_id))]
-    async fn team_people(&self, team_id: Uuid) -> Result<Vec<SeenTeamMember>, Report> {
+    async fn team_people(&self, team_id: Uuid) -> Result<Vec<SeenTeamMember>, Self::Err> {
         let rows = sqlx::query!(
             r#"
             SELECT member.user_id, seen.seen_at as "seen_at?"
@@ -43,7 +44,9 @@ impl TeamSeenRepo for PgTeamSeenRepo {
         rows.into_iter()
             .map(|row| {
                 Ok(SeenTeamMember {
-                    user_id: RoxUserIdStr::parse_from_str(&row.user_id)?.into_owned(),
+                    user_id: RoxUserIdStr::parse_from_str(&row.user_id)
+                        .map_err(|error| sqlx::Error::Decode(Box::new(error)))?
+                        .into_owned(),
                     seen_at: row.seen_at,
                 })
             })

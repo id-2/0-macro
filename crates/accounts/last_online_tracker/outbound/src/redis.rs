@@ -52,6 +52,7 @@ impl LastOnlineRepo for RedisLastOnlineRepo {
         }
     }
 
+    #[tracing::instrument(err, skip_all, fields(users = users.len()))]
     async fn get_last_online_many(
         &self,
         users: &[RoxUserIdStr<'static>],

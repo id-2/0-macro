@@ -52,7 +52,9 @@ impl LastOnlineRepo for Live {
 struct People(Vec<SeenTeamMember>);
 
 impl TeamSeenRepo for People {
-    async fn team_people(&self, team_id: Uuid) -> Result<Vec<SeenTeamMember>, Report> {
+    type Err = std::convert::Infallible;
+
+    async fn team_people(&self, team_id: Uuid) -> Result<Vec<SeenTeamMember>, Self::Err> {
         assert_eq!(team_id, TEAM);
         Ok(self.0.clone())
     }
