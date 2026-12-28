@@ -4,6 +4,3 @@
 
 pub mod redis;
 pub mod time;
-
-#[cfg(feature = "postgres")]
-pub mod pg_team_seen_repo;

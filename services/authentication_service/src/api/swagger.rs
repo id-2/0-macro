@@ -329,7 +329,6 @@ impl Modify for StableTags {
                 /// /user/language
                 user_language_inbound::axum_router::get_user_language_handler::<crate::api::context::UserLanguageServiceType, crate::api::context::AuthorizationService>,
                 user_language_inbound::axum_router::put_user_language_handler::<crate::api::context::UserLanguageServiceType, crate::api::context::AuthorizationService>,
-                team_usage_inbound::axum_router::get_team_usage_handler::<crate::api::context::TeamUsageServiceType, crate::api::context::EntityAccessServiceType, crate::api::context::AuthorizationService>,
                 home_layouts_inbound::axum_router::get_home_layouts_handler::<crate::api::context::HomeLayoutsServiceType, crate::api::context::EntityAccessServiceType, crate::api::context::AuthorizationService>,
                 home_layouts_inbound::axum_router::put_personal_home_layout_handler::<crate::api::context::HomeLayoutsServiceType, crate::api::context::EntityAccessServiceType, crate::api::context::AuthorizationService>,
                 home_layouts_inbound::axum_router::delete_personal_home_layout_handler::<crate::api::context::HomeLayoutsServiceType, crate::api::context::EntityAccessServiceType, crate::api::context::AuthorizationService>,
@@ -391,10 +390,6 @@ impl Modify for StableTags {
                         UserName,
                         AccountStatus,
                         UserLanguage,
-                        team_usage_core::models::TeamUsage,
-                        team_usage_core::models::MemberUsage,
-                        team_usage_core::models::MemberDisk,
-                        team_usage_core::models::ConnectedModel,
                         home_layouts_core::models::ApplicableHomeLayouts,
                         home_layouts_core::models::HomeLayout,
                         home_layouts_core::models::HomeWidgetPlacement,

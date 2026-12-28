@@ -4,7 +4,6 @@ use axum::{Router, routing::get};
 pub use connection_gateway_models::{
     BatchSendMessageBody, BatchSendUniqueMessagesBody, SendMessageBody,
 };
-use last_online_tracker_inbound::axum_router::{TeamPresenceRouterState, team_presence_router};
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
 
@@ -25,11 +24,6 @@ pub fn router(state: AppState) -> Router {
         .merge(connection::router())
         .nest("/message", message::router(state.clone()))
         .nest("/track", entities::router(state.clone()))
-        .merge(team_presence_router(TeamPresenceRouterState {
-            service: state.context.team_presence.clone(),
-            entity_access_service: state.context.entity_access.clone(),
-            authorization_state: state.authorization_state.clone(),
-        }))
         .merge(health::router())
         .with_state(state.clone());
     mount_at_root_and_prefix(inner)

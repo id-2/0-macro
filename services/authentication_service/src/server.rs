@@ -93,10 +93,6 @@ use {
     gtm_invite_outbound::pg_gtm_invite_repo::PgGtmInviteRepo,
 };
 use {
-    team_usage_core::service::TeamUsageServiceImpl,
-    team_usage_outbound::pg_team_usage_repo::PgTeamUsageRepo,
-};
-use {
     home_layouts_core::service::HomeLayoutsServiceImpl,
     home_layouts_outbound::pg_home_layouts_repo::PgHomeLayoutsRepo,
 };
@@ -1152,7 +1148,6 @@ async fn run_server() -> anyhow::Result<()> {
             bots.clone(),
         ));
 
-    let team_usage_service = Arc::new(TeamUsageServiceImpl::new(PgTeamUsageRepo::new(db.clone())));
     let home_layouts_service = Arc::new(HomeLayoutsServiceImpl::new(PgHomeLayoutsRepo::new(
         db.clone(),
     )));
@@ -1296,7 +1291,6 @@ async fn run_server() -> anyhow::Result<()> {
             entity_access_service: entity_access_service_impl,
             referral_service: Arc::new(referral_service),
             user_language_service,
-            team_usage_service,
             home_layouts_service,
             workspace_layouts_service,
             gtm_invite_service,
