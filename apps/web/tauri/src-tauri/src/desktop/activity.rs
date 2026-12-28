@@ -168,11 +168,8 @@ async fn render(
             menu::open_section(&app, route);
         }
         // AppIndicator writes icon updates to disk, so use one pose per state.
-        let tick = clock.tick(
-            input.report,
-            input.paused || cfg!(target_os = "linux"),
-            started.elapsed().as_millis() as u64,
-        );
+        let now = started.elapsed().as_millis() as u64;
+        let tick = clock.tick(input.report, input.paused || cfg!(target_os = "linux"), now);
         let signal = tick.signal;
         let frame = (signal, art::frame_index(signal.track(), tick.frame_ms));
         let labels = (input.report, input.paused, signal);
@@ -213,9 +210,11 @@ async fn render(
             }
             continue;
         };
+        // Include the cost of the AppKit draw in the frame budget.
+        let deadline = started + Duration::from_millis(now + delay);
         tokio::select! {
-            changed=updates.changed()=>if changed.is_err(){break;},
-            _=tokio::time::sleep(Duration::from_millis(delay))=>{}
+            changed = updates.changed() => if changed.is_err() { break; },
+            _ = tokio::time::sleep_until(deadline) => {}
         }
     }
 }

@@ -19,11 +19,9 @@ const TRAY: &[u8] = include_bytes!("art/tray.rgba");
 
 const TRAY_BYTES: usize = TRAY_SIZE as usize * TRAY_SIZE as usize * 4;
 
-/// Absolute time avoids drift when the event loop stalls or the system sleeps.
-/// Zero selects the resting pose of each track when motion is disabled.
-pub(super) fn frame_index(state: &str, elapsed_ms: u64) -> usize {
-    let (duration, samples) = match state {
-        "intro" if elapsed_ms < INTRO_MS => tracks::INTRO,
+fn track(state: &str) -> (u64, &'static [usize]) {
+    match state {
+        "intro" => tracks::INTRO,
         "running" => tracks::RUNNING,
         "waiting" => tracks::WAITING,
         "upload" => tracks::UPLOAD,
@@ -31,11 +29,41 @@ pub(super) fn frame_index(state: &str, elapsed_ms: u64) -> usize {
         "success" => tracks::SUCCESS,
         "error" => tracks::ERROR,
         _ => tracks::IDLE,
-    };
+    }
+}
 
+/// Zero selects the resting pose of each track when motion is disabled.
+pub(super) fn frame_index(state: &str, elapsed_ms: u64) -> usize {
+    if state == "intro" && elapsed_ms >= INTRO_MS {
+        return tracks::IDLE.1[0];
+    }
+    let (duration, samples) = track(state);
     // Both operands are bounded by the generated track duration and sample count.
     let slot = (elapsed_ms % duration) * samples.len() as u64 / duration;
     samples[slot as usize]
+}
+
+/// Invert the frame lookup at the next *distinct* slot. Rounding each
+/// deadline up independently prevents a shortened final frame and sleeps
+/// through holds. Always visit the endpoint to restore the resting icon.
+pub(super) fn next_change(state: &str, elapsed_ms: u64) -> Option<u64> {
+    let (duration, samples) = track(state);
+    let cycles = match state {
+        "running" => 2,
+        "upload" | "download" => 3,
+        _ => 1,
+    };
+    if samples.len() == 1 || elapsed_ms >= duration * cycles {
+        return None;
+    }
+    let position = elapsed_ms % duration;
+    let count = samples.len() as u64;
+    let slot = (position * count / duration) as usize;
+    let mut next = slot + 1;
+    while next < samples.len() && samples[next] == samples[slot] {
+        next += 1;
+    }
+    Some((next as u64 * duration).div_ceil(count) - position)
 }
 
 /// A single encoded PNG for AppKit with the same inset as the installed ICNS.

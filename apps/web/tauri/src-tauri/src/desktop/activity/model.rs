@@ -1,6 +1,6 @@
 //! Status changes interrupt the launch sequence. Updating counts within a
 //! status must never restart it or keep an idle machine awake.
-use super::art::INTRO_MS;
+use super::art::{INTRO_MS, next_change};
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -179,30 +179,26 @@ impl Playback {
         if self.signal == Signal::Intro && signal == Signal::Idle && now < INTRO_MS && !paused {
             signal = Signal::Intro;
         }
-        if signal != self.signal || paused != self.paused {
+        // Only loops restart on resume. Turning motion back on must not
+        // replay a settled alert.
+        let resume = self.paused
+            && !paused
+            && matches!(signal, Signal::Running | Signal::Upload | Signal::Download);
+        if signal != self.signal || resume {
             self.since_ms = now;
             self.signal = signal;
-            self.paused = paused;
         }
-        // Long jobs retain their symbol without a permanent frame timer.
-        let (limit, interval) = match signal {
-            Signal::Intro => (INTRO_MS, 54),
-            Signal::Running => (2 * 3730, 98),
-            Signal::Upload | Signal::Download => (3 * 1100, 100),
-            _ => (0, 0),
-        };
+        self.paused = paused;
         let elapsed = now.saturating_sub(self.since_ms);
-        if paused || elapsed >= limit {
-            return Tick {
-                signal,
-                frame_ms: 0,
-                wake_ms: None,
-            };
-        }
+        let wake_ms = if paused {
+            None
+        } else {
+            next_change(signal.track(), elapsed)
+        };
         Tick {
             signal,
-            frame_ms: elapsed,
-            wake_ms: Some((limit - elapsed).min(interval - elapsed % interval)),
+            frame_ms: if wake_ms.is_some() { elapsed } else { 0 },
+            wake_ms,
         }
     }
 }
