@@ -21,6 +21,7 @@
 //! exactly one resolution wins, and the hold wakes on the store's signal to
 //! read which.
 
+use std::convert::Infallible;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -390,15 +391,21 @@ where
     Announcer: ToolApprovalAnnouncer,
 {
     /// [`OwnerApprovals::hold_in_process`] for a call that waits on
-    /// `question`. `answered` is awaited once the hold is recorded and before
-    /// anyone is told: an answer given meanwhile either finds the hold
-    /// ([`Self::answer_question`]) or is seen here.
-    pub async fn hold_question<E: From<EgressError>>(
+    /// `question`. `answered` reads how the question ended. It is asked once
+    /// the hold is recorded and before anyone is told, so an answer given
+    /// meanwhile either finds the hold ([`Self::answer_question`]) or is seen
+    /// here, and again every [`KEEPALIVE_EVERY`], so one that was recorded but
+    /// never passed on ends the hold too.
+    pub async fn hold_question<E, Answered>(
         &self,
         call: InProcessCall,
         question: Uuid,
-        answered: impl Future<Output = Result<Option<ToolApprovalStatus>, E>> + Send,
-    ) -> Result<ToolApprovalStatus, E> {
+        answered: impl Fn() -> Answered + Send + Sync,
+    ) -> Result<ToolApprovalStatus, E>
+    where
+        E: From<EgressError> + std::fmt::Debug + Send,
+        Answered: Future<Output = Result<Option<ToolApprovalStatus>, E>> + Send,
+    {
         if self
             .inner
             .is_standing(
@@ -436,7 +443,7 @@ where
             guard.disarm();
             return Ok(ToolApprovalStatus::Approved);
         }
-        if let Some(status) = answered.await? {
+        if let Some(status) = answered().await? {
             // Quietly: nobody was told it waits.
             self.inner
                 .store
@@ -454,10 +461,12 @@ where
         );
         self.inner.announcer.requested(&approval, &call.owner).await;
 
-        let resolved = self
-            .inner
-            .await_resolution(&approval, None, call.owner.email_str(), None)
-            .await;
+        let resolved = tokio::select! {
+            resolved = self
+                .inner
+                .await_resolution(&approval, None, call.owner.email_str(), None) => resolved,
+            never = self.inner.catch_up(approval.id, answered) => match never {},
+        };
         guard.disarm();
         Ok(resolved?.status)
     }
@@ -741,6 +750,35 @@ where
         Ok(approved)
     }
 
+    /// Resolve `id` the way its question was `answered`, should whoever took
+    /// the answer have failed to. Runs beside [`Self::await_resolution`], which
+    /// sees the row change.
+    async fn catch_up<E, Answered>(
+        &self,
+        id: ToolApprovalId,
+        answered: impl Fn() -> Answered + Send + Sync,
+    ) -> Infallible
+    where
+        E: From<EgressError> + std::fmt::Debug + Send,
+        Answered: Future<Output = Result<Option<ToolApprovalStatus>, E>> + Send,
+    {
+        loop {
+            tokio::time::sleep(self.timing.keepalive_every).await;
+            let caught_up = async {
+                if let Some(status) = answered().await?
+                    && self.resolve(id, status, None).await?.is_some()
+                {
+                    tracing::warn!(approval = %id, "a held tool call had missed its answer");
+                }
+                Ok::<_, E>(())
+            };
+            if let Err(error) = caught_up.await {
+                // The next pass tries again; the hold's deadline still stands.
+                tracing::warn!(error = ?error, approval = %id, "could not read how a held tool call's question ended");
+            }
+        }
+    }
+
     /// Wait until `id` is no longer pending, keeping the client alive on
     /// `keepalive`, and resolve it as expired at the limit or cancelled when
     /// the client goes away first. The approval as it was resolved.
@@ -964,7 +1002,8 @@ where
     ) -> Result<ToolApprovalStatus, EgressError> {
         // No JSON-RPC request to name; unique so nothing withdraws it.
         let question = rox_uuid::generate_uuid_v7();
-        self.hold_question(call, question, async { Ok(None) }).await
+        self.hold_question(call, question, || async { Ok(None) })
+            .await
     }
 }
 

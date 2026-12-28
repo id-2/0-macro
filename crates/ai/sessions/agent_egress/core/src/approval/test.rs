@@ -494,7 +494,7 @@ async fn an_answer_to_a_question_reaches_every_call_that_waits_on_it() {
         let service = service.clone();
         waiting.push(tokio::spawn(async move {
             service
-                .hold_question(in_process(session), question, async {
+                .hold_question(in_process(session), question, || async {
                     Ok::<_, EgressError>(None)
                 })
                 .await
@@ -535,13 +535,40 @@ async fn a_question_answered_already_is_not_held() {
         .hold_question(
             in_process(AgentSessionId::new()),
             rox_uuid::generate_uuid_v7(),
-            async { Ok::<_, EgressError>(Some(ToolApprovalStatus::Denied)) },
+            || async { Ok::<_, EgressError>(Some(ToolApprovalStatus::Denied)) },
         )
         .await
         .unwrap();
     assert_eq!(status, ToolApprovalStatus::Denied);
     assert_eq!(store.only().status, ToolApprovalStatus::Denied);
     assert!(announcer.heard().is_empty());
+}
+
+/// An answer that was recorded but never passed on, because whoever took it
+/// failed in between, still ends the hold. So does one that can't be read at
+/// first.
+#[tokio::test(start_paused = true)]
+async fn an_answer_that_was_never_passed_on_is_caught_up_with() {
+    let (service, store, _) = service();
+    let reads = std::sync::atomic::AtomicUsize::new(0);
+    let started = tokio::time::Instant::now();
+    let status = service
+        .hold_question(
+            in_process(AgentSessionId::new()),
+            rox_uuid::generate_uuid_v7(),
+            || async {
+                match reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst) {
+                    0 => Ok(None),
+                    1 => Err(EgressError::Internal(rootcause::report!("unreachable"))),
+                    _ => Ok(Some(ToolApprovalStatus::Approved)),
+                }
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(status, ToolApprovalStatus::Approved);
+    assert_eq!(store.only().status, ToolApprovalStatus::Approved);
+    assert_eq!(started.elapsed(), KEEPALIVE_EVERY * 2);
 }
 
 #[test]

@@ -526,12 +526,11 @@ async fn the_answer_to_a_request_reaches_the_call_that_waits_on_it(pool: PgPool)
         answer(second, true).await,
         Err(ActionModesError::Internal(_))
     ));
-    for approve in [false, true] {
-        assert!(matches!(
-            answer(second, approve).await,
-            Err(ActionModesError::AlreadyAnswered)
-        ));
-    }
+    assert!(matches!(
+        answer(second, false).await,
+        Err(ActionModesError::AlreadyAnswered)
+    ));
+    answer(second, true).await.unwrap();
     assert_eq!(
         *heard.answers.lock().unwrap(),
         [(first, false), (second, true)]

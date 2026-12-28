@@ -154,7 +154,7 @@ where
             tool_name,
             arguments: request.content.clone(),
         };
-        let answered = async {
+        let answered = || async {
             let answer = self.actions.answer_to(request).await?;
             anyhow::Ok(answer.map(told))
         };

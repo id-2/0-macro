@@ -722,16 +722,13 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
             .resolve(id, status, Some(&caller.user), now)
             .await?;
         // The same answer again reaches a call that missed it the first time.
-        if (answered || request.status == status)
-            && let Some(held) = &self.held
-        {
+        if !answered && request.status != status {
+            return Err(ActionModesError::AlreadyAnswered);
+        }
+        if let Some(held) = &self.held {
             held.answer(&request, approve, &caller.user).await?;
         }
-        if answered {
-            Ok(())
-        } else {
-            Err(ActionModesError::AlreadyAnswered)
-        }
+        Ok(())
     }
 
     /// Withdraw everything the bot still waits for, as a pause does.

@@ -60,9 +60,9 @@ an approval from the profile in place.
 The call is held under the request's id. `answer_request` passes the answer on
 through the `HeldCalls` port, which resolves that held call and wakes the turn by
 the existing signal, on any replica. The hold reads the request once more after it
-is recorded, so an answer given in between is not missed. Repeating the same answer
-passes it on again if the first attempt failed. A call that ends without the
-owner's yes takes back an approval that was not used.
+is recorded, so an answer given in between is not missed, and then every 15 seconds,
+so an answer that was recorded but not passed on still ends the hold. A call that
+ends without the owner's yes takes back an approval that was not used.
 
 ## How it was found
 
@@ -74,7 +74,8 @@ the request read `approved`, and the turn stayed `blocked`.
 - `an_answer_in_the_bots_profile_lets_its_turn_go_on` runs the gate, the action
   modes and both tables together. It times out when the port is not wired.
 - `an_answer_to_the_request_reaches_the_call_that_waits`,
-  `an_answer_given_before_the_call_waits_is_heard` and
+  `an_answer_given_before_the_call_waits_is_heard`,
+  `an_answer_that_was_never_passed_on_is_caught_up_with` and
   `a_call_that_was_declined_ends_an_approval_of_its_request` cover the parts.
 
 ## Prior art
