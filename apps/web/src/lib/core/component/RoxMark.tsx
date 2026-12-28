@@ -6,6 +6,7 @@ import {
   Show,
 } from 'solid-js';
 import { finishes, type Material } from '../identity/finish';
+import { presets, transitionFrame } from '../identity/flow';
 import { loadingFlow, markMaterial, reflections } from '../identity/material';
 import { inkFor, type MarkState, pen, still } from '../identity/motion';
 import { animateMark } from '../identity/player';
@@ -28,6 +29,8 @@ type MarkProps = {
   monochrome?: boolean;
   /** Actual fraction transferred. Omit when the total is unknown. */
   progress?: number;
+  /** Optional manual pose for the loading sequence editor. */
+  scrub?: { index: number; phase: number };
   label?: string;
 };
 
@@ -47,6 +50,13 @@ export function RoxMark(props: MarkProps) {
   const state = () => props.state ?? 'idle';
   function connect(path: SVGPathElement) {
     createEffect(() => {
+      const scrub = props.scrub;
+      if (scrub && state() === 'loading') {
+        const steps = loadingFlow()?.steps ?? presets.Play;
+        const index = Math.max(0, Math.min(steps.length - 1, scrub.index));
+        path.setAttribute('d', transitionFrame(steps, index, scrub.phase));
+        return;
+      }
       const stop = animateMark(
         path,
         state(),

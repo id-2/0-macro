@@ -176,13 +176,20 @@ export function RoxMaterialSettings() {
         description={t('appearance.roxExportHint')}
       >
         <div class="flex min-w-0 w-full @[460px]:w-64 items-center gap-2">
-          <img
-            width="44"
-            height="44"
-            alt=""
-            class="shrink-0"
-            src={`data:image/svg+xml,${encodeURIComponent(reduced() ? productSvg(markMaterial(), product()) : svg())}`}
-          />
+          <Show
+            when={product()}
+            fallback={
+              <RoxMark size={44} class="shrink-0" state={motion() ? 'loading' : 'idle'} />
+            }
+          >
+            <img
+              width="44"
+              height="44"
+              alt=""
+              class="shrink-0"
+              src={`data:image/svg+xml,${encodeURIComponent(reduced() ? productSvg(markMaterial(), product()) : svg())}`}
+            />
+          </Show>
           <SettingsSelect
             label={t('appearance.roxExport')}
             options={list()}

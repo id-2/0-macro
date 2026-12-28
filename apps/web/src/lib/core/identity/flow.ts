@@ -76,19 +76,26 @@ export function readFlow(input: string) {
 export type Flow = NonNullable<ReturnType<typeof readFlow>>;
 export const durationOf = (steps: Step[]) =>
   steps.reduce((n, s) => n + (s.hold + s.move) * 1000, 0);
+// The editor and the player must agree on the direction of the last
+// transition, even for a one-step loop or an effect with an intermediate pose.
+export function transitionFrame(steps: Step[], index: number, phase: number) {
+  const step = steps[index];
+  const next = steps[(index + 1) % steps.length];
+  return contour(
+    glyphs[step.symbol],
+    glyphs[next.symbol],
+    Math.min(1, Math.max(0, phase)),
+    step.fx + 1
+  );
+}
+
 export function flowFrame(steps: Step[], ms: number) {
   let time = Math.max(ms, 0) % durationOf(steps);
   for (const [index, step] of steps.entries()) {
     const span = 1000 * (step.hold + step.move);
     if (time < span) {
-      const next = steps[(index + 1) % steps.length];
       const delay = step.hold * 1000 - time;
-      const path = contour(
-        glyphs[step.symbol],
-        glyphs[next.symbol],
-        Math.max(0, -delay / (step.move * 1000)),
-        step.fx + 1
-      );
+      const path = transitionFrame(steps, index, -delay / (step.move * 1000));
       return { path, delay };
     }
     time -= span;

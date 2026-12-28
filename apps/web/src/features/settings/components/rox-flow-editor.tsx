@@ -18,9 +18,18 @@ import {
 import { pen } from '@core/identity/motion';
 import { startFileDownload } from '@core/util/createFileDownload';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { createMediaQuery } from '@solid-primitives/media';
 import { Button } from '@ui';
 import { ok } from 'neverthrow';
-import { createMemo, createSignal, Index, Show } from 'solid-js';
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  Index,
+  on,
+  onCleanup,
+  Show,
+} from 'solid-js';
 import { SettingsSelect } from './settings-select';
 
 const symbols: Record<Glyph, () => string> = {
@@ -79,6 +88,55 @@ export function RoxFlowEditor(props: { onEdit: () => void }) {
   const steps = () => loadingFlow()?.steps ?? presets.Play;
   const index = () => Math.min(cursor(), steps().length - 1);
   const current = () => steps()[index()];
+  const [phase, setPhase] = createSignal<number>();
+  const [playing, setPlaying] = createSignal(false);
+  const reduce = createMediaQuery('(prefers-reduced-motion: reduce)');
+  const target = () => steps()[(index() + 1) % steps().length];
+  const scrub = () => {
+    const value = phase();
+    return value === undefined ? undefined : { index: index(), phase: value };
+  };
+
+  // The preview owns just one transition. The app's other loaders keep
+  // their shared clock while the editor is stopped on an arbitrary frame.
+  let request: number | undefined;
+  function stop() {
+    if (request !== undefined) cancelAnimationFrame(request);
+    request = undefined;
+    setPlaying(false);
+  }
+  function seek(value?: number) {
+    stop();
+    setPhase(value);
+  }
+  function replay() {
+    if (playing()) return stop();
+    if (reduce() || document.hidden) return;
+    const duration = current().move * 1000;
+    const from = phase() ?? 0;
+    const start = performance.now() - (from < 1 ? from : 0) * duration;
+    function draw(now: number) {
+      const value = Math.max(0, Math.min(1, (now - start) / duration));
+      setPhase(value);
+      if (value === 1) return stop();
+      request = requestAnimationFrame(draw);
+    }
+    setPlaying(true);
+    draw(performance.now());
+  }
+  function visibility() {
+    if (document.hidden) stop();
+  }
+  document.addEventListener('visibilitychange', visibility);
+  onCleanup(() => {
+    stop();
+    document.removeEventListener('visibilitychange', visibility);
+  });
+  createEffect(on(reduce, stop));
+  // Changing a symbol or its easing should keep the same preview phase.
+  // Only a new preset, closing the editor or Loop resumes the live clock.
+  createEffect(on(steps, stop, { defer: true }));
+
   const selected = createMemo(() => {
     const value = JSON.stringify(steps());
     return presetNames.find((key) => JSON.stringify(presets[key]) === value);
@@ -99,6 +157,7 @@ export function RoxFlowEditor(props: { onEdit: () => void }) {
   function edit(patch: Partial<Step>) {
     const next = steps().slice();
     next[index()] = { ...current(), ...patch };
+    if (phase() === undefined) seek(patch.fx === undefined ? 0 : 0.5);
     save(next, index());
   }
   function move(by: number) {
@@ -106,6 +165,7 @@ export function RoxFlowEditor(props: { onEdit: () => void }) {
     const at = index() + by;
     if (!next[at]) return;
     next.splice(at, 0, ...next.splice(index(), 1));
+    if (phase() === undefined) seek(0);
     save(next, at);
   }
   function timing(key: 'hold' | 'move', input: HTMLInputElement) {
@@ -116,7 +176,7 @@ export function RoxFlowEditor(props: { onEdit: () => void }) {
   return (
     <div class="flex flex-col gap-3 p-3 min-w-0">
       <div class="flex flex-wrap gap-3 items-center">
-        <RoxMark size={56} state="loading" class="shrink-0" />
+        <RoxMark size={72} state="loading" class="shrink-0" scrub={scrub()} />
         <div class="flex-1 min-w-32">
           <SettingsSelect
             label={t('appearance.roxPreset')}
@@ -127,7 +187,9 @@ export function RoxFlowEditor(props: { onEdit: () => void }) {
               name: `${id} · ${(durationOf(presets[id]) / 1000).toFixed(2)} s`,
             }))}
             onChange={(key) => {
-              if (isPreset(key)) save(presets[key], 0);
+              if (!isPreset(key)) return;
+              seek();
+              save(presets[key], 0);
             }}
           />
         </div>
@@ -135,7 +197,9 @@ export function RoxFlowEditor(props: { onEdit: () => void }) {
           {t('appearance.roxJson')}
         </Button>
       </div>
-      <details>
+      <details onToggle={(event) => {
+        if (!event.currentTarget.open) seek();
+      }}>
         <summary class="cursor-pointer text-sm">
           {t('appearance.roxEdit')} · {steps().length} · {(durationOf(steps()) / 1000).toFixed(2)} s
         </summary>
@@ -147,7 +211,10 @@ export function RoxFlowEditor(props: { onEdit: () => void }) {
                 class="size-9 rounded-medium border border-edge aria-pressed:border-accent aria-pressed:bg-accent/10"
                 aria-pressed={index() === i}
                 aria-label={`${t('appearance.roxStep')} ${i + 1} · ${symbols[glyphs[step().symbol]]()}`}
-                onClick={() => setCursor(i)}
+                onClick={() => {
+                  setCursor(i);
+                  seek(0);
+                }}
               >
                 <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" aria-hidden="true">
                   <path
@@ -158,6 +225,30 @@ export function RoxFlowEditor(props: { onEdit: () => void }) {
               </button>
             )}
           </Index>
+        </div>
+        <div class="flex items-center gap-2 text-xs flex-wrap mb-3">
+          <span>{symbols[glyphs[current().symbol]]()} → {symbols[glyphs[target().symbol]]()}</span>
+          <Show when={!reduce()}>
+            <Button variant="ghost" onClick={replay}>
+              {playing() ? t('video.pause') : t('video.play')}
+            </Button>
+          </Show>
+          <Show when={phase() !== undefined}>
+            <Button variant="ghost" onClick={() => seek()}>
+              {t('appearance.roxLoop')}
+            </Button>
+          </Show>
+          <input
+            class="w-full cursor-pointer"
+            type="range"
+            min="0"
+            max="1000"
+            step="1"
+            aria-label={t('appearance.roxEffect')}
+            value={Math.round((phase() ?? 0) * 1000)}
+            aria-valuetext={`${Math.round((phase() ?? 0) * 100)}%`}
+            onInput={(event) => seek(event.currentTarget.valueAsNumber / 1000)}
+          />
         </div>
         <div class="grid grid-cols-2 gap-2 text-xs">
           <div class="min-w-0">
@@ -204,6 +295,7 @@ export function RoxFlowEditor(props: { onEdit: () => void }) {
             <Button variant="ghost" onClick={() => {
               const next = steps().slice();
               next.splice(index() + 1, 0, { ...current(), symbol: glyph.play });
+              seek(0);
               save(next, index() + 1);
             }}>
               {t('appearance.roxAdd')}

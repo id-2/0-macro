@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attachFavicon } from './favicon';
 import { isMaterial, lightPosition, materials } from './finish';
-import { durationOf, flowFrame, glyphs, presets, readFlow } from './flow';
+import {
+  durationOf,
+  flowFrame,
+  glyphs,
+  presets,
+  readFlow,
+  transitionFrame,
+} from './flow';
 import { contour, effectCount, glyph } from './geometry';
 import { frame, initial, sections } from './motion';
 import { animateMark } from './player';
@@ -316,4 +323,16 @@ it('turns through a horizontal pose instead of flattening two opposing arrows', 
   for (const effect of [1, 18, 19, 24, 25]) {
     expect(contour('up', 'down', 0.5, effect)).toBe(left);
   }
+});
+
+it('scrubs the last transition into the first pose without including its hold', () => {
+  const steps = [
+    { symbol: glyph.play, fx: 60, hold: 2, move: 0.5 },
+    { symbol: glyph.right, fx: 64, hold: 1, move: 0.25 },
+  ];
+  expect(transitionFrame(steps, 1, 0.5)).toBe(flowFrame(steps, 3625).path);
+  expect(transitionFrame(steps, 1, 1)).toBe(flowFrame(steps, 0).path);
+  const one = steps.slice(1);
+  expect(transitionFrame(one, 0, 0.5)).toBe(flowFrame(one, 1125).path);
+  expect(transitionFrame(one, 0, 1)).toBe(transitionFrame(one, 0, 0));
 });
