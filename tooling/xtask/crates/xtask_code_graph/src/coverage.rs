@@ -13,7 +13,7 @@ const NOT_MODELLED: [&str; 10] = [
     "calls observed in a running system: every edge comes from committed text",
     "GraphQL: operations are not joined to resolvers, only to the code that names them",
     "code made by macros and derives, except the names written inside a macro call",
-    "Rust types: a method call is matched by the receiver's written type or by a unique name",
+    "Rust types: a method call is matched by the receiver's written type or by a unique name, and by its type alone when the name is an everyday one such as `get` or `remove`",
     "TypeScript types: a receiver's class is known from its written type, a field or `new`, not from what a call returns",
     "browser tests: the page they open is not joined to the code behind it",
     "routes, topics and SQL put together at run time",

@@ -77,7 +77,7 @@ calls = ["send", "execute"]
 beside = ["json", "body", "header", "headers", "bearer_auth", "multipart", "form", "post", "put", "patch", "request", "inject_trace_headers"]
 paths = ["crates/", "services/", "tooling/"]
 except = ["crates/clients/services/", "crates/aws/"]
-without = ["put_object", "delete_object", "delete_objects", "get_object", "copy_object", "send_message", "send_message_batch", "send_email", "publish", "put_item", "delete_item", "update_item", "query"]
+without = ["put_object", "delete_object", "delete_objects", "get_object", "copy_object", "send_message", "send_message_batch", "send_email", "publish", "put_item", "delete_item", "update_item"]
 
 [[rule]]
 effect = "sends_data"

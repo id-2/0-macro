@@ -154,3 +154,134 @@ fn recall_does_not_count_a_test_for_editing_itself() {
     let together = recall(&revision, &revision, &[test, edit(REPOSITORY, 13)]);
     assert_eq!((together.found.len(), together.missed.len()), (1, 0));
 }
+
+/// The impact of two sets of files with the change between them given.
+fn impact_between(old: &[(&str, &str)], new: &[(&str, &str)], changes: &[FileChange]) -> Impact {
+    let base = fixture::linked(&fixture::files(old));
+    let head = fixture::linked(&fixture::files(new));
+    impact(
+        &Revision {
+            commit: "base",
+            linked: &base,
+        },
+        &Revision {
+            commit: "head",
+            linked: &head,
+        },
+        changes,
+    )
+}
+
+fn change(path: &str, old_lines: &[(u32, u32)], new_lines: &[(u32, u32)]) -> FileChange {
+    FileChange {
+        old_path: Some(path.to_string()),
+        new_path: Some(path.to_string()),
+        old_lines: old_lines.to_vec(),
+        new_lines: new_lines.to_vec(),
+    }
+}
+
+#[test]
+fn a_change_that_only_deletes_lines_reaches_its_tests() {
+    let shorter = fixture::edited(SERVICE, "        self.notes.delete(id);\n", "");
+    let edit = change(SERVICE, &[(11, 11)], &[]);
+
+    let found = impact_between(&[], &[(SERVICE, &shorter)], std::slice::from_ref(&edit));
+
+    let names: Vec<_> = packages(&found).into_iter().map(|(name, _)| name).collect();
+    assert_eq!(names, ["notes_core", "notes_inbound"]);
+
+    // An import that is gone is still a change outside every item.
+    let import = change("crates/notes/inbound/src/lib.rs", &[(1, 1)], &[]);
+    let found = impact_between(&[], &[], &[import]);
+    assert_eq!(found.unknown.loose_files.len(), 1);
+}
+
+#[test]
+fn a_test_in_a_program_of_a_package_is_named_as_the_runner_does() {
+    let program = "pub fn fold() {}\n\n#[cfg(test)]\nmod test;\n\nfn main() {}\n";
+    let test = "use super::*;\n\n#[test]\nfn folds() {\n    fold();\n}\n";
+    let files = [
+        ("crates/notes/core/src/bin/fold/main.rs", program),
+        ("crates/notes/core/src/bin/fold/test.rs", test),
+    ];
+
+    let edit = change(files[0].0, &[(1, 1)], &[(1, 1)]);
+    let found = impact_between(&files, &files, &[edit]);
+
+    assert_eq!(
+        packages(&found),
+        [(
+            "notes_core",
+            "just rust-test -p notes_core -- --exact test::folds"
+        )]
+    );
+}
+
+#[test]
+fn a_file_no_package_covers_is_named() {
+    let edits = [
+        change("Cargo.toml", &[(1, 1)], &[(1, 1)]),
+        change("vendor/sqlx-core/src/lib.rs", &[(1, 1)], &[(1, 1)]),
+        change("packages/sdk/src/generated/client.ts", &[(1, 1)], &[(1, 1)]),
+    ];
+
+    let found = impact_between(&[], &[], &edits);
+
+    assert_eq!(
+        Vec::from_iter(found.tests.uncovered),
+        [
+            "a package manifest changed: Cargo.toml",
+            "code the graph does not read changed: vendor/sqlx-core/src/lib.rs",
+            "generated code changed: packages/sdk/src/generated/client.ts",
+        ]
+    );
+    assert_eq!(found.tests.whole, []);
+}
+
+#[test]
+fn a_test_with_a_local_path_is_run_although_a_request_is_shorter() {
+    let helper = "export function shown(): string {\n  return 'a';\n}\n";
+    let middle = "import { shown } from './shown';\n\nexport function list(): string {\n  return shown();\n}\n";
+    let view =
+        "import { list } from './list';\n\nexport function view(): string {\n  return list();\n}\n";
+    let test = "import { expect, test } from 'bun:test';\nimport { Notes } from '../src/notes';\nimport { view } from '../src/view';\n\ntest('shows', () => {\n  new Notes().remove('1');\n  expect(view()).toBe('a');\n});\n";
+    let files = [
+        ("packages/sdk/src/shown.ts", helper),
+        ("packages/sdk/src/list.ts", middle),
+        ("packages/sdk/src/view.ts", view),
+        ("packages/sdk/tests/view.test.ts", test),
+    ];
+    let edits = [
+        change(files[0].0, &[(2, 2)], &[(2, 2)]),
+        change("crates/notes/inbound/src/lib.rs", &[(11, 11)], &[(11, 11)]),
+    ];
+
+    let found = impact_between(&files, &files, &edits);
+
+    let sdk: Vec<_> = packages(&found)
+        .into_iter()
+        .filter(|(name, _)| *name == "packages/sdk")
+        .collect();
+    assert_eq!(
+        sdk,
+        [(
+            "packages/sdk",
+            "(\\cd packages/sdk && bun test tests/view.test.ts)"
+        )]
+    );
+}
+
+#[test]
+fn a_method_with_an_everyday_name_is_an_unknown_area() {
+    let found = impact_of(
+        SERVICE,
+        "self.notes.delete(id);",
+        "self.notes.delete(id + 1);",
+    );
+
+    assert_eq!(
+        Vec::from_iter(found.unknown.common_names),
+        [format!("{SERVICE}#NoteService::remove")]
+    );
+}

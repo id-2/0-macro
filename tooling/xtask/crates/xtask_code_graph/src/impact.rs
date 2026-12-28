@@ -4,10 +4,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use crate::change::{self, Side, Touched};
+use crate::change::{self, Touched};
 use crate::extract::{self, Language};
-use crate::graph::{Confidence, EdgeKind, NodeId, NodeKind};
+use crate::graph::{Confidence, Edge, EdgeKind, NodeId, NodeKind};
 use crate::link::Linked;
+use crate::link::rust::is_common_method;
 use crate::repo::FileChange;
 use crate::testing::{Selection, TestRun};
 use crate::walk::{self, Direction, Reached};
@@ -68,6 +69,13 @@ pub struct Impact {
     pub unknown: Unknown,
 }
 
+/// The part of an impact that says what to run, with what it may have missed.
+#[derive(Debug, Serialize)]
+pub struct TestAnswer<'i> {
+    pub tests: &'i Selection,
+    pub unknown: &'i Unknown,
+}
+
 /// Where the answer may be short, for this change only.
 #[derive(Debug, Default, Serialize)]
 pub struct Unknown {
@@ -77,13 +85,15 @@ pub struct Unknown {
     pub loose_files: BTreeSet<String>,
     /// Names, SQL and routes in changed code that were not resolved.
     pub gaps: Vec<String>,
+    /// Changed methods whose name says nothing, such as `remove`: a caller is
+    /// found only where the type it calls them on is written.
+    pub common_names: BTreeSet<String>,
     /// Changed items nothing in the graph refers to.
     pub unreferenced: Vec<String>,
 }
 
 pub fn impact(base: &Revision, head: &Revision, changes: &[FileChange]) -> Impact {
-    let old = change::touched(&base.linked.graph, changes, Side::Old);
-    let new = change::touched(&head.linked.graph, changes, Side::New);
+    let (old, new) = change::both(&base.linked.graph, &head.linked.graph, changes);
 
     // Deleted items exist only in the base, so both graphs are asked.
     let removed: Touched = Touched {
@@ -112,6 +122,20 @@ pub fn impact(base: &Revision, head: &Revision, changes: &[FileChange]) -> Impac
         Direction::Dependents,
         walk::is_code,
     );
+    // The best path to a test may cross a request while a longer one does not.
+    let without_requests = |edge: &Edge| walk::is_code(edge) && edge.kind != EdgeKind::Requests;
+    let local_dependents = walk::reach(
+        graph,
+        new.nodes.keys().copied(),
+        Direction::Dependents,
+        without_requests,
+    );
+    let old_local_dependents = walk::reach(
+        &base.linked.graph,
+        removed.nodes.keys().copied(),
+        Direction::Dependents,
+        without_requests,
+    );
     let dependencies = walk::reach(
         graph,
         production(head.linked, &new),
@@ -129,6 +153,8 @@ pub fn impact(base: &Revision, head: &Revision, changes: &[FileChange]) -> Impac
     let (new_logs, removed_logs) = log_changes(base.linked, head.linked, &old, &new);
 
     let mut tests = TestRun::new(changes);
+    tests.add(head.linked, &local_dependents, head.linked);
+    tests.add(base.linked, &old_local_dependents, head.linked);
     tests.add(head.linked, &dependents, head.linked);
     tests.add(base.linked, &old_dependents, head.linked);
 
@@ -161,7 +187,7 @@ pub struct Recall {
 /// Starts from the changed production code alone, as if the tests were hidden.
 pub fn recall(base: &Revision, head: &Revision, changes: &[FileChange]) -> Recall {
     let graph = &head.linked.graph;
-    let new = change::touched(graph, changes, Side::New);
+    let (_, new) = change::both(&base.linked.graph, graph, changes);
     let reached = walk::reach(
         graph,
         production(head.linked, &new),
@@ -467,7 +493,23 @@ fn unknown(linked: &Linked, new: &Touched, old: &Touched, changes: &[FileChange]
         .map(|n| n.id.clone())
         .collect();
 
+    let common_names = new
+        .nodes
+        .keys()
+        .filter_map(|node| graph.nodes.get(*node))
+        .filter(|n| !n.in_tests && matches!(n.kind, NodeKind::Function | NodeKind::TraitMethod))
+        .filter(|n| {
+            // These are called by the type's name, which is resolved.
+            let is_constructor = |name: &str| matches!(name, "new" | "default" | "from");
+            n.label
+                .rsplit_once("::")
+                .is_some_and(|(_, name)| is_common_method(name) && !is_constructor(name))
+        })
+        .map(|n| n.id.clone())
+        .collect();
+
     Unknown {
+        common_names,
         unmodelled_files: new.unmodelled.iter().cloned().chain(deleted).collect(),
         loose_files: new
             .loose

@@ -100,11 +100,22 @@ pub fn cargo_package(path: &str, text: &str, renamed: &BTreeMap<String, String>)
         }));
     }
 
+    let dir = parent(path);
+    let programs = manifest
+        .get("bin")
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|program| program.get("path")?.as_str())
+        .map(|file| format!("{dir}/{file}"))
+        .collect();
+
     Some(Crate {
         name: library.replace('-', "_"),
         package: package.to_string(),
-        dir: parent(path),
+        dir,
         dependencies,
+        programs,
     })
 }
 

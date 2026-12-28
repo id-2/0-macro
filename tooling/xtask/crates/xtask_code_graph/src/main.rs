@@ -33,7 +33,7 @@ use clap::{Args, Parser, Subcommand};
 use rootcause::{Report, prelude::bail};
 use serde::Serialize;
 
-use impact::Revision;
+use impact::{Revision, TestAnswer};
 use link::Linked;
 use overlap::OverlapReport;
 use permissions::Locale;
@@ -214,7 +214,11 @@ fn main() -> Result<(), Report> {
         }
         Query::Tests(range) => {
             let found = loader.compare(&range, impact::impact)?;
-            print(range.json, &found.tests, report::tests)
+            let answer = TestAnswer {
+                tests: &found.tests,
+                unknown: &found.unknown,
+            };
+            print(range.json, &answer, report::tests)
         }
         Query::Recall(range) => {
             let found = loader.compare(&range, impact::recall)?;
@@ -241,7 +245,11 @@ fn main() -> Result<(), Report> {
             let Some(found) = permissions::all(&revision, &id, locale) else {
                 bail!("there is no extension {id} at {}", range.head);
             };
-            print(range.json, &vec![found], |r| report::permissions(r))
+            let answer = permissions::Answer {
+                extensions: vec![found],
+                unread: loaded.linked.unread_manifests.clone(),
+            };
+            print(range.json, &answer, report::permissions)
         }
         Query::Permissions {
             range,
@@ -253,8 +261,11 @@ fn main() -> Result<(), Report> {
                 snapshot: &pair.head.snapshot,
                 linked: &pair.head.linked,
             };
-            let found = permissions::changes(&pair.base.linked, &revision, locale);
-            print(range.json, &found, |r| report::permissions(r))
+            let answer = permissions::Answer {
+                extensions: permissions::changes(&pair.base.linked, &revision, locale),
+                unread: pair.head.linked.unread_manifests.clone(),
+            };
+            print(range.json, &answer, report::permissions)
         }
         Query::Explain { node, at } => {
             let loaded = loader.load(&at.rev)?;

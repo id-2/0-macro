@@ -148,3 +148,46 @@ fn an_outside_name_seen_through_the_parent_module_is_no_gap() {
     let gaps: Vec<_> = linked.gaps.iter().map(|gap| gap.text.as_str()).collect();
     assert!(!gaps.contains(&"Uuid::now_v7"), "{gaps:?}");
 }
+
+#[test]
+fn sql_in_a_typescript_template_names_its_tables() {
+    let path = "services/files/src/index.ts";
+    let text = "export async function clear(id: string) {\n  await sql`DELETE FROM drafts\n    WHERE id = ${id}`;\n  await db.query(`SELECT id FROM ${table}`);\n}\n";
+    let linked = fixture::linked(&fixture::files(&[(path, text)]));
+    let graph = &linked.graph;
+    let node = graph.find(&format!("{path}#clear")).expect("the function");
+
+    let touched: Vec<_> = graph
+        .outgoing(node)
+        .filter_map(|e| graph.nodes.get(e.to))
+        .map(|n| n.id.as_str())
+        .collect();
+    assert!(touched.contains(&"table:drafts"), "{touched:?}");
+    assert!(
+        touched.iter().any(|id| id.starts_with("effect:deletes")),
+        "{touched:?}"
+    );
+    let gaps: Vec<_> = linked
+        .gaps
+        .iter()
+        .filter(|g| g.node == node && g.kind == GapKind::DynamicSql)
+        .map(|g| g.line)
+        .collect();
+    assert_eq!(gaps, [4]);
+}
+
+#[test]
+fn a_request_with_a_query_string_sends_data() {
+    let path = "crates/notes/outbound/src/calendar.rs";
+    let text = "pub async fn remove(client: &Client) {\n    client.delete(URL).bearer_auth(token()).query(&[(\"a\", \"b\")]).send().await;\n}\n";
+    let linked = fixture::linked(&fixture::files(&[(path, text)]));
+    let graph = &linked.graph;
+    let node = graph.find(&format!("{path}#remove")).expect("the function");
+
+    assert!(
+        graph
+            .outgoing(node)
+            .filter_map(|e| graph.nodes.get(e.to))
+            .any(|n| n.id.starts_with("effect:sends_data"))
+    );
+}

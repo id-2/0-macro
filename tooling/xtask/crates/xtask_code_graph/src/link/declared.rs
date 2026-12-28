@@ -265,6 +265,7 @@ pub fn add_extensions(linked: &mut Linked, snapshot: &Snapshot, files: &[FileNod
             continue;
         }
         let Some(manifest) = data::manifest(text) else {
+            linked.unread_manifests.insert(path.clone());
             continue;
         };
 

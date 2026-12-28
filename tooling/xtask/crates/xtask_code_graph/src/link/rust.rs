@@ -145,6 +145,8 @@ pub struct Crate {
     pub dir: String,
     /// Names of direct dependencies as code writes them, development ones too.
     pub dependencies: BTreeSet<String>,
+    /// Files the manifest names as programs, from the repository root.
+    pub programs: BTreeSet<String>,
 }
 
 struct File<'a> {
@@ -738,7 +740,7 @@ impl<'a> RustNames<'a> {
 
     /// Last resort: every method of this name the crate could call.
     fn by_method_name(&self, place: &Place, name: &str) -> Found {
-        if COMMON_METHODS.binary_search(&name).is_ok() {
+        if is_common_method(name) {
             return Found::External;
         }
         let Some(named) = self.methods.get(name) else {
@@ -800,6 +802,11 @@ impl<'a> RustNames<'a> {
 
         Found::Nodes(nodes, confidence)
     }
+}
+
+/// True for a name so usual that it does not hint at the method meant.
+pub fn is_common_method(name: &str) -> bool {
+    COMMON_METHODS.binary_search(&name).is_ok()
 }
 
 /// `src/a/b.rs` is `a::b`; `lib.rs`, `main.rs` and `mod.rs` name their directory.

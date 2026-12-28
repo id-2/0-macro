@@ -6,12 +6,11 @@ use std::fmt::Write;
 use crate::coverage::Coverage;
 use crate::export::BuildManifest;
 use crate::graph::NodeId;
-use crate::impact::{EffectChange, Finding, Impact, Recall};
+use crate::impact::{EffectChange, Finding, Impact, Recall, TestAnswer, Unknown};
 use crate::link::Linked;
 use crate::overlap::OverlapReport;
-use crate::permissions::ExtensionReport;
+use crate::permissions::Answer;
 use crate::rules::EffectKind;
-use crate::testing::Selection;
 use crate::walk;
 
 /// Longer lists end with a count.
@@ -122,21 +121,30 @@ pub fn impact(impact: &Impact) -> String {
     );
 
     page.line("");
-    page.line(tests(&impact.tests));
+    page.line(tests(&TestAnswer {
+        tests: &impact.tests,
+        unknown: &impact.unknown,
+    }));
 
-    let unknown = &impact.unknown;
+    page.text
+}
+
+fn unknown(page: &mut Page, unknown: &Unknown) {
     page.section(
         "Unknown: files no reader understands",
         &unknown.unmodelled_files,
     );
     page.section("Unknown: changes outside named items", &unknown.loose_files);
     page.section("Unknown: names, SQL and routes not resolved", &unknown.gaps);
+    page.section(
+        "Unknown: methods with an everyday name, whose callers are found by type only",
+        &unknown.common_names,
+    );
     page.section("Changed items nothing refers to", &unknown.unreferenced);
-
-    page.text
 }
 
-pub fn tests(selection: &Selection) -> String {
+pub fn tests(answer: &TestAnswer) -> String {
+    let selection = answer.tests;
     let mut page = Page::default();
     page.line("## Tests to run");
     page.line("These come first. They do not replace the checks CI runs.");
@@ -177,6 +185,10 @@ pub fn tests(selection: &Selection) -> String {
         }),
     );
     page.section(
+        "No package's tests cover these: choose by hand",
+        &selection.uncovered,
+    );
+    page.section(
         "May be affected, through a name with several targets",
         selection
             .maybe
@@ -191,6 +203,7 @@ pub fn tests(selection: &Selection) -> String {
             .iter()
             .map(|m| format!("{}: {} tests", m.package, m.tests)),
     );
+    unknown(&mut page, answer.unknown);
 
     page.text
 }
@@ -241,7 +254,12 @@ pub fn overlap(report: &OverlapReport) -> String {
             ("both change", &overlap.same_symbols),
             ("both touch the file", &overlap.same_files),
             ("one uses what the other changes", &overlap.dependencies),
+            (
+                "one may use what the other changes, by name only",
+                &overlap.possible_dependencies,
+            ),
             ("both write the table", &overlap.same_tables),
+            ("one alters the table the other reads", &overlap.read_tables),
             ("migration order", &overlap.migrations),
             ("both ask for the permission", &overlap.same_permissions),
         ];
@@ -257,14 +275,22 @@ pub fn overlap(report: &OverlapReport) -> String {
     page.text
 }
 
-pub fn permissions(reports: &[ExtensionReport]) -> String {
+pub fn permissions(answer: &Answer) -> String {
     let mut page = Page::default();
-    if reports.is_empty() {
-        page.line("No extension asks for more or less than before.");
+    if answer.extensions.is_empty() {
+        page.line("No extension that was read asks for more or less than before.");
     }
+    page.section(
+        "Unknown: manifests that do not parse, so what they ask for is not known",
+        &answer.unread,
+    );
 
-    for report in reports {
-        let state = if report.is_new { " (new)" } else { "" };
+    for report in &answer.extensions {
+        let state = match (report.is_new, report.is_removed) {
+            (true, _) => " (new)",
+            (_, true) => " (removed)",
+            _ => "",
+        };
         page.heading(&format!("{}{state}", report.extension));
         for permission in &report.added {
             let optional = if permission.optional {

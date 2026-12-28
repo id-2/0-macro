@@ -23,10 +23,19 @@ pub enum Locale {
     Ru,
 }
 
+#[derive(Debug, Serialize)]
+pub struct Answer {
+    pub extensions: Vec<ExtensionReport>,
+    /// Manifests that do not parse: what they ask for is not known.
+    pub unread: BTreeSet<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ExtensionReport {
     pub extension: String,
     pub is_new: bool,
+    /// The extension is gone from the repository.
+    pub is_removed: bool,
     pub added: Vec<PermissionReport>,
     pub removed: Vec<String>,
 }
@@ -64,6 +73,22 @@ pub struct Revision<'r> {
 
 /// Extensions whose permissions differ between two revisions.
 pub fn changes(base: &Linked, head: &Revision, locale: Locale) -> Vec<ExtensionReport> {
+    let gone = base
+        .manifests
+        .iter()
+        .filter(|(id, _)| !head.linked.manifests.contains_key(*id))
+        .map(|(id, manifest)| ExtensionReport {
+            extension: id.clone(),
+            is_new: false,
+            is_removed: true,
+            added: Vec::new(),
+            removed: manifest
+                .permissions
+                .iter()
+                .map(|p| p.capability.clone())
+                .collect(),
+        });
+
     head.linked
         .manifests
         .iter()
@@ -113,10 +138,12 @@ pub fn changes(base: &Linked, head: &Revision, locale: Locale) -> Vec<ExtensionR
             (!added.is_empty() || !removed.is_empty()).then(|| ExtensionReport {
                 extension: id.clone(),
                 is_new: before.is_none(),
+                is_removed: false,
                 added,
                 removed,
             })
         })
+        .chain(gone)
         .collect()
 }
 
@@ -127,6 +154,7 @@ pub fn all(revision: &Revision, id: &str, locale: Locale) -> Option<ExtensionRep
     Some(ExtensionReport {
         extension: id.to_string(),
         is_new: false,
+        is_removed: false,
         added: manifest
             .permissions
             .iter()

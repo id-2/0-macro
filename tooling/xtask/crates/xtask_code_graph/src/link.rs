@@ -77,6 +77,8 @@ pub struct Linked {
     pub gaps: Vec<Gap>,
     pub names: BTreeMap<&'static str, NameCounts>,
     pub manifests: BTreeMap<String, Manifest>,
+    /// Extension manifests that do not parse.
+    pub unread_manifests: BTreeSet<String>,
     /// Documentation of a capability in the vocabulary.
     pub capability_docs: BTreeMap<String, String>,
     /// Host methods a capability opens, from the table in the web host.
@@ -91,6 +93,8 @@ pub struct Linked {
 pub struct Packages {
     /// Rust: directory to package name.
     pub crates: BTreeMap<String, String>,
+    /// Rust: files that `Cargo.toml` names as programs of their own.
+    pub programs: BTreeSet<String>,
     /// npm: directory to its `test` script.
     pub scripts: BTreeMap<String, Option<String>>,
     /// The test library a TypeScript file imports.
@@ -196,6 +200,7 @@ pub fn link(snapshot: &Snapshot, rules: &Rules) -> Result<Linked, Report> {
         gaps: Vec::new(),
         names: BTreeMap::new(),
         manifests: BTreeMap::new(),
+        unread_manifests: BTreeSet::new(),
         capability_docs: BTreeMap::new(),
         host_methods: BTreeMap::new(),
         packages: Packages {
@@ -204,6 +209,12 @@ pub fn link(snapshot: &Snapshot, rules: &Rules) -> Result<Linked, Report> {
                 .crates()
                 .iter()
                 .map(|c| (c.dir.clone(), c.package.clone()))
+                .collect(),
+            programs: context
+                .rust
+                .crates()
+                .iter()
+                .flat_map(|c| c.programs.iter().cloned())
                 .collect(),
             scripts: npm.into_iter().map(|p| (p.dir, p.test_script)).collect(),
             test_libraries: files

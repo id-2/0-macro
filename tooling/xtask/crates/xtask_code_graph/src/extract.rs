@@ -9,7 +9,7 @@ pub use source::loose_json;
 use crate::facts::FileFacts;
 
 /// How a file takes part in the graph.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Language {
     Rust,
     TypeScript,

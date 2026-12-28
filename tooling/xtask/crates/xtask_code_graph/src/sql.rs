@@ -18,6 +18,27 @@ struct Token {
     line: u32,
 }
 
+/// Stands in a text for a part put in at run time; never read as a name.
+pub const COMPUTED: &str = " 0 ";
+
+/// True when a computed part stands where a table is named.
+pub fn has_computed_table(sql: &str) -> bool {
+    let tokens = tokenize(sql, 1);
+
+    tokens.iter().enumerate().any(|(at, token)| {
+        let names_table = !token.quoted
+            && ["FROM", "JOIN", "INTO", "UPDATE", "TABLE"]
+                .iter()
+                .any(|word| token.text.eq_ignore_ascii_case(word));
+        names_table
+            && tokens
+                .iter()
+                .skip(at + 1)
+                .find(|t| t.quoted || !is_skipped_before_name(&t.text))
+                .is_some_and(|t| t.text == COMPUTED.trim())
+    })
+}
+
 /// True when a string looks like a statement worth scanning.
 pub fn looks_like_sql(text: &str) -> bool {
     let first = text

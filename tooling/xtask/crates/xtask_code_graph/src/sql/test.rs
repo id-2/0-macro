@@ -78,3 +78,14 @@ fn a_function_in_a_lateral_join_is_no_table() {
         [("a".to_string(), TableAction::Reads)]
     );
 }
+
+#[test]
+fn a_computed_part_is_never_a_table() {
+    let computed = format!("SELECT id FROM {COMPUTED} ORDER BY id");
+    assert_eq!(uses(&computed), []);
+    assert!(has_computed_table(&computed));
+
+    let value = format!("DELETE FROM a WHERE id = {COMPUTED}");
+    assert_eq!(uses(&value), [("a".to_string(), TableAction::Deletes)]);
+    assert!(!has_computed_table(&value));
+}

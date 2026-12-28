@@ -68,3 +68,30 @@ fn an_unchanged_extension_is_not_reported() {
 
     assert_eq!(changes(&linked, &revision, Locale::En), []);
 }
+
+#[test]
+fn a_removed_extension_gives_its_permissions_back() {
+    let base = fixture::linked(&fixture::files(&[]));
+    let mut files = fixture::files(&[]);
+    files.remove(MANIFEST);
+    let snapshot = fixture::snapshot(&files);
+    let linked = fixture::linked(&files);
+    let revision = Revision {
+        snapshot: &snapshot,
+        linked: &linked,
+    };
+
+    let found = changes(&base, &revision, Locale::En);
+
+    let report = found.first().expect("one extension");
+    assert!(report.is_removed);
+    assert_eq!(report.removed, ["documents.write"]);
+}
+
+#[test]
+fn a_manifest_that_does_not_parse_is_named() {
+    let files = fixture::files(&[(MANIFEST, "{\"id\": \"rox.notes\", \"version\": 1}")]);
+    let linked = fixture::linked(&files);
+
+    assert_eq!(Vec::from_iter(linked.unread_manifests), [MANIFEST]);
+}

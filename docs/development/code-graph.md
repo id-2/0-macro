@@ -15,7 +15,7 @@ changes. Nothing may use the graph to grant access or to skip a required check.
 | Command | Answer |
 | --- | --- |
 | `cargo x code-graph impact` | Tests, routes, SDK methods, commands, effects and unknown areas a change reaches |
-| `cargo x code-graph tests` | The tests to run, as commands, with the chain that led to each package |
+| `cargo x code-graph tests` | The tests to run, as commands, with the chain that led to each package and what may be missed |
 | `cargo x code-graph overlap A B …` | Conflicts, shared functions, tables, migrations and permissions, and code of one branch that uses what another changes |
 | `cargo x code-graph permissions` | New extension capabilities: what each opens, why it is asked for, which code uses it (`--locale ru` for Russian) |
 | `cargo x code-graph explain NODE` | Every edge of one node; part of an id lists the matches |
@@ -70,6 +70,13 @@ To teach the graph a new client, provider or queue, add a rule to
 - **Remote**: the test reaches the change only through an HTTP request, so it
   runs against a fake server unless it is an end-to-end test.
 - **Whole package**: a manifest, snapshot, fixture or unread file changed.
+- **No package**: the root manifest, vendored or generated code changed. The
+  graph cannot say what to run, so it names the file.
+
+Read the **Unknown** sections of the same answer too. They list what the change
+touches and the graph could not follow, such as a changed import, an unresolved
+name, or a method with an everyday name (`get`, `remove`), whose callers are
+found only where the receiver's type is written.
 
 The answer errs towards more. A new interface text changes the message
 catalogue, which every view reads through `t`, so it reaches most web tests.
@@ -77,6 +84,13 @@ catalogue, which every view reads through `t`, so it reaches most web tests.
 The selection orders work before a push. It does not replace
 `cargo x nextest-filter`, `vitest --changed` or PR CI, which select by package
 and stay the ones that decide.
+
+## How far to trust an overlap
+
+Branches are compared on the graph of the base. A call that a branch adds has no
+edge there, so it is matched by name and listed apart as "may use"; a name that
+more than four items share is left out. A table that one branch alters is
+reported against code of the other that reads it, whichever column changed.
 
 ## What it does not see
 

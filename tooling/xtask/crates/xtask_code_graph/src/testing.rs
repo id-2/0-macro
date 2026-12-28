@@ -4,11 +4,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
+use crate::change;
 use crate::extract::{self, Language};
 use crate::graph::{Confidence, EdgeKind, NodeKind};
 use crate::link::rust::module_path;
 use crate::link::{self, Linked};
 use crate::repo::FileChange;
+use crate::snapshot;
 use crate::walk::{self, Cost, Direction, Reached};
 
 /// A longer list is no easier to run than the whole package.
@@ -38,6 +40,8 @@ pub struct Selection {
     pub remote: Vec<PackageCount>,
     /// Run these whole: the graph cannot pick tests for part of the change.
     pub whole: Vec<WholePackage>,
+    /// Changed files the graph does not read and no package's tests cover.
+    pub uncovered: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -166,6 +170,7 @@ impl<'c> TestRun<'c> {
                 });
         }
 
+        let (whole, uncovered) = whole_packages(linked, changes);
         Selection {
             run: run
                 .into_iter()
@@ -182,7 +187,8 @@ impl<'c> TestRun<'c> {
                 .collect(),
             maybe: counts(maybe),
             remote: counts(remote),
-            whole: whole_packages(linked, changes),
+            whole,
+            uncovered,
         }
     }
 }
@@ -229,8 +235,14 @@ fn runner(linked: &Linked, id: &str) -> Option<Runner> {
     if extract::language(file) == Some(Language::Rust) {
         let (dir, package) = nearest(&linked.packages.crates, file)?;
         let mut name = module_path(dir, file);
-        // `tests/crm/activity.rs` is module `activity` of the program `crm`.
-        if name.first().is_some_and(|first| first == "tests") {
+        // `tests/crm/activity.rs` is module `activity` of the program `crm`,
+        // and `src/bin` holds programs in the same way.
+        if linked.packages.programs.contains(file) {
+            name.clear();
+        } else if name
+            .first()
+            .is_some_and(|first| first == "tests" || first == "bin")
+        {
             name.drain(..name.len().min(2));
         }
         name.push(node.label.clone());
@@ -293,9 +305,15 @@ fn command(package: &str, kind: RunnerKind, tests: &[SelectedTest]) -> String {
     }
 }
 
-/// Packages that hold a change the graph sees only in part.
-fn whole_packages(linked: &Linked, changes: &[FileChange]) -> Vec<WholePackage> {
+/// Packages that hold a change the graph sees only in part, and the changed
+/// files of that sort that belong to no package.
+fn whole_packages(
+    linked: &Linked,
+    changes: &[FileChange],
+) -> (Vec<WholePackage>, BTreeSet<String>) {
+    let read = change::by_file(&linked.graph);
     let mut packages: BTreeMap<(String, String), BTreeSet<String>> = BTreeMap::new();
+    let mut uncovered = BTreeSet::new();
 
     for change in changes {
         let path = change.path();
@@ -311,27 +329,40 @@ fn whole_packages(linked: &Linked, changes: &[FileChange]) -> Vec<WholePackage> 
             && linked.graph.find(&format!("migration:{path}")).is_none()
         {
             "a file the graph does not read changed"
+        } else if extract::language(path).is_some()
+            && change.new_path.is_some()
+            && !read.contains_key(path)
+        {
+            // A generated client changes with its specification, which is read.
+            if snapshot::skip_reason(path) == Some(snapshot::GENERATED) {
+                uncovered.insert(format!("generated code changed: {path}"));
+                continue;
+            }
+            "code the graph does not read changed"
         } else {
             continue;
         };
 
-        let entry = nearest_package(linked, path);
-        if let Some(entry) = entry {
-            packages
-                .entry(entry)
-                .or_default()
-                .insert(format!("{reason}: {path}"));
+        let reason = format!("{reason}: {path}");
+        match nearest_package(linked, path) {
+            Some(entry) => {
+                packages.entry(entry).or_default().insert(reason);
+            }
+            None => {
+                uncovered.insert(reason);
+            }
         }
     }
 
-    packages
+    let packages = packages
         .into_iter()
         .map(|((package, command), reasons)| WholePackage {
             package,
             command,
             reasons,
         })
-        .collect()
+        .collect();
+    (packages, uncovered)
 }
 
 /// The name and the test command of the package that holds a file.

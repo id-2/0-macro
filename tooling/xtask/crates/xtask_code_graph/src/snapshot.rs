@@ -13,6 +13,8 @@ use crate::repo::{Blob, Repo};
 /// Deeply nested code recurses once per level.
 const WORKER_STACK_BYTES: usize = 256 << 20;
 
+pub const GENERATED: &str = "generated TypeScript";
+
 /// Facts by path and content, shared by the revisions of one run.
 pub type FactCache = HashMap<Blob, Arc<FileFacts>>;
 
@@ -74,14 +76,15 @@ impl Snapshot {
     }
 }
 
-fn skip_reason(path: &str) -> Option<&'static str> {
+/// Why a file is not read, when it is left out on purpose.
+pub fn skip_reason(path: &str) -> Option<&'static str> {
     let has_part = |wanted: &str| path.split('/').any(|part| part == wanted);
     let is_typescript = extract::language(path) == Some(Language::TypeScript);
 
     if path.starts_with("vendor/") || has_part("node_modules") {
         Some("third-party code")
     } else if is_typescript && (has_part("generated") || path.ends_with(".gen.ts")) {
-        Some("generated TypeScript")
+        Some(GENERATED)
     } else if has_part("testdata") {
         Some("test data")
     } else {

@@ -1,16 +1,17 @@
 //! Finds where branches that are open at the same time touch the same things.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rootcause::Report;
 use serde::Serialize;
 
 use crate::change::{self, Side};
 use crate::data;
-use crate::extract;
-use crate::facts::{SymbolKind, TableAction};
-use crate::graph::{Confidence, EdgeKind, Graph, NodeId, NodeKind};
+use crate::extract::{self, Language};
+use crate::facts::{FileFacts, Symbol, SymbolKind, TableAction};
+use crate::graph::{Confidence, EdgeKind, Graph, Node, NodeId, NodeKind};
 use crate::link::Linked;
+use crate::link::rust::is_common_method;
 use crate::repo::{FileChange, Repo};
 use crate::rules::Rules;
 use crate::sql;
@@ -18,6 +19,14 @@ use crate::walk;
 
 #[cfg(test)]
 mod test;
+
+/// A name shared by more items than this says nothing about the one meant.
+const MAX_NAMESAKES: usize = 4;
+
+/// Items of the base by language and the last part of their name.
+type Namesakes<'g> = HashMap<(Language, &'g str), usize>;
+/// Places by table.
+type Tables = BTreeMap<String, BTreeSet<String>>;
 
 /// What one branch changes since it left the base.
 pub struct Branch {
@@ -33,10 +42,18 @@ pub struct Branch {
     pub symbols: BTreeMap<String, u32>,
     pub nodes: BTreeSet<NodeId>,
     /// Tables that changed code or migrations write, alter or delete from.
-    pub tables: BTreeMap<String, BTreeSet<String>>,
+    pub tables: Tables,
+    /// Tables that changed code only reads.
+    reads: Tables,
+    /// Tables that added migrations alter or drop.
+    reshaped: Tables,
     created_tables: BTreeSet<String>,
-    /// Added migrations by version.
-    pub migrations: BTreeMap<String, String>,
+    /// Names that changed code uses now and did not before, by symbol id.
+    new_names: BTreeMap<String, BTreeSet<String>>,
+    /// Changed files that do not parse, so nothing in them is compared.
+    unread: BTreeSet<String>,
+    /// Added migrations by directory and version.
+    pub migrations: BTreeMap<(String, String), String>,
     /// Extension and capability pairs that are new.
     pub permissions: BTreeSet<String>,
 }
@@ -51,7 +68,12 @@ pub struct Overlap {
     pub same_files: Vec<String>,
     /// Code of one branch that uses code the other one changes.
     pub dependencies: Vec<String>,
+    /// Code of one branch that newly names something the other one changes.
+    /// Matched by name alone, because the base graph has no such edge.
+    pub possible_dependencies: Vec<String>,
     pub same_tables: Vec<String>,
+    /// Tables one branch alters or drops and the other one reads.
+    pub read_tables: Vec<String>,
     pub migrations: Vec<String>,
     pub same_permissions: Vec<String>,
 }
@@ -81,7 +103,9 @@ impl Overlap {
             && self.same_symbols.is_empty()
             && self.same_files.is_empty()
             && self.dependencies.is_empty()
+            && self.possible_dependencies.is_empty()
             && self.same_tables.is_empty()
+            && self.read_tables.is_empty()
             && self.migrations.is_empty()
             && self.same_permissions.is_empty()
     }
@@ -101,13 +125,23 @@ pub fn read_branch(
     let mut branch = Branch {
         name: name.to_string(),
         merge_base: merge_base.clone(),
-        files: changes.iter().map(|c| c.path().to_string()).collect(),
+        // Both names of a renamed file: another branch may still edit the old one.
+        files: changes
+            .iter()
+            .flat_map(|c| [&c.old_path, &c.new_path])
+            .flatten()
+            .cloned()
+            .collect(),
         merged: repo.loose_commit(&merge.tree, base_commit)?,
         base_conflicts: merge.conflicts,
         symbols: BTreeMap::new(),
         nodes: BTreeSet::new(),
         tables: BTreeMap::new(),
+        reads: BTreeMap::new(),
+        reshaped: BTreeMap::new(),
         created_tables: BTreeSet::new(),
+        new_names: BTreeMap::new(),
+        unread: BTreeSet::new(),
         migrations: BTreeMap::new(),
         permissions: BTreeSet::new(),
         commit,
@@ -118,10 +152,12 @@ pub fn read_branch(
         read_side(repo, rules, &mut branch, &changes, side, &revision)?;
     }
     // The scan may take a word of a text for a table.
-    branch.tables.retain(|table, _| {
+    let is_table = |table: &String| {
         base.graph.find(&format!("table:{table}")).is_some()
             || branch.created_tables.contains(table)
-    });
+    };
+    branch.tables.retain(|table, _| is_table(table));
+    branch.reads.retain(|table, _| is_table(table));
     branch.nodes = branch
         .symbols
         .keys()
@@ -140,11 +176,14 @@ fn read_side(
     side: Side,
     revision: &str,
 ) -> Result<(), Report> {
-    let paths: BTreeMap<&str, &[(u32, u32)]> = changes
+    let paths: BTreeMap<&str, &FileChange> = changes
         .iter()
-        .filter_map(|c| match side {
-            Side::New => Some((c.new_path.as_deref()?, c.new_lines.as_slice())),
-            Side::Old => Some((c.old_path.as_deref()?, c.old_lines.as_slice())),
+        .filter_map(|c| {
+            let path = match side {
+                Side::New => c.new_path.as_deref()?,
+                Side::Old => c.old_path.as_deref()?,
+            };
+            Some((path, c))
         })
         .collect();
     let blobs: Vec<_> = repo
@@ -156,16 +195,27 @@ fn read_side(
     let texts = repo.read(&oids)?;
 
     for blob in &blobs {
-        let (Some(text), Some(lines)) = (texts.get(&blob.oid), paths.get(blob.path.as_str()))
+        let (Some(text), Some(change)) = (texts.get(&blob.oid), paths.get(blob.path.as_str()))
         else {
             continue;
+        };
+        let is_move = change.new_path.is_some() && change.new_path.as_ref() != Some(&blob.path);
+        let whole = [(1, text.lines().count() as u32)];
+        let lines = match side {
+            Side::New => change.new_lines.as_slice(),
+            // Everything in a file that moved away breaks who uses it.
+            Side::Old if is_move => &whole,
+            Side::Old => change.old_lines.as_slice(),
         };
 
         if side == Side::New && rules.is_migration(&blob.path) {
             read_migration(branch, &blob.path, text);
         }
         if side == Side::New && blob.path.ends_with("rox-extension.json") {
-            let manifest = data::manifest(text).unwrap_or_default();
+            let manifest = data::manifest(text).unwrap_or_else(|| {
+                branch.unread.insert(blob.path.clone());
+                data::Manifest::default()
+            });
             let changed: Vec<&str> = text
                 .lines()
                 .enumerate()
@@ -187,37 +237,88 @@ fn read_side(
             continue;
         }
 
-        let facts = extract::extract(&blob.path, text).unwrap_or_default();
-        for (start, end) in *lines {
-            for line in *start..=*end {
-                let found = facts
-                    .symbols
-                    .iter()
-                    .filter(|s| s.start <= line && line <= s.end)
-                    .min_by_key(|s| s.end - s.start);
-                let Some(symbol) = found else {
-                    continue;
-                };
-                if symbol.kind != SymbolKind::Module {
-                    let id = format!("{}#{}", blob.path, symbol.name);
-                    branch.symbols.entry(id).or_insert(line);
-                }
-                for used in symbol
-                    .tables
-                    .iter()
-                    .filter(|t| t.action != TableAction::Reads && !symbol.in_tests)
-                {
-                    branch
-                        .tables
-                        .entry(used.table.clone())
-                        .or_default()
-                        .insert(format!("{}#{}", blob.path, symbol.name));
+        let Some(facts) = extract::extract(&blob.path, text) else {
+            branch.unread.insert(blob.path.clone());
+            continue;
+        };
+        if facts.syntax_errors > 0 && side == Side::New {
+            branch.unread.insert(blob.path.clone());
+        }
+        read_symbols(branch, &blob.path, &facts, lines, side);
+        if side == Side::Old {
+            // Names the item had before are in the base graph already.
+            let path = change.new_path.as_ref().unwrap_or(&blob.path);
+            for symbol in &facts.symbols {
+                let id = format!("{path}#{}", symbol.name);
+                if let Some(new) = branch.new_names.get_mut(&id) {
+                    let old = names_in(symbol);
+                    new.retain(|name| !old.contains(name));
                 }
             }
         }
     }
 
     Ok(())
+}
+
+/// The last part of every name a symbol calls or uses.
+fn names_in(symbol: &Symbol) -> BTreeSet<String> {
+    let calls = symbol.calls.iter().map(|c| c.name.as_str());
+    let uses = symbol.uses.iter().map(|u| u.name.as_str());
+    calls
+        .chain(uses)
+        .map(last_part)
+        .map(str::to_string)
+        .collect()
+}
+
+fn last_part(name: &str) -> &str {
+    name.rsplit([':', '.']).next().unwrap_or(name)
+}
+
+fn read_symbols(
+    branch: &mut Branch,
+    path: &str,
+    facts: &FileFacts,
+    lines: &[(u32, u32)],
+    side: Side,
+) {
+    let mut touched: BTreeMap<&str, (&Symbol, u32)> = BTreeMap::new();
+    for line in lines.iter().flat_map(|(start, end)| *start..=*end) {
+        let found = facts
+            .symbols
+            .iter()
+            .filter(|s| s.start <= line && line <= s.end)
+            .min_by_key(|s| s.end - s.start);
+        if let Some(symbol) = found {
+            touched.entry(&symbol.name).or_insert((symbol, line));
+        }
+    }
+
+    for (symbol, line) in touched.into_values() {
+        let id = format!("{path}#{}", symbol.name);
+        if symbol.kind != SymbolKind::Module {
+            branch.symbols.entry(id.clone()).or_insert(line);
+        }
+        if symbol.in_tests {
+            continue;
+        }
+
+        if side == Side::New {
+            branch.new_names.insert(id.clone(), names_in(symbol));
+        }
+        for used in &symbol.tables {
+            let tables = if used.action == TableAction::Reads {
+                &mut branch.reads
+            } else {
+                &mut branch.tables
+            };
+            tables
+                .entry(used.table.clone())
+                .or_default()
+                .insert(id.clone());
+        }
+    }
 }
 
 fn covers(lines: &[(u32, u32)], line: u32) -> bool {
@@ -229,11 +330,23 @@ fn covers(lines: &[(u32, u32)], line: u32) -> bool {
 fn read_migration(branch: &mut Branch, path: &str, text: &str) {
     let name = path.rsplit('/').next().unwrap_or(path);
     let version: String = name.chars().take_while(char::is_ascii_digit).collect();
-    branch.migrations.insert(version, path.to_string());
+    branch
+        .migrations
+        .insert((directory(path).to_string(), version), path.to_string());
 
     branch.created_tables.extend(sql::created_tables(text));
 
     for used in sql::table_uses(text, 1) {
+        if matches!(
+            used.action,
+            TableAction::AltersTable | TableAction::DropsTable
+        ) {
+            branch
+                .reshaped
+                .entry(used.table.clone())
+                .or_default()
+                .insert(path.to_string());
+        }
         if used.action != TableAction::Reads {
             branch
                 .tables
@@ -251,10 +364,11 @@ pub fn report(
     base_commit: &str,
     branches: &[Branch],
 ) -> Result<OverlapReport, Report> {
+    let namesakes = namesakes(&base.graph);
     let mut overlaps = Vec::new();
     for (at, left) in branches.iter().enumerate() {
         for right in branches.iter().skip(at + 1) {
-            let overlap = compare(repo, base, left, right)?;
+            let overlap = compare(repo, base, &namesakes, left, right)?;
             if !overlap.is_empty() {
                 overlaps.push(overlap);
             }
@@ -283,7 +397,13 @@ pub fn report(
     })
 }
 
-fn compare(repo: &Repo, base: &Linked, left: &Branch, right: &Branch) -> Result<Overlap, Report> {
+fn compare(
+    repo: &Repo,
+    base: &Linked,
+    namesakes: &Namesakes,
+    left: &Branch,
+    right: &Branch,
+) -> Result<Overlap, Report> {
     let shared = |a: &BTreeSet<String>, b: &BTreeSet<String>| -> Vec<String> {
         a.intersection(b).cloned().collect()
     };
@@ -292,6 +412,11 @@ fn compare(repo: &Repo, base: &Linked, left: &Branch, right: &Branch) -> Result<
 
     let mut dependencies = depends(&base.graph, left, right);
     dependencies.extend(depends(&base.graph, right, left));
+
+    let mut possible_dependencies = may_depend(&base.graph, namesakes, left, right);
+    possible_dependencies.extend(may_depend(&base.graph, namesakes, right, left));
+    let mut read_tables = reads_reshaped(left, right);
+    read_tables.extend(reads_reshaped(right, left));
 
     let same_tables = left
         .tables
@@ -318,7 +443,9 @@ fn compare(repo: &Repo, base: &Linked, left: &Branch, right: &Branch) -> Result<
         same_symbols: shared(&left_symbols, &right_symbols),
         same_files: shared(&left.files, &right.files),
         dependencies,
+        possible_dependencies,
         same_tables,
+        read_tables,
         migrations: migration_order(left, right),
         same_permissions: shared(&left.permissions, &right.permissions),
     })
@@ -358,7 +485,94 @@ fn depends(graph: &Graph, user: &Branch, changed: &Branch) -> Vec<String> {
         .collect()
 }
 
-/// Migrations run in the order of their versions, on every database.
+fn namesakes(graph: &Graph) -> Namesakes<'_> {
+    let mut counts = HashMap::new();
+    for node in graph.nodes.iter().filter(|n| is_item(n)) {
+        if let Some(language) = node.file.as_deref().and_then(extract::language) {
+            *counts
+                .entry((language, last_part(&node.label)))
+                .or_default() += 1;
+        }
+    }
+
+    counts
+}
+
+fn is_item(node: &Node) -> bool {
+    !node.in_tests
+        && matches!(
+            node.kind,
+            NodeKind::Function | NodeKind::TraitMethod | NodeKind::Type | NodeKind::Value
+        )
+}
+
+/// Names one branch adds that mean an item the other one changes.
+fn may_depend(
+    graph: &Graph,
+    namesakes: &Namesakes,
+    user: &Branch,
+    changed: &Branch,
+) -> Vec<String> {
+    let mut targets: HashMap<(Language, &str), Vec<&str>> = HashMap::new();
+    for node in changed
+        .nodes
+        .iter()
+        .filter(|n| !user.nodes.contains(n))
+        .filter_map(|n| graph.nodes.get(*n))
+        .filter(|n| is_item(n))
+    {
+        let name = last_part(&node.label);
+        let Some(language) = node.file.as_deref().and_then(extract::language) else {
+            continue;
+        };
+        let is_telling = !is_common_method(name)
+            && namesakes
+                .get(&(language, name))
+                .is_some_and(|count| *count <= MAX_NAMESAKES);
+        if is_telling {
+            targets.entry((language, name)).or_default().push(&node.id);
+        }
+    }
+
+    let mut found = Vec::new();
+    for (id, names) in &user.new_names {
+        let path = id.split_once('#').map_or(id.as_str(), |(path, _)| path);
+        let Some(language) = extract::language(path) else {
+            continue;
+        };
+        for name in names {
+            for target in targets
+                .get(&(language, name.as_str()))
+                .into_iter()
+                .flatten()
+            {
+                found.push(format!(
+                    "{} may use {}: {id} now names {name}, as in {target}",
+                    user.name, changed.name
+                ));
+            }
+        }
+    }
+
+    found
+}
+
+fn reads_reshaped(reader: &Branch, changed: &Branch) -> Vec<String> {
+    changed
+        .reshaped
+        .iter()
+        .filter_map(|(table, migrations)| {
+            let readers = reader.reads.get(table)?;
+            Some(format!(
+                "{table}: {} changes it and {} reads it",
+                listed(migrations),
+                listed(readers)
+            ))
+        })
+        .collect()
+}
+
+/// Migrations of one database run in the order of their versions.
 fn migration_order(left: &Branch, right: &Branch) -> Vec<String> {
     let mut notes = Vec::new();
 
@@ -366,36 +580,50 @@ fn migration_order(left: &Branch, right: &Branch) -> Vec<String> {
         if let Some(other) = right.migrations.get(version)
             && other != path
         {
-            notes.push(format!("both use version {version}: {path} and {other}"));
+            let (_, number) = version;
+            notes.push(format!("both use version {number}: {path} and {other}"));
         }
     }
-    let (Some((left_last, _)), Some((right_first, right_path))) = (
-        left.migrations.last_key_value(),
-        right.migrations.first_key_value(),
-    ) else {
-        return notes;
-    };
-    let (Some((left_first, left_path)), Some((right_last, _))) = (
-        left.migrations.first_key_value(),
-        right.migrations.last_key_value(),
-    ) else {
-        return notes;
-    };
 
-    if left_last > right_first && left_path != right_path {
-        notes.push(format!(
-            "{} must be merged before {}, or {right_path} runs after a newer version",
-            right.name, left.name
-        ));
-    }
-    if right_last > left_first && left_path != right_path {
-        notes.push(format!(
-            "{} must be merged before {}, or {left_path} runs after a newer version",
-            left.name, right.name
-        ));
+    let directories: BTreeSet<&String> = left.migrations.keys().map(|(dir, _)| dir).collect();
+    for dir in directories {
+        let (Some((left_first, left_path, left_last)), Some((right_first, right_path, right_last))) =
+            (versions(left, dir), versions(right, dir))
+        else {
+            continue;
+        };
+        if left_path == right_path {
+            continue;
+        }
+
+        if left_last > right_first {
+            notes.push(format!(
+                "{} must be merged before {}, or {right_path} runs after a newer version",
+                right.name, left.name
+            ));
+        }
+        if right_last > left_first {
+            notes.push(format!(
+                "{} must be merged before {}, or {left_path} runs after a newer version",
+                left.name, right.name
+            ));
+        }
     }
 
     notes
+}
+
+/// The first version a branch adds to a directory, its file and the last one.
+fn versions<'b>(branch: &'b Branch, dir: &str) -> Option<(&'b str, &'b str, &'b str)> {
+    let mut added = branch
+        .migrations
+        .iter()
+        .filter(|((own, _), _)| own == dir)
+        .map(|((_, version), path)| (version.as_str(), path.as_str()));
+    let (first, path) = added.next()?;
+    let last = added.next_back().map_or(first, |(version, _)| version);
+
+    Some((first, path, last))
 }
 
 /// Migrations older than the newest one of the base.
@@ -437,6 +665,12 @@ fn directory(path: &str) -> &str {
 fn unknown(branches: &[Branch], base: &Graph) -> Vec<String> {
     let files = change::by_file(base);
 
+    let not_parsed = branches.iter().flat_map(|branch| {
+        branch
+            .unread
+            .iter()
+            .map(|path| format!("{}: {path} does not parse in full", branch.name))
+    });
     branches
         .iter()
         .filter_map(|branch| {
@@ -452,10 +686,11 @@ fn unknown(branches: &[Branch], base: &Graph) -> Vec<String> {
                 .count();
             (new + unread > 0).then(|| {
                 format!(
-                    "{}: {new} new items are not in the base graph, so only their files, tables and permissions are compared; {unread} changed files hold no code",
+                    "{}: {new} new items are not in the base graph, so what they use is matched by name only; {unread} changed files hold no code",
                     branch.name
                 )
             })
         })
+        .chain(not_parsed)
         .collect()
 }

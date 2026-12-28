@@ -631,6 +631,10 @@ impl Walk<'_> {
 
     /// The first argument may be an address whose verb is in the second.
     fn arguments(&mut self, arguments: Node, scope: Scope) {
+        if arguments.kind() == "template_string" {
+            self.template_sql(arguments, scope);
+        }
+
         let verb = children(arguments)
             .filter(|a| a.kind() == "object")
             .find_map(|options| self.property(options, "method"))
@@ -703,6 +707,7 @@ impl Walk<'_> {
         let address = self.address(node);
         let line = self.source.line(node);
 
+        self.template_sql(node, scope);
         if address.host.is_some() || address.path.starts_with('/') {
             self.request(address, verb, line, scope);
         } else if source::is_address(&address.path) {
@@ -714,6 +719,27 @@ impl Walk<'_> {
 
         for part in children(node).filter(|c| c.kind() == "template_substitution") {
             self.all(part, scope);
+        }
+    }
+
+    /// SQL in a template, tagged or not.
+    fn template_sql(&mut self, node: Node, scope: Scope) {
+        let text: String = children(node)
+            .map(|part| match part.kind() {
+                "string_fragment" => self.source.text(part),
+                "template_substitution" => sql::COMPUTED,
+                _ => "",
+            })
+            .collect();
+        if !sql::looks_like_sql(&text) {
+            return;
+        }
+
+        let line = self.source.line(node);
+        let symbol = self.symbol(scope);
+        symbol.tables.extend(sql::table_uses(&text, line));
+        if sql::has_computed_table(&text) {
+            symbol.dynamic_sql.push(line);
         }
     }
 

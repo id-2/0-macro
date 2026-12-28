@@ -91,6 +91,29 @@ pub fn touched(graph: &Graph, changes: &[FileChange], side: Side) -> Touched {
     touched
 }
 
+/// Both sides of a change. Code that only lost lines has none left to show in
+/// the head, so its items are taken over from the base.
+pub fn both(base: &Graph, head: &Graph, changes: &[FileChange]) -> (Touched, Touched) {
+    let old = touched(base, changes, Side::Old);
+    let mut new = touched(head, changes, Side::New);
+
+    for node in old.nodes.keys() {
+        let kept = base.nodes.get(*node).and_then(|n| head.find(&n.id));
+        if let Some(kept) = kept {
+            let start = head.nodes.get(kept).map_or(1, |n| n.start);
+            new.nodes.entry(kept).or_insert(start);
+        }
+    }
+    let kept = changes
+        .iter()
+        .filter(|c| c.old_path == c.new_path)
+        .filter_map(|c| c.new_path.as_ref())
+        .filter(|path| old.loose.contains(*path));
+    new.loose.extend(kept.cloned());
+
+    (old, new)
+}
+
 /// The smallest item that covers a line.
 fn innermost(graph: &Graph, nodes: &[NodeId], line: u32) -> Option<NodeId> {
     nodes
