@@ -30,6 +30,7 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
+import { OwnerSelect } from './OwnerSelect';
 import { PeopleList } from './People';
 import { formatCounted, OwnerSource, OwnerTime } from './present';
 
@@ -819,22 +820,15 @@ function AddMember(props: {
           value={accountId()}
           onChange={setAccountId}
         />
-        <label>
-          Роль
-          <select
-            aria-label="Роль"
-            value={role()}
-            onChange={(event) =>
-              setRole(
-                event.currentTarget.value === 'admin' ? 'admin' : 'member'
-              )
-            }
-          >
-            <For each={MEMBER_ROLES}>
-              {(name) => <option value={name}>{roleName(name)}</option>}
-            </For>
-          </select>
-        </label>
+        <OwnerSelect
+          label="Роль"
+          options={MEMBER_ROLES.map((name) => ({
+            value: name,
+            label: roleName(name),
+          }))}
+          value={role()}
+          onChange={setRole}
+        />
         <ReasonSelect value={reason()} onChange={setReason} />
       </div>
       <CommandRunner draft={draft} onApplied={props.onChanged} compact />

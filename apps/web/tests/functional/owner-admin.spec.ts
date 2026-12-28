@@ -220,3 +220,26 @@ test('keeps the open tab and the revoke action on a phone screen', async ({
       .getByRole('tab', { selected: true })
   ).toBeInViewport({ ratio: 1 });
 });
+
+test('chooses a plan from the keyboard without leaving the person', async ({
+  page,
+}) => {
+  await openConsole(page, 'people', 1280);
+  const person = page
+    .getByRole('listbox', { name: 'Люди' })
+    .getByRole('option', { name: /Человек 2/ });
+  await person.click();
+  const plan = page.getByRole('button', { name: /^Тариф / });
+  const before = await plan.textContent();
+  await plan.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('listbox', { name: /^Тариф/ })).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(plan).toBeFocused();
+  await expect(plan).not.toHaveText(before ?? '');
+  // Left and right step through the options of a closed list.
+  await page.keyboard.press('ArrowLeft');
+  await expect(plan).toHaveText(before ?? '');
+  await expect(person).toHaveAttribute('aria-selected', 'true');
+});
