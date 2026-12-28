@@ -289,7 +289,8 @@ pub async fn handler(
             .into_response()
     })?;
 
-    tracing::info!(sso_url=%sso_url, "SSO URL");
+    // Not the URL: its state holds the return page, whose query can be a secret.
+    tracing::info!("redirecting to the identity provider");
 
     Ok(Redirect::temporary(&sso_url).into_response())
 }
