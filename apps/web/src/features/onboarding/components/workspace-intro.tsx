@@ -2,7 +2,11 @@ import { WorkspaceTexture } from '@app/components/WorkspaceTexture';
 import { fireOnboardingConfetti } from '@app/features/auth/motion/confetti';
 import { pushOnboardingToast } from '@app/features/auth/motion/onboarding-toast-stack';
 import { RoxMark } from '@core/component/RoxMark';
-import { isAllowedHandle, mailboxAddress } from '@core/constant/mailbox-handle';
+import {
+  isAllowedHandle,
+  mailboxAddress,
+  normalizeMailboxHandle,
+} from '@core/constant/mailbox-handle';
 import { fireAndForget } from '@core/util/fireAndForget';
 import CheckIcon from '@icon/system/regular/check.svg';
 import {
@@ -54,11 +58,10 @@ export function WorkspaceIntro(props: {
   createEffect(() => {
     if (accent().name === 'Pearl') props.onSelectAccent('Sky');
   });
-  const [handle, setHandle] = createSignal('');
+  const [cleanHandle, setHandle] = createSignal('');
   const [claiming, setClaiming] = createSignal(false);
   const [handleError, setHandleError] = createSignal<string>();
 
-  const cleanHandle = () => handle().trim().toLowerCase();
   const handleInvalid = () =>
     Boolean(
       props.requiresHandle && cleanHandle() && !isAllowedHandle(cleanHandle())
@@ -272,14 +275,15 @@ export function WorkspaceIntro(props: {
               placeholder="username"
               required
               minlength={3}
-              maxlength={32}
-              pattern="[a-z0-9._-]+"
-              value={handle()}
+              value={cleanHandle()}
               disabled={claiming()}
               aria-invalid={handleInvalid() || undefined}
               onInput={(event) => {
                 setHandleError(undefined);
-                setHandle(event.currentTarget.value);
+                const input = event.currentTarget;
+                const value = normalizeMailboxHandle(input.value);
+                if (input.value !== value) input.value = value;
+                setHandle(value);
               }}
               class="obf-input min-w-0 flex-1 bg-transparent font-['Inter',sans-serif] text-[14px] leading-none font-normal not-italic text-ink placeholder:text-ink-placeholder focus:outline-none disabled:opacity-50"
             />

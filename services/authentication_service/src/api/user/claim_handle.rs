@@ -92,7 +92,9 @@ pub async fn handler(
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Json(request): Json<ClaimHandleRequest>,
 ) -> Result<Response, Response> {
-    let handle = MailboxHandle::parse_claim(&request.handle).map_err(|_| {
+    // An existing owner can replay a pre-rollout claim. Both activation paths
+    // check ownership in claim_handle_for_account_in_tx before committing.
+    let handle = MailboxHandle::parse_normalized(&request.handle).map_err(|_| {
         handle_error_response(
             StatusCode::BAD_REQUEST,
             "handle_invalid_or_reserved",

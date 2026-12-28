@@ -4,10 +4,16 @@ export { RESERVED_HANDLES };
 
 export const ROX_MAIL_DOMAIN = 'rox.one';
 
-/** Rust trim() uses Unicode White_Space and lowercases ASCII only. */
+const whiteSpace = /\p{White_Space}/u;
+
+/** Match Rust trim() and to_ascii_lowercase() without rescanning internal runs. */
 export function normalizeMailboxHandle(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && whiteSpace.test(value.charAt(start))) start++;
+  while (end > start && whiteSpace.test(value.charAt(end - 1))) end--;
   return value
-    .replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
+    .slice(start, end)
     .replace(/[A-Z]/g, (char) => char.toLowerCase());
 }
 
