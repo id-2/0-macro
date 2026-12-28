@@ -1672,6 +1672,7 @@ async fn a_rule_edited_during_its_run_changes_nothing_more(pool: PgPool) {
     let repo = PgKbRepo::new(pool.clone());
     repo.apply_smart_rule_batch(ALICE, &root, &record, &mut run)
         .await
+        .map(|applied| assert!(applied))
         .expect("the rule is unchanged");
 
     svc.update_smart_rule(
@@ -1688,5 +1689,70 @@ async fn a_rule_edited_during_its_run_changes_nothing_more(pool: PgPool) {
     let stopped = repo
         .apply_smart_rule_batch(ALICE, &root, &record, &mut run)
         .await;
-    assert!(matches!(stopped, Err(KbError::Conflict(_))));
+    assert!(!stopped.expect("the batch reads the rule"));
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_failing_record_does_not_cost_the_moved_ones_their_routine(pool: PgPool) {
+    let (_, tag_rule) = tag_rule_over_601_records(&pool).await;
+    let runner = kb_core::ports::InMemoryKbRoutineRunner::default();
+    let svc = KbServiceImpl::with_adapters(
+        PgKbRepo::new(pool.clone()),
+        kb_core::ports::InMemoryKbBlobStore::new(),
+        kb_core::ports::NoopKbEmbedder,
+        runner.clone(),
+    );
+    let group = svc
+        .create_group(
+            ALICE,
+            CreateKbGroupCommand {
+                database_id: tag_rule.database_id,
+                parent_group_id: None,
+                name: "Invoices".into(),
+                icon: None,
+            },
+        )
+        .await
+        .expect("create group");
+    let routine_id = Uuid::now_v7();
+    let rule = svc
+        .create_smart_rule(
+            ALICE,
+            CreateKbSmartRuleCommand {
+                database_id: tag_rule.database_id,
+                name: "File invoices".into(),
+                enabled: true,
+                trigger_kind: KbSmartRuleTrigger::Manual,
+                schedule_interval_minutes: None,
+                filter_query: "invoice state:inbox".into(),
+                actions: vec![
+                    KbSmartRuleAction::MoveToGroup {
+                        group_id: group.project_id,
+                    },
+                    KbSmartRuleAction::RunRoutine { routine_id },
+                ],
+            },
+        )
+        .await
+        .expect("create rule");
+    sqlx::raw_sql(
+        r#"
+        CREATE FUNCTION refuse_note_599() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            IF NEW.name = 'note 599' THEN RAISE EXCEPTION 'refused'; END IF;
+            RETURN NEW;
+        END $$;
+        CREATE TRIGGER refuse_note_599 BEFORE UPDATE ON "Document"
+            FOR EACH ROW EXECUTE FUNCTION refuse_note_599();
+        "#,
+    )
+    .execute(&pool)
+    .await
+    .expect("make one record fail");
+
+    svc.run_smart_rule(ALICE, rule.id)
+        .await
+        .expect_err("the failure is reported");
+
+    assert_eq!(runner.started(), vec![(ALICE.to_string(), routine_id)]);
 }

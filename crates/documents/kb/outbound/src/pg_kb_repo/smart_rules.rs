@@ -19,7 +19,7 @@ use kb_core::{
     classify::{SmartRuleEvalCandidate, record_matches_smart_rule_filter},
     models::{
         CreateKbSmartRuleCommand, InboxState, KbError, KbSmartRule, KbSmartRuleAction,
-        KbSmartRuleRunResult, KbSmartRuleTrigger, KbTriggeredSmartRules, TagScope,
+        KbSmartRuleRun, KbSmartRuleRunResult, KbSmartRuleTrigger, KbTriggeredSmartRules, TagScope,
         UpdateKbRecordTagsCommand, UpdateKbSmartRuleCommand, resolve_smart_rule_interval,
     },
 };
@@ -872,7 +872,7 @@ impl PgKbRepo {
         &self,
         user_id: &str,
         rule_id: Uuid,
-    ) -> Result<KbSmartRuleRunResult, KbError> {
+    ) -> Result<KbSmartRuleRun, KbError> {
         let mut tx = self.pool.begin().await.map_err(anyhow::Error::from)?;
         team_share::acquire_guard(&mut tx)
             .await
@@ -921,6 +921,27 @@ impl PgKbRepo {
             started_routine_ids: Vec::new(),
             failed_routine_ids: Vec::new(),
         };
+        let error = match self
+            .run_rule_over(user_id, &root_project_id, &record_ids, &mut run)
+            .await
+        {
+            Ok(true) => None,
+            Ok(false) => return Err(KbError::NotFound),
+            Err(error) => Some(error),
+        };
+        Ok(KbSmartRuleRun { result: run, error })
+    }
+
+    /// Apply the rule to every record it matches and add the outcome to `run`,
+    /// which keeps what was done when this fails. `false` means the rule or the
+    /// caller's access changed meanwhile.
+    async fn run_rule_over(
+        &self,
+        user_id: &str,
+        root_project_id: &str,
+        record_ids: &[String],
+        run: &mut KbSmartRuleRunResult,
+    ) -> Result<bool, KbError> {
         // One record that fails must not keep the others from the rule.
         let mut failures = 0;
         let mut first_error = None;
@@ -929,33 +950,28 @@ impl PgKbRepo {
             let mut batches: Vec<&[String]> = matching.chunks(RULE_RUN_BATCH).rev().collect();
             while let Some(batch) = batches.pop() {
                 match self
-                    .apply_smart_rule_batch(user_id, &root_project_id, batch, &mut run)
+                    .apply_smart_rule_batch(user_id, root_project_id, batch, run)
                     .await
                 {
-                    Ok(()) => {}
-                    Err(error @ KbError::Conflict(_)) => return Err(error),
+                    Ok(true) => {}
+                    Ok(false) => return Ok(false),
                     Err(_) if batch.len() > 1 => batches.extend(batch.chunks(1).rev()),
                     Err(error) => {
-                        tracing::warn!(rule_id = %rule_id, record_id = ?batch.first(), error = ?error, "kb smart rule failed on a record");
-                        first_error.get_or_insert(error);
+                        tracing::warn!(rule_id = %run.rule.id, record_id = ?batch.first(), error = ?error, "kb smart rule failed on a record");
                         failures += 1;
                         if failures == RULE_RUN_MAX_FAILURES {
-                            break;
+                            return Err(error);
                         }
+                        first_error.get_or_insert(error);
                     }
                 }
             }
-            if failures == RULE_RUN_MAX_FAILURES {
-                break;
-            }
         }
-        match first_error {
-            Some(error) => Err(error),
-            None => Ok(run),
-        }
+        first_error.map_or(Ok(true), Err)
     }
 
     /// The records of `page` the rule matches, read without holding any lock.
+    #[tracing::instrument(name = "kb.smart_rule.match_page", skip_all, err, fields(rule_id = %rule.id, records = page.len(), matched = tracing::field::Empty))]
     async fn matching_record_ids(
         &self,
         user_id: &str,
@@ -965,21 +981,23 @@ impl PgKbRepo {
         let mut tx = self.pool.begin().await.map_err(anyhow::Error::from)?;
         let matching = matching_records_tx(&mut tx, user_id, rule, page).await?;
         tx.commit().await.map_err(anyhow::Error::from)?;
+        tracing::Span::current().record("matched", matching.len());
         Ok(matching.into_iter().map(|(record, _)| record.id).collect())
     }
 
     /// Apply the rule to `batch` in one transaction and add the outcome to `run`.
     ///
     /// Access, the rule and each match are read again under the lock, because the
-    /// batches before this one took time. `Conflict` ends the run.
-    #[tracing::instrument(name = "kb.smart_rule.apply_batch", skip_all, err, fields(rule_id = %run.rule.id, records = batch.len()))]
+    /// batches before this one took time. `false` means the rule or the caller's
+    /// access changed, and nothing was done.
+    #[tracing::instrument(name = "kb.smart_rule.apply_batch", skip_all, err, fields(rule_id = %run.rule.id, records = batch.len(), matched = tracing::field::Empty, modified = tracing::field::Empty))]
     pub(super) async fn apply_smart_rule_batch(
         &self,
         user_id: &str,
         root_project_id: &str,
         batch: &[String],
         run: &mut KbSmartRuleRunResult,
-    ) -> Result<(), KbError> {
+    ) -> Result<bool, KbError> {
         let mut tx = self.pool.begin().await.map_err(anyhow::Error::from)?;
         team_share::acquire_guard(&mut tx)
             .await
@@ -999,9 +1017,7 @@ impl PgKbRepo {
         .await
         .map_err(anyhow::Error::from)?;
         if !unchanged || !check_project_edit_tx(&mut tx, user_id, root_project_id).await? {
-            return Err(KbError::Conflict(
-                "the rule or your access to it changed while it ran".to_string(),
-            ));
+            return Ok(false);
         }
 
         let mut matched = 0_i64;
@@ -1025,8 +1041,11 @@ impl PgKbRepo {
         }
         tx.commit().await.map_err(anyhow::Error::from)?;
 
+        let span = tracing::Span::current();
+        span.record("matched", matched);
+        span.record("modified", modified.len());
         run.matched_count += matched;
         run.modified_record_ids.append(&mut modified);
-        Ok(())
+        Ok(true)
     }
 }

@@ -4,9 +4,13 @@ title: "fix(kb): run a rule over every record"
 date: 2026-12-27
 area: "kb"
 crates:
+  - "kb_core"
   - "kb_outbound"
   - "web"
 paths:
+  - "crates/documents/kb/core/src/models.rs"
+  - "crates/documents/kb/core/src/ports.rs"
+  - "crates/documents/kb/core/src/service.rs"
   - "crates/documents/kb/outbound/src/pg_kb_repo/smart_rules.rs"
   - "crates/documents/kb/outbound/src/pg_kb_repo/tags.rs"
   - "crates/documents/kb/outbound/src/pg_kb_repo/test.rs"
@@ -34,12 +38,13 @@ the rule, the caller's access and the match again. The tags of a page are read
 with one query instead of one per record.
 
 A record that fails is tried alone and logged, and the run goes on; after 20 of
-them it stops. Such a run reports the error and starts no routines, but keeps
-what it changed, so the web app now refreshes after a failed run too. The next
-run starts from the beginning and does not change finished records again.
+them it stops. Such a run keeps what it changed, starts the rule's routines for
+it and then reports the error, so the web app now refreshes after a failed run
+too. A rule that was edited or deleted during its run stops without routines.
 
 A run still happens inside the request that started it. A closed connection can
-end it early, and running the rule again finishes the work.
+end it early: records it changed stay changed, and the routines do not start.
+Running the rule again handles the records that are left.
 
 ## How it was found
 
@@ -48,8 +53,9 @@ Code review of merged changes.
 ## Prevention
 
 A Postgres test runs a rule over 601 records where only the last three match, and
-runs it again to check that nothing changes the second time. Two more tests
-cover a record that always fails and a rule edited during its run.
+runs it again to check that nothing changes the second time. More tests
+cover a record that always fails, its effect on the rule's routines, and a rule
+edited during its run.
 
 ## Prior art
 
