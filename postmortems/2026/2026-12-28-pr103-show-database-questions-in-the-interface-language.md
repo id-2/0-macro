@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 103
 title: "fix(web): show database questions in the interface language"
 date: 2026-12-28
 area: "database-query"
