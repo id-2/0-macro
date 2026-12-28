@@ -50,6 +50,10 @@ paths:
   - "apps/web/src/features/block-form/queries/form-layout-collaboration.ts"
   - "apps/web/src/features/block-psd/psd-block.tsx"
   - "apps/web/src/features/block-psd/queries/psd-sync.ts"
+  - "apps/web/src/features/block-pptx/pptx-block.tsx"
+  - "apps/web/src/features/block-pptx/queries/presentation-sync.ts"
+  - "apps/web/src/features/block-write/DocxBlock.tsx"
+  - "apps/web/src/features/block-write/queries/docx-document.ts"
 severity: user-facing
 source: written
 ---

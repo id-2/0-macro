@@ -76,8 +76,11 @@ export interface PresentationCollabOptions {
    * older layout to Format 3, on the server (`POST /documents/{id}/office/open`).
    */
   openDocument: () => Promise<unknown>;
-  /** Opens the live transport. Called once, after the presentation exists. */
-  connect: () => PresentationConnection;
+  /**
+   * Opens the live transport for `userId`'s edits. Called once, after the
+   * presentation exists.
+   */
+  connect: (account: string | undefined) => PresentationConnection;
   persistence?: {
     snapshots: SnapshotStore<Uint8Array>;
     wal: WALStore<Uint8Array>;
@@ -338,7 +341,7 @@ export function createPresentationCollabSession(
       }
     }
     if (disposed) return;
-    const opened = runWithOwner(owner, () => options.connect());
+    const opened = runWithOwner(owner, () => options.connect(options.userId));
     if (!opened) return;
     setConnection(opened);
     opened.source.listen((event) => {

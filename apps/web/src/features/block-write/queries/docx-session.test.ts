@@ -64,7 +64,7 @@ afterEach(() => {
 
 function open(options: {
   openDocument?: () => Promise<unknown>;
-  connect?: () => DocxConnection;
+  connect?: (account: string | undefined) => DocxConnection;
   cachedSnapshot?: Uint8Array | null;
   canEdit?: boolean;
 }) {
@@ -77,6 +77,7 @@ function open(options: {
     dispose = disposeRoot;
     return createDocxSession({
       documentId: 'doc-1',
+      userId: 'owner@example.com',
       canEdit: () => canEdit,
       canComment: () => canEdit,
       openDocument,
@@ -113,7 +114,8 @@ describe('createDocxSession', () => {
     const state = await settled();
     expect(state.t).toBe('ready');
     expect(openDocument).toHaveBeenCalledTimes(1);
-    expect(connect).toHaveBeenCalledTimes(1);
+    // Someone else may have signed in while the document was opening.
+    expect(connect.mock.calls).toEqual([['owner@example.com']]);
     expect(order).toEqual(['open', 'connect']);
   });
 

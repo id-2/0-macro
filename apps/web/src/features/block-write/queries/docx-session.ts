@@ -66,8 +66,8 @@ export type DocxSessionOptions = {
    * Loro room via `POST /documents/{id}/office/open`.
    */
   openDocument: () => Promise<unknown>;
-  /** Open the live transport. Called once the room is ready. */
-  connect: () => DocxConnection;
+  /** Open the live transport for `userId`'s edits. Called once the room is ready. */
+  connect: (account: string | undefined) => DocxConnection;
   persistence?: {
     snapshots: SnapshotStore<Uint8Array>;
     wal: WALStore<Uint8Array>;
@@ -312,7 +312,7 @@ export function createDocxSession(options: DocxSessionOptions): DocxSession {
       }
     }
     if (disposed) return;
-    const opened = options.connect();
+    const opened = options.connect(options.userId);
     setConnection(opened);
     opened.source.listen((event) => {
       for (const listener of liveListeners) listener(event);
