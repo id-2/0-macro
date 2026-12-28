@@ -1,4 +1,6 @@
 import { setInterfaceLanguage } from '@app/lib/i18n';
+import { ThrownResultError } from '@core/util/result';
+import { QueryClient, QueryObserver } from '@tanstack/solid-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bylineText } from './core/routine-suggestions';
 import {
@@ -8,6 +10,7 @@ import {
 import {
   claimHandleErrorMessage,
   executeClaimHandle,
+  toViewerState,
 } from './create-app-onboarding-context';
 
 afterEach(() => {
@@ -106,6 +109,30 @@ describe('executeClaimHandle', () => {
     expect(warn).toHaveBeenCalledOnce();
     expect(initEmailLink).toHaveBeenCalledOnce();
     expect(onSynced).toHaveBeenCalledOnce();
+  });
+});
+
+describe('toViewerState', () => {
+  const queryKey = ['user-info'];
+  const observe = (queryFn: () => Promise<never>) =>
+    new QueryObserver(
+      new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+      { queryKey, queryFn }
+    );
+
+  it('waits for an account that was dropped from memory and not read again yet', () => {
+    const result = observe(() => new Promise(() => {})).getCurrentResult();
+    expect(result).toMatchObject({ status: 'pending', fetchStatus: 'idle' });
+    expect(toViewerState(result)).toEqual({ t: 'loading' });
+  });
+
+  it('reports a rejected session as signed out', async () => {
+    const result = await observe(() =>
+      Promise.reject(
+        new ThrownResultError([{ code: 'UNAUTHORIZED', message: '' }])
+      )
+    ).refetch();
+    expect(toViewerState(result)).toEqual({ t: 'signed-out' });
   });
 });
 

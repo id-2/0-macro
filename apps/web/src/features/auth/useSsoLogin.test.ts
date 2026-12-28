@@ -37,7 +37,7 @@ vi.mock('@core/mobile/isNativeMobilePlatform', () => ({
 vi.mock('@core/auth/native-auth', () => ({
   createNativeAuthSession: mocks.createNativeAuthSession,
   openDesktopAuthSession: mocks.openDesktopAuthSession,
-  DESKTOP_AUTH_CALLBACK_URL: 'macro:///login',
+  DESKTOP_AUTH_CALLBACK_URL: 'rox:///login',
 }));
 vi.mock('@core/util/platform', () => ({
   isPlatform: (target: string) => mocks.platform === target,
@@ -75,6 +75,10 @@ vi.mock('@service-auth/client', () => ({
 import { useSsoLogin } from './useSsoLogin';
 
 const loginUrl = 'https://localhost:3003/app/login?referral_code=invite';
+/** The return address as the auth service reads it: it URL-decodes the query
+ * value once more (`UrlEncoded<Url>`). */
+const returnAddress = (authUrl: URL) =>
+  decodeURIComponent(authUrl.searchParams.get('original_url') ?? '');
 const proxyAuthHost = 'https://localhost:3003/__macro_dev/gateway/auth';
 
 beforeEach(() => {
@@ -123,7 +127,7 @@ describe('useSsoLogin', () => {
         `${host}/login/sso`
       );
       expect(redirect.searchParams.get('is_mobile')).toBe(mobile);
-      expect(redirect.searchParams.get('original_url')).toBe(loginUrl);
+      expect(returnAddress(redirect)).toBe(loginUrl);
       expect(redirect.searchParams.get('referral_code')).toBe('invite');
       expect(redirect.searchParams.get('idp_name')).toBe('google');
       expect(mocks.createNativeAuthSession).not.toHaveBeenCalled();
@@ -136,6 +140,16 @@ describe('useSsoLogin', () => {
       expect(mocks.syncLoginStorage).toHaveBeenCalledWith(true);
     }
   );
+
+  it('keeps every parameter of the page to come back to', async () => {
+    const page = '/settings/runtimes?pair=ABCD-1234&tab=all#top';
+    window.location.href = `https://localhost:3003/app/login?redirect=${encodeURIComponent(page)}`;
+
+    await useSsoLogin()('google');
+
+    const back = new URL(returnAddress(new URL(window.location.href)));
+    expect(back.searchParams.get('redirect')).toBe(page);
+  });
 
   it('preserves the original browser destination through proxy SSO', async () => {
     window.location.href = 'https://localhost:3003/app/login';
@@ -153,7 +167,7 @@ describe('useSsoLogin', () => {
     await useSsoLogin({ signupMode: true })('google');
 
     const redirect = new URL(window.location.href);
-    expect(redirect.searchParams.get('original_url')).toBe(
+    expect(returnAddress(redirect)).toBe(
       'https://localhost:3003/app/doc/document-id?referral_code=original-invite#comment'
     );
     expect(redirect.searchParams.get('referral_code')).toBe('original-invite');
@@ -188,7 +202,7 @@ describe('useSsoLogin', () => {
 
       const authUrl = new URL(mocks.openDesktopAuthSession.mock.calls[0][0]);
       expect(`${authUrl.origin}${authUrl.pathname}`).toBe(`${host}/login/sso`);
-      expect(authUrl.searchParams.get('original_url')).toBe('macro:///login');
+      expect(authUrl.searchParams.get('original_url')).toBe('rox:///login');
       expect(authUrl.searchParams.get('is_mobile')).toBe('true');
       expect(authUrl.searchParams.get('idp_name')).toBe('google');
       expect(authUrl.searchParams.get('referral_code')).toBe('invite');
@@ -224,7 +238,7 @@ describe('useSsoLogin', () => {
       '/doc/document-id?referral_code=original-invite#comment'
     );
     const authUrl = new URL(mocks.openDesktopAuthSession.mock.calls[0][0]);
-    expect(authUrl.searchParams.get('original_url')).toBe('macro:///login');
+    expect(authUrl.searchParams.get('original_url')).toBe('rox:///login');
   });
 
   it('reports a desktop browser that will not open', async () => {

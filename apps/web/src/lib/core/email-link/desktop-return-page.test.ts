@@ -29,7 +29,7 @@ describe('desktop inbox connect return page', () => {
     const link = root.querySelector('a')!;
     expect(link.textContent).toBe('Return to Rox');
     const callback = new URL(link.href);
-    expect(callback.protocol).toBe('macro:');
+    expect(callback.protocol).toBe('rox:');
     expect(callback.pathname).toBe('/inbox-link-callback');
     expect(callback.searchParams.get('link_id')).toBe(LINK_ID);
     expect(callback.searchParams.get('token')).toBe(LINK_ID);

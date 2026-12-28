@@ -23,9 +23,9 @@ it('switches the app theme by mode and by theme, and reports each change once', 
 
   await client.act(THEME_SOURCE, 'setMode', 'light');
   expect(themeMode()).toBe('light');
-  expect(currentThemeId()).toBe('Rox Sky');
+  expect(currentThemeId()).toBe('Macro Light');
   expect(lightOnScreen()).toBe('true');
-  expect(await read()).toMatchObject({ mode: 'light', current: 'Rox Sky' });
+  expect(await read()).toMatchObject({ mode: 'light', current: 'Macro Light' });
   // The color the next page load paints first is the new theme's too.
   const lightFirstPaint = htmlColor().color;
 
@@ -37,7 +37,7 @@ it('switches the app theme by mode and by theme, and reports each change once', 
     mode: 'dark',
     current: 'Void',
     dark: 'Void',
-    light: 'Rox Sky',
+    light: 'Macro Light',
   });
 
   await client.act(THEME_SOURCE, 'setMode', 'system');
@@ -51,9 +51,9 @@ it('switches the app theme by mode and by theme, and reports each change once', 
 
   const reported = await client.events(THEME_SOURCE);
   expect(reported.map((event) => [event.name, event.data])).toEqual([
-    ['changed', { mode: 'light', system: 'light', current: 'Rox Sky' }],
+    ['changed', { mode: 'light', system: 'light', current: 'Macro Light' }],
     ['changed', { mode: 'dark', system: 'light', current: 'Void' }],
-    ['changed', { mode: 'system', system: 'light', current: 'Rox Sky' }],
+    ['changed', { mode: 'system', system: 'light', current: 'Macro Light' }],
   ]);
 
   uninstall();

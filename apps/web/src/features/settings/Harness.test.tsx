@@ -137,6 +137,12 @@ const harnessMocks = vi.hoisted(() => ({
     computerSetup: undefined as string | undefined,
   },
   setSearchParams: vi.fn(),
+  authenticated: true as boolean | undefined,
+  navigate: vi.fn(),
+}));
+
+vi.mock('@core/user/signed-in-account', () => ({
+  useSignedInAccountLabel: () => () => 'me@example.com',
 }));
 
 vi.mock('@queries/auth/cursor-api-key', () => ({
@@ -211,7 +217,12 @@ vi.mock('@queries/team/teams', () => ({
   useIsTeamOwner: () => () => false,
 }));
 
+vi.mock('@core/context/user', () => ({
+  useIsAuthenticated: () => () => harnessMocks.authenticated,
+}));
+
 vi.mock('@solidjs/router', () => ({
+  useNavigate: () => harnessMocks.navigate,
   useSearchParams: () => [
     harnessMocks.searchParams,
     harnessMocks.setSearchParams,
@@ -248,6 +259,7 @@ beforeAll(() => {
 beforeEach(() => {
   teamComputers.enabled = true;
   codexAccess.enabled = true;
+  harnessMocks.authenticated = true;
   vi.clearAllMocks();
   mocks.status.data = {
     registered: false,
@@ -724,10 +736,32 @@ describe('Harness', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(dialog).getByText('KX7M-4QHD')).toBeTruthy();
     expect(within(dialog).getByText('Dev laptop')).toBeTruthy();
+    // Clearing it here would restart the navigation that opened the page.
+    expect(harnessMocks.setSearchParams).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(harnessMocks.setSearchParams).toHaveBeenCalledWith(
       { pair: undefined },
       { replace: true }
     );
+  });
+  it('sends a signed-out visitor to sign in and back to the pairing link', () => {
+    const page = window.location.href;
+    window.history.replaceState(null, '', '/settings/runtimes?pair=KX7M-4QHD');
+    harnessMocks.searchParams.pair = 'KX7M-4QHD';
+    harnessMocks.authenticated = false;
+
+    render(() => <Harness />);
+
+    const [target, options] = harnessMocks.navigate.mock.calls[0];
+    const signIn = new URL(target, 'https://app.test');
+    expect(signIn.pathname).toBe('/login');
+    expect(signIn.searchParams.get('redirect')).toBe(
+      '/settings/runtimes?pair=KX7M-4QHD'
+    );
+    expect(options).toEqual({ replace: true });
+    expect(harnessMocks.setSearchParams).not.toHaveBeenCalled();
+    window.history.replaceState(null, '', page);
   });
   it('hands a computer setup link to Settings → Machines and clears it', () => {
     harnessMocks.searchParams.computerSetup = 'computer-1';
