@@ -6,10 +6,12 @@ let package = Package(
     products: [
         .library(name: "PendingPushStore", targets: ["PendingPushStore"]),
         .library(name: "RoxActivityModel", targets: ["RoxActivityModel"]),
+        .library(name: "RoxSpatial", targets: ["RoxSpatial"]),
     ],
     targets: [
         .target(name: "PendingPushStore"),
         .target(name: "RoxActivityModel"),
+        .target(name: "RoxSpatial", dependencies: ["RoxActivityModel"]),
         .testTarget(name: "RoxActivityModelTests", dependencies: ["RoxActivityModel"]),
         .testTarget(name: "PendingPushStoreTests", dependencies: ["PendingPushStore"]),
     ]

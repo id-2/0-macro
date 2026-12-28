@@ -181,7 +181,7 @@ enum ActivityPhase {
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum ActivityMaterial {
-    Titanium,
+    #[serde(alias = "titanium")]
     Clear,
     Frost,
     Prism,

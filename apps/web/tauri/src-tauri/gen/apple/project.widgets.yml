@@ -20,6 +20,8 @@ targets:
     dependencies:
       - package: RoxActivityModel
         product: RoxActivityModel
+      - package: RoxActivityModel
+        product: RoxSpatial
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rox.one.RoxWidgets

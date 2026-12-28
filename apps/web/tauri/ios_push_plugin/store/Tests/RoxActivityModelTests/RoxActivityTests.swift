@@ -16,6 +16,19 @@ final class RoxActivityTests: XCTestCase {
         XCTAssertEqual(alert.phase.destination?.query, "activity=waiting")
     }
 
+    func testLegacyMaterialKeepsStatusAndMeasurements() throws {
+        let data = Data(#"{"phase":"uploading","observedAt":0,"material":"titanium","percent":31}"#.utf8)
+        let status = try JSONDecoder().decode(RoxStatus.self, from: data)
+        XCTAssertEqual(status.material, .clear)
+        XCTAssertEqual(status.fraction, 0.31)
+        XCTAssertEqual(String(decoding: try JSONEncoder().encode(status.material), as: UTF8.self), #""clear""#)
+        XCTAssertThrowsError(try JSONDecoder().decode(RoxMaterial.self, from: Data(#""unknown""#.utf8)))
+        let same = RoxStatus(.uploading, at: status.observedAt, percent: 31)
+        XCTAssertFalse(same.needsReload(after: status))
+        let changed = RoxStatus(.uploading, at: status.observedAt, material: .prism, percent: 31)
+        XCTAssertTrue(changed.needsReload(after: status))
+    }
+
     func testNeverInventOrClampProgress() {
         XCTAssertNil(RoxStatus(.working, at: now, agents: -1).agents)
         XCTAssertNil(RoxStatus(.uploading, at: now, percent: 101).fraction)

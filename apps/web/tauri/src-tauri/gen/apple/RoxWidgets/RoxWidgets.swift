@@ -1,5 +1,6 @@
 import ActivityKit
 import RoxActivityModel
+import RoxSpatial
 import SwiftUI
 import WidgetKit
 
@@ -13,25 +14,8 @@ struct RoxWidgets: WidgetBundle {
 
 private enum Ice {
     static let paper = Color(red: 234 / 255, green: 245 / 255, blue: 254 / 255)
-    static let ink = Color(red: 50 / 255, green: 79 / 255, blue: 104 / 255)
     static let rim = Color(red: 190 / 255, green: 219 / 255, blue: 240 / 255)
     static let attention = Color(red: 163 / 255, green: 57 / 255, blue: 87 / 255)
-}
-
-private extension RoxMaterial {
-    var surface: [Color] {
-        switch self {
-        case .titanium: return [.white, Ice.paper, Ice.rim]
-        case .clear: return [.white, Ice.rim, .white, Ice.paper]
-        case .frost: return [Ice.paper, .white, Ice.paper, Ice.rim]
-        case .prism: return [Color(red: 0.79, green: 0.82, blue: 1), .white,
-                             Color(red: 0.69, green: 0.94, blue: 0.98)]
-        }
-    }
-
-    var background: LinearGradient {
-        LinearGradient(colors: surface, startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
 }
 
 private extension RoxPhase {
@@ -45,6 +29,17 @@ private extension RoxPhase {
         case .downloading: return "Downloading"
         case .success: return "Complete"
         case .failure: return "Failed"
+        }
+    }
+
+    // ActivityKit owns update timing. Use the same resting poses as the
+    // app and keep the text/SF Symbol as the accessible status indicator.
+    var mark: RoxSymbol {
+        switch self {
+        case .working: return .play
+        case .uploading: return .up
+        case .downloading: return .down
+        default: return .r
         }
     }
 
@@ -64,11 +59,10 @@ private extension RoxPhase {
 
 private struct Mark: View {
     let size: CGFloat
-    var tile = false
 
     var body: some View {
-        Image(tile ? "LaunchMark" : "CallMark")
-            .renderingMode(tile ? .original : .template)
+        Image("CallMark")
+            .renderingMode(.template)
             .resizable().scaledToFit()
             .frame(width: size, height: size)
             .accessibilityHidden(true)
@@ -135,6 +129,7 @@ private struct WidgetFace: View {
     let status: RoxStatus?
 
     var body: some View {
+        let material = status?.material ?? .clear
         let full = family == .systemSmall && rendering == .fullColor && background
         Group {
             if family == .accessoryRectangular {
@@ -150,7 +145,12 @@ private struct WidgetFace: View {
             } else {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {
-                        Mark(size: 36, tile: full)
+                        if full {
+                            RoxSpatialMark(size: 36, material: material, symbol: status?.phase.mark ?? .r)
+                                .accessibilityHidden(true)
+                        } else {
+                            Mark(size: 36)
+                        }
                         Spacer()
                         Text("Rox").font(.headline)
                     }
@@ -163,10 +163,10 @@ private struct WidgetFace: View {
                 }
             }
         }
-        .foregroundStyle(full ? (status?.phase == .failure ? Ice.attention : Ice.ink) : Color.primary)
-        .tint(full ? Ice.ink : Color.primary)
+        .foregroundStyle(full ? (status?.phase == .failure ? Ice.attention : material.glassInk) : Color.primary)
+        .tint(full ? material.glassInk : Color.primary)
         .containerBackground(for: .widget) {
-            (status?.material ?? .titanium).background
+            material.glassBackground
         }
     }
 }
@@ -187,8 +187,10 @@ private struct RoxLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RoxActivity.self) { context in
             let status = context.isStale ? nil : context.state
+            let material = status?.material ?? .clear
             HStack(spacing: 14) {
-                Mark(size: 44, tile: true)
+                RoxSpatialMark(size: 44, material: material, symbol: status?.phase.mark ?? .r)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Text("Rox").font(.headline)
@@ -197,16 +199,16 @@ private struct RoxLiveActivity: Widget {
                     }
                     StatusLine(status: status).font(.subheadline)
                     if let fraction = status?.fraction {
-                        ProgressView(value: fraction).tint(Ice.ink).privacySensitive()
+                        ProgressView(value: fraction).tint(material.glassInk).privacySensitive()
                     }
                 }
             }
             .padding(16)
-            .foregroundStyle(Ice.ink)
-            .background((status?.material ?? .titanium).background)
+            .foregroundStyle(material.glassInk)
+            .background(material.glassBackground)
             .activityBackgroundTint(Ice.paper)
             .widgetURL((status?.phase ?? .idle).destination)
-            .activitySystemActionForegroundColor(Ice.ink)
+            .activitySystemActionForegroundColor(material.glassInk)
         } dynamicIsland: { context in
             let status = context.isStale ? nil : context.state
             return DynamicIsland {

@@ -39,7 +39,7 @@ extension NotificationsPlugin {
             return
         }
         let status = phase.map {
-            RoxStatus($0, at: Date(), material: args.material ?? .titanium,
+            RoxStatus($0, at: Date(), material: args.material ?? .clear,
                       agents: args.agents, percent: args.percent)
         }
         DispatchQueue.main.async {

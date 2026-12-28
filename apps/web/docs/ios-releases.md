@@ -48,6 +48,9 @@ The optional `RoxWidgets` extension adds a small Home Screen widget,
 a rectangular Lock Screen widget and one aggregate Live Activity. The host
 still targets iOS 15. The extension targets iOS 17+. Older binaries and builds
 without the extension do not expose the setting or call the new command.
+The widget overlay links [RoxSpatial](../../../tooling/rox_identity/spatial.md)
+for full-color glass artwork. Lock Screen and Island templates stay monochrome.
+A previous Titanium value in a snapshot resolves to Clear.
 
 From `apps/web` on macOS with XcodeGen available:
 

@@ -25,7 +25,20 @@ public enum RoxPhase: String, Codable, Hashable, Sendable {
 }
 
 public enum RoxMaterial: String, Codable, Hashable, Sendable {
-    case titanium, clear, frost, prism
+    case clear, frost, prism
+
+    // App Group snapshots and Live Activities can survive a native upgrade.
+    public init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer()
+        let name = try value.decode(String.self)
+        if name == "titanium" {
+            self = .clear
+        } else if let material = Self(rawValue: name) {
+            self = material
+        } else {
+            throw DecodingError.dataCorruptedError(in: value, debugDescription: "Unknown Rox material")
+        }
+    }
 }
 
 public struct RoxStatus: Codable, Hashable, Sendable {
@@ -36,7 +49,7 @@ public struct RoxStatus: Codable, Hashable, Sendable {
     public let agents: Int?
     public let percent: Int?
 
-    public init(_ phase: RoxPhase, at now: Date, material: RoxMaterial = .titanium,
+    public init(_ phase: RoxPhase, at now: Date, material: RoxMaterial = .clear,
                 agents: Int? = nil, percent: Int? = nil) {
         self.phase = phase
         self.observedAt = now
