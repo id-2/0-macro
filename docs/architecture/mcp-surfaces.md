@@ -81,6 +81,7 @@ loading credentials or changing the generated catalog.
 
 ```sh
 bun run effects > /tmp/before.json
+bun run effects --summary
 bun run effects Document.delete
 bun run effects Document.delete '{}'
 bun run effects Document.delete '{"opts":{"permanent":true}}'
@@ -124,6 +125,26 @@ the source and starting a session. The tables list only the latter.
 The task link test host accepts either `sessions.link` or `tasks.write`,
 while the web broker checks `tasks.write`. Table comparison alone cannot
 establish effective permissions.
+
+### Effect descriptor ownership and coverage
+
+| Surface | Authoritative source | What it describes |
+| --- | --- | --- |
+| Entity mutations | [Rust mutation traits](../../crates/entities/entity_mutation/core/src/capability.rs) and their domain implementations | Required access receipts and ordered consequences returned by an actual mutation. |
+| Extension permissions | [Manifest capability vocabulary](../../crates/extensions/extension_manifest/src/capability.rs) and runtime host checks | Requested capabilities and the checks enforced by the host. A capability is not an exhaustive effect list. |
+| SDK operations | SDK declarations and reviewed rules in `packages/sdk-mcp/scripts/effects.ts` | Possible effects, with fingerprint-based freshness for the inspected graph. |
+| Extension host declarations | `HostData` docs and the web/test `DATA_CAPABILITIES` tables | Static declaration agreement, not runtime behavior. |
+
+`--summary` projects the same complete registry into counts without exposing
+operation names. SDK operations are partitioned into `mapped`, `unmapped`
+and `stale`. Host methods are partitioned into `missing` (at least one of
+the docs, broker or test declaration is absent), `different` (all three
+exist but disagree, including compound requirements), and `matching`
+(all three declarations agree). Missing takes precedence over disagreement.
+Each partition sums to its own total. A matching host declaration is not a
+verified effect rule or proof of authorization. Rust mutation outcomes are
+not included in these counts; they need their own evidence. The summary is
+not a full snapshot and cannot be used as a `--diff` baseline.
 
 After a change, `--diff` compares a prior full report with the checkout by
 name. It emits only changed rows, using a null before or after value for
