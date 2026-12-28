@@ -1018,7 +1018,12 @@ pub async fn run() -> anyhow::Result<()> {
         ),
         action_modes::question_timing(),
     ));
-    let bot_action_modes = action_modes::action_modes(&pool);
+    let bot_action_modes = action_modes::answering_action_modes(
+        &pool,
+        Arc::new(agent_inmem_outbound::approval_gate::HeldBotCalls(
+            Arc::clone(&bot_questions),
+        )),
+    );
     let egress = Arc::new(
         EgressServiceImpl::new(
             StoredTokenSessionAuthority::new(PgAgentSessionRepo::new(
