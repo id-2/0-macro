@@ -321,7 +321,7 @@ export function IntegrationListRow(
         </div>
         <div
           role="cell"
-          class="flex flex-wrap items-center gap-1 pl-8 @[480px]/integrations:shrink-0 @[480px]/integrations:flex-col @[480px]/integrations:flex-nowrap @[480px]/integrations:items-end @[480px]/integrations:justify-end @[480px]/integrations:pl-0 @[640px]/integrations:flex-row @[640px]/integrations:items-center"
+          class="flex flex-wrap items-center gap-1 pl-6 @[480px]/integrations:shrink-0 @[480px]/integrations:flex-col @[480px]/integrations:flex-nowrap @[480px]/integrations:items-end @[480px]/integrations:justify-end @[480px]/integrations:pl-0 @[640px]/integrations:flex-row @[640px]/integrations:items-center"
         >
           {props.children?.({ openDetails })}
         </div>
