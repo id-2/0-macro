@@ -11078,6 +11078,7 @@ dependencies = [
  "aws-sdk-sqs",
  "aws_lambda_events",
  "bots_outbound",
+ "document_storage_service_client",
  "documents_core",
  "documents_outbound",
  "entity_registry_core",
@@ -11102,6 +11103,7 @@ dependencies = [
  "tokio",
  "tracing",
  "urlencoding",
+ "wiremock",
  "workspace-hack",
 ]
 
