@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { formatCallDuration } from '@block-call/utils';
 import { UserIcon } from '@core/component/UserIcon';
 import { isRoxId } from '@core/user/roxId';
@@ -149,7 +150,11 @@ export function CallNarrowBody(props: {
       <span class="text-ink-extra-muted text-xs flex items-center gap-2">
         <Show
           when={props.entity.durationMs}
-          fallback={props.entity.isActive ? 'In progress' : 'No duration'}
+          fallback={
+            props.entity.isActive
+              ? t('callsView.inProgress')
+              : t('callsView.noDuration')
+          }
         >
           {(ms) => formatCallDuration(ms())}
         </Show>

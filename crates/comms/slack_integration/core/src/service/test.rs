@@ -693,7 +693,12 @@ async fn disabled_backend_gate_blocks_uploads_but_preserves_existing_receipts() 
     );
     assert!(fake.0.lock().unwrap().calls.is_empty());
     assert!(svc.progress(access(team()), job).await.is_ok());
-    assert!(svc.list(access(team()), None).await.is_ok());
+    let page = svc.list(access(team()), None).await.unwrap();
+    assert!(!page.import_enabled);
+    flag.store(true, Ordering::SeqCst);
+    let page = svc.list(access(team()), None).await.unwrap();
+    assert!(page.import_enabled);
+    flag.store(false, Ordering::SeqCst);
     assert!(svc.finalize(access(team()), job).await.is_ok());
     assert!(svc.cancel(access(team()), job).await.is_ok());
 }

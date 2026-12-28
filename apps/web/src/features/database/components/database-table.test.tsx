@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -9,13 +10,23 @@ import {
 import userEvent from '@testing-library/user-event';
 import { okAsync } from 'neverthrow';
 import { createMemo, createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { DatabaseViewColumn } from '../core/database-view';
 import type { DatabaseRow } from '../core/table';
 import { GridResizeObserver } from '../tests/grid-resize-observer';
 import { DatabaseTableView as DatabaseTable } from '../views/database-table-view';
 import type { DatabaseTableControls } from './database-table';
 import { GridCell, GridCellPreview } from './grid-cell';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 // JSDOM has no intersection observer to drive the date selector's focus.
 vi.mock('@property/utils/focus', () => ({

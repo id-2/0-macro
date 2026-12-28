@@ -6,7 +6,12 @@ import { KbDialogs } from '../components/KbDialogs';
 import { KbInspectorPane } from '../components/KbInspectorPane';
 import { KbNavigationTree } from '../components/KbNavigationTree';
 import { KbRecordList } from '../components/KbRecordList';
-import { type KbInitialParams, KbProvider, useKb } from '../context/KbContext';
+import {
+  type KbDocumentActions,
+  type KbInitialParams,
+  KbProvider,
+  useKb,
+} from '../context/KbContext';
 
 function KbShellInner() {
   const kb = useKb();
@@ -15,7 +20,7 @@ function KbShellInner() {
 
   return (
     <div
-      class="@container/kb relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-surface"
+      class="@container/kb relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-surface touch:pt-(--mobile-content-inset-top)"
       data-testid="kb-view"
     >
       {/* The panes follow the room this view has, not the window: a split can
@@ -75,9 +80,15 @@ function KbShellInner() {
   );
 }
 
-export function KbView(props: { initial?: KbInitialParams }) {
+export function KbView(props: {
+  initial?: KbInitialParams;
+  documentActions?: KbDocumentActions;
+}) {
   return (
-    <KbProvider initial={() => props.initial ?? {}}>
+    <KbProvider
+      initial={() => props.initial ?? {}}
+      documentActions={props.documentActions}
+    >
       <KbShellInner />
     </KbProvider>
   );

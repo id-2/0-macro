@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { formatCallDuration } from '@block-call/utils';
 import FolderIcon from '@icon/system/regular/folder-simple.svg';
 import { EntityRowTags, type RowLabel } from '@property/tags';
@@ -322,7 +323,7 @@ export function WideLayout(props: LayoutProps) {
                 when={entity().durationMs}
                 fallback={
                   <Show when={entity().isActive}>
-                    <CallDurationBadge duration="In progress" />
+                    <CallDurationBadge duration={t('callsView.inProgress')} />
                   </Show>
                 }
               >

@@ -17,6 +17,7 @@ import { useKb } from '../context/KbContext';
 import { kbDatabaseLabel } from '../core/database-label';
 import { MAX_KB_FILE_CAPTURE_BYTES } from '../core/file-capture';
 import type { KbScope } from '../queries/use-kb';
+import { KbTypeFilter } from './KbTypeFilter';
 
 const SORT_FIELDS: readonly KbSortField[] = [
   'updated_at',
@@ -145,7 +146,9 @@ export function KbRecordList() {
   };
 
   const isSortDisabled = () =>
-    kb.scope().kind === 'smartGroup' && kb.searchText().trim().length === 0;
+    kb.scope().kind === 'smartGroup' &&
+    kb.searchText().trim().length === 0 &&
+    !kb.recordType();
 
   const handleFileInput = (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -253,6 +256,8 @@ export function KbRecordList() {
           </Show>
         </InputGroup>
 
+        <KbTypeFilter />
+
         <div
           role="group"
           aria-label={t('kb.listSortBy')}
@@ -309,7 +314,7 @@ export function KbRecordList() {
         </div>
       </Show>
 
-      <div class="min-h-0 flex-1 overflow-y-auto">
+      <div class="min-h-0 flex-1 overflow-y-auto touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+1rem)]">
         <Switch>
           <Match when={kb.recordsQuery.isPending && !kb.recordsQuery.data}>
             <Skeleton.List
@@ -326,6 +331,19 @@ export function KbRecordList() {
               primaryAction={{
                 label: t('kb.retry'),
                 onClick: () => fireAndForget(kb.recordsQuery.refetch(), 'kb'),
+              }}
+            />
+          </Match>
+
+          {/* Nothing of the chosen type: the filter is undone, not the
+              collection filled. */}
+          <Match when={records().length === 0 && kb.recordType()}>
+            <EmptyStatePanel
+              title={t('kb.listNoMatchesTitle')}
+              description={t('kb.listNoTypeMatchesDescription')}
+              primaryAction={{
+                label: t('kb.listShowAllTypes'),
+                onClick: () => kb.setRecordType(undefined),
               }}
             />
           </Match>

@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { DatabaseView } from '@service-storage/generated/schemas/databaseView';
 import {
   cleanup,
@@ -8,7 +9,7 @@ import {
 } from '@solidjs/testing-library';
 import { errAsync, okAsync, ResultAsync } from 'neverthrow';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { DatabaseViewColumn } from '../core/database-view';
 import { allRecordsView } from '../core/views';
 import {
@@ -16,6 +17,8 @@ import {
   type DatabaseOpFailure,
 } from '../core/write-failure';
 import { DatabaseToolbar, type DatabaseToolbarProps } from './database-toolbar';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const allRecords = allRecordsView({ id: 'records', database_id: 'db' });
 const makeView = (overrides: Partial<DatabaseView> = {}): DatabaseView => ({

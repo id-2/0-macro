@@ -17679,6 +17679,10 @@ export type ImportLimits = {
  */
 export type ImportPage = {
     /**
+     * Whether this team may start an import; existing receipts stay readable.
+     */
+    importEnabled: boolean;
+    /**
      * At most 50 job receipts, newest first.
      */
     jobs: Array<ImportProgress>;
@@ -18693,6 +18697,11 @@ export type KbSearchQuery = {
      * Optional 1536-dim query embedding for hybrid cosine rerank.
      */
     queryEmbedding?: Array<number> | null;
+    /**
+     * `true` finds only quote cards, the records saved from a document's block;
+     * `false` leaves them out.
+     */
+    quotes?: boolean | null;
     sort?: null | KbSortField;
     sortDirection?: null | KbSortDirection;
     /**

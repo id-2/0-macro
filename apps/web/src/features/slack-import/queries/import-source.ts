@@ -148,6 +148,8 @@ export function createImportSource(
       jobs: page.jobs.map((job) => toImportJob(teamId, job)),
       limits: toLimits(page.limits),
       sourceBinding: { ...page.sourceBinding },
+      // A server from before this field accepts imports.
+      importEnabled: page.importEnabled !== false,
       nextCursor: page.nextCursor ?? undefined,
     };
   });

@@ -103,6 +103,9 @@ const dayName = (day: string) =>
     timeZone: 'UTC',
   }).format(new Date(`${day}T00:00:00Z`));
 
+/** What the header gives up, in order, when its actions would overflow it. */
+const HEADER_COLLAPSE_ORDER = ['optionLabels', 'viewOptions', 'title'] as const;
+
 export function ProjectsCollection(props: {
   onOpen(id: string, metadata?: ProjectListActivation): void;
   createAssigneeName: (id: Accessor<string>) => Accessor<string>;
@@ -143,7 +146,9 @@ export function ProjectsCollection(props: {
   let timeline: HTMLDivElement | undefined;
   let focusSearch: (() => void) | undefined;
   const [actions, setActions] = createSignal<HTMLDivElement>();
-  const collapsed = createLabelCollapse(actions, () => ['optionLabels'], {
+  // A narrow pane drops the labels, hides the view options, then shortens the
+  // title, rather than push New, Search and the filters past the header's edge.
+  const collapsed = createLabelCollapse(actions, () => HEADER_COLLAPSE_ORDER, {
     watchContent: true,
   });
   const [openMenu, setOpenMenu] = createSignal<'filters' | 'sort'>();
@@ -425,6 +430,8 @@ export function ProjectsCollection(props: {
     },
     sort: {
       description: () => t('tasksView.sortProjects'),
+      // A hidden sort menu has no trigger to open beside.
+      condition: () => !collapsed('viewOptions'),
       run: () => {
         setOpenMenu('sort');
         return true;
@@ -492,7 +499,7 @@ export function ProjectsCollection(props: {
       onOpenChange={(open) => setOpenMenu(open ? 'filters' : undefined)}
       isSelected={isFilterSelected}
       onSelectionChange={selectFilter}
-      onClear={clearFilters}
+      onClear={activeCount() ? clearFilters : undefined}
     />
   );
   const dueDateControl = () => (
@@ -576,18 +583,25 @@ export function ProjectsCollection(props: {
       <Show when={!isTouchDevice()}>
         <ListHeader
           actionsRef={setActions}
-          title={<ViewSidebar.Title caret={false}>{title()}</ViewSidebar.Title>}
+          title={
+            <div class={collapsed('title') ? 'max-w-16 truncate' : 'contents'}>
+              <ViewSidebar.Title caret={false}>{title()}</ViewSidebar.Title>
+            </div>
+          }
         >
           <ProjectSavedViewActions />
-          <HeaderActionGroup
-            label={t('tasksView.projectViewOptions')}
-            size="md"
-          >
-            {layoutControl()}
-            {sortControl()}
-            {groupControl()}
-            <ContentScaleDropdown grouped />
-          </HeaderActionGroup>
+          {/* A wrapper the row keeps, so hiding the group never removes a child. */}
+          <div class={collapsed('viewOptions') ? 'hidden' : 'contents'}>
+            <HeaderActionGroup
+              label={t('tasksView.projectViewOptions')}
+              size="md"
+            >
+              {layoutControl()}
+              {sortControl()}
+              {groupControl()}
+              <ContentScaleDropdown grouped />
+            </HeaderActionGroup>
+          </div>
           {props.createAction ?? (
             <ViewCreateButton
               aria-label={t('viewMenus.newProject')}
