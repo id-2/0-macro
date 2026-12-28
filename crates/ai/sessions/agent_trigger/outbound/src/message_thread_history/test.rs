@@ -108,6 +108,7 @@ async fn reads_the_bound_actor_parent_and_root_and_omits_tombstones() {
                     resolved: false,
                     deleted_at: None,
                     anchor: None,
+                    detached_text: None,
                 },
                 root: message(root(), true),
                 replies: vec![
@@ -141,6 +142,7 @@ async fn a_sender_known_only_by_email_is_left_unnamed() {
                 resolved: false,
                 deleted_at: None,
                 anchor: None,
+                detached_text: None,
             },
             root: message(root(), false),
             replies: vec![],

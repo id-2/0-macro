@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { EmailContact, EmailMessage } from './email-message';
 
 const MAX_KB_FILENAME_STEM = 120;
@@ -196,7 +197,7 @@ function resolveSubject(
   fallback?: string
 ): string {
   const candidate = primary?.trim() || fallback?.trim() || '';
-  return candidate.length > 0 ? candidate : 'Untitled email';
+  return candidate.length > 0 ? candidate : t('emailMessage.untitledEmail');
 }
 
 /** Build a Universal Inbox KB record creation payload for a single email message. */

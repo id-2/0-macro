@@ -1,3 +1,4 @@
+import { calendarBannerLinkIds } from '@app/features/calendar/primitives/calendar-banner-links';
 import { t } from '@app/lib/i18n';
 import { useKeyedPersistentToasts } from '@core/component/Toast/useKeyedPersistentToasts';
 import { useUserId } from '@core/context/user';
@@ -53,6 +54,8 @@ export function CalendarPermissionPrompt() {
     key: (link) =>
       calendarStoppedSyncing(link) ? `stopped:${link.id}` : link.id,
     persistKey: 'macro:calendar-prompt:dismissed',
+    // The calendar's banner already offers this same step.
+    paused: (link) => calendarBannerLinkIds().includes(link.id),
     // Until the links and the viewer's id resolve, the empty list
     // above means "don't know yet", not "no inbox needs this" — stored
     // dismissals must survive that window.

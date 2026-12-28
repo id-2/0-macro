@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { MessagePart } from '@service-agent-fold/generated/types';
 import { Show } from 'solid-js';
@@ -68,16 +69,16 @@ export function InteractionCard(props: {
       const viewer = () =>
         props.controller.accessKnown() && !props.controller.canAnswer();
       const summary = (): ElicitationSummary => ({
-        title: `${props.agentName ?? 'The agent'} is asking`,
+        title: t('agentSession.isAsking', {
+          name: props.agentName ?? t('agentSession.theAgent'),
+        }),
         status: props.controller.canAnswer()
-          ? 'Waiting for you'
+          ? t('agentSession.waitingYou')
           : viewer()
-            ? 'Waiting for an editor'
+            ? t('agentSession.waitingEditor')
             : undefined,
         message: request.message,
-        notice: viewer()
-          ? 'Only people who can edit this session can answer.'
-          : undefined,
+        notice: viewer() ? t('agentSession.onlyEditors') : undefined,
       });
       const asForm = (): LiveQuestionRequest =>
         request.request.kind === 'user_tool'

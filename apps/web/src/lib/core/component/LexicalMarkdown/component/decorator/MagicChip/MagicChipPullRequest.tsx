@@ -6,6 +6,7 @@ import {
   prDisplayName,
   toGithubKey,
 } from '@app/features/block-pr/util/prKey';
+import { t } from '@app/lib/i18n';
 import { useNativeSplitNavigationHandler } from '@core/util/useSplitNavigationHandler';
 import GitMerge from '@icon/system/regular/git-merge.svg';
 import GitPullRequest from '@icon/system/regular/git-pull-request.svg';
@@ -55,7 +56,7 @@ export const MagicChipPullRequest: Component<{ url: string }> = (props) => {
       ? `${parsed ? `#${parsed.number} · ` : ''}${title}`
       : parsed
         ? prDisplayName(parsed)
-        : 'Pull request';
+        : t('agentChip.pullRequest');
   };
   const count = (key: 'additions' | 'deletions') => {
     const value = metadata()[key];
@@ -85,7 +86,9 @@ export const MagicChipPullRequest: Component<{ url: string }> = (props) => {
       <Show when={count('additions') != null}>
         <span
           class="shrink-0 font-mono tabular-nums text-success"
-          aria-label={`${count('additions')} lines added`}
+          aria-label={t('agentChip.linesAdded', {
+            count: count('additions') ?? 0,
+          })}
         >
           +{count('additions')}
         </span>
@@ -93,7 +96,9 @@ export const MagicChipPullRequest: Component<{ url: string }> = (props) => {
       <Show when={count('deletions') != null}>
         <span
           class="shrink-0 font-mono tabular-nums text-failure"
-          aria-label={`${count('deletions')} lines deleted`}
+          aria-label={t('agentChip.linesDeleted', {
+            count: count('deletions') ?? 0,
+          })}
         >
           −{count('deletions')}
         </span>

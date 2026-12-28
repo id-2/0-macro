@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { debounce } from '@core/util/debounce';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowSquareOutIcon from '@icon/system/regular/arrow-square-out.svg';
@@ -993,7 +994,7 @@ export function DatabaseTable(props: DatabaseTableProps) {
           >
             <div
               role="columnheader"
-              aria-label="Open record"
+              aria-label={t('databaseView.openRecord')}
               class="flex items-center justify-center text-[10px] text-ink-placeholder"
               classList={{
                 'sticky left-0 z-1 border-r border-edge-muted/50 bg-panel':
@@ -1040,7 +1041,9 @@ export function DatabaseTable(props: DatabaseTableProps) {
                         <div
                           role="separator"
                           aria-orientation="vertical"
-                          aria-label={`Resize ${column().name}`}
+                          aria-label={t('databaseView.resize', {
+                            name: column().name,
+                          })}
                           class="absolute top-0 right-0 z-1 h-full w-1.5 cursor-col-resize touch-none hover:bg-accent/40"
                           onMouseDown={(event) =>
                             props.model.resize(header(), event)
@@ -1305,9 +1308,9 @@ export function DatabaseTable(props: DatabaseTableProps) {
                                 type="button"
                                 class="relative grid size-7 place-items-center rounded text-[10px] tabular-nums text-ink-placeholder outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ink/50"
                                 id={`${ids}-open-${rowId}`}
-                                aria-label="Open"
+                                aria-label={t('databaseView.open')}
                                 aria-labelledby={`${ids}-open-${rowId} ${ids}-name-${rowId}`}
-                                title="Open record"
+                                title={t('databaseView.openRecord')}
                                 onClick={() => props.onOpen(row().rowId)}
                               >
                                 <span class="group-hover:opacity-0 group-focus-within:opacity-0">
@@ -1496,7 +1499,7 @@ export function DatabaseTable(props: DatabaseTableProps) {
                   <MenuItem
                     closeOnSelect
                     icon={PencilIcon}
-                    text="Edit cell"
+                    text={t('databaseView.editCell')}
                     onClick={() =>
                       deferAction(() =>
                         control(
@@ -1511,7 +1514,7 @@ export function DatabaseTable(props: DatabaseTableProps) {
                   <MenuItem
                     closeOnSelect
                     icon={ArrowSquareOutIcon}
-                    text="Open record"
+                    text={t('databaseView.openRecord')}
                     onClick={() =>
                       deferAction(() => props.onOpen(contextRowId()))
                     }
@@ -1526,7 +1529,7 @@ export function DatabaseTable(props: DatabaseTableProps) {
                     <MenuItem
                       closeOnSelect
                       icon={PencilIcon}
-                      text="Rename"
+                      text={t('databaseView.rename')}
                       onClick={() =>
                         deferAction(() =>
                           control(contextRowId(), renameField()!.id)?.edit()
@@ -1538,7 +1541,7 @@ export function DatabaseTable(props: DatabaseTableProps) {
                     <MenuItem
                       closeOnSelect
                       icon={CopyIcon}
-                      text="Duplicate"
+                      text={t('databaseView.duplicate')}
                       disabled={props.pending}
                       onClick={() =>
                         deferAction(() => {
@@ -1555,7 +1558,7 @@ export function DatabaseTable(props: DatabaseTableProps) {
                     <MenuItem
                       closeOnSelect
                       icon={TrashIcon}
-                      text="Delete record"
+                      text={t('databaseView.deleteRecord')}
                       class="text-failure data-highlighted:text-failure"
                       disabled={props.pending}
                       onClick={() =>

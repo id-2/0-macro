@@ -287,6 +287,7 @@ async fn deletions_publish_and_typing_and_thread_state_stay_off_the_topic() {
                 created_at: Utc::now(),
                 updated_at: Utc::now(),
                 deleted_at: None,
+                detached_text: None,
             },
         },
     ] {

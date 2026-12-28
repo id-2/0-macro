@@ -212,6 +212,8 @@ afterEach(async () => {
 });
 
 beforeEach(() => {
+  // These assert the English copy unless they set a language.
+  setInterfaceLanguage('en');
   respond.mockReset();
   respond.mockResolvedValue(true);
   pending = undefined;

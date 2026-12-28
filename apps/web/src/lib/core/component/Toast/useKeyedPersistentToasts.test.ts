@@ -62,6 +62,7 @@ describe('useKeyedPersistentToasts', () => {
       itemsLoaded?: boolean;
       dismissStyle?: (item: Item) => 'button' | 'icon' | undefined;
       onUserDismiss?: (item: Item) => void;
+      paused?: (item: Item) => boolean;
     }
   ) {
     let setItems!: (items: Item[]) => void;
@@ -82,6 +83,7 @@ describe('useKeyedPersistentToasts', () => {
         itemsLoaded: loaded,
         dismissStyle: options?.dismissStyle,
         onUserDismiss: options?.onUserDismiss,
+        paused: options?.paused,
         toast: (item, dismiss) => ({
           title: item.label,
           actions: [{ label: 'Go', onClick: dismiss }],
@@ -116,6 +118,25 @@ describe('useKeyedPersistentToasts', () => {
     ]);
     expect(toastOptionsAt(0).region).toBe('prompt-region');
     expect(toastOptionsAt(1).region).toBe('prompt-region');
+    dispose();
+  });
+
+  it('holds a paused prompt back and keeps its dismissal', () => {
+    const [paused, setPaused] = createSignal(true);
+    const { dispose } = mount([{ id: 'a', label: 'A' }], {
+      persistKey: PERSIST_KEY,
+      paused,
+    });
+    expect(mocks.toastCustom).not.toHaveBeenCalled();
+
+    setPaused(false);
+    expect(mocks.toastCustom).toHaveBeenCalledTimes(1);
+    lastToastOptions().onDismiss?.();
+
+    setPaused(true);
+    setPaused(false);
+    expect(mocks.toastCustom).toHaveBeenCalledTimes(1);
+    expect(persistedKeys()).toEqual(['a']);
     dispose();
   });
 

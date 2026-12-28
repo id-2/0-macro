@@ -27,7 +27,11 @@ export function Crm(props: { initialView?: CrmViewConfig; route: CrmRoute }) {
             />
           </Show>
           <Companies />
-          <ViewTour tour={companiesTour} />
+          {/* The tour points at the lists; over an open record it would cover
+              the record's name. */}
+          <Show when={!props.route.records().length && !props.route.item()}>
+            <ViewTour tour={companiesTour} />
+          </Show>
         </CrmWorkspaceProvider>
       </SoupViewStateProvider>
     </CrmProvider>

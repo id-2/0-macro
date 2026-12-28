@@ -5,12 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const useBotsQuery = vi.fn();
 const useDatabasesQuery = vi.fn();
+const useAgentSessionMentionPreview = vi.fn();
 const usePropertyEntityDisplay = vi.fn(
   (_entityId: () => string, _entityType: () => string) => ({})
 );
 
 vi.mock('@queries/bots/bots', () => ({
   useBotsQuery: () => useBotsQuery(),
+}));
+vi.mock('@queries/agent-session/mentions', () => ({
+  useAgentSessionMentionPreview: () => useAgentSessionMentionPreview(),
 }));
 vi.mock('@core/context/user', () => ({ useUserId: () => () => 'me' }));
 vi.mock('@core/user', () => ({
@@ -230,6 +234,60 @@ describe('appActivityContext.entityDisplay', () => {
       expect(usePropertyEntityDisplay).toHaveBeenCalledTimes(1);
       expect(useDatabasesQuery).not.toHaveBeenCalled();
       dispose();
+    });
+  });
+});
+
+describe('appActivityContext agent sessions', () => {
+  const displayOf = (preview: object) => {
+    useAgentSessionMentionPreview.mockReturnValue(preview);
+    return createRoot((dispose) => {
+      const display = useActivityContext().entityDisplay(
+        () => 'session-1',
+        () => 'AGENT_SESSION'
+      );
+      const read = {
+        name: display.name(),
+        loading: display.isLoading(),
+        available: display.isAvailable?.(),
+        failed: display.loadFailed?.(),
+        block: display.blockOrFileType(),
+      };
+      dispose();
+      return read;
+    });
+  };
+
+  it('shows the title of a session the viewer can open', () => {
+    expect(
+      displayOf({
+        isSuccess: true,
+        isError: false,
+        data: { access: 'access', data: { name: 'Fix the build' } },
+      })
+    ).toEqual({
+      name: 'Fix the build',
+      loading: false,
+      available: true,
+      failed: false,
+      block: 'agent',
+    });
+  });
+
+  it('tells private, loading, and failed sessions apart', () => {
+    expect(
+      displayOf({
+        isSuccess: true,
+        isError: false,
+        data: { access: 'no_access' },
+      })
+    ).toMatchObject({ name: '', loading: false, available: false });
+    expect(displayOf({ isSuccess: false, isError: false })).toMatchObject({
+      loading: true,
+    });
+    expect(displayOf({ isSuccess: false, isError: true })).toMatchObject({
+      loading: false,
+      failed: true,
     });
   });
 });

@@ -50,8 +50,8 @@ export function useKeyedPersistentToasts<T>(options: {
    * localStorage key under which explicit user dismissals are remembered
    * across reloads. Set it for advisory prompts, where re-asking on every
    * load is nagging and the action stays reachable elsewhere (e.g.
-   * settings). Leave it unset for prompts that must keep re-surfacing until
-   * resolved, like a dead inbox grant.
+   * settings). A prompt that must keep re-surfacing until resolved, like a
+   * dead inbox grant, puts the day in its key so a close lasts only that day.
    *
    * Only a close counts: taking the action, or the toast being torn down
    * for us, still re-prompts next session if the item is still there.
@@ -65,6 +65,12 @@ export function useKeyedPersistentToasts<T>(options: {
    * for a set that is synchronously derived.
    */
   itemsLoaded?: Accessor<boolean>;
+  /**
+   * Whether to hold an item's toast back for now, e.g. while the view on
+   * screen makes the same offer. A dismissal is kept, unlike when the item
+   * leaves the set.
+   */
+  paused?: (item: T) => boolean;
   /**
    * How an item's toast offers to close: by default a Dismiss button beside
    * its actions, or `'icon'` for a corner close button.
@@ -121,9 +127,11 @@ export function useKeyedPersistentToasts<T>(options: {
   createEffect(() => {
     const items = options.items();
     const liveKeys = new Set(items.map(options.key));
+    const offered = items.filter((item) => !options.paused?.(item));
+    const offeredKeys = new Set(offered.map(options.key));
 
     for (const key of [...live.keys()]) {
-      if (!liveKeys.has(key)) dismissToast(key);
+      if (!offeredKeys.has(key)) dismissToast(key);
     }
     if (options.itemsLoaded?.() ?? true) {
       for (const key of [...dismissed]) {
@@ -131,7 +139,7 @@ export function useKeyedPersistentToasts<T>(options: {
       }
     }
 
-    for (const item of items) {
+    for (const item of offered) {
       const key = options.key(item);
       if (live.has(key) || dismissed.has(key)) continue;
 

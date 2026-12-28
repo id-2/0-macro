@@ -51,6 +51,7 @@ export type ActivityEntityType =
   | 'form'
   | 'crm-company'
   | 'crm-contact'
+  | 'agent-session'
   | { kind: 'unsupported'; raw: string };
 
 export type ActivityEvent = {
@@ -92,7 +93,8 @@ export type PropertyEntityType =
 export type ActivityDisplayEntityType =
   | PropertyEntityType
   | 'DATABASE'
-  | 'FORM';
+  | 'FORM'
+  | 'AGENT_SESSION';
 
 export function toDisplayEntityType(
   entityType: ActivityEntityType
@@ -110,5 +112,6 @@ export function toDisplayEntityType(
     .with('form', () => 'FORM' as const)
     .with('crm-company', () => 'COMPANY' as const)
     .with('crm-contact', () => 'CONTACT' as const)
+    .with('agent-session', () => 'AGENT_SESSION' as const)
     .exhaustive();
 }

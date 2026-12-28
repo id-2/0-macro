@@ -1,4 +1,5 @@
 import type { CalendarOccurrenceData } from '@app/features/calendar/hooks/use-calendar-occurrence-data';
+import { claimCalendarBanner } from '@app/features/calendar/primitives/calendar-banner-links';
 import { isCalendarRangeSupported } from '@app/features/calendar/utils/calendar-supported-range';
 import { t } from '@app/lib/i18n';
 import { useUserId } from '@core/context/user';
@@ -151,18 +152,22 @@ function useCalendarSetup(props: SetupProps) {
       : setupMessage().title();
   };
 
+  /** The inbox the setup repairs; none while there is nothing to repair. */
+  const setupLink = () => {
+    const state = setupState();
+    if (state === undefined) return undefined;
+    if (state === 'stopped') return stoppedLink();
+    return ownLinks().find((link) =>
+      state === 'reauth' ? link.needs_reauth : link.needs_calendar_permission
+    );
+  };
+
   // The permission and disabled states both sit on a working mailbox —
   // turning calendar off leaves Gmail untouched — so they ask for calendar
   // alone. Connecting and reconnecting need the mailbox scopes alongside it.
   const startSetup = () => {
     const state = setupState();
-    const links = ownLinks();
-    const link =
-      state === 'reauth'
-        ? links.find((link) => link.needs_reauth)
-        : state === 'stopped'
-          ? stoppedLink()
-          : links.find((link) => link.needs_calendar_permission);
+    const link = setupLink();
     fireAndForget(
       startAddInbox({
         provider: link?.provider,
@@ -187,6 +192,7 @@ function useCalendarSetup(props: SetupProps) {
     setupTitle,
     setupMessage,
     startSetup,
+    setupLink,
     besideGrid,
   };
 }
@@ -220,6 +226,7 @@ export function SetupStatus(props: SetupProps) {
 /** Offers missing setup above the grid without covering events or navigation. */
 export function SetupBanner(props: SetupProps) {
   const setup = useCalendarSetup(props);
+  claimCalendarBanner(setup.besideGrid, () => setup.setupLink()?.id);
   return (
     <Show when={setup.besideGrid()}>
       <div class={props.includeBanner ? 'order-first shrink-0' : 'shrink-0'}>
