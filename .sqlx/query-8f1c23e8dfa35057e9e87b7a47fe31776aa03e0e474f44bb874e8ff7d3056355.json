@@ -1,0 +1,97 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH busy AS MATERIALIZED (SELECT account_id FROM messenger_bot_send\n                WHERE state = 'sending' GROUP BY account_id HAVING count(*) >= $4),\n            picked AS MATERIALIZED (SELECT w.id FROM messenger_bot_send w\n                JOIN messenger_bot_account wa ON wa.id = w.account_id\n                JOIN messenger_bot_chat wc ON wc.account_id = w.account_id AND wc.chat_id = w.chat_id\n                WHERE w.state = 'pending' AND w.retry_at <= now()\n                  AND wa.state = 'connected' AND wa.generation = w.generation AND wa.provider = ANY($1)\n                  AND NOT EXISTS (SELECT 1 FROM messenger_bot_send earlier WHERE earlier.chat_id = w.chat_id\n                    AND earlier.state IN ('pending', 'sending') AND earlier.chat_sequence < w.chat_sequence)\n                  AND NOT EXISTS (SELECT 1 FROM busy WHERE busy.account_id = w.account_id)\n                ORDER BY w.retry_at LIMIT $2 FOR UPDATE OF w SKIP LOCKED)\n            UPDATE messenger_bot_send s SET state = 'sending', claimed_until = now() + make_interval(secs => $3), updated_at = now()\n            FROM picked, messenger_bot_account a, messenger_bot_chat c\n            WHERE s.id = picked.id\n              AND a.id = s.account_id AND a.state = 'connected' AND c.account_id = a.id AND c.chat_id = s.chat_id\n            RETURNING s.id, s.chat_id, s.payload, s.traceparent, c.remote_id, a.id AS account_id, a.provider, a.base_url, a.bot_id,\n                a.token_ciphertext AS \"token_ciphertext!\", a.encryption_version AS \"encryption_version!\",\n                a.kms_key_id AS \"kms_key_id!\", a.generation",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "chat_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "payload",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 3,
+        "name": "traceparent",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "remote_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "account_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "provider",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "base_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "bot_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "token_ciphertext!",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 10,
+        "name": "encryption_version!",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 11,
+        "name": "kms_key_id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "generation",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int8",
+        "Float8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "8f1c23e8dfa35057e9e87b7a47fe31776aa03e0e474f44bb874e8ff7d3056355"
+}

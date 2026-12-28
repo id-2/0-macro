@@ -10,17 +10,15 @@ import {
   DATABASE_QUERY_CHART_MODES,
   type DatabaseQueryDisplayMode,
   isDatabaseQueryChartMode,
-  isDatabaseQueryDisplayMode,
 } from '@rox-one/lexical-core/nodes/databaseQueryData';
 import { Telemetry } from '@rox-one/observability';
-import { TruncatedText } from '@ui';
+import { OptionSelect, TruncatedText } from '@ui';
 import { Button } from '@ui/components/Button';
 import { Hotkey } from '@ui/components/Hotkey';
 import {
   type Accessor,
   createSignal,
   createUniqueId,
-  For,
   type JSX,
   onMount,
   Show,
@@ -379,28 +377,14 @@ export function QueryEditor(props: {
                   </span>
                 }
               >
-                <select
-                  aria-label={t('databaseAnswers.displayAnswerAs')}
+                <OptionSelect
+                  label={t('databaseAnswers.displayAnswerAs')}
+                  size="sm"
+                  options={displayOptions()}
                   value={displayMode()}
                   disabled={busy()}
-                  onChange={(event) => {
-                    const mode = event.currentTarget.value;
-                    if (isDatabaseQueryDisplayMode(mode))
-                      composer.setDisplayMode(mode);
-                  }}
-                  class="h-7 min-w-0 rounded-md border border-transparent bg-transparent px-1 text-xs font-medium text-ink outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ink/25"
-                >
-                  <For each={displayOptions()}>
-                    {(option) => (
-                      <option
-                        value={option.value}
-                        selected={displayMode() === option.value}
-                      >
-                        {option.label}
-                      </option>
-                    )}
-                  </For>
-                </select>
+                  onChange={composer.setDisplayMode}
+                />
               </Show>
               <div class="flex items-center gap-2 text-ink-muted">
                 <Show when={!composer.isCurrentPreview()}>

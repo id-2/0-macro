@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE external_chat_attachment a SET state = 'deleted', file_id = NULL, locator = NULL, claimed_until = NULL\n            FROM external_chat_message m\n            WHERE m.id = $1 AND a.chat_id = m.chat_id AND a.person_id = m.person_id AND a.source_id = m.source_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d9d3224c8c161c384795a6d2658957746cf35fdf695320dbfbdcc57ee3bb7e0a"
+}

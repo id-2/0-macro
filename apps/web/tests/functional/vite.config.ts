@@ -140,6 +140,7 @@ export default defineConfig(async (environment) => {
             'outlook-teams-focus/index.html'
           ),
           whatsappLinked: resolve(directory, 'whatsapp-linked/index.html'),
+          messengerBots: resolve(directory, 'messenger-bots/index.html'),
           moveToFolder: resolve(directory, 'move-to-folder/index.html'),
           appNavigation: resolve(directory, 'app-navigation/index.html'),
           homeDashboard: resolve(directory, 'home-dashboard/index.html'),

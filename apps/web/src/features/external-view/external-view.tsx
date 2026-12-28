@@ -2,7 +2,11 @@ import { ViewShell, ViewSidebar } from '@app/components/view-shell';
 import { TutorialSidebarItem } from '@app/features/video-tutorials';
 import { t } from '@app/lib/i18n';
 import { SplitRouter, useNavigate, useParams } from '@app/lib/split-router';
-import { externalChatRoute, externalRoute } from '@app/routes/routes';
+import {
+  externalBotRoute,
+  externalChatRoute,
+  externalRoute,
+} from '@app/routes/routes';
 import { useSplitDisplayName } from '@components/app/split-layout/layoutUtils';
 import { SplitPanel } from '@components/app/split-panel';
 import { useUserId } from '@core/context/user';
@@ -11,28 +15,38 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import { useExternalChatsQuery } from '@queries/external-chats';
 import { useExternalChatListsSync } from '@queries/external-chats/sync';
 import { queryReadyGate } from '@queries/gate';
+import { useMessengerBotsQuery } from '@queries/messenger-bots';
 import { useWhatsappLinkedAccountQuery } from '@queries/whatsapp-linked';
 import { traceLoad } from '@queries/whatsapp-linked/operation';
 import { ExternalChatProvider } from '@service-storage/generated/schemas/externalChatProvider';
 import { useSearchParams } from '@solidjs/router';
-import { createSignal, For, Show } from 'solid-js';
+import { Button } from '@ui';
+import { createMemo, createSignal, For, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { z } from 'zod';
 import { providerIdentity } from '../external-chat/providers/identity';
 import { externalChatApi } from '../external-chat/queries/production-api';
+import {
+  messengerStatus,
+  sidebarState,
+} from '../messenger-bots/core/messenger';
 import { createOpenSections } from '../whatsapp-linked/primitives/open-sections';
 import { decodeAccount } from '../whatsapp-linked/queries/decode';
 import { WhatsAppLinked } from '../whatsapp-linked/whatsapp-linked';
 import { InMacroChats, UnreadCount } from './components/in-rox-section';
 import { connectionState } from './core/connection-state';
+import { ExternalPage } from './external-page';
+import { ExternalPageHeader } from './views/mobile/external-page-header';
 
-const PROVIDERS = Object.values(ExternalChatProvider);
+type Provider = ExternalChatProvider;
 
 /**
  * External: accounts on outside messaging apps that bring conversations into
  * Macro, one sidebar entry per provider. Chats in Macro open in the main pane
  * at `/external/chat/:chatId`; on touch the list drills into the chat.
- * WhatsApp is the only provider today, so its account page is the default.
+ * WhatsApp's account page is the default; a messenger reached through a bot
+ * has its own at `/external/bot/:messenger`, listed while this Rox has it on
+ * or while chats added from it can be read.
  */
 export function ExternalView() {
   useSplitDisplayName(() => t('externalChat.externalTitle'));
@@ -46,7 +60,7 @@ export function ExternalView() {
   const userId = useUserId();
   const chats = useExternalChatsQuery(externalChatApi, () => userId() ?? '');
   const inMacro = () => (queryReadyGate(chats) ? chats.data : undefined);
-  const providerChats = (provider: ExternalChatProvider) =>
+  const providerChats = (provider: Provider) =>
     inMacro()?.filter((chat) => chat.provider === provider);
   traceLoad('external_chat.list.load', () => {
     if (chats.isError) return { outcome: 'error' };
@@ -62,92 +76,126 @@ export function ExternalView() {
   });
 
   const whatsappAccount = useWhatsappLinkedAccountQuery(() => userId() ?? '');
-  const connection = () =>
-    connectionState({
-      isPending: whatsappAccount.isPending,
-      account: queryReadyGate(whatsappAccount)
-        ? decodeAccount(whatsappAccount.data.account)
-        : undefined,
-    });
+  const bots = useMessengerBotsQuery(() => userId() ?? '');
+  const botsRead = () => ({
+    isPending: bots.isPending,
+    data: queryReadyGate(bots) ? bots.data : undefined,
+  });
+  const connection = (provider: Provider) =>
+    provider === 'whatsapp'
+      ? connectionState({
+          isPending: whatsappAccount.isPending,
+          account: queryReadyGate(whatsappAccount)
+            ? decodeAccount(whatsappAccount.data.account)
+            : undefined,
+        })
+      : sidebarState(messengerStatus(provider, botsRead()));
+  /**
+   * WhatsApp, the messengers that are on, and any with chats to read or a bot
+   * left to disconnect.
+   */
+  const providers = createMemo(
+    () =>
+      Object.values(ExternalChatProvider).filter(
+        (provider) =>
+          provider === 'whatsapp' ||
+          botsRead().data?.messengers.some((on) => on.provider === provider) ||
+          botsRead().data?.accounts.some(
+            (bot) => bot.provider === provider && bot.state === 'connected'
+          ) ||
+          !!providerChats(provider)?.length
+      ),
+    undefined,
+    { equals: (a, b) => a.join() === b.join() }
+  );
+  // Touch has no provider headings, so one without chats has nothing to say.
+  const touchProviders = () =>
+    providers().filter(
+      (provider) => provider === 'whatsapp' || !!providerChats(provider)?.length
+    );
 
-  const params = useParams<{ chatId?: string }>();
+  const params = useParams<{ chatId?: string; messenger?: string }>();
   const navigate = useNavigate();
   const openChat = (chatId: string) =>
     fireAndForget(
       navigate({ route: externalChatRoute, params: { chatId } }),
       'external-view'
     );
-  const openWhatsApp = () =>
+  const openProvider = (provider: Provider) =>
     fireAndForget(
-      navigate({ route: externalRoute, params: {} }),
+      provider === 'whatsapp'
+        ? navigate({ route: externalRoute, params: {} })
+        : navigate({
+            route: externalBotRoute,
+            params: { messenger: provider },
+          }),
       'external-view'
     );
-  const [folded, setFolded] = createSignal<ExternalChatProvider[]>([]);
-  const toggleFolded = (provider: ExternalChatProvider) =>
+  const isOpenPage = (provider: Provider) =>
+    !params.chatId && (params.messenger ?? 'whatsapp') === provider;
+  const [folded, setFolded] = createSignal<Provider[]>([]);
+  const toggleFolded = (provider: Provider) =>
     setFolded((current) =>
       current.includes(provider)
         ? current.filter((item) => item !== provider)
         : [...current, provider]
     );
-  const sections = createOpenSections(
-    'macro:whatsapp:sidebar-sections:v2',
-    userId
+  // Folding one provider's groups leaves the others' as they were.
+  const sections = new Map(
+    Object.values(ExternalChatProvider).map((provider) => [
+      provider,
+      createOpenSections(`macro:${provider}:sidebar-sections:v2`, userId),
+    ])
   );
-  const inMacroChats = (provider: ExternalChatProvider) => (
+  const inMacroChats = (provider: Provider) => (
     <InMacroChats
       label={providerIdentity(provider).label}
-      connection={connection()}
+      connection={connection(provider)}
       chats={providerChats(provider)}
       isPending={chats.isPending}
       isError={chats.isError}
       activeChatId={params.chatId}
-      isOpen={sections.isOpen}
-      onOpenChange={sections.setOpen}
+      isOpen={(id) => sections.get(provider)?.isOpen(id) ?? true}
+      onOpenChange={(id, open) => sections.get(provider)?.setOpen(id, open)}
       onOpenChat={openChat}
       onRetry={() => fireAndForget(chats.refetch(), 'external-view')}
     />
   );
-  const unread = (provider: ExternalChatProvider) =>
+  const unread = (provider: Provider) =>
     (providerChats(provider) ?? []).reduce(
       (sum, chat) => sum + chat.unreadCount,
       0
     );
 
   const whatsappPage = () => (
-    <>
-      <ViewShell.TopBar>
-        <h1 class="min-w-0 flex-1 truncate px-1 text-sm font-semibold tracking-[-0.03em] text-ink">
-          WhatsApp
-        </h1>
-      </ViewShell.TopBar>
-      <ViewShell.Header class="hidden touch:block touch:pb-2">
-        <h1 class="text-lg font-semibold text-ink">WhatsApp</h1>
-      </ViewShell.Header>
-      <ViewShell.Content
-        class="overflow-y-auto pb-4 touch:pb-(--mobile-content-inset-bottom)"
-        style={{ '--mobile-content-inset-top': '0px' }}
-      >
-        {/* Above the chats, so people who haven't linked WhatsApp see it too.
+    <ExternalPage
+      title="WhatsApp"
+      mobileHeader={
+        isTouchDevice() ? <ExternalPageHeader title="WhatsApp" /> : undefined
+      }
+    >
+      {/* Above the chats, so people who haven't linked WhatsApp see it too.
             Its rows are sidebar-style items, so the entry is one, inset to
             line up with the chats below it. Touch devices show no tutorial. */}
-        <div class="px-4 pt-2 empty:hidden">
-          <TutorialSidebarItem tutorial="whatsapp" />
-        </div>
-        {/* Touch has no sidebar: the chats in Macro lead the page. */}
-        <Show when={isTouchDevice()}>
-          <section aria-labelledby="external-chats" class="px-2">
-            <h2
-              id="external-chats"
-              class="px-2 pt-4 pb-1 text-xs font-semibold tracking-tight text-ink-extra-muted"
-            >
-              {t('externalChat.inRox')}
-            </h2>
-            <For each={PROVIDERS}>{(provider) => inMacroChats(provider)}</For>
-          </section>
-        </Show>
-        <WhatsAppLinked resumePairingId={handedOffPairing} />
-      </ViewShell.Content>
-    </>
+      <div class="px-4 pt-2 empty:hidden">
+        <TutorialSidebarItem tutorial="whatsapp" />
+      </div>
+      {/* Touch has no sidebar: the chats in Macro lead the page. */}
+      <Show when={isTouchDevice()}>
+        <section aria-labelledby="external-chats" class="px-2">
+          <h2
+            id="external-chats"
+            class="px-2 pt-4 pb-1 text-xs font-semibold tracking-tight text-ink-extra-muted"
+          >
+            {t('externalChat.inRox')}
+          </h2>
+          <For each={touchProviders()}>
+            {(provider) => inMacroChats(provider)}
+          </For>
+        </section>
+      </Show>
+      <WhatsAppLinked resumePairingId={handedOffPairing} />
+    </ExternalPage>
   );
 
   return (
@@ -172,7 +220,7 @@ export function ExternalView() {
                 </div>
               </ViewSidebar.Header>
               <ViewSidebar.Content>
-                <For each={PROVIDERS}>
+                <For each={providers()}>
                   {(provider) => {
                     const open = () => !folded().includes(provider);
                     return (
@@ -185,11 +233,11 @@ export function ExternalView() {
                           aria-label={providerIdentity(provider).label}
                         >
                           <ViewSidebar.TreeItem
-                            active={!params.chatId}
+                            active={isOpenPage(provider)}
                             label={providerIdentity(provider).label}
                             expanded={open()}
                             onToggle={() => toggleFolded(provider)}
-                            onClick={openWhatsApp}
+                            onClick={() => openProvider(provider)}
                           >
                             <ViewSidebar.Icon>
                               <Dynamic
@@ -211,6 +259,21 @@ export function ExternalView() {
                     );
                   }}
                 </For>
+                {/* Unknown is said, never shown as "no other messengers". */}
+                <Show when={bots.isError && !botsRead().data}>
+                  <div class="flex flex-wrap items-center gap-2 px-(--sidebar-item-inset) py-1.5 text-sm text-ink-muted">
+                    <span role="alert">{t('messengerBots.listUnknown')}</span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        fireAndForget(bots.refetch(), 'external-view')
+                      }
+                    >
+                      {t('common.tryAgain')}
+                    </Button>
+                  </div>
+                </Show>
               </ViewSidebar.Content>
             </ViewSidebar.Root>
           </ViewShell.Aside>

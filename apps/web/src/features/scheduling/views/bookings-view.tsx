@@ -98,7 +98,6 @@ export function BookingsView(props: {
           value={state.eventId()}
           options={state.eventOptions()}
           onChange={state.setEventId}
-          class="w-full text-sm touch:h-9"
         />
       </div>
       <TimezoneSelect

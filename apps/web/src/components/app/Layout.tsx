@@ -207,7 +207,7 @@ export function RootFrame(props: ParentProps) {
       <MobileSettingsProvider>
         <div
           class={cn(
-            'relative flex flex-col justify-between not-touch:bg-page touch:bg-panel w-dvw h-[calc(var(--dvh,1dvh)*100)] pl-(--safe-left) pr-(--safe-right)',
+            'relative flex flex-col justify-between not-touch:bg-page not-touch:theme-backdrop touch:bg-panel w-dvw h-[calc(var(--dvh,1dvh)*100)] pl-(--safe-left) pr-(--safe-right)',
             hasOverlayTitleBar && !titleBar.overPage.on() && 'pt-[40px]'
           )}
         >

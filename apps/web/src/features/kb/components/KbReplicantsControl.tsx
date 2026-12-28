@@ -1,6 +1,6 @@
 import { t } from '@app/lib/i18n';
 import FolderSimpleIcon from '@icon/system/regular/folder-simple.svg';
-import { Badge, Button } from '@ui';
+import { Badge, Button, OptionSelect } from '@ui';
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import {
   getAvailableReplicantGroups,
@@ -106,18 +106,19 @@ export function KbReplicantsControl(props: KbReplicantsControlProps) {
 
       <Show when={availableGroups().length > 0}>
         <div class="flex items-center gap-1.5">
-          <select
-            value={selectedGroupId()}
-            aria-label={t('kb.actionReplicateToGroup')}
-            data-testid="kb-replicate-group-select"
+          <OptionSelect
+            label={t('kb.actionReplicateToGroup')}
+            testId="kb-replicate-group-select"
+            size="sm"
+            class="flex-1"
             disabled={props.disabled}
-            onChange={(e) => setSelectedGroupId(e.currentTarget.value)}
-            class="min-w-0 flex-1 rounded-md border border-edge bg-surface px-2 py-1 text-xs text-ink"
-          >
-            <For each={availableGroups()}>
-              {(opt) => <option value={opt.projectId}>{opt.pathLabel}</option>}
-            </For>
-          </select>
+            options={availableGroups().map((group) => ({
+              value: group.projectId,
+              label: group.pathLabel,
+            }))}
+            value={selectedGroupId()}
+            onChange={setSelectedGroupId}
+          />
           <Button
             size="xs"
             variant="secondary"

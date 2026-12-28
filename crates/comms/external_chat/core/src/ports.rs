@@ -86,18 +86,29 @@ pub struct Members {
     pub disappearing_seconds: Option<u32>,
 }
 
-/// One provider of external chats (WhatsApp). The generic use cases decide
-/// access, validation and what to show; the provider owns its accounts,
-/// membership and the outbox that sends.
+/// A provider of external chats, such as WhatsApp. The generic use cases
+/// decide access, validation and what to show; the provider owns its accounts,
+/// membership and the outbox that sends. [`crate::providers::ChatProviders`]
+/// combines several. Methods taking a list of chats are only called with
+/// chats of one provider.
 #[async_trait]
 pub trait ChatProvider: Send + Sync + 'static {
     /// Operations and limits of a chat.
     fn capabilities(&self, chat: &ChatRef) -> Capabilities;
-    /// Check the people a text @-mentions: each a person's id at the
+    /// Check the people a text in `chat` @-mentions: each a person's id at the
     /// provider, named in the text the way the provider renders it.
-    fn validate_mentions(&self, text: &str, mentions: &[String]) -> ExternalChatResult<()>;
-    /// The person's own account at the provider, in any state.
-    async fn account(&self, user: &RoxUserIdStr<'_>) -> ExternalChatResult<Option<AccountRef>>;
+    fn validate_mentions(
+        &self,
+        chat: &ChatRef,
+        text: &str,
+        mentions: &[String],
+    ) -> ExternalChatResult<()>;
+    /// The person's own account at `provider`, in any state.
+    async fn account(
+        &self,
+        provider: ExternalChatProvider,
+        user: &RoxUserIdStr<'_>,
+    ) -> ExternalChatResult<Option<AccountRef>>;
     /// Whether `account` can send in each of `chats` now, in order.
     async fn sending_facts(
         &self,
@@ -145,7 +156,7 @@ pub trait ChatProvider: Send + Sync + 'static {
     /// The person's earlier send with this intent key in the chat.
     async fn stored_send(
         &self,
-        chat_id: Uuid,
+        chat: &ChatRef,
         user: &RoxUserIdStr<'_>,
         idempotency_key: Uuid,
     ) -> ExternalChatResult<Option<StoredSend>>;
@@ -157,20 +168,20 @@ pub trait ChatProvider: Send + Sync + 'static {
     /// The person's sends in a chat that are not yet accepted, newest first.
     async fn open_sends(
         &self,
-        chat_id: Uuid,
+        chat: &ChatRef,
         user: &RoxUserIdStr<'_>,
     ) -> ExternalChatResult<Vec<SendProgress>>;
     /// The person's sends for these chat messages or intent ids.
     async fn sends_for(
         &self,
-        chat_id: Uuid,
+        chat: &ChatRef,
         user: &RoxUserIdStr<'_>,
         ids: &[Uuid],
     ) -> ExternalChatResult<Vec<SendProgress>>;
     /// The state of the viewer's newest send of each of these messages.
     async fn delivery_states(
         &self,
-        chat_id: Uuid,
+        chat: &ChatRef,
         viewer: &str,
         messages: &[Uuid],
     ) -> ExternalChatResult<Vec<(Uuid, DeliveryState)>>;
