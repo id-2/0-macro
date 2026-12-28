@@ -4,6 +4,10 @@ import {
   EMPTY_REQUEST_OPTIONS,
   type RequestOptions,
 } from '../request-options';
+import { appendRequestCards, cardText, requestPack } from './request-library';
+import library from './request-library.json';
+import { matchRequest } from './request-routing';
+import cases from './routing-cases.json';
 import {
   applyRequestTemplate,
   REQUEST_TEMPLATES,
@@ -132,5 +136,91 @@ describe('applyRequestTemplate', () => {
       },
       confirm: { format: 'text' },
     });
+  });
+});
+
+describe('request library', () => {
+  it.each(cases)(
+    'matches the intended workflow or abstains for $query',
+    ({ query, expected }) => {
+      expect(matchRequest(query)[0]?.id ?? null).toBe(expected);
+    }
+  );
+
+  it('retains competing matches without treating PRD as a pull request', () => {
+    expect(matchRequest('Подготовь PRD').map((item) => item.id)).toEqual([
+      'W006',
+    ]);
+    expect(
+      matchRequest('Сравни стоимость запроса и время до первого токена').map(
+        (item) => item.id
+      )
+    ).toEqual(expect.arrayContaining(['W017', 'W018']));
+  });
+
+  it('offers five roles without missing links or example values', () => {
+    const reachable = new Set<string>();
+    for (const workflow of library.workflows) {
+      const pack = requestPack(
+        workflow.id,
+        workflow.id === 'W007' ? 'Create a PR' : ''
+      );
+      if (!pack) throw new Error(workflow.id);
+      for (const [role, cards] of Object.entries(pack)) {
+        expect(cards.length).toBeGreaterThan(0);
+        for (const card of cards) {
+          expect(card.id[0]).toBe(role[0].toUpperCase());
+          expect(cardText(card, {})).not.toMatch(/\{\{\w+\}\}/);
+          reachable.add(card.id);
+        }
+      }
+    }
+    expect([...reachable].sort()).toEqual(
+      library.cards.map((card) => card.id).sort()
+    );
+  });
+
+  it('distinguishes reviewing an existing change from preparing a new one', () => {
+    const review = requestPack('W007', 'Review PR #42');
+    const create = requestPack('W007', 'Open a PR');
+    expect(review?.prompt[0].id).toBe('P029');
+    expect(create?.prompt[0].id).toBe('P038');
+    expect(requestPack('W007', 'Проверь тесты и открой PR')?.prompt[0].id).toBe(
+      'P038'
+    );
+    const ci = requestPack('W007', 'Check CI');
+    expect(ci?.prompt[0].id).toBe('P133');
+    expect(ci?.workflow[0].text).not.toEqual(create?.workflow[0].text);
+    expect(review?.workflow[0].text).not.toEqual(create?.workflow[0].text);
+  });
+
+  it('appends only the chosen roles, preserves variables literally and does not duplicate them on retry', () => {
+    const pack = requestPack('W013', 'Route customer support tickets');
+    if (!pack) throw new Error('No support workflow');
+    const selected = { prompt: pack.prompt[0], metric: pack.metric[0] };
+    const fields = {
+      taxonomy_version: 'v4',
+      ticket_text: '$& {{taxonomy_version}}',
+    };
+    const before = 'Keep my notes.\n';
+    const instructions = appendRequestCards(before, selected, fields);
+    expect(instructions.startsWith(before)).toBe(true);
+    expect(instructions).toContain(fields.ticket_text);
+    expect(instructions).toContain(pack.metric[0].text);
+    expect(instructions).not.toContain(pack.rule[0].text);
+    expect(appendRequestCards(instructions, selected, fields)).toBe(
+      instructions
+    );
+    const configured = options({ instructions, format: 'json', keep: true });
+    const input = {
+      prompt: 'Route tickets',
+      attachments: [],
+      highEffort: true,
+      language: 'en' as const,
+    };
+    const compiled = compileRequestOptions(configured, input);
+    expect(
+      compileRequestOptions(configured, { ...input, prompt: compiled.prompt })
+    ).toEqual(compiled);
   });
 });
