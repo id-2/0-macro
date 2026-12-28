@@ -10,7 +10,7 @@ use crate::facts::{Call, Log, NameUse, Text};
 const LOG_LEVELS: [&str; 5] = ["trace", "debug", "info", "warn", "error"];
 
 impl Walk<'_> {
-    pub(super) fn macro_call(&mut self, node: Node, scope: &Scope) {
+    pub(super) fn invocation(&mut self, node: Node, scope: &Scope) {
         let name = node
             .child_by_field_name("macro")
             .map(|m| self.source.path(m))
@@ -49,7 +49,7 @@ impl Walk<'_> {
             self.topic_entries(tokens, scope);
         }
 
-        self.macro_tokens(tokens, scope);
+        self.raw_tokens(tokens, scope);
     }
 
     /// The first literal that is not the value of a field.
@@ -86,7 +86,7 @@ impl Walk<'_> {
     }
 
     /// Macro arguments are raw tokens: `name (` is read as a call.
-    fn macro_tokens(&mut self, tree: Node, scope: &Scope) {
+    fn raw_tokens(&mut self, tree: Node, scope: &Scope) {
         let tokens: Vec<Node> = children(tree).collect();
         let mut path = String::new();
         let mut after_dot = false;
@@ -126,7 +126,7 @@ impl Walk<'_> {
                     after_dot = false;
                 }
                 "token_tree" => {
-                    self.macro_tokens(*token, scope);
+                    self.raw_tokens(*token, scope);
                     after_dot = false;
                 }
                 "string_literal" | "raw_string_literal" => {

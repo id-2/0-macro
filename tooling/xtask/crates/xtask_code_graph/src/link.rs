@@ -80,7 +80,7 @@ pub struct Linked {
     /// Documentation of a capability in the vocabulary.
     pub capability_docs: BTreeMap<String, String>,
     /// Host methods a capability opens, from the table in the web host.
-    pub host_methods: BTreeMap<String, Vec<String>>,
+    pub host_methods: BTreeMap<String, BTreeSet<String>>,
     pub packages: Packages,
     /// Code files with regions the parser could not read, or none at all.
     pub unreadable: BTreeSet<String>,

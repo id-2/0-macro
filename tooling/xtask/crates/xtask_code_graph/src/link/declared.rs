@@ -90,7 +90,7 @@ pub fn add_vocabularies(linked: &mut Linked, context: &mut Context, files: &[Fil
                         .host_methods
                         .entry(capability.clone())
                         .or_default()
-                        .push(method.clone());
+                        .insert(method.clone());
                 }
             }
 

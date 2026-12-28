@@ -1,7 +1,7 @@
 //! Reads revisions straight from git objects, so any commit can be graphed
 //! without a checkout and uncommitted files never leak into a result.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -41,6 +41,12 @@ impl FileChange {
             .or(self.old_path.as_deref())
             .unwrap_or_default()
     }
+}
+
+pub struct Merge {
+    pub tree: String,
+    /// Files git cannot merge by itself.
+    pub conflicts: BTreeSet<String>,
 }
 
 impl Repo {
@@ -163,8 +169,8 @@ impl Repo {
         Ok(parse_diff(&diff))
     }
 
-    /// Files git cannot merge by itself.
-    pub fn conflicts(&self, left: &str, right: &str) -> Result<Vec<String>, Report> {
+    /// Merges two commits in the object store; no branch or file changes.
+    pub fn merge(&self, left: &str, right: &str) -> Result<Merge, Report> {
         let output = Command::new("git")
             .arg("-C")
             .arg(&self.root)
@@ -180,19 +186,38 @@ impl Repo {
             .context("could not start git")?;
 
         // 0 is a clean merge and 1 a conflicted one; the first name is the tree.
-        match output.status.code() {
-            Some(0) => Ok(Vec::new()),
-            Some(1) => Ok(String::from_utf8_lossy(&output.stdout)
-                .split('\0')
-                .skip(1)
-                .filter(|name| !name.is_empty())
-                .map(str::to_string)
-                .collect()),
-            _ => bail!(
+        if !matches!(output.status.code(), Some(0 | 1)) {
+            bail!(
                 "git merge-tree {left} {right} failed: {}",
                 String::from_utf8_lossy(&output.stderr).trim()
-            ),
+            );
         }
+
+        let text = String::from_utf8_lossy(&output.stdout);
+        let mut names = text.split('\0').map(str::trim).filter(|n| !n.is_empty());
+        Ok(Merge {
+            tree: names.next().unwrap_or_default().to_string(),
+            conflicts: names.map(str::to_string).collect(),
+        })
+    }
+
+    /// A commit no branch holds: `tree` as the only change since `parent`.
+    pub fn loose_commit(&self, tree: &str, parent: &str) -> Result<String, Report> {
+        let commit = self.git(&[
+            "-c",
+            "user.name=code-graph",
+            "-c",
+            "user.email=code-graph@localhost",
+            "-c",
+            "commit.gpgsign=false",
+            "commit-tree",
+            tree,
+            "-p",
+            parent,
+            "-m",
+            "code-graph",
+        ])?;
+        Ok(commit.trim().to_string())
     }
 }
 

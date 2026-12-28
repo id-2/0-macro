@@ -25,6 +25,10 @@ pub struct Branch {
     pub commit: String,
     pub merge_base: String,
     pub files: BTreeSet<String>,
+    /// The branch merged into the base, as a commit of its own.
+    merged: String,
+    /// Files that already conflict with the base.
+    pub base_conflicts: BTreeSet<String>,
     /// `path#symbol` ids and the first changed line.
     pub symbols: BTreeMap<String, u32>,
     pub nodes: BTreeSet<NodeId>,
@@ -68,6 +72,7 @@ pub struct BranchSummary {
     pub merge_base: String,
     pub files: usize,
     pub symbols: usize,
+    pub base_conflicts: BTreeSet<String>,
 }
 
 impl Overlap {
@@ -92,10 +97,13 @@ pub fn read_branch(
     let commit = repo.resolve(name)?;
     let merge_base = repo.merge_base(base_commit, &commit)?;
     let changes = repo.changes(&merge_base, &commit)?;
+    let merge = repo.merge(base_commit, &commit)?;
     let mut branch = Branch {
         name: name.to_string(),
         merge_base: merge_base.clone(),
         files: changes.iter().map(|c| c.path().to_string()).collect(),
+        merged: repo.loose_commit(&merge.tree, base_commit)?,
+        base_conflicts: merge.conflicts,
         symbols: BTreeMap::new(),
         nodes: BTreeSet::new(),
         tables: BTreeMap::new(),
@@ -263,6 +271,7 @@ pub fn report(
                 merge_base: b.merge_base.clone(),
                 files: b.files.len(),
                 symbols: b.symbols.len(),
+                base_conflicts: b.base_conflicts.clone(),
             })
             .collect(),
         overlaps,
@@ -293,10 +302,19 @@ fn compare(repo: &Repo, base: &Linked, left: &Branch, right: &Branch) -> Result<
         })
         .collect();
 
+    // Both branches are merged into the base first. Compared as they are, two
+    // branches of different age also conflict where only the base moved on.
+    let conflicts = repo
+        .merge(&left.merged, &right.merged)?
+        .conflicts
+        .into_iter()
+        .filter(|path| !left.base_conflicts.contains(path) && !right.base_conflicts.contains(path))
+        .collect();
+
     Ok(Overlap {
         left: left.name.clone(),
         right: right.name.clone(),
-        conflicts: repo.conflicts(&left.commit, &right.commit)?,
+        conflicts,
         same_symbols: shared(&left_symbols, &right_symbols),
         same_files: shared(&left.files, &right.files),
         dependencies,

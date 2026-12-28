@@ -107,7 +107,7 @@ impl Walk<'_> {
                 self.type_item(node, attributes, scope);
             }
             "const_item" | "static_item" => self.value_item(node, attributes, scope),
-            "macro_invocation" => self.macro_call(node, scope),
+            "macro_invocation" => self.invocation(node, scope),
             "call_expression" => self.call(node, scope),
             "struct_expression" => {
                 if let Some(name) = node.child_by_field_name("name") {

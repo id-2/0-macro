@@ -1,6 +1,6 @@
 //! Explains what an extension's permissions open and why it asks for them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use clap::ValueEnum;
 use serde::Serialize;
@@ -39,7 +39,7 @@ pub struct PermissionReport {
     /// What the platform says the capability opens.
     pub opens: Option<String>,
     /// Host calls the capability lets web code make.
-    pub host_methods: Vec<String>,
+    pub host_methods: BTreeSet<String>,
     /// The author's reason, as the person sees it.
     pub reason: Option<String>,
     pub used_by: Vec<Use>,

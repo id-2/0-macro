@@ -222,6 +222,14 @@ pub fn overlap(report: &OverlapReport) -> String {
         }),
     );
 
+    page.section(
+        "Conflicts with the base already",
+        report
+            .branches
+            .iter()
+            .flat_map(|b| b.base_conflicts.iter().map(|f| format!("{}: {f}", b.name))),
+    );
+
     if report.overlaps.is_empty() {
         page.line("");
         page.line("No overlap was found.");
@@ -278,7 +286,7 @@ pub fn permissions(reports: &[ExtensionReport]) -> String {
             if !permission.host_methods.is_empty() {
                 page.line(format!(
                     "- Host calls: {}",
-                    permission.host_methods.join(", ")
+                    Vec::from_iter(permission.host_methods.iter().map(String::as_str)).join(", ")
                 ));
             }
             for used in &permission.used_by {

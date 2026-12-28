@@ -106,3 +106,39 @@ fn unrelated_branches_do_not_overlap() {
 
     assert_eq!(found.overlaps, []);
 }
+
+#[test]
+fn a_branch_behind_the_base_conflicts_with_the_base_only() {
+    let directory = tempfile::tempdir().expect("a directory");
+    let root = directory.path();
+    let on_base = fixture::edited(REPOSITORY, "id = $1", "id = $1 AND base");
+    let on_old = fixture::edited(REPOSITORY, "id = $1", "id = $1 AND old");
+    fixture::git(root, &["init", "-q"]);
+    fixture::commit(root, "base", &fixture::files(&[]));
+    fixture::commit(root, "old", &fixture::files(&[(REPOSITORY, &on_old)]));
+    fixture::git(root, &["checkout", "-q", "base"]);
+    fixture::commit(root, "base", &fixture::files(&[(REPOSITORY, &on_base)]));
+    fixture::commit(
+        root,
+        "new",
+        &fixture::files(&[(REPOSITORY, &on_base), ("docs/a.md", "a\n")]),
+    );
+
+    let repo = Repo::new(root.to_path_buf());
+    let rules = Rules::load().expect("the rules parse");
+    let base = fixture::linked(&fixture::files(&[(REPOSITORY, &on_base)]));
+    let commit = repo.resolve("base").expect("the base exists");
+    let branches: Vec<Branch> = ["old", "new"]
+        .iter()
+        .map(|name| read_branch(&repo, &rules, &base, &commit, name).expect("the branch reads"))
+        .collect();
+    let found = report(&repo, &base, &commit, &branches).expect("the branches compare");
+
+    assert_eq!(found.overlaps, []);
+    let conflicts: Vec<_> = found
+        .branches
+        .iter()
+        .map(|b| b.base_conflicts.len())
+        .collect();
+    assert_eq!(conflicts, [1, 0]);
+}
