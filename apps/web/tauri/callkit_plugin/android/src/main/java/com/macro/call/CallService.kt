@@ -122,7 +122,8 @@ class CallService : Service() {
             val title = Calls.title ?: call?.title ?: "Macro call"
             val caller = call?.callerName ?: title
             val builder = NotificationCompat.Builder(this, CHANNEL)
-                .setSmallIcon(android.R.drawable.sym_call_incoming).setContentTitle(if (ringing) caller else title)
+                .setSmallIcon(R.drawable.rox_call_notification)
+                .setContentTitle(if (ringing) caller else title)
                 .setContentText(if (ringing && call?.callerName != null) "Incoming Macro call · $title"
                     else if (ringing) "Incoming Macro call" else "Call in progress")
                 .setPriority(NotificationCompat.PRIORITY_MAX)
