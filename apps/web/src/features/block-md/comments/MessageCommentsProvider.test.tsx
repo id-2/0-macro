@@ -744,6 +744,29 @@ describe('a comment whose text is deleted', () => {
     await vi.waitFor(() => expect(mocks.patchThread).toHaveBeenCalledTimes(2));
   });
 
+  it('waits for a block move that takes the text away while it returns', async () => {
+    const f = commented();
+    mocks.patchThread.mockResolvedValue(undefined);
+    let placed!: (outcome: 'placed') => void;
+    mocks.place.mockReturnValue(
+      new Promise<'placed'>((resolve) => {
+        placed = resolve;
+      })
+    );
+    f.deleteText();
+    f.setThreads([detachedThread]);
+    f.restoreText();
+    await vi.waitFor(() => expect(mocks.place).toHaveBeenCalledOnce());
+    f.editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'started');
+    f.deleteText();
+    placed('placed');
+    await settle();
+    f.setThreads([anchored]);
+    expect(mocks.patchThread).toHaveBeenCalledOnce();
+    f.editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'settled');
+    expect(mocks.patchThread).toHaveBeenCalledTimes(2);
+  });
+
   it('stays quiet when the discussion left the document with its text', async () => {
     const f = commented();
     mocks.patchThread.mockResolvedValue(undefined);
