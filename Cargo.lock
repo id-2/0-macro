@@ -19472,6 +19472,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "local_services_core"
+version = "0.1.0"
+dependencies = [
+ "rootcause",
+ "serde",
+ "serde_json",
+ "strum 0.27.2",
+ "thiserror 2.0.18",
+ "tokio",
+ "url",
+ "workspace-hack",
+]
+
+[[package]]
+name = "local_services_outbound"
+version = "0.1.0"
+dependencies = [
+ "local_services_core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "workspace-hack",
+]
+
+[[package]]
 name = "local_telemetry_config"
 version = "0.1.0"
 dependencies = [
@@ -19814,6 +19842,8 @@ dependencies = [
  "hex",
  "hosted_runtimes_core",
  "lazy-regex",
+ "local_services_core",
+ "local_services_outbound",
  "macrod_core",
  "messages_core",
  "mimalloc",
