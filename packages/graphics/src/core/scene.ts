@@ -18,6 +18,7 @@ import type {
   GraphicsDocument,
   GraphicsItem,
   Point,
+  ShapeItem,
   ShapeKind,
 } from './model';
 import {
@@ -77,8 +78,16 @@ export function paintOrder(doc: GraphicsDocument): readonly string[] {
   if (Object.isFrozen(doc.items)) paintOrders.set(doc.items, ordered);
   return ordered;
 }
-export const drawableIds = (doc: GraphicsDocument) =>
-  paintOrder(doc).filter((id) => isShape(doc.items[id]));
+const drawables = new WeakMap<GraphicsDocument['items'], readonly string[]>();
+export function drawableIds(doc: GraphicsDocument): readonly string[] {
+  const cached = drawables.get(doc.items);
+  if (cached) return cached;
+  const ids = Object.freeze(
+    paintOrder(doc).filter((id) => isShape(doc.items[id]))
+  );
+  if (Object.isFrozen(doc.items)) drawables.set(doc.items, ids);
+  return ids;
+}
 export function worldMatrix(
   doc: GraphicsDocument,
   id: string,
@@ -190,32 +199,110 @@ export function outermost(doc: GraphicsDocument, id: string): string {
   }
   return id;
 }
-const hitIndexes = new WeakMap<
-  GraphicsDocument,
-  ReturnType<typeof buildHitIndex>
+/** Where one shape is in the scene, as drawn. */
+export type PlacedShape = Readonly<{
+  id: string;
+  /** A bound connector's ends are resolved to the shapes it joins. */
+  item: ShapeItem;
+  worldTransform: Matrix;
+  local: Matrix;
+  bounds: Bounds;
+  /** How far the stroke reaches past the bounds. */
+  padding: number;
+}>;
+function placeShape(doc: GraphicsDocument, id: string): PlacedShape {
+  const projection = shapeProjection(doc, id);
+  const item = projection.item!;
+  const worldTransform = projection.transform;
+  const bounds = worldBounds(doc, id);
+  const stroke = resolveAppearance(item.appearance).strokeWidth / 2;
+  const padding =
+    stroke *
+    Math.max(
+      Math.hypot(worldTransform[0], worldTransform[2]),
+      Math.hypot(worldTransform[1], worldTransform[3])
+    );
+  return {
+    id,
+    item,
+    worldTransform,
+    local: inverse(worldTransform),
+    bounds,
+    padding,
+  };
+}
+/** The other items a shape's place depends on: its groups, and the shapes a
+ * connector joins with theirs. */
+function placedBy(doc: GraphicsDocument, id: string) {
+  const ids: string[] = [];
+  const groups = (from: string) => {
+    let node = doc.items[from];
+    while (node && node.type !== 'surface') {
+      const parent = node.placement.parentId;
+      if (parent === doc.rootId) return;
+      ids.push(parent);
+      node = doc.items[parent];
+    }
+  };
+  groups(id);
+  const item = doc.items[id];
+  if (item?.type === 'connector')
+    for (const { binding } of [item.geometry.start, item.geometry.end])
+      if (binding) {
+        ids.push(binding.targetId);
+        groups(binding.targetId);
+      }
+  return ids.map((id) => [id, doc.items[id]] as const);
+}
+const placements = new WeakMap<
+  GraphicsItem,
+  Readonly<{ shape: PlacedShape; by: ReturnType<typeof placedBy> }>
 >();
-function buildHitIndex(doc: GraphicsDocument) {
-  return drawableIds(doc).map((id) => {
-    const projection = shapeProjection(doc, id);
-    const item = projection.item!;
-    const worldTransform = projection.transform;
-    const bounds = worldBounds(doc, id);
-    const stroke = resolveAppearance(item.appearance).strokeWidth / 2;
-    const padding =
-      stroke *
-      Math.max(
-        Math.hypot(worldTransform[0], worldTransform[2]),
-        Math.hypot(worldTransform[1], worldTransform[3])
-      );
-    return {
-      id,
-      item,
-      worldTransform,
-      local: inverse(worldTransform),
-      bounds,
-      padding,
-    };
+const placedScenes = new WeakMap<GraphicsDocument, readonly PlacedShape[]>();
+/**
+ * Every shape's place, from the bottom to the top. An edit replaces only the
+ * items it changes, so the rest keep the place worked out for them before.
+ */
+export function placedShapes(doc: GraphicsDocument): readonly PlacedShape[] {
+  const cached = placedScenes.get(doc);
+  if (cached) return cached;
+  const immutable = Object.isFrozen(doc) && Object.isFrozen(doc.items);
+  const placed = drawableIds(doc).map((id) => {
+    const item = doc.items[id]!;
+    const known = placements.get(item);
+    if (known?.by.every(([other, was]) => doc.items[other] === was))
+      return known.shape;
+    const shape = placeShape(doc, id);
+    if (immutable && frozenItems.has(item))
+      placements.set(item, { shape, by: placedBy(doc, id) });
+    return shape;
   });
+  if (immutable) placedScenes.set(doc, placed);
+  return placed;
+}
+const attachments = new WeakMap<
+  GraphicsDocument['items'],
+  ReadonlyMap<string, readonly string[]>
+>();
+/** The connectors bound to each shape. */
+export function attachedConnectors(
+  doc: GraphicsDocument
+): ReadonlyMap<string, readonly string[]> {
+  const cached = attachments.get(doc.items);
+  if (cached) return cached;
+  const attached = new Map<string, string[]>();
+  for (const id of drawableIds(doc)) {
+    const item = doc.items[id];
+    if (item?.type !== 'connector') continue;
+    for (const { binding } of [item.geometry.start, item.geometry.end]) {
+      if (!binding) continue;
+      const ids = attached.get(binding.targetId);
+      if (ids) ids.push(id);
+      else attached.set(binding.targetId, [id]);
+    }
+  }
+  if (Object.isFrozen(doc.items)) attachments.set(doc.items, attached);
+  return attached;
 }
 export function hitTest(
   doc: GraphicsDocument,
@@ -223,12 +310,7 @@ export function hitTest(
   deep = false,
   tolerance = 0
 ): string | undefined {
-  let index = hitIndexes.get(doc);
-  if (!index) {
-    index = buildHitIndex(doc);
-    if (Object.isFrozen(doc) && Object.isFrozen(doc.items))
-      hitIndexes.set(doc, index);
-  }
+  const index = placedShapes(doc);
   for (let i = index.length - 1; i >= 0; i--) {
     const { id, item, worldTransform, local, bounds, padding } = index[i]!;
     const margin = padding + tolerance;
@@ -268,18 +350,23 @@ export function hitTestWithin(
     (reach > tolerance ? hitTest(doc, point, deep, reach) : undefined)
   );
 }
+/** A selection box that only touches a shape's edge still asks the shape. */
+const BOX_MARGIN = 1;
 export function boxHits(doc: GraphicsDocument, box: Bounds): readonly string[] {
   return [
     ...new Set(
-      drawableIds(doc)
-        .filter((id) => {
-          const { item: node, transform } = shapeProjection(doc, id);
+      placedShapes(doc)
+        .filter(({ item, worldTransform, bounds, padding }) => {
+          const margin = padding + BOX_MARGIN;
           return (
-            isShape(node) &&
-            shapeDefinition(node.type).intersectsBox(node, transform, box)
+            bounds.x - margin <= box.x + box.width &&
+            bounds.y - margin <= box.y + box.height &&
+            bounds.x + bounds.width + margin >= box.x &&
+            bounds.y + bounds.height + margin >= box.y &&
+            shapeDefinition(item.type).intersectsBox(item, worldTransform, box)
           );
         })
-        .map((id) => outermost(doc, id))
+        .map(({ id }) => outermost(doc, id))
     ),
   ];
 }

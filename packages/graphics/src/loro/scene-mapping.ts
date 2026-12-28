@@ -18,11 +18,27 @@ import { canLabel } from '../core/shapes/label';
 import { isShape, isShapeKind, shapePayload } from '../core/shapes/registry';
 import type { CanvasForest, NodeData } from './schema';
 
-export function readScene(forest: CanvasForest, rootId: string) {
+export type SceneProjection = Readonly<{
+  document: GraphicsDocument;
+  frameConflicts: readonly string[];
+  /** The registers each item was read from. */
+  sources: ReadonlyMap<string, NodeData>;
+}>;
+
+/**
+ * Project the shared forest. Items whose registers and place are those of
+ * `previous` are kept, so a change to one shape leaves the others identical.
+ */
+export function readScene(
+  forest: CanvasForest,
+  rootId: string,
+  previous?: SceneProjection
+): SceneProjection {
   const items: Record<string, GraphicsItem> = {
     [rootId]: { id: rootId, type: 'surface' },
   };
   const frameConflicts: string[] = [];
+  const sources = new Map<string, NodeData>();
   function visit(nodes: CanvasForest, parentId: string, parentWorld: Matrix) {
     // Loro owns durable ordering. These keys are a disposable core projection.
     const keys = sortKeysBetween(null, null, nodes.length);
@@ -37,6 +53,21 @@ export function readScene(forest: CanvasForest, rootId: string) {
       if (kind !== 'group' && !isShapeKind(kind)) return;
 
       const matchingFrame = pose.parentId === parentId;
+      sources.set(id, node.data);
+      const known = previous?.document.items[id];
+      if (
+        matchingFrame &&
+        known &&
+        known.type !== 'surface' &&
+        previous?.sources.get(id) === node.data &&
+        known.placement.parentId === parentId &&
+        known.placement.sortKey === keys[index]
+      ) {
+        items[id] = known;
+        visit(node.children, id, multiply(parentWorld, known.transform));
+        return;
+      }
+
       const transform = matchingFrame
         ? pose.transform
         : multiply(inverse(parentWorld), pose.world);
@@ -72,7 +103,11 @@ export function readScene(forest: CanvasForest, rootId: string) {
     });
   }
   visit(forest, rootId, IDENTITY);
-  return { document: freezeDocument({ rootId, items }), frameConflicts };
+  return {
+    document: freezeDocument({ rootId, items }),
+    frameConflicts,
+    sources,
+  };
 }
 
 function textContent(node: GraphicsItem | undefined): string | null {
@@ -132,13 +167,13 @@ export function writeScene(
 ): CanvasForest {
   if (before.rootId !== next.rootId || next.surface)
     throw new Error('Shared graphics backend supports one unbounded surface');
-  const data = new Map<string, NodeData>();
+  const nodes = new Map<string, CanvasForest[number]>();
   const previousChildren = new Map<string, CanvasForest>([
     [before.rootId, forest],
   ]);
-  function collect(nodes: CanvasForest) {
-    for (const node of nodes) {
-      data.set(node.data.id, node.data);
+  function collect(siblings: CanvasForest) {
+    for (const node of siblings) {
+      nodes.set(node.data.id, node);
       previousChildren.set(node.data.id, node.children);
       collect(node.children);
     }
@@ -149,18 +184,28 @@ export function writeScene(
       throw new Error('Shared node kinds are immutable');
   }
   function project(parent: string): CanvasForest {
-    return keepNewerKinds(
-      previousChildren.get(parent) ?? [],
-      projectKnown(parent)
-    );
+    const previous = previousChildren.get(parent) ?? [];
+    const next = keepNewerKinds(previous, projectKnown(parent));
+    const unchanged =
+      next.length === previous.length &&
+      next.every((node, index) => node === previous[index]);
+    return unchanged ? previous : next;
   }
   function projectKnown(parent: string): CanvasForest {
     return children(next, parent).map((id) => {
       const node = next.items[id]!,
         old = before.items[id],
-        previous = data.get(id);
+        previousNode = nodes.get(id),
+        previous = previousNode?.data;
       if (node.type === 'surface')
         throw new Error('Surface cannot be a tree node');
+      if (previousNode && old === node) {
+        const inside = project(id);
+        return inside === previousNode.children
+          ? previousNode
+          : { data: previousNode.data, children: inside };
+      }
+
       const geometry = poseGeometry(node);
       const poseChanged =
         !previous ||
