@@ -11,7 +11,7 @@
     <meta name="theme-color" content="#EAF5FE" />
     <meta name="description" content="Rox AI Workspace" />
     <meta name="rox-bundle-build" content="__ROX_BUNDLE_BUILD__" />
-    <script>
+    <script id="rox-theme-boot">
       // Migrate pre-Air preferences before either the boot shell or Solid reads them.
       (() => {
         const root = document.documentElement;
@@ -35,6 +35,12 @@
             };
             // Preserve the four presentation keys before touching any of them.
             const previous = Object.entries(next).map(([key]) => [key, storage.getItem(key)]);
+            if (previous.every(([, value]) => value === null)) {
+              // Leave first-visit detection and the owner's light-theme default
+              // intact. The user's next choice must survive the next load.
+              storage.setItem(version, "1");
+              return;
+            }
             if (storage.getItem(backup) === null) {
               storage.setItem(backup, JSON.stringify(Object.fromEntries(previous)));
             }
@@ -61,7 +67,8 @@
       const siteColorScheme = window.frameElement?.getAttribute("data-site-color-scheme");
       if (siteColorScheme === "light" || siteColorScheme === "dark") {
         const root = document.documentElement;
-        root.dataset.siteColorScheme = root.dataset.themeLight === "false" ? "dark" : "light";
+        root.dataset.siteColorScheme = siteColorScheme;
+        root.dataset.themeLight = String(siteColorScheme === "light");
       }
     </script>
     <link rel="icon" href="/favicon.ico?v=a82a6ec3a64f" sizes="any" />
