@@ -723,3 +723,79 @@ async fn a_revocation_inside_the_proof_window_stops_the_next_call_and_the_old_pr
     };
     assert_eq!(denial.code, DenyCode::PermissionRevoked);
 }
+
+/// The answer to `tasks.write` on a task of `owner` under the scope a catalog release asks for.
+async fn installed_scope(profile_team: Option<TeamId>, owner: Option<TeamId>) -> Option<DenyCode> {
+    let world = base_world();
+    let clock = Arc::new(FakeClock::new());
+    world.with(|state| {
+        state.installs[0].team = profile_team;
+        state.grants.push(standing_grant(
+            Capability::TasksWrite,
+            Scope::INSTALLED_TEAM,
+        ));
+    });
+    let target = Target::Entity {
+        object: ObjectKind::Task,
+        id: "t1".to_owned(),
+        project: None,
+        team: owner,
+    };
+    match broker(&world, &clock)
+        .decide(&ann_person(), &package(), Capability::TasksWrite, &target)
+        .await
+        .unwrap()
+    {
+        Decision::Allow(_) => None,
+        Decision::Deny(denial) => Some(denial.code),
+    }
+}
+
+#[tokio::test]
+async fn a_catalog_grant_covers_the_team_of_the_profile_it_is_installed_in() {
+    let other = TeamId(Uuid::from_u128(0x32));
+    assert_eq!(installed_scope(Some(T1), Some(T1)).await, None);
+    assert_eq!(
+        installed_scope(Some(T1), Some(other)).await,
+        Some(DenyCode::PermissionDenied)
+    );
+    assert_eq!(
+        installed_scope(Some(T1), None).await,
+        Some(DenyCode::PermissionDenied)
+    );
+}
+
+#[tokio::test]
+async fn a_catalog_grant_in_a_personal_profile_covers_what_the_person_can_open() {
+    assert_eq!(installed_scope(None, None).await, None);
+    assert_eq!(installed_scope(None, Some(T1)).await, None);
+}
+
+#[tokio::test]
+async fn a_catalog_grant_never_goes_beyond_the_callers_own_rights() {
+    let world = base_world();
+    let clock = Arc::new(FakeClock::new());
+    world.with(|state| {
+        state.grants.push(standing_grant(
+            Capability::TasksWrite,
+            Scope::INSTALLED_TEAM,
+        ));
+        state.rights_missing.push((ann(), task_t1()));
+    });
+    let decision = broker(&world, &clock)
+        .decide(
+            &ann_person(),
+            &package(),
+            Capability::TasksWrite,
+            &task_t1(),
+        )
+        .await
+        .unwrap();
+    assert!(matches!(
+        decision,
+        Decision::Deny(Denial {
+            code: DenyCode::Forbidden,
+            ..
+        })
+    ));
+}

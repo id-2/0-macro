@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT enabled, show_at, hidden_sources, last_shown_on\n            FROM daily_brief_settings\n            WHERE user_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "enabled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "show_at",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "hidden_sources",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 3,
+        "name": "last_shown_on",
+        "type_info": "Date"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "eef9fb8e1d8a54e0ccd082b7f6dbea53fa0db97a9d0071a4769123de7ae7448e"
+}

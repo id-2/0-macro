@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO daily_brief_settings (user_id, enabled, show_at, hidden_sources)\n            VALUES ($1, $2, $3, $4)\n            ON CONFLICT (user_id) DO UPDATE SET\n                enabled = EXCLUDED.enabled,\n                show_at = EXCLUDED.show_at,\n                hidden_sources = EXCLUDED.hidden_sources,\n                updated_at = now()\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool",
+        "Int2",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5706d41bbe1ce29543bf2b2437221b24bb85981699d9b42253d74c01572fb45b"
+}

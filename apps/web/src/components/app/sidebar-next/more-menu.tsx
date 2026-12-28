@@ -1,4 +1,5 @@
 import { createMenuOpen } from '@app/features/command/Launcher';
+import { openDailyBrief } from '@app/features/daily-brief/open-daily-brief';
 import {
   canUseWorkspaceLayouts,
   openWorkspaceLayouts,
@@ -125,6 +126,15 @@ export function MoreMenu(props: MoreMenuProps) {
           </Show>
 
           <Dropdown.Group>
+            <Dropdown.Item
+              onSelect={() =>
+                fireAndForget(openDailyBrief('menu'), 'daily-brief')
+              }
+            >
+              <span class="flex-1 truncate text-ink">
+                {t('dailyBrief.open')}
+              </span>
+            </Dropdown.Item>
             <Show when={canUseWorkspaceLayouts()}>
               <Dropdown.Item
                 onSelect={() =>
