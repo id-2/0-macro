@@ -21,6 +21,7 @@ import { ExternalChatEntry } from '../external-chat/external-chat-entry';
 import { providerIdentity } from '../external-chat/providers/identity';
 import { MessengerPage } from '../messenger-bots/messenger-page';
 import { ExternalPage } from './external-page';
+import { ExternalPageHeader } from './views/mobile/external-page-header';
 import { ExternalView } from './external-view';
 import { ExternalViewSkeleton } from './external-view-skeleton';
 
@@ -96,7 +97,14 @@ export function ExternalBotRouteView() {
   return (
     <ExternalPage
       title={providerIdentity(params.messenger).label}
-      leading={isTouchDevice() ? <BackToExternal /> : undefined}
+      mobileHeader={
+        isTouchDevice() ? (
+          <ExternalPageHeader
+            title={providerIdentity(params.messenger).label}
+            leading={<BackToExternal />}
+          />
+        ) : undefined
+      }
     >
       <MessengerPage
         provider={params.messenger}

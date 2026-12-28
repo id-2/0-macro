@@ -5,8 +5,7 @@ the chats added from them (entity type `external_chat`, one provider per
 chat): WhatsApp, and Telegram, MAX, VK Teams, Bitrix24 and Lark through a bot
 of the person's own ([below](#messenger-bot-pages)). The view, its rail button, its More-views entry on
 mobile and the `g x` shortcut exist only with the `enable-whatsapp-linked-v2`
-flag, on by default; a deep link with the flag off goes to Home once the flag resolves. Turn
-it off locally with `VITE_ENABLE_WHATSAPP_LINKED=false`.
+flag, on by default; a deep link with the flag off goes to Home once the flag resolves.
 The WhatsApp page opens with the WhatsApp `TutorialSidebarItem` (from `features/video-tutorials`, shaped like the page's chat rows) once that video is in its catalog, above the chats whether or not an account is linked.
 
 The names below are the English ones. The view, the WhatsApp page, its dialogs

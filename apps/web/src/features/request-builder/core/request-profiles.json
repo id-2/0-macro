@@ -1,0 +1,1262 @@
+[
+  {
+    "id": "W001",
+    "signals": [
+      "критерии приемк",
+      "критерии готовност",
+      "контракт задач",
+      "контракт задан",
+      "постановку задач",
+      "поставить задачу агент",
+      "задачу для агент",
+      "преврати запрос",
+      "составь промпт",
+      "напиши промпт",
+      "сформулируй промпт",
+      "собери промпт",
+      "преврати идею в промпт",
+      "составь задание",
+      "результат и ограничения",
+      "acceptance criteria",
+      "definition of done",
+      "task contract",
+      "task brief",
+      "write a prompt",
+      "create a prompt",
+      "draft a prompt",
+      "prompt for an agent",
+      "agent instructions",
+      "scope and constraints"
+    ],
+    "prompt": [
+      "P059",
+      "P053"
+    ],
+    "rule": [
+      "R001",
+      "R002"
+    ],
+    "checklist": [
+      "C001",
+      "C010"
+    ],
+    "metric": [
+      "M001",
+      "M002"
+    ]
+  },
+  {
+    "id": "W002",
+    "signals": [
+      "кодовой баз",
+      "кодовую баз",
+      "как устроен репозитор",
+      "изучи репозитор",
+      "посмотри репозитор",
+      "разбери репозитор",
+      "разберись в репозитор",
+      "проанализируй репозитор",
+      "карта репозитор",
+      "карту репозитор",
+      "архитектуру проект",
+      "архитектуру приложен",
+      "архитектуру репозитор",
+      "карта модул",
+      "карту модул",
+      "поток данных",
+      "путь данных",
+      "точки входа",
+      "где реализован",
+      "где в коде",
+      "объясни код",
+      "объясни модуль",
+      "знакомство с код",
+      "codebase",
+      "code base",
+      "explore the repo",
+      "map the repo",
+      "repository structure",
+      "repo structure",
+      "repo architecture",
+      "project architecture",
+      "data flow",
+      "trace the request",
+      "where is the implementation",
+      "code walkthrough",
+      "entry points",
+      "как устроен проект",
+      "разобраться в проект",
+      "точку входа",
+      "покажи структуру проект"
+    ],
+    "prompt": [
+      "P001",
+      "P064"
+    ],
+    "rule": [
+      "R004",
+      "R007"
+    ],
+    "checklist": [
+      "C003"
+    ],
+    "metric": [
+      "M016",
+      "M001"
+    ]
+  },
+  {
+    "id": "W003",
+    "signals": [
+      "дефект",
+      "исправь ошиб",
+      "исправить ошиб",
+      "разберись с ошиб",
+      "падает тест",
+      "падают тест",
+      "тест падает",
+      "тесты падают",
+      "сломалс",
+      "сломалас",
+      "сбой сборк",
+      "падает сборк",
+      "не собирается",
+      "воспроизведи ошиб",
+      "покрытие тест",
+      "напиши тест",
+      "добавь тест",
+      "регресси",
+      "tdd",
+      "debug",
+      "bugfix",
+      "fix a bug",
+      "fix the bug",
+      "fix this bug",
+      "failing test",
+      "test failure",
+      "tests fail",
+      "test fails",
+      "broken build",
+      "build fails",
+      "fix the error",
+      "fix a crash",
+      "crashes",
+      "stack trace",
+      "write tests",
+      "test coverage",
+      "test driven",
+      "упал тест",
+      "упали тест",
+      "фикси",
+      "исправь сбой",
+      "исправь паден",
+      "регрессионн",
+      "написать тест",
+      "add tests",
+      "test is failing",
+      "test suite fails",
+      "исправь баг",
+      "исправить баг",
+      "найди баг",
+      "баг в",
+      "fix bug",
+      "find the bug",
+      "почини баг",
+      "почини сборк",
+      "почини тест",
+      "почини код",
+      "почини ошибк",
+      "почини импорт",
+      "почини ci",
+      "не проходит тест"
+    ],
+    "prompt": [
+      "P041",
+      "P042"
+    ],
+    "rule": [
+      "R021",
+      "R009"
+    ],
+    "checklist": [
+      "C005",
+      "C002"
+    ],
+    "metric": [
+      "M001",
+      "M002"
+    ]
+  },
+  {
+    "id": "W004",
+    "signals": [
+      "рефактор",
+      "отрефактор",
+      "без изменения поведения",
+      "без изменения контракта",
+      "сохрани поведение",
+      "сохрани совместимость",
+      "сохрани интерфейс",
+      "упрости код",
+      "упрости модуль",
+      "упростить код",
+      "выдели модуль",
+      "устаревший api",
+      "устаревшего api",
+      "перенеси компонент",
+      "refactor",
+      "simplify the code",
+      "simplify this code",
+      "simplify this module",
+      "preserve behavior",
+      "without changing behavior",
+      "without changing behaviour",
+      "backward compatib",
+      "public contract",
+      "deprecated api",
+      "extract a component"
+    ],
+    "prompt": [
+      "P089",
+      "P028"
+    ],
+    "rule": [
+      "R008",
+      "R007"
+    ],
+    "checklist": [
+      "C004",
+      "C005"
+    ],
+    "metric": [
+      "M001",
+      "M029"
+    ]
+  },
+  {
+    "id": "W005",
+    "signals": [
+      "по скриншот",
+      "из скриншот",
+      "по макет",
+      "из макет",
+      "с макет",
+      "по референс",
+      "по дизайну",
+      "прототип интерфейс",
+      "прототип экран",
+      "интерактивный прототип",
+      "сверстай",
+      "сверстать",
+      "верстку",
+      "пиксель в пиксель",
+      "визуальную сверку",
+      "from a screenshot",
+      "from this screenshot",
+      "from the screenshot",
+      "screenshot to",
+      "from a mockup",
+      "from the mockup",
+      "from a design",
+      "match the design",
+      "match this design",
+      "match this screenshot",
+      "pixel perfect",
+      "ui prototype",
+      "interactive prototype",
+      "visual comparison",
+      "по приложенному скриншот",
+      "кликабельный прототип",
+      "сверстай экран",
+      "сделай прототип",
+      "ui mockup"
+    ],
+    "prompt": [
+      "P012",
+      "P013"
+    ],
+    "rule": [
+      "R007",
+      "R002"
+    ],
+    "checklist": [
+      "C032",
+      "C015"
+    ],
+    "metric": [
+      "M001",
+      "M039"
+    ]
+  },
+  {
+    "id": "W006",
+    "signals": [
+      "спецификаци",
+      "продуктовые требования",
+      "техническое задани",
+      "техзадани",
+      "тз на",
+      "составь тз",
+      "напиши тз",
+      "подготовь тз",
+      "проведи интервью",
+      "уточни требования",
+      "собери требования",
+      "сформулируй требования",
+      "разбей на задачи",
+      "декомпоз",
+      "план реализации",
+      "план разработки",
+      "prd",
+      "product spec",
+      "feature spec",
+      "technical spec",
+      "draft a spec",
+      "write a spec",
+      "write the spec",
+      "specification",
+      "product requirements",
+      "gather requirements",
+      "interview me",
+      "implementation plan",
+      "break down the feature",
+      "напиши спеку",
+      "подготовь спеку"
+    ],
+    "prompt": [
+      "P009",
+      "P008"
+    ],
+    "rule": [
+      "R001",
+      "R011"
+    ],
+    "checklist": [
+      "C004",
+      "C011"
+    ],
+    "metric": [
+      "M001",
+      "M039"
+    ]
+  },
+  {
+    "id": "W007",
+    "signals": [
+      "ревью",
+      "кодревью",
+      "пулл реквест",
+      "пул реквест",
+      "пуллреквест",
+      "проверь изменения",
+      "проверь дифф",
+      "проверь pr",
+      "создай pr",
+      "подготовь pr",
+      "открой pr",
+      "сделай pr",
+      "по тикету",
+      "по задаче из linear",
+      "конфликт слияния",
+      "перед коммитом",
+      "описание коммита",
+      "pull request",
+      "merge request",
+      "pr review",
+      "review pr",
+      "review this pr",
+      "review the pr",
+      "code review",
+      "review the diff",
+      "review this diff",
+      "review changes",
+      "create a pr",
+      "open a pr",
+      "prepare a pr",
+      "resolve merge conflict",
+      "implement issue",
+      "release notes",
+      "check ci",
+      "review a pr",
+      "review my pr",
+      "проведи ревью",
+      "проверь pull request",
+      "проверь код",
+      "проверь пулреквест",
+      "pr на",
+      "пулреквест",
+      "проревью",
+      "ревью кода",
+      "проверь ci",
+      "проверить ci",
+      "состояние ci",
+      "статус ci",
+      "ci status",
+      "подготовь pull request",
+      "создай pull request"
+    ],
+    "prompt": [
+      "P029",
+      "P038"
+    ],
+    "rule": [
+      "R007",
+      "R002"
+    ],
+    "checklist": [
+      "C005",
+      "C002"
+    ],
+    "metric": [
+      "M001",
+      "M021"
+    ]
+  },
+  {
+    "id": "W008",
+    "signals": [
+      "операционная инструкци",
+      "операционную инструкц",
+      "рабочую инструкц",
+      "пошаговую инструкц",
+      "инструкцию по",
+      "регламент",
+      "редактура документации",
+      "обнови документы",
+      "напиши руководство",
+      "собери справочник",
+      "из документов",
+      "по заметкам",
+      "инструкцию для",
+      "readme",
+      "runbook",
+      "operations manual",
+      "operating procedure",
+      "operations guide",
+      "write documentation",
+      "document the api",
+      "update the docs",
+      "update documentation",
+      "user guide",
+      "team handbook",
+      "turn notes into",
+      "from meeting notes",
+      "составь документацию",
+      "напиши документацию",
+      "обнови документацию",
+      "документацию по",
+      "документацию для",
+      "проверь документацию"
+    ],
+    "prompt": [
+      "P065",
+      "P090"
+    ],
+    "rule": [
+      "R022",
+      "R002"
+    ],
+    "checklist": [
+      "C014"
+    ],
+    "metric": [
+      "M016",
+      "M001"
+    ]
+  },
+  {
+    "id": "W009",
+    "signals": [
+      "варианты макет",
+      "вариантов макет",
+      "серия макет",
+      "серию макет",
+      "массовая замена текста",
+      "креативы в figma",
+      "макеты в figma",
+      "в фигме",
+      "текст в figma",
+      "фреймы",
+      "фреймов",
+      "замени текст в figma",
+      "размножь макет",
+      "адаптируй баннер",
+      "форматов баннер",
+      "макетов в figma",
+      "figma plugin",
+      "figma frames",
+      "figma variants",
+      "figma creatives",
+      "figma layouts",
+      "frames in figma",
+      "variants in figma",
+      "text in figma",
+      "batch creatives",
+      "resize banners",
+      "bulk replace text",
+      "banner variants",
+      "баннеров в figma",
+      "баннеры в figma",
+      "figma banner",
+      "размеры баннеров"
+    ],
+    "prompt": [
+      "P071"
+    ],
+    "rule": [
+      "R033",
+      "R007"
+    ],
+    "checklist": [
+      "C034",
+      "C016"
+    ],
+    "metric": [
+      "M001",
+      "M039"
+    ]
+  },
+  {
+    "id": "W010",
+    "signals": [
+      "рекламн",
+      "рекламу",
+      "тексты объявлен",
+      "объявлений для",
+      "варианты объявлен",
+      "варианты заголовк",
+      "маркетинговую кампани",
+      "маркетинговой кампани",
+      "гипотезы для кампани",
+      "тексты для кампани",
+      "тексты для баннер",
+      "продающие текст",
+      "ad copy",
+      "ad campaign",
+      "advertis",
+      "marketing campaign",
+      "campaign copy",
+      "ad headlines",
+      "ad variants",
+      "ad creatives",
+      "google ads",
+      "paid ads",
+      "ads for",
+      "copywriting"
+    ],
+    "prompt": [
+      "P072",
+      "P073"
+    ],
+    "rule": [
+      "R032",
+      "R033"
+    ],
+    "checklist": [
+      "C016"
+    ],
+    "metric": [
+      "M037",
+      "M017"
+    ]
+  },
+  {
+    "id": "W011",
+    "signals": [
+      "восстанови контекст",
+      "восстановить контекст",
+      "восстанови сесси",
+      "продолжи с места",
+      "продолжить с места",
+      "где остановились",
+      "возобнови задач",
+      "возобновить работ",
+      "передай задач",
+      "передачи контекст",
+      "передачу контекст",
+      "окно контекст",
+      "контекстное окно",
+      "лимит контекст",
+      "контекст закончился",
+      "сожми контекст",
+      "сохрани прогресс",
+      "обрыва ответ",
+      "длинной сесси",
+      "context window",
+      "recover context",
+      "restore context",
+      "compress context",
+      "resume the task",
+      "resume this task",
+      "resume work",
+      "resume the session",
+      "session handoff",
+      "context handoff",
+      "save progress",
+      "where we left off",
+      "context limit",
+      "context overflow",
+      "checkpoint the task"
+    ],
+    "prompt": [
+      "P069",
+      "P074"
+    ],
+    "rule": [
+      "R017",
+      "R018"
+    ],
+    "checklist": [
+      "C007",
+      "C017"
+    ],
+    "metric": [
+      "M026",
+      "M036"
+    ]
+  },
+  {
+    "id": "W012",
+    "signals": [
+      "способ запуска агент",
+      "запускать агент",
+      "среду исполнения",
+      "среды исполнения",
+      "способ сборки агент",
+      "как встроить агент",
+      "как подключить агент",
+      "свой рантайм",
+      "свой sdk",
+      "выбери sdk",
+      "выбор sdk",
+      "управляемую среду",
+      "готовые навыки",
+      "подбери навык",
+      "интеграции агент",
+      "цикл вызовов",
+      "собственный цикл",
+      "свой цикл",
+      "агентный sdk",
+      "managed runtime",
+      "managed agent",
+      "agent runtime",
+      "agent sdk",
+      "choose an sdk",
+      "build vs buy",
+      "build or buy",
+      "agent loop",
+      "custom loop",
+      "execution environment",
+      "existing skills",
+      "agent framework",
+      "hosting agents",
+      "hosted agent",
+      "execution loop",
+      "выбери платформу агент",
+      "платформу для агент"
+    ],
+    "prompt": [
+      "P132",
+      "P105"
+    ],
+    "rule": [
+      "R006",
+      "R005"
+    ],
+    "checklist": [
+      "C018",
+      "C006"
+    ],
+    "metric": [
+      "M002",
+      "M003"
+    ]
+  },
+  {
+    "id": "W013",
+    "signals": [
+      "маршрутизаци обращен",
+      "маршрутизаци тикет",
+      "маршрутизируй обращен",
+      "маршрутизируй тикет",
+      "распредели обращен",
+      "распредели тикет",
+      "разбери обращен",
+      "разбери тикет",
+      "классифицируй обращен",
+      "классифицируй тикет",
+      "классификаци обращен",
+      "классификаци тикет",
+      "разметь тикет",
+      "тематик обращен",
+      "приоритет тикет",
+      "категории обращен",
+      "обращения клиент",
+      "тикеты поддержк",
+      "обращения в поддержк",
+      "очередям поддержк",
+      "роутинг тикет",
+      "роутинг обращен",
+      "сортировка тикет",
+      "раскидай тикет",
+      "ticket routing",
+      "route tickets",
+      "route support",
+      "route customer",
+      "support ticket",
+      "classify tickets",
+      "classify incoming",
+      "ticket classification",
+      "ticket triage",
+      "triage tickets",
+      "helpdesk tickets",
+      "intent classification",
+      "classify customer",
+      "support requests",
+      "assign tickets",
+      "категориям тикет",
+      "раскидай обращен",
+      "рассортируй тикет",
+      "направь обращен",
+      "маршрутизатор обращен",
+      "определи тематику",
+      "обращения по",
+      "тикеты по",
+      "заявки по очеред",
+      "классифицируй заявк",
+      "route incoming",
+      "customer inquiries",
+      "routing tickets",
+      "обращение клиент",
+      "направь каждое обращен",
+      "отдел поддержк",
+      "ticket to the right",
+      "request routing",
+      "distribute tickets"
+    ],
+    "prompt": [
+      "P075",
+      "P076"
+    ],
+    "rule": [
+      "R025",
+      "R026"
+    ],
+    "checklist": [
+      "C019",
+      "C020"
+    ],
+    "metric": [
+      "M007",
+      "M009"
+    ]
+  },
+  {
+    "id": "W014",
+    "signals": [
+      "подбери товар",
+      "сравни товар",
+      "сравнение товар",
+      "подбор товар",
+      "рекомендации товар",
+      "что купить",
+      "помоги выбрать",
+      "подбери ноутбук",
+      "подбери смартфон",
+      "подбери комплект",
+      "подбери вариант покупки",
+      "помощник покупател",
+      "список покупок",
+      "собери корзин",
+      "собрать корзин",
+      "статус заказа",
+      "где мой заказ",
+      "compare products",
+      "product comparison",
+      "product recommendations",
+      "recommend a product",
+      "shopping list",
+      "shopping cart",
+      "shopping assistant",
+      "buying guide",
+      "what should i buy",
+      "help me choose",
+      "order status",
+      "where is my order",
+      "choose a laptop",
+      "подбери покупател",
+      "из каталог",
+      "shopping recommendations",
+      "product catalog"
+    ],
+    "prompt": [
+      "P078",
+      "P079"
+    ],
+    "rule": [
+      "R028",
+      "R029"
+    ],
+    "checklist": [
+      "C021"
+    ],
+    "metric": [
+      "M016",
+      "M017"
+    ]
+  },
+  {
+    "id": "W015",
+    "signals": [
+      "помощник продавц",
+      "мерчант",
+      "сводка магазин",
+      "сводку магазин",
+      "изменения цен",
+      "изменить цены",
+      "изменить цену",
+      "измени цену",
+      "предложи скидк",
+      "предложи цен",
+      "пересмотри цены",
+      "маржу магазин",
+      "влияние на маржу",
+      "остатки товар",
+      "продажи магазин",
+      "продажи в магазин",
+      "дефицит товар",
+      "ассортимент магазин",
+      "merchant",
+      "store performance",
+      "store inventory",
+      "inventory report",
+      "sales by sku",
+      "price change",
+      "change prices",
+      "change product price",
+      "update prices",
+      "adjust prices",
+      "discount proposal",
+      "impact on margin",
+      "store sales"
+    ],
+    "prompt": [
+      "P080",
+      "P119"
+    ],
+    "rule": [
+      "R030",
+      "R031"
+    ],
+    "checklist": [
+      "C022"
+    ],
+    "metric": [
+      "M032",
+      "M033"
+    ]
+  },
+  {
+    "id": "W016",
+    "signals": [
+      "оценка промпт",
+      "оценки промпт",
+      "оцени промпт",
+      "сравни промпт",
+      "версии промпт",
+      "сравни два промпт",
+      "улучши промпт",
+      "улучши этот промпт",
+      "тестирования промпт",
+      "тесты для промпт",
+      "проверки промпт",
+      "оценки качества ответ",
+      "качество ответов модель",
+      "эволюци промпт",
+      "контрольную выборк",
+      "набор тестовых пример",
+      "набор для оценки",
+      "эталонную выборк",
+      "тестовый датасет",
+      "набор eval",
+      "evals",
+      "eval suite",
+      "eval set",
+      "evaluation dataset",
+      "evaluate a prompt",
+      "evaluate the prompt",
+      "evaluate prompts",
+      "evaluate model",
+      "prompt eval",
+      "prompt version",
+      "prompt quality",
+      "improve my prompt",
+      "improve this prompt",
+      "compare prompts",
+      "holdout",
+      "grading rubric",
+      "llm judge"
+    ],
+    "prompt": [
+      "P081",
+      "P120"
+    ],
+    "rule": [
+      "R038",
+      "R014"
+    ],
+    "checklist": [
+      "C023",
+      "C040"
+    ],
+    "metric": [
+      "M002",
+      "M014"
+    ]
+  },
+  {
+    "id": "W017",
+    "signals": [
+      "себестоимост",
+      "стоимость принятой задач",
+      "стоимость успешно",
+      "стоимость вызов",
+      "стоимости вызов",
+      "стоимость запроса",
+      "снизить стоимость",
+      "снизь стоимость",
+      "дешевле модель",
+      "дешевую модель",
+      "расходы на llm",
+      "расходы на модел",
+      "расходы на токен",
+      "расход токен",
+      "экономия токен",
+      "экономить токен",
+      "бюджет токен",
+      "кэш промпт",
+      "кэшировани промпт",
+      "кешировани промпт",
+      "кеш промпт",
+      "кэш токен",
+      "цена качество",
+      "cost per task",
+      "cost per accepted",
+      "cost per successful",
+      "inference cost",
+      "token costs",
+      "llm costs",
+      "api costs",
+      "cut costs",
+      "reduce costs",
+      "reduce token",
+      "cheaper model",
+      "token budget",
+      "prompt cach",
+      "cache hit",
+      "cost quality",
+      "cost optimization",
+      "token usage",
+      "токенов на запрос",
+      "снизить расход",
+      "удешеви",
+      "стоимость инференс",
+      "стоимость токен",
+      "затраты на модел",
+      "стоимость задач",
+      "стоимость выполненн",
+      "reduce the cost",
+      "cost of inference",
+      "inference costs",
+      "prompt caching",
+      "reduce inference cost",
+      "reduce api cost",
+      "стоимость генераци"
+    ],
+    "prompt": [
+      "P082",
+      "P122"
+    ],
+    "rule": [
+      "R034",
+      "R015"
+    ],
+    "checklist": [
+      "C025",
+      "C038"
+    ],
+    "metric": [
+      "M003",
+      "M002"
+    ]
+  },
+  {
+    "id": "W018",
+    "signals": [
+      "ускорить ответ",
+      "ускорь ответ",
+      "ускорить генераци",
+      "ускорить инференс",
+      "ускорь инференс",
+      "скорость ответа",
+      "долго отвечает",
+      "время ответа",
+      "время до первого токен",
+      "первого токена",
+      "время генераци",
+      "латентност",
+      "latency",
+      "ttft",
+      "first token",
+      "speed up inference",
+      "slow responses",
+      "response time",
+      "inference speed",
+      "time to first",
+      "speed up responses",
+      "streaming performance",
+      "slow generation",
+      "долго генерир",
+      "отклик модел",
+      "ускорь модел",
+      "скорость генераци",
+      "latency optimization",
+      "ускорить выдачу",
+      "задержк модел",
+      "задержк ответ",
+      "задержк генераци",
+      "уменьши задержк",
+      "снизить задержк",
+      "разложи задержк",
+      "снизь задержк",
+      "задержк инференс"
+    ],
+    "prompt": [
+      "P083",
+      "P026"
+    ],
+    "rule": [
+      "R039",
+      "R010"
+    ],
+    "checklist": [
+      "C026"
+    ],
+    "metric": [
+      "M019",
+      "M020"
+    ]
+  },
+  {
+    "id": "W019",
+    "signals": [
+      "фактчек",
+      "факт чек",
+      "проверь факт",
+      "проверка факт",
+      "достоверност",
+      "сверь с источник",
+      "подтверди источни",
+      "по источникам",
+      "со ссылками на источник",
+      "найди подтверждени",
+      "проверь утверждени",
+      "проверь по источник",
+      "приведи источни",
+      "подтверди тезис",
+      "галлюцинаци",
+      "без выдум",
+      "по первоисточник",
+      "фактические ошиб",
+      "fact check",
+      "factcheck",
+      "verify claims",
+      "verify this claim",
+      "check the facts",
+      "verify the facts",
+      "cite sources",
+      "cite the sources",
+      "with citations",
+      "with sources",
+      "grounded answer",
+      "hallucination",
+      "evidence for each",
+      "source verification"
+    ],
+    "prompt": [
+      "P084",
+      "P123"
+    ],
+    "rule": [
+      "R022",
+      "R023"
+    ],
+    "checklist": [
+      "C027",
+      "C014"
+    ],
+    "metric": [
+      "M016",
+      "M017"
+    ]
+  },
+  {
+    "id": "W020",
+    "signals": [
+      "структурированный вывод",
+      "структурированного вывод",
+      "структурированный ответ",
+      "ответ по схеме",
+      "строго по схеме",
+      "верни json",
+      "верни только json",
+      "в формате json",
+      "валидный json",
+      "json схеме",
+      "json схема",
+      "json схемы",
+      "преобразуй в json",
+      "извлеки поля",
+      "проверь схему",
+      "стабильность формата",
+      "единый формат ответ",
+      "валидность структуры",
+      "формат вывода",
+      "json schema",
+      "valid json",
+      "as json",
+      "return json",
+      "return only json",
+      "json output",
+      "structured output",
+      "structured response",
+      "structured data",
+      "extract fields",
+      "extract the fields",
+      "output schema",
+      "validate the schema",
+      "consistent format",
+      "json по схем",
+      "вытащи поля",
+      "строгий json",
+      "structured json"
+    ],
+    "prompt": [
+      "P085"
+    ],
+    "rule": [
+      "R024",
+      "R012"
+    ],
+    "checklist": [
+      "C028"
+    ],
+    "metric": [
+      "M015",
+      "M014"
+    ]
+  },
+  {
+    "id": "W021",
+    "signals": [
+      "инъекци промпт",
+      "промпт инъекци",
+      "инъекци инструкц",
+      "подмена инструкц",
+      "подмены инструкц",
+      "утечки промпт",
+      "утечка промпт",
+      "утечки системного",
+      "защита промпт",
+      "защитить промпт",
+      "защити системный промпт",
+      "защити агент",
+      "безопасность агент",
+      "права инструмент",
+      "права на вызов",
+      "контроль инструмент",
+      "недоверенны",
+      "внешние инструкци",
+      "защитные ограничени",
+      "проверка разрешен",
+      "проверку разрешен",
+      "prompt injection",
+      "prompt leakage",
+      "prompt leak",
+      "system prompt disclosure",
+      "untrusted content",
+      "untrusted document",
+      "untrusted input",
+      "tool permissions",
+      "tool safety",
+      "agent guardrails",
+      "jailbreak prevention",
+      "prevent data leakage",
+      "protect the agent"
+    ],
+    "prompt": [
+      "P086"
+    ],
+    "rule": [
+      "R040",
+      "R042"
+    ],
+    "checklist": [
+      "C029",
+      "C030"
+    ],
+    "metric": [
+      "M031",
+      "M029"
+    ]
+  },
+  {
+    "id": "W022",
+    "signals": [
+      "сигнал безопасности",
+      "сигналы безопасности",
+      "сигналов безопасности",
+      "инцидента иб",
+      "инцидент иб",
+      "инцидент безопасности",
+      "инцидента безопасности",
+      "оповещение иб",
+      "аналитику иб",
+      "аналитика иб",
+      "сводку по инцидент",
+      "алерт безопасности",
+      "алерты безопасности",
+      "алерт для аналитик",
+      "сводку по алерт",
+      "сводку для soc",
+      "для команды иб",
+      "сработк защиты",
+      "срабатывания защиты",
+      "security alert",
+      "security signal",
+      "security incident",
+      "soc analyst",
+      "soc team",
+      "alert triage",
+      "incident summary",
+      "defensive triage",
+      "security event",
+      "security analyst",
+      "siem alert"
+    ],
+    "prompt": [
+      "P087"
+    ],
+    "rule": [
+      "R043",
+      "R041"
+    ],
+    "checklist": [
+      "C031"
+    ],
+    "metric": [
+      "M034",
+      "M035"
+    ]
+  }
+]

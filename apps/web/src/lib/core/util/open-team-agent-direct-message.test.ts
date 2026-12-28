@@ -1,4 +1,17 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   openWithSplit: vi.fn(),
@@ -29,6 +42,9 @@ vi.mock('@queries/channel/channels', () => ({
 
 import { err, ok } from 'neverthrow';
 import { openTeamAgentDirectMessage } from './open-team-agent-direct-message';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 /** Opens the DM the way the agent creator does: in the pane it was in. */
 function openAgentDirectMessage(

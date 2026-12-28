@@ -36,6 +36,7 @@ import { WhatsAppLinked } from '../whatsapp-linked/whatsapp-linked';
 import { InMacroChats, UnreadCount } from './components/in-rox-section';
 import { connectionState } from './core/connection-state';
 import { ExternalPage } from './external-page';
+import { ExternalPageHeader } from './views/mobile/external-page-header';
 
 type Provider = ExternalChatProvider;
 
@@ -167,7 +168,12 @@ export function ExternalView() {
     );
 
   const whatsappPage = () => (
-    <ExternalPage title="WhatsApp">
+    <ExternalPage
+      title="WhatsApp"
+      mobileHeader={
+        isTouchDevice() ? <ExternalPageHeader title="WhatsApp" /> : undefined
+      }
+    >
       {/* Above the chats, so people who haven't linked WhatsApp see it too.
             Its rows are sidebar-style items, so the entry is one, inset to
             line up with the chats below it. Touch devices show no tutorial. */}

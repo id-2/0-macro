@@ -23,6 +23,7 @@ axum = {workspace = true}
 bot_id = { workspace = true }
 chrono = { workspace = true }
 rox_user_id = { workspace = true }
+feature_flags_core = { workspace = true }
 entity_kind = { workspace = true }
 properties_types = { workspace = true }
 properties_core = { workspace = true,  default-features = false }
@@ -44,6 +45,7 @@ rox_authorization_inbound = {workspace = true, default-features = false}
 [dev-dependencies]
 ai_toolset = { workspace = true }
 document_sub_type = { workspace = true }
+model_user = { workspace = true }
 properties_core = { workspace = true, features = ["mock"], default-features = false }
 rootcause = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

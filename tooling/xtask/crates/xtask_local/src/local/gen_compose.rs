@@ -26,10 +26,11 @@ use sha2::{Digest, Sha256};
 use super::build::{BinariesDir, runtime_image_tag};
 use super::computers::{Computers, Fleet};
 use super::instance::{Instance, Port};
-use super::inventory::{OPENBAO_IMAGE, RustService, services_for_mode};
+use super::internal_rpc::{RpcService, SLACK_IMPORT_WORKER_CONTAINER};
+use super::inventory::{CODE_EXECUTION_SERVICE, OPENBAO_IMAGE, RustService, services_for_mode};
 use super::{
-    Mode, agent_mailbox_fake_vendor, capsolver_emulator, google_emulator, microsoft_emulator,
-    model_emulator, repo_root,
+    Mode, agent_mailbox_fake_vendor, capsolver_emulator, flagpig, google_emulator,
+    microsoft_emulator, model_emulator, repo_root,
 };
 
 #[cfg(test)]
@@ -39,6 +40,8 @@ mod test;
 /// `agent_harness_service`, on the container port `EGRESS_PORT` defaults to.
 const EGRESS_SERVICE: &str = "agent_harness_service";
 const EGRESS_CONTAINER_PORT: u16 = 8102;
+/// The code execution service's gRPC container port (`CodeExecutionServiceRpcUrl`).
+const CODE_EXECUTION_RPC_CONTAINER_PORT: u16 = 8449;
 
 pub const LOCALSTACK_IMAGE: &str = "localstack/localstack:4";
 pub const MINIO_IMAGE: &str = "chrislusf/seaweedfs:latest";
@@ -65,6 +68,10 @@ const AUX_HOST_PORT_SERVICES: &[&str] = &[
     "analytics_proxy",
 ];
 
+/// Restart policy for the Rust services: they exit on a failed first
+/// connect, which a busy host can cause for a few seconds after start.
+const SERVICE_RESTART: &str = "on-failure:10";
+
 /// The host directory bind-mounted into FusionAuth at
 /// `/usr/local/fusionauth/kickstart`. The kickstart writer fills it.
 pub fn kickstart_dir(instance: &Instance) -> PathBuf {
@@ -85,7 +92,7 @@ pub fn tls_certs_dir() -> PathBuf {
 /// of ours, so they have no modes in the inventory.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sidecars {
-    /// Run real IMAP/submission and deterministic mail rollout flags for this local instance.
+    /// Run real IMAP/submission for this local instance.
     pub imap_lab: bool,
     /// Forwards real Gmail watch notifications to the email service. On when
     /// the env carries the forwarder's service-account key.
@@ -108,6 +115,10 @@ pub struct Sidecars {
     /// The connector service, built from the macro-inc/connect checkout the
     /// env names (`ROX_LOCAL_CONNECTOR`).
     pub connector: bool,
+    /// flagPig, the stack's flag source (a host process, not a container:
+    /// the services get the host gateway to reach it). On for every
+    /// self-contained stack unless it runs with `--flags posthog`.
+    pub flagpig: bool,
 }
 
 impl Sidecars {
@@ -124,6 +135,7 @@ impl Sidecars {
             capsolver_emulator: capsolver_emulator::stands_in(mode, env),
             agent_mailbox_fake_vendor: agent_mailbox_fake_vendor::stands_in(mode, env),
             connector: super::connector::checkout(mode, env).is_some(),
+            flagpig: flagpig::runs(mode, env),
         }
     }
 }
@@ -163,37 +175,19 @@ pub fn generate(
         if let Some(libraries) = &runtime_libraries {
             extra.push(("LD_LIBRARY_PATH", libraries.as_str()));
         }
+        // The IMAP engine runs inside both email processes.
         if sidecars.imap_lab
-            && matches!(
-                svc.compose_name,
-                "authentication-service"
-                    | "email_service"
-                    | "email_pubsub_workers"
-                    | "document_storage_service"
-                    | "agent_harness_service"
-            )
+            && matches!(svc.compose_name, "email_service" | "email_pubsub_workers")
+            && let Some(ca) = imap_lab_ca.as_deref()
         {
             extra.extend([
-                ("POSTHOG_HOST", "http://imap-lab-flags:8080"),
-                ("POSTHOG_API_KEY", "local-posthog-project-key"),
+                ("IMAP_TEST_TRUST_ROOT_PEM", ca),
+                ("IMAP_TEST_ENDPOINT_MAP", r#"{"maillab.example.net:993":"imap-lab-dovecot:31993","maillab.example.net:143":"imap-lab-dovecot:31143","maillab.example.net:465":"imap-lab-dovecot:31465","maillab.example.net:587":"imap-lab-dovecot:31587"}"#),
             ]);
-            // The engine runs inside both email processes.
-            if matches!(svc.compose_name, "email_service" | "email_pubsub_workers")
-                && let Some(ca) = imap_lab_ca.as_deref()
-            {
-                extra.extend([
-                    ("IMAP_TEST_TRUST_ROOT_PEM", ca),
-                    ("IMAP_TEST_ENDPOINT_MAP", r#"{"maillab.example.net:993":"imap-lab-dovecot:31993","maillab.example.net:143":"imap-lab-dovecot:31143","maillab.example.net:465":"imap-lab-dovecot:31465","maillab.example.net:587":"imap-lab-dovecot:31587"}"#),
-                ]);
-            }
-        } else if sidecars.outlook_emulator
-            && svc.compose_name == microsoft_emulator::AUTHENTICATION_SERVICE
-        {
-            extra.extend(microsoft_emulator::authentication_service_env());
         }
         // Each service's own internal-RPC leaf: per container, so it wins
         // over the shared env file (Doppler and the boot stubs).
-        if let Some(credentials) = super::internal_rpc::RpcService::of_container(svc.compose_name)
+        if let Some(credentials) = RpcService::of_container(svc.compose_name)
             .and_then(|service| internal_rpc.get(&service))
         {
             extra.extend(credentials.env());
@@ -229,13 +223,34 @@ pub fn generate(
             image: Some(runtime_image.clone()),
             volumes: svc_volumes,
             environment: rust_service_env(svc.compose_name, &extra),
+            // On a busy Docker host a container's networks can take seconds
+            // to pass traffic after it starts, so a service's first connect to
+            // Postgres or Redis fails ("No route to host"); retry instead of
+            // leaving the stack half up.
+            restart: Some(SERVICE_RESTART.to_string()),
             ..Default::default()
         };
+        // flagPig runs on the host; services reach it through the gateway.
+        if sidecars.flagpig {
+            s.extra_hosts = vec![flagpig::HOST_GATEWAY.to_string()];
+        }
         let ports = published_ports(mode, instance, svc);
         if !ports.is_empty() {
             s.ports = dct::Ports::Short(ports);
         }
         services.insert(svc.compose_name.to_string(), Some(s));
+    }
+    // The opt-in worker keeps its static Compose build and profile.
+    if mode == Mode::Local
+        && let Some(credentials) = internal_rpc.get(&RpcService::SlackImportWorker)
+    {
+        services.insert(
+            SLACK_IMPORT_WORKER_CONTAINER.to_owned(),
+            Some(dct::Service {
+                environment: kv(&credentials.env()),
+                ..Default::default()
+            }),
+        );
     }
     add_computers(&mut services, computers)?;
 
@@ -364,6 +379,7 @@ pub fn generate(
                 command: Some(dct::Command::Args(
                     [
                         "/app/out/seed_cli",
+                        "--yes",
                         "gmail",
                         "forward",
                         "--target",
@@ -422,9 +438,14 @@ fn published_ports(mode: Mode, instance: &Instance, service: &RustService) -> Ve
     if !mode.spec().runs_local_infra {
         return ports;
     }
-    // Named instances replace inherited bindings. The harness has no base
-    // binding, so the default instance must publish its API port too.
-    if (!instance.is_default() || service.compose_name == EGRESS_SERVICE)
+    // Named instances replace inherited bindings. The harness and the code
+    // execution service have no base binding, so the default instance must
+    // publish their ports too.
+    let unbound_in_base = matches!(
+        service.compose_name,
+        EGRESS_SERVICE | CODE_EXECUTION_SERVICE
+    );
+    if (!instance.is_default() || unbound_in_base)
         && let Some(port) = service.host_port
     {
         ports.push(format!("{}:8080", instance.port(port)));
@@ -435,6 +456,12 @@ fn published_ports(mode: Mode, instance: &Instance, service: &RustService) -> Ve
             instance.port(Port::AgentHarnessEgress)
         ));
         ports.push(format!("{}:2222", instance.port(Port::PreviewSsh)));
+    }
+    if service.compose_name == CODE_EXECUTION_SERVICE {
+        ports.push(format!(
+            "{}:{CODE_EXECUTION_RPC_CONTAINER_PORT}",
+            instance.port(Port::CodeExecutionRpc)
+        ));
     }
     ports
 }
@@ -636,8 +663,12 @@ fn add_proxy_service(
                 ("PROXY_PORT", &proxy_port.to_string()),
                 ("COMPUTER_GATEWAY_PORT", &computer_gateway_port.to_string()),
                 ("VITE_PORT", &instance.port(Port::Frontend).to_string()),
+                (
+                    flagpig::PROXY_PORT_ENV,
+                    &instance.port(Port::FlagPig).to_string(),
+                ),
             ]),
-            extra_hosts: vec!["host.docker.internal:host-gateway".to_string()],
+            extra_hosts: vec![flagpig::HOST_GATEWAY.to_string()],
             ports: dct::Ports::Short(ports),
             volumes,
             networks: dct::Networks::Simple(vec!["services".to_string(), "databases".to_string()]),
@@ -1059,21 +1090,6 @@ fn add_imap_lab(services: &mut IndexMap<String, Option<dct::Service>>) {
             ..Default::default()
         }),
     );
-    services.insert(
-        "imap-lab-flags".into(),
-        Some(dct::Service {
-            image: Some(CADDY_IMAGE.into()),
-            volumes: vec![dct::Volumes::Simple(format!(
-                "{}:/etc/caddy/Caddyfile:ro",
-                dir.join("flags.Caddyfile").display()
-            ))],
-            networks: net_aliases(&[
-                ("services", &["imap-lab-flags"]),
-                ("auth", &["imap-lab-flags"]),
-            ]),
-            ..Default::default()
-        }),
-    );
 }
 
 fn kv(pairs: &[(&str, &str)]) -> dct::Environment {
@@ -1181,13 +1197,13 @@ fn sync_service_inputs() -> Result<Vec<String>> {
     Ok(inputs)
 }
 
-/// The lexical service installs the root JavaScript workspace and bundles its
+/// The local lexical image installs its workspace dependencies and bundles its
 /// server, which imports `packages/lexical-core`: the workspace's manifests,
 /// lockfile and patches, the shared packages, and the service itself.
 fn lexical_service_inputs() -> Result<Vec<String>> {
     let mut inputs: Vec<String> = [
-        "docker/lexical-service.Dockerfile",
-        "docker/lexical-service.Dockerfile.dockerignore",
+        "docker/lexical-service.local.Dockerfile",
+        "docker/lexical-service.local.Dockerfile.dockerignore",
         "package.json",
         "bun.lock",
         "bunfig.toml",

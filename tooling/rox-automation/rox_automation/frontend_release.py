@@ -621,7 +621,10 @@ def _expected_entries(old: Mapping[str, FileInfo], old_dirs: Mapping[str, dict[s
     _require(not set(new).intersection(old_dirs) and not set(new_dirs).intersection(old), "File/directory replacement is forbidden")
     files = {}
     for name, info in new.items():
-        if name in old and re.fullmatch(r".+-[A-Za-z0-9_-]{8}\.(?:js|css|wasm)(?:\.map|\.br)?", name):
+        # The hash in a source map's name covers its script, not the map, so a map may change beside an unchanged script.
+        script = name.removesuffix(".map")
+        remapped = script != name and script in old and script in new and old[script]["sha"] == new[script]["sha"]
+        if name in old and not remapped and re.fullmatch(r".+-[A-Za-z0-9_-]{8}\.(?:js|css|wasm)(?:\.map|\.br)?", name):
             _require(old[name]["sha"] == info["sha"], "An existing hashed asset has different bytes")
         policy = old.get(name, old["index.html"])
         files[name] = {**info, **{key: policy[key] for key in ("uid", "gid", "mode")}}

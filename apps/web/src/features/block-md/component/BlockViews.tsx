@@ -22,7 +22,7 @@ import Table from '@icon/system/regular/table.svg';
 import MindMap from '@icon/system/regular/tree-structure.svg';
 import { Key } from '@solid-primitives/keyed';
 import { createElementSize } from '@solid-primitives/resize-observer';
-import { Button, Dropdown, Input, Scroll, Tabs } from '@ui';
+import { Button, Dropdown, Input, Tabs } from '@ui';
 import {
   batch,
   createMemo,
@@ -57,6 +57,7 @@ import {
 import { BlockPivot } from './BlockPivot';
 import { BlockReferenceButton } from './BlockReferences';
 import { BlockRuleEditor } from './BlockRuleEditor';
+import { BlockScroll } from './BlockScroll';
 import { BlockWhiteboard } from './BlockWhiteboard';
 import { fieldsOfType, kanbanField, viewDateField } from './block-layouts';
 import { placedRows, viewPlaceField } from './block-places';
@@ -872,7 +873,7 @@ export function BlockViews(props: ViewProps) {
             />
           </Match>
           <Match when={true}>
-            <Scroll orientation="both">
+            <BlockScroll orientation="both">
               <For each={Array.from(page().keys())}>
                 {(group) => (
                   <div>
@@ -924,7 +925,7 @@ export function BlockViews(props: ViewProps) {
                   </span>
                 </div>
               </Show>
-            </Scroll>
+            </BlockScroll>
           </Match>
         </Switch>
       </Show>

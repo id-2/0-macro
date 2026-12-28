@@ -1,8 +1,6 @@
 export default {
-  pipedreamOutage:
+  connectionsOutage:
     'Сейчас наблюдается сбой на стороне провайдера сторонних ИИ-подключений (MCP).',
-  pipedreamConnectFailed:
-    'Этот коннектор временно недоступен, пока мы устраняем сбой у стороннего провайдера подключений.',
 
   title: 'Интеграции',
   description:
@@ -24,7 +22,6 @@ export default {
   filterMcpHint:
     'Агенты обращаются к этим приложениям через MCP-сервер, когда вы их попросите. Пока вы не запустите импорт, в Rox ничего не копируется.',
   columnName: 'Название',
-  columnConnection: 'Как работает',
   columnStatus: 'Состояние',
   columnActions: 'Действия',
   kindNative: 'Встроено в Rox',
@@ -313,6 +310,82 @@ export default {
     'MCP-сервер, который вы добавили. Агенты вызывают его инструменты, когда вы их попросите.',
   roxAi: 'ИИ в Rox',
   aboutConnection: 'Об этом подключении',
+
+  previousAppsNotice:
+    'Подключите заново приложения из прежней настройки в разделе «Настройки → Интеграции»: {{apps}}.',
+  previousAppsTitle: 'Приложения из прежней настройки',
+  previousAppsReauthTitle: {
+    one: 'Нужно заново подключить {{count}} приложение',
+    few: 'Нужно заново подключить {{count}} приложения',
+    many: 'Нужно заново подключить {{count}} приложений',
+    other: 'Нужно заново подключить {{count}} приложения',
+  },
+  previousAppsEmailTitle: 'Настройте почту и календарь заново',
+  reauthenticate: 'Подключить заново',
+  reauthenticateNamed: 'Подключить {{app}} заново',
+  previousAppsUnavailable: 'Больше недоступно в Rox',
+  previousAppsUseEmail: 'Открыть «Настройки → Почта»',
+  previousAppsDismiss: 'Скрыть',
+  previousAppsDismissTitle: 'Скрыть этот список?',
+  previousAppsDismissBody:
+    'Он больше не появится. Любое приложение по-прежнему можно подключить в разделе «Интеграции».',
+  previousAppsDismissConfirm: 'Скрыть',
+  previousAppsDismissFailed: 'Не удалось скрыть список',
+  connectUnavailable:
+    'Сейчас {{name}} подключить нельзя. Попробуйте через несколько минут.',
+  connectMisconfigured:
+    'Сейчас {{name}} подключить нельзя. Мы уже разбираемся.',
+  connectAgain: '{{name}} не подключено. Попробуйте подключить ещё раз.',
+  connectOAuthNotSupported:
+    '{{name}} не поддерживает вход через OAuth. Укажите API-ключ.',
+  noticeOutage: 'Сейчас в {{app}} сбои. Вызовы могут не проходить.',
+  noticeUpgradeAvailable:
+    'Доступно новое подключение {{app}}. Подключите заново, чтобы всё продолжило работать.',
+  noticeMustReconnect:
+    'Подключите {{app}} заново, чтобы продолжить пользоваться.',
+  noticeUnavailable: 'Сейчас {{app}} подключить нельзя.',
+  statusUnavailable: 'Недоступно',
+  statusTemporarilyUnavailable: 'Временно недоступно',
+  servedBy: 'Поставщик подключения: {{source}}',
+  customSource: 'Свой сервер',
+  thirdPartyTitle: 'Подключением управляет сторонний сервис ({{party}})',
+  thirdPartyStoredBody:
+    'Подключение {{app}} и доступ к нему хранит и обрабатывает {{party}}, а не Rox.',
+  customTitle: 'Свой сервер',
+  customBody:
+    'Вы добавили этот сервер сами. Подключение {{app}} идёт напрямую к {{party}}, минуя Rox.',
+  connectThirdPartyTitle: 'Подключить {{app}}',
+  connectThirdPartyContinue: 'Продолжить',
+  githubPullRequests: 'Запросы на слияние',
+  githubPullRequestClick: 'При нажатии на запрос на слияние GitHub',
+  githubPullRequestClickDescription:
+    'Выберите, где открывать запросы на слияние: в Rox или сразу на GitHub.',
+  githubPullRequestOpenInMacro: 'Открывать в Rox',
+  githubPullRequestOpenOnGithub: 'Открывать на GitHub',
+  disconnectGithubFailed: 'Не удалось отключить GitHub',
+  updateApiKeyFailed: 'Не удалось обновить API-ключ',
+  apiKeyUpdated: 'API-ключ обновлён',
+  thirdPartySource: 'Сторонний сервис',
+  kindMcpTitle: 'Агенты работают с ним через MCP-сервер',
+  kindApiTitle: 'Агенты работают с ним через API приложения',
+  columnProvider: 'Поставщик',
+  kindApi: 'API приложения',
+  catalogIncomplete:
+    'Часть приложений сейчас показать нельзя. Попробуйте позже.',
+
+  authentication: 'Способ входа',
+  authApiKey: 'API-ключ',
+  authOAuthHint: 'Войдите через OAuth после добавления сервера.',
+  authApiKeyHint:
+    'По умолчанию передаётся как «Authorization: Bearer». Хранится в зашифрованном виде.',
+  customHeader: 'Свой заголовок (необязательно)',
+  headerName: 'Название заголовка',
+  headerNameHint: 'Оставьте пустым, чтобы передавать «Authorization: Bearer».',
+  setApiKey: 'Указать API-ключ',
+  updateApiKey: 'Обновить API-ключ',
+  setApiKeyHint: 'Вход в {{name}} по постоянному API-ключу вместо OAuth.',
+  updateApiKeyHint:
+    'Введите новый API-ключ для {{name}}. Текущий ключ не показывается.',
   whatsappOwner:
     'Ваш личный WhatsApp. Подключение принадлежит вашему аккаунту Rox, одновременно можно подключить один WhatsApp.',
   whatsappAccess:

@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { restoreOnboardingStep } from '../core/steps';
-import { clearFlowProgress, readSavedStep, saveStep } from './flow-storage';
+import {
+  clearFlowProgress,
+  readSavedStep,
+  readSignupDraft,
+  recordEmailCodeSignup,
+  saveSignupDraft,
+  saveStep,
+} from './flow-storage';
 
 const VIEWER = 'macro|ada@acme.com';
 const realLocalStorage = window.localStorage;
@@ -59,5 +66,45 @@ describe('onboarding step storage', () => {
       JSON.stringify({ user: VIEWER, step: 'plan' })
     );
     expect(restoreOnboardingStep(readSavedStep(VIEWER))).toBe('team');
+  });
+
+  it('records email-code signup for /signup with work resume and accent preserved', () => {
+    const prior = {
+      step: 'work',
+      accent: '#65d8ac',
+      authenticating: false,
+    } as const;
+    saveSignupDraft(prior);
+    const rollback = recordEmailCodeSignup({ resumeAtWork: true });
+    expect(readSignupDraft()).toEqual({
+      step: 'work',
+      accent: '#65d8ac',
+      authenticating: true,
+      provider: 'email_code',
+    });
+    rollback();
+    expect(readSignupDraft()).toEqual(prior);
+  });
+
+  it('starts at welcome for direct /signup?email links with no prior draft and clears on rollback', () => {
+    const rollback = recordEmailCodeSignup({ resumeAtWork: true });
+    expect(readSignupDraft()).toEqual({
+      step: 'welcome',
+      authenticating: false,
+      provider: 'email_code',
+    });
+    rollback();
+    expect(readSignupDraft()).toBeUndefined();
+  });
+
+  it('records email-code sign-in for /login without skipping welcome slides', () => {
+    const rollback = recordEmailCodeSignup({ resumeAtWork: false });
+    expect(readSignupDraft()).toEqual({
+      step: 'welcome',
+      authenticating: false,
+      provider: 'email_code',
+    });
+    rollback();
+    expect(readSignupDraft()).toBeUndefined();
   });
 });

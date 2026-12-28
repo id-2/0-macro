@@ -4,7 +4,7 @@ const FENCE = /^```/;
 
 /** Markdown inline syntax the composer writes, one alternative per group. */
 const MARKDOWN_INLINE =
-  /(`+)([^`]|[^`][\s\S]*?[^`])\1|\\([\\`*_{}[\]()#+\-.!~>|<])|\*\*((?:[^*]|\*[^*\s](?:[^*]*?[^*\s])?\*)+?)\*\*|__([\s\S]+?)__|\*([^*\s](?:[\s\S]*?[^*\s])?)\*|_([^_\s](?:[\s\S]*?[^_\s])?)_|~~([\s\S]+?)~~|\[([^\]]+)\]\(([^)\s]+)\)|<(https?:\/\/[^>\s]+)>/g;
+  /<m-link>(.*?)<\/m-link>|(`+)([^`]|[^`][\s\S]*?[^`])\2|\\([\\`*_{}[\]()#+\-.!~>|<])|\*\*((?:[^*]|\*[^*\s](?:[^*]*?[^*\s])?\*)+?)\*\*|__([\s\S]+?)__|\*([^*\s](?:[\s\S]*?[^*\s])?)\*|_([^_\s](?:[\s\S]*?[^_\s])?)_|~~([\s\S]+?)~~|\[([^\]]+)\]\(([^)\s]+)\)|<(https?:\/\/[^>\s]+)>/g;
 
 /** What a service writes around formatted text; empty when it sends plain text. */
 export type TextMarks = {
@@ -22,6 +22,7 @@ function markdownInline(text: string, marks: TextMarks): string {
     MARKDOWN_INLINE,
     (
       _match,
+      macroLink: string | undefined,
       _ticks: string | undefined,
       code: string | undefined,
       escaped: string | undefined,
@@ -34,6 +35,7 @@ function markdownInline(text: string, marks: TextMarks): string {
       linkUrl: string | undefined,
       autolink: string | undefined
     ) => {
+      if (macroLink !== undefined) return composerLink(macroLink);
       if (code !== undefined) return `${marks.code}${code}${marks.code}`;
       if (escaped !== undefined) return escaped;
       const bold = starBold ?? underscoreBold;
@@ -42,12 +44,35 @@ function markdownInline(text: string, marks: TextMarks): string {
       if (italic !== undefined) return wrap(marks.italic, italic);
       if (strike !== undefined) return wrap(marks.strike, strike);
       if (linkText !== undefined && linkUrl !== undefined)
-        return linkText === linkUrl || `https://${linkText}` === linkUrl
-          ? linkText
-          : `${markdownInline(linkText, marks)} (${linkUrl})`;
+        return spelledLink(linkText, linkUrl, markdownInline(linkText, marks));
       return autolink ?? '';
     }
   );
+}
+
+/** A link as text: its URL alone when the text is the URL, else both. */
+function spelledLink(text: string, url: string, formatted = text): string {
+  if (!text) return url;
+  return text === url || `https://${text}` === url
+    ? text
+    : `${formatted} (${url})`;
+}
+
+/**
+ * The composer's `<m-link>` tag (a pasted, typed or edited link, or a URL the
+ * user unlinked) as text. Its `text` is plain, not Markdown.
+ */
+function composerLink(json: string): string {
+  let data: { url?: unknown; text?: unknown; unlinked?: unknown };
+  try {
+    data = JSON.parse(json);
+  } catch {
+    return '';
+  }
+  const text = typeof data.text === 'string' ? data.text : '';
+  const url = typeof data.url === 'string' ? data.url : '';
+  if (data.unlinked === true || !url) return text;
+  return spelledLink(text, url);
 }
 
 function markdownLine(line: string, marks: TextMarks): string {

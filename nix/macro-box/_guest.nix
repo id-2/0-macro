@@ -219,7 +219,7 @@ in
     };
     enrollFrom = lib.mkOption {
       type = lib.types.str;
-      description = "Where the enrollment is, `mmds` or `file:<path>`: `macrod enroll --from` and the teammate guest daemon's `--from`.";
+      description = "Where the enrollment is, `mmds` or `file:<path>`: `roxd enroll --from` and the teammate guest daemon's `--from`.";
     };
     agentMode = lib.mkOption {
       type = lib.types.bool;
@@ -442,7 +442,7 @@ in
       description = "Join this computer to Macro";
       wantedBy = lib.optionals (cfg.role == "person") [ "multi-user.target" ];
       before = [ "macrod.service" ];
-      # Runs on every boot: `macrod enroll` re-enrolls for a newer
+      # Runs on every boot: `roxd enroll` re-enrolls for a newer
       # generation and keeps the existing enrollment otherwise.
       unitConfig.StartLimitIntervalSec = 0;
       path = systemPath;
@@ -498,7 +498,7 @@ in
         WorkingDirectory = workspace;
         # --ignore-stdin-eof: systemd's closed stdin must not stop the daemon.
         ExecStart = "${lib.getExe' cfg.macrod "roxd"} service --ignore-stdin-eof --config ${macrodConfig} --workspace ${workspace}";
-        # Where macrod's spans go: the OTel variables `macrod enroll` wrote
+        # Where macrod's spans go: the OTel variables `roxd enroll` wrote
         # from the enrollment's telemetry intake. Absent: none are exported.
         EnvironmentFile = "-/var/lib/macrod/telemetry.env";
         Restart = "always";

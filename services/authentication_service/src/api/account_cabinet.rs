@@ -4284,7 +4284,7 @@ mod tests {
         Mock::given(method("GET"))
             .and(path(format!("/rox/accounts/{self_id}/quotas")))
             .and(header("authorization", "Bearer management-token"))
-            .and(header("cache-control", "no-cache, no-store"))
+            .and(headers("cache-control", vec!["no-cache", "no-store"]))
             .and(|request: &wiremock::Request| request.url.query().is_none())
             .respond_with(ResponseTemplate::new(200).set_body_json(upstream))
             .expect(2)

@@ -10,15 +10,20 @@ import agentEvidence from './en/agent-evidence';
 import agentNavigation from './en/agent-navigation';
 import agentNotificationSettings from './en/agent-notification-settings';
 import agentObjectAccess from './en/agent-object-access';
+import agentPermissions from './en/agent-permissions';
+import agentPermissionsChat from './en/agent-permissions-chat';
 import agentRequests from './en/agent-requests';
 import agentScreen from './en/agent-screen';
+import agentSessionLoad from './en/agent-session-load';
 import agentSetup from './en/agent-setup';
 import agentUi from './en/agent-ui';
 import agentWork from './en/agent-work';
+import agentsView from './en/agents-view';
 import aiStudio from './en/ai-studio';
 import aiToolRows from './en/ai-tool-rows';
 import aiUsage from './en/ai-usage';
 import appearance from './en/appearance';
+import artifacts from './en/artifacts';
 import bookingPage from './en/booking-page';
 import botBrowser from './en/bot-browser';
 import botProfile from './en/bot-profile';
@@ -179,6 +184,7 @@ import mailCompose from './en/mail-compose';
 import mailImport from './en/mail-import';
 import mailView from './en/mail-view';
 import markdownEditor from './en/markdown-editor';
+import markdownImage from './en/markdown-image';
 import meetings from './en/meetings';
 import messageActions from './en/message-actions';
 import messengerBots from './en/messenger-bots';
@@ -193,6 +199,7 @@ import passwords from './en/passwords';
 import planRaise from './en/plan-raise';
 import prPage from './en/pr-page';
 import promptBlock from './en/prompt-block';
+import propertyPopover from './en/property-popover';
 import reviewsView from './en/reviews-view';
 import routineCatalog from './en/routine-catalog';
 import routineDrafts from './en/routine-drafts';
@@ -238,6 +245,7 @@ import settingsTasks from './en/settings-tasks';
 import settingsTeam from './en/settings-team';
 import settingsUsage from './en/settings-usage';
 import skills from './en/skills';
+import slashMenu from './en/slash-menu';
 import splitMenu from './en/split-menu';
 import subRoutines from './en/sub-routines';
 import suggestions from './en/suggestions';
@@ -293,7 +301,10 @@ export default {
   agentEvidence,
   agentNavigation,
   agentNotificationSettings,
+  agentPermissions,
+  agentPermissionsChat,
   agentRequests,
+  agentSessionLoad,
   agentScreen,
   agentSetup,
   agentWork,
@@ -307,6 +318,8 @@ export default {
   botScenarios,
   botSchedule,
   botSpend,
+  agentsView,
+  artifacts,
   calendar,
   calendarPrompt,
   calls,
@@ -401,6 +414,8 @@ export default {
   kb,
   localRuntime,
   markdownEditor,
+  markdownImage,
+  slashMenu,
   messageActions,
   mobile,
   myBots,
@@ -429,6 +444,7 @@ export default {
   passwords,
   planRaise,
   prPage,
+  propertyPopover,
   promptBlock,
   routineDrafts,
   routineFilters,

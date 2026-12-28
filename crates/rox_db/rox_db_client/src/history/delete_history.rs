@@ -23,9 +23,13 @@ pub async fn delete_user_history(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rox_db_migrator::ROX_DB_MIGRATIONS;
     use sqlx::{Pool, Postgres};
 
-    #[sqlx::test(fixtures(path = "../../fixtures", scripts("basic_user_history")))]
+    #[sqlx::test(
+        migrator = "ROX_DB_MIGRATIONS",
+        fixtures(path = "../../fixtures", scripts("basic_user_history"))
+    )]
     async fn test_delete_user_history(pool: Pool<Postgres>) {
         delete_user_history(&pool, "macro|user@user.com", "document-one", "document")
             .await

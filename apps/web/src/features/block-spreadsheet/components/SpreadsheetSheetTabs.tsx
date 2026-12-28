@@ -135,7 +135,7 @@ function SheetActions(props: SpreadsheetSheetTabsProps) {
           <Dropdown.Item
             closeOnSelect
             disabled={props.readonly || props.sheets.length < 2}
-            class="text-failure"
+            class="text-failure data-highlighted:text-failure"
             onSelect={() => defer(props.onDelete)}
           >
             <Trash class="size-4" />
@@ -310,7 +310,11 @@ export function SpreadsheetSheetTabs(props: SpreadsheetSheetTabsProps) {
                   if (open) props.onSelect(sheet.id);
                 }}
               >
-                <Tooltip label={sheet.name} class="shrink-0">
+                <Tooltip
+                  label={sheet.name}
+                  class="shrink-0"
+                  measureTarget={() => buttons.get(sheet.id)}
+                >
                   <ContextMenu.Trigger
                     as="button"
                     ref={(element) => {
@@ -413,7 +417,7 @@ export function SpreadsheetSheetTabs(props: SpreadsheetSheetTabsProps) {
                     <MenuItem
                       text="Delete"
                       icon={Trash}
-                      class="text-failure"
+                      class="text-failure data-highlighted:text-failure"
                       disabled={props.readonly || props.sheets.length < 2}
                       closeOnSelect
                       onClick={() => defer(props.onDelete)}

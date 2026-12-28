@@ -1,5 +1,4 @@
 import { t } from '@app/lib/i18n';
-import { ChannelLoading } from '@channel/Channel/ChannelLoading';
 import { buildChannelMessageListMeta } from '@channel/Channel/message-list-meta';
 import { ChannelInput } from '@channel/Input/ChannelInput';
 import { ChannelInputContainer } from '@channel/Input/ChannelInputContainer';
@@ -31,7 +30,7 @@ import {
   type ScrollAnchor,
 } from '@core/util/scrollAnchor';
 import ShareFatIcon from '@phosphor/share-fat.svg';
-import { Button, ConfirmDialog } from '@ui';
+import { Button, ConfirmDialog, Skeleton } from '@ui';
 import {
   createEffect,
   createMemo,
@@ -568,10 +567,11 @@ export function ExternalChatView(props: {
                               source.chat.isPending || source.timeline.isPending
                             }
                           >
-                            {/* The header already clears the top inset. */}
-                            <div class="touch:[--mobile-content-inset-top:0px]">
-                              <ChannelLoading />
-                            </div>
+                            <Skeleton.List
+                              label={t('common.loadingConversation')}
+                              variant="channel-message"
+                              count={3}
+                            />
                           </Show>
                           <Show
                             when={

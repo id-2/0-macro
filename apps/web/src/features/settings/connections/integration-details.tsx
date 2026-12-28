@@ -50,6 +50,8 @@ export function IntegrationDetailsDialog(props: {
   description: string;
   /** The app's own words about itself, when its catalog has them. */
   about?: string;
+  /** Who handles the connection, when that is not Rox. */
+  notice?: JSX.Element;
   facts: readonly ConnectionFact[];
   categories: readonly string[];
   /** Offered while the integration can be connected. */
@@ -93,6 +95,7 @@ export function IntegrationDetailsDialog(props: {
               </p>
             </Show>
           </ActionDialogShell.Header>
+          {props.notice}
           <ConnectionFactList
             facts={props.facts}
             categories={props.categories}

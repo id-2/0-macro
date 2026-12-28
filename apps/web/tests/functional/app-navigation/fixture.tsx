@@ -16,8 +16,7 @@ import {
 import { createTestPolicy } from '@app/lib/split-router/tests/fixtures';
 import { setGlobalSplitManager } from '@app/signal/splitLayout';
 import { SIDEBAR_NEXT_NAV_ITEMS } from '@components/app/sidebar-next/nav-items';
-import { SidebarRail } from '@components/app/sidebar-next/sidebar-rail';
-import { TopNavBar } from '@components/app/sidebar-next/top-nav-bar';
+import { NavigationLayout } from '@components/app/sidebar-next/navigation-layout';
 import {
   type SidebarDensity,
   SidebarPrefsProvider,
@@ -34,11 +33,16 @@ import { staticChannelDirectory } from '@queries/channel/directory';
 import { queryClient } from '@queries/client';
 import { MemoryRouter, Route } from '@solidjs/router';
 import { QueryClientProvider } from '@tanstack/solid-query';
-import { createSignal, type ParentProps, Show } from 'solid-js';
+import { createSignal, type ParentProps } from 'solid-js';
 import { render } from 'solid-js/web';
 
 const params = new URLSearchParams(window.location.search);
 const top = params.get('position') === 'top';
+const topBar = params.has('broken')
+  ? () => {
+      throw new Error('The top bar is broken');
+    }
+  : undefined;
 
 const [content, setContent] = createSignal<SplitContent>({
   type: 'component',
@@ -78,13 +82,12 @@ function NavigationFixture() {
   });
   return (
     <SplitRouter.Root router={router}>
-      <div class={top ? 'flex h-dvh flex-col' : 'flex h-dvh'}>
-        <Show when={top} fallback={<SidebarRail />}>
-          <TopNavBar />
-        </Show>
-        <main class="min-w-0 flex-1 p-2">
-          <div class="size-full rounded-xl border border-edge-muted bg-panel" />
-        </main>
+      <div class="flex h-dvh flex-col">
+        <NavigationLayout visible top={top} topBar={topBar}>
+          <main class="min-w-0 flex-1 p-2">
+            <div class="size-full rounded-xl border border-edge-muted bg-panel" />
+          </main>
+        </NavigationLayout>
       </div>
       <output class="sr-only">{content().id}</output>
     </SplitRouter.Root>

@@ -1,5 +1,7 @@
 import { match } from 'ts-pattern';
-import type { ReadStatus } from './teammate-agents';
+
+/** How a query the bot list depends on stands. */
+export type ReadStatus = 'pending' | 'error' | 'success';
 
 /** The fields of a saved agent a person's bot list reads. Structural, so the
  *  wire type satisfies it without the core importing the client. */

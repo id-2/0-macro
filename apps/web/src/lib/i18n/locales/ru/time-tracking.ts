@@ -88,7 +88,6 @@ export default {
   timeByDay: 'Время по дням',
   openTaskNamed: 'Открыть «{{task}}»',
   timeColumn: 'Время',
-  loggedIn: 'Учтено ({{period}})',
   tasksWithTime: 'Задачи с учтённым временем',
   tasksWithTimeOf: {
     one: '{{count}} из {{total}}',
@@ -174,4 +173,7 @@ export default {
   planAction: 'Запланировать',
   planStart: 'Начало',
   planTimeRow: 'Запланировать время…',
+  loggedInMonth: 'Записано за {{month}}',
+  loggedInWeek: 'Записано за {{week}}',
+  loggedInYear: 'Записано за {{year}} год',
 };

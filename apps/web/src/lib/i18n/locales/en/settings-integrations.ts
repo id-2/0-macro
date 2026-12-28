@@ -2,12 +2,8 @@ export default {
   // Shown on Agents, agent sessions, Home and at the top of Settings →
   // Integrations while our connector provider for third-party AI connections
   // (MCPs) is down
-  pipedreamOutage:
+  connectionsOutage:
     'We are currently experiencing an upstream issue with third party AI connections (MCPs).',
-  // The failure toast for connecting a catalog app while that provider is down
-  pipedreamConnectFailed:
-    'This connector is unavailable while we resolve an issue with a third party connections provider',
-
   // Settings → Integrations: the page's title and the way back to it
   title: 'Integrations',
   description:
@@ -33,7 +29,6 @@ export default {
     'Agents call these apps through an MCP server when you ask them to. Nothing is copied into Rox until you import it.',
   // The list's column headings
   columnName: 'Name',
-  columnConnection: 'Works through',
   columnStatus: 'Status',
   columnActions: 'Actions',
   // How an integration works, on its row and in its details
@@ -323,6 +318,132 @@ export default {
     'An MCP server you added. Agents call its tools when you ask them to.',
   roxAi: 'Rox AI',
   aboutConnection: 'About this connection',
+
+  // Shown on the same surfaces, listing the apps (comma-separated names) the
+  // user connected through a setup Rox no longer runs, which they can
+  // connect again from the card on Settings → Integrations
+  previousAppsNotice:
+    'Reauthenticate apps from your previous setup in Settings → Integrations: {{apps}}.',
+  // The card on Settings → Integrations listing those apps (its name)
+  previousAppsTitle: 'Apps from your previous setup',
+  // The card's heading: how many of its apps can be connected again now
+  previousAppsReauthTitle: {
+    one: 'You need to reauthenticate {{count}} app',
+    other: 'You need to reauthenticate {{count}} apps',
+  },
+  // The card's heading when only email and calendar apps are left
+  previousAppsEmailTitle: 'Set up your email and calendar again',
+  // The action on an app of the card: connects it again, in place
+  reauthenticate: 'Reauthenticate',
+  reauthenticateNamed: 'Reauthenticate {{app}}',
+  // On an app of the card that Rox no longer offers
+  previousAppsUnavailable: 'No longer available in Rox',
+  // The action on an email or calendar app of the card, which Rox now
+  // syncs itself: opens Settings → Email
+  previousAppsUseEmail: 'Open Settings → Email',
+  // The card's dismiss button, and the confirmation it asks for
+  previousAppsDismiss: 'Dismiss',
+  previousAppsDismissTitle: 'Dismiss this list?',
+  previousAppsDismissBody:
+    "It won't come back. You can still connect any app from Integrations.",
+  previousAppsDismissConfirm: 'Dismiss',
+  previousAppsDismissFailed: "Couldn't dismiss the list",
+  // The failure toast for connecting an app when the server reports that the
+  // provider it goes through is down or throttling
+  connectUnavailable:
+    '{{name}} can’t be connected right now. Try again in a few minutes.',
+  // The failure toast for connecting an app when the connection service
+  // refuses how Rox asked: a problem on Rox's side
+  connectMisconfigured:
+    '{{name}} can’t be connected right now; we’re looking into it.',
+  // The failure toast for connecting an app when the user's consent was
+  // declined or expired, so connecting again can work
+  connectAgain: '{{name}} wasn’t connected. Try connecting it again.',
+  // The failure toast for signing in to a custom MCP server that does not
+  // support OAuth discovery or registration
+  connectOAuthNotSupported:
+    '{{name}} doesn’t support OAuth sign-in. Configure an API key instead.',
+  // A line on a connection or catalog app whose app is having problems; it
+  // stays usable (and connectable). {{app}} is the app's name
+  noticeOutage: '{{app}} is having problems right now. Calls may fail.',
+  // A line on a connection that still works but should be connected again to
+  // move to how Rox now connects the app
+  noticeUpgradeAvailable:
+    'A new {{app}} connection is available. Reconnect to keep everything working.',
+  // A line on a connection that no longer works until it is connected again
+  noticeMustReconnect: 'Reconnect {{app}} to keep using it.',
+  // A line on a catalog app that is listed but can't be connected
+  noticeUnavailable: '{{app}} can’t be connected right now.',
+  // The status of a catalog app that is listed but can't be connected
+  statusUnavailable: 'Unavailable',
+  // The status of a catalog app whose only way of connecting is down for now
+  statusTemporarilyUnavailable: 'Temporarily unavailable',
+  // Who serves a connection, shown on its detail page and when hovering a
+  // row's provider: Rox, a third party, or Custom ({{source}} is its name)
+  servedBy: 'Served by {{source}}',
+  // The provider of a server the user added themselves (by URL), as the
+  // Integrations list names it beside Rox and third parties
+  customSource: 'Custom',
+  // The heading of the notice on a connection a third party manages
+  // ({{party}} is that party: a service such as Nango, or a server's address)
+  thirdPartyTitle: 'Managed by a third party ({{party}})',
+  // The notice's text for a connection kept by a third-party service
+  thirdPartyStoredBody:
+    'Your {{app}} connection and its access are stored and handled by {{party}}, not by Rox.',
+  // The heading of the notice on a server the user added themselves (by URL)
+  customTitle: 'Custom server',
+  // The notice's text for a server the user added themselves ({{party}} is
+  // its address)
+  customBody:
+    'You added this server yourself. Your {{app}} connection goes straight to {{party}}, not through Rox.',
+  // The title of the step before connecting an app a third party manages
+  connectThirdPartyTitle: 'Connect {{app}}',
+  // The button that goes on to connect, after that notice
+  connectThirdPartyContinue: 'Continue',
+  // Section heading on Settings → Integrations → GitHub for pull request behavior
+  githubPullRequests: 'Pull requests',
+  // Row label choosing where clicking a GitHub pull request opens
+  githubPullRequestClick: 'When clicking a GitHub pull request',
+  // Helper text under that row
+  githubPullRequestClickDescription:
+    'Choose whether pull requests open in Rox or directly on GitHub.',
+  // Option to open pull requests in Rox's native PR view (default)
+  githubPullRequestOpenInMacro: 'Open in Rox',
+  // Option to open pull requests directly on github.com
+  githubPullRequestOpenOnGithub: 'Open on GitHub',
+  disconnectGithubFailed: 'Failed to disconnect GitHub',
+  updateApiKeyFailed: 'Failed to update API key',
+  apiKeyUpdated: 'API key updated',
+  // The provider of a connection from a third party this build doesn't know
+  thirdPartySource: 'Third party',
+  // Tooltips of the chips saying how agents reach an app (MCP and API stay
+  // as they are)
+  kindMcpTitle: 'Agents use it through an MCP server',
+  kindApiTitle: 'Agents use it through the app’s API',
+
+  // The list's column naming who provides each connection
+  columnProvider: 'Provider',
+  // An integration agents use through the app's API, in its details
+  kindApi: 'App’s API',
+  // Under the catalog, when the server left some apps out
+  catalogIncomplete: "Some apps can't be listed right now. Try again later.",
+
+  // An API key for a server the user added: the fields shown when adding the
+  // server, and the dialog that sets or replaces the key
+  authentication: 'Authentication',
+  authApiKey: 'API key',
+  authOAuthHint: 'Sign in with OAuth after adding the server.',
+  authApiKeyHint:
+    'Sent as “Authorization: Bearer” by default. Encrypted at rest.',
+  customHeader: 'Custom header (optional)',
+  headerName: 'Header name',
+  headerNameHint: 'Leave blank to send “Authorization: Bearer”.',
+  setApiKey: 'Set API key',
+  updateApiKey: 'Update API key',
+  setApiKeyHint:
+    'Authenticate {{name}} with a static API key instead of OAuth.',
+  updateApiKeyHint:
+    'Enter a new API key for {{name}}. Existing keys are never shown.',
   whatsappOwner:
     'Your personal WhatsApp. The connection belongs to your Rox account, one WhatsApp at a time.',
   whatsappAccess:

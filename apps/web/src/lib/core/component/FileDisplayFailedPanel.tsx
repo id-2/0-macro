@@ -2,6 +2,10 @@ import { t } from '@app/lib/i18n';
 import { lazyNamed } from '@core/util/lazyNamed';
 import { Button } from '@ui';
 import { Show, Suspense } from 'solid-js';
+import {
+  type FileDisplayKind,
+  fileDisplayFailedMessage,
+} from './file-display-copy';
 
 const FileDisplayFailedDownload = lazyNamed(
   () => import('./FileDisplayFailedDownload'),
@@ -13,21 +17,17 @@ const FileDisplayFailedDownload = lazyNamed(
  * file kind kept as uploaded, the file to download.
  */
 export function FileDisplayFailedPanel(props: {
-  label: string;
+  kind: FileDisplayKind;
   downloadDocumentId?: string;
   onRetry?: () => void;
 }) {
-  const message = () =>
-    props.label === 'task'
-      ? t('tasksProjects.taskDisplayFailed')
-      : t('tasksProjects.fileDisplayFailed');
   return (
     <div class="grid size-full place-items-center text-ink-muted">
       <div
         class="flex max-w-xl flex-col items-center gap-3 px-6 text-center"
         role="alert"
       >
-        <span>{message()}</span>
+        <span>{fileDisplayFailedMessage(props.kind)}</span>
         <div class="flex flex-wrap items-center justify-center gap-2">
           <Button variant="secondary" size="sm" onClick={props.onRetry}>
             {t('common.tryAgain')}

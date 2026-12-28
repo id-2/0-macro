@@ -50,6 +50,7 @@ export default {
   taskViewOptions: 'Параметры представления задач',
   searchTasks: 'Поиск задач',
   taskLocation: 'Расположение задачи',
+  projectLocation: 'Расположение проекта',
   loadingTasks: 'Загрузка задач',
   loadingMoreTasks: 'Загрузка ещё задач',
   loadingTimeline: 'Загрузка таймлайна',
@@ -134,6 +135,7 @@ export default {
   createMenu: 'Новая задача, подзадача или тег',
   newTaskName: 'Новая задача',
   taskBoard: 'Доска задач',
+  boardColumnTasks: 'Задачи в столбце «{{column}}»',
   timelineToday: 'Сегодня',
   timelineSettings: 'Настройки таймлайна',
   timelinePeriod: 'Период',
@@ -174,6 +176,7 @@ export default {
   addDescription: 'Добавить описание...',
   attachMedia: 'Прикрепить изображение или видео',
   createMoreToggle: 'Создать ещё',
+  visibleToTeam: 'Видно всей команде',
   visibleToSharedOnly: 'Только вы и те, с кем вы поделились',
   titleRequired: 'Укажите название задачи',
   draftSaveFailed:
@@ -188,6 +191,9 @@ export default {
   noProjectsYet: 'Проектов пока нет',
   noProjectsYetDescription:
     'Объедините связанные задачи в проект, чтобы отслеживать их вместе.',
+  noProjectsInView: 'В этом представлении нет проектов',
+  noFilterMatchesDescription:
+    'Измените или сбросьте фильтры, чтобы увидеть больше результатов.',
   projects: 'Проекты',
   filterProjects: 'Фильтровать проекты',
   sortProjects: 'Сортировать проекты',

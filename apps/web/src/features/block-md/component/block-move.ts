@@ -1,10 +1,11 @@
 import { loadMarkdownDocument } from '@app/features/block-md/queries/markdown-document';
 import { $collectNestedGroup } from '@core/component/LexicalMarkdown/plugins/draggable-block/draggableBlockPlugin';
 import { isStateEmpty } from '@core/component/LexicalMarkdown/utils';
+import { holdPageForEdit } from '@core/util/reloadForNewerBuild';
 import { $createListNode, $isListItemNode, $isListNode } from '@lexical/list';
 import {
-  fetchDiscussionsOnMarks,
-  type MarkedDiscussion,
+  fetchDiscussionsOn,
+  type PlacedDiscussion,
   placeDiscussions,
 } from '@queries/messages/marked-discussions';
 import { LoroManager } from '@rox-one/collaboration/collab/manager';
@@ -41,6 +42,7 @@ import {
   type SerializedLexicalNode,
 } from 'lexical';
 import type { ResultAsync } from 'neverthrow';
+import { BLOCK_MOVE_COMMAND } from './block-move-command';
 
 /** A node with its children, ids and properties, as JSON. */
 function $serialize(node: LexicalNode): SerializedLexicalNode {
@@ -57,6 +59,13 @@ function $commentMarkIds(node: LexicalNode): string[] {
   if (!$isElementNode(node)) return [];
   const own = $isCommentNode(node) && !node.getIsDraft() ? node.getIDs() : [];
   return [...own, ...node.getChildren().flatMap($commentMarkIds)];
+}
+
+/** Ids of a node and everything under it. */
+function $ids(node: LexicalNode): string[] {
+  const id = $getId(node);
+  const children = $isElementNode(node) ? node.getChildren() : [];
+  return [...(id ? [id] : []), ...children.flatMap($ids)];
 }
 
 /** The nodes a move takes: a top-level block, or a top-level list's item
@@ -225,7 +234,17 @@ export type PlacedBlock = {
   nodeId: string;
   /** Each list item's id in the block, to its id in the other document. */
   itemIds: Map<string, string>;
+  /** Ids of the placed nodes, most of them the ones the block came with. */
+  ids: Set<string>;
 };
+
+/** The id a block has where it landed. */
+function placedId(id: string, movedId: string, placed: PlacedBlock) {
+  const itemId = placed.itemIds.get(id);
+  if (itemId) return itemId;
+  if (placed.ids.has(id)) return id;
+  return id === movedId ? placed.nodeId : undefined;
+}
 
 /**
  * Append a block to the end of another document as a separate peer and wait
@@ -295,6 +314,7 @@ export async function appendBlockToDocument(
             landed = {
               nodeId: headId,
               itemIds: new Map(originalIds.map((id) => [id, id])),
+              ids: new Set(there.flatMap($ids)),
             };
             return;
           }
@@ -319,6 +339,7 @@ export async function appendBlockToDocument(
       return {
         nodeId,
         itemIds: new Map(originalIds.map((id, i) => [id, committed[i]!])),
+        ids: new Set(nodes.flatMap((node) => $ids(node!))),
       };
     });
     if (!ids) return;
@@ -383,7 +404,7 @@ type MoveOptions = {
  * document, keeping its ids, properties and objects. The block leaves this
  * document in the same step that copies it, so nothing typed meanwhile is
  * lost, and comes back if the other document does not accept it. Its
- * permanent links and the discussions on its text follow it.
+ * permanent links and the discussions on it and on its text follow it.
  */
 export function moveBlockToDocument(
   options: MoveOptions
@@ -416,27 +437,37 @@ async function moveBlock(
   } catch {
     return 'failed';
   }
+  let releasePage: (() => void) | undefined;
   try {
     if (!target.permissions.canEdit) return 'readonly';
     // Before the block leaves: that detaches its discussions from their marks.
-    const marked = editor.getEditorState().read(() => {
+    const commented = editor.getEditorState().read(() => {
       const node = $getNodeByKey(key);
-      return new Set(node && $movedNodes(node)?.flatMap($commentMarkIds));
+      const nodes = (node && $movedNodes(node)) ?? [];
+      return {
+        markIds: new Set(nodes.flatMap($commentMarkIds)),
+        blockIds: new Set(nodes.flatMap($ids)),
+      };
     });
-    let discussions: MarkedDiscussion[];
+    let discussions: PlacedDiscussion[];
     try {
-      discussions = await fetchDiscussionsOnMarks(documentId, marked, span);
+      discussions = await fetchDiscussionsOn(documentId, commented, span);
       span.setAttr('move.discussions', discussions.length);
     } catch {
       return 'failed';
     }
+    // From here the block may be in neither document until the move settles.
+    releasePage = holdPageForEdit();
+    editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'started');
     let taken: TakenBlock | undefined;
     editor.update(
       () => {
         taken = $takeBlock(key);
         // A discussion that also marks text outside the block stays here.
         const left = new Set($commentMarkIds($getRoot()));
-        discussions = discussions.filter(({ markId }) => !left.has(markId));
+        discussions = discussions.filter(
+          ({ place }) => 'blockId' in place || !left.has(place.markId)
+        );
       },
       { discrete: true, tag: HISTORY_PUSH_TAG }
     );
@@ -456,28 +487,44 @@ async function moveBlock(
         // back as a peer either.
         return { lost: serializedText(moved.block) };
       }
-      await placeDiscussions(discussions, documentId, documentId, span);
+      // Losing its text detaches a discussion; one on a block only waits.
+      const detached = discussions.filter(({ place }) => 'markId' in place);
+      await placeDiscussions(detached, documentId, documentId, span);
       return 'failed';
     }
     const pairs = new Map(placed.itemIds).set(moved.nodeId, placed.nodeId);
+    const landed = discussions.flatMap<PlacedDiscussion>(
+      ({ rootId, place }) => {
+        if ('markId' in place) return [{ rootId, place }];
+        const blockId = placedId(place.blockId, moved.nodeId, placed);
+        return blockId ? [{ rootId, place: { blockId } }] : [];
+      }
+    );
     const [discussionsMoved, results] = await Promise.all([
-      placeDiscussions(discussions, documentId, toDocumentId, span),
+      placeDiscussions(landed, documentId, toDocumentId, span),
       Promise.all(
-        [...pairs].map(([nodeId, toNodeId]) =>
-          span.run(() =>
-            storageServiceClient.moveDocumentObject({
-              documentId,
-              nodeId,
-              toDocumentId,
-              toNodeId,
-            })
-          )
-        )
+        [...pairs].map(async ([nodeId, toNodeId]) => {
+          const moveLink = () =>
+            span.run(() =>
+              storageServiceClient.moveDocumentObject({
+                documentId,
+                nodeId,
+                toDocumentId,
+                toNodeId,
+              })
+            );
+          // Repeating a move is safe, and its answer may have been lost.
+          const result = await moveLink();
+          return result.isOk() ? result : moveLink();
+        })
       ),
     ]);
-    if (!discussionsMoved) return 'discussion-failed';
+    if (!discussionsMoved || landed.length < discussions.length)
+      return 'discussion-failed';
     return results.every((result) => result.isOk()) ? 'moved' : 'link-failed';
   } finally {
+    if (releasePage) editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'settled');
+    releasePage?.();
     target.source.cleanup();
   }
 }

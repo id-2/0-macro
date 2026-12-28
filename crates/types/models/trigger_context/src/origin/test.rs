@@ -95,7 +95,8 @@ fn a_chain_s_root_is_the_first_cause_that_is_not_an_agent() {
 fn only_an_action_causes_a_session_others_ask_for_theirs() {
     assert!(
         TriggerOrigin::Dispatched {
-            on_behalf_of: person("for@example.com")
+            on_behalf_of: person("for@example.com"),
+            spawned_from: None,
         }
         .caused_by_action()
     );

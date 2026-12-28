@@ -157,9 +157,13 @@ async fn expire(worker: BotWorker, cancellation: CancellationToken) {
             () = cancellation.cancelled() => return,
             _ = tick.tick() => {}
         }
-        if let Err(error) = worker.claim_sends(1).await {
-            tracing::warn!(error = %error, "Expiring messenger sends will retry");
+        async {
+            if let Err(error) = worker.claim_sends(1).await {
+                tracing::warn!(error = %error, "Expiring messenger sends will retry");
+            }
         }
+        .instrument(tracing::info_span!("messenger_bot.expire"))
+        .await;
     }
 }
 

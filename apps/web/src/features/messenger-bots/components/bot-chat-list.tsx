@@ -79,7 +79,7 @@ export function BotChatList(props: {
                           onClick={() => props.onAdd(chat)}
                         >
                           <PlusIcon class="size-3.5" />
-                          <span class="@max-md:hidden mobile:hidden">
+                          <span class="@max-md:hidden">
                             {busy()
                               ? t('externalChat.adding')
                               : t('externalChat.add')}

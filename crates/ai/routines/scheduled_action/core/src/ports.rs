@@ -1251,6 +1251,24 @@ pub trait RoutineCode: Send + Sync + 'static {
         &self,
         program: &routine_program::RoutineProgram,
     ) -> impl Future<Output = Result<Vec<routine_program::CodeStepRef>, CodeUnavailable>> + Send;
+    /// [`Self::check_program`] with the version the check really ran
+    /// against, which is what a checked program is stamped with: where
+    /// checks run elsewhere, that can differ from [`Self::sdk`] read before
+    /// the check. By default, [`Self::sdk`].
+    fn check_program_versioned(
+        &self,
+        program: &routine_program::RoutineProgram,
+    ) -> impl Future<Output = Result<ProgramCheck, CodeUnavailable>> + Send {
+        async move {
+            let sdk = self.sdk().ok_or_else(|| {
+                CodeUnavailable(
+                    "Code steps can't be checked here: no code executor is configured.".to_owned(),
+                )
+            })?;
+            let failing = self.check_program(program).await?;
+            Ok(ProgramCheck { sdk, failing })
+        }
+    }
 
     /// The IANA time zone of `owner`'s primary calendar, when they have one.
     fn owner_time_zone(
@@ -1327,6 +1345,15 @@ pub struct StepProblems {
     pub title: String,
     /// The problems, as the type checker reported them.
     pub problems: Vec<String>,
+}
+
+/// What checking a program found, and the version it was checked against.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProgramCheck {
+    /// The version the check ran against: stamp a program that checks with it.
+    pub sdk: routine_program::SdkFingerprint,
+    /// The steps with problems; empty when every step checks.
+    pub failing: Vec<StepProblems>,
 }
 
 /// Code can't be checked or run right now; the reason is for the owner.
@@ -1452,6 +1479,16 @@ impl<Code: RoutineCode> RoutineCode for Option<Code> {
         match self {
             Some(code) => code.paid_steps(program).await,
             None => NoRoutineCode.paid_steps(program).await,
+        }
+    }
+
+    async fn check_program_versioned(
+        &self,
+        program: &routine_program::RoutineProgram,
+    ) -> Result<ProgramCheck, CodeUnavailable> {
+        match self {
+            Some(code) => code.check_program_versioned(program).await,
+            None => NoRoutineCode.check_program_versioned(program).await,
         }
     }
 

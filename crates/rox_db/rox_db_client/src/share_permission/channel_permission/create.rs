@@ -95,8 +95,12 @@ mod tests {
     use super::*;
     use anyhow::Context;
     use permissions_types::share_permission::access_level::AccessLevel;
+    use rox_db_migrator::ROX_DB_MIGRATIONS;
 
-    #[sqlx::test(fixtures(path = "../../../fixtures", scripts("channel_share_permissions")))]
+    #[sqlx::test(
+        migrator = "ROX_DB_MIGRATIONS",
+        fixtures(path = "../../../fixtures", scripts("channel_share_permissions"))
+    )]
     async fn test_insert_channel_share_permission(
         pool: sqlx::Pool<sqlx::Postgres>,
     ) -> anyhow::Result<()> {

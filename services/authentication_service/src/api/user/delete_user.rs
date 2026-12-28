@@ -48,7 +48,7 @@ use shared_types::response::{ErrorResponse, GenericSuccessResponse};
             (status = 500, body=ErrorResponse),
         )
     )]
-#[tracing::instrument(skip(ctx, authorization, jwt_session, cookies), fields(user_id=%authorization.authorization.user.user_context.user_id))]
+#[tracing::instrument(skip(ctx, authorization, jwt_session, cookies), fields(fusionauth_user_id = %authorization.authorization.user.user_context.fusion_user_id))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
@@ -68,12 +68,12 @@ pub async fn handler(
     let account_id = account_access_by_profile(&ctx.db, user_id)
         .await
         .map_err(|e| {
-            tracing::error!(error=?e, user_id, "unable to resolve account during self-delete");
+            tracing::error!(error=?e, "unable to resolve account during self-delete");
             (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
         })?
         .map(|access| access.account_id)
         .ok_or_else(|| {
-            tracing::error!(user_id, "no lifecycle account for self-delete");
+            tracing::error!("no lifecycle account for self-delete");
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "unable to resolve account for self-delete".to_owned(),

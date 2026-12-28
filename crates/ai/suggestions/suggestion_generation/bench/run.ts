@@ -103,8 +103,8 @@ export const userId = (email: string) => `macro|${email}`;
  * Seed a variant's scenario with the seed CLI. `apply` replaces every row
  * carrying the scenario's id marker. Each person signs up through the signup
  * webhook on their first seed, as anyone does, and keeps that account after:
- * signing up again on every attempt would pile up what a signup makes (a
- * support channel, a billing customer) and race it against the generation.
+ * signing up again on every attempt would pile up what a signup makes (sample
+ * documents, a billing customer) and race it against the generation.
  * What a generation leaves behind is `forgetWork`'s to clear.
  */
 export async function seed(instance: string, persona: Persona, variant: Variant, now: number, log: string) {
@@ -114,7 +114,7 @@ export async function seed(instance: string, persona: Persona, variant: Variant,
   const spec = scenario(persona, variant, now) as { users: Record<string, { email: string }> };
   writeFileSync(path, `${JSON.stringify(spec, null, 1)}\n`);
   // Not spawnSync: other personas' generations are being watched meanwhile.
-  const child = Bun.spawn(['just', 'seed-scenario', '--instance', instance, 'apply', '--file', path], {
+  const child = Bun.spawn(['just', 'seed-scenario', '--instance', instance, 'apply', '--yes', '--file', path], {
     cwd: REPO,
     stdout: 'pipe',
     stderr: 'pipe',
@@ -483,15 +483,15 @@ export async function prepare(at: Stack, persona: Persona, variant: Variant, now
       return Number(open) === 0;
     });
     await seed(at.instance, persona, variant, now, `${out}.seed.log`);
-    // A first signup's sample documents and then its support channel land
-    // seconds after the seed: wait for the channel, so the generation sees
-    // what later attempts will. A person signed up before has it already.
+    // A first signup's sample documents land seconds after the seed, and the
+    // guide becomes a favorite last: wait for it, so the generation sees what
+    // later attempts will. A person signed up before has it already.
     await until(`${user}'s signup content never arrived`, SIGNUP_SETTLE_MS, async () => {
-      const [{ channels }] = await db.unsafe(
-        `SELECT count(*)::int AS channels FROM comms_channels WHERE owner_id = $1 AND name LIKE 'Macro Support x %'`,
+      const [{ guides }] = await db.unsafe(
+        `SELECT count(*)::int AS guides FROM favorite f JOIN "Document" d ON d.id = f.entity_id WHERE f.user_id = $1 AND d.owner = $1 AND d.name = 'Rox how to guide'`,
         [user],
       );
-      return channels > 0;
+      return guides > 0;
     });
     await forgetWork(db, user);
     await assertClean(db, user);

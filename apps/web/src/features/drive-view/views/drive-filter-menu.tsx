@@ -24,9 +24,7 @@ export function DriveFilterMenu(props: DriveFilterMenuProps = {}) {
     scopeId: panel.splitHotkeyScope,
     enabled: panel.isPanelActive,
     filter: {
-      get description() {
-        return t('drive.filterFiles');
-      },
+      description: () => t('drive.filterFiles'),
 
       condition: () => !props.hidden,
 

@@ -457,3 +457,15 @@ it('shows masked status and error alert when public stats sync fails', () => {
   );
   expect(screen.queryByRole('button', { name: 'Admin Studio' })).toBeNull();
 });
+
+it('tells an agent account it has no Rox AI, with no meter or offers', () => {
+  const lab = createBillingLab('team-agent-account');
+  render(() => <UsageSettingsView context={lab.usage} />);
+  expect(screen.getByTestId('usage-agent-account')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Add more' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'View plans' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Configure Automatic reload' })
+  ).toBeNull();
+  expect(screen.queryByRole('progressbar')).toBeNull();
+});

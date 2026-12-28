@@ -545,4 +545,5 @@ export default {
   pipelineNoneReadOnly:
     'There are no pipelines yet. A team member with CRM access can create one.',
   pipelinesStillLoading: 'Pipelines are still loading. Try again in a moment.',
+  peopleViewOptions: 'People view options',
 };

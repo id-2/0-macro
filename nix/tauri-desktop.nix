@@ -339,17 +339,17 @@
         );
 
       # The macrod agent daemon, bundled with the desktop app as a Tauri
-      # sidecar, supervised by the app (src-tauri desktop/macrod.rs).
+      # sidecar so "run agents on this computer" needs no separate download.
       # The standalone release tarballs keep their own musl/darwin pipeline in
       # build_agent_daemon_on_tag.yml.
       macrodBinary = workspaceBinary {
         pname = "roxd";
-        package = "roxd";
+        package = "macrod_cli";
       };
       # The sidecar of the Intel Mac app.
       macrodX86_64Darwin = workspaceBinary {
         pname = "roxd";
-        package = "roxd";
+        package = "macrod_cli";
         target = "x86_64-apple-darwin";
         crane = craneLibX86_64Darwin;
       };
@@ -374,8 +374,8 @@
       # bundler strips it when placing the binary next to the app executable.
       rustHostTriple = pkgs.stdenv.hostPlatform.rust.rustcTarget;
       installMacrodSidecar = ''
-        install -Dm0755 ${macrodBinary}/bin/macrod \
-          "src-tauri/binaries/macrod-${rustHostTriple}"
+        install -Dm0755 ${macrodBinary}/bin/roxd \
+          "src-tauri/binaries/roxd-${rustHostTriple}"
       '';
 
       frontend = pkgs.stdenvNoCC.mkDerivation {
@@ -395,6 +395,8 @@
         VITE_POSTHOG_API_KEY = posthogApiKey;
         VITE_OTEL_EXPORTER_URL = otelExporterUrl;
         VITE_OTEL_ENV = otelEnv;
+        # Tauri's beforeBuildCommand, which sets this elsewhere, is off here.
+        VITE_ROX_SELF_HOSTED_ORIGIN = "https://app.rox.one";
 
         buildPhase = ''
           runHook preBuild
@@ -940,7 +942,7 @@
           active = true;
           targets = [ "appimage" ];
           useLocalToolsDir = true;
-          externalBin = [ "binaries/macrod" ];
+          externalBin = [ "binaries/roxd" ];
           linux.appimage.bundleMediaFramework = true;
           linux.appimage.files = {
             "/usr/bin/xdg-mime" = "${tauriXdgUtils}/bin/xdg-mime";
@@ -1136,7 +1138,7 @@
         bundle = {
           active = true;
           targets = [ "app" ];
-          externalBin = [ "binaries/macrod" ];
+          externalBin = [ "binaries/roxd" ];
           cef.embed = true;
         };
       };
@@ -1260,10 +1262,10 @@
               rm -rf apps/web/dist
               cp -r ${frontend} apps/web/dist
               printf production > apps/web/tauri/src-tauri/.macro-tauri-env
-              install -Dm0755 ${macrod}/bin/macrod \
-                "apps/web/tauri/desktop-cef/binaries/macrod-${darwinTarget.rustTarget}"
-              install -Dm0755 ${macrod}/bin/macrod \
-                "apps/web/tauri/src-tauri/binaries/macrod-${darwinTarget.rustTarget}"
+              install -Dm0755 ${macrod}/bin/roxd \
+                "apps/web/tauri/desktop-cef/binaries/roxd-${darwinTarget.rustTarget}"
+              install -Dm0755 ${macrod}/bin/roxd \
+                "apps/web/tauri/src-tauri/binaries/roxd-${darwinTarget.rustTarget}"
               cd apps/web/tauri/desktop-cef
             '';
             buildPhaseCargoCommand = ''

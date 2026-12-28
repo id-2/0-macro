@@ -1,5 +1,5 @@
 import { t } from '@app/lib/i18n';
-import { Select, Tabs } from '@ui';
+import { Select, SelectFieldTrigger, Tabs } from '@ui';
 import { createMemo, createSignal, Show } from 'solid-js';
 import type { BookingValueUnit } from '../core/booking-units';
 import { BookingValueInput } from './booking-value-input';
@@ -174,6 +174,7 @@ export function BookingRuleSelect(props: {
         }}
       >
         <Select.Trigger
+          as={SelectFieldTrigger}
           {...{ role: 'combobox' }}
           aria-label={props.label}
           class="h-9 rounded-lg px-3 text-sm"

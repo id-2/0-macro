@@ -1,5 +1,5 @@
 import { shortTimeZoneLabel } from '@app/components/timezone-select/timezone-options';
-import { createDeviceTimeZone } from '@app/features/calendar-time-zone/calendar-time-zone';
+import { createDeviceTimeZone } from '@app/features/calendar-time-zone/device-time-zone';
 import { t } from '@app/lib/i18n';
 import { Tooltip } from '@ui';
 import { Show } from 'solid-js';

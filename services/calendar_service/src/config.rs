@@ -4,7 +4,6 @@ use calendar_events_core::models::GoogleWatchConfig;
 use rox_auth::InternalApiKey;
 pub use rox_env::Environment;
 use rox_env_var::env_vars;
-use secretsmanager_client::LocalOrRemoteSecret;
 
 #[cfg(test)]
 mod test;
@@ -29,7 +28,6 @@ env_vars! {
     pub struct KafkaBrokers;
     pub struct RoxDbUrl;
     pub struct RedisUri;
-    pub struct AuthenticationServiceSecretKey;
 }
 
 #[derive(rox_config::RoxConfig)]
@@ -72,9 +70,6 @@ pub struct Config {
     /// `calendar_events`' one definition, as document storage and every
     /// AI/MCP host do.
     calendar_team_sharing_enabled: Option<String>,
-
-    /// Auth service secret key, used for internal access
-    pub authentication_service_secret_key: LocalOrRemoteSecret<AuthenticationServiceSecretKey>,
 
     /// The internal api key
     pub internal_api_key: InternalApiKey,

@@ -105,6 +105,13 @@ mod test {
             Ok(self.0.clone())
         }
 
+        async fn user_usable_inboxes(
+            &self,
+            rox_id: RoxUserIdStr<'static>,
+        ) -> Result<Vec<Link>, EmailErr> {
+            self.user_accessible_inboxes(rox_id).await
+        }
+
         async fn user_labels_for_link(&self, _link_id: Uuid) -> Result<Vec<LinkLabel>, EmailErr> {
             Ok(Vec::new())
         }

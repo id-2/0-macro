@@ -177,12 +177,14 @@ function SplitDriveReturnButton() {
   };
   const sourceLabel = () => {
     const state = sourceList()?.state;
-    const label = state?.['drive.returnLabel'];
+    const folderName = state?.['drive.returnFolderName'];
 
-    if (typeof label === 'string') return label;
+    if (typeof folderName === 'string') return folderName;
 
     const driveState = state?.['drive.view.v2'] as DriveState | undefined;
-    return driveState ? driveLocationLabel(driveState.location) : 'My Files';
+    return driveState
+      ? driveLocationLabel(driveState.location)
+      : t('drive.myFiles');
   };
   const returnToDrive = () => {
     if (panel.handle.goBackTo(isDrive)) return;
@@ -376,6 +378,7 @@ export function SplitHeader(props: {
         splitHandle: panel.handle,
         allowDuplicate: true,
         notificationSource,
+        forceInApp: true,
       }),
       'open-entity-in-split'
     );

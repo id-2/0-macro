@@ -197,6 +197,9 @@ vi.mock('@app/features/settings/AgentSettings', () => ({
     </>
   ),
 }));
+vi.mock('@app/features/settings/connections/outage-banner', () => ({
+  ConnectorsOutageBanner: () => null,
+}));
 vi.mock('@app/features/settings/IntegrationsPage', () => ({
   IntegrationsPage: () => null,
 }));
@@ -355,6 +358,7 @@ vi.mock('../components/AgentSessionPane', () => ({
 vi.mock('../components/AgentsSidebar', () => ({
   AgentsSidebar: (props: DesktopAgentsSidebarProps) => (
     <>
+      {props.teammates}
       <button onClick={() => props.onOpenPage('new')}>Conversations</button>
       <button onClick={() => props.onOpenPage('agents')}>Roster</button>
       <button onClick={() => props.onOpenPage('routines')}>Routines</button>
@@ -387,10 +391,12 @@ vi.mock('../components/AgentsSidebar', () => ({
     </>
   ),
 }));
-// The teammates list reads the team; it has its own tests.
-vi.mock('./agents-sidebar/teammate-agents-section', () => ({
-  TeammateAgentsSection: () => null,
-  useInvitesTeammates: () => () => false,
+vi.mock('./agents-sidebar/my-bots-section', () => ({
+  MyBotsSection: () => <div data-testid="my-bots" />,
+}));
+// The pointer to Chat's Macro mates reads the team.
+vi.mock('./agents-sidebar/macro-mates-hint', () => ({
+  RoxMatesHint: () => null,
 }));
 vi.mock('./agents-sidebar/agents-sidebar', async () => ({
   DesktopAgentsSidebar: (await import('../components/AgentsSidebar'))
@@ -667,6 +673,11 @@ it('renders the phone archive heading in its collection without a hidden compose
   expect(
     scroller.querySelectorAll('[role="status"] .overflow-y-auto')
   ).toHaveLength(0);
+});
+
+it("lists the viewer's own bots in the sidebar", () => {
+  render(() => <AgentsView />);
+  expect(screen.getByTestId('my-bots')).not.toBeNull();
 });
 
 it('renders Archived without a second workspace header above its content', () => {

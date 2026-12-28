@@ -15,11 +15,7 @@ export default {
     other: '{{count}} запроса',
   },
   yourRuntimes: 'Ваши компьютеры',
-  teammatesRuntimes: 'Компьютеры участников команды',
-  teammatesRuntimesHint:
-    'Компьютеры, принадлежащие участникам вашей команды. Запросите доступ у владельца, чтобы запускать на них агентов.',
   yourAccess: 'Ваш доступ: {{access}}',
-  accessNone: 'Нет',
   private: 'Личный',
   options: 'Параметры',
   optionsTitle: 'Параметры: {{name}}',
