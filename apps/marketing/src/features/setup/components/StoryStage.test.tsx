@@ -102,11 +102,7 @@ describe('opening story', () => {
     fireEvent.click(view.getByRole('button', { name: 'Continue' }));
     expect(view.next).toHaveBeenLastCalledWith(['Docs']);
     expect(view.step()).toBe('security');
-    expect(view.getByLabelText('ISO 27001')).toBeTruthy();
-    expect(
-      view.getByRole('link', { name: /Open source/ }).getAttribute('href')
-    ).toBe('https://github.com/macro-inc/macro');
-    expect(view.getByText('$30M+ raised')).toBeTruthy();
+    expect(view.getByText(/earn your trust/).tagName).toBe('H1');
     expect(view.getByRole('button', { name: 'Continue' })).toBeTruthy();
     expect(view.queryByRole('button', { name: 'How?' })).toBeNull();
     expect(view.animate).not.toHaveBeenCalled();
@@ -176,7 +172,7 @@ describe('opening story', () => {
     const view = setup();
     view.container.setAttribute('data-security-handoff', '');
     view.setStep('security');
-    expect(view.getByText('$30M+ raised')).toBeTruthy();
+    expect(view.getByText(/earn your trust/)).toBeTruthy();
     expect(view.animate).not.toHaveBeenCalled();
     expect(document.querySelector('[data-security-transition]')).toBeNull();
     expect(document.querySelector('[data-story-transition]')).toBeNull();

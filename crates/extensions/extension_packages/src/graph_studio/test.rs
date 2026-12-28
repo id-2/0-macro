@@ -93,3 +93,63 @@ fn runs_valid_graph_and_reports_timeline_status() {
     let status = studio.tool_status(&json!({ "runId": run_id })).unwrap();
     assert_eq!(status["steps"].as_array().unwrap().len(), 3);
 }
+
+#[test]
+fn rejects_a_missing_entry_instead_of_starting_at_the_first_node() {
+    let mut graph = sample_graph();
+    graph.entry_node_id = "gone".to_owned();
+    assert_eq!(
+        json!(validate_graph(&graph)),
+        json!([{ "code": "missing_entry", "nodeIds": ["gone"] }])
+    );
+}
+
+#[test]
+fn rejects_dangling_endpoints_even_if_all_nodes_are_reachable() -> Result<(), super::PackageError> {
+    let mut graph = sample_graph();
+    graph.edges.push(WorkflowEdge {
+        from: "lost".to_owned(),
+        to: "checks".to_owned(),
+    });
+    graph.edges.push(WorkflowEdge {
+        from: "start".to_owned(),
+        to: "removed".to_owned(),
+    });
+
+    let mut studio = GraphStudio::new();
+    studio.register_graph(graph);
+    let listed = studio.tool_list(&json!({ "status": "invalid" }))?;
+    assert_eq!(
+        listed["graphs"][0]["issues"],
+        json!([
+            { "code": "missing_source", "nodeIds": ["lost", "checks"] },
+            { "code": "missing_target", "nodeIds": ["start", "removed"] }
+        ])
+    );
+    let result = studio.tool_run(&json!({ "graphId": "release-flow" }));
+    assert!(matches!(result, Err(err) if err.code == "invalid_input"));
+    studio.register_graph(sample_graph());
+    let run = studio.tool_run(&json!({ "graphId": "release-flow" }))?;
+    assert_eq!(run["runId"], "run-1");
+    Ok(())
+}
+
+#[test]
+fn rejects_ambiguous_nodes_and_duplicate_edges() {
+    let mut graph = sample_graph();
+    graph.nodes.push(graph.nodes[0].clone());
+    graph.nodes.push(WorkflowNode {
+        id: "  ".to_owned(),
+        label: "Untitled".to_owned(),
+        kind: WorkflowNodeKind::Step,
+    });
+    graph.edges.push(graph.edges[0].clone());
+    assert_eq!(
+        json!(validate_graph(&graph)),
+        json!([
+            { "code": "duplicate_node", "nodeIds": ["start"] },
+            { "code": "invalid_node_id", "nodeIds": [] },
+            { "code": "duplicate_edge", "nodeIds": ["start", "checks"] }
+        ])
+    );
+}

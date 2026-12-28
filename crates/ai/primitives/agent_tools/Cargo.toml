@@ -209,7 +209,7 @@ documents_inbound = {workspace = true, features = ["ai_tools", "attachment", "sc
 documents_outbound = {workspace = true, features = ["ai_tools", "attachment", "schema", "document_create", "document_create_adapters", "markdown_init", "purge", "service"], default-features = true}
 kb_core = {workspace = true}
 kb_inbound = {workspace = true, features = ["ai_tools"]}
-kb_outbound = {workspace = true, features = ["postgres", "routines", "s3"]}
+kb_outbound = {workspace = true, features = ["events", "postgres", "routines", "s3"]}
 skills_registry_core = {workspace = true}
 skills_registry_inbound = {workspace = true, features = ["ai_tools"]}
 skills_registry_outbound = {workspace = true, features = ["postgres"]}

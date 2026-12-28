@@ -69,6 +69,3 @@ body:has(.tour-page) .site-header-actions { display: none; }
   .tour-constellation-mobile [data-tool-tile=GitHub], .tour-constellation-mobile .feature-flow-halo:nth-child(7) { left: 50.0% !important; top: 86.0% !important; }
   .tour-constellation-mobile [data-tool-tile=Zoom], .tour-constellation-mobile .feature-flow-halo:nth-child(8) { left: 24.54% !important; top: 75.46% !important; }
 }
-/* The homepage's a16z and security badges close the page. */
-.tour-footer { padding: 72px 0 96px; }
-.tour-footer .homepage-open-source-badges { margin: 0; }

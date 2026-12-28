@@ -10,6 +10,7 @@ const COMMANDS: &[&str] = &[
     "clear_pending_notification",
     "release_notification_cover",
     "configure_recipient",
+    "publish_activity",
 ];
 
 fn main() {

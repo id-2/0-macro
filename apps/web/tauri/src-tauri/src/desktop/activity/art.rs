@@ -1,6 +1,7 @@
 //! Immutable frames, sampled from the web outlines at design time. The native
 //! timer can skip unchanged frames and never needs to parse SVG or animate in JS.
 
+pub(super) mod glass;
 #[cfg(target_os = "macos")]
 pub(super) mod progress;
 mod tracks;

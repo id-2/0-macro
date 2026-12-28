@@ -189,8 +189,8 @@ function ReachForm(props: ProfileTabProps) {
 export function ConnectionsTab(props: ProfileTabProps) {
   return (
     <>
-      <AppsForm {...props} />
       <SitesSection {...props} />
+      <AppsForm {...props} />
       <ReachForm {...props} />
     </>
   );

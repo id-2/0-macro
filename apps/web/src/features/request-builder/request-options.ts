@@ -10,6 +10,7 @@
 
 import type { InputAttachmentData } from '@channel/Input/types';
 import type { PromptTurnOptions } from '@service-agent-harness/generated/schemas';
+import type { LibrarySelection } from './core/feedback';
 import type { RequestTemplateId } from './core/templates';
 
 export const REQUEST_OUTPUT_FORMATS = [
@@ -28,6 +29,8 @@ export interface RequestOptions {
   instructions: string;
   /** Local start of the last library addition. It is never sent. */
   libraryStart?: number;
+  /** Local metadata for the unedited addition. Never part of the wire action. */
+  selection?: LibrarySelection;
   /** How the answer should be shaped; `text` adds nothing. */
   format: RequestOutputFormat;
   /** Keep these options for this chat's next messages instead of one send. */

@@ -103,6 +103,8 @@ export type ExtensionsSource = {
 
 /** Bots made from catalog templates, and what installing one needs. */
 export type BotsSource = {
+  /** A new sign-in cancels any pending navigation, even for the same owner. */
+  session: Accessor<number | undefined>;
   /** Every template the catalog offers. */
   templates(): Loadable<BotTemplate[]>;
   /** The person's bots made from templates, with what a newer release offers. */

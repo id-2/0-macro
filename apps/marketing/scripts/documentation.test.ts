@@ -18,7 +18,7 @@ describe('documentation URLs', () => {
       '#sharing',
       'mailto:support@rox.one',
       'https://rox.one/app/signup',
-      'https://github.com/macro-inc/macro',
+      'https://github.com/rox-one/rox',
     ])
       expect(docsHref(url)).toBe(url);
   });

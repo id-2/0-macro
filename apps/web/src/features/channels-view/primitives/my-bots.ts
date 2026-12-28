@@ -7,8 +7,12 @@ import {
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { useChannelDirectory } from '@core/context/channels';
-import { useUserId } from '@core/context/user';
 import { useAgentsQuery } from '@queries/agents/agents';
+import {
+  currentQueryAccount,
+  isCurrentQueryAccount,
+} from '@queries/auth/account-scope';
+import { useQueryAccount } from '@queries/auth/use-query-account';
 import { getOrCreateDirectMessageChannel } from '@queries/channel/get-or-create-dm';
 import { queryReadyGate } from '@queries/gate';
 import { createMemo, onCleanup } from 'solid-js';
@@ -18,30 +22,13 @@ import { useDefaultBotQuery } from '../queries/default-bot';
  * The viewer's personal bots, and their agents outside Rox. Someone without a
  * personal bot is given their first one here.
  */
-export function useMyBots() {
-  const userId = useUserId();
+export function useMyBots(setup: 'personal' | 'read-only' = 'personal') {
+  const account = useQueryAccount();
+  const userId = () => account()?.userId;
   const directory = useChannelDirectory();
   const agents = useAgentsQuery();
   const saved = createMemo(() => (queryReadyGate(agents) ? agents.data : []));
   const bots = createMemo(() => myBots(saved(), userId()));
-  // Stays on once a bot was missing: the request also finishes the new bot's
-  // chat after the bot itself is listed.
-  const wasMissing = createMemo<boolean>(
-    (missing) => missing || (queryReadyGate(agents) && bots().length === 0),
-    false
-  );
-  const defaultBot = useDefaultBotQuery(userId, wasMissing);
-
-  const state = () =>
-    myBotsState({
-      agents: agents.status,
-      botCount: bots().length,
-      defaultBot: {
-        status: defaultBot.status,
-        state: queryReadyGate(defaultBot) ? defaultBot.data.state : undefined,
-      },
-    });
-
   /** The chats already open with an agent, by bot id. */
   const chatIds = createMemo(
     () =>
@@ -53,6 +40,23 @@ export function useMyBots() {
           )
       )
   );
+
+  // A listed bot may still be waiting for its DM and pin after signup.
+  // Set up once per sign-in, even for owners who already have personal bots.
+  const defaultBot = useDefaultBotQuery(
+    () => setup === 'personal' && queryReadyGate(agents),
+    () => bots().length === 0 || bots().some((bot) => !chatIds().has(bot.id))
+  );
+
+  const state = () =>
+    myBotsState({
+      agents: agents.status,
+      botCount: bots().length,
+      defaultBot: {
+        status: defaultBot.status,
+        state: queryReadyGate(defaultBot) ? defaultBot.data.state : undefined,
+      },
+    });
 
   const retry = () =>
     agents.isError ? agents.refetch() : defaultBot.refetch();
@@ -77,8 +81,10 @@ export function useOpenBotChat(
   let latestRequest = 0;
   onCleanup(() => latestRequest++);
 
-  return async (bot: MyBot) => {
+  return async (bot: Pick<MyBot, 'id'>) => {
     const request = ++latestRequest;
+    const account = currentQueryAccount();
+    if (!account) return;
     const existing = chatId(bot.id);
     if (existing) {
       show(existing);
@@ -86,7 +92,7 @@ export function useOpenBotChat(
     }
 
     const created = await getOrCreateDirectMessageChannel(`bot|${bot.id}`);
-    if (request !== latestRequest) return;
+    if (request !== latestRequest || !isCurrentQueryAccount(account)) return;
     if (created.isErr()) {
       toast.failure(t('myBots.openFailed'));
       return;

@@ -74,7 +74,7 @@ it('shows standard groups, filters, and inserts through controlled input without
   fireEvent.input(editor, { target: { value: 'Please ask @julia' } });
   expect(screen.getAllByRole('option')).toHaveLength(1);
   fireEvent.keyDown(editor, { key: 'Enter' });
-  expect(draft()).toBe('Please ask @Julia Westphal ');
+  expect(draft()).toBe('Please ask @Julia Wagner ');
   expect(send).not.toHaveBeenCalled();
   expect(screen.queryByRole('listbox')).toBeNull();
   fireEvent.input(editor, { target: { value: `${draft()}to review this` } });
@@ -91,7 +91,7 @@ it('supports arrow selection, mouse selection, dismissal, and empty results', ()
   fireEvent.keyDown(editor, { key: 'ArrowDown' });
   expect(
     screen
-      .getByRole('option', { name: 'Wolf Mermelstein' })
+      .getByRole('option', { name: 'Wolf Meyer' })
       .getAttribute('aria-selected')
   ).toBe('true');
   fireEvent.keyDown(editor, { key: 'Escape' });

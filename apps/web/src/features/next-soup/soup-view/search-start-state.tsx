@@ -20,7 +20,10 @@ import { useSoupView } from './soup-view-context';
 export function SearchStartState() {
   const soup = useSoupView();
   const commandMenuKey = () =>
-    getNormalizedKeyString({ token: TOKENS.global.commandMenu });
+    getNormalizedKeyString({
+      token: TOKENS.global.commandMenu,
+      showPlus: true,
+    });
   return (
     <EmptyStatePanel
       centered

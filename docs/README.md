@@ -73,6 +73,8 @@ Agent session activity: [correlation and visibility](architecture/agent-activity
 
 Agent teammates control plane: [one typed admin endpoint and reconcilers](design/teammates-control-plane.md) (proposed).
 
+RoxD on a person's computer: [local installation, modules, addresses and status](design/roxd-local-install.md) (core and commands built, installer not).
+
 Agent screens: [watch and take over an agent teammate's desktop](design/agent-screen.md).
 
 CAPTCHA vision lab: [Kimi vision smoke test on loopback challenge families](design/kimi-vision-captcha-lab.md) (lab only).

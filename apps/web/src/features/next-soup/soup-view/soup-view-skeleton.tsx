@@ -4,11 +4,12 @@ import { SoupListSkeleton } from './soup-list-skeleton';
 
 /** A soup view while its code loads: its header and soup rows, no aside. */
 export function SoupViewSkeleton(props: {
+  viewId: string;
   title: string;
   searchPlaceholder?: string;
 }) {
   return (
-    <ViewSkeleton.Root asidePreferenceKey={props.title} aside={false}>
+    <ViewSkeleton.Root asidePreferenceKey={props.viewId} aside={false}>
       <ViewSkeleton.Main
         title={props.title}
         controls={[1, 1]}
@@ -21,12 +22,13 @@ export function SoupViewSkeleton(props: {
 }
 
 export function RecentViewSkeleton() {
-  return <SoupViewSkeleton title={t('viewMenus.recent')} />;
+  return <SoupViewSkeleton viewId="recent" title={t('viewMenus.recent')} />;
 }
 
 export function SearchViewSkeleton() {
   return (
     <SoupViewSkeleton
+      viewId="search"
       title={t('common.search')}
       searchPlaceholder={t('common.search')}
     />

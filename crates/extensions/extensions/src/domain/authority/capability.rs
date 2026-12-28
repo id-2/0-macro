@@ -443,6 +443,27 @@ pub enum Target {
 }
 
 impl Scope {
+    /// The team of the profile a package is installed in. A catalog release is written before
+    /// anyone installs it, so it cannot name the team: the broker reads it from the install.
+    pub const INSTALLED_TEAM: Self = Self::Team {
+        id: TeamId(Uuid::nil()),
+    };
+
+    /// Whether a grant of an install in `team`'s profile contains the target. A personal profile
+    /// has no team, so [`Self::INSTALLED_TEAM`] there is whatever the caller can already open,
+    /// which the broker checks next.
+    #[must_use]
+    pub fn covers_from(&self, team: Option<TeamId>, target: &Target) -> bool {
+        if *self != Self::INSTALLED_TEAM {
+            return self.covers(target);
+        }
+        match (team, target) {
+            (Some(installed), Target::Entity { team, .. }) => *team == Some(installed),
+            (None, Target::Entity { .. }) => true,
+            _ => false,
+        }
+    }
+
     /// Whether the scope contains the target. A missing fact is `false`.
     #[must_use]
     pub fn covers(&self, target: &Target) -> bool {

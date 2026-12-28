@@ -5,9 +5,7 @@ import {
 } from '../../app/utils/utilCta';
 import { setPageSeo } from '../../app/utils/utilSeo';
 import { FeatureUiStyles } from '../marketing/components/FeaturePage';
-import { HomepageFounderLetter } from '../marketing/components/HomepageFounderLetter';
 import { HomepageResources } from '../marketing/components/HomepageResources';
-import { HomepageTrustBadges } from '../marketing/components/HomepageTrustBadges';
 import { HomepageTour } from '../marketing/components/homepage/HomepageTour';
 import { SiteHeader } from '../marketing/components/SiteHeader';
 import { wallpapers } from '../marketing/components/TutorialWallpaper';
@@ -27,7 +25,7 @@ const HomepageSections = lazy(() =>
  */
 export function Homepage(props: { embedded?: boolean } = {}) {
   setPageSeo({
-    title: 'Macro — The unified workspace for your company.',
+    title: 'Rox — The unified workspace for your company.',
     description:
       'Email, messages, tasks, and agents in one inbox. CRDT documents with live agent edits, workspace search and memory, and a CRM built from your email.',
     path: '/',
@@ -59,9 +57,8 @@ export function Homepage(props: { embedded?: boolean } = {}) {
               The ultimate software suite.
             </h1>
             <h2 class="macro-home-tagline">
-              Macro replaces 27+{' '}
-              <span class="macro-home-mobile-word">SaaS </span>apps with a
-              cohesive, fast,&nbsp;open source workspace for your
+              Rox replaces 27+ <span class="macro-home-mobile-word">SaaS </span>
+              apps with a cohesive, fast,&nbsp;open source workspace for your
               whole&nbsp;company.
             </h2>
             <div class="macro-home-actions">
@@ -71,7 +68,7 @@ export function Homepage(props: { embedded?: boolean } = {}) {
                 href="/app/signup"
                 onClick={(event) => handleSignupLinkClick(event, '/app/signup')}
               >
-                Get Macro
+                Get Rox
               </a>
               <a
                 class="macro-home-demo"
@@ -85,8 +82,6 @@ export function Homepage(props: { embedded?: boolean } = {}) {
             </div>
           </header>
           <HomepageTour />
-          <HomepageTrustBadges showGithub />
-          <HomepageFounderLetter />
           <Suspense>
             <HomepageSections />
           </Suspense>

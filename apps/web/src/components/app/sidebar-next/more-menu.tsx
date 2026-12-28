@@ -1,3 +1,5 @@
+import { createMenuOpen } from '@app/features/command/Launcher';
+import { openDailyBrief } from '@app/features/daily-brief/open-daily-brief';
 import {
   canUseWorkspaceLayouts,
   openWorkspaceLayouts,
@@ -13,7 +15,7 @@ import { useSplitLayout } from '@components/app/split-layout/layout';
 import { fireAndForget } from '@core/util/fireAndForget';
 import DotsThreeIcon from '@icon/system/regular/dots-three.svg';
 import { Dropdown } from '@ui';
-import { createSignal, For, Show } from 'solid-js';
+import { createEffect, createSignal, For, on, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { CustomizeSidebarModal } from './customize-sidebar-modal';
 import {
@@ -53,6 +55,11 @@ function navigateToItem(
  */
 export function MoreMenu(props: MoreMenuProps) {
   const [customizeSidebarOpen, setCustomizeSidebarOpen] = createSignal(false);
+  const [menuOpen, setMenuOpen] = createSignal(false);
+  // C works while this menu is open, and a menu sits above a dialog.
+  createEffect(
+    on(createMenuOpen, (open) => open && setMenuOpen(false), { defer: true })
+  );
   const analytics = useAnalytics();
   const layout = useSplitLayout();
   const preloadItem = (item: SidebarNextMenuItem) =>
@@ -70,7 +77,12 @@ export function MoreMenu(props: MoreMenuProps) {
 
   return (
     <>
-      <Dropdown placement="right-start" gutter={6}>
+      <Dropdown
+        placement="right-start"
+        gutter={6}
+        open={menuOpen()}
+        onOpenChange={setMenuOpen}
+      >
         <Dropdown.Trigger
           aria-label={t('nav.more')}
           variant="ghost"
@@ -114,6 +126,15 @@ export function MoreMenu(props: MoreMenuProps) {
           </Show>
 
           <Dropdown.Group>
+            <Dropdown.Item
+              onSelect={() =>
+                fireAndForget(openDailyBrief('menu'), 'daily-brief')
+              }
+            >
+              <span class="flex-1 truncate text-ink">
+                {t('dailyBrief.open')}
+              </span>
+            </Dropdown.Item>
             <Show when={canUseWorkspaceLayouts()}>
               <Dropdown.Item
                 onSelect={() =>

@@ -34,8 +34,8 @@ import {
 } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import IconGithub from '../../../assets/icons/icon-github.svg';
-import avatarAidan from '../../../assets/people/aidan.webp';
-import avatarTeo from '../../../assets/people/teo.webp';
+import avatarAidan from '../../../assets/people/aidan-initials.svg?url';
+import avatarTeo from '../../../assets/people/teo-initials.svg?url';
 import { viewportWidth } from '../../utils/utilBreakpoint';
 import { RoxMarkIcon } from '../graphics/RoxMarkIcon';
 
@@ -312,7 +312,7 @@ const TaskMeta = (p: { status: { icon: Component<any>; color: string } }) => (
     row leads with a 10px face, and the connector line down the left of the
     list is positioned against that, so this matches the footprint exactly and
     fills it with the surface-and-hairline the scene's chips already use. The
-    glyph is orange because that is @Macro's colour everywhere else in the row.
+    glyph is orange because that is @Rox's colour everywhere else in the row.
     The Phosphor mark carries its own padding inside a 256 viewBox -- it fills
     about two thirds of it -- so the icon is set larger than the disc's inner
     box to land at a sensible optical size. */
@@ -487,13 +487,13 @@ const THREAD: Msg[] = [
   {
     who: 'teo',
     time: '2:54 PM',
-    text: 'Do we have the launch date and owners confirmed? Austin Barron asked for the plan before the team call.',
+    text: 'Do we have the launch date and owners confirmed? Austin Baker asked for the plan before the team call.',
     reaction: true,
   },
   {
     who: 'aidan',
     time: '3:00 PM',
-    text: 'The Website launch plan is updated. Thursday at 9, and Austin Barron has the email. We just need to check invites.',
+    text: 'The Website launch plan is updated. Thursday at 9, and Austin Baker has the email. We just need to check invites.',
   },
   {
     who: 'teo',
@@ -1458,7 +1458,7 @@ export function TasksLifecycleScene(props: { t: Accessor<number> }) {
                               display: 'inline-flex',
                             }}
                           >
-                            <span class="tls-name">Macro</span>
+                            <span class="tls-name">Rox</span>
                             <span class="tls-agent-tag">Agent</span>
                           </span>
                           <span class="tls-time">6:21 PM</span>
@@ -1609,7 +1609,7 @@ export function TasksLifecycleScene(props: { t: Accessor<number> }) {
                               <span
                                 class={`tls-menu-row ${assigneeHi() === 2 ? 'hi' : ''}`}
                               >
-                                <AgentDisc size={10} /> Macro
+                                <AgentDisc size={10} /> Rox
                               </span>
                             </span>
                           </Show>
@@ -1851,7 +1851,7 @@ export function TasksLifecycleScene(props: { t: Accessor<number> }) {
                       <span class="tls-act-l">
                         <ActivityDisc icon={IconPullRequest} />
                         <span>
-                          <span class="tls-at">@Macro</span> opened a fix PR:{' '}
+                          <span class="tls-at">@Rox</span> opened a fix PR:{' '}
                           <Mention icon={IconGithub} w={8} color="#fff">
                             {PR_TITLE}
                           </Mention>
@@ -1870,8 +1870,8 @@ export function TasksLifecycleScene(props: { t: Accessor<number> }) {
                       <span class="tls-act-l">
                         <ActivityDisc icon={IconPullRequest} />
                         <span>
-                          <span class="tls-at">@Macro</span> pushed 2 commits
-                          and checked off 2 items
+                          <span class="tls-at">@Rox</span> pushed 2 commits and
+                          checked off 2 items
                         </span>
                       </span>
                       <span class="tls-act-t">6:10 PM</span>
@@ -1987,7 +1987,7 @@ export function TasksLifecycleScene(props: { t: Accessor<number> }) {
                 <span class="tls-act-l">
                   <Ic icon={StatusDone} w={10} color="#15da43" />
                   <span>
-                    <span class="tls-at">@Macro</span> closed this task with
+                    <span class="tls-at">@Rox</span> closed this task with
                     status Completed
                   </span>
                 </span>
@@ -1996,7 +1996,7 @@ export function TasksLifecycleScene(props: { t: Accessor<number> }) {
             </div>
             <div class="tls-card-foot">
               <span>
-                Closed by <span style={{ 'font-weight': '500' }}>@Macro</span>
+                Closed by <span style={{ 'font-weight': '500' }}>@Rox</span>
               </span>
             </div>
           </div>
