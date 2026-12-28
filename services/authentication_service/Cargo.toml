@@ -102,7 +102,6 @@ rox_middleware = { workspace = true, features = [
   "tracking",
 ] }
 rox_rpc = { workspace = true }
-mention_utils = { workspace = true }
 rox_tower_layers = { workspace = true }
 rox_user_id = { workspace = true }
 rox_uuid = { workspace = true }
@@ -162,7 +161,6 @@ agent_attribution = {workspace = true}
 agent_correlation_inbound = {workspace = true, default-features = false}
 agent_correlation_outbound = {workspace = true, default-features = false}
 scheduled_action_outbound = { workspace = true, default-features = false }
-crm_outbound = {workspace = true, features = ["lookup"], default-features = false}
 agent_api_keys_core = {workspace = true, default-features = false}
 agent_api_keys_outbound = {workspace = true, default-features = false}
 ai_admission = {workspace = true, features = ["postgres"], default-features = false}
@@ -171,7 +169,6 @@ ai_billing_inbound = {workspace = true, default-features = false}
 ai_billing_outbound = {workspace = true, default-features = false}
 ai_usage_core = {workspace = true, default-features = false}
 ai_usage_outbound = {workspace = true, default-features = false}
-project_outbound = {workspace = true, features = ["messages", "postgres"], default-features = false}
 codex_connection_core = {workspace = true, default-features = false}
 codex_connection_outbound = {workspace = true, default-features = false}
 calendar_events_core = {workspace = true, default-features = false, features = ["schema"]}
@@ -213,8 +210,6 @@ rox_authorization_inbound = {workspace = true, default-features = false}
 rox_authorization_outbound = {workspace = true, features = ["postgres"], default-features = true}
 rox_event_broker_core = {workspace = true, default-features = false}
 rox_event_broker_outbound = {workspace = true,  default-features = true}
-messages_core = {workspace = true, features = ["broker"], default-features = false}
-messages_outbound = {workspace = true, features = ["broker", "delivery", "static_media"], default-features = false}
 native_app_service_core = {workspace = true, default-features = false}
 native_app_service_inbound = {workspace = true, default-features = false}
 native_app_service_outbound = {workspace = true, default-features = false}
