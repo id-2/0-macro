@@ -265,6 +265,10 @@ shares actions with the Dock and system tray. Open the next waiting or
 recently failed session, jump to Agents or Transfers, or pause icon motion.
 The main window resolves the destination locally on each click. No menu
 action approves requests or sends a session identifier across IPC.
+Only generic section choices survive a window rebuild. The main thread
+checks the active document before presenting a queued frame or sending a
+command. A fresh sign-out also clears a pending choice when the visible
+counts were already zero.
 
 In **Pin to menu bar**, choose working agents, pending decisions or transfers
 (↑ outgoing and ↓ incoming). Only one counter appears beside the template

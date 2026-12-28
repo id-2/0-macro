@@ -29,6 +29,41 @@ struct Inputs {
 }
 
 impl Inputs {
+    // A reset can arrive after a window loss has already zeroed every count.
+    // Its newer sequence must still revoke a queued route. Older reports
+    // must leave both the current document and its pending command alone.
+    fn accept(&mut self, report: Report) -> bool {
+        let sequence = self.report.sequence;
+        let changed = self.report.accept(report);
+        if !report.connected && (changed || self.report.sequence != sequence) {
+            self.disconnect(report);
+            return self.pending.take().is_some() || changed;
+        }
+        changed
+    }
+
+    // Re-check at the UI boundary. While a Dock bitmap was being rendered,
+    // the window may have navigated, signed out or entered shutdown.
+    fn can_present(&self, mut frame: Self) -> bool {
+        // A heartbeat advances ordering without changing the image. Keep
+        // generation and all visible state in the comparison.
+        frame.report.sequence = self.report.sequence;
+        !self.shutdown && *self == frame
+    }
+
+    // Delivery can race a new measurement. Preserve the newer counts while
+    // clearing only the command delivered to this connected document.
+    fn delivered(&mut self, frame: Self) -> bool {
+        if self.shutdown
+            || !self.report.connected
+            || self.report.generation != frame.report.generation
+            || self.pending != frame.pending
+        {
+            return false;
+        }
+        self.pending.take().is_some()
+    }
+
     // A menu-bar counter is opt-in for one connected document. Preserve the
     // animation preference and any generic navigation queued for its successor.
     fn disconnect(&mut self, report: Report) {
@@ -105,17 +140,11 @@ pub(crate) fn install(app: &AppHandle<AppRuntime>) {
                 return false;
             }
             let first = report.connected && !state.report.connected;
-            if !state.report.accept(report) {
-                return false;
-            }
-            if first {
+            let changed = state.accept(report);
+            if first && changed {
                 resync = Some(report.generation);
             }
-            if !report.connected {
-                state.disconnect(report);
-                state.pending = None;
-            }
-            true
+            changed
         });
         // Reply after releasing the watch lock. The main window always
         // installs its menu listener before publishing its first snapshot.
@@ -188,13 +217,6 @@ async fn render(
         if input.shutdown {
             break;
         }
-        if input.report.connected
-            && let Some(route) = input.pending
-            && let Some(controller) = app.try_state::<Controller>()
-        {
-            controller.inputs.send_modify(|v| v.pending = None);
-            menu::open_section(&app, route);
-        }
         // AppIndicator writes icon updates to disk, so use one pose per state.
         let now = started.elapsed().as_millis() as u64;
         let tick = clock.tick(input.report, input.paused || cfg!(target_os = "linux"), now);
@@ -231,7 +253,15 @@ async fn render(
             // without playing a backlog of obsolete frames.
             let (done, painted) = oneshot::channel();
             let menu = tray.clone();
+            let handle = app.clone();
             let dispatched = app.run_on_main_thread(move || {
+                let Some(controller) = handle.try_state::<Controller>() else {
+                    return;
+                };
+                if !controller.inputs.borrow().can_present(input) {
+                    let _ = done.send(false);
+                    return;
+                }
                 #[cfg(target_os = "macos")]
                 if redraw_dock {
                     macos::paint(signal.track(), tick.frame_ms, overlay.as_deref());
@@ -248,10 +278,23 @@ async fn render(
                 {
                     tracing::warn!(?error, "could not update tray status");
                 }
-                let _ = done.send(());
+                // Never hold the watch lock while emitting to a webview.
+                if relabel
+                    && input.report.connected
+                    && let Some(route) = input.pending
+                    && menu::open_section(&handle, route)
+                {
+                    controller.inputs.send_if_modified(|v| v.delivered(input));
+                }
+                let _ = done.send(true);
             });
-            if dispatched.is_err() || painted.await.is_err() {
+            if dispatched.is_err() {
                 break;
+            }
+            match painted.await {
+                Ok(true) => {}
+                Ok(false) => continue,
+                Err(_) => break,
             }
             #[cfg(target_os = "macos")]
             if redraw_dock {

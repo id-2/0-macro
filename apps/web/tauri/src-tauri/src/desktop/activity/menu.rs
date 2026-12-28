@@ -204,7 +204,7 @@ fn action(app: &AppHandle<AppRuntime>, id: &str) {
                     v.disconnect(v.report.disconnected());
                 });
             } else {
-                open_section(app, route);
+                let _ = open_section(app, route);
             }
             main_window::reveal(app);
         }
@@ -225,14 +225,16 @@ fn action(app: &AppHandle<AppRuntime>, id: &str) {
     }
 }
 
-pub(super) fn open_section(app: &AppHandle<AppRuntime>, destination: &str) {
+pub(super) fn open_section(app: &AppHandle<AppRuntime>, destination: &str) -> bool {
     if let Err(error) = app.emit_to(
         EventTarget::webview_window(MAIN),
         "rox-desktop-open",
         destination,
     ) {
         tracing::warn!(?error, "could not open activity from tray");
+        return false;
     }
+    true
 }
 
 impl StatusMenu {

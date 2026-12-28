@@ -1,4 +1,5 @@
 use super::{
+    Inputs,
     art::INTRO_MS,
     model::{Locale, Playback, Report, Signal, Transfer},
 };
@@ -313,4 +314,75 @@ fn glass_is_default_and_does_not_revive_a_disconnected_queue() {
     assert_eq!(current.next_document().signal(), Signal::Idle);
     assert!(Report::parse(&selected.replace("prism", "sunset")).is_none());
     assert!(Report::parse(&selected.replace("false", "1")).is_none());
+}
+
+#[test]
+fn queued_frames_cannot_repaint_a_disconnected_or_replaced_document() {
+    let queued = Inputs {
+        report: Report {
+            sequence: 4,
+            running: 2,
+            ..user()
+        },
+        pending: Some("agents"),
+        ..Inputs::default()
+    };
+    assert!(queued.can_present(queued));
+    let mut current = queued;
+    current.report.sequence += 1;
+    assert!(current.can_present(queued));
+    current.report.running += 1;
+    assert!(!current.can_present(queued));
+    current.disconnect(current.report.next_document());
+    assert!(!current.can_present(queued));
+    assert!(!current.delivered(queued));
+    assert_eq!(current.pending, Some("agents"));
+
+    current.shutdown = true;
+    assert!(!current.can_present(current));
+    assert!(!current.delivered(queued));
+}
+
+#[test]
+fn a_fresh_sign_out_clears_navigation_even_when_counts_are_already_zero() {
+    let reset = Report {
+        sequence: 5,
+        ..Report::default()
+    };
+    let mut current = Inputs {
+        report: reset,
+        pending: Some("transfers"),
+        paused: true,
+        ..Inputs::default()
+    };
+    assert!(!current.accept(Report {
+        sequence: 4,
+        ..reset
+    }));
+    assert_eq!(current.pending, Some("transfers"));
+    assert!(current.accept(Report {
+        sequence: 6,
+        ..reset
+    }));
+    assert_eq!(current.pending, None);
+    assert!(current.paused);
+}
+
+#[test]
+fn successful_delivery_only_consumes_the_requested_route() {
+    let queued = Inputs {
+        report: user(),
+        pending: Some("agents"),
+        ..Inputs::default()
+    };
+    let mut current = queued;
+    current.pending = Some("transfers");
+    assert!(!current.delivered(queued));
+    assert_eq!(current.pending, Some("transfers"));
+    let newer = current;
+    current.report.running = 3;
+    assert!(current.delivered(newer));
+    assert!(!current.delivered(newer));
+    assert_eq!(current.report.running, 3);
+    assert_eq!(current.pending, None);
 }
