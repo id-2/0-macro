@@ -87,6 +87,7 @@ impl MobilePayload<'_> {
 fn android_notification(
     apns: &APNSTargets<serde_json::Value>,
     recipient_id: RoxUserIdStr<'static>,
+    localized_title: Option<&str>,
 ) -> FCMMessage<serde_json::Value> {
     let data = apns.notif.push_notification_data.clone();
     let identifier = apns.attributes.collapse_key.clone();
@@ -96,12 +97,15 @@ fn android_notification(
     let (mut title, body) = match &apns.notif.aps.alert {
         Some(Alert::Simple(body)) => (String::new(), body.clone()),
         Some(Alert::Dictionary(alert)) => (
-            [alert.title.as_deref(), alert.subtitle.as_deref()]
-                .into_iter()
-                .flatten()
-                .filter(|text| !text.trim().is_empty())
-                .collect::<Vec<_>>()
-                .join(" — "),
+            [
+                localized_title.or(alert.title.as_deref()),
+                alert.subtitle.as_deref(),
+            ]
+            .into_iter()
+            .flatten()
+            .filter(|text| !text.trim().is_empty())
+            .collect::<Vec<_>>()
+            .join(" — "),
             alert.body.clone().unwrap_or_default(),
         ),
         None => (String::new(), String::new()),
@@ -114,13 +118,20 @@ fn android_notification(
     FCMMessage::notification(title, body, identifier, data, recipient_id)
 }
 
+/// The payload for one recipient, under the title in their language when there is one.
 fn ios_notification(
     apns: &APNSPushNotification<serde_json::Value>,
     recipient_id: &RoxUserIdStr<'_>,
+    localized_title: Option<&str>,
 ) -> APNSPushNotification<serde_json::Value> {
     let mut notification = apns.clone();
     if let Some(data) = notification.push_notification_data.as_object_mut() {
         data.insert("recipientId".into(), recipient_id.as_ref().into());
+    }
+    if let Some(title) = localized_title
+        && let Some(Alert::Dictionary(alert)) = &mut notification.aps.alert
+    {
+        alert.title = Some(title.to_owned());
     }
     notification
 }
@@ -271,9 +282,10 @@ where
         let mut out = Vec::with_capacity(total);
 
         for (user_id, user_apns) in &apns.ios_device_endpoints {
-            let ios = ios_notification(&apns.notif, user_id);
+            let title = user_apns.title.as_deref();
+            let ios = ios_notification(&apns.notif, user_id, title);
             let android = (!user_apns.android_endpoints.is_empty())
-                .then(|| android_notification(apns, user_id.clone()));
+                .then(|| android_notification(apns, user_id.clone(), title));
             let checkers: Vec<_> = user_apns
                 .endpoints
                 .iter()
