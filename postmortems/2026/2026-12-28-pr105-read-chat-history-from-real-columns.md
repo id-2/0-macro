@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 105
 title: "fix(chat): read chat history from the columns that exist"
 date: 2026-12-28
 area: chat
