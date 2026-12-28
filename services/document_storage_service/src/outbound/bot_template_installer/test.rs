@@ -2,13 +2,13 @@ use std::{collections::BTreeMap, sync::Mutex};
 
 use bots_core::service::{BotServiceImpl, UncheckedMcpApps};
 use bots_outbound::pg_bots_repo::PgBotsRepo;
-use integrations_core::mcp_runtime::Connectors;
 use extensions::domain::bot_template::{
     AutomationBlock, AutomationContent, InstalledTrigger, NewAutomation,
 };
 use harnesses_core::service::HarnessServiceImpl;
 use harnesses_outbound::pg_harness_repo::PgHarnessRepo;
 use hosted_runtimes_outbound::pg::PgComputerAgents;
+use integrations_core::mcp_runtime::Connectors;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_event_broker_core::NoopMacroEventBroker;
 use scheduled_action_core::{

@@ -6,7 +6,7 @@ import type { Property, PropertyApiValues } from '@property/types';
 import { isDateProperty } from '@property/utils';
 import { dateFieldOf } from '@property/utils/start-due';
 import { Key } from '@solid-primitives/keyed';
-import { Button, Dropdown, Input, TextField } from '@ui';
+import { Button, Dropdown, Input, OptionSelect, TextField } from '@ui';
 import { type Accessor, createSignal, For, Show } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import { withProjectPropertyValue } from '../../projects/primitives/property-draft';
@@ -308,47 +308,26 @@ function StarterTaskFields(props: {
         />
       </TextField>
       <div class="flex flex-wrap items-center gap-2">
-        <Dropdown>
-          <Dropdown.Trigger variant="secondary" size="xs">
-            {t('create.projectTemplateAssignee')}
-          </Dropdown.Trigger>
-          <Dropdown.Content>
-            <Dropdown.Item
-              onSelect={() =>
-                props.onChange({
-                  ...props.task(),
-                  assignee: { kind: 'unassigned' },
-                })
-              }
-            >
-              {t('create.projectTemplateUnassigned')}
-            </Dropdown.Item>
-            <Dropdown.Item
-              onSelect={() =>
-                props.onChange({ ...props.task(), assignee: { kind: 'lead' } })
-              }
-            >
-              {t('create.projectTemplateProjectLead')}
-            </Dropdown.Item>
-            <Dropdown.Item
-              onSelect={() =>
-                props.onChange({
-                  ...props.task(),
-                  assignee: { kind: 'person', userId: '' },
-                })
-              }
-            >
-              {t('create.projectTemplateFixedPerson')}
-            </Dropdown.Item>
-          </Dropdown.Content>
-        </Dropdown>
-        <span class="text-xs text-ink-muted">
-          {props.task().assignee.kind === 'lead'
-            ? t('create.projectTemplateProjectLead')
-            : props.task().assignee.kind === 'unassigned'
-              ? t('create.projectTemplateUnassigned')
-              : ''}
-        </span>
+        <OptionSelect
+          size="sm"
+          label={t('create.projectTemplateAssignee')}
+          disabled={props.session.saving()}
+          options={[
+            {
+              value: 'unassigned',
+              label: t('create.projectTemplateUnassigned'),
+            },
+            { value: 'lead', label: t('create.projectTemplateProjectLead') },
+            { value: 'person', label: t('create.projectTemplateFixedPerson') },
+          ]}
+          value={props.task().assignee.kind}
+          onChange={(kind) =>
+            props.onChange({
+              ...props.task(),
+              assignee: kind === 'person' ? { kind, userId: '' } : { kind },
+            })
+          }
+        />
         <Key each={shownProperties()} by="propertyDefinitionId">
           {(definition) => {
             const property = () => propertyValue(definition());

@@ -6,6 +6,7 @@ export type ConnectionFactId =
   | 'access'
   | 'sync'
   | 'history'
+  | 'limits'
   | 'disconnect';
 
 /** One thing to know about a connection before making or ending it. */
@@ -38,6 +39,7 @@ export function connectionFactLabel(id: ConnectionFactId): string {
     .with('access', () => t('settingsIntegrations.factAccess'))
     .with('sync', () => t('settingsIntegrations.factSync'))
     .with('history', () => t('settingsIntegrations.factHistory'))
+    .with('limits', () => t('settingsIntegrations.factLimits'))
     .with('disconnect', () => t('settingsIntegrations.factDisconnect'))
     .exhaustive();
 }

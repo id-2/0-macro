@@ -204,7 +204,8 @@ function Columns(props: {
       role={props.role}
       data-settings-target={settingsTarget(props.target)}
       class={cn(
-        'grid items-center gap-3 grid-cols-[minmax(0,1fr)_auto]',
+        'grid grid-cols-[minmax(0,1fr)] items-center gap-3',
+        '@[480px]/integrations:grid-cols-[minmax(0,1fr)_auto]',
         '@[640px]/integrations:grid-cols-[minmax(0,1fr)_9.5rem_16rem]',
         '@[860px]/integrations:grid-cols-[minmax(0,1fr)_7rem_10.5rem_16rem]',
         props.class
@@ -405,7 +406,7 @@ export function IntegrationListRow(
         </div>
         <div
           role="cell"
-          class="flex shrink-0 flex-col items-end justify-end gap-1 @[640px]/integrations:flex-row @[640px]/integrations:items-center"
+          class="flex flex-wrap items-center gap-1 pl-6 @[480px]/integrations:shrink-0 @[480px]/integrations:flex-col @[480px]/integrations:flex-nowrap @[480px]/integrations:items-end @[480px]/integrations:justify-end @[480px]/integrations:pl-0 @[640px]/integrations:flex-row @[640px]/integrations:items-center"
         >
           {props.children?.({ openDetails })}
         </div>

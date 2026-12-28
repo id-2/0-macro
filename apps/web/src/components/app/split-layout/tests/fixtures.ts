@@ -15,6 +15,7 @@ import {
   driveSplitRoute,
   emailSplitRoute,
   emailThreadRoute,
+  externalBotRoute,
   externalChatRoute,
   externalRoute,
   homeSplitRoute,
@@ -40,7 +41,7 @@ const routes: SplitRoutes = {
       ...appRoute,
       children: [
         homeSplitRoute,
-        { ...externalRoute, children: [externalChatRoute] },
+        { ...externalRoute, children: [externalChatRoute, externalBotRoute] },
         { ...channelsSplitRoute, children: [channelDetailRoute] },
         driveSplitRoute,
         { ...emailSplitRoute, children: [emailThreadRoute] },

@@ -217,13 +217,41 @@ describe('sending to an external chat', () => {
         caption: undefined,
         replyTo: undefined,
       },
-      { kind: 'text', text: 'Listen', mentions: [] },
+      { kind: 'text', text: 'Listen', replyTo: undefined, mentions: [] },
       {
         kind: 'media',
         uploadId: 'upload-2',
         caption: 'Plan',
         replyTo: undefined,
       },
+    ]);
+    state.dispose();
+  });
+
+  it('answers with the text where a file cannot answer', async () => {
+    const state = mountConversation(
+      createFakeChat({ chat: { ...chat, provider: 'bitrix24' } })
+    );
+    const attachments = [{ id: 'upload-2', name: 'plan.pdf' }];
+    state.conversation.reply(messages[0]);
+    expect(
+      state.conversation
+        .submit({ markdown: '', attachments })
+        ._unsafeUnwrapErr()
+    ).toContain("can't send a file as a reply");
+    await state.conversation
+      .submit({ markdown: 'Plan', attachments })
+      ._unsafeUnwrap();
+    expect(
+      state.fake.capabilities.send.mock.calls.map((call) => call[0])
+    ).toEqual([
+      {
+        kind: 'media',
+        uploadId: 'upload-2',
+        caption: undefined,
+        replyTo: undefined,
+      },
+      { kind: 'text', text: 'Plan', replyTo: 'message-1', mentions: [] },
     ]);
     state.dispose();
   });

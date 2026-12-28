@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE external_chat_attachment SET state = 'failed', locator = NULL, claimed_until = NULL\n        WHERE account_id IS NULL AND state = 'pending' AND chat_id = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0b584044fa9e306b5d83f90bcdb070dd0724687bb9413a8d3a53d3837b4e616c"
+}

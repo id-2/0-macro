@@ -277,6 +277,9 @@ members = [
   "crates/comms/messages/core",
   "crates/comms/messages/inbound",
   "crates/comms/messages/outbound",
+  "crates/comms/messenger_bot/core",
+  "crates/comms/messenger_bot/inbound",
+  "crates/comms/messenger_bot/outbound",
   "crates/comms/slack_integration/core",
   "crates/comms/slack_integration/inbound",
   "crates/comms/slack_integration/outbound",
@@ -1113,6 +1116,7 @@ ammonia = "4.1.9"
 html-escape = "0.2"
 subtle = "2.6.1"
 zstd = "0.14.3"
+mobile_welcome_email_db_client = { path = "crates/accounts/mobile_welcome_email_db_client" }
 
 # Workspace crates other members depend on, kept by `cargo x deps` at their
 # current paths. Depend on them with `name = { workspace = true }`.
@@ -1540,6 +1544,9 @@ message_translation_outbound = { path = "crates/ai/primitives/message_translatio
 messages_core = { path = "crates/comms/messages/core", default-features = false }
 messages_inbound = { path = "crates/comms/messages/inbound", default-features = false }
 messages_outbound = { path = "crates/comms/messages/outbound", default-features = false }
+messenger_bot_core = { path = "crates/comms/messenger_bot/core", default-features = false }
+messenger_bot_inbound = { path = "crates/comms/messenger_bot/inbound", default-features = false }
+messenger_bot_outbound = { path = "crates/comms/messenger_bot/outbound", default-features = false }
 model_error_response = { path = "crates/types/primitives/model_error_response" }
 model_file_type = { path = "crates/types/models/model_file_type" }
 model_notifications = { path = "crates/notifications/model_notifications" }
@@ -1747,6 +1754,9 @@ team_agents_inbound = { path = "crates/ai/teammates/team_agents/inbound", defaul
 team_agents_outbound = { path = "crates/ai/teammates/team_agents/outbound", default-features = false }
 team_id = { path = "crates/types/ids/team_id" }
 team_types = { path = "crates/types/models/team_types" }
+team_usage_core = { path = "crates/accounts/team_usage/core", default-features = false }
+team_usage_inbound = { path = "crates/accounts/team_usage/inbound", default-features = false }
+team_usage_outbound = { path = "crates/accounts/team_usage/outbound", default-features = false }
 teammate_billing_core = { path = "crates/billing/teammate_billing/core", default-features = false }
 teammate_billing_outbound = { path = "crates/billing/teammate_billing/outbound", default-features = false }
 teammate_events_core = { path = "crates/ai/teammates/teammate_events/core" }
@@ -1757,9 +1767,6 @@ teammate_work_log_outbound = { path = "crates/ai/teammates/teammate_work_log/out
 teammates_control_core = { path = "crates/ai/teammates/teammates_control/core" }
 teammates_control_inbound = { path = "crates/ai/teammates/teammates_control/inbound" }
 teammates_control_outbound = { path = "crates/ai/teammates/teammates_control/outbound" }
-team_usage_core = { path = "crates/accounts/team_usage/core", default-features = false }
-team_usage_inbound = { path = "crates/accounts/team_usage/inbound", default-features = false }
-team_usage_outbound = { path = "crates/accounts/team_usage/outbound", default-features = false }
 teams_core = { path = "crates/accounts/teams/core", default-features = false }
 teams_inbound = { path = "crates/accounts/teams/inbound", default-features = false }
 teams_outbound = { path = "crates/accounts/teams/outbound", default-features = false }

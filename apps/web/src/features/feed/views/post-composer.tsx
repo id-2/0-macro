@@ -2,64 +2,32 @@ import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { getAllowedHttpUrl } from '@core/util/url';
-import CaretDownIcon from '@icon/system/regular/caret-down.svg';
-import CheckIcon from '@icon/system/regular/check.svg';
-import type { CollectionNode } from '@kobalte/core';
 import {
   type FeedCategory,
   useCreateFeedPost,
 } from '@queries/rox-feed/rox-feed';
-import { Button, Select, TextField } from '@ui';
+import { Button, OptionSelect, TextField } from '@ui';
 import { Show } from 'solid-js';
 import { useFeed } from '../context/feed-context';
 import { feedCategoryLabel } from '../core/categories';
-
-type Option = { value: string; label: string };
 
 function CategorySelect(props: {
   categories: readonly FeedCategory[];
   value: string | undefined;
   onChange: (slug: string) => void;
 }) {
-  const options = (): Option[] =>
-    props.categories.map(({ slug }) => ({
-      value: slug,
-      label: feedCategoryLabel(slug, props.categories),
-    }));
   return (
-    <Select<Option>
-      options={options()}
-      value={options().find((option) => option.value === props.value) ?? null}
-      onChange={(option) => option && props.onChange(option.value)}
-      optionValue="value"
-      optionTextValue="label"
+    <OptionSelect
+      label={t('feed.composerCategory')}
       placeholder={t('feed.composerCategory')}
-      gutter={4}
-      itemComponent={(item: { item: CollectionNode<Option> }) => (
-        <Select.Item
-          item={item.item}
-          class="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-[13px] outline-none data-highlighted:bg-hover"
-        >
-          <Select.ItemLabel>{item.item.rawValue.label}</Select.ItemLabel>
-          <Select.ItemIndicator>
-            <CheckIcon class="size-3" />
-          </Select.ItemIndicator>
-        </Select.Item>
-      )}
-    >
-      <Select.Trigger
-        aria-label={t('feed.composerCategory')}
-        class="h-8 w-full rounded-md border border-edge-muted px-2 text-[13px] text-ink-muted"
-      >
-        <Select.Value<Option>>
-          {(state) => state.selectedOption()?.label}
-        </Select.Value>
-        <CaretDownIcon class="size-3 shrink-0 text-ink-subtle" />
-      </Select.Trigger>
-      <Select.Content>
-        <Select.Listbox />
-      </Select.Content>
-    </Select>
+      size="row"
+      options={props.categories.map(({ slug }) => ({
+        value: slug,
+        label: feedCategoryLabel(slug, props.categories),
+      }))}
+      value={props.value}
+      onChange={props.onChange}
+    />
   );
 }
 

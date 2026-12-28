@@ -5,8 +5,7 @@ import {
   cn,
   Input,
   type InputProps,
-  Select,
-  SelectFieldTrigger,
+  OptionSelect,
   TextField,
   type TextFieldTextAreaProps,
 } from '@ui';
@@ -117,8 +116,6 @@ export function SelectInput(props: {
   disabled?: boolean;
   error?: string;
   required?: boolean;
-  class?: string;
-  contentClass?: string;
 }) {
   const field = useContext(FieldErrorContext);
   const errorId = createUniqueId();
@@ -127,36 +124,17 @@ export function SelectInput(props: {
     props.error ? errorId : field?.error ? field.errorId : undefined;
   return (
     <div class="flex min-w-0 flex-col gap-2">
-      <Select<{ value: string; label: string }>
+      <OptionSelect
+        label={props.label}
+        size="row"
         options={props.options}
-        optionValue="value"
-        optionTextValue="label"
-        value={props.options.find((o) => o.value === props.value)}
-        onChange={(option) => option && props.onChange(option.value)}
+        value={props.value}
+        onChange={props.onChange}
         disabled={props.disabled}
         required={props.required}
-        modal={false}
-      >
-        <Select.Label class="sr-only">{props.label}</Select.Label>
-        <Select.Trigger
-          as={SelectFieldTrigger}
-          aria-label={props.label}
-          aria-invalid={message() ? true : undefined}
-          aria-describedby={descriptionId()}
-          class={cn(
-            'aria-invalid:border-failure aria-invalid:ring-2 aria-invalid:ring-failure/20',
-            props.class
-          )}
-        >
-          <Select.Value<{ value: string; label: string }>>
-            {(state) => state.selectedOption()?.label}
-          </Select.Value>
-          <Select.Icon />
-        </Select.Trigger>
-        <Select.Content portalScope="local" class={props.contentClass}>
-          <Select.Listbox />
-        </Select.Content>
-      </Select>
+        invalid={!!message()}
+        describedBy={descriptionId()}
+      />
       <FieldError id={errorId} message={props.error} />
     </div>
   );
