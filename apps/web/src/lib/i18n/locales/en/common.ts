@@ -16,6 +16,30 @@ export default {
   discussionTextDeleted: 'The commented text was deleted from the document.',
   discussionReattachError:
     'The text is back, but its comment could not be reattached. Find it in the discussion.',
+  suggestedEdit: 'Suggested edit',
+  suggestedEditBefore: 'Now:',
+  suggestedEditAfter: 'Suggested:',
+  suggestedEditAccept: 'Accept',
+  suggestedEditReject: 'Reject',
+  suggestedEditPending: 'Waiting for a decision',
+  suggestedEditApplying: 'Being applied',
+  suggestedEditAccepted: 'Accepted',
+  suggestedEditRejected: 'Rejected',
+  suggestedEditTextChanged:
+    'The text has changed since this edit was suggested, so nothing was replaced. Ask the agent for a new edit.',
+  suggestedEditTextGone:
+    'The text this edit was for is no longer in the document.',
+  suggestedEditBusy:
+    'Another edit of this text is being applied. Try again in a minute.',
+  suggestedEditAlreadyDecided: 'Someone has already decided on this edit.',
+  suggestedEditUnsupported:
+    'This edit cannot be applied: the passage holds more than plain text.',
+  suggestedEditWriteFailed:
+    'The edit may not have been saved. Accept it again in a minute.',
+  suggestedEditToolDone: 'Suggested an edit in',
+  suggestedEditToolRunning: 'Suggest an edit in',
+  suggestedEditToolDocument: 'a document',
+  suggestedEditFailed: 'Could not save the decision. Try again.',
   discussionUnavailable: 'Discussion is unavailable for this item.',
   discussionLoadError: 'Could not load discussion.',
   scrollToBottom: 'Scroll to bottom',
@@ -56,6 +80,7 @@ export default {
   loading: 'Loading…',
   // Spoken to screen readers when a copy control's check appears.
   copied: 'Copied',
+  comingSoon: 'Coming soon',
   loadingConversation: 'Loading conversation',
   loadingPeople: 'Loading people',
   peopleUnavailable: "Couldn't load people",

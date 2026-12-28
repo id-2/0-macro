@@ -22,6 +22,7 @@ These types are not in the hand-copied table.
 | `CapsolverApiUrl` | `crates/testing/capsolver_emulator` |
 | `PosthogUrl` | none: local stacks read flags from flagPig (`FlagPigUrl`) instead |
 | `DeadSimpleApiUrl` | `crates/testing/agent_mailbox_fake_vendor` |
+| `TelegramBotApiUrl`, `MaxBotApiUrl`, `LarkApiUrl` | `wiremock` in the tests of `crates/comms/messenger_bot/outbound` |
 | `TypesafeApiUrl` | the model stand-in of `crates/testing/email_e2e` |
 | `NangoApiUrl` | none yet: wiremock in the Nango source's unit tests |
 

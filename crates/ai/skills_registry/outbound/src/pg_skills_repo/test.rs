@@ -138,6 +138,74 @@ async fn starter_seeding_is_idempotent_and_appends_changed_bodies(pool: PgPool) 
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn the_owners_defaults_apply_until_a_person_chooses(pool: PgPool) {
+    insert_user(&pool, ALICE).await;
+    let repo = PgSkillsRegistryRepo::new(pool.clone());
+    let seeds = builtin_starter_skills();
+    repo.ensure_starter_skills(&seeds).await.expect("seed");
+    let (off, gone) = (seeds[0].skill_id, seeds[1].skill_id);
+    sqlx::query(
+        "UPDATE owner_global_defaults
+         SET value = jsonb_build_object('off', ARRAY[$1::text], 'unavailable', ARRAY[$2::text])
+         WHERE area = 'skills'",
+    )
+    .bind(off.to_string())
+    .bind(gone.to_string())
+    .execute(&pool)
+    .await
+    .expect("set defaults");
+
+    let svc = SkillsRegistryServiceImpl::new(repo.clone(), FakeSkillSets::empty());
+    let catalog = svc
+        .list_skills(ALICE, ListRegisteredSkillsQuery::default())
+        .await
+        .expect("list");
+    assert!(catalog.items.iter().all(|item| item.id != gone));
+    assert!(
+        catalog
+            .items
+            .iter()
+            .any(|item| item.id == off && !item.enabled)
+    );
+    assert!(matches!(
+        svc.get_skill(ALICE, gone).await,
+        Err(SkillRegistryError::NotFound)
+    ));
+    assert!(
+        repo.get_runtime_skill(ALICE, gone)
+            .await
+            .expect("runtime")
+            .is_none()
+    );
+    let routed = |id: Uuid| {
+        let svc = &svc;
+        async move {
+            svc.list_routable_skills(ALICE, 100)
+                .await
+                .expect("route")
+                .iter()
+                .any(|skill| skill.id == id)
+        }
+    };
+    assert!(!routed(off).await);
+    assert!(!routed(gone).await);
+
+    // The person's own choice wins over the starting value.
+    svc.toggle_skill(
+        ALICE,
+        off,
+        ToggleRegisteredSkillCommand {
+            enabled: true,
+            team_id: None,
+            pinned_revision_id: None,
+        },
+    )
+    .await
+    .expect("enable");
+    assert!(routed(off).await);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn scopes_toggles_and_routing_follow_visibility(pool: PgPool) {
     insert_user(&pool, ALICE).await;
     insert_user(&pool, BOB).await;

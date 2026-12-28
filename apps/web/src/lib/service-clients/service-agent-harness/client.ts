@@ -2,6 +2,7 @@ import { SERVER_HOSTS } from '@core/constant/servers';
 import { fetchWithToken } from '@core/util/fetchWithToken';
 import { type ErrorResponseHandler, statusError } from '@core/util/safeFetch';
 import type { TraceContext } from '@rox-one/observability';
+import type { FoldedMessage } from '@service-agent-fold/generated/types';
 import {
   type AI_USAGE_LIMIT_ERROR,
   readAiUsageLimitError,
@@ -579,6 +580,14 @@ export const agentHarnessServiceClient = {
     return fetchWithToken<AgentSessionChangesResponse>(
       `${agentHarnessHost}/agent-sessions/${sessionId}/changes/refresh`,
       { method: 'POST' }
+    );
+  },
+
+  /** The session's history as the messages the session page shows. */
+  foldedLog(sessionId: string) {
+    return fetchWithToken<{ messages: FoldedMessage[] }>(
+      `${agentHarnessHost}/agent-sessions/${sessionId}/log/folded`,
+      { method: 'GET' }
     );
   },
 

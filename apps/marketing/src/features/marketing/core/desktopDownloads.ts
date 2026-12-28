@@ -1,7 +1,6 @@
-import downloadRedirects from '../../../../seo/download-redirects.json';
+import { OPEN } from './availability';
 
-export const DESKTOP_RELEASE_URL =
-  'https://github.com/macro-inc/macro/releases';
+export const DESKTOP_RELEASE_URL = 'https://github.com/rox-one/rox/releases';
 
 export const IOS_APP_STORE_URL =
   'https://apps.apple.com/us/app/macro-app/id6743133649';
@@ -46,17 +45,6 @@ export const DESKTOP_PLATFORM_DETAILS: Record<
 export const MAC_CHIP_HINT =
   'Not sure? Apple menu → About This Mac shows your chip.';
 
-/**
- * Whether the edge links to the Intel Mac installer. Releases publish it only
- * when they built it, so its redirect is added once one has; until then an
- * Intel link would lead nowhere.
- */
-export function intelMacPublished(
-  redirects: Record<string, string> = downloadRedirects
-): boolean {
-  return DESKTOP_DOWNLOAD_URLS['macos-intel'] in redirects;
-}
-
 export type MacArchitecture = 'arm' | 'x86';
 
 /** `navigator.userAgentData`, which only Chromium browsers have. */
@@ -83,9 +71,15 @@ export async function readMacArchitecture(
   }
 }
 
-/** Every installer Macro publishes, Intel Mac's once its link exists. */
-export function publishedInstallers(intel: boolean): DesktopInstaller[] {
-  return intel ? ['macos', 'macos-intel', 'linux'] : [...DESKTOP_PLATFORMS];
+const INSTALLERS: DesktopInstaller[] = ['macos', 'macos-intel', 'linux'];
+
+/** Every installer Rox has published, so a link never leads nowhere. */
+export function publishedInstallers(
+  open: readonly string[] = OPEN.installers
+): DesktopInstaller[] {
+  return INSTALLERS.filter((name) =>
+    open.includes(DESKTOP_DOWNLOAD_URLS[name])
+  );
 }
 
 /**
@@ -140,11 +134,14 @@ export function detectVisitorPlatform(
   return undefined;
 }
 
-/** The visitor's platform when Macro publishes an installer for it. */
+/** The visitor's platform when Rox publishes an installer for it. */
 export function installerPlatform(
-  visitor: VisitorPlatform | undefined
+  visitor: VisitorPlatform | undefined,
+  published = publishedInstallers()
 ): DesktopPlatform | undefined {
-  return DESKTOP_PLATFORMS.find((platform) => platform === visitor);
+  return DESKTOP_PLATFORMS.find(
+    (platform) => platform === visitor && published.includes(platform)
+  );
 }
 
 /** Phone platforms with store apps, in default display order. */
@@ -160,14 +157,14 @@ export const PHONE_PLATFORM_DETAILS: Record<
     label: 'iOS',
     device: 'iPhone',
     store: 'App Store',
-    prompt: 'Download Macro on the App Store',
+    prompt: 'Download Rox on the App Store',
     url: IOS_APP_STORE_URL,
   },
   android: {
     label: 'Android',
     device: 'Android',
     store: 'Google Play',
-    prompt: 'Get Macro on Google Play',
+    prompt: 'Get Rox on Google Play',
     url: ANDROID_PLAY_STORE_URL,
   },
 };
@@ -183,9 +180,15 @@ export function detectPhonePlatform(
   return undefined;
 }
 
-/** Mobile apps with the visitor's own phone platform first, iOS by default. */
+/**
+ * The published mobile apps with the visitor's own phone platform first, iOS by
+ * default.
+ */
 export function phonePlatformOrder(
-  phone: PhonePlatform | undefined
+  phone: PhonePlatform | undefined,
+  open: readonly string[] = OPEN.phoneApps
 ): PhonePlatform[] {
-  return phone === 'android' ? ['android', 'ios'] : ['ios', 'android'];
+  const order: PhonePlatform[] =
+    phone === 'android' ? ['android', 'ios'] : ['ios', 'android'];
+  return order.filter((platform) => open.includes(platform));
 }

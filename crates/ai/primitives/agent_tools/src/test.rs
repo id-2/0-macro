@@ -238,7 +238,12 @@ fn direct_tool_hosts_log_and_read_time() {
         AiHost::Mcp,
     ] {
         let tools = tools_for(host);
-        for name in ["LogTime", "ReadTimeEntries"] {
+        for name in [
+            "LogTime",
+            "ReadTimeEntries",
+            "ReadHomeWidgets",
+            "ConfigureHomeWidgets",
+        ] {
             assert!(
                 tools.toolset.tools.contains_key(name),
                 "{host:?} lacks {name}"
@@ -371,10 +376,20 @@ fn project_workflows_are_available_in_every_host_alongside_folder_and_property_t
         "ReadDiscussion",
         "Comment",
         "CommentOnText",
+        "SuggestEdit",
         "ResolveComment",
         "CreateProject",
         "ReadProject",
     ];
+    // The SDK has no call for it, so code mode keeps the tool.
+    let code_mode = tools_for_agent_code_mode();
+    assert!(
+        code_mode.toolset.tools.contains_key("SuggestEdit")
+            || code_mode
+                .deferred
+                .iter()
+                .any(|tool| tool.name == "SuggestEdit")
+    );
     for host in [
         AiHost::Chat,
         AiHost::AgentSession,

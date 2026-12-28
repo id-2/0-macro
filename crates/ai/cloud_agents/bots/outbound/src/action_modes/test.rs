@@ -12,7 +12,7 @@ use bots_core::{
     action_modes::{
         ActionModes, ActionModesError, HeldAnswer, Origin, Review,
         models::{ActionModeSetting, ActionOutcome, ActionRequest, AutomationAction, Caller},
-        ports::{AutomationRuns, BotRun, Skills},
+        ports::{AutomationRuns, BotRun, HeldCalls, Skills},
     },
     lifecycle::BotPauses,
     ports::BotError,
@@ -423,6 +423,118 @@ async fn a_held_call_runs_only_as_it_was_approved(pool: PgPool) {
         .await
         .unwrap();
     assert!(matches!(review, Review::Stop(stop) if stop.code == "owner_declined"));
+}
+
+/// A call that ended without the owner's yes leaves no approval behind, even
+/// when the request was approved in the meantime: the next one asks.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_call_that_was_declined_ends_an_approval_of_its_request(pool: PgPool) {
+    let rig = rig(pool).await;
+    let action = email_to(FRIEND);
+    for answer in [HeldAnswer::Denied, HeldAnswer::Withdrawn] {
+        for by_program in [false, true] {
+            let held = rig.asked(&action).await;
+            rig.modes
+                .answer_request(&person(), rig.bot, held.id, true)
+                .await
+                .unwrap();
+            if by_program {
+                rig.modes.resolve_request(&held, answer).await.unwrap();
+            } else {
+                let review = rig
+                    .modes
+                    .answered(rig.session, &action, &held, answer)
+                    .await
+                    .unwrap();
+                assert!(matches!(review, Review::Stop(stop) if stop.code == "owner_declined"));
+            }
+            assert_ne!(rig.asked(&action).await.id, held.id);
+        }
+    }
+}
+
+/// What a call that is about to wait learns about its request.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_request_says_how_it_was_answered(pool: PgPool) {
+    let rig = rig(pool).await;
+    let action = email_to(FRIEND);
+    for (approve, heard) in [(false, HeldAnswer::Denied), (true, HeldAnswer::Approved)] {
+        let held = rig.asked(&action).await;
+        assert_eq!(rig.modes.answer_to(&held).await.unwrap(), None);
+        rig.modes
+            .answer_request(&person(), rig.bot, held.id, approve)
+            .await
+            .unwrap();
+        assert_eq!(rig.modes.answer_to(&held).await.unwrap(), Some(heard));
+        if approve {
+            // Used up by another call of the same content.
+            assert!(rig.runs(&action).await);
+            assert_eq!(
+                rig.modes.answer_to(&held).await.unwrap(),
+                Some(HeldAnswer::Withdrawn)
+            );
+        }
+    }
+}
+
+/// The calls that waited, as they heard their answers; the first may fail.
+#[derive(Default)]
+struct Heard {
+    fails: Mutex<bool>,
+    answers: Mutex<Vec<(Uuid, bool)>>,
+}
+
+#[async_trait]
+impl HeldCalls for Heard {
+    async fn answer(
+        &self,
+        request: &ActionRequest,
+        approved: bool,
+        by: &RoxUserIdStr<'static>,
+    ) -> Result<(), Report> {
+        assert_eq!(*by, user(OWNER));
+        if std::mem::take(&mut *self.fails.lock().unwrap()) {
+            return Err(rootcause::report!("unreachable").into_dynamic());
+        }
+        self.answers.lock().unwrap().push((request.id, approved));
+        Ok(())
+    }
+}
+
+/// Whoever waits on a request hears its answer. One that could not be passed on
+/// is passed on when the owner answers the same again; a different answer
+/// changes nothing.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn the_answer_to_a_request_reaches_the_call_that_waits_on_it(pool: PgPool) {
+    let rig = rig(pool).await;
+    let heard = Arc::new(Heard::default());
+    let modes = ActionModes::new(
+        PgActionModes::new(rig.pool.clone()),
+        rig.world.clone(),
+        rig.world.clone(),
+    )
+    .with_held_calls(heard.clone());
+    let answer = async |id, approve| modes.answer_request(&person(), rig.bot, id, approve).await;
+
+    let first = rig.asked(&email_to(FRIEND)).await.id;
+    answer(first, false).await.unwrap();
+    assert_eq!(*heard.answers.lock().unwrap(), [(first, false)]);
+
+    let second = rig.asked(&email_to(FRIEND)).await.id;
+    *heard.fails.lock().unwrap() = true;
+    assert!(matches!(
+        answer(second, true).await,
+        Err(ActionModesError::Internal(_))
+    ));
+    assert!(matches!(
+        answer(second, false).await,
+        Err(ActionModesError::AlreadyAnswered)
+    ));
+    answer(second, true).await.unwrap();
+    assert_eq!(
+        *heard.answers.lock().unwrap(),
+        [(first, false), (second, true)]
+    );
 }
 
 /// What the owner chose while a call waited wins over the approval.

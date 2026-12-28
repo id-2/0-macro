@@ -57,11 +57,9 @@ export default function HomepageEmailCompose(
   let body: HTMLDivElement | undefined;
   let fileInput: HTMLInputElement | undefined;
   const [to, setTo] = createSignal(
-    props.draft?.to ?? 'Austin Barron <austin@example.com>'
+    props.draft?.to ?? 'Austin Baker <austin@example.com>'
   );
-  const [cc, setCc] = createSignal(
-    props.draft?.cc ?? 'Julia <julia@rox.one>'
-  );
+  const [cc, setCc] = createSignal(props.draft?.cc ?? 'Julia <julia@rox.one>');
   const [bcc, setBcc] = createSignal(props.draft?.bcc ?? '');
   const draftValue = () => ({
     subject: subject(),
@@ -100,8 +98,8 @@ export default function HomepageEmailCompose(
                 label={item.label}
                 description={
                   item.kind === 'pdf'
-                    ? 'Macro product overview and pricing, shared after the demo.'
-                    : 'The setup steps and owners for Austin Barron’s team.'
+                    ? 'Rox product overview and pricing, shared after the demo.'
+                    : 'The setup steps and owners for Austin Baker’s team.'
                 }
                 href={
                   item.kind === 'md' ? '/demo?document=rollout' : '/documents'

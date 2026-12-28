@@ -63,6 +63,7 @@ import create from './en/create';
 import crm from './en/crm';
 import crmExtra from './en/crm-extra';
 import crmRecord from './en/crm-record';
+import dailyBrief from './en/daily-brief';
 import databaseAnswers from './en/database-answers';
 import databaseView from './en/database-view';
 import dictation from './en/dictation';
@@ -187,6 +188,7 @@ import feed from './en/feed';
 import feedCategories from './en/feed-categories';
 import githubConnect from './en/github-connect';
 import home from './en/home';
+import homeWidgets from './en/home-widgets';
 import imap from './en/imap';
 import importJobs from './en/import-jobs';
 import kb from './en/kb';
@@ -198,6 +200,7 @@ import markdownEditor from './en/markdown-editor';
 import markdownImage from './en/markdown-image';
 import meetings from './en/meetings';
 import messageActions from './en/message-actions';
+import messengerBots from './en/messenger-bots';
 import mobile from './en/mobile';
 import modelPicker from './en/model-picker';
 import myBots from './en/my-bots';
@@ -255,6 +258,7 @@ import settingsTags from './en/settings-tags';
 import settingsTasks from './en/settings-tasks';
 import settingsTeam from './en/settings-team';
 import settingsUsage from './en/settings-usage';
+import signIn from './en/sign-in';
 import skills from './en/skills';
 import slashMenu from './en/slash-menu';
 import splitMenu from './en/split-menu';
@@ -301,6 +305,7 @@ export default {
   channelsUi,
   externalChat,
   externalConversation,
+  messengerBots,
   feed,
   feedCategories,
   changesView,
@@ -361,6 +366,7 @@ export default {
   supportDesk,
   crm,
   crmRecord,
+  dailyBrief,
   databaseAnswers,
   dictation,
   documentLoading,
@@ -432,6 +438,7 @@ export default {
   extensions,
   githubConnect,
   home,
+  homeWidgets,
   imap,
   importJobs,
   kb,
@@ -495,6 +502,7 @@ export default {
   settingsNativeApp,
   settingsNav,
   settingsTasks,
+  signIn,
   skills,
   splitMenu,
   subRoutines,

@@ -1006,6 +1006,59 @@ export type CursorModelsResponse = {
 };
 
 /**
+ * What a person chose for their daily brief.
+ */
+export type DailyBriefSettings = {
+    /**
+     * Whether the brief opens by itself once a day.
+     */
+    enabled: boolean;
+    /**
+     * The web app's ids of the sources the brief leaves out.
+     */
+    hiddenSources: Array<string>;
+    /**
+     * The earliest time it opens, in minutes after midnight where the person
+     * is.
+     */
+    showAt: number;
+};
+
+/**
+ * The day a client wants to open the brief on.
+ */
+export type DailyBriefShownRequest = {
+    /**
+     * Today's date where the person is.
+     */
+    day: string;
+};
+
+/**
+ * Whether the client opens the brief.
+ */
+export type DailyBriefShownResponse = {
+    /**
+     * True for the one client that opens it that day.
+     */
+    claimed: boolean;
+};
+
+/**
+ * A person's settings and the last day the brief opened by itself.
+ */
+export type DailyBriefState = {
+    /**
+     * The last day it opened, in the person's time zone then.
+     */
+    lastShownOn?: string | null;
+    /**
+     * What the person chose, or the defaults.
+     */
+    settings: DailyBriefSettings;
+};
+
+/**
  * One day's consumption.
  */
 export type DayConsumption = {
@@ -1721,6 +1774,34 @@ export type GithubPullRequestUser = {
     login?: string | null;
 };
 
+/**
+ * The part of the owner's settings the app itself applies. Plugins and skills
+ * are applied by the servers that own them, Home by its own layouts.
+ */
+export type GlobalDefaults = {
+    /**
+     * Model, or release channel, new chats with Rox start on for people
+     * without a default of their own.
+     */
+    chatModel?: string | null;
+    /**
+     * Theme of dark mode for people who have not picked one.
+     */
+    darkTheme?: string | null;
+    /**
+     * Navigation ids left out of the menu.
+     */
+    hiddenSpaces: Array<string>;
+    /**
+     * Theme of light mode for people who have not picked one.
+     */
+    lightTheme?: string | null;
+    /**
+     * Themes the picker leaves out.
+     */
+    unavailableThemes: Array<string>;
+};
+
 export type GmailLinkStatusResponse = {
     /**
      * Whether the user must reauthenticate their Gmail link.
@@ -1881,6 +1962,91 @@ export type HomeLayout = {
 };
 
 /**
+ * Where Home is open.
+ */
+export type HomeSurface = 'desktop' | 'browser' | 'phone';
+
+/**
+ * What one surface saw since its last report.
+ */
+export type HomeSurfaceReport = {
+    /**
+     * What was used since the last report. Dropped unless the person lets
+     * actions be remembered.
+     */
+    actions?: Array<HomeWidgetActionCount>;
+    /**
+     * Where Home is open.
+     */
+    surface: HomeSurface;
+    /**
+     * The widgets it shows, first to last.
+     */
+    widgets: Array<HomeWidgetSighting>;
+    workspace?: null | HomeWorkspace;
+};
+
+/**
+ * The last report of one surface.
+ */
+export type HomeSurfaceSeen = {
+    /**
+     * When it reported.
+     */
+    seenAt: string;
+    /**
+     * Where Home was open.
+     */
+    surface: HomeSurface;
+    /**
+     * The widgets it showed, first to last. A widget not listed was hidden.
+     */
+    widgets: Array<HomeWidgetSighting>;
+    workspace?: null | HomeWorkspace;
+};
+
+/**
+ * What a person can do in a configurable widget.
+ */
+export type HomeWidgetAction = 'open_item' | 'prepare_draft' | 'approve' | 'request_change' | 'configure';
+
+/**
+ * How often one action of one widget was used.
+ */
+export type HomeWidgetActionCount = {
+    /**
+     * The action.
+     */
+    action: HomeWidgetAction;
+    /**
+     * How many times.
+     */
+    count: number;
+    /**
+     * The web app's id for the widget.
+     */
+    widget: string;
+};
+
+/**
+ * How often one action was used in the last 30 days.
+ */
+export type HomeWidgetActionTotal = {
+    /**
+     * The action.
+     */
+    action: HomeWidgetAction;
+    /**
+     * How many times.
+     */
+    count: number;
+    /**
+     * The web app's id for the widget.
+     */
+    widget: string;
+};
+
+/**
  * One widget's place in a layout. Its position in the list is its order.
  */
 export type HomeWidgetPlacement = {
@@ -1899,9 +2065,114 @@ export type HomeWidgetPlacement = {
 };
 
 /**
+ * One person's settings for the configurable Home widgets.
+ */
+export type HomeWidgetSettings = {
+    /**
+     * The mail widget.
+     */
+    mail?: MailWidgetSettings;
+    /**
+     * The sessions widget.
+     */
+    sessions?: SessionsWidgetSettings;
+    /**
+     * What may be remembered.
+     */
+    tracking?: HomeWidgetTracking;
+};
+
+/**
+ * A change to a person's widget settings.
+ */
+export type HomeWidgetSettingsPatch = {
+    mail?: null | MailWidgetPatch;
+    sessions?: null | SessionsWidgetPatch;
+    tracking?: null | HomeWidgetTrackingPatch;
+};
+
+/**
+ * One widget on one surface. Its position in the list is its place.
+ */
+export type HomeWidgetSighting = {
+    /**
+     * The web app's id for the widget.
+     */
+    id: string;
+    state?: null | HomeWidgetState;
+};
+
+/**
  * How much of Home's width a widget takes.
  */
 export type HomeWidgetSpan = '1/3' | '1/2' | '2/3' | 'full';
+
+/**
+ * What a widget had to show.
+ */
+export type HomeWidgetState = 'ready' | 'empty' | 'error' | 'not_connected' | 'no_access';
+
+/**
+ * What the person lets Home remember beyond where its widgets are. Both are
+ * off until the person turns them on, and turning one off deletes what it
+ * had collected.
+ */
+export type HomeWidgetTracking = {
+    /**
+     * How often each action of a widget is used.
+     */
+    actions?: boolean;
+    /**
+     * The kinds of view open beside Home, and the connected apps.
+     */
+    workspace?: boolean;
+};
+
+/**
+ * A change to what may be remembered. Only the person makes it.
+ */
+export type HomeWidgetTrackingPatch = {
+    /**
+     * Remember how often each action is used.
+     */
+    actions?: boolean | null;
+    /**
+     * Remember the kinds of view open beside Home and the connected apps.
+     */
+    workspace?: boolean | null;
+};
+
+/**
+ * A person's widget settings with everything remembered about their use.
+ */
+export type HomeWidgets = {
+    /**
+     * What was used in the last 30 days, most used first.
+     */
+    actions: Array<HomeWidgetActionTotal>;
+    /**
+     * The settings.
+     */
+    settings: HomeWidgetSettings;
+    /**
+     * The last report of each surface, latest first.
+     */
+    surfaces: Array<HomeSurfaceSeen>;
+};
+
+/**
+ * What surrounds Home: kinds and names only, never titles, ids or content.
+ */
+export type HomeWorkspace = {
+    /**
+     * The outside apps the person has connected, by their short name.
+     */
+    connectedApps: Array<string>;
+    /**
+     * The kinds of view open beside Home, such as `email` or `task`.
+     */
+    views: Array<string>;
+};
 
 export type InitGithubLinkResponse = {
     /**
@@ -1999,6 +2270,58 @@ export type LookupRequest = {
 };
 
 /**
+ * A change to the mail widget. What it leaves out stays as it is.
+ */
+export type MailWidgetPatch = {
+    /**
+     * Show the brief: counts of mail to answer, awaiting an answer and due.
+     */
+    brief?: boolean | null;
+    /**
+     * Show the button that prepares a reply draft. It never sends.
+     */
+    drafts?: boolean | null;
+    /**
+     * Show the latest incoming mail.
+     */
+    incoming?: boolean | null;
+    /**
+     * Show mail that needs the person's reply.
+     */
+    needsReply?: boolean | null;
+    /**
+     * How many rows each list has, 1 to 10.
+     */
+    rows?: number | null;
+};
+
+/**
+ * What the mail widget shows.
+ */
+export type MailWidgetSettings = {
+    /**
+     * The brief: how much needs a reply, waits for an answer or is due.
+     */
+    brief?: boolean;
+    /**
+     * The button that prepares a reply draft. It never sends.
+     */
+    drafts?: boolean;
+    /**
+     * The latest incoming mail.
+     */
+    incoming?: boolean;
+    /**
+     * Mail that needs the person's reply.
+     */
+    needsReply?: boolean;
+    /**
+     * How many rows each list has, 1 to 10.
+     */
+    rows?: number;
+};
+
+/**
  * One person's consumption on the team.
  */
 export type MemberConsumption = {
@@ -2067,6 +2390,12 @@ export type MemberUsage = {
      * Model accounts of their own that are connected now.
      */
     connectedModels: Array<ConnectedModel>;
+    /**
+     * Since when their AI usage is counted here: when they are known to have
+     * joined the team. Nothing means it is not recorded, so nothing is
+     * counted.
+     */
+    countedSince?: string | null;
     disk?: null | MemberDisk;
     /**
      * Tokens sent to models, without those read from or written to a cache.
@@ -2138,6 +2467,11 @@ export type PasswordlessRequest = {
      */
     email: string;
     /**
+     * Email a code only if this address already has an account, and never
+     * create one. The answer is the same whether or not it has one.
+     */
+    existing_account_only?: boolean;
+    /**
      * Required when this address creates a new account; ignored for an
      * existing account, whose username remains unchanged until it claims one.
      */
@@ -2156,11 +2490,6 @@ export type PasswordlessRequest = {
      * The referral code
      */
     referral_code?: string | null;
-    /**
-     * Email a code only if this address already has an account, and never
-     * create one. The answer is the same whether or not it has one.
-     */
-    existing_account_only?: boolean;
 };
 
 export type PasswordlessStartedResponse = {
@@ -2331,10 +2660,23 @@ export type PlanCatalogEntry = {
      */
     auto_reload_default_monthly_limit_cents?: number | null;
     /**
+     * The owner's list of what the plan gives, replacing the client's own.
+     * Absent until set.
+     */
+    benefits?: Array<string> | null;
+    /**
+     * The owner's description of the plan. Absent until set.
+     */
+    description?: string | null;
+    /**
      * Included AI per seat per period, in cents at provider cost. For the
      * free plan this is its monthly hard cap.
      */
     included_ai_cents_per_seat: number;
+    /**
+     * How many routines a person on this plan may keep active at once.
+     */
+    max_active_routines: number;
     /**
      * Month-to-month subscription price per seat, cents.
      */
@@ -2343,6 +2685,10 @@ export type PlanCatalogEntry = {
      * Whether a new purchase or plan move may pick this plan today.
      */
     purchasable: boolean;
+    /**
+     * Personal storage of the plan, bytes. Absent until the owner sets it.
+     */
+    storage_quota_bytes?: number | null;
     /**
      * The tier.
      */
@@ -2768,6 +3114,50 @@ export type SendMobileWelcomeEmailResponse = {
      * Whether the lead was enrolled (false if they were already enrolled previously)
      */
     sent: boolean;
+};
+
+/**
+ * A change to the sessions widget. What it leaves out stays as it is.
+ */
+export type SessionsWidgetPatch = {
+    /**
+     * Show sessions whose agent has finished.
+     */
+    finished?: boolean | null;
+    /**
+     * Show the proposed next steps and the buttons that answer them.
+     */
+    nextSteps?: boolean | null;
+    /**
+     * How many sessions are listed, 1 to 10.
+     */
+    rows?: number | null;
+    /**
+     * Show sessions that wait for the person.
+     */
+    waiting?: boolean | null;
+};
+
+/**
+ * What the sessions widget shows.
+ */
+export type SessionsWidgetSettings = {
+    /**
+     * Sessions whose agent has finished.
+     */
+    finished?: boolean;
+    /**
+     * The next steps an agent proposed, with the buttons that answer them.
+     */
+    nextSteps?: boolean;
+    /**
+     * How many sessions are listed, 1 to 10.
+     */
+    rows?: number;
+    /**
+     * Sessions that wait for the person.
+     */
+    waiting?: boolean;
 };
 
 /**
@@ -4595,6 +4985,15 @@ export type GetAiBillingPlansData = {
     url: '/ai-billing/plans';
 };
 
+export type GetAiBillingPlansErrors = {
+    /**
+     * Internal server error
+     */
+    500: AiBillingErrorBody;
+};
+
+export type GetAiBillingPlansError = GetAiBillingPlansErrors[keyof GetAiBillingPlansErrors];
+
 export type GetAiBillingPlansResponses = {
     /**
      * Plan catalog
@@ -5160,6 +5559,30 @@ export type SetGithubPullRequestStateResponses = {
 };
 
 export type SetGithubPullRequestStateResponse2 = SetGithubPullRequestStateResponses[keyof SetGithubPullRequestStateResponses];
+
+export type GetGlobalDefaultsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/global-defaults';
+};
+
+export type GetGlobalDefaultsErrors = {
+    /**
+     * Not signed in
+     */
+    401: unknown;
+    /**
+     * The settings couldn't be read
+     */
+    500: unknown;
+};
+
+export type GetGlobalDefaultsResponses = {
+    200: GlobalDefaults;
+};
+
+export type GetGlobalDefaultsResponse = GetGlobalDefaultsResponses[keyof GetGlobalDefaultsResponses];
 
 export type ListGtmInviteLinksData = {
     body?: never;
@@ -7668,6 +8091,68 @@ export type AgentSetupResponses = {
 
 export type AgentSetupResponse2 = AgentSetupResponses[keyof AgentSetupResponses];
 
+export type GetDailyBriefData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/user/daily-brief';
+};
+
+export type GetDailyBriefErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type GetDailyBriefError = GetDailyBriefErrors[keyof GetDailyBriefErrors];
+
+export type GetDailyBriefResponses = {
+    200: DailyBriefState;
+};
+
+export type GetDailyBriefResponse = GetDailyBriefResponses[keyof GetDailyBriefResponses];
+
+export type PutDailyBriefData = {
+    body: DailyBriefSettings;
+    path?: never;
+    query?: never;
+    url: '/user/daily-brief';
+};
+
+export type PutDailyBriefErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type PutDailyBriefError = PutDailyBriefErrors[keyof PutDailyBriefErrors];
+
+export type PutDailyBriefResponses = {
+    200: DailyBriefSettings;
+};
+
+export type PutDailyBriefResponse = PutDailyBriefResponses[keyof PutDailyBriefResponses];
+
+export type PostDailyBriefShownData = {
+    body: DailyBriefShownRequest;
+    path?: never;
+    query?: never;
+    url: '/user/daily-brief/shown';
+};
+
+export type PostDailyBriefShownErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type PostDailyBriefShownError = PostDailyBriefShownErrors[keyof PostDailyBriefShownErrors];
+
+export type PostDailyBriefShownResponses = {
+    200: DailyBriefShownResponse;
+};
+
+export type PostDailyBriefShownResponse = PostDailyBriefShownResponses[keyof PostDailyBriefShownResponses];
+
 export type GetUserNamesData = {
     body: PostGetNamesRequestBody;
     path?: never;
@@ -7816,6 +8301,71 @@ export type PutPersonalHomeLayoutResponses = {
 };
 
 export type PutPersonalHomeLayoutResponse = PutPersonalHomeLayoutResponses[keyof PutPersonalHomeLayoutResponses];
+
+export type GetHomeWidgetsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/user/home-widgets';
+};
+
+export type GetHomeWidgetsErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type GetHomeWidgetsError = GetHomeWidgetsErrors[keyof GetHomeWidgetsErrors];
+
+export type GetHomeWidgetsResponses = {
+    200: HomeWidgets;
+};
+
+export type GetHomeWidgetsResponse = GetHomeWidgetsResponses[keyof GetHomeWidgetsResponses];
+
+export type PatchHomeWidgetsData = {
+    body: HomeWidgetSettingsPatch;
+    path?: never;
+    query?: never;
+    url: '/user/home-widgets';
+};
+
+export type PatchHomeWidgetsErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type PatchHomeWidgetsError = PatchHomeWidgetsErrors[keyof PatchHomeWidgetsErrors];
+
+export type PatchHomeWidgetsResponses = {
+    200: HomeWidgetSettings;
+};
+
+export type PatchHomeWidgetsResponse = PatchHomeWidgetsResponses[keyof PatchHomeWidgetsResponses];
+
+export type ReportHomeWidgetsData = {
+    body: HomeSurfaceReport;
+    path?: never;
+    query?: never;
+    url: '/user/home-widgets/report';
+};
+
+export type ReportHomeWidgetsErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type ReportHomeWidgetsError = ReportHomeWidgetsErrors[keyof ReportHomeWidgetsErrors];
+
+export type ReportHomeWidgetsResponses = {
+    /**
+     * Taken
+     */
+    204: void;
+};
+
+export type ReportHomeWidgetsResponse = ReportHomeWidgetsResponses[keyof ReportHomeWidgetsResponses];
 
 export type GetUserLanguageData = {
     body?: never;

@@ -2,8 +2,11 @@ export default {
   title: 'Загрузки',
   description: 'Установите Rox на компьютер и телефон.',
   descriptionInDesktopApp: 'Установите Rox на телефон.',
+  descriptionSoon: 'Приложения Rox для компьютера и телефона.',
   desktopTitle: 'Приложение для компьютера (Alpha)',
   desktopDownload: 'Скачать Rox Alpha',
+  desktopApp: 'Rox для macOS и Linux',
+  desktopSoon: 'Приложение ещё не вышло. Пока пользуйтесь Rox в браузере.',
   macosRequirement:
     'Требуется macOS 14 (Sonoma) или новее на Mac с процессором Apple silicon.',
   macosIntelRequirement:
@@ -19,6 +22,9 @@ export default {
   downloadForMacIntel: 'Скачать для Mac (Intel)',
   downloadForLinux: 'Скачать для Linux',
   mobileTitle: 'Мобильное приложение',
+  mobileApp: 'Rox для iPhone и Android',
+  mobileSoon:
+    'Приложение ещё не вышло. Пока открывайте Rox в браузере телефона.',
   scanDescription: 'Отсканируйте код, чтобы установить Rox на телефон.',
   phone: 'Телефон',
   appStorePrompt: 'Скачать Rox в App Store',

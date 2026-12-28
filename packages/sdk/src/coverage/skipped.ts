@@ -102,13 +102,22 @@ export const authExcluded = [
   'getAiBillingSummary',
   'getCodexConnection',
   'getCursorApiKey',
+  // When a person's own brief opens in the app and what it leaves out.
+  'getDailyBrief',
+  'postDailyBriefShown',
+  'putDailyBrief',
   'getGithubPullRequestMergeability',
   // PR page lifecycle controls follow the existing web-only GitHub actions.
   'getGithubPullRequestMergeOptions',
   // Internal progress reader for the same web-only PR lifecycle actions.
   'getGithubPullRequestMergeStatus',
   'getGtmInviteOffer',
+  'getGlobalDefaults',
   'getHomeLayouts',
+  // Settings of the app's own Home widgets, and what Home reports about them.
+  'getHomeWidgets',
+  'patchHomeWidgets',
+  'reportHomeWidgets',
   'getLegacyUserPermissions',
   'getPermissions',
   // Renewal and scheduled-plan details are part of the app's billing settings.
@@ -448,6 +457,10 @@ export const staticFilesBacklog =
   [] as const satisfies readonly (keyof StaticFilesSdk)[];
 
 export const storageExcluded = [
+  // Accepting or rejecting an agent's suggested edit is a person's choice made
+  // in the discussion, and the server refuses programs.
+  'listSuggestedEdits',
+  'decideSuggestedEdit',
   // A discussion follows its text or block when the editor moves it; moved on
   // its own it would leave them behind.
   'entityMessageMoveThread',
@@ -638,6 +651,12 @@ export const storageExcluded = [
   'meetingLeave',
   'meetingParticipants',
   'mentionPreviews',
+  // A messenger bot is connected with its token in the owner's own session,
+  // so a program never holds or replaces it.
+  'messengerBotChats',
+  'messengerBotConnect',
+  'messengerBotDisconnect',
+  'messengerBots',
   // Idempotent lazy upgrade of a legacy v0 Office archive into a live sync room on editor open.
   'openOfficeDocument',
   // An agent's approval request card: a person in the channel reads and

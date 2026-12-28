@@ -1,4 +1,5 @@
 import ArrowUpRight from '@icon/system/regular/arrow-up-right.svg';
+import { OPEN } from '../core/availability';
 import { setPageSeo } from '../../../app/utils/utilSeo';
 import { FeaturePageFaq, FeaturePageSection } from '../components/FeaturePage';
 import { HomepageClosing } from '../components/HomepageClosing';
@@ -28,16 +29,16 @@ else console.log('No matches. Try another search term.');`;
 
 const sdkFaq = [
   {
-    q: 'Which parts of Macro can I use?',
+    q: 'Which parts of Rox can I use?',
     a: 'The SDK covers email, chat, documents, tasks, calendars, calls, CRM records, and databases.',
   },
   {
     q: 'Can I run a script on a schedule?',
-    a: 'Yes. Use the SDK to create a Macro Routine that runs TypeScript on a schedule. For example, every Monday it can post overdue tasks in your team’s channel.',
+    a: 'Yes. Use the SDK to create a Rox Routine that runs TypeScript on a schedule. For example, every Monday it can post overdue tasks in your team’s channel.',
   },
   {
     q: 'Whose permissions does my script use?',
-    a: 'Your script has the same access as the account that created its API key. Macro checks access on every request.',
+    a: 'Your script has the same access as the account that created its API key. Rox checks access on every request.',
   },
   {
     q: 'Can I use JavaScript?',
@@ -47,9 +48,10 @@ const sdkFaq = [
     q: 'When would I use MCP?',
     a: (
       <>
-        Use <a href="/docs/AI/mcp/overview">MCP</a> to connect Claude or ChatGPT
-        to Macro. Use the SDK to write your own scripts or build an agent into
-        your app.
+        <a href="/docs/AI/mcp/overview">MCP</a>{' '}
+        {OPEN.mcp ? 'connects' : 'is coming soon and will connect'} Claude or
+        ChatGPT to Rox. Use the SDK to write your own scripts or build an agent
+        into your app.
       </>
     ),
   },
@@ -57,9 +59,9 @@ const sdkFaq = [
 
 export function RouteSdk() {
   setPageSeo({
-    title: 'Macro SDK — Build on your workspace',
+    title: 'Rox SDK — Build on your workspace',
     description:
-      'Use one TypeScript client to read email, create tasks and post in Macro channels. Build your own tools and agents with @rox-one/sdk.',
+      'Use one TypeScript client to read email, create tasks and post in Rox channels. Build your own tools and agents with @rox-one/sdk.',
     path: '/sdk',
   });
   return (
@@ -88,8 +90,8 @@ export function RouteSdk() {
 
         <FeaturePageSection
           id="sdk-uses"
-          title="Read and write data in Macro."
-          description="Use one API key to automate work across Macro. Your script can turn a call transcript into meeting notes and assign follow-up tasks."
+          title="Read and write data in Rox."
+          description="Use one API key to automate work across Rox. Your script can turn a call transcript into meeting notes and assign follow-up tasks."
         >
           <SdkFlow />
         </FeaturePageSection>
@@ -97,7 +99,7 @@ export function RouteSdk() {
         <FeaturePageSection
           id="sdk-events"
           title="Respond to events in real time."
-          description="Run code whenever something happens in Macro. Turn incoming emails into tasks, notify your team in chat, or trigger a workflow in another app."
+          description="Run code whenever something happens in Rox. Turn incoming emails into tasks, notify your team in chat, or trigger a workflow in another app."
         >
           <SdkEventStream />
         </FeaturePageSection>
@@ -110,7 +112,7 @@ export function RouteSdk() {
           <header class="product-feature-intro">
             <h2 id="sdk-setup-title">Run your first script.</h2>
             <p>
-              Use the Macro SDK in TypeScript or JavaScript. You’ll need a Macro
+              Use the Rox SDK in TypeScript or JavaScript. You’ll need a Rox
               account and a runtime like Node.js or Bun.
             </p>
           </header>
@@ -123,8 +125,8 @@ export function RouteSdk() {
             <li class="sdk-step">
               <h3>Create an API key</h3>
               <p>
-                In Macro, open <strong>Settings → API Keys</strong> and create a
-                key. Macro shows it only once. Replace <code>mak_…</code> below
+                In Rox, open <strong>Settings → API Keys</strong> and create a
+                key. Rox shows it only once. Replace <code>mak_…</code> below
                 with your key. Building an agent? Give it{' '}
                 <a href="/app/signup/agent" target="_self">
                   its own account
@@ -168,7 +170,7 @@ export function RouteSdk() {
 
         <FeaturePageFaq
           id="sdk-faq-title"
-          title="Questions about the Macro SDK"
+          title="Questions about the Rox SDK"
           items={sdkFaq}
         />
       </div>

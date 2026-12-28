@@ -4,15 +4,21 @@ name = "home_layouts_core"
 publish = false
 version = "0.1.0"
 
+[features]
+toolset = ["dep:schemars"]
+
 [dependencies]
 workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
+chrono = { workspace = true, features = ["serde"] }
 entity_access_core = { workspace = true, default-features = false }
 rootcause = { workspace = true }
 rox_user_id = { workspace = true }
+schemars = { workspace = true, optional = true }
 serde = { workspace = true }
+strum = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
-utoipa = { workspace = true, features = ["uuid"] }
+utoipa = { workspace = true, features = ["chrono", "uuid"] }
 uuid = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]

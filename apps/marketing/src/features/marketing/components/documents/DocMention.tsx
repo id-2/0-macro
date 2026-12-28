@@ -85,19 +85,19 @@ export const people = {
   julia: {
     kind: 'person',
     label: homepagePeople.julia.name,
-    detail: 'julia@coparse.com',
+    detail: 'julia@rox.one',
     photo: homepagePeople.julia.photo,
   },
   teo: {
     kind: 'person',
     label: homepagePeople.teo.name,
-    detail: 'teo@coparse.com',
+    detail: 'teo@rox.one',
     photo: homepagePeople.teo.photo,
   },
   gabriel: {
     kind: 'person',
     label: homepagePeople.gabriel.name,
-    detail: 'gabriel@coparse.com',
+    detail: 'gabriel@rox.one',
     photo: homepagePeople.gabriel.photo,
   },
 } satisfies Record<string, DocMentionItem>;

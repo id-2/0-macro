@@ -431,6 +431,10 @@ removing one node and creating another. Delete a subtree by removing its node;
 extracting a surviving child in the same proposal moves it before deletion.
 Data maps can contain nested schema containers, including other trees.
 
+A native node whose ID selector returns `undefined` is left out of the state
+with its subtree, and writes keep it in the document. Undoing a move out of a
+parent another peer deleted can leave such a node.
+
 `setState` recipes use Immer drafts and may mutate and return the draft, return
 an immutable replacement, or return nothing after mutation. Published state is
 frozen. Invalid trees (duplicate IDs, cycles, malformed data or non-JSON values)

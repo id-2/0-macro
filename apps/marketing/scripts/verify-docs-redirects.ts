@@ -112,7 +112,7 @@ for (const rule of config.redirects)
   assert(!/[?#]/.test(rule.source + rule.destination));
 assert.equal(
   destination('/product/email?from=docs#sharing').href,
-  'https://rox.one/email?from=docs#sharing'
+  'https://rox.one/docs/product/email?from=docs#sharing'
 );
 assert.equal(
   destination('/product/email.md').pathname,
@@ -129,8 +129,7 @@ for (const source of [
     'utf8'
   );
   assert(
-    html.includes(`id="${target.hash.slice(1)}"`) ||
-      html.includes(`id="guide-${target.hash.slice(1)}"`),
+    html.includes(`id="${target.hash.slice(1)}"`),
     `${source}: legacy heading is missing at ${target.pathname}`
   );
 }

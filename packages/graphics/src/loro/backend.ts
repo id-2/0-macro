@@ -1,4 +1,4 @@
-import { Mirror, SyncDirection } from '@loro-mirror/core';
+import { Mirror, readState, SyncDirection } from '@loro-mirror/core';
 import { LoroDoc, type PeerID, UndoManager } from 'loro-crdt';
 import type { GraphicsBackend } from '../core/backend';
 import type { GraphicsDocument } from '../core/model';
@@ -9,20 +9,30 @@ import {
   readArtifactLibrary,
   subscribeArtifactLibrary,
 } from './artifact-library';
-import { readScene, writeScene } from './scene-mapping';
+import { createRegisterKeeper } from './history-registers';
+import { readScene, type SceneProjection, writeScene } from './scene-mapping';
 import { canvasSchema } from './schema';
 
 type Source = Parameters<Parameters<GraphicsBackend['subscribe']>[0]>[0];
 /** Host bookkeeping is durable but must not become a scene undo step. */
 export const GRAPHICS_METADATA_ORIGIN = 'graphics:metadata';
 
+const LAST_READS = new WeakMap<
+  LoroDoc,
+  Readonly<{ version: string; document: GraphicsDocument }>
+>();
+
+/** The scene of a document no editor is open on. Opening a canvas checks it
+ * several times over; a version that was read is not read again. */
 export function readLoroGraphicsDocument(doc: LoroDoc, rootId: string) {
-  const mirror = new Mirror({ doc, schema: canvasSchema });
-  try {
-    return readScene(mirror.getState().scene, rootId).document;
-  } finally {
-    mirror.dispose();
-  }
+  // Reading the frontiers commits what is pending, as reading the state does.
+  const version = JSON.stringify(doc.frontiers());
+  const last = LAST_READS.get(doc);
+  if (last?.version === version && last.document.rootId === rootId)
+    return last.document;
+  const { document } = readScene(readState(doc, canvasSchema).scene, rootId);
+  LAST_READS.set(doc, { version, document });
+  return document;
 }
 
 export function createLoroSeed(seed: GraphicsDocument): Uint8Array {
@@ -80,7 +90,7 @@ function graphicsBackend(
   canEdit: () => boolean = () => true
 ) {
   const mirror = new Mirror({ doc, schema: canvasSchema });
-  let projection: ReturnType<typeof readScene>;
+  let projection: SceneProjection;
   try {
     projection = readScene(mirror.getState().scene, rootId);
   } catch (error) {
@@ -92,12 +102,13 @@ function graphicsBackend(
     maxUndoSteps: 100,
     excludeOriginPrefixes: [GRAPHICS_METADATA_ORIGIN],
   });
+  const keepingRegisters = createRegisterKeeper(doc, GRAPHICS_METADATA_ORIGIN);
   let disposed = false;
   let applyingLocal = false;
   const listeners = new Set<(source: Source) => void>();
   const updates = new Set<(bytes: Uint8Array) => void>();
   const refresh = (source: Source) => {
-    projection = readScene(mirror.getState().scene, rootId);
+    projection = readScene(mirror.getState().scene, rootId, projection);
     for (const listener of listeners) listener(source);
   };
   const local = (source: Source, action: () => void) => {
@@ -166,13 +177,13 @@ function graphicsBackend(
     undo() {
       if (!disposed && history.canUndo())
         local('history', () => {
-          history.undo();
+          keepingRegisters(() => history.undo());
         });
     },
     redo() {
       if (!disposed && history.canRedo())
         local('history', () => {
-          history.redo();
+          keepingRegisters(() => history.redo());
         });
     },
     subscribe(listener: (source: Source) => void) {

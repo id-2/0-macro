@@ -482,16 +482,16 @@ describe('canonical sign-in screen contract (R-00..R-11)', () => {
     ).toBeTruthy();
   });
 
-  it('paints the boot mark inline and lets Vite prefix the installed artwork', () => {
+  it('shares the animated vector between boot and tab before the app mounts', () => {
     const html = readFileSync(
       resolve(__dirname, '../../../../index.html'),
       'utf8'
     );
     expect(html).not.toContain('src="%ASSETS_PATH%/rox-mark.png"');
-    expect(html).toMatch(/<svg [^>]*class="bs-mark"/);
+    expect(html).toContain('<img class="bs-mark" src="/rox-mark.svg?v=a82a6ec3a64f"');
     // The build base is `/app`: `%BASE_URL%x` would become `/appx`.
     expect(html).not.toContain('%BASE_URL%');
-    expect(html).toContain('href="/rox-mark.png"');
+    expect(html).toContain('href="/rox-mark.svg?v=a82a6ec3a64f"');
     expect(html).toContain('href="/apple-touch-icon.png"');
     expect(html).toContain('href="/manifest.json"');
   });

@@ -904,6 +904,8 @@ the shimmer.
   Herdr workspace. **Branch** shows `main`
   and cannot be changed for local sessions. The native Claude/Codex TUI remains
   interactive in Herdr, and local turns appear in the Macro transcript.
+- A new chat with Rox starts on the person's last model, else the one the platform
+  owner set for everyone, else the plan's default;
 - Sending starts a session with the chosen agent's configured default model;
   a model selected from its Model row overrides that default for one send.
   Press the pin beside **Model** to keep a non-default choice across sends and
@@ -976,9 +978,9 @@ the shimmer.
   listed).
   On the desktop app, **Machines** opens with a **This computer** card that sets
   up the bundled macrod daemon in one click: **Set up** detects installed agents,
-  then **Set up <agent>** starts, pairs (auto-approved, no code) and creates a
-  private `@<agent>` coding agent on it. Before this computer is paired, a
-  dismissible **Run agents on this computer** invitation appears above the
+  then **Set up <agent>** starts, pairs (a **Connect this computer to your
+  account?** dialog asks first; no code to type) and creates a private
+  `@<agent>` coding agent on it. Before this computer is paired, a dismissible **Run agents on this computer** invitation appears above the
   Agents new-conversation and active-session inputs. Clicking it runs the same
   setup in a dialog; dismissing it affects only this desktop installation and
   signed-in user.
@@ -1879,6 +1881,12 @@ and the passage is highlighted in the document with the comment floating beside 
 A passage that is missing, spans blocks, or repeats with no occurrence chosen is
 refused with no highlight left behind. The comment is posted as the agent with a
 **from <user>** pill, and needs the user's comment access to the document.
+
+Asked in a thread on selected text to change that text, the agent uses `SuggestEdit`
+with `documentId`, `threadId`, `replacement` and `reason`. The document does not
+change: the reason is posted as the agent's reply with the suggested edit under it,
+and the row reads **Suggested an edit in** the document. Only a person with edit
+access accepts or rejects it (see [documents](documents.md#suggested-edits)).
 
 Project rows include **Find projects**, **Read project**, **Create project <name>**,
 **Update project**, **Add N tasks to project**, and **Remove N tasks from project**.
@@ -2818,31 +2826,58 @@ content: they are static text in `request-builder/core/templates.ts`.
 
 ### Suggestions while drafting
 
-The **Options** button shows a dot when the draft matches a library workflow.
-Open the panel to see the matched phrase, the proposed prompt, rule, checklist,
-workflow and evaluation metric. For example, asking to review a pull request
-selects a read-only review. Asking to open one selects preparation steps.
-A message that mentions two tasks can offer up to three different workflows.
-There is no suggestion when no phrase matches.
+Choose **View suggestions** above the message or open **Options**. A matching
+draft shows the phrase that triggered the suggestion and up to three workflows.
+For example, asking to review a pull request keeps the task read-only. Asking
+to open one selects preparation steps. The catalog text is in Russian. Matching
+supports English, Russian and explicit workflow IDs such as `W013`.
 
-**Customize** lets you exclude individual cards, cycle their alternatives,
-fill in prompt fields, and review the proposed text. Empty fields refer to the
-corresponding data in the request. They do not expose examples or read files.
-The catalog text is in Russian, with Russian and English matching. You can also
-enter a workflow ID such as `W013` in the draft.
+**Customize** shows the prompt, rule, checklist, workflow and evaluation metric.
+Cycle alternatives, exclude cards or fill in fields. Empty fields refer to the
+corresponding information in the request. **Add to instructions** appends the
+selection to your existing text. Check the preview before sending. Closing the
+panel keeps applied choices and discards unconfirmed edits. You can update or
+undo the addition until you edit the instructions manually. Manual edits also
+end attribution to the original cards. **Use for next messages in this chat**
+retains applied instructions even when the next draft changes topic.
 
-**Add to instructions** appends the selection to your existing instructions.
-The normal preview and send paths handle it as editable text. You can update
-the addition or undo it until you edit those instructions yourself. Closing
-Options discards unconfirmed choices. Applied text follows the same per-chat
-retention and logout rules as other instructions. **Use for next messages in
-this chat** also retains applied text when the next draft has a different topic.
-Suggestions do not grant permissions, execute workflows or record metrics.
+Matching reads the first 4,096 characters locally. It does not inspect attached
+files, call a model or change permissions. The full catalog loads on demand.
+Templates and manual instructions remain available if loading fails.
 
-Matching uses the first 4,096 characters of the draft in the browser. It never
-queries personal prompt history, reads attachments or sends the draft to a
-separate service. The larger card catalog loads only when Options shows a match.
-If loading fails, templates and manual instructions remain available.
+### Rate suggestions and inspect results
+
+After sending a selection, choose **Yes** or **No** below the completed reply.
+Press the selected button again to undo. Only the latest vote per send counts.
+For example, choose the second prompt in `W013`, apply it, send and rate the
+reply **Yes**. Open the same task again to see **Based on your ratings** and
+**Show original** if the alternative now ranks first.
+
+The picker compares cards for the same workflow and baseline prompt. Each
+positive rating contributes one point to the included cards. Each negative
+rating subtracts one. An eligible alternative must score above zero and beat
+the default. Explicit card choices and review boundaries take precedence.
+No field values are replayed. Unrated replies have no influence.
+
+Open **Options → Suggestion statistics** even with an empty draft.
+
+- Attempts include failed delivery. Accepted sends include queued messages.
+  A successful queue edit or removal excludes the original from learning.
+- Results appear when this device loads the matching confirmed turn. A
+  pending attempt can mean the transcript has not loaded. Interrupted replies
+  are separate. Helpfulness is the share of **Yes** among rated replies only.
+- Mean time uses pairs of valid server timestamps from the confirmed prompt
+  to the final reply. It excludes time spent waiting for dispatch. JSON syntax
+  is checked only when the JSON answer format was selected. A metric card is
+  an instruction. Criteria that need reference answers are not auto-scored.
+
+The local history keeps the latest 200 attempts per account on this device.
+It stores identifiers, outcomes, timings and votes without conversation text
+or filled fields. Drafts still follow their usual retention rules. Pausing
+disables new tracking and personalization. A delivery already in progress can
+still be linked or invalidated. **Reset history** clears ratings and statistics
+without deleting messages. Signing out clears the history. When storage is
+unavailable, changes last only for this page.
 
 To refresh the reviewed v2 catalog, run
 `node apps/web/scripts/import-request-library.mjs /path/to/catalog.json`
@@ -2885,7 +2920,9 @@ Bots** ([bots guide](../guides/bots.md)).
 - **Ready-made bots** are in the extensions gallery under **Bots**. **Add bot**
   makes a bot of the person's own, with all its automations off, and opens the
   chat with it. A template they have already shows **You have it** and leads to
-  that bot's chat (**View**, then **Open chat**); it makes no second bot. Later
+  that bot's chat (**View**, then **Open chat**). If the chat cannot open, the
+  bot's profile offers another way to it. After deletion the template can be
+  added again, even if the gallery has yet to refresh its list. Later
   versions are offered part by part under **Bot updates** and never applied by
   themselves.
 - **The model** is chosen by Rox and shown nowhere, including to agents. A

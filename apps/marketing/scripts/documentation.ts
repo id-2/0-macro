@@ -4,6 +4,7 @@ import { compile } from '@mdx-js/mdx';
 import remarkGfm from 'remark-gfm';
 import type { Plugin } from 'vite';
 import { parse } from 'yaml';
+import availability from '../seo/availability.json';
 import redirects from '../seo/page-redirects.json';
 import { FEATURE_PAGES } from '../src/features/marketing/core/navigation';
 import { TUTORIAL_VIDEOS } from '../src/features/marketing/core/tutorial-videos';
@@ -27,6 +28,10 @@ interface DocNode {
 }
 type NavigationItem = string | { group: string; pages: NavigationItem[] };
 
+/** Demos of these guides live on the product page, so the guide leaves them out. */
+const hasProductPage = (slug: string) =>
+  FEATURE_PAGES.some((page) => page.guide === `/docs/${slug}`);
+
 export function docsHref(href: string, slug = ''): string {
   if (href.startsWith('https://rox.one/video/tutorials/'))
     return href.slice('https://rox.one'.length);
@@ -34,10 +39,7 @@ export function docsHref(href: string, slug = ''): string {
   if (/^https:\/\/docs\.rox\.one(?:\/|$)/.test(href)) {
     href = href.slice('https://docs.rox.one'.length) || '/';
   }
-  const isFeature = FEATURE_PAGES.some(
-    (page) => page.guide === `/docs/${slug}`
-  );
-  if (href.startsWith('#')) return isFeature ? `#guide-${href.slice(1)}` : href;
+  if (href.startsWith('#')) return href;
   if (/^(?:[a-z]+:|\/\/)/i.test(href)) return href;
   if (/^\/(?:images|videos|logo)\//.test(href) || href === '/favicon.svg')
     return `/docs-assets${href}`;
@@ -50,12 +52,6 @@ export function docsHref(href: string, slug = ''): string {
   const clean = target.replace(/\.(mdx?|html)$/, '').replace(/\/$/, '');
   const source = `/docs${clean && clean !== 'index' ? `/${clean}` : ''}`;
   const destination = (redirects as Record<string, string>)[source] ?? source;
-  if (FEATURE_PAGES.some((page) => page.href === destination)) {
-    const hashAt = suffix.indexOf('#');
-    const query = hashAt < 0 ? suffix : suffix.slice(0, hashAt);
-    const hash = hashAt < 0 ? '' : suffix.slice(hashAt + 1);
-    return `${destination}${query}#guide${hash ? `-${hash}` : ''}`;
-  }
   return `${destination}${suffix}`;
 }
 
@@ -73,6 +69,14 @@ export function readDoc(filename: string) {
     throw new Error(`Missing title: ${filename}`);
   return {
     title: meta.title,
+    navTitle:
+      'sidebarTitle' in meta && typeof meta.sidebarTitle === 'string'
+        ? meta.sidebarTitle
+        : meta.title,
+    searchWords:
+      'keywords' in meta && Array.isArray(meta.keywords)
+        ? meta.keywords.join(' ')
+        : '',
     description:
       'description' in meta && typeof meta.description === 'string'
         ? meta.description
@@ -100,7 +104,7 @@ function files(directory: string): string[] {
 
 function docsIndex(full = false): string {
   return (
-    '# Macro documentation\n\n' +
+    '# Rox documentation\n\n' +
     files(docsRoot)
       .filter((file) => file.endsWith('.mdx'))
       .sort()
@@ -118,9 +122,7 @@ function docsIndex(full = false): string {
 
 function documentationMarkup(slug: string, title: string) {
   return () => (tree: DocNode) => {
-    const isFeature = FEATURE_PAGES.some(
-      (page) => page.guide === `/docs/${slug}`
-    );
+    const dropDemos = hasProductPage(slug);
     const ids = new Map<string, number>();
     const text = (node: DocNode): string =>
       node.value ?? node.children?.map(text).join('') ?? '';
@@ -159,15 +161,14 @@ function documentationMarkup(slug: string, title: string) {
         node.data = {
           ...node.data,
           hProperties: {
-            id: `${isFeature ? 'guide-' : ''}${count ? `${base}-${count}` : base}`,
+            id: count ? `${base}-${count}` : base,
           },
         };
         // The page shell owns the single H1.
         if (node.depth === 1) node.depth = 2;
       }
-      if (isFeature) {
+      if (dropDemos) {
         node.children = node.children?.filter((child) => {
-          // The feature page owns the demos. Keep the written reference only.
           if (
             ['video', 'iframe', 'img', 'GuideGraphic', 'Frame'].includes(
               child.name ?? ''
@@ -200,9 +201,26 @@ function documentationMarkup(slug: string, title: string) {
   };
 }
 
+/**
+ * The text exports carry no components: a `<Soon>` notice stays as a paragraph
+ * until its item opens, and `<Open>` text appears once it has.
+ */
+export function resolveAvailability(
+  body: string,
+  open: Record<string, unknown> = availability
+): string {
+  return body.replace(
+    /<(Soon|Open) of="(\w+)">\n([\s\S]*?)<\/\1>\n?/g,
+    (_match, tag: string, item: string, text: string) =>
+      Boolean(open[item]) === (tag === 'Open')
+        ? text.replace(/^ {2}/gm, '')
+        : ''
+  );
+}
+
 function markdownDoc(filename: string, slug: string): string {
   const { title, body } = readDoc(filename);
-  const linked = body
+  const linked = resolveAvailability(body)
     .replace(
       /(href|src|poster)="([^"]+)"/g,
       (_, attr, url) => `${attr}="${docsHref(url, slug)}"`
@@ -241,16 +259,15 @@ export function documentation(): Plugin {
             const slug = path
               .relative(docsRoot, filename)
               .replace(/\.mdx$/, '');
-            const { title, description, body } = readDoc(filename);
+            const { title, navTitle, searchWords, description, body } =
+              readDoc(filename);
             return {
               slug,
               href: docsHref(`/${slug}`),
               title,
+              navTitle,
               description,
-              keywords: [...body.matchAll(/^#{1,6} (.+)$/gm)]
-                .map((m) => m[1])
-                .join(' '),
-              text: `${description} ${body}`
+              text: `${title} ${searchWords} ${description} ${body}`
                 .replace(/<[^>]*>/g, ' ')
                 .replace(/\s+/g, ' '),
             };
@@ -262,7 +279,7 @@ export function documentation(): Plugin {
         ) => {
           for (const item of items) {
             if (typeof item === 'string')
-              groups.set(item, trail.join(' · ') || 'Guides');
+              groups.set(item, trail.join(' · ') || 'Документация');
             else collectGroups(item.pages, [...trail, item.group]);
           }
         };
@@ -270,9 +287,10 @@ export function documentation(): Plugin {
         const searchPages = curateSearchPages([
           ...publicSearchPages((filename) => this.addWatchFile(filename)),
           ...pages.map((page) => ({
-            ...page,
-            context: groups.get(page.slug) ?? 'Guides',
-            iconHref: `/docs/${page.slug}`,
+            href: page.href,
+            title: page.navTitle,
+            context: groups.get(page.slug) ?? 'Документация',
+            text: page.text,
           })),
         ]);
         if (id === resolvedSearchId)

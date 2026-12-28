@@ -10,8 +10,8 @@ rail until a person shows it in Customize sidebar.
   to it. A search with no match offers **Show all examples**.
 - `/app/examples/<id>` shows the example's materials (documents and task lists)
   on one page, and one button that opens the matching section: Tasks, Projects,
-  Drive, Knowledge Base, Home, Mail, or Agents. An unknown id shows a message
-  with a way back to the catalog.
+  Drive, Knowledge Base, Home's Brief tab, Mail, or Agents. An unknown id shows
+  a message with a way back to the catalog.
 - The materials ship with the web app: nothing is requested from the backend,
   and opening an example creates nothing in the workspace. Russian and English
   have their own texts; other languages show the English ones.

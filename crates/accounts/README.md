@@ -15,11 +15,15 @@ lists what this group may depend on. `just hakari` reports edges that break it.
 | [`account_manager/core`](account_manager/core/AGENTS.md) (package `account_manager_core`) | Part of `account_manager`: the domain: models, ports and services. No I/O. |
 | [`account_manager/inbound`](account_manager/inbound/AGENTS.md) (package `account_manager_inbound`) | Part of `account_manager`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
 | [`account_manager/outbound`](account_manager/outbound/AGENTS.md) (package `account_manager_outbound`) | Part of `account_manager`: the outbound adapters behind the core's ports: storage, queues and external clients. |
+| [`daily_briefs`](daily_briefs/AGENTS.md) | When a person's daily brief opens by itself, which sources it leaves out, and the last day it opened. |
+| [`daily_briefs/core`](daily_briefs/core/AGENTS.md) (package `daily_briefs_core`) | Part of `daily_briefs`: the domain: models, ports and services. No I/O. |
+| [`daily_briefs/inbound`](daily_briefs/inbound/AGENTS.md) (package `daily_briefs_inbound`) | Part of `daily_briefs`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
+| [`daily_briefs/outbound`](daily_briefs/outbound/AGENTS.md) (package `daily_briefs_outbound`) | Part of `daily_briefs`: the outbound adapters behind the core's ports: storage, queues and external clients. |
 | [`gtm_invite`](gtm_invite/) | Belongs to growth/GTM tooling: personal, time-limited signup links Macro staff create for prospects. |
 | [`gtm_invite/core`](gtm_invite/core/) (package `gtm_invite_core`) | Part of `gtm_invite`: the domain: models, ports and services. No I/O. |
 | [`gtm_invite/inbound`](gtm_invite/inbound/) (package `gtm_invite_inbound`) | Part of `gtm_invite`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
 | [`gtm_invite/outbound`](gtm_invite/outbound/) (package `gtm_invite_outbound`) | Part of `gtm_invite`: the outbound adapters behind the core's ports: storage, queues and external clients. |
-| [`home_layouts`](home_layouts/AGENTS.md) | Which widgets Home shows: a person's own layout, a team's default and the installation's default. |
+| [`home_layouts`](home_layouts/AGENTS.md) | Which widgets Home shows: a person's own layout, a team's default and the installation's default; settings of the mail and sessions widgets and what Home reports about its widgets. |
 | [`home_layouts/core`](home_layouts/core/AGENTS.md) (package `home_layouts_core`) | Part of `home_layouts`: the domain: models, ports and services. No I/O. |
 | [`home_layouts/inbound`](home_layouts/inbound/AGENTS.md) (package `home_layouts_inbound`) | Part of `home_layouts`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
 | [`home_layouts/outbound`](home_layouts/outbound/AGENTS.md) (package `home_layouts_outbound`) | Part of `home_layouts`: the outbound adapters behind the core's ports: storage, queues and external clients. |

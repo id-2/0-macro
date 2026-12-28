@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM messenger_bot_chat WHERE account_id = $1 AND remote_id = $2 AND chat_id IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3ea4efecace87c467a64030e4d88244853ee95e1ad33f45e49d57cab5ec1f3d6"
+}

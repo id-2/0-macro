@@ -23,8 +23,7 @@ import {
 } from '../../core/homepage-demo-people';
 
 /** Other participants in the local #launch demo. */
-export const LAUNCH_MEMBERS =
-  'Eric Hayes, Rahul Batra, Wolf Mermelstein +1 other';
+export const LAUNCH_MEMBERS = 'Eric Holm, Rahul Bose, Wolf Meyer +1 other';
 
 export type ShareLevel = 'view' | 'comment' | 'edit';
 type Level = ShareLevel;

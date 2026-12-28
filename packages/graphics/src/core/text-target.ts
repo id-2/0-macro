@@ -10,7 +10,7 @@ export function textTargetAt(
   document: GraphicsDocument,
   point: Point
 ): string | undefined {
-  for (const id of drawableIds(document).reverse()) {
+  for (const id of [...drawableIds(document)].reverse()) {
     const { item, transform: world } = shapeProjection(document, id);
     if (!item || item.appearance.opacity === 0) continue;
     const local = transformPoint(inverse(world), point);

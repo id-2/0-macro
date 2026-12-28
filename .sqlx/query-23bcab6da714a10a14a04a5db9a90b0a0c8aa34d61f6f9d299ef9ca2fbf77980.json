@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT settings as \"settings: Json<HomeWidgetSettings>\"\n            FROM home_widget_settings WHERE user_id = $1\n            FOR SHARE\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "settings: Json<HomeWidgetSettings>",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "23bcab6da714a10a14a04a5db9a90b0a0c8aa34d61f6f9d299ef9ca2fbf77980"
+}

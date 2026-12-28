@@ -997,7 +997,19 @@ export const externalChatRoute = defineRoute({
   claim: ({ chatId }) => ({ namespace: 'external-chat', id: chatId }),
 });
 
-/** External: outside messaging accounts (WhatsApp) linked into Rox. */
+/** A messenger reached through the viewer's own bot: its connection and chats. */
+export const externalBotRoute = defineRoute({
+  info: OPEN_TO_AGENTS,
+  id: 'external-bot',
+  path: 'bot/:messenger',
+  params: z.object({
+    messenger: z.enum(['telegram', 'max', 'vk_teams', 'bitrix24', 'lark']),
+  }),
+  remountKey: ({ messenger }) => messenger,
+  claim: ({ messenger }) => ({ namespace: 'external-bot', id: messenger }),
+});
+
+/** External: outside messaging accounts and bots connected to Rox. */
 export const externalRoute = defineRoute({
   info: OPEN_TO_AGENTS,
   id: 'view-external',

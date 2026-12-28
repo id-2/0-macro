@@ -4,6 +4,7 @@ import type {
   PlatformAdminRow,
   PlatformAdminsResponse,
 } from './client';
+import { reasonName } from './labels';
 import {
   type CommandDraft,
   CommandRunner,
@@ -13,6 +14,13 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
+import { OwnerSelect } from './OwnerSelect';
+
+const GRANT_REASONS: readonly OwnerReason[] = [
+  'access_review',
+  'account_management',
+  'security_review',
+];
 
 /**
  * Platform admin access manager: lists admitted owners/admins (bootstrapped
@@ -36,7 +44,9 @@ export function Admins() {
         .client()
         .readDomain(ctx, owner.csrf() ?? '', 'admins', {})
         .then((page) => {
-          owner.setFreshness(`доступы от ${new Date().toLocaleTimeString()}`);
+          owner.setFreshness(
+            `доступы от ${new Date().toLocaleTimeString('ru-RU')}`
+          );
           return page as PlatformAdminsResponse;
         })
   );
@@ -139,7 +149,7 @@ export function Admins() {
               when={admins().length > 0}
               fallback={<OwnerEmpty label="Список администраторов пуст." />}
             >
-              <table class="owner-table">
+              <table class="owner-table owner-table-stack">
                 <thead>
                   <tr>
                     <th>Email</th>
@@ -158,17 +168,17 @@ export function Admins() {
                         activeOwnerCount() <= 1;
                       return (
                         <tr>
-                          <td>
+                          <td data-label="Email">
                             <code>{admin.email}</code>
                           </td>
-                          <td>
+                          <td data-label="Роль">
                             <span
                               class={`owner-badge ${admin.role === 'owner' ? 'owner-badge-ok' : 'owner-badge-warn'}`}
                             >
                               {admin.role === 'owner' ? 'Владелец' : 'Админ'}
                             </span>
                           </td>
-                          <td>
+                          <td data-label="Статус">
                             {admin.active ? (
                               <span class="owner-badge owner-badge-ok">
                                 Активен
@@ -179,8 +189,8 @@ export function Admins() {
                               </span>
                             )}
                           </td>
-                          <td>{admin.note || '—'}</td>
-                          <td>
+                          <td data-label="Примечание">{admin.note || 'нет'}</td>
+                          <td data-label="Действия">
                             <Show when={admin.active}>
                               <button
                                 type="button"
@@ -219,21 +229,19 @@ export function Admins() {
                   onInput={(e) => setEmail(e.currentTarget.value)}
                 />
               </label>
-              <label>
-                Роль
-                <select
-                  aria-label="Роль администратора"
-                  value={role()}
-                  onChange={(e) =>
-                    setRole(e.currentTarget.value as 'admin' | 'owner')
-                  }
-                >
-                  <option value="admin">
-                    Админ (управление пулами, лимитами, людьми)
-                  </option>
-                  <option value="owner">Владелец (полные права)</option>
-                </select>
-              </label>
+              <OwnerSelect<'admin' | 'owner'>
+                label="Роль"
+                name="Роль администратора"
+                options={[
+                  {
+                    value: 'admin',
+                    label: 'Админ (управление пулами, лимитами, людьми)',
+                  },
+                  { value: 'owner', label: 'Владелец (полные права)' },
+                ]}
+                value={role()}
+                onChange={setRole}
+              />
               <label>
                 Примечание
                 <input
@@ -243,20 +251,16 @@ export function Admins() {
                   onInput={(e) => setNote(e.currentTarget.value)}
                 />
               </label>
-              <label>
-                Основание
-                <select
-                  aria-label="Основание выдачи доступа"
-                  value={reason()}
-                  onChange={(e) =>
-                    setReason(e.currentTarget.value as OwnerReason)
-                  }
-                >
-                  <option value="access_review">access_review</option>
-                  <option value="account_management">account_management</option>
-                  <option value="security_review">security_review</option>
-                </select>
-              </label>
+              <OwnerSelect
+                label="Основание"
+                name="Основание выдачи доступа"
+                options={GRANT_REASONS.map((name) => ({
+                  value: name,
+                  label: reasonName(name),
+                }))}
+                value={reason()}
+                onChange={setReason}
+              />
             </div>
             <Show when={grantDraft()}>
               {(draft) => (

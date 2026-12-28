@@ -13,6 +13,9 @@ use std::{
 
 use chrono::{DateTime, Duration, Utc};
 use feature_flags_core::rox_account::RoxAccountFlags;
+use folder_core::events::{ProjectCreatedMetadata, ProjectMacroEvent};
+use model_owner::Owner;
+use rox_event_broker_core::RoxEventBroker;
 use sqlx::{PgConnection, PgPool, Row};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -1917,20 +1920,47 @@ pub trait DriveFolderBackend: Send + Sync {
 }
 
 /// PostgreSQL-backed personal/team root folder initializer (`"Project"`, `"SharePermission"`,
-/// `"ProjectPermission"`, `entity`, `entity_access`, and `storage_accounts`).
+/// `"ProjectPermission"`, `entity`, `entity_access`, and `storage_accounts`). Announces a
+/// folder it created on the event broker, the only way search learns of one.
 #[derive(Clone)]
-pub struct PgDriveFolderBackend {
+pub struct PgDriveFolderBackend<B> {
     pool: PgPool,
+    event_broker: B,
 }
 
-impl PgDriveFolderBackend {
-    pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+impl<B: RoxEventBroker> PgDriveFolderBackend<B> {
+    pub fn new(pool: PgPool, event_broker: B) -> Self {
+        Self { pool, event_broker }
+    }
+
+    /// Delivery continues in the broker's task, which logs its failures: the
+    /// folder is committed, so a slow broker must not fail its provisioning.
+    fn announce_folder(&self, folder_id: String, owner: &str, name: &str) {
+        let owner = match Owner::from_principal_str(owner) {
+            Ok(owner) => owner,
+            Err(error) => {
+                tracing::error!(?error, %folder_id, "provisioned folder owner is not a principal");
+                return;
+            }
+        };
+        let event = ProjectMacroEvent::created(
+            folder_id.clone(),
+            ProjectCreatedMetadata {
+                project_id: folder_id.clone(),
+                owner,
+                name: name.to_owned(),
+                parent_project_id: None,
+                created_at: Some(Utc::now()),
+            },
+        );
+        if let Err(error) = self.event_broker.send_event(&event) {
+            tracing::error!(?error, %folder_id, "unable to enqueue project created event");
+        }
     }
 }
 
 #[async_trait::async_trait]
-impl DriveFolderBackend for PgDriveFolderBackend {
+impl<B: RoxEventBroker> DriveFolderBackend for PgDriveFolderBackend<B> {
     #[allow(
         clippy::disallowed_methods,
         reason = "runtime sqlx queries initialize personal root folder and storage_accounts"
@@ -1954,7 +1984,7 @@ impl DriveFolderBackend for PgDriveFolderBackend {
             .await
             .map_err(|_| ProvisioningBackendError::Retryable("db_begin_failed".to_owned()))?;
 
-        sqlx::query(
+        let inserted = sqlx::query(
             r#"
             INSERT INTO "Project" ("id", "name", "userId", "parentId", "createdAt", "updatedAt")
             VALUES ($1, 'Personal', $2, NULL, NOW(), NOW())
@@ -2065,6 +2095,9 @@ impl DriveFolderBackend for PgDriveFolderBackend {
             ProvisioningBackendError::Retryable("personal_folder_commit_failed".to_owned())
         })?;
 
+        if inserted.rows_affected() > 0 {
+            self.announce_folder(folder_id_str, &identity.rox_user_profile_id, "Personal");
+        }
         Ok(folder_uuid)
     }
 
@@ -2090,7 +2123,7 @@ impl DriveFolderBackend for PgDriveFolderBackend {
             .await
             .map_err(|_| ProvisioningBackendError::Retryable("db_begin_failed".to_owned()))?;
 
-        sqlx::query(
+        let inserted = sqlx::query(
             r#"
             INSERT INTO "Project" ("id", "name", "userId", "parentId", "createdAt", "updatedAt")
             VALUES ($1, 'Shared', $2, NULL, NOW(), NOW())
@@ -2183,6 +2216,9 @@ impl DriveFolderBackend for PgDriveFolderBackend {
             ProvisioningBackendError::Retryable("team_folder_commit_failed".to_owned())
         })?;
 
+        if inserted.rows_affected() > 0 {
+            self.announce_folder(folder_id_str, &team_id_str, "Shared");
+        }
         Ok(folder_uuid)
     }
 
@@ -2824,12 +2860,13 @@ impl ProvisioningDependencies {
         pool: PgPool,
         document_storage_rpc_client: Arc<document_storage_rpc::client::DocumentStorageRpcClient>,
         channel_service: Arc<crate::api::context::ChannelServiceType>,
+        event_broker: impl RoxEventBroker + Clone,
     ) -> Self {
         let identities = PgAccountIdentityLookup::new(pool.clone());
         let receipts = PgResourceReceiptRecorder::new(pool.clone());
         Self {
             drive_folder: Arc::new(DriveFolderProvisioner::new(
-                PgDriveFolderBackend::new(pool.clone()),
+                PgDriveFolderBackend::new(pool.clone(), event_broker),
                 identities.clone(),
                 receipts.clone(),
             )),
@@ -4891,6 +4928,7 @@ mod tests {
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     use super::*;
+    use rox_event_broker_core::{EventBrokerError, RoxEvent};
 
     fn base_time() -> DateTime<Utc> {
         DateTime::parse_from_rfc3339("2026-12-11T12:00:00Z")
@@ -5704,6 +5742,24 @@ mod tests {
         assert_eq!(history, (Some(company), Some(company)));
     }
 
+    /// Records the wire form of every event it is given.
+    #[derive(Clone, Default)]
+    struct RecordingBroker(Arc<Mutex<Vec<serde_json::Value>>>);
+
+    impl RoxEventBroker for RecordingBroker {
+        fn send_event<E: RoxEvent + ?Sized>(
+            &self,
+            event: &E,
+        ) -> Result<tokio::task::JoinHandle<Result<(), EventBrokerError>>, EventBrokerError>
+        {
+            self.0
+                .lock()
+                .unwrap()
+                .push(serde_json::to_value(event.event()).unwrap());
+            Ok(tokio::spawn(async { Ok(()) }))
+        }
+    }
+
     #[tokio::test]
     #[allow(
         clippy::disallowed_methods,
@@ -5718,12 +5774,13 @@ mod tests {
             .expect("connect to test PostgreSQL");
         // The drive folder is written to this database; starter content and the
         // welcome channel come from their services, recorded here.
+        let folder_events = RecordingBroker::default();
         let worker_deps = || {
             let identities = PgAccountIdentityLookup::new(pool.clone());
             let receipts = PgResourceReceiptRecorder::new(pool.clone());
             ProvisioningDependencies::custom(
                 Arc::new(DriveFolderProvisioner::new(
-                    PgDriveFolderBackend::new(pool.clone()),
+                    PgDriveFolderBackend::new(pool.clone(), folder_events.clone()),
                     identities.clone(),
                     receipts.clone(),
                 )),
@@ -5995,6 +6052,14 @@ mod tests {
         .expect("idempotent repeat tick succeeds");
         assert_eq!(repeat_report.outbox_events_processed, 0);
         assert_eq!(repeat_report.operations_processed, 0);
+        let announced = folder_events.0.lock().unwrap().clone();
+        assert_eq!(
+            announced.len(),
+            1,
+            "one folder, announced once: {announced:?}"
+        );
+        assert_eq!(announced[0]["event_type"], "project.created");
+        assert_eq!(announced[0]["metadata"]["name"], "Personal");
 
         // 5. A tick finishes what a worker that stopped mid-operation left behind.
         sqlx::query(

@@ -5,12 +5,14 @@ import { Macro } from '../../sdk/src/macro';
 import { generateAdapters, planRequest } from '../scripts/openapi';
 import { policyReport } from '../scripts/policy';
 import { runOperation } from './call';
+import type { Operation } from './catalog';
 import { catalog, handleClasses } from './generated/catalog';
 import {
   assessPolicy,
   type PolicyAssessment,
   type PolicyControl,
 } from './policy';
+import { buildTools } from './tools';
 import { InputValidators } from './validate';
 
 const validators = new InputValidators(catalog);
@@ -478,6 +480,88 @@ describe('runOperation', () => {
     expect(failed.structuredContent).toEqual({
       error: { code: 'internal', message: 'Macro API error 500' },
     });
+  });
+
+  test('published iterable input limits agree with runtime validation', () => {
+    const list = operation('channels.list');
+    const limit = {
+      type: 'integer',
+      minimum: 1,
+      maximum: 200,
+      description: 'Most items to return (default 50).',
+    };
+    const method = buildTools(catalog, 'method').find((tool) =>
+      tool.operations.has(list.name)
+    );
+    expect(method?.inputSchema).toMatchObject({
+      properties: { maxItems: limit },
+    });
+    const entity = buildTools(catalog, 'entity').find((tool) =>
+      tool.operations.has(list.name)
+    );
+    expect(entity?.inputSchema).toMatchObject({
+      oneOf: expect.arrayContaining([
+        expect.objectContaining({
+          properties: expect.objectContaining({
+            op: { const: list.name },
+            maxItems: limit,
+          }),
+        }),
+      ]),
+    });
+
+    const validate = validators.operation(list);
+    expect(validate.safeParse({}).success).toBe(true);
+    for (const maxItems of [1, 200]) {
+      expect(validate.safeParse({ maxItems }).success).toBe(true);
+    }
+    for (const maxItems of [0, 201, 1.5, '2', null]) {
+      expect(validate.safeParse({ maxItems }).success).toBe(false);
+    }
+    const nonIterable = validators.operation(operation('Document.permission'));
+    expect(
+      nonIterable.safeParse({ document: 'doc-1', maxItems: 2 }).success
+    ).toBe(false);
+  });
+
+  test('receiver, required parameters and rest arrays share the input contract', () => {
+    const sample: Operation = {
+      ...operation('Document.permission'),
+      name: 'Document.sample',
+      parameters: [
+        {
+          name: 'label',
+          schema: { type: 'string' },
+          optional: false,
+          rest: false,
+        },
+        {
+          name: 'items',
+          schema: { type: 'string' },
+          optional: true,
+          rest: true,
+        },
+      ],
+    };
+    const sampleCatalog = { ...catalog, operations: [sample] };
+    const [tool] = buildTools(sampleCatalog, 'method');
+    expect(tool?.inputSchema).toMatchObject({
+      properties: {
+        document: { type: 'string' },
+        label: { type: 'string' },
+        items: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['document', 'label'],
+      additionalProperties: false,
+    });
+    const validate = new InputValidators(sampleCatalog).operation(sample);
+    const input = { document: 'doc-1', label: 'label' };
+    expect(validate.safeParse(input).success).toBe(true);
+    expect(validate.safeParse({ ...input, items: ['a'] }).success).toBe(true);
+    expect(validate.safeParse({ ...input, items: 'a' }).success).toBe(false);
+    expect(validate.safeParse({ ...input, items: [1] }).success).toBe(false);
+    expect(validate.safeParse({ document: 'doc-1' }).success).toBe(false);
+    expect(validate.safeParse({ label: 'label' }).success).toBe(false);
   });
 
   test('an iterating operation stops at maxItems without fetching further pages', async () => {

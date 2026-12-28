@@ -18,6 +18,13 @@ export interface ExternalChatCapabilities {
   /** Supported attachment MIME types. */
   attachmentTypes: string[];
   /**
+   * Maximum characters under a file, counted the same way; `null` when the
+   * text limits apply.
+   * @minimum 0
+   * @nullable
+   */
+  captionLimitChars?: number | null;
+  /**
    * Attachments per send.
    * @minimum 0
    */
@@ -34,4 +41,11 @@ export interface ExternalChatCapabilities {
    * @minimum 0
    */
   textLimitBytes: number;
+  /**
+   * Maximum characters per text send, in UTF-16 code units, for a provider
+   * that counts characters; `null` when only the byte limit applies.
+   * @minimum 0
+   * @nullable
+   */
+  textLimitChars?: number | null;
 }

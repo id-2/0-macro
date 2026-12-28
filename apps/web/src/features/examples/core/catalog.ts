@@ -1,4 +1,6 @@
+import { homePageSearch } from '@app/features/home/home-page-search';
 import type { Language } from '@app/lib/i18n';
+import type { SplitSearchState } from '@app/lib/split-router';
 import { EXAMPLES_EN } from './content/en';
 import { EXAMPLES_RU } from './content/ru';
 import type { ExampleContent } from './content/types';
@@ -26,11 +28,18 @@ export const EXAMPLE_SECTION_PATHS = {
   projects: '/tasks/projects',
   drive: '/drive',
   kb: '/kb',
-  home: '/home',
+  brief: '/home',
   mail: '/mail',
   agents: '/agents',
 } as const;
 export type ExampleSection = keyof typeof EXAMPLE_SECTION_PATHS;
+
+/** The page to show in sections that have several, as search params. */
+export const EXAMPLE_SECTION_SEARCH: Partial<
+  Record<ExampleSection, SplitSearchState>
+> = {
+  brief: { [homePageSearch.namespace]: { view: ['brief'] } },
+};
 
 type ExampleDefinition = {
   /** The first is the example's main category; the card shows all of them. */
@@ -47,7 +56,7 @@ export const EXAMPLES: Record<ExampleId, ExampleDefinition> = {
   'agent-sessions-review': { categories: ['team', 'ai'], section: 'agents' },
   'project-plan': { categories: ['projects'], section: 'projects' },
   handbook: { categories: ['knowledge'], section: 'drive' },
-  'daily-brief': { categories: ['ai'], section: 'home' },
+  'daily-brief': { categories: ['ai'], section: 'brief' },
   'mail-brief': { categories: ['communication', 'ai'], section: 'mail' },
   'reply-preparation': { categories: ['communication'], section: 'mail' },
 };

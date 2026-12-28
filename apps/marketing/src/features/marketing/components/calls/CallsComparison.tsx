@@ -9,7 +9,7 @@ import { FeatureComparisons } from '../comparisons/FeatureComparisons';
 const comparisons: readonly FeatureComparison[] = [
   {
     id: 'google-meet',
-    question: 'How does Macro compare with Google Meet?',
+    question: 'How does Rox compare with Google Meet?',
     competitor: 'Google Meet',
     rows: [
       {
@@ -34,14 +34,14 @@ const comparisons: readonly FeatureComparison[] = [
         feature: 'Capture notes in other meeting apps',
         macro: 'partial',
         macroNote:
-          'Granola captures the meeting. After connecting Granola, Macro agents can read its notes and transcripts; Macro does not record other meeting apps itself.',
+          'Granola captures the meeting. After connecting Granola, Rox agents can read its notes and transcripts; Rox does not record other meeting apps itself.',
         competitor: false,
       },
     ],
     sources: [
-      '/calls#guide',
+      '/docs/product/calls',
       'https://pipedream.com/apps/granola/integrations/slack-v2',
-      '/agents#guide',
+      '/docs/product/agents',
       'https://support.google.com/meet/answer/9308681',
       'https://support.google.com/meet/answer/18481437',
       'https://support.google.com/meet/answer/14754931',
@@ -50,7 +50,7 @@ const comparisons: readonly FeatureComparison[] = [
   },
   {
     id: 'granola',
-    question: 'How does Macro compare with Granola?',
+    question: 'How does Rox compare with Granola?',
     competitor: 'Granola',
     rows: [
       {
@@ -79,7 +79,7 @@ const comparisons: readonly FeatureComparison[] = [
         feature: 'Capture notes in other meeting apps',
         macro: 'partial',
         macroNote:
-          'Granola captures the meeting. After connecting Granola, Macro agents can read its notes and transcripts; Macro does not record other meeting apps itself.',
+          'Granola captures the meeting. After connecting Granola, Rox agents can read its notes and transcripts; Rox does not record other meeting apps itself.',
         competitor: true,
       },
     ],

@@ -118,6 +118,10 @@ const WhatsAppHistoryImportPrompt = lazyNamed(
     import('@app/features/whatsapp-linked/components/history-import-prompt'),
   'WhatsAppHistoryImportPrompt'
 );
+const DailyBriefSchedule = lazyNamed(
+  () => import('@app/features/daily-brief/daily-brief-schedule'),
+  'DailyBriefSchedule'
+);
 const LocalRuntimeHost = lazyNamed(
   () => import('@app/features/local-runtime/local-runtime-host'),
   'LocalRuntimeHost'
@@ -207,7 +211,7 @@ export function RootFrame(props: ParentProps) {
       <MobileSettingsProvider>
         <div
           class={cn(
-            'relative flex flex-col justify-between not-touch:bg-page touch:bg-panel w-dvw h-[calc(var(--dvh,1dvh)*100)] pl-(--safe-left) pr-(--safe-right)',
+            'relative flex flex-col justify-between not-touch:bg-page not-touch:theme-backdrop touch:bg-panel w-dvw h-[calc(var(--dvh,1dvh)*100)] pl-(--safe-left) pr-(--safe-right)',
             hasOverlayTitleBar && !titleBar.overPage.on() && 'pt-[40px]'
           )}
         >
@@ -345,6 +349,9 @@ export function AppChrome(props: ParentProps) {
               <WhatsAppHistoryImportPrompt />
             </Suspense>
           </ShowFeatureFlag>
+          <Suspense fallback={null}>
+            <DailyBriefSchedule />
+          </Suspense>
           <GlobalShortcuts />
           <Show when={!isTouchDevice()}>
             <GoToHotkeys />

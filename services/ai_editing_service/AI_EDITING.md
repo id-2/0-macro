@@ -110,6 +110,23 @@ A diagram for the animation abstraction flow
             propagate  →  snapshot  →  mirror  →  Loro  →  sync to everyone
 ```
 
+### Which model answers
+
+Each request names its models per role (`models`). When `ROX_API_KEY` is set,
+the worker ignores those names and runs every document and spreadsheet edit on
+Rox's own AI gateway (`src/rox-gateway.ts`: model `rox-r1-max`, OpenAI-compatible
+Chat Completions, `ROX_API_BASE` to point it elsewhere), and the vendor keys may
+be left out. A server without vendor keys needs only that one. Canvas edits keep
+the named models: they show the model images as tool results, which Chat
+Completions cannot carry.
+
+A gateway call ends after 180 s, and all calls of a fast edit together after
+100 s, so its caller gets an answer before a proxy in front of the worker gives up.
+
+When no model answered, `/edit` answers 503 with a `code`: `ai_timeout`,
+`ai_busy` or `ai_unavailable` (`src/model-failure.ts`). The web app words each
+one for the person. An edit that failed for another reason stays a 502.
+
 ### Prompts
 
 System prompts are composed in `ai-editing/prompts/index.ts` from
@@ -219,6 +236,12 @@ more than once with no occurrence chosen is refused with a 422 and the
 document is left untouched, so a mark is never guessed into place. The
 backend `CommentOnText` tool places the mark first and then posts the
 thread anchored to it, removing the mark again if the post fails.
+
+The same endpoint replaces the text under a mark (`src/comment-mark/replace.ts`) for
+a suggested edit a person accepted. It changes only the part that differs, and only
+while the text still reads as the caller expects. Changed or missing text, a mark
+over several blocks, and a change to a mention are refused with a 422. Text that
+already reads as asked succeeds, so a repeated accept is safe.
 
 ## Canvas
 

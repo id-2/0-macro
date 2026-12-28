@@ -33,6 +33,12 @@ pub trait DocumentAdapters: Clone + Send + Sync + 'static {
     /// Reads the text comment marks anchor to.
     #[cfg(not(feature = "ai_tools"))]
     type CommentMarks: Send + Sync + 'static;
+    /// Keeps the edits suggested in discussions.
+    #[cfg(feature = "ai_tools")]
+    type SuggestedEdits: crate::suggested_edit::SuggestedEditRepo;
+    /// Keeps the edits suggested in discussions.
+    #[cfg(not(feature = "ai_tools"))]
+    type SuggestedEdits: Send + Sync + 'static;
 
     /// The live markdown reader.
     fn lexical_documents(&self) -> Self::LexicalDocuments;
@@ -53,4 +59,7 @@ pub trait DocumentAdapters: Clone + Send + Sync + 'static {
 
     /// The reader of comment-mark text.
     fn comment_marks(&self) -> Self::CommentMarks;
+
+    /// The store of suggested edits.
+    fn suggested_edits(&self) -> Self::SuggestedEdits;
 }

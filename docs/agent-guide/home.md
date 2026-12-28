@@ -22,6 +22,23 @@ Pinned tab, the same favorites.
   the first that exists in that order. A default never changes a saved own layout;
   saving a layout equal to the default goes back to following it. Team admins and
   the owner also see **Make this the team layout** and **Remove team layout**.
+- **Mail** and **Agent results** are off at first; add them with **Customize**,
+  or ask an agent. The gear beside the title sets what each one shows and how many
+  rows. **Set up with an agent** opens a chat that reads the settings and changes
+  them only after the person agrees.
+  - **Mail** lists the latest inbox mail, letters waiting for a reply and a brief
+    of counts. The last two need `enable-email-focus`, **Draft a reply** needs
+    `enable-email-draft-reply`. The button makes a draft and offers **Open draft**;
+    it never sends. With no mailbox or an expired one the widget says so and
+    offers the way to connect; without access it only says so.
+  - **Agent results** lists sessions that wait for the person and finished ones,
+    with the outcome and the proposed next steps. **OK** sends the agent on with
+    those steps; **Change** asks for a comment and sends both. An agent that asks
+    for a permission or an answer has neither button: the row leads to the session.
+    If the session moved on meanwhile, nothing is sent and the comment stays.
+  - **What Rox remembers for suggestions**: the place and state of widgets always;
+    how often the buttons are used, and the kinds of view and connected apps, only
+    after the person turns each switch on. An agent cannot turn them on.
 - **Team online** (off at first) lists the team's people, those with Rox open now
   first, with how many of everyone that is. The others show how long ago they
   were last seen. Press a person to write to them, **Members** for the list in
@@ -30,7 +47,29 @@ Pinned tab, the same favorites.
   least" means files from before counting began are not in the number yet
   ([recount](../runbooks/storage-usage-recount.md)).
 
-Run `tests/functional/home-dashboard.spec.ts` for the dashboard and
+### Daily brief
+
+Home has two tabs, **Widgets** and **Brief** (`/app/home?s0.homePage.view=brief`).
+The same brief opens as a window from **More → Today's brief**, from the command
+menu, and by itself once a day: after the time in its settings (09:00 at first),
+on the first visible tab where the person isn't typing or in a call and nothing
+else is open. The server gives the day to one tab, so a reload or a second device
+doesn't open it again, and neither does a brief read by hand after that time. On a
+phone it opens by itself and from the Home tab.
+
+The brief shows up to five **Next actions** (overdue and today's tasks, unanswered
+invitations, agents that wait, mail that needs a reply, mentions, direct messages,
+reviews, missed calls), then up to five rows a source. Every row opens its source;
+a section's button opens the whole list. It reads the same lists as the sections
+themselves, as the person, so it can't show what they can't open. A source that
+answered with nothing, one that failed (**Retry**), one that is refused and one
+that isn't connected (**Connect**) are told apart, and one source failing never
+hides the others. It says "nothing new" only when every connected source answered. **Customize** sets the time, switches opening by itself off and
+leaves sources out; it saves to the account at once.
+
+Run `tests/functional/daily-brief.spec.ts` for the brief,
+`tests/functional/home-dashboard.spec.ts` for the dashboard,
+`tests/functional/home-widgets.spec.ts` for Mail and Agent results, and
 `tests/functional/app-navigation.spec.ts` for the rail.
 
 ## Home — `/app/home`

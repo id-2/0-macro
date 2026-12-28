@@ -1,8 +1,7 @@
 :root { --marketing-mention: oklch(.75 .12 250deg); }
-.homepage-sections { position: relative; overflow-x: clip; background: #000; color: var(--color-ink); font-family: 'Roboto Slab Variable', display, serif; }
+.homepage-sections { position: relative; overflow-x: clip; background: #000; color: var(--color-ink); font-family: var(--site-heading-font); }
 .homepage-sections-inner { width: min(1000px, calc(100% - 48px)); margin-inline: auto; padding-bottom: 100px; }
 .homepage-feature { padding: 64px 0; }
-.macro-homepage .homepage-sections-inner > :is(.homepage-feature, .homepage-testimonials, .homepage-blog, .homepage-feature-end) { width: min(680px, 100%); margin-inline: auto; }
 .homepage-conversation { display: flex; flex-direction: column; gap: 28px; width: min(760px, 100%); margin: 0 auto 48px; padding: 0; list-style: none; font-family: var(--font-sans), 'Inter', sans-serif; font-size: 16px; font-weight: 370; line-height: 1.65; letter-spacing: normal; }
 .homepage-message { display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-areas: ". name" "avatar bubble" ". reaction"; align-self: flex-start; gap: 6px 10px; max-width: 82%; }
 .homepage-message[data-side=self] { grid-template-columns: minmax(0, 1fr) 32px; grid-template-areas: "name ." "bubble avatar" "reaction ."; align-self: flex-end; }
@@ -58,18 +57,11 @@
 }
 .homepage-feature-end { position: relative; margin-top: 0; padding: clamp(72px, 12svh, 140px) 0 56px; }
 .homepage-closing-rule { position: absolute; top: 0; left: 0; width: 100%; margin: 0; border: 0; border-top: 1px solid var(--color-edge-muted); }
-/* The closing Sign Up is the header pill at three times its size, or as large
-   as the column allows. `--u` is one header pixel at that scale. */
-.homepage-closing-signup { display: flex; justify-content: center; container-type: inline-size; }
-.homepage-closing-signup .feature-page-cta {
-  --u: min(3px, (100cqw - 48px) / 172);
-  gap: calc(16 * var(--u)); width: auto; min-width: calc(172 * var(--u)); min-height: calc(56 * var(--u));
-  padding: calc(12 * var(--u)) calc(22 * var(--u));
-  box-shadow: inset 0 var(--u) 0 #fff, inset 0 calc(-2 * var(--u)) calc(2 * var(--u)) #00000018, 0 var(--u) 0 #ffffff26, 0 calc(10 * var(--u)) calc(24 * var(--u)) calc(-12 * var(--u)) #0008;
-  font-size: calc(16 * var(--u)); line-height: calc(24 * var(--u));
-}
-.homepage-closing-signup .feature-page-cta::after { padding: var(--u); }
-.homepage-closing-signup .feature-page-cta svg { width: calc(24 * var(--u)); height: calc(24 * var(--u)); }
+.homepage-closing-signup { display: flex; justify-content: center; }
+.homepage-closing-signup .feature-page-cta { min-height: 52px; padding: 13px 24px; font-size: 16px; }
+.homepage-feature-end .homepage-feature-guide { margin: 0 0 32px; font-size: 16px; line-height: 1.5; text-align: center; }
+.homepage-feature-end .homepage-feature-guide a { color: var(--rx-accent); text-decoration: none; }
+.homepage-feature-end .homepage-feature-guide a:hover { text-decoration: underline; text-underline-offset: 3px; }
 @media(max-width: 699px) { .homepage-sections-inner { width: calc(100% - 36px); } .homepage-feature { padding: 40px 0; } .homepage-conversation { gap: 24px; margin-bottom: 32px; font-size: 15px; } .homepage-message { max-width: 92%; } }
 @media (max-width: 699px) {
   #documents { padding-bottom: 20px; }
@@ -80,41 +72,6 @@
 .homepage-compose-status span:last-child { color: var(--color-ink-placeholder); }
 .homepage-compose-loading { min-height: 480px; display: grid; place-items: center; color: var(--color-ink-muted); }
 
-/* Keep the proof points on the same narrow column as the founder quote. */
-.homepage-compact-proof { width: min(480px, calc(100vw - 48px)); margin-inline: auto; }
-.homepage-compact-proof .home-proof-section { flex-direction: row; gap: 16px; min-height: 0; padding: 24px 0 52px; }
-.homepage-compact-proof .home-proof-signal { flex: 1; min-width: 0; gap: 8px; }
-.homepage-compact-proof .home-proof-mark-row { height: 28px; }
-.homepage-compact-proof .home-proof-a16z { height: 21px; }
-.homepage-compact-proof .home-proof-github-row { font-size: 14px; gap: 6px; }
-.homepage-compact-proof .home-proof-github-icon { height: 16px; width: 16px; }
-.homepage-compact-proof .home-proof-star { height: 12px; width: 12px; }
-.homepage-compact-proof .home-proof-badges { gap: 8px; }
-.homepage-compact-proof .home-proof-badge { height: 25px; width: 25px; }
-.homepage-compact-proof .home-proof-caption { font-size: 8px; letter-spacing: .08em; }
-.homepage-compact-proof .home-proof-divider { height: 32px; }
-@media (min-width: 768px) {
-  .homepage-compact-proof { width: min(600px, calc(100vw - 48px)); }
-  .homepage-compact-proof .home-proof-section { gap: 20px; padding: 30px 0 65px; }
-  .homepage-compact-proof .home-proof-signal { gap: 10px; }
-  .homepage-compact-proof .home-proof-mark-row { height: 35px; }
-  .homepage-compact-proof .home-proof-a16z { height: 26.25px; }
-  .homepage-compact-proof .home-proof-github-row { font-size: 17.5px; gap: 7.5px; }
-  .homepage-compact-proof .home-proof-github-icon { height: 20px; width: 20px; }
-  .homepage-compact-proof .home-proof-star { height: 15px; width: 15px; }
-  .homepage-compact-proof .home-proof-badges { gap: 10px; }
-  .homepage-compact-proof .home-proof-badge { height: 31.25px; width: 31.25px; }
-  .homepage-compact-proof .home-proof-caption { font-size: 10px; }
-  .homepage-compact-proof .home-proof-divider { height: 40px; }
-}
-@media (max-width: 639px) {
-  .homepage-compact-proof .home-proof-section { gap: 12px; }
-  .homepage-compact-proof .home-proof-a16z { height: 17px; }
-  .homepage-compact-proof .home-proof-github-row { font-size: 12px; gap: 5px; }
-  .homepage-compact-proof .home-proof-badges { gap: 5px; }
-  .homepage-compact-proof .home-proof-badge { height: 21px; width: 21px; }
-  .homepage-compact-proof .home-proof-caption { font-size: 7px; letter-spacing: .04em; }
-}
 
 .homepage-agent-avatar { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; background: var(--color-panel); border: 1px solid var(--color-edge-muted); color: var(--color-ink); }
 .homepage-agent-avatar[data-agent=claude] { color: #d97757; }
@@ -125,6 +82,5 @@
 
 /* Demo composers control their own height; never expose the native resize grip. */
 .feature-page textarea,
-.macro-homepage textarea,
 .guide-graphic textarea,
 .agents-view-portal textarea { resize: none; }

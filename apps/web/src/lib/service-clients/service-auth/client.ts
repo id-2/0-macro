@@ -27,6 +27,10 @@ import type {
   CheckoutSessionV2Response,
   CursorApiKeyStatus,
   CursorModelsResponse,
+  DailyBriefSettings,
+  DailyBriefShownRequest,
+  DailyBriefShownResponse,
+  DailyBriefState,
   EmailConnectionProviders,
   EnrichGithubPullRequestsProxyRequest,
   EnrichGithubPullRequestsResponse,
@@ -37,6 +41,10 @@ import type {
   GithubPullRequestNumber,
   GmailLinkStatusResponse,
   HomeLayout,
+  HomeSurfaceReport,
+  HomeWidgetSettings,
+  HomeWidgetSettingsPatch,
+  HomeWidgets,
   InitGithubLinkResponse,
   InitGmailLinkResponse,
   InitOutlookLinkResponse,
@@ -588,6 +596,25 @@ export const authServiceClient = {
       method: 'DELETE',
     });
   },
+  /** The caller's daily brief settings, and the day it last opened by itself. */
+  async getDailyBrief() {
+    return fetchWithAuth<DailyBriefState>(`${authHost}/user/daily-brief`, {
+      method: 'GET',
+    });
+  },
+  async saveDailyBriefSettings(settings: DailyBriefSettings) {
+    return fetchWithAuth<DailyBriefSettings>(`${authHost}/user/daily-brief`, {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    });
+  },
+  /** Claims the day for this window: only the first to ask gets it. */
+  async markDailyBriefShown(request: DailyBriefShownRequest) {
+    return fetchWithAuth<DailyBriefShownResponse>(
+      `${authHost}/user/daily-brief/shown`,
+      { method: 'POST', body: JSON.stringify(request) }
+    );
+  },
   /** The default for the caller's team, which they must administer. */
   async saveTeamHomeLayout(layout: HomeLayout) {
     return fetchWithAuth<HomeLayout>(`${authHost}/team/home-layout`, {
@@ -599,6 +626,26 @@ export const authServiceClient = {
     return fetchWithAuth<EmptyResponse>(`${authHost}/team/home-layout`, {
       method: 'DELETE',
     });
+  },
+  /** The caller's settings for the configurable Home widgets. */
+  async getHomeWidgets() {
+    return fetchWithAuth<HomeWidgets>(`${authHost}/user/home-widgets`, {
+      method: 'GET',
+    });
+  },
+  /** Changes what the patch names and leaves the rest. */
+  async updateHomeWidgets(patch: HomeWidgetSettingsPatch) {
+    return fetchWithAuth<HomeWidgetSettings>(`${authHost}/user/home-widgets`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+  },
+  /** Says which widgets this surface shows and what was used on it. */
+  async reportHomeSurface(report: HomeSurfaceReport) {
+    return fetchWithAuth<EmptyResponse>(
+      `${authHost}/user/home-widgets/report`,
+      { method: 'POST', body: JSON.stringify(report) }
+    );
   },
   /** What the team used; for a plain member, only their own row. */
   async getTeamUsage() {

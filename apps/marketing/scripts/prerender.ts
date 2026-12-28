@@ -1,6 +1,7 @@
+import { openInstallerRedirects } from '../../../infra/stacks/website/edge-redirects';
+import availability from '../seo/availability.json';
 import downloadRedirects from '../seo/download-redirects.json';
 import redirects from '../seo/page-redirects.json';
-import { LIGHT_PATHS } from '../src/features/setup/sitePalette';
 /**
  * Build-time Solid SSR for the homepage and public feature pages.
  *
@@ -28,6 +29,17 @@ import { verifyHomepage } from './verifyHomepage';
 
 // Built by vite.prerender.config.ts; compiled for SSR so component bodies run
 // without a DOM. Imported dynamically so the polyfill above is in place first.
+/** Only the systems people can install or open Rox on today. */
+const OPERATING_SYSTEMS = [
+  'Web',
+  ...(availability.installers.some((path) => /mac/.test(path))
+    ? ['macOS']
+    : []),
+  ...(availability.installers.some((path) => /linux/.test(path))
+    ? ['Linux']
+    : []),
+].join(', ');
+
 const {
   renderPage,
   renderHomepage,
@@ -35,7 +47,6 @@ const {
   canonicalUrl,
   themeHtmlStyle,
   criticalCss,
-  postRoutes,
   documentationRoutes,
   pluginRoutes,
 } = (await import(
@@ -59,16 +70,13 @@ const BUILD_DATE = new Date().toISOString().slice(0, 10);
 // so an unbuilt route 404s). They only forward old links to app signup, set
 // `noindex`, and are kept out of the sitemap.
 const STATIC_ROUTES = [
-  '/wall-of-love',
   '/replace-apps',
   '/demo',
-  '/jobs',
   '/legal',
   '/terms',
   '/privacy',
   '/delete-account',
   '/dpa',
-  '/posts',
   '/tasks',
   '/email',
   '/documents',
@@ -105,7 +113,6 @@ const STATIC_ROUTES = [
 // the build manifest so prerendered pages link their stylesheets up front (no
 // flash of unstyled content) and preload their chunks.
 const ROUTE_MODULES: Array<[RegExp, string]> = [
-  [/^\/$/, 'src/features/marketing/components/HomepageSections.tsx'],
   [/^\/forms$/, 'src/features/marketing/views/ProductFormsPage.tsx'],
   [
     /^\/(spreadsheets|databases|canvas|snippets|calendar|booking-links|drive|routines|skills)$/,
@@ -116,8 +123,6 @@ const ROUTE_MODULES: Array<[RegExp, string]> = [
     'src/features/documentation/views/DocumentationPage.tsx',
   ],
   [/^\/demo$/, 'src/app/routes/RouteDemo.tsx'],
-  [/^\/jobs$/, 'src/app/routes/RouteJobs.tsx'],
-  [/^\/wall-of-love$/, 'src/app/routes/RouteWallOfLove.tsx'],
   [/^\/replace-apps$/, 'src/features/marketing/views/ReplaceAppsPage.tsx'],
   [/^\/legal$/, 'src/app/routes/RouteLegal.tsx'],
   [/^\/terms$/, 'src/app/routes/RouteTerms.tsx'],
@@ -142,8 +147,6 @@ const ROUTE_MODULES: Array<[RegExp, string]> = [
   [/^\/partners$/, 'src/app/routes/RoutePartners.tsx'],
   [/^\/partners\/terms$/, 'src/app/routes/RoutePartnerTerms.tsx'],
   [/^\/mobile-signup(-sent)?$/, 'src/app/routes/RouteMobileSignupRedirect.tsx'],
-  [/^\/posts$/, 'src/routes/posts/index.tsx'],
-  [/^\/posts\/.+$/, 'src/routes/posts/PostPage.tsx'],
 ];
 
 interface ManifestChunk {
@@ -190,31 +193,27 @@ function collectChunkAssets(
 // Short, human-readable names for each route, used for breadcrumb trails.
 // Google promotes these into the per-page hierarchy shown under a result.
 const ROUTE_LABELS: Record<string, string> = {
-  '/': 'Home',
-  '/wall-of-love': 'Wall of love',
   '/replace-apps': 'Replace 27+ apps',
-  '/jobs': 'Careers',
   '/legal': 'Legal',
   '/terms': 'Terms',
   '/privacy': 'Privacy',
   '/delete-account': 'Delete your account',
   '/dpa': 'Data Processing Agreement',
-  '/posts': 'Blog',
   '/tasks': 'Tasks',
-  '/email': 'Macro Mail',
+  '/email': 'Rox Mail',
   '/documents': 'Documents',
   '/channels': 'Channels',
   '/calls': 'Calls',
   '/crm': 'CRM',
   '/agents': 'Agents',
   '/github': 'GitHub',
-  '/sdk': 'Macro SDK',
+  '/sdk': 'Rox SDK',
   '/pricing': 'Pricing',
   '/changelog': 'Что нового',
   '/directory': 'Rox Directory',
   '/plugins': 'Расширения и боты',
   '/download': 'Download',
-  '/tour': 'Macro tour',
+  '/tour': 'Rox tour',
   '/partners': 'Partner Program',
   '/partners/terms': 'Partner Program Terms',
   '/mobile-signup': 'Start for free',
@@ -226,13 +225,13 @@ const ROUTE_LABELS: Record<string, string> = {
 // structured data (not just the site-wide one on the homepage). Names are the
 // product names used in copy, independent of the marketing <title>.
 const FEATURE_APPS: Record<string, string> = {
-  '/tasks': 'Macro Tasks',
-  '/email': 'Macro Mail',
-  '/documents': 'Macro Docs',
-  '/channels': 'Macro Chat',
-  '/calls': 'Macro Calls',
-  '/crm': 'Macro CRM',
-  '/github': 'Macro Reviews',
+  '/tasks': 'Rox Tasks',
+  '/email': 'Rox Mail',
+  '/documents': 'Rox Docs',
+  '/channels': 'Rox Chat',
+  '/calls': 'Rox Calls',
+  '/crm': 'Rox CRM',
+  '/github': 'Rox Reviews',
 };
 
 // Sitemap importance/freshness hints, by route. Higher priority and more
@@ -248,9 +247,6 @@ function sitemapHints(route: string): { priority: string; changefreq: string } {
     route === '/partners/terms'
   )
     return { priority: '0.3', changefreq: 'yearly' };
-  if (route === '/posts' || /^\/posts\/.+$/.test(route))
-    return { priority: '0.6', changefreq: 'weekly' };
-  if (route === '/jobs') return { priority: '0.7', changefreq: 'monthly' };
   // Product/feature pages and pricing.
   return { priority: '0.8', changefreq: 'monthly' };
 }
@@ -308,10 +304,7 @@ function buildBreadcrumb(route: string, seo: PageSeo): object | null {
     { name: 'Home', url: `${BASE_URL}/` },
   ];
 
-  if (/^\/posts\/.+$/.test(route)) {
-    trail.push({ name: 'Blog', url: `${BASE_URL}/posts` });
-    trail.push({ name: seo.title, url: canonicalUrl(seo.path) });
-  } else if (/^\/plugins\/.+$/.test(route)) {
+  if (/^\/plugins\/.+$/.test(route)) {
     trail.push({
       name: ROUTE_LABELS['/plugins'],
       url: `${BASE_URL}/plugins`,
@@ -348,30 +341,24 @@ function buildJsonLd(route: string, seo: PageSeo, rootHtml: string): string[] {
     blocks.push({
       '@context': 'https://schema.org',
       '@type': 'Organization',
-      name: 'Macro',
+      name: 'Rox',
       url: `${BASE_URL}/`,
       logo: `${BASE_URL}/logo.png`,
-      sameAs: [
-        'https://x.com/macrodotcom',
-        'https://github.com/macro-inc/macro',
-        'https://www.linkedin.com/company/macrocom',
-        'https://www.instagram.com/macrodotcom/',
-        'https://www.youtube.com/channel/UCcn-1WTGff0X_RscGVtwljQ',
-      ],
+      sameAs: ['https://github.com/rox-one/rox'],
     });
     blocks.push({
       '@context': 'https://schema.org',
       '@type': 'WebSite',
-      name: 'Macro',
+      name: 'Rox',
       url: `${BASE_URL}/`,
     });
     blocks.push({
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
-      name: 'Macro',
+      name: 'Rox',
       url: `${BASE_URL}/`,
       applicationCategory: 'BusinessApplication',
-      operatingSystem: 'macOS, Windows, Web',
+      operatingSystem: OPERATING_SYSTEMS,
       description: seo.description,
       offers: {
         '@type': 'Offer',
@@ -380,7 +367,7 @@ function buildJsonLd(route: string, seo: PageSeo, rootHtml: string): string[] {
       },
       publisher: {
         '@type': 'Organization',
-        name: 'Macro',
+        name: 'Rox',
         url: `${BASE_URL}/`,
       },
     });
@@ -405,7 +392,7 @@ function buildJsonLd(route: string, seo: PageSeo, rootHtml: string): string[] {
         : {}),
       publisher: {
         '@type': 'Organization',
-        name: 'Macro',
+        name: 'Rox',
         url: `${BASE_URL}/`,
       },
     });
@@ -418,17 +405,17 @@ function buildJsonLd(route: string, seo: PageSeo, rootHtml: string): string[] {
       name: featureName,
       url: canonicalUrl(seo.path),
       applicationCategory: 'BusinessApplication',
-      operatingSystem: 'macOS, Windows, Web',
+      operatingSystem: OPERATING_SYSTEMS,
       description: seo.description,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       isPartOf: {
         '@type': 'SoftwareApplication',
-        name: 'Macro',
+        name: 'Rox',
         url: `${BASE_URL}/`,
       },
       publisher: {
         '@type': 'Organization',
-        name: 'Macro',
+        name: 'Rox',
         url: `${BASE_URL}/`,
       },
     });
@@ -462,12 +449,9 @@ function buildHtml(
 ): string {
   // Replace the template's default SEO tags with the route's own.
   let html = template
+    .replace('<html lang="en"', `<html lang="${seo.lang ?? 'en'}"`)
     .replace(/[ \t]*<title>.*?<\/title>\n?/s, '')
     .replace(/[ \t]*<(?:meta|link)\s[^>]*data-seo[^>]*>\n?/g, '');
-
-  // Without scripts nothing else would give a light-only page its colors.
-  if (LIGHT_PATHS.test(route))
-    html = html.replace('<html ', '<html data-palette="cream" ');
 
   // Bake the theme into the head, keeping charset ahead of large attributes.
   // Runtime theme changes still take precedence through <html>'s inline style.
@@ -558,13 +542,6 @@ function writeSitemapAndRobots(
   );
 }
 
-const JOURNEY_SEO: PageSeo = {
-  title: 'Rox — The unified workspace for your company.',
-  description:
-    'Email, messages, tasks, and agents in one inbox. CRDT documents with live agent edits, workspace search and memory, and a CRM built from your email.',
-  path: '/',
-};
-
 async function main(): Promise<void> {
   const templatePath = path.join(DIST_DIR, 'index.html');
   const manifestPath = path.join(DIST_DIR, '.vite/manifest.json');
@@ -574,12 +551,7 @@ async function main(): Promise<void> {
   const template = fs.readFileSync(templatePath, 'utf-8');
   const manifest: Manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
 
-  const routes = [
-    ...STATIC_ROUTES,
-    ...pluginRoutes,
-    ...postRoutes,
-    ...documentationRoutes,
-  ];
+  const routes = [...STATIC_ROUTES, ...pluginRoutes, ...documentationRoutes];
   const rendered: Array<{ route: string; seo: PageSeo; html: string }> = [];
 
   for (const route of routes) {
@@ -603,6 +575,9 @@ async function main(): Promise<void> {
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, buildHtml(template, manifest, route, html, seo));
   }
+  // A redirected installer can leave the fallback tab open during a download.
+  const tabIcon =
+    '<link rel="icon" href="/rox-intro.svg?v=311d42b2e31e" type="image/svg+xml"><script defer src="/rox-favicon.js"></script>';
   // Static-host fallback; the CDN and local servers issue the actual HTTP 308.
   for (const [source, destination] of Object.entries(redirects)) {
     const out = source.endsWith('.md')
@@ -611,26 +586,28 @@ async function main(): Promise<void> {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(
       out,
-      `<!doctype html><html><head><meta name="robots" content="noindex"><link rel="canonical" href="${BASE_URL}${destination}"><title>Page moved</title><script>location.replace(${JSON.stringify(destination)}+location.search+location.hash)</script></head><body><a href="${destination}">Continue to the page</a></body></html>`
+      `<!doctype html><html><head><meta name="robots" content="noindex">${tabIcon}<link rel="canonical" href="${BASE_URL}${destination}"><title>Page moved</title><script>location.replace(${JSON.stringify(destination)}+location.search+location.hash)</script></head><body><a href="${destination}">Continue to the page</a></body></html>`
     );
   }
   // Static-host fallback for installer links; the CDN issues a 302.
-  for (const [source, destination] of Object.entries(downloadRedirects)) {
+  for (const [source, destination] of Object.entries(
+    openInstallerRedirects(downloadRedirects, availability.installers)
+  )) {
     const out = outputPathFor(source);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(
       out,
-      `<!doctype html><html><head><meta name="robots" content="noindex"><title>Downloading Rox</title><script>location.replace(${JSON.stringify(destination)})</script></head><body><a href="${destination}">Download Rox</a></body></html>`
+      `<!doctype html><html><head><meta name="robots" content="noindex">${tabIcon}<title>Downloading Rox</title><script>location.replace(${JSON.stringify(destination)})</script></head><body><a href="${destination}">Download Rox</a></body></html>`
     );
   }
   const homepage = await renderHomepage();
   fs.writeFileSync(
     path.join(DIST_DIR, 'index.html'),
-    buildHtml(template, manifest, '/', homepage.html, JOURNEY_SEO)
+    buildHtml(template, manifest, '/', homepage.html, homepage.seo)
       .replace('<div id="root"', '<div id="root" data-hydrate-homepage')
       .replace('</head>', `${homepage.hydration}</head>`)
   );
-  writeSitemapAndRobots([{ route: '/', seo: JOURNEY_SEO }, ...rendered]);
+  writeSitemapAndRobots([{ route: '/', seo: homepage.seo }, ...rendered]);
 
   console.log(
     `[prerender] Wrote ${rendered.length} pages + sitemap.xml + robots.txt`
@@ -650,9 +627,10 @@ function journeyHtml(seo: PageSeo, structuredData: string[] = []): string {
   );
 }
 const start = journeyHtml({
-  ...JOURNEY_SEO,
   path: '/start',
   title: 'Get started with Rox',
+  description:
+    'Email, messages, tasks, and agents in one inbox. CRDT documents with live agent edits, workspace search and memory, and a CRM built from your email.',
   noindex: true,
 });
 fs.mkdirSync(path.join(DIST_DIR, 'start'), { recursive: true });

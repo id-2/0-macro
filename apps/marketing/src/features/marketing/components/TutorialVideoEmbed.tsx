@@ -1,10 +1,8 @@
 import { createEffect, createSignal, on, onMount, Show } from 'solid-js';
 import { analytics } from '../../../app/utils/utilAnalytic';
-import presenterPhoto from '../../../assets/people/tutorial-presenter.jpg';
 import { sitePalette } from '../../setup/sitePalette';
 import {
   hasLightTutorialPreview,
-  TUTORIAL_PRESENTER,
   TUTORIAL_VIDEOS,
   type TutorialVideoId,
   tutorialPosterUrl,
@@ -60,7 +58,7 @@ function PreviewWindow(props: { src: string; light: boolean }) {
 }
 
 /**
- * Inline version of the app tutorial player, with its presenter play pill.
+ * Inline version of the app tutorial player, with its play pill.
  * Keep the presentation in sync with apps/web/src/features/video-tutorials.
  * The website owns this adapter so it does not import the app runtime.
  */
@@ -187,10 +185,7 @@ export function TutorialVideoEmbed(props: {
             onClick={play}
           >
             <PlayDisc />
-            <span class="tutorial-video-divider" aria-hidden="true" />
-            <img src={presenterPhoto} alt="" />
             <span class="tutorial-video-byline">
-              <span>{TUTORIAL_PRESENTER}</span>
               <span>{watchLabel()}</span>
             </span>
           </button>

@@ -22,6 +22,30 @@ export default {
     'Текст, к которому относился комментарий, удалён из документа.',
   discussionReattachError:
     'Текст вернулся, но комментарий не удалось вернуть на место. Он остался в обсуждении.',
+  suggestedEdit: 'Предложенная правка',
+  suggestedEditBefore: 'Сейчас:',
+  suggestedEditAfter: 'Предложено:',
+  suggestedEditAccept: 'Принять',
+  suggestedEditReject: 'Отклонить',
+  suggestedEditPending: 'Ждёт решения',
+  suggestedEditApplying: 'Применяется',
+  suggestedEditAccepted: 'Принята',
+  suggestedEditRejected: 'Отклонена',
+  suggestedEditTextChanged:
+    'Текст изменился после того, как предложили эту правку, поэтому ничего не заменено. Попросите агента предложить новую.',
+  suggestedEditTextGone:
+    'Текста, к которому относилась эта правка, больше нет в документе.',
+  suggestedEditBusy:
+    'Сейчас применяется другая правка этого текста. Попробуйте через минуту.',
+  suggestedEditAlreadyDecided: 'По этой правке уже приняли решение.',
+  suggestedEditUnsupported:
+    'Эту правку нельзя применить: во фрагменте не только обычный текст.',
+  suggestedEditWriteFailed:
+    'Возможно, правка не сохранилась. Примите её ещё раз через минуту.',
+  suggestedEditToolDone: 'Предложена правка в',
+  suggestedEditToolRunning: 'Предложить правку в',
+  suggestedEditToolDocument: 'документе',
+  suggestedEditFailed: 'Не удалось сохранить решение. Попробуйте ещё раз.',
   discussionUnavailable: 'Обсуждение недоступно для этого элемента.',
   discussionLoadError: 'Не удалось загрузить обсуждение.',
   loadEarlierMessages: 'Загрузить более ранние сообщения',
@@ -63,6 +87,7 @@ export default {
   pleaseTryAgain: 'Попробуйте ещё раз',
   loading: 'Загрузка…',
   copied: 'Скопировано',
+  comingSoon: 'Скоро',
   loadingConversation: 'Загрузка переписки',
   loadingPeople: 'Загрузка людей',
   peopleUnavailable: 'Не удалось загрузить людей',

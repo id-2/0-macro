@@ -1,15 +1,19 @@
-//! External chats (WhatsApp is the one provider): composition of the
-//! `external_chat` crate, with `whatsapp_linked` as its provider, and DSS's
+//! External chats: composition of the `external_chat` crate, with
+//! `whatsapp_linked` and `messenger_bot` as its providers, and DSS's
 //! entity access, notification and static file clients; the notification
 //! outbox worker, and the `external_chat_changed` pushes to open pages. The
 //! session service runs the WhatsApp sockets; it reaches DSS only through
 //! RoxDB rows and `NOTIFY`.
 
 use crate::api::context::{AuthorizationService, EntityAccessService, NotificationIngressType};
+use crate::messenger_bots::Bots;
 use async_trait::async_trait;
 use connection_gateway_client::client::ConnectionGatewayClient;
 use entity_access_core::ports::EntityAccessService as _;
 use entity_kind::EntityType;
+use messenger_bot_core::ports::BotRepository as _;
+use messenger_bot_inbound::router::MessengerBotRouterState;
+use messenger_bot_outbound::pg::PgBotRepository;
 use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use static_file_service_client::StaticFileServiceClient;
@@ -23,7 +27,8 @@ use {
     external_chat_core::ports::ChatEffect, external_chat_core::ports::ChatPublisher,
     external_chat_core::ports::ExternalChatResult, external_chat_core::ports::FileImport,
     external_chat_core::ports::FileStore, external_chat_core::ports::Origin,
-    external_chat_core::ports::SendRateLimiter, external_chat_core::service::ExternalChatService,
+    external_chat_core::ports::SendRateLimiter, external_chat_core::providers::ChatProviders,
+    external_chat_core::service::ExternalChatService,
     external_chat_inbound::router::ExternalChatRouterState,
     external_chat_outbound::pg::PgExternalChatRepository, external_chat_outbound::signals,
     external_chat_outbound::signals::Change, external_chat_outbound::signals::ChangeSignal,
@@ -41,13 +46,16 @@ use {
     whatsapp_linked_outbound::pg::PgWhatsAppRepository,
 };
 
-/// Router states mounted at `/external-chats` and `/whatsapp`.
+/// Router states mounted at `/external-chats`, `/whatsapp` and
+/// `/messenger-bots`.
 #[derive(Clone)]
 pub(crate) struct State {
     /// Added chats of every provider.
-    pub chats: ExternalChatRouterState<WhatsAppProvider, EntityAccessService, AuthorizationService>,
+    pub chats: ExternalChatRouterState<ChatProviders, EntityAccessService, AuthorizationService>,
     /// The caller's WhatsApp account, pairing and chat list.
     pub whatsapp: WhatsAppRouterState<AuthorizationService>,
+    /// The caller's messenger bots.
+    pub bots: MessengerBotRouterState<AuthorizationService>,
 }
 
 /// Clients the linked composition needs from DSS.
@@ -61,6 +69,7 @@ pub(crate) struct Dependencies {
     pub connection_gateway: Arc<ConnectionGatewayClient>,
     pub tracker: TaskTracker,
     pub cancellation: CancellationToken,
+    pub bots: Bots,
 }
 
 /// Build the router state and start the publication worker.
@@ -75,6 +84,7 @@ pub(crate) fn build(dependencies: Dependencies) -> State {
         connection_gateway,
         tracker,
         cancellation,
+        bots,
     } = dependencies;
     let whatsapp_repository = Arc::new(PgWhatsAppRepository::new(pool.clone()));
     let repository = Arc::new(PgExternalChatRepository::new(pool.clone()));
@@ -88,7 +98,10 @@ pub(crate) fn build(dependencies: Dependencies) -> State {
     let pictures = PictureImports::new(whatsapp_repository.clone(), files);
     let whatsapp = Arc::new(WhatsAppService::new(whatsapp_repository.clone()));
     let service = ExternalChatService::new(
-        Arc::new(WhatsAppProvider::new(whatsapp_repository)),
+        Arc::new(ChatProviders::new(
+            Arc::new(WhatsAppProvider::new(whatsapp_repository)),
+            Arc::new(bots.provider),
+        )),
         repository.clone(),
         Arc::new(SendRequestLimiter(rate_limit_core::RateLimitServiceImpl {
             repo: rate_limit_outbound::redis::RedisRateLimitAdapter { redis },
@@ -99,6 +112,7 @@ pub(crate) fn build(dependencies: Dependencies) -> State {
             pool: pool.clone(),
             audience: repository.clone(),
             whatsapp: whatsapp.clone(),
+            bots: bots.repository,
             access: access.clone(),
             gateway: connection_gateway,
         },
@@ -119,6 +133,10 @@ pub(crate) fn build(dependencies: Dependencies) -> State {
         },
         whatsapp: WhatsAppRouterState {
             service: whatsapp,
+            authorization_state: authorization.clone(),
+        },
+        bots: MessengerBotRouterState {
+            service: bots.service,
             authorization_state: authorization,
         },
     }
@@ -178,7 +196,7 @@ async fn publish(
 /// Listen on `channels`, retrying every 5 seconds until it works or the
 /// service stops (`None`). A dropped connection later is re-established by
 /// `PgListener::recv` itself.
-async fn listen(
+pub(crate) async fn listen(
     pool: &PgPool,
     channels: &[&str],
     cancellation: &CancellationToken,
@@ -278,6 +296,7 @@ struct ChangePusher {
     pool: PgPool,
     audience: Arc<PgExternalChatRepository>,
     whatsapp: Arc<WhatsAppService>,
+    bots: Arc<PgBotRepository>,
     access: Arc<EntityAccessService>,
     gateway: Arc<ConnectionGatewayClient>,
 }
@@ -286,12 +305,13 @@ impl ChangePusher {
     /// Users who see this change.
     async fn recipients(&self, change: Change) -> ExternalChatResult<Vec<String>> {
         match change {
-            Change::Chats { account_id } => Ok(self
-                .whatsapp
-                .account_owner(account_id)
-                .await?
-                .into_iter()
-                .collect()),
+            Change::Chats { account_id } => {
+                let owner = match self.whatsapp.account_owner(account_id).await? {
+                    Some(owner) => Some(owner),
+                    None => self.bots.account_owner(account_id).await?,
+                };
+                Ok(owner.into_iter().collect())
+            }
             Change::Chat { chat_id } => {
                 let mut viewers: Vec<String> = self
                     .access

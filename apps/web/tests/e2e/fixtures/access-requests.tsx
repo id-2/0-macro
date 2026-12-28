@@ -106,7 +106,7 @@ function Fixture() {
         <Dialog.Trigger as={Button}>Share</Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Overlay class="fixed inset-0 bg-page/70" />
-          <Dialog.Content class="fixed left-1/2 top-8 -translate-x-1/2 w-[min(95vw,600px)] rounded-xl border border-edge bg-dialog p-4">
+          <Dialog.Content class="portal-scope fixed left-1/2 top-8 -translate-x-1/2 w-[min(95vw,600px)] rounded-xl border border-edge bg-dialog p-4">
             <Dialog.Title>Share: Browser document</Dialog.Title>
             <PermissionRequestsView source={source} />
             <h3 class="my-3 font-medium">

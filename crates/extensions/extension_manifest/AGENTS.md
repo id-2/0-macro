@@ -27,6 +27,7 @@ TypeScript through specta. Stateless.
 
 - Add a field: add it to the type with `deny_unknown_fields` kept, add its rule to `decode.rs` if the type cannot hold it, run `just gen-extension-sdk-types` in `apps/web` (it runs `export_manifest_types`, then formats the output), extend a fixture.
 - Add a capability: add the variant with its wire name to `Capability`, `ALL`, `as_str`, `status`, `scope_forms`; the wire-name test fails until all agree.
+- Add a slot: add one entry to `declare_slots!` in `surface.rs` with its wire name, mode, input shape and required capabilities. Add its catalog description in `catalog.rs` and regenerate the SDK outputs.
 - Add an event: add a row to `EVENTS`; an event outside it is `schema_invalid`.
 
 ## Checks

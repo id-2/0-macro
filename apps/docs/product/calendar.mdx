@@ -1,16 +1,18 @@
 ---
 title: "Calendar"
+sidebarTitle: "Календарь"
+keywords: ["встреча", "встречи", "событие", "расписание", "доступность", "пригласить", "Google", "Microsoft"]
 icon: "calendar"
 description: "Your Google and Microsoft calendars together, with team availability and agent scheduling."
 ---
 
 <GuideGraphic kind="calendar" label="Calendar events and a related team conversation." />
 
-Calendar is a Macro block that brings your Google and Microsoft calendars into one view. Events are entities in your workspace, so you can search them, @mention them, and hand them to the [Macro agent](/product/agents) the same way you would a doc or a task. Edits you make in Macro sync back to the connected calendar. Changes made in Google Calendar or Outlook show up in Macro on their own, with no reload.
+Calendar is a Rox block that brings your Google and Microsoft calendars into one view. Events are entities in your workspace, so you can search them, @mention them, and hand them to the [Rox agent](/product/agents) the same way you would a doc or a task. Edits you make in Rox sync back to the connected calendar. Changes made in Google Calendar or Outlook show up in Rox on their own, with no reload.
 
 Open it from **Calendar** in the sidebar, or press <kbd>g</kbd> \+ <kbd>r</kbd>.
 
-Watch a 0:54 walkthrough of Macro Calendar.
+Watch a 0:54 walkthrough of Rox Calendar.
 
 <video src="https://rox.one/video/tutorials/calendar.mp4" poster="https://rox.one/video/tutorials/calendar-poster.jpg" controls playsInline preload="metadata" className="w-full aspect-video rounded-xl" />
 
@@ -18,25 +20,25 @@ Watch a 0:54 walkthrough of Macro Calendar.
 
 Connect your calendar in **Settings → Calendar**. Click **Connect calendar** next to a Gmail or Outlook account you've already linked, or **Connect account** to add a new Google or Outlook account. You can also click **Enable calendar** next to an account in **Settings → Email**.
 
-Macro supports [multiple email accounts in one inbox](/product/email#multi-account-inbox) and multiple email calendar views. **You have to connect the calendar for each account separately.**
+Rox supports [multiple email accounts in one inbox](/product/email#multi-account-inbox) and multiple email calendar views. **You have to connect the calendar for each account separately.**
 
-Macro imports your calendars right after you connect them. A new event you start before the first one arrives, for example from an email, shows **Syncing your calendar…** in place of **Create event**. Keep editing: **Create event** comes back with your draft once the calendar is ready.
+Rox imports your calendars right after you connect them. A new event you start before the first one arrives, for example from an email, shows **Syncing your calendar…** in place of **Create event**. Keep editing: **Create event** comes back with your draft once the calendar is ready.
 
-In **Settings → Calendar** you can show or hide each account's calendars and pick their colors. You can also pick a calendar's color from the calendar sidebar: click the color dot next to its name. On a phone, press and hold a calendar in the calendar sidebar, then tap the color next to **Calendar color**. The color you pick is saved to your Macro account, so it shows on every device, and it never changes the calendar in Google or Outlook. **Reset to default** brings back the account's color from **Settings → Calendar**, or the calendar's own color if the account has none. Google calendars use Google Calendar's modern colors. Events colored individually in Google Calendar keep their own color in Macro. The settings gear in the calendar topbar also toggles each calendar on or off, so you can view several at once or focus on just one.
+In **Settings → Calendar** you can show or hide each account's calendars and pick their colors. You can also pick a calendar's color from the calendar sidebar: click the color dot next to its name. On a phone, press and hold a calendar in the calendar sidebar, then tap the color next to **Calendar color**. The color you pick is saved to your Rox account, so it shows on every device, and it never changes the calendar in Google or Outlook. **Reset to default** brings back the account's color from **Settings → Calendar**, or the calendar's own color if the account has none. Google calendars use Google Calendar's modern colors. Events colored individually in Google Calendar keep their own color in Rox. The settings gear in the calendar topbar also toggles each calendar on or off, so you can view several at once or focus on just one.
 
-If Outlook sync fails three times in a row, **Settings → Calendar** shows a warning beside the affected calendar. Macro keeps retrying. The retry warning clears as soon as sync makes progress.
+If Outlook sync fails three times in a row, **Settings → Calendar** shows a warning beside the affected calendar. Rox keeps retrying. The retry warning clears as soon as sync makes progress.
 
 Each calendar in **Settings → Calendar** also has a **Busy** switch. Events on a Busy calendar block your booking links and your availability when teammates or agents check it, whether the calendar is shown or hidden. Every calendar starts as Busy. Turn **Busy** off for a calendar that isn't your schedule, such as a coworker's calendar you follow or the calendar of an inbox someone shared with you. Meetings you're invited to, and meetings you organize with guests, still block your time on any calendar unless you decline them. Events marked as free never block your time. On a phone, open **Settings**, then **Calendar**.
 
-If Google request limits pause sync, **Settings → Calendar** shows **Sync failed** under affected calendars. Macro retries automatically after an hour, then daily if sync stalls again. The warning clears when sync succeeds. If you see **Reconnect**, sign in again.
+If Google request limits pause sync, **Settings → Calendar** shows **Sync failed** under affected calendars. Rox retries automatically after an hour, then daily if sync stalls again. The warning clears when sync succeeds. If you see **Reconnect**, sign in again.
 
 ### Your time zone
 
-**Settings → Calendar** keeps **Your time zone**. Agents use it for today's date and the time, routines use it when they run, event reminders on your phone and by email show their times in it, and new events start in it, including events you draft in Command K and events an agent drafts for you, unless the agent names another time zone. Until you pick one, it is your primary Google or Outlook calendar's time zone, or your device's if you have no calendar connected. It is saved to your Macro account and never changes the time zone of your calendar in Google or Outlook, or of any event.
+**Settings → Calendar** keeps **Your time zone**. Agents use it for today's date and the time, routines use it when they run, event reminders on your phone and by email show their times in it, and new events start in it, including events you draft in Command K and events an agent drafts for you, unless the agent names another time zone. Until you pick one, it is your primary Google or Outlook calendar's time zone, or your device's if you have no calendar connected. It is saved to your Rox account and never changes the time zone of your calendar in Google or Outlook, or of any event.
 
 To find a time zone, type a city, an abbreviation such as **EST** or **IST**, or a name such as **Eastern**.
 
-When your device is in another time zone, for example while you travel, Macro asks whether to switch. **Not now** stops asking until your device leaves that time zone. Turn off **Ask when this device is in another time zone** to stop asking altogether.
+When your device is in another time zone, for example while you travel, Rox asks whether to switch. **Not now** stops asking until your device leaves that time zone. Turn off **Ask when this device is in another time zone** to stop asking altogether.
 
 The calendar itself always shows times in your device's time zone. Open event details follow it when it changes, and so does an event you open to edit, until you change something in it. When you create an event while your device is somewhere else, the event starts at the time you picked, written in your own time zone, a repeat you set to end on a date ends on that day there, and the event's time zone control names the place, such as **New York (EST)**.
 
@@ -66,17 +68,17 @@ On a computer, you can also click an empty time, choose **Task**, pick one of yo
 
 ### Find time with your team
 
-Ask the Macro agent in a channel to find a time with your teammates. It checks shared availability across the selected people and returns times when everyone is free.
+Ask the Rox agent in a channel to find a time with your teammates. It checks shared availability across the selected people and returns times when everyone is free.
 
 ### Team sharing
 
-**Share with teammates**, under **Team sharing** in **Settings → Calendar**, decides what your Macro teammates and their agents get from your calendar:
+**Share with teammates**, under **Team sharing** in **Settings → Calendar**, decides what your Rox teammates and their agents get from your calendar:
 
-- **Busy blocks**, the default: teammates see when you're busy, for example when they ask the Macro agent to find a time, and your time off shows on their calendar as an untitled block.
+- **Busy blocks**, the default: teammates see when you're busy, for example when they ask the Rox agent to find a time, and your time off shows on their calendar as an untitled block.
 - **Event details**: your time off shows with its title, and teammates' agents can read your events: titles, descriptions, locations, meeting links and guests. Private events stay busy blocks.
 - **Nothing**: teammates and their agents don't see your availability or time off.
 
-Other than time off, your events never show on a teammate's calendar. Team sharing only changes what Macro shares; sharing in Google Calendar or Outlook stays the same. Your **Busy** switches decide which calendars count as busy.
+Other than time off, your events never show on a teammate's calendar. Team sharing only changes what Rox shares; sharing in Google Calendar or Outlook stays the same. Your **Busy** switches decide which calendars count as busy.
 
 ### Team out of office
 
@@ -101,7 +103,7 @@ You edit details inline on the event itself. Type the title and description dire
 
   <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}><Icon icon="circle-dot" iconType="regular" color="#9ca3af" size={10} /> <span><strong>Guests</strong> — who's invited, and who's optional</span></div>
 
-  <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}><Icon icon="circle-dot" iconType="regular" color="#9ca3af" size={10} /> <span><strong>Conferencing</strong> — a new event starts as a <strong>Macro call</strong>. Switch it to Google Meet, Microsoft Teams, or no meeting link</span></div>
+  <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}><Icon icon="circle-dot" iconType="regular" color="#9ca3af" size={10} /> <span><strong>Conferencing</strong> — a new event starts as a <strong>Rox call</strong>. Switch it to Google Meet, Microsoft Teams, or no meeting link</span></div>
 
   <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}><Icon icon="circle-dot" iconType="regular" color="#9ca3af" size={10} /> <span><strong>Location</strong> — where it's happening</span></div>
 </div>
@@ -122,9 +124,13 @@ Set your working hours from the settings control next to the button. By default 
 
 ### Calendar and MCP
 
-The [Macro agent](/product/agents) can read and change your calendar. Ask it to find a slot, book a meeting, move something, or RSVP, and it shows you a preview of the event before anything is written.
+The [Rox agent](/product/agents) can read and change your calendar. Ask it to find a slot, book a meeting, move something, or RSVP, and it shows you a preview of the event before anything is written.
 
-You can use the same tools over Macro's MCP server:
+<Soon of="mcp">
+  Rox's public MCP server isn't open yet, so other AI clients can't connect to it for now.
+</Soon>
+
+You can use the same tools over Rox's MCP server:
 
 - `ListCalendars`
 - `ListCalendarEvents`
@@ -140,4 +146,4 @@ To connect it, go to **Settings → MCP server**.
 
 You can turn calendar off for a single account with **Disconnect** in **Settings → Calendar**, or from the calendar's settings menu.
 
-Macro deletes its copy of that account's events and gives up calendar access. Your Google Calendar or Outlook calendar stays untouched and the inbox keeps syncing mail as normal. To turn calendar back on, grant access again.
+Rox deletes its copy of that account's events and gives up calendar access. Your Google Calendar or Outlook calendar stays untouched and the inbox keeps syncing mail as normal. To turn calendar back on, grant access again.

@@ -30,6 +30,8 @@ pub mod pg_document_repo;
 pub mod pg_released_attachments;
 pub mod pg_storage_usage;
 #[cfg(feature = "ai_tools")]
+pub mod pg_suggested_edits;
+#[cfg(feature = "ai_tools")]
 pub mod s3_document_files;
 pub mod s3_markdown_source;
 pub mod s3_upload_url;

@@ -33,7 +33,7 @@ import { sortChannels } from '../core/channel-sort';
 import type { ChannelsDataSource } from '../queries';
 import type { ChannelSectionPreferences } from '../types';
 import { ChannelFeedRow } from './ChannelFeedRow';
-import { ChannelPin, ChannelPinGrid } from './ChannelPins';
+import { type BotPinForChat, ChannelPin, ChannelPinGrid } from './ChannelPins';
 import { ChannelsEmptyState } from './ChannelsEmptyState';
 import { ChannelLiveCallBadge } from './rail/ChannelLiveCallBadge';
 import { IncomingCallActions } from './rail/ChannelRailItems';
@@ -79,6 +79,7 @@ export function ChannelsMobileView(props: {
   };
   /** Favorited conversations pinned above the list in display order. */
   pinned: readonly ChannelEntity[];
+  botPin?: BotPinForChat;
   searchQuery: string;
   onClearSearch: () => void;
   /** Admit a conversation into the host's inline preview when available. */
@@ -493,6 +494,7 @@ export function ChannelsMobileView(props: {
                     <ChannelPin
                       channel={channel}
                       compact={props.horizontalPins}
+                      botPin={props.botPin?.(channel.id)}
                       unread={isUnread(channel)}
                       mentions={channelActivity.mentionCount(channel.id)}
                       onActivate={(event) =>

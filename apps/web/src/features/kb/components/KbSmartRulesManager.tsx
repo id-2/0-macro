@@ -1,6 +1,6 @@
 import { t } from '@app/lib/i18n';
 import TrashIcon from '@icon/system/regular/trash.svg';
-import { Badge, Button, Input } from '@ui';
+import { Badge, Button, Input, OptionSelect } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import {
@@ -441,18 +441,18 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
             <Show when={groupActionKind() !== 'none'}>
               <label class="text-xs text-ink-muted">
                 {t('kb.dialogSmartRuleTargetGroupLabel')}
-                <select
+                <OptionSelect
+                  label={t('kb.dialogSmartRuleTargetGroupLabel')}
+                  testId="kb-smart-rule-target-group-select"
+                  size="row"
+                  class="mt-1 w-full"
+                  options={groupOptions().map((group) => ({
+                    value: group.projectId,
+                    label: group.pathLabel,
+                  }))}
                   value={targetGroupId()}
-                  data-testid="kb-smart-rule-target-group-select"
-                  onChange={(e) => setTargetGroupId(e.currentTarget.value)}
-                  class="mt-1 w-full rounded-md border border-edge bg-surface px-2 py-1.5 text-xs text-ink"
-                >
-                  <For each={groupOptions()}>
-                    {(opt) => (
-                      <option value={opt.projectId}>{opt.pathLabel}</option>
-                    )}
-                  </For>
-                </select>
+                  onChange={setTargetGroupId}
+                />
               </label>
             </Show>
           </div>
@@ -461,19 +461,21 @@ export function KbSmartRulesManager(props: KbSmartRulesManagerProps) {
         <Show when={props.routines.length > 0}>
           <label class="text-xs text-ink-muted">
             {t('kb.dialogSmartRuleRoutineLabel')}
-            <select
+            <OptionSelect
+              label={t('kb.dialogSmartRuleRoutineLabel')}
+              testId="kb-smart-rule-routine-select"
+              size="row"
+              class="mt-1 w-full"
+              options={[
+                { value: '', label: t('kb.dialogSmartRuleRoutineNone') },
+                ...props.routines.map((routine) => ({
+                  value: routine.id,
+                  label: routine.name,
+                })),
+              ]}
               value={routineId()}
-              data-testid="kb-smart-rule-routine-select"
-              onChange={(e) => setRoutineId(e.currentTarget.value)}
-              class="mt-1 w-full rounded-md border border-edge bg-surface px-2 py-1.5 text-xs text-ink"
-            >
-              <option value="">{t('kb.dialogSmartRuleRoutineNone')}</option>
-              <For each={props.routines}>
-                {(routine) => (
-                  <option value={routine.id}>{routine.name}</option>
-                )}
-              </For>
-            </select>
+              onChange={setRoutineId}
+            />
             <span class="mt-1 block text-[11px] text-ink-muted">
               {t('kb.dialogSmartRuleRoutineHint')}
             </span>

@@ -3,11 +3,15 @@ import fs from 'node:fs';
 import { URL } from 'node:url';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { compactEdgeRedirects } from '../../../infra/stacks/website/edge-redirects';
+import {
+  compactEdgeRedirects,
+  openInstallerRedirects,
+} from '../../../infra/stacks/website/edge-redirects';
+import availability from '../seo/availability.json';
 import downloadRedirects from '../seo/download-redirects.json';
 import redirects from '../seo/page-redirects.json';
 
-const source = fs
+const handlerSource = fs
   .readFileSync(
     new URL(
       '../../../infra/stacks/website/wwwRedirect/handler.js',
@@ -15,12 +19,19 @@ const source = fs
     ),
     'utf8'
   )
-  .replace('__DOWNLOAD_REDIRECTS__', JSON.stringify(downloadRedirects))
   .replace(
     '__PAGE_REDIRECTS__',
     JSON.stringify(compactEdgeRedirects(redirects))
   );
-const handler = vm.runInNewContext(`${source}; handler`);
+const sourceWith = (open: readonly string[]) =>
+  handlerSource.replace(
+    '__DOWNLOAD_REDIRECTS__',
+    JSON.stringify(openInstallerRedirects(downloadRedirects, open))
+  );
+const handlerWith = (open: readonly string[]) =>
+  vm.runInNewContext(`${sourceWith(open)}; handler`);
+const source = sourceWith(Object.keys(downloadRedirects));
+const handler = handlerWith(availability.installers);
 
 describe('consolidated website redirects', () => {
   it('fits CloudFront’s function size limit', () => {
@@ -61,7 +72,27 @@ describe('consolidated website redirects', () => {
     });
     expect(response.uri).toBe('/tasks/index.html');
   });
-  it('sends installer links to the fixed-name assets on desktop-stable', () => {
+  it('sends an installer that is not published to the download page', () => {
+    const closed = handlerWith(['/download/mac']);
+    const visit = (uri: string) =>
+      closed({
+        request: {
+          uri,
+          headers: { host: { value: 'rox.one' } },
+          cookies: {},
+          querystring: {},
+        },
+      });
+    expect(visit('/download/linux').headers.location.value).toBe('/download');
+    expect(visit('/download/linux').statusCode).toBe(302);
+    expect(visit('/download/mac').headers.location.value).toContain('.dmg');
+  });
+  it('knows every installer it opens', () => {
+    for (const path of availability.installers)
+      expect(Object.keys(downloadRedirects)).toContain(path);
+  });
+  it('sends published installers to the fixed-name assets on desktop-stable', () => {
+    const handler = handlerWith(Object.keys(downloadRedirects));
     expect(Object.keys(downloadRedirects).sort()).toEqual([
       '/download/linux',
       '/download/mac',
@@ -69,7 +100,7 @@ describe('consolidated website redirects', () => {
     ]);
     for (const [from, to] of Object.entries(downloadRedirects)) {
       expect(to).toMatch(
-        /^https:\/\/github\.com\/macro-inc\/macro\/releases\/download\/desktop-stable\/Macro-[\w.-]+$/
+        /^https:\/\/github\.com\/rox-one\/rox\/releases\/download\/desktop-stable\/Rox-[\w.-]+$/
       );
       for (const host of ['rox.one', 'www.rox.one']) {
         for (const uri of [from, `${from}/`]) {

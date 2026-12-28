@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE home_widget_surface SET workspace = NULL\n                WHERE user_id = $1 AND workspace IS NOT NULL\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6bbf5717fb3a787eec629c1421b9615f3d04aa449fd0cb92f49fda3f10d11253"
+}

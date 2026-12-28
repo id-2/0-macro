@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                DELETE FROM home_widget_action\n                WHERE user_id = $1 AND day <= CURRENT_DATE - $2::int\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4a0a6236e48c848d5507688059067b7d543f2d9ccfb872fe62f16020075a79c8"
+}

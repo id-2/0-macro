@@ -24,9 +24,41 @@ export default {
   stepConnect: 'Connect this computer',
   stepConnectStarting: 'Starting Rox on this computer…',
   stepConnectInstalling: 'Installing the {{agent}} connector…',
-  stepConnectPairing: 'Linking this computer to your account…',
+  stepConnectPairing: 'Waiting for you to confirm…',
   stepAgent: 'Create your agent',
   stepAgentDone: '@{{handle}} is ready',
+  pairTitle: 'Connect this computer to your account?',
+  pairBody:
+    'Your agents will run on this computer and use its files, under {{account}}. Connect only if this is your computer.',
+  pairCode: 'Pairing code: {{code}}',
+  pairConfirm: 'Connect',
+  pairDecline: 'Don’t connect',
+  pairFailed:
+    'Could not connect this computer. Check your internet connection and try again.',
+  pairDeclined: 'This computer was not connected.',
+  detectFailed: 'Could not look for agents on this computer.',
+  connectFailed: 'Could not connect this computer to your account.',
+  connectTimeout: 'Connecting this computer took too long.',
+  agentFailed: 'Could not create your agent.',
+  agentNoModels: 'Your agent did not report any models.',
+  agentNoAnswer:
+    '{{agent}} didn’t answer. Check that it’s installed and signed in on this computer, then try again.',
+  stopped: 'This computer stopped running agents.',
+  startFailed: 'Could not start this computer',
+  stopFailed: 'Could not stop this computer',
+  statusRunning: 'Running',
+  statusError: 'Error',
+  statusStopped: 'Not running',
+  stop: 'Stop',
+  start: 'Start',
+  starting: 'Starting…',
+  cardDescription:
+    'Rox runs agents you already have installed — Claude Code, Codex, and more — right here on your machine, using your own subscriptions and your local files.',
+  noRoxAgent: '{{agent}} is connected, but no Rox agent runs on it yet.',
+  yourAgent: 'Your agent',
+  createAgent: 'Create agent',
+  agentReady: '@{{handle}} is ready. Keep the app open while you use it.',
+  setUpNotRunning: 'This computer is set up but not running.',
   otherAccount:
     'This computer is connected to another Rox account. Sign in with that account to run agents here.',
   tryAgain: 'Try again',
@@ -43,12 +75,13 @@ export default {
   thisComputer: 'This computer',
   thisComputerChecking: 'Checking this computer',
   thisComputerDescription:
-    'The desktop app includes roxd, so there is nothing to download and no pairing code to enter. Set up finds your agent, starts roxd, and connects this computer to your account.',
+    'The desktop app includes roxd, so there is nothing to download and no pairing code to enter. Set up finds your agent, starts roxd, and asks before connecting this computer to your account.',
   connectOtherMachine: 'Connect a different machine',
   setUpThisComputer: 'Set up this computer instead',
   promptTitle: 'Run agents on this computer',
   promptBody:
     'Use Claude Code, Codex, and other agents you have installed from Rox, in one click.',
+  promptDismiss: 'Hide this suggestion',
   staleCredential:
     'This agent’s access to Rox is out of date. Your next message restarts it with fresh access once it is idle.',
   staleCredentialHint:

@@ -1,3 +1,5 @@
+mod access;
+
 use super::*;
 use rox_authorization_core::models::{
     AccountManagerCredential, AccountManagerScope, AccountManagerVia, RoxUserAuthentication,

@@ -43,6 +43,7 @@ use display_results::DisplayResults;
 use documents_inbound::toolset::document_toolset;
 use favorites_inbound::toolset::favorites_toolset;
 use folder_inbound::toolset::project_toolset;
+use home_layouts_inbound::toolset::home_widgets_toolset;
 use import_core::toolset::import_toolset;
 use kb_inbound::toolset::kb_toolset;
 use messages_inbound::toolset::message_toolset;
@@ -108,26 +109,28 @@ pub use tool_context::{
     ToolDocumentToolContext, ToolEmailService, ToolEmailToolContext,
     ToolEntityAccessManagementService, ToolEntityAccessService, ToolEntityCreator,
     ToolFavoritesService, ToolFavoritesToolContext, ToolForeignEntityService, ToolFormsToolContext,
-    ToolFrecencyService, ToolGithubPullRequestService, ToolImageGenerationToolContext,
-    ToolImportService, ToolImportToolContext, ToolInitiativeToolContext,
-    ToolItemNotificationPreferenceToolContext, ToolKbService, ToolKbToolContext,
-    ToolMergeToolContext, ToolMessageToolContext, ToolNotificationQueue, ToolNotificationService,
-    ToolNotificationToolContext, ToolPipelineService, ToolPipelineToolContext,
-    ToolPipelineWorkflows, ToolProjectService, ToolProjectToolContext, ToolPropertiesService,
-    ToolPropertiesToolContext, ToolReadAgentSessionContext, ToolServiceContext, ToolSkillService,
-    ToolSkillToolContext, ToolSkillsRegistryService, ToolSkillsRegistryToolContext,
-    ToolSoupService, ToolSystemPropertiesService, ToolTableEventPublisher, ToolTeamCalendarService,
-    ToolTeamCalendarToolContext, ToolTeamService, ToolTeamToolContext, ToolTimeTrackingToolContext,
-    ToolUserEmailService, ToolViewOnlyDatabasesSqlToolContext, build_activity_read_service,
+    ToolFrecencyService, ToolGithubPullRequestService, ToolHomeWidgetsToolContext,
+    ToolImageGenerationToolContext, ToolImportService, ToolImportToolContext,
+    ToolInitiativeToolContext, ToolItemNotificationPreferenceToolContext, ToolKbService,
+    ToolKbToolContext, ToolMergeToolContext, ToolMessageToolContext, ToolNotificationQueue,
+    ToolNotificationService, ToolNotificationToolContext, ToolPipelineService,
+    ToolPipelineToolContext, ToolPipelineWorkflows, ToolProjectService, ToolProjectToolContext,
+    ToolPropertiesService, ToolPropertiesToolContext, ToolReadAgentSessionContext,
+    ToolServiceContext, ToolSkillService, ToolSkillToolContext, ToolSkillsRegistryService,
+    ToolSkillsRegistryToolContext, ToolSoupService, ToolSystemPropertiesService,
+    ToolTableEventPublisher, ToolTeamCalendarService, ToolTeamCalendarToolContext, ToolTeamService,
+    ToolTeamToolContext, ToolTimeTrackingToolContext, ToolUserEmailService,
+    ToolViewOnlyDatabasesSqlToolContext, build_activity_read_service,
     build_booking_link_tool_context, build_booking_management_tool_context, build_bot_tool_context,
     build_calendar_tool_context, build_channel_media_upload_tool_context,
     build_channel_tool_context_with_dispatcher, build_channel_tool_context_with_side_effects,
     build_channel_tool_context_without_side_effects, build_coding_agent_tool_context,
     build_crm_tool_context, build_crm_transfer_tool_context, build_databases_sql_tool_context,
     build_databases_tool_context, build_favorites_service, build_favorites_tool_context,
-    build_forms_tool_context, build_image_generation_tool_context, build_import_repo,
-    build_initiative_tool_context, build_item_notification_preference_tool_context,
-    build_kb_tool_context, build_merge_tool_context, build_message_service_with_side_effects,
+    build_forms_tool_context, build_home_widgets_tool_context, build_image_generation_tool_context,
+    build_import_repo, build_initiative_tool_context,
+    build_item_notification_preference_tool_context, build_kb_tool_context,
+    build_merge_tool_context, build_message_service_with_side_effects,
     build_message_service_without_side_effects, build_message_tool_context,
     build_pipeline_tool_context, build_project_tool_context, build_properties_service,
     build_properties_service_with_broker, build_properties_tool_context,
@@ -203,6 +206,7 @@ pub(crate) fn base_toolset() -> AiToolSet {
         .add_subtoolset::<ToolMessageToolContext>(message_toolset())
         .add_subtoolset::<ToolInitiativeToolContext>(initiative_toolset())
         .add_subtoolset::<ToolTimeTrackingToolContext>(time_tracking_toolset())
+        .add_subtoolset::<ToolHomeWidgetsToolContext>(home_widgets_toolset())
         .add_subtoolset::<ToolPropertiesToolContext>(properties_toolset())
         .add_subtoolset::<ToolCallToolContext>(call_toolset())
         .add_tool::<ReadAgentSession, ToolReadAgentSessionContext>()

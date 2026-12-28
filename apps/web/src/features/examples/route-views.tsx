@@ -29,11 +29,14 @@ export const ExamplesRouteView = withAuth(() => {
     exampleId: () => params.exampleId || undefined,
     search: () => search,
     setSearch,
-    go: (path) =>
+    go: (path, sectionSearch) =>
       fireAndForget(
         Promise.resolve(
           navigate(path, {
-            search: { [examplesSearch.namespace]: (current) => current },
+            search: {
+              ...sectionSearch,
+              [examplesSearch.namespace]: (current) => current,
+            },
           })
         ),
         'examples'

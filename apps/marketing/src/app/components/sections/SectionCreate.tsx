@@ -359,7 +359,7 @@ function EmailCard() {
               <span
                 style={{
                   flex: '1',
-                  'font-family': 'Roboto Slab, serif',
+                  'font-family': 'var(--site-heading-font)',
                   'font-size': '18px',
                   'font-weight': '350',
                   color: palette.accent,
@@ -394,7 +394,7 @@ function EmailCard() {
               <span
                 style={{
                   flex: '1',
-                  'font-family': 'Roboto Slab, serif',
+                  'font-family': 'var(--site-heading-font)',
                   'font-size': '18px',
                   'font-weight': '400',
                   color: palette.bg,
@@ -465,7 +465,7 @@ function EmailCard() {
               >
                 <p
                   style={{
-                    'font-family': 'Roboto Slab, serif',
+                    'font-family': 'var(--site-heading-font)',
                     'font-size': '18px',
                     'font-weight': '350',
                     'line-height': '1',
@@ -548,7 +548,7 @@ function EmailCard() {
               >
                 <p
                   style={{
-                    'font-family': 'Roboto Slab, serif',
+                    'font-family': 'var(--site-heading-font)',
                     'font-size': '18px',
                     'font-weight': '350',
                     'line-height': '1',

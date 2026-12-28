@@ -93,6 +93,44 @@ test.each([403, 500, 503])(
   }
 );
 
+test.each([
+  ['ai_timeout', 'The AI did not answer in time. Nothing changed. Try again.'],
+  ['ai_busy', 'The AI is busy. Nothing changed. Try again in a minute.'],
+  [
+    'ai_unavailable',
+    'AI editing is unavailable right now. Nothing changed. Try again later.',
+  ],
+])('tells the person why the model did not answer (%s)', async (code, text) => {
+  fetch.mockResolvedValueOnce(
+    Response.json({ code, error: 'raw model error' }, { status: 503 })
+  );
+
+  const result = await requestAiEdit({
+    documentId: 'document',
+    prompt: 'Improve this',
+  });
+  toastAiEditResult(result);
+
+  expect(result).toEqual({ kind: 'failed', reason: code });
+  expect(failure).toHaveBeenCalledWith(text);
+  expect(span.setAttr).toHaveBeenCalledWith('edit.model_failure', code);
+});
+
+test('shows the generic text when a proxy answers with its own page', async () => {
+  fetch.mockResolvedValueOnce(
+    new Response('<html>Bad gateway</html>', { status: 502 })
+  );
+
+  const result = await requestAiEdit({
+    documentId: 'document',
+    prompt: 'Improve this',
+  });
+  toastAiEditResult(result);
+
+  expect(result).toEqual({ kind: 'failed' });
+  expect(failure).toHaveBeenCalledWith('AI edit failed');
+});
+
 test('keeps successful edits and clarification requests distinct from quota failures', async () => {
   const onOps = vi.fn();
   fetch.mockResolvedValueOnce(Response.json({ ops: [] }));

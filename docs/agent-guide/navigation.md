@@ -700,7 +700,10 @@ any other app; a hidden Home stays in More, and `g h` and `/app/home` still open
 it. The top app shown on the rail is the default page: `/app` (launch, sign-in,
 invites), a new desktop tab, the new-split controls, finishing onboarding, and
 closing Settings when nothing came before it all open it. Home is the default
-page until the person changes the order, and again when every app is hidden. A
+page until the person changes the order, and again when every app is hidden. An
+app the platform owner hid for everyone (owner console, **Настройки по
+умолчанию**) is in neither the rail, More, Customize sidebar, nor the dock, even
+if it was pinned; its direct link still opens. A
 flag that has not loaded yet counts as on. The preferences live in this
 browser's storage (`macro:sidebar:prefs`) and do not sync. Touch devices use the
 mobile dock: an authenticated visit to `/app` opens Notifications (`TOUCH_LAUNCH_ROUTE`), and the other default-page entries open Home. Verify that hovering within a destination row keeps the drag

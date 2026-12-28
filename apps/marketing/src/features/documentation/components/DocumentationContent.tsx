@@ -1,8 +1,8 @@
 import { type JSX, type ParentProps, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { TutorialVideoEmbed } from '../../marketing/components/TutorialVideoEmbed';
+import { OPEN } from '../../marketing/core/availability';
 import { GuideGraphic } from './GuideGraphic';
-import { SecurityBadges } from './SecurityBadges';
 
 type BlockProps = ParentProps<{
   title?: string;
@@ -65,12 +65,32 @@ function Tab(props: BlockProps) {
 function Tabs(props: ParentProps) {
   return <div class="doc-platforms">{props.children}</div>;
 }
-function Callout(props: BlockProps & { kind: string }) {
+const CALLOUT_TITLES = {
+  soon: 'Скоро',
+  info: 'Важно знать',
+  note: 'Примечание',
+  tip: 'Совет',
+  warning: 'Внимание',
+} as const;
+function Callout(props: BlockProps & { kind: keyof typeof CALLOUT_TITLES }) {
   return (
     <aside class={`doc-callout doc-callout-${props.kind}`}>
-      <strong>{props.title ?? props.kind}</strong>
+      <strong lang={props.title ? undefined : 'ru'}>
+        {props.title ?? CALLOUT_TITLES[props.kind]}
+      </strong>
       {props.children}
     </aside>
+  );
+}
+/**
+ * A notice on something the guide describes that is not open yet. It goes away
+ * with the switch in `seo/availability.json`.
+ */
+function Soon(props: ParentProps & { of: 'mcp' | 'roxd' | 'trustCenter' }) {
+  return (
+    <Show when={!OPEN[props.of]}>
+      <Callout kind="soon">{props.children}</Callout>
+    </Show>
   );
 }
 function Update(props: BlockProps) {
@@ -128,7 +148,6 @@ export const documentationComponents = {
     ])
   ),
   GuideGraphic,
-  SecurityBadges,
   TutorialVideoEmbed,
   Card,
   CardGroup: (props: ParentProps) => (
@@ -142,10 +161,15 @@ export const documentationComponents = {
   Tabs,
   Tab,
   Update,
-  Info: (props: BlockProps) => <Callout {...props} kind="Info" />,
-  Note: (props: BlockProps) => <Callout {...props} kind="Note" />,
-  Tip: (props: BlockProps) => <Callout {...props} kind="Tip" />,
-  Warning: (props: BlockProps) => <Callout {...props} kind="Warning" />,
+  Soon,
+  /** Text for once it is open. */
+  Open: (props: ParentProps & { of: keyof typeof OPEN }) => (
+    <Show when={OPEN[props.of]}>{props.children}</Show>
+  ),
+  Info: (props: BlockProps) => <Callout {...props} kind="info" />,
+  Note: (props: BlockProps) => <Callout {...props} kind="note" />,
+  Tip: (props: BlockProps) => <Callout {...props} kind="tip" />,
+  Warning: (props: BlockProps) => <Callout {...props} kind="warning" />,
   Icon: (props: {
     icon?: string;
     iconType?: string;

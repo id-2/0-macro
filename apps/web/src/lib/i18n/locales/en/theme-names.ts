@@ -3,6 +3,7 @@ export default {
   darkVariant: '{{name}} (dark)',
   roxDark: 'Rox Dark',
   roxLight: 'Rox Light',
+  roxSky: 'Rox Sky',
   gruvbox: 'Gruvbox',
   void: 'Void',
   ember: 'Ember',

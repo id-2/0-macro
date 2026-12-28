@@ -64,8 +64,8 @@ export function MigrationPaths(props: { helpHref: string }) {
       content: (
         <PathContent
           icon={<Envelope />}
-          title="Bring your inbox into Macro"
-          description="Connect Gmail or Google Workspace and use Macro for your daily email. Your mail stays in Gmail and syncs with Macro."
+          title="Bring your inbox into Rox"
+          description="Connect Gmail or Google Workspace and use Rox for your daily email. Your mail stays in Gmail and syncs with Rox."
         >
           <PathSection icon={<Plugs />} title="Connect your account">
             Connect Gmail during signup or add it in Settings. Add your other
@@ -73,12 +73,12 @@ export function MigrationPaths(props: { helpHref: string }) {
           </PathSection>
           <PathSection icon={<At />} title="Your email address">
             Send and receive from your existing address, with your mail and
-            labels available in Macro. This works whether you currently read
-            Gmail in a browser, Superhuman, or another email client.
+            labels available in Rox. This works whether you currently read Gmail
+            in a browser, Superhuman, or another email client.
           </PathSection>
           <PathSection icon={<Chat />} title="Other email providers">
-            Talk to our team about your email setup and the best way to use
-            Macro with it. {help()}
+            Talk to our team about your email setup and the best way to use Rox
+            with it. {help()}
           </PathSection>
         </PathContent>
       ),
@@ -91,15 +91,15 @@ export function MigrationPaths(props: { helpHref: string }) {
         <PathContent
           icon={<Folder />}
           title="Bring your files and records"
-          description="Upload files and import CSV data from the tools your company uses. Organize the work in Macro and share it with your team."
+          description="Upload files and import CSV data from the tools your company uses. Organize the work in Rox and share it with your team."
         >
           <PathSection icon={<FileText />} title="Documents and files">
-            Upload your documents, PDFs, images, and other files into Macro.
+            Upload your documents, PDFs, images, and other files into Rox.
             Organize them in folders so your team can find and share them.
           </PathSection>
           <PathSection icon={<Database />} title="Tables and exported data">
-            Import a CSV into a Macro database. Review the rows and columns in
-            the import preview, then bring the records into your workspace.
+            Import a CSV into a Rox database. Review the rows and columns in the
+            import preview, then bring the records into your workspace.
           </PathSection>
           <PathSection icon={<Buildings />} title="Company records">
             In CRM, import a CSV with name and domain columns to create company
@@ -119,8 +119,8 @@ export function MigrationPaths(props: { helpHref: string }) {
       content: (
         <PathContent
           icon={<FileText />}
-          title="Bring your docs and tasks into Macro"
-          description="Import documents and tasks into Macro so your team can write, assign work, and follow progress in the same workspace."
+          title="Bring your docs and tasks into Rox"
+          description="Import documents and tasks into Rox so your team can write, assign work, and follow progress in the same workspace."
         >
           <PathSection
             icon={<SwitchBrandIcon brand="notion" size={19} />}
@@ -129,15 +129,15 @@ export function MigrationPaths(props: { helpHref: string }) {
             Connect Notion in Settings, then ask an agent to find the pages you
             want to bring over. Choose the suggested pages or provide a page
             link. Page text, headings, lists, checklists, and tables become
-            editable Macro docs. For database records, export a CSV and use
-            Macro’s database import.
+            editable Rox docs. For database records, export a CSV and use Rox’s
+            database import.
           </PathSection>
           <PathSection
             icon={<SwitchBrandIcon brand="linear" size={19} />}
             title="Linear tasks"
           >
             Connect Linear and ask an agent to find the issues you need.
-            Selected issues become Macro Tasks with their descriptions, source
+            Selected issues become Rox Tasks with their descriptions, source
             links, and supported task properties. You can also upload a Linear
             CSV export, review the preview, and match assignees before
             importing.
@@ -159,24 +159,24 @@ export function MigrationPaths(props: { helpHref: string }) {
         <PathContent
           icon={<Chat />}
           title="Bring your team’s conversations"
-          description="Move discussions into Macro channels, where conversations connect directly to your docs, tasks, and email."
+          description="Move discussions into Rox channels, where conversations connect directly to your docs, tasks, and email."
         >
           <PathSection
             icon={<SwitchBrandIcon brand="slack" size={19} />}
             title="Bring over Slack channels"
           >
             Connect Slack, find your channels, and select the ones to bring into
-            Macro. The channel import creates the corresponding channels for
-            your team.
+            Rox. The channel import creates the corresponding channels for your
+            team.
           </PathSection>
           <PathSection icon={<Folder />} title="Import conversation history">
             Upload a Slack export ZIP and select the conversations you want to
-            bring over. This copies the selected history into Macro. New Slack
+            bring over. This copies the selected history into Rox. New Slack
             messages remain in Slack.
           </PathSection>
           <PathSection icon={<Plugs />} title="Keep Slack connected">
             Agents can search connected Slack content while your team works in
-            Macro. You can keep using Slack for conversations with customers and
+            Rox. You can keep using Slack for conversations with customers and
             partners.
           </PathSection>
           <PathSection icon={<Chat />} title="Other chat tools">
@@ -204,13 +204,12 @@ export function MigrationPaths(props: { helpHref: string }) {
           <PathSection icon={<Plugs />} title="Use connected information">
             Tell an agent which project, pages, or issues you need. It can use
             the tools available through your connection to find relevant work.
-            Choose what to import and manage the resulting docs or tasks in
-            Macro.
+            Choose what to import and manage the resulting docs or tasks in Rox.
           </PathSection>
           <PathSection icon={<Plugs />} title="Bring an export">
-            Files and CSV exports provide another route into Macro. Tell our
-            team what you want to move, and we’ll help you choose between an
-            import, a connection, or a file upload. {help()}
+            Files and CSV exports provide another route into Rox. Tell our team
+            what you want to move, and we’ll help you choose between an import,
+            a connection, or a file upload. {help()}
           </PathSection>
         </PathContent>
       ),
@@ -231,7 +230,7 @@ export function MigrationPaths(props: { helpHref: string }) {
         .migration-row-icon { display: inline-flex; flex: none; color: var(--c4); padding-top: 2px; }
         .migration-row-icon > svg { width: 19px; height: 19px; }
         .migration-path-section { display: grid; grid-template-columns: 205px minmax(0, 1fr); gap: 28px; border-top: 1px solid color-mix(in srgb, var(--c4) 14%, transparent); padding-top: 24px; }
-        .migration-path h3 { color: var(--c1); font-family: display; font-size: 32px; font-weight: calc(315 + var(--cream-slab-weight-increase, 0)); line-height: 1.15; letter-spacing: -0.015em; margin: 0 0 20px; }
+        .migration-path h3 { color: var(--c1); font-family: var(--site-heading-font); font-size: 32px; font-weight: var(--site-heading-weight); line-height: 1.15; letter-spacing: -0.015em; margin: 0 0 20px; }
         .migration-path p { color: var(--c4); font-size: 15px; line-height: 1.7; margin: 0; text-wrap: pretty; }
         .migration-path-instructions { display: grid; gap: 24px; margin-top: 32px; }
         .migration-path h4 { display: flex; gap: 12px; align-items: flex-start; color: var(--c1); font-size: 16px; font-weight: 600; line-height: 1.5; margin: 0 0 8px; }

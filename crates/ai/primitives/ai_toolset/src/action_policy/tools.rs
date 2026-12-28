@@ -181,6 +181,7 @@ const TOOLS: &[(ActionClass, &[&str])] = &[
             "ReactToChannelMessage",
             "ResolveComment",
             "SendChannelMessage",
+            "SuggestEdit",
         ],
     ),
     (
@@ -370,6 +371,7 @@ const READ: &[&str] = &[
     "ReadExtensionHealth",
     "ReadExtensionSurfaces",
     "ReadForm",
+    "ReadHomeWidgets",
     "ReadIllustratorDocument",
     "ReadInitiative",
     "ReadInitiativeActivity",
@@ -406,6 +408,7 @@ const EDIT_WORKSPACE: &[&str] = &[
     "AddToPipeline",
     "ApplyCanvasEdits",
     "BulkSetEntityPropertyOptions",
+    "ConfigureHomeWidgets",
     "CreateChannelMediaUpload",
     "CreateCompany",
     "CreateContact",

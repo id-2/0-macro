@@ -1,7 +1,10 @@
 import { t } from '@app/lib/i18n';
+import { useIsAuthenticated } from '@core/auth';
+import { signInPath } from '@core/auth/sign-in-path';
 import { useCodexAgentsAccess } from '@core/codex/flag';
 import { toast } from '@core/component/Toast/Toast';
 import { ROX_HARNESS_NAME } from '@core/constant/macroAgent';
+import { hasLoginCookie } from '@core/util/cookies';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { ThrownResultError, thrownResultErrorHasCode } from '@core/util/result';
 import HardDrivesIcon from '@icon/system/regular/hard-drives.svg';
@@ -20,7 +23,7 @@ import {
 } from '@queries/harnesses/harnesses';
 import { isTeamAgentComputer } from '@queries/harnesses/runnable';
 import type { Harness as RegisteredHarness } from '@service-storage/client';
-import { useSearchParams } from '@solidjs/router';
+import { useNavigate, useSearchParams } from '@solidjs/router';
 import { ApiKeyInput, Button, confirmDialog, Dialog, Input, Panel } from '@ui';
 import { createEffect, createSignal, on, onMount, Show } from 'solid-js';
 import { CodexHarness } from './codex/views/CodexHarness';
@@ -85,14 +88,18 @@ export function Harness(
       }
     | undefined
   >(undefined);
-  const closePairing = () => {
-    setPairingDialog(undefined);
-  };
   const [removingHarness, setRemovingHarness] =
     createSignal<RegisteredHarness>();
   const [renamingHarness, setRenamingHarness] =
     createSignal<RegisteredHarness>();
   const [searchParams, setSearchParams] = useSearchParams();
+  const closePairing = () => {
+    setPairingDialog(undefined);
+    // Not cleared on open: a navigation inside the one that opened this page
+    // goes back to sign-in, which redirects here again, forever.
+    if (searchParams.pair)
+      setSearchParams({ pair: undefined }, { replace: true });
+  };
 
   // The runtime the page points out, and the one whose Share menu is open.
   const [highlight, setHighlight] = createSignal<{ target: string }>();
@@ -109,12 +116,24 @@ export function Harness(
     })
   );
 
+  // roxd's pairing link. Only a signed-in owner can look the code up, so a
+  // signed-out visitor signs in first and comes back to it.
+  const isAuthenticated = useIsAuthenticated();
+  const navigate = useNavigate();
+  createEffect(
+    on(isAuthenticated, (authenticated) => {
+      const pair = searchParams.pair;
+      if (typeof pair !== 'string' || pair.length === 0) return;
+      if (authenticated) {
+        setPairingDialog({ initialCode: pair });
+      } else if (authenticated === false && !hasLoginCookie()) {
+        // With a login cookie, SessionExpiredRedirect does this.
+        navigate(signInPath('/login'), { replace: true });
+      }
+    })
+  );
+
   onMount(() => {
-    const pair = searchParams.pair;
-    if (typeof pair === 'string' && pair.length > 0) {
-      setPairingDialog({ initialCode: pair });
-      setSearchParams({ pair: undefined }, { replace: true });
-    }
     // A computer setup notification's link, opened cold.
     const computerId = parseComputerSetupParam(
       searchParams[COMPUTER_SETUP_PARAM]

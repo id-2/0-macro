@@ -49,6 +49,10 @@ use shared_types::user::UserContext;
 use sqlx::PgPool;
 use tokio_util::task::TaskTracker;
 use {
+    daily_briefs_core::service::DailyBriefsServiceImpl,
+    daily_briefs_outbound::pg_daily_briefs_repo::PgDailyBriefsRepo,
+};
+use {
     github_pull_requests_core::service::GithubPullRequestServiceImpl,
     github_pull_requests_outbound::pg_github_pull_request_repo::PgGithubPullRequestRepo,
 };
@@ -57,8 +61,10 @@ use {
     gtm_invite_outbound::pg_gtm_invite_repo::PgGtmInviteRepo,
 };
 use {
-    home_layouts_core::service::HomeLayoutsServiceImpl,
-    home_layouts_outbound::pg_home_layouts_repo::PgHomeLayoutsRepo,
+    home_layouts_core::service::{HomeLayoutsServiceImpl, HomeWidgetsServiceImpl},
+    home_layouts_outbound::{
+        pg_home_layouts_repo::PgHomeLayoutsRepo, pg_home_widgets_repo::PgHomeWidgetsRepo,
+    },
 };
 use {
     native_app_service_core::service::NativeAppServiceImpl,
@@ -214,7 +220,9 @@ pub(crate) type GtmInviteServiceType = GtmInviteServiceImpl<PgGtmInviteRepo>;
 
 pub(crate) type TeamUsageServiceType = TeamUsageServiceImpl<PgTeamUsageRepo>;
 pub(crate) type TeamConsumptionServiceType = TeamConsumptionServiceImpl<PgTeamUsageRepo>;
+pub(crate) type DailyBriefsServiceType = DailyBriefsServiceImpl<PgDailyBriefsRepo>;
 pub(crate) type HomeLayoutsServiceType = HomeLayoutsServiceImpl<PgHomeLayoutsRepo>;
+pub(crate) type HomeWidgetsServiceType = HomeWidgetsServiceImpl<PgHomeWidgetsRepo>;
 pub(crate) type WorkspaceLayoutsServiceType = WorkspaceLayoutsServiceImpl<PgWorkspaceLayoutsRepo>;
 pub(crate) type UserLanguageServiceType = crate::service::default_bot::LanguageNamesDefaultBot<
     UserLanguageServiceImpl<PgUserLanguageRepo>,
@@ -551,7 +559,9 @@ pub(crate) struct ApiContext {
     pub user_language_service: Arc<UserLanguageServiceType>,
     pub team_usage_service: Arc<TeamUsageServiceType>,
     pub team_consumption_service: Arc<TeamConsumptionServiceType>,
+    pub daily_briefs_service: Arc<DailyBriefsServiceType>,
     pub home_layouts_service: Arc<HomeLayoutsServiceType>,
+    pub home_widgets_service: Arc<HomeWidgetsServiceType>,
     pub workspace_layouts_service: Arc<WorkspaceLayoutsServiceType>,
     pub system_status_service: Arc<SystemStatusServiceType>,
     pub rate_limit_service: RateLimiter,
@@ -580,6 +590,8 @@ pub(crate) struct ApiContext {
     >,
     /// AI allowances, credits, and overage
     pub ai_billing_service: Arc<AiBillingServiceType>,
+    /// The platform owner's changes to the plans.
+    pub plan_terms: Arc<dyn ai_billing_core::PlanTermsSource>,
     /// User-specific availability for the IMAP provider in the inbox chooser.
     pub email_connection_flags: Option<feature_flags_outbound::FeatureFlagsClient>,
     /// Whether Gmail link consent requests the Google Calendar scope.
@@ -637,6 +649,7 @@ impl ApiContext {
             self.db.clone(),
             self.document_storage_rpc_client.clone(),
             self.channel_service.clone(),
+            self.event_broker.clone(),
         )
     }
 

@@ -5,7 +5,8 @@ use super::ABOUT_MACRO;
 #[test]
 fn macrod_section_gives_the_current_setup_steps() {
     for step in [
-        "https://github.com/rox-one/rox/releases/latest/download/macrod-install.sh",
+        "First fetch https://rox.one/docs/AI/bring-your-own.md",
+        "never give an install command from memory",
         "Run `roxd`",
         "**Quickstart**",
         "**Workspace**",
@@ -43,6 +44,17 @@ fn about_page_never_teaches_the_retired_webhook_setup() {
         assert!(
             !ABOUT_MACRO.contains(retired),
             "about page mentions retired setup detail {retired:?}"
+        );
+    }
+}
+
+/// The installer may not be published; only the docs page follows the switch.
+#[test]
+fn about_page_hands_out_no_install_command() {
+    for command in ["macrod-install", "curl -fsSL", "| iex"] {
+        assert!(
+            !ABOUT_MACRO.contains(command),
+            "about page gives an install command: {command:?}"
         );
     }
 }

@@ -6,7 +6,6 @@ import {
   detectVisitorPlatform,
   installerLabel,
   installerPlatform,
-  intelMacPublished,
   phonePlatformOrder,
   publishedInstallers,
   readMacArchitecture,
@@ -57,32 +56,39 @@ describe('phone platforms', () => {
   });
 
   it('lists the visitor phone first, iOS by default', () => {
-    expect(phonePlatformOrder('android')).toEqual(['android', 'ios']);
-    expect(phonePlatformOrder('ios')).toEqual(['ios', 'android']);
-    expect(phonePlatformOrder(undefined)).toEqual(['ios', 'android']);
+    const both = ['ios', 'android'];
+    expect(phonePlatformOrder('android', both)).toEqual(['android', 'ios']);
+    expect(phonePlatformOrder('ios', both)).toEqual(['ios', 'android']);
+    expect(phonePlatformOrder(undefined, both)).toEqual(['ios', 'android']);
+  });
+
+  it('lists only the published apps', () => {
+    expect(phonePlatformOrder('android', ['ios'])).toEqual(['ios']);
+    expect(phonePlatformOrder('ios', [])).toEqual([]);
   });
 });
 
 describe('installerPlatform', () => {
-  it('names the installer for a computer Macro publishes one for', () => {
-    expect(installerPlatform('macos')).toBe('macos');
-    expect(installerPlatform('linux')).toBe('linux');
+  it('names the installer for a computer Rox publishes one for', () => {
+    expect(installerPlatform('macos', ['macos', 'linux'])).toBe('macos');
+    expect(installerPlatform('linux', ['macos', 'linux'])).toBe('linux');
+    expect(installerPlatform('linux', ['macos'])).toBeUndefined();
   });
 
   it('has none for other computers', () => {
     for (const visitor of ['windows', undefined] as const)
-      expect(installerPlatform(visitor)).toBeUndefined();
+      expect(installerPlatform(visitor, ['macos', 'linux'])).toBeUndefined();
   });
 });
 
 describe('Intel Mac installer', () => {
-  it('is offered only once the edge links to it', () => {
-    expect(intelMacPublished({ '/download/mac': 'a' })).toBe(false);
-    expect(
-      intelMacPublished({ '/download/mac': 'a', '/download/mac-intel': 'b' })
-    ).toBe(true);
-    expect(publishedInstallers(false)).toEqual(['macos', 'linux']);
-    expect(publishedInstallers(true)).toEqual([
+  it('is offered, like every installer, only once it is published', () => {
+    expect(publishedInstallers([])).toEqual([]);
+    expect(publishedInstallers(['/download/linux', '/download/mac'])).toEqual([
+      'macos',
+      'linux',
+    ]);
+    expect(publishedInstallers(Object.values(DESKTOP_DOWNLOAD_URLS))).toEqual([
       'macos',
       'macos-intel',
       'linux',

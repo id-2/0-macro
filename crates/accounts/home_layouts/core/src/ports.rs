@@ -5,6 +5,7 @@ use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use crate::models::{ApplicableHomeLayouts, HomeLayout, HomeLayoutError};
+use crate::widgets::{HomeSurfaceReport, HomeWidgetSettings, HomeWidgetSettingsPatch, HomeWidgets};
 
 /// Whose layout a write changes.
 #[derive(Debug, Clone, PartialEq)]
@@ -85,5 +86,57 @@ pub trait HomeLayoutsService: Send + Sync + 'static {
     fn reset_team(
         &self,
         team: EntityAccessReceipt<AdminTeamRole>,
+    ) -> impl Future<Output = Result<(), HomeLayoutError>> + Send;
+}
+
+/// Outbound persistence port for widget settings and what is remembered
+/// about their use.
+pub trait HomeWidgetsRepo: Send + Sync + 'static {
+    /// The error type returned by repository operations.
+    type Err: std::error::Error + Send + Sync + 'static;
+
+    /// The person's settings, surfaces and recent actions.
+    fn read(
+        &self,
+        user_id: &RoxUserIdStr<'_>,
+    ) -> impl Future<Output = Result<HomeWidgets, Self::Err>> + Send;
+
+    /// Merge the change into the person's settings. What a tracking choice it
+    /// turns off had collected is deleted with it.
+    fn change(
+        &self,
+        user_id: &RoxUserIdStr<'_>,
+        patch: &HomeWidgetSettingsPatch,
+    ) -> impl Future<Output = Result<HomeWidgetSettings, Self::Err>> + Send;
+
+    /// Store a surface's report, without the parts the person does not let be
+    /// remembered.
+    fn record(
+        &self,
+        user_id: &RoxUserIdStr<'_>,
+        report: &HomeSurfaceReport,
+    ) -> impl Future<Output = Result<(), Self::Err>> + Send;
+}
+
+/// Inbound service port: a person's own widget settings and their use.
+pub trait HomeWidgetsService: Send + Sync + 'static {
+    /// The person's settings, surfaces and recent actions.
+    fn read(
+        &self,
+        user_id: &RoxUserIdStr<'_>,
+    ) -> impl Future<Output = Result<HomeWidgets, HomeLayoutError>> + Send;
+
+    /// Change the person's settings.
+    fn change(
+        &self,
+        user_id: &RoxUserIdStr<'_>,
+        patch: HomeWidgetSettingsPatch,
+    ) -> impl Future<Output = Result<HomeWidgetSettings, HomeLayoutError>> + Send;
+
+    /// Take what one of the person's surfaces saw.
+    fn record(
+        &self,
+        user_id: &RoxUserIdStr<'_>,
+        report: HomeSurfaceReport,
     ) -> impl Future<Output = Result<(), HomeLayoutError>> + Send;
 }

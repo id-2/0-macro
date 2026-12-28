@@ -9,6 +9,8 @@ use super::*;
 #[test]
 fn allowed_original_urls_are_accepted() {
     for original_url in [
+        "rox:///login",
+        "rox:///github-link-callback",
         "macro://login",
         "macro:///welcome",
         "macro:///otherthing",
@@ -19,6 +21,7 @@ fn allowed_original_urls_are_accepted() {
         "http://localhost:3000/app/login",
         "https://localhost/app/login",
         "https://dev.rox.one/app/login",
+        "https://app.rox.one/app/login",
         "https://rox.one/app/login",
         "https://www.rox.one/app/login",
     ] {
@@ -36,9 +39,12 @@ fn untrusted_original_urls_are_rejected() {
         "https://example.com/app/login",
         "https://rox.one.example.com/app/login",
         "https://www.rox.one.example.com/app/login",
+        "https://app.rox.one.example.com/app/login",
+        "https://evil.app.rox.one/app/login",
         "https://staging.rox.one/app/login",
         "http://rox.one/app/login",
         "http://www.rox.one/app/login",
+        "http://app.rox.one/app/login",
         "http://dev.rox.one/app/login",
         "tauri://example.com/app/login",
         "http://127.0.0.1:3000/app/login",

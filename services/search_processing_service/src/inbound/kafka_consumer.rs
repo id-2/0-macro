@@ -121,9 +121,11 @@ pub(crate) struct SearchProcessingConsumerGroup;
 
 impl GroupName for SearchProcessingConsumerGroup {
     const GROUP_NAME: &'static str = "search-processing-service";
-    // `macro.messages` joined this group's subscription with no committed
-    // offset; starting at its head avoids replaying the topic's retention.
-    const INITIAL_OFFSET: InitialOffset = InitialOffset::Latest;
+    // A partition has no committed offset until its first event is handled, so
+    // starting at its head would skip every event published while no member was
+    // running. Upserts reread their entity and deletes repeat safely, so
+    // replaying what a topic new to the group still retains only costs work.
+    const INITIAL_OFFSET: InitialOffset = InitialOffset::Earliest;
     // A lane's topics reach its poll loop through one queue, so with
     // librdkafka's defaults a record waited behind up to 100,000 prefetched
     // records of a busier topic; before email had a lane of its own, about an

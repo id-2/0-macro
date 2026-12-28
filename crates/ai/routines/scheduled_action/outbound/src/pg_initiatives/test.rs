@@ -2,7 +2,9 @@ use rox_db_migrator::ROX_DB_MIGRATIONS;
 
 use super::*;
 use crate::pg_bot_routines::test::insert_agent;
-use crate::pg_scheduled_action_repo::test::{USER_A, USER_B, insert_user};
+use crate::pg_scheduled_action_repo::test::{
+    USER_A, USER_B, give_account, insert_user, set_account_status,
+};
 
 fn user(id: &'static str) -> RoxUserIdStr<'static> {
     RoxUserIdStr::parse_from_str(id).unwrap()
@@ -99,4 +101,45 @@ async fn a_paused_or_deleted_bot_does_not_look(pool: PgPool) {
         assert!(!store.take_day(bot, day("2026-09-22")).await.unwrap());
     }
     assert_eq!(store.get(&user(USER_A), bot).await.unwrap(), None);
+}
+
+/// Closing an account leaves its bots in place, so the closure itself has to
+/// stop what they do on their own.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_closed_accounts_bot_does_not_look(pool: PgPool) {
+    let (bot, _) = agents(&pool).await;
+    let other = insert_agent(&pool, USER_B, "bea", "in_memory").await;
+    sqlx::query!(
+        "UPDATE bots SET personal = TRUE WHERE id = $1",
+        other.as_uuid()
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let account = give_account(&pool, USER_A, "active").await;
+    give_account(&pool, USER_B, "active").await;
+    let store = PgInitiatives::new(pool.clone());
+    store.set_enabled(&user(USER_A), bot, true).await.unwrap();
+    store.set_enabled(&user(USER_B), other, true).await.unwrap();
+    assert_eq!(store.enabled().await.unwrap().len(), 2);
+
+    set_account_status(&pool, account, "closed").await;
+
+    let looking: Vec<_> = store
+        .enabled()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|bot| bot.bot_id)
+        .collect();
+    assert_eq!(looking, [other]);
+    // The round may have read it just before the closure.
+    assert!(!store.is_on(bot).await.unwrap());
+    assert!(!store.take_day(bot, day("2026-09-22")).await.unwrap());
+    assert!(store.is_on(other).await.unwrap());
+    assert!(store.take_day(other, day("2026-09-22")).await.unwrap());
+
+    set_account_status(&pool, account, "active").await;
+    assert!(store.is_on(bot).await.unwrap());
+    assert!(store.take_day(bot, day("2026-09-22")).await.unwrap());
 }

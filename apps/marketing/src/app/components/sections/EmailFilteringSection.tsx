@@ -1,7 +1,9 @@
 import { For, Show } from 'solid-js';
 import { breakpoint } from '../../utils/utilBreakpoint';
-import { GRID_COLS, GRID_GAP } from '../base/BaseHeader';
 import { EmailTurboInbox } from './EmailTurboInbox';
+
+const GRID_COLS = 'minmax(0, 1fr) clamp(300px, 32vw, 420px) minmax(0, 1fr)';
+const GRID_GAP = '14px';
 
 // "Spend less time on email" — a one-line title + supporting copy sharing a
 // baseline, running along the top of the interactive Macro Mail mockup below.
@@ -56,7 +58,7 @@ export function EmailFilteringSection(props: { mobile: () => boolean }) {
               color: 'var(--c1)',
               'font-family': 'display',
               'font-size': mobile() ? '26px' : '42px',
-              'font-weight': 'calc(315 + var(--cream-slab-weight-increase, 0))',
+              'font-weight': 'var(--site-heading-weight)',
               'letter-spacing': '-0.015em',
               'line-height': 1.5,
               margin: 0,
@@ -81,7 +83,7 @@ export function EmailFilteringSection(props: { mobile: () => boolean }) {
                 'letter-spacing': '0em',
               }}
             >
-              Macro Mail
+              Rox Mail
             </span>{' '}
             filter and draft for you.
           </p>

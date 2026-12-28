@@ -39,16 +39,16 @@ export async function verifyDemo(
           `Workspace background matches the palette before JS (${label})`
         ).toHaveCSS(
           'background-color',
-          theme === 'cream' ? 'rgb(243, 239, 232)' : 'oklch(0.17 0 0)'
+          theme === 'cream' ? 'rgb(255, 255, 255)' : 'oklch(0.17 0 0)'
         );
-        const ink = theme === 'cream' ? 'oklch(0.2 0.004 70)' : 'oklch(1 0 21)';
+        const ink = theme === 'cream' ? 'rgb(11, 15, 20)' : 'oklch(1 0 21)';
         await expect(workspace).toHaveCSS('color', ink);
         await expect(
           page.getByRole('heading', {
             name: 'What should we work on?',
             exact: true,
           })
-        ).toHaveCSS('color', theme === 'cream' ? 'rgb(29, 28, 26)' : ink);
+        ).toHaveCSS('color', theme === 'cream' ? 'rgb(11, 15, 20)' : ink);
         const rail = page.locator('[data-ui="sidebar-rail"]');
         await expect(
           rail,

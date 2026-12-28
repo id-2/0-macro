@@ -22,6 +22,7 @@ import {
   type Signal,
   untrack,
 } from 'solid-js';
+import { selection } from './core/feedback';
 import { isRequestTemplateId } from './core/templates';
 import {
   EMPTY_REQUEST_OPTIONS,
@@ -58,7 +59,10 @@ function readOptions(key: string): RequestOptions {
     return {
       ...(typeof parsed.libraryStart === 'number' &&
       Number.isSafeInteger(parsed.libraryStart)
-        ? { libraryStart: parsed.libraryStart }
+        ? {
+            libraryStart: parsed.libraryStart,
+            selection: selection(parsed.selection),
+          }
         : {}),
       instructions:
         typeof parsed.instructions === 'string' ? parsed.instructions : '',
@@ -141,6 +145,7 @@ export function createRequestOptionsDraft(key: Accessor<string | undefined>) {
         patch.libraryStart === undefined
       ) {
         delete next.libraryStart;
+        delete next.selection;
       }
       setOptions(next);
     },

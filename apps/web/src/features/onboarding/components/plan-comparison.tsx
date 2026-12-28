@@ -3,6 +3,7 @@ import {
   formatPlanPrice,
   type PaidPlanTier,
   PLANS,
+  toPlanCatalog,
 } from '@app/features/paywall/plans';
 import { t } from '@app/lib/i18n';
 import type {
@@ -130,7 +131,7 @@ export function PlanComparison(props: {
             </tr>
           </thead>
           <tbody>
-            <For each={planComparison()}>
+            <For each={planComparison(toPlanCatalog(entries()))}>
               {(row) => (
                 <tr class="border-b border-edge-muted last:border-b-0">
                   <th

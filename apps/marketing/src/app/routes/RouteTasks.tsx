@@ -1,3 +1,4 @@
+import { OPEN } from '../../features/marketing/core/availability';
 import {
   FeaturePageFaq,
   FeaturePageSection,
@@ -25,7 +26,7 @@ const tasksFaq = [
         Open the Projects tab in Tasks to group work with a shared description,
         discussion, and assignees. A task belongs to one project at a time.
         Deleting a project keeps its tasks. See{' '}
-        <a href="/tasks#guide-projects">project setup</a>.
+        <a href="/docs/product/projects">project setup</a>.
       </>
     ),
   },
@@ -54,7 +55,7 @@ const tasksFaq = [
       <>
         Yes. Assign an available agent to start an agent session and open that
         session from the task to follow its work. You can also ask an agent to
-        create or update tasks. See <a href="/agents">Macro Agents</a>.
+        create or update tasks. See <a href="/agents">Rox Agents</a>.
       </>
     ),
   },
@@ -74,10 +75,10 @@ const tasksFaq = [
     a: 'Tasks follow their sharing settings. Choose in the task composer whether to share with your team or keep access limited to yourself and the people you share it with.',
   },
   {
-    q: 'Can I try Macro for free?',
+    q: 'Can I try Rox for free?',
     a: (
       <>
-        Yes. Macro has a free plan with usage limits. See{' '}
+        Yes. Rox has a free plan with usage limits. See{' '}
         <a href="/pricing">plans and limits</a> for details.
       </>
     ),
@@ -86,7 +87,7 @@ const tasksFaq = [
 
 export function RouteTasks() {
   setPageSeo({
-    title: 'Macro Tasks — Task management for people and agents',
+    title: 'Rox Tasks — Task management for people and agents',
     description:
       'Create tasks from messages, email, or documents without leaving your work. Assign people or agents, keep the original context linked, and let GitHub pull requests update task status.',
     path: '/tasks',
@@ -104,46 +105,46 @@ export function RouteTasks() {
         />
         <FeaturePageSection
           id="from-a-message"
-          title="Create tasks right from Macro Chat."
-          description="Turn any Macro Chat message into a task with the original thread deep-linked or mention @Macro to spin up multiple tasks from a discussion. Press C then T from anywhere."
+          title="Create tasks right from Rox Chat."
+          description="Turn any Rox Chat message into a task with the original thread deep-linked or mention @Rox to spin up multiple tasks from a discussion. Press C then T from anywhere."
           screen={featureScreens['from-a-message']}
         />
         <FeaturePageSection
           id="from-docs-and-email"
-          title="Directly linked to customer Macro Mail."
-          description="Create tasks from Macro Mail or highlight checklists in Macro Docs to generate them in bulk. Every task links back to its source and pasting one in chat shows live status, assignee, and priority."
+          title="Directly linked to customer Rox Mail."
+          description="Create tasks from Rox Mail or highlight checklists in Rox Docs to generate them in bulk. Every task links back to its source and pasting one in chat shows live status, assignee, and priority."
           screen={featureScreens['from-docs-and-email']}
         />
         <FeaturePageSection
           id="task-agents"
-          title="Assign tasks to Macro Agents like teammates."
-          description="Assign a task to Macro Agents just like a teammate and follow its live session. Claude Code, Codex, and Cursor can search, create, and update your tasks straight from your editor over MCP."
+          title="Assign tasks to Rox Agents like teammates."
+          description={`Assign a task to Rox Agents just like a teammate and follow its live session.${OPEN.mcp ? ' Claude Code, Codex, and Cursor can search, create, and update your tasks straight from your editor over MCP.' : ''}`}
           screen={featureScreens['task-agents']}
         />
         <FeaturePageSection
           id="github"
-          title="Linked to Macro GitHub both ways."
-          description="Opening, reviewing, and merging a Macro GitHub PR moves the linked task through In Progress, In Review, and Completed automatically so you never have to update two systems."
+          title="Linked to Rox GitHub both ways."
+          description="Opening, reviewing, and merging a Rox GitHub PR moves the linked task through In Progress, In Review, and Completed automatically so you never have to update two systems."
           screen={featureScreens['github']}
         />
         <FeaturePageSection
           id="task-projects"
           title="Projects and tags."
-          description="Group work with an owner and finish line into Projects and use Macro Tags for everything that cuts across teams and customers."
+          description="Group work with an owner and finish line into Projects and use Rox Tags for everything that cuts across teams and customers."
           screen={featureScreens['task-projects']}
         />
         <FeaturePageSection
           id="task-views"
           title="List, board, or timeline."
-          description="Switch between list, kanban board, and timeline views or ask Macro Agents for a live status update across your team’s tasks."
+          description="Switch between list, kanban board, and timeline views or ask Rox Agents for a live status update across your team’s tasks."
           screen={featureScreens['task-views']}
         />
         <FeaturePhoneScreens screens={phoneScreens['tasks']} product="Tasks" />
         <TasksComparison />
         <FeaturePageFaq
-          guide={{ href: '/tasks#guide', label: 'tasks' }}
+          guide={{ href: '/docs/product/tasks', label: 'tasks' }}
           id="tasks-faq-title"
-          title="Questions about Macro Tasks"
+          title="Questions about Rox Tasks"
           items={tasksFaq}
         />
         <HomepageClosing />

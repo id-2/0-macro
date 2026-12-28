@@ -155,7 +155,7 @@ function InstallStepsFixture() {
       >
         <section aria-label="New machine">
           <SettingsSurface class="@container p-6">
-            <InstallSteps>
+            <InstallSteps released>
               <div class="flex flex-col gap-1.5">
                 <label
                   for="harness-pairing-code"

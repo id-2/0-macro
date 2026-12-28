@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messenger_bot_send SET state = 'failed', error_code = $2, updated_at = now()\n        WHERE account_id = $1 AND state = 'pending'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "34a7be679e92e81a7db06b67160b6f1fd5465579eccb880e0c3090c81a9027d4"
+}

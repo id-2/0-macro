@@ -138,7 +138,7 @@ const MAILS: Mail[] = [
     who: 'Marco Delgado',
     initials: 'MD',
     from: 'marco@vantagepoint.vc',
-    subject: 'Invitation: Macro <> intro @ 11am',
+    subject: 'Invitation: Rox <> intro @ 11am',
     preview:
       'You have been invited to an event on Thu Jun 19 from 11:00–11:30am. Agenda attached — mostly want to cover the team, roadmap, and how the pilot went.',
     time: 'Jun 16',
@@ -149,7 +149,7 @@ const MAILS: Mail[] = [
       ['Thursday Jun 19, 11:00–11:30am · Google Meet'],
       [
         'Looking forward to the intro. I attached ',
-        { kind: 'doc', label: 'Pre-read: Macro intro' },
+        { kind: 'doc', label: 'Pre-read: Rox intro' },
         ' with a short agenda — mostly want to cover the team, the roadmap, and how the pilot went.',
       ],
       ['If the time stops working, grab any slot on my calendar link below.'],
@@ -191,7 +191,7 @@ const MAILS: Mail[] = [
     ts: 94,
     who: 'Mom',
     initials: 'DB',
-    from: 'deb.beckerman@gmail.com',
+    from: 'deb.brown@gmail.com',
     subject: 'dinner sunday?',
     preview:
       'your sister is coming into town this weekend, thought we could all get together sunday evening if you are free. nothing fancy, maybe just pasta at the house.',
@@ -262,7 +262,7 @@ const MAILS: Mail[] = [
     who: 'Greg Sandoval',
     initials: 'GS',
     from: 'greg@zynoptes.io',
-    subject: 'Re: Zynoptes <> Macro follow up',
+    subject: 'Re: Zynoptes <> Rox follow up',
     preview:
       'We ran a preliminary scan on your repo and attached the .SARIF results. A couple of medium findings worth a look before you ship to production.',
     time: 'Jun 12',
@@ -714,7 +714,7 @@ export function EmailTurboInbox(props: {
 
   return (
     <section
-      aria-label="Interactive Macro Mail demo"
+      aria-label="Interactive Rox Mail demo"
       style={{
         'box-sizing': 'border-box',
         display: 'grid',
@@ -877,7 +877,7 @@ export function EmailTurboInbox(props: {
                     class="turbo-shell"
                     tabindex={0}
                     role="application"
-                    aria-label="Interactive Macro Mail inbox. Use J and K to move, E to mark done, L to label, Enter to open the reading pane."
+                    aria-label="Interactive Rox Mail inbox. Use J and K to move, E to mark done, L to label, Enter to open the reading pane."
                     onKeyDown={onKeyDown}
                     onMouseEnter={() => shellEl?.focus({ preventScroll: true })}
                     style={{
@@ -933,7 +933,7 @@ export function EmailTurboInbox(props: {
                           }}
                         >
                           <RoxMarkIcon
-                            aria-label="Macro"
+                            aria-label="Rox"
                             style={{
                               color: INK.textDim,
                               display: 'block',

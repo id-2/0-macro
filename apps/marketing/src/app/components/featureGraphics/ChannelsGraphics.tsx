@@ -21,9 +21,9 @@ import {
   Show,
 } from 'solid-js';
 import IconGithub from '../../../assets/icons/icon-github.svg';
-import avatarGabriel from '../../../assets/people/gabriel.webp';
-import avatarJacob from '../../../assets/people/jacob.webp';
-import avatarJulia from '../../../assets/people/julia.webp';
+import avatarGabriel from '../../../assets/people/gabriel-initials.svg?url';
+import avatarJacob from '../../../assets/people/jacob-initials.svg?url';
+import avatarJulia from '../../../assets/people/julia-initials.svg?url';
 import { breakpoint, isMobileViewport } from '../../utils/utilBreakpoint';
 import {
   CtaIcon,
@@ -35,8 +35,8 @@ import { TabsInset } from '../graphics/MockupChrome';
 import { PreviewWindow } from '../graphics/PreviewWindow';
 import { SsgDesktop, SsgMobile } from '../utils/SsgGate';
 
-const _HERO_DEMO_VIDEO_ID = '1gDOXUxHo0U'; // "What Macro learned from Slack/Superhuman"
-const ROX_REPO_URL = 'https://github.com/macro-inc/macro';
+const _HERO_DEMO_VIDEO_ID = '1gDOXUxHo0U'; // "What Rox learned from Slack/Superhuman"
+const ROX_REPO_URL = 'https://github.com/rox-one/rox';
 
 // ---------------------------------------------------------------------------
 // Shared style fragments (matching the homepage / email / docs bento language)
@@ -137,7 +137,7 @@ function _GithubStarButton() {
   const [stars, setStars] = createSignal<string | null>(null);
   onMount(() => {
     let cancelled = false;
-    fetch('https://api.github.com/repos/macro-inc/macro')
+    fetch('https://api.github.com/repos/rox-one/rox')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data || typeof data.stargazers_count !== 'number')
@@ -758,10 +758,10 @@ export function HeroChannelWindow() {
   const attachments = [
     {
       name: 'Website launch plan.pdf',
-      meta: 'Gabriel Birman · Jun 12 · 2.4 MB',
+      meta: 'Gabriel Bauer · Jun 12 · 2.4 MB',
     },
     { name: 'posthog-flags.png', meta: 'Rahul · 4:38 PM · 184 KB' },
-    { name: 'deploy-logs.txt', meta: 'Austin Barron · 4:41 PM · 12 KB' },
+    { name: 'deploy-logs.txt', meta: 'Austin Baker · 4:41 PM · 12 KB' },
   ];
   const participants: {
     name: string;
@@ -771,25 +771,25 @@ export function HeroChannelWindow() {
     agent?: boolean;
   }[] = [
     {
-      name: 'Gabriel Birman',
+      name: 'Gabriel Bauer',
       role: 'Admin',
       initials: 'GB',
       color: 'var(--b3)',
     },
-    { name: 'Rahul Batra', role: 'Member', initials: 'R', color: 'var(--b4)' },
+    { name: 'Rahul Bose', role: 'Member', initials: 'R', color: 'var(--b4)' },
     {
-      name: 'Austin Barron',
+      name: 'Austin Baker',
       role: 'Member',
       initials: 'AB',
       color: 'var(--b3)',
     },
     {
-      name: 'Julia Westphal',
+      name: 'Julia Wagner',
       role: 'Member',
       initials: 'JW',
       color: 'var(--b4)',
     },
-    { name: 'Macro Agent', role: 'Agent', agent: true },
+    { name: 'Rox Agent', role: 'Agent', agent: true },
   ];
 
   return (
@@ -919,7 +919,7 @@ export function HeroChannelWindow() {
                       gap: '8px',
                     }}
                   >
-                    <span style={nameStyle}>Gabriel Birman</span>
+                    <span style={nameStyle}>Gabriel Bauer</span>
                     <span style={timeStyle}>4:20 PM</span>
                   </div>
                   <p style={msgText}>
@@ -978,7 +978,7 @@ export function HeroChannelWindow() {
                         gap: '8px',
                       }}
                     >
-                      <span style={nameStyle}>Rahul Batra</span>
+                      <span style={nameStyle}>Rahul Bose</span>
                       <span style={timeStyle}>4:20 PM</span>
                     </div>
                     <p style={msgText}>which ones</p>
@@ -1009,7 +1009,7 @@ export function HeroChannelWindow() {
                           gap: '8px',
                         }}
                       >
-                        <span style={nameStyle}>Gabriel Birman</span>
+                        <span style={nameStyle}>Gabriel Bauer</span>
                         <span style={timeStyle}>4:21 PM</span>
                       </div>
                       <p style={msgText}>
@@ -1101,7 +1101,7 @@ export function HeroChannelWindow() {
                     gap: '8px',
                   }}
                 >
-                  <span style={nameStyle}>Gabriel Birman</span>
+                  <span style={nameStyle}>Gabriel Bauer</span>
                   <span style={timeStyle}>4:29 PM</span>
                 </div>
                 <p style={msgText}>
@@ -1152,7 +1152,7 @@ export function HeroChannelWindow() {
                     gap: '8px',
                   }}
                 >
-                  <span style={nameStyle}>Rahul Batra</span>
+                  <span style={nameStyle}>Rahul Bose</span>
                   <span style={timeStyle}>4:38 PM</span>
                 </div>
                 <p style={msgText}>
@@ -1187,7 +1187,7 @@ export function HeroChannelWindow() {
                     gap: '8px',
                   }}
                 >
-                  <span style={nameStyle}>Austin Barron</span>
+                  <span style={nameStyle}>Austin Baker</span>
                   <span style={timeStyle}>4:41 PM</span>
                 </div>
                 <p style={msgText}>
@@ -1764,7 +1764,7 @@ function ChatHeroEmailCard(props: { compact: boolean }) {
               'white-space': 'nowrap',
             }}
           >
-            Email thread · Austin Barron · 6 messages
+            Email thread · Austin Baker · 6 messages
           </span>
         </div>
       </div>
@@ -2041,7 +2041,7 @@ function ChatHeroChannelWindow(props: { compact: boolean }) {
           {/* @mention a teammate */}
           <ChatHeroMessage
             initials="JW"
-            name="Julia Westphal"
+            name="Julia Wagner"
             time="9:02 AM"
             compact={c()}
           >
@@ -2053,7 +2053,7 @@ function ChatHeroChannelWindow(props: { compact: boolean }) {
           {/* share an image */}
           <ChatHeroMessage
             initials="GB"
-            name="Gabriel Birman"
+            name="Gabriel Bauer"
             time="9:05 AM"
             compact={c()}
             attachment={
@@ -2084,7 +2084,7 @@ function ChatHeroChannelWindow(props: { compact: boolean }) {
           {/* share an email thread */}
           <ChatHeroMessage
             initials="JB"
-            name="Jacob Beckerman"
+            name="Jacob Brown"
             time="9:11 AM"
             compact={c()}
             attachment={<ChatHeroEmailCard compact={c()} />}
@@ -2095,17 +2095,17 @@ function ChatHeroChannelWindow(props: { compact: boolean }) {
           {/* @Macro */}
           <ChatHeroMessage
             initials="TN"
-            name="Teo Nys"
+            name="Teo Novak"
             time="9:14 AM"
             compact={c()}
           >
-            <MentionPill kind="person" label="Macro" /> what did I miss in here
+            <MentionPill kind="person" label="Rox" /> what did I miss in here
             overnight?
           </ChatHeroMessage>
 
           <ChatHeroMessage
             agent
-            name="Macro"
+            name="Rox"
             time="9:14 AM"
             meta="· summarized 26 messages"
             compact={c()}
@@ -2217,7 +2217,7 @@ function ChatHeroDmPanel(props: { compact: boolean }) {
             'white-space': 'nowrap',
           }}
         >
-          Jacob Beckerman
+          Jacob Brown
         </span>
         <span
           style={{
@@ -2418,9 +2418,9 @@ export function InlineThreadsGraphic() {
     'margin-left': 'auto',
   };
   const replies = [
-    { who: 'Rahul Batra', initials: 'R', time: '4:20 PM', text: 'which ones' },
+    { who: 'Rahul Bose', initials: 'R', time: '4:20 PM', text: 'which ones' },
     {
-      who: 'Gabriel Birman',
+      who: 'Gabriel Bauer',
       initials: 'GB',
       time: '4:21 PM',
       text: 'all of them, flags just return false',
@@ -2488,7 +2488,7 @@ export function InlineThreadsGraphic() {
               <div
                 style={{ 'align-items': 'center', display: 'flex', gap: '8px' }}
               >
-                <span style={nameStyle}>Gabriel Birman</span>
+                <span style={nameStyle}>Gabriel Bauer</span>
                 <span style={timeStyle}>4:20 PM</span>
               </div>
               <p style={msgText}>
@@ -3013,7 +3013,7 @@ const inboxItems: {
 }[] = [
   {
     icon: 'mention',
-    who: 'Gabriel Birman',
+    who: 'Gabriel Bauer',
     text: 'mentioned you in #bug-reports',
     accent: true,
   },
@@ -3294,8 +3294,8 @@ export function AgentGraphic() {
                 margin: 0,
               }}
             >
-              <MentionPill kind="person" label="Macro" initials="M" /> what did
-              I miss in here overnight?
+              <MentionPill kind="person" label="Rox" initials="M" /> what did I
+              miss in here overnight?
             </p>
           </div>
         </div>
@@ -3337,7 +3337,7 @@ export function AgentGraphic() {
                   'font-weight': '500',
                 }}
               >
-                Macro
+                Rox
               </span>
               <span
                 style={{
@@ -3722,13 +3722,13 @@ export function ChannelCohesionGraphic() {
 
   const priorMessages = [
     {
-      who: 'Gabriel Birman',
+      who: 'Gabriel Bauer',
       initials: 'GB',
       time: '9:58 AM',
       text: 'are we locking the launch plan today?',
     },
     {
-      who: 'Julia Westphal',
+      who: 'Julia Wagner',
       initials: 'JW',
       time: '10:02 AM',
       text: 'finishing the timeline now — one sec',
@@ -3961,7 +3961,7 @@ export function ChannelCohesionGraphic() {
                     }}
                   >
                     <span class="channels-gfx-name" style={nameStyle}>
-                      Jacob Beckerman
+                      Jacob Brown
                     </span>
                     <span style={timeStyle}>10:04 AM</span>
                   </div>
@@ -4030,7 +4030,7 @@ export function ChannelCohesionGraphic() {
             }}
           >
             {/* @mention menu — opens upward so it never hides the composer.
-                Mirrors the real Macro typeahead: an elevated rounded-xl card with
+                Mirrors the real Rox typeahead: an elevated rounded-xl card with
                 muted section headers, a subtle ink/5 highlight on the active row,
                 and a "View all →" affordance. */}
             <Show when={menuOpen()}>
@@ -4430,7 +4430,7 @@ export function ChannelCohesionGraphic() {
 
 type Cell = boolean | 'partial' | string;
 
-const comparisonColumns = ['Macro', 'Slack', 'Discord', 'Teams'];
+const comparisonColumns = ['Rox', 'Slack', 'Discord', 'Teams'];
 
 const comparisonRows: { feature: string; cells: [Cell, Cell, Cell, Cell] }[] = [
   { feature: 'Channels, threads & emoji', cells: [true, true, true, true] },
@@ -4703,10 +4703,10 @@ function _ComparisonTable() {
 
 const faqItems: { q: string; a: JSX.Element }[] = [
   {
-    q: 'How is Macro different from Slack?',
+    q: 'How is Rox different from Slack?',
     a: (
       <>
-        Channels in Macro are quieter and more organized. The first few replies
+        Channels in Rox are quieter and more organized. The first few replies
         show inline, so you don't open a thread every time someone responds, and
         a busy channel reads more like a forum than a firehose. Channels also
         share one inbox with your email (split into Signal and Noise), and
@@ -4731,8 +4731,8 @@ const faqItems: { q: string; a: JSX.Element }[] = [
     a: (
       <>
         Yes. Connect Slack under <strong>Settings → Connectors</strong> as an
-        MCP connector so agents in Macro can still search it. That helps with
-        archives or Slack Connect with customers. Many teams run Macro for
+        MCP connector so agents in Rox can still search it. That helps with
+        archives or Slack Connect with customers. Many teams run Rox for
         internal communication and keep Slack only for external channels during
         the transition.
       </>
@@ -4746,7 +4746,7 @@ const faqItems: { q: string; a: JSX.Element }[] = [
         <code>@tomorrow</code>), and groups (<code>@here</code>). Each mention
         creates a two-way link between both places, and messages use the same
         rich editor (formatting, attachments, and markdown) as everywhere else
-        in Macro.
+        in Rox.
       </>
     ),
   },
@@ -4754,7 +4754,7 @@ const faqItems: { q: string; a: JSX.Element }[] = [
     q: 'Can agents work inside channels?',
     a: (
       <>
-        Yes. @mention <strong>@Macro</strong> to call an agent into the channel.
+        Yes. @mention <strong>@Rox</strong> to call an agent into the channel.
         It can summarize earlier discussion, answer questions about your
         workspace, draft replies, and more, with the full context of your docs,
         tasks, and email.
@@ -4762,21 +4762,21 @@ const faqItems: { q: string; a: JSX.Element }[] = [
     ),
   },
   {
-    q: 'Do channel members need a Macro account?',
+    q: 'Do channel members need a Rox account?',
     a: (
       <>
         No. Anyone can be added to a channel by email, even if they're not on
-        your team. People without a Macro account receive an email telling them
+        your team. People without a Rox account receive an email telling them
         about their channel notifications.
       </>
     ),
   },
   {
-    q: 'Is Macro open source?',
+    q: 'Is Rox open source?',
     a: (
       <>
-        Yes. Macro is fully open source under the AGPLv3 (as of May 31 2026),
-        not "open core." To build on Macro under a different license, contact{' '}
+        Yes. Rox is fully open source under the AGPLv3 (as of May 31 2026), not
+        "open core." To build on Rox under a different license, contact{' '}
         <a href="mailto:licensing@rox.one">licensing@rox.one</a>.
       </>
     ),
@@ -4842,7 +4842,7 @@ function _FaqSection(props: { area: string }) {
             color: 'var(--c1)',
             'font-family': 'display',
             'font-size': mobile() ? '32px' : breakpoint() ? '38px' : '44px',
-            'font-weight': 'calc(315 + var(--cream-slab-weight-increase, 0))',
+            'font-weight': 'var(--site-heading-weight)',
             'letter-spacing': '-0.015em',
             'line-height': 1.1,
             margin: 0,

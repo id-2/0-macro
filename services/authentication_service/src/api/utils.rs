@@ -68,7 +68,7 @@ pub fn default_redirect_url() -> Url {
             format!("http://localhost:{port}").parse().unwrap()
         }
         Environment::Develop => "https://dev.rox.one/app".parse().unwrap(),
-        Environment::Production => "https://rox.one/app".parse().unwrap(),
+        Environment::Production => "https://app.rox.one/app".parse().unwrap(),
     }
 }
 

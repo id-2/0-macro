@@ -20,10 +20,10 @@ import {
   onCleanup,
   Show,
 } from 'solid-js';
-import gabrielVideo from '../../../../assets/people/gabriel.webp';
-import jacobVideo from '../../../../assets/people/jacob.webp';
-import juliaVideo from '../../../../assets/people/julia.webp';
-import teoVideo from '../../../../assets/people/teo.webp';
+import gabrielVideo from '../../../../assets/people/gabriel-initials.svg?url';
+import jacobVideo from '../../../../assets/people/jacob-initials.svg?url';
+import juliaVideo from '../../../../assets/people/julia-initials.svg?url';
+import teoVideo from '../../../../assets/people/teo-initials.svg?url';
 import { homepagePeople } from '../../core/homepage-demo-people';
 import { DemoMarkdown } from '../DemoMarkdown';
 import { ViewShell } from '../DemoWorkspaceChrome';
@@ -119,17 +119,17 @@ export function CallRecordTopBar(props: {
         <Button
           variant="plain"
           size="md"
-          aria-label="Ask Macro"
+          aria-label="Ask Rox"
           onClick={props.onAsk}
           onPointerEnter={(event) =>
-            titleWhileTextHidden(event.currentTarget, askLabel, 'Ask Macro')
+            titleWhileTextHidden(event.currentTarget, askLabel, 'Ask Rox')
           }
           disabled={!props.onAsk}
           class="call-bar-action"
         >
           <Sparkle />
           <span ref={askLabel} class="call-bar-label">
-            Ask Macro
+            Ask Rox
           </span>
         </Button>
         <Button

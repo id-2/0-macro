@@ -148,6 +148,17 @@ impl PlanTier {
         }
     }
 
+    /// How many routines a person on this tier may keep active at once,
+    /// unless the owner changed it ([`crate::PlanTerms::max_active_routines`]).
+    pub const fn default_max_active_routines(self) -> u32 {
+        match self {
+            PlanTier::Free => 10,
+            PlanTier::Premium => 1_000,
+            PlanTier::Business => 3_000,
+            PlanTier::Max => 10_000,
+        }
+    }
+
     /// AI usage included per seat per period, in cents at provider cost: this
     /// tier's configured allowance ([`AiPricing::included_allowance_cents_for`]).
     /// For Free this is the whole monthly cap.

@@ -1,6 +1,8 @@
 import { Button } from '@ui/components/Button';
+import { OptionSelect } from '@ui/components/OptionSelect';
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import { OwnerEmpty } from './OwnerAdmin';
+import { OwnerSelect, pairOptions } from './OwnerSelect';
 import {
   ACCESS,
   describeRule,
@@ -227,11 +229,6 @@ function RuleEditor(props: {
     }
     return undefined;
   });
-  const options = (items: readonly (readonly [string, string])[]) => (
-    <For each={items}>
-      {([value, title]) => <option value={value}>{title}</option>}
-    </For>
-  );
   return (
     <>
       <h3>Правило</h3>
@@ -243,17 +240,12 @@ function RuleEditor(props: {
             onInput={(e) => patch({ id: e.currentTarget.value })}
           />
         </label>
-        <label>
-          Область правила
-          <select
-            value={rule().level}
-            onChange={(e) =>
-              patch({ level: e.currentTarget.value, subject: '' })
-            }
-          >
-            {options(LEVELS)}
-          </select>
-        </label>
+        <OwnerSelect
+          label="Область правила"
+          options={pairOptions(LEVELS)}
+          value={rule().level}
+          onChange={(level) => patch({ level, subject: '' })}
+        />
         <SwitchSubject
           rule={rule()}
           onChange={(subject) => patch({ subject })}
@@ -267,28 +259,22 @@ function RuleEditor(props: {
             />
           </label>
         </Show>
-        <label>
-          Канал
-          <select
-            value={rule().channel ?? ''}
-            onChange={(e) => patch({ channel: e.currentTarget.value || null })}
-          >
-            {options([
-              ['', 'Оба'],
-              ['internal', 'Внутренний'],
-              ['external', 'Внешний'],
-            ])}
-          </select>
-        </label>
-        <label>
-          Уровень доступа
-          <select
-            value={rule().access ?? ''}
-            onChange={(e) => patch({ access: e.currentTarget.value || null })}
-          >
-            {options(ACCESS)}
-          </select>
-        </label>
+        <OwnerSelect
+          label="Канал"
+          options={pairOptions([
+            ['', 'Оба'],
+            ['internal', 'Внутренний'],
+            ['external', 'Внешний'],
+          ])}
+          value={rule().channel ?? ''}
+          onChange={(channel) => patch({ channel: channel || null })}
+        />
+        <OwnerSelect
+          label="Уровень доступа"
+          options={pairOptions(ACCESS)}
+          value={rule().access ?? ''}
+          onChange={(access) => patch({ access: access || null })}
+        />
         <label>
           Приоритет правила
           <input
@@ -320,55 +306,38 @@ function RuleEditor(props: {
             <fieldset class="owner-fieldset">
               <legend>Ограничение {index() + 1}</legend>
               <div class="owner-form owner-form-grid">
-                <label>
-                  Область
-                  <select
-                    value={value().scope ?? 'channel'}
-                    disabled={!!value().id}
-                    onChange={(e) => set({ scope: e.currentTarget.value })}
-                  >
-                    {options(SCOPES)}
-                  </select>
-                </label>
-                <label>
-                  Период
-                  <select
-                    value={value().period}
-                    onChange={(e) => set({ period: e.currentTarget.value })}
-                  >
-                    {options(PERIODS)}
-                  </select>
-                </label>
-                <label>
-                  Метрика
-                  <select
-                    value={value().metric}
-                    onChange={(e) => set({ metric: e.currentTarget.value })}
-                  >
-                    {options(METRICS)}
-                  </select>
-                </label>
-                <label>
-                  Режим лимита
-                  <select
-                    value={mode()}
-                    onChange={(e) =>
-                      set({
-                        value:
-                          e.currentTarget.value === 'amount'
-                            ? ''
-                            : e.currentTarget.value,
-                      })
-                    }
-                  >
-                    {options([
-                      ['amount', 'Число'],
-                      ['inherit', 'Наследовать'],
-                      ['deny', 'Запретить'],
-                      ['unlimited', 'Без ограничения'],
-                    ])}
-                  </select>
-                </label>
+                <OwnerSelect
+                  label="Область"
+                  disabled={!!value().id}
+                  options={pairOptions(SCOPES)}
+                  value={value().scope ?? 'channel'}
+                  onChange={(scope) => set({ scope })}
+                />
+                <OwnerSelect
+                  label="Период"
+                  options={pairOptions(PERIODS)}
+                  value={value().period}
+                  onChange={(period) => set({ period })}
+                />
+                <OwnerSelect
+                  label="Метрика"
+                  options={pairOptions(METRICS)}
+                  value={value().metric}
+                  onChange={(metric) => set({ metric })}
+                />
+                <OwnerSelect
+                  label="Режим лимита"
+                  options={pairOptions([
+                    ['amount', 'Число'],
+                    ['inherit', 'Наследовать'],
+                    ['deny', 'Запретить'],
+                    ['unlimited', 'Без ограничения'],
+                  ])}
+                  value={mode()}
+                  onChange={(next) =>
+                    set({ value: next === 'amount' ? '' : next })
+                  }
+                />
                 <Show when={mode() === 'amount'}>
                   <label>
                     Лимит
@@ -477,23 +446,24 @@ function SwitchSubject(props: {
           />
         }
       >
-        <select
-          value={props.rule.subject ?? ''}
-          onChange={(e) => props.onChange(e.currentTarget.value)}
-        >
-          <option value="">Выберите…</option>
-          {props.rule.level === 'base' ? (
-            <>
-              <option value="subscribed">С подпиской</option>
-              <option value="unsubscribed">Без подписки</option>
-            </>
-          ) : (
-            <>
-              <option value="person">Человек</option>
-              <option value="agent">Агент</option>
-            </>
-          )}
-        </select>
+        <OptionSelect
+          label="Субъект"
+          size="row"
+          options={pairOptions([
+            ['', 'Выберите…'],
+            ...(props.rule.level === 'base'
+              ? ([
+                  ['subscribed', 'С подпиской'],
+                  ['unsubscribed', 'Без подписки'],
+                ] as const)
+              : ([
+                  ['person', 'Человек'],
+                  ['agent', 'Агент'],
+                ] as const)),
+          ])}
+          value={props.rule.subject}
+          onChange={(subject) => props.onChange(subject)}
+        />
       </Show>
     </label>
   );

@@ -751,6 +751,17 @@ pub(crate) const CATALOG: &[(&str, &str, Requirement)] = &[
         "/documents/{document_id}/comments/text",
         DOCUMENTS_OR_TASKS,
     ),
+    (
+        "GET",
+        "/documents/{document_id}/discussions/{thread_id}/suggested-edits",
+        DOCUMENTS_OR_TASKS,
+    ),
+    // Only the person decides on an edit.
+    (
+        "POST",
+        "/documents/{document_id}/suggested-edits/{message_id}/decision",
+        NEVER,
+    ),
     ("POST", "/documents/{document_id}/copy", DOCUMENTS_OR_TASKS),
     ("GET", "/documents/{document_id}/design", DOCUMENTS_OR_TASKS),
     ("GET", "/documents/{document_id}/export", DOCUMENTS_OR_TASKS),
@@ -2209,4 +2220,10 @@ pub(crate) const CATALOG: &[(&str, &str, Requirement)] = &[
     ("DELETE", "/user/home-layout", NEVER),
     ("PUT", "/team/home-layout", NEVER),
     ("DELETE", "/team/home-layout", NEVER),
+    ("GET", "/user/home-widgets", NEVER),
+    ("PATCH", "/user/home-widgets", NEVER),
+    ("POST", "/user/home-widgets/report", NEVER),
+    ("GET", "/user/daily-brief", NEVER),
+    ("PUT", "/user/daily-brief", NEVER),
+    ("POST", "/user/daily-brief/shown", NEVER),
 ];

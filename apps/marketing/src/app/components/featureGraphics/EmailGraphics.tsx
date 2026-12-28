@@ -35,9 +35,9 @@ import {
 } from 'solid-js';
 import inboxBgUrl from '../../../assets/graphics/inbox-bg.svg?url';
 import IconSend from '../../../assets/icons/phosphor/paper-plane-tilt-fill.svg';
-import avatarJacobPersonal from '../../../assets/people/jacob-personal.webp';
-import avatarJacobVc from '../../../assets/people/jacob-vc.webp';
-import avatarJacobWork from '../../../assets/people/jacob-work.webp';
+import avatarJacobPersonal from '../../../assets/people/jacob-initials.svg?url';
+import avatarJacobVc from '../../../assets/people/jacob-initials.svg?url';
+import avatarJacobWork from '../../../assets/people/jacob-initials.svg?url';
 import { isMobileViewport, viewportWidth } from '../../utils/utilBreakpoint';
 import {
   CtaIcon,
@@ -54,10 +54,10 @@ import {
   MagnifyingGlassIcon,
 } from '../graphics/EmailListCardGraphic';
 import { Cube, IsoFigure, Tile } from '../graphics/IsoLineArt';
-import { RoxMarkIcon } from '../graphics/RoxMarkIcon';
 import { TabsInset } from '../graphics/MockupChrome';
 import { PreviewListDivider } from '../graphics/PreviewListDivider';
 import { PreviewWindow } from '../graphics/PreviewWindow';
+import { RoxMarkIcon } from '../graphics/RoxMarkIcon';
 import { SsgDesktop, SsgMobile } from '../utils/SsgGate';
 
 const _HERO_DEMO_VIDEO_ID = 'tnsxkywzTvY';
@@ -219,7 +219,7 @@ const heroRows: HeroRow[] = [
   // This week
   {
     who: 'Marco Delgado',
-    subject: 'Invitation: Macro <> intro @ 11am',
+    subject: 'Invitation: Rox <> intro @ 11am',
     preview:
       'You have been invited to an event on Thu Jun 19, 2026 from 11:00–11:30am. Agenda and a short pre-read are attached for the team.',
     time: 'Jun 16',
@@ -229,7 +229,7 @@ const heroRows: HeroRow[] = [
   },
   {
     who: 'Greg Sandoval',
-    subject: 'Re: Zynoptes <> Macro follow up',
+    subject: 'Re: Zynoptes <> Rox follow up',
     preview:
       'We ran a preliminary scan on your repo and attached the .SARIF results. A couple of medium findings worth a look before we ship to production.',
     time: 'Jun 16',
@@ -459,7 +459,7 @@ export function HeroAppWindow() {
       mask="linear-gradient(to bottom, rgb(0 0 0 / 1) 0%, rgb(0 0 0 / 1) 66%, rgb(0 0 0 / 0.18) 100%)"
       interactive={{
         ariaLabel:
-          'Interactive Macro inbox demo. Use J and K to navigate, E to archive.',
+          'Interactive Rox inbox demo. Use J and K to navigate, E to archive.',
         onKeyDown,
       }}
     >
@@ -980,7 +980,7 @@ type ComposeFrame = {
 
 const COMPOSE_RECIPIENT: ComposePill = {
   kind: 'person',
-  label: 'Austin Barron',
+  label: 'Austin Baker',
   initials: 'AB',
 };
 const COMPOSE_PDF: ComposePill = { kind: 'doc', label: 'Pitch memo.pdf' };
@@ -1460,7 +1460,7 @@ function ComposeMentionScene(props: { t: Accessor<number> }) {
               'font-family': appFont,
             }}
           >
-            Jacob Beckerman
+            Jacob Brown
           </span>
           <ChevronGlyph size={11} />
           <span
@@ -1629,7 +1629,7 @@ export function ComposeMentionGraphic() {
     <div
       ref={frameEl}
       role="img"
-      aria-label="A Macro email being composed: typing an @mention adds Austin Barron to the recipients, and two more @mentions attach a document and a PDF inline, before the message is sent."
+      aria-label="A Rox email being composed: typing an @mention adds Austin Baker to the recipients, and two more @mentions attach a document and a PDF inline, before the message is sent."
     >
       <ComposeMentionScene t={t} />
     </div>
@@ -1642,7 +1642,7 @@ export function ComposeMentionGraphic() {
 
 type Cell = boolean | 'partial' | string;
 
-const comparisonColumns = ['Macro', 'Superhuman', 'Outlook', 'Gmail'];
+const comparisonColumns = ['Rox', 'Superhuman', 'Outlook', 'Gmail'];
 
 const comparisonRows: { feature: string; cells: [Cell, Cell, Cell, Cell] }[] = [
   {
@@ -2055,7 +2055,7 @@ function _EmailIntro() {
 
   return (
     <section
-      aria-label="Why Macro Mail"
+      aria-label="Why Rox Mail"
       style={{
         'box-sizing': 'border-box',
         display: 'grid',
@@ -2069,7 +2069,7 @@ function _EmailIntro() {
         style={{
           'font-family': 'display',
           'font-size': compact() ? '28px' : 'clamp(32px, 4vw, 46px)',
-          'font-weight': 'calc(315 + var(--cream-slab-weight-increase, 0))',
+          'font-weight': 'var(--site-heading-weight)',
           'letter-spacing': '-0.015em',
           'line-height': 1.14,
           margin: '0',
@@ -2442,7 +2442,7 @@ const inboxItems: InboxItem[] = [
     kind: 'row',
     row: {
       kind: 'calendar',
-      primary: 'Julia Westphal',
+      primary: 'Julia Wagner',
       boldSecondary: 'Invitation: Launch Dinner @ Jun 30, 6:30 PM',
       secondary: 'Join with Google Meet',
       time: '10:53',
@@ -2476,8 +2476,8 @@ const inboxItems: InboxItem[] = [
     kind: 'row',
     row: {
       kind: 'email',
-      primary: 'Macro via TestFlight',
-      boldSecondary: 'Macro App 2.0.5 (174) is now available to test',
+      primary: 'Rox via TestFlight',
+      boldSecondary: 'Rox App 2.0.5 (174) is now available to test',
       secondary: 'Open TestFlight on your iOS device to install',
       time: 'Jun 17',
     },
@@ -2486,7 +2486,7 @@ const inboxItems: InboxItem[] = [
     kind: 'row',
     row: {
       kind: 'ai',
-      primary: 'Current Macro Events',
+      primary: 'Current Rox Events',
       lead: 'AI responded \u00B7',
       secondary:
         "Lots happening \u2014 here's the live snapshot as of right now",
@@ -2765,7 +2765,7 @@ const unifiedItems: UItem[] = [
   {
     kind: 'row',
     type: 'pr',
-    who: 'Austin Barron',
+    who: 'Austin Baker',
     subject: 'Adapt dark theme and input focus styling for mobile #4158',
     preview:
       'adapts the dark-theme tokens and input focus rings so they hold up on smaller screens',
@@ -2819,7 +2819,7 @@ const unifiedItems: UItem[] = [
   {
     kind: 'row',
     type: 'calendar',
-    who: 'Julia Westphal',
+    who: 'Julia Wagner',
     subject: 'Invitation: Launch Dinner',
     preview: 'Thursday Jun 30 · The Foundry · Join with Google Meet',
     time: 'Jun 18',
@@ -2828,8 +2828,8 @@ const unifiedItems: UItem[] = [
   {
     kind: 'row',
     type: 'email',
-    who: 'Macro via TestFlight',
-    subject: 'Macro 2.0.5 (174) is now available to test',
+    who: 'Rox via TestFlight',
+    subject: 'Rox 2.0.5 (174) is now available to test',
     preview:
       'Open TestFlight on your iOS device to install this build, then drop notes in the beta feedback channel.',
     time: 'Jun 17',
@@ -3049,7 +3049,7 @@ function UnifiedInboxWindow() {
       >
         {/* Lead with the Macro mark, like the mockup's chrome. */}
         <RoxMarkIcon
-          aria-label="Macro"
+          aria-label="Rox"
           style={{
             color: '#bfbfbf',
             display: 'block',
@@ -3521,11 +3521,11 @@ const kbRows: {
   { who: 'Marcus Lee', subject: 'Re: Q3 roadmap draft', time: 'Jun 15' },
   { who: 'Mom', subject: 'dinner sunday?', time: 'Jun 14', unread: true },
   {
-    who: 'Austin Barron',
+    who: 'Austin Baker',
     subject: 'Contract countersigned',
     time: 'Jun 9',
   },
-  { who: 'Rachel Beckerman', subject: 'Letters to the kids', time: 'Jun 8' },
+  { who: 'Rachel Brown', subject: 'Letters to the kids', time: 'Jun 8' },
 ];
 
 function BigKey(props: {

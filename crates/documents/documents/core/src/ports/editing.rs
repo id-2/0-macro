@@ -71,6 +71,34 @@ pub enum CommentMarkPlacement {
     Refused(String),
 }
 
+/// What became of a request to replace the text a comment mark covers.
+#[cfg(feature = "ai_tools")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MarkedTextReplacement {
+    /// The text reads as asked.
+    Replaced {
+        /// How it read before.
+        previous_text: String,
+        /// False when it already read as asked.
+        changed: bool,
+    },
+    /// The document was left untouched.
+    Refused(MarkedTextRefusal),
+}
+
+/// Why marked text was not replaced.
+#[cfg(feature = "ai_tools")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MarkedTextRefusal {
+    /// It reads differently than expected.
+    Changed,
+    /// The document no longer carries the mark.
+    Missing,
+    /// It cannot be replaced as plain text; the reason is written for whoever
+    /// asked.
+    Unsupported(String),
+}
+
 /// What became of a revision-checked markdown body write.
 #[cfg(feature = "ai_tools")]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -173,6 +201,21 @@ pub trait EditingWorkerService: Send + Sync + 'static {
         document_token: &DocumentPermissionToken,
         mark_id: uuid::Uuid,
     ) -> impl Future<Output = anyhow::Result<()>> + Send;
+
+    /// Make the text under comment mark `mark_id` read `text`, keeping the mark.
+    /// With `expected`, only while it reads exactly that. `dry_run` answers
+    /// without changing the document. An error may follow an applied change;
+    /// asking again then reports the text as unchanged.
+    #[cfg(feature = "ai_tools")]
+    fn replace_marked_text<'a>(
+        &self,
+        document_id: &str,
+        document_token: &DocumentPermissionToken,
+        mark_id: uuid::Uuid,
+        text: &str,
+        expected: Option<&'a str>,
+        dry_run: bool,
+    ) -> impl Future<Output = anyhow::Result<MarkedTextReplacement>> + Send;
 
     /// Apply AI-driven edits to `document_id` using a pre-minted `document_token`.
     ///

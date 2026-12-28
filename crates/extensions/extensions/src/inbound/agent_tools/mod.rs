@@ -17,7 +17,8 @@
 //!    its digest in the app.
 //! 3. No package id appears in this module. Routing reads registrations.
 //! 4. Results carry ids, titles, versions, states and codes; never setting
-//!    values, tokens, tool arguments or bodies other than an untrusted README.
+//!    values, tokens, tool arguments or executable code. Manifest tool
+//!    declarations and README text are untrusted documentation.
 
 pub mod events;
 pub mod management;
