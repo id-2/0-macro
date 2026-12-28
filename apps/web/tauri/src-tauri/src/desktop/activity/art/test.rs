@@ -123,7 +123,11 @@ fn only_matching_frames_can_be_reused_after_progress_or_alert_changes() {
     use std::sync::Arc;
     let mut frames = progress::Frames::default();
     let surface = glass::Surface::default();
-    let mut get = |value, signal, ms| frames.get(&[value], surface, signal, ms).expect("valid frame");
+    let mut get = |value, signal, ms| {
+        frames
+            .get(&[value], surface, signal, ms)
+            .expect("valid frame")
+    };
     let plan = get(64, Signal::Running, 0);
     let repeat = get(64, Signal::Running, PERIOD_MS);
     assert!(Arc::ptr_eq(&plan, &repeat));
