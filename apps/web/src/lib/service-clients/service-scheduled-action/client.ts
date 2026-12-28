@@ -168,6 +168,12 @@ function scheduledActionFetch<T extends ObjectLike = never>(
   return fetchWithToken<T>(`${scheduledActionHost}${url}`, init);
 }
 
+function revisionQuery(expected?: number): string {
+  return expected === undefined
+    ? ''
+    : `?expected_revision=${encodeURIComponent(expected)}`;
+}
+
 export const scheduledActionClient = {
   getRoutine: (id: string) =>
     scheduledActionFetch<ScheduledAction>(`/scheduled-actions/${id}`, {
@@ -236,9 +242,10 @@ export const scheduledActionClient = {
   updateSchedule: async (args: {
     scheduleId: string;
     body: ActionConfigurationUpdate;
+    expectedRevision?: number;
   }) =>
     fetchWithToken<ScheduledAction, typeof ROUTINE_LIMIT_ERROR>(
-      `${scheduledActionHost}/scheduled-actions/${args.scheduleId}`,
+      `${scheduledActionHost}/scheduled-actions/${args.scheduleId}${revisionQuery(args.expectedRevision)}`,
       {
         method: 'PUT',
         body: JSON.stringify(args.body),
@@ -246,9 +253,13 @@ export const scheduledActionClient = {
       }
     ),
 
-  setEnabled: async (args: { scheduleId: string; enabled: boolean }) =>
+  setEnabled: async (args: {
+    scheduleId: string;
+    enabled: boolean;
+    expectedRevision?: number;
+  }) =>
     fetchWithToken<ScheduledAction, typeof ROUTINE_LIMIT_ERROR>(
-      `${scheduledActionHost}/scheduled-actions/${args.scheduleId}/enabled`,
+      `${scheduledActionHost}/scheduled-actions/${args.scheduleId}/enabled${revisionQuery(args.expectedRevision)}`,
       {
         method: 'PUT',
         body: JSON.stringify({
