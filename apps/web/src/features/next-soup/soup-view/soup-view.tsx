@@ -554,7 +554,7 @@ export const SoupView = (props: SoupViewProps) => {
                 }
               >
                 <Show when={props.filterBarVariant !== 'tag'}>
-                  <HeaderActionGroup label="Filters" size="md">
+                  <HeaderActionGroup label={t('viewMenus.filters')} size="md">
                     <UnifiedFilterDropdown
                       grouped
                       hideLabel
@@ -564,7 +564,7 @@ export const SoupView = (props: SoupViewProps) => {
                     />
                   </HeaderActionGroup>
                 </Show>
-                <HeaderActionGroup label="View options" size="md">
+                <HeaderActionGroup label={t('drive.viewOptions')} size="md">
                   <Show when={!isComponentListView('home')}>
                     <SoupViewContextSort grouped />
                   </Show>
