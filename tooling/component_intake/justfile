@@ -1,0 +1,10 @@
+set positional-arguments
+
+default:
+    @just --list
+
+run +args:
+    @python3 -B intake.py "$@"
+
+check:
+    @python3 -B scenario.py
