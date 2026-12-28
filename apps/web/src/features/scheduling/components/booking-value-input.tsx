@@ -149,8 +149,12 @@ export function BookingValueInput(props: {
               <NumberUnitInput.DecrementTrigger
                 size="icon-lg"
                 class="rounded-lg"
-                aria-label={`Decrease ${props.label.toLowerCase()}`}
-                tooltip={`Decrease ${props.label.toLowerCase()}`}
+                aria-label={t('schedulingExtra.decreaseValue', {
+                  name: props.label.toLowerCase(),
+                })}
+                tooltip={t('schedulingExtra.decreaseValue', {
+                  name: props.label.toLowerCase(),
+                })}
               />
             </NumberUnitInput.Controls>
           </Show>
@@ -255,8 +259,12 @@ export function BookingValueInput(props: {
               <NumberUnitInput.IncrementTrigger
                 size="icon-lg"
                 class="rounded-lg"
-                aria-label={`Increase ${props.label.toLowerCase()}`}
-                tooltip={`Increase ${props.label.toLowerCase()}`}
+                aria-label={t('schedulingExtra.increaseValue', {
+                  name: props.label.toLowerCase(),
+                })}
+                tooltip={t('schedulingExtra.increaseValue', {
+                  name: props.label.toLowerCase(),
+                })}
               />
             </NumberUnitInput.Controls>
           </Show>

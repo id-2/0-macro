@@ -2,6 +2,7 @@ import { t } from '@app/lib/i18n';
 import { PropertyValueIcon } from '@property/component/propertyValue/PropertyValueIcon';
 import { TagDot } from '@property/tags/TagDot';
 import type { PropertyDefinitionDomain } from '@property/types';
+import { propertyDisplayName } from '@property/utils/system-labels';
 import { cn, Tooltip } from '@ui';
 import { For, Show } from 'solid-js';
 import { capitalize } from '../core/capitalize';
@@ -17,8 +18,11 @@ export type PropertyChangedAction = Extract<
   { kind: 'property-changed' }
 >;
 
-/** The action when it is a property change with more than one option on either side. */
-export function severalOptionsChange(
+/**
+ * The action when it is a property change whose values don't fit the side
+ * panel's line: several options on a side, or a value on both.
+ */
+export function crowdedChange(
   action: ActivityAction,
   definition: PropertyDefinitionDomain | undefined
 ): PropertyChangedAction | undefined {
@@ -26,18 +30,19 @@ export function severalOptionsChange(
   const several = [action.from, action.to].some(
     (raw) => (selectOptionEntries(raw, definition)?.length ?? 0) > 1
   );
-  return several ? action : undefined;
+  const sides = changeSides(action, definition);
+  return several || (sides.from && sides.to) ? action : undefined;
 }
 
-/** The action when it is a property change with a value to list. */
-export function changeWithValues(
-  action: ActivityAction,
+/** A property's name in the interface language; undefined for a deleted one. */
+export function changedPropertyName(
   definition: PropertyDefinitionDomain | undefined
-): PropertyChangedAction | undefined {
-  if (action.kind !== 'property-changed') return undefined;
-  const sides = changeSides(action, definition);
-  return sides.from || sides.to ? action : undefined;
+): string | undefined {
+  return definition && propertyDisplayName(definition);
 }
+
+/** Property names up to this long, every built-in one, stay whole by a record. */
+const SHORT_NAME = 22;
 
 function changeSides(
   action: PropertyChangedAction,
@@ -67,7 +72,8 @@ function changeSides(
  * name's first letters, shortens only once the record is down to its icon
  * and an ellipsis (`createRecordFit`). With
  * `valuesBelow` it stops at the name, for a caller that lists the values
- * under the line with `PropertyChangeValues`. `class`
+ * under the line with `PropertyChangeValues`, and with `nameBelow` at the
+ * verb, for one that lists the name there too. `class`
  * restyles its box: `contents` puts its words in the caller's flex line, so
  * the line clips them at its edge instead of one drawing over the next.
  */
@@ -75,16 +81,24 @@ export function PropertyChangeText(props: {
   action: PropertyChangedAction;
   definition: PropertyDefinitionDomain | undefined;
   capitalize?: boolean;
+  /** The reader made the change, so the verb speaks to them. */
+  viewer?: boolean;
   class?: string;
   valueLabel?: (raw: unknown) => string | undefined;
   valuesBelow?: boolean;
+  /** The caller names the property under the line, with its values. */
+  nameBelow?: boolean;
+  /** A record after the change gives way before a short property name does. */
+  beforeRecord?: boolean;
 }) {
   const definition = () => props.definition;
   const sides = () => changeSides(props.action, definition(), props.valueLabel);
-  const verb = () =>
-    sides().cleared
-      ? t('activity.propertyCleared')
-      : t('activity.propertyChangedShort');
+  const verb = () => {
+    const said = props.viewer ? 'activityYou' : 'activity';
+    return sides().cleared && !props.nameBelow
+      ? t(`${said}.propertyCleared`)
+      : t(`${said}.propertyChangedShort`);
+  };
   const hasFrom = () => !props.valuesBelow && sides().from;
   const hasTo = () => !props.valuesBelow && sides().to;
   const optionIds = (raw: unknown) =>
@@ -106,25 +120,32 @@ export function PropertyChangeText(props: {
       <span class="shrink-0">
         {props.capitalize ? capitalize(verb()) : verb()}
       </span>
-      <Show
-        when={definition()?.displayName}
-        fallback={
-          <span
-            class="shrink-0 truncate font-medium text-ink"
-            data-activity-gives-way-last
-          >
-            {t('activity.propertyUnnamed')}
-          </span>
-        }
-      >
-        {(name) => (
-          <span
-            class="min-w-[3ch] shrink-[1000] truncate font-medium text-ink"
-            data-activity-gives-way-last
-          >
-            {name()}
-          </span>
-        )}
+      <Show when={!props.nameBelow}>
+        <Show
+          when={changedPropertyName(definition())}
+          fallback={
+            <span
+              class="shrink-0 truncate font-medium text-ink"
+              data-activity-gives-way-last
+            >
+              {t('activity.propertyUnnamed')}
+            </span>
+          }
+        >
+          {(name) => (
+            <span
+              class={cn(
+                'truncate font-medium text-ink',
+                props.beforeRecord && name().length <= SHORT_NAME
+                  ? 'shrink-0'
+                  : 'min-w-[3ch] shrink-[1000]'
+              )}
+              data-activity-gives-way-last
+            >
+              {name()}
+            </span>
+          )}
+        </Show>
       </Show>
       <Show when={hasFrom()}>
         <span class="shrink-0">{t('activity.propertyFrom')}</span>
@@ -149,25 +170,42 @@ export function PropertyChangeText(props: {
 }
 
 /**
- * A change's values in full, a line per side ("from …", "to …"), each
- * option a pill and the pills wrapping after the word, for under a line too
- * narrow to hold them.
+ * A change's values in full, a line per side ("from …", "to …"), each option
+ * a pill, for under a line too narrow to hold them. `named` puts the
+ * property's name before them, and "cleared" for a value taken away; a long
+ * name wraps within its column.
  */
 export function PropertyChangeValues(props: {
   action: PropertyChangedAction;
   definition: PropertyDefinitionDomain | undefined;
+  valueLabel?: (raw: unknown) => string | undefined;
+  /** Leads with the property's name, for a line that leaves it out. */
+  named?: boolean;
 }) {
-  const sides = () => changeSides(props.action, props.definition);
+  const sides = () =>
+    changeSides(props.action, props.definition, props.valueLabel);
   return (
     <div
-      class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-1"
+      class={cn(
+        'grid items-baseline gap-x-1.5 gap-y-1',
+        props.named
+          ? 'grid-cols-[fit-content(45%)_auto_minmax(0,1fr)]'
+          : 'grid-cols-[auto_minmax(0,1fr)]'
+      )}
       data-activity-property-values
     >
+      <Show when={props.named}>
+        <span class="row-span-2 min-w-0 wrap-anywhere font-medium text-ink">
+          {changedPropertyName(props.definition) ??
+            t('activity.propertyUnnamed')}
+        </span>
+      </Show>
       <Show when={sides().from}>
         <span>{t('activity.propertyFrom')}</span>
         <PropertyValueList
           raw={props.action.from}
           definition={props.definition}
+          valueLabel={props.valueLabel}
         />
       </Show>
       <Show when={sides().to}>
@@ -175,7 +213,11 @@ export function PropertyChangeValues(props: {
         <PropertyValueList
           raw={props.action.to}
           definition={props.definition}
+          valueLabel={props.valueLabel}
         />
+      </Show>
+      <Show when={props.named && sides().cleared}>
+        <span class="col-span-2">{t('activity.propertyClearedBelow')}</span>
       </Show>
     </div>
   );
@@ -185,13 +227,15 @@ export function PropertyChangeValues(props: {
 function PropertyValueList(props: {
   raw: unknown;
   definition: PropertyDefinitionDomain | undefined;
+  valueLabel?: (raw: unknown) => string | undefined;
 }) {
   return (
     <Show
       when={selectOptionEntries(props.raw, props.definition)}
       fallback={
         <span class="min-w-0 wrap-anywhere font-medium text-ink">
-          {propertyValueLabel(props.raw, props.definition)}
+          {props.valueLabel?.(props.raw) ??
+            propertyValueLabel(props.raw, props.definition)}
         </span>
       }
     >

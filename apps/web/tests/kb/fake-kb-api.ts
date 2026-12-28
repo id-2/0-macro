@@ -50,9 +50,13 @@ interface StoredRecord {
   sourceUrl: string | null;
   emlHeaders: EmlParsedHeaders | null;
   tags: string[];
+  /** The block a quote card was saved from. */
+  sourceObjectId?: string;
   createdAt: string;
   updatedAt: string;
 }
+
+export const QUOTE_CARD_ID = '019a0000-0000-7000-8000-000000000031';
 
 let idCounter = 100;
 function nextUuid(): string {
@@ -172,7 +176,7 @@ function extractCreatedRecordContent(
   return { emlHeaders: null, extractedText: '' };
 }
 
-export function createFakeKbApi() {
+export function createFakeKbApi(options: { quoteCard?: boolean } = {}) {
   const tagMap = new Map<string, KbTag>();
   const ensureTag = (rawName: string): KbTag => {
     const name = rawName.trim().toLowerCase();
@@ -246,6 +250,26 @@ export function createFakeKbApi() {
     },
   ];
 
+  if (options.quoteCard)
+    records.push({
+      id: QUOTE_CARD_ID,
+      kbDatabaseId: DEFAULT_DB_ID,
+      groupId: null,
+      inboxState: 'inbox',
+      captureSource: 'share',
+      fileType: 'md',
+      name: 'Quote about ranking',
+      extractedText: 'Ranking combines text and meaning.',
+      byteSize: 34,
+      contentSha256: 'seed0002quote',
+      sourceUrl: null,
+      emlHeaders: null,
+      tags: ['research'],
+      sourceObjectId: '019a0000-0000-7000-8000-000000000032',
+      createdAt: '2026-12-11T10:00:00Z',
+      updatedAt: '2026-12-11T10:00:00Z',
+    });
+
   const smartGroups: Array<{
     id: string;
     name: string;
@@ -294,6 +318,11 @@ export function createFakeKbApi() {
       const normalized = query.fileTypes.map((ft) => ft.toLowerCase());
       if (!normalized.includes(rec.fileType.toLowerCase())) return false;
     }
+    if (
+      typeof query.quotes === 'boolean' &&
+      query.quotes !== Boolean(rec.sourceObjectId)
+    )
+      return false;
     if (query.tagNames && query.tagNames.length > 0) {
       const required = query.tagNames.map((tag: string) => tag.toLowerCase());
       if (!required.every((tag: string) => rec.tags.includes(tag))) {
@@ -636,6 +665,9 @@ export function createFakeKbApi() {
         contentSha256: rec.contentSha256,
         sourceUrl: rec.sourceUrl,
         sourceMeta: null,
+        sourceObjectId: rec.sourceObjectId,
+        // A quote card is a live document, not a file the library keeps.
+        uploaded: rec.sourceObjectId ? false : undefined,
         extractedText: rec.extractedText,
         emlHeaders: rec.emlHeaders,
         tags: rec.tags.map(ensureTag),

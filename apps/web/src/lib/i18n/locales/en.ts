@@ -1,6 +1,7 @@
 import accountManager from './en/account-manager';
 import actionFields from './en/action-fields';
 import activity from './en/activity';
+import activityYou from './en/activity-you';
 import agentAssignee from './en/agent-assignee';
 import agentAutoArchive from './en/agent-auto-archive';
 import agentCards from './en/agent-cards';
@@ -63,6 +64,7 @@ import crm from './en/crm';
 import crmExtra from './en/crm-extra';
 import crmRecord from './en/crm-record';
 import databaseAnswers from './en/database-answers';
+import databaseView from './en/database-view';
 import dictation from './en/dictation';
 import documentLoading from './en/document-loading';
 import drive from './en/drive';
@@ -70,6 +72,8 @@ import dynamicUiWidgets from './en/dynamic-ui-widgets';
 import emailAccounts from './en/email-accounts';
 import emailConnect from './en/email-connect';
 import emailEmpty from './en/email-empty';
+import emailMessage from './en/email-message';
+import emailReminder from './en/email-reminder';
 import emailThread from './en/email-thread';
 import emailViews from './en/email-views';
 import entityActions from './en/entity-actions';
@@ -275,6 +279,9 @@ import video from './en/video';
 import viewMenus from './en/view-menus';
 import workspaceLayouts from './en/workspace-layouts';
 export default {
+  databaseView,
+  emailReminder,
+  emailMessage,
   crmExtra,
   schedulingExtra,
   calendarExtra,
@@ -298,6 +305,7 @@ export default {
   accountManager,
   actionFields,
   activity,
+  activityYou,
   agentAssignee,
   agentAutoArchive,
   agentCards,

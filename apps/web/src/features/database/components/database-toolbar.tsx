@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import TimelineIcon from '@icon/system/regular/chart-gantt.svg';
 import KanbanIcon from '@icon/system/regular/kanban.svg';
@@ -127,7 +128,10 @@ export function createViewControls(props: DatabaseToolbarProps) {
     rename: (view, name) => props.onRenameView(view, name),
     failureMessage: (failure: DatabaseOpFailure) =>
       databaseOpMessage(failure, 'this view'),
-    emptyName: { message: 'Enter a view name.', onBlur: 'keep-editing' },
+    emptyName: {
+      message: t('databaseView.enterViewName'),
+      onBlur: 'keep-editing',
+    },
     input: () => renameInput,
     // The tab is drawn again when the rename input goes, so focus finds it by its view.
     restoreFocus: (view) => focusViewTab(view.id),
@@ -141,9 +145,9 @@ export function createViewControls(props: DatabaseToolbarProps) {
   const createView = async (kind: NewView['layout']) => {
     if (creating() || !props.canEdit) return;
     const base = match(kind)
-      .with('table', () => 'Table view')
-      .with('board', () => 'Board view')
-      .with('timeline', () => 'Timeline view')
+      .with('table', () => t('databaseView.tableView'))
+      .with('board', () => t('databaseView.boardView'))
+      .with('timeline', () => t('databaseView.timelineView'))
       .exhaustive();
     const names = props.views.map((view) => view.name);
     let name = base;
@@ -192,8 +196,9 @@ export function createViewControls(props: DatabaseToolbarProps) {
   const revealSelectedView = () => {
     const rail = viewRail();
     const selected =
-      rail?.querySelector<HTMLElement>('input[aria-label="View name"]') ??
-      rail?.querySelector<HTMLElement>('[aria-pressed="true"]');
+      rail?.querySelector<HTMLElement>(
+        `input[aria-label="${t('databaseView.viewName')}"]`
+      ) ?? rail?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (!rail || !selected) return;
 
     setSelectedTab(selected);
@@ -238,7 +243,7 @@ export function createViewControls(props: DatabaseToolbarProps) {
         ref={setViewRail}
         class="-m-1 flex min-w-0 items-center gap-1.5 overflow-x-auto p-1"
         role="group"
-        aria-label="Views"
+        aria-label={t('databaseView.views')}
       >
         <Button
           ref={allRecordsButton}
@@ -249,7 +254,7 @@ export function createViewControls(props: DatabaseToolbarProps) {
           onClick={() => selectView()}
           class="max-w-40"
         >
-          <span class="truncate">All records</span>
+          <span class="truncate">{t('databaseView.allRecords')}</span>
         </Button>
         <DragDropProvider
           collisionDetector={closestCenter}
@@ -309,21 +314,21 @@ export function createViewControls(props: DatabaseToolbarProps) {
           disabled={creating()}
         >
           <TableIcon class="size-4" />
-          Table
+          {t('databaseView.table')}
         </Dropdown.Item>
         <Dropdown.Item
           onSelect={() => fireAndForget(createView('board'), 'database')}
           disabled={creating()}
         >
           <KanbanIcon class="size-4" />
-          Board
+          {t('databaseView.board')}
         </Dropdown.Item>
         <Dropdown.Item
           onSelect={() => fireAndForget(createView('timeline'), 'database')}
           disabled={creating()}
         >
           <TimelineIcon class="size-4" />
-          Timeline
+          {t('databaseView.timeline')}
         </Dropdown.Item>
       </>
     ),
@@ -340,8 +345,8 @@ export function createViewControls(props: DatabaseToolbarProps) {
           onOpenChange={(open) => {
             if (!open) setDeleting(undefined);
           }}
-          title="Delete view?"
-          deleteLabel="Delete view"
+          title={t('databaseView.deleteViewTitle')}
+          deleteLabel={t('databaseView.deleteView')}
           onDelete={() => {
             const target = deleting();
             if (!target) return;
@@ -431,8 +436,8 @@ export function DatabaseToolbar(props: DatabaseToolbarProps) {
             <Show when={props.canEdit}>
               <Dropdown placement="bottom-start">
                 <Dropdown.Trigger
-                  aria-label="New view"
-                  tooltip="New view"
+                  aria-label={t('databaseView.newView')}
+                  tooltip={t('databaseView.newView')}
                   size="icon-md"
                   variant="ghost"
                   class="ml-1.5 shrink-0"
@@ -494,7 +499,7 @@ function ViewTab(props: {
           >
             <Input
               ref={props.renameInput}
-              aria-label="View name"
+              aria-label={t('databaseView.viewName')}
               maxlength={100}
               value={props.renameDraft}
               readOnly={props.renamePending}
@@ -543,27 +548,27 @@ function ViewTab(props: {
             <ContextMenu.Portal>
               <ContextMenuContent class="min-w-48">
                 <MenuItem
-                  text="Rename view"
+                  text={t('databaseView.renameView')}
                   closeOnSelect
                   shortcut="F2"
                   onClick={props.onRename}
                 />
                 <Show when={props.view.layout.kind !== 'table'}>
                   <MenuItem
-                    text="Show as table"
+                    text={t('databaseView.showAsTable')}
                     closeOnSelect
                     onClick={() => props.onShowAs({ kind: 'table' })}
                   />
                 </Show>
                 <Show when={props.view.layout.kind !== 'board'}>
                   <ContextMenu.Sub>
-                    <SubTrigger text="Show as board" />
+                    <SubTrigger text={t('databaseView.showAsBoard')} />
                     <ContextMenuContent submenu class="min-w-44">
                       <For
                         each={boardGroupColumns(props.columns)}
                         fallback={
                           <MenuItem
-                            text="Create a Status column"
+                            text={t('databaseView.createStatus')}
                             closeOnSelect
                             onClick={() =>
                               props.onShowAs({
@@ -576,7 +581,9 @@ function ViewTab(props: {
                       >
                         {(column) => (
                           <MenuItem
-                            text={`Group by ${column.name}`}
+                            text={t('databaseView.groupByColumn', {
+                              name: column.name,
+                            })}
                             closeOnSelect
                             onClick={() =>
                               props.onShowAs({
@@ -595,13 +602,13 @@ function ViewTab(props: {
                 </Show>
                 <Show when={props.view.layout.kind !== 'timeline'}>
                   <ContextMenu.Sub>
-                    <SubTrigger text="Show as timeline" />
+                    <SubTrigger text={t('databaseView.showAsTimeline')} />
                     <ContextMenuContent submenu class="min-w-44">
                       <For
                         each={timelineRangeColumns(props.columns)}
                         fallback={
                           <MenuItem
-                            text="Create a Time range column"
+                            text={t('databaseView.createRange')}
                             closeOnSelect
                             onClick={() =>
                               props.onShowAs({
@@ -614,7 +621,9 @@ function ViewTab(props: {
                       >
                         {(column) => (
                           <MenuItem
-                            text={`Along ${column.name}`}
+                            text={t('databaseView.alongColumn', {
+                              name: column.name,
+                            })}
                             closeOnSelect
                             onClick={() =>
                               props.onShowAs({
@@ -629,7 +638,7 @@ function ViewTab(props: {
                   </ContextMenu.Sub>
                 </Show>
                 <MenuItem
-                  text="Delete view"
+                  text={t('databaseView.deleteView')}
                   closeOnSelect
                   onClick={props.onDelete}
                 />

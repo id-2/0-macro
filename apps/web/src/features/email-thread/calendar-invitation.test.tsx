@@ -13,13 +13,23 @@ import type { InvitationResolution } from '@service-email/generated/schemas/invi
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import { type Accessor, createSignal, type JSX } from 'solid-js';
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import type { CalendarInvitation } from '../email-message/core/calendar-invitation';
 import {
   invitationFixture,
   invitationFixtures,
 } from '../email-message/core/calendar-invitation-fixtures';
 import { EmailCalendarInvitation } from './calendar-invitation';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 /** The providers the thread view mounts for Connect calendar's inbox list. */
 function InvitationHost(props: { children?: JSX.Element }) {

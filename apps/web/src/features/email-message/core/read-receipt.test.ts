@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { message } from '../tests/messages';
 import { formatShortDateTime } from './format-email-date';
 import {
@@ -12,6 +13,7 @@ import {
   type ViewerInbox,
 } from './read-receipt';
 
+beforeAll(() => setInterfaceLanguage('en'));
 describe('recent receipt thread ordering', () => {
   it('keeps the newest event when pages overlap or arrive out of order', () => {
     const older = {

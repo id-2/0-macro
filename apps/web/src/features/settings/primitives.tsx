@@ -212,7 +212,7 @@ export function SettingsSection(props: {
             </Show>
           </div>
           <Show when={actions()}>
-            <div class="shrink-0">{actions()}</div>
+            <div class="min-w-0 max-w-full">{actions()}</div>
           </Show>
         </div>
       </Show>
@@ -470,7 +470,7 @@ export function IntegrationRow(props: {
         >
           <div
             class={cn(
-              'text-sm font-medium truncate',
+              'min-w-0 text-sm font-medium wrap-anywhere',
               props.muted ? 'text-ink-muted' : 'text-ink'
             )}
           >

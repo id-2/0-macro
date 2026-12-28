@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useOptionalGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { FloatRegions } from '@components/app/mobile/float-regions/float-region-state';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
@@ -338,8 +339,9 @@ export function MessageList(props: MessageListProps) {
                             onFocus={() => props.onHiddenChipFocus()}
                             onClick={() => props.onOpenMiddle()}
                           >
-                            Show {hiddenCount()} hidden{' '}
-                            {hiddenCount() === 1 ? 'message' : 'messages'}
+                            {t('emailThread.showHidden', {
+                              count: hiddenCount(),
+                            })}
                           </button>
                           <span
                             aria-hidden="true"
