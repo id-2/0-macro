@@ -41,7 +41,7 @@ const inScripts: readonly RegExp[] = [
   // The CAPTCHA solver's tabs, which are its own while it holds the browser.
   /\bcaptcha\s*\.\s*(withTab|currentTab)\b/,
   /\bbrowserEndpoint\b/,
-  /@macro-inc\/muppet\/utilities\/browser\b/,
+  /@rox-one\/muppet\/utilities\/browser\b/,
 ];
 
 /**

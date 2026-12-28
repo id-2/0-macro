@@ -5,10 +5,6 @@ export default {
   bcc: 'Bcc',
   collapseHeader: 'Collapse Message Header',
   expandHeader: 'Expand Message Header',
-  opened: 'Opened',
-  notOpened: 'Not opened',
-  notOpenedYet: 'Not opened yet',
-  openedOnce: 'Opened {{date}}',
   showQuoted: 'Show quoted text',
   viewOriginal: 'View original email',
   attachmentUnavailable: 'Attachment unavailable',
@@ -140,10 +136,6 @@ export default {
   unknown: 'Unknown',
   toPeople: 'to',
   lastPerson: ' & ',
-  openedTimes: {
-    one: 'Opened {{count}} time · first {{first}} · last {{last}}',
-    other: 'Opened {{count}} times · first {{first}} · last {{last}}',
-  },
   respondingAs: 'Responding as {{email}}',
   lastResponse: 'Last response: {{response}}',
   relatedOccurrences: {

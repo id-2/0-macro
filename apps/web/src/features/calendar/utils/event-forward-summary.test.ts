@@ -122,7 +122,7 @@ describe('eventForwardSummary', () => {
       '12-hour'
     );
 
-    expect(summary).not.toMatch(/guest|meet\.google|macro\.com\/app\/meet/i);
+    expect(summary).not.toMatch(/guest|meet\.google|rox\.one\/app\/meet/i);
     expect(summary.endsWith('\n\nNotes')).toBe(true);
   });
 });

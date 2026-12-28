@@ -183,7 +183,7 @@ mod creation_by_programs {
 
     impl RoxAuthorizationService for FakeAuthorization {
         async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<RoxAuthorizationError>> {
-            if matches!(jwt, "valid" | "agent" | "routine") {
+            if matches!(jwt, "valid" | "agent" | "routine" | "manager") {
                 return Ok(UserContext {
                     user_id: "macro|owner@example.com".to_owned(),
                     fusion_user_id: "fusion-user-id".to_owned(),
@@ -212,6 +212,20 @@ mod creation_by_programs {
                 "routine" => {
                     credential.origin = rox_authorization_core::models::CredentialOrigin::RoxApiJwt;
                     credential.identity.routine_id = Some(Uuid::nil());
+                }
+                "manager" => {
+                    credential.origin =
+                        rox_authorization_core::models::CredentialOrigin::AccountManager(
+                            rox_authorization_core::models::AccountManagerCredential {
+                                grant_id: Uuid::nil(),
+                                manager_user_id: rox_user_id::user_id::RoxUserIdStr::try_from(
+                                    "macro|agent@example.com".to_owned(),
+                                )
+                                .unwrap(),
+                                via: rox_authorization_core::models::AccountManagerVia::LegacyKey,
+                                scopes: rox_authorization_core::models::ScopeSet::ALL,
+                            },
+                        );
                 }
                 _ => {}
             }
@@ -265,6 +279,13 @@ mod creation_by_programs {
                 "{program}"
             );
         }
+    }
+
+    /// The URL would keep writing as the account after an account
+    /// manager's access is revoked.
+    #[tokio::test]
+    async fn an_account_manager_cannot_create_a_webhook() {
+        assert_eq!(create("manager", false).await, StatusCode::FORBIDDEN);
     }
 
     #[tokio::test]

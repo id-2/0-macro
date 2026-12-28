@@ -92,7 +92,7 @@ pub struct UserName {
     pub title: Option<String>,
 }
 
-/// Whether an account is active or deactivated.
+/// Whether an account is active or deactivated, or doesn't exist yet.
 #[derive(
     serde::Serialize,
     serde::Deserialize,
@@ -111,6 +111,9 @@ pub enum AccountStatus {
     Active,
     /// The account was deactivated (`"User"."deactivatedAt"` is set).
     Deactivated,
+    /// No account has this id yet, as for someone invited by address who
+    /// hasn't signed up; the name, if any, is from the viewer's contacts.
+    NoAccount,
 }
 
 impl AccountStatus {

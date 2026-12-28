@@ -53,7 +53,7 @@ export default function BlockPdf() {
 
   return (
     <DocumentBlockContainer
-      fileLabel="PDF"
+      fileKind="pdf"
       offersDownload
       loadingFallback={<PdfSkeleton />}
     >
@@ -71,6 +71,7 @@ export default function BlockPdf() {
           canEdit: canEdit(),
           isOwner: isOwner(),
         }}
+        commentPresentation={isTouchDevice() ? 'drawer' : 'margin'}
         locationParams={getLocationParams(searchParams)}
         navigationTarget={target()}
         registerMethods={registerMethods}

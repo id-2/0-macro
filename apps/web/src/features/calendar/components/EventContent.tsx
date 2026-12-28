@@ -20,6 +20,7 @@ interface EventContentProps {
   };
   isSelected: boolean;
   timeFormat: CalendarTimeFormat;
+  timeZone?: string;
   isNarrow?: boolean;
 }
 
@@ -76,10 +77,21 @@ export function EventContent(props: EventContentProps) {
       return props.renderProps.timeText;
     }
 
-    const formattedStart = formatCompactCalendarTime(start, props.timeFormat);
+    const formattedStart = formatCompactCalendarTime(
+      start,
+      props.timeFormat,
+      true,
+      props.timeZone
+    );
     if (isCompact() || usesSingleLineLayout()) return formattedStart;
 
-    return formatCompactCalendarTimeRange(start, end, props.timeFormat);
+    return formatCompactCalendarTimeRange(
+      start,
+      end,
+      props.timeFormat,
+      ' – ',
+      props.timeZone
+    );
   };
 
   const call = createMemo(() => getCalendarCall(props.event));

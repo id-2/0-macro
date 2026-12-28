@@ -1,9 +1,27 @@
 import { Dialog } from '@app/components/ui/components/Dialog';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
 import { focusPopoverInput } from '@components/app/split-layout/utils/focusPopoverInput';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { ComposeTaskTitleEditor } from './title-editor';
+
+// These tests read the English texts.
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 // Browsers reflect `autofocus` to its attribute on every element; jsdom does
 // so only on form controls, so the popover would not find the title.

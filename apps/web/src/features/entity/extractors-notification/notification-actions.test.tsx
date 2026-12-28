@@ -1,8 +1,22 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import type { NotificationStack } from '@notifications';
 import { MutationUndoProvider, useMutationUndoContext } from '@queries/undo';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import { createRoot } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   done: vi.fn(async (_ids: string[]) => {}),
@@ -49,6 +63,9 @@ vi.mock('@queries/notification/user-notifications', () => ({
 }));
 
 import { useNotificationStackActions } from './notification-actions';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const cleanup: (() => void)[] = [];
 

@@ -155,3 +155,102 @@ fn targeted_watcher_path_events_emit_incremental_deltas_without_full_walk() {
     assert_eq!(rem_deltas.len(), 1);
     assert_eq!(rem_deltas[0].kind, LocalIndexDeltaKind::Removed);
 }
+
+#[test]
+fn a_file_pushed_past_the_limit_is_not_reported_removed() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("b.md"), "b").unwrap();
+    fs::write(dir.path().join("c.md"), "c").unwrap();
+    let config = LocalIndexConfig {
+        max_files: 2,
+        ..LocalIndexConfig::default()
+    };
+    let (mut index, _) = LocalFolderIndex::scan_initial(dir.path(), config).unwrap();
+    assert!(index.snapshot().complete);
+
+    // Sorts first, so the scan now stops before `c.md`.
+    fs::write(dir.path().join("a.md"), "a").unwrap();
+    let deltas = index.rescan().unwrap();
+
+    assert_eq!(deltas.len(), 1);
+    assert_eq!(deltas[0].relative_path, "a.md");
+    assert!(index.snapshot().files.contains_key("c.md"));
+    assert!(!index.snapshot().complete);
+
+    // A deletion is still reported by a scan that stops early.
+    fs::remove_file(dir.path().join("c.md")).unwrap();
+    let deltas = index.rescan().unwrap();
+    assert_eq!(deltas.len(), 1);
+    assert_eq!(deltas[0].kind, LocalIndexDeltaKind::Removed);
+    assert_eq!(deltas[0].relative_path, "c.md");
+}
+
+#[test]
+fn a_folder_that_lost_every_file_at_once_reports_no_deletions() {
+    let dir = tempfile::tempdir().unwrap();
+    let files = ["a.md", "b.md"].map(|name| dir.path().join(name));
+    for file in &files {
+        fs::write(file, "text").unwrap();
+    }
+    let (mut index, _) =
+        LocalFolderIndex::scan_initial(dir.path(), LocalIndexConfig::default()).unwrap();
+
+    // What unmounting a disk leaves behind.
+    for file in &files {
+        fs::remove_file(file).unwrap();
+    }
+    fs::write(dir.path().join(".DS_Store"), "").unwrap();
+    assert!(index.clone().apply_paths_event(&files).is_err());
+    assert!(index.rescan().is_err());
+    assert_eq!(index.snapshot().files.len(), 2);
+
+    // The disk is back.
+    for file in &files {
+        fs::write(file, "text").unwrap();
+    }
+    assert!(index.rescan().unwrap().is_empty());
+}
+
+#[test]
+fn only_the_watcher_reports_the_last_file_deleted() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("only.md");
+    fs::write(&file, "text").unwrap();
+    let (mut index, _) =
+        LocalFolderIndex::scan_initial(dir.path(), LocalIndexConfig::default()).unwrap();
+
+    fs::remove_file(&file).unwrap();
+    assert!(index.rescan().is_err());
+    let deltas = index.apply_paths_event(&[file]).unwrap();
+
+    assert_eq!(deltas.len(), 1);
+    assert_eq!(deltas[0].kind, LocalIndexDeltaKind::Removed);
+}
+
+#[test]
+fn a_batch_with_a_new_folder_keeps_its_other_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let gone = dir.path().join("gone.md");
+    fs::write(&gone, "text").unwrap();
+    fs::write(dir.path().join("kept.md"), "text").unwrap();
+    let (mut index, _) =
+        LocalFolderIndex::scan_initial(dir.path(), LocalIndexConfig::default()).unwrap();
+
+    fs::remove_file(&gone).unwrap();
+    let sub = dir.path().join("sub");
+    fs::create_dir(&sub).unwrap();
+    fs::write(sub.join("new.md"), "text").unwrap();
+    let deltas = index.apply_paths_event(&[gone, sub]).unwrap();
+
+    let changes: Vec<_> = deltas
+        .iter()
+        .map(|delta| (delta.relative_path.as_str(), delta.kind))
+        .collect();
+    assert_eq!(
+        changes,
+        [
+            ("gone.md", LocalIndexDeltaKind::Removed),
+            ("sub/new.md", LocalIndexDeltaKind::Added),
+        ]
+    );
+}

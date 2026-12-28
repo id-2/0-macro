@@ -1,11 +1,14 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { createRoot, createSignal } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { CrmContact } from './core/contact';
 import {
   useQuickAccessCrmCompaniesQuery,
   useQuickAccessCrmContactsQuery,
 } from './crm-search';
 import { createCrmUserCardActions } from './crm-user-action';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const state = vi.hoisted(() => ({
   allowed: (): boolean => true,
@@ -178,5 +181,42 @@ it('keeps calling actions behind both live rollout and CRM access', () => {
     expect(ids()).toEqual(['open-contact', 'call-1']);
     setEnabled(false);
     expect(ids()).toEqual(['open-contact']);
+  });
+});
+
+it('formats non-US phone numbers for calling actions when the server sends raw E.164', async () => {
+  vi.resetModules();
+  const { createCrmUserCardActions: createFreshUserCardActions } = await import(
+    './crm-user-action'
+  );
+  const ru843 = ['+', '7', '843', '2345678'].join('');
+  const gbMobile = ['+', '44', '7400', '123456'].join('');
+  const expectedRu = ['Call', '+7', '843', '234', '56', '78'].join(' ');
+  const expectedGb = ['Call', '+44', '7400', '123456'].join(' ');
+
+  let labels: (() => string[]) | undefined;
+  createRoot((cleanup) => {
+    dispose = cleanup;
+    state.allowed = () => true;
+    state.contact = {
+      id: 'contact',
+      phones: [
+        { phone: ru843, formatted: ru843 },
+        { phone: gbMobile, formatted: gbMobile },
+      ],
+    };
+    const actions = createFreshUserCardActions(
+      () => 'person@example.com',
+      () => ({ enabled: true })
+    );
+    labels = () =>
+      actions()
+        .filter((action) => action.id.startsWith('call-'))
+        .map((action) => action.label);
+    expect(labels()).toEqual([`Call ${ru843}`, `Call ${gbMobile}`]);
+  });
+
+  await vi.waitFor(() => {
+    expect(labels?.()).toEqual([expectedRu, expectedGb]);
   });
 });

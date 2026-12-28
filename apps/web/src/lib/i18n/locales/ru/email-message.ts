@@ -5,10 +5,6 @@ export default {
   bcc: 'Скрытая копия',
   collapseHeader: 'Скрыть подробности письма',
   expandHeader: 'Показать подробности письма',
-  opened: 'Открыто',
-  notOpened: 'Не открыто',
-  notOpenedYet: 'Ещё не открыто',
-  openedOnce: 'Открыто {{date}}',
   showQuoted: 'Показать цитату',
   viewOriginal: 'Показать исходное письмо',
   attachmentUnavailable: 'Вложение недоступно',
@@ -137,13 +133,6 @@ export default {
   unknown: 'Неизвестный отправитель',
   toPeople: 'кому:',
   lastPerson: ' и ',
-  openedTimes: {
-    one: 'Открыто {{count}} раз · впервые {{first}} · последний раз {{last}}',
-    few: 'Открыто {{count}} раза · впервые {{first}} · последний раз {{last}}',
-    many: 'Открыто {{count}} раз · впервые {{first}} · последний раз {{last}}',
-    other:
-      'Открыто {{count}} раза · впервые {{first}} · последний раз {{last}}',
-  },
   respondingAs: 'Ответ от имени {{email}}',
   lastResponse: 'Последний ответ: {{response}}',
   relatedOccurrences: {

@@ -122,6 +122,8 @@ export default {
     'Calls are recorded and transcribed for the organizer and Rox participants.',
   accessBlocked:
     '{{device}} access is blocked. Allow it in your browser (and system) settings, then turn it on to retry.',
+  accessBlockedDesktop:
+    '{{device}} access is blocked. Allow Rox to use it in your system privacy settings, then turn it on to retry.',
   deviceInUse:
     '{{device}} is in use by another app or tab. Close it, then turn it on to retry.',
   deviceUnsupported:

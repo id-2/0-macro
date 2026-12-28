@@ -251,7 +251,7 @@ pkgs.testers.runNixOSTest {
           environment = machine.succeed("systemctl show macrod-enroll.service --property=Environment --value").strip()
           machine.succeed(
               f"systemd-run --quiet --wait --pipe --collect --property='Environment={environment}' "
-              + "macrod detect-agents | jq --exit-status "
+              + "roxd detect-agents | jq --exit-status "
               + "'any(.agents[]; .id == \"claude-code\" and .needs_install == false)'"
           )
 
@@ -331,7 +331,7 @@ pkgs.testers.runNixOSTest {
           updated.succeed("su - macro -c 'grep -Fx token ~/.claude/.credentials.json && grep -Fx notes ~/work/notes.txt'")
           updated.succeed("grep -Fx mc-01900000000070008000000000000001 /var/lib/macrod/enrolled")
           # Enrollment runs on every boot; with a marker and no source the
-          # check passes and leaves `macrod enroll` to keep the enrollment.
+          # check passes and leaves `roxd enroll` to keep the enrollment.
           updated.wait_until_succeeds("test $(systemctl show macrod-enroll.service --property=ActiveState --value) = active")
           updated.succeed("test $(systemctl show macrod-enroll.service --property=Result --value) = success")
           updated.succeed("test $(systemctl show macrod-enroll.service --property=NRestarts --value) = 0")

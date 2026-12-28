@@ -78,7 +78,11 @@ fn maps_domain_errors_to_status_codes() {
 fn token_routes_refuse_a_program_by_its_signed_claims() {
     use rox_authorization_core::models::CredentialAttribution;
     let browser = axum::http::HeaderMap::new();
-    for program in [CredentialAttribution::Agent, CredentialAttribution::Routine] {
+    for program in [
+        CredentialAttribution::Agent,
+        CredentialAttribution::Routine,
+        CredentialAttribution::AccountManager,
+    ] {
         assert!(
             matches!(
                 super::refuse_program_token(program, &browser),
@@ -88,6 +92,24 @@ fn token_routes_refuse_a_program_by_its_signed_claims() {
         );
     }
     assert!(super::refuse_program_token(CredentialAttribution::Person, &browser).is_ok());
+}
+
+/// A manager's credential joins a meeting as a program, never as the person.
+#[test]
+fn an_account_manager_credential_is_a_program_credential() {
+    use rox_authorization_core::models::{AccountManagerCredential, CredentialOrigin};
+    assert!(super::credential_is_program(
+        &CredentialOrigin::AccountManager(AccountManagerCredential {
+            grant_id: uuid::Uuid::nil(),
+            manager_user_id: rox_user_id::user_id::RoxUserIdStr::try_from(
+                "macro|agent@example.com".to_owned()
+            )
+            .unwrap(),
+            via: rox_authorization_core::models::AccountManagerVia::LegacyKey,
+            scopes: rox_authorization_core::models::ScopeSet::ALL,
+        })
+    ));
+    assert!(!super::credential_is_program(&CredentialOrigin::Session));
 }
 
 #[test]
@@ -230,6 +252,17 @@ mod public_routes {
                 "{method} {uri}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn a_second_forwarded_for_line_is_refused_before_the_ip_budget() {
+        // The caller's own X-Forwarded-For line must not pick the address
+        // the per-IP budget counts, so the request is refused outright.
+        let mut req = request("GET", &format!("/join/{}", "a".repeat(64)));
+        req.headers_mut()
+            .append("x-forwarded-for", "198.51.100.7".parse().unwrap());
+        let response = untouched_service_router(true).oneshot(req).await.unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]
@@ -697,6 +730,8 @@ mod scoped_edits {
         entity_access_core::models::UserTeamInfo,
     };
     use {
+        rox_authorization_core::models::AccountManagerCredential,
+        rox_authorization_core::models::AuthorizedUserApiKey,
         rox_authorization_core::models::InternalIdentityClaims,
         rox_authorization_core::models::RoxAuthorizationError,
         rox_authorization_core::models::ValidatedCredential,
@@ -738,6 +773,28 @@ mod scoped_edits {
             _claims: InternalIdentityClaims,
         ) -> Result<Option<UserContext>, Report<RoxAuthorizationError>> {
             Err(Report::new(RoxAuthorizationError::InvalidCredentials))
+        }
+
+        /// `mak_owner` is the owner's own API key; `mak_manager` an
+        /// account manager's key for the owner's account.
+        async fn authorize_user_api_key(
+            &self,
+            api_key: &str,
+        ) -> Result<AuthorizedUserApiKey, Report<RoxAuthorizationError>> {
+            let account_manager = match api_key {
+                "mak_owner" => None,
+                "mak_manager" => Some(AccountManagerCredential {
+                    grant_id: Uuid::nil(),
+                    manager_user_id: RoxUserIdStr::try_from("macro|agent@example.com").unwrap(),
+                    via: rox_authorization_core::models::AccountManagerVia::LegacyKey,
+                    scopes: rox_authorization_core::models::ScopeSet::ALL,
+                }),
+                _ => return Err(Report::new(RoxAuthorizationError::InvalidCredentials)),
+            };
+            Ok(AuthorizedUserApiKey {
+                user_context: self.authorize("owner").await?,
+                account_manager,
+            })
         }
     }
 
@@ -906,6 +963,64 @@ mod scoped_edits {
             .unwrap();
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
         assert_eq!(*shares.lock().unwrap(), [false, true]);
+    }
+
+    /// Deleting a call record can't be undone: an account manager's key is
+    /// refused before the service runs, while the owner's session and own
+    /// API key delete.
+    #[tokio::test]
+    async fn delete_call_record_refuses_an_account_managers_key() {
+        let call_id = Uuid::now_v7();
+        let refused = {
+            let mut service = MockCallService::new();
+            service.expect_delete_call_record().never();
+            call_router(CallRouterState::new(
+                Arc::new(service),
+                Arc::new(OwnedCalls),
+                RoxAuthorizationState::new(Arc::new(Auth)),
+            ))
+            .oneshot(
+                Request::delete(format!("/record/{call_id}"))
+                    .header("x-macro-user-api-key", "mak_manager")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+        };
+        assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+        let body = axum::body::to_bytes(refused.into_body(), 1 << 16)
+            .await
+            .unwrap();
+        assert!(
+            String::from_utf8_lossy(&body)
+                .contains(rox_authorization_inbound::ACCOUNT_MANAGER_NEVER_REFUSAL)
+        );
+
+        for (header, value) in [
+            ("x-macro-user-api-key", "mak_owner".to_owned()),
+            ("authorization", "Bearer owner".to_owned()),
+        ] {
+            let mut service = MockCallService::new();
+            service
+                .expect_delete_call_record()
+                .times(1)
+                .returning(|_| Box::pin(async { Ok(()) }));
+            let response = call_router(CallRouterState::new(
+                Arc::new(service),
+                Arc::new(OwnedCalls),
+                RoxAuthorizationState::new(Arc::new(Auth)),
+            ))
+            .oneshot(
+                Request::delete(format!("/record/{call_id}"))
+                    .header(header, value)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+            assert_eq!(response.status(), StatusCode::NO_CONTENT, "{header}");
+        }
     }
 }
 

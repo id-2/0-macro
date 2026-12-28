@@ -51,6 +51,12 @@ impl EmailUserRepo for Probe {
             Vec::new()
         })
     }
+    async fn user_usable_inboxes(
+        &self,
+        rox_id: RoxUserIdStr<'static>,
+    ) -> Result<Vec<crate::models::Link>, EmailErr> {
+        self.user_accessible_inboxes(rox_id).await
+    }
 }
 impl AttachmentReadRepository for Probe {
     async fn attachment_read_record(

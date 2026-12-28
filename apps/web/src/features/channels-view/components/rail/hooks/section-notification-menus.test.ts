@@ -1,7 +1,21 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import type { ChannelEntity } from '@entity';
 import type { ChannelIdWindow } from '@queries/channel/window';
 import { createRoot, createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 type Conflict = { id: string; name: string };
 
@@ -74,6 +88,9 @@ vi.mock('@queries/notification/unsubscribes', () => ({
 import { CHANNEL_NOTIFICATION_KINDS } from '@notifications/core/channel-notification-settings';
 import { createChannelNotificationSettings } from '@notifications/primitives/create-channel-notification-settings';
 import { sectionNotificationMenus } from './section-notification-menus';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 type Joined = { id: string; name: string | null; channelType: string };
 

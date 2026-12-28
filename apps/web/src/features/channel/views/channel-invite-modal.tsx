@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { RecipientSelector } from '@core/component/RecipientSelector';
 import { getDestinationFromOptions } from '@core/util/destination';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -61,11 +62,13 @@ export function ChannelInviteModal(props: {
           <div class="flex flex-col gap-6 p-6">
             <div class="flex items-start justify-between gap-4">
               <Dialog.Title class="min-w-0 break-words text-xl font-semibold text-ink">
-                Invite people to {props.channelName}
+                {t('channelView.invitePeopleTo', {
+                  channel: props.channelName,
+                })}
               </Dialog.Title>
               <Dialog.CloseButton
-                aria-label="Close"
-                tooltip="Close"
+                aria-label={t('common.close')}
+                tooltip={t('common.close')}
                 as={Button}
                 variant="ghost"
                 size="icon-sm"
@@ -83,7 +86,7 @@ export function ChannelInviteModal(props: {
                 clearError();
               }}
               disabled={pending()}
-              aria-label="People to invite"
+              aria-label={t('channelView.peopleToInvite')}
               class="gap-4"
             >
               <RadioGroup.Item
@@ -94,22 +97,24 @@ export function ChannelInviteModal(props: {
                 <RadioGroup.ItemControl class="mt-0.5" />
                 <div class="flex min-w-0 flex-col gap-1">
                   <RadioGroup.ItemLabel class="text-sm font-medium text-ink">
-                    Add all members of {props.team?.name ?? 'your team'}
+                    {props.team?.name
+                      ? t('channelView.addAllOfTeam', { team: props.team.name })
+                      : t('channelView.addAllOfYourTeam')}
                   </RadioGroup.ItemLabel>
                   <RadioGroup.ItemDescription class="text-sm text-ink-muted">
                     {props.teamLoading ? (
                       <Skeleton.Root
-                        label="Loading your team"
+                        label={t('channelView.loadingTeam')}
                         class="inline-flex"
                       >
                         <Skeleton.Line size="sm" width={160} />
                       </Skeleton.Root>
                     ) : props.teamError ? (
-                      'Could not load your team. Reopen this dialog to try again.'
+                      t('channelView.teamLoadFailed')
                     ) : !props.team ? (
-                      'You need to belong to a team to use this option.'
+                      t('channelView.needTeam')
                     ) : (
-                      'Add current teammates who are not already in this channel.'
+                      t('channelView.addTeammatesHint')
                     )}
                   </RadioGroup.ItemDescription>
                 </div>
@@ -117,7 +122,7 @@ export function ChannelInviteModal(props: {
               <RadioGroup.Item value="specific">
                 <RadioGroup.ItemControl />
                 <RadioGroup.ItemLabel class="text-sm font-medium text-ink">
-                  Add specific people
+                  {t('channelView.addSpecificPeople')}
                 </RadioGroup.ItemLabel>
               </RadioGroup.Item>
             </RadioGroup>
@@ -129,15 +134,14 @@ export function ChannelInviteModal(props: {
                   excludedIds={existing}
                   selectedOptions={selected()}
                   setSelectedOptions={setSelected}
-                  placeholder="Search people or email addresses"
+                  placeholder={t('channelView.searchPeople')}
                   disabled={pending() || !props.participantsReady}
                   inviteExternalEmails
                   portalScope="local"
                   class="min-h-12 rounded-full border-edge-frame bg-control px-3 py-2 focus-within:ring-2 focus-within:ring-edge-muted"
                 />
                 <p class="text-sm text-ink-muted">
-                  Invite teammates or people outside your team by entering their
-                  email address.
+                  {t('channelView.inviteByEmailHint')}
                 </p>
               </div>
             </Show>
@@ -150,7 +154,7 @@ export function ChannelInviteModal(props: {
               }
             >
               <p class="text-sm text-ink-muted">
-                All teammates are already in this channel.
+                {t('channelView.allTeammatesHere')}
               </p>
             </Show>
             <Show when={error()}>
@@ -160,14 +164,14 @@ export function ChannelInviteModal(props: {
             </Show>
             <div class="flex justify-end gap-2">
               <Button variant="ghost" onClick={close} disabled={pending()}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 variant="primary"
                 onClick={() => fireAndForget(addPeople(), 'channel-invite')}
                 disabled={!canAdd()}
               >
-                {pending() ? 'Adding…' : 'Add'}
+                {pending() ? t('channelView.adding') : t('channelView.add')}
               </Button>
             </div>
           </div>

@@ -1,4 +1,9 @@
 import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
+import {
   SplitPanelContext,
   type SplitPanelContextType,
 } from '@components/app/split-layout/context';
@@ -11,7 +16,10 @@ import {
 import { setActiveScope } from '@core/hotkey/state';
 import { fireEvent, render } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const [placement, setPlacement] = createSignal<'inline' | 'replace'>('inline');
 vi.mock('@app/components/view-shell', async (importOriginal) => ({

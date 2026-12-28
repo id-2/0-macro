@@ -10,7 +10,8 @@ import { formatDate } from '../../utils/formatting';
 import { propertyNameInSentence } from '../../utils/system-labels';
 
 type DateSelectorProps = {
-  property: Pick<DateProperty, 'displayName'>;
+  property: Pick<DateProperty, 'displayName'> &
+    Partial<Pick<DateProperty, 'propertyDefinitionId'>>;
   selectedDate?: Date | null;
   /** Seeds the search, e.g. with the key that opened the selector. */
   initialQuery?: string;
@@ -18,6 +19,8 @@ type DateSelectorProps = {
   onClose?: () => void;
   /** Fill a sized container, such as a sheet, rather than a popover's height. */
   fillHeight?: boolean;
+  /** Focus the search once the hosting menu settles; sheets leave it to a tap. */
+  focusSearch?: boolean;
 };
 
 export const PropertyDateSelector = (props: DateSelectorProps) => {
@@ -32,7 +35,7 @@ export const PropertyDateSelector = (props: DateSelectorProps) => {
       secondaryText: option.secondaryText,
     }))
   );
-  useSearchInputFocus(input, () => true);
+  useSearchInputFocus(input, () => props.focusSearch ?? true);
   return (
     <DateSelector<Date>
       options={options()}
@@ -62,7 +65,6 @@ export const PropertyDateSelector = (props: DateSelectorProps) => {
       onClose={props.onClose}
       fillHeight={props.fillHeight}
       showOptions={!calendar()}
-      autoFocus={false}
       inputRef={setInput}
     >
       <Show when={calendar()}>

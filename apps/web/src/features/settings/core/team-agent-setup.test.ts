@@ -1,5 +1,10 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import type { ComputerStatus } from '@service-auth/computers';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { forgetSetupTiming } from '../computers/core/setup-progress';
 import {
   agentSetupStages,
@@ -7,6 +12,9 @@ import {
   teamAgentRunState,
   teamAgentSetupStep,
 } from './team-agent-setup';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const computer: ComputerStatus = {
   id: 'computer-ada',

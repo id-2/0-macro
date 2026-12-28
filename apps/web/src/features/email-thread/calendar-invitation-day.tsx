@@ -5,23 +5,53 @@ import {
   useCalendarOccurrencesQuery,
 } from '@queries/calendar/occurrences';
 import type { CalendarOccurrenceItem } from '@service-storage/generated/schemas/calendarOccurrenceItem';
-import { Button } from '@ui';
+import type { CalendarSyncStatus } from '@service-storage/generated/schemas/calendarSyncStatus';
+import { Button } from '@ui/components/Button';
 import { Skeleton } from '@ui/components/Skeleton';
-import { For, Show } from 'solid-js';
+import { createMemo, For, Show } from 'solid-js';
 import {
   type CalendarInvitation,
   invitationSchedule,
 } from '../email-message/core/calendar-invitation';
 import {
+  deduplicateDayOccurrences,
   invitationConflicts,
+  isInvitationOccurrence,
   occurrenceAtInvitationTime,
 } from './queries/invitation-conflict';
 
+export interface CalendarInvitationDayQueryState {
+  readonly isPending: boolean;
+  readonly isLoading: boolean;
+  readonly isSuccess: boolean;
+  readonly isError: boolean;
+  readonly data:
+    | {
+        readonly items: readonly CalendarOccurrenceItem[];
+        readonly syncStatus: CalendarSyncStatus;
+      }
+    | undefined;
+}
+
+function invitationDayRange(invitation: CalendarInvitation) {
+  const start = invitation.start;
+  if (!start || start.kind === 'unresolved') return;
+  const day =
+    start.kind === 'date'
+      ? new Date(`${start.value}T00:00:00`)
+      : new Date(start.value);
+  if (!Number.isFinite(day.getTime())) return;
+  day.setHours(0, 0, 0, 0);
+  const end = new Date(day);
+  end.setDate(end.getDate() + 1);
+  return createCalendarOccurrenceQueryRange(day, end);
+}
+
 /**
  * A local-day agenda using the same occurrence cache as the calendar. The
- * viewer's own copy of the event, at the invitation's time, is the
- * invitation's row in its time slot; the invitation's own time stands above
- * the list only while no such row is in it.
+ * viewer's copy of the event, at the invitation's time, is the invitation's
+ * row in its time slot; the invitation's own time stands above the list only
+ * while no such row is in it.
  */
 export function CalendarInvitationDay(props: {
   invitation: CalendarInvitation;
@@ -31,31 +61,34 @@ export function CalendarInvitationDay(props: {
   onClose: () => void;
 }) {
   const userId = useUserId();
-  const range = () => {
-    const start = props.invitation.start;
-    if (!start || start.kind === 'unresolved') return;
-    const day =
-      start.kind === 'date'
-        ? new Date(`${start.value}T00:00:00`)
-        : new Date(start.value);
-    if (!Number.isFinite(day.getTime())) return;
-    day.setHours(0, 0, 0, 0);
-    const end = new Date(day);
-    end.setDate(end.getDate() + 1);
-    return createCalendarOccurrenceQueryRange(day, end);
-  };
+  const range = createMemo(() => invitationDayRange(props.invitation));
   const query = useCalendarOccurrencesQuery(() => ({
     userId: userId(),
     range: range(),
   }));
-  const data = () => (query.isSuccess ? query.data : undefined);
-  const items = () => data()?.items.slice(0, 20);
+
+  return <CalendarInvitationDayView {...props} query={query} />;
+}
+
+export function CalendarInvitationDayView(props: {
+  invitation: CalendarInvitation;
+  eventId: string;
+  occurrenceKey: string;
+  hour12: boolean;
+  onClose: () => void;
+  query: CalendarInvitationDayQueryState;
+}) {
+  const range = createMemo(() => invitationDayRange(props.invitation));
+  const data = () => (props.query.isSuccess ? props.query.data : undefined);
+  const dedupedItems = createMemo(() =>
+    deduplicateDayOccurrences(data()?.items ?? [], props.invitation, props)
+  );
+  const items = () => dedupedItems().slice(0, 20);
   const isEvent = (item: CalendarOccurrenceItem) =>
-    item.event.id === props.eventId &&
-    item.occurrence.occurrenceKey === props.occurrenceKey;
+    isInvitationOccurrence(props.invitation, item, props);
   const isInvitation = (item: CalendarOccurrenceItem) =>
     isEvent(item) && occurrenceAtInvitationTime(props.invitation, item);
-  const invitationListed = () => items()?.some(isInvitation) ?? false;
+  const invitationListed = () => items().some(isInvitation);
   const label = (value: string) =>
     new Intl.DateTimeFormat(formatLocale(), {
       hour: 'numeric',
@@ -73,7 +106,7 @@ export function CalendarInvitationDay(props: {
           {t('emailThread.close')}
         </Button>
       </div>
-      <Show when={!query.isLoading && !invitationListed()}>
+      <Show when={!props.query.isLoading && !invitationListed()}>
         <p class="my-3 rounded-md bg-accent-bg p-3 text-ink">
           <span class="mr-2 font-medium">
             {t('emailThread.thisInvitation')}
@@ -91,18 +124,18 @@ export function CalendarInvitationDay(props: {
         when={range()}
         fallback={<p role="status">{t('emailThread.timeUnresolved')}</p>}
       >
-        <Show when={query.isPending}>
+        <Show when={props.query.isPending}>
           <AgendaSkeleton label={t('emailThread.loadingCalendar')} />
         </Show>
       </Show>
-      <Show when={query.isError}>
+      <Show when={props.query.isError}>
         <p role="status">{t('emailThread.conflictsUnavailable')}</p>
       </Show>
       <Show when={data()?.syncStatus === 'syncing'}>
         <p role="status">{t('emailThread.calendarSyncing')}</p>
       </Show>
       <Show
-        when={data()?.items.length === 0 && data()?.syncStatus !== 'syncing'}
+        when={dedupedItems().length === 0 && data()?.syncStatus !== 'syncing'}
       >
         <p>{t('emailThread.noEvents')}</p>
       </Show>
@@ -110,6 +143,7 @@ export function CalendarInvitationDay(props: {
         <For each={items()}>
           {(item) => (
             <li
+              aria-current={isEvent(item) ? 'true' : undefined}
               class="rounded-md p-2 [overflow-wrap:anywhere]"
               classList={{ 'bg-accent-bg': isEvent(item) }}
             >
@@ -133,7 +167,7 @@ export function CalendarInvitationDay(props: {
           )}
         </For>
       </ul>
-      <Show when={(data()?.items.length ?? 0) > 20}>
+      <Show when={dedupedItems().length > 20}>
         <p class="mt-2 text-ink-muted">{t('emailThread.moreEvents')}</p>
       </Show>
     </section>

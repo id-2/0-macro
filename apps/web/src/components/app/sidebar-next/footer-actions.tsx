@@ -1,3 +1,4 @@
+import { ManagedByIndicator } from '@app/features/account-manager/managed-by-indicator';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { t } from '@app/lib/i18n';
@@ -92,7 +93,7 @@ export const ReadyUpdateButton = () => {
 
 /**
  * The rail's bottom actions: a ready app update, Downloads (in a browser),
- * help, Settings, and last the account's photo, so people with several
+ * help, the agent acting as this account (while one is), Settings, and last the account's photo, so people with several
  * accounts can tell which one they are in. The photo opens the Account page.
  */
 export const FooterActions = (props: {
@@ -123,6 +124,7 @@ export const FooterActions = (props: {
       <ReadyUpdateButton />
       <DownloadsButton />
       <HelpMenu />
+      <ManagedByIndicator compact />
       <SidebarOpenInSplitMenu
         content={() => SETTINGS_CONTENT}
         // Route through settings state so the menu reuses an open settings

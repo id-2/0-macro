@@ -181,6 +181,8 @@ where
             selection.model = None;
         }
         let owner = Owner::User(selection.owner.clone());
+        let requested_effort = command.reasoning_effort.clone();
+        let is_managed = matches!(persona, SelectedPersona::Managed(_));
         let session = match persona {
             SelectedPersona::Managed(mut profile) => {
                 if let Some(managed) = &mut profile.profile {
@@ -200,6 +202,8 @@ where
                         visibility: command.visibility,
                         origin: command.origin,
                         billing: command.billing,
+                        parent_session_id: command.parent_session_id,
+                        reasoning_effort: command.reasoning_effort,
                     })
                     .await
             }
@@ -232,14 +236,26 @@ where
         {
             return Err(RoutineSessionError::ModelMismatch);
         }
+        let reasoning_effort_applied = requested_effort.is_some()
+            && is_managed
+            && matches!(session.harness.as_str(), "in-memory" | "macro-inmem");
         Ok(PreparedRoutineSession {
             session_id: session.id,
+            reasoning_effort_applied,
         })
     }
 
     async fn prompt(
         &self,
         command: PromptRoutineSession,
+    ) -> Result<RoutinePromptAccepted, RoutineSessionError> {
+        self.prompt_with_reasoning_effort(command, None).await
+    }
+
+    async fn prompt_with_reasoning_effort(
+        &self,
+        command: PromptRoutineSession,
+        reasoning_effort: Option<String>,
     ) -> Result<RoutinePromptAccepted, RoutineSessionError> {
         let action = command.action;
         self.owned_session(&action).await?;
@@ -270,6 +286,23 @@ where
             return Err(RoutineSessionError::Conflict);
         }
         let sponsored = command.sponsorship_binding.is_some();
+        if let Some(effort) = reasoning_effort {
+            let _ = self
+                .controls
+                .control_event(
+                    action.session_id,
+                    ControlEvent {
+                        action: AgentAction::set_config_option("reasoning_effort", effort),
+                        action_id: Some(AgentActionId::mint()),
+                        actor: Some(action.owner.clone()),
+                        context: None,
+                        client: None,
+                        prompter: crate::model::PrompterKind::Program,
+                    },
+                )
+                .await
+                .map_err(prompt_error)?;
+        }
         let mut prompt = AgentAction::prompt(command.prompt);
         if let AgentAction::Prompt(prompt) = &mut prompt {
             prompt.withhold_content = command.withhold_content;
@@ -313,6 +346,43 @@ where
                 );
             }
             return Err(RoutineSessionError::SponsoredQueueRefused);
+        }
+        Ok(RoutinePromptAccepted {
+            action_id: accepted.action_id,
+            queued: accepted.disposition == ControlDisposition::Queued,
+        })
+    }
+
+    async fn follow_up(
+        &self,
+        command: PromptRoutineSession,
+    ) -> Result<RoutinePromptAccepted, RoutineSessionError> {
+        let action = command.action;
+        self.owned_session(&action).await?;
+        if command.prompt.trim().is_empty() {
+            return Err(RoutineSessionError::InvalidCommand);
+        }
+        let mut prompt = AgentAction::prompt(command.prompt);
+        if let AgentAction::Prompt(prompt) = &mut prompt {
+            prompt.withhold_content = command.withhold_content;
+        }
+        let accepted = self
+            .controls
+            .control_event(
+                action.session_id,
+                ControlEvent {
+                    action: prompt,
+                    action_id: Some(action.action_id),
+                    actor: Some(action.owner),
+                    context: command.context,
+                    client: None,
+                    prompter: crate::model::PrompterKind::Program,
+                },
+            )
+            .await
+            .map_err(prompt_error)?;
+        if accepted.action_id != action.action_id {
+            return Err(RoutineSessionError::PromptDeliveryUnknown);
         }
         Ok(RoutinePromptAccepted {
             action_id: accepted.action_id,

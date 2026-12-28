@@ -42,17 +42,18 @@ use calendar_events_core::{
         CalendarSyncStatus, CalendarWatchRelease, ConferenceProvider, DisconnectedCalendar,
         DueCalendarReminder, EventDetails, EventReminderOverride, EventReminders, EventStart,
         EventStatus, EventTime, EventTransparency, EventType, EventVisibility,
-        GOOGLE_CALENDAR_SCOPES, GoogleCalendarSyncSnapshot, GoogleScopeSet, GoogleWatchChannel,
-        GuestPolicy, MeetingCopy, OccurrenceException, OccurrenceListing, OccurrenceRange,
-        OwnedInbox, ProviderCalendar, ProviderEventSource, StoredGoogleCalendar, TeamOutOfOffice,
-        ViewerCapabilities, VisibleCalendar, is_google_subscription, is_system_calendar,
+        GOOGLE_CALENDAR_SCOPES, GoogleBackfillCursor, GoogleCalendarSyncSnapshot, GoogleScopeSet,
+        GoogleWatchChannel, GuestPolicy, InboxOwnership, MeetingCopy, OccurrenceException,
+        OccurrenceListing, OccurrenceRange, OwnedInbox, ProviderCalendar, ProviderEventSource,
+        StoredGoogleCalendar, TeamOutOfOffice, ViewerCapabilities, VisibleCalendar,
+        is_google_subscription, is_system_calendar,
     },
     ports::{
         CalendarBackfillRepository, CalendarEventChange, CalendarEventWrite,
         CalendarEventWriteOutcome, CalendarReminderDispatchRepo, CalendarRepository,
         GoogleCalendarSyncRepository, RetiredCalendarEvent,
     },
-    time_zone::{TimeZoneFacts, TimeZoneSettingsChange, TimeZoneUpdate},
+    time_zone::{ReminderTimeZones, TimeZoneFacts, TimeZoneSettingsChange, TimeZoneUpdate},
 };
 
 /// PostgreSQL calendar repository.
@@ -76,23 +77,32 @@ impl PgCalendarRepository {
     ) -> Result<CalendarBackfillFailureOutcome, Report> {
         let (job_status, account_status, completed_at, link_needs_reauth) = match disposition {
             CalendarBackfillFailureDisposition::Retry => ("pending", "pending", None, false),
-            CalendarBackfillFailureDisposition::Permanent => {
+            CalendarBackfillFailureDisposition::RequestLimitExceeded { .. }
+            | CalendarBackfillFailureDisposition::Permanent => {
                 ("failed", "error", Some(Utc::now()), false)
             }
             CalendarBackfillFailureDisposition::ReauthRequired => {
                 ("failed", "reauth_required", Some(Utc::now()), true)
             }
-            CalendarBackfillFailureDisposition::CalendarPermissionRequired => {
+            CalendarBackfillFailureDisposition::InboxNeedsReauth
+            | CalendarBackfillFailureDisposition::CalendarPermissionRequired => {
                 ("failed", "reauth_required", Some(Utc::now()), false)
             }
         };
         let required_scopes = GOOGLE_CALENDAR_SCOPES.map(str::to_owned);
+        let retry_at = match disposition {
+            CalendarBackfillFailureDisposition::RequestLimitExceeded { retry_at } => {
+                Some(retry_at.timestamp())
+            }
+            _ => None,
+        };
         let mut tx = self.pool.begin().await.map_err(report)?;
 
         // Incremental grant application locks the inbox before its jobs. Keep
         // the same order for reauth failure so concurrent consent and worker
         // deliveries cannot deadlock.
-        let previous_link_reauth = if link_needs_reauth {
+        let already_flagged = disposition == CalendarBackfillFailureDisposition::InboxNeedsReauth;
+        let previous_link_reauth = if link_needs_reauth || already_flagged {
             Some(
                 sqlx::query_scalar!(
                     r#"
@@ -111,11 +121,21 @@ impl PgCalendarRepository {
             None
         };
 
+        if already_flagged && previous_link_reauth == Some(false) {
+            // A reconnect won the race with the worker's link read. Retry
+            // with the new grant instead of failing or acking its pending job.
+            return Err(rootcause::report!(
+                "inbox reconnected during calendar delivery"
+            ));
+        }
+
         let updated = if let Some(lease_token) = lease_token {
             sqlx::query!(
                 r#"
                 UPDATE calendar_backfill_jobs
                 SET status = $4,
+                    cursor = CASE WHEN $8::bigint IS NULL THEN cursor
+                        ELSE cursor || jsonb_build_object('request_limit_retry_at', $8::bigint) END,
                     lease_expires_at = NULL,
                     lease_token = NULL,
                     last_error = $2,
@@ -142,6 +162,7 @@ impl PgCalendarRepository {
                 completed_at,
                 lease_token,
                 &required_scopes,
+                retry_at,
             )
             .execute(&mut *tx)
             .await
@@ -193,19 +214,20 @@ impl PgCalendarRepository {
             });
         }
 
-        sqlx::query!(
+        let account_id = sqlx::query_scalar!(
             r#"
             UPDATE calendar_accounts
             SET sync_status = $2,
                 last_sync_error = $3,
                 updated_at = now()
             WHERE email_link_id = $1
+            RETURNING id
             "#,
             key.email_link_id,
             account_status,
             message,
         )
-        .execute(&mut *tx)
+        .fetch_one(&mut *tx)
         .await
         .map_err(report)?;
         if link_needs_reauth {
@@ -224,7 +246,47 @@ impl PgCalendarRepository {
             .map_err(report)?;
         }
 
-        tx.commit().await.map_err(report)?;
+        let mut log = ChangeLogBatch::default();
+        if retry_at.is_some() {
+            // The account row alone isn't part of calendar deltas. Badge the
+            // calendars the exhausted round did not finish in this transaction.
+            sqlx::query!("SET LOCAL statement_timeout = '5s'")
+                .execute(&mut *tx)
+                .await
+                .map_err(report)?;
+            let calendars = sqlx::query_scalar!(
+                r#"
+                UPDATE calendars
+                SET last_sync_error = $2,
+                    last_sync_error_kind = 'permanent',
+                    last_sync_error_at = now(),
+                    consecutive_sync_failures = GREATEST(consecutive_sync_failures, $3),
+                    updated_at = now()
+                WHERE account_id = $1 AND NOT is_deleted
+                  AND (synced_at IS NULL OR (
+                      synced_at < (SELECT started_at FROM calendar_backfill_jobs WHERE id = $4)
+                      AND NOT (right(provider_calendar_id, length($5::text)) = $5 AND synced_at > $6)
+                  ))
+                RETURNING id
+                "#,
+                account_id,
+                message,
+                CALENDAR_SYNC_FAILURE_BADGE_THRESHOLD,
+                key.job_id,
+                calendar_events_core::models::GOOGLE_SYSTEM_CALENDAR_SUFFIX,
+                Utc::now() - calendar_events_core::models::SYSTEM_CALENDAR_SYNC_INTERVAL,
+            )
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(report)?;
+            for calendar_id in calendars {
+                log.record(
+                    key.email_link_id,
+                    CalendarChangeOp::UpsertCalendar(calendar_id),
+                );
+            }
+        }
+        log.commit(tx).await?;
         Ok(CalendarBackfillFailureOutcome {
             job_transitioned: true,
             link_reauth_transitioned: previous_link_reauth == Some(false),
@@ -389,6 +451,7 @@ struct OccurrenceJoinRow {
     override_title: Option<String>,
     override_description: Option<String>,
     override_location: Option<String>,
+    override_color_id: Option<String>,
     override_status: Option<String>,
     override_reminders: Option<serde_json::Value>,
     owner_id: String,
@@ -410,6 +473,7 @@ struct OccurrenceJoinRow {
     organizer_name: Option<String>,
     creator_email: Option<String>,
     creator_name: Option<String>,
+    color_id: Option<String>,
     conference_url: Option<String>,
     conference_provider: Option<String>,
     sequence: i32,
@@ -583,6 +647,7 @@ impl CalendarRepository for PgCalendarRepository {
                 grant_version: row.grant_version,
                 changed: false,
                 jobs,
+                calendar_disabled: false,
             });
         }
 
@@ -614,7 +679,8 @@ impl CalendarRepository for PgCalendarRepository {
         let mut jobs = Vec::new();
         let mut log = ChangeLogBatch::default();
         let has_calendar_capability = scopes.has_calendar_capability();
-        if had_calendar_capability && !has_calendar_capability {
+        let calendar_disabled = had_calendar_capability && !has_calendar_capability;
+        if calendar_disabled {
             disable_calendar_capability_tx(&mut tx, &mut log, email_link_id).await?;
         }
         if has_calendar_capability {
@@ -673,6 +739,7 @@ impl CalendarRepository for PgCalendarRepository {
             grant_version,
             changed,
             jobs,
+            calendar_disabled,
         })
     }
 
@@ -981,7 +1048,7 @@ impl CalendarRepository for PgCalendarRepository {
                 status, visibility, transparency, event_type,
                 starts_at, ends_at, start_date, end_date, time_zone,
                 recurrence_lines, organizer_email, organizer_name,
-                creator_email, creator_name,
+                creator_email, creator_name, color_id,
                 conference_url, conference_provider, sequence, is_read_only,
                 canonical_source_kind,
                 reminders_use_default, reminder_overrides,
@@ -994,7 +1061,7 @@ impl CalendarRepository for PgCalendarRepository {
                 $8, $9, $10, $30,
                 $11, $12, $13, $14, $15,
                 $16, $17, $18,
-                $28, $29,
+                $28, $29, $35,
                 $19, $27, $20, $21, $22,
                 $25, $26,
                 $31, $32, $33,
@@ -1041,6 +1108,7 @@ impl CalendarRepository for PgCalendarRepository {
             upsert.event.guest_policy.can_invite_others,
             upsert.event.guest_policy.can_see_other_guests,
             upsert.event.is_snapshot,
+            upsert.event.color_id.as_deref(),
         )
         .fetch_optional(&mut *tx)
         .await
@@ -1277,6 +1345,7 @@ impl CalendarRepository for PgCalendarRepository {
                 override.title AS override_title,
                 override.description AS override_description,
                 override.location AS override_location,
+                override.color_id AS override_color_id,
                 override.status AS override_status,
                 override.reminders AS override_reminders,
                 event.owner_id,
@@ -1298,6 +1367,7 @@ impl CalendarRepository for PgCalendarRepository {
                 event.organizer_name,
                 event.creator_email,
                 event.creator_name,
+                event.color_id,
                 event.conference_url,
                 event.conference_provider,
                 event.sequence,
@@ -1674,31 +1744,36 @@ impl CalendarRepository for PgCalendarRepository {
     ) -> Result<Vec<MeetingCopy>, Report> {
         // The copy's own inbox decides how the requester holds it, as it
         // decides their capabilities and the mention preview's `isOwned`.
+        // Guest-list editing stays direct-owner/organizer-only, so a linked
+        // inbox (`rox_user_links`) never advertises `organizes = true`.
         let rows = sqlx::query!(
             r#"
             SELECT
                 candidate.id AS "event_id!",
                 copy_inbox.email_address AS "inbox!",
                 COALESCE(
-                    lower(copy_inbox.email_address) = lower(candidate.organizer_email)
-                    OR EXISTS (
-                        SELECT 1
-                        FROM calendar_event_attendees organizer
-                        WHERE organizer.event_id = candidate.id
-                          AND organizer.is_organizer
-                          AND lower(organizer.email) = lower(copy_inbox.email_address)
-                    )
-                    OR EXISTS (
-                        SELECT 1
-                        FROM calendar_accounts organizer_account
-                        JOIN calendars organizer_calendar
-                            ON organizer_calendar.account_id = organizer_account.id
-                        WHERE organizer_account.email_link_id = copy_inbox.id
-                          AND organizer_account.sync_status <> 'disabled'
-                          AND NOT organizer_calendar.is_deleted
-                          AND organizer_calendar.access_role IN ('owner', 'writer')
-                          AND lower(organizer_calendar.provider_calendar_id)
-                            = lower(candidate.organizer_email)
+                    (candidate.owner_id = $1 AND copy_inbox.rox_id = $1)
+                    AND (
+                        lower(copy_inbox.email_address) = lower(candidate.organizer_email)
+                        OR EXISTS (
+                            SELECT 1
+                            FROM calendar_event_attendees organizer
+                            WHERE organizer.event_id = candidate.id
+                              AND organizer.is_organizer
+                              AND lower(organizer.email) = lower(copy_inbox.email_address)
+                        )
+                        OR EXISTS (
+                            SELECT 1
+                            FROM calendar_accounts organizer_account
+                            JOIN calendars organizer_calendar
+                                ON organizer_calendar.account_id = organizer_account.id
+                            WHERE organizer_account.email_link_id = copy_inbox.id
+                              AND organizer_account.sync_status <> 'disabled'
+                              AND NOT organizer_calendar.is_deleted
+                              AND organizer_calendar.access_role IN ('owner', 'writer')
+                              AND lower(organizer_calendar.provider_calendar_id)
+                                = lower(candidate.organizer_email)
+                        )
                     ),
                     false
                 ) AS "organizes!",
@@ -1714,10 +1789,17 @@ impl CalendarRepository for PgCalendarRepository {
                = calendar_meeting_uid(addressed.ical_uid)
             JOIN email_links copy_inbox
               ON copy_inbox.id = candidate.source_link_id
-             AND copy_inbox.rox_id = $1
             WHERE addressed.id = $2
-              AND candidate.owner_id = $1
               AND candidate.status <> 'cancelled'
+              AND (
+                    (candidate.owner_id = $1 AND copy_inbox.rox_id = $1)
+                    OR EXISTS (
+                        SELECT 1
+                        FROM rox_user_links delegation
+                        WHERE delegation.primary_rox_id = $1
+                          AND delegation.link_id = candidate.source_link_id
+                    )
+              )
             ORDER BY lower(copy_inbox.email_address), candidate.id
             "#,
             requester_id,
@@ -1873,8 +1955,13 @@ impl CalendarRepository for PgCalendarRepository {
         let mut log = ChangeLogBatch::default();
         let mut tx = self.pool.begin().await.map_err(report)?;
         fence_google_mutation_tx(&mut tx, key, lease_token, Some(account_id)).await?;
-        let previously_verified =
-            source_access::snapshot_is_verified(&mut tx, account_id, sync.calendar_id).await?;
+        let previously_verified = source_access::snapshot_is_verified(
+            &mut tx,
+            account_id,
+            sync.calendar_id,
+            source_access::GOOGLE_SNAPSHOT_NORMALIZATION_VERSION,
+        )
+        .await?;
 
         if events_upserted > 0 {
             sqlx::query!(
@@ -2031,7 +2118,13 @@ impl CalendarRepository for PgCalendarRepository {
         if previously_verified
             || (has_materialized_range && sync.observed_provider_event_ids.is_some())
         {
-            source_access::verify_calendar_snapshot(&mut tx, account_id, sync.calendar_id).await?;
+            source_access::verify_calendar_snapshot(
+                &mut tx,
+                account_id,
+                sync.calendar_id,
+                source_access::GOOGLE_SNAPSHOT_NORMALIZATION_VERSION,
+            )
+            .await?;
         }
         if badged.is_some() {
             log.record(
@@ -2687,7 +2780,8 @@ impl CalendarRepository for PgCalendarRepository {
         let Some(row) = row else {
             return Ok(None);
         };
-        let actor = ActorInboxes::from_owned(self.owned_inboxes(requester_id).await?);
+        let actor = ActorInboxes::from_owned(self.owned_inboxes(requester_id).await?)
+            .and_then(|actor| actor.owned());
         let token_identity = CalendarLinkTokenIdentity {
             binding: Some(CalendarGrantBinding {
                 link_id: row.email_link_id,
@@ -2926,24 +3020,48 @@ impl CalendarRepository for PgCalendarRepository {
 
     #[tracing::instrument(skip(self, requester_id), err)]
     async fn owned_inboxes(&self, requester_id: &str) -> Result<Vec<OwnedInbox>, Report> {
+        // Probe owned (`email_links.rox_id`) and linked
+        // (`rox_user_links.primary_rox_id`) inboxes from their leading
+        // indexes, as `time_zone_facts` does; an `OR EXISTS` over `email_links`
+        // would scan every inbox.
         sqlx::query!(
             r#"
             SELECT
-                link.id AS link_id,
-                link.email_address::text AS "email_address!",
-                link.provider::text AS "provider!",
+                inbox.link_id AS "link_id!",
+                inbox.email_address AS "email_address!",
+                inbox.provider AS "provider!",
+                inbox.is_own AS "is_own!",
                 ARRAY(
                     SELECT calendar.provider_calendar_id
                     FROM calendar_accounts account
                     JOIN calendars calendar ON calendar.account_id = account.id
-                    WHERE account.email_link_id = link.id
+                    WHERE account.email_link_id = inbox.link_id
                       AND account.sync_status <> 'disabled'
                       AND NOT calendar.is_deleted
                       AND calendar.access_role IN ('owner', 'writer')
                 ) AS "writable_calendar_ids!"
-            FROM email_links link
-            -- Only providers with a calendar: IMAP inboxes have none.
-            WHERE link.rox_id = $1 AND link.provider IN ('GMAIL', 'OUTLOOK', 'ROX')
+            FROM (
+                SELECT
+                    link.id AS link_id,
+                    link.email_address::text AS email_address,
+                    link.provider::text AS provider,
+                    true AS is_own
+                FROM email_links link
+                -- Only providers with a calendar: IMAP inboxes have none.
+                WHERE link.rox_id = $1
+                  AND link.provider IN ('GMAIL', 'OUTLOOK', 'ROX')
+                UNION ALL
+                SELECT DISTINCT
+                    link.id AS link_id,
+                    link.email_address::text AS email_address,
+                    link.provider::text AS provider,
+                    false AS is_own
+                FROM rox_user_links delegation
+                JOIN email_links link ON link.id = delegation.link_id
+                WHERE delegation.primary_rox_id = $1
+                  AND link.rox_id <> $1
+                  AND link.provider IN ('GMAIL', 'OUTLOOK', 'ROX')
+            ) inbox
             "#,
             requester_id,
         )
@@ -2958,6 +3076,11 @@ impl CalendarRepository for PgCalendarRepository {
                 provider: CalendarProvider::from_link(&row.provider)
                     .ok_or_else(|| rootcause::report!("unsupported calendar provider"))?,
                 writable_calendar_ids: row.writable_calendar_ids,
+                ownership: if row.is_own {
+                    InboxOwnership::Own
+                } else {
+                    InboxOwnership::Linked
+                },
             })
         })
         .collect()
@@ -3386,7 +3509,62 @@ impl GoogleCalendarSyncRepository for PgCalendarRepository {
         .fetch_one(&self.pool)
         .await
         .map_err(report)?;
-        Ok(due_count as usize)
+
+        // Only request-limit failures resume on a timer. Lock each job
+        // before consuming its marker so concurrent polls cannot publish
+        // twice and a later, unrelated failure cannot inherit the retry.
+        let mut tx = self.pool.begin().await.map_err(report)?;
+        sqlx::query!("SET LOCAL statement_timeout = '5s'")
+            .execute(&mut *tx)
+            .await
+            .map_err(report)?;
+        let resumed = sqlx::query!(
+            r#"
+            WITH cooled AS (
+                SELECT job.id
+                FROM calendar_backfill_jobs job
+                JOIN calendar_accounts account
+                  ON account.id = job.account_id AND account.email_link_id = job.email_link_id
+                JOIN email_link_google_scopes scopes
+                  ON scopes.link_id = job.email_link_id AND scopes.grant_version = job.grant_version
+                WHERE job.kind = 'google_calendar' AND job.status = 'failed'
+                  AND job.cursor ? 'request_limit_retry_at'
+                  AND (job.cursor ->> 'request_limit_retry_at')::bigint <= extract(epoch FROM now())::bigint
+                  AND account.sync_status = 'error'
+                  AND scopes.granted_scopes @> $1::text[]
+                ORDER BY (job.cursor ->> 'request_limit_retry_at')::bigint, job.id
+                LIMIT 100
+                FOR UPDATE OF job SKIP LOCKED
+            ), resumed AS (
+                UPDATE calendar_backfill_jobs job
+                SET status = 'pending',
+                    cursor = (job.cursor - 'request_limit_retry_at') || '{"deferrals":0,"recovering":true}'::jsonb,
+                    last_error = NULL,
+                    completed_at = NULL,
+                    updated_at = now()
+                FROM cooled
+                WHERE job.id = cooled.id
+                RETURNING job.id
+            )
+            UPDATE calendar_sync_outbox outbox
+            SET published_at = NULL, armed_at = now(), routine = true
+            FROM resumed
+            WHERE outbox.backfill_job_id = resumed.id
+            "#,
+            &required_scopes,
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(report)?
+        .rows_affected() as usize;
+        tx.commit().await.map_err(report)?;
+        if resumed > 0 {
+            tracing::info!(
+                resumed,
+                "resumed Google Calendar jobs after request-limit cooldown"
+            );
+        }
+        Ok(due_count as usize + resumed)
     }
 
     #[tracing::instrument(skip(self), err)]
@@ -3395,13 +3573,18 @@ impl GoogleCalendarSyncRepository for PgCalendarRepository {
         stalled_before: DateTime<Utc>,
     ) -> Result<usize, Report> {
         let required_scopes = GOOGLE_CALENDAR_SCOPES.map(str::to_owned);
+        let mut tx = self.pool.begin().await.map_err(report)?;
+        sqlx::query!("SET LOCAL statement_timeout = '5s'")
+            .execute(&mut *tx)
+            .await
+            .map_err(report)?;
         let reaped = sqlx::query_scalar!(
             r#"
             WITH wedged AS (
                 UPDATE calendar_backfill_jobs job
                 SET status = 'pending',
                     last_error = NULL,
-                    started_at = NULL,
+                    started_at = CASE WHEN job.cursor ? 'deferrals' THEN job.started_at END,
                     completed_at = NULL,
                     lease_token = NULL,
                     lease_expires_at = NULL,
@@ -3418,17 +3601,14 @@ impl GoogleCalendarSyncRepository for PgCalendarRepository {
                   AND scopes.granted_scopes @> $2::text[]
                   AND account.sync_status <> 'disabled'
                   AND (
-                        -- Dead-lettered: a delivery reached a worker at least
-                        -- once (started_at is set) and failed back to pending,
-                        -- and nothing has touched the job since. started_at
-                        -- separates this from a job merely waiting its turn in a
-                        -- backed-up queue — the drain publishes that one without
-                        -- ever claiming it, so republishing would only duplicate
-                        -- the message still in flight.
+                        -- Give the queue an hour from publication. If the old
+                        -- message also arrives, the atomic claim sees a busy
+                        -- lease or a completed job and cannot repeat the work.
                         (job.status = 'pending'
-                         AND job.started_at IS NOT NULL
-                         AND outbox.published_at IS NOT NULL
-                         AND job.updated_at <= $1)
+                         AND job.updated_at <= $1
+                         AND outbox.published_at <= $1
+                         AND (job.started_at IS NOT NULL
+                              OR outbox.published_at <= now() - interval '1 hour'))
                         -- Abandoned: a worker claimed the job and died without
                         -- releasing or renewing the lease.
                         OR (job.status = 'running'
@@ -3449,14 +3629,20 @@ impl GoogleCalendarSyncRepository for PgCalendarRepository {
             stalled_before,
             &required_scopes,
         )
-        .fetch_one(&self.pool)
+        .fetch_one(&mut *tx)
         .await
         .map_err(report)?;
+        tx.commit().await.map_err(report)?;
+        if reaped > 0 {
+            tracing::info!(reaped, "re-armed stalled Google Calendar jobs");
+        }
         Ok(reaped as usize)
     }
 
     #[tracing::instrument(skip(self), err)]
-    async fn disable_google_accounts_without_calendar_capability(&self) -> Result<usize, Report> {
+    async fn disable_google_accounts_without_calendar_capability(
+        &self,
+    ) -> Result<Vec<Uuid>, Report> {
         let required_scopes = GOOGLE_CALENDAR_SCOPES.map(str::to_owned);
         // A grant from before Macro narrowed its calendar scopes still
         // reports the broad scope, which never counts as the capability, so
@@ -3480,14 +3666,14 @@ impl GoogleCalendarSyncRepository for PgCalendarRepository {
         .fetch_all(&self.pool)
         .await
         .map_err(report)?;
-        let mut disabled = 0;
+        let mut disabled = Vec::new();
         for email_link_id in candidates {
             match self
                 .disable_google_account_without_capability(email_link_id, &required_scopes)
                 .await
             {
                 Ok(true) => {
-                    disabled += 1;
+                    disabled.push(email_link_id);
                     tracing::info!(%email_link_id, "turned off a Google calendar without the calendar capability");
                 }
                 Ok(false) => {}
@@ -3582,11 +3768,16 @@ async fn upsert_calendar_tx(
     // committed sync. A full snapshot keeps a stored copy newer than Google's
     // and its old role, and reading the calendar again keeps it again, so
     // counting older sources would rebuild such a calendar on every poll.
+    let required_snapshot_version = if provider_sync == Some(CalendarProvider::Google) {
+        source_access::GOOGLE_SNAPSHOT_NORMALIZATION_VERSION
+    } else {
+        source_access::OUTLOOK_SNAPSHOT_NORMALIZATION_VERSION
+    };
     let previous = sqlx::query!(
         r#"
         SELECT
             time_zone, default_reminders, name, color, access_role, is_primary, is_deleted,
-            (snapshot_normalization_version < 1 OR EXISTS (
+            (snapshot_normalization_version < $3 OR EXISTS (
                 SELECT 1 FROM calendar_event_sources source
                 WHERE source.calendar_id = calendars.id
                   AND source.provider_access_role IS DISTINCT FROM calendars.access_role
@@ -3597,6 +3788,7 @@ async fn upsert_calendar_tx(
         "#,
         account_id,
         &calendar.provider_calendar_id,
+        required_snapshot_version,
     )
     .fetch_optional(&mut **tx)
     .await
@@ -3673,6 +3865,8 @@ async fn upsert_calendar_tx(
                 WHEN calendars.is_deleted THEN NULL
                 ELSE calendars.last_sync_error_kind
             END,
+            last_sync_http_status = CASE WHEN calendars.is_deleted THEN NULL ELSE calendars.last_sync_http_status END,
+            last_sync_graph_error_code = CASE WHEN calendars.is_deleted THEN NULL ELSE calendars.last_sync_graph_error_code END,
             consecutive_sync_failures = CASE
                 WHEN calendars.is_deleted THEN 0
                 ELSE calendars.consecutive_sync_failures
@@ -3845,7 +4039,7 @@ impl CalendarBackfillRepository for PgCalendarRepository {
                       AND lease_expires_at < now()
                   )
               )
-            RETURNING account_id, started_at AS "started_at!"
+            RETURNING account_id, started_at AS "started_at!", cursor AS "cursor!: sqlx::types::Json<GoogleBackfillCursor>"
             "#,
             key.job_id,
             key.email_link_id,
@@ -3867,6 +4061,7 @@ impl CalendarBackfillRepository for PgCalendarRepository {
                 lease_token,
                 account_id,
                 round_started_at: claimed.started_at,
+                cursor: claimed.cursor.0,
             });
         }
 
@@ -3989,6 +4184,7 @@ impl CalendarBackfillRepository for PgCalendarRepository {
             r#"
             UPDATE calendar_backfill_jobs
             SET status = 'complete',
+                cursor = '{}',
                 completed_at = now(),
                 lease_token = NULL,
                 lease_expires_at = NULL,
@@ -4050,11 +4246,12 @@ impl CalendarBackfillRepository for PgCalendarRepository {
             .await
     }
 
-    #[tracing::instrument(skip(self), err)]
+    #[tracing::instrument(skip(self, lease_token, cursor), fields(deferrals = cursor.deferrals), err)]
     async fn defer_google_backfill(
         &self,
         key: CalendarBackfillJobKey,
         lease_token: Uuid,
+        cursor: &GoogleBackfillCursor,
     ) -> Result<(), Report> {
         let required_scopes = GOOGLE_CALENDAR_SCOPES.map(str::to_owned);
         // started_at stays, so the round's next delivery skips what this one
@@ -4063,6 +4260,7 @@ impl CalendarBackfillRepository for PgCalendarRepository {
             r#"
             UPDATE calendar_backfill_jobs
             SET status = 'pending',
+                cursor = $5,
                 lease_token = NULL,
                 lease_expires_at = NULL,
                 updated_at = now()
@@ -4084,6 +4282,7 @@ impl CalendarBackfillRepository for PgCalendarRepository {
             key.email_link_id,
             lease_token,
             &required_scopes,
+            sqlx::types::Json(cursor) as _,
         )
         .execute(&self.pool)
         .await
@@ -4151,15 +4350,16 @@ async fn clear_calendar_opt_out_tx(
     Ok(())
 }
 
-/// Retirements here are deliberately **not** returned for publication.
+/// Per-event retirements here are deliberately **not** returned for publication.
 ///
-/// Both callers — a grant that lost its calendar scopes, and an explicit
-/// disconnect — purge every event on the inbox at once, so per-event `Deleted`
-/// topic messages would fan out to one message per event in the account.
-/// Search documents for those events are consequently left stale; they are
-/// invisible rather than leaked, because enrichment re-reads visibility from
-/// Postgres and drops a hit whose row is gone. Removing them wants a
-/// purge-by-owner operation, not this path.
+/// All three Google callers — a grant that lost its calendar scopes, the hourly
+/// capability sweep, and an explicit calendar disconnect — purge every event on
+/// the inbox at once, so per-event `Deleted` topic messages would fan out to
+/// one message per event in the account. Instead, each publishes one
+/// link-scoped [`CalendarTopicEvent::LinkDisconnected`] after commit so search
+/// reclaims the inbox's indexed calendar documents as a throttled background
+/// delete-by-query task (while Outlook's `claim_outlook_calendar` caller relies
+/// on the `calendar_outlook_projection_changed` trigger to queue removals).
 async fn disable_calendar_capability_tx(
     tx: &mut Transaction<'_, Postgres>,
     log: &mut ChangeLogBatch,
@@ -4466,7 +4666,7 @@ async fn persist_source(
                     source_updated_at, normalized_payload, provider_access_role,
                     title, description, location, event_type, visibility, transparency,
                     is_read_only, reminders_use_default, reminder_overrides,
-                    creator_email, creator_name, automatic_decline
+                    creator_email, creator_name, color_id, automatic_decline
                 )
                 VALUES (
                     $1, $2, $3, $24, $4, $5, $6, $7, $8, $9,
@@ -4474,7 +4674,7 @@ async fn persist_source(
                     $26,
                     $13, $14, $15, $16, $17, $18,
                     $19, $20, $21,
-                    $22, $23, $25
+                    $22, $23, $27, $25
                 )
                 ON CONFLICT (account_id, calendar_id, provider_event_id)
                 DO UPDATE SET
@@ -4498,6 +4698,7 @@ async fn persist_source(
                     reminder_overrides = EXCLUDED.reminder_overrides,
                     creator_email = EXCLUDED.creator_email,
                     creator_name = EXCLUDED.creator_name,
+                    color_id = EXCLUDED.color_id,
                     last_seen_at = now()
                 WHERE
                     EXCLUDED.source_sequence > calendar_event_sources.source_sequence
@@ -4538,6 +4739,7 @@ async fn persist_source(
             .transpose()
             .map_err(report)?,
         source.observed_access_role.as_deref(),
+        event.color_id.as_deref(),
     )
     .fetch_optional(&mut **tx)
     .await
@@ -4710,6 +4912,7 @@ async fn apply_content_projection(
             event_type = $7,
             creator_email = $8,
             creator_name = $9,
+            color_id = $23,
             sequence = $10,
             is_read_only = $11,
             canonical_source_kind = $12,
@@ -4745,6 +4948,7 @@ async fn apply_content_projection(
         projection.event.guest_policy.can_see_other_guests,
         projection.event.is_snapshot,
         meeting,
+        projection.event.color_id.as_deref(),
     )
     .execute(&mut **tx)
     .await
@@ -5167,9 +5371,9 @@ async fn replace_overrides(
             INSERT INTO calendar_event_overrides (
                 event_id, recurrence_id, original_starts_at, original_start_date,
                 starts_at, ends_at, start_date, end_date,
-                title, description, location, status, attendees_overridden, sequence, source_updated_at, reminders, automatic_decline
+                title, description, location, color_id, status, attendees_overridden, sequence, source_updated_at, reminders, automatic_decline
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $18, $12, $13, $14, $15, $16, $17)
             "#,
             event_id,
             &event_override.recurrence_id,
@@ -5188,6 +5392,7 @@ async fn replace_overrides(
             event_override.source_updated_at,
             event_override.reminders.as_ref().map(serde_json::to_value).transpose().map_err(report)?,
             event_override.automatic_decline.as_ref().map(serde_json::to_value).transpose().map_err(report)?,
+            event_override.color_id.as_deref(),
         )
         .execute(&mut **tx)
         .await
@@ -5568,7 +5773,8 @@ async fn fetch_source_contents(
             source.reminders_use_default,
             source.reminder_overrides,
             source.creator_email,
-            source.creator_name
+            source.creator_name,
+            source.color_id
         FROM calendar_event_sources source
         JOIN calendars calendar ON calendar.id = source.calendar_id
         JOIN calendar_accounts account ON account.id = source.account_id
@@ -5615,6 +5821,7 @@ async fn fetch_source_contents(
                 },
                 creator_email: row.creator_email,
                 creator_name: row.creator_name,
+                color_id: row.color_id,
             });
     }
     Ok(grouped)
@@ -5861,6 +6068,7 @@ fn take_exception(row: &mut OccurrenceJoinRow) -> OccurrenceException {
         title: row.override_title.take(),
         description: row.override_description.take(),
         location: row.override_location.take(),
+        color_id: row.override_color_id.take(),
         status: row.override_status.take().as_deref().map(event_status),
         attendees: None,
     }
@@ -5904,6 +6112,7 @@ fn series_event_from_join(
         organizer_name: row.organizer_name,
         creator_email: row.creator_email,
         creator_name: row.creator_name,
+        color_id: row.color_id,
         conference_url: row.conference_url,
         conference_provider: row.conference_provider.as_deref().map(conference_provider),
         sequence: u32::try_from(row.sequence).unwrap_or_default(),
@@ -6127,6 +6336,9 @@ impl CalendarReminderDispatchRepo for PgCalendarRepository {
         // The grace bound is re-applied here because firing rows outlive the
         // sweep window: a Deliver message that sat in the queue past the
         // grace must drop, not alert hours late.
+        // The owner's zone is read as `time_zone_facts` reads it, in this
+        // same statement, so the alert shows their clock rather than the
+        // organizer's or a booking guest's.
         let stale_before = Utc::now() - REMINDER_SWEEP_GRACE;
         let row = sqlx::query!(
             r#"
@@ -6140,6 +6352,28 @@ impl CalendarReminderDispatchRepo for PgCalendarRepository {
                 occurrence.start_date,
                 occurrence.end_date,
                 canonical_calendar.time_zone AS "calendar_time_zone?",
+                preference.time_zone AS "owner_time_zone_setting?",
+                (
+                    SELECT calendar.time_zone
+                    FROM (
+                        SELECT link.id, link.is_primary, link.created_at, true AS owned
+                        FROM email_links link
+                        WHERE link.rox_id = event.owner_id
+                        UNION ALL
+                        SELECT link.id, link.is_primary, link.created_at, false AS owned
+                        FROM rox_user_links delegation
+                        JOIN email_links link ON link.id = delegation.link_id
+                        WHERE delegation.primary_rox_id = event.owner_id
+                          AND link.rox_id <> event.owner_id
+                    ) link
+                    JOIN calendar_accounts account ON account.email_link_id = link.id
+                    JOIN calendars calendar ON calendar.account_id = account.id
+                    WHERE NOT calendar.is_deleted
+                      AND account.sync_status <> 'disabled'
+                      AND calendar.is_primary
+                    ORDER BY link.owned DESC, link.is_primary DESC, link.created_at ASC
+                    LIMIT 1
+                ) AS "owner_primary_calendar_time_zone?",
                 CASE WHEN EXISTS (
                         SELECT 1
                         FROM calendar_event_overrides override
@@ -6178,6 +6412,8 @@ impl CalendarReminderDispatchRepo for PgCalendarRepository {
                 ON canonical_calendar.id = canonical_source.calendar_id
             JOIN calendar_accounts account ON account.id=canonical_source.account_id
             JOIN email_links mailbox ON mailbox.id=account.email_link_id
+            LEFT JOIN calendar_time_zone_preferences preference
+                ON preference.user_id = event.owner_id
             WHERE firing.event_id = $1
               AND firing.occurrence_key = $2
               AND firing.minutes_before = $3
@@ -6214,7 +6450,12 @@ impl CalendarReminderDispatchRepo for PgCalendarRepository {
             email_address: row.email_address,
             title: row.title,
             time,
-            display_time_zone: row.event_time_zone.or(row.calendar_time_zone),
+            time_zones: ReminderTimeZones {
+                recipient_setting: row.owner_time_zone_setting,
+                recipient_primary_calendar: row.owner_primary_calendar_time_zone,
+                event: row.event_time_zone,
+                calendar: row.calendar_time_zone,
+            },
             declined: row.declined,
         }))
     }

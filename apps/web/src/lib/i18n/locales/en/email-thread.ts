@@ -1,4 +1,32 @@
 export default {
+  receiptsTitle: 'Read receipts',
+  receiptsLoadMore: 'Load more',
+  receiptsLoading: 'Loading receipt history…',
+  receiptsFailed: 'Couldn’t load receipt history',
+  receiptsRetry: 'Try again',
+  receiptsImageLoads: {
+    one: '{{count}} open',
+    other: '{{count}} opens',
+  },
+  receiptsNoActivity: 'No opens',
+  receiptsNoOpensYet: 'No opens yet',
+  receiptsOpenedAt: 'Opened {{time}}',
+  receiptsOpenRange: '{{count}} opens · first {{first}} · last {{last}}',
+  receiptsApproximate:
+    "Opens can be automatic image loads, so they don't prove the email was read.",
+  receiptsHistorical: {
+    one: '{{count}} earlier image load has no detailed history.',
+    other: '{{count}} earlier image loads have no detailed history.',
+  },
+  receiptsUnknownReader: 'Unknown reader',
+  receiptsMacroReader: 'Rox reader',
+  receiptsShared: 'Visible to people this thread is shared with.',
+  receiptsProxy: 'Unknown reader',
+  receiptsComputer: 'Computer',
+  receiptsPhone: 'Phone',
+  receiptsUnknownDevice: 'Unknown device',
+  receiptsEmpty: 'No detailed history yet',
+
   // Reply actions on a message and below the thread.
   reply: 'Reply',
   replyPlaceholder: 'Reply...',
@@ -8,7 +36,7 @@ export default {
   nextEmail: 'Next email',
   markDone: 'Mark done',
   markNotDone: 'Mark as not done',
-  // Draft reply: Macro writes a reply to the latest message as a saved draft.
+  // Draft reply: Rox writes a reply to the latest message as a saved draft.
   draftReply: 'Draft reply',
   draftInstruction: 'Tell Rox what to say, or press Enter to let it decide',
   rewriteInstruction: 'How should Rox change it?',

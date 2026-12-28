@@ -39,6 +39,7 @@ export function emailThreadMenu(actions: EmailThreadMenuActions): BlockTool[] {
     actions.excludeFromCrm,
     actions.moveToFolder,
     actions.saveToKb,
+    actions.labels,
     actions.downloadEml,
     actions.trash,
     actions.senderToSignal,

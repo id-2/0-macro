@@ -93,7 +93,7 @@ export function tauriReleaseConfig(config) {
   return {
     version: config.version,
     build: { beforeBuildCommand: '' },
-    bundle: { externalBin: ['binaries/macrod'] },
+    bundle: { externalBin: ['binaries/roxd'] },
     plugins: {
       'desktop-update': { enabled: config.enabled },
       'macro-bundle-updater': { nativeBuild: config.nativeBuild },

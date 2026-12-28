@@ -501,7 +501,7 @@ impl PgKbRepo {
             validate_rule_action_groups_tx(&mut tx, user_id, rule.database_id, actions).await?;
             rule.actions = actions.clone();
         }
-        if user_id != rule.created_by && before.redirects_routines(&rule) {
+        if user_id != rule.created_by && before.redirects_creator_access(&rule) {
             return Err(KbError::Unauthorized);
         }
 

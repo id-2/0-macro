@@ -1,6 +1,6 @@
 import ArrowUpIcon from '@icon/system/regular/arrow-up.svg';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
-import { For, type JSX, Show } from 'solid-js';
+import { For, type JSX, Match, Show, Switch } from 'solid-js';
 
 function EvidenceLink(props: { href: string; children: JSX.Element }) {
   return (
@@ -110,7 +110,32 @@ const MICROSOFT_QUESTIONS: TrustQuestion[] = [
   },
 ];
 
-/** Optional reading, grounded in Rox's privacy policy and Google/Microsoft permissions. */
+/** IMAP connects mail only using a password or app-specific password. */
+const IMAP_QUESTIONS: TrustQuestion[] = [
+  {
+    title: 'К чему даёт доступ подключение по IMAP?',
+    answer: () => (
+      <>
+        По IMAP подключается только почта: Rox читает, отправляет и
+        упорядочивает письма в вашем ящике без доступа к календарю. Агенты
+        спрашивают разрешение перед отправкой письма.
+      </>
+    ),
+  },
+  {
+    title: 'Как хранится мой пароль IMAP?',
+    answer: () => (
+      <>
+        Если почтовый сервис поддерживает пароли приложений, используйте такой
+        пароль вместо основного. Rox хранит учётные данные IMAP и SMTP в
+        зашифрованном виде с отдельными ключами и сразу удаляет их, если вы
+        отключите почту в настройках.
+      </>
+    ),
+  },
+];
+
+/** Optional reading, grounded in Rox's privacy policy and mail permissions. */
 export function OnboardingTrustDetails(props: {
   topic: 'google';
   /**
@@ -118,22 +143,29 @@ export function OnboardingTrustDetails(props: {
    * the Outlook consent that follows it.
    */
   microsoft?: boolean;
+  /** The step advises connecting the verified sign-in address over IMAP. */
+  imap?: boolean;
   /** Fine print shown under the policy links, such as sign-up terms. */
   legal?: JSX.Element;
 }) {
   const microsoft = () => props.microsoft === true;
-  const questions = () =>
-    microsoft()
-      ? [...GOOGLE_QUESTIONS, ...MICROSOFT_QUESTIONS]
-      : GOOGLE_QUESTIONS;
+  const imap = () => props.imap === true;
+  const questions = () => [
+    ...(imap() ? IMAP_QUESTIONS : []),
+    ...GOOGLE_QUESTIONS,
+    ...(microsoft() ? MICROSOFT_QUESTIONS : []),
+  ];
 
   return (
     <section class="mx-auto w-full max-w-[608px] px-6 pb-20 pt-20 font-[Inter_Variable] text-sm leading-7 text-ink-muted sm:pb-28 sm:pt-24 sm:text-[15px]">
       <div class="mb-10 h-px w-12 bg-edge" aria-hidden="true" />
       <p class="mb-4 text-xs text-ink-extra-muted">
-        {microsoft()
-          ? 'Подключение аккаунта Google или Microsoft'
-          : 'Подключение аккаунта Google'}
+        <Switch fallback="Подключение аккаунта Google">
+          <Match when={imap()}>Подключение почтового аккаунта</Match>
+          <Match when={microsoft()}>
+            Подключение аккаунта Google или Microsoft
+          </Match>
+        </Switch>
       </p>
       <h2
         tabindex="-1"
@@ -141,6 +173,22 @@ export function OnboardingTrustDetails(props: {
       >
         Разрешения для почты и календаря
       </h2>
+      <Show when={imap()}>
+        <h3 class="mb-3 text-base font-medium text-ink">Подключение по IMAP</h3>
+        <div class="mb-12 space-y-5">
+          <p>
+            По IMAP подключается почтовый ящик, чтобы читать, отправлять и
+            упорядочивать письма в Rox. Календари не подключаются. Этот шаг
+            можно пропустить, а подключение — отключить в любой момент в
+            настройках.
+          </p>
+          <p>
+            Rox находит настройки серверов IMAP и SMTP вашего почтового сервиса,
+            и вы подтверждаете их перед подключением. Пароль или пароль
+            приложения хранится в зашифрованном виде и удаляется при отключении.
+          </p>
+        </div>
+      </Show>
       <div class="space-y-5">
         <p>
           Rox запрашивает доступ к аккаунту Google, чтобы читать, отправлять и

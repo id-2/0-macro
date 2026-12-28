@@ -1,11 +1,27 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   InboxScopeLabel,
   RoutineInboxesLabel,
   RoutineInboxPicker,
 } from './routine-event-inboxes';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const MINE = '01900000-0000-7000-8000-0000000000a1';
 const TEAM = '01900000-0000-7000-8000-0000000000a2';

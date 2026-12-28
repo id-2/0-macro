@@ -200,13 +200,18 @@ export function LinkPropertyEditor(props: {
                       <span class="min-w-0 flex-1 truncate text-left text-sm font-medium">
                         <Show
                           when={addsToLinks()}
-                          fallback={`${t('taskProperties.setLinkTo', {
-                            property: propertyDisplayName(props.property),
-                          })} `}
+                          fallback={
+                            <>
+                              {t('taskProperties.setLinkTo', {
+                                property: propertyDisplayName(props.property),
+                              })}{' '}
+                              <span class="text-ink-muted">{setRow().url}</span>
+                            </>
+                          }
                         >
-                          {`${t('taskProperties.addLink')} `}
+                          {t('taskProperties.addLink')}{' '}
+                          <span class="text-ink-muted">{setRow().url}</span>
                         </Show>
-                        <span class="text-ink-muted">{setRow().url}</span>
                       </span>
                     }
                   >

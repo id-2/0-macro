@@ -37,6 +37,8 @@ export interface GoogleAccountsStepProps {
   workNeedsReconnect?: boolean;
   personalEmail?: string;
   connecting?: 'work' | 'personal';
+  /** The pending connection is Google's; distinguishes from the generic chooser. */
+  googleConnecting?: boolean;
   /** The pending connection is the Microsoft one, not Google's. */
   microsoftConnecting?: boolean;
   /** The pending connection is the IMAP form, not Google's. */
@@ -71,7 +73,8 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
   const withImap = () => !personal() && !!props.imapAddress && !connected();
   const withMicrosoft = () => !personal() && !!props.onConnectMicrosoft;
   const googleConnecting = () =>
-    !!props.connecting && !props.microsoftConnecting && !props.imapConnecting;
+    props.googleConnecting ??
+    (!!props.connecting && !props.microsoftConnecting && !props.imapConnecting);
   const googleLabel = () => {
     if (props.loading) return 'Проверяем подключение…';
     if (googleConnecting()) return 'Открываем Google…';
@@ -117,8 +120,8 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
             }
           >
             <Match when={withImap()}>
-              Читайте письма и отвечайте на них в Rox через почтовый ящик вашего
-              адреса входа.
+              Читайте письма и отвечайте на них в Rox, подключив адрес входа по
+              IMAP. Отключить его можно в любой момент.
             </Match>
             <Match when={withMicrosoft()}>
               {/* Fixed breaks: line 2 is 60–80% of line 1, and line 1 is no
@@ -162,30 +165,76 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
         <Show
           when={connected()}
           fallback={
-            <button
-              type="button"
-              disabled={blocked()}
-              onClick={() =>
-                personal() ? props.onConnectPersonal() : props.onConnectWork()
+            <Show
+              when={withImap() && props.onConnectImap}
+              fallback={
+                <button
+                  type="button"
+                  disabled={blocked()}
+                  onClick={() =>
+                    personal()
+                      ? props.onConnectPersonal()
+                      : props.onConnectWork()
+                  }
+                  class="ph-no-capture flex min-h-14 w-full items-center justify-center gap-3 rounded-full border border-transparent bg-ink px-6 py-4 text-base font-medium text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink disabled:opacity-40"
+                >
+                  <Show
+                    when={googleConnecting() || props.loading}
+                    fallback={
+                      <GoogleIcon
+                        viewBox="0 0 24 24"
+                        class="size-5 shrink-0"
+                        fill="currentColor"
+                        stroke="none"
+                        aria-hidden="true"
+                      />
+                    }
+                  >
+                    <Spinner decorative />
+                  </Show>
+                  {googleLabel()}
+                </button>
               }
-              class="ph-no-capture flex min-h-14 w-full items-center justify-center gap-3 rounded-full border border-transparent bg-ink px-6 py-4 text-base font-medium text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink disabled:opacity-40"
             >
-              <Show
-                when={googleConnecting() || props.loading}
-                fallback={
-                  <GoogleIcon
-                    viewBox="0 0 24 24"
-                    class="size-5 shrink-0"
-                    fill="currentColor"
-                    stroke="none"
-                    aria-hidden="true"
-                  />
-                }
+              <button
+                type="button"
+                disabled={blocked()}
+                onClick={() => props.onConnectImap?.()}
+                class="ph-no-capture flex min-h-14 w-full items-center justify-center gap-3 rounded-full border border-transparent bg-ink px-6 py-4 text-base font-medium text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink disabled:opacity-40"
               >
-                <Spinner decorative />
-              </Show>
-              {googleLabel()}
-            </button>
+                <Show
+                  when={props.imapConnecting || props.loading}
+                  fallback={
+                    <EnvelopeIcon class="size-5 shrink-0" aria-hidden="true" />
+                  }
+                >
+                  <Spinner decorative />
+                </Show>
+                <span class="min-w-0 truncate">
+                  Подключить {props.imapAddress}
+                </span>
+              </button>
+              <SecondaryProviderButton
+                disabled={blocked()}
+                onClick={() => props.onConnectWork()}
+              >
+                <Show
+                  when={googleConnecting()}
+                  fallback={
+                    <GoogleIcon
+                      viewBox="0 0 24 24"
+                      class="size-5 shrink-0"
+                      fill="currentColor"
+                      stroke="none"
+                      aria-hidden="true"
+                    />
+                  }
+                >
+                  <Spinner decorative />
+                </Show>
+                {googleLabel()}
+              </SecondaryProviderButton>
+            </Show>
           }
         >
           <p
@@ -224,17 +273,6 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
               : props.importMode
                 ? 'Импортировать из Microsoft'
                 : 'Продолжить с Microsoft'}
-          </SecondaryProviderButton>
-        </Show>
-        <Show when={withImap() && props.onConnectImap}>
-          <SecondaryProviderButton
-            disabled={blocked()}
-            onClick={() => props.onConnectImap?.()}
-          >
-            <EnvelopeIcon class="size-5 shrink-0" aria-hidden="true" />
-            <span class="ph-no-capture min-w-0 truncate">
-              Подключить {props.imapAddress}
-            </span>
           </SecondaryProviderButton>
         </Show>
         <Show when={withImap() && props.onChooseAccount}>

@@ -6,6 +6,7 @@ fn config_values() -> serde_json::Value {
     let mut values = serde_json::json!({ "ENVIRONMENT": "local" });
     for key in [
         "BASE_URL",
+        "POSTHOG_API_KEY",
         "DATABASE_URL",
         "REDIS_URI",
         "FUSIONAUTH_API_KEY_SECRET_KEY",
@@ -333,7 +334,11 @@ fn develop_config_enforces_allowlist_unless_bypassed() {
                 policy.authorize_public_email(UNLISTED_PUBLIC_EMAIL),
                 Err(SignupPolicyDenial::PublicEmailNotAllowed)
             );
-            assert_eq!(policy.authorize_public_email("new.user@rox.one"), Ok(()));
+            // An issued address is no exception to closed sign-up.
+            assert_eq!(
+                policy.authorize_public_email("new.user@rox.one"),
+                Err(SignupPolicyDenial::PublicEmailNotAllowed)
+            );
             assert_eq!(
                 policy.authorize_public_email("allowed.user@example.test"),
                 Ok(())

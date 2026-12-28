@@ -96,10 +96,11 @@ import {
 } from '@queries/storage/entity-mutations';
 import { updateFormSharePermissions } from '@queries/storage/forms';
 import { useCurrentTeamQuery } from '@queries/team/teams';
+import type { Span } from '@rox-one/observability';
 import { blockNameToItemType } from '@service-storage/client';
 import type { AccessLevel } from '@service-storage/generated/schemas/accessLevel';
 import type { LinkShare } from '@service-storage/generated/schemas/linkShare';
-import type { SharePermissionV2ChannelSharePermissions } from '@service-storage/generated/schemas/sharePermissionV2ChannelSharePermissions';
+import type { SharePermissionV2 } from '@service-storage/generated/schemas/sharePermissionV2';
 import { createCallback } from '@solid-primitives/rootless';
 import { useNavigate } from '@solidjs/router';
 import { useQuery, useQueryClient } from '@tanstack/solid-query';
@@ -141,6 +142,7 @@ import {
   buildLinkSharePayload,
   buildLinkShareScopePayload,
   buildTeamSharePayload,
+  capPublicLinkLevel,
   getLinkShareScope,
   getLinkShareScopeCopy,
   getShareItemNoun,
@@ -151,6 +153,7 @@ import {
   LINK_SHARE_SCOPE_OPTIONS,
   type LinkSharePayload,
   type LinkShareScope,
+  linkShareLevelsForScope,
   type ShareItemType,
   type TeamSharePayload,
   type TeamShareScope,
@@ -177,6 +180,18 @@ function shareUrl(type: ShareBlockType, id: string): string {
   if (type === 'external_chat')
     return buildSimpleEntityUrl({ type: 'external/whatsapp', id });
   return buildSimpleEntityUrl({ type, id });
+}
+
+/**
+ * The levels an item's link can grant. An artifact's page runs as whoever
+ * opens it, so nobody arriving by its link may change anything.
+ */
+function linkShareLevelsFor(
+  itemType: ShareItemType,
+  blockAlias?: ShareBlockType
+): readonly AccessLevel[] | undefined {
+  if (blockAlias === 'artifact') return ['view'];
+  return shareLevelsFor(itemType, blockAlias);
 }
 
 /**
@@ -298,6 +313,11 @@ const accessLevelText = (accessLevel?: AccessLevel | null) => {
       if (blockName === 'md' && !ENABLE_MARKDOWN_COMMENTS) {
         return 'View';
       }
+      // An artifact stores "Can use" (change data through the page) as the
+      // Comment level.
+      if (blockName === 'artifact') {
+        return 'Use';
+      }
       return 'Comment';
     case 'view':
       return 'View';
@@ -340,6 +360,13 @@ interface ShareModalProps extends ManagedDialogProps {
   /** Recipients the send form starts with, such as someone invited from a
    * picker. */
   initialRecipients?: WithCustomUserInput<'user' | 'contact' | 'channel'>[];
+  /** The people a send reached by direct message. */
+  onDelivered?: (userIds: readonly string[], span: Span) => void;
+  /**
+   * Why a public link may only grant view, when it may: the public link then
+   * offers only "Can view" and says this.
+   */
+  publicLinkViewOnlyReason?: string;
 }
 
 function DmRecipientIcon(props: { channelId: string }) {
@@ -422,6 +449,10 @@ function GroupChannelLabel(props: { channelId: string; fallbackName: string }) {
 interface LinkSharingControlsProps {
   editPermissionEnabled?: boolean;
   allowedAccessLevels?: readonly AccessLevel[];
+  /** Whether anyone with the link may be offered; artifacts allow team links only. */
+  allowPublicLink?: boolean;
+  /** Why a public link may only grant view, when it may. */
+  publicLinkViewOnlyReason?: string;
   linkShare: LinkShare | null | undefined;
   linkShareAccessLevel: AccessLevel | null | undefined;
   hasExplicitShares: boolean;
@@ -565,18 +596,31 @@ function LinkSharingControls(props: LinkSharingControlsProps) {
               aria-label="Link sharing scope"
               size="sm"
               value={scope()}
-              options={LINK_SHARE_SCOPE_OPTIONS}
+              options={
+                props.allowPublicLink === false
+                  ? LINK_SHARE_SCOPE_OPTIONS.filter(
+                      (option) => option.value !== 'PUBLIC'
+                    )
+                  : LINK_SHARE_SCOPE_OPTIONS
+              }
               onChange={props.setLinkShareScope}
             />
           </div>
           <p class="text-sm text-ink-muted">{scopeCopy().description}</p>
+          <Show when={scope() === 'PUBLIC' && props.publicLinkViewOnlyReason}>
+            {(reason) => <p class="text-sm text-ink-muted">{reason()}</p>}
+          </Show>
           <Show when={scope() !== 'NONE'}>
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-2 text-ink-muted">
                 <span>Access level</span>
                 <ShareOptions
                   editPermissionEnabled={props.editPermissionEnabled}
-                  allowedAccessLevels={props.allowedAccessLevels}
+                  allowedAccessLevels={linkShareLevelsForScope(
+                    scope(),
+                    props.allowedAccessLevels,
+                    Boolean(props.publicLinkViewOnlyReason)
+                  )}
                   permissions={props.linkShareAccessLevel ?? 'view'}
                   hideNoAccess={true}
                   setPermissions={props.setLinkShareAccessLevel}
@@ -698,7 +742,7 @@ interface MobileShareDrawerProps {
   hasDirectShares?: boolean;
   directPeopleIds?: readonly string[];
   userPermissions: Permissions;
-  recipients: SharePermissionV2ChannelSharePermissions | undefined;
+  recipients: SharePermissionV2['channelSharePermissions'] | undefined;
   channelNameMap: Map<string, { name: string; type: string }>;
   linkShare: LinkShare | null | undefined;
   linkShareAccessLevel: AccessLevel | null | undefined;
@@ -712,8 +756,10 @@ interface MobileShareDrawerProps {
   setChannelPermissions: ChannelPermissionSetter;
   setLinkShareScope: (scope: LinkShareScope) => void;
   setLinkShareAccessLevel: (accessLevel: AccessLevel | null) => void;
+  publicLinkViewOnlyReason?: string;
   copyLink: CopyLinkHandler;
   initialRecipients?: WithCustomUserInput<'user' | 'contact' | 'channel'>[];
+  onDelivered?: (userIds: readonly string[], span: Span) => void;
 }
 
 function MobileShareDrawer(props: MobileShareDrawerProps) {
@@ -849,6 +895,7 @@ function MobileShareDrawer(props: MobileShareDrawerProps) {
                   refetch={props.refetch}
                   name={props.name}
                   initialRecipients={props.initialRecipients}
+                  onDelivered={props.onDelivered}
                   initialAccessLevel={
                     props.itemType === 'email' ? 'edit' : null
                   }
@@ -1009,10 +1056,12 @@ function MobileShareDrawer(props: MobileShareDrawerProps) {
               when={props.linkSharing}
               fallback={
                 <LinkSharingControls
-                  allowedAccessLevels={shareLevelsFor(
+                  allowedAccessLevels={linkShareLevelsFor(
                     props.itemType,
                     props.blockAlias
                   )}
+                  allowPublicLink={props.blockAlias !== 'artifact'}
+                  publicLinkViewOnlyReason={props.publicLinkViewOnlyReason}
                   loading={props.permissionsLoading}
                   unavailable={props.permissionsUnavailable}
                   error={props.permissionsError}
@@ -1088,6 +1137,11 @@ export function ShareModal(props: ShareModalProps) {
     props.itemType !== 'initiative' &&
     props.itemType !== 'crm_pipeline' &&
     props.itemType !== 'external_chat';
+  // The block resource resolves only under its block's owner, so take it here:
+  // handlers and code after an await read it with no owner.
+  const [blockPermissions, blockPermissionActions] = enclosingBlockId
+    ? permissionsBlockResource
+    : [undefined, undefined];
   // Outside a block the dialog reads a cached query, which the Share trigger
   // warms on hover, so it opens with the roster already in hand.
   const queryClient = useQueryClient();
@@ -1106,7 +1160,7 @@ export function ShareModal(props: ShareModalProps) {
     )
       return undefined;
     if (isBlockContext()) {
-      const result = permissionsBlockResource[0].latest;
+      const result = blockPermissions?.latest;
       return result && !result.isErr() ? result.value : undefined;
     }
     return fallbackPermissionsQuery.isPending
@@ -1115,15 +1169,14 @@ export function ShareModal(props: ShareModalProps) {
   };
   const permissionsLoading = () =>
     isBlockContext()
-      ? permissionsBlockResource[0].loading &&
-        !permissionsBlockResource[0].latest
+      ? !!blockPermissions?.loading && !blockPermissions.latest
       : fallbackPermissionsQuery.isLoading;
   const permissionsError = () =>
     props.itemType === 'call' && fallbackPermissionsQuery.isError;
   const permissionsUnavailable = () => permissionsError() && !sharePermission();
   const refetch = async () => {
     if (isBlockContext()) {
-      await permissionsBlockResource[1].refetch();
+      await blockPermissionActions?.refetch();
       return;
     }
     // A change made while the first read is in flight must not settle on
@@ -1573,10 +1626,13 @@ export function ShareModal(props: ShareModalProps) {
   );
 
   const setLinkShareScope = createCallback((scope: LinkShareScope) => {
-    const sharePermission = buildLinkShareScopePayload(
-      getLinkShareScope(linkShare()),
-      scope,
-      linkShareAccessLevel()
+    const sharePermission = capPublicLinkLevel(
+      buildLinkShareScopePayload(
+        getLinkShareScope(linkShare()),
+        scope,
+        linkShareAccessLevel()
+      ),
+      Boolean(props.publicLinkViewOnlyReason)
     );
     return updateLinkSharePermissions(sharePermission);
   });
@@ -1599,6 +1655,7 @@ export function ShareModal(props: ShareModalProps) {
       fallback={
         <MobileShareDrawer
           initialRecipients={props.initialRecipients}
+          onDelivered={props.onDelivered}
           requests={requests}
           requestLevels={requestLevels()}
           directPeopleIds={props.directPeopleIds}
@@ -1633,6 +1690,7 @@ export function ShareModal(props: ShareModalProps) {
           setChannelPermissions={setChannelPermissions}
           setLinkShareScope={setLinkShareScope}
           setLinkShareAccessLevel={setLinkShareAccessLevel}
+          publicLinkViewOnlyReason={props.publicLinkViewOnlyReason}
           copyLink={copyLink}
         />
       }
@@ -1688,6 +1746,7 @@ export function ShareModal(props: ShareModalProps) {
                   refetch={refetch}
                   name={props.name}
                   initialRecipients={props.initialRecipients}
+                  onDelivered={props.onDelivered}
                   initialAccessLevel={
                     props.itemType === 'email' ? 'edit' : null
                   }
@@ -1954,6 +2013,7 @@ export function ShareModal(props: ShareModalProps) {
                     }
                     setLinkShareScope={setLinkShareScope}
                     setLinkShareAccessLevel={setLinkShareAccessLevel}
+                    publicLinkViewOnlyReason={props.publicLinkViewOnlyReason}
                     copyLink={copyLink}
                     teamShare={teamShareControls()}
                   />
@@ -2005,6 +2065,8 @@ export function ShareTrigger(props: {
 }) {
   const isAuthenticated = useIsAuthenticated();
   const inBlock = isInBlock();
+  // Taken during setup: the hover and focus handlers below run with no owner.
+  const [blockPermissions] = inBlock ? permissionsBlockResource : [undefined];
   const contextualBlockType =
     props.blockType === undefined
       ? inBlock
@@ -2047,7 +2109,7 @@ export function ShareTrigger(props: {
     )
       return;
     if (inBlock) {
-      const result = permissionsBlockResource[0].latest;
+      const result = blockPermissions?.latest;
       fireAndForget(
         prefetchShareChannelNames(
           sharedChannelIds(result && !result.isErr() ? result.value : undefined)
@@ -2120,7 +2182,7 @@ export function ShareTrigger(props: {
 
   const shareStatus = createMemo(() => {
     if (blockType() === 'agent' || !inBlock) return;
-    const result = permissionsBlockResource[0].latest;
+    const result = blockPermissions?.latest;
     if (!result || result.isErr()) return;
 
     const sharePermission = result.value;

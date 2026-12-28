@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { RecipientSelector } from '@core/component/RecipientSelector';
 import type { WithCustomUserInput } from '@core/user/combinedRecipient';
 import type { RecipientSourceFactory } from '@core/user/recipient-source';
@@ -38,7 +39,7 @@ export function ParticipantsAddPanel(props: {
         <RecipientSelector<'user'>
           setSelectedOptions={setSelectedUsers}
           selectedOptions={selectedUsers()}
-          placeholder="Add participants by name or email"
+          placeholder={t('channelView.addParticipantsPlaceholder')}
           createSource={props.createSource}
           excludedIds={existing}
           portalScope="local"
@@ -54,7 +55,9 @@ export function ParticipantsAddPanel(props: {
         disabled={participantIds().length === 0}
         onClick={handleAddParticipants}
       >
-        {selectedUsers().length > 1 ? 'Add Participants' : 'Add Participant'}
+        {selectedUsers().length > 1
+          ? t('channelView.addParticipantsButton')
+          : t('channelView.addParticipantButton')}
       </Button>
     </div>
   );

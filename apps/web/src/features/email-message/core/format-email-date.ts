@@ -17,12 +17,11 @@ export function formatFullDate(date: DateValue): string {
 }
 
 export function formatShortDateTime(date: DateValue): string {
-  return new Date(date).toLocaleString(formatLocale(), {
-    month: 'short',
-    day: 'numeric',
+  const time = new Date(date).toLocaleTimeString(formatLocale(), {
     hour: 'numeric',
     minute: '2-digit',
   });
+  return `${formatShortDate(date)}, ${time}`;
 }
 
 export function formatShortDate(date: DateValue): string {

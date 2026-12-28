@@ -7,7 +7,7 @@ an entity from a project, and moving a project. Access checks live in
 
 ## Checks
 
-- `cargo test -p entity_access_management_core -p entity_access_management_outbound` (local RoxDB from
+- `just rust-test -p entity_access_management_core -p entity_access_management_outbound` (local RoxDB from
   `just setup_roxdb`).
 
 ## Gotchas

@@ -23,6 +23,7 @@ use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOnly,
+    rox_authorization_inbound::require_internal,
 };
 
 use agent_git_core::api::{
@@ -93,7 +94,8 @@ impl<Service, Auth> FromRef<AgentGitRouterState<Service, Auth>> for RoxAuthoriza
     }
 }
 
-/// The internal API and smart HTTP.
+/// The internal API and smart HTTP. `require_internal` refuses every caller
+/// but our services on each `/internal` route, before it runs.
 ///
 /// - `POST /internal/repos`: create or re-key a repo (internal key).
 /// - `DELETE /internal/repos/{agent_user_id}`: delete it (internal key).
@@ -114,20 +116,29 @@ where
     Auth: RoxAuthorizationService,
     Outer: Send + Sync + 'static,
 {
+    let auth = state.authorization_state.clone();
     Router::new()
-        .route("/internal/repos", post(create_repo::<Service, Auth>))
-        .route("/internal/repos/ensure", post(ensure_repo::<Service, Auth>))
+        .route(
+            "/internal/repos",
+            post(create_repo::<Service, Auth>).layer(require_internal(auth.clone())),
+        )
+        .route(
+            "/internal/repos/ensure",
+            post(ensure_repo::<Service, Auth>).layer(require_internal(auth.clone())),
+        )
         .route(
             "/internal/repos/{agent_user_id}",
-            delete(delete_repo::<Service, Auth>),
+            delete(delete_repo::<Service, Auth>).layer(require_internal(auth.clone())),
         )
         .route(
             "/internal/repos/{agent_user_id}/voice",
-            get(read_voice::<Service, Auth>).put(set_voice::<Service, Auth>),
+            get(read_voice::<Service, Auth>)
+                .put(set_voice::<Service, Auth>)
+                .layer(require_internal(auth.clone())),
         )
         .route(
             "/internal/repos/{agent_user_id}/profile",
-            put(set_profile::<Service, Auth>),
+            put(set_profile::<Service, Auth>).layer(require_internal(auth)),
         )
         .route("/{repository}/info/refs", get(info_refs::<Service, Auth>))
         .route(

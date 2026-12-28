@@ -673,10 +673,7 @@ it('only commits a selected time through the primary action', async () => {
     type: 'editing',
     intent: { type: 'immediate' },
   });
-  expect(composeContext.delivery.archive).toHaveBeenLastCalledWith(
-    { threadId: 'thread', value: false },
-    'inbox'
-  );
+  expect(composeContext.delivery.archive).not.toHaveBeenCalled();
   expect(composeContext.drafts.restoreDraft).toHaveBeenCalledWith(
     expect.objectContaining({
       draftId: 'draft',
@@ -879,7 +876,7 @@ it('does not give its own schedule the delivery status of an older one', async (
   threadView.dispose();
 });
 
-/** Schedules a new message whose thread is marked done only on `markDone`. */
+/** Schedules a reply from the inbox whose thread is marked done only on `markDone`. */
 async function scheduleWhileMarkingDone(
   composeContext: ReturnType<typeof createComposeContext>,
   sendTime: Date
@@ -891,13 +888,24 @@ async function scheduleWhileMarkingDone(
         markDone = resolve;
       })
   );
-  const root = mountEmailComposer(composeContext);
+  const root = mountReplyComposer(
+    composeContext,
+    undefined,
+    {},
+    { inboxVisible: true }
+  );
   root.edit('Schedule and mark done');
-  root.state.context.schedule.onSelect(sendTime);
-  root.state.context.onSend();
+  root.handleSendTimeChange(sendTime);
+  const sent = root.sendEmail();
   await vi.advanceTimersByTimeAsync(1);
   expect(composeContext.delivery.archive).toHaveBeenCalledOnce();
-  return { root, markDone: () => markDone?.() };
+  return {
+    root,
+    markDone: async () => {
+      markDone?.();
+      await sent;
+    },
+  };
 }
 
 it('starts a composer mounted while the thread is marked done from the schedule', async () => {
@@ -913,7 +921,7 @@ it('starts a composer mounted while the thread is marked done from the schedule'
     draft: message('draft', { is_draft: true }),
   });
   expect(beside.state.context.schedule.confirmedTime()).toEqual(sendTime);
-  markDone();
+  await markDone();
   await vi.advanceTimersByTimeAsync(1);
   beside.dispose();
   root.dispose();
@@ -938,15 +946,15 @@ it('announces no schedule that another view cancelled while the thread was marke
   });
   await vi.advanceTimersByTimeAsync(0);
 
-  markDone();
+  await markDone();
   await vi.advanceTimersByTimeAsync(1);
   expect(composeContext.notices.feedback.success).not.toHaveBeenCalledWith(
     'Email scheduled',
     expect.anything()
   );
   // The cancel it observed while marking the thread done unlocks it.
-  expect(root.state.context.schedule.state().type).toBe('editing');
-  expect(root.state.context.disabled()).toBe(false);
+  expect(root.scheduleState().type).toBe('editing');
+  expect(root.editingDisabled()).toBe(false);
   beside.dispose();
   root.dispose();
 });
@@ -977,10 +985,10 @@ it('reads the draft afresh when its schedule was cancelled before this composer 
     return editing;
   });
 
-  markDone();
+  await markDone();
   await vi.advanceTimersByTimeAsync(1);
-  expect(root.state.context.schedule.state().type).toBe('editing');
-  expect(root.state.context.disabled()).toBe(false);
+  expect(root.scheduleState().type).toBe('editing');
+  expect(root.editingDisabled()).toBe(false);
   beside.dispose();
   root.dispose();
 });
@@ -1007,7 +1015,7 @@ it('announces where a schedule moved while the thread was marked done', async ()
   await vi.advanceTimersByTimeAsync(0);
   expect(beside.state.context.schedule.confirmedTime()).toEqual(moved);
 
-  markDone();
+  await markDone();
   await vi.advanceTimersByTimeAsync(1);
   expect(composeContext.notices.feedback.success).toHaveBeenCalledWith(
     'Email scheduled',
@@ -1015,7 +1023,7 @@ it('announces where a schedule moved while the thread was marked done', async ()
       subtext: expect.stringMatching(/^Sends Wed, Dec 2(, 2026)? at 2:30 PM$/),
     })
   );
-  expect(root.state.context.schedule.confirmedTime()).toEqual(moved);
+  expect(root.confirmedSendTime()).toEqual(moved);
   beside.dispose();
   root.dispose();
 });
@@ -1028,7 +1036,7 @@ it('starts composers from the schedule while its notice shows, however long mark
     sendTime
   );
   await vi.advanceTimersByTimeAsync(40_000);
-  markDone();
+  await markDone();
   await vi.advanceTimersByTimeAsync(1);
   expect(composeContext.notices.feedback.success).toHaveBeenCalledWith(
     'Email scheduled',

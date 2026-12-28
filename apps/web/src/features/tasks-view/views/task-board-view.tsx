@@ -48,7 +48,6 @@ const CARD_PROPERTY_IDS = [
   SYSTEM_PROPERTY_IDS.DUE_DATE,
   SYSTEM_PROPERTY_IDS.PROJECT,
 ];
-
 export function TaskBoardView(props: {
   data: TaskBoardData;
   onOpen(task: TaskBoardTask, event: MouseEvent): void;
@@ -111,10 +110,8 @@ export function TaskBoardView(props: {
       ) {
         return false;
       }
-
       return id !== SYSTEM_PROPERTY_IDS.PROJECT || showTaskProject();
     });
-
   const revealHiddenColumns = () => {
     if (grouping() === 'due_date') {
       setState('dueDate', undefined);
@@ -124,17 +121,14 @@ export function TaskBoardView(props: {
     delete facets[taskBoardFacetId(grouping())];
     setFacets(facets);
   };
-
   const read = async (operation: () => Promise<void>) => {
     setReadError(undefined);
-
     try {
       await operation();
     } catch {
       setReadError(t('tasksView.loadAllFailed'));
     }
   };
-
   const startDate = (taskId: string) => {
     const property = props.data.property(
       taskId,
@@ -142,7 +136,6 @@ export function TaskBoardView(props: {
     );
     return property && isDateProperty(property) ? property : undefined;
   };
-
   const renderProperty = (
     task: Accessor<TaskBoardTask>,
     readOnly: Accessor<boolean>,
@@ -168,7 +161,6 @@ export function TaskBoardView(props: {
             props.data.saveProperty(task().id, property, value),
         })
       : undefined;
-
     return (
       <Show when={props.data.property(task().id, id)}>
         {(property) => (
@@ -207,7 +199,6 @@ export function TaskBoardView(props: {
                     if (readOnly()) {
                       throw new Error('Task is no longer editable');
                     }
-
                     await props.data.saveProperty(task().id, value, apiValues);
                   } catch (error) {
                     toast.failure(
@@ -225,7 +216,6 @@ export function TaskBoardView(props: {
       </Show>
     );
   };
-
   const renderCardContent = (
     task: Accessor<TaskBoardTask>,
     readOnly: Accessor<boolean>
@@ -240,7 +230,6 @@ export function TaskBoardView(props: {
               if (event.detail > 1) {
                 return;
               }
-
               props.onOpen(task(), event);
             }}
           >
@@ -257,7 +246,6 @@ export function TaskBoardView(props: {
               {(id) => {
                 const iconOnly = id === SYSTEM_PROPERTY_IDS.PRIORITY;
                 const includeEmpty = id === SYSTEM_PROPERTY_IDS.PRIORITY;
-
                 return renderProperty(
                   task,
                   readOnly,
@@ -279,7 +267,6 @@ export function TaskBoardView(props: {
         </TaskBoard.CardFields>
       </>
     );
-
     return (
       <ExclusiveSlot
         slot="task-card"
@@ -294,7 +281,6 @@ export function TaskBoardView(props: {
       />
     );
   };
-
   return (
     <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <Show when={loading()}>
@@ -425,7 +411,6 @@ export function TaskBoardView(props: {
                   const readOnly = () =>
                     !props.data.actions.canEditTask(task().id) ||
                     board.pending(task().id);
-
                   return (
                     <TaskBoard.Card
                       task={task()}
@@ -454,7 +439,6 @@ export function TaskBoardView(props: {
     </div>
   );
 }
-
 /** Requests the column's next page while near its visible cards; a failure waits for Retry. */
 function TaskBoardColumnContinuation(props: {
   isLoading: boolean;
@@ -468,7 +452,6 @@ function TaskBoardColumnContinuation(props: {
     isFetchingNextPage: () => props.isLoading,
     fetchNextPage: () => props.onLoad(),
   });
-
   return (
     <div
       ref={setSentinel}
@@ -491,7 +474,6 @@ function TaskBoardColumnContinuation(props: {
     </div>
   );
 }
-
 function TaskBoardColumnHeader(props: {
   column: TaskBoardColumn;
   grouping: TaskBoardGrouping;
@@ -504,7 +486,6 @@ function TaskBoardColumnHeader(props: {
   );
   const countLabel = () => {
     const loaded = props.column.tasks.length;
-
     if (props.column.count === undefined) {
       return t('tasksView.loadedTasksCount', { count: loaded });
     }
@@ -513,7 +494,6 @@ function TaskBoardColumnHeader(props: {
       loaded,
     });
   };
-
   return (
     <>
       <span
@@ -546,7 +526,6 @@ function TaskBoardColumnHeader(props: {
     </>
   );
 }
-
 function AssigneeColumnLabel(props: {
   id: string;
   fallback: string;
@@ -554,6 +533,5 @@ function AssigneeColumnLabel(props: {
 }) {
   const resolvedName = props.createAssigneeName(() => props.id);
   const name = () => resolvedName() || props.fallback;
-
   return <TaskBoard.ColumnLabel title={name()}>{name()}</TaskBoard.ColumnLabel>;
 }

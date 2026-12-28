@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { DateValue } from '@core/util/date';
 import type { EntityData } from '@entity';
 import type { ApiChannelAttachment } from '@service-storage/generated/schemas/apiChannelAttachment';
@@ -27,13 +28,13 @@ export function AttachmentEntityList(props: {
 
   return (
     <AttachmentSection
-      label="Documents"
+      label={t('channelView.documents')}
       class={hasDocuments() ? 'flex-1' : undefined}
     >
       <div class="grid grid-cols-1">
         <Show when={!hasDocuments()}>
           <div class="px-6 py-3 text-sm text-ink-subtle">
-            No documents in this channel yet.
+            {t('channelView.noDocuments')}
           </div>
         </Show>
 

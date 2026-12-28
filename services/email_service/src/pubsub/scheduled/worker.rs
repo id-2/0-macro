@@ -23,6 +23,7 @@ pub fn context(
     read_receipts: crate::composition::ReadReceipts,
     scheduled_queue: sqs_client::SQS,
     resend_transport: crate::outbound::resend_transport::ResendMailTransport,
+    contacts_ingress: std::sync::Arc<crate::composition::ContactsProducer>,
 ) -> ScheduledContext {
     let rox_inbound_store = crate::composition::api::PgInboundStore::new(db.clone())
         .with_s3(s3_client.clone(), attachment_bucket.clone())
@@ -41,6 +42,7 @@ pub fn context(
         scheduled_queue,
         resend_transport,
         rox_inbound_store,
+        contacts_ingress,
     };
     ScheduledContext {
         sqs_worker: worker,
