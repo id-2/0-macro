@@ -1,4 +1,54 @@
 export default {
+  commitmentTitle: 'Client commitments',
+  commitmentOpen: 'Review a message',
+  commitmentClose: 'Close and clear',
+  commitmentPrivacy:
+    'Work here without AI. Nothing is sent or saved to the workspace. Closing this editor clears the message and draft.',
+  commitmentMessage: 'Original message',
+  commitmentSelection:
+    'Paste the message, then select the exact words of the promise. With no selection, use the whole message (up to 500 characters).',
+  commitmentLong: 'Select a shorter quote, up to 500 characters.',
+  commitmentUseQuote: 'Use as source quote',
+  commitmentPromise: 'Commitment',
+  commitmentQuote: 'Source quote',
+  commitmentDeadline: 'Due date and time',
+  commitmentDraft: 'Reply draft',
+  commitmentMismatch: 'The quote must match a passage in the original message.',
+  commitmentOffset: 'UTC offset',
+  commitmentZone:
+    'Check the UTC offset for that date, for example +03:00. It starts with your device’s offset.',
+  commitmentBadDate: 'Check the date, time and UTC offset.',
+  commitmentRemind: 'Remind me before the deadline',
+  commitmentQuarter: '15 minutes',
+  commitmentHour: '1 hour',
+  commitmentDay: '1 day',
+  commitmentPlaceholder:
+    'Enter a commitment and deadline to prepare your draft.',
+  commitmentReply:
+    'Following up on our agreement. The deadline is {{date}}.\n\n{{promise}}',
+  commitmentRefresh: 'Reset to current commitment and deadline',
+  commitmentTime: '{{date}} (UTC{{offset}})',
+  commitmentLate:
+    'The reminder time has passed. Choose a later deadline or a shorter lead time.',
+  commitmentAccept: 'Confirm locally',
+  commitmentAccepted:
+    'Reviewed. The reply stays here. Import the file into your calendar to set a reminder.',
+  commitmentCalendar: 'Download reminder (.ics)',
+  commitmentCalendarHint:
+    'Calendar title: “{{promise}}”. Edit the commitment first to remove any private details.',
+  commitmentEdited:
+    'Your edited reply will stay as written even if the deadline changes.',
+  commitmentLayout: 'Reuse this layout',
+  commitmentLayoutHelp:
+    'Copy the JSON to another workspace. Only the field order and reminder interval travel with it.',
+  commitmentExport: 'Layout JSON',
+  commitmentImport: 'Paste a layout',
+  commitmentInvalid:
+    'Invalid layout. Use all four fields once, a supported interval and no extra data.',
+  commitmentApplied: 'Layout applied. Review the order and interval.',
+  commitmentApply: 'Apply layout',
+  commitmentUp: 'Move {{field}} earlier',
+  commitmentDown: 'Move {{field}} later',
   flowBoard: 'Canvas',
   flowCode: 'Code',
   flowAgent: 'Agent',

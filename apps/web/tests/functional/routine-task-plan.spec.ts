@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
 
 const FIXTURE = '/tests/functional/routine-task-plan/index.html';
@@ -290,4 +291,65 @@ test('leaving a plan gives the task back and creates nothing', async ({
   await page.getByRole('button', { name: 'Edit task' }).click();
   await expect(box).toHaveValue('Post unpaid invoices in #finance');
   expect(calls.created).toHaveLength(0);
+});
+
+test('a private commitment requires a matching quote and never schedules a send', async ({
+  page,
+}) => {
+  const calls = await stubScheduler(page);
+  await page.goto(FIXTURE + '?lang=en');
+  await page.getByRole('button', { name: 'Review a message' }).click();
+  const message = page.getByLabel('Original message', { exact: true });
+  await message.fill('Private note. Send the quote on Friday.');
+  await message.evaluate((element) => {
+    if (element instanceof HTMLTextAreaElement)
+      element.setSelectionRange(14, 39);
+  });
+  await page.getByRole('button', { name: 'Use as source quote' }).click();
+  await expect(page.getByLabel('Source quote', { exact: true })).toHaveValue(
+    'Send the quote on Friday.'
+  );
+  await page.getByLabel('Commitment', { exact: true }).fill('Send estimate');
+  await page
+    .getByLabel('Due date and time', { exact: true })
+    .fill('2099-02-20T17:00');
+  await page.getByLabel('UTC offset', { exact: true }).fill('+03:00');
+  const accept = page.getByRole('button', { name: 'Confirm locally' });
+  await accept.click();
+  const calendar = page.getByRole('link', { name: 'Download reminder (.ics)' });
+  await expect(calendar).toBeVisible();
+  const download = page.waitForEvent('download');
+  await calendar.click();
+  const contents = await readFile(await (await download).path(), 'utf8');
+  expect(contents).toContain('SUMMARY:Send estimate');
+  expect(contents).toContain('DTSTART:20990220T140000Z');
+  expect(contents).not.toContain('Private note');
+  expect(contents).not.toContain('Send the quote');
+  await message.fill('Changed source.');
+  await expect(calendar).toHaveCount(0);
+  await expect(accept).toBeDisabled();
+  await page.getByRole('button', { name: 'Move Source quote earlier' }).click();
+  await page.getByText('Reuse this layout', { exact: true }).click();
+  const exported = await page
+    .getByLabel('Layout JSON', { exact: true })
+    .inputValue();
+  expect(JSON.parse(exported)).toEqual({
+    kind: 'rox.commitment',
+    version: 1,
+    fields: ['quote', 'promise', 'deadline', 'draft'],
+    leadMinutes: 60,
+  });
+  await page.getByRole('button', { name: 'Close and clear' }).click();
+  await page.getByRole('button', { name: 'Review a message' }).click();
+  await expect(message).toHaveValue('');
+  await page.getByText('Reuse this layout', { exact: true }).click();
+  await page.getByLabel('Paste a layout', { exact: true }).fill(exported);
+  await page.getByRole('button', { name: 'Apply layout' }).click();
+  await expect(page.getByLabel('Layout JSON', { exact: true })).toHaveValue(
+    exported
+  );
+  await expect(accept).toBeDisabled();
+  expect(calls.previews).toEqual([]);
+  expect(calls.created).toEqual([]);
+  expect(calls.confirmed).toEqual([]);
 });

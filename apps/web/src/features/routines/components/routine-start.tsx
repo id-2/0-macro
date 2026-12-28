@@ -2,6 +2,7 @@ import { t } from '@app/lib/i18n';
 import { Button } from '@ui';
 import { createSignal, createUniqueId, For, type JSX, Show } from 'solid-js';
 import type { RoutineTemplate } from '../core/routine-templates';
+import { ClientCommitments } from './client-commitments';
 import { CompactRoutineCard } from './compact-routine-card';
 
 const TEMPLATE_PREVIEW_COUNT = 4;
@@ -23,6 +24,7 @@ export function RoutineStart(props: {
   return (
     <div class="grid min-w-0 gap-5 pb-4">
       {props.describe}
+      <ClientCommitments />
       <Show when={props.templates.length}>
         <section aria-labelledby={headingId} class="grid min-w-0 gap-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">

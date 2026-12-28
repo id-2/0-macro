@@ -1,4 +1,54 @@
 export default {
+  commitmentTitle: 'Обещания клиентам',
+  commitmentOpen: 'Разобрать сообщение',
+  commitmentClose: 'Закрыть и очистить',
+  commitmentPrivacy:
+    'Разбор без ИИ. Ничего не отправляется и не сохраняется в пространстве. При закрытии сообщение и черновик удалятся.',
+  commitmentMessage: 'Исходное сообщение',
+  commitmentSelection:
+    'Вставьте сообщение и выделите обещание. Без выделения берём сообщение целиком (до 500 символов).',
+  commitmentLong: 'Выделите фрагмент длиной до 500 символов.',
+  commitmentUseQuote: 'Взять цитату',
+  commitmentPromise: 'Что обещали',
+  commitmentQuote: 'Цитата из сообщения',
+  commitmentDeadline: 'Дата и время исполнения',
+  commitmentDraft: 'Черновик ответа',
+  commitmentMismatch:
+    'Цитата должна точно совпадать с отрывком исходного сообщения.',
+  commitmentOffset: 'Смещение от UTC',
+  commitmentZone:
+    'Проверьте смещение от UTC для этой даты, например +03:00. По умолчанию берём смещение устройства.',
+  commitmentBadDate: 'Проверьте дату, время и смещение от UTC.',
+  commitmentRemind: 'Напомнить до срока',
+  commitmentQuarter: '15 минут',
+  commitmentHour: '1 час',
+  commitmentDay: '1 день',
+  commitmentPlaceholder: 'Укажите обещание и срок для подготовки черновика.',
+  commitmentReply:
+    'Возвращаюсь к нашей договорённости. Срок исполнения — {{date}}.\n\n{{promise}}',
+  commitmentRefresh: 'Обновить по обещанию и сроку',
+  commitmentTime: '{{date}} (UTC{{offset}})',
+  commitmentLate:
+    'Время напоминания уже прошло. Выберите более поздний срок или уменьшите интервал.',
+  commitmentAccept: 'Подтвердить на устройстве',
+  commitmentAccepted:
+    'Проверено. Ответ остаётся здесь. Для напоминания импортируйте файл в свой календарь.',
+  commitmentCalendar: 'Скачать напоминание (.ics)',
+  commitmentCalendarHint:
+    'Название в календаре — «{{promise}}». Уберите личные данные из поля «Что обещали» перед экспортом.',
+  commitmentEdited:
+    'После ручной правки черновик останется без изменений, даже если вы передвинете срок.',
+  commitmentLayout: 'Перенос шаблона',
+  commitmentLayoutHelp:
+    'Скопируйте JSON в другое пространство. Переносятся только порядок полей и интервал напоминания.',
+  commitmentExport: 'JSON шаблона',
+  commitmentImport: 'Вставьте шаблон',
+  commitmentInvalid:
+    'Некорректный шаблон. Нужны четыре разных поля и допустимый интервал без дополнительных данных.',
+  commitmentApplied: 'Шаблон применён. Проверьте порядок полей и интервал.',
+  commitmentApply: 'Применить шаблон',
+  commitmentUp: 'Выше — {{field}}',
+  commitmentDown: 'Ниже — {{field}}',
   flowBoard: 'Доска',
   flowCode: 'Код',
   flowAgent: 'Агент',
