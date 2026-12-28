@@ -338,7 +338,7 @@ export const SIGNAL_GROUPS: Group[] = [
     rows: [
       {
         who: 'Marco Delgado',
-        subject: 'Invitation: Macro intro @ 11 AM',
+        subject: 'Invitation: Rox intro @ 11 AM',
         preview:
           'You have been invited to an event on Thu Jun 19 from 11:00–11:30am. Agenda attached mostly want to cover the team, ro45 payment window',
         time: 'Jun 16',
@@ -804,7 +804,7 @@ export function EmailListCardGraphic(props: {
                 'white-space': 'nowrap',
               }}
             >
-              Powered by Macro
+              Powered by Rox
             </span>
             <RoxLogoIcon size={12} color={INK.textDim} />
           </div>

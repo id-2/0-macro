@@ -7,7 +7,7 @@ beforeEach(() => {
 
 it('pairs the homepage unification video with its clean image and X image card', () => {
   document.head.innerHTML = buildSeoTagsHtml({
-    title: 'Macro',
+    title: 'Rox',
     description: 'Team workspace',
     path: '/',
   }).join('');
@@ -36,9 +36,9 @@ it('pairs the homepage unification video with its clean image and X image card',
 });
 
 it('keeps product and article cards image-only and clears homepage video on navigation', () => {
-  setPageSeo({ title: 'Macro', description: 'Workspace', path: '/' });
+  setPageSeo({ title: 'Rox', description: 'Workspace', path: '/' });
   expect(document.querySelector('meta[property="og:video"]')).not.toBeNull();
-  for (const path of ['/tasks', '/posts/example']) {
+  for (const path of ['/tasks', '/docs/example']) {
     const seo = {
       title: 'Example',
       description: 'Example',
@@ -68,8 +68,8 @@ it('keeps product and article cards image-only and clears homepage video on navi
 
 it('shows the app name in product titles and leaves articles as written', () => {
   const page = { description: 'Example', path: '/posts/example' };
-  setPageSeo({ ...page, title: 'Macro Tasks' });
+  setPageSeo({ ...page, title: 'Rox Tasks' });
   expect(document.title).toBe('Rox Tasks');
-  setPageSeo({ ...page, title: 'Acme switches to Macro', keepTitle: true });
-  expect(document.title).toBe('Acme switches to Macro');
+  setPageSeo({ ...page, title: 'Acme switches to Rox', keepTitle: true });
+  expect(document.title).toBe('Acme switches to Rox');
 });

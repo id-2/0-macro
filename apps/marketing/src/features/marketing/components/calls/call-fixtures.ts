@@ -4,7 +4,7 @@ import type { WorkspaceComment } from '../../core/dummy-workspace';
 export type CallPerson = 'jacob' | 'teo' | 'julia' | 'gabriel' | 'austin';
 
 /** Participant pills show `idToEmail(userId)` in the app. */
-export const callEmail = (person: CallPerson) => `${person}@coparse.com`;
+export const callEmail = (person: CallPerson) => `${person}@rox.one`;
 
 export type CallSegment = {
   id: string;

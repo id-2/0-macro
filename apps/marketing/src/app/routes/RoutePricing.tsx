@@ -2,7 +2,6 @@ import Play from '@icon/system/fill/play-fill.svg';
 import ArrowRight from '@icon/system/regular/arrow-right.svg';
 import { createSignal, type JSX, Show } from 'solid-js';
 import { isServer } from 'solid-js/web';
-import markDesyncPlaceholder from '../../assets/mark-desync-placeholder.jpg';
 import { FeaturePageFaq } from '../../features/marketing/components/FeaturePage';
 import { HomepageClosing } from '../../features/marketing/components/HomepageClosing';
 import {
@@ -177,7 +176,7 @@ const faqItems: Array<{ q: string; a: JSX.Element; block?: boolean }> = [
     a: (
       <>
         Every plan includes a monthly amount of AI usage. Free has a limited
-        allowance for trying Macro, Pro covers standard everyday use, Business
+        allowance for trying Rox, Pro covers standard everyday use, Business
         includes 3× Pro's usage, and Max includes 10× Pro's usage for heavy
         agent work. If you reach your limit, upgrade from billing settings to a
         larger plan. Paid plans can also continue with prepaid credits or usage
@@ -260,69 +259,7 @@ const faqItems: Array<{ q: string; a: JSX.Element; block?: boolean }> = [
       </>
     ),
   },
-  {
-    q: 'Have you raised venture capital?',
-    a: (
-      <>
-        Yes — about $30M led by a16z, with participation from BoxGroup, 3kVC,
-        and others.
-      </>
-    ),
-  },
 ];
-
-function CustomerStory() {
-  let video!: HTMLVideoElement;
-  const [playing, setPlaying] = createSignal(false);
-  const local =
-    !isServer && ['localhost', '127.0.0.1'].includes(window.location.hostname);
-  const videoUrl = local
-    ? '/video/desync.mp4'
-    : new URL('/video/desync.mp4', APP_BASE_URL).toString();
-  const play = () =>
-    video
-      .play()
-      .then(() => setPlaying(true))
-      .catch(() => setPlaying(false));
-  return (
-    <section class="pricing-customer" aria-label="Desync customer story">
-      <div>
-        <p class="pricing-section-label">Desync runs on Rox</p>
-        <blockquote>
-          “Rox did not help us get organized. Rox <em>is why</em> we are
-          organized.”
-        </blockquote>
-        <p class="pricing-customer-name">
-          Mark Evgenev
-          <br />
-          <span>Founder/CEO, Desync</span>
-        </p>
-      </div>
-      <div class="pricing-customer-video">
-        <video
-          ref={video}
-          src={videoUrl}
-          poster={markDesyncPlaceholder}
-          preload="none"
-          playsinline
-          controls={playing()}
-          onEnded={() => setPlaying(false)}
-          onError={() => setPlaying(false)}
-        />
-        <Show when={!playing()}>
-          <button
-            type="button"
-            onClick={play}
-            aria-label="Play Desync customer story"
-          >
-            <Play aria-hidden="true" />
-            <span>Watch their story</span>
-          </button>
-        </Show>
-      </div>
-    </section>
-  );
-}
 
 export function RoutePricing() {
   setPageSeo({
@@ -345,10 +282,8 @@ export function RoutePricing() {
           </p>
           <PlanMatrix catalog={PLAN_CATALOG} />
           <p class="pricing-open-source">
-            Paid plans support Macro’s{' '}
-            <a href="https://github.com/macro-inc/macro">
-              open-source development
-            </a>
+            Paid plans support Rox’s{' '}
+            <a href="https://github.com/rox-one/rox">open-source development</a>
             .
           </p>
         </section>
@@ -366,7 +301,6 @@ export function RoutePricing() {
             See the apps Rox replaces <ArrowRight aria-hidden="true" />
           </a>
         </section>
-        <CustomerStory />
         <FeaturePageFaq
           id="pricing-questions"
           title="Questions about pricing"

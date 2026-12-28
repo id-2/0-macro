@@ -81,7 +81,7 @@ export function EmailFilteringSection(props: { mobile: () => boolean }) {
                 'letter-spacing': '0em',
               }}
             >
-              Macro Mail
+              Rox Mail
             </span>{' '}
             filter and draft for you.
           </p>

@@ -191,15 +191,15 @@ export function sampleCompanies(): SampleCompany[] {
         '18,000'
       ),
       contacts: [
-        { name: 'Austin Barron', email: 'austin@example.com' },
-        { name: 'Alex', email: 'alex@coparse.com' },
-        { name: 'Priya', email: 'priya@coparse.com' },
+        { name: 'Austin Baker', email: 'austin@example.com' },
+        { name: 'Alex', email: 'alex@fernhill.example' },
+        { name: 'Priya', email: 'priya@fernhill.example' },
       ],
       comments: [
         {
           id: 'meadow-pricing',
           person: 'julia',
-          body: 'Austin Barron asked about pricing for 12 seats now and the studio team in November. I quoted the annual team rate. @[Jacob](demo-mention:jacob) can we hold it through the end of the year?',
+          body: 'Austin Baker asked about pricing for 12 seats now and the studio team in November. I quoted the annual team rate. @[Jacob](demo-mention:jacob) can we hold it through the end of the year?',
           time: '8:47 AM',
         },
         {
@@ -237,7 +237,7 @@ export function sampleCompanies(): SampleCompany[] {
         },
         {
           id: 'meadow-invite',
-          sender: 'Austin Barron',
+          sender: 'Austin Baker',
           subject: 'Invitation: The Meadow · Demo',
           snippet: 'Thursday, October 1 · 9:00 – 10:00 AM',
           time: 'Sep 26',
@@ -255,15 +255,14 @@ export function sampleCompanies(): SampleCompany[] {
           id: 'meadow-recap',
           sender: 'Jacob',
           subject: 'Recap from today',
-          snippet:
-            'Thanks for the time, Austin Barron. Here’s what we covered.',
+          snippet: 'Thanks for the time, Austin Baker. Here’s what we covered.',
           time: 'Sep 22',
           signal: true,
           mine: true,
         },
         {
           id: 'meadow-intro',
-          sender: 'Austin Barron',
+          sender: 'Austin Baker',
           subject: 'Intro from Sam',
           snippet:
             'Sam mentioned you’re building something for studios like ours.',
@@ -279,7 +278,7 @@ export function sampleCompanies(): SampleCompany[] {
           time: 'Sep 28',
           duration: '18m 40s',
           people: ['jacob', 'julia'],
-          guests: ['Austin Barron', 'Alex'],
+          guests: ['Austin Baker', 'Alex'],
         },
         {
           id: 'meadow-pricing-call',
@@ -287,7 +286,7 @@ export function sampleCompanies(): SampleCompany[] {
           time: 'Sep 25',
           duration: '12m 4s',
           people: ['julia'],
-          guests: ['Austin Barron'],
+          guests: ['Austin Baker'],
         },
         {
           id: 'meadow-design-review',
@@ -303,7 +302,7 @@ export function sampleCompanies(): SampleCompany[] {
           time: 'Sep 22',
           duration: '31m 12s',
           people: ['jacob'],
-          guests: ['Austin Barron'],
+          guests: ['Austin Baker'],
         },
       ],
       files: [
@@ -485,7 +484,7 @@ export function sampleEvents(): SampleEvent[] {
       start: 9,
       duration: 1,
       calendar: 'work',
-      description: 'Walk Austin Barron and the team through the new workspace.',
+      description: 'Walk Austin Baker and the team through the new workspace.',
     },
     {
       id: 'design-review',
@@ -494,7 +493,7 @@ export function sampleEvents(): SampleEvent[] {
       start: 15,
       duration: 1,
       calendar: 'work',
-      description: 'Review mobile layouts with Austin Barron.',
+      description: 'Review mobile layouts with Austin Baker.',
     },
     {
       id: 'lunch',
