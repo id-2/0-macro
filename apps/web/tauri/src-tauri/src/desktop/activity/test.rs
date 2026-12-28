@@ -229,7 +229,7 @@ fn wire_message_is_bounded_and_sign_out_discards_all_activity() {
     let json = r#"{"connected":true,"running":7,"waiting":2,"failed":1,"downloads":0,"uploads":3,"transfer":"idle","reducedMotion":false,"locale":"ru"}"#;
     let report = Report::parse(json).unwrap();
     assert_eq!(report.locale, Locale::Ru);
-    assert_eq!(report.signal().label(report.locale), "Ждут ответа");
+    assert_eq!(report.signal().label(report.locale), "Нужно решение");
     assert_eq!(report.signal().track(), "waiting");
     assert_eq!(
         Report::parse(&json.replace("true", "false")),
@@ -292,4 +292,23 @@ fn workload_changes_tempo_without_resetting_the_current_pose_or_reviving_a_loop(
     report.uploads = 8;
     assert_eq!(clock.tick(report, false, 7000).wake_ms, Some(56));
     assert_eq!(clock.tick(report, false, 9640).wake_ms, None);
+}
+
+#[test]
+fn material_is_opt_in_and_does_not_revive_a_disconnected_queue() {
+    use super::model::Material;
+    let json = r#"{"connected":true,"running":2,"waiting":0,"failed":0,"downloads":0,"uploads":0,"transfer":"idle","reducedMotion":false,"locale":"en"}"#;
+    let mut current = Report::parse(json).expect("valid existing client");
+    assert_eq!(current.material, Material::Titanium);
+    let selected = json.replace(
+        "{",
+        r#"{"material":"prism","reflections":false,"sequence":1,"#,
+    );
+    assert!(current.accept(Report::parse(&selected).expect("valid material")));
+    assert_eq!(current.material, Material::Prism);
+    assert_eq!(current.reflections, Some(false));
+    assert_eq!(current.next_document().material, Material::Prism);
+    assert_eq!(current.next_document().signal(), Signal::Idle);
+    assert!(Report::parse(&selected.replace("prism", "sunset")).is_none());
+    assert!(Report::parse(&selected.replace("false", "1")).is_none());
 }

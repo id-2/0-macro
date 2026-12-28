@@ -76,6 +76,8 @@ pub(crate) fn install(app: &AppHandle<AppRuntime>) {
     app.manage(Controller {
         inputs: inputs.clone(),
     });
+    #[cfg(target_os = "macos")]
+    menu::dock::install(app);
     let handle = app.clone();
     app.listen("rox-desktop-activity", move |event| {
         let Some(report) = Report::parse(event.payload()) else {
@@ -105,7 +107,7 @@ pub(crate) fn install(app: &AppHandle<AppRuntime>) {
             let _ = handle.emit_to(
                 EventTarget::webview_window(MAIN),
                 "rox-desktop-open",
-                serde_json::json!({ "generation": generation, "supportsProgress": true }),
+                serde_json::json!({ "generation": generation, "supportsProgress": true, "supportsMaterial": true }),
             );
         }
     });
@@ -146,7 +148,10 @@ pub(crate) fn shutdown(app: &AppHandle<AppRuntime>) {
     if let Some(controller) = app.try_state::<Controller>() {
         controller.inputs.send_modify(|v| v.shutdown = true);
         #[cfg(target_os = "macos")]
-        macos::paint("idle", 0, None);
+        {
+            menu::dock::shutdown();
+            macos::paint("idle", 0, None);
+        }
     }
 }
 
@@ -159,6 +164,7 @@ async fn render(
     let mut clock = Playback::launch();
     let mut previous = None;
     let mut last_frame = None;
+    let mut last_surface = None;
     #[cfg(target_os = "macos")]
     let mut last_progress = Vec::<u8>::new();
     loop {
@@ -179,7 +185,14 @@ async fn render(
         let signal = tick.signal;
         let frame = (signal, art::frame_index(signal.track(), tick.frame_ms));
         let labels = (input.report, input.paused, signal);
-        let redraw = last_frame != Some(frame);
+        let surface = art::glass::Surface {
+            material: input.report.material,
+            reflections: input.report.reflections.unwrap_or(true)
+                && !input.paused
+                && !input.report.reduced_motion,
+        };
+        let restyle = last_surface != Some(surface);
+        let redraw = last_frame != Some(frame) || restyle;
         let relabel = previous != Some(labels);
         #[cfg(target_os = "macos")]
         let progress = input.report.visible_progress();
@@ -187,14 +200,16 @@ async fn render(
         let redraw_dock = if progress.is_empty() {
             redraw || !last_progress.is_empty()
         } else {
-            progress != last_progress
+            restyle
+                || progress != last_progress
+                || (surface.material != model::Material::Titanium && surface.reflections && redraw)
         };
         #[cfg(not(target_os = "macos"))]
         let redraw_dock = false;
         if redraw || redraw_dock || relabel {
             #[cfg(target_os = "macos")]
             let overlay = if redraw_dock {
-                art::progress::render(progress)
+                art::progress::render(progress, surface, signal.track(), tick.frame_ms)
             } else {
                 None
             };
@@ -207,12 +222,11 @@ async fn render(
                 if redraw_dock {
                     macos::paint(signal.track(), tick.frame_ms, overlay.as_deref());
                 }
-                if redraw {
-                    if let Some(menu) = &menu
-                        && let Err(error) = menu.frame(signal, tick.frame_ms)
-                    {
-                        tracing::debug!(?error, "tray frame unavailable");
-                    }
+                if redraw
+                    && let Some(menu) = &menu
+                    && let Err(error) = menu.frame(signal, tick.frame_ms, surface)
+                {
+                    tracing::debug!(?error, "tray frame unavailable");
                 }
                 if relabel
                     && let Some(menu) = &menu
@@ -232,6 +246,7 @@ async fn render(
             }
             previous = Some(labels);
             last_frame = Some(frame);
+            last_surface = Some(surface);
         }
         let Some(delay) = tick.wake_ms else {
             if updates.changed().await.is_err() {

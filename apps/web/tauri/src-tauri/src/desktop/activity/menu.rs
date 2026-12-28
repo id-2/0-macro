@@ -1,4 +1,6 @@
-//! System tray and macOS menu bar. The Dock image has a separate renderer.
+//! Shared state for the system tray, menu bar and Dock.
+#[cfg(target_os = "macos")]
+pub(super) mod dock;
 #[cfg(test)]
 mod test;
 
@@ -6,7 +8,7 @@ use std::fmt::Write;
 use tauri::{
     AppHandle, Emitter, EventTarget, Manager,
     image::Image,
-    menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem},
+    menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{TrayIcon, TrayIconBuilder},
 };
 
@@ -76,8 +78,13 @@ fn show_progress(signal: Signal, values: &[u8], agents: &mut String, files: &mut
     }
 }
 
-fn action(app: &AppHandle<AppRuntime>, event: MenuEvent) {
-    let id = event.id().as_ref();
+fn action(app: &AppHandle<AppRuntime>, id: &str) {
+    if app
+        .try_state::<Controller>()
+        .is_none_or(|c| c.inputs.borrow().shutdown)
+    {
+        return;
+    }
     match id {
         OPEN => main_window::reveal(app),
         AGENTS | FILES | WAITING | FAILED => {
@@ -137,7 +144,7 @@ impl StatusMenu {
         let agents = item(AGENTS, "Agents", false)?;
         let files = item(FILES, "Transfers", false)?;
         let waiting = item(WAITING, "Next request for input", false)?;
-        let failed = item(FAILED, "Next agent error", false)?;
+        let failed = item(FAILED, "Next item needing attention", false)?;
         #[cfg(not(target_os = "linux"))]
         let pause = item(PAUSE, "Pause animations", true)?;
         let quit = item(QUIT, "Quit Rox", true)?;
@@ -147,12 +154,12 @@ impl StatusMenu {
                 &status,
                 &counts,
                 &PredefinedMenuItem::separator(app)?,
+                &waiting,
+                &failed,
+                &PredefinedMenuItem::separator(app)?,
                 &open,
                 &agents,
                 &files,
-                &PredefinedMenuItem::separator(app)?,
-                &waiting,
-                &failed,
                 &PredefinedMenuItem::separator(app)?,
                 #[cfg(not(target_os = "linux"))]
                 &pause,
@@ -165,7 +172,7 @@ impl StatusMenu {
             .icon(icon(Signal::Idle, 0))
             .icon_as_template(cfg!(target_os = "macos"))
             .tooltip("Rox")
-            .on_menu_event(action)
+            .on_menu_event(|app, event| action(app, event.id().as_ref()))
             .build(app)?;
         Ok(Self {
             tray,
@@ -182,24 +189,79 @@ impl StatusMenu {
         })
     }
 
-    pub(super) fn frame(&self, signal: Signal, ms: u64) -> tauri::Result<()> {
+    pub(super) fn frame(
+        &self,
+        signal: Signal,
+        ms: u64,
+        surface: art::glass::Surface,
+    ) -> tauri::Result<()> {
+        let image =
+            if cfg!(target_os = "macos") || surface.material == super::model::Material::Titanium {
+                icon(signal, ms)
+            } else {
+                let mut rgba = art::tray(signal.track(), ms).to_vec();
+                surface.apply(&mut rgba, art::TRAY_SIZE as usize, 0, signal.track(), ms);
+                Image::new_owned(rgba, art::TRAY_SIZE, art::TRAY_SIZE)
+            };
         self.tray
-            .set_icon_with_as_template(Some(icon(signal, ms)), cfg!(target_os = "macos"))
+            .set_icon_with_as_template(Some(image), cfg!(target_os = "macos"))
     }
 
     pub(super) fn update(&self, input: Inputs, signal: Signal) -> tauri::Result<()> {
+        let labels = Labels::new(input, signal);
+        #[cfg(not(target_os = "linux"))]
+        self.tray.set_tooltip(Some(&labels.title))?;
+        self.status.set_text(labels.title)?;
+        self.counts.set_text(labels.counts)?;
+        self.open.set_text(labels.open)?;
+        self.agents.set_text(labels.agents)?;
+        self.files.set_text(labels.files)?;
+        self.waiting.set_text(labels.waiting)?;
+        self.failed.set_text(labels.failed)?;
+        self.quit.set_text(labels.quit)?;
+        let report = input.report;
+        self.agents
+            .set_enabled(destination(AGENTS, report).is_some())?;
+        self.files
+            .set_enabled(destination(FILES, report).is_some())?;
+        self.waiting
+            .set_enabled(destination(WAITING, report).is_some())?;
+        self.failed
+            .set_enabled(destination(FAILED, report).is_some())?;
+        #[cfg(not(target_os = "linux"))]
+        {
+            self.pause.set_text(labels.toggle)?;
+            self.pause.set_enabled(!report.reduced_motion)?;
+        }
+        Ok(())
+    }
+}
+
+struct Labels {
+    title: String,
+    counts: String,
+    open: &'static str,
+    agents: String,
+    files: String,
+    waiting: String,
+    failed: String,
+    #[cfg(not(target_os = "linux"))]
+    toggle: &'static str,
+    quit: &'static str,
+}
+
+impl Labels {
+    fn new(input: Inputs, signal: Signal) -> Self {
         let r = input.report;
         let ru = r.locale == Locale::Ru;
         let text = |en: &'static str, ru_text: &'static str| if ru { ru_text } else { en };
         let title = format!("Rox  ·  {}", signal.label(r.locale));
-        self.status.set_text(&title)?;
-        self.open.set_text(text("Show Rox", "Открыть Rox"))?;
         let (running, waiting, failed) = (r.running, r.waiting, r.failed);
-        self.counts.set_text(if ru {
-            format!("В работе {running}  ·  Ждут {waiting}  ·  Ошибки {failed}")
+        let counts = if ru {
+            format!("В работе {running}  ·  Ждут {waiting}  ·  Внимание {failed}")
         } else {
-            format!("Working {running}  ·  Waiting {waiting}  ·  Failed {failed}")
-        })?;
+            format!("Working {running}  ·  Waiting {waiting}  ·  Attention {failed}")
+        };
         let total = u64::from(running) + u64::from(waiting) + u64::from(failed);
         let mut agents = format!("{}  ·  {total}", text("Agents", "Агенты"));
         let mut files = text("Transfers", "Передачи").to_owned();
@@ -210,36 +272,33 @@ impl StatusMenu {
             files.push_str(&format!("  ↑ {}", r.uploads));
         }
         show_progress(signal, r.visible_progress(), &mut agents, &mut files);
-        self.agents.set_text(agents)?;
-        self.agents.set_enabled(destination(AGENTS, r).is_some())?;
-        self.files.set_text(files)?;
-        self.files.set_enabled(destination(FILES, r).is_some())?;
-        self.waiting.set_text(format!(
-            "{}  ·  {waiting}",
-            text("Next request for input", "Следующий запрос агента")
-        ))?;
-        self.waiting
-            .set_enabled(destination(WAITING, r).is_some())?;
-        self.failed.set_text(format!(
-            "{}  ·  {failed}",
-            text("Next agent error", "Следующая ошибка агента")
-        ))?;
-        self.failed.set_enabled(destination(FAILED, r).is_some())?;
+
         #[cfg(not(target_os = "linux"))]
-        {
-            let toggle = if r.reduced_motion {
-                text("Reduced motion", "Движение уменьшено")
-            } else if input.paused {
-                text("Resume animations", "Включить анимацию")
-            } else {
-                text("Pause animations", "Приостановить анимацию")
-            };
-            self.pause.set_text(toggle)?;
-            self.pause.set_enabled(!r.reduced_motion)?;
+        let toggle = if r.reduced_motion {
+            text("Reduced motion", "Движение уменьшено")
+        } else if input.paused {
+            text("Resume animations", "Включить анимацию")
+        } else {
+            text("Pause animations", "Приостановить анимацию")
+        };
+
+        Self {
+            title,
+            counts,
+            agents,
+            files,
+            open: text("Show Rox", "Открыть Rox"),
+            waiting: format!(
+                "{}  ·  {waiting}",
+                text("Next decision", "Следующее решение")
+            ),
+            failed: format!(
+                "{}  ·  {failed}",
+                text("Next item needing attention", "Требует внимания")
+            ),
+            #[cfg(not(target_os = "linux"))]
+            toggle,
+            quit: text("Quit Rox", "Выйти из Rox"),
         }
-        self.quit.set_text(text("Quit Rox", "Выйти из Rox"))?;
-        #[cfg(not(target_os = "linux"))]
-        self.tray.set_tooltip(Some(&title))?;
-        Ok(())
     }
 }

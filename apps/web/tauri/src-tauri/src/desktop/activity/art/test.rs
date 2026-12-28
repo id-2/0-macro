@@ -113,6 +113,11 @@ fn all_generated_frames_fit_the_native_packs() {
 #[cfg(target_os = "macos")]
 #[test]
 fn measured_paths_are_independent_and_idle_artwork_is_immutable() {
+    let surface = glass::Surface {
+        material: super::super::model::Material::Titanium,
+        reflections: false,
+    };
+    let render = |values: &[u8]| progress::render(values, surface, "running", 0);
     let before = dock("idle", 0).to_vec();
     let mut seen = BTreeSet::new();
     for values in [
@@ -122,12 +127,40 @@ fn measured_paths_are_independent_and_idle_artwork_is_immutable() {
         [0, 0, 100],
         [100, 100, 100],
     ] {
-        let Some(image) = progress::render(&values) else {
+        let Some(image) = render(&values) else {
             panic!("progress rendering failed")
         };
         assert!(seen.insert(image));
     }
-    assert!(progress::render(&[]).is_none());
-    assert!(progress::render(&[1, 2, 3, 4]).is_none());
+    assert!(render(&[]).is_none());
+    assert!(render(&[1, 2, 3, 4]).is_none());
     assert_eq!(dock("idle", 0), before);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn glass_lighting_preserves_alerts_and_respects_static_progress() {
+    use super::super::model::Material;
+    let mut finishes = BTreeSet::new();
+    for material in [Material::Clear, Material::Frost, Material::Prism] {
+        let still = glass::Surface {
+            material,
+            reflections: false,
+        };
+        let measured = |surface, ms| progress::render(&[25, 50, 75], surface, "running", ms);
+        let base = measured(still, 0).expect("three lanes");
+        assert_eq!(Some(&base), measured(still, 932).as_ref());
+        let moving = glass::Surface {
+            reflections: true,
+            ..still
+        };
+        assert_ne!(Some(&base), measured(moving, 932).as_ref());
+        assert!(finishes.insert(base));
+        let mut pixels = [
+            0, 0, 0, 0, 163, 57, 87, 255, 255, 255, 255, 255, 50, 79, 104, 255,
+        ];
+        still.apply(&mut pixels, 2, 0, "error", 0);
+        assert_eq!(pixels[..8], [0, 0, 0, 0, 163, 57, 87, 255]);
+        assert_eq!(pixels[15], 255);
+    }
 }
