@@ -278,8 +278,9 @@ it does not trace the raw samples or the outer ink polygon.
 Click tolerance is measured in world space after ancestor transforms; marquee
 uses polygon/box intersection, so empty loops and unused bounds do not hit.
 Immutable core geometries cache derived ink. The Solid projection exposes both
-a reconciled store for fine-grained UI reads and a reactive immutable snapshot
-for rendering and geometry queries. Pan, hover, selection, move and rotation
+the current document as reactive getters and the immutable snapshot behind it;
+an edit replaces only the items it changes, so a memo over one item is enough
+for fine-grained reads. Pan, hover, selection, move and rotation
 previews reuse cached ink; geometry or stroke-width changes regenerate it.
 The keyed renderer emits one filled SVG path. Fill/radius have no pencil
 meaning; stroke color, width and opacity control its ink.
@@ -290,6 +291,25 @@ One stroke creates one history entry; cancellation creates none. A tap creates
 a dot. Samples are deeply frozen and limited to 16,384 per stroke; further samples
 are ignored at this prototype limit. Point editing, erasing, straight segments,
 compact point encoding and spatial indexing remain later work.
+
+## Large scenes
+
+What a change costs depends on what it changes, not on the size of the scene:
+
+- The Loro mirror reads, validates and writes only the tree nodes a change
+  touched. The rest keep their data's identity, and `readScene` keeps their
+  items, so everything cached by item stays valid.
+- `placedShapes(doc)` holds every shape's resolved place. A shape's entry is
+  reused while its item, its groups and the shapes it connects are the same.
+- Moving the camera notifies the session's listeners only when it ends a gesture.
+- `GraphicsSurface` with `drawVisible` keeps only the shapes near the view in the
+  page once a scene has more than 300. They are added a few per frame, those in
+  view first, and `data-graphics-pending` is on the surface until that is done.
+  Images, videos, documents and artifacts stay in the page once drawn, because
+  they hold state of their own. Text smaller than about 4 pixels is drawn as lines.
+
+`tests/incremental-scene.test.ts` compares this with a scene read from scratch
+after random edits, undo and merges.
 
 ## Adding a shape
 

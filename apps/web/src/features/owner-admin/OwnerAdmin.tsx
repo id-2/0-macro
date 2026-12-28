@@ -50,6 +50,7 @@ import { SupplyPools } from './SupplyPools';
 import { TeamLimits } from './TeamLimits';
 import { Usage } from './Usage';
 import './owner-admin.css';
+import { OwnerSelect } from './OwnerSelect';
 
 // ---------------------------------------------------------------------------
 // Sections. Only the section slug travels in the route; object selection uses
@@ -585,6 +586,8 @@ export function ObjectSplit<T>(props: ObjectSplitProps<T>) {
   };
 
   const onListKeyDown = (event: KeyboardEvent) => {
+    // A control in the card has used the key, such as a list of options.
+    if (event.defaultPrevented) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
       event.preventDefault();
       move(1);
@@ -1097,22 +1100,18 @@ function TopBar(props: { search: string; onSearch: (query: string) => void }) {
         />
       </Show>
       <Show when={WITH_PERIOD.includes(owner.section())}>
-        <label class="owner-interval">
-          Период
-          <select
-            aria-label="Интервал"
-            value={owner.interval()}
-            onChange={(event) =>
-              owner.setInterval(
-                event.currentTarget.value as '24h' | '7d' | '30d'
-              )
-            }
-          >
-            <option value="24h">24 часа</option>
-            <option value="7d">7 дней</option>
-            <option value="30d">30 дней</option>
-          </select>
-        </label>
+        <OwnerSelect<'24h' | '7d' | '30d'>
+          inline
+          label="Период"
+          name="Интервал"
+          options={[
+            { value: '24h', label: '24 часа' },
+            { value: '7d', label: '7 дней' },
+            { value: '30d', label: '30 дней' },
+          ]}
+          value={owner.interval()}
+          onChange={(next) => owner.setInterval(next)}
+        />
       </Show>
       <div class="owner-topbar-end">
         <Show when={owner.freshness()}>
