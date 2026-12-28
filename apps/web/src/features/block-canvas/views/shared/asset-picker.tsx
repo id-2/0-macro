@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { MentionsMenuItem } from '@core/component/LexicalMarkdown/component/menu/MentionsMenu/components/MentionsMenuItem';
 import { createMentionPageLoader } from '@core/component/LexicalMarkdown/component/menu/MentionsMenu/hooks/createMentionPageLoader';
 import { useEntityMention } from '@core/component/LexicalMarkdown/component/menu/MentionsMenu/hooks/useEntityMention';
@@ -19,22 +20,58 @@ import {
   type JSX,
   Show,
 } from 'solid-js';
+import { match } from 'ts-pattern';
 import { VList, type VListHandle } from 'virtua/solid';
 import type { CanvasAsset } from '../../core/assets';
-import { type CanvasInsertMode, canInsertAsset } from '../../core/insert';
+import { type CanvasPickerMode, canInsertAsset } from '../../core/insert';
 
 false && ctrlJKMenuNavigation;
 
 const ROW_HEIGHT = 36;
 const TOUCH_ROW_HEIGHT = 44;
-const SEARCH_TEXT: Record<
-  CanvasInsertMode,
-  { label: string; placeholder: string }
-> = {
-  media: { label: 'Search media', placeholder: 'Find images or videos…' },
-  image: { label: 'Search images', placeholder: 'Find an image…' },
-  reference: { label: 'Search references', placeholder: 'Find a file…' },
+const FILE_TEXT = {
+  loading: 'Loading files',
+  empty: 'No matching files',
+  more: 'Load more',
 };
+interface PickerText {
+  label: string;
+  placeholder: string;
+  list: string;
+  loading: string;
+  empty: string;
+  more: string;
+}
+/** The canvas editor is not translated yet; a board is picked outside it. */
+const pickerText = (mode: CanvasPickerMode): PickerText =>
+  match(mode)
+    .with('media', () => ({
+      ...FILE_TEXT,
+      label: 'Search media',
+      placeholder: 'Find images or videos…',
+      list: 'Available media',
+    }))
+    .with('image', () => ({
+      ...FILE_TEXT,
+      label: 'Search images',
+      placeholder: 'Find an image…',
+      list: 'Available image',
+    }))
+    .with('reference', () => ({
+      ...FILE_TEXT,
+      label: 'Search references',
+      placeholder: 'Find a file…',
+      list: 'Available reference',
+    }))
+    .with('board', () => ({
+      label: t('kb.boardPickerSearch'),
+      placeholder: t('kb.boardPickerPlaceholder'),
+      list: t('kb.boardPickerList'),
+      loading: t('common.loading'),
+      empty: t('kb.boardPickerEmpty'),
+      more: t('kb.boardPickerMore'),
+    }))
+    .exhaustive();
 
 /**
  * Search the workspace for something to put on the canvas: images and videos,
@@ -42,13 +79,14 @@ const SEARCH_TEXT: Record<
  * results, for a view that offers another way in (uploading from the device).
  */
 export function CanvasAssetPicker(props: {
-  mode: CanvasInsertMode;
+  mode: CanvasPickerMode;
   onSelect: (asset: CanvasAsset) => void;
   onClose: () => void;
   /** Size the search field and the rows for fingers. */
   touch?: boolean;
   children?: JSX.Element;
 }) {
+  const text = () => pickerText(props.mode);
   const [search, setSearch] = createSignal('');
   const [index, setIndex] = createSignal(0);
   const searchTerm = debouncedDependent(search, 60);
@@ -127,14 +165,14 @@ export function CanvasAssetPicker(props: {
         <input
           type="search"
           role="combobox"
-          aria-label={SEARCH_TEXT[props.mode].label}
+          aria-label={text().label}
           aria-expanded="true"
           aria-autocomplete="list"
           aria-controls={listId}
           aria-activedescendant={
             selected() >= 0 ? `${listId}-${selected()}` : undefined
           }
-          placeholder={SEARCH_TEXT[props.mode].placeholder}
+          placeholder={text().placeholder}
           class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-placeholder"
           classList={{
             'h-7 text-sm': !props.touch,
@@ -172,7 +210,7 @@ export function CanvasAssetPicker(props: {
         <div
           id={listId}
           role="listbox"
-          aria-label={`Available ${props.mode}`}
+          aria-label={text().list}
           class="min-h-0 flex-1 overflow-hidden"
           classList={{ hidden: !items().length }}
         >
@@ -210,14 +248,14 @@ export function CanvasAssetPicker(props: {
         </div>
         <Show when={loading()}>
           <Skeleton.List
-            label="Loading files"
+            label={text().loading}
             count={items().length ? 2 : 6}
             class="px-1"
           />
         </Show>
         <Show when={!items().length && !loading() && !source.hasMore()}>
           <p role="status" class="px-3 py-3 text-xs text-ink-muted">
-            No matching files
+            {text().empty}
           </p>
         </Show>
         <Show when={source.hasMore()}>
@@ -228,7 +266,7 @@ export function CanvasAssetPicker(props: {
             disabled={loading()}
             onClick={() => fireAndForget(source.loadMore(), 'canvas-assets')}
           >
-            Load more
+            {text().more}
           </button>
         </Show>
       </div>

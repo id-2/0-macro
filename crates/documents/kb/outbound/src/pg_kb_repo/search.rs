@@ -233,6 +233,7 @@ pub async fn execute_single_search_query(
                               AND ($3::uuid IS NULL OR rm2.kb_database_id = $3)
                               AND ($5::text IS NULL OR rm2.inbox_state = $5)
                               AND (cardinality($6::text[]) = 0 OR lower(COALESCE(d2."fileType", '')) = ANY($6::text[]))
+                              AND ($14::boolean IS NULL OR (rm2.source_object_id IS NOT NULL) = $14)
                               AND (
                                   $4::text IS NULL
                                   OR d2."projectId" = $4
@@ -351,6 +352,7 @@ pub async fn execute_single_search_query(
                       )
                       AND ($5::text IS NULL OR rm.inbox_state = $5)
                       AND (cardinality($6::text[]) = 0 OR lower(COALESCE(d."fileType", '')) = ANY($6::text[]))
+                      AND ($14::boolean IS NULL OR (rm.source_object_id IS NOT NULL) = $14)
                       AND (
                           (cardinality($7::text[]) = 0 AND cardinality($8::text[]) = 0)
                           OR EXISTS (
@@ -463,6 +465,7 @@ pub async fn execute_single_search_query(
             .bind(vec_ref)
             .bind(sort_key)
             .bind(&escaped_like)
+            .bind(query.quotes)
             .fetch_all(pool)
             .await
             .map_err(anyhow::Error::from)?;
@@ -578,6 +581,7 @@ pub async fn execute_single_search_query(
                       )
                       AND ($5::text IS NULL OR rm.inbox_state = $5)
                       AND (cardinality($6::text[]) = 0 OR lower(COALESCE(d."fileType", '')) = ANY($6::text[]))
+                      AND ($13::boolean IS NULL OR (rm.source_object_id IS NOT NULL) = $13)
                       AND (
                           (cardinality($7::text[]) = 0 AND cardinality($8::text[]) = 0)
                           OR EXISTS (
@@ -689,6 +693,7 @@ pub async fn execute_single_search_query(
             .bind(offset)
             .bind(sort_key)
             .bind(&escaped_like)
+            .bind(query.quotes)
             .fetch_all(pool)
             .await
             .map_err(anyhow::Error::from)?;
@@ -765,6 +770,7 @@ pub async fn execute_single_search_query(
                   )
                   AND ($4::text IS NULL OR rm.inbox_state = $4)
                   AND (cardinality($5::text[]) = 0 OR lower(COALESCE(d."fileType", '')) = ANY($5::text[]))
+                  AND ($11::boolean IS NULL OR (rm.source_object_id IS NOT NULL) = $11)
                   AND (
                       (cardinality($6::text[]) = 0 AND cardinality($7::text[]) = 0)
                       OR EXISTS (
@@ -904,6 +910,7 @@ pub async fn execute_single_search_query(
         .bind(limit)
         .bind(offset)
         .bind(vec_ref)
+        .bind(query.quotes)
         .fetch_all(pool)
         .await
         .map_err(anyhow::Error::from)?;
@@ -1016,6 +1023,7 @@ pub async fn execute_single_search_query(
                   )
                   AND ($4::text IS NULL OR rm.inbox_state = $4)
                   AND (cardinality($5::text[]) = 0 OR lower(COALESCE(d."fileType", '')) = ANY($5::text[]))
+                  AND ($12::boolean IS NULL OR (rm.source_object_id IS NOT NULL) = $12)
                   AND (
                       (cardinality($6::text[]) = 0 AND cardinality($7::text[]) = 0)
                       OR EXISTS (
@@ -1126,6 +1134,7 @@ pub async fn execute_single_search_query(
         .bind(offset)
         .bind(query_vec)
         .bind(sort_key)
+        .bind(query.quotes)
         .fetch_all(pool)
         .await
         .map_err(anyhow::Error::from)?;
