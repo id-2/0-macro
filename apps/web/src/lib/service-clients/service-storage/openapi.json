@@ -72428,8 +72428,12 @@
       "ImportPage": {
         "type": "object",
         "description": "Admin list result, also supplying upload limits before a job exists.",
-        "required": ["jobs", "limits", "sourceBinding"],
+        "required": ["jobs", "limits", "sourceBinding", "importEnabled"],
         "properties": {
+          "importEnabled": {
+            "type": "boolean",
+            "description": "Whether this team may start an import; existing receipts stay readable."
+          },
           "jobs": {
             "type": "array",
             "items": {

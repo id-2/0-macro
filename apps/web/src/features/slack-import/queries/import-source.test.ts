@@ -86,7 +86,12 @@ function receipt(overrides: Partial<ImportProgress> = {}): ImportProgress {
   };
 }
 function page(job = receipt()): ImportPage {
-  return { jobs: [job], limits, sourceBinding: { kind: 'unbound' } };
+  return {
+    jobs: [job],
+    limits,
+    sourceBinding: { kind: 'unbound' },
+    importEnabled: true,
+  };
 }
 function fakeClient() {
   return {

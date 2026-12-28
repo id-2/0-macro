@@ -41,6 +41,7 @@ import channelLabels from './ru/channel-labels';
 import channelNotificationStacks from './ru/channel-notification-stacks';
 import channelSections from './ru/channel-sections';
 import channelUi from './ru/channel-ui';
+import channelView from './ru/channel-view';
 import channelsUi from './ru/channels-ui';
 import codexConnection from './ru/codex-connection';
 import commandMenu from './ru/command-menu';
@@ -171,6 +172,7 @@ export default {
   agentUi,
   aiStudio,
   channelUi,
+  channelView,
   routinesUi,
   routineCatalog,
   connectorImport,

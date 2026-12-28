@@ -1,8 +1,13 @@
 ---
-pr: 0
+pr: 99
 title: "fix(kb): bound clipped pages, scheduled rules and attached skills"
 date: 2026-12-27
 area: "kb"
+crates:
+  - "kb_capture"
+  - "kb_core"
+  - "kb_outbound"
+  - "skills_registry_outbound"
 paths:
   - "crates/documents/kb_capture/src/clipper.rs"
   - "crates/documents/kb/core/src/service.rs"
