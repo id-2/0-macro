@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 132
 title: "fix(desktop): release the menu bar icon on the main thread at quit"
 date: 2026-12-28
 area: "desktop"
@@ -13,7 +13,7 @@ source: written
 
 # fix(desktop): release the menu bar icon on the main thread at quit
 
-[#0](https://github.com/rox-one/rox/pull/0).
+[#132](https://github.com/rox-one/rox/pull/132).
 
 ## Symptom
 
