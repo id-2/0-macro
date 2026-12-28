@@ -165,3 +165,17 @@ it('rejects a self-hosted origin that carries a path', async () => {
     /VITE_ROX_SELF_HOSTED_ORIGIN must be/
   );
 });
+
+it.each([
+  ['https://app.example.test', 'https://app.example.test/app/login'],
+  ['http://localhost:8090', 'http://localhost:3000'],
+  ['http://alice.localhost:8090', 'http://localhost:3000'],
+])('ends a sign-out on %s at %s', async (origin, expected) => {
+  vi.stubEnv('MODE', 'development');
+  vi.stubEnv('VITE_LOCAL_SERVERS', 'ALL');
+  vi.stubEnv('VITE_LOCAL_BACKEND_ORIGIN', origin);
+  vi.stubGlobal('window', { location: new URL(origin) });
+  vi.resetModules();
+  const { SERVER_HOSTS } = await import('./servers');
+  expect(SERVER_HOSTS['auth-logout']).toBe(expected);
+});

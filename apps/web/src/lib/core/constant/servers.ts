@@ -137,11 +137,23 @@ export function usesLocalStackProxy(): boolean {
   );
 }
 
+/**
+ * Where the browser goes once the session has ended. Only a stack on this
+ * machine has FusionAuth on a local port; a deployment behind one public
+ * origin returns to its own sign-in page.
+ */
+function proxyLogoutUrl(origin: string): string {
+  const { hostname } = new URL(origin);
+  return hostname === 'localhost' || hostname.endsWith('.localhost')
+    ? serverHostLocal['auth-logout']
+    : `${origin}/app/login`;
+}
+
 function proxyServers(): Servers | undefined {
   if (!proxyOrigin) return undefined;
   return {
     ...singleOriginServers(proxyOrigin),
-    'auth-logout': serverHostLocal['auth-logout'],
+    'auth-logout': proxyLogoutUrl(proxyOrigin),
     'pdf-service': serverHostLocal['pdf-service'], // no local container
     flagpig: `${proxyOrigin}/flagpig`,
   };
