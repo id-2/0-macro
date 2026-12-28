@@ -79,6 +79,7 @@ import emailThread from './ru/email-thread';
 import emailViews from './ru/email-views';
 import entityActions from './ru/entity-actions';
 import entityIcons from './ru/entity-icons';
+import examples from './ru/examples';
 import externalChat from './ru/external-chat';
 import externalConversation from './ru/external-conversation';
 import feed from './ru/feed';
@@ -169,6 +170,7 @@ import tasksProjects from './ru/tasks-projects';
 import tasksView from './ru/tasks-view';
 import teamAgents from './ru/team-agents';
 import teamBotLimits from './ru/team-bot-limits';
+import teamConsumption from './ru/team-consumption';
 import teamJoin from './ru/team-join';
 import teamMembers from './ru/team-members';
 import teammatePeople from './ru/teammate-people';
@@ -269,6 +271,7 @@ export default {
   emailThread,
   emailViews,
   entityActions,
+  examples,
   entityIcons,
   githubConnect,
   home,
@@ -341,6 +344,7 @@ export default {
   taskDates,
   teamAgents,
   teamBotLimits,
+  teamConsumption,
   teamJoin,
   teammatePeople,
   teammateSidebar,

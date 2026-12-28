@@ -4517,6 +4517,9 @@ dependencies = [
  "team_agents_inbound",
  "team_agents_outbound",
  "team_id",
+ "team_usage_core",
+ "team_usage_inbound",
+ "team_usage_outbound",
  "teams_core",
  "teams_inbound",
  "teams_outbound",
@@ -18975,10 +18978,15 @@ name = "last_online_tracker_core"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "entity_access_core",
  "rootcause",
  "rox_user_id",
+ "serde",
+ "thiserror 2.0.18",
  "tokio",
  "tracing",
+ "utoipa",
+ "uuid",
  "workspace-hack",
 ]
 
@@ -18986,10 +18994,18 @@ dependencies = [
 name = "last_online_tracker_inbound"
 version = "0.1.0"
 dependencies = [
+ "axum",
+ "entity_access_core",
+ "entity_access_inbound",
  "last_online_tracker_core",
+ "model_error_response",
+ "rox_authorization_core",
+ "rox_authorization_inbound",
  "rox_user_id",
+ "thiserror 2.0.18",
  "tokio",
  "tracing",
+ "utoipa",
  "workspace-hack",
 ]
 
@@ -18997,11 +19013,16 @@ dependencies = [
 name = "last_online_tracker_outbound"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "chrono",
  "last_online_tracker_core",
  "redis",
  "rootcause",
+ "rox_db_migrator",
  "rox_user_id",
+ "sqlx",
+ "tracing",
+ "uuid",
  "workspace-hack",
 ]
 
@@ -30848,6 +30869,65 @@ dependencies = [
  "sqlx",
  "strum 0.27.2",
  "utoipa",
+ "workspace-hack",
+]
+
+[[package]]
+name = "team_usage_core"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "entity_access_core",
+ "rootcause",
+ "rox_user_id",
+ "serde",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "team_usage_inbound"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "bot_id",
+ "chrono",
+ "entity_access_core",
+ "entity_access_inbound",
+ "model_error_response",
+ "model_user",
+ "rootcause",
+ "rox_authorization_core",
+ "rox_authorization_inbound",
+ "rox_user_id",
+ "serde",
+ "team_usage_core",
+ "thiserror 2.0.18",
+ "tokio",
+ "tower 0.5.3",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "team_usage_outbound"
+version = "0.1.0"
+dependencies = [
+ "ai_usage_core",
+ "anyhow",
+ "chrono",
+ "rox_db_migrator",
+ "rox_user_id",
+ "sqlx",
+ "team_usage_core",
+ "tracing",
+ "uuid",
  "workspace-hack",
 ]
 

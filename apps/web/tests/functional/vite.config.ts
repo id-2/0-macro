@@ -185,6 +185,7 @@ export default defineConfig(async (environment) => {
             'task-status-settings/index.html'
           ),
           taskTree: resolve(directory, 'task-tree/index.html'),
+          teamConsumption: resolve(directory, 'team-consumption/index.html'),
         },
       },
     },

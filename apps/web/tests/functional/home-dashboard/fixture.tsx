@@ -55,6 +55,13 @@ const LISTS: Partial<Record<HomeWidgetId, HomeListState>> = {
     'Проверить раскладку главной на узком окне с очень длинным названием задачи, которое не помещается в одну строку',
     'Подготовить описание изменений'
   ),
+  'team-online': {
+    ...rows(),
+    items: [
+      { id: 'one', label: 'Первый участник (вы)', badge: 'В сети' },
+      { id: 'two', label: 'Второй участник', detail: '3 ч', onClick: () => {} },
+    ],
+  },
   'team-chats': { status: 'loading', items: [] },
   'drive-pinned': { status: 'ready', items: [] },
   'agents-mail': { status: 'error', items: [], retry: () => {} },
