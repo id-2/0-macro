@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { FetchWithTokenErrorCode } from '@core/util/fetchWithToken';
 import type { ResultError } from '@core/util/result';
 import type { PendingInteraction } from '@service-agent-fold/generated/types';
@@ -87,14 +88,14 @@ export function createToolApprovalController(
       if (result.isErr()) {
         source.onFailure(
           result.error.some((error) => error.code === 'CONFLICT')
-            ? 'That tool call was already answered'
-            : "Couldn't send your answer"
+            ? t('agentSession.alreadyAnswered')
+            : t('agentSession.answerNotSent')
         );
         return false;
       }
       return true;
     } catch {
-      source.onFailure("Couldn't send your answer");
+      source.onFailure(t('agentSession.answerNotSent'));
       return false;
     } finally {
       setAnswering(approvalId, undefined);

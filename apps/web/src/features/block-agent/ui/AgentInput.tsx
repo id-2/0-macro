@@ -2,7 +2,7 @@ import { t } from '@app/lib/i18n';
 import { getAttachmentKindFromFile } from '@channel/Input/utils/file-helpers';
 import { toast } from '@core/component/Toast/Toast';
 import { createResizeObserver } from '@solid-primitives/resize-observer';
-import { IMAGE_INPUT_WARNING } from '../state/image-input';
+import { imageInputWarning } from '../state/image-input';
 /**
  * The agent block's composer: the chat input's look and its markdown editing
  * surface (`MarkdownShell` over a lean `EditorConfigBuilder`), including `@`
@@ -198,7 +198,7 @@ export function AgentInput(props: AgentInputProps) {
       props.supportsImages === false
         ? files.filter((file) => getAttachmentKindFromFile(file) !== 'image')
         : files;
-    if (accepted.length !== files.length) toast.failure(IMAGE_INPUT_WARNING);
+    if (accepted.length !== files.length) toast.failure(imageInputWarning());
     if (accepted.length) props.onAttachFiles?.(accepted);
   };
 
@@ -404,7 +404,7 @@ export function AgentInput(props: AgentInputProps) {
                   sits on the composer's edge, not inside it. */}
               <Input.DropOverlay
                 class="rounded-[26.25px] touch:rounded-3xl"
-                hint="Drop files here to send them to the agent"
+                hint={t('agentSession.dropFiles')}
               />
             </Show>
             <div
@@ -520,15 +520,15 @@ export function AgentInput(props: AgentInputProps) {
                       fallback={
                         <SendButton
                           appearance="composer"
-                          tooltip="Send"
+                          tooltip={t('agentSession.send')}
                           disabled={!canSend()}
                           onClick={send}
                         />
                       }
                     >
                       <Button
-                        aria-label="Stop"
-                        tooltip="Stop"
+                        aria-label={t('common.agentStop')}
+                        tooltip={t('common.agentStop')}
                         variant={isTouchDevice() ? 'ghost' : 'secondary'}
                         size="icon-md"
                         disabled={props.disabled || props.readOnly}

@@ -12,18 +12,23 @@ import {
 } from '@app/features/block-agent/component/parts/shared';
 import { issueSessionAction } from '@app/features/block-agent/queries/issue-session-action';
 import { shownSessionModel } from '@app/features/block-agent/state/session-model';
-import { describeToolCall } from '@app/features/block-agent/state/tool-approval-wording';
+import {
+  describeToolCall,
+  owners,
+  yours,
+} from '@app/features/block-agent/state/tool-approval-wording';
+import { t } from '@app/lib/i18n';
 import { AgentSession } from '@core/agent-session/AgentSession';
 import { toast } from '@core/component/Toast/Toast';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { useAgentSessionQuery } from '@queries/agent-session/session';
+import { queryReadyGate } from '@queries/gate';
 import {
   MAGIC_CHIP_STATUSES,
   type MagicChipData,
   type MagicChipStatus,
 } from '@rox-one/lexical-core';
-import { useAgentSessionQuery } from '@queries/agent-session/session';
-import { queryReadyGate } from '@queries/gate';
 import type {
   FoldedMessage,
   FoldedStreamEvent,
@@ -199,11 +204,13 @@ export function createMagicChipModel(props: MagicChipData): {
         request,
         canAnswer: false,
         answering: false,
-        action: `Wants to ${describeToolCall(
-          { slug: request.serverSlug, name: request.serverName },
-          request.toolName,
-          session()?.ownerId === userId() ? 'your' : "the owner's"
-        )}`,
+        action: t('agentSession.wantsTo', {
+          action: describeToolCall(
+            { slug: request.serverSlug, name: request.serverName },
+            request.toolName,
+            session()?.ownerId === userId() ? yours() : owners()
+          ),
+        }),
       };
     }
     const tool = messages()
@@ -222,7 +229,7 @@ export function createMagicChipModel(props: MagicChipData): {
         ? {
             action:
               tool.detail.kind === 'terminal'
-                ? 'Run command'
+                ? t('agentSession.runCommand')
                 : toolLabel(tool.name),
             detail: toolCallDetail(tool),
           }

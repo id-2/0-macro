@@ -6,6 +6,7 @@
 
 import { DashboardToolView } from '@app/features/dynamic-ui/DashboardToolView.lazy';
 import type { View } from '@app/features/dynamic-ui/view';
+import { t } from '@app/lib/i18n';
 import { Telemetry } from '@rox-one/observability';
 import { Skeleton } from '@ui/components/Skeleton';
 import { ErrorBoundary, Show, Suspense } from 'solid-js';
@@ -21,7 +22,7 @@ export function DisplayResultsToolCall(props: {
   const failed = () => props.common.status === 'failed' || props.error != null;
   const unavailable = () => (
     <p class="text-xs text-ink-extra-muted" role="status">
-      Unable to display these results.
+      {t('agentSession.resultsUnavailable')}
     </p>
   );
 
@@ -39,7 +40,10 @@ export function DisplayResultsToolCall(props: {
         <Suspense
           fallback={
             <Show when={!pending()}>
-              <Skeleton.Root label="Loading results" class="w-full">
+              <Skeleton.Root
+                label={t('agentSession.loadingResults')}
+                class="w-full"
+              >
                 <Skeleton.Box radius="xl" class="h-40 w-full" />
               </Skeleton.Root>
             </Show>

@@ -5,10 +5,22 @@
  * in for one being created — resolved into the one the block consumes.
  */
 
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { WarmClaim } from '@queries/agent-session/warm';
 import type { AgentAction } from '@service-agent-harness/generated/schemas';
 import { createRoot } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const takeWarm = vi.hoisted(() =>
   vi.fn<() => { id?: string; claim: WarmClaim }>()

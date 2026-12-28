@@ -2,6 +2,7 @@ import {
   AdditiveSlot,
   ExclusiveSlot,
 } from '@app/lib/extension-host/views/extension-slot';
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { ToolApprovalAnswerDto } from '@service-agent-harness/generated/schemas';
 import { useOptionalAgentSession } from '../context/AgentSessionContext';
@@ -10,6 +11,7 @@ import {
   describeStandingApproval,
   describeToolCall,
   possessive,
+  yours,
 } from '../state/tool-approval-wording';
 import { ToolApprovalCard } from '../ui/ToolApprovalCard';
 
@@ -19,13 +21,14 @@ export function ToolApprovalRequest(props: { request: HeldToolApproval }) {
   const name = (userId: string | null | undefined) =>
     userId ? (session?.displayName(userId) ?? userId) : undefined;
   const approvals = () => session?.toolApprovals;
-  const owner = () => name(session?.session()?.ownerId) ?? 'the session owner';
+  const owner = () =>
+    name(session?.session()?.ownerId) ?? t('agentSession.sessionOwner');
   const server = () => ({
     slug: props.request.serverSlug,
     name: props.request.serverName,
   });
   const whose = () =>
-    approvals()?.canApprove() ? 'your' : possessive(owner());
+    approvals()?.canApprove() ? yours() : possessive(owner());
   const action = () =>
     describeToolCall(server(), props.request.toolName, whose());
   // Only a person can be remembered, not a bot acting on nobody's behalf.

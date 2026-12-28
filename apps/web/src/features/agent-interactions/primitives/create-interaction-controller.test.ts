@@ -1,12 +1,16 @@
 /** @vitest-environment jsdom */
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { IssueResult } from '@core/agent-session/AgentSession';
 import type { PendingInteraction } from '@service-agent-fold/generated/types';
 import type { AgentAction } from '@service-agent-harness/generated/schemas';
 import { err, ok } from 'neverthrow';
 import { createRoot, createSignal } from 'solid-js';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { InteractionResponse } from '../context/interaction';
 import { createInteractionController } from './create-interaction-controller';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const permission = {
   kind: 'permission',

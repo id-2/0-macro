@@ -11,6 +11,7 @@
  * Only registered result renderers supply disclosures; raw payloads stay hidden.
  */
 
+import { t } from '@app/lib/i18n';
 import {
   hasToolRenderer,
   RenderTool,
@@ -174,8 +175,8 @@ function responseError(response: ToolResponse | undefined): string | undefined {
   if (typeof data !== 'object' || data === null) return undefined;
   if ('success' in data && data.success === false) {
     return 'message' in data && typeof data.message === 'string'
-      ? data.message || 'The tool did not succeed.'
-      : 'The tool did not succeed.';
+      ? data.message || t('agentSession.toolFailed')
+      : t('agentSession.toolFailed');
   }
   return undefined;
 }

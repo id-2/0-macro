@@ -12,6 +12,7 @@ import { requestAgentDetail } from '@app/features/settings/agentSettingsState';
 import { ConnectorsOutageBanner } from '@app/features/settings/connections/outage-banner';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
+import { t } from '@app/lib/i18n';
 import {
   usePaneContext,
   useSplitRouter,
@@ -199,15 +200,15 @@ function AgentBlockContent(props: {
               when={accessDenied()}
               fallback={
                 <LoadErrorPanel
-                  title="Unable to load this agent session"
+                  title={t('agentSession.loadFailed')}
                   onRetry={loadRetryable() ? retryLoad : undefined}
                 />
               }
             >
               <EmptyStatePanel
                 centered
-                title="You don't have access to this agent session"
-                description="Ask a participant to share it with you."
+                title={t('agentSession.noAccess')}
+                description={t('agentSession.askParticipant')}
               />
             </Show>
           }
@@ -215,11 +216,14 @@ function AgentBlockContent(props: {
           {(error) => (
             <EmptyStatePanel
               centered
-              title="Unable to start this agent"
+              title={t('agentSession.startFailed')}
               description={error()}
               primaryAction={
                 retryStartup()
-                  ? { label: 'Retry', onClick: () => retryStartup()?.() }
+                  ? {
+                      label: t('common.retry'),
+                      onClick: () => retryStartup()?.(),
+                    }
                   : undefined
               }
             />

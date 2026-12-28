@@ -14,6 +14,7 @@ import {
   ExclusiveSlot,
   toolResultQualifier,
 } from '@app/lib/extension-host/views/extension-slot';
+import { t } from '@app/lib/i18n';
 import { hasToolRenderer } from '@core/component/AI/component/tool/handler';
 import { type JSX, Match, Show, Switch } from 'solid-js';
 import { isCodeModeSupportCall } from '../../state/code-mode-support';
@@ -84,7 +85,7 @@ export function ToolCallPart(props: {
     status: status(),
     unsuccessful: failed(),
     stopped: stopped(),
-    trailing: stopped() ? 'Stopped' : undefined,
+    trailing: stopped() ? t('agentSession.stopped') : undefined,
   });
 
   // Non-keyed matches preserve the disclosure when a streamed update replaces

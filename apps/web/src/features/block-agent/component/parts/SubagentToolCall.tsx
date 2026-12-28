@@ -4,6 +4,7 @@
  * same part components), and what it reported back.
  */
 
+import { t } from '@app/lib/i18n';
 import { modelLabel } from '@core/component/AI/constant/model-label';
 import type {
   MessagePart,
@@ -27,13 +28,15 @@ type SubagentDetail = Extract<ToolDetail, { kind: 'subagent' }>;
 function resultSummary(result: SubagentResult): string | undefined {
   const facts: string[] = [];
   if (result.toolUses != null) {
-    facts.push(result.toolUses === 1 ? '1 tool' : `${result.toolUses} tools`);
+    facts.push(t('agentSession.toolCount', { count: result.toolUses }));
   }
   if (result.durationMs != null) {
     facts.push(
       result.durationMs >= 1000
-        ? `${(result.durationMs / 1000).toFixed(1)}s`
-        : `${result.durationMs}ms`
+        ? t('agentSession.seconds', {
+            value: (result.durationMs / 1000).toFixed(1),
+          })
+        : t('agentSession.milliseconds', { value: result.durationMs })
     );
   }
   return facts.length > 0 ? facts.join(' · ') : undefined;
@@ -95,7 +98,10 @@ export function SubagentToolCall(props: {
     inFlight: working() && props.context.inFlight,
   });
   const subtitle = () =>
-    [props.detail.agentType, props.detail.background ? 'background' : undefined]
+    [
+      props.detail.agentType,
+      props.detail.background ? t('agentSession.background') : undefined,
+    ]
       .filter(Boolean)
       .join(' · ') || undefined;
   // Delegated work can run for minutes, so the row always says where it is.
@@ -104,9 +110,9 @@ export function SubagentToolCall(props: {
     (props.detail.result?.error != null
       ? undefined
       : working()
-        ? 'Running'
+        ? t('agentSession.running')
         : (props.detail.result && resultSummary(props.detail.result)) ||
-          'Done');
+          t('agentSession.done'));
   const hasBody = () =>
     props.detail.prompt != null ||
     props.detail.children.length > 0 ||
@@ -125,7 +131,9 @@ export function SubagentToolCall(props: {
           <Show when={props.detail.prompt}>
             {(prompt) => (
               <section class="flex flex-col gap-1">
-                <h4 class="text-xs text-ink-disabled">Instructions</h4>
+                <h4 class="text-xs text-ink-disabled">
+                  {t('agentSession.instructions')}
+                </h4>
                 <blockquote class="max-h-40 overflow-y-auto overscroll-contain border-l-2 border-edge-muted pl-2 text-xs text-ink-muted whitespace-pre-wrap wrap-break-word">
                   {prompt()}
                 </blockquote>
@@ -135,7 +143,7 @@ export function SubagentToolCall(props: {
           <Show when={props.detail.children.length > 0}>
             <div
               role="region"
-              aria-label="Agent activity"
+              aria-label={t('agentSession.agentActivity')}
               tabIndex={0}
               class="flex max-h-40 flex-col overflow-y-auto overscroll-contain border-l-2 border-edge-muted pl-2"
             >
@@ -156,7 +164,9 @@ export function SubagentToolCall(props: {
           <Show when={props.detail.result}>
             {(result) => (
               <section class="flex flex-col gap-1">
-                <h4 class="text-xs text-ink-disabled">Result</h4>
+                <h4 class="text-xs text-ink-disabled">
+                  {t('agentSession.result')}
+                </h4>
                 <Show when={result().error}>
                   {(error) => <FoldedOutput text={error()} />}
                 </Show>
@@ -172,7 +182,7 @@ export function SubagentToolCall(props: {
                 </Show>
                 <Show when={result().tokens != null}>
                   <span class="text-xs text-ink-extra-muted">
-                    {result().tokens?.toLocaleString()} tokens
+                    {t('agentSession.tokens', { count: result().tokens ?? 0 })}
                   </span>
                 </Show>
               </section>

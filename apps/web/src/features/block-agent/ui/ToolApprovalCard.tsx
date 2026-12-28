@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import ShieldCheck from '@icon/system/regular/shield-check.svg';
 import { Button, Card, Item } from '@ui';
 import { Show } from 'solid-js';
@@ -33,14 +34,13 @@ export type ToolApprovalCardProps = {
  * "waiting for the owner" with a way out for everyone else.
  */
 export function ToolApprovalCard(props: ToolApprovalCardProps) {
-  const asker = () =>
-    props.ownTurn ? 'the agent' : (props.requester ?? 'A bot');
+  const asker = () => props.requester ?? t('agentSession.aBot');
   return (
     <Card
       variant="filled"
       depth={3}
       role="region"
-      aria-label="Tool approval request"
+      aria-label={t('agentSession.approvalRequest')}
       class="overflow-hidden text-ink"
     >
       <Card.Header class="pb-2">
@@ -51,19 +51,26 @@ export function ToolApprovalCard(props: ToolApprovalCardProps) {
           <Item.Content class="gap-0.5">
             <Card.Title>
               {props.canApprove
-                ? 'Approval needed'
-                : `Waiting for ${props.owner} to approve`}
+                ? t('agentSession.approvalNeeded')
+                : t('agentSession.waitingOwner', { owner: props.owner })}
             </Card.Title>
             <Card.Description class="leading-5 [overflow-wrap:anywhere]">
               {props.ownTurn
-                ? `The agent wants to ${props.action}.`
-                : `${asker()} asked the agent to ${props.action}.`}
+                ? t('agentSession.agentWants', { action: props.action })
+                : t('agentSession.askedAgent', {
+                    name: asker(),
+                    action: props.action,
+                  })}
             </Card.Description>
             <Show when={props.canApprove && props.standing}>
               {(standing) => (
                 <Card.Metadata class="mt-0.5 leading-4 [overflow-wrap:anywhere]">
-                  Always allow lets {asker()} {standing()} in this session
-                  without asking you.
+                  {props.ownTurn
+                    ? t('agentSession.alwaysAllowAgent', { action: standing() })
+                    : t('agentSession.alwaysAllowPerson', {
+                        name: asker(),
+                        action: standing(),
+                      })}
                 </Card.Metadata>
               )}
             </Show>
@@ -83,7 +90,7 @@ export function ToolApprovalCard(props: ToolApprovalCardProps) {
                 disabled={props.disabled}
                 onClick={() => props.onCancel()}
               >
-                Cancel
+                {t('common.cancel')}
               </Button>
             </Show>
           }
@@ -95,7 +102,7 @@ export function ToolApprovalCard(props: ToolApprovalCardProps) {
             disabled={props.disabled}
             onClick={() => props.onDeny()}
           >
-            Decline
+            {t('agentSession.decline')}
           </Button>
           <Card.Actions class="ml-auto">
             <Show when={props.standing}>
@@ -106,7 +113,7 @@ export function ToolApprovalCard(props: ToolApprovalCardProps) {
                 disabled={props.disabled}
                 onClick={() => props.onApproveAlways()}
               >
-                Always allow
+                {t('agentSession.alwaysAllow')}
               </Button>
             </Show>
             <Button
@@ -116,7 +123,7 @@ export function ToolApprovalCard(props: ToolApprovalCardProps) {
               disabled={props.disabled}
               onClick={() => props.onApprove()}
             >
-              Approve
+              {t('agentSession.approve')}
             </Button>
           </Card.Actions>
         </Show>

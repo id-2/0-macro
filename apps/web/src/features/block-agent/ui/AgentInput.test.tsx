@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { $createQuoteNode, QuoteNode } from '@lexical/rich-text';
 import {
   $createParagraphNode,
@@ -15,8 +16,19 @@ import { preloadAgentFold } from '@core/agent-fold/client';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { Portal } from 'solid-js/web';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { AGENT_INPUT_TEXT_AREA_ID, AgentInput } from './AgentInput';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('@service-connection/websocket', () => ({
   ws: { addEventListener: vi.fn(), send: vi.fn() },
@@ -542,6 +554,8 @@ it('keeps an attached image and text unsent while the selected model is text-onl
 });
 
 describe('request options in the split and phone session composer', () => {
+  beforeAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
+  afterAll(() => setInterfaceLanguage('en'));
   beforeEach(() => localStorage.clear());
 
   it('sends the previewed message and offers the agent editor', () => {
