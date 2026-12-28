@@ -37,7 +37,7 @@ export function SectionPlan() {
           style={{
             'font-family': 'display',
             'font-size': breakpoint() ? '24px' : '32px',
-            'font-weight': 'calc(315 + var(--cream-slab-weight-increase, 0))',
+            'font-weight': 'var(--site-heading-weight)',
             'letter-spacing': '-0.02em',
             'line-height': breakpoint() ? '28px' : '36px',
           }}
@@ -91,8 +91,7 @@ export function SectionPlan() {
                 color: 'var(--a0)',
                 'font-family': 'display',
                 'font-size': '14px',
-                'font-weight':
-                  'calc(315 + var(--cream-slab-weight-increase, 0))',
+                'font-weight': 'var(--site-heading-weight)',
                 'letter-spacing': '0.04em',
               }}
             >
@@ -102,8 +101,7 @@ export function SectionPlan() {
               style={{
                 'font-family': 'display',
                 'font-size': breakpoint() ? '20px' : '24px',
-                'font-weight':
-                  'calc(315 + var(--cream-slab-weight-increase, 0))',
+                'font-weight': 'var(--site-heading-weight)',
                 'letter-spacing': '-0.02em',
                 'line-height': breakpoint() ? '24px' : '28px',
                 'max-width': '240px',

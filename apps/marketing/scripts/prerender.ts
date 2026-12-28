@@ -1,6 +1,5 @@
 import downloadRedirects from '../seo/download-redirects.json';
 import redirects from '../seo/page-redirects.json';
-import { LIGHT_PATHS } from '../src/features/setup/sitePalette';
 /**
  * Build-time Solid SSR for the homepage and public feature pages.
  *
@@ -101,7 +100,6 @@ const STATIC_ROUTES = [
 // the build manifest so prerendered pages link their stylesheets up front (no
 // flash of unstyled content) and preload their chunks.
 const ROUTE_MODULES: Array<[RegExp, string]> = [
-  [/^\/$/, 'src/features/marketing/components/HomepageSections.tsx'],
   [/^\/forms$/, 'src/features/marketing/views/ProductFormsPage.tsx'],
   [
     /^\/(spreadsheets|databases|canvas|snippets|calendar|booking-links|drive|routines|skills)$/,
@@ -182,7 +180,6 @@ function collectChunkAssets(
 // Short, human-readable names for each route, used for breadcrumb trails.
 // Google promotes these into the per-page hierarchy shown under a result.
 const ROUTE_LABELS: Record<string, string> = {
-  '/': 'Home',
   '/replace-apps': 'Replace 27+ apps',
   '/legal': 'Legal',
   '/terms': 'Terms',
@@ -439,12 +436,9 @@ function buildHtml(
 ): string {
   // Replace the template's default SEO tags with the route's own.
   let html = template
+    .replace('<html lang="en"', `<html lang="${seo.lang ?? 'en'}"`)
     .replace(/[ \t]*<title>.*?<\/title>\n?/s, '')
     .replace(/[ \t]*<(?:meta|link)\s[^>]*data-seo[^>]*>\n?/g, '');
-
-  // Without scripts nothing else would give a light-only page its colors.
-  if (LIGHT_PATHS.test(route))
-    html = html.replace('<html ', '<html data-palette="cream" ');
 
   // Bake the theme into the head, keeping charset ahead of large attributes.
   // Runtime theme changes still take precedence through <html>'s inline style.
@@ -535,13 +529,6 @@ function writeSitemapAndRobots(
   );
 }
 
-const JOURNEY_SEO: PageSeo = {
-  title: 'Rox — The unified workspace for your company.',
-  description:
-    'Email, messages, tasks, and agents in one inbox. CRDT documents with live agent edits, workspace search and memory, and a CRM built from your email.',
-  path: '/',
-};
-
 async function main(): Promise<void> {
   const templatePath = path.join(DIST_DIR, 'index.html');
   const manifestPath = path.join(DIST_DIR, '.vite/manifest.json');
@@ -598,11 +585,11 @@ async function main(): Promise<void> {
   const homepage = await renderHomepage();
   fs.writeFileSync(
     path.join(DIST_DIR, 'index.html'),
-    buildHtml(template, manifest, '/', homepage.html, JOURNEY_SEO)
+    buildHtml(template, manifest, '/', homepage.html, homepage.seo)
       .replace('<div id="root"', '<div id="root" data-hydrate-homepage')
       .replace('</head>', `${homepage.hydration}</head>`)
   );
-  writeSitemapAndRobots([{ route: '/', seo: JOURNEY_SEO }, ...rendered]);
+  writeSitemapAndRobots([{ route: '/', seo: homepage.seo }, ...rendered]);
 
   console.log(
     `[prerender] Wrote ${rendered.length} pages + sitemap.xml + robots.txt`
@@ -622,9 +609,10 @@ function journeyHtml(seo: PageSeo, structuredData: string[] = []): string {
   );
 }
 const start = journeyHtml({
-  ...JOURNEY_SEO,
   path: '/start',
   title: 'Get started with Rox',
+  description:
+    'Email, messages, tasks, and agents in one inbox. CRDT documents with live agent edits, workspace search and memory, and a CRM built from your email.',
   noindex: true,
 });
 fs.mkdirSync(path.join(DIST_DIR, 'start'), { recursive: true });

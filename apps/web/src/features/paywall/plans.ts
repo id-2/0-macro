@@ -150,14 +150,9 @@ const ACTIVE_ROUTINES: Record<PlanTier, number> = {
   max: 10_000,
 };
 
-/** The storage each plan is sold with, in GB. The server's plan catalog has no
- * storage yet, so this is copy, not a limit read from it. */
-const PLAN_STORAGE_GB: Record<PlanTier, number> = {
-  free: 5,
-  premium: 100,
-  business: 500,
-  max: 1000,
-};
+/** Everyone's storage on any plan, in GB, until the operator raises a plan's:
+ * the server's catalog then carries it. Mirrors `PERSONAL_QUOTA_BYTES`. */
+const BUILT_IN_STORAGE_GB = 1000;
 
 const byTier = (
   value: (tier: PlanTier) => string
@@ -176,12 +171,29 @@ export const planUsageLabels = () => ({
   max: t('onboardingPlans.usageMax'),
 });
 
-export const planActiveRoutines = () =>
-  byTier((tier) => ACTIVE_ROUTINES[tier].toLocaleString(formatLocale()));
+const activeRoutines = (tier: PlanTier, catalog?: PlanCatalog): number =>
+  catalog?.[tier]?.maxActiveRoutines ?? ACTIVE_ROUTINES[tier];
 
-export const planStorageLabels = () =>
+const storageGb = (tier: PlanTier, catalog?: PlanCatalog): number => {
+  const bytes = catalog?.[tier]?.storageBytes;
+  return bytes === undefined ? BUILT_IN_STORAGE_GB : bytes / 1e9;
+};
+
+function storageBenefit(tier: PlanTier, catalog?: PlanCatalog): string {
+  const gb = storageGb(tier, catalog);
+  return gb >= 1000
+    ? t('settingsPlans.storageTb', { count: gb / 1000 })
+    : t('settingsPlans.storageGb', { count: gb });
+}
+
+export const planActiveRoutines = (catalog?: PlanCatalog) =>
+  byTier((tier) =>
+    activeRoutines(tier, catalog).toLocaleString(formatLocale())
+  );
+
+export const planStorageLabels = (catalog?: PlanCatalog) =>
   byTier((tier) => {
-    const gb = PLAN_STORAGE_GB[tier];
+    const gb = storageGb(tier, catalog);
     return gb >= 1000
       ? t('onboardingPlans.tb', { count: gb / 1000 })
       : t('onboardingPlans.gb', { count: gb });
@@ -195,6 +207,13 @@ export type PlanTerms = {
   includedAiCents: number;
   /** Whether a new purchase or plan move may pick this plan today. */
   purchasable: boolean;
+  /** Absent from an older server; the constants above stand in. */
+  maxActiveRoutines?: number;
+  /** Set only where the operator chose the plan's storage. */
+  storageBytes?: number;
+  description?: string;
+  /** The operator's own list, shown instead of the built-in bullets. */
+  benefits?: readonly string[];
 };
 
 /**
@@ -210,6 +229,10 @@ export function toPlanCatalog(
     annual_price_per_month_cents?: number | null;
     included_ai_cents_per_seat: number;
     purchasable: boolean;
+    max_active_routines?: number;
+    storage_quota_bytes?: number | null;
+    description?: string | null;
+    benefits?: readonly string[] | null;
   }[]
 ): PlanCatalog {
   return Object.fromEntries(
@@ -220,6 +243,10 @@ export function toPlanCatalog(
         annualPerMonthCents: entry.annual_price_per_month_cents ?? undefined,
         includedAiCents: entry.included_ai_cents_per_seat,
         purchasable: entry.purchasable,
+        maxActiveRoutines: entry.max_active_routines,
+        storageBytes: entry.storage_quota_bytes ?? undefined,
+        description: entry.description ?? undefined,
+        benefits: entry.benefits ?? undefined,
       },
     ])
   );
@@ -259,15 +286,18 @@ function planUsage(tier: PlanTier, catalog: PlanCatalog | undefined): string {
   });
 }
 
-/** Billing and paywall bullets; the Free and Pro usage lines need the flag. */
+/** Billing and paywall bullets; the Free and Pro usage lines need the flag.
+ * The operator's own list replaces them all. */
 export function planBenefits(
   tier: PlanTier,
   aiUsageBilling: boolean,
   catalog?: PlanCatalog
 ): string[] {
+  const own = catalog?.[tier]?.benefits;
+  if (own?.length) return [...own];
   const usage = planUsage(tier, catalog);
   const routines = t('settingsPlans.routines', {
-    count: ACTIVE_ROUTINES[tier],
+    count: activeRoutines(tier, catalog),
   });
   return match(tier)
     .with('free', () => [
@@ -276,7 +306,7 @@ export function planBenefits(
       t('settingsPlans.mcp'),
       routines,
       t('settingsPlans.inboxes', { count: 2 }),
-      t('settingsPlans.storageGb', { count: PLAN_STORAGE_GB.free }),
+      storageBenefit('free', catalog),
     ])
     .with('premium', () => [
       t('settingsPlans.allAgents'),
@@ -284,7 +314,7 @@ export function planBenefits(
       ...(aiUsageBilling ? [usage] : []),
       routines,
       t('settingsPlans.inboxesUnlimited'),
-      t('settingsPlans.storageGb', { count: PLAN_STORAGE_GB.premium }),
+      storageBenefit('premium', catalog),
     ])
     .with('business', () => [
       t('settingsPlans.everythingIn', { plan: PREMIUM_PLAN.name }),
@@ -293,12 +323,13 @@ export function planBenefits(
       t('settingsPlans.security'),
       t('settingsPlans.invoicing'),
       t('settingsPlans.support'),
+      storageBenefit('business', catalog),
     ])
     .with('max', () => [
       t('settingsPlans.everythingIn', { plan: BUSINESS_PLAN.name }),
       usage,
       routines,
-      t('settingsPlans.storageTb', { count: PLAN_STORAGE_GB.max / 1000 }),
+      storageBenefit('max', catalog),
     ])
     .exhaustive();
 }

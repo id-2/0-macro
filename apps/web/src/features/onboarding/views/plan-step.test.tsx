@@ -366,7 +366,8 @@ it('shows the plan offer and table in Russian', () => {
     cleanup();
     setupComparison();
     expect(screen.getByText('В 10 раз больше')).toBeTruthy();
-    expect(screen.getByText('1 ТБ')).toBeTruthy();
+    // Every plan comes with the same storage.
+    expect(screen.getAllByText('1 ТБ').length).toBe(4);
     expect(
       screen.getByRole('button', { name: 'Продолжить с Free' })
     ).toBeTruthy();

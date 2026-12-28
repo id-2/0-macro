@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from '@app/lib/split-router';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { lazy } from '@core/util/lazy';
 import { Button } from '@ui/components/Button';
 import {
   type Accessor,
@@ -14,6 +15,7 @@ import {
   onCleanup,
   type ParentProps,
   Show,
+  Suspense,
   Switch,
   untrack,
   useContext,
@@ -41,6 +43,7 @@ import { Keys } from './Keys';
 import { Limits } from './Limits';
 import { Monitoring } from './Monitoring';
 import { OwnerOverview } from './Overview';
+import { Plans } from './Plans';
 import { OwnerDiff, OwnerTime } from './present';
 import { Services } from './Services';
 import { SupplyPools } from './SupplyPools';
@@ -53,11 +56,18 @@ import './owner-admin.css';
 // opaque in-memory keys and never touches the URL (no personal data in URL).
 // ---------------------------------------------------------------------------
 
+// Loaded on demand: it brings the Home editor and the plugin list along.
+const Defaults = lazy(async () => ({
+  default: (await import('./Defaults')).Defaults,
+}));
+
 export const OWNER_SECTIONS = [
   'overview',
   'supply',
+  'plans',
   'allocations',
   'team_limits',
+  'defaults',
   'admins',
   'people',
   'companies',
@@ -78,8 +88,10 @@ export type OwnerSection = (typeof OWNER_SECTIONS)[number];
 const SECTION_LABELS: Record<OwnerSection, string> = {
   overview: 'Обзор',
   supply: 'Источники и пулы',
-  allocations: 'Лимиты и шаблоны тарифов',
+  plans: 'Тарифы',
+  allocations: 'Лимиты моделей',
   team_limits: 'Лимиты команд',
+  defaults: 'Настройки по умолчанию',
   admins: 'Доступ в эту панель',
   people: 'Люди',
   companies: 'Компании',
@@ -110,8 +122,9 @@ const OWNER_NAVIGATION: readonly [
   { label: SECTION_LABELS.feed, sections: ['feed'] },
   {
     label: 'Тарифы и лимиты',
-    sections: ['allocations', 'team_limits', 'rules'],
+    sections: ['plans', 'allocations', 'team_limits', 'rules'],
   },
+  { label: SECTION_LABELS.defaults, sections: ['defaults'] },
   { label: 'Модели и расход', sections: ['supply', 'spend', 'capacity'] },
   { label: 'Мониторинг', sections: ['services', 'grafana'] },
   { label: SECTION_LABELS.audit, sections: ['audit'] },
@@ -1219,6 +1232,16 @@ export function OwnerAdminRoot() {
     void owner.section();
     setSearch('');
   });
+  // On a phone the tabs are one scrolling row, so the open one may be outside.
+  const keepInView = (tab: HTMLElement, isOpen: () => boolean) =>
+    createEffect(
+      on(isOpen, (open) => {
+        if (open)
+          requestAnimationFrame(() =>
+            tab.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+          );
+      })
+    );
   const directorySection = () =>
     DIRECTORY_SECTIONS.find((name) => name === owner.section());
   const denied = createMemo(() => {
@@ -1234,6 +1257,7 @@ export function OwnerAdminRoot() {
           <For each={OWNER_NAVIGATION}>
             {(item, index) => (
               <button
+                ref={(tab) => keepInView(tab, () => group() === item)}
                 type="button"
                 role="tab"
                 id={`owner-tab-${item.sections[0]}`}
@@ -1335,6 +1359,9 @@ export function OwnerAdminRoot() {
               <Match when={owner.section() === 'supply'}>
                 <SupplyPools search={search()} />
               </Match>
+              <Match when={owner.section() === 'plans'}>
+                <Plans />
+              </Match>
               <Match when={owner.section() === 'allocations'}>
                 <AllocationsMatrix
                   search={search()}
@@ -1343,6 +1370,11 @@ export function OwnerAdminRoot() {
               </Match>
               <Match when={owner.section() === 'team_limits'}>
                 <TeamLimits search={search()} />
+              </Match>
+              <Match when={owner.section() === 'defaults'}>
+                <Suspense fallback={<OwnerLoading />}>
+                  <Defaults />
+                </Suspense>
               </Match>
               <Match when={owner.section() === 'admins'}>
                 <Admins />

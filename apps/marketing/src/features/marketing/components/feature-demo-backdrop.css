@@ -29,9 +29,9 @@
 }
 html[data-theme-light='true'] .feature-demo-backdrop { opacity: .6; }
 
-.feature-page-section :is(.calendar-story, .forms-story, .benefit-graphic) > .feature-demo-backdrop {
+.feature-page-section :is(.calendar-story, .forms-story) > .feature-demo-backdrop {
   inset: -108px -120px;
   --workspace-dots-opacity: .4;
   --workspace-grain-opacity: .24;
 }
-.feature-page-section :is(.calendar-story, .forms-story, .benefit-graphic) > .feature-demo-backdrop::before { opacity: .7; }
+.feature-page-section :is(.calendar-story, .forms-story) > .feature-demo-backdrop::before { opacity: .7; }

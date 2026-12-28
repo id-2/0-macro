@@ -1179,3 +1179,53 @@ async fn pruning_deletes_only_old_change_log_entries(pool: PgPool) {
         .unwrap();
     assert_eq!(left, 1);
 }
+
+/// The nightly pass still finds someone seen in the last week, so a closed
+/// account has to be refused where a generation starts.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_closed_accounts_generation_does_not_start(pool: PgPool) {
+    insert_user(&pool, OWNER).await;
+    insert_user(&pool, OTHER).await;
+    let account = Uuid::now_v7();
+    sqlx::query!(
+        "INSERT INTO accounts (id, status) VALUES ($1, 'closed')",
+        account
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query!(
+        "INSERT INTO account_user_links (account_id, user_profile_id, is_primary)
+         VALUES ($1, $2, TRUE)",
+        account,
+        OWNER,
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let repo = PgGenerationRepo::new(pool.clone());
+    let new = |user: &str, trigger| NewGeneration {
+        id: Uuid::now_v7(),
+        user: person(user),
+        trigger,
+        attempt: 1,
+        started_at: Utc::now(),
+        after: None,
+    };
+
+    for trigger in [GenerationTrigger::Nightly, GenerationTrigger::Manual] {
+        assert!(!repo.insert(&new(OWNER, trigger)).await.unwrap());
+    }
+    let other = new(OTHER, GenerationTrigger::Nightly);
+    assert!(repo.insert(&other).await.unwrap());
+
+    sqlx::query!(
+        "UPDATE accounts SET status = 'active' WHERE id = $1",
+        account
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let restored = new(OWNER, GenerationTrigger::Nightly);
+    assert!(repo.insert(&restored).await.unwrap());
+}

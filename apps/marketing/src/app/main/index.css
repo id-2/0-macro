@@ -3,7 +3,7 @@
 
 /* Legacy page aliases use the same variable fonts as the homepage. */
 @font-face {
-  src: url('/fonts/roboto-slab-variable.woff2') format('woff2');
+  src: url('/fonts/inter-variable.woff2') format('woff2');
   font-family: 'display';
   font-weight: 100 900;
   font-display: swap;
@@ -192,16 +192,16 @@ body{
   min-width: 0;
 }
 
-input:not(.dummy-workspace input), button:not(.dummy-workspace button){
+input:not(.dummy-workspace input, .rx input), button:not(.dummy-workspace button, .rx button){
   font-family: 'Inter Variable', Inter, sans-serif;
   color: var(--c4);
   font-size: 15px;
 }
-input:not(.dummy-workspace input)::placeholder{
+input:not(.dummy-workspace input, .rx input)::placeholder{
   color: oklch(from var(--c4) l c h / 0.6);
 }
 
-a:not(.dummy-workspace a, .site-header a, .macro-homepage a){
+a:not(.dummy-workspace a, .rx a, .site-nav-start, .site-nav-demo){
   transition: color var(--transition);
   text-decoration: none;
   color: var(--c2);
@@ -230,7 +230,7 @@ a:not(.dummy-workspace a, .site-header a, .macro-homepage a){
     color: var(--a0) !important;
     transition: none !important;
   }
-  a:hover{
+  a:where(:not(.rx a, .site-nav-start, .site-nav-demo)):hover{
     transition: none;
     color: var(--a0);
   }
@@ -425,9 +425,9 @@ button:is(
 
 .lifetime-pricing__header h2 {
   color: var(--c1);
-  font-family: 'display';
+  font-family: var(--site-heading-font);
   font-size: clamp(40px, 5vw, 56px);
-  font-weight: calc(315 + var(--cream-slab-weight-increase, 0));
+  font-weight: var(--site-heading-weight);
   letter-spacing: -0.035em;
   line-height: 1.02;
   margin: 0;
@@ -594,9 +594,9 @@ button:is(
 
 .lifetime-pricing__price span:first-child {
   color: var(--c0);
-  font-family: 'display';
+  font-family: var(--site-heading-font);
   font-size: 52px;
-  font-weight: calc(315 + var(--cream-slab-weight-increase, 0));
+  font-weight: var(--site-heading-weight);
   letter-spacing: -0.035em;
   line-height: 1;
 }
@@ -730,9 +730,9 @@ button:is(
 
 .lifetime-pricing__header h2 {
   color: var(--c1);
-  font-family: 'display';
+  font-family: var(--site-heading-font);
   font-size: clamp(34px, 4vw, 46px);
-  font-weight: calc(315 + var(--cream-slab-weight-increase, 0));
+  font-weight: var(--site-heading-weight);
   letter-spacing: -0.035em;
   line-height: 1.06;
   margin: 0;
@@ -814,9 +814,9 @@ button:is(
 
 .lifetime-pricing__card h3 {
   color: var(--a0);
-  font-family: 'display';
+  font-family: var(--site-heading-font);
   font-size: 34px;
-  font-weight: calc(315 + var(--cream-slab-weight-increase, 0));
+  font-weight: var(--site-heading-weight);
   line-height: 1;
   margin: 0;
 }
@@ -831,9 +831,9 @@ button:is(
 
 .lifetime-pricing__price span:first-child {
   color: var(--c0);
-  font-family: 'display';
+  font-family: var(--site-heading-font);
   font-size: clamp(52px, 6vw, 66px);
-  font-weight: calc(315 + var(--cream-slab-weight-increase, 0));
+  font-weight: var(--site-heading-weight);
   letter-spacing: -0.045em;
   line-height: 1;
 }
@@ -1107,9 +1107,9 @@ button:is(
 
 .lifetime-pricing__header h2 {
   color: var(--c1);
-  font-family: 'display';
+  font-family: var(--site-heading-font);
   font-size: 44px;
-  font-weight: calc(315 + var(--cream-slab-weight-increase, 0));
+  font-weight: var(--site-heading-weight);
   letter-spacing: -0.015em;
   line-height: 1.2;
   margin: 0;
@@ -1198,9 +1198,9 @@ button:is(
 
 .lifetime-pricing__header h2 {
   color: var(--c1);
-  font-family: 'display';
+  font-family: var(--site-heading-font);
   font-size: 44px;
-  font-weight: calc(315 + var(--cream-slab-weight-increase, 0));
+  font-weight: var(--site-heading-weight);
   letter-spacing: -0.015em;
   line-height: 1.2;
   margin: 0;
@@ -1398,9 +1398,9 @@ button:is(
 
 .lifetime-pricing__price span:first-child {
   color: var(--c0);
-  font-family: 'display';
+  font-family: var(--site-heading-font);
   font-size: 44px;
-  font-weight: calc(315 + var(--cream-slab-weight-increase, 0));
+  font-weight: var(--site-heading-weight);
   letter-spacing: -0.015em;
   line-height: 1.2;
 }
@@ -1530,9 +1530,9 @@ button:is(
   box-sizing: border-box;
   color: var(--c1);
   display: grid;
-  font-family: 'display';
+  font-family: var(--site-heading-font);
   font-size: 18px;
-  font-weight: calc(315 + var(--cream-slab-weight-increase, 0));
+  font-weight: var(--site-heading-weight);
   gap: 24px;
   grid-template-columns: minmax(0, 1fr) auto;
   line-height: 1.12;
@@ -1733,9 +1733,9 @@ button:is(
 
 .lifetime-pricing__security-copy h2 {
   color: var(--c1);
-  font-family: 'display';
+  font-family: var(--site-heading-font);
   font-size: clamp(39px, 5vw, 51px);
-  font-weight: calc(315 + var(--cream-slab-weight-increase, 0));
+  font-weight: var(--site-heading-weight);
   letter-spacing: -0.015em;
   line-height: 1.08;
   margin: 0;

@@ -12,7 +12,7 @@ export function SecurityStep(props: { onContinue: () => void }) {
     <div class="mx-auto flex w-full max-w-lg flex-col items-center py-2 text-center sm:py-4">
       <h1
         tabindex="-1"
-        class="font-[Roboto_Slab_Variable] text-[30px] font-[315] leading-[1.2] tracking-[-.025em] outline-none [text-wrap:balance] sm:text-[36px]"
+        class="font-[family-name:var(--site-heading-font)] text-[30px] font-normal leading-[1.2] tracking-[-.025em] outline-none [text-wrap:balance] sm:text-[36px]"
       >
         A workspace built to earn your trust.
       </h1>

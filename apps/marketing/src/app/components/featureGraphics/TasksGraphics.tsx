@@ -3269,7 +3269,7 @@ const faqItems: { q: string; a: JSX.Element }[] = [
         you open the PR, and <strong>Done</strong> when it merges. The task
         records which pull request is associated with it, so status updates
         itself instead of waiting on standup. See the{' '}
-        <a href="/github#guide" target="_blank" rel="noreferrer">
+        <a href="/docs/integrations/github" target="_blank" rel="noreferrer">
           GitHub integration
         </a>{' '}
         docs.
@@ -3381,7 +3381,7 @@ function _FaqSection() {
             color: 'var(--c1)',
             'font-family': 'display',
             'font-size': mobile() ? '32px' : breakpoint() ? '38px' : '44px',
-            'font-weight': 'calc(315 + var(--cream-slab-weight-increase, 0))',
+            'font-weight': 'var(--site-heading-weight)',
             'letter-spacing': '-0.015em',
             'line-height': 1.1,
             margin: 0,

@@ -4,13 +4,19 @@ declare module 'virtual:macro-docs' {
     slug: string;
     href: string;
     title: string;
+    /** The name in the menu and in the search. */
+    navTitle: string;
     description: string;
-    keywords: string;
   }
-  export type DocNavigation = string | { group: string; pages: DocNavigation[] };
+  export type DocNavigation =
+    | string
+    | { group: string; icon?: string; pages: DocNavigation[] };
   export const pages: DocPage[];
   export const navigation: DocNavigation[];
-  export const loaders: Record<string, () => Promise<{ default: Component<{ components: object }> }>>;
+  export const loaders: Record<
+    string,
+    () => Promise<{ default: Component<{ components: object }> }>
+  >;
 }
 declare module 'virtual:macro-search' {
   export const searchPages: import('./page-search').SearchPage[];

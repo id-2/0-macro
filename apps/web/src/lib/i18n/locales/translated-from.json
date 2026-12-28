@@ -18433,7 +18433,7 @@
     "settingsPaywall.declined": "595ef9c757",
     "settingsPaywall.dismiss": "48845bff33",
     "settingsPaywall.exhausted": "e36d1998d3",
-    "settingsPaywall.fileLimit": "5d6fb2ef8a",
+    "settingsPaywall.fileLimit": "337627ba62",
     "settingsPaywall.freeExhausted": "775dd3350a",
     "settingsPaywall.highest": "4d21aecb21",
     "settingsPaywall.howToAdd": "bf6691900f",
@@ -22187,7 +22187,7 @@
     "onboardingPlans.gb": "06c4b2a642",
     "onboardingPlans.getPro": "12657108fe",
     "onboardingPlans.included": "ba829a98b7",
-    "onboardingPlans.intro": "55d78ffcdf",
+    "onboardingPlans.intro": "022b9d4c0b",
     "onboardingPlans.loadingOffer": "151445dd9f",
     "onboardingPlans.manage": "9041c6aa2c",
     "onboardingPlans.manageBody": "eff6efca08",
@@ -26565,7 +26565,9 @@
       "teamBotLimits.tooMuch": "0000000000",
       "connectorImport.filesHeadline": "f9a0121ba3",
       "connectorImport.filesPitch": "c61fb9b3c4",
-      "extensions.profileExtensionsCount": "ea765b7b23"
+      "extensions.profileExtensionsCount": "ea765b7b23",
+      "onboardingPlans.proBody": "6b7adf19fc",
+      "onboardingPlans.trialBody": "1d386c57b0"
     },
     "sv": {
       "bookingPage.roxCall": "39b7e42e92",

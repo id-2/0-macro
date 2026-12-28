@@ -1,6 +1,7 @@
 import { useSoupFilterPersistence } from '@app/features/next-soup/use-soup-filter-persistence';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
+import { isThemeOffered } from '@app/signal/global-defaults';
 import {
   enableRoxOverhaulNav,
   enableRoxOverhaulSectionQuickBar,
@@ -349,6 +350,7 @@ function InterfaceThemeSelect(props: {
     return theme && themeDisplayName(theme);
   };
   const matches = (theme: ThemeV3) =>
+    (isThemeOffered(theme.id) || theme.id === props.value()) &&
     (props.filter?.(theme) ?? true) &&
     themeDisplayName(theme)
       .toLowerCase()

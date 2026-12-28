@@ -279,7 +279,7 @@ export function MigrationPathSelector(props: {
         style={{
           'font-family': 'display',
           'font-size': mobile() ? '28px' : '36px',
-          'font-weight': 'calc(315 + var(--cream-slab-weight-increase, 0))',
+          'font-weight': 'var(--site-heading-weight)',
           'letter-spacing': '-0.015em',
           'line-height': 1.1,
         }}

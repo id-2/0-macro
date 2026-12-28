@@ -16,7 +16,6 @@
 .feature-demo-art > .feature-demo-backdrop { inset: -50px -80px; }
 .feature-demo-art { display: flex; flex-direction: column; gap: 28px; }
 .feature-demo-primary { position: relative; width: 100%; order: 1; }
-.feature-page .feature-demo-primary .feature-page-visual { width: 100%; margin: 0; }
 .feature-demo-context {
   position: relative;
   width: min(680px, 100%);
@@ -43,7 +42,6 @@
 }
 .feature-page .feature-demo-art .product-demo-stage::before,
 .feature-page .feature-demo-art .product-demo-stage::after { display: none; }
-.feature-demo-primary:has(.feature-page-visual[data-demo-active=true]) { z-index: 3; }
 
 /* Let live email sharing keep its conversation outside the email card. */
 .feature-page .feature-demo-art .mail-sharing-stage .mail-app {

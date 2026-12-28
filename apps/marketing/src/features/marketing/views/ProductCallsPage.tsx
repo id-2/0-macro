@@ -14,7 +14,7 @@ const callsFaq = [
       <>
         Start from Calls, a channel, or a direct message. You can also create a
         meeting link for an instant or scheduled call. See the{' '}
-        <a href="/calls#guide">calls guide</a>.
+        <a href="/docs/product/calls">calls guide</a>.
       </>
     ),
   },
@@ -99,7 +99,7 @@ export function RouteCalls() {
         <FeaturePhoneScreens screens={phoneScreens['calls']} product="Calls" />
         <CallsComparison />
         <FeaturePageFaq
-          guide={{ href: '/calls#guide', label: 'calls' }}
+          guide={{ href: '/docs/product/calls', label: 'calls' }}
           id="calls-faq-title"
           title="Questions about Rox Calls"
           items={callsFaq}

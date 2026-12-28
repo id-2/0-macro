@@ -1,8 +1,9 @@
 //! Subscription checkout policy, independent of HTTP and the payment provider.
 
-use std::{collections::HashMap, future::Future, num::NonZeroU64};
+use std::{collections::HashMap, future::Future, num::NonZeroU64, sync::Arc};
 
 use rox_user_id::user_id::RoxUserIdStr;
+use teams_core::seat_plan_sales::{EveryPlanOnSale, SeatPlanSales};
 use thiserror::Error;
 use {teams_core::model::BillingCadence, teams_core::model::SeatPlan};
 
@@ -98,6 +99,9 @@ pub enum CheckoutError<E> {
     /// An explicitly supplied promotion must be valid.
     #[error("Invalid promo code")]
     PromoCodeNotFound,
+    /// Whether the plan is on sale could not be read.
+    #[error(transparent)]
+    Sales(anyhow::Error),
     /// Persistence or provider failure, preserving its original type and cause.
     #[error(transparent)]
     Gateway(E),
@@ -145,12 +149,22 @@ pub trait CheckoutGateway: Send + Sync {
 /// Orchestrates eligibility, existing invite offers, and provider checkout creation.
 pub struct CheckoutService<G> {
     gateway: G,
+    sales: Arc<dyn SeatPlanSales>,
 }
 
 impl<G: CheckoutGateway> CheckoutService<G> {
     /// Compose a service with its billing adapter.
     pub fn new(gateway: G) -> Self {
-        Self { gateway }
+        Self {
+            gateway,
+            sales: Arc::new(EveryPlanOnSale),
+        }
+    }
+
+    /// Refuses the plans the platform owner took off sale.
+    pub fn with_sales(mut self, sales: Arc<dyn SeatPlanSales>) -> Self {
+        self.sales = sales;
+        self
     }
 
     /// Read eligibility without creating a checkout or granting an offer. An
@@ -195,6 +209,11 @@ impl<G: CheckoutGateway> CheckoutService<G> {
         // Business.
         if !SeatPlan::PURCHASABLE.contains(&request.plan)
             || request.plan < SeatPlan::cheapest_at(request.interval)
+            || !self
+                .sales
+                .on_sale(request.plan)
+                .await
+                .map_err(CheckoutError::Sales)?
         {
             return Err(CheckoutError::PlanUnavailable);
         }
