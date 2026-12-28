@@ -98,6 +98,18 @@ def contracts():
     }
 
 
+def verify_projection(pin, outputs, manifest, root):
+    handler = root / pin["path"]
+    if not handler.resolve().is_relative_to(root.resolve()) or handler.is_symlink():
+        raise ValueError("invalid handler path")
+    encoded = json.dumps(outputs, sort_keys=True, separators=(",", ":")).encode()
+    if (fingerprint(handler.read_bytes()) != pin["handler"] or
+            fingerprint(manifest) != pin["manifest"] or
+            fingerprint(encoded) != pin["outputs"] or
+            outputs.keys() != pin["methods"].keys()):
+        raise ValueError(f"review changed output contracts before use: {pin['path']}")
+
+
 def read_catalog(root=ROOT):
     sources = decode(Path(__file__).with_name("sources.json").read_bytes())
     shapes = contracts()
@@ -122,9 +134,7 @@ def read_catalog(root=ROOT):
             raise ValueError(f"release mismatch: {name}")
         if name in shapes:
             pin = sources[name]
-            handler = (root / pin["path"]).read_bytes()
-            if (fingerprint(handler), fingerprint(raw)) != (pin["handler"], pin["manifest"]):
-                raise ValueError(f"review changed output contracts before use: {name}")
+            verify_projection(pin, shapes[name], raw, root)
         grants = {g["capability"] for g in manifest.get("permissions", [])}
         for item in manifest["contributions"]:
             if item["kind"] != "agentTool":
@@ -138,12 +148,23 @@ def read_catalog(root=ROOT):
                 source = "manifest"
             elif schema:
                 source = "projection"
-            tools.append({
+            tool = {
                 "package": name, "version": manifest["version"], "operation": operation,
                 "releaseHash": latest["contentHash"], "hint": item["hint"],
                 "requires": item["requires"], "inputSchema": item["inputSchema"],
                 "outputSchema": item.get("outputSchema", schema), "source": source,
-            })
+            }
+            if source == "projection":
+                # Only these reviewed packages follow the toolBoard -> tool_board convention.
+                if item["handler"] != "tool" + operation.capitalize():
+                    raise ValueError(f"review handler mapping: {name}/{operation}")
+                tool["handler"] = item["handler"]
+                tool["definition"] = {
+                    "key": f"{pin['path']}#fn:impl {pin['receiver']}::tool_{operation}",
+                    "sourceHash": pin["methods"][operation],
+                    "manifestHash": pin["manifest"],
+                }
+            tools.append(tool)
     index = tool_index(tools)
     projected = {(t["package"], t["operation"]) for t in tools if t["source"] == "projection"}
     expected = {(p, op) for p, ops in shapes.items() for op in ops}

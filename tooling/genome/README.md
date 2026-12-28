@@ -90,3 +90,43 @@ incorrect short keys and probes missing versions. The check injects a bad
 candidate to exercise fallback to the reference within one replay. Timings
 are warm full batches, excluding construction, validation, transport and
 tool execution. No result switches a production implementation.
+
+## Trace a contract to its Rust implementation
+
+The optional graph command needs Bun, the SDK MCP dependencies and a local
+repository definition snapshot. Use a trusted private store outside the
+checkout. It holds source code. The following example also uses jq and the
+definition index CLI.
+
+```bash
+store=$(mktemp -d)
+index=tooling/definition_index/justfile
+just -f "$index" index snapshot "$store" --path crates/extensions/extension_packages/src/ > "$store/raw.json"
+base=$(jq -r .id "$store/raw.json")
+just tooling/genome/graph "$store" "$base" > "$store/links.json"
+rev=$(jq -r .id "$store/links.json")
+root='extension:rox.factory@0.1.0/board'
+handler=$(jq -r --arg root "$root" '.links[] | select(.label == $root) | .handler' "$store/links.json")
+just -f "$index" index slice "$store" "$rev" "$root"
+just -f "$index" index trace "$store" "$rev" "$handler"
+just tooling/genome/check-graph
+```
+
+Each linked operation is a JSON contract node with a declared edge to one
+Rust method. A slice includes the input and output schemas, required scopes
+and handler source. Reverse traces can identify which operations depend on
+a method. This is a static mapping, with partial dependency coverage. It
+does not prove runtime dispatch or authorize any operation.
+
+The graph command writes a new revision with the raw snapshot as its parent.
+The original remains intact. Repeating it on the same raw snapshot and
+catalog returns the same ID. For each new code snapshot, attach contracts
+to the raw revision again. Existing labels, missing methods, stale source
+or a changed local projection fail the join. Other tools stay unlinked.
+
+Review pins in `sources.json` together. Each package pins the handler file
+and manifest bytes, the output schema map as compact key-sorted ASCII JSON,
+and the receiver and source hash of each method. The latter is the
+`sourceHash` reported by `index show`, independent of inferred dependencies.
+Comparing method text cannot establish the freshness of other files in the
+snapshot. Rebuild it after a checkout change.

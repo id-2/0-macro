@@ -38,3 +38,76 @@ check-factory:
     EOF
     python3 -B genome.py bind "$out/selection" --grant tasks.read --grant tasks.write > "$out/request"
     jq -e --slurpfile b "$out/request" '.tasks.build1.assign == $b[0].proposedInput and $b[0].authorized == false' "$out/actual"
+
+# Attach reviewed schemas to an existing private definition index snapshot.
+graph store revision:
+    @bun --no-install ./graph.mjs "$@"
+
+# Requires the definition index and installed SDK MCP dependencies.
+check-graph index="../definition_index/justfile":
+    #!/usr/bin/env python3
+    import hashlib
+    import json
+    from pathlib import Path
+    import subprocess
+    import sys
+    import tempfile
+
+    sys.path.insert(0, str(Path.cwd()))
+    from registry import ROOT, contracts, decode, verify_projection
+
+    pin = decode(Path('sources.json').read_bytes())['rox.factory']
+    manifest = (ROOT / 'extensions/rox.factory/rox-extension.json').read_bytes()
+    changed = contracts()['rox.factory']
+    del changed['board']['properties']['tasks']
+    try:
+        verify_projection(pin, changed, manifest, ROOT)
+    except ValueError as error:
+        assert 'review changed output contracts' in str(error)
+    else:
+        raise ValueError('accepted a changed output schema')
+
+    with tempfile.TemporaryDirectory() as work:
+        index = ['just', '-f', sys.argv[1], 'index']
+        graph = ['just', 'graph', work]
+
+        def run(*args, refused=None):
+            result = subprocess.run(args, text=True, capture_output=True)
+            if refused:
+                assert result.returncode and refused in result.stderr and not result.stdout, result
+                return
+            assert not result.returncode, result.stderr
+            return json.loads(result.stdout)
+
+        base = run(*index, 'snapshot', work, '--path', 'crates/extensions/extension_packages/src/')['id']
+        linked = run(*graph, base)
+        assert linked['linked'] == 12 and linked['unlinked'] > 0
+        assert run(*graph, base) == linked
+        child = linked['id']
+        label = 'extension:rox.factory@0.1.0/board'
+        handler = 'crates/extensions/extension_packages/src/software_factory/impls.rs#fn:impl SoftwareFactory::tool_board'
+        view = run(*index, 'slice', work, child, label)['definitions']
+        assert handler in view and json.loads(view[label]['source'])['handler'] == 'toolBoard'
+        impact = run(*index, 'trace', work, child, handler)
+        assert {'name':label,'chain':[label,handler]} in impact['operations']
+        history = run(*index, 'history', work, child, label)
+        assert history[1]['id'] == base and history[1]['definition'] is None
+        run(*graph, child, refused='expected an unlinked snapshot')
+
+        # Use genuine objects under intentionally mismatched labels. Both the
+        # graph digest and the substituted object's digest are still valid.
+        objects = Path(work) / 'objects'
+        revision = json.loads((objects / base).read_bytes())
+        definitions = revision['graph']['definitions']
+        wrong = handler.replace('tool_board', 'tool_assign')
+        for reason in ('stale handler', 'missing handler'):
+            if reason == 'stale handler':
+                definitions[handler] = definitions[wrong]
+            else:
+                del definitions[handler]
+                del revision['graph']['operations'][handler]
+            data = json.dumps(revision, separators=(',', ':')).encode()
+            digest = hashlib.sha256(data).hexdigest()
+            (objects / digest).write_bytes(data)
+            run(*graph, digest, refused=reason)
+        print('Verified projection links, impact, history and stale-handler rejection')
