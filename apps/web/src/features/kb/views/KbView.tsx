@@ -20,7 +20,7 @@ function KbShellInner() {
 
   return (
     <div
-      class="@container/kb relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-surface"
+      class="@container/kb relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-surface touch:pt-(--mobile-content-inset-top)"
       data-testid="kb-view"
     >
       {/* The panes follow the room this view has, not the window: a split can

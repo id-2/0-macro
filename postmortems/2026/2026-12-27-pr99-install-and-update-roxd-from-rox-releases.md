@@ -1,8 +1,14 @@
 ---
-pr: 0
+pr: 99
 title: "fix(roxd): install and update the computer program from Rox's own releases"
 date: 2026-12-27
 area: "desktop"
+crates:
+  - "roxd"
+  - "macrod_cli"
+  - "xtask_workflows"
+  - "web"
+  - "nix"
 paths:
   - "crates/ai/roxd/install/install.sh"
   - "crates/ai/roxd/install/install.ps1"
@@ -14,8 +20,8 @@ paths:
   - "apps/web/scripts/desktop-release.mjs"
   - "apps/web/tauri/desktop-release.json"
   - "nix/tauri-desktop.nix"
-severity: high
-source: review
+severity: user-facing
+source: written
 ---
 
 ## Symptom

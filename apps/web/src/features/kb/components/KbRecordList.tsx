@@ -314,7 +314,7 @@ export function KbRecordList() {
         </div>
       </Show>
 
-      <div class="min-h-0 flex-1 overflow-y-auto">
+      <div class="min-h-0 flex-1 overflow-y-auto touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+1rem)]">
         <Switch>
           <Match when={kb.recordsQuery.isPending && !kb.recordsQuery.data}>
             <Skeleton.List
