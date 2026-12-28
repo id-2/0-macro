@@ -363,7 +363,7 @@ and onboarding's team confirmation asks a creator who just invited teammates
 to send them the link too.
 A signed-out invitee who opens an emailed or link invite is sent to
 `/app/login?redirect=/team-invite?…`; once signed in or signed up (including
-desktop Google sign-in, whose `macro:///login` callback carries the redirect)
+desktop Google sign-in, whose `rox:///login` callback carries the redirect)
 they return to the invite before onboarding, so they join first and onboarding
 opens on the team. The invite page (`/app/team-invite`, signed out, signed in,
 accept or decline, and its error states) uses the sign-in card's and
