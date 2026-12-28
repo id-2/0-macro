@@ -32,39 +32,62 @@
   "favicon": "/favicon.svg",
   "navigation": {
     "pages": [
-      "switch-to-macro",
       {
-        "group": "Features",
+        "group": "Начало работы",
+        "icon": "start",
         "pages": [
-          "product/home",
-          "product/unified-memory",
+          "switch-to-macro",
+          "product/home"
+        ]
+      },
+      {
+        "group": "Общение и встречи",
+        "icon": "chat",
+        "pages": [
+          "product/email",
+          "product/channels",
+          "product/calls",
+          "product/calendar",
+          "product/booking-links"
+        ]
+      },
+      {
+        "group": "Документы и файлы",
+        "icon": "doc",
+        "pages": [
+          "product/docs",
+          "product/spreadsheets",
+          "product/canvas",
+          "product/drive",
+          "product/snippets"
+        ]
+      },
+      {
+        "group": "Задачи и данные",
+        "icon": "task",
+        "pages": [
+          "product/tasks",
+          "product/projects",
+          "product/crm",
+          "product/databases",
+          "product/forms",
           "concepts/properties"
         ]
       },
       {
-        "group": "Blocks",
+        "group": "Агенты и автоматизация",
+        "icon": "agent",
         "pages": [
           "product/agents",
-          "product/email",
-          "product/docs",
-          "product/canvas",
-          "product/tasks",
-          "product/snippets",
-          "product/channels",
-          "product/calls",
-          "product/calendar",
-          "product/crm",
-          "product/booking-links",
-          "product/drive",
-          "product/spreadsheets",
-          "product/databases",
-          "product/forms",
           "product/routines",
-          "product/skills"
+          "product/skills",
+          "product/unified-memory",
+          "AI/bring-your-own"
         ]
       },
       {
-        "group": "Key Concepts",
+        "group": "Как всё связано",
+        "icon": "link",
         "pages": [
           "concepts/mentions",
           "product/tagging",
@@ -74,51 +97,28 @@
         ]
       },
       {
-        "group": "Agent setup",
-        "pages": [
-          "AI/bring-your-own",
-          "AI/mcp/overview"
-        ]
-      },
-      {
-        "group": "Integrations",
-        "pages": [
-          "integrations/github"
-        ]
-      },
-      {
-        "group": "Account",
+        "group": "Команда и безопасность",
+        "icon": "team",
         "pages": [
           "account/teams",
           "security"
         ]
       },
-      "support",
       {
-        "group": "Changelog",
+        "group": "Подключения",
+        "icon": "connect",
         "pages": [
-          {
-            "group": "Releases",
-            "pages": [
-              "changelog/introduction"
-            ]
-          },
-          {
-            "group": "2026",
-            "pages": [
-              "changelog/2026-05",
-              "changelog/2026-04",
-              "changelog/2026-03",
-              "changelog/2026-02",
-              "changelog/2026-01"
-            ]
-          },
-          {
-            "group": "2025",
-            "pages": [
-              "changelog/2025-12"
-            ]
-          }
+          "AI/mcp/overview",
+          "integrations/github",
+          "product/reviews",
+          "AI/cursor"
+        ]
+      },
+      {
+        "group": "Помощь",
+        "icon": "help",
+        "pages": [
+          "support"
         ]
       }
     ]
@@ -176,12 +176,12 @@
     },
     {
       "source": "/product/reviews.md",
-      "destination": "https://rox.one/docs/integrations/github.md",
+      "destination": "https://rox.one/docs/product/reviews.md",
       "permanent": true
     },
     {
       "source": "/product/reviews",
-      "destination": "https://rox.one/github",
+      "destination": "https://rox.one/docs/product/reviews",
       "permanent": true
     },
     {
@@ -191,7 +191,7 @@
     },
     {
       "source": "/product/folders",
-      "destination": "https://rox.one/drive",
+      "destination": "https://rox.one/docs/product/drive",
       "permanent": true
     },
     {
@@ -216,72 +216,72 @@
     },
     {
       "source": "/product/skills",
-      "destination": "https://rox.one/skills",
+      "destination": "https://rox.one/docs/product/skills",
       "permanent": true
     },
     {
       "source": "/product/routines",
-      "destination": "https://rox.one/routines",
+      "destination": "https://rox.one/docs/product/routines",
       "permanent": true
     },
     {
       "source": "/product/projects.md",
-      "destination": "https://rox.one/docs/product/tasks.md",
+      "destination": "https://rox.one/docs/product/projects.md",
       "permanent": true
     },
     {
       "source": "/product/projects",
-      "destination": "https://rox.one/tasks",
+      "destination": "https://rox.one/docs/product/projects",
       "permanent": true
     },
     {
       "source": "/product/drive",
-      "destination": "https://rox.one/drive",
+      "destination": "https://rox.one/docs/product/drive",
       "permanent": true
     },
     {
       "source": "/product/booking-links",
-      "destination": "https://rox.one/booking-links",
+      "destination": "https://rox.one/docs/product/booking-links",
       "permanent": true
     },
     {
       "source": "/product/calendar",
-      "destination": "https://rox.one/calendar",
+      "destination": "https://rox.one/docs/product/calendar",
       "permanent": true
     },
     {
       "source": "/product/snippets",
-      "destination": "https://rox.one/snippets",
+      "destination": "https://rox.one/docs/product/snippets",
       "permanent": true
     },
     {
       "source": "/product/canvas",
-      "destination": "https://rox.one/canvas",
+      "destination": "https://rox.one/docs/product/canvas",
       "permanent": true
     },
     {
       "source": "/product/databases",
-      "destination": "https://rox.one/databases",
+      "destination": "https://rox.one/docs/product/databases",
       "permanent": true
     },
     {
       "source": "/product/forms",
-      "destination": "https://rox.one/forms",
+      "destination": "https://rox.one/docs/product/forms",
       "permanent": true
     },
     {
       "source": "/product/spreadsheets",
-      "destination": "https://rox.one/spreadsheets",
+      "destination": "https://rox.one/docs/product/spreadsheets",
       "permanent": true
     },
     {
       "source": "/",
-      "destination": "https://rox.one/docs/switch-to-macro",
+      "destination": "https://rox.one/docs",
       "permanent": true
     },
     {
       "source": "/index",
-      "destination": "https://rox.one/docs/switch-to-macro",
+      "destination": "https://rox.one/docs",
       "permanent": true
     },
     {
@@ -311,42 +311,42 @@
     },
     {
       "source": "/product/email",
-      "destination": "https://rox.one/email",
+      "destination": "https://rox.one/docs/product/email",
       "permanent": true
     },
     {
       "source": "/product/tasks",
-      "destination": "https://rox.one/tasks",
+      "destination": "https://rox.one/docs/product/tasks",
       "permanent": true
     },
     {
       "source": "/product/channels",
-      "destination": "https://rox.one/channels",
+      "destination": "https://rox.one/docs/product/channels",
       "permanent": true
     },
     {
       "source": "/product/docs",
-      "destination": "https://rox.one/documents",
+      "destination": "https://rox.one/docs/product/docs",
       "permanent": true
     },
     {
       "source": "/product/calls",
-      "destination": "https://rox.one/calls",
+      "destination": "https://rox.one/docs/product/calls",
       "permanent": true
     },
     {
       "source": "/product/crm",
-      "destination": "https://rox.one/crm",
+      "destination": "https://rox.one/docs/product/crm",
       "permanent": true
     },
     {
       "source": "/product/agents",
-      "destination": "https://rox.one/agents",
+      "destination": "https://rox.one/docs/product/agents",
       "permanent": true
     },
     {
       "source": "/integrations/github",
-      "destination": "https://rox.one/github",
+      "destination": "https://rox.one/docs/integrations/github",
       "permanent": true
     },
     {
@@ -366,7 +366,7 @@
     },
     {
       "source": "/AI/recipes",
-      "destination": "https://rox.one/agents",
+      "destination": "https://rox.one/docs/product/agents",
       "permanent": true
     },
     {
@@ -2077,7 +2077,7 @@
       "href": "https://rox.one"
     }
   },
-  "description": "Product and technical documentation for Rox, the unified interface for email, messages, tasks, calls, agents, pull requests, docs, CRM \u2014 linked together with shared AI memory.",
+  "description": "Product and technical documentation for Rox, the unified interface for email, messages, tasks, calls, agents, pull requests, docs, CRM — linked together with shared AI memory.",
   "logo": {
     "light": "/logo/light.svg",
     "dark": "/logo/dark.svg"
