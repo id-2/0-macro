@@ -6,6 +6,7 @@ import { err, ok } from 'neverthrow';
 import { createComponent, createRoot } from 'solid-js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { MemorySource } from '../context/bot-profile-context';
+import { entryText } from '../core/memory';
 import { useMemorySource } from './memory';
 
 vi.mock('@core/util/fetchWithToken', () => ({ fetchWithToken: vi.fn() }));
@@ -85,4 +86,8 @@ it('says why an edit was refused, and reads the memory again', async () => {
     message: 'stale',
   });
   expect(requests().at(-1)?.method).toBe('GET');
+});
+
+it('keeps pasted paragraphs on one memory line', () => {
+  expect(entryText('a\rb\r\nc\u2028d\u2029e')).toBe('a b c d e');
 });

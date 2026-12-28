@@ -41,6 +41,7 @@ if (!/^\d+(?:\.\d+)*$/.test(bundleVersion)) {
 const plistPaths = [
   path.join(generatedAppleDir, "app_iOS", "Info.plist"),
   path.join(generatedAppleDir, "ShareExtension", "Info.plist"),
+  path.join(generatedAppleDir, "RoxWidgets", "Info.plist"),
   path.join(generatedAppleDir, "NotificationServiceExtension", "Info.plist"),
 ];
 

@@ -1,6 +1,9 @@
 import { BotProposalList } from '@app/features/agents-view/views/bot-proposals';
 import { ChannelMultiSelect } from '@app/features/channel/Bots/ChannelMultiSelect';
-import { useMyBots } from '@app/features/channels-view/primitives/my-bots';
+import {
+  useMyBots,
+  useOpenBotChat,
+} from '@app/features/channels-view/primitives/my-bots';
 import { ConnectorAppPicker } from '@app/features/settings/ConnectorAppPicker';
 import { AgentInstructionsEditor } from '@app/features/settings/components/instructions-editor';
 import { t } from '@app/lib/i18n';
@@ -14,7 +17,6 @@ import { SplitPanel } from '@components/app/split-panel';
 import { toast } from '@core/component/Toast/Toast';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { getOrCreateDirectMessageChannel } from '@queries/channel/get-or-create-dm';
 import { useConnectors } from '@queries/connectors';
 import { BotProfileRoot } from './bot-profile-root';
 import {
@@ -58,25 +60,15 @@ const slots: BotProfileSlots = {
 function useProfileHost(): BotProfileHost {
   const { replaceSplit } = useSplitLayout();
   const { openSettings } = useSettingsState();
-  const mine = useMyBots();
+  const mine = useMyBots('read-only');
 
-  const openChat = async (botId: string) => {
-    const existing = mine.chatId(botId);
-    if (existing) {
-      replaceSplit({ content: { type: 'channel', id: existing } });
-      return;
-    }
-    const created = await getOrCreateDirectMessageChannel(`bot|${botId}`);
-    if (created.isErr()) {
-      toast.failure(t('myBots.openFailed'));
-      return;
-    }
-    replaceSplit({ content: { type: 'channel', id: created.value } });
-  };
+  const openChat = useOpenBotChat(mine.chatId, (id) =>
+    replaceSplit({ content: { type: 'channel', id } })
+  );
 
   return {
     openSession: (id) => replaceSplit({ content: { type: 'agent', id } }),
-    openChat: (bot) => fireAndForget(openChat(bot.id), 'bot-profile'),
+    openChat: (bot) => fireAndForget(openChat(bot), 'bot-profile'),
     openConnections: () => openSettings('Connected'),
     onDeleted: (name) => {
       toast.success(t('botProfile.deleted', { name }));

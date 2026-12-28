@@ -34,6 +34,7 @@ import {
   pendingNotificationNavigationId,
   setPendingNotificationNavigationId,
 } from '@notifications/notification-navigation-intent';
+import { bindActivityTargets } from './activity-link';
 import { useTauriNavigationEffect } from './navigation';
 
 let dispose: (() => void) | undefined;
@@ -154,6 +155,27 @@ describe('native link session routing', () => {
 
     expect(mocks.navigate).toHaveBeenCalledWith('/login?referral_code=invite');
     expect(mocks.setPostLoginRedirect).not.toHaveBeenCalled();
+  });
+
+  it('resolves an iOS widget action only against the current signed-in session', () => {
+    mocks.platform = 'ios';
+    const tap = () =>
+      receive({ payload: { path: '/agents', query: 'activity=waiting' } });
+    tap();
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/agents');
+    const id = 'e4e2c380-f66e-41e4-90c8-0bf3fa032bef';
+    const signOut = createRoot((close) => {
+      bindActivityTargets((action) => (action === 'waiting' ? id : undefined));
+      return close;
+    });
+    try {
+      tap();
+      expect(mocks.navigate).toHaveBeenLastCalledWith('/agents/' + id);
+    } finally {
+      signOut();
+    }
+    tap();
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/agents');
   });
 
   it('preserves direct routing on other native platforms', () => {

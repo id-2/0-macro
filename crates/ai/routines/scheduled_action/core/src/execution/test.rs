@@ -261,6 +261,16 @@ impl ScheduledActionRepo for Repo {
         self.dry_claims.fetch_add(1, Ordering::SeqCst);
         self.claim_action(id, revision, None).await
     }
+    async fn admit_trial(
+        &self,
+        _: Uuid,
+        request: TrialRequest,
+        _: DefinitionDigest,
+        _: DateTime<Utc>,
+    ) -> Result<TrialAdmission> {
+        // This executor test double only represents a retry on another worker.
+        Ok(TrialAdmission::Replay(request.idempotency_key))
+    }
     async fn release_action(&self, _: &Uuid, token: ClaimToken) -> Result<()> {
         let mut claim = self.claim.lock().unwrap();
         assert_eq!(*claim, Some(token));
@@ -2111,4 +2121,29 @@ async fn an_owner_is_asked_to_consent_to_a_paid_call_the_check_missed() {
 
     gate.confirm_current_test_helper(&found_paid).await;
     assert_eq!(routines.check(step_of(id)).await, Ok(()));
+}
+
+#[tokio::test]
+async fn a_preview_retry_returns_its_id_without_preparing_or_releasing_another_workers_run() {
+    let executor = executor(Repo::default(), Runner::default());
+    let action = action();
+    let request = TrialRequest {
+        expected_revision: action.configuration_revision,
+        idempotency_key: generate_uuid_v7(),
+    };
+    let trial = NewDryRun {
+        by_person: false,
+        event: None,
+    };
+    let receipt = executor
+        .execute_trial(action, trial, request)
+        .await
+        .unwrap();
+    assert_eq!(receipt.run_id, Some(request.idempotency_key));
+    drain(&executor).await;
+    assert_eq!(executor.runner.preparations.load(Ordering::SeqCst), 0);
+    assert_eq!(executor.repo.claims.load(Ordering::SeqCst), 0);
+    assert_eq!(executor.repo.releases.load(Ordering::SeqCst), 0);
+    assert_eq!(executor.repo.rescheduled.load(Ordering::SeqCst), 0);
+    assert!(executor.repo.records.lock().unwrap().is_empty());
 }

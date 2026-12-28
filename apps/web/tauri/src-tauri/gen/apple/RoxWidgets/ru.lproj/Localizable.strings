@@ -1,0 +1,11 @@
+"Idle" = "В ожидании";
+"Working" = "В работе";
+"Needs attention" = "Требует внимания";
+"Decision needed" = "Нужно решение";
+"Uploading" = "Отправка";
+"Downloading" = "Скачивание";
+"Complete" = "Готово";
+"Failed" = "Ошибка";
+"No recent activity" = "Нет свежих данных";
+"View agent and transfer status." = "Статус работы и передачи файлов.";
+"Open" = "Открыть";
