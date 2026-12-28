@@ -63,36 +63,33 @@ function HomeWidgetsCard(props: {
                 <WidgetLine
                   title="homeWidgets.mailTitle"
                   shown={now().mailShown}
-                  rows={now().settings.mail.rows}
+                  rows={now().settings.mail?.rows}
                   parts={[
-                    [
-                      'homeWidgets.showIncoming',
-                      now().settings.mail.incoming,
-                    ],
+                    ['homeWidgets.showIncoming', now().settings.mail?.incoming],
                     [
                       'homeWidgets.showNeedsReply',
-                      now().settings.mail.needsReply,
+                      now().settings.mail?.needsReply,
                     ],
-                    ['homeWidgets.showBrief', now().settings.mail.brief],
-                    ['homeWidgets.showDrafts', now().settings.mail.drafts],
+                    ['homeWidgets.showBrief', now().settings.mail?.brief],
+                    ['homeWidgets.showDrafts', now().settings.mail?.drafts],
                   ]}
                 />
                 <WidgetLine
                   title="homeWidgets.sessionsTitle"
                   shown={now().sessionsShown}
-                  rows={now().settings.sessions.rows}
+                  rows={now().settings.sessions?.rows}
                   parts={[
                     [
                       'homeWidgets.showWaiting',
-                      now().settings.sessions.waiting,
+                      now().settings.sessions?.waiting,
                     ],
                     [
                       'homeWidgets.showFinished',
-                      now().settings.sessions.finished,
+                      now().settings.sessions?.finished,
                     ],
                     [
                       'homeWidgets.showNextSteps',
-                      now().settings.sessions.nextSteps,
+                      now().settings.sessions?.nextSteps,
                     ],
                   ]}
                 />

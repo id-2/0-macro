@@ -135,6 +135,7 @@ import {
 import { lazyFormsToolHandlers } from './FormsHandlers';
 import { generateImageHandler } from './GenerateImage';
 import { getThreadHandler } from './GetThread';
+import { homeWidgetHandlers } from './HomeWidgets';
 import {
   createImportEntityHandler,
   deleteImportEntityHandler,
@@ -266,6 +267,7 @@ const toolHandlers: ToolHandlerMap<RenderContext> = {
   ConfigureAgent: configureAgentHandler,
   ListAgents: listAgentsHandler,
   ConfigureBot: configureBotHandler,
+  ConfigureHomeWidgets: homeWidgetHandlers.ConfigureHomeWidgets,
   CreateChannel: createChannelHandler,
   EditChannelMessage: editChannelMessageHandler,
   DeleteChannelMessage: deleteChannelMessageHandler,
@@ -385,6 +387,7 @@ const toolHandlers: ToolHandlerMap<RenderContext> = {
   RenameChannel: renameChannelHandler,
   RenameDocument: renameDocumentHandler,
   ReadDiscussion: readDiscussionHandler,
+  ReadHomeWidgets: homeWidgetHandlers.ReadHomeWidgets,
   Comment: commentHandler,
   CommentOnText: commentOnTextHandler,
   ResolveComment: resolveCommentHandler,
