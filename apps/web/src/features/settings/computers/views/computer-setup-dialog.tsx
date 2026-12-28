@@ -342,8 +342,7 @@ export function ComputerSetupSteps(props: {
   const chat = (open: NonNullable<typeof agentDm>) => {
     const botId = agent()?.bot.id;
     if (!botId) return;
-    props.onClose();
-    fireAndForget(open.open(botId), 'computer-setup');
+    fireAndForget(open.open(botId, props.onClose), 'computer-setup');
   };
   // Ready with nothing to open: Done is the one action.
   const endsOnDone = () =>

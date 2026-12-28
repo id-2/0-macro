@@ -14,12 +14,15 @@ import { v5 as uuidv5 } from 'uuid';
 import type { ExternalChatCapabilities } from '../context/external-chat-context';
 import { attachmentProblem, type InboundAttachment } from '../core/attachments';
 import {
+  type ChatDetail,
   type ChatMessage,
   type ChatSend,
   canChangeMessage,
   composerNote,
+  fitsCaption,
   recordedOutcome,
   type SendFailure,
+  tooLong,
 } from '../core/chat';
 import { composerMentions, mentionToken } from '../core/mentions';
 import { chatProvider } from '../providers';
@@ -258,7 +261,8 @@ export function createConversation(
     draft: Draft,
     text: string,
     mentions: string[],
-    sentTarget: ConversationTarget | undefined
+    sentTarget: ConversationTarget | undefined,
+    { provider, limits }: Pick<ChatDetail, 'provider' | 'limits'>
   ): ChatSend[] => {
     if (sentTarget?.kind === 'edit')
       return [{ kind: 'edit', messageId: sentTarget.message.id, text }];
@@ -267,9 +271,12 @@ export function createConversation(
     if (draft.attachments.length === 0)
       return [{ kind: 'text', text, replyTo, mentions }];
     // WhatsApp mentions ride on text only, so a mentioning text follows the
-    // files instead of captioning them.
+    // files instead of captioning them; so does one too long for a caption, and
+    // one that answers a message where a file can't.
+    const answersApart =
+      replyTo !== undefined && !chatProvider(provider).fileReplies;
     const captioned =
-      mentions.length > 0
+      answersApart || mentions.length > 0 || !fitsCaption(text, limits)
         ? undefined
         : draft.attachments.find((file) => !audioUploads.has(file.id));
     const media = draft.attachments.map(
@@ -277,12 +284,20 @@ export function createConversation(
         kind: 'media',
         uploadId: file.id,
         caption: file === captioned && text ? text : undefined,
-        replyTo: index === 0 ? replyTo : undefined,
+        replyTo: index === 0 && !answersApart ? replyTo : undefined,
       })
     );
     // WhatsApp refuses captions on audio, so the text follows on its own.
     return text && !captioned
-      ? [...media, { kind: 'text', text, mentions }]
+      ? [
+          ...media,
+          {
+            kind: 'text',
+            text,
+            replyTo: answersApart ? replyTo : undefined,
+            mentions,
+          },
+        ]
       : media;
   };
 
@@ -303,7 +318,7 @@ export function createConversation(
       mentioned.markdown
     );
     const sentTarget = target();
-    if (new TextEncoder().encode(text).length > group.limits.textBytes)
+    if (tooLong(text, group.limits))
       return err(t('externalConversation.tooLong', { provider: label() }));
     if (sentTarget?.kind === 'edit') {
       if (draft.attachments.length > 0)
@@ -320,7 +335,20 @@ export function createConversation(
       )
         return err(t('externalConversation.editTooLate'));
     }
-    const requests = partsOf(draft, text, mentioned.mentions, sentTarget);
+    if (
+      sentTarget?.kind === 'reply' &&
+      draft.attachments.length > 0 &&
+      !text &&
+      !chatProvider(group.provider).fileReplies
+    )
+      return err(t('externalConversation.noFileReply', { provider: label() }));
+    const requests = partsOf(
+      draft,
+      text,
+      mentioned.mentions,
+      sentTarget,
+      group
+    );
     const names = new Map(
       group.members.map((member) => [member.id, member.name])
     );

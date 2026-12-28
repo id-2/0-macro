@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE external_chat_attachment SET state = 'downloaded', claimed_until = NULL, locator = NULL, attempts = 0,\n                retry_at = now(), sha256 = $5, size = $6, width = COALESCE(width, $7), height = COALESCE(height, $8),\n                duration_seconds = COALESCE(duration_seconds, $9), mime = $10\n            WHERE chat_id = $1 AND person_id = $2 AND source_id = $3 AND ordinal = $4 AND state = 'pending'\n            RETURNING blob_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "blob_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Int2",
+        "Bytea",
+        "Int8",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2b08e3550856492f01626890f9fe4ef5d8b5cff818d80e30800839847bdb0d5c"
+}

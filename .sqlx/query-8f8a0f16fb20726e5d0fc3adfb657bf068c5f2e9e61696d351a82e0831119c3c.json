@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT t.run_id, t.revision, r.status, r.started_at, r.finished_at\n        FROM scheduled_action_trial t\n        JOIN scheduled_action_run r ON r.run_id = t.run_id AND r.action_id = t.action_id\n        WHERE t.action_id = $1 AND r.dry_run\n          AND t.run_id = COALESCE($2::uuid, (\n            SELECT run_id FROM scheduled_action_trial\n            WHERE action_id = $1 ORDER BY admitted_at DESC, run_id DESC LIMIT 1\n          ))\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "revision",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "finished_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "8f8a0f16fb20726e5d0fc3adfb657bf068c5f2e9e61696d351a82e0831119c3c"
+}

@@ -71,7 +71,8 @@ export default {
   sendingUnavailable: 'Sending to {{provider}} is unavailable right now',
   messageAs: 'Message {{name}} as {{phone}}',
   messageTo: 'Message {{name}}',
-  notConfirmed: "{{provider}} didn't confirm this message.",
+  notConfirmed:
+    "{{provider}} didn't confirm this message, so it may have arrived. Check the chat there before sending it again.",
   sendExpired:
     "{{provider}} wasn't reachable for 10 minutes, so this wasn't sent.",
   stoppedBeforeSend: 'This chat stopped syncing before the message was sent.',
@@ -97,17 +98,20 @@ export default {
   unreachable: "Couldn't reach {{provider}}. Try again.",
   stillLoading: 'This chat is still loading.',
   tooLong: 'This message is too long for {{provider}}.',
+  noFileReply:
+    "{{provider}} can't send a file as a reply. Add a text or send the file without replying.",
   noFilesInEdit: "Files can't be added while editing a message.",
   emptyEdit: 'Write the edited message, or delete it instead.',
   editTooLate: 'This message can no longer be edited.',
   emptyMessage: 'Write a message first.',
   uploadFailed: "Couldn't upload {{file}}. Try again.",
-  refusedDisconnected: 'Connect your WhatsApp in External to send.',
-  refusedForbidden: "Your WhatsApp can't send to this chat.",
+  refusedDisconnected: 'Connect your account in External to send.',
+  refusedForbidden: "You can't send to this chat.",
   refusedGone: 'That message or upload is no longer available.',
-  refusedExpired: "WhatsApp wasn't reachable in time, so this wasn't sent.",
+  refusedExpired:
+    "The messenger wasn't reachable in time, so this wasn't sent.",
   refusedChat: "This chat can't be in Rox, so nothing was sent.",
-  refusedConflict: 'This conflicts with an earlier WhatsApp request.',
+  refusedConflict: 'This conflicts with an earlier request.',
   sticker: 'Sticker',
   voiceNote: 'Voice note',
   attachment: 'Attachment',
@@ -178,4 +182,21 @@ export default {
   deleteTitle: 'Delete this message for everyone?',
   deleteBody: 'This also deletes the message in {{provider}}.',
   delete: 'Delete',
+  sendingFromBot: 'Sending as your {{provider}} bot',
+  connectBotToReply: 'Connect your {{provider}} bot to reply',
+  botCannotPost: "Your {{provider}} bot can't write in this chat",
+  messageAsBot: 'Message {{name}} as the bot',
+  botSignedOut:
+    "{{provider}} no longer accepts the bot's access, so this wasn't sent. Connect the bot again.",
+  botNotAllowed: "{{provider}} doesn't let the bot write here.",
+  botNotInChat: 'The bot is no longer in this {{provider}} chat.',
+  fileTooLarge: 'This file is larger than {{provider}} allows.',
+  fileRefused:
+    "{{provider}} didn't take this file. Try again or send another one.",
+  fileReplyUnsupported:
+    "{{provider}} can't send a file as a reply. Send it as a separate message.",
+  captionUnsupported:
+    "{{provider}} doesn't take text with a file. Send it separately.",
+  membersUnknown: "{{provider}} doesn't tell the bot who is in the group.",
+  syncFromBot: 'New messages come from your {{provider}} bot.',
 };

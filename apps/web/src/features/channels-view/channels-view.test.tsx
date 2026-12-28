@@ -106,7 +106,8 @@ vi.mock('@queries/soup/search', () => ({
   validateSearchServiceText: (text: string) =>
     text.replaceAll('"', '').trim().length > 0,
 }));
-vi.mock('@app/lib/split-router', () => ({
+vi.mock('@app/lib/split-router', async () => ({
+  ...(await import('@app/lib/split-router/routes/search-params')),
   SplitRouter: {
     Outlet: (props: { fallback: () => JSX.Element }) => (
       <Show when={mocks.selectedId()} fallback={props.fallback()}>
@@ -272,7 +273,8 @@ vi.mock('./components/rail/next/mobile/MobileSectionsView', () => ({
 vi.mock('./components/rail/bot-pin-strip', () => ({
   RailBotStrip: () => null,
   TouchBotStrip: () => null,
-  useBotChatIds: () => () => new Set(mocks.botChatIds()),
+  useBotChatPins: () => () =>
+    new Map(mocks.botChatIds().map((id) => [id, { id }] as const)),
 }));
 vi.mock('./components/rail/ChannelsRail', () => ({
   ChannelsRail: () => <div data-testid="desktop-rail" />,
@@ -683,13 +685,15 @@ describe('mobile dock search wiring', () => {
     }
   );
 
-  it('leaves chats the bot strip shows out of the pinned favorites', () => {
+  it('shows an existing bot conversation in the actual pinned grid', () => {
     mocks.mobileLayout = () => true;
     setRows(['a', 'bot-chat', 'b'].map((id) => row(id)));
-    mocks.favoriteIds = () => ['bot-chat', 'b', 'a'];
+    mocks.favoriteIds = () => ['b', 'bot-chat', 'a'];
     mocks.botChatIds = () => ['bot-chat'];
     render(() => <ChannelsView />);
-    expect(screen.getByTestId('mobile-channels').dataset.pinned).toBe('b,a');
+    expect(screen.getByTestId('mobile-channels').dataset.pinned).toBe(
+      'bot-chat,b,a'
+    );
   });
 });
 

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { DialogClosesOnNavigation } from '@components/app/mobile/close-on-navigation';
 import { internalDrag } from '@core/directive/internalDragState';
 
@@ -6,7 +7,7 @@ false && internalDrag;
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import ExpandIcon from '@icon/system/regular/arrows-out-simple.svg';
-import ThreeDotsIcon from '@icon/system/regular/dots-three-vertical.svg';
+import ThreeDotsIcon from '@icon/system/regular/dots-three.svg';
 import DownloadIcon from '@icon/system/regular/download-simple.svg';
 import TrashIcon from '@icon/system/regular/trash.svg';
 import { Dialog } from '@kobalte/core/dialog';
@@ -142,6 +143,7 @@ export const ImageGalleryPreview: Component<ImageGalleryPreviewProps> = (
                     </Dialog.Trigger>
                     <Dropdown>
                       <Dropdown.Trigger
+                        aria-label={t('markdownImage.more')}
                         variant="ghost"
                         size="icon-md"
                         disabled={props.isContext}

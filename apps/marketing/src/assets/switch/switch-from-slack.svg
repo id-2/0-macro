@@ -16,8 +16,17 @@
   <text x="236" y="222" fill="#6f6f6f" font-size="14" text-anchor="middle">Slack</text>
 
   
-  <rect x="454" y="50" width="140" height="140" rx="32" data-rox-tile="true" fill="#EAF5FE" stroke="#3B759F" stroke-opacity=".4"/>
-  <g transform="translate(482 78) scale(3.5)" stroke="#486780" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="3.74">
+  <defs>
+    <linearGradient id="rox-glass" x1="0" y1="0" x2=".25" y2="1">
+      <stop stop-color="#FFFFFF"/><stop offset=".45" stop-color="#E7FAFF"/><stop offset=".89" stop-color="#D2E9FA"/><stop offset="1" stop-color="#8CC6F3"/>
+    </linearGradient>
+    <linearGradient id="rox-ink" x1="0" y1="0" x2=".5" y2="1">
+      <stop stop-color="#215982"/><stop offset=".21" stop-color="#7AC6E9"/><stop offset=".32" stop-color="#215982"/><stop offset=".51" stop-color="#194365"/><stop offset=".81" stop-color="#7AC6E9"/><stop offset="1" stop-color="#215982"/>
+    </linearGradient>
+  </defs>
+  <rect x="454" y="50" width="140" height="140" rx="32" data-rox-tile="true" fill="url(#rox-glass)" stroke="#538DB8" stroke-opacity=".4"/>
+  <rect x="456" y="52" width="136" height="136" rx="30" fill="none" stroke="white" stroke-width="2" stroke-opacity=".78"/>
+  <g transform="translate(482 78) scale(3.5)" stroke="url(#rox-ink)" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="3.74">
     <path d="M2.87 21.13V2.87H16.06a5.07 5.07 0 0 1 0 10.14H2.87M12.78 13.01 21.13 21.13"/>
   </g>
   <text x="524" y="222" fill="#6f6f6f" font-size="14" text-anchor="middle">Rox</text>

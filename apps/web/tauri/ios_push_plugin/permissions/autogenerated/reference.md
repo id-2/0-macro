@@ -184,6 +184,32 @@ Denies the get_pending_notification command without any pre-configured scope.
 <tr>
 <td>
 
+`notifications:allow-publish-activity`
+
+</td>
+<td>
+
+Enables the publish_activity command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`notifications:deny-publish-activity`
+
+</td>
+<td>
+
+Denies the publish_activity command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `notifications:allow-register-for-remote-notifications`
 
 </td>

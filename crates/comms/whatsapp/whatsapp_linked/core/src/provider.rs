@@ -57,7 +57,12 @@ impl ChatProvider for WhatsAppProvider {
 
     /// Each mention is a person's WhatsApp id that the text names as
     /// `@<user part>`, the way WhatsApp renders it.
-    fn validate_mentions(&self, text: &str, mentions: &[String]) -> ExternalChatResult<()> {
+    fn validate_mentions(
+        &self,
+        _chat: &ChatRef,
+        text: &str,
+        mentions: &[String],
+    ) -> ExternalChatResult<()> {
         if mentions.len() > MENTION_LIMIT {
             return Err(ExternalChatError::Invalid("too many mentions in one message").into());
         }
@@ -78,7 +83,14 @@ impl ChatProvider for WhatsAppProvider {
         Ok(())
     }
 
-    async fn account(&self, user: &RoxUserIdStr<'_>) -> ExternalChatResult<Option<AccountRef>> {
+    async fn account(
+        &self,
+        provider: ExternalChatProvider,
+        user: &RoxUserIdStr<'_>,
+    ) -> ExternalChatResult<Option<AccountRef>> {
+        if provider != ExternalChatProvider::WhatsApp {
+            return Ok(None);
+        }
         Ok(self
             .accounts
             .owned_account(user)
@@ -166,8 +178,8 @@ impl ChatProvider for WhatsAppProvider {
         user: &RoxUserIdStr<'_>,
         request: &AddChat,
     ) -> ExternalChatResult<ChatRef> {
-        match request.provider {
-            ExternalChatProvider::WhatsApp => {}
+        if request.provider != ExternalChatProvider::WhatsApp {
+            return Err(ExternalChatError::Invalid("this is not a WhatsApp chat").into());
         }
         let jid = request.remote_id.as_str();
         let kind = if is_group_jid(jid) {
@@ -249,11 +261,11 @@ impl ChatProvider for WhatsAppProvider {
 
     async fn stored_send(
         &self,
-        chat_id: Uuid,
+        chat: &ChatRef,
         user: &RoxUserIdStr<'_>,
         idempotency_key: Uuid,
     ) -> ExternalChatResult<Option<StoredSend>> {
-        self.sends.stored_send(chat_id, user, idempotency_key).await
+        self.sends.stored_send(chat.id, user, idempotency_key).await
     }
 
     async fn enqueue_send(&self, intent: SendIntent<'_>) -> ExternalChatResult<SendProgress> {
@@ -262,28 +274,28 @@ impl ChatProvider for WhatsAppProvider {
 
     async fn open_sends(
         &self,
-        chat_id: Uuid,
+        chat: &ChatRef,
         user: &RoxUserIdStr<'_>,
     ) -> ExternalChatResult<Vec<SendProgress>> {
-        self.sends.open_sends(chat_id, user).await
+        self.sends.open_sends(chat.id, user).await
     }
 
     async fn sends_for(
         &self,
-        chat_id: Uuid,
+        chat: &ChatRef,
         user: &RoxUserIdStr<'_>,
         ids: &[Uuid],
     ) -> ExternalChatResult<Vec<SendProgress>> {
-        self.sends.sends_for(chat_id, user, ids).await
+        self.sends.sends_for(chat.id, user, ids).await
     }
 
     async fn delivery_states(
         &self,
-        chat_id: Uuid,
+        chat: &ChatRef,
         viewer: &str,
         messages: &[Uuid],
     ) -> ExternalChatResult<Vec<(Uuid, DeliveryState)>> {
-        self.sends.delivery_states(chat_id, viewer, messages).await
+        self.sends.delivery_states(chat.id, viewer, messages).await
     }
 }
 

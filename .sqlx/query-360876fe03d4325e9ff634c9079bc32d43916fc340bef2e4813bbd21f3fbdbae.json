@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO external_chat_media_blob (id, chat_id, user_id, mime, filename, sha256, bytes)\n            SELECT a.blob_id, a.chat_id, e.user_id, a.mime, a.filename, a.sha256, $2\n            FROM external_chat_attachment a JOIN external_chat e ON e.id = a.chat_id WHERE a.blob_id = $1\n            ON CONFLICT (id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "360876fe03d4325e9ff634c9079bc32d43916fc340bef2e4813bbd21f3fbdbae"
+}

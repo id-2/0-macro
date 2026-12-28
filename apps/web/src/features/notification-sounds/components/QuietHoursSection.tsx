@@ -4,7 +4,7 @@ import {
   SettingsSection,
 } from '@app/features/settings/primitives';
 import { formatLocale, t } from '@app/lib/i18n';
-import { Button, ToggleSwitch } from '@ui';
+import { Button, OptionSelect, ToggleSwitch } from '@ui';
 import { createMemo, For, Show } from 'solid-js';
 import {
   deviceTimeZone,
@@ -142,39 +142,39 @@ export function QuietHoursSection(props: {
             </div>
           </SettingsRow>
           <SettingsRow stackOnNarrow label={t('settingsNotifications.from')}>
-            <select
-              aria-label={t('settingsNotifications.quietStart')}
-              class="settings-input w-36"
+            <OptionSelect
+              label={t('settingsNotifications.quietStart')}
+              class="w-36"
+              options={startTimes().map((option) => ({
+                value: option.id,
+                label: option.name,
+              }))}
               value={String(props.quietHours.startMinutes)}
-              onChange={(event) => {
-                const minutes = Number(event.currentTarget.value);
+              onChange={(id) => {
+                const minutes = Number(id);
                 if (!Number.isInteger(minutes)) return;
                 props.onChange({ startMinutes: minutes });
               }}
-            >
-              <For each={startTimes()}>
-                {(option) => <option value={option.id}>{option.name}</option>}
-              </For>
-            </select>
+            />
           </SettingsRow>
           <SettingsRow
             stackOnNarrow
             label={t('settingsNotifications.quietUntil')}
           >
-            <select
-              aria-label={t('settingsNotifications.quietEnd')}
-              class="settings-input w-36"
+            <OptionSelect
+              label={t('settingsNotifications.quietEnd')}
+              class="w-36"
+              options={endTimes().map((option) => ({
+                value: option.id,
+                label: option.name,
+              }))}
               value={String(props.quietHours.endMinutes)}
-              onChange={(event) => {
-                const minutes = Number(event.currentTarget.value);
+              onChange={(id) => {
+                const minutes = Number(id);
                 if (!Number.isInteger(minutes)) return;
                 props.onChange({ endMinutes: minutes });
               }}
-            >
-              <For each={endTimes()}>
-                {(option) => <option value={option.id}>{option.name}</option>}
-              </For>
-            </select>
+            />
           </SettingsRow>
           <SettingsRow
             stackOnNarrow

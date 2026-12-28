@@ -1,3 +1,4 @@
+import { invalidateBots } from '@app/features/extensions/queries/bot-cache';
 import { useUserId } from '@core/context/user';
 import {
   type AgentWithHarnessId,
@@ -87,7 +88,10 @@ async function changeLifecycle(
   path: string
 ): Promise<Outcome> {
   const changed = await send(HOST, method, path);
-  await Promise.all([invalidateAgents(), invalidateBot(botId)]);
+  await Promise.all([
+    method === 'DELETE' ? invalidateBots() : invalidateAgents(),
+    invalidateBot(botId),
+  ]);
   return outcomeOf(changed);
 }
 

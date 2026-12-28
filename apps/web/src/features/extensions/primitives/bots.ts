@@ -135,21 +135,25 @@ export function createBotStore(
   const own = bots.own();
   const [category, setCategory] = createSignal<BotCategory>();
 
-  const installed = createMemo(() =>
-    installedBots(
-      fromTemplates.data() ?? [],
-      own.data() ?? [],
+  const installed = createMemo(() => {
+    // An unavailable directory isn't evidence that an installation was deleted.
+    const personal = own.data();
+    const ids = personal && new Set(personal.map((bot) => bot.id));
+    return installedBots(
+      (fromTemplates.data() ?? []).filter((bot) => !ids || ids.has(bot.botId)),
+      personal ?? [],
       templates.data() ?? [],
       language()
-    )
-  );
+    );
+  });
+
+  const directoryFailure = () => own.failure() ?? fromTemplates.failure();
 
   const list = createMemo((): BotListView => {
     const all = templates.data();
-    if (!all) {
-      const failure = templates.failure();
-      return failure ? { t: 'error', failure } : { t: 'loading' };
-    }
+    const failure = templates.failure() ?? directoryFailure();
+    if (failure) return { t: 'error', failure };
+    if (!all) return { t: 'loading' };
     const shelves = botShelves(all, input.query(), category());
     if (shelves.length > 0) return { t: 'ready', shelves };
     const query = input.query().trim();
@@ -189,14 +193,20 @@ export function createBotStore(
   // The screen always shows a plan made for it: for this template, language
   // and zone. A plan already confirmed is left to finish.
   const planFor = createMemo(() =>
-    template() && profileId()
-      ? [template()?.id, profileId(), language(), bots.timeZone()].join('\n')
+    template() && profileId() && bots.session() !== undefined
+      ? [
+          JSON.stringify([bots.session(), template()?.id]),
+          profileId(),
+          language(),
+          bots.timeZone(),
+        ].join('\n')
       : undefined
   );
   createEffect(
     on(planFor, (wanted, previous) => {
-      const openedOther = wanted?.split('\n')[0] !== previous?.split('\n')[0];
-      if (flow.phase().t === 'applying' && !openedOther) return;
+      const changedOwnerOrTemplate =
+        wanted?.split('\n')[0] !== previous?.split('\n')[0];
+      if (flow.phase().t === 'applying' && !changedOwnerOrTemplate) return;
       flow.close();
       if (wanted) plan();
     })
@@ -217,6 +227,11 @@ export function createBotStore(
       phase.t === 'closed' || phase.t === 'planning' || phase.t === 'review';
     if (owned.length > 0 && undecided)
       return { t: 'owned', template: open, bots: owned };
+    if (undecided) {
+      const failure = directoryFailure();
+      if (failure) return { t: 'error', failure };
+      if (!own.data() || !fromTemplates.data()) return { t: 'loading' };
+    }
     switch (phase.t) {
       case 'closed':
       case 'planning':
@@ -238,7 +253,8 @@ export function createBotStore(
           : { t: 'failed', template: open, code: phase.failure.code };
       case 'done': {
         const { application, code } = phase.outcome;
-        if (application === 'applied') return { t: 'opening', template: open };
+        if (application === 'applied' && phase.outcome.botId)
+          return { t: 'opening', template: open };
         return code === LIMIT
           ? { t: 'limit', template: open }
           : { t: 'failed', template: open, code };
@@ -246,13 +262,22 @@ export function createBotStore(
     }
   });
 
-  /** Opens the bot once the service says it exists. */
-  async function openCreated(name: string) {
+  let latestCompletion = 0;
+
+  /** Only open the result of this apply or status check. */
+  async function openCreated(run: () => Promise<void>, name: string) {
+    const request = ++latestCompletion;
+    const session = bots.session();
+    const current = () =>
+      request === latestCompletion && session === bots.session();
+    await run();
+    if (!current()) return;
     const phase = flow.phase();
     if (phase.t !== 'done' || phase.outcome.application !== 'applied') return;
     const id = phase.outcome.botId;
     if (!id) return;
     const saved = await bots.read(id);
+    if (!current() || flow.phase() !== phase) return;
     onCreated({ id, name: saved?.name ?? name, handle: saved?.handle });
   }
 
@@ -261,15 +286,16 @@ export function createBotStore(
     if (view.t !== 'review') return;
     // The button is the consent: the screen lists all that the bot gets.
     flow.setConsent(true);
-    await flow.confirm();
-    await openCreated(view.bot.name);
+    await openCreated(flow.confirm, view.bot.name);
   }
 
   async function checkStatus() {
     const view = install();
     if (view.t !== 'unknown') return;
-    await flow.checkStatus();
-    await openCreated(view.template.name[language()] ?? view.template.name.en);
+    await openCreated(
+      flow.checkStatus,
+      view.template.name[language()] ?? view.template.name.en
+    );
   }
 
   const [connecting, setConnecting] = createSignal<string>();
@@ -289,7 +315,11 @@ export function createBotStore(
     list,
     category,
     setCategory,
-    retry: templates.retry,
+    retry() {
+      if (templates.failure()) templates.retry();
+      if (own.failure()) own.retry();
+      if (fromTemplates.failure()) fromTemplates.retry();
+    },
     installed,
     own: () => own.data() ?? [],
     install,

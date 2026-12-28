@@ -302,11 +302,12 @@ function StepCard(props: StepCardProps) {
       {/* A named group, not a landmark: a routine has many steps. */}
       <div
         ref={group}
+        data-routine-step={props.step.id}
         role="group"
         aria-label={headline().title}
         // Where focus returns after a move, on a card without a header button.
         tabIndex={-1}
-        class="@container/step group/step min-w-0 outline-none"
+        class="@container/step group/step min-w-0 rounded-xl outline-none focus:ring-2 focus:ring-accent"
         onKeyDown={(event) => {
           if (!event.altKey) return;
           if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
