@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 const QUOTE_ID = '019a0000-0000-7000-8000-000000000031';
 const NOTE_ID = '019a0000-0000-7000-8000-000000000021';
@@ -90,6 +90,19 @@ test('one quote card on three boards is one document', async ({ page }) => {
       page.getByTestId(board).getByText('Quote about ranking')
     ).toBeVisible({ timeout: 60_000 });
   }
+
+  // Board 2 holds something far from the origin, and is fitted as it opens.
+  const box = async (locator: Locator) => {
+    const rect = await locator.boundingBox();
+    if (!rect) throw new Error('not on the page');
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  };
+  const board = await box(page.getByTestId('board-2'));
+  const card = await box(
+    page.getByTestId('board-2').getByText('Quote about ranking')
+  );
+  expect(Math.abs(card.x - board.x)).toBeLessThan(200);
+  expect(Math.abs(card.y - board.y)).toBeLessThan(80);
 
   // The document changes once, on the server; no board is touched.
   quote.name = 'Edited quote';

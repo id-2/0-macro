@@ -119,7 +119,7 @@ export default {
   typeQuote: 'Цитаты',
   typePdf: 'PDF',
   typeImage: 'Изображения',
-  typeWeb: 'Веб-страницы',
+  typeWeb: 'Файлы HTML',
   typeEmail: 'Письма',
   listNoTypeMatchesDescription:
     'Записей этого типа здесь нет. Покажите все типы, чтобы увидеть остальные.',
@@ -136,6 +136,7 @@ export default {
   boardPickerError: 'Не удалось загрузить доски.',
   boardReadOnly:
     'Эта доска доступна только для просмотра, карточка не добавлена.',
+  boardNotOpened: 'Доска не открылась, карточка не добавлена.',
   listCaptureToast: {
     one: 'В базу знаний добавлена {{count}} запись',
     few: 'В базу знаний добавлены {{count}} записи',

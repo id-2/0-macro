@@ -1,9 +1,11 @@
+import { t } from '@app/lib/i18n';
 import { sendCardToBoard } from '@block-canvas/primitives/pending-cards';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import {
   AppView,
   withAuth,
 } from '@components/app/split-layout/split-router/app-route-shell';
+import { toast } from '@core/component/Toast/Toast';
 import {
   fileTypeToBlockName,
   resolveBlockAlias,
@@ -31,7 +33,9 @@ export const KbRouteView = withAuth<KbInitialParams>((props) => {
   const [forBoard, setForBoard] = createSignal<KbDocument>();
   const addToBoard = (document: KbDocument, boardId: string) => {
     setForBoard(undefined);
-    sendCardToBoard(boardId, document);
+    sendCardToBoard(boardId, document, () =>
+      toast.failure(t('kb.boardNotOpened'))
+    );
     openWithSplit({ type: 'canvas', id: boardId }, { activate: true });
   };
 

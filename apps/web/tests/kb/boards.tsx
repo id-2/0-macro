@@ -6,7 +6,7 @@ import { createCanvasSeed } from '@block-canvas/core/collaboration';
 import { sendCardToBoard } from '@block-canvas/primitives/pending-cards';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { invalidatePreview } from '@queries/preview';
-import { createScene } from '@rox-one/graphics';
+import { createScene, translation } from '@rox-one/graphics';
 import { DragDropProvider } from '@thisbeyond/solid-dnd';
 import { LoroDoc } from 'loro-crdt';
 import { createSignal, For, Show } from 'solid-js';
@@ -14,8 +14,22 @@ import { QUOTE_CARD_ID } from './fake-kb-api';
 
 const BOARD_IDS = ['board-1', 'board-2', 'board-3'];
 
+/** Drawn far from the origin, where the camera is before the view fits it. */
+const farScene = () =>
+  createScene([
+    {
+      id: 'far',
+      type: 'rectangle',
+      placement: { parentId: 'scene-root', sortKey: 'a0' },
+      transform: translation(6000, 4000),
+      geometry: { width: 1200, height: 400 },
+      appearance: { fill: 'transparent', stroke: 'black' },
+    },
+  ]);
+
 const BOARDS = BOARD_IDS.map((id) => {
-  const initial = { version: 2 as const, document: createScene([]) };
+  const document = id === 'board-2' ? farScene() : createScene([]);
+  const initial = { version: 2 as const, document };
   const doc = new LoroDoc();
   doc.import(createCanvasSeed(initial, id));
   return { id, initial, doc };
@@ -28,7 +42,9 @@ const [open, setOpen] = createSignal<readonly string[]>([]);
 export function addToTargetBoard(document: KbDocument) {
   const board = target();
   if (!board) return;
-  sendCardToBoard(board, document);
+  sendCardToBoard(board, document, () =>
+    window.document.body.setAttribute('data-card-expired', board)
+  );
   setOpen((ids) => (ids.includes(board) ? ids : [...ids, board]));
 }
 

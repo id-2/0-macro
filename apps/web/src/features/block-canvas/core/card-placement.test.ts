@@ -31,4 +31,29 @@ describe('freeCardPoint', () => {
     const board = boardWith(point, { x: 124, y: 74 });
     expect(freeCardPoint(board, point, SIZE)).toEqual({ x: 148, y: 98 });
   });
+
+  it('sees a card inside a moved group where it is drawn', () => {
+    const board = createScene([
+      {
+        id: 'group',
+        type: 'group',
+        placement: { parentId: 'scene-root', sortKey: 'a0' },
+        transform: translation(500, 500),
+      },
+      {
+        id: 'card',
+        type: 'document',
+        placement: { parentId: 'group', sortKey: 'a0' },
+        transform: translation(-SIZE.width / 2, -SIZE.height / 2),
+        appearance: { fill: 'transparent', stroke: 'transparent' },
+        geometry: { ...SIZE, documentId: 'doc', fileType: 'md', name: 'Doc' },
+      },
+    ]);
+    const origin = { x: 0, y: 0 };
+    expect(freeCardPoint(board, origin, SIZE)).toEqual(origin);
+    expect(freeCardPoint(board, { x: 500, y: 500 }, SIZE)).toEqual({
+      x: 524,
+      y: 524,
+    });
+  });
 });

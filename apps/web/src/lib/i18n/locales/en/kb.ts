@@ -114,7 +114,7 @@ export default {
   typeQuote: 'Quotes',
   typePdf: 'PDF',
   typeImage: 'Images',
-  typeWeb: 'Web pages',
+  typeWeb: 'HTML files',
   typeEmail: 'Emails',
   listNoTypeMatchesDescription:
     'Nothing of this type is here. Show all types to see the rest.',
@@ -130,6 +130,7 @@ export default {
   boardPickerMore: 'Load more',
   boardPickerError: 'Could not load boards.',
   boardReadOnly: 'This board is view only, so the card was not added.',
+  boardNotOpened: 'The board did not open, so the card was not added.',
   listCaptureToast: {
     one: 'Captured {{count}} record into Knowledge Base',
     other: 'Captured {{count}} records into Knowledge Base',

@@ -30,6 +30,7 @@ function typeFilter(type: KbRecordType): KbTypeFilter {
       .with('image', () => ({
         fileTypes: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'],
       }))
+      // Pages saved from a link are stored as Markdown, so they are documents.
       .with('web', () => ({ fileTypes: ['html', 'htm'] }))
       .with('email', () => ({ fileTypes: ['eml'] }))
       .exhaustive()

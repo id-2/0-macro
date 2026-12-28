@@ -1,4 +1,8 @@
-import type { GraphicsDocument, Point } from '@rox-one/graphics';
+import {
+  type GraphicsDocument,
+  type Point,
+  worldMatrix,
+} from '@rox-one/graphics';
 
 /** How far a card moves aside from one already there. */
 const STEP = 24;
@@ -10,15 +14,16 @@ const HIDES = STEP / 2;
  * is its middle, moved down and right past the cards already sitting there.
  */
 export function freeCardPoint(
-  document: Pick<GraphicsDocument, 'items'>,
+  document: GraphicsDocument,
   point: Point,
   size: { width: number; height: number }
 ): Point {
-  const taken = Object.values(document.items).flatMap((item) =>
-    item.type === 'document'
-      ? [{ x: item.transform[4], y: item.transform[5] }]
-      : []
-  );
+  const taken = Object.values(document.items).flatMap((item) => {
+    if (item.type !== 'document') return [];
+    // A card in a group or frame is placed relative to it.
+    const matrix = worldMatrix(document, item.id);
+    return [{ x: matrix[4], y: matrix[5] }];
+  });
   const free = { ...point };
   const covered = () =>
     taken.some(

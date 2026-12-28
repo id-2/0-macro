@@ -11,6 +11,7 @@ import {
   createResource,
   createSignal,
   Match,
+  on,
   onCleanup,
   Show,
   Switch,
@@ -96,13 +97,17 @@ function CanvasDocumentSession(
   };
   // A board the person can only look at takes no cards; say so, once it is
   // known, instead of leaving the card unmentioned.
-  createEffect(() => {
-    const settled = ['ready', 'unshared'].includes(session.state().t);
-    if (props.isNested || !settled || !hasPendingCards(documentId)) return;
-    if (session.state().t === 'ready' && canEdit()) return;
-    takePendingCards(documentId);
-    toast.alert(t('kb.boardReadOnly'));
-  });
+  createEffect(
+    on(
+      [() => session.state().t, canEdit, () => hasPendingCards(documentId)],
+      ([state, editable, waiting]) => {
+        if (props.isNested || !waiting) return;
+        if (state !== 'unshared' && (state !== 'ready' || editable)) return;
+        takePendingCards(documentId, 'refused');
+        toast.alert(t('kb.boardReadOnly'));
+      }
+    )
+  );
   const [revision, setRevision] = createSignal(0);
   const [editor, setEditor] = createSignal<GraphicsEditor>();
   const [savedLocation] = createResource(async () =>
