@@ -11,7 +11,10 @@ mod test;
 use crate::AppRuntime;
 use menu::StatusMenu;
 use model::{Playback, Report};
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, Mutex, PoisonError, Weak},
+    time::Duration,
+};
 use tauri::{AppHandle, Emitter, EventTarget, Listener, Manager};
 use tokio::sync::{oneshot, watch};
 use tokio::time::Instant;
@@ -77,6 +80,10 @@ impl Inputs {
 
 struct Controller {
     inputs: watch::Sender<Inputs>,
+    // Our only lasting reference to the tray; Tauri releases its own on the
+    // main thread after `RunEvent::Exit`. AppKit aborts the process when a
+    // status item is released on another thread, so `render` holds a `Weak`.
+    tray: Mutex<Option<Arc<StatusMenu>>>,
 }
 
 // libappindicator-sys 0.9 panics if dlopen fails, before Tauri can return
@@ -123,8 +130,10 @@ pub(crate) fn install(app: &AppHandle<AppRuntime>) {
     if tray.is_none() && !cfg!(target_os = "macos") {
         return;
     }
+    let painter = tray.as_ref().map(Arc::downgrade).unwrap_or_default();
     app.manage(Controller {
         inputs: inputs.clone(),
+        tray: Mutex::new(tray),
     });
     #[cfg(target_os = "macos")]
     menu::dock::install(app);
@@ -156,7 +165,7 @@ pub(crate) fn install(app: &AppHandle<AppRuntime>) {
             );
         }
     });
-    tauri::async_runtime::spawn(render(app.clone(), tray, updates));
+    tauri::async_runtime::spawn(render(app.clone(), painter, updates));
 }
 
 // Reloads and renderer crashes can discard the JS cleanup without destroying
@@ -189,9 +198,19 @@ pub(crate) fn on_window(app: &AppHandle<AppRuntime>, label: &str, event: &tauri:
         _ => {}
     }
 }
+
+/// Runs on the main thread, from `RunEvent::Exit`.
 pub(crate) fn shutdown(app: &AppHandle<AppRuntime>) {
     if let Some(controller) = app.try_state::<Controller>() {
         controller.inputs.send_modify(|v| v.shutdown = true);
+
+        let tray = controller
+            .tray
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        drop(tray);
+
         #[cfg(target_os = "macos")]
         {
             menu::dock::shutdown();
@@ -202,7 +221,7 @@ pub(crate) fn shutdown(app: &AppHandle<AppRuntime>) {
 
 async fn render(
     app: AppHandle<AppRuntime>,
-    tray: Option<Arc<StatusMenu>>,
+    tray: Weak<StatusMenu>,
     mut updates: watch::Receiver<Inputs>,
 ) {
     let started = Instant::now();
@@ -262,6 +281,7 @@ async fn render(
                     let _ = done.send(false);
                     return;
                 }
+                let menu = menu.upgrade();
                 #[cfg(target_os = "macos")]
                 if redraw_dock {
                     macos::paint(signal.track(), tick.frame_ms, overlay.as_deref());
