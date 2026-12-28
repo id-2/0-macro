@@ -2,6 +2,7 @@ import { callsHostedContent } from '@app/features/calls-view/calls-hosted-conten
 import { documentCommentLocation } from '@app/features/notifications/document-comment-location';
 import { openProject } from '@app/features/projects/open-project';
 import { routineContent } from '@app/features/routines/routine-navigation';
+import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { navigateToChannelMessage } from '@block-channel/utils/link';
 import { useSplitLayout } from '@components/app/split-layout/layout';
@@ -40,7 +41,7 @@ export function useOpenPromptOrigin(): (
       !isAccessiblePreviewItem(preview.value) ||
       preview.value.type !== 'document'
     ) {
-      toast.failure("Couldn't open that document");
+      toast.failure(t('agentSession.documentNotOpened'));
       return;
     }
     const location = documentCommentLocation(commentId ?? '', {

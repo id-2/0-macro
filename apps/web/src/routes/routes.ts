@@ -70,6 +70,7 @@ import {
   ROUTINE_CREATE_ROUTE_ID,
   ROUTINE_DETAIL_ROUTE_ID,
   ROUTINES_ROUTE_ID,
+  routineDetailSearch,
   routineListSearch,
 } from '@app/features/routines/routine-navigation';
 import { bookingLinksSearch } from '@app/features/scheduling/booking-links-search';
@@ -820,6 +821,7 @@ export const routineDetailRoute = defineRoute({
   path: 'routines/:routineId',
   aliases: ['routine/:routineId', 'automation/:routineId'],
   params: z.object({ routineId: z.string().min(1) }),
+  search: [routineDetailSearch.namespace],
   remountKey: ({ routineId }) => routineId,
   claim: ({ routineId }) => ({ namespace: 'routine', id: routineId }),
   toReference: ({ routineId }) => uuidRouteReference(routineId, 'routine'),

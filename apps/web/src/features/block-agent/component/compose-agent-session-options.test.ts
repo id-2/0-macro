@@ -1,6 +1,7 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { CODEX_BOT_ID } from '@core/constant/codexAgent';
 import { CURSOR_BOT_ID } from '@core/constant/cursorAgent';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   harnessDisplayName,
   harnessTitle,
@@ -8,6 +9,9 @@ import {
   sessionRepositoryUrl,
   showsSessionHarness,
 } from './compose-agent-session-options';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 describe('sessionRepositoryUrl', () => {
   const repoUrl = 'https://github.com/macro-inc/macro';

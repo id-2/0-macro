@@ -34,7 +34,8 @@ export function RoutineRunButton(props: {
           onClick={props.onRun}
         >
           <PlayIcon class="size-3" />
-          {t('routinesUi.runNow')}
+          {/* On a phone the header keeps its room for the routine's name. */}
+          <span class="max-[600px]:sr-only">{t('routinesUi.runNow')}</span>
         </ButtonGroup.Button>
         <ButtonGroup.Divider />
         <Dropdown.Trigger

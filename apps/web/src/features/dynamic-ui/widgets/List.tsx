@@ -11,6 +11,7 @@ import type { FieldFilters } from '@app/features/next-soup/filters/filter-store/
 import { entityMatchesQuery } from '@app/features/next-soup/filters/query-filters';
 import { openEntityInSplitFromUnifiedList } from '@app/features/next-soup/utils';
 import { withEntityNotifications } from '@app/features/soup/entity-notifications';
+import { t } from '@app/lib/i18n';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import type { EntityIconSelector } from '@core/component/EntityIcon';
 import { ListEntityMetadataQueryProvider } from '@entity';
@@ -365,7 +366,7 @@ export function List(props: ListProps) {
           <Suspense
             fallback={
               <CollectionCard
-                title={props.title ?? 'Items'}
+                title={props.title ?? t('agentInteractions.items')}
                 count={0}
                 live={props.source.kind === 'query'}
                 state="loading"

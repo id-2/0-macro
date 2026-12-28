@@ -27,7 +27,7 @@ export function PermissionRequest(props: { request: PendingPermission }) {
     const part = tool();
     if (part?.kind !== 'tool_use') return undefined;
     return part.detail.kind === 'terminal'
-      ? 'Run command'
+      ? t('agentSession.runCommand')
       : toolLabel(part.name);
   };
   return (

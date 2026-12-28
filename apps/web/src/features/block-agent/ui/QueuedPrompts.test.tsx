@@ -130,6 +130,8 @@ function renderComposer() {
 }
 
 beforeEach(() => {
+  // These assert the English copy unless they set a language.
+  setInterfaceLanguage('en');
   editor.markdown = 'Queued request';
   editor.focus.mockClear();
   editor.setMarkdown.mockClear();

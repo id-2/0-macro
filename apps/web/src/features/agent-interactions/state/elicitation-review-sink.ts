@@ -8,6 +8,7 @@
  * lives in the form until the user decides - so `onEdit` is left out.
  */
 
+import { t } from '@app/lib/i18n';
 import type { UserToolReviewSink } from '@core/component/AI/component/tool/user-tool-review';
 import type { ElicitationAnswer } from '@service-agent-harness/generated/schemas';
 import type { Accessor } from 'solid-js';
@@ -23,7 +24,7 @@ export function createElicitationReviewSink<T>(options: {
   return {
     canAct,
     lockedNotice: () =>
-      options.canAnswer() ? undefined : 'Waiting for an editor to answer.',
+      options.canAnswer() ? undefined : t('agentInteractions.waitingEditor'),
     onExecute: (args) =>
       canAct()
         ? options.respond({

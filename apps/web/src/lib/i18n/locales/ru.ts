@@ -7,16 +7,23 @@ import activityYou from './ru/activity-you';
 import agentAssignee from './ru/agent-assignee';
 import agentAutoArchive from './ru/agent-auto-archive';
 import agentCards from './ru/agent-cards';
+import agentChip from './ru/agent-chip';
 import agentControls from './ru/agent-controls';
 import agentCreator from './ru/agent-creator';
 import agentEvidence from './ru/agent-evidence';
+import agentInteractions from './ru/agent-interactions';
 import agentNavigation from './ru/agent-navigation';
 import agentNotificationSettings from './ru/agent-notification-settings';
 import agentObjectAccess from './ru/agent-object-access';
+import agentOrigin from './ru/agent-origin';
+import agentPermissions from './ru/agent-permissions';
+import agentPermissionsChat from './ru/agent-permissions-chat';
 import agentRequests from './ru/agent-requests';
 import agentScreen from './ru/agent-screen';
+import agentSession from './ru/agent-session';
 import agentSessionLoad from './ru/agent-session-load';
 import agentSetup from './ru/agent-setup';
+import agentToolWording from './ru/agent-tool-wording';
 import agentUi from './ru/agent-ui';
 import agentWork from './ru/agent-work';
 import agentsView from './ru/agents-view';
@@ -206,6 +213,13 @@ export default {
   agentSessionLoad,
   agentsView,
   agentScreen,
+  agentSession,
+  agentToolWording,
+  agentInteractions,
+  agentChip,
+  agentPermissions,
+  agentPermissionsChat,
+  agentOrigin,
   agentSetup,
   agentWork,
   aiToolRows,

@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { MacrodPhase } from '@macro/tauri/macrod';
 import {
   cleanup,
@@ -9,11 +10,22 @@ import {
   waitFor,
 } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   type LocalRuntimeBridge,
   LocalRuntimeInvitation,
 } from './local-runtime-prompt';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const mocks = {
   supported: true,
