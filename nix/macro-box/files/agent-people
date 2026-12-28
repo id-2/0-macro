@@ -26,7 +26,7 @@ if [[ ! $version =~ ^[0-9a-f]{40}$ ]]; then
   exit 1
 fi
 runtime=$bundles/$version
-script=$runtime/node_modules/@macro-inc/teammate/people-view.ts
+script=$runtime/node_modules/@rox-one/teammate/people-view.ts
 if [[ ! -f $script ]]; then
   echo "macro-agent-people: the runtime has no people-view.ts" >&2
   exit 3

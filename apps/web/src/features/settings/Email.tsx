@@ -109,6 +109,7 @@ export function EmailCard(props: { class?: string } = {}) {
     id: string;
     email: string;
     isOwn: boolean;
+    lastWithAccess: boolean;
   } | null>(null);
   const [turnOffCalendarTarget, setTurnOffCalendarTarget] =
     createSignal<TurnOffCalendarTarget | null>(null);
@@ -211,6 +212,7 @@ export function EmailCard(props: { class?: string } = {}) {
                     id: primary().id,
                     email: primary().email_address,
                     isOwn: primary().rox_id === userId(),
+                    lastWithAccess: primary().removal_disconnects ?? false,
                   })
                 }
                 onTurnOffCalendar={() =>
@@ -263,6 +265,7 @@ export function EmailCard(props: { class?: string } = {}) {
                     id: link.id,
                     email: link.email_address,
                     isOwn: link.rox_id === userId(),
+                    lastWithAccess: link.removal_disconnects ?? false,
                   })
                 }
                 onTurnOffCalendar={() =>
@@ -347,16 +350,22 @@ export function EmailCard(props: { class?: string } = {}) {
           </Panel.Header>
           <Panel.Body class="p-6 font-sans flex flex-col gap-3">
             <Dialog.Description class="text-ink-muted text-sm/tight font-normal">
-              <Show
-                when={removeTarget()?.isOwn}
+              <Switch
                 fallback={t('settingsMail.removeAccessText', {
                   email: removeTarget()?.email ?? '',
                 })}
               >
-                {t('settingsMail.removeOwnText', {
-                  email: removeTarget()?.email ?? '',
-                })}
-              </Show>
+                <Match when={removeTarget()?.isOwn}>
+                  {t('settingsMail.removeOwnText', {
+                    email: removeTarget()?.email ?? '',
+                  })}
+                </Match>
+                <Match when={removeTarget()?.lastWithAccess}>
+                  {t('settingsMail.removeLastText', {
+                    email: removeTarget()?.email ?? '',
+                  })}
+                </Match>
+              </Switch>
             </Dialog.Description>
             <div class="pt-3 justify-end items-center gap-3 inline-flex">
               <Button variant="ghost" onClick={() => setRemoveTarget(null)}>

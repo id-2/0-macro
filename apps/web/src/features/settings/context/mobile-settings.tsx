@@ -1,5 +1,6 @@
 import type { SettingsTab } from '@core/constant/SettingsState';
 import { setSettingsTarget } from '@core/signal/settingsTab';
+import { fireAndForget } from '@core/util/fireAndForget';
 import {
   batch,
   createContext,
@@ -11,29 +12,66 @@ import {
 export function createMobileSettingsState() {
   const [open, setOpen] = createSignal(false);
   const [page, setPage] = createSignal<SettingsTab>();
+  /** The hub section on that page; unset means the page's own section. */
+  const [subTab, setSubTab] = createSignal<string>();
 
   const [teamId, setTeamId] = createSignal<string>();
+
+  // A page with unsaved changes asks before the sheet leaves it.
+  let leaveGuard: (() => boolean | Promise<boolean>) | undefined;
+  // Without a guard the change applies at once, as callers expect.
+  const leave = (then: () => void) => {
+    const guard = leaveGuard;
+    if (!guard) {
+      then();
+      return;
+    }
+    fireAndForget(
+      (async () => {
+        if (await guard()) then();
+      })(),
+      'settings-sheet-leave'
+    );
+  };
 
   return {
     open,
     page,
+    subTab,
     teamId,
-    openSettings: (tab?: SettingsTab, targetTeamId?: string) =>
-      batch(() => {
-        setTeamId(tab === 'Team Members' ? targetTeamId : undefined);
-        setPage(tab);
-        setOpen(true);
-      }),
-    selectPage: (tab?: SettingsTab) =>
-      batch(() => {
-        setSettingsTarget(undefined);
-        setTeamId(undefined);
-        setPage(tab);
-      }),
-    close: () => {
-      setSettingsTarget(undefined);
-      setOpen(false);
+    registerLeaveGuard: (guard: () => boolean | Promise<boolean>) => {
+      leaveGuard = guard;
+      return () => {
+        if (leaveGuard === guard) leaveGuard = undefined;
+      };
     },
+    openSettings: (
+      tab?: SettingsTab,
+      targetTeamId?: string,
+      targetSubTab?: string
+    ) =>
+      leave(() =>
+        batch(() => {
+          setTeamId(tab === 'Team Members' ? targetTeamId : undefined);
+          setPage(tab);
+          setSubTab(targetSubTab);
+          setOpen(true);
+        })
+      ),
+    selectPage: (tab?: SettingsTab, targetSubTab?: string) =>
+      leave(() =>
+        batch(() => {
+          setSettingsTarget(undefined);
+          setTeamId(undefined);
+          setPage(tab);
+          setSubTab(targetSubTab);
+        })
+      ),
+    close: () =>
+      leave(() => {
+        setSettingsTarget(undefined);
+        setOpen(false);
+      }),
   };
 }
 
@@ -54,4 +92,9 @@ export function useMobileSettings() {
     throw new Error('useMobileSettings requires MobileSettingsProvider');
   }
   return settings;
+}
+
+/** Register the open page's leave check with the phone settings sheet. */
+export function useMobileSettingsLeaveGuard() {
+  return useMobileSettings().registerLeaveGuard;
 }

@@ -252,8 +252,8 @@ pub async fn get_email_thread_permission(
     }))
 }
 
-/// THIS IS COPIED FROM EMAIL_DB_CLIENT and is needed in the `insert_thread_share_permission`
-/// in rox_middleware crate
+/// Copy of `email_threads_outbound::get::get_rox_id_from_thread_id`, used by
+/// `ensure_thread_exists` in the rox_middleware crate
 #[tracing::instrument(skip(pool))]
 pub async fn get_rox_id_from_thread_id(
     pool: &sqlx::Pool<sqlx::Postgres>,

@@ -4,7 +4,10 @@ use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::json;
 use uuid::Uuid;
 
-use super::{CalendarEventMetadata, CalendarTopicEvent};
+use super::{
+    CalendarEventMetadata, CalendarLinkDisconnectedMetadata, CalendarMacroEvent, CalendarTopicEvent,
+};
+use rox_event_broker_core::RoxEvent as _;
 
 const OWNER: &str = "macro|owner@example.com";
 
@@ -63,6 +66,26 @@ fn a_malformed_owner_is_rejected() {
         Err(AccessError::InvalidEntityId {
             entity_type: "user",
             entity_id: "not-a-user".to_owned(),
+        })
+    );
+}
+
+#[test]
+fn link_disconnected_is_internal_and_keyed_by_link_id() {
+    let link_id = Uuid::now_v7();
+    let topic_event = CalendarTopicEvent::LinkDisconnected(CalendarLinkDisconnectedMetadata {
+        email_link_id: link_id,
+    });
+    assert!(matches!(topic_event.access(), Ok(Access::Internal { .. })));
+
+    let rox_event = CalendarMacroEvent::for_change(topic_event);
+    assert_eq!(rox_event.key(), link_id.to_string());
+    assert_eq!(
+        serde_json::to_value(&rox_event.event().event).unwrap(),
+        json!({
+            "calendar.link_disconnected": {
+                "email_link_id": link_id.to_string(),
+            }
         })
     );
 }

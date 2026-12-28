@@ -4,20 +4,23 @@ use super::*;
 /// domain rather than a person.
 const CONSUMER_DOMAIN: &str = "gmail.com";
 
-fn user() -> RoxUserIdStr<'static> {
-    RoxUserIdStr::try_from("macro|tester@rox.one".to_string()).expect("valid test user id")
+fn user(domain: &str) -> RoxUserIdStr<'static> {
+    RoxUserIdStr::try_from(format!("macro|tester@{domain}")).expect("valid test user id")
 }
 
 #[test]
 fn suggested_team_domain_offers_custom_domains_only() {
     // Custom domain: worth suggesting a domain team — the same judgment
     // the teams service applies when claiming a domain on create.
-    assert_eq!(suggested_team_domain(&user()).as_deref(), Some("rox.one"));
+    assert_eq!(
+        suggested_team_domain(&user("example.com")).as_deref(),
+        Some("example.com")
+    );
 
-    // Generic consumer provider: no domain team to suggest.
-    let gmail = RoxUserIdStr::try_from(format!("macro|tester@{CONSUMER_DOMAIN}"))
-        .expect("valid test user id");
-    assert_eq!(suggested_team_domain(&gmail), None);
+    // Generic consumer provider, or the address every personal Rox account
+    // gets: no domain team to suggest.
+    assert_eq!(suggested_team_domain(&user(CONSUMER_DOMAIN)), None);
+    assert_eq!(suggested_team_domain(&user("rox.one")), None);
 }
 
 #[test]

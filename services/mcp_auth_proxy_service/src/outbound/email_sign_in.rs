@@ -2,9 +2,13 @@
 //! endpoints.
 //!
 //! The authentication service owns this flow for the Rox app: its address
-//! checks, per-address rate limits, single sign-on routing, and signup policy all
-//! apply here without the broker repeating them. The limits count per address,
-//! so every sign-in arriving from this one caller does not share a budget.
+//! checks, per-address rate limits, and single sign-on routing all apply here
+//! without the broker repeating them. The limits count per address, so every
+//! sign-in arriving from this one caller does not share a budget.
+//!
+//! The broker asks only for an existing account's code: an address with no
+//! account gets the same answer and no email, so this form never creates an
+//! account.
 
 #[cfg(test)]
 mod test;
@@ -122,6 +126,7 @@ impl EmailCodeProvider for AuthServiceEmailCodes {
                         handle: None,
                         referral_code: None,
                         is_agent: false,
+                        existing_account_only: true,
                     })
                     .send()
                     .await

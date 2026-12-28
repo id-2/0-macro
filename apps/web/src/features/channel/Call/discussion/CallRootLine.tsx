@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { getCallJoinTab } from '@channel/Call/call-tabs';
 import { useCall } from '@channel/Call/use-call';
 import { useChannelTab } from '@channel/Channel/ChannelTabContext';
@@ -160,7 +161,9 @@ export function CallRootLine(props: {
         {(status) => (
           <PastCallLine
             message={props.message}
-            verb={`started a call that lasted ${callDuration(status().duration_ms)}`}
+            verb={t('channelView.callLasted', {
+              duration: callDuration(status().duration_ms),
+            })}
             at={props.message.created_at}
           />
         )}

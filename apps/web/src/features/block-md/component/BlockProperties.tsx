@@ -1,6 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { Button, Checkbox, Input, Scroll } from '@ui';
+import { Button, Checkbox, Input } from '@ui';
 import {
   createSignal,
   For,
@@ -17,6 +17,7 @@ import {
   type RelationSource,
   RollupField,
 } from './BlockRelationFields';
+import { BlockScroll } from './BlockScroll';
 import {
   type BlockData,
   type Field,
@@ -205,7 +206,7 @@ export function BlockProperties(props: {
     setError(undefined);
   }
   return (
-    <Scroll>
+    <BlockScroll>
       <div
         class="ph-no-capture mx-auto flex max-w-xl flex-col gap-3 p-4 text-sm"
         onKeyDown={(event) => {
@@ -430,6 +431,6 @@ export function BlockProperties(props: {
           </Button>
         </div>
       </div>
-    </Scroll>
+    </BlockScroll>
   );
 }

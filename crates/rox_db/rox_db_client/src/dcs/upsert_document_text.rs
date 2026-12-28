@@ -27,9 +27,13 @@ pub async fn upsert_document_text(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rox_db_migrator::ROX_DB_MIGRATIONS;
     use sqlx::{Pool, Postgres};
 
-    #[sqlx::test(fixtures(path = "../../fixtures", scripts("dcs_document_text")))]
+    #[sqlx::test(
+        migrator = "ROX_DB_MIGRATIONS",
+        fixtures(path = "../../fixtures", scripts("dcs_document_text"))
+    )]
     async fn test_upsert_document_text(pool: Pool<Postgres>) -> anyhow::Result<()> {
         upsert_document_text(&pool, "document-one", "UPDATED TEXT", 1000).await?;
 

@@ -10,4 +10,4 @@ Provides utility types for Axum service adapters.
 
 ## Checks
 
-- `cargo test -p rox_axum_utils`
+- `just rust-test -p rox_axum_utils`

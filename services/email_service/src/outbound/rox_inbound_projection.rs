@@ -115,7 +115,7 @@ pub async fn project_inbound_delivery(
         .collect();
 
     let upserted_contacts =
-        email_db_client::contacts::upsert_message::parse_and_upsert_message_contacts(
+        email_contacts_outbound::upsert_message::parse_and_upsert_message_contacts(
             pool,
             link_id,
             ParsedAddresses {
@@ -238,7 +238,7 @@ pub async fn project_inbound_delivery(
         }));
     };
 
-    email_db_client::contacts::upsert_message::upsert_message_recipients(
+    email_contacts_outbound::upsert_message::upsert_message_recipients(
         &mut tx,
         message_db_id,
         &upserted_contacts,
@@ -246,15 +246,15 @@ pub async fn project_inbound_delivery(
     .await?;
 
     let message_ids = vec![message_db_id];
-    email_db_client::labels::insert::insert_message_labels_batch(
-        &mut *tx,
+    email_labels_core::state::insert_message_labels_batch(
+        &mut email_labels_outbound::PgLabelState(&mut tx),
         &message_ids,
         system_labels::INBOX,
         link_id,
     )
     .await?;
-    email_db_client::labels::insert::insert_message_labels_batch(
-        &mut *tx,
+    email_labels_core::state::insert_message_labels_batch(
+        &mut email_labels_outbound::PgLabelState(&mut tx),
         &message_ids,
         system_labels::UNREAD,
         link_id,
@@ -308,9 +308,9 @@ pub async fn project_inbound_delivery(
         .await?;
     }
 
-    email_db_client::threads::update::recompute_thread_metadata(&mut tx, thread_db_id, link_id)
+    email_threads_outbound::update::recompute_thread_metadata(&mut tx, thread_db_id, link_id)
         .await?;
-    email_db_client::threads::update::sync_thread_attachment_flags(&mut tx, thread_db_id).await?;
+    email_threads_outbound::update::sync_thread_attachment_flags(&mut tx, thread_db_id).await?;
 
     tx.commit().await?;
 
@@ -499,7 +499,7 @@ async fn ensure_recipient_rox_link(
         created_at: Default::default(),
         updated_at: Default::default(),
     };
-    let link = email_db_client::links::insert::upsert_link(tx.as_mut(), link).await?;
+    let link = email_links_outbound::upsert_link(tx.as_mut(), link).await?;
     ensure_rox_mailbox_state(
         tx.as_mut(),
         link.id,

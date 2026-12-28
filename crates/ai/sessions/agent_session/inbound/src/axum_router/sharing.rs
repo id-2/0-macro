@@ -73,13 +73,25 @@ pub async fn update_agent_session_permissions<
     Auth: RoxAuthorizationService,
 >(
     access: AgentSessionAccessLevelExtractor<OwnerAccessLevel, Access, Auth>,
+    principal: rox_authorization_inbound::RoxAuthorizationExtractor<
+        Auth,
+        rox_authorization_inbound::AnyPrincipal,
+    >,
     State(state): State<AgentSessionRouterState<T, Access, Auth>>,
     Json(request): Json<UpdateSharePermissionRequestV2>,
-) -> Result<Json<SharePermissionV2>, AgentSessionApiError> {
+) -> Result<Json<SharePermissionV2>, axum::response::Response> {
+    // A public link outlasts an account manager's access and reaches anybody.
+    if request.opens_public_link() {
+        rox_authorization_inbound::refuse_account_manager_principal(&principal.authorization)
+            .map_err(axum::response::IntoResponse::into_response)?;
+    }
     Ok(Json(
         state
             .service
             .update_permissions(&access.entity_access_receipt, request)
-            .await?,
+            .await
+            .map_err(|error| {
+                axum::response::IntoResponse::into_response(AgentSessionApiError::from(error))
+            })?,
     ))
 }

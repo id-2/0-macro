@@ -20,6 +20,7 @@ import { Button, CopyButton, cn, Dialog, Panel, Tabs, Tooltip } from '@ui';
 import { Spinner } from '@ui/components/Spinner';
 import { createSignal, Show } from 'solid-js';
 import { match } from 'ts-pattern';
+import { SettingsSelect } from './components/settings-select';
 import {
   SettingsCard,
   SettingsPage,
@@ -32,6 +33,7 @@ import {
   teamNameSchema,
   useTeamViewer,
 } from './Team';
+import { TeamAccountManagers } from './TeamAccountManagers';
 import {
   buildTeamTaskAutolinkTargetUrl,
   getTeamSlugError,
@@ -192,6 +194,14 @@ export function TeamGeneral(props: { team: TeamSummary }) {
       { onSuccess: () => toast.success(t('settingsTeam.linkSharingSaved')) }
     );
   };
+
+  const handleSelectDefaultLinkShare = (id: string) => {
+    const option = LINK_SHARE_SCOPE_OPTIONS.find((scope) => scope.value === id);
+    if (option) handleChangeDefaultLinkShare(option.value);
+  };
+
+  const linkShareDisabled = () =>
+    patchTeamMutation.isPending || teamQuery.isLoading;
 
   const handleSaveTeamName = () => {
     const newName = editingTeamName()?.trim();
@@ -447,18 +457,32 @@ export function TeamGeneral(props: { team: TeamSummary }) {
                   </>
                 }
               >
+                {/* The three options need about 550px side by side, which a
+                    720px page leaves inside its padding and the row's; a
+                    narrower page picks the same scope from a dropdown. */}
                 <Tabs
-                  touch="segmented"
+                  wrap
                   aria-label={t('settingsTeam.linkSharingScope')}
                   size="sm"
+                  class="@max-[720px]/settings-page:hidden"
                   value={defaultLinkShare()}
                   options={LINK_SHARE_SCOPE_OPTIONS.map(({ value }) => ({
                     value,
                     label: linkShareLabel(value),
-                    disabled:
-                      patchTeamMutation.isPending || teamQuery.isLoading,
+                    disabled: linkShareDisabled(),
                   }))}
                   onChange={handleChangeDefaultLinkShare}
+                />
+                <SettingsSelect
+                  label="Default link sharing scope"
+                  class="w-60 @[720px]/settings-page:hidden"
+                  options={LINK_SHARE_SCOPE_OPTIONS.map((option) => ({
+                    id: option.value,
+                    name: linkShareLabel(option.value),
+                  }))}
+                  value={defaultLinkShare()}
+                  onChange={handleSelectDefaultLinkShare}
+                  disabled={linkShareDisabled()}
                 />
               </SettingsRow>
             </Show>
@@ -466,6 +490,7 @@ export function TeamGeneral(props: { team: TeamSummary }) {
         </SettingsSection>
         <Show when={isAdminOrOwner()}>
           <TeamBotLimits teamId={props.team.id} />
+          <TeamAccountManagers />
         </Show>
         <Show when={isOwner()}>
           <SettingsSection

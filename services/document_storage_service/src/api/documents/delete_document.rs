@@ -12,7 +12,9 @@ use shared_types::response::{
     ErrorResponse, GenericErrorResponse, GenericResponse, GenericSuccessResponse, SuccessResponse,
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::NotAccountManager,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
 };
 
 #[derive(Deserialize)]
@@ -40,7 +42,7 @@ pub struct Params {
 pub async fn permanently_delete_document_handler(
     _access: DocumentAccessExtractor<OwnerAccessLevel, EntityAccessService, AuthorizationService>,
     State(state): State<ApiContext>,
-    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, NotAccountManager<UserOrInternal>>,
     Path(Params { document_id }): Path<Params>,
 ) -> Result<Response, Response> {
     tracing::info!("permanently_delete_document");
@@ -66,3 +68,6 @@ pub async fn permanently_delete_document_handler(
         .data(&response_data)
         .send(StatusCode::OK))
 }
+
+#[cfg(test)]
+mod test;

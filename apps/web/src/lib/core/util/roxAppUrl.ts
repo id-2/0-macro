@@ -1,4 +1,5 @@
 import { isTauri } from './platform';
+import { nativeSelfHostedOrigin } from './webOrigin';
 
 const Hosts = {
   Prod: 'rox.one',
@@ -39,8 +40,12 @@ export function isValidMacroAppHostname(hostname: string): boolean {
     isTauri() &&
     (current === Hosts.Localhost || current === Hosts.TauriLocalhost)
   ) {
+    const selfHosted = nativeSelfHostedOrigin();
     return (
-      target === Hosts.Prod || target === Hosts.Dev || target === Hosts.Staging
+      target === Hosts.Prod ||
+      target === Hosts.Dev ||
+      target === Hosts.Staging ||
+      (selfHosted !== undefined && target === new URL(selfHosted).hostname)
     );
   }
   return false;

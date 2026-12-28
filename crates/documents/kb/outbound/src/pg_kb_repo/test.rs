@@ -1398,6 +1398,80 @@ async fn nearer_records_of_other_people_do_not_hide_the_callers(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn search_tells_quote_cards_from_other_records(pool: PgPool) {
+    insert_user(&pool, ALICE).await;
+    let svc = KbServiceImpl::in_memory(PgKbRepo::new(pool.clone()));
+    let mut embedding = vec![0.0_f32; 1536];
+    embedding[0] = 1.0;
+
+    let record = |title: &str, source_object_id| CreateKbRecordCommand {
+        title: Some(title.into()),
+        file_type: Some("md".into()),
+        content: Some("the roadmap".into()),
+        embedding: Some(embedding.clone()),
+        source_object_id,
+        ..Default::default()
+    };
+    let note = svc
+        .create_record(ALICE, record("note.md", None))
+        .await
+        .expect("note");
+    let object = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO document_object (id, document_id, node_id, kind) VALUES ($1, $2, 'block1', 'paragraph')",
+    )
+    .bind(object)
+    .bind(&note.id)
+    .execute(&pool)
+    .await
+    .expect("object should insert");
+    let quote = svc
+        .create_record(ALICE, record("quote.md", Some(object)))
+        .await
+        .expect("quote");
+
+    // Every shape of the search: listed, by text, by meaning, and by both.
+    for (text, by_meaning) in [
+        (None, false),
+        (Some("roadmap"), false),
+        (None, true),
+        (Some("roadmap"), true),
+    ] {
+        let search = async |quotes| {
+            let found = svc
+                .search(
+                    ALICE,
+                    KbSearchQuery {
+                        query: text.map(str::to_string),
+                        query_embedding: by_meaning.then(|| embedding.clone()),
+                        quotes,
+                        ..Default::default()
+                    },
+                )
+                .await
+                .expect("search");
+            let mut ids: Vec<_> = found.items.into_iter().map(|item| item.id).collect();
+            ids.sort();
+            assert_eq!(found.total_count, ids.len() as i64);
+            ids
+        };
+        let mut both = vec![note.id.clone(), quote.id.clone()];
+        both.sort();
+        assert_eq!(search(None).await, both, "{text:?} {by_meaning}");
+        assert_eq!(
+            search(Some(true)).await,
+            [quote.id.clone()],
+            "{text:?} {by_meaning}"
+        );
+        assert_eq!(
+            search(Some(false)).await,
+            [note.id.clone()],
+            "{text:?} {by_meaning}"
+        );
+    }
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn quote_record_links_its_source_block_only_for_readers_of_the_source(pool: PgPool) {
     insert_user(&pool, ALICE).await;
     insert_user(&pool, BOB).await;
@@ -1484,4 +1558,79 @@ async fn quote_record_links_its_source_block_only_for_readers_of_the_source(pool
         .execute(&pool)
         .await
         .expect("the source block can still be deleted");
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn only_a_rules_creator_decides_what_a_scheduled_rule_does_as_them(pool: PgPool) {
+    insert_user(&pool, ALICE).await;
+    insert_user(&pool, BOB).await;
+    let svc = KbServiceImpl::in_memory(PgKbRepo::new(pool.clone()));
+    let database_id = svc
+        .bootstrap(ALICE)
+        .await
+        .expect("bootstrap")
+        .default_database_id;
+    share_database(&pool, database_id, BOB).await;
+    let tag = |name: &str| {
+        vec![KbSmartRuleAction::AddTags {
+            tags: vec![name.into()],
+        }]
+    };
+    let rule = svc
+        .create_smart_rule(
+            ALICE,
+            CreateKbSmartRuleCommand {
+                database_id,
+                name: "Tag".into(),
+                enabled: true,
+                trigger_kind: KbSmartRuleTrigger::Scheduled,
+                schedule_interval_minutes: Some(60),
+                filter_query: "invoice".into(),
+                actions: tag("invoice"),
+            },
+        )
+        .await
+        .expect("create rule");
+
+    for redirect in [
+        UpdateKbSmartRuleCommand {
+            filter_query: Some(String::new()),
+            ..Default::default()
+        },
+        UpdateKbSmartRuleCommand {
+            actions: Some(tag("everything")),
+            ..Default::default()
+        },
+        UpdateKbSmartRuleCommand {
+            schedule_interval_minutes: Some(15),
+            ..Default::default()
+        },
+    ] {
+        let refused = svc.update_smart_rule(BOB, rule.id, redirect.clone()).await;
+        assert!(
+            matches!(refused, Err(KbError::Unauthorized)),
+            "{redirect:?}"
+        );
+    }
+    svc.update_smart_rule(
+        BOB,
+        rule.id,
+        UpdateKbSmartRuleCommand {
+            enabled: Some(false),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("an editor switches it off");
+    svc.update_smart_rule(
+        ALICE,
+        rule.id,
+        UpdateKbSmartRuleCommand {
+            enabled: Some(true),
+            actions: Some(tag("paid")),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("the creator changes it");
 }

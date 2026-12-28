@@ -29,7 +29,7 @@ test('the code needs no higher muppet API than the muppet it runs on has', async
 const muppetImports = async (): Promise<readonly [string, string][]> => {
   const found: [string, string][] = [];
   const statement =
-    /(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'@macro-inc\/muppet\/([^']+)'/g;
+    /(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'@rox-one\/muppet\/([^']+)'/g;
   for await (const file of new Bun.Glob('**/*.ts').scan({ cwd: root })) {
     if (file.startsWith('node_modules/') || file.startsWith('.')) continue;
     const text = await Bun.file(join(root, file)).text();

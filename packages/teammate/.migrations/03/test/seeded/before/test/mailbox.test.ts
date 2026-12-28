@@ -33,7 +33,7 @@ const linked = [
 const installed = [
   join(packageRoot, 'node_modules'),
   join(packageRoot, '..', '..', 'node_modules'),
-].find((directory) => existsSync(join(directory, '@macro-inc', 'teammate')));
+].find((directory) => existsSync(join(directory, '@rox-one', 'teammate')));
 const settingsExample = 'agent.example.json';
 const settingsFile = 'agent.json';
 const settingsSource = (root: string): string =>

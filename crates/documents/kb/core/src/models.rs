@@ -542,11 +542,12 @@ impl KbSmartRule {
         })
     }
 
-    /// Whether changing this rule to `next` decides what its creator's routines run on:
-    /// `next` starts a routine, and is switched on or has another trigger, schedule, filter
-    /// or set of actions. Only the creator may, as the routines run as them.
-    pub fn redirects_routines(&self, next: &Self) -> bool {
-        next.routine_ids().next().is_some()
+    /// Whether changing this rule to `next` decides what is done as its creator: `next`
+    /// starts a routine or runs on a schedule, both with the creator's access, and is
+    /// switched on or has another trigger, schedule, filter or set of actions. Only the
+    /// creator may.
+    pub fn redirects_creator_access(&self, next: &Self) -> bool {
+        (next.routine_ids().next().is_some() || next.trigger_kind == KbSmartRuleTrigger::Scheduled)
             && ((next.enabled && !self.enabled)
                 || next.trigger_kind != self.trigger_kind
                 || next.schedule_interval_minutes != self.schedule_interval_minutes
@@ -1029,6 +1030,10 @@ pub struct KbSearchQuery {
     /// Optional normalized file extension filters.
     #[serde(default)]
     pub file_types: Vec<String>,
+    /// `true` finds only quote cards, the records saved from a document's block;
+    /// `false` leaves them out.
+    #[serde(default)]
+    pub quotes: Option<bool>,
     /// Optional case-insensitive tag name filters.
     #[serde(default)]
     pub tag_names: Vec<String>,

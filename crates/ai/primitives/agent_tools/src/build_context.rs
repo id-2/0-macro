@@ -22,7 +22,6 @@ use documents_outbound::s3_upload_url::S3UploadUrlAdapter;
 use email_core::ports::ReadonlyEmailPreviewAdapter;
 use email_core::service::EmailServiceImpl;
 use email_outbound::EmailPgRepo;
-use email_service_client::EmailServiceClientExternal;
 use entity_access_core::service::EntityAccessServiceImpl;
 use entity_access_outbound::PgAccessRepository;
 use entity_registry_core::OwnerGrantPolicy;
@@ -37,11 +36,10 @@ use readonly_pool::ReadOnlyPool;
 use rootcause::compat::anyhow1::IntoAnyhow;
 use rox_env::Environment;
 use rox_env_var::{env_var, maybe_env_var};
-use search_service_client::SearchServiceClient;
 use secretsmanager_client::{SecretManager, SecretsManager};
 use service_urls::{
     AiEditingWorkerUrl, AppServiceUrl, CalendarServiceUrl, ConnectionGatewayUrl,
-    DocumentStorageServiceUrl, EmailServiceUrl, LexicalServiceUrl, SyncServiceUrl,
+    DocumentStorageServiceUrl, LexicalServiceUrl, SyncServiceUrl,
 };
 use soup_core::service::SoupImpl;
 use soup_outbound::pg_soup_repo::PgSoupRepo;
@@ -67,7 +65,6 @@ use {
 
 env_var! {
     struct ToolContextEnvVars {
-        DocumentStorageServiceAuthKey,
         SyncServiceAuthKey,
         DocumentStorageBucket,
         DocxDocumentUploadBucket,
@@ -87,33 +84,26 @@ maybe_env_var! {
         EnableGmailOpsQueue,
         EnableNotificationQueue,
         PosthogApiKey,
-        PosthogHost,
     }
 }
-
-/// PostHog's US ingestion origin, used when `POSTHOG_HOST` is unset.
-const DEFAULT_POSTHOG_HOST: &str = "https://us.i.posthog.com";
 
 maybe_env_var! {
     struct GoogleGenerativeAiApiKey;
 }
 
-/// A PostHog client for service-wide flags, or `None` without a project key.
+/// The flag reader for service-wide flags, from the host's flag settings,
+/// or `None` when flags come from PostHog and there is no project key. The
+/// key is optional because these tools are built into hosts whose Doppler
+/// configs have none (the MCP server).
 pub fn service_feature_flags(
+    flags: &feature_flags_outbound::FlagSettings,
     posthog_api_key: Option<&str>,
-    posthog_host: Option<&str>,
-    environment: Environment,
-) -> anyhow::Result<Option<feature_flags_outbound::posthog::PostHogFeatureFlags>> {
-    let Some(key) = posthog_api_key.filter(|key| !key.trim().is_empty()) else {
-        return Ok(None);
-    };
-    feature_flags_outbound::posthog::PostHogFeatureFlags::new(
-        posthog_host.unwrap_or(DEFAULT_POSTHOG_HOST),
-        key.to_owned(),
+) -> anyhow::Result<Option<feature_flags_outbound::FeatureFlagsClient>> {
+    feature_flags_outbound::FeatureFlagsClient::optional(
+        flags,
+        posthog_api_key,
         std::time::Duration::from_secs(3),
-        environment,
     )
-    .map(Some)
     .map_err(|error| anyhow::anyhow!("invalid feature flag configuration: {error}"))
 }
 
@@ -157,14 +147,14 @@ pub fn build_cognition_tool_context() -> anyhow::Result<crate::ToolCognitionTool
 /// are treated as AWS Secrets Manager secret names and resolved through the
 /// secrets manager. In `Local`, their values are used directly.
 ///
-/// Required env vars: `SYNC_SERVICE_AUTH_KEY`,
-/// `DOCUMENT_STORAGE_SERVICE_AUTH_KEY`, `DOCUMENT_STORAGE_BUCKET`,
+/// Required env vars: `SYNC_SERVICE_AUTH_KEY`, `DOCUMENT_STORAGE_BUCKET`,
 /// `DOCX_DOCUMENT_UPLOAD_BUCKET`,
 /// `DOCUMENT_STORAGE_SERVICE_CLOUDFRONT_DISTRIBUTION_URL`,
 /// `DOCUMENT_STORAGE_SERVICE_CLOUDFRONT_SIGNER_PUBLIC_KEY_ID`,
 /// `DOCUMENT_STORAGE_SERVICE_CLOUDFRONT_SIGNER_PRIVATE_KEY_SECRET_NAME`,
-/// `INTERNAL_API_KEY` (presented to the lexical service and to the
-/// connection gateway for realtime channel side effects), `KAFKA_BROKERS`,
+/// `INTERNAL_API_KEY` (presented to the lexical service, to the image proxy
+/// for company logo imports and to the connection gateway for realtime
+/// channel side effects), `KAFKA_BROKERS`,
 /// `OPENAI_API_KEY` (Knowledge Base embeddings).
 ///
 /// Import and connector tools run on `connectors`; a host without them
@@ -211,6 +201,11 @@ pub fn build_cognition_tool_context() -> anyhow::Result<crate::ToolCognitionTool
 /// `sender_provider` lists an inbox's verified send-as aliases, so the email
 /// tools' `from` can name one; hosts without Gmail access pass
 /// [`email_core::senders::UnavailableEmailSenderProvider`].
+///
+/// `search_client` serves unified and channel-name searches for the search and
+/// skill tools: an mTLS gRPC client in `agent_harness_service`, an in-process
+/// DSS adapter in `document_storage_service`, or an unavailable stub in hosts
+/// without search access.
 #[tracing::instrument(
     skip(
         pool,
@@ -218,7 +213,8 @@ pub fn build_cognition_tool_context() -> anyhow::Result<crate::ToolCognitionTool
         import_jobs,
         recorder,
         connectors,
-        sender_provider
+        sender_provider,
+        search_client
     ),
     err
 )]
@@ -233,15 +229,17 @@ pub async fn build_tool_service_context_from_env(
     enforcement: ai_usage_core::AiUsageEnforcement,
     pricing: ai_billing_core::AiPricing,
     recorder: Arc<dyn ai_usage_core::UsageRecorder>,
-    connectors: Option<&connectors_outbound::composition::Composed>,
+    connectors: Option<&integrations_core::mcp_runtime::Connectors>,
     sender_provider: impl email_core::senders::EmailSenderProvider,
+    flags: &feature_flags_outbound::FlagSettings,
+    search_client: Arc<dyn document_storage_rpc::DynSearch>,
+    crm_record_changes: Option<Arc<dyn crm_core::record_changes::RecordChanges>>,
 ) -> anyhow::Result<ToolServiceContext> {
     let env = ToolContextEnvVars::new()?;
     let maybe_env = ToolContextMaybeEnvVars::new();
     let environment = Environment::new_or_prod();
     let document_storage_service_url = DocumentStorageServiceUrl::new()?.to_string();
     let sync_service_url = SyncServiceUrl::new()?.to_string();
-    let email_service_url = EmailServiceUrl::new()?.to_string();
     let calendar_service_url = CalendarServiceUrl::new()?;
     let lexical_service_url = LexicalServiceUrl::new()?.to_string();
     let ai_editing_worker_url = AiEditingWorkerUrl::new()?.to_string();
@@ -308,15 +306,10 @@ pub async fn build_tool_service_context_from_env(
         .as_ref()
         .to_string();
 
-    let search_client = Arc::new(SearchServiceClient::new(
-        env.document_storage_service_auth_key.to_string(),
-        document_storage_service_url.clone(),
-    ));
     let sync_client = Arc::new(SyncServiceClient::new(
         sync_service_auth_key.clone(),
         sync_service_url,
     ));
-    let email_ext_client = Arc::new(EmailServiceClientExternal::new(email_service_url.clone()));
     let lexical_client = LexicalClient::new(env.internal_api_key.to_string(), lexical_service_url);
 
     let frecency_storage = FrecencyPgStorage::new(pool.clone());
@@ -328,7 +321,8 @@ pub async fn build_tool_service_context_from_env(
                 service_urls::StaticFileServiceUrl::new()?.to_string(),
                 std::time::Duration::from_secs(15),
             ),
-            service_urls::UnfurlServiceUrl::new()?.as_ref(),
+            service_urls::ImageProxyServiceUrl::new()?.as_ref(),
+            env.internal_api_key.as_ref(),
         )?,
     );
     let crm_service = crm_core::service::CrmServiceImpl::new(
@@ -405,6 +399,37 @@ pub async fn build_tool_service_context_from_env(
     );
     let owned_entity_registrar =
         OwnedEntityRegistrar::new(OwnerGrantPolicy::new(PgBotsRepo::new(pool.clone())));
+    let office_runtime = Arc::new(office_runtime_core::OfficeDocumentRuntime::with_executor(
+        office_runtime_outbound::DocumentsCoreOfficeRepo::new(PgDocumentRepo::new(
+            pool.clone(),
+            owned_entity_registrar.clone(),
+        )),
+        office_runtime_outbound::S3LegacyOfficeArchive::new(
+            pool.clone(),
+            s3_client.clone(),
+            env.document_storage_bucket.to_string(),
+        ),
+        office_runtime_outbound::SyncServiceOfficeRoom::with_migration_jwt_secret(
+            sync_client.as_ref().clone(),
+            env.document_permission_jwt.to_string(),
+        ),
+        office_assets_core::OfficeAssetOrchestrator::new(
+            office_assets_outbound::DocumentS3AssetBlobStore::new(
+                s3_client.clone(),
+                env.document_storage_bucket.to_string(),
+            ),
+        ),
+        office_runtime_outbound::TokioBlockingComputeExecutor::default(),
+    ));
+    let office_presentation_adapter = Arc::new(
+        office_runtime_outbound::OfficeRuntimePresentationAdapter::new(
+            Arc::clone(&office_runtime),
+            &env.document_permission_jwt,
+        ),
+    );
+    let office_word_adapter = Arc::new(office_runtime_outbound::OfficeRuntimeWordAdapter::new(
+        office_runtime,
+    ));
     let document_repo = PgDocumentRepo::new(pool.clone(), owned_entity_registrar.clone());
     let cloudfront_config = CloudFrontConfig {
         signing_mode: std::sync::Arc::new(documents_outbound::signing_mode::CloudFrontSigningMode),
@@ -461,16 +486,13 @@ pub async fn build_tool_service_context_from_env(
         rox_event_broker: rox_event_broker.clone(),
         environment,
         feature_flags: service_feature_flags(
+            flags,
             maybe_env
                 .posthog_api_key
                 .as_ref()
                 .and_then(|key| key.value()),
-            maybe_env
-                .posthog_host
-                .as_ref()
-                .and_then(|host| host.value()),
-            environment,
         )?,
+        flag_refresh: flags.refresh(),
         static_files: static_file_service_client::StaticFileServiceClient::with_timeout(
             env.internal_api_key.to_string(),
             service_urls::StaticFileServiceUrl::new()?.to_string(),
@@ -502,12 +524,9 @@ pub async fn build_tool_service_context_from_env(
         rox_event_broker: rox_event_broker.clone(),
         // The sharing tool's changes name the viewers they left out.
         audience: Some(entity_access_service.clone()),
-        // Word documents' text (ReadContent, attachments) comes from their
-        // rooms where the rollout flag is on.
-        docx_live: side_effect_clients.feature_flags.clone().map(|flags| {
-            Arc::new(documents_outbound::docx_live_flag::FlaggedDocxLive(flags))
-                as Arc<dyn documents_core::ports::DocxLiveFlag>
-        }),
+        // Word documents' text (ReadContent, attachments) and PDF rendering read
+        // from their unified live rooms via `office_runtime`.
+        live_word: Some(office_word_adapter.clone()),
         // Email attachments of live Word documents are rendered to PDF.
         word_pdf: Some(Arc::new(word_pdf)),
     };
@@ -534,20 +553,21 @@ pub async fn build_tool_service_context_from_env(
     )
     .with_presentation_files(
         Arc::new(document_files.clone()),
+        office_presentation_adapter,
         Arc::new(
             documents_outbound::static_file_images::StaticFileRenderedImages::new(
                 side_effect_clients.static_files.clone(),
             ),
         ),
     )
-    .with_word_document_files(Arc::new(document_files.clone()))
+    .with_word_document_upgrader(office_word_adapter)
     .with_design_files(Arc::new(document_files.clone()))
     .with_photoshop_files(Arc::new(document_files.clone()))
     .with_illustrator_files(Arc::new(document_files));
 
     let whole_days = properties_outbound::whole_day_dates::whole_day_dates(
-        matches!(side_effect_clients.environment, Environment::Local),
         side_effect_clients.feature_flags.clone(),
+        side_effect_clients.flag_refresh,
     );
     let properties_tool_context = crate::tool_context::build_properties_tool_context(
         properties_service.clone(),
@@ -673,7 +693,6 @@ pub async fn build_tool_service_context_from_env(
         side_effect_clients.rox_event_broker.clone(),
         side_effect_clients.connection_gateway.as_ref().clone(),
         session_update_tracker,
-        side_effect_clients.environment,
         side_effect_clients.feature_flags.clone(),
     );
 
@@ -713,6 +732,7 @@ pub async fn build_tool_service_context_from_env(
         pool.clone(),
         side_effect_clients.feature_flags.clone(),
         company_logo_images,
+        crm_record_changes,
     );
     let pipeline_tool_context = crate::tool_context::build_pipeline_tool_context(
         pool.clone(),
@@ -764,8 +784,8 @@ pub async fn build_tool_service_context_from_env(
         ),
         agent_session_outbound::pinned_sessions::pg_pinned_sessions(pool.clone()),
     );
-    let import_tool_context = if let Some(composed) = connectors {
-        let connections = Arc::new(composed.connectors.clone());
+    let import_tool_context = if let Some(connectors) = connectors {
+        let connections = Arc::new(connectors.clone());
         let entity_creator = Arc::new(crate::ToolEntityCreator {
             notion_link_editor: Some(crate::NotionLinkEditor::new(
                 document_tool_context.lexical_client.clone(),
@@ -854,7 +874,6 @@ pub async fn build_tool_service_context_from_env(
         ),
         connector_tool_context: crate::tool_context::build_connector_tool_context(connectors),
         search_service_client: search_client.clone(),
-        email_service_client: email_ext_client,
         soup_service,
         email_service: email_service_for_tools,
         activity_service: crate::tool_context::build_activity_read_service(
@@ -906,7 +925,7 @@ pub async fn build_tool_service_context_from_env(
             crate::tool_context::MaybeToolEventBroker::Real(rox_event_broker.clone()),
             entity_access_service.clone(),
             document_storage_service_url,
-            connectors.map(|composed| composed.connectors.clone()),
+            connectors.cloned(),
         ),
         read_agent_session_context: crate::build_read_agent_session_context(
             pool.clone(),
@@ -943,7 +962,7 @@ pub async fn build_tool_service_context_from_env(
 /// Which users may plan an import still being rolled out: its flag where the
 /// host has a flag client, off where it has none.
 pub fn import_rollout(
-    flags: Option<feature_flags_outbound::posthog::PostHogFeatureFlags>,
+    flags: Option<feature_flags_outbound::FeatureFlagsClient>,
 ) -> Arc<dyn import_core::ports::ImportRollout> {
     match flags {
         Some(flags) => Arc::new(import_outbound::import_rollout::FlaggedImports(flags)),

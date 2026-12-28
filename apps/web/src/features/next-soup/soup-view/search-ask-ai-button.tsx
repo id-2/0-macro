@@ -48,7 +48,6 @@ export function SearchAskAiButton() {
     <Button
       variant="ghost"
       size="md"
-      tooltip={t('searchResults.askAi')}
       class="shrink-0"
       disabled={isAsking()}
       onClick={askAi}

@@ -12,10 +12,11 @@ import {
   ROX_HARNESS_NAME,
 } from '@core/constant/macroAgent';
 import { isMacroNewId } from '@core/constant/macroNew';
+import { isPairedRuntime } from '@queries/agents/paired-runtime';
 import {
   type AgentKind,
   isMacroHarness,
-  kindForHarness,
+  kindForAgent,
   systemBotKind,
 } from './agent-kind';
 
@@ -128,6 +129,7 @@ export function runtimeLabel(
       return ROX_HARNESS_NAME;
     case 'cursor':
       return 'Cursor';
+    case 'roxd':
     case 'macrod':
       return (
         runtimes.find((runtime) => runtime.id === harnessId)?.name ??
@@ -149,6 +151,7 @@ function runtimeConnected(
       return true;
     case 'cursor':
       return input.cursorConnected;
+    case 'roxd':
     case 'macrod':
       return (
         input.runtimes.find((runtime) => runtime.id === harnessId)?.connected ??
@@ -231,8 +234,9 @@ function persistedAgent(
   const runtime = input.runtimes.find((item) => item.id === harnessId);
   // A computer that is away is turned off; there is nothing to reconnect.
   const poweredOff =
-    agent.harness === 'macrod' && !connected && !!runtime?.computer_id;
-  const disconnected = agent.harness === 'macrod' && !connected && !poweredOff;
+    isPairedRuntime(agent.harness) && !connected && !!runtime?.computer_id;
+  const disconnected =
+    isPairedRuntime(agent.harness) && !connected && !poweredOff;
   // A resident answers anyone who can reach it; a coding agent needs the person
   // prompting it to have access to its machine.
   const runtimeAccess = runtime?.access;
@@ -242,7 +246,7 @@ function persistedAgent(
   return {
     id: agent.bot.id,
     botId: agent.bot.id,
-    kind: kindForHarness(agent.harness),
+    kind: kindForAgent(agent.harness, agent.is_coding),
     name: agent.bot.name,
     handle: agent.bot.handle,
     description: agent.bot.description ?? undefined,
@@ -329,21 +333,29 @@ export function rosterForAgentPicker(
 }
 
 /**
- * The kind of the bot behind a session: fixed for first-party bots, read from
- * the harness for saved agents, and Chat for anything the roster cannot see
- * (a teammate's private agent, or one since deleted).
+ * The kind of a bot the caller can see: fixed for first-party bots, the
+ * roster's for saved agents, and unknown for anything else.
+ */
+export function knownKindForBot(
+  botId: string | null | undefined,
+  roster: readonly RosterAgent[]
+): AgentKind | undefined {
+  if (!botId) return undefined;
+  const bare = botId.startsWith('bot|') ? botId.slice('bot|'.length) : botId;
+  return (
+    systemBotKind(bare) ?? roster.find((agent) => agent.botId === bare)?.kind
+  );
+}
+
+/**
+ * The kind of the bot behind a session, and Chat for anything the roster
+ * cannot see (a teammate's private agent, or one since deleted).
  */
 export function kindForBot(
   botId: string | null | undefined,
   roster: readonly RosterAgent[]
 ): AgentKind {
-  if (!botId) return 'agent';
-  const bare = botId.startsWith('bot|') ? botId.slice('bot|'.length) : botId;
-  return (
-    systemBotKind(bare) ??
-    roster.find((agent) => agent.botId === bare)?.kind ??
-    'agent'
-  );
+  return knownKindForBot(botId, roster) ?? 'agent';
 }
 
 /**

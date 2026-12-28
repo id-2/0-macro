@@ -18,7 +18,9 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-app = { path = "../src-tauri", features = ["cef"] }
+# No default features: `auto_apply_update` stays off until Rox signs its own
+# updates, so the app always serves the bundle it was built with.
+app = { path = "../src-tauri", default-features = false, features = ["cef"] }
 tauri = { version = "2.11", features = ["devtools", "protocol-asset"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]

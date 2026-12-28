@@ -20,6 +20,7 @@ import { SplitPanel } from '@components/app/split-panel';
 import {
   enableAgentNotifications,
   enableConversationDefaults,
+  enableCustomTaskStatuses,
   enableRoxSettingsVariantC,
   enableWhatsappLinked,
   isFeatureEnabled,
@@ -124,6 +125,7 @@ function MobileSettingsDeepLink() {
   const params = useParams<{ tab?: string; teamId?: string }>();
   const mobileSettings = useMobileSettings();
   const [searchParams] = useSearchParams();
+  const [hubSearch] = createSearchParams(settingsHubSearch);
   const { restoreMobileDeepLink } = useSettingsState();
 
   onMount(() => {
@@ -134,9 +136,11 @@ function MobileSettingsDeepLink() {
     );
     if (computerId) requestComputerSetup(computerId);
     setSettingsTarget(undefined);
+    const tab = settingsSlugToTab(params.tab ?? '') ?? 'Account';
     mobileSettings.openSettings(
-      settingsSlugToTab(params.tab ?? '') ?? 'Account',
-      params.teamId
+      tab,
+      params.teamId,
+      routedHubTarget(tab, hubSearch.tab).subTab
     );
     restoreMobileDeepLink();
   });
@@ -162,6 +166,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const agentNotifications = useFeatureFlag(enableAgentNotifications);
   const whatsappLinked = useFeatureFlag(enableWhatsappLinked);
   const conversationDefaults = useFeatureFlag(enableConversationDefaults);
+  const customTaskStatuses = useFeatureFlag(enableCustomTaskStatuses);
   const calendarTimeZone = useCalendarTimeZoneSettingFlag();
   const calendarTeamSharing = useCalendarTeamSharingFlag();
   const outlook = useOutlookAvailable();
@@ -187,6 +192,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
       calendarTimeZone: calendarTimeZone(),
       calendarTeamSharing: calendarTeamSharing(),
       conversationDefaults: conversationDefaults().enabled,
+      customTaskStatuses: customTaskStatuses().enabled,
     })
   );
 

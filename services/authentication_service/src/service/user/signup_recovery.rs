@@ -7,7 +7,7 @@
 //!    FusionAuth rolled back its user while the webhook finished committing
 //!    RoxDB rows (`signup_confirmed = false`). Re-keying `rox_user.id` to
 //!    the new FusionAuth id adopts those rows in one transaction without
-//!    duplicating the Stripe customer, support channel, or starter documents.
+//!    duplicating the Stripe customer or starter documents.
 //! 2. A failed account deletion: FusionAuth hard-deleted the user, then the
 //!    non-transactional `user.delete.complete` webhook failed halfway
 //!    (`signup_confirmed = true`, or `"User"` is already gone leaving only

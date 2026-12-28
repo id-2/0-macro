@@ -1,5 +1,5 @@
 use super::*;
-use connectors_core::models::ConnectorId;
+use integrations_core::models::ConnectorId;
 use std::str::FromStr;
 
 #[test]
@@ -160,12 +160,13 @@ fn each_source_is_one_catalog_app_and_both_slack_slugs_are_slack() {
         (ImportSource::Jira, "jira"),
         (ImportSource::Notion, "notion"),
         (ImportSource::Slack, "slack"),
+        (ImportSource::GoogleDrive, "google"),
     ] {
         assert_eq!(source.connector().unwrap().as_str(), slug);
     }
     assert_eq!(
         ImportSource::Slack.connector().unwrap(),
-        ConnectorId::parse("slack_v2").unwrap()
+        ConnectorId::from_legacy("slack_v2").unwrap()
     );
 }
 

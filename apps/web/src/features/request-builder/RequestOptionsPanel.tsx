@@ -5,11 +5,21 @@
  */
 
 import { promptActionOf } from '@app/features/block-agent/component/prompt-action';
-import { interfaceLanguage } from '@app/lib/i18n';
+import { interfaceLanguage, t } from '@app/lib/i18n';
+import { lazy } from '@core/util/lazy';
 import SlidersIcon from '@icon/system/regular/sliders-horizontal.svg';
 import X from '@icon/system/regular/x.svg';
 import { Button, Checkbox, TextField } from '@ui';
-import { createSignal, For, onMount, Show } from 'solid-js';
+import {
+  createSignal,
+  ErrorBoundary,
+  For,
+  onMount,
+  Show,
+  Suspense,
+} from 'solid-js';
+import { beforeLibrary } from './core/library-text';
+import type { RequestMatch } from './core/request-routing';
 import { untouchedRequestTemplate } from './core/templates';
 import {
   RequestTemplatePicker,
@@ -21,6 +31,8 @@ import {
   type RequestOptions,
   type RequestOutputFormat,
 } from './request-options';
+
+const RequestLibraryPicker = lazy(() => import('./RequestLibraryPicker'));
 
 const text = (en: string, ru: string) =>
   interfaceLanguage() === 'en' ? en : ru;
@@ -39,6 +51,7 @@ export const requestOptionsLabel = () => text('Options', 'Параметры');
 export function RequestOptionsTrigger(props: {
   open: boolean;
   active: boolean;
+  suggested: boolean;
   disabled?: boolean;
   onToggle: () => void;
 }) {
@@ -47,16 +60,30 @@ export function RequestOptionsTrigger(props: {
       type="button"
       variant={props.open || props.active ? 'secondary' : 'ghost'}
       size="icon-sm"
-      class="shrink-0"
+      class="relative shrink-0"
       aria-label={requestOptionsLabel()}
       aria-expanded={props.open}
-      tooltip={text(
-        'Instructions and answer format for this message',
-        'Инструкции и формат ответа для этого сообщения'
-      )}
+      aria-description={
+        props.suggested ? t('agentControls.libraryHint') : undefined
+      }
+      tooltip={
+        props.suggested
+          ? t('agentControls.libraryHint')
+          : text(
+              'Instructions and answer format for this message',
+              'Инструкции и формат ответа для этого сообщения'
+            )
+      }
       disabled={props.disabled}
       onClick={() => props.onToggle()}
     >
+      <Show when={props.suggested && !props.open}>
+        <span
+          data-testid="request-suggestion-dot"
+          aria-hidden="true"
+          class="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-accent pointer-events-none"
+        />
+      </Show>
       <SlidersIcon class="size-4 shrink-0 pointer-events-none" />
     </Button>
   );
@@ -188,6 +215,9 @@ export function RequestOptionsPanel(props: {
   options: RequestOptions;
   onChange: (patch: Partial<RequestOptions>) => void;
   request: CompiledRequest;
+  draft: string;
+  matches: RequestMatch[];
+  scope?: string;
   /** Offer keeping the options for this chat's next messages. */
   canKeep: boolean;
   disabled?: boolean;
@@ -195,6 +225,8 @@ export function RequestOptionsPanel(props: {
   onAddContext?: () => void;
   onOpenAgentSettings?: () => void;
 }) {
+  const beforeAddition = () =>
+    beforeLibrary(props.options.instructions, props.options.libraryStart);
   let instructions: HTMLTextAreaElement | undefined;
   // Opening moves focus into the panel, which sits before its trigger.
   onMount(() => instructions?.focus({ preventScroll: true }));
@@ -228,6 +260,45 @@ export function RequestOptionsPanel(props: {
           <X class="size-4 shrink-0 pointer-events-none" />
         </Button>
       </div>
+      <Show when={props.matches.length > 0}>
+        <ErrorBoundary
+          fallback={
+            <p class="text-xs text-ink-muted">
+              {t('agentControls.libraryUnavailable')}
+            </p>
+          }
+        >
+          <Suspense
+            fallback={
+              <p class="text-xs text-ink-muted">
+                {t('agentControls.libraryLoading')}
+              </p>
+            }
+          >
+            <RequestLibraryPicker
+              draft={props.draft}
+              matches={props.matches}
+              scope={props.scope}
+              options={props.options}
+              onChange={props.onChange}
+              disabled={props.disabled}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      </Show>
+      {/* The picker holds its own undo; without a match there is no picker. */}
+      <Show when={props.matches.length === 0 && beforeAddition() !== undefined}>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          class="self-start"
+          disabled={props.disabled}
+          onClick={() => props.onChange({ instructions: beforeAddition() })}
+        >
+          {t('agentControls.libraryUndo')}
+        </Button>
+      </Show>
       <RequestTemplatePicker
         options={props.options}
         onChange={props.onChange}

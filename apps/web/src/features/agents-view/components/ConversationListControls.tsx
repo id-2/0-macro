@@ -1,10 +1,11 @@
 import {
   type ListControlOption,
+  ListFilterClearItem,
   ListFilterDropdown,
   type ListFilterGroup,
   ListGroupDropdown,
 } from '@app/components/view-shell';
-import { interfaceLanguage, t } from '@app/lib/i18n';
+import { t } from '@app/lib/i18n';
 import ChatIcon from '@icon/system/regular/chat-circle.svg';
 import CodeIcon from '@icon/system/regular/code.svg';
 import GitMergeIcon from '@icon/system/regular/git-merge.svg';
@@ -36,20 +37,18 @@ const pullRequestIcon =
       <GitPullRequestIcon class={cn('size-3.5', class_)} />
     );
 
-const tr = (ru: string, en: string) => (interfaceLanguage() === 'en' ? en : ru);
-
 const TYPE_OPTIONS: ListControlOption<AgentsMode>[] = [
   {
     id: 'chat',
     get label() {
-      return tr('Чат', 'Chat');
+      return t('agentsView.typeChat');
     },
     icon: () => <ChatIcon class="size-3.5 text-ink-muted" />,
   },
   {
     id: 'code',
     get label() {
-      return tr('Код', 'Code');
+      return t('agentsView.typeCode');
     },
     icon: () => <CodeIcon class="size-3.5 text-ink-muted" />,
   },
@@ -59,28 +58,28 @@ const STATUS_OPTIONS: ListControlOption<StatusFilter>[] = [
   {
     id: 'waiting',
     get label() {
-      return tr('Ждёт вас', 'Waiting for you');
+      return t('agentsView.statusWaiting');
     },
     icon: statusDot('bg-warning'),
   },
   {
     id: 'working',
     get label() {
-      return tr('Работает', 'Working');
+      return t('agentsView.statusWorking');
     },
     icon: statusDot('bg-accent'),
   },
   {
     id: 'unread',
     get label() {
-      return tr('Непрочитанные', 'Unread');
+      return t('agentsView.statusUnread');
     },
     icon: statusDot('bg-accent'),
   },
   {
     id: 'idle',
     get label() {
-      return tr('Ожидает', 'Idle');
+      return t('agentsView.statusIdle');
     },
     icon: () => (
       <span class="size-1.5 rounded-full border border-ink-extra-muted" />
@@ -92,35 +91,35 @@ const PULL_REQUEST_OPTIONS: ListControlOption<PullRequestFilter>[] = [
   {
     id: 'open',
     get label() {
-      return tr('Открыт', 'Open');
+      return t('agentsView.pullRequestOpen');
     },
     icon: pullRequestIcon('text-success'),
   },
   {
     id: 'draft',
     get label() {
-      return tr('Черновик', 'Draft');
+      return t('agentsView.pullRequestDraft');
     },
     icon: pullRequestIcon('text-ink-extra-muted'),
   },
   {
     id: 'merged',
     get label() {
-      return tr('Влит', 'Merged');
+      return t('agentsView.pullRequestMerged');
     },
     icon: pullRequestIcon('text-note', true),
   },
   {
     id: 'closed',
     get label() {
-      return tr('Закрыт', 'Closed');
+      return t('agentsView.pullRequestClosed');
     },
     icon: pullRequestIcon('text-failure'),
   },
   {
     id: 'none',
     get label() {
-      return tr('Без pull request', 'No pull request');
+      return t('agentsView.pullRequestNone');
     },
     icon: pullRequestIcon('text-ink-extra-muted'),
   },
@@ -133,21 +132,21 @@ const FILTER_GROUPS: ListFilterGroup<
   {
     id: 'type',
     get label() {
-      return tr('Тип', 'Type');
+      return t('agentsView.filterType');
     },
     options: TYPE_OPTIONS,
   },
   {
     id: 'status',
     get label() {
-      return tr('Статус', 'Status');
+      return t('agentsView.filterStatus');
     },
     options: STATUS_OPTIONS,
   },
   {
     id: 'pullRequest',
     get label() {
-      return tr('Pull request', 'Pull request');
+      return t('agentsView.filterPullRequest');
     },
     options: PULL_REQUEST_OPTIONS,
   },
@@ -157,13 +156,13 @@ const GROUPING_OPTIONS: ListControlOption<ConversationGrouping>[] = [
   {
     id: 'none',
     get label() {
-      return tr('Нет', 'None');
+      return t('agentsView.groupNone');
     },
   },
   {
     id: 'status',
     get label() {
-      return tr('Статус', 'Status');
+      return t('agentsView.groupStatus');
     },
   },
 ];
@@ -201,14 +200,14 @@ export function ConversationListControls(props: ConversationListControlsProps) {
   return (
     <div class="flex shrink-0 items-center">
       <ListGroupDropdown
-        label={tr('Группировка диалогов', 'Group conversations')}
+        label={t('agentsView.groupConversations')}
         class="size-(--sidebar-control-size)"
         value={props.grouping}
         options={GROUPING_OPTIONS}
         onChange={props.onGroupingChange}
       />
       <ListFilterDropdown
-        label={tr('Фильтр диалогов', 'Filter conversations')}
+        label={t('agentsView.filterConversations')}
         size={activeCount() ? 'xs' : undefined}
         class={activeCount() ? undefined : 'size-(--sidebar-control-size)'}
         activeCount={activeCount()}
@@ -229,11 +228,7 @@ export function ConversationListControls(props: ConversationListControlsProps) {
                 </span>
               </Dropdown.CheckboxItem>
             </Dropdown.Group>
-            <Dropdown.Group>
-              <Dropdown.Item class="text-failure-ink" onSelect={clearAll}>
-                {t('viewMenus.clearFilters')}
-              </Dropdown.Item>
-            </Dropdown.Group>
+            <ListFilterClearItem onSelect={clearAll} />
           </>
         }
       />

@@ -25,7 +25,8 @@ export function MessageFlag(props: MessageFlagProps) {
       />
       <span
         class={cn(
-          'text-xs font-medium',
+          // Weekdays and "today" are lowercase in some languages.
+          'text-xs font-medium first-letter:uppercase',
           props.highlight ? 'text-accent' : 'text-ink-muted'
         )}
       >

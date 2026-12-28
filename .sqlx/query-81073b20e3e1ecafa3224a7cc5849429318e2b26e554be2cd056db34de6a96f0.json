@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.message_id, m.link_id, u.rox_user_id AS \"user_id!\"\n            FROM email_message_read_receipts r JOIN email_messages m ON m.id = r.message_id\n            JOIN \"User\" u ON u.id = $2 AND u.rox_user_id IS NOT NULL\n            WHERE r.token = $1 AND m.global_id = $4 AND m.is_sent AND NOT (m.link_id = ANY($3))\n            FOR UPDATE OF r",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "link_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "81073b20e3e1ecafa3224a7cc5849429318e2b26e554be2cd056db34de6a96f0"
+}

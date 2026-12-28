@@ -308,6 +308,7 @@ impl PgKbRepo {
                     sort_direction: Some(sort_direction),
                     limit: Some(1),
                     cursor: None,
+                    quotes: None,
                     query_embedding: None,
                 };
                 let res = execute_single_search_query(&pool, &uid, &count_query).await?;

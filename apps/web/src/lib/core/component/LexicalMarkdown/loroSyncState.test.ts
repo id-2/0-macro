@@ -51,6 +51,8 @@ import { MARKDOWN_VERSION_COUNTER } from './version';
 vi.mock('@core/constant/featureFlags', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   ENABLE_MARKDOWN_SEARCH_TEXT: true,
+  // The stamp checked here is the current version's, written with this on.
+  ENABLE_NEW_DOCUMENT_BLOCKS: true,
 }));
 
 // utils.ts imports the plugin barrel, whose leaves open the storage and

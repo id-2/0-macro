@@ -1,8 +1,12 @@
 use super::*;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{Pool, Postgres};
 use user_quota::{DEFAULT_STORAGE_QUOTA_BYTES, UNLIMITED_ENTITY_QUOTA};
 
-#[sqlx::test(fixtures(path = "../../fixtures", scripts("user_quota")))]
+#[sqlx::test(
+    migrator = "ROX_DB_MIGRATIONS",
+    fixtures(path = "../../fixtures", scripts("user_quota"))
+)]
 async fn test_get_user_quota(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let user_id = RoxUserId::parse_from_str("macro|user@user.com")?.lowercase();
 

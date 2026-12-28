@@ -12,7 +12,7 @@ use std::sync::{Arc, RwLock};
 use aes_gcm::aead::{Aead, Payload};
 use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
 use hmac::{Hmac, Mac};
-use rand::RngCore;
+use rand::Rng;
 use sha2::{Digest, Sha256};
 
 type HmacSha256 = Hmac<Sha256>;

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { DeleteDialog } from '@ui';
 import { createSignal, type JSX } from 'solid-js';
 import type { DeleteMessageInput } from './create-channel-message-actions';
@@ -46,11 +47,15 @@ export function createDeleteMessageConfirmation(
       onOpenChange={(open) => {
         if (!open) close();
       }}
-      title={isDiscussionRoot(pending()) ? 'Delete comment' : 'Delete message'}
+      title={
+        isDiscussionRoot(pending())
+          ? t('channelView.deleteComment')
+          : t('channelView.deleteMessage')
+      }
       body={
         isDiscussionRoot(pending())
-          ? 'This comment and every reply to it will be permanently deleted. This action cannot be undone.'
-          : 'This message will be permanently deleted. This action cannot be undone.'
+          ? t('channelView.deleteCommentBody')
+          : t('channelView.deleteMessageBody')
       }
       onDelete={confirm}
     />

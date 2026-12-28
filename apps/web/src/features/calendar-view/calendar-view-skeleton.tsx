@@ -4,10 +4,27 @@ import { AgendaSkeleton } from '@app/features/calendar/components/agenda/AgendaS
 import { CalendarGridSkeleton } from '@app/features/calendar/components/CalendarGridSkeleton';
 import type { CalendarPeriodView } from '@app/features/calendar/types';
 import { t } from '@app/lib/i18n';
+import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { Show } from 'solid-js';
 import { CalendarMainSkeleton } from './views/CalendarMainSkeleton';
 import { MobileCalendarMainSkeleton } from './views/mobile/calendar-main-skeleton';
+
+export function CalendarPeriodSkeleton(props: { period: CalendarPeriodView }) {
+  const dayCount = () => {
+    if (props.period === 'timeGridDay') return 1;
+    if (props.period === 'timeGridThreeDay') return 3;
+    return 7;
+  };
+  return (
+    <CalendarGridSkeleton
+      dayCount={dayCount()}
+      showDayHeader
+      showAllDaySlot
+      immediate={isTouchDevice() || isNativeMobilePlatform()}
+    />
+  );
+}
 
 /** Calendar loading geometry follows the route or saved period. */
 export function CalendarViewSkeleton(props: { period?: CalendarPeriodView }) {
@@ -16,21 +33,11 @@ export function CalendarViewSkeleton(props: { period?: CalendarPeriodView }) {
     <div class="flex min-h-0 flex-1 not-touch:m-3 not-touch:overflow-hidden not-touch:rounded-xl not-touch:bg-surface">
       <Show
         when={period() === 'agenda'}
-        fallback={
-          <CalendarGridSkeleton
-            dayCount={
-              period() === 'timeGridDay'
-                ? 1
-                : period() === 'timeGridThreeDay'
-                  ? 3
-                  : 7
-            }
-            showDayHeader
-            showAllDaySlot
-          />
-        }
+        fallback={<CalendarPeriodSkeleton period={period()} />}
       >
-        <AgendaSkeleton />
+        <AgendaSkeleton
+          immediate={isTouchDevice() || isNativeMobilePlatform()}
+        />
       </Show>
     </div>
   );

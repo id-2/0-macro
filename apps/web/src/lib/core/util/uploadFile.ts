@@ -6,6 +6,7 @@ import {
   uploadNativeStagedFileToPresignedUrl,
 } from '@core/mobile/nativeStagedUpload';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { ThrownResultError } from '@core/util/result';
 import { beginRoxTransfer } from '@core/util/rox-activity';
 import { invalidateUserQuota } from '@queries/auth';
 import { Telemetry } from '@rox-one/observability';
@@ -109,7 +110,7 @@ async function uploadStaticFile(
     content_type: contentType,
   });
   fireAndForget(invalidateUserQuota(), 'file-upload');
-  if (result.isErr()) throw new Error('Failed to upload file');
+  if (result.isErr()) throw new ThrownResultError(result.error);
 
   const { upload_url, id } = result.value;
   try {
@@ -132,7 +133,15 @@ async function uploadStaticFile(
         contentType,
         signal,
       });
-      if (!uploadResult.success) throw new Error('Failed to upload file');
+      if (!uploadResult.success) {
+        throw new ThrownResultError([
+          {
+            code: 'SERVER_ERROR',
+            message: 'Failed to upload file',
+            status: uploadResult.status,
+          },
+        ]);
+      }
     }
     signal?.throwIfAborted();
     return id;

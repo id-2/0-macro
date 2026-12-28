@@ -2,11 +2,11 @@ import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { Telemetry } from '@rox-one/observability';
 import {
   useFavoritesData,
   useReorderFavoritesMutation,
 } from '@queries/favorites/favorites';
+import { Telemetry } from '@rox-one/observability';
 import type { Favorite } from '@service-storage/generated/schemas/favorite';
 import { useDragDropContext } from '@thisbeyond/solid-dnd';
 import { type Accessor, createMemo, createSignal } from 'solid-js';

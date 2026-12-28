@@ -16,6 +16,7 @@ export function BookingPageEditor(props: {
   headerTitle?: JSX.Element;
   shareAction?: JSX.Element;
   profile: PublicProfile;
+  error?: { rule: string; message: string };
   canEdit: boolean;
   saving: boolean;
   hasChanges: boolean;
@@ -151,6 +152,11 @@ export function BookingPageEditor(props: {
                 profile={props.profile}
                 heading={
                   <Field
+                    error={
+                      props.error?.rule === 'pageName'
+                        ? props.error.message
+                        : undefined
+                    }
                     label={t('scheduling.pageEditorDisplayName')}
                     labelClass="sr-only"
                     class="mt-3"
@@ -170,6 +176,11 @@ export function BookingPageEditor(props: {
                 }
                 introduction={
                   <Field
+                    error={
+                      props.error?.rule === 'pageDescription'
+                        ? props.error.message
+                        : undefined
+                    }
                     label={t('scheduling.pageEditorIntroduction')}
                     labelClass="sr-only"
                     class="mt-4"

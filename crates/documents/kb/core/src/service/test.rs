@@ -36,6 +36,7 @@ struct FakeRepo {
     groups: Arc<Mutex<Vec<KbGroup>>>,
     rules: Arc<Mutex<Vec<KbSmartRule>>>,
     last_search_embedding: Arc<Mutex<Option<Vec<f32>>>>,
+    triggers_fail: Arc<Mutex<bool>>,
     inboxes: Arc<Mutex<Vec<String>>>,
 }
 
@@ -773,6 +774,9 @@ impl KbRepository for FakeRepo {
         document_id: &str,
         trigger: KbSmartRuleTrigger,
     ) -> Result<KbTriggeredSmartRules, KbError> {
+        if *self.triggers_fail.lock().unwrap() {
+            return Err(KbError::NotFound);
+        }
         let rules = self.rules.lock().unwrap().clone();
         let mut records = self.records.lock().unwrap();
         let Some(rec) = records
@@ -1915,4 +1919,38 @@ async fn each_folder_is_announced_once_when_it_is_created() {
             (group.project_id.as_str(), "Papers", Some("parent-1")),
         ]
     );
+}
+
+#[tokio::test]
+async fn a_failing_rule_does_not_fail_the_saved_record() {
+    let repo = FakeRepo::default();
+    *repo.triggers_fail.lock().unwrap() = true;
+    let svc = KbServiceImpl::in_memory(repo.clone());
+    let user = "macro|alice@rox.one";
+
+    let note = svc
+        .create_record(
+            user,
+            CreateKbRecordCommand {
+                title: Some("Note.md".into()),
+                content: Some("note".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("the record is saved");
+    let tags = svc
+        .update_record_tags(
+            user,
+            &note.id,
+            UpdateKbRecordTagsCommand {
+                add: vec!["kept".into()],
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("the tags are saved");
+
+    assert!(tags.iter().any(|tag| tag.name == "kept"));
+    assert_eq!(repo.records.lock().unwrap().len(), 1);
 }
