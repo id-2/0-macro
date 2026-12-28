@@ -9,6 +9,7 @@ import {
 } from '@theme/signals/rox-mark';
 import { createMemo } from 'solid-js';
 import { SettingsCard, SettingsRow, SettingsSection } from '../primitives';
+import { RoxMaterialSettings } from './rox-material-settings';
 import { SettingsSelect } from './settings-select';
 
 const crosses = [
@@ -21,6 +22,7 @@ const crosses = [
 export function RoxMarkSettings() {
   const current = createMemo(() => roxPalettes[roxMarkPreferences().palette]);
   const paletteOptions = createMemo(() => [
+    { id: 'material', name: t('appearance.roxMaterial') },
     {
       id: 'auto',
       name: t('appearance.roxAuto', { value: automaticRoxPalette() }),
@@ -49,6 +51,7 @@ export function RoxMarkSettings() {
       actions={<RoxLiveMark size={48} />}
     >
       <SettingsCard class="@container">
+        <RoxMaterialSettings />
         <SettingsRow label={t('appearance.roxPalette')} stackOnNarrow>
           <SettingsSelect
             label={t('appearance.roxPalette')}

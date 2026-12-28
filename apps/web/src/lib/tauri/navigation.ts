@@ -4,12 +4,13 @@ import { handlePipedreamCallback } from '@core/pipedream/connect-callback';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { getNativeMobilePlatform } from '@core/util/platform';
 import { setPostLoginRedirect } from '@core/util/postLoginRedirect';
-import { Telemetry } from '@rox-one/observability';
 import { triggerNotificationNavigation } from '@notifications/notification-navigation-intent';
+import { Telemetry } from '@rox-one/observability';
 import { useNavigate } from '@solidjs/router';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { createEffect, onCleanup } from 'solid-js';
+import { activityDestination } from './activity-link';
 import { registerMacroLinkInterceptor } from './macroLinkInterceptor';
 
 type NavigateEvent = {
@@ -49,6 +50,16 @@ export function useTauriNavigationEffect() {
           }
         }
         return;
+      }
+      if (
+        getNativeMobilePlatform() === 'ios' &&
+        ev.payload.path === '/agents'
+      ) {
+        const destination = activityDestination(ev.payload.query);
+        if (destination) {
+          navigate(destination);
+          return;
+        }
       }
       const query = ev.payload.query ? `?${ev.payload.query}` : '';
       const fragment = ev.payload.fragment ? `#${ev.payload.fragment}` : '';
