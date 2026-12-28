@@ -162,7 +162,7 @@ def assess_cost(cost: dict | None, session_id: str) -> dict:
             reasons.add("invalid_" + field)
 
     minutes, rate = cost.get("human_minutes"), cost.get("micros_per_minute")
-    if _natural(minutes) and _natural(rate) and minutes * rate <= _MAX:
+    if _natural(minutes) and _natural(rate):
         known += minutes * rate
     else:
         reasons.add("invalid_human_cost")
@@ -173,12 +173,10 @@ def assess_cost(cost: dict | None, session_id: str) -> dict:
     else:
         known += _model_cost(cost.get("work_cost"), session_id, reasons, call_ids)
     if known > _MAX:
-        # Keep a representable lower bound, never convert overflow into zero cost.
         reasons.add("cost_overflow")
-        known = _MAX
     return {
         "complete": not reasons,
-        "known_micros": known,
+        "known_micros": known if known <= _MAX else str(known),
         "total_micros": None if reasons else known,
         "reasons": sorted(reasons),
         "call_ids": sorted(call_ids),

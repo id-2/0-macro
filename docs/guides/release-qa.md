@@ -41,6 +41,10 @@ Use opaque IDs only. The following reserved example addresses and identities are
 }
 ```
 
+Select the session **before the first run**. For a metered attempt set `session_id` to its
+unique root session ID. Use `model-free` only when no model calls are made. The job becomes
+immutable on first submission, including a deferred submission. Never edit the job afterward.
+
 Use a UTC Unix timestamp in seconds. Allow 1–100 unique cases, normally five. Only credential-free,
 public HTTPS routes with static paths on the standard port are supported. A direct route must
 return 200. A different target requires exactly one 308 to that destination followed by 200.
@@ -113,11 +117,13 @@ the corresponding element of `attempts`. Example values are illustrative USD mil
 }
 ```
 
-For a metered session replace `model-free` in the original job with the unique root
-session ID, and replace null in the cost envelope with the raw WorkCostReport returned
+For a metered session set `work_cost` in the cost envelope to the raw WorkCostReport returned
 by `rox.work-cost` / `cost-status` using that session and `includeChildren: true`.
 Check completeness at the source. A self-consistent subset cannot prove absence of
 omitted calls. Direct amounts exclude calls and each other. Record unknown costs as null.
+When the known amount exceeds the exact JSON integer range (2^53 − 1), `known_micros`
+is a decimal string. The reason is `cost_overflow`, the total remains unset and economic
+acceptance stays blocked. This applies to individual attempts and the combined order.
 
 ```bash
 python3 -m rox_automation.release_qa --control /srv/qa/demo price first

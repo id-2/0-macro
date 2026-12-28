@@ -2851,6 +2851,8 @@ class ReleaseQACostTests(unittest.TestCase):
         self.assertFalse(self.assess(self.cost, "model-free")["complete"])
         free = {**self.cost, "work_cost": None}
         self.assertEqual(self.assess(free, "model-free")["total_micros"], 3031)
+        overflow = self.assess({**free, "other_micros": 2**53 - 1}, "model-free")
+        self.assertEqual(overflow["known_micros"], str(2**53 - 1 + 3031 - free["other_micros"]))
         self.assertIsNone(self.assess(free, "S")["total_micros"])
         for bad in (None, [], {}, {**free, "unexpected": 0}, {**free, "compute_micros": -1},
                     {**free, "other_micros": True}, {**free, "browser_micros": None},
@@ -3018,6 +3020,21 @@ if os.access(sys.argv[-1], os.W_OK) or os.access(os.path.dirname(sys.argv[-1]), 
                         self.control / "policy.json", self.control / "outcomes.sqlite3",
                         self.control / "cost-first.json", self.qa.__file__], check=True,
                        user=worker.pw_uid, group=worker.pw_gid, extra_groups=[], cwd="/")
+
+    def test_known_cost_is_exact_across_overflowing_attempts(self):
+        self.save("job-again", {**self.job, "attempt": "again", "revision": 2})
+        with patch.object(self.qa.qa_probe, "_get", side_effect=self.get):
+            self.invoke("run", "first")
+            attempts = self.invoke("run", "again")["attempts"]
+        for item in attempts:
+            cost = {**self.cost, "compute_micros": 2**52}
+            self.save("cost-" + item["id"], {"receipt_digest": item["digest"], "cost": cost})
+            report = self.invoke("price", item["id"], code=4)
+        self.assertEqual(report["known_micros"], str(2**53 + 2*3009))
+        self.assertIn("cost_overflow", report["reasons"])
+        self.assertIsNone(report["total_micros"])
+        self.assertFalse(report["economics_ready"])
+        self.assertEqual(self.invoke("audit")["metered"], 2)
 
     def test_recovery_rejects_shifted_order_and_replayed_meter_amount(self):
         import sqlite3

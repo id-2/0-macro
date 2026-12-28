@@ -268,7 +268,7 @@ class Ledger:
             prior = {item[0] for item in self.db.execute("SELECT call_hash FROM usage WHERE attempt=?", (attempt,))}
             require(prior <= calls, "Previously metered usage missing")
             if current:
-                require(assessment["known_micros"] >= current["known_micros"], "Known costs would decrease")
+                require(int(assessment["known_micros"]) >= int(current["known_micros"]), "Known costs would decrease")
             for call in calls - prior:
                 self.db.execute("INSERT INTO usage VALUES(?,?)", (call, attempt))
             self.db.execute("UPDATE attempts SET price_hash=?,price=? WHERE id=?",
@@ -305,7 +305,7 @@ class Ledger:
             for row in rows:
                 price = self.recorded_price(row)
                 receipt, _ = self.evidence(row)
-                known += price["known_micros"] if price else 0
+                known += int(price["known_micros"]) if price else 0
                 complete = complete and bool(price and price["complete"])
                 attempts.append({"id": row["id"], "status": row["status"], "receipt": receipt,
                                  "digest": fingerprint(receipt) if receipt else None, "cost": price})
@@ -316,7 +316,10 @@ class Ledger:
             for item in events:
                 item["details"] = json.loads(item["details"])
             latest = attempts[-1]["receipt"]
-            complete = complete and known <= 2**53 - 1
+            overflow = known > 2**53 - 1
+            complete = complete and not overflow
             return {"tenant": self.policy["tenant"], "order": order, "attempts": attempts, "events": events,
-                    "known_micros": known, "total_micros": known if complete else None,
+                    "known_micros": str(known) if overflow else known,
+                    "reasons": ["cost_overflow"] if overflow else [],
+                    "total_micros": known if complete else None,
                     "economics_ready": bool(complete and latest and latest["accepted"])}
