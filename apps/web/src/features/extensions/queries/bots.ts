@@ -6,7 +6,10 @@ import {
   type AgentWithHarnessId,
   useAgentsQuery,
 } from '@queries/agents/agents';
-import { assertQueryAccount } from '@queries/auth/account-scope';
+import {
+  assertQueryAccount,
+  type QueryAccount,
+} from '@queries/auth/account-scope';
 import { useQueryAccount } from '@queries/auth/use-query-account';
 import { appConnectorKey } from '@queries/connectors';
 import { connectConnector } from '@queries/connectors/connect';
@@ -123,24 +126,26 @@ export function isOwnBot(
   );
 }
 
+function templateBotsQueryOptions(
+  send: ExtensionTransport,
+  owner: QueryAccount | undefined
+) {
+  return queryOptions({
+    queryKey: [...TEMPLATE_BOTS_KEY, owner?.userId, owner?.session],
+    enabled: !!owner,
+    queryFn: async ({ signal }) => {
+      assertQueryAccount(owner);
+      const rows = await unwrap(send({ method: 'GET', path: '/bots', signal }));
+      assertQueryAccount(owner);
+      return rows;
+    },
+  });
+}
+
 /** The bots the viewer installed from templates. */
 export function useTemplateBotsQuery(send: ExtensionTransport) {
   const account = useQueryAccount();
-  return useQuery(() => {
-    const owner = account();
-    return queryOptions({
-      queryKey: [...TEMPLATE_BOTS_KEY, owner?.userId, owner?.session],
-      enabled: !!owner,
-      queryFn: async ({ signal }) => {
-        assertQueryAccount(owner);
-        const rows = await unwrap(
-          send({ method: 'GET', path: '/bots', signal })
-        );
-        assertQueryAccount(owner);
-        return rows;
-      },
-    });
-  });
+  return useQuery(() => templateBotsQueryOptions(send, account()));
 }
 
 /** Creates its queries under the owner that calls it. */
