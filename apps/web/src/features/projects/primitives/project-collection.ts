@@ -57,6 +57,12 @@ export type ProjectsViewState =
   | { kind: 'error'; error: Error }
   | { kind: 'ready'; rows: readonly ProjectRow[]; backgroundError?: Error };
 
+/**
+ * Why the list is empty: the scope has no projects at all, or it has some and
+ * the search and filters leave none of them.
+ */
+export type ProjectsEmptiness = 'checking' | 'no-projects' | 'no-matches';
+
 export function createProjectCollection(capabilities: {
   createSource: ProjectsContext['createCollectionSource'];
   userId: Accessor<string | undefined>;
@@ -121,8 +127,17 @@ export function createProjectCollection(capabilities: {
     initialToggledKeys: initial?.collapsedGroupIds,
   });
   const scope = capabilities.scope ?? (() => 'all');
+  const scopeFilters = (): ProjectFilters => ({
+    assignee: scope() === 'assigned-to-me' ? capabilities.userId() : undefined,
+    owner: scope() === 'created-by-me' ? capabilities.userId() : undefined,
+  });
+  const sourceEnabled = () => {
+    if (capabilities.enabled && !capabilities.enabled()) return false;
+    return scope() === 'all' || Boolean(capabilities.userId());
+  };
   const source = capabilities.createSource(
     () => ({
+      ...scopeFilters(),
       query: query().trim() || undefined,
       status: status() || undefined,
       priority: priority() || undefined,
@@ -132,18 +147,11 @@ export function createProjectCollection(capabilities: {
       dueAfter: dueAfter()
         ? new Date(`${dueAfter()}T00:00:00`).toISOString()
         : undefined,
-      assignee:
-        scope() === 'assigned-to-me' || mine()
-          ? capabilities.userId()
-          : undefined,
-      owner: scope() === 'created-by-me' ? capabilities.userId() : undefined,
+      ...(mine() && { assignee: capabilities.userId() }),
       sort: sort(),
       descending: true,
     }),
-    () => {
-      if (capabilities.enabled && !capabilities.enabled()) return false;
-      return scope() === 'all' || Boolean(capabilities.userId());
-    }
+    sourceEnabled
   );
   const state = createMemo((): ProjectsViewState => {
     const rows = source.rows();
@@ -170,6 +178,32 @@ export function createProjectCollection(capabilities: {
           type: 'initiative',
         }))
       : [];
+  };
+  const narrowed = () =>
+    Boolean(
+      query().trim() ||
+        status() ||
+        priority() ||
+        dueBefore() ||
+        dueAfter() ||
+        mine()
+    );
+  const emptied = () => {
+    const current = state();
+    return narrowed() && current.kind === 'ready' && current.rows.length === 0;
+  };
+  // Asked only when the filters leave nothing: offering to clear them helps
+  // only if the scope has projects without them.
+  const unfiltered = capabilities.createSource(
+    () => ({ ...scopeFilters(), sort: 'updated', descending: true }),
+    () => sourceEnabled() && emptied()
+  );
+  const emptiness = (): ProjectsEmptiness => {
+    if (!emptied()) return 'no-projects';
+    const rows = unfiltered.rows();
+    if (rows === undefined)
+      return unfiltered.error() ? 'no-matches' : 'checking';
+    return rows.length > 0 ? 'no-matches' : 'no-projects';
   };
   const groupProperty = (row: ProjectRow) =>
     row.properties.find(
@@ -266,6 +300,9 @@ export function createProjectCollection(capabilities: {
   }));
   return {
     scope,
+    emptiness,
+    /** The loaded projects, each once, whatever the grouping. */
+    count: () => entities().length,
     settings,
     updateSettings,
     layout,

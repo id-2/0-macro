@@ -116,7 +116,7 @@ const NO_ENTITIES_FOUND: Partial<Record<EntityType, () => string>> = {
   USER: () => t('taskProperties.noUsersFound'),
   DOCUMENT: () => t('taskProperties.noDocumentsFound'),
   CHANNEL: () => t('taskProperties.noChannelsFound'),
-  PROJECT: () => t('taskProperties.noProjectsFound'),
+  PROJECT: () => t('tasksProjects.noFoldersFound'),
   CHAT: () => t('taskProperties.noChatsFound'),
   COMPANY: () => t('taskProperties.noCompaniesFound'),
   CONTACT: () => t('taskProperties.noContactsFound'),

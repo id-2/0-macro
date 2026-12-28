@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { ScrollArea } from '@core/component/ScrollArea';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { Key } from '@solid-primitives/keyed';
@@ -37,6 +38,8 @@ import {
   ColumnLabel,
   ColumnPlaceholder,
 } from './kanban-board-content';
+import { KanbanBoardNavigator } from './kanban-board-navigator';
+import { kanbanBoardPosition } from './kanban-board-position';
 import type {
   KanbanBoardColumn,
   KanbanBoardControls,
@@ -382,6 +385,27 @@ function Columns(props: {
   // One observer for the viewport and every lane slot. Not
   // `createResizeObserver`: it rounds widths and drops a change of less than a
   // pixel, which would leave every lane at a width none of them has.
+  const [view, setView] = createSignal({ offset: 0, width: 0, laneWidth: 0 });
+  const readView = () =>
+    setView({
+      offset: viewport?.scrollLeft ?? 0,
+      width: viewport?.clientWidth ?? 0,
+      laneWidth: columnWidth,
+    });
+  const position = createMemo(() =>
+    kanbanBoardPosition(board.columns(), view())
+  );
+  const step = (direction: -1 | 1) => {
+    const current = position();
+    if (!current) return;
+    const index = current.first - 1 + direction;
+    if (index < 0 || (direction > 0 && current.last === current.total)) {
+      // At the last lane the end column may still be out of view.
+      viewport?.scrollTo({ left: direction > 0 ? viewport.scrollWidth : 0 });
+      return;
+    }
+    virtualizer.scrollToIndex(index, { align: 'start' });
+  };
   const sizes = makeResizeObserver((entries) => {
     const shown = viewportWidth;
     for (const entry of entries) {
@@ -392,6 +416,7 @@ function Columns(props: {
         setColumnWidth(entry.contentRect.width, shown);
       }
     }
+    readView();
   });
   const virtualizer = createKanbanVirtualizer({
     direction: 'horizontal',
@@ -429,79 +454,88 @@ function Columns(props: {
   });
 
   return (
-    <ScrollArea.Root
-      onWheel={wheel.onWheel}
-      class="ph-no-capture h-full min-h-0 w-full min-w-0 flex-1"
-    >
-      <ScrollArea.Viewport
-        ref={(element: HTMLDivElement) => {
-          releaseViewport?.();
-          viewport = element;
-          const release = board.attachViewport(element);
-          sizes.observe(element);
-          releaseViewport = () => {
-            sizes.unobserve(element);
-            release();
-          };
-        }}
-        tabindex={0}
-        role="region"
-        aria-label={props['aria-label'] ?? 'Kanban board'}
-        data-kanban-board-viewport=""
-        class="h-full overflow-x-auto overflow-y-hidden pt-1 pb-4 outline-none focus-visible:ring focus-visible:ring-inset focus-visible:ring-accent"
+    <>
+      <Show when={position()}>
+        {(current) => (
+          <KanbanBoardNavigator position={current()} onStep={step} />
+        )}
+      </Show>
+      <ScrollArea.Root
+        onWheel={wheel.onWheel}
+        class="ph-no-capture h-full min-h-0 w-full min-w-0 flex-1"
       >
-        <div
-          class="relative h-full min-w-full"
-          data-kanban-board-columns
-          style={{ width: `${virtualizer.getTotalSize()}px` }}
+        <ScrollArea.Viewport
+          ref={(element: HTMLDivElement) => {
+            releaseViewport?.();
+            viewport = element;
+            const release = board.attachViewport(element);
+            sizes.observe(element);
+            element.addEventListener('scroll', readView, { passive: true });
+            releaseViewport = () => {
+              sizes.unobserve(element);
+              element.removeEventListener('scroll', readView);
+              release();
+            };
+          }}
+          tabindex={0}
+          role="region"
+          aria-label={props['aria-label'] ?? t('tasksProjects.boardLabel')}
+          data-kanban-board-viewport=""
+          class="h-full overflow-x-auto overflow-y-hidden pt-1 pb-4 outline-none focus-visible:ring focus-visible:ring-inset focus-visible:ring-accent"
         >
-          <Key each={virtualItems()} by="key">
-            {(item) => {
-              const key = item().key;
-              let slot!: HTMLDivElement;
-              onMount(() => {
-                sizes.observe(slot);
-                onCleanup(() => sizes.unobserve(slot));
-              });
+          <div
+            class="relative h-full min-w-full"
+            data-kanban-board-columns
+            style={{ width: `${virtualizer.getTotalSize()}px` }}
+          >
+            <Key each={virtualItems()} by="key">
+              {(item) => {
+                const key = item().key;
+                let slot!: HTMLDivElement;
+                onMount(() => {
+                  sizes.observe(slot);
+                  onCleanup(() => sizes.unobserve(slot));
+                });
 
-              return (
-                <div
-                  ref={slot}
-                  class="absolute top-0 h-full w-84"
-                  data-kanban-board-column={key}
-                  style={{ left: `${item().start}px` }}
-                >
-                  <Show when={key === END_COLUMN_KEY}>
-                    {props.endColumn?.()}
-                  </Show>
-                  <Show when={columnsById().get(String(key))}>
-                    {(column) => {
-                      // Cleanup runs after Show invalidates its column accessor.
-                      const columnId = column().id;
-                      const context: ColumnContextValue = {
-                        column,
-                        headerId: createUniqueId(),
-                        snapshot: scrollSnapshots.get(columnId),
-                        onSnapshot: (snapshot) => {
-                          scrollSnapshots.set(columnId, snapshot);
-                        },
-                      };
+                return (
+                  <div
+                    ref={slot}
+                    class="absolute top-0 h-full w-84"
+                    data-kanban-board-column={key}
+                    style={{ left: `${item().start}px` }}
+                  >
+                    <Show when={key === END_COLUMN_KEY}>
+                      {props.endColumn?.()}
+                    </Show>
+                    <Show when={columnsById().get(String(key))}>
+                      {(column) => {
+                        // Cleanup runs after Show invalidates its column accessor.
+                        const columnId = column().id;
+                        const context: ColumnContextValue = {
+                          column,
+                          headerId: createUniqueId(),
+                          snapshot: scrollSnapshots.get(columnId),
+                          onSnapshot: (snapshot) => {
+                            scrollSnapshots.set(columnId, snapshot);
+                          },
+                        };
 
-                      return (
-                        <ColumnContext.Provider value={context}>
-                          {props.children(column)}
-                        </ColumnContext.Provider>
-                      );
-                    }}
-                  </Show>
-                </div>
-              );
-            }}
-          </Key>
-        </div>
-      </ScrollArea.Viewport>
-      <ScrollArea.Scrollbar horizontal autoHide={false} />
-    </ScrollArea.Root>
+                        return (
+                          <ColumnContext.Provider value={context}>
+                            {props.children(column)}
+                          </ColumnContext.Provider>
+                        );
+                      }}
+                    </Show>
+                  </div>
+                );
+              }}
+            </Key>
+          </div>
+        </ScrollArea.Viewport>
+        <ScrollArea.Scrollbar horizontal autoHide={false} />
+      </ScrollArea.Root>
+    </>
   );
 }
 
@@ -634,7 +668,7 @@ function Cards(props: {
         role="region"
         aria-label={
           props.laneLabel?.(lane.column().label) ??
-          `${lane.column().label} ${props.itemsLabel ?? 'items'}`
+          `${lane.column().label} ${props.itemsLabel ?? t('tasksProjects.boardItems')}`
         }
         aria-labelledby={lane.headerId}
         tabindex={0}

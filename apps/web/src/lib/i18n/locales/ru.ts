@@ -147,6 +147,7 @@ import tabs from './ru/tabs';
 import taskDates from './ru/task-dates';
 import taskPlan from './ru/task-plan';
 import taskProperties from './ru/task-properties';
+import tasksProjects from './ru/tasks-projects';
 import tasksView from './ru/tasks-view';
 import teamAgents from './ru/team-agents';
 import teamBotLimits from './ru/team-bot-limits';
@@ -321,5 +322,6 @@ export default {
   ...ruExtensionNamespaces,
   savedViews,
   taskProperties,
+  tasksProjects,
   tasksView,
 } satisfies PartialDictionary;

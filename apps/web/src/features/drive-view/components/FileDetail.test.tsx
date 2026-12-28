@@ -604,9 +604,7 @@ it('shows a plain message for a failed load and retries it', async () => {
     .mockResolvedValue({ userAccessLevel: 'view' });
   const container = mount(load);
   await vi.waitFor(() =>
-    expect(container.textContent).toContain(
-      'This document couldn’t be displayed.'
-    )
+    expect(container.textContent).toContain('This file couldn’t be displayed.')
   );
   expect(container.textContent).not.toContain('ThrownResultError');
   expect(container.textContent).not.toContain('Network error occurred');
@@ -759,7 +757,7 @@ it('records a render error on telemetry instead of showing it', async () => {
     container
   );
   await vi.waitFor(() =>
-    expect(container.textContent).toContain('This image couldn’t be displayed.')
+    expect(container.textContent).toContain('This file couldn’t be displayed.')
   );
   expect(container.textContent).not.toContain('Image decode failed');
   expect(recordError).toHaveBeenCalledWith(new Error('Image decode failed'), {

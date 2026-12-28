@@ -3,6 +3,10 @@ import { Gantt } from '@app/components/gantt/gantt';
 import type { GanttGroupMove } from '@app/components/gantt/gantt-group-drag';
 import { ganttGroupPlacement } from '@app/components/gantt/gantt-group-placement';
 import {
+  type ActiveFilter,
+  ActiveFilters,
+  ContentScale,
+  ContentScaleDropdown,
   ListFilterDropdown,
   type ListFilterGroup,
   ListGroupDropdown,
@@ -21,6 +25,7 @@ import { ViewCreateButton } from '@app/components/view-shell/ViewCreateButton';
 import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
+import { createLabelCollapse } from '@core/signal/create-label-collapse';
 import { compareDateDesc } from '@core/util/date';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { buildStartDateDefaultProperty } from '@entity/extractors-property/property-helpers';
@@ -31,6 +36,7 @@ import { countLiveProjectTasks } from '@property/agent-assignee/project-live-tas
 import { PropertyValueIcon } from '@property/component/propertyValue';
 import { SYSTEM_PROPERTY_IDS } from '@property/identifiers';
 import { getEntityValues } from '@property/utils';
+import { localeDateFormat } from '@property/utils/date-format';
 import { formatOptionValue } from '@property/utils/formatting';
 import { isClosedStatus } from '@property/utils/task-status';
 import { agentDisplayName } from '@queries/bots/profiles';
@@ -87,6 +93,16 @@ import { ProjectsList } from './projects-list';
 
 type FilterGroup = ProjectFilterGroup;
 
+/** A `YYYY-MM-DD` day as the interface language writes it. */
+const dayName = (day: string) =>
+  day &&
+  localeDateFormat('filter-day', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T00:00:00Z`));
+
 export function ProjectsCollection(props: {
   onOpen(id: string, metadata?: ProjectListActivation): void;
   createAssigneeName: (id: Accessor<string>) => Accessor<string>;
@@ -126,6 +142,10 @@ export function ProjectsCollection(props: {
   let grid: HTMLDivElement | undefined;
   let timeline: HTMLDivElement | undefined;
   let focusSearch: (() => void) | undefined;
+  const [actions, setActions] = createSignal<HTMLDivElement>();
+  const collapsed = createLabelCollapse(actions, () => ['optionLabels'], {
+    watchContent: true,
+  });
   const [openMenu, setOpenMenu] = createSignal<'filters' | 'sort'>();
   const isGantt = () =>
     props.ganttEnabled && !isTouchDevice() && collection.layout() === 'gantt';
@@ -184,9 +204,39 @@ export function ProjectsCollection(props: {
     Number(Boolean(collection.priority())) +
     Number(collection.mine()) +
     Number(Boolean(collection.dueAfter() || collection.dueBefore()));
-  const filtered = () =>
-    collection.scope() !== 'all' ||
-    Boolean(collection.search().trim() || activeCount());
+  const activeFilters = (): ActiveFilter[] => {
+    const active: ActiveFilter[] = filters().flatMap((group) => {
+      const values = group.options.filter((option) =>
+        isFilterSelected(group.id, option.id)
+      );
+      return values.length
+        ? [
+            {
+              id: group.id,
+              label: group.label,
+              values: values.map((option) => option.label),
+              onRemove: () => selectFilter(group.id, '', false),
+            },
+          ]
+        : [];
+    });
+    if (collection.dueAfter() || collection.dueBefore())
+      active.push({
+        id: 'due',
+        label: t('viewMenus.dueDate'),
+        values: [
+          t('viewMenus.customRangeSummary', {
+            start: dayName(collection.dueAfter()) || t('viewMenus.any'),
+            end: dayName(collection.dueBefore()) || t('viewMenus.any'),
+          }),
+        ],
+        onRemove: () => {
+          collection.setDueAfter('');
+          collection.setDueBefore('');
+        },
+      });
+    return active;
+  };
   // The timeline takes the grid's place, so focus follows the layout shown.
   const focusList = () => {
     if (isGantt())
@@ -385,6 +435,7 @@ export function ProjectsCollection(props: {
     <Show when={!isTouchDevice()}>
       <ViewLayoutDropdown
         grouped
+        showValue={!collapsed('optionLabels')}
         size="icon-md"
         label={t('tasksView.projectLayout')}
         layouts={props.ganttEnabled ? ['list', 'gantt'] : ['list']}
@@ -398,6 +449,7 @@ export function ProjectsCollection(props: {
   const sortControl = () => (
     <ListSortDropdown
       grouped
+      showValue={!collapsed('optionLabels')}
       size="icon-md"
       label={t('tasksView.sortProjects')}
       value={collection.sort()}
@@ -410,6 +462,7 @@ export function ProjectsCollection(props: {
   const groupControl = () => (
     <ListGroupDropdown
       grouped
+      showValue={!collapsed('optionLabels')}
       size="icon-md"
       label={t('tasksView.groupProjects')}
       value={collection.groupBy()}
@@ -522,6 +575,7 @@ export function ProjectsCollection(props: {
     >
       <Show when={!isTouchDevice()}>
         <ListHeader
+          actionsRef={setActions}
           title={<ViewSidebar.Title caret={false}>{title()}</ViewSidebar.Title>}
         >
           <ProjectSavedViewActions />
@@ -532,6 +586,7 @@ export function ProjectsCollection(props: {
             {layoutControl()}
             {sortControl()}
             {groupControl()}
+            <ContentScaleDropdown grouped />
           </HeaderActionGroup>
           {props.createAction ?? (
             <ViewCreateButton
@@ -554,8 +609,25 @@ export function ProjectsCollection(props: {
           </HeaderActionGroup>
         </ListHeader>
       </Show>
-      <ViewShell.Content>
+      <ViewShell.Content class="flex flex-col">
         <ProjectSavedViewStatus />
+        <div
+          class="shrink-0"
+          classList={{
+            'touch:pt-(--mobile-content-inset-top)': activeFilters().length > 0,
+          }}
+        >
+          <ActiveFilters
+            filters={activeFilters()}
+            count={
+              collection.state().kind === 'ready'
+                ? { value: collection.count(), hasMore: collection.hasMore() }
+                : undefined
+            }
+            onClear={clearFilters}
+            onEmptied={focusList}
+          />
+        </div>
         <Show
           when={ready()}
           fallback={
@@ -567,144 +639,169 @@ export function ProjectsCollection(props: {
             </Show>
           }
         >
-          <Show
-            when={isGantt()}
-            fallback={
-              <ProjectsList
-                collection={collection}
-                commands={commands}
-                definitions={definitions.properties}
-                scopeId={props.scopeId}
-                isActive={props.isActive}
-                canOpenInNewSplit={props.canOpenInNewSplit}
-                onOpen={props.onOpen}
-                onCopyLink={props.onCopyLink}
-                onCopyId={props.onCopyId}
-                onChangeIcon={props.onChangeIcon}
-                onShare={props.onShare}
-                favorite={props.favorite}
-                ref={(element) => {
-                  grid = element;
-                }}
-                loadingContent={<ProjectRowsSkeleton />}
-                errorContent={
-                  <div
-                    role="alert"
-                    class="grid flex-1 place-items-center gap-3 text-sm text-ink-muted"
-                  >
-                    <span>{t('tasksView.projectsLoadFailed')}</span>
-                    <Button
-                      variant="ghost"
-                      onClick={() =>
-                        fireAndForget(collection.refresh(), 'projects')
-                      }
-                    >
-                      {t('tasksView.tryAgain')}
-                    </Button>
-                  </div>
-                }
-                emptyContent={
-                  <ProjectsEmptyState
-                    filtered={filtered()}
-                    onCreate={() => props.onCreate()}
-                    onClearFilters={
-                      activeCount() || collection.search().trim()
-                        ? () => {
+          <div
+            class="min-h-0 flex-1"
+            style={{
+              // The chips already clear the floating touch header.
+              '--mobile-content-inset-top':
+                isTouchDevice() && activeFilters().length > 0
+                  ? '0px'
+                  : undefined,
+            }}
+          >
+            <ContentScale>
+              <Show
+                when={isGantt()}
+                fallback={
+                  <ProjectsList
+                    collection={collection}
+                    commands={commands}
+                    definitions={definitions.properties}
+                    scopeId={props.scopeId}
+                    isActive={props.isActive}
+                    canOpenInNewSplit={props.canOpenInNewSplit}
+                    onOpen={props.onOpen}
+                    onCopyLink={props.onCopyLink}
+                    onCopyId={props.onCopyId}
+                    onChangeIcon={props.onChangeIcon}
+                    onShare={props.onShare}
+                    favorite={props.favorite}
+                    ref={(element) => {
+                      grid = element;
+                    }}
+                    loadingContent={<ProjectRowsSkeleton />}
+                    errorContent={
+                      <div
+                        role="alert"
+                        class="grid flex-1 place-items-center gap-3 text-sm text-ink-muted"
+                      >
+                        <span>{t('tasksView.projectsLoadFailed')}</span>
+                        <Button
+                          variant="ghost"
+                          onClick={() =>
+                            fireAndForget(collection.refresh(), 'projects')
+                          }
+                        >
+                          {t('tasksView.tryAgain')}
+                        </Button>
+                      </div>
+                    }
+                    emptyContent={
+                      <Show
+                        when={collection.emptiness() !== 'checking'}
+                        fallback={<ProjectRowsSkeleton />}
+                      >
+                        <ProjectsEmptyState
+                          scope={collection.scope()}
+                          noMatches={collection.emptiness() === 'no-matches'}
+                          onCreate={() => props.onCreate()}
+                          onClearFilters={() => {
                             clearFilters();
                             collection.setSearch('');
-                          }
-                        : undefined
+                          }}
+                        />
+                      </Show>
                     }
                   />
                 }
-              />
-            }
-          >
-            <ProjectsGantt
-              collection={collection}
-              startDates={startDatesEnabled()}
-              items={ganttRows.items}
-              groupMoves={{
-                scope: groupMoveScope(),
-                canDrag: canDragProject,
-                canDrop: (move) => !!resolveGroupMove(move),
-                getPlacement: (move) =>
-                  ganttGroupPlacement({
-                    items: ganttRows.items(),
-                    move,
-                    getEntity: (row) =>
-                      row.kind === 'entity' ? row.entity : undefined,
-                    getGroup: (row) =>
-                      row.kind === 'section-header' ? undefined : row.groupId,
-                    compare: (left, right) => {
-                      const key =
-                        collection.sort() === 'created'
-                          ? 'createdAt'
-                          : 'updatedAt';
-                      return compareDateDesc(
-                        left.project[key],
-                        right.project[key]
-                      );
-                    },
-                  }),
-                onMove: moveProjectGroup,
-              }}
-              onOpen={props.onOpen}
-              createAssigneeName={props.createAssigneeName}
-              onCreate={
-                definition(SYSTEM_PROPERTY_IDS.DUE_DATE)?.valueType === 'DATE'
-                  ? (dates) => createOnTimeline(dates.end)
-                  : undefined
-              }
-              ref={(element) => {
-                timeline = element;
-              }}
-              renderEntity={(entity, label) => (
-                <ganttMenus.Menu entity={entity()}>
-                  <Gantt.Row>
-                    {label}
-                    <Gantt.Bar
-                      {...projectTimelineDates(entity(), startDatesEnabled())}
-                      timed={
-                        startDatesEnabled() && projectTimelineTimed(entity())
-                      }
-                      wholeDay={
-                        startDatesEnabled()
-                          ? projectTimelineWholeDayEnd(entity())
-                          : undefined
-                      }
-                      regroup={startDatesEnabled()}
-                      onReschedule={
-                        startDatesEnabled() && canRescheduleProject(entity().id)
-                          ? (range) => rescheduleProject(entity().id, range)
-                          : undefined
-                      }
-                      title={entity().project.name}
-                      deadlineWarning={
-                        !isClosedStatus(statusOptionId(entity()))
-                      }
-                      onClick={(event) =>
-                        props.onOpen(entity().id, {
-                          event,
-                          newSplit:
-                            event.shiftKey ||
-                            event.ctrlKey ||
-                            event.metaKey ||
-                            event.altKey,
-                        })
-                      }
-                    >
-                      <PropertyValueIcon
-                        optionId={statusOptionId(entity()) ?? ''}
-                        class="size-3.5 shrink-0"
-                      />
-                      <Gantt.BarTitle>{entity().project.name}</Gantt.BarTitle>
-                    </Gantt.Bar>
-                  </Gantt.Row>
-                </ganttMenus.Menu>
-              )}
-            />
-          </Show>
+              >
+                <ProjectsGantt
+                  collection={collection}
+                  startDates={startDatesEnabled()}
+                  items={ganttRows.items}
+                  groupMoves={{
+                    scope: groupMoveScope(),
+                    canDrag: canDragProject,
+                    canDrop: (move) => !!resolveGroupMove(move),
+                    getPlacement: (move) =>
+                      ganttGroupPlacement({
+                        items: ganttRows.items(),
+                        move,
+                        getEntity: (row) =>
+                          row.kind === 'entity' ? row.entity : undefined,
+                        getGroup: (row) =>
+                          row.kind === 'section-header'
+                            ? undefined
+                            : row.groupId,
+                        compare: (left, right) => {
+                          const key =
+                            collection.sort() === 'created'
+                              ? 'createdAt'
+                              : 'updatedAt';
+                          return compareDateDesc(
+                            left.project[key],
+                            right.project[key]
+                          );
+                        },
+                      }),
+                    onMove: moveProjectGroup,
+                  }}
+                  onOpen={props.onOpen}
+                  createAssigneeName={props.createAssigneeName}
+                  onCreate={
+                    definition(SYSTEM_PROPERTY_IDS.DUE_DATE)?.valueType ===
+                    'DATE'
+                      ? (dates) => createOnTimeline(dates.end)
+                      : undefined
+                  }
+                  ref={(element) => {
+                    timeline = element;
+                  }}
+                  renderEntity={(entity, label) => (
+                    <ganttMenus.Menu entity={entity()}>
+                      <Gantt.Row>
+                        {label}
+                        <Gantt.Bar
+                          {...projectTimelineDates(
+                            entity(),
+                            startDatesEnabled()
+                          )}
+                          timed={
+                            startDatesEnabled() &&
+                            projectTimelineTimed(entity())
+                          }
+                          wholeDay={
+                            startDatesEnabled()
+                              ? projectTimelineWholeDayEnd(entity())
+                              : undefined
+                          }
+                          regroup={startDatesEnabled()}
+                          onReschedule={
+                            startDatesEnabled() &&
+                            canRescheduleProject(entity().id)
+                              ? (range) => rescheduleProject(entity().id, range)
+                              : undefined
+                          }
+                          title={entity().project.name}
+                          deadlineWarning={
+                            !isClosedStatus(statusOptionId(entity()))
+                          }
+                          onClick={(event) =>
+                            props.onOpen(entity().id, {
+                              event,
+                              newSplit:
+                                event.shiftKey ||
+                                event.ctrlKey ||
+                                event.metaKey ||
+                                event.altKey,
+                            })
+                          }
+                        >
+                          <PropertyValueIcon
+                            optionId={statusOptionId(entity()) ?? ''}
+                            class="size-3.5 shrink-0"
+                          />
+                          <Gantt.BarTitle>
+                            {entity().project.name}
+                          </Gantt.BarTitle>
+                        </Gantt.Bar>
+                      </Gantt.Row>
+                    </ganttMenus.Menu>
+                  )}
+                />
+              </Show>
+            </ContentScale>
+          </div>
         </Show>
         <ganttMenus.Dialogs />
       </ViewShell.Content>

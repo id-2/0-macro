@@ -1,6 +1,7 @@
 import type { GanttCreation } from '@app/components/gantt/create-gantt-creation';
 import { Gantt } from '@app/components/gantt/gantt';
 import { deriveGanttRange } from '@app/components/gantt/gantt-date';
+import { useContentScale } from '@app/components/view-shell';
 import { useCalendarPreferences } from '@app/features/calendar/utils/preferences';
 import { statusGroupHeaderTint } from '@app/features/tasks-view/components/task-list/TaskGroupHeader';
 import { GanttSkeleton } from '@app/features/tasks-view/tasks-skeleton';
@@ -58,6 +59,7 @@ export function ProjectsGantt(props: {
     () => props.collection.groupBy() === 'status'
   );
   const [calendar] = useCalendarPreferences();
+  const { scaled } = useContentScale();
   const collection = props.collection;
   const range = createMemo(() => {
     const state = collection.state();
@@ -118,6 +120,7 @@ export function ProjectsGantt(props: {
             labelWidth={0}
             hours={props.startDates}
             clock={calendar.timeFormat}
+            rowHeight={scaled(40)}
           >
             <Gantt.SidebarToggle />
             <Gantt.Controls>

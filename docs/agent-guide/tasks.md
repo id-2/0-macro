@@ -35,7 +35,16 @@ enabled `Gantt`,
 group, then Sort and Group, before New or Search would leave the pane; each
 comes back once there is room (`s` sorts only while Sort shows). With
 `enable-task-columns`, one **Display** button stands in for the layout group,
-Sort and Group ([Display menu and columns](#display-menu-and-columns)). The active-filter count sits beside the filter icon inside
+Sort and Group ([Display menu and columns](#display-menu-and-columns)). Layout, Sort
+and Group name their current value, and drop those names first when the pane
+narrows. Under the header, each active condition is a chip whose cross removes
+it, next to the number of results and **Clear filters**; the row is absent while
+nothing is filtered. **Content size** draws rows, boards and timelines from 80%
+to 110% without resizing the sidebar or header: 90% until changed, remembered on
+the device, always 100% on touch. A board wider than its pane says which columns
+are in view, and its arrow buttons scroll it.
+The quick actions above the list (`My today`, `Overdue`, `Status board`) are
+pressed while they apply, and pressing one again undoes it. The active-filter count sits beside the filter icon inside
 its button, without overlapping the icon or the group border;
 the filter uses the legacy compact option rows and searchable Assignee, Created by,
 Project, and Tags submenus. They use the [shared multiselect dropdown pattern](ui-conventions.md#multiselect-dropdowns):
@@ -98,6 +107,10 @@ Sort, Group, Filter, layout and Search buttons, the selection toolbar's
 **Clear**) or on **Load more projects** does what a click does instead of
 opening the highlighted project, and the arrow keys bring the keyboard back
 into the list (the list controller's `element` option).
+Projects shows the same filter chips, result count and **Content size** as Tasks.
+An empty scope invites creating a project; only filters that match nothing offer
+**Clear filters**. The create form says under its sharing toggle who will get
+access.
 The filter button
 opens Sort, Group, Status, Priority, Assignee, and Due date controls. Project rows
 keep Status, Priority, Assignees, Due date, and Updated columns on desktop/tablet.

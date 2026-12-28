@@ -1,4 +1,5 @@
 import type {
+  ActiveFilter,
   AiFilterOutcome,
   ListFilterGroup,
 } from '@app/components/view-shell';
@@ -352,6 +353,34 @@ export function useTaskFilters() {
       (state.dueDate ? 1 : 0) + (state.startDate ? 1 : 0)
     );
 
+  const clearGroup = (groupId: TaskFilterGroupId) => {
+    if (groupId === 'due_date') setState('dueDate', undefined);
+    else if (groupId === 'start_date') setState('startDate', undefined);
+    else setFacets({ ...state.facets, [groupId]: [] });
+  };
+
+  /** Each filtered group in words, with a way to drop it alone. */
+  const activeFilters = (): ActiveFilter[] =>
+    groups().flatMap((group) => {
+      const active =
+        group.id === 'due_date'
+          ? !!state.dueDate
+          : group.id === 'start_date'
+            ? !!state.startDate
+            : !!state.facets[group.id]?.length;
+      if (!active) return [];
+      return [
+        {
+          id: group.id,
+          label: group.label,
+          values: group.options
+            .filter((option) => isSelected(group.id, option.id))
+            .map((option) => option.label),
+          onRemove: () => clearGroup(group.id),
+        },
+      ];
+    });
+
   const aiCatalog = (): AiTaskFilterCatalog => ({
     viewer: savedViews ? TASK_VIEWER : (currentUserId() ?? ''),
     tags: tagGroup().options.map(({ id, label }) => ({ id, label })),
@@ -398,6 +427,7 @@ export function useTaskFilters() {
 
   return {
     activeCount,
+    activeFilters,
     applyDescription,
     clear: () =>
       batch(() => {

@@ -31,6 +31,10 @@ const { openWithSplit, popoverSplit, linkedProjects, readFilters } = vi.hoisted(
 );
 
 // The production entry's sources, answering only for a record's projects.
+vi.mock('@queries/team/teams', async (original) => ({
+  ...(await original<typeof import('@queries/team/teams')>()),
+  useUserTeamsQuery: () => ({ isSuccess: true, data: [] }),
+}));
 vi.mock('@app/features/projects/queries/project-sources', () => {
   const unused = (): never => {
     throw new Error('Unused capability');

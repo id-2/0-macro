@@ -10,6 +10,8 @@ only `TasksView` mounts saved-view sources, through the shared app GraphQL provi
 - `queries/use-tasks-query.ts`: list, board, Gantt, and search ([query guide](queries/README.md)).
 - `filters/task-saved-view.ts`: strict capture and permissive decoding over `features/saved-views/`.
 - `core/task-due-date.ts`: date buckets and midnight or time zone restarts.
+- `task-quick-toggles.ts`: when a quick action counts as on, and what switching
+  it off restores.
 
 ## Boundaries
 

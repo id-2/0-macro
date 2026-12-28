@@ -1,6 +1,5 @@
 import {
   MarkdownDetail,
-  MarkdownDetailBodyState,
   type MarkdownDetailContext,
 } from '@app/features/drive-view/views/MarkdownDetail';
 import { t } from '@app/lib/i18n';

@@ -254,6 +254,7 @@ import tabs from './en/tabs';
 import taskDates from './en/task-dates';
 import taskPlan from './en/task-plan';
 import taskProperties from './en/task-properties';
+import tasksProjects from './en/tasks-projects';
 import tasksView from './en/tasks-view';
 import teamAgents from './en/team-agents';
 import teamBotLimits from './en/team-bot-limits';
@@ -477,6 +478,7 @@ export default {
   tabs,
   taskDates,
   taskProperties,
+  tasksProjects,
   tasksView,
   teamAgents,
   teamBotLimits,
