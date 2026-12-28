@@ -1,10 +1,10 @@
 import { t } from '@app/lib/i18n';
+import { invoke } from '@app/lib/tauri/invoke';
 import type { ReloadReason } from '@app/observability/generated/native-diagnostics';
 import { reloadApp } from '@app/observability/reload';
+import { RoxMark } from '@core/component/RoxMark';
 import { toast } from '@core/component/Toast/Toast';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
-import { RoxMark } from '@core/component/RoxMark';
-import { invoke } from '@tauri-apps/api/core';
 import { type Accessor, createEffect, createSignal, onCleanup } from 'solid-js';
 import { deviceLooksOffline } from './connectivity';
 import { fireAndForget } from './fireAndForget';
@@ -303,4 +303,24 @@ export function resetReloadForNewerBuildForTests(): void {
   scheduled = false;
   nativeHoldSyncing = false;
   holds.clear();
+}
+
+/**
+ * Until an edit is written, the page does not reload by itself into a newer
+ * build, and a reload or close asks first. The release can run twice.
+ */
+export function holdPageForEdit() {
+  const releaseReload = holdAutomaticReload();
+  const warn = (event: BeforeUnloadEvent) => {
+    event.preventDefault();
+    event.returnValue = '';
+  };
+  window.addEventListener('beforeunload', warn);
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    releaseReload();
+    window.removeEventListener('beforeunload', warn);
+  };
 }

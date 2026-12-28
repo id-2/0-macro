@@ -1,4 +1,5 @@
 import { openMacroMcpSetupModal } from '@app/features/integrations/mcp-setup/RoxMcpSetupModal';
+import { t } from '@app/lib/i18n';
 import type { CustomFileOperation } from '@components/app/split-layout/components/SplitFileMenu';
 import type { SplitFileMenuAction } from '@components/app/split-layout/context';
 import { editorStateAsMarkdown } from '@core/component/LexicalMarkdown/utils';
@@ -190,7 +191,9 @@ type AgentAction = {
 
 const COPY_ACTION: AgentAction = {
   key: 'copy',
-  name: 'Copy as prompt',
+  get name() {
+    return t('entityActions.copyAsPrompt');
+  },
   icon: CopyIcon,
   buttonIcon: TerminalWindowIcon,
   execute: async (prompt) => {
@@ -270,7 +273,7 @@ export function useDispatchAgentAction() {
       return true;
     } catch (e) {
       console.error('Failed to generate prompt', e);
-      toast.failure('Failed to generate prompt');
+      toast.failure(t('entityActions.generatePromptFailed'));
       return false;
     }
   };
@@ -291,7 +294,9 @@ export function useDispatchAgentSplitFileActions(): {
   const { executeAction } = useDispatchAgentAction();
 
   const copyAsPrompt: CustomFileOperation = {
-    label: COPY_ACTION.name,
+    get label() {
+      return COPY_ACTION.name;
+    },
     icon: COPY_ACTION.icon,
     copy: true,
     action: () => executeAction(COPY_ACTION),
@@ -309,7 +314,9 @@ export function useDispatchAgentSplitFileActions(): {
         },
       })),
       {
-        label: 'MCP setup instructions',
+        get label() {
+          return t('entityActions.mcpSetupInstructions');
+        },
         icon: PlugIcon,
         action: openMacroMcpSetupModal,
       },
@@ -329,6 +336,13 @@ export function DispatchAgentButton(
       class="size-3.5!"
     />
   );
+  let label: HTMLSpanElement | undefined;
+  // The action's name shows as a tooltip only while narrow headers hide its
+  // label or the label is cut off.
+  const primaryTooltip = () => ({
+    content: lastUsed().name,
+    measureTarget: props.showPrimaryLabel ? () => label : undefined,
+  });
 
   return (
     <Dropdown open={open()} onOpenChange={setOpen}>
@@ -346,12 +360,16 @@ export function DispatchAgentButton(
             ? { as: ButtonGroup.Button, icon: primaryIcon() }
             : {})}
           onClick={executeLastUsed}
-          tooltip={lastUsed().name}
+          aria-label={lastUsed().name}
+          tooltip={primaryTooltip()}
           class="@max-[600px]/split-header:w-7 @max-[600px]/split-header:p-0"
         >
           <Show when={lastUsed().key !== 'copy'}>{primaryIcon()}</Show>
           <Show when={props.showPrimaryLabel}>
-            <span class="max-w-36 truncate @max-[600px]/split-header:hidden">
+            <span
+              ref={label}
+              class="max-w-36 truncate @max-[600px]/split-header:hidden"
+            >
               {lastUsed().name}
             </span>
           </Show>
@@ -359,8 +377,8 @@ export function DispatchAgentButton(
         <ButtonGroup.Divider />
         <Dropdown.Trigger
           as={ButtonGroup.Button}
-          aria-label="Agent options"
-          tooltip="Agent options"
+          aria-label={t('entityActions.agentOptions')}
+          tooltip={t('entityActions.agentOptions')}
           variant="secondary"
           size="icon-sm"
         >
@@ -379,7 +397,9 @@ export function DispatchAgentButton(
                 copyBranchNameToClipboard(blockId, { silent: true })
               }
             >
-              <span class="flex-1 truncate">Copy branch name</span>
+              <span class="flex-1 truncate">
+                {t('entityActions.copyBranchNameCommand')}
+              </span>
             </Dropdown.CopyItem>
           </Show>
           <Dropdown.Item
@@ -389,11 +409,15 @@ export function DispatchAgentButton(
             }}
           >
             <PlugIcon class="size-4 shrink-0" />
-            <span class="flex-1 truncate">MCP setup instructions</span>
+            <span class="flex-1 truncate">
+              {t('entityActions.mcpSetupInstructions')}
+            </span>
           </Dropdown.Item>
         </Dropdown.Group>
         <Dropdown.Group>
-          <Dropdown.GroupLabel>Open in</Dropdown.GroupLabel>
+          <Dropdown.GroupLabel>
+            {t('entityActions.openInAgentGroup')}
+          </Dropdown.GroupLabel>
           <For each={PLATFORM_ACTIONS}>
             {(action) => (
               <Dropdown.Item

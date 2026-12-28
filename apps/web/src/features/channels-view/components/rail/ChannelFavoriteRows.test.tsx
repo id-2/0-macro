@@ -1,5 +1,10 @@
 import { ItemDndProvider } from '@app/components/app/ItemDragAndDrop';
-import { t } from '@app/lib/i18n';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+  t,
+} from '@app/lib/i18n';
 import type { ChannelEntity } from '@entity';
 import type { ChannelLabel } from '@service-storage/generated/schemas/channelLabel';
 import type { Favorite } from '@service-storage/generated/schemas/favorite';
@@ -21,7 +26,16 @@ import {
   type Setter,
   splitProps,
 } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { clampChannelSectionHeight } from '../../constants';
 import { ChannelFavoriteRow } from './ChannelFavoriteRows';
 import { ChannelOption } from './ChannelOption';
@@ -37,6 +51,9 @@ import {
 } from './next/useFavoriteReorder';
 
 import { useSectionReorder } from './next/useSectionReorder';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const measurements = vi.hoisted(() => ({ contentHeight: (): number => 400 }));
 const rowActivity = vi.hoisted(() => ({ unread: false, mentions: 0 }));

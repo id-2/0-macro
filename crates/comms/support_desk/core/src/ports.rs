@@ -1,25 +1,25 @@
 //! Ports of the support desk.
 
-use crate::models::{SupportChannelSummary, SupportTeam};
+use crate::models::{SupportChannelSummary, SupportClient};
 use chrono::{DateTime, Utc};
 use rox_user_id::user_id::RoxUserIdStr;
 use std::{collections::HashMap, future::Future};
 use uuid::Uuid;
 
-/// A support channel whose stored name no longer matches its workspace.
+/// A support channel whose stored name no longer matches its owner.
 #[derive(Debug, Clone)]
 pub struct SupportChannelName {
     /// Channel id.
     pub channel_id: Uuid,
     /// Stored channel name.
     pub stored: String,
-    /// The workspace now.
-    pub team: SupportTeam,
+    /// The workspace or person now.
+    pub client: SupportClient,
 }
 
 /// Storage of support channels.
 pub trait SupportRepo: Send + Sync + 'static {
-    /// Every active workspace's support channel, most recently active first,
+    /// Every support channel in use, most recently active first,
     /// with `operator`'s unread counts.
     fn list_channels(
         &self,
@@ -27,13 +27,14 @@ pub trait SupportRepo: Send + Sync + 'static {
         operator: &RoxUserIdStr<'_>,
     ) -> impl Future<Output = anyhow::Result<Vec<SupportChannelSummary>>> + Send;
 
-    /// Whether the channel is an active workspace's support channel.
+    /// Whether it is the support channel of a person or an active workspace.
     fn is_support_channel(
         &self,
         channel_id: Uuid,
     ) -> impl Future<Output = anyhow::Result<bool>> + Send;
 
-    /// The support channel `user` is an active participant of.
+    /// The support channel `user` is an active participant of: their
+    /// workspace's, else their own.
     fn channel_of_member(
         &self,
         user: &RoxUserIdStr<'_>,
@@ -59,34 +60,39 @@ pub trait SupportRepo: Send + Sync + 'static {
         operator: &RoxUserIdStr<'_>,
     ) -> impl Future<Output = anyhow::Result<()>> + Send;
 
-    /// Whether the account exists.
-    fn user_exists(
+    /// Create the support account unless it exists. Nobody can sign in to it:
+    /// it has no credentials. Returns whether it was created.
+    fn ensure_account(
         &self,
         user: &RoxUserIdStr<'_>,
+        name: &str,
     ) -> impl Future<Output = anyhow::Result<bool>> + Send;
 
-    /// Active workspaces without a support channel, at most `limit`.
-    fn teams_without_channel(
+    /// Active workspaces, and people who belong to none, without a support
+    /// channel: at most `limit` of each. `staff` are the accounts that answer
+    /// and need no channel of their own.
+    fn clients_without_channel(
         &self,
+        staff: &[RoxUserIdStr<'static>],
         limit: i64,
-    ) -> impl Future<Output = anyhow::Result<Vec<SupportTeam>>> + Send;
+    ) -> impl Future<Output = anyhow::Result<Vec<SupportClient>>> + Send;
 
-    /// Create the workspace's channel, owned by the support user and joined by
-    /// all its members. Returns `None` when it already has one.
+    /// Create the client's channel, owned by the support user and joined by
+    /// the client's people. Returns `None` when it already has one.
     fn create_channel(
         &self,
-        team: &SupportTeam,
+        client: &SupportClient,
         support_user: &RoxUserIdStr<'_>,
     ) -> impl Future<Output = anyhow::Result<Option<Uuid>>> + Send;
 
-    /// Give every workspace member, and support, an open seat in the
-    /// workspace's support channel. Returns the seats opened.
+    /// Give support and the people each channel is for an open seat in it.
+    /// Returns the seats opened.
     fn add_missing_members(
         &self,
         support_user: &RoxUserIdStr<'_>,
     ) -> impl Future<Output = anyhow::Result<u64>> + Send;
 
-    /// Stored names of all support channels with their workspaces.
+    /// Stored names of all support channels with their owners.
     fn channel_names(&self)
     -> impl Future<Output = anyhow::Result<Vec<SupportChannelName>>> + Send;
 

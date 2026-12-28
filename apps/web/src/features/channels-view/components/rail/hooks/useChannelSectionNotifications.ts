@@ -2,11 +2,11 @@ import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { useChannelDirectory } from '@core/context/channels';
 import { useUserId } from '@core/context/user';
-import { Telemetry } from '@rox-one/observability';
 import { markChannelsAsRead } from '@notifications/notification-helpers';
 import { openSnoozeNotifications } from '@notifications/SnoozeNotificationsDialog';
 import { queryAccountSession } from '@queries/auth/account-scope';
 import { useBulkNotificationPreferencesMutation } from '@queries/notification/unsubscribes';
+import { Telemetry } from '@rox-one/observability';
 import type { ChannelLabel } from '@service-storage/generated/schemas/channelLabel';
 import type { Favorite } from '@service-storage/generated/schemas/favorite';
 import {
@@ -17,6 +17,12 @@ import {
   on,
   onCleanup,
 } from 'solid-js';
+import {
+  DIRECT_MESSAGE_GROUPS,
+  type DirectMessageGroup,
+  type GroupedDirectMessage,
+} from '../../../core/teammate-dms';
+import { directMessageGroupIds } from '../../../primitives/teammate-dms';
 import { channelGroupIds } from '../../../queries';
 import type { ChannelSectionKey } from '../../../types';
 
@@ -26,6 +32,10 @@ type SectionNotificationOptions = {
   labels: Accessor<readonly ChannelLabel[]>;
   favorites: Accessor<readonly Favorite[]>;
   dialogOwner: Accessor<Owner | null | undefined>;
+  /** The Direct messages group a DM is listed in, when grouped. */
+  directMessageGroupOf?: (
+    dm: GroupedDirectMessage
+  ) => DirectMessageGroup | undefined;
 };
 
 export function useChannelSectionNotifications(
@@ -98,6 +108,18 @@ export function useChannelSectionNotifications(
       return [...new Set(favoriteIds())];
     }
 
+    for (const group of DIRECT_MESSAGE_GROUPS) {
+      if (section !== `direct_messages:${group}`) continue;
+      const groupOf = options.directMessageGroupOf;
+      if (!groupOf) return [];
+      return Telemetry.span('channels.section.members', async () =>
+        directMessageGroupIds(
+          await directory.readComplete(signal),
+          group,
+          groupOf
+        )
+      );
+    }
     if (
       section === 'channels' ||
       section === 'team_channels' ||

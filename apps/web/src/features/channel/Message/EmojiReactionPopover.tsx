@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { EmojiSelector } from '@core/component/Emoji/EmojiSelector';
 import { Popover } from '@kobalte/core/popover';
 import { Button, type ButtonProps, Layer } from '@ui';
@@ -56,7 +57,7 @@ export function EmojiReactionPopover(props: EmojiReactionPopoverProps) {
             <div
               class="menu-surface w-64.5 h-78.75 pl-2 pt-2 flex flex-col"
               role="dialog"
-              aria-label="Emoji search"
+              aria-label={t('channelView.emojiSearch')}
             >
               <div class="flex pr-2 w-full">
                 <div class="flex flex-row items-center text-ink gap-1 border border-edge-muted rounded-md px-2 py-1 text-xs w-full">
@@ -68,9 +69,9 @@ export function EmojiReactionPopover(props: EmojiReactionPopoverProps) {
                       event.preventDefault();
                       local.onOpenChange(false);
                     }}
-                    placeholder="Search emojis"
+                    placeholder={t('channelView.searchEmojis')}
                     role="searchbox"
-                    aria-label="Search emojis"
+                    aria-label={t('channelView.searchEmojis')}
                   />
                 </div>
               </div>

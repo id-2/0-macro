@@ -47,9 +47,7 @@ export function DriveHeader() {
     scopeId: panel.splitHotkeyScope,
     enabled: () => panel.isPanelActive() && !isTouchDevice(),
     search: {
-      get description() {
-        return t('drive.searchDrivePlaceholder');
-      },
+      description: () => t('drive.searchDrivePlaceholder'),
 
       condition: () => !state.projectId(),
 

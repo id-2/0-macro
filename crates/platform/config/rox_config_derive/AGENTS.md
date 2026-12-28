@@ -10,4 +10,4 @@ Implements the derive macro used by rox_config to generate configuration-loading
 
 ## Checks
 
-- `cargo test -p rox_config_derive`
+- `just rust-test -p rox_config_derive`

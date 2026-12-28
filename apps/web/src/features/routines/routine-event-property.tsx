@@ -1,4 +1,4 @@
-import { formatLocale, t } from '@app/lib/i18n';
+import { formatLocale, inEnglish, t } from '@app/lib/i18n';
 import { PropertyValueIcon } from '@property/component/propertyValue';
 import { useQuickAccessEntities } from '@property/editors/selectors/entityUtils';
 import { formatOptionValue } from '@property/utils/formatting';
@@ -7,6 +7,14 @@ import { Button, Tabs } from '@ui';
 import { createSignal, For, Match, Show, Switch } from 'solid-js';
 import type { TaskTriggerProperty } from './core/routine-triggers';
 import { RoutineEntityPicker } from './routine-event-scope';
+
+type TriggerOption = Parameters<typeof formatOptionValue>[0];
+
+/** Routines aren't translated yet, so their option names stay English. */
+function englishOptionName(option: TriggerOption): string {
+  const shown = { ...option, value: { ...option.value } };
+  return inEnglish(() => formatOptionValue(shown));
+}
 
 type OptionProperty = Extract<TaskTriggerProperty, { kind: 'options' }>;
 type EntityProperty = Extract<TaskTriggerProperty, { kind: 'entities' }>;
@@ -55,7 +63,7 @@ function OptionValues(props: {
               onClick={() => toggle(option.id)}
             >
               <PropertyValueIcon optionId={option.id} class="size-3.5" />
-              {formatOptionValue(option)}
+              {englishOptionName(option)}
             </Button>
           )}
         </For>
@@ -155,7 +163,7 @@ export function RoutineEventValueLabel(props: {
   );
   const valueName = (id: string) => {
     const option = options.options().find((item) => item.id === id);
-    if (option) return formatOptionValue(option);
+    if (option) return englishOptionName(option);
     return entities.items().find((item) => item.id === id)?.data.name;
   };
   const label = () => {

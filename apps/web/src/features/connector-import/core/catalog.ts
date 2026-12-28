@@ -1,4 +1,5 @@
 import { t } from '@app/lib/i18n';
+import { integrationId } from '@core/connectors/integration-id';
 import { displayName } from '@core/constant/brand';
 import {
   enableAsanaImport,
@@ -70,7 +71,8 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
         ledger: 'notion',
       },
       {
-        appSlug: 'google_drive',
+        // Drive comes with the Google integration's grant.
+        appSlug: 'google',
         name: 'Google Drive',
         get detail() {
           return t('connectorImport.detailDocsPdfsAndFiles');
@@ -88,7 +90,8 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
         icon: IconDropbox as ImportIcon,
       },
       {
-        appSlug: 'microsoft_onedrive',
+        // OneDrive comes with the Microsoft integration's grant.
+        appSlug: 'microsoft',
         name: 'OneDrive',
         get detail() {
           return t('connectorImport.detailFilesAndFolders');
@@ -274,16 +277,16 @@ export const IMPORT_CATEGORIES: Record<ImportCategory, ImportCategoryConfig> = {
   channels: {
     category: 'channels',
     get headline() {
-      return t('connectorImport.createOrImportChannels');
+      return t('connectorImport.channelsHeadline');
     },
     get pitch() {
-      return t('connectorImport.importSlackChannelsPitch');
+      return t('connectorImport.channelsPitch');
     },
     get action() {
-      return t('connectorImport.importFromSlack');
+      return t('connectorImport.channelsAction');
     },
     get dialogDescription() {
-      return t('connectorImport.connectSlackDescription');
+      return t('connectorImport.channelsDialogDescription');
     },
     get dismissLabel() {
       return t('connectorImport.channelsDismiss');
@@ -332,6 +335,33 @@ export function offeredCategory(
   };
 }
 
+/** What the connectors catalog offers to connect now. */
+export type CatalogOffer = {
+  /** False until the catalog has loaded, or when it failed to. */
+  loaded: boolean;
+  /** Whether the catalog lists `appSlug` as connectable now. */
+  available(appSlug: string): boolean;
+};
+
+/**
+ * The providers a user can act on: those the catalog offers to connect, plus
+ * any they already hold an importable connection to. A hardcoded row the
+ * catalog stopped serving (an integration pulled for review) would only fail
+ * on Connect. Until the catalog has loaded nothing is known, so every row
+ * stays.
+ */
+export function servedProviders(
+  providers: readonly ImportProvider[],
+  catalog: CatalogOffer,
+  importable: ReadonlySet<string>
+): ImportProvider[] {
+  if (!catalog.loaded) return [...providers];
+  return providers.filter(
+    (provider) =>
+      catalog.available(provider.appSlug) || importable.has(provider.appSlug)
+  );
+}
+
 /** Where Macro can import an app's data from, if it can. */
 export function importSourceFor(
   appSlug: string,
@@ -339,7 +369,9 @@ export function importSourceFor(
 ): { config: ImportCategoryConfig; provider: ImportProvider } | undefined {
   for (const category of Object.values(IMPORT_CATEGORIES)) {
     const config = offeredCategory(category, flagOn);
-    const provider = config.providers.find((row) => row.appSlug === appSlug);
+    const provider = config.providers.find(
+      (row) => row.appSlug === integrationId(appSlug)
+    );
     if (provider) return { config, provider };
   }
   return undefined;

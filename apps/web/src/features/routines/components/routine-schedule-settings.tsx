@@ -17,9 +17,11 @@ import { Button, cn, Input, Tabs } from '@ui';
 import { addDays, format } from 'date-fns';
 import {
   createEffect,
+  createMemo,
   createSignal,
   For,
   type JSX,
+  on,
   onMount,
   type Ref,
   Show,
@@ -510,14 +512,25 @@ export function RoutineSponsorshipConsent(props: {
   const [validationError, setValidationError] = createSignal<string | null>(
     null
   );
-  createEffect(() => {
-    setCeilingUsd(formatMicroUsd(props.view.ceilingMicroUsd || 5_000_000));
-    setEndsAtLocal(
-      props.view.term.endsAt
-        ? format(new Date(props.view.term.endsAt), "yyyy-MM-dd'T'HH:mm")
-        : ''
-    );
-  });
+  // New terms fill the fields. Reading the same ones again, as after a refused
+  // confirmation, keeps what the person typed.
+  const agreement = createMemo(
+    () => `${props.view.jobId}:${props.view.termsVersion ?? ''}`
+  );
+  createEffect(
+    on(
+      agreement,
+      () => {
+        setCeilingUsd(formatMicroUsd(props.view.ceilingMicroUsd || 5_000_000));
+        setEndsAtLocal(
+          props.view.term.endsAt
+            ? format(new Date(props.view.term.endsAt), "yyyy-MM-dd'T'HH:mm")
+            : ''
+        );
+      },
+      { defer: true }
+    )
+  );
 
   const handleConfirm = () => {
     const parsedDollars = Number(ceilingUsd());
@@ -541,7 +554,11 @@ export function RoutineSponsorshipConsent(props: {
       endsAt = parsedDate.toISOString();
     }
     setValidationError(null);
-    props.onConfirm({ ceilingMicroUsd, endsAt });
+    props.onConfirm({
+      ceilingMicroUsd,
+      endsAt,
+      scopeDigest: props.view.scopeDigest,
+    });
   };
 
   return (

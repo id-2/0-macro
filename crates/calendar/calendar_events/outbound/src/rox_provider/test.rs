@@ -53,6 +53,7 @@ fn materialize_recurring_event_applies_override_and_cancellation() {
     let day3_start = EventStart::Timed(utc(2026, 6, 3, 10, 0));
     let overrides = vec![
         CalendarEventOverride {
+            color_id: None,
             reminders: None,
             automatic_decline: None,
             sequence: Some(1),
@@ -73,6 +74,7 @@ fn materialize_recurring_event_applies_override_and_cancellation() {
             attendees: None,
         },
         CalendarEventOverride {
+            color_id: None,
             reminders: None,
             automatic_decline: None,
             sequence: Some(1),
@@ -136,6 +138,7 @@ fn prune_stale_overrides_preserves_valid_exceptions_outside_viewport_range() {
     let stale_key = stale_start.occurrence_key();
     let mut overrides = vec![
         CalendarEventOverride {
+            color_id: None,
             reminders: None,
             automatic_decline: None,
             sequence: Some(1),
@@ -156,6 +159,7 @@ fn prune_stale_overrides_preserves_valid_exceptions_outside_viewport_range() {
             attendees: None,
         },
         CalendarEventOverride {
+            color_id: None,
             reminders: None,
             automatic_decline: None,
             sequence: Some(1),

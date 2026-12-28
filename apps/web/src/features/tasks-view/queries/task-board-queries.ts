@@ -1,16 +1,17 @@
 import { createProjectIdentityQuery } from '@app/features/projects/queries/project-identity';
 import type { FacetSelection, SortSelection } from '@app/features/soup';
+import { t } from '@app/lib/i18n';
 import {
   buildStartDateDefaultProperty,
   soupPropertyToProperty,
 } from '@entity/extractors-property/property-helpers';
 import type { TaskEntityWithProperties } from '@entity/types/entity';
-import { Telemetry } from '@rox-one/observability';
 import { SYSTEM_PROPERTY_IDS } from '@property/identifiers';
 import type { Property, PropertyApiValues } from '@property/types';
 import { toPropertyDefinitionDomain } from '@property/utils/transforms';
 import { useListPropertiesQuery } from '@queries/properties/definitions';
 import { useBulkSaveEntityPropertiesMutation } from '@queries/properties/entity';
+import { Telemetry } from '@rox-one/observability';
 import { getGraphqlSoupClient } from '@service-storage/graphql-soup';
 import { type Accessor, createMemo, createSignal, mapArray } from 'solid-js';
 import { sortTasks } from '../constants';
@@ -151,7 +152,9 @@ export function createTaskBoardQueries(options: {
 
     if (options.grouping() === 'project') {
       if (column.label !== column.id) return column.label;
-      return projectMap().get(column.id)?.name ?? 'Project unavailable';
+      return (
+        projectMap().get(column.id)?.name ?? t('tasksView.projectUnavailable')
+      );
     }
 
     return column.label;

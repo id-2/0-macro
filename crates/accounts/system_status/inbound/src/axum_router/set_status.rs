@@ -3,6 +3,7 @@
 use axum::{Json, extract::State};
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
+    rox_authorization_inbound::NotAccountManager,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::UserOrInternal,
 };
@@ -13,7 +14,8 @@ use system_status_core::models::{StatusUpdate, SystemStatus};
 use system_status_core::ports::SystemStatusService;
 
 /// Sets the status every user sees and pushes it to every open app. Macro
-/// staff only.
+/// staff only, and never through an account manager's key: the banner
+/// reaches every user.
 ///
 /// Authenticate with a Macro session, or from a script with a personal API
 /// key (Settings → API keys) in the `x-macro-user-api-key` header. The body
@@ -42,7 +44,7 @@ use system_status_core::ports::SystemStatusService;
 #[tracing::instrument(skip_all, err)]
 pub async fn handler<T: SystemStatusService, Auth: RoxAuthorizationService>(
     State(state): State<SystemStatusRouterState<T, Auth>>,
-    authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<Auth, NotAccountManager<UserOrInternal>>,
     Json(status): Json<SystemStatus>,
 ) -> Result<Json<StatusUpdate>, SystemStatusApiError> {
     let caller = &authorization.authorization.user.rox_user_id;

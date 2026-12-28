@@ -50,6 +50,10 @@ vi.mock('@app/components/view-shell', () => ({
     Header: (props: ParentProps) => props.children,
     Content: (props: ParentProps) => props.children,
   },
+  ActiveFilters: () => null,
+  ContentScale: (props: ParentProps) => props.children,
+  ContentScaleDropdown: () => null,
+  useContentScale: () => ({ scaled: (size: number) => size }),
   SearchBar: () => null,
   ListSortDropdown: () => null,
   ListGroupDropdown: () => null,
@@ -114,11 +118,11 @@ vi.mock('../project-row', async () => {
   return {
     ProjectListHeader: () => null,
     ProjectRow: (props: {
-      rowId: string;
+      id: string;
       row: ProjectRow;
       highlighted: boolean;
     }) => (
-      <div role="row" id={props.rowId} data-highlighted={props.highlighted}>
+      <div role="row" id={props.id} data-highlighted={props.highlighted}>
         {props.row.project.name}
         <Portal>
           <button type="button">Edit {props.row.project.name}</button>

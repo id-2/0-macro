@@ -2,7 +2,7 @@ use super::*;
 use channels_core::models::{ChannelMetadata, ChannelType};
 use std::sync::{Arc, Mutex};
 use support_desk_core::{
-    models::{SupportChannelSummary, SupportSettings, SupportTeam},
+    models::{SupportChannelSummary, SupportClient, SupportSettings},
     ports::SupportChannelName,
     service::NoPresence,
 };
@@ -38,15 +38,19 @@ impl SupportRepo for Repo {
     async fn record_reply(&self, _: Uuid, _: &RoxUserIdStr<'_>) -> anyhow::Result<()> {
         unreachable!()
     }
-    async fn user_exists(&self, _: &RoxUserIdStr<'_>) -> anyhow::Result<bool> {
+    async fn ensure_account(&self, _: &RoxUserIdStr<'_>, _: &str) -> anyhow::Result<bool> {
         unreachable!()
     }
-    async fn teams_without_channel(&self, _: i64) -> anyhow::Result<Vec<SupportTeam>> {
+    async fn clients_without_channel(
+        &self,
+        _: &[RoxUserIdStr<'static>],
+        _: i64,
+    ) -> anyhow::Result<Vec<SupportClient>> {
         unreachable!()
     }
     async fn create_channel(
         &self,
-        _: &SupportTeam,
+        _: &SupportClient,
         _: &RoxUserIdStr<'_>,
     ) -> anyhow::Result<Option<Uuid>> {
         unreachable!()

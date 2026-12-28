@@ -1,4 +1,4 @@
-use feature_flags_core::FeatureFlags;
+use feature_flags_core::{FeatureFlags, Flag};
 use rox_user_id::user_id::RoxUserIdStr;
 
 use call_core::ports::ProgrammaticCallGate;
@@ -8,7 +8,7 @@ use call_core::ports::ProgrammaticCallGate;
 /// calls (explicit start, join and leave), and the flag is the only gate that
 /// tells a program from a person there. It stays off until the provider
 /// answers `true` for the caller.
-const ENABLE_PROGRAMMATIC_CALLS: &str = "enable-programmatic-calls";
+const ENABLE_PROGRAMMATIC_CALLS: Flag = feature_flags_core::flags::ENABLE_PROGRAMMATIC_CALLS;
 
 /// Evaluates the server-side call switch for each authenticated account.
 pub struct FlaggedProgrammaticCalls<F>(pub F);

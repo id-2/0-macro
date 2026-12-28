@@ -13,9 +13,15 @@ const page = readFileSync(
   'utf8'
 );
 
-it('gives the current macrod setup steps', () => {
+it('gives the current roxd setup steps', () => {
   for (const step of [
-    'crates/ai/teammates/roxd/install/install.sh',
+    'https://github.com/rox-one/rox/releases/latest/download/macrod-install.sh',
+    'https://github.com/rox-one/rox/releases/latest/download/macrod-install.ps1',
+    'homeManagerModules.macrod',
+    'nixosModules.macrod',
+    'roxd service-unit',
+    'roxd setup-mcp',
+    '/macro-rc',
     '**Quickstart**',
     '**Claude Code in herdr**',
     '**Create and pair**',

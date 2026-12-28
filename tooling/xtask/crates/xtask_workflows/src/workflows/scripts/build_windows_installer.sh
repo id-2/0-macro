@@ -16,7 +16,7 @@ cp windows-input/desktop-release.json apps/web/tauri/desktop-release.json
 printf production > "$app/.macro-tauri-env"
 # Tauri's sidecar naming: the bundler strips the triple when installing it.
 mkdir -p "$app/binaries"
-cp "target/$target/release/macrod.exe" "$app/binaries/macrod-$target.exe"
+cp "target/$target/release/roxd.exe" "$app/binaries/roxd-$target.exe"
 
 # The same tauri-cli release nixpkgs bundles the AppImage with.
 cargo install tauri-cli --version "=$TAURI_CLI_VERSION" --locked --root "$RUNNER_TEMP/tauri-cli"

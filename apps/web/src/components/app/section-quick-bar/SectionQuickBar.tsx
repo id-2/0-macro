@@ -27,6 +27,7 @@ import {
 } from './section-quick-registry';
 import type {
   QuickActionHandlers,
+  QuickActionKey,
   QuickActionTile,
   QuickActionTone,
   SectionQuickId,
@@ -69,6 +70,8 @@ export type SectionQuickBarProps = {
   sectionId: SectionQuickId;
   /** The section's own actions; a tile without a handler is not shown. */
   actions?: QuickActionHandlers;
+  /** Which toggling actions are on; an action left out is not a toggle. */
+  pressed?: Partial<Record<QuickActionKey, boolean>>;
   class?: string;
   compact?: boolean;
 };
@@ -179,9 +182,11 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
           </Popover>
         </div>
 
+        {/* A narrow pane swipes its tiles on touch. A mouse cannot, so there
+            they wrap instead of leaving the last one cut off. */}
         <div
           class={cn(
-            'flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 @md/quick:grid @md/quick:grid-cols-2 @md/quick:overflow-visible @md/quick:pb-0 @4xl/quick:grid-cols-4'
+            'flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 not-touch:flex-wrap not-touch:overflow-visible not-touch:pb-0 @md/quick:grid @md/quick:grid-cols-2 @md/quick:overflow-visible @md/quick:pb-0 @4xl/quick:grid-cols-4'
           )}
         >
           <For each={visibleTiles()}>
@@ -193,13 +198,15 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
                   data-quick-tile={tile.id}
                   aria-label={tile.title}
                   aria-description={tile.description}
+                  aria-pressed={props.pressed?.[tile.actionKey]}
                   onClick={() => handlerOf(tile)?.()}
                   class={cn(
                     'group flex shrink-0 snap-start items-start gap-2.5 rounded-xl border border-edge-muted bg-panel text-left transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ',
                     props.compact
                       ? 'w-[200px] px-2.5 py-2'
                       : 'w-[224px] px-3 py-2.5',
-                    '@md/quick:w-auto @md/quick:shrink'
+                    'not-touch:w-auto not-touch:min-w-44 not-touch:flex-1 @md/quick:w-auto @md/quick:min-w-0 @md/quick:shrink',
+                    props.pressed?.[tile.actionKey] && 'bg-selected'
                   )}
                 >
                   <span

@@ -1,5 +1,7 @@
 import { Dialog } from '@app/components/ui/components/Dialog';
 import { Layer } from '@app/components/ui/components/Layer';
+import { setInterfaceLanguage, t } from '@app/lib/i18n';
+import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
 import { focusPopoverInput } from '@components/app/split-layout/utils/focusPopoverInput';
 import type { EditorControls } from '@core/component/LexicalMarkdown/builder/types';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -9,7 +11,15 @@ import type { Property } from '@property/types';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { type ComponentProps, createRoot, createSignal, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { ProjectTemplates } from '../../project-templates/context/project-templates';
 import type { SavedProjectTemplate } from '../../project-templates/core/template';
 import {
@@ -27,6 +37,14 @@ import type {
   ProjectComposerSubmission,
 } from '../primitives/create-project';
 import { CreateProject } from './create-project';
+
+// These tests read the English texts.
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const confirmation = vi.hoisted(() => vi.fn(async () => false));
 vi.mock('@ui', async () => ({
@@ -129,6 +147,15 @@ vi.mock('../components/project-description-composer', () => ({
 }));
 beforeEach(() => {
   vi.stubGlobal('scrollTo', vi.fn());
+  // Menu searches focus through an IntersectionObserver, which jsdom lacks.
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  );
   confirmation.mockReset().mockResolvedValue(false);
 });
 afterEach(() => {
@@ -179,6 +206,7 @@ function setup(
     properties?: Property[];
     startDatesEnabled?: boolean;
     templates?: ProjectTemplates;
+    hasTeam?: boolean;
     // The depth of the menu the dialog was opened from.
     openerDepth?: 2;
   } = {}
@@ -199,6 +227,7 @@ function setup(
     createCommands: () => service,
     startDatesEnabled: () => dates.startDatesEnabled ?? false,
     templates: dates.templates,
+    hasTeam: () => dates.hasTeam,
   };
   const onSubmit = vi.fn((_submission: ProjectComposerSubmission) => {});
   const onClose = vi.fn();
@@ -918,3 +947,17 @@ it.each([TemplatePicker, TemplateDropdown])(
     expect(open()).toBe(false);
   }
 );
+
+it.each([
+  { hasTeam: false, toggles: 0 },
+  { hasTeam: true, toggles: 1 },
+  { hasTeam: undefined, toggles: 1 },
+])('offers team sharing only where there is a team ($hasTeam)', (scenario) => {
+  setup(commands(), undefined, false, { hasTeam: scenario.hasTeam });
+  expect(
+    screen.queryAllByLabelText(t('tasksView.shareWithMyTeam'))
+  ).toHaveLength(scenario.toggles);
+  expect(!!screen.queryByText(t('tasksProjects.projectWithoutTeam'))).toBe(
+    scenario.hasTeam === false
+  );
+});

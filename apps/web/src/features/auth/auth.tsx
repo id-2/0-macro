@@ -2,6 +2,7 @@ import {
   clearSignupDraft,
   Onboarding,
   OnboardingPending,
+  recordEmailCodeSignup,
 } from '@app/features/onboarding/onboarding';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { virtualKeyboardVisible } from '@core/mobile/virtualKeyboard';
@@ -48,6 +49,10 @@ export function Login(props: { signupMode?: boolean }) {
         ssoFallbackNotice={ssoFallbackNotice(
           typeof params.sso_error === 'string' ? params.sso_error : undefined
         )}
+        onEmailCodeVerified={() =>
+          recordEmailCodeSignup({ resumeAtWork: false })
+        }
+        onBeforeLoginSso={clearSignupDraft}
         onVerified={() => {
           const referral = new URLSearchParams(window.location.search).get(
             'referral'

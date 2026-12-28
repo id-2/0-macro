@@ -28,16 +28,18 @@ fn desk(pool: &PgPool) -> SupportDeskService<PgSupportRepo, NoPresence> {
 
 async fn insert_user(pool: &PgPool, id: &str) {
     let rox_user_id = Uuid::now_v7();
+    let email = id.trim_start_matches("macro|");
     sqlx::query(
         r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)"#,
     )
     .bind(rox_user_id)
-    .bind(id)
+    .bind(email)
     .execute(pool)
     .await
     .expect("rox_user should insert");
-    sqlx::query(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#)
+    sqlx::query(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#)
         .bind(id)
+        .bind(email)
         .bind(rox_user_id)
         .execute(pool)
         .await
@@ -101,6 +103,18 @@ async fn two_workspaces(pool: &PgPool) -> (Uuid, Uuid) {
         insert_team(pool, "Studio", &[ANNA, BORIS]).await,
         insert_team(pool, "Studio", &[VERA]).await,
     )
+}
+
+async fn personal_channel_of(pool: &PgPool, person: &str) -> Option<Uuid> {
+    sqlx::query_scalar("SELECT channel_id FROM support_channel WHERE user_id = $1")
+        .bind(person)
+        .fetch_optional(pool)
+        .await
+        .expect("personal support channel")
+}
+
+async fn run(pool: &PgPool, sql: &str) {
+    sqlx::raw_sql(sql).execute(pool).await.expect("fixture SQL");
 }
 
 async fn channel_of(pool: &PgPool, team_id: Uuid) -> Uuid {
@@ -222,7 +236,7 @@ async fn unread_counts_what_members_wrote_since_the_operator_read(pool: PgPool) 
     let listed = desk.list(&user(OPERATOR)).await.expect("list");
     // The channel with the latest message comes first.
     assert_eq!(listed[0].channel_id, channel_id);
-    assert_eq!(listed[0].team_id, team_id);
+    assert_eq!(listed[0].team_id, Some(team_id));
     assert_eq!(listed[0].unread_count, 1);
     assert_eq!(listed[0].member_count, 2);
     assert_eq!(
@@ -262,16 +276,23 @@ async fn membership_and_name_follow_the_workspace(pool: PgPool) {
     assert_eq!(
         outcome,
         ProvisionOutcome {
-            created: 0,
+            created: 1,
             joined: 1,
             renamed: 1
         }
     );
     // Same conversation under the new name.
     assert_eq!(channel_of(&pool, team_id).await, channel_id);
-    let listed = desk.list(&user(OPERATOR)).await.expect("list");
-    assert_eq!(listed.len(), 1);
-    assert_eq!(listed[0].team_name, "Atelier");
+    // The archived workspace's member is on their own now.
+    let mut names: Vec<_> = desk
+        .list(&user(OPERATOR))
+        .await
+        .expect("list")
+        .into_iter()
+        .map(|channel| channel.team_name)
+        .collect();
+    names.sort();
+    assert_eq!(names, ["Atelier", "vera"]);
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
@@ -306,14 +327,192 @@ async fn a_restored_workspace_gets_its_seats_back(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
-async fn nothing_is_created_without_the_support_account(pool: PgPool) {
+async fn the_support_account_is_made_once_and_cannot_sign_in(pool: PgPool) {
     insert_user(&pool, ANNA).await;
     insert_team(&pool, "Studio", &[ANNA]).await;
 
-    assert!(desk(&pool).provision().await.is_err());
-    let channels: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM support_channel")
+    // Two instances start their first round together.
+    let (one, two) = (desk(&pool), desk(&pool));
+    let (one, two) = tokio::join!(one.provision(), two.provision());
+    assert_eq!(one.expect("one").created + two.expect("two").created, 1);
+
+    let (name, email, verified, agent): (String, String, bool, bool) = sqlx::query_as(
+        r#"
+        SELECT i.first_name, v.email, v.is_verified, u."isAgent"
+        FROM "User" u
+        JOIN rox_user_info i ON i.rox_user_id = u.rox_user_id
+        JOIN rox_user_email_verification v ON v.rox_user_id = u.rox_user_id
+        WHERE u.id = $1
+        "#,
+    )
+    .bind(SUPPORT)
+    .fetch_one(&pool)
+    .await
+    .expect("one support account");
+    assert_eq!(name, "Служба поддержки Rox");
+    assert_eq!(
+        (email.as_str(), verified, agent),
+        ("support@example.com", true, false)
+    );
+    let accounts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM account_user_links")
         .fetch_one(&pool)
         .await
-        .expect("count");
-    assert_eq!(channels, 0);
+        .expect("accounts");
+    assert_eq!(accounts, 0);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_person_without_a_workspace_gets_their_own_channel(pool: PgPool) {
+    for id in [ANNA, BORIS, VERA] {
+        insert_user(&pool, id).await;
+    }
+    run(
+        &pool,
+        "UPDATE rox_user SET username = 'boris.k', mailbox_handle_claimed_at = now()
+         WHERE email = 'boris@example.com'",
+    )
+    .await;
+    insert_team(&pool, "Studio", &[VERA]).await;
+    let desk = desk(&pool);
+
+    assert_eq!(desk.provision().await.expect("first round").created, 3);
+    assert_eq!(
+        desk.provision().await.expect("second round"),
+        ProvisionOutcome::default()
+    );
+
+    assert_eq!(personal_channel_of(&pool, VERA).await, None);
+    let channel_id = personal_channel_of(&pool, BORIS).await.expect("channel");
+    let repo = PgSupportRepo::new(pool.clone());
+    let mut people = repo.participants(channel_id).await.expect("participants");
+    people.sort_by_key(ToString::to_string);
+    assert_eq!(people, [user(BORIS), user(SUPPORT)]);
+    let (name, kind): (String, String) =
+        sqlx::query_as("SELECT name, channel_type::text FROM comms_channels WHERE id = $1")
+            .bind(channel_id)
+            .fetch_one(&pool)
+            .await
+            .expect("channel");
+    assert_eq!(
+        (name.as_str(), kind.as_str()),
+        ("Служба поддержки x boris.k", "private")
+    );
+
+    // What they write reaches the operator, and nobody else can open it.
+    insert_message(&pool, channel_id, BORIS, "Hello").await;
+    let listed = desk.list(&user(OPERATOR)).await.expect("list");
+    assert_eq!(listed.len(), 3);
+    assert_eq!(listed[0].channel_id, channel_id);
+    assert_eq!(listed[0].team_id, None);
+    assert_eq!(listed[0].team_handle, "boris.k");
+    assert_eq!((listed[0].member_count, listed[0].unread_count), (1, 1));
+    desk.open(&user(OPERATOR), channel_id).await.expect("open");
+    assert!(matches!(
+        desk.participants(&user(ANNA), channel_id, chrono::Utc::now())
+            .await,
+        Err(SupportError::NotFound)
+    ));
+
+    // Leaving does not cut a person off from support.
+    run(
+        &pool,
+        "UPDATE comms_channel_participants SET left_at = now()",
+    )
+    .await;
+    desk.provision().await.expect("next round");
+    assert_eq!(
+        repo.participants(channel_id)
+            .await
+            .expect("participants")
+            .len(),
+        2
+    );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn the_workspace_channel_comes_first_for_someone_who_joins_later(pool: PgPool) {
+    insert_user(&pool, ANNA).await;
+    insert_user(&pool, BORIS).await;
+    let desk = desk(&pool);
+    desk.provision().await.expect("on their own");
+    let repo = PgSupportRepo::new(pool.clone());
+    let own = personal_channel_of(&pool, BORIS).await;
+    assert_eq!(
+        repo.channel_of_member(&user(BORIS)).await.expect("own"),
+        own
+    );
+
+    let team_id = insert_team(&pool, "Studio", &[ANNA, BORIS]).await;
+    desk.provision().await.expect("in a workspace");
+    let shared = channel_of(&pool, team_id).await;
+    assert_eq!(
+        repo.channel_of_member(&user(BORIS)).await.expect("shared"),
+        Some(shared)
+    );
+    // The earlier conversation stays.
+    assert_eq!(personal_channel_of(&pool, BORIS).await, own);
+    assert!(
+        repo.is_support_channel(own.expect("channel"))
+            .await
+            .expect("still support")
+    );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn accounts_that_are_not_people_get_no_channel(pool: PgPool) {
+    for name in [
+        "operator",
+        "agent",
+        "mailbox",
+        "unfinished",
+        "closed",
+        "disabled",
+        "linked",
+        "real",
+    ] {
+        insert_user(&pool, &format!("macro|{name}@example.com")).await;
+    }
+    run(
+        &pool,
+        r#"
+        UPDATE "User" SET "isAgent" = TRUE WHERE email = 'agent@example.com';
+        INSERT INTO promoted_shared_mailboxes (rox_id) VALUES ('macro|mailbox@example.com');
+        UPDATE rox_user SET signup_confirmed = FALSE WHERE email = 'unfinished@example.com';
+        INSERT INTO enterprise_member_state (rox_user_id, disabled_at)
+        VALUES ('macro|disabled@example.com', now());
+        INSERT INTO accounts (id, status) VALUES
+            ('00000000-0000-0000-0000-000000000001', 'closed'),
+            ('00000000-0000-0000-0000-000000000002', 'active');
+        INSERT INTO account_user_links (account_id, user_profile_id, is_primary) VALUES
+            ('00000000-0000-0000-0000-000000000001', 'macro|closed@example.com', TRUE),
+            ('00000000-0000-0000-0000-000000000002', 'macro|real@example.com', TRUE),
+            ('00000000-0000-0000-0000-000000000002', 'macro|linked@example.com', FALSE);
+        "#,
+    )
+    .await;
+
+    assert_eq!(desk(&pool).provision().await.expect("round").created, 1);
+    assert!(
+        personal_channel_of(&pool, "macro|real@example.com")
+            .await
+            .is_some()
+    );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_closed_account_keeps_its_seat_closed(pool: PgPool) {
+    insert_user(&pool, ANNA).await;
+    let desk = desk(&pool);
+    desk.provision().await.expect("provision");
+    run(
+        &pool,
+        "INSERT INTO accounts (id, status) VALUES ('00000000-0000-0000-0000-000000000001', 'closed');
+         INSERT INTO account_user_links (account_id, user_profile_id, is_primary)
+         VALUES ('00000000-0000-0000-0000-000000000001', 'macro|anna@example.com', TRUE);
+         UPDATE comms_channel_participants SET left_at = now()
+         WHERE user_id = 'macro|anna@example.com';",
+    )
+    .await;
+
+    assert_eq!(desk.provision().await.expect("next round").joined, 0);
 }

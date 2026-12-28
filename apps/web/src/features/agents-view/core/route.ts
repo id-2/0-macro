@@ -19,7 +19,9 @@ export function importedArchiveRouteId(archiveId: string): string {
 export function parseImportedArchiveRoute(componentId: string) {
   const prefix = `${PREFIX}${IMPORTED_ARCHIVE_SECTION}~`;
   if (!componentId.startsWith(prefix)) return;
-  const id = importedArchiveIdSchema.safeParse(componentId.slice(prefix.length));
+  const id = importedArchiveIdSchema.safeParse(
+    componentId.slice(prefix.length)
+  );
   return id.success ? id.data : undefined;
 }
 

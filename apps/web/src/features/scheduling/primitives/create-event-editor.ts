@@ -2,6 +2,7 @@ import { t } from '@app/lib/i18n';
 import deepEqual from 'fast-deep-equal';
 import { type Accessor, batch, createSignal } from 'solid-js';
 import { unwrap } from 'solid-js/store';
+import { BookingSettingsError } from '../core/booking-error';
 import {
   bookingLinkSlug,
   configuredBookingQuestions,
@@ -10,6 +11,7 @@ import {
   type EventEditorStep,
   eventEditorStepIssues,
   hasCustomBookingRules,
+  rejectedEventField,
   resetEventDetail,
 } from '../core/event-editor';
 import {
@@ -264,6 +266,19 @@ export function createEventEditor(options: {
     try {
       await options.onSave(next);
     } catch (cause) {
+      const target =
+        cause instanceof BookingSettingsError
+          ? rejectedEventField(cause.rule)
+          : undefined;
+      if (target && cause instanceof Error) {
+        batch(() => {
+          setStep(target.step);
+          setValidatedStep(target.step);
+          setIssues([{ field: target.field, message: cause.message }]);
+          setValidationAttempt((attempt) => attempt + 1);
+        });
+        return;
+      }
       setSubmitError(
         cause instanceof Error
           ? cause.message

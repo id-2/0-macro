@@ -5,7 +5,8 @@ use aws_sdk_sesv2::{
 };
 
 /// Sends an email to the user
-#[tracing::instrument(skip(client, content))]
+// The addresses are personal data and a sign-in subject carries its code.
+#[tracing::instrument(skip_all)]
 pub async fn send_email(
     client: &ses::Client,
     from_email: &str,

@@ -80,8 +80,14 @@ fn chromium_helpers_of_this_app_are_classified_by_process_type() {
     );
     assert_eq!(classify("Rox Helper (GPU)"), Some(ProcessRole::Gpu));
     assert_eq!(classify("Rox Helper"), Some(ProcessRole::Utility));
-    assert_eq!(classify("Rox Helper (Plugin)"), Some(ProcessRole::Utility));
-    assert_eq!(classify("Rox Helper (Alerts)"), Some(ProcessRole::Utility));
+    assert_eq!(
+        classify("Rox Helper (Plugin)"),
+        Some(ProcessRole::Utility)
+    );
+    assert_eq!(
+        classify("Rox Helper (Alerts)"),
+        Some(ProcessRole::Utility)
+    );
 }
 
 #[test]
@@ -99,13 +105,13 @@ fn other_apps_and_the_host_itself_are_not_helpers() {
     );
     assert_eq!(
         classify(&format!(
-            "{CEF_FRAMEWORKS}/Macro Helper (Unknown).app/Contents/MacOS/Rox Helper (Unknown)"
+            "{CEF_FRAMEWORKS}/Rox Helper (Unknown).app/Contents/MacOS/Rox Helper (Unknown)"
         )),
         None
     );
     assert_eq!(
         classify(
-            "/Applications/Macro Dev.app/Contents/Frameworks/Macro Dev Helper (Renderer).app/Contents/MacOS/Rox Dev Helper (Renderer)"
+            "/Applications/Rox Dev.app/Contents/Frameworks/Rox Dev Helper (Renderer).app/Contents/MacOS/Rox Dev Helper (Renderer)"
         ),
         None
     );

@@ -319,6 +319,7 @@ where
             next_cursor,
             limits: self.limits,
             source_binding,
+            import_enabled: (self.enabled)(team),
         })
     }
 }

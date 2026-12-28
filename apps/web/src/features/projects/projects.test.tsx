@@ -27,6 +27,10 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   changeIcon: vi.fn(),
 }));
+vi.mock('@queries/team/teams', async (original) => ({
+  ...(await original<typeof import('@queries/team/teams')>()),
+  useUserTeamsQuery: () => ({ isSuccess: true, data: [] }),
+}));
 vi.mock('@app/lib/analytics/posthog', () => ({
   useFeatureFlag: () => createMemo(() => ({ enabled: mocks.enabled() })),
   ShowFeatureFlag: (props: ParentProps) => (

@@ -1,7 +1,15 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import { createRoot } from 'solid-js';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { createCommandResultOpener } from './open-command-result';
 import type { CommandMenuItem } from './useCommandItems';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const mocks = vi.hoisted(() => ({
   open: vi.fn(() => ({ status: 'opened' })),
@@ -20,11 +28,15 @@ vi.mock('@core/constant/featureFlags', async (importOriginal) => {
   return {
     ...actual,
     isFeatureEnabled: (flag: { key?: string }) =>
-      flag.key === 'enable-search-operators'
+      flag.key === 'enable-search-operators-v2'
         ? mocks.typedSearch
         : actual.isFeatureEnabled(flag),
   };
 });
+vi.mock('@solidjs/router', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useNavigate: () => vi.fn(),
+}));
 vi.mock('@app/features/chat/ChatWithAgentButton', () => ({
   openChatWithMessage: mocks.askAi,
 }));
@@ -62,6 +74,8 @@ vi.mock('./useCommandItems', () => ({
   isUserItem: (item: { kind: string }) => item.kind === 'user',
   isSearchItem: (item: { kind: string }) => item.kind === 'search',
   isAskAiItem: (item: { kind: string }) => item.kind === 'ask-ai',
+  isKbCommandItem: (item: { kind: string }) => item.kind === 'kb-record',
+  isKbUriItem: (item: { kind: string }) => item.kind === 'kb-uri',
 }));
 vi.mock('./category-search-filters', () => ({
   categorySearchIndex: (category: string) =>

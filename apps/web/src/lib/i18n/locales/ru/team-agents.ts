@@ -69,8 +69,6 @@ export default {
     'Его компьютер, почтовый ящик и рабочее пространство будут удалены, а подключённые приложения — отключены. То, чем он поделился, сохранится. Это действие нельзя отменить.',
   removeConfirm: 'Удалить',
   removeFailed: 'Не удалось удалить агента «{{name}}». Попробуйте снова.',
-  railAgents: 'Агенты',
-  railYourAgents: 'Ваши ИИ-напарники',
   railActionsFor: 'Действия: {{name}}',
   railInviteAgent: 'Пригласить агента',
   railInviteFirstAgent: 'Пригласить первого агента',
@@ -145,4 +143,6 @@ export default {
     'Не удалось добавить сервер. Проверьте URL и попробуйте снова.',
   addServerNeedsHttps:
     'Используйте URL с https://. Rox подключается к серверам MCP только по https.',
+  goToMacroMates: 'Перейти в чат',
+  macroMatesCardNames: 'В чате: {{names}}',
 };

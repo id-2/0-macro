@@ -12,7 +12,10 @@ import { RecordItemList } from './record-item-list';
  * Documents associated with the record through its properties or references,
  * plus attachments of emails exchanged with its people.
  */
-export function RecordFilesSection(props: { scope?: CrmRecordScope }) {
+export function RecordFilesSection(props: {
+  scope?: CrmRecordScope;
+  onFailure?: () => void;
+}) {
   const [search, setSearch] = createSignal('');
   const crm = useCrmContext();
   const files = crm.createRecordFiles(() => props.scope);
@@ -28,6 +31,8 @@ export function RecordFilesSection(props: { scope?: CrmRecordScope }) {
     >
       <RecordItemList
         source={files}
+        label="Files"
+        onFailure={props.onFailure}
         search={search()}
         pending={!props.scope}
         onClearSearch={() => setSearch('')}
@@ -55,7 +60,10 @@ export function RecordFilesSection(props: { scope?: CrmRecordScope }) {
  * Calls associated with the record: linked to it or (for a company) to one of
  * its contacts when the call ended, or referencing it in the call thread.
  */
-export function RecordCallsSection(props: { scope?: CrmRecordScope }) {
+export function RecordCallsSection(props: {
+  scope?: CrmRecordScope;
+  onFailure?: () => void;
+}) {
   const [search, setSearch] = createSignal('');
   const crm = useCrmContext();
   const calls = crm.createRecordCalls(() => props.scope);
@@ -71,6 +79,8 @@ export function RecordCallsSection(props: { scope?: CrmRecordScope }) {
     >
       <RecordItemList
         source={calls}
+        label="Calls"
+        onFailure={props.onFailure}
         search={search()}
         pending={!props.scope}
         onClearSearch={() => setSearch('')}
@@ -99,11 +109,15 @@ export function RecordCallsSection(props: { scope?: CrmRecordScope }) {
  * Companies or Contacts property and what references it, including through a
  * company's contacts. Lives in the floating information panel.
  */
-export function RecordReferencesSection(props: { scope?: CrmRecordScope }) {
+export function RecordReferencesSection(props: {
+  scope?: CrmRecordScope;
+  onFailure?: () => void;
+}) {
   const references = useCrmContext().createRecordReferences(() => props.scope);
   return (
     <RecordItemList
       source={references}
+      onFailure={props.onFailure}
       pending={!props.scope}
       empty={
         props.scope?.type === 'contact'

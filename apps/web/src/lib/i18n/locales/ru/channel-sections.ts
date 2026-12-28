@@ -234,4 +234,8 @@ export default {
   kindJoinRequests: 'Запросы на присоединение',
   notificationSettingsSaved: 'Настройки уведомлений сохранены',
   notificationSettingsFailed: 'Не удалось обновить настройки уведомлений',
+  teamDirectMessages: 'Команда',
+  externalDirectMessages: 'Внешние',
+  macroMates: 'Агенты Rox',
+  emptyTeamDirectMessages: 'Напишите коллеге, чтобы начать беседу.',
 };

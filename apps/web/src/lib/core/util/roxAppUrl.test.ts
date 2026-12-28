@@ -8,6 +8,7 @@ vi.mock('@core/util/platform', () => ({
 
 afterEach(() => {
   vi.mocked(isTauri).mockReturnValue(false);
+  vi.unstubAllEnvs();
 });
 
 // jsdom's window.location.hostname is 'localhost', which
@@ -53,6 +54,19 @@ describe('parseInternalAppLink', () => {
     expect(
       parseInternalAppLink('https://macro.www.com/app/component/abc')
     ).toBeNull();
+  });
+
+  it('accepts links to the deployment a self-hosted native bundle targets', () => {
+    vi.mocked(isTauri).mockReturnValue(true);
+    const link = 'https://app.example.test/app/channel/123';
+    expect(parseInternalAppLink(link)).toBeNull();
+    vi.stubEnv('MODE', 'production');
+    vi.stubEnv('VITE_ROX_SELF_HOSTED_ORIGIN', 'https://app.example.test');
+    expect(parseInternalAppLink(link)).toEqual({
+      path: '/channel/123',
+      query: '',
+    });
+    expect(parseInternalAppLink('https://evil.com/app/x')).toBeNull();
   });
 
   it('rejects non-/app paths on a macro host', () => {

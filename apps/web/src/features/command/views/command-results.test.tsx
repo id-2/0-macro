@@ -1,8 +1,24 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import { cleanup, render, screen } from '@solidjs/testing-library';
 import { batch, createSignal, For, type JSX } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { CommandMenuItem } from '../useCommandItems';
 import { CommandResults } from './command-results';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 vi.mock('@solid-primitives/resize-observer', () => ({
   createResizeObserver: () => {},

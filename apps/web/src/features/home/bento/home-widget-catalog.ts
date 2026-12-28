@@ -7,6 +7,7 @@ import DatabaseIcon from '@icon/system/regular/database.svg';
 import EnvelopeIcon from '@icon/system/regular/envelope.svg';
 import FileIcon from '@icon/system/regular/file-text.svg';
 import KeyboardIcon from '@icon/system/regular/keyboard.svg';
+import NewspaperIcon from '@icon/system/regular/newspaper.svg';
 import PulseIcon from '@icon/system/regular/pulse.svg';
 import PushPinIcon from '@icon/system/regular/push-pin.svg';
 import RobotIcon from '@icon/system/regular/robot.svg';
@@ -135,6 +136,14 @@ export const HOME_WIDGET_CATALOG: readonly HomeWidgetMeta[] = [
     hint: 'home.meetingsHint',
     icon: CalendarIcon,
     defaultSpan: '1/3',
+    defaultEnabled: false,
+  },
+  {
+    id: 'feed',
+    title: 'home.feedTitle',
+    hint: 'home.feedHint',
+    icon: NewspaperIcon,
+    defaultSpan: '1/2',
     defaultEnabled: false,
   },
 ];

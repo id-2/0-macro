@@ -162,6 +162,7 @@ describe('kb-local-index desktop bridge', () => {
           rootPath: '/vault',
           fileCount: 2,
           scannedAtMs: 0,
+          complete: true,
         },
         deltas: [
           delta('added', 'kept.md', 'sha-kept'),
@@ -175,6 +176,38 @@ describe('kb-local-index desktop bridge', () => {
     expect(summary).toEqual({ added: 1, modified: 0, removed: 1 });
     expect(kb.deleted).toEqual(['doc-deleted']);
     expect(Object.keys(records).sort()).toEqual(['kept.md', 'new.md']);
+  });
+
+  it.each([
+    ['the scan stopped early', false, ['kept.md']],
+    ['the desktop app cannot tell', undefined, ['kept.md']],
+    ['the folder turned up empty', true, []],
+  ])('removes nothing when %s', async (_reason, complete, present) => {
+    const kb = fakeKb();
+    const records: KbLocalFolderRecords = {
+      'kept.md': { documentId: 'doc-kept', contentSha256: 'sha-kept' },
+      'missing.md': { documentId: 'doc-missing', contentSha256: 'sha-x' },
+    };
+
+    const summary = await reconcileKbLocalFolder(
+      {
+        summary: {
+          folderId: 'kb-folder-1',
+          folderName: 'vault',
+          rootPath: '/vault',
+          fileCount: present.length,
+          scannedAtMs: 0,
+          complete,
+        },
+        deltas: present.map((path) => delta('added', path, 'sha-kept')),
+      },
+      records,
+      kb.deps
+    );
+
+    expect(summary).toEqual({ added: 0, modified: 0, removed: 0 });
+    expect(kb.deleted).toEqual([]);
+    expect(Object.keys(records).sort()).toEqual(['kept.md', 'missing.md']);
   });
 
   it('persists record maps per folder and tolerates corrupt storage', () => {

@@ -29,7 +29,7 @@ use base64::{
 };
 use chrono::{DateTime, Duration, Utc};
 use hmac::{Hmac, Mac};
-use rand::RngCore;
+use rand::Rng;
 use rox_user_id::handle::MailboxHandle;
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;

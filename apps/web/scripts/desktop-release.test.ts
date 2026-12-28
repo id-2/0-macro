@@ -99,7 +99,7 @@ describe('desktop releases', () => {
     })).toEqual({
       version: '2026.1006.1',
       build: { beforeBuildCommand: '' },
-      bundle: { externalBin: ['binaries/macrod'] },
+      bundle: { externalBin: ['binaries/roxd'] },
       plugins: {
         'desktop-update': { enabled: true },
         'macro-bundle-updater': { nativeBuild: 202610060001 },

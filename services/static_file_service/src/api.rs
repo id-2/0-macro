@@ -126,6 +126,8 @@ pub async fn setup_and_serve(
 /// is refused outside its session's scope, and a personal bot's request goes to
 /// its owner's action modes.
 fn app(state: AppState, correlation: CorrelationState) -> Router {
+    // `/internal` is `/api` again, which admits signed-in people by design.
+    // ast-grep-ignore: rust-internal-routes-require-internal
     Router::new()
         .nest(
             "/api", // needed for cdn routing

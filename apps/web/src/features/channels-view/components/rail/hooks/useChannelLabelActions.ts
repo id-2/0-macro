@@ -4,7 +4,6 @@ import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import type { ChannelEntity } from '@entity';
-import { Telemetry } from '@rox-one/observability';
 import { markChannelsAsRead } from '@notifications/notification-helpers';
 import {
   useCreateChannelLabelMutation,
@@ -12,6 +11,7 @@ import {
   useRenameChannelLabelMutation,
   useSetChannelLabelMutation,
 } from '@queries/channel-labels/channel-labels';
+import { Telemetry } from '@rox-one/observability';
 import type { ChannelLabel } from '@service-storage/generated/schemas/channelLabel';
 import type { ChannelLabelRule } from '@service-storage/generated/schemas/channelLabelRule';
 import type { ChannelLabelScopeSelection } from '@service-storage/generated/schemas/channelLabelScopeSelection';

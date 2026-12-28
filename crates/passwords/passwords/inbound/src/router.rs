@@ -14,7 +14,7 @@ use uuid::Uuid;
 use {
     rox_authorization_core::models::CredentialOrigin,
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOnly,
 };
 
@@ -106,25 +106,6 @@ pub fn router<A: RoxAuthorizationService, T: Send + Sync + 'static>(
         .layer(from_fn(csrf))
         .layer(map_response(no_store))
         .with_state(state)
-}
-/// Internal lifecycle routes accept only authenticated service identities.
-/// They deliberately remain outside the public Swagger and human CSRF routes.
-pub fn internal_router<A: RoxAuthorizationService, T: Send + Sync + 'static>(
-    state: PasswordRouterState<A>,
-) -> Router<T> {
-    Router::new()
-        .route("/teams/{team}", delete(purge_team_internal::<A>))
-        .layer(map_response(no_store))
-        .with_state(state)
-}
-#[tracing::instrument(skip_all,err,name="passwords.team.purge.internal",fields(team_id=%team))]
-async fn purge_team_internal<A: RoxAuthorizationService>(
-    _: RoxAuthorizationExtractor<A, InternalOnly>,
-    State(state): State<PasswordRouterState<A>>,
-    Path(team): Path<Uuid>,
-) -> Result<StatusCode, ApiError> {
-    state.service.purge_team(TeamId(team)).await?;
-    Ok(StatusCode::NO_CONTENT)
 }
 
 pub(super) fn csrf_header(headers: &axum::http::HeaderMap) -> Option<&str> {

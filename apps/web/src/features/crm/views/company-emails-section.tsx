@@ -17,30 +17,33 @@ import { RecordItemList } from './record-item-list';
 import { readableMail, useCompanyMail } from './record-mail';
 import { useCompanyEmailsQuery } from './use-crm';
 
-export function CompanyEmailsSection(props: { company?: CrmCompanyEntity }) {
+export function CompanyEmailsSection(props: {
+  company?: CrmCompanyEntity;
+  onFailure?: () => void;
+}) {
   const mail = useCompanyMail(() => props.company);
   const [search, setSearch] = createSignal('');
   const crm = useCrmContext();
   const [view, setView] = createSignal<EmailView>('team');
   const [signalView, setSignalView] = createSignal<EmailSignalView>('all');
   const emailsQuery = readableMail(
-    useCompanyEmailsQuery(mail.domains, view, signalView),
+    useCompanyEmailsQuery(mail.scope, view, signalView),
     mail.block
   );
 
   const emptyMessage = () => {
-    if (mail.block() === 'archived') return t('crmExtra.emailsArchivedCompany');
+    if (mail.block() === 'archived')
+      return t('crmRecord.companyEmailsArchived');
     const signal = signalView() === 'signal';
     if (view() === 'me')
       return signal
-        ? t('crmExtra.noSignalCompanyMe')
-        : t('crmExtra.noEmailsCompanyMe');
-    if (props.company?.emailSync === false) {
-      return t('crmExtra.emailSyncOffCompany');
-    }
+        ? t('crmRecord.noCompanySignalEmailsInInbox')
+        : t('crmRecord.noCompanyEmailsInInbox');
+    if (props.company?.emailSync === false)
+      return t('crmRecord.companyEmailSyncOff');
     return signal
-      ? t('crmExtra.noSignalCompany')
-      : t('crmExtra.noEmailsCompany');
+      ? t('crmRecord.noCompanySignalEmails')
+      : t('crmRecord.noCompanyEmails');
   };
 
   return (
@@ -49,7 +52,7 @@ export function CompanyEmailsSection(props: { company?: CrmCompanyEntity }) {
       search={search()}
       onSearchChange={setSearch}
       createAction={{
-        label: t('crmExtra.newEmail'),
+        label: t('crmRecord.newEmail'),
         disabled: props.company?.emailSync === false,
         onClick: () => crm.openEmailComposer(),
       }}
@@ -64,23 +67,23 @@ export function CompanyEmailsSection(props: { company?: CrmCompanyEntity }) {
           }}
         >
           <Tabs
-            aria-label={t('crmExtra.emailImportance')}
+            aria-label={t('crmRecord.emailImportance')}
             size="sm"
             touch="inset"
             options={[
-              { value: 'signal', label: t('crmExtra.signal') },
-              { value: 'all', label: t('crmExtra.all') },
+              { value: 'signal', label: t('crmRecord.importanceSignal') },
+              { value: 'all', label: t('crmRecord.importanceAll') },
             ]}
             value={signalView()}
             onChange={setSignalView}
           />
           <Tabs
-            aria-label={t('crmExtra.emailInboxes')}
+            aria-label={t('crmRecord.emailInboxes')}
             size="sm"
             touch="inset"
             options={[
-              { value: 'team', label: t('crmExtra.team') },
-              { value: 'me', label: t('crmExtra.me') },
+              { value: 'team', label: t('crmRecord.inboxTeam') },
+              { value: 'me', label: t('crmRecord.inboxMe') },
             ]}
             value={view()}
             onChange={setView}
@@ -90,6 +93,8 @@ export function CompanyEmailsSection(props: { company?: CrmCompanyEntity }) {
     >
       <RecordItemList
         source={emailsQuery}
+        label={t('crmRecord.emails')}
+        onFailure={props.onFailure}
         search={mail.block() ? undefined : search()}
         pending={!props.company}
         onClearSearch={() => setSearch('')}
@@ -98,15 +103,13 @@ export function CompanyEmailsSection(props: { company?: CrmCompanyEntity }) {
             graphic={EmptyStateEmailGraphic}
             title={emptyMessage()}
             description={
-              mail.block()
-                ? undefined
-                : "Conversations with this company's email domains will appear here."
+              mail.block() ? undefined : t('crmRecord.companyEmailsSource')
             }
             action={
               props.company?.emailSync === false
                 ? undefined
                 : {
-                    label: t('crmExtra.newEmail'),
+                    label: t('crmRecord.newEmail'),
                     onClick: () => crm.openEmailComposer(),
                   }
             }

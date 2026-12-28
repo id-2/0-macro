@@ -56,6 +56,10 @@ function readOptions(key: string): RequestOptions {
     const parsed = JSON.parse(raw) as Partial<RequestOptions> | null;
     if (!parsed || typeof parsed !== 'object') return EMPTY_REQUEST_OPTIONS;
     return {
+      ...(typeof parsed.libraryStart === 'number' &&
+      Number.isSafeInteger(parsed.libraryStart)
+        ? { libraryStart: parsed.libraryStart }
+        : {}),
       instructions:
         typeof parsed.instructions === 'string' ? parsed.instructions : '',
       format: REQUEST_OUTPUT_FORMATS.includes(
@@ -128,8 +132,18 @@ export function createRequestOptionsDraft(key: Accessor<string | undefined>) {
 
   return {
     options: () => held().signal[0](),
-    update: (patch: Partial<RequestOptions>) =>
-      setOptions({ ...untrack(() => held().signal[0]()), ...patch }),
+    update: (patch: Partial<RequestOptions>) => {
+      const current = untrack(() => held().signal[0]());
+      const next = { ...current, ...patch };
+      if (
+        patch.instructions !== undefined &&
+        patch.instructions !== current.instructions &&
+        patch.libraryStart === undefined
+      ) {
+        delete next.libraryStart;
+      }
+      setOptions(next);
+    },
     clear: () => setOptions(EMPTY_REQUEST_OPTIONS),
   };
 }

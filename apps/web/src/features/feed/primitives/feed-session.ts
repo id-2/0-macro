@@ -95,8 +95,6 @@ export function createFeedSession(userId: string | undefined) {
     },
     setViewMode: (viewMode: FeedSettings['viewMode']) =>
       setSettings('viewMode', viewMode),
-    setShowOnHome: (showOnHome: boolean) =>
-      setSettings('showOnHome', showOnHome),
     toggleCategory: (slug: string) =>
       setSettings('categories', (current) =>
         current.includes(slug)

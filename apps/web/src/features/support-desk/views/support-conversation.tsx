@@ -54,7 +54,7 @@ import { SupportPeople } from './support-people';
 
 const NEAR_END_PX = 120;
 
-/** The team name and handle, for whichever header hosts the conversation. */
+/** The team's or person's name and handle, for whichever header hosts the conversation. */
 export function SupportConversationTitle(props: { channel: SupportChannel }) {
   return (
     <div class="ph-no-capture flex min-w-0 items-baseline gap-2">
@@ -73,7 +73,7 @@ export function SupportConversationTitle(props: { channel: SupportChannel }) {
 }
 
 /**
- * One workspace's support conversation, answered as support. It reads the same
+ * One support conversation, answered as support. It reads the same
  * messages its members see, so there is nothing to keep in step.
  */
 export function SupportConversation(props: { channel: SupportChannel }) {

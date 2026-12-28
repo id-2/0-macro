@@ -87,8 +87,12 @@ pub(crate) fn install(app: &AppHandle<AppRuntime>) {
                 resync = Some(state.report.generation);
                 return false;
             }
+            let first = report.connected && !state.report.connected;
             if !state.report.accept(report) {
                 return false;
+            }
+            if first {
+                resync = Some(report.generation);
             }
             if !report.connected {
                 state.pending = None;
@@ -101,7 +105,7 @@ pub(crate) fn install(app: &AppHandle<AppRuntime>) {
             let _ = handle.emit_to(
                 EventTarget::webview_window(MAIN),
                 "rox-desktop-open",
-                serde_json::json!({ "generation": generation }),
+                serde_json::json!({ "generation": generation, "supportsProgress": true }),
             );
         }
     });
@@ -142,7 +146,7 @@ pub(crate) fn shutdown(app: &AppHandle<AppRuntime>) {
     if let Some(controller) = app.try_state::<Controller>() {
         controller.inputs.send_modify(|v| v.shutdown = true);
         #[cfg(target_os = "macos")]
-        macos::paint("idle", 0);
+        macos::paint("idle", 0, None);
     }
 }
 
@@ -155,6 +159,8 @@ async fn render(
     let mut clock = Playback::launch();
     let mut previous = None;
     let mut last_frame = None;
+    #[cfg(target_os = "macos")]
+    let mut last_progress = Vec::<u8>::new();
     loop {
         let input = *updates.borrow_and_update();
         if input.shutdown {
@@ -168,25 +174,40 @@ async fn render(
             menu::open_section(&app, route);
         }
         // AppIndicator writes icon updates to disk, so use one pose per state.
-        let tick = clock.tick(
-            input.report,
-            input.paused || cfg!(target_os = "linux"),
-            started.elapsed().as_millis() as u64,
-        );
+        let now = started.elapsed().as_millis() as u64;
+        let tick = clock.tick(input.report, input.paused || cfg!(target_os = "linux"), now);
         let signal = tick.signal;
         let frame = (signal, art::frame_index(signal.track(), tick.frame_ms));
         let labels = (input.report, input.paused, signal);
         let redraw = last_frame != Some(frame);
         let relabel = previous != Some(labels);
-        if redraw || relabel {
+        #[cfg(target_os = "macos")]
+        let progress = input.report.visible_progress();
+        #[cfg(target_os = "macos")]
+        let redraw_dock = if progress.is_empty() {
+            redraw || !last_progress.is_empty()
+        } else {
+            progress != last_progress
+        };
+        #[cfg(not(target_os = "macos"))]
+        let redraw_dock = false;
+        if redraw || redraw_dock || relabel {
+            #[cfg(target_os = "macos")]
+            let overlay = if redraw_dock {
+                art::progress::render(progress)
+            } else {
+                None
+            };
             // One draw may be outstanding. A stalled UI resumes from wall time
             // without playing a backlog of obsolete frames.
             let (done, painted) = oneshot::channel();
             let menu = tray.clone();
             let dispatched = app.run_on_main_thread(move || {
+                #[cfg(target_os = "macos")]
+                if redraw_dock {
+                    macos::paint(signal.track(), tick.frame_ms, overlay.as_deref());
+                }
                 if redraw {
-                    #[cfg(target_os = "macos")]
-                    macos::paint(signal.track(), tick.frame_ms);
                     if let Some(menu) = &menu
                         && let Err(error) = menu.frame(signal, tick.frame_ms)
                     {
@@ -204,6 +225,11 @@ async fn render(
             if dispatched.is_err() || painted.await.is_err() {
                 break;
             }
+            #[cfg(target_os = "macos")]
+            if redraw_dock {
+                last_progress.clear();
+                last_progress.extend_from_slice(progress);
+            }
             previous = Some(labels);
             last_frame = Some(frame);
         }
@@ -213,9 +239,11 @@ async fn render(
             }
             continue;
         };
+        // Include the cost of the AppKit draw in the frame budget.
+        let deadline = started + Duration::from_millis(now + delay);
         tokio::select! {
-            changed=updates.changed()=>if changed.is_err(){break;},
-            _=tokio::time::sleep(Duration::from_millis(delay))=>{}
+            changed = updates.changed() => if changed.is_err() { break; },
+            _ = tokio::time::sleep_until(deadline) => {}
         }
     }
 }
