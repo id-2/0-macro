@@ -19377,6 +19377,9 @@
       "crates/ai/folds/agent_fold/inbound",
       "crates/ai/folds/claude_fold",
       "crates/ai/folds/codex_fold",
+      "crates/ai/local_services",
+      "crates/ai/local_services/core",
+      "crates/ai/local_services/outbound",
       "crates/ai/primitives/ai_toolset",
       "crates/ai/primitives/jev_classifier",
       "crates/ai/primitives/jev_classifier/core",
@@ -25094,6 +25097,17 @@
       "crates/types/primitives/model_error_response",
       "crates/workspace_hack"
     ],
+    "local_services_core": [
+      "crates/ai/local_services",
+      "crates/ai/local_services/core",
+      "crates/workspace_hack"
+    ],
+    "local_services_outbound": [
+      "crates/ai/local_services",
+      "crates/ai/local_services/core",
+      "crates/ai/local_services/outbound",
+      "crates/workspace_hack"
+    ],
     "local_telemetry_config": [
       "tooling/local_telemetry_config"
     ],
@@ -25112,6 +25126,9 @@
       "crates/ai/folds/agent_fold/inbound",
       "crates/ai/folds/claude_fold",
       "crates/ai/folds/codex_fold",
+      "crates/ai/local_services",
+      "crates/ai/local_services/core",
+      "crates/ai/local_services/outbound",
       "crates/ai/primitives/ai_toolset",
       "crates/ai/primitives/jev_classifier",
       "crates/ai/primitives/jev_classifier/core",

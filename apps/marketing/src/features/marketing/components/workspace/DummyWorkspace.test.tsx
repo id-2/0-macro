@@ -79,7 +79,7 @@ it('opens recent replies and coding sessions inside Home with their actual conte
     screen.getByRole('complementary', { name: 'Home navigation' })
   );
   fireEvent.click(
-    home.getByRole('button', { name: 'Rahul Batra replied in #engineers' })
+    home.getByRole('button', { name: 'Rahul Bose replied in #engineers' })
   );
   const log = within(screen.getByRole('log', { name: 'Channel engineers' }));
   expect(
@@ -110,7 +110,7 @@ it('clears a thread reply when switching to another conversation', () => {
     })[0]
   );
   expect(screen.getByRole('textbox', { name: 'Thread reply' })).toBeTruthy();
-  fireEvent.click(home.getByRole('button', { name: 'Eric Hayes' }));
+  fireEvent.click(home.getByRole('button', { name: 'Eric Holm' }));
   expect(screen.queryByRole('textbox', { name: 'Thread reply' })).toBeNull();
   expect(screen.getByRole('log', { name: 'Channel dm-julia' })).toBeTruthy();
   expect(
@@ -136,8 +136,8 @@ it('keeps the populated Chat sidebar while opening documents and email in indepe
     view.getByRole('complementary', { name: 'Chat navigation' })
   );
   expect(nav.getByRole('button', { name: 'engineering' })).toBeTruthy();
-  expect(nav.getByRole('button', { name: 'Wolf Mermelstein' })).toBeTruthy();
-  expect(nav.getByRole('button', { name: 'Austin Barron' })).toBeTruthy();
+  expect(nav.getByRole('button', { name: 'Wolf Meyer' })).toBeTruthy();
+  expect(nav.getByRole('button', { name: 'Austin Baker' })).toBeTruthy();
   fireEvent.click(view.getByRole('button', { name: CHANNEL_DOC }));
   // The split renders on the next microtask; a fully loaded suite can push that
   // past a bare `getBy`, so every post-click assertion waits.
@@ -146,7 +146,9 @@ it('keeps the populated Chat sidebar while opening documents and email in indepe
   expect(view.getByRole('log', { name: 'Channel launch' })).toBeTruthy();
   fireEvent.click(view.getByRole('button', { name: CHANNEL_EMAIL }));
   await vi.waitFor(() =>
-    expect(view.container.querySelectorAll('.channel-work-item')).toHaveLength(2)
+    expect(view.container.querySelectorAll('.channel-work-item')).toHaveLength(
+      2
+    )
   );
   expect(
     view.container.querySelector('.channel-work-split')?.getAttribute('style')
@@ -158,9 +160,11 @@ it('keeps the populated Chat sidebar while opening documents and email in indepe
     within(email).getByRole('button', { name: 'Close shared work' })
   );
   await vi.waitFor(() =>
-    expect(view.container.querySelectorAll('.channel-work-item')).toHaveLength(1)
+    expect(view.container.querySelectorAll('.channel-work-item')).toHaveLength(
+      1
+    )
   );
-  fireEvent.click(nav.getByRole('button', { name: 'Austin Barron' }));
+  fireEvent.click(nav.getByRole('button', { name: 'Austin Baker' }));
   await view.findByRole('log', { name: 'Channel dm-austin' });
   expect(view.getByText('looks much sharper, thanks')).toBeTruthy();
 });
@@ -187,7 +191,7 @@ it('supports Chat search, collapsible groups, and opening a thread from the side
     nav.getByRole('searchbox', { name: 'Search channels and direct messages' }),
     { target: { value: 'Wolf' } }
   );
-  expect(nav.getByRole('button', { name: 'Wolf Mermelstein' })).toBeTruthy();
+  expect(nav.getByRole('button', { name: 'Wolf Meyer' })).toBeTruthy();
   expect(nav.queryByRole('button', { name: 'engineering' })).toBeNull();
   fireEvent.click(nav.getByRole('button', { name: 'Close search' }));
   fireEvent.click(nav.getByRole('radio', { name: 'Threads' }));

@@ -2073,11 +2073,11 @@
   "navbar": {
     "primary": {
       "type": "button",
-      "label": "Get Macro",
+      "label": "Get Rox",
       "href": "https://rox.one"
     }
   },
-  "description": "Product and technical documentation for Macro, the unified interface for email, messages, tasks, calls, agents, pull requests, docs, CRM \u2014 linked together with shared AI memory.",
+  "description": "Product and technical documentation for Rox, the unified interface for email, messages, tasks, calls, agents, pull requests, docs, CRM \u2014 linked together with shared AI memory.",
   "logo": {
     "light": "/logo/light.svg",
     "dark": "/logo/dark.svg"

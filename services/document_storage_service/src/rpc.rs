@@ -20,6 +20,7 @@ use uuid::Uuid;
 
 use crate::api::context::ApiContext;
 
+mod purge_events;
 pub(crate) mod search;
 pub(crate) mod starter_docs;
 
@@ -192,8 +193,14 @@ impl Cleanup for DssCleanup {
         let user = user.clone().into_owned();
         let db = self.state.db.clone();
         let sqs = self.state.sqs_client.clone();
+        let event_broker = self.state.rox_event_broker.clone();
         self.run(async move {
             tracing::info!("deleting user dss items");
+            // Checked before anything is deleted: the purge events name the owner.
+            let owner = Owner::from_principal_str(user.as_ref()).map_err(|error| {
+                tracing::error!(?error, "the items' owner is not a principal");
+                ErrorResponse::new(ErrorCode::Internal, "user item deletion failed")
+            })?;
             let mut transaction = db.begin().await.map_err(|error| {
                 tracing::error!(?error, "failed to begin transaction");
                 ErrorResponse::new(ErrorCode::Internal, "user item deletion failed")
@@ -210,30 +217,40 @@ impl Cleanup for DssCleanup {
                     ErrorResponse::new(ErrorCode::Internal, "user item deletion failed")
                 })?;
 
-            rox_db_client::user::delete_user_dss_items::delete_chats::delete_user_chats(
-                &mut transaction,
-                user.as_ref(),
-            )
-            .await
-            .map_err(|error| {
-                tracing::error!(?error, "failed to delete user chats");
-                ErrorResponse::new(ErrorCode::Internal, "user item deletion failed")
-            })?;
+            let chat_ids =
+                rox_db_client::user::delete_user_dss_items::delete_chats::delete_user_chats(
+                    &mut transaction,
+                    user.as_ref(),
+                )
+                .await
+                .map_err(|error| {
+                    tracing::error!(?error, "failed to delete user chats");
+                    ErrorResponse::new(ErrorCode::Internal, "user item deletion failed")
+                })?;
 
-            rox_db_client::user::delete_user_dss_items::delete_projects::delete_user_projects(
-                &mut transaction,
-                user.as_ref(),
-            )
-            .await
-            .map_err(|error| {
-                tracing::error!(?error, "failed to delete user projects");
-                ErrorResponse::new(ErrorCode::Internal, "user item deletion failed")
-            })?;
+            let project_ids =
+                rox_db_client::user::delete_user_dss_items::delete_projects::delete_user_projects(
+                    &mut transaction,
+                    user.as_ref(),
+                )
+                .await
+                .map_err(|error| {
+                    tracing::error!(?error, "failed to delete user projects");
+                    ErrorResponse::new(ErrorCode::Internal, "user item deletion failed")
+                })?;
 
             transaction.commit().await.map_err(|error| {
                 tracing::error!(?error, "failed to commit transaction");
                 ErrorResponse::new(ErrorCode::Internal, "user item deletion failed")
             })?;
+
+            purge_events::publish_purged_items(
+                &event_broker,
+                &owner,
+                &document_ids,
+                chat_ids,
+                project_ids,
+            );
 
             let document_ids_with_owner: Vec<(String, String)> = document_ids
                 .into_iter()
