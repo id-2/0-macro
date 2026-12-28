@@ -214,15 +214,23 @@ export function validateWorkflowGraph(graph: WorkflowGraph): ValidationResult {
 // edge should reach a newly separated node. Validation will flag it for wiring.
 export function separateDuplicates(graph: WorkflowGraph): WorkflowGraph {
   const used = new Set(graph.nodes.map((node) => node.id));
+  // Never turn a dangling reference into an accidental link to a new node.
+  used.add(graph.entryNodeId);
+  for (const { from, to } of graph.edges) {
+    used.add(from);
+    used.add(to);
+  }
   const seen = new Set<string>();
   const nodes = graph.nodes.map((node) => {
-    if (!seen.has(node.id)) {
+    const valid = typeof node.id === 'string' && node.id.trim() !== '';
+    if (valid && !seen.has(node.id)) {
       seen.add(node.id);
       return node;
     }
+    const base = valid ? node.id : 'node';
     let suffix = 2;
-    while (used.has(`${node.id}-${suffix}`)) suffix++;
-    const id = `${node.id}-${suffix}`;
+    while (used.has(`${base}-${suffix}`)) suffix++;
+    const id = `${base}-${suffix}`;
     used.add(id);
     return { ...node, id };
   });
@@ -234,6 +242,19 @@ export function separateDuplicates(graph: WorkflowGraph): WorkflowGraph {
     return true;
   });
   return { ...graph, nodes, edges };
+}
+
+/** Keep all real connections. The owner must confirm this change explicitly. */
+export function removeDanglingEdges(graph: WorkflowGraph): WorkflowGraph {
+  const ids = new Set(
+    graph.nodes
+      .map((node) => node.id)
+      .filter((id) => typeof id === 'string' && id.trim())
+  );
+  return {
+    ...graph,
+    edges: graph.edges.filter(({ from, to }) => ids.has(from) && ids.has(to)),
+  };
 }
 
 export function computeGraphLayout(graph: WorkflowGraph): GraphLayout {

@@ -10,8 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   computeGraphLayout,
   DEFAULT_GRAPH,
+  loadGraph,
   loadRuns,
   recordSimulatedRun,
+  removeDanglingEdges,
+  saveGraph,
   separateDuplicates,
   validateWorkflowGraph,
 } from './model';
@@ -323,6 +326,51 @@ describe('rox.graph-studio', () => {
     expect(validateWorkflowGraph(fixed).issues).toEqual([
       { code: 'unreachable', nodeIds: ['a-3'] },
     ]);
+  });
+
+  it('never reconnects a missing endpoint while repairing IDs', () => {
+    const graph = {
+      ...DEFAULT_GRAPH,
+      entryNodeId: 'a-2',
+      nodes: ['a', 'a', '  '].map((id) => ({
+        id,
+        label: id,
+        kind: 'step' as const,
+      })),
+      edges: [
+        { from: 'a', to: 'a-3' },
+        { from: 'node-2', to: 'a' },
+      ],
+    };
+    const fixed = separateDuplicates(graph);
+    expect(fixed.nodes.map((n) => n.id)).toEqual(['a', 'a-4', 'node-3']);
+    expect(fixed.entryNodeId).toBe('a-2');
+    expect(validateWorkflowGraph(fixed).valid).toBe(false);
+    expect(removeDanglingEdges(fixed).edges).toEqual([]);
+    expect(graph.edges).toHaveLength(2);
+  });
+
+  it('repairs the entry and removes broken links only on confirmation', async () => {
+    const host = makeHost();
+    const graph = {
+      ...DEFAULT_GRAPH,
+      entryNodeId: 'gone',
+      edges: [...DEFAULT_GRAPH.edges, { from: 'missing', to: 'gone' }],
+    };
+    await saveGraph(host, graph);
+    render(() => <StudioPanel host={host} />);
+    const remove = await screen.findByText('remove_broken');
+    expect(await loadGraph(host)).toEqual(graph);
+    fireEvent.click(remove);
+    fireEvent.click(screen.getByText('cancel_repair'));
+    expect(await loadGraph(host)).toEqual(graph);
+    const [entry] = screen.getAllByText('make_entry');
+    if (!entry) throw new Error('Missing start selector');
+    fireEvent.click(entry);
+    fireEvent.click(screen.getByText('remove_broken'));
+    fireEvent.click(screen.getByText('confirm_remove_broken'));
+    expect(await loadGraph(host)).toEqual(DEFAULT_GRAPH);
+    expect(await loadRuns(host)).toEqual([]);
   });
 
   it('allows branches to join and distinguishes IDs containing arrows', () => {
