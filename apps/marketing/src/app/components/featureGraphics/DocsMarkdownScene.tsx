@@ -28,9 +28,9 @@ import {
   untrack,
 } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
-import avatarGabriel from '../../../assets/people/gabriel.webp';
-import avatarJacob from '../../../assets/people/jacob-work.webp';
-import avatarJulia from '../../../assets/people/julia.webp';
+import avatarGabriel from '../../../assets/people/gabriel-initials.svg?url';
+import avatarJacob from '../../../assets/people/jacob-initials.svg?url';
+import avatarJulia from '../../../assets/people/julia-initials.svg?url';
 import { DEMO_REQUEST_PATH } from '../../../features/marketing/core/navigation';
 import { createVisible } from '../../utils/utilVisible';
 
@@ -231,7 +231,7 @@ const SCRIPT: Block[] = [
               },
               {
                 avatar: avatarGabriel,
-                label: 'Gabriel Birman',
+                label: 'Gabriel Bauer',
                 detail: 'gab@rox.one',
               },
             ],
@@ -258,7 +258,7 @@ const SCRIPT: Block[] = [
             rows: [
               {
                 avatar: avatarJulia,
-                label: 'Julia Westphal',
+                label: 'Julia Wagner',
                 detail: 'julia@rox.one',
               },
             ],
@@ -356,7 +356,7 @@ const SCRIPT: Block[] = [
   {
     kind: 'li',
     md: '',
-    segs: [{ k: 'text', text: 'Share the plan with Austin Barron' }],
+    segs: [{ k: 'text', text: 'Share the plan with Austin Baker' }],
   },
   { kind: 'h2', md: '## ', segs: [{ k: 'text', text: 'Context' }] },
   {
@@ -413,7 +413,7 @@ const SCRIPT: Block[] = [
             rows: [
               {
                 avatar: avatarGabriel,
-                label: 'Gabriel Birman',
+                label: 'Gabriel Bauer',
                 detail: 'gab@rox.one',
               },
             ],
@@ -440,7 +440,7 @@ const SCRIPT: Block[] = [
 ];
 
 /** The run the comment lands on, and the comment itself. */
-const COMMENT_TEXT = 'Please check the date against Austin Barron’s email.';
+const COMMENT_TEXT = 'Please check the date against Austin Baker’s email.';
 /** Anchor the date-check comment to the launch date, not the checklist heading. */
 const COMMENT_BLOCK = 3;
 
@@ -2034,7 +2034,7 @@ export function DocsMarkdownGraphic() {
       ref={(element) => {
         frameEl = element;
       }}
-      label="A Macro document typing itself in markdown: headings, bullets and checkboxes form as the syntax lands, and one @ search resolves into a person, a task, a date, an email thread and a channel."
+      label="A Rox document typing itself in markdown: headings, bullets and checkboxes form as the syntax lands, and one @ search resolves into a person, a task, a date, an email thread and a channel."
     >
       <DocsMarkdownScene t={t} />
     </DocsGraphicFrame>

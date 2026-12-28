@@ -6,7 +6,7 @@ export const sampleAgentSessions = [
     id: 'northwind',
     title: 'Northwind rollout',
     time: 'Now',
-    runtime: 'Macro',
+    runtime: 'Rox',
     provider: 'claude',
     prompt: 'What’s putting Northwind’s Friday rollout at risk?',
     answer:
@@ -27,7 +27,7 @@ export const sampleAgentSessions = [
     id: 'launch-status',
     title: 'Launch workspace',
     time: '1h',
-    runtime: 'Macro',
+    runtime: 'Rox',
     provider: 'claude',
     prompt: 'What is left before Thursday’s launch?',
     answer:
@@ -50,11 +50,11 @@ export const sampleAgentSessions = [
     id: 'customer-summary',
     title: 'Summarize customer conversations',
     time: '3h',
-    runtime: 'Macro',
+    runtime: 'Rox',
     provider: 'chatgpt',
     prompt: 'Summarize the Meadow conversation and suggest next steps.',
     answer:
-      'Austin Barron confirmed the Thursday check-in. Share the team rollout plan, introduce Julia, and confirm the workspace owner before the meeting.',
+      'Austin Baker confirmed the Thursday check-in. Share the team rollout plan, introduce Julia, and confirm the workspace owner before the meeting.',
   },
   {
     id: 'release-notes',
@@ -127,7 +127,7 @@ export function extraWorkspaceDocuments(): WorkspaceDocument[] {
       title: 'Design review notes',
       tags: ['Design'],
       updated: 'Sep 27',
-      body: '## Review\n\n- [x] Check desktop navigation\n- [x] Review email replies\n- [ ] Check mobile layouts\n\nAustin Barron will share the final review with the team.',
+      body: '## Review\n\n- [x] Check desktop navigation\n- [x] Review email replies\n- [ ] Check mobile layouts\n\nAustin Baker will share the final review with the team.',
       comments: [],
     },
     {

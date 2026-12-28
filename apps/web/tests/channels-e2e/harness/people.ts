@@ -136,6 +136,16 @@ async function signIn(
       await api.patch('/auth/user/tutorial', {
         data: { tutorialComplete: true },
       });
+      // The daily brief would open over whichever test is running at its time.
+      const quiet = await api.put('/auth/user/daily-brief', {
+        data: { enabled: false, showAt: 540, hiddenSources: [] },
+      });
+      // A stack older than the brief has nothing to switch off.
+      if (!quiet.ok() && quiet.status() !== 404) {
+        throw new Error(
+          `${email} could not switch the daily brief off (${quiet.status()})`
+        );
+      }
     }
 
     const me = (await (

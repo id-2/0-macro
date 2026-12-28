@@ -238,6 +238,9 @@ user_language_outbound = {workspace = true, features = ["postgres"], default-fea
 team_usage_core = {workspace = true, default-features = false}
 team_usage_inbound = {workspace = true, default-features = false}
 team_usage_outbound = {workspace = true, features = ["postgres"], default-features = false}
+daily_briefs_core = {workspace = true, default-features = false}
+daily_briefs_inbound = {workspace = true, default-features = false}
+daily_briefs_outbound = {workspace = true, features = ["postgres"], default-features = false}
 home_layouts_core = {workspace = true, default-features = false}
 home_layouts_inbound = {workspace = true, default-features = false}
 home_layouts_outbound = {workspace = true, features = ["postgres"], default-features = false}

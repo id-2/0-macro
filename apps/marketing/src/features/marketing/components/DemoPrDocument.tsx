@@ -61,7 +61,7 @@ export function DemoPrDocument(props: {
         <PrPill class="text-ink-muted">
           {props.record
             ? `${props.record.repository}#${props.record.number}`
-            : 'macro-inc/macro#482'}
+            : 'rox-one/rox#482'}
         </PrPill>
         <Show when={!props.record}>
           <PrPill>

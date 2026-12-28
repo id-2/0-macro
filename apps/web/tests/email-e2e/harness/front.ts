@@ -20,6 +20,7 @@ import type { Duplex } from 'node:stream';
 import { connect as connectSecurely } from 'node:tls';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
+import type { DailyBriefState } from '../../../src/lib/service-clients/service-auth/generated/schemas/dailyBriefState';
 import type { CatalogPage } from '../../../src/lib/service-clients/service-cognition/generated/schemas/catalogPage';
 import type { Connector } from '../../../src/lib/service-clients/service-cognition/generated/schemas/connector';
 import { flagPigAnswer, suiteFlags } from '../../flagpig-fake';
@@ -465,6 +466,15 @@ function builtInStubs(options: FrontOptions): Stub {
           permissions: [],
           organization_id: null,
         },
+      };
+    }
+    // Switched off, or it would open over whichever test runs at its time.
+    if (method === 'GET' && path === '/auth/user/daily-brief') {
+      return {
+        json: {
+          settings: { enabled: false, showAt: 540, hiddenSources: [] },
+          lastShownOn: null,
+        } satisfies DailyBriefState,
       };
     }
     if (path === '/auth/jwt/refresh') return { json: {} };

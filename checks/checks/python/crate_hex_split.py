@@ -81,6 +81,7 @@ EXCLUSIONS: dict[str, str | tuple[str, ...]] = {
     "crates/ai/teammates/harnessd_protocol": "types",
     "crates/ai/teammates/teammate_events": "no_inbound",
     "crates/ai/teammates/teammate_guest_protocol": "types",
+    "crates/ai/local_services": "no_inbound",
     "crates/ai/roxd": ("no_inbound", "no_outbound"),
     "crates/ai/routines/routine_program": "not_hexagonal",
     "crates/ai/suggestions/suggestions_db_utils": "not_hexagonal",

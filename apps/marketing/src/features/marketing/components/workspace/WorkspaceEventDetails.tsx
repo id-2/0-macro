@@ -84,8 +84,8 @@ export function WorkspaceEventDetails(props: {
               <Calendar />
               <span>
                 {props.event.calendar === 'personal'
-                  ? 'jacob.beckerman@coparse.com'
-                  : 'jacob@coparse.com'}
+                  ? 'jacob@gmail.com'
+                  : 'jacob@rox.one'}
               </span>
             </div>
             <div class="sample-event-detail-row">

@@ -2,7 +2,6 @@ import GoogleIcon from '@icon/macro-google.svg';
 import CheckIcon from '@icon/system/regular/check.svg';
 import HandIcon from '@icon/system/regular/hand-palm.svg';
 import LockIcon from '@icon/system/regular/lock-key.svg';
-import ShieldIcon from '@icon/system/regular/shield-check.svg';
 import SpinnerIcon from '@icon/system/regular/spinner-gap.svg';
 import { onCleanup, onMount, Show } from 'solid-js';
 import { ContinueButton } from '../flow/shared';
@@ -56,8 +55,8 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
         </h1>
         <p class="mt-7 max-w-[440px] font-[Inter_Variable] text-sm font-normal leading-6 text-ink-muted sm:text-[15px] [text-wrap:balance]">
           {personal()
-            ? 'Add a personal account for email and calendar in Macro. This is optional; your work account remains your Macro sign-in. Agents ask for approval before sending email, and you can disconnect anytime.'
-            : 'Connect through Google to read, send, and organize email and manage your calendars in Macro. Agents ask for your approval before sending email. Your password stays with Google, and you can disconnect anytime.'}
+            ? 'Add a personal account for email and calendar in Rox. This is optional; your work account remains your Rox sign-in. Agents ask for approval before sending email, and you can disconnect anytime.'
+            : 'Connect through Google to read, send, and organize email and manage your calendars in Rox. Agents ask for your approval before sending email. Your password stays with Google, and you can disconnect anytime.'}
         </p>
       </header>
 
@@ -141,7 +140,7 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
 
       <section
         aria-label="Privacy assurances"
-        class="mt-9 grid w-full grid-cols-1 gap-6 border-t border-edge-muted pt-6 min-[360px]:grid-cols-3 min-[360px]:gap-3 sm:gap-6"
+        class="mt-9 grid w-full grid-cols-1 gap-6 border-t border-edge-muted pt-6 min-[360px]:grid-cols-2 min-[360px]:gap-3 sm:gap-6"
       >
         <div data-privacy-item class="flex min-w-0 flex-col items-center">
           <LockIcon class="size-5 text-ink-muted" aria-hidden="true" />
@@ -152,17 +151,6 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
             Agreements with
             <br />
             OpenAI &amp; Anthropic
-          </p>
-        </div>
-        <div data-privacy-item class="flex min-w-0 flex-col items-center">
-          <ShieldIcon class="size-5 text-ink-muted" aria-hidden="true" />
-          <h2 class="mt-3 text-xs font-medium leading-5 text-ink">
-            Audited security
-          </h2>
-          <p class="mt-1 text-[11px] leading-[1.6] text-ink-extra-muted sm:text-xs">
-            SOC 2 · ISO 27001
-            <br />
-            CASA Tier 2
           </p>
         </div>
         <div data-privacy-item class="flex min-w-0 flex-col items-center">

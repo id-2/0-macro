@@ -5,6 +5,7 @@ import {
 } from '@app/features/agents-view/primitives/composer-draft';
 import { createAgentRosterSource } from '@app/features/agents-view/queries/agent-roster-source';
 import { startPendingSession } from '@app/features/block-agent/context/pending-session';
+import { HomeBrief } from '@app/features/daily-brief/home-brief';
 import {
   driveFolderContent,
   drivePinsContent,
@@ -17,6 +18,7 @@ import {
   tasksTabSearchCodec,
 } from '@app/features/tasks-view/tasks-tab-search';
 import { formatLocale, t } from '@app/lib/i18n';
+import { createSearchParams } from '@app/lib/split-router';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import {
   favoriteSplitContent,
@@ -45,6 +47,7 @@ import {
 import { useTeamPresenceQuery } from '@queries/team/activity';
 import { useCurrentTeamQuery } from '@queries/team/teams';
 import type { SoupInitialInput } from '@service-storage/graphql/generated/graphql';
+import { Tabs } from '@ui';
 import { createMemo, mapArray } from 'solid-js';
 import { match, P } from 'ts-pattern';
 import { conversationState } from '../agents-view/core/conversation-state';
@@ -66,6 +69,7 @@ import {
   StatusWidget,
 } from './bento/widgets/StatusWidget';
 import { byPresence } from './core/team-online';
+import { type HomePageId, homePageSearch } from './home-page-search';
 import { HOME_BENTO_INPUT } from './queries/home-bento-query';
 import {
   HOME_AGENTS_MAIL_INPUT,
@@ -669,10 +673,26 @@ function HomeWidget(props: { id: HomeWidgetId }) {
     .exhaustive();
 }
 
-/** Home as a grid of widgets, each reading its own data while it is shown. */
+/** Home's pages: a grid of widgets and the daily brief. A page reads its data
+ * while it is shown. */
 export function HomeDashboard() {
+  const [search, setSearch] = createSearchParams(homePageSearch);
   return (
     <HomeBentoView
+      pages={
+        <Tabs<HomePageId>
+          size="sm"
+          touch="segmented"
+          aria-label={t('dailyBrief.pages')}
+          value={search.view}
+          onChange={(view) => setSearch({ view })}
+          options={[
+            { value: 'widgets', label: t('dailyBrief.widgets') },
+            { value: 'brief', label: t('dailyBrief.tab') },
+          ]}
+        />
+      }
+      page={search.view === 'brief' ? () => <HomeBrief /> : undefined}
       renderWidget={(id) => <HomeWidget id={id} />}
       renderActivityDock={() => <ActivityDock />}
     />

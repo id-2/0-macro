@@ -51,7 +51,7 @@ export function sampleWorkspaceChannels(): DummyData['channels'] {
           'julia-demo',
           'eric',
           '9:06 AM',
-          'The recording is ready too. I start in the inbox, open the customer email, then ask Macro to draft the follow-up.'
+          'The recording is ready too. I start in the inbox, open the customer email, then ask Rox to draft the follow-up.'
         ),
         message(
           'julia-demo-reply',
@@ -135,7 +135,7 @@ export function sampleWorkspaceChannels(): DummyData['channels'] {
           'teo-case-reply',
           'jacob',
           '8:23 AM',
-          'that’s the one Austin Barron hit right?'
+          'that’s the one Austin Baker hit right?'
         ),
         message(
           'teo-confirm',
@@ -309,7 +309,7 @@ export function sampleWorkspaceChannels(): DummyData['channels'] {
           'm3',
           'jacob',
           '9:41 AM',
-          'Austin Barron confirmed Thursday. Sharing the rollout plan here.',
+          'Austin Baker confirmed Thursday. Sharing the rollout plan here.',
           { documentId: 'rollout' }
         ),
         message(
@@ -492,7 +492,7 @@ export function sampleWorkspaceChannels(): DummyData['channels'] {
           'm5',
           'eric',
           '8:09 AM',
-          'Meadow is starting the team rollout this week. Austin Barron wants to begin with email and customer follow-ups.',
+          'Meadow is starting the team rollout this week. Austin Baker wants to begin with email and customer follow-ups.',
           { documentId: 'rollout' }
         ),
         message(
@@ -527,7 +527,7 @@ export function sampleWorkspaceChannels(): DummyData['channels'] {
           'customers-invite',
           'rahul',
           '9:02 AM',
-          'Austin Barron’s invite issue is fixed. Existing members land in the selected team after signing in.',
+          'Austin Baker’s invite issue is fixed. Existing members land in the selected team after signing in.',
           { taskId: 'invite' }
         ),
         message(
@@ -553,7 +553,7 @@ export function sampleWorkspaceChannels(): DummyData['channels'] {
           'customers-summary',
           'eric',
           '9:54 AM',
-          'Macro pulled out the open questions from the last call. Seats, shared email access, and importing their existing docs.',
+          'Rox pulled out the open questions from the last call. Seats, shared email access, and importing their existing docs.',
           { documentId: 'notes' }
         ),
         message(
@@ -587,7 +587,7 @@ export function sampleWorkspaceChannels(): DummyData['channels'] {
           'customers-followup',
           'eric',
           '10:48 AM',
-          'Austin Barron confirmed the time. I’m sending the setup steps ahead of the call.',
+          'Austin Baker confirmed the time. I’m sending the setup steps ahead of the call.',
           { taskId: 'follow-up' }
         ),
         message('customers-response', 'jacob', '10:50 AM', 'great. thanks'),
@@ -802,7 +802,7 @@ export function sampleWorkspaceChannels(): DummyData['channels'] {
           'agents-search',
           'eric',
           '9:12 AM',
-          'Asked Macro to find the last Meadow call and draft the follow-up. It found the email too, which is handy.'
+          'Asked Rox to find the last Meadow call and draft the follow-up. It found the email too, which is handy.'
         ),
         message(
           'agents-search-reply',

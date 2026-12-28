@@ -47,6 +47,10 @@ import type {
   CurrentSystemStatus,
   CursorApiKeyStatus,
   CursorModelsResponse,
+  DailyBriefSettings,
+  DailyBriefShownRequest,
+  DailyBriefShownResponse,
+  DailyBriefState,
   DisableMemberReport,
   EmailConnectionProviders,
   EmailConnectionProvidersParams,
@@ -9721,6 +9725,187 @@ export const agentSetup = async (
     status: res.status,
     headers: res.headers,
   } as agentSetupResponse;
+};
+
+export type getDailyBriefResponse200 = {
+  data: DailyBriefState;
+  status: 200;
+};
+
+export type getDailyBriefResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type getDailyBriefResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type getDailyBriefResponseSuccess = getDailyBriefResponse200 & {
+  headers: Headers;
+};
+export type getDailyBriefResponseError = (
+  | getDailyBriefResponse401
+  | getDailyBriefResponse500
+) & {
+  headers: Headers;
+};
+
+export type getDailyBriefResponse =
+  | getDailyBriefResponseSuccess
+  | getDailyBriefResponseError;
+
+export const getGetDailyBriefUrl = () => {
+  return `/user/daily-brief`;
+};
+
+/**
+ * @summary The caller's daily brief settings, or the defaults, and the last day the
+brief opened by itself.
+ */
+export const getDailyBrief = async (
+  options?: RequestInit
+): Promise<getDailyBriefResponse> => {
+  const res = await fetch(getGetDailyBriefUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getDailyBriefResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getDailyBriefResponse;
+};
+
+export type putDailyBriefResponse200 = {
+  data: DailyBriefSettings;
+  status: 200;
+};
+
+export type putDailyBriefResponse400 = {
+  data: ErrorResponse;
+  status: 400;
+};
+
+export type putDailyBriefResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type putDailyBriefResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type putDailyBriefResponseSuccess = putDailyBriefResponse200 & {
+  headers: Headers;
+};
+export type putDailyBriefResponseError = (
+  | putDailyBriefResponse400
+  | putDailyBriefResponse401
+  | putDailyBriefResponse500
+) & {
+  headers: Headers;
+};
+
+export type putDailyBriefResponse =
+  | putDailyBriefResponseSuccess
+  | putDailyBriefResponseError;
+
+export const getPutDailyBriefUrl = () => {
+  return `/user/daily-brief`;
+};
+
+/**
+ * @summary Save the caller's daily brief settings.
+ */
+export const putDailyBrief = async (
+  dailyBriefSettings: DailyBriefSettings,
+  options?: RequestInit
+): Promise<putDailyBriefResponse> => {
+  const res = await fetch(getPutDailyBriefUrl(), {
+    ...options,
+    ...jsonRequestOptions('PUT', dailyBriefSettings, options?.headers),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: putDailyBriefResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as putDailyBriefResponse;
+};
+
+export type postDailyBriefShownResponse200 = {
+  data: DailyBriefShownResponse;
+  status: 200;
+};
+
+export type postDailyBriefShownResponse400 = {
+  data: ErrorResponse;
+  status: 400;
+};
+
+export type postDailyBriefShownResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type postDailyBriefShownResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type postDailyBriefShownResponseSuccess =
+  postDailyBriefShownResponse200 & {
+    headers: Headers;
+  };
+export type postDailyBriefShownResponseError = (
+  | postDailyBriefShownResponse400
+  | postDailyBriefShownResponse401
+  | postDailyBriefShownResponse500
+) & {
+  headers: Headers;
+};
+
+export type postDailyBriefShownResponse =
+  | postDailyBriefShownResponseSuccess
+  | postDailyBriefShownResponseError;
+
+export const getPostDailyBriefShownUrl = () => {
+  return `/user/daily-brief/shown`;
+};
+
+/**
+ * @summary Claim a day for opening the caller's brief by itself. One client gets
+`claimed: true` for a day; the caller's other tabs and devices get false.
+ */
+export const postDailyBriefShown = async (
+  dailyBriefShownRequest: DailyBriefShownRequest,
+  options?: RequestInit
+): Promise<postDailyBriefShownResponse> => {
+  const res = await fetch(getPostDailyBriefShownUrl(), {
+    ...options,
+    ...jsonRequestOptions('POST', dailyBriefShownRequest, options?.headers),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: postDailyBriefShownResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as postDailyBriefShownResponse;
 };
 
 export type getUserNamesResponse200 = {

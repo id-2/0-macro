@@ -1,7 +1,7 @@
 import { createSignal, For, onCleanup, onMount } from 'solid-js';
-import avatarGabriel from '../../../assets/people/gabriel.webp';
-import avatarJulia from '../../../assets/people/julia.webp';
-import avatarTeo from '../../../assets/people/teo.webp';
+import avatarGabriel from '../../../assets/people/gabriel-initials.svg?url';
+import avatarJulia from '../../../assets/people/julia-initials.svg?url';
+import avatarTeo from '../../../assets/people/teo-initials.svg?url';
 import type { TaskCardData } from '../graphics/TaskCard';
 import {
   At,

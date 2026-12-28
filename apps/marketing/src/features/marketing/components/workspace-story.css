@@ -2,7 +2,7 @@
 .homepage-sections { position: relative; overflow-x: clip; background: #000; color: var(--color-ink); font-family: 'Roboto Slab Variable', display, serif; }
 .homepage-sections-inner { width: min(1000px, calc(100% - 48px)); margin-inline: auto; padding-bottom: 100px; }
 .homepage-feature { padding: 64px 0; }
-.macro-homepage .homepage-sections-inner > :is(.homepage-feature, .homepage-testimonials, .homepage-blog, .homepage-feature-end) { width: min(680px, 100%); margin-inline: auto; }
+.macro-homepage .homepage-sections-inner > :is(.homepage-feature, .homepage-feature-end) { width: min(680px, 100%); margin-inline: auto; }
 .homepage-conversation { display: flex; flex-direction: column; gap: 28px; width: min(760px, 100%); margin: 0 auto 48px; padding: 0; list-style: none; font-family: var(--font-sans), 'Inter', sans-serif; font-size: 16px; font-weight: 370; line-height: 1.65; letter-spacing: normal; }
 .homepage-message { display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-areas: ". name" "avatar bubble" ". reaction"; align-self: flex-start; gap: 6px 10px; max-width: 82%; }
 .homepage-message[data-side=self] { grid-template-columns: minmax(0, 1fr) 32px; grid-template-areas: "name ." "bubble avatar" "reaction ."; align-self: flex-end; }
@@ -80,41 +80,6 @@
 .homepage-compose-status span:last-child { color: var(--color-ink-placeholder); }
 .homepage-compose-loading { min-height: 480px; display: grid; place-items: center; color: var(--color-ink-muted); }
 
-/* Keep the proof points on the same narrow column as the founder quote. */
-.homepage-compact-proof { width: min(480px, calc(100vw - 48px)); margin-inline: auto; }
-.homepage-compact-proof .home-proof-section { flex-direction: row; gap: 16px; min-height: 0; padding: 24px 0 52px; }
-.homepage-compact-proof .home-proof-signal { flex: 1; min-width: 0; gap: 8px; }
-.homepage-compact-proof .home-proof-mark-row { height: 28px; }
-.homepage-compact-proof .home-proof-a16z { height: 21px; }
-.homepage-compact-proof .home-proof-github-row { font-size: 14px; gap: 6px; }
-.homepage-compact-proof .home-proof-github-icon { height: 16px; width: 16px; }
-.homepage-compact-proof .home-proof-star { height: 12px; width: 12px; }
-.homepage-compact-proof .home-proof-badges { gap: 8px; }
-.homepage-compact-proof .home-proof-badge { height: 25px; width: 25px; }
-.homepage-compact-proof .home-proof-caption { font-size: 8px; letter-spacing: .08em; }
-.homepage-compact-proof .home-proof-divider { height: 32px; }
-@media (min-width: 768px) {
-  .homepage-compact-proof { width: min(600px, calc(100vw - 48px)); }
-  .homepage-compact-proof .home-proof-section { gap: 20px; padding: 30px 0 65px; }
-  .homepage-compact-proof .home-proof-signal { gap: 10px; }
-  .homepage-compact-proof .home-proof-mark-row { height: 35px; }
-  .homepage-compact-proof .home-proof-a16z { height: 26.25px; }
-  .homepage-compact-proof .home-proof-github-row { font-size: 17.5px; gap: 7.5px; }
-  .homepage-compact-proof .home-proof-github-icon { height: 20px; width: 20px; }
-  .homepage-compact-proof .home-proof-star { height: 15px; width: 15px; }
-  .homepage-compact-proof .home-proof-badges { gap: 10px; }
-  .homepage-compact-proof .home-proof-badge { height: 31.25px; width: 31.25px; }
-  .homepage-compact-proof .home-proof-caption { font-size: 10px; }
-  .homepage-compact-proof .home-proof-divider { height: 40px; }
-}
-@media (max-width: 639px) {
-  .homepage-compact-proof .home-proof-section { gap: 12px; }
-  .homepage-compact-proof .home-proof-a16z { height: 17px; }
-  .homepage-compact-proof .home-proof-github-row { font-size: 12px; gap: 5px; }
-  .homepage-compact-proof .home-proof-badges { gap: 5px; }
-  .homepage-compact-proof .home-proof-badge { height: 21px; width: 21px; }
-  .homepage-compact-proof .home-proof-caption { font-size: 7px; letter-spacing: .04em; }
-}
 
 .homepage-agent-avatar { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; background: var(--color-panel); border: 1px solid var(--color-edge-muted); color: var(--color-ink); }
 .homepage-agent-avatar[data-agent=claude] { color: #d97757; }

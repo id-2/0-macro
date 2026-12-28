@@ -8,6 +8,7 @@ import {
   setCreateMenuOpen,
   useCreateCommands,
 } from '@app/features/command/Launcher';
+import { openDailyBrief } from '@app/features/daily-brief/open-daily-brief';
 import { useDevtoolsAllowed } from '@app/features/devtools/primitives/allowed';
 import { setDevtoolsWindow } from '@app/features/devtools/primitives/shell';
 import { openMacroMcpSetupModal } from '@app/features/integrations/mcp-setup/RoxMcpSetupModal';
@@ -313,6 +314,17 @@ export default function GlobalShortcuts() {
     description: () => t('commands.createNewSplitBelow'),
     condition: () => canSplitActive('below'),
     keyDownHandler: createNewSplitBelow,
+  });
+
+  registerHotkey({
+    scopeId: 'global',
+    description: () => t('dailyBrief.open'),
+    keyDownHandler: () => {
+      fireAndForget(openDailyBrief('command'), 'daily-brief');
+      return true;
+    },
+    keywords: ['brief', 'pulse', 'today', 'summary', 'digest'],
+    runWithInputFocused: true,
   });
 
   registerHotkey({
