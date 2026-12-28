@@ -2067,8 +2067,15 @@ export function PptxEditor() {
       if (!inEditor || active === stage) return;
       if (
         active?.closest(
-          '[role="menu"],[role="dialog"],[aria-haspopup="listbox"],[data-owns-keyboard]'
+          '[role="menu"],[role="dialog"],[role="listbox"],[data-owns-keyboard]'
         )
+      )
+        return;
+      // A closed list's button opens on arrows and picks by typed letters.
+      if (
+        active?.closest('[aria-haspopup="listbox"]') &&
+        !(e.ctrlKey || e.metaKey) &&
+        !['Delete', 'Backspace', 'Escape'].includes(e.key)
       )
         return;
       // An open ribbon menu takes Escape even before focus moves into it

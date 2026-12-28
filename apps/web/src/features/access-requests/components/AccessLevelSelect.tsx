@@ -24,6 +24,8 @@ export function AccessLevelSelect(props: {
         label: LEVEL_LABELS[level],
       }))}
       value={props.value}
+      // The current level may not be one the item offers.
+      placeholder={LEVEL_LABELS[props.value]}
       onChange={(level) => props.onChange(level)}
       disabled={props.disabled}
     />

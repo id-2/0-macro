@@ -45,7 +45,7 @@ test('request and approve initial View access', async ({ page }, testInfo) => {
   await page.getByRole('button', { name: 'Share', exact: true }).click();
   await page.getByLabel('Requested access level').click();
   await expect(
-    page.getByRole('menuitem', { name: 'View', exact: true })
+    page.getByRole('option', { name: 'View', exact: true })
   ).toHaveCount(0);
 });
 
@@ -61,7 +61,7 @@ for (const viewport of [
     await page.goto('/tests/e2e/fixtures/access-requests.html');
     await page.getByRole('button', { name: 'Share', exact: true }).click();
     await page.getByLabel('Requested access level').click();
-    await page.getByRole('menuitem', { name: 'Comment', exact: true }).click();
+    await page.getByRole('option', { name: 'Comment', exact: true }).click();
     await page
       .getByRole('button', { name: 'Request access', exact: true })
       .click();
@@ -69,7 +69,7 @@ for (const viewport of [
       page.getByRole('button', { name: 'Request sent' })
     ).toBeDisabled();
     await page.getByLabel('Requested access level').click();
-    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+    await page.getByRole('option', { name: 'Edit', exact: true }).click();
     await page.getByRole('button', { name: 'Change request' }).click();
     await expect(
       page.getByRole('button', { name: 'Request sent' })
@@ -84,7 +84,7 @@ for (const viewport of [
       page.getByRole('region', { name: 'Permission requests' })
     ).toContainText('Requested edit access');
     await page.getByLabel('Access to grant').click();
-    await page.getByRole('menuitem', { name: 'Comment', exact: true }).click();
+    await page.getByRole('option', { name: 'Comment', exact: true }).click();
     await page.getByRole('button', { name: 'Grant access' }).click();
     await expect(
       page.getByRole('region', { name: 'Permission requests' })
@@ -110,7 +110,7 @@ test('PDF choices, failed submit, cancellation and denial cooldown', async ({
   await page.getByRole('button', { name: 'Share', exact: true }).click();
   await page.getByLabel('Requested access level').click();
   await expect(
-    page.getByRole('menuitem', { name: 'Edit', exact: true })
+    page.getByRole('option', { name: 'Edit', exact: true })
   ).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page

@@ -194,6 +194,11 @@ describe('OptionSelect', () => {
     expect(panelKeys).toEqual([]);
   });
 
+  it('tells a screen reader that its value is invalid', () => {
+    const { trigger } = setup({ invalid: true });
+    expect(trigger.getAttribute('aria-invalid')).toBe('true');
+  });
+
   it('closes on Tab without choosing', async () => {
     const { changes, trigger } = setup();
     fireEvent.keyDown(trigger, { key: 'ArrowDown' });

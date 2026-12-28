@@ -2,7 +2,7 @@ import {
   DATABASE_QUERY_CHART_MODES,
   type DatabaseQueryDisplayMode,
 } from '@rox-one/lexical-core/nodes/databaseQueryData';
-import { Select, SelectFieldTrigger } from '@ui/components/Select';
+import { OptionSelect } from '@ui/components/OptionSelect';
 import { createMemo, createSignal, Show } from 'solid-js';
 import { match, P } from 'ts-pattern';
 import { QueryResults } from '../components/query-results';
@@ -42,27 +42,13 @@ export function ToolQueryResults(props: {
   return (
     <div class="min-w-0 space-y-3 p-3">
       <div class="flex items-center justify-between gap-3">
-        <Select<DisplayOption>
+        <OptionSelect
+          label="Display database results"
+          size="sm"
           options={modes()}
-          optionValue="value"
-          optionTextValue="label"
-          value={current()}
-          onChange={(option) => option && setDisplay(option.value)}
-        >
-          <Select.Trigger
-            as={SelectFieldTrigger}
-            aria-label="Display database results"
-            class="h-7 rounded px-2 text-xs text-ink outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ink/20"
-          >
-            <Select.Value<DisplayOption>>
-              {(state) => state.selectedOption().label}
-            </Select.Value>
-            <Select.Icon />
-          </Select.Trigger>
-          <Select.Content portalScope="local">
-            <Select.Listbox />
-          </Select.Content>
-        </Select>
+          value={current().value}
+          onChange={setDisplay}
+        />
         <span class="text-xs text-ink-muted">
           {rowCount()} {rowCount() === 1 ? 'row' : 'rows'}
         </span>

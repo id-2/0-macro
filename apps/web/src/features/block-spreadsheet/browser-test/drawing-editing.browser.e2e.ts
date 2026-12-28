@@ -58,9 +58,11 @@ test('a chart of the table around a cell is inserted beside it and edited', asyn
 
   await chart.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Edit chart' });
-  await dialog.getByLabel('Type').selectOption('line');
+  await dialog.getByRole('button', { name: /^Type / }).click();
+  await page.getByRole('option', { name: 'Line', exact: true }).click();
   await dialog.getByLabel('Title').fill('Amounts by item');
-  await dialog.getByLabel('Legend').selectOption('bottom');
+  await dialog.getByRole('button', { name: /^Legend / }).click();
+  await page.getByRole('option', { name: 'Bottom', exact: true }).click();
   await dialog.getByRole('button', { name: 'Apply' }).click();
   const line = page.getByRole('figure', { name: 'Chart: Amounts by item' });
   await expect(line).toBeFocused();

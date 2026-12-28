@@ -8,12 +8,10 @@ import { useEmail } from '@core/context/user';
 import { isMobile } from '@core/mobile/isMobile';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { catchToResult } from '@core/util/result';
-import GoogleIcon from '@icon/rox-google.svg';
 import MicrosoftIcon from '@icon/microsoft-color.svg';
+import GoogleIcon from '@icon/rox-google.svg';
 import CaretUpIcon from '@icon/system/regular/caret-up.svg';
 import { Collapsible } from '@kobalte/core/collapsible';
-import { createSolidMachine } from '@rox-one/machine/solid';
-import { type Span, Telemetry } from '@rox-one/observability';
 import {
   currentQueryAccount,
   isCurrentQueryAccount,
@@ -27,6 +25,8 @@ import {
 } from '@queries/email/imap';
 import { useEmailLinksQuery } from '@queries/email/link';
 import { queryReadyGate } from '@queries/gate';
+import { createSolidMachine } from '@rox-one/machine/solid';
+import { type Span, Telemetry } from '@rox-one/observability';
 import type { Discovery, Endpoint } from '@service-email/generated/schemas';
 import { ImapConnectionErrorCode } from '@service-email/generated/schemas/imapConnectionErrorCode';
 import { UserProvider } from '@service-email/generated/schemas/userProvider';
@@ -38,11 +38,10 @@ import {
   Input,
   Item,
   type ManagedDialogProps,
+  OptionSelect,
   openDialog,
   Panel,
   SecretInput,
-  Select,
-  SelectFieldTrigger,
 } from '@ui';
 import {
   createEffect,
@@ -128,6 +127,7 @@ function EndpointFields(props: {
     }))
   );
   const headingId = createUniqueId();
+  const connectionId = createUniqueId();
   return (
     <div
       role="group"
@@ -153,40 +153,27 @@ function EndpointFields(props: {
             }
           />
         </label>
-        <Select<{ port: number; tls: Endpoint['tls']; label: string }>
-          class="grid gap-1.5 text-sm"
-          options={ports()}
-          value={ports().find((option) => option.port === props.endpoint.port)}
-          optionValue="port"
-          optionTextValue="label"
-          disabled={props.disabled}
-          disallowEmptySelection
-          onChange={(option) => {
-            if (!option) return;
-            const { port, tls } = option;
-            // Kobalte can re-emit a controlled selection when options change.
-            if (port === props.endpoint.port && tls === props.endpoint.tls)
-              return;
-            props.onChange({ ...props.endpoint, port, tls });
-          }}
-        >
-          <Select.Label class="font-medium">
+        <div class="grid gap-1.5 text-sm">
+          <label for={connectionId} class="font-medium">
             {t('imap.connection')}
-          </Select.Label>
-          <Select.Trigger as={SelectFieldTrigger}>
-            <Select.Value<{
-              port: number;
-              tls: Endpoint['tls'];
-              label: string;
-            }>>
-              {(state) => state.selectedOption().label}
-            </Select.Value>
-            <Select.Icon />
-          </Select.Trigger>
-          <Select.Content portalScope="local">
-            <Select.Listbox />
-          </Select.Content>
-        </Select>
+          </label>
+          <OptionSelect
+            id={connectionId}
+            label={t('imap.connection')}
+            options={ports().map(({ port, label }) => ({
+              value: String(port),
+              label,
+            }))}
+            value={String(props.endpoint.port)}
+            disabled={props.disabled}
+            onChange={(value) => {
+              const chosen = ports().find(({ port }) => String(port) === value);
+              if (!chosen) return;
+              const { port, tls } = chosen;
+              props.onChange({ ...props.endpoint, port, tls });
+            }}
+          />
+        </div>
       </div>
       <label class="grid gap-1.5 text-sm">
         <span class="font-medium">{t('imap.username')}</span>

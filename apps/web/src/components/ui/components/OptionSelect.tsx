@@ -3,9 +3,11 @@ import {
   createMemo,
   createSignal,
   type JSX,
+  onCleanup,
   Show,
 } from 'solid-js';
 import { cn } from '../utils/classname';
+import { addCtrlJKMenuNavigation } from '../utils/menuKeyboardNavigation';
 import { createVariants } from '../utils/variants';
 import { Button } from './Button';
 import { Select, SelectFieldTrigger } from './Select';
@@ -181,6 +183,7 @@ export function OptionSelect<Value extends string>(
           id={props.id}
           aria-label={props.label}
           aria-describedby={props.describedBy}
+          aria-invalid={props.invalid || undefined}
           data-testid={props.testId}
         >
           <Show when={selected()}>{(option) => optionIcon(option())}</Show>
@@ -201,7 +204,10 @@ export function OptionSelect<Value extends string>(
           data-owns-keyboard
           class="max-h-[min(20rem,var(--kb-popper-content-available-height))] max-w-[min(24rem,calc(100vw-1rem))]"
         >
-          <Select.Listbox onKeyDown={listKeyDown} />
+          <Select.Listbox
+            ref={(element) => onCleanup(addCtrlJKMenuNavigation(element))}
+            onKeyDown={listKeyDown}
+          />
         </Select.Content>
       </Select>
       <Tooltip.Portal>

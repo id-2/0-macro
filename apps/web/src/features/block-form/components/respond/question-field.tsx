@@ -619,7 +619,13 @@ export function QuestionField(props: {
         >
           <OptionSelect
             id={id()}
-            label={props.column.name}
+            label={
+              props.question.required
+                ? `${props.column.name} (required)`
+                : props.column.name
+            }
+            // An answer whose option was deleted since.
+            placeholder="Choose"
             class="w-full max-w-sm"
             disabled={props.disabled}
             describedBy={describedBy()}
