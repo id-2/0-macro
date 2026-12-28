@@ -12,7 +12,11 @@ import ts from 'typescript6';
 import { describe, expect, test } from 'vitest';
 import { adapterDigest } from '../scripts/adapter-tools';
 import { buildSdk, checkGraph, emit } from '../scripts/graph-check';
-import { affectedOperations, mergeGraphs } from '../scripts/graph-merge';
+import {
+  affectedOperations,
+  mergeGraphs,
+  traceImpact,
+} from '../scripts/graph-merge';
 import { verify } from '../scripts/graph-snapshot';
 import { type GraphSnapshot, GraphStore } from '../scripts/graph-store';
 import { rank, requireCompleteTests } from '../scripts/graph-trials';
@@ -115,6 +119,116 @@ describe('definition merge and impact', () => {
       operations: { ...base.operations, duplicate: 'other' },
     };
     expect(affectedOperations(base, moved, read)).toEqual(['duplicate']);
+  });
+});
+
+describe('static impact trace', () => {
+  test('traces an exact route to callers, aliases and linked tests through cycles', ({
+    onTestFinished,
+  }) => {
+    const directory = mkdtempSync(join(tmpdir(), 'sdk-trace-'));
+    onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
+    const store = new GraphStore(directory);
+    const route = 'sample GET /items/{id}';
+    const node = {
+      source: 'private source',
+      calls: [],
+      routes: [],
+      boundaries: [],
+    };
+    const graph: GraphSnapshot = {
+      version: 1,
+      operations: { Read: 'root', Alias: 'root', Other: 'other' },
+      definitions: {
+        root: store.putDefinition({ ...node, calls: ['middle', 'routeB'] }),
+        middle: store.putDefinition({ ...node, calls: ['routeA'] }),
+        routeA: store.putDefinition({
+          ...node,
+          calls: ['root'],
+          routes: [route],
+          boundaries: ['external()'],
+        }),
+        routeB: store.putDefinition({ ...node, routes: [route] }),
+        other: store.putDefinition({
+          ...node,
+          routes: ['sample POST /items/{id}'],
+        }),
+        'tests/root.test.ts': store.putDefinition({
+          ...node,
+          form: 'test',
+          calls: ['root'],
+        }),
+        'tests/middle.test.ts': store.putDefinition({
+          ...node,
+          form: 'test',
+          calls: ['middle'],
+        }),
+        'tests/other.test.ts': store.putDefinition({
+          ...node,
+          form: 'test',
+          calls: ['other'],
+        }),
+      },
+    };
+    const rev = store.commit(graph, []);
+    const snapshot = store.readRevision(rev).graph;
+    expect(traceImpact(snapshot, 'route', route, store.readDefinition)).toEqual(
+      {
+        selector: { kind: 'route', value: route },
+        coverage: 'partial',
+        status: 'matched',
+        matches: ['routeA', 'routeB'],
+        affectedDefinitions: ['middle', 'root', 'routeA', 'routeB'],
+        operations: [
+          { name: 'Alias', chain: ['root', 'routeB'] },
+          { name: 'Read', chain: ['root', 'routeB'] },
+        ],
+        tests: [
+          {
+            file: 'tests/middle.test.ts',
+            chain: ['tests/middle.test.ts', 'middle', 'routeA'],
+          },
+          {
+            file: 'tests/root.test.ts',
+            chain: ['tests/root.test.ts', 'root', 'routeB'],
+          },
+        ],
+        boundaryDefinitions: ['routeA'],
+      }
+    );
+    expect(
+      traceImpact(snapshot, 'operation', 'Alias', store.readDefinition)
+    ).toMatchObject({
+      matches: ['root'],
+      tests: [
+        {
+          file: 'tests/middle.test.ts',
+          chain: ['tests/middle.test.ts', 'middle', 'routeA', 'root'],
+        },
+        { file: 'tests/root.test.ts', chain: ['tests/root.test.ts', 'root'] },
+      ],
+    });
+    expect(
+      traceImpact(snapshot, 'definition', 'routeB', store.readDefinition)
+    ).toMatchObject({
+      matches: ['routeB'],
+      operations: [{ name: 'Alias' }, { name: 'Read' }],
+    });
+    expect(
+      traceImpact(snapshot, 'route', 'sample GET /items', store.readDefinition)
+    ).toMatchObject({
+      status: 'not-indexed',
+      coverage: 'partial',
+      matches: [],
+      operations: [],
+      tests: [],
+    });
+    expect(
+      traceImpact(snapshot, 'operation', 'toString', store.readDefinition)
+    ).toMatchObject({
+      status: 'not-indexed',
+      operations: [],
+    });
   });
 });
 

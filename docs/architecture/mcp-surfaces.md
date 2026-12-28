@@ -438,6 +438,29 @@ types and behavior. Check coordinated changes in the actual source tree.
 | `check` | Check isolated snippet syntax, optionally just a named closure. Methods and expressions get temporary wrappers. This never resolves imported types. |
 | `build` | Read inputs from the SDK's `tsconfig.build.json`, including generated modules and its exclusions. Skip test and declaration files, then transpile in isolated ES2022 mode. Return module names, output sizes and cache keys. No linking or packaging. |
 
+### Trace API and SDK impact
+
+```sh
+bun run graph trace "$store" "$rev" route 'storage GET /documents/{document_id}/text-content'
+bun run graph trace "$store" "$rev" operation Document.content
+```
+
+The `trace` query starts at an exact stored route key (service, HTTP verb,
+path), a public operation name, or a lexical `definition` label. It follows
+reverse resolved call edges to SDK callers and linked test files. Each
+operation and test includes one shortest chain from its root to a matched
+definition, with deterministic tie breaking. Aliases and cycles are handled;
+identical routes in different definitions are separate matches. Boundary
+labels identify affected definitions with recorded calls outside the graph.
+
+The report is read-only and contains labels, not stored source or argument
+values. `not-indexed` exits nonzero and does not mean a route or operation
+has no callers. A `matched` report is also partial: linked tests are
+candidates, not proof of coverage or a complete test selection. This is the
+stored SDK-to-API relationship, not a Rust backend or extension dependency
+graph. Server-only changes, types, dynamic calls and unindexed test suites
+can be missed. Do not skip full checks on the basis of this report.
+
 Snapshot collection still constructs the compiler program. Changes outside
 resolved function calls can escape impact analysis. Keep the full project
 type checks and tests. The isolated emit cache uses the compiler version,
