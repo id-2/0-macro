@@ -9,10 +9,12 @@ import { createFallback } from 'ai-fallback';
 import { Hono } from 'hono';
 import * as z from 'zod';
 import { type Bindings, getEnv } from '../env';
+import { modelFailure } from '../model-failure';
 import {
   type ProviderModel,
   reportingAccountFailures,
 } from '../provider-account';
+import { roxGatewayModel } from '../rox-gateway';
 import {
   type EditMode,
   type Model,
@@ -122,15 +124,25 @@ const EditBody = z
     }
   );
 
+/**
+ * The fast mode's caller waits for the response, and Cloudflare gives up on a
+ * proxied one after 125 s. This leaves room to apply the edit and answer.
+ */
+const FAST_BUDGET_MS = 100_000;
+
 /** Resolve the mode's model lists into live models (single) or fallback
  *  chains (multiple, advancing on provider errors/rate limits). Roles the mode
  *  does not run are left unresolved, so their providers' keys are never
- *  required. The schema refinements guarantee the mode's roles are present. */
+ *  required. The schema refinements guarantee the mode's roles are present.
+ *
+ *  With `ROX_API_KEY` set, Rox's gateway serves every role instead of the
+ *  models the request names. `needsImages` keeps the named models: the gateway's
+ *  Chat Completions API takes no images from tools. */
 export function buildModels(
   env: ReturnType<typeof getEnv>,
   models: EditModels,
   mode: EditMode,
-  onFallback?: () => void
+  { onFallback, needsImages = false }: BuildModelsOptions = {}
 ): ResolvedModels {
   const resolveOne = ({ provider, model }: Model) => {
     const { key, create } = PROVIDERS[provider];
@@ -140,7 +152,14 @@ export function buildModels(
     }
     return reportingAccountFailures(provider, create({ apiKey })(model));
   };
+  const gateway = needsImages
+    ? undefined
+    : roxGatewayModel(
+        env,
+        mode === 'fast' ? { budgetMs: FAST_BUDGET_MS } : undefined
+      );
   const resolveModel = (specs: Model[]): LanguageModel => {
+    if (gateway) return gateway;
     const resolved = specs.map(resolveOne);
     if (resolved.length === 1) return resolved[0];
     return createFallback({
@@ -165,6 +184,12 @@ export function buildModels(
     },
   };
 }
+
+type BuildModelsOptions = {
+  onFallback?: () => void;
+  /** The caller shows the model images, some of them as tool results. */
+  needsImages?: boolean;
+};
 
 type EditModels = z.infer<typeof EditBody>['models'];
 
@@ -225,7 +250,9 @@ edit.post('/', zValidator('json', EditBody), async (c) => {
             source,
             documentId,
             prompt,
-            models: buildModels(env, models, mode, () => modelFallbacks++),
+            models: buildModels(env, models, mode, {
+              onFallback: () => modelFallbacks++,
+            }),
             mode,
             editor,
             typingAnimations,
@@ -248,6 +275,7 @@ edit.post('/', zValidator('json', EditBody), async (c) => {
           return result;
         } catch (err) {
           span.setAttr('edit.aborted', signal.aborted);
+          span.setAttr('edit.model_failure', modelFailure(err)?.code);
           span.error(err);
           throw err;
         } finally {
@@ -282,6 +310,13 @@ edit.post('/', zValidator('json', EditBody), async (c) => {
     if (!signal.aborted) {
       console.error('edit session failed:', err.message, err.stack);
     }
+    const failure = signal.aborted ? undefined : modelFailure(err);
+    // 503, because Cloudflare replaces the body of a proxied 502 or 504.
+    if (failure)
+      return c.json(
+        { error: `${failure.message} (${err.message})`, code: failure.code },
+        503
+      );
     const status = (signal.aborted ? 499 : 502) as 502;
     return c.json({ error: err.message }, status);
   }

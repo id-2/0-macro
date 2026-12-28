@@ -10,11 +10,14 @@ EXPOSE 8933
 
 CMD ["sh", "-c", "\
   bun scripts/generate-sandbox.ts && \
-  printf 'OPENAI_API_KEY=%s\\nANTHROPIC_API_KEY=%s\\nCEREBRAS_API_KEY=%s\\n' \
+  rm -f .dev.vars && \
+  (umask 077 && printf 'OPENAI_API_KEY=%s\\nANTHROPIC_API_KEY=%s\\nCEREBRAS_API_KEY=%s\\nROX_API_KEY=%s\\nROX_API_BASE=%s\\n' \
     \"${OPENAI_API_KEY}\" \
     \"${ANTHROPIC_API_KEY}\" \
     \"${CEREBRAS_API_KEY}\" \
-    > .dev.vars && \
+    \"${ROX_API_KEY:-}\" \
+    \"${ROX_API_BASE:-}\" \
+    > .dev.vars) && \
   npx wrangler dev \
     --env local \
     --ip 0.0.0.0 \

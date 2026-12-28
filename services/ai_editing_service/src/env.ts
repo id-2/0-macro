@@ -16,6 +16,11 @@ export type Bindings = CanvasBrowserConfig & {
   OPENAI_API_KEY: string | undefined;
   /** Optional: only needed when a request names the `google` provider. */
   GOOGLE_GENERATIVE_AI_API_KEY: string | undefined;
+  /** Optional: when set, document and spreadsheet edits run on Rox's own AI
+   * gateway, and the vendor keys above may be left out. */
+  ROX_API_KEY: string | undefined;
+  /** Optional: the gateway's address; empty means `https://api.rox.one/v1`. */
+  ROX_API_BASE: string | undefined;
   SYNC_WS_BASE: string;
   /** Per document: the turn that edit sessions write in. */
   DOCUMENT_TURN: {
@@ -39,18 +44,27 @@ function validateEnv(rawEnv: Bindings) {
     CEREBRAS_API_KEY,
     OPENAI_API_KEY,
     GOOGLE_GENERATIVE_AI_API_KEY,
+    ROX_API_KEY,
+    ROX_API_BASE,
     SYNC_WS_BASE,
     TRACE_ADMIN_KEY,
     INTERNAL_API_KEY,
   } = rawEnv;
+  const vendorKey = () =>
+    ROX_API_KEY?.trim()
+      ? str({ default: '', allowEmpty: true })
+      : str({ allowEmpty: false });
   return envsafe(
     {
-      ANTHROPIC_API_KEY: str({ allowEmpty: false }),
-      CEREBRAS_API_KEY: str({ allowEmpty: false }),
-      OPENAI_API_KEY: str({ allowEmpty: false }),
+      ANTHROPIC_API_KEY: vendorKey(),
+      CEREBRAS_API_KEY: vendorKey(),
+      OPENAI_API_KEY: vendorKey(),
       // Empty when unset; resolving a `google` model then fails loudly at
       // request time instead of blocking every other request at boot.
       GOOGLE_GENERATIVE_AI_API_KEY: str({ default: '', allowEmpty: true }),
+      // Empty when unset; edits then use the vendor each request names.
+      ROX_API_KEY: str({ default: '', allowEmpty: true }),
+      ROX_API_BASE: str({ default: '', allowEmpty: true }),
       SYNC_WS_BASE: str({ allowEmpty: false }),
       // Empty when unset; the trace-read endpoint stays closed until it's set.
       TRACE_ADMIN_KEY: str({ default: '', allowEmpty: true }),
@@ -63,6 +77,8 @@ function validateEnv(rawEnv: Bindings) {
         CEREBRAS_API_KEY,
         OPENAI_API_KEY,
         GOOGLE_GENERATIVE_AI_API_KEY,
+        ROX_API_KEY,
+        ROX_API_BASE,
         SYNC_WS_BASE,
         TRACE_ADMIN_KEY,
         INTERNAL_API_KEY,
