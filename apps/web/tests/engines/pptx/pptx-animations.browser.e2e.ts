@@ -42,7 +42,8 @@ test('animates shapes from the Animations tab and plays them in the show', async
   await clickAt(page, 360, 160);
   await page.getByTestId('pptx-animation-gallery').click();
   await page.getByTestId('pptx-animation-entrance-zoom').click();
-  await page.getByTestId('pptx-animation-start').selectOption('afterPrevious');
+  await page.getByTestId('pptx-animation-start').click();
+  await page.getByRole('option', { name: 'After Previous' }).click();
   const duration = page.getByTestId('pptx-animation-duration');
   await duration.fill('1');
   await duration.press('Enter');

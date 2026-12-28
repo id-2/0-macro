@@ -25,6 +25,26 @@ pub enum ExternalChatProvider {
     #[serde(rename = "whatsapp")]
     #[strum(serialize = "whatsapp")]
     WhatsApp,
+    /// A person's own Telegram bot.
+    #[serde(rename = "telegram")]
+    #[strum(serialize = "telegram")]
+    Telegram,
+    /// A person's own MAX bot.
+    #[serde(rename = "max")]
+    #[strum(serialize = "max")]
+    Max,
+    /// A person's own VK Teams bot.
+    #[serde(rename = "vk_teams")]
+    #[strum(serialize = "vk_teams")]
+    VkTeams,
+    /// A person's own Bitrix24 chat bot.
+    #[serde(rename = "bitrix24")]
+    #[strum(serialize = "bitrix24")]
+    Bitrix24,
+    /// A person's own Lark (Feishu) app bot.
+    #[serde(rename = "lark")]
+    #[strum(serialize = "lark")]
+    Lark,
 }
 
 impl ExternalChatProvider {
@@ -32,6 +52,11 @@ impl ExternalChatProvider {
     pub fn label(self) -> &'static str {
         match self {
             Self::WhatsApp => "WhatsApp",
+            Self::Telegram => "Telegram",
+            Self::Max => "MAX",
+            Self::VkTeams => "VK Teams",
+            Self::Bitrix24 => "Bitrix24",
+            Self::Lark => "Lark",
         }
     }
 }

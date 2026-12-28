@@ -1,6 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { Button, ToggleSwitch } from '@ui';
+import { Button, OptionSelect, ToggleSwitch } from '@ui';
 import { createEffect, createSignal, For, Show } from 'solid-js';
 import {
   SettingsCard,
@@ -303,27 +303,30 @@ export function ProfilePrivacy() {
                     stackOnNarrow
                     label={t('roxAccount.profileDmPolicyLabel')}
                   >
-                    <select
-                      aria-label={t('roxAccount.profileDmPolicyLabel')}
-                      class="settings-input w-56 max-w-full"
+                    <OptionSelect<DmPolicy>
+                      label={t('roxAccount.profileDmPolicyLabel')}
+                      class="w-56 max-w-full"
+                      options={[
+                        {
+                          value: 'everyone',
+                          label: t('roxAccount.profileDmEveryone'),
+                        },
+                        {
+                          value: 'requests',
+                          label: t('roxAccount.profileDmRequests'),
+                        },
+                        {
+                          value: 'friends',
+                          label: t('roxAccount.profileDmFriends'),
+                        },
+                        {
+                          value: 'nobody',
+                          label: t('roxAccount.profileDmNobody'),
+                        },
+                      ]}
                       value={dmPolicyDraft()}
-                      onChange={(event) =>
-                        setDmPolicyDraft(event.currentTarget.value as DmPolicy)
-                      }
-                    >
-                      <option value="everyone">
-                        {t('roxAccount.profileDmEveryone')}
-                      </option>
-                      <option value="requests">
-                        {t('roxAccount.profileDmRequests')}
-                      </option>
-                      <option value="friends">
-                        {t('roxAccount.profileDmFriends')}
-                      </option>
-                      <option value="nobody">
-                        {t('roxAccount.profileDmNobody')}
-                      </option>
-                    </select>
+                      onChange={setDmPolicyDraft}
+                    />
                   </SettingsRow>
                 </SettingsCard>
               </SettingsSection>

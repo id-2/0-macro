@@ -38,7 +38,7 @@ export function HomeWidgetFrame(props: {
     <section
       data-testid={`${props.id}-widget`}
       aria-label={title()}
-      class="flex h-full min-w-0 flex-col rounded-2xl border border-edge-muted bg-surface p-4"
+      class="flex h-full min-w-0 flex-col rounded-2xl border border-edge-muted bg-[var(--color-card,var(--color-surface))] p-4"
     >
       <header class="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
         <Dynamic

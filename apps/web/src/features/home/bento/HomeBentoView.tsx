@@ -198,7 +198,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
   return (
     <div
       data-testid="home-bento-view"
-      class="flex size-full min-h-0 min-w-0 bg-panel text-ink"
+      class="flex size-full min-h-0 min-w-0 bg-panel theme-backdrop text-ink"
     >
       <div class="@container/home flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <header class="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-1 touch:pt-(--mobile-content-inset-top)">

@@ -1,13 +1,12 @@
 import { t } from '@app/lib/i18n';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import XIcon from '@icon/system/regular/x.svg';
-import { Button } from '@ui';
+import { Button, OptionSelect } from '@ui';
 import { For, Show } from 'solid-js';
 import {
   MAX_PAYLOAD_TESTS,
   type PayloadTestDraft,
   type PayloadTestOp,
-  payloadTestSchema,
 } from '../core/routine-triggers';
 
 const operations: { value: PayloadTestOp; label: string }[] = [
@@ -77,23 +76,13 @@ export function RoutinePayloadTests(props: {
                 }
                 class="min-w-0 rounded-md border border-edge-muted bg-input px-2 py-1.5 text-xs outline-none focus:border-accent"
               />
-              <select
-                aria-label={t('routinesUi.comparison')}
+              <OptionSelect
+                label={t('routinesUi.comparison')}
+                size="row"
+                options={operations}
                 value={test.op}
-                onChange={(e) => {
-                  const op = payloadTestSchema.shape.op.safeParse(
-                    e.currentTarget.value
-                  );
-                  if (op.success) update(index(), { op: op.data });
-                }}
-                class="min-w-0 rounded-md border border-edge-muted bg-input px-2 py-1.5 text-xs outline-none focus:border-accent"
-              >
-                <For each={operations}>
-                  {(operation) => (
-                    <option value={operation.value}>{operation.label}</option>
-                  )}
-                </For>
-              </select>
+                onChange={(op) => update(index(), { op })}
+              />
               <Show when={test.op !== 'exists' && test.op !== 'missing'}>
                 <input
                   aria-label={t('routinesUi.value')}

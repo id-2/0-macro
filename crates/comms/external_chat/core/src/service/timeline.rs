@@ -8,6 +8,11 @@ use permissions_types::share_permission::{
     team_share::{TeamShareLevel, TeamShareRequest, authorize_team_share},
 };
 use rox_user_id::user_id::RoxUserIdStr;
+use std::collections::{BTreeMap, HashMap};
+
+/// Why the viewer cannot send, the chat's community and its picture.
+type ProviderView = (Option<ReplyBlock>, Option<CommunityReference>, Option<Uuid>);
+
 impl<P: ChatProvider> ExternalChatService<P> {
     /// List all shared chats, including for viewers with no provider account.
     #[tracing::instrument(name = "whatsapp.linked.list", skip_all, err, fields(count))]
@@ -16,34 +21,52 @@ impl<P: ChatProvider> ExternalChatService<P> {
         user: &RoxUserIdStr<'_>,
     ) -> ExternalChatResult<Vec<ExternalChatSummary>> {
         let records = self.timeline.visible_chats(user).await?;
-        let account = self.provider.account(user).await?;
         tracing::Span::current().record("count", records.len());
-        let chats: Vec<ChatRef> = records.iter().map(|record| record.chat.clone()).collect();
-        let sending = match &account {
-            Some(account) if account.connected && !chats.is_empty() => {
-                self.provider.sending_facts(account, &chats).await?
-            }
-            _ => vec![],
-        };
-        let (communities, pictures) = if chats.is_empty() {
-            (vec![], vec![])
-        } else {
-            (
-                self.provider.communities(&chats).await?,
-                self.provider.pictures(&chats).await?,
-            )
-        };
-        let mut sending = sending.into_iter();
+        let mut chats: BTreeMap<&'static str, Vec<ChatRef>> = BTreeMap::new();
+        for record in &records {
+            chats
+                .entry(record.chat.provider.into())
+                .or_default()
+                .push(record.chat.clone());
+        }
+        let mut views = HashMap::with_capacity(records.len());
+        for chats in chats.values() {
+            self.provider_views(user, chats, &mut views).await?;
+        }
         Ok(records
             .into_iter()
-            .zip(communities)
-            .zip(pictures)
-            .map(|((record, community), picture)| {
-                let facts = sending.next();
-                let reason = reply_block(account.as_ref(), &record.chat, facts.as_ref());
+            .map(|record| {
+                let (reason, community, picture) =
+                    views.remove(&record.chat.id).unwrap_or_default();
                 record.facts.summary(reason, community, picture)
             })
             .collect())
+    }
+    /// What the provider of `chats`, all of one provider, adds to the list.
+    async fn provider_views(
+        &self,
+        user: &RoxUserIdStr<'_>,
+        chats: &[ChatRef],
+        views: &mut HashMap<Uuid, ProviderView>,
+    ) -> ExternalChatResult<()> {
+        let Some(first) = chats.first() else {
+            return Ok(());
+        };
+        let account = self.provider.account(first.provider, user).await?;
+        let sending = match &account {
+            Some(account) if account.connected => {
+                self.provider.sending_facts(account, chats).await?
+            }
+            _ => vec![],
+        };
+        let communities = self.provider.communities(chats).await?;
+        let pictures = self.provider.pictures(chats).await?;
+        let mut sending = sending.into_iter();
+        for ((chat, community), picture) in chats.iter().zip(communities).zip(pictures) {
+            let reason = reply_block(account.as_ref(), chat, sending.next().as_ref());
+            views.insert(chat.id, (reason, community, picture));
+        }
+        Ok(())
     }
     /// Authorized chat detail, standard sharing and own sending identity.
     #[tracing::instrument(name = "whatsapp.linked.detail", skip_all, err, fields(chat_id))]
@@ -60,7 +83,7 @@ impl<P: ChatProvider> ExternalChatService<P> {
             .ok_or(ExternalChatError::NotFound)?;
         // A bot viewer reads, but has no provider account of its own.
         let account = match access.get_authenticated_user() {
-            Ok(person) => self.provider.account(person).await?,
+            Ok(person) => self.provider.account(chat.provider, person).await?,
             Err(_) => None,
         };
         let facts = self.timeline.chat_facts(id, user).await?;
@@ -163,7 +186,7 @@ impl<P: ChatProvider> ExternalChatService<P> {
         let deliveries = if ids.is_empty() {
             vec![]
         } else {
-            self.provider.delivery_states(chat.id, viewer, &ids).await?
+            self.provider.delivery_states(chat, viewer, &ids).await?
         };
         Ok(messages
             .into_iter()
@@ -193,7 +216,12 @@ impl<P: ChatProvider> ExternalChatService<P> {
         access: &EntityAccessReceipt<T>,
     ) -> ExternalChatResult<Vec<SendProgress>> {
         let (user, id) = receipt_scope(access)?;
-        self.provider.open_sends(id, user).await
+        let chat = self
+            .chats
+            .chat(id)
+            .await?
+            .ok_or(ExternalChatError::NotFound)?;
+        self.provider.open_sends(&chat, user).await
     }
     /// Read standard permission settings.
     pub async fn permissions<T: RequiredPermission>(
@@ -225,7 +253,7 @@ impl<P: ChatProvider> ExternalChatService<P> {
             .flatten()
             .is_some_and(|level| level != AccessLevel::View)
         {
-            return Err(ExternalChatError::Invalid("WhatsApp chats are shared read-only").into());
+            return Err(ExternalChatError::Invalid("external chats are shared read-only").into());
         }
         validate_channel_grants(
             update
@@ -265,7 +293,7 @@ fn validate_channel_grants(grants: &[UpdateChannelSharePermission]) -> ExternalC
             || !read_only
         {
             return Err(ExternalChatError::Invalid(
-                "WhatsApp chats are shared read-only with a channel",
+                "external chats are shared read-only with a channel",
             )
             .into());
         }
