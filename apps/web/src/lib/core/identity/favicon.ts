@@ -1,6 +1,8 @@
 import {
   frame,
+  holdMs,
   ink,
+  inkFor,
   introMs,
   type MarkState,
   pen,
@@ -76,13 +78,15 @@ export function attachFavicon(link: HTMLLinkElement) {
     window.clearTimeout(timer);
     if (!ctx) return;
     const elapsed = performance.now() - start;
-    if (state === 'intro' && elapsed >= introMs) state = 'idle';
+    if (state === 'intro' && (elapsed >= introMs || motion?.matches))
+      state = 'idle';
     const moving =
       !document.hidden &&
       !motion?.matches &&
       (state === 'intro' || state === 'upload' || state === 'download');
     const d = moving ? frame(state, elapsed) : still(state);
-    const key = d + (badge ?? '');
+    const stroke = inkFor(state);
+    const key = d + stroke + (badge ?? '');
     if (key !== previous) {
       previous = key;
       ctx.setTransform(0.48, 0, 0, 0.48, 0, 0);
@@ -91,7 +95,7 @@ export function attachFavicon(link: HTMLLinkElement) {
       ctx.beginPath();
       ctx.roundRect(0, 0, 100, 100, 20);
       ctx.fill();
-      ctx.strokeStyle = ink;
+      ctx.strokeStyle = stroke;
       ctx.lineWidth = pen;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
@@ -110,7 +114,13 @@ export function attachFavicon(link: HTMLLinkElement) {
       link.href = canvas.toDataURL();
     }
     // A single, bounded intro. No timer for idle tabs or background transfers.
-    if (moving) timer = window.setTimeout(draw, state === 'intro' ? 83 : 125);
+    if (moving) {
+      const delay =
+        state === 'intro'
+          ? Math.min(introMs - elapsed, Math.max(83, holdMs(state, elapsed)))
+          : 125;
+      timer = window.setTimeout(draw, Math.ceil(delay));
+    }
   }
   document.addEventListener('visibilitychange', draw);
   motion?.addEventListener?.('change', draw);

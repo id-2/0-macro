@@ -10,7 +10,7 @@ feeds the same handler from a queue. Both build `Context::from_env`.
 
 ## Checks
 
-- `cargo test -p docx_unzip_handler` needs local RoxDB (`just run_dbs`,
+- `just rust-test -p docx_unzip_handler` needs local RoxDB (`just run_dbs`,
   `just initialize_dbs`, and the README's `uuid-ossp` extension).
 - After schema or query changes, `nix develop --command just prepare_db` from
   the repository root before `make build`.

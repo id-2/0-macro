@@ -1,5 +1,10 @@
 import { CRM_RECORD_PROPERTY_ORDER } from '@app/features/crm/crm-record-properties';
 import { EntityPropertiesSection } from '@app/features/property/side-panel/properties';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import { SYSTEM_PROPERTY_IDS } from '@property/identifiers';
 import type { EntityProperty, Property } from '@property/types';
 import {
@@ -10,13 +15,20 @@ import {
   within,
 } from '@solidjs/testing-library';
 import { createSignal, type JSX } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
-  closePropertyEditor,
-  propertyEditorOpen,
-  propertyEditorState,
-} from '../../../property/editor/state/propertyEditor';
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { closePropertyEditor } from '../../../property/editor/state/propertyEditor';
 import { useMarkdownPanelRows } from './markdown-panel-rows';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 type AccessState = 'pending' | 'allowed' | 'denied' | 'error';
 type TeamQuery = { isPending: boolean; data: unknown };
@@ -30,7 +42,30 @@ const mocks = vi.hoisted(() => ({
   properties: (() => []) as () => Property[],
   pins: [] as string[],
   save: vi.fn(),
+  addProperty: undefined as
+    | { selectorHiddenDefinitionIds: () => string[] }
+    | undefined,
 }));
+// The open Add property popover; tests read what it leaves out.
+vi.mock('@property/component/add-property/AddPropertyPopover', async () => {
+  const { usePropertiesContext } = await import(
+    '@property/context/PropertiesContext'
+  );
+  const { Show } = await import('solid-js');
+  return {
+    AddPropertyPopover: (props: { open: boolean }) => {
+      const ctx = usePropertiesContext();
+      return (
+        <Show when={props.open}>
+          {(() => {
+            mocks.addProperty = ctx;
+            return null;
+          })()}
+        </Show>
+      );
+    },
+  };
+});
 
 vi.mock('@service-storage/crm-access-authority', () => ({
   crmAccessAuthority: {
@@ -250,6 +285,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   closePropertyEditor();
+  mocks.addProperty = undefined;
   cleanup();
 });
 
@@ -336,8 +372,7 @@ it('leaves Companies and Contacts out of Add property on a task that shows their
 
   await fireEvent.click(screen.getByRole('button', { name: 'Add property' }));
 
-  expect(propertyEditorOpen()).toBe(true);
-  expect(propertyEditorState.hiddenDefinitionIds).toEqual(
+  expect(mocks.addProperty?.selectorHiddenDefinitionIds()).toEqual(
     expect.arrayContaining([
       SYSTEM_PROPERTY_IDS.COMPANIES,
       SYSTEM_PROPERTY_IDS.CONTACTS,
@@ -351,8 +386,7 @@ it('leaves Companies and Contacts out of Add property for someone who cannot use
 
   await fireEvent.click(screen.getByRole('button', { name: 'Add property' }));
 
-  expect(propertyEditorOpen()).toBe(true);
-  expect(propertyEditorState.hiddenDefinitionIds).toEqual(
+  expect(mocks.addProperty?.selectorHiddenDefinitionIds()).toEqual(
     expect.arrayContaining([
       SYSTEM_PROPERTY_IDS.PROJECT,
       SYSTEM_PROPERTY_IDS.COMPANIES,
@@ -606,8 +640,7 @@ it("leaves Companies and Contacts out of a plain document's Add property for som
 
   await fireEvent.click(screen.getByRole('button', { name: 'Add property' }));
 
-  expect(propertyEditorOpen()).toBe(true);
-  const hidden = propertyEditorState.hiddenDefinitionIds ?? [];
+  const hidden = mocks.addProperty?.selectorHiddenDefinitionIds() ?? [];
   expect(hidden).toEqual(
     expect.arrayContaining([
       SYSTEM_PROPERTY_IDS.COMPANIES,

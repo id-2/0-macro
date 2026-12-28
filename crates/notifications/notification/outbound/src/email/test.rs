@@ -42,7 +42,7 @@ fn from_header_caps_the_name() {
 fn from_header_encodes_a_non_ascii_name() {
     assert_eq!(
         from_header(FROM, Some("José")),
-        "=?UTF-8?Q?Jos=C3=A9_=28via_Macro=29?= <no-reply@rox.one>"
+        "=?UTF-8?Q?Jos=C3=A9_=28via_Rox=29?= <no-reply@rox.one>"
     );
 }
 
@@ -64,7 +64,7 @@ fn from_header_splits_a_long_non_ascii_name_into_short_encoded_words() {
         .iter()
         .map(|word| &word["=?UTF-8?Q?".len()..word.len() - "?=".len()])
         .collect();
-    assert_eq!(text, format!("{}_=28via_Macro=29", "=C3=A9".repeat(64)));
+    assert_eq!(text, format!("{}_=28via_Rox=29", "=C3=A9".repeat(64)));
 }
 
 #[test]

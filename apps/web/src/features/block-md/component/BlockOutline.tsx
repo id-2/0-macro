@@ -5,13 +5,14 @@ import CaretUp from '@icon/system/regular/caret-up.svg';
 import More from '@icon/system/regular/dots-three.svg';
 import Close from '@icon/system/regular/x.svg';
 import { Key } from '@solid-primitives/keyed';
-import { Button, Scroll } from '@ui';
+import { Button } from '@ui';
 import type { LexicalEditor, NodeKey } from 'lexical';
 import { createMemo, createSignal, onCleanup, onMount, Show } from 'solid-js';
 import {
   BlockReferenceButton,
   BlockReferenceExcerpts,
 } from './BlockReferences';
+import { BlockScroll } from './BlockScroll';
 import { BlockWorkspace } from './BlockWorkspace';
 import {
   $isOutlineTarget,
@@ -189,7 +190,7 @@ export function BlockOutline(props: {
         requestedView={props.requestedView}
         ready={props.ready}
       >
-        <Scroll
+        <BlockScroll
           scrollRef={(el) => {
             list = el;
           }}
@@ -352,7 +353,7 @@ export function BlockOutline(props: {
               }}
             </Key>
           </div>
-        </Scroll>
+        </BlockScroll>
       </BlockWorkspace>
     </nav>
   );

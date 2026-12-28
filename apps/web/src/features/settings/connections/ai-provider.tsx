@@ -1,4 +1,9 @@
 import { t } from '@app/lib/i18n';
+import {
+  githubPullRequestOpenTarget,
+  parseGithubPullRequestOpenTarget,
+  setGithubPullRequestOpenTarget,
+} from '@app/preferences/github-pull-request-open';
 import { toast } from '@core/component/Toast/Toast';
 import { createConnectAction } from '@core/connectors/connect-action';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -10,19 +15,27 @@ import {
 import { Skeleton } from '@ui/components/Skeleton';
 import { createSignal, Show, Suspense } from 'solid-js';
 import { match } from 'ts-pattern';
+import { SettingsSelect } from '../components/settings-select';
 import { type ConnectionState, StatusDot } from '../integration-ui';
 import {
   IntegrationRow,
   SettingsCard,
   SettingsPage,
+  SettingsRow,
   SettingsSection,
 } from '../primitives';
 import { AiGrantActions } from './ai-grant-actions';
 import { connectionFacts } from './connection-facts';
 import {
+  confirmThirdPartyConnect,
+  SourceNotice,
+  sourceName,
+} from './connection-source';
+import {
   type DisconnectConfirm,
   DisconnectConfirmDialog,
 } from './disconnect-confirm';
+import { useFeaturedOffer } from './featured-offer';
 import { ConnectionFactList } from './integration-details';
 import {
   type CapabilityStatus,
@@ -31,7 +44,9 @@ import {
   type CuratedAiProvider,
   capabilityFor,
 } from './model';
+import { reconnectAsked } from './notices';
 import { providerIcon } from './provider-meta';
+import { RowNotices } from './row-notices';
 import { SlackChannelImportCard } from './slack-channel-import/SlackChannelImportCard';
 import { useConnectionsView } from './view-state';
 
@@ -70,10 +85,30 @@ export function AiProviderPage(props: {
   const row = () => capabilityFor(props.model, props.provider);
   const status = () => row()?.status ?? 'not-connected';
   const indicator = () => statusIndicator(status());
-  // The connection's own name, when it says more than the app's.
+  const offer = useFeaturedOffer(props.provider);
+  // Before connecting, the catalog decides whether the app can be connected
+  // and what it says about it.
+  const notHeld = () => status() === 'not-connected';
+  const connectable = () => !notHeld() || offer().connectable;
+  // A held connection can be connected again only where the server says a
+  // new connection goes somewhere; otherwise Reconnect would only fail.
+  const reconnectable = () => row()?.connectable ?? true;
+  const notices = () => (notHeld() ? offer().notices : (row()?.notices ?? []));
+  // Who serves the held connection; before connecting, who connecting it
+  // would go through, as the catalog says.
+  const source = () => row()?.source ?? offer().source;
+  // The connection's own name, when it says more than the app's, and who
+  // serves it.
   const facts = () => {
     const account = row()?.account;
-    return account && account !== copy.title ? account : undefined;
+    const served = source();
+    const parts = [
+      account && account !== copy.title ? account : undefined,
+      served
+        ? t('settingsIntegrations.servedBy', { source: sourceName(served) })
+        : undefined,
+    ].filter((part): part is string => part !== undefined);
+    return parts.length > 0 ? parts.join(' · ') : undefined;
   };
   const update = useUpdateConnectorMutation();
   const remove = useRemoveConnectorMutation();
@@ -121,6 +156,13 @@ export function AiProviderPage(props: {
     });
 
   const startConnect = () => fireAndForget(connect(), 'connections-settings');
+  // A first connect says who would serve it before anything is connected.
+  async function connectAfterNotice() {
+    const goOn = await confirmThirdPartyConnect(source(), { app: copy.title });
+    if (goOn) await connect();
+  }
+  const startFirstConnect = () =>
+    fireAndForget(connectAfterNotice(), 'connections-settings');
 
   return (
     <SettingsPage
@@ -138,15 +180,21 @@ export function AiProviderPage(props: {
             status={
               <StatusDot state={indicator().state} label={indicator().label} />
             }
-            description={indicator().label}
+            description={
+              (notHeld() ? offer().statusLabel : undefined) ?? indicator().label
+            }
             facts={facts()}
-            muted={status() === 'off'}
+            notices={<RowNotices notices={notices()} app={copy.title} />}
+            muted={status() === 'off' || !connectable()}
           >
             <AiGrantActions
               status={status()}
               held={row() !== undefined}
+              connectable={connectable()}
+              reconnectable={reconnectable()}
               needsMoreAccess={row()?.needsMoreAccess ?? false}
-              onConnect={startConnect}
+              reconnectOffered={reconnectAsked(row()?.notices ?? [])}
+              onConnect={startFirstConnect}
               onReconnect={startConnect}
               onEnable={() => setEnabled(true)}
               onDisable={() => setEnabled(false)}
@@ -156,8 +204,20 @@ export function AiProviderPage(props: {
               removePending={remove.isPending}
             />
           </IntegrationRow>
+          <Show when={source()}>
+            {(served) => (
+              <SourceNotice
+                source={served()}
+                subject={{ app: copy.title }}
+                class="mx-4 mb-3"
+              />
+            )}
+          </Show>
         </SettingsCard>
       </SettingsSection>
+      <Show when={props.provider === 'github'}>
+        <GithubPullRequestOpenSetting />
+      </Show>
       <SettingsSection title={t('settingsIntegrations.aboutConnection')}>
         <SettingsCard>
           <div class="p-5 touch:p-4">
@@ -191,5 +251,49 @@ export function AiProviderPage(props: {
         onClose={() => setDisconnect(null)}
       />
     </SettingsPage>
+  );
+}
+
+/**
+ * Per-device preference for whether clicking a GitHub pull request opens
+ * Macro's native PR view or goes straight to github.com.
+ */
+export function GithubPullRequestOpenSetting() {
+  return (
+    <SettingsSection
+      title={t('settingsIntegrations.githubPullRequests')}
+      target="When clicking a GitHub pull request"
+    >
+      <SettingsCard>
+        <SettingsRow
+          stackOnNarrow
+          label={t('settingsIntegrations.githubPullRequestClick')}
+          description={t(
+            'settingsIntegrations.githubPullRequestClickDescription'
+          )}
+        >
+          <SettingsSelect
+            label={t('settingsIntegrations.githubPullRequestClick')}
+            class="w-full @[460px]:w-auto @[460px]:min-w-48"
+            options={[
+              {
+                id: 'macro',
+                name: t('settingsIntegrations.githubPullRequestOpenInMacro'),
+              },
+              {
+                id: 'github',
+                name: t('settingsIntegrations.githubPullRequestOpenOnGithub'),
+              },
+            ]}
+            value={githubPullRequestOpenTarget()}
+            onChange={(id) =>
+              setGithubPullRequestOpenTarget(
+                parseGithubPullRequestOpenTarget(id)
+              )
+            }
+          />
+        </SettingsRow>
+      </SettingsCard>
+    </SettingsSection>
   );
 }

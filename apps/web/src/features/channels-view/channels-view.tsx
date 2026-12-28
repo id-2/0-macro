@@ -14,7 +14,10 @@ import { t } from '@app/lib/i18n';
 import { SplitRouter } from '@app/lib/split-router';
 import { usePending } from '@app/observability/flow';
 import { ChannelDetailLayout } from '@channel/Channel/ChannelDetailLayout';
-import { ChannelLoading } from '@channel/Channel/ChannelLoading';
+import {
+  ChannelDetailLoading,
+  ChannelLoading,
+} from '@channel/Channel/ChannelLoading';
 import { useChannelByIdQuery } from '@channel/Channel/channel-entity';
 import { ChannelAccessDenied } from '@channel/ChannelAccessDenied';
 import { ChannelUnavailable } from '@channel/components/ChannelUnavailable';
@@ -54,10 +57,14 @@ import { MAX_PINNED_CHANNELS } from './components/ChannelPins';
 import { ChannelsMobileView } from './components/ChannelsMobileView';
 import { ChannelsTouchSidebar } from './components/ChannelsTouchSidebar';
 import { ChannelsViewMain } from './components/ChannelsViewMain';
-import { ChannelThreadsView } from './components/ChannelThreadsView';
+import {
+  ChannelThreadsSkeleton,
+  ChannelThreadsView,
+} from './components/ChannelThreadsView';
 import { ChatListSwitch } from './components/ChatContacts';
 import { ChatEmptyDetail } from './components/ChatEmptyDetail';
 import { ChatListPane, SupportOr } from './components/ChatSupport';
+import { ChannelsMacroMatesSection } from './components/macro-mates-section';
 import { PendingDirectMessageDetail } from './components/PendingDirectMessageDetail';
 import {
   RailBotStrip,
@@ -84,7 +91,6 @@ import { channelsTour } from './tour';
 const ChannelSourcesContext =
   createContext<ReturnType<typeof useChannelsSources>>();
 
-import { Skeleton } from '@ui';
 import type { ChannelsViewStateOptions } from './types';
 
 export type ChannelsViewProps = {
@@ -191,7 +197,9 @@ function MobileChannelsList(props: {
             searchQuery={mobileSearchText()}
             onClearSearch={() => SearchState.setQuery('')}
             openPreview={mobileLayout() ? undefined : openPreview}
-          />
+          >
+            <ChannelsMacroMatesSection class="px-(--mobile-chrome-gutter) pb-3" />
+          </ChannelsMobileView>
         }
       >
         <MobileSectionsView
@@ -345,7 +353,7 @@ function ChannelsViewRoot(props: {
     (group) => state.sortBy[group],
     localChannels
   );
-  // The lists leave agent teammates' DMs to the Agents view.
+  // The DM lists leave agent teammates' DMs to the Macro mates section.
   const listedInChat = useListedInChat();
   const listSources = chatListSources(sources, listedInChat);
   onMount(() => {
@@ -448,22 +456,13 @@ function ChannelsViewRoot(props: {
               <Show
                 when={!threadsTab()}
                 fallback={
-                  <Suspense
-                    fallback={
-                      <Skeleton.List
-                        label={t('channelsUi.loadingThreads')}
-                        variant="thread"
-                        count={6}
-                        class="p-3"
-                      />
-                    }
-                  >
+                  <Suspense fallback={<ChannelThreadsSkeleton />}>
                     <DesktopChannelThreads sources={sources} />
                   </Suspense>
                 }
               >
                 <ChannelSourcesContext.Provider value={sources}>
-                  <Suspense fallback={<ChannelLoading />}>
+                  <Suspense fallback={<ChannelDetailLoading />}>
                     <SplitRouter.Outlet fallback={() => <ChatEmptyDetail />} />
                   </Suspense>
                 </ChannelSourcesContext.Provider>
@@ -554,7 +553,7 @@ function ChannelDetailRouteContent() {
   };
 
   return (
-    <Suspense fallback={<ChannelLoading />}>
+    <Suspense fallback={<ChannelDetailLoading />}>
       <Show
         when={visibleChannel()}
         fallback={
@@ -620,7 +619,7 @@ export function ChannelDetailRouteView() {
   };
 
   return (
-    <Suspense fallback={<ChannelLoading />}>
+    <Suspense fallback={<ChannelDetailLoading />}>
       <Show
         when={draftId()}
         keyed

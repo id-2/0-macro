@@ -135,7 +135,8 @@ export type AgentChannelSelection = {
  */
 export type AgentMcpServer = {
     /**
-     * Pipedream app slug, e.g. `linear`.
+     * Integration id, e.g. `linear`. A legacy product id (`google_drive`)
+     * is read as its integration (`google`).
      */
     app_slug: string;
     /**
@@ -710,6 +711,11 @@ export type ConfirmSponsorshipRequest = {
      * Optional expiration timestamp; must be in the future if present.
      */
     endsAt?: string | null;
+    /**
+     * The `scopeDigest` of the view the person is agreeing to. The routine may have changed
+     * since they opened it; then the confirmation is refused. Absent from older clients.
+     */
+    scopeDigest?: string | null;
 };
 
 /**

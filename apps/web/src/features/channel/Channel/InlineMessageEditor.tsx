@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { registerHotkey, useHotkeyDOMScope } from '@core/hotkey/hotkeys';
 import { TOKENS } from '@core/hotkey/tokens';
 import { useMessageTransport } from '@core/messages/message-transport';
@@ -48,7 +49,7 @@ export function MessageEditorContent(props: MessageEditorContentProps) {
     scopeId,
     hotkey: 'escape',
     hotkeyToken: TOKENS.channel.clearSelection,
-    description: 'Discard edit',
+    description: () => t('channelView.discardEdit'),
     runWithInputFocused: true,
     keyDownHandler: () => {
       props.messageEditor.cancel(props.message.id);
@@ -65,7 +66,7 @@ export function MessageEditorContent(props: MessageEditorContentProps) {
           id: `edit-message-input-${props.message.id}`,
           value: snapshot()?.value,
           attachments: snapshot()?.attachments,
-          placeholder: 'Edit message',
+          placeholder: t('channelView.editMessage'),
         }}
         collapsible={props.collapsible}
         autofocus={props.autofocus}

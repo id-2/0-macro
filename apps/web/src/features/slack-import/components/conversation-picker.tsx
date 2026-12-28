@@ -28,23 +28,39 @@ type Props = {
 const GROUPS: { kind: ConversationKind; label: string; target: string }[] = [
   {
     kind: 'public_channel',
-    get label() { return t('connectorImport.publicChannels'); },
-    get target() { return t('connectorImport.teamChannels'); },
+    get label() {
+      return t('connectorImport.publicChannels');
+    },
+    get target() {
+      return t('connectorImport.teamChannels');
+    },
   },
   {
     kind: 'private_channel',
-    get label() { return t('connectorImport.privateChannels'); },
-    get target() { return t('connectorImport.privateChannels'); },
+    get label() {
+      return t('connectorImport.privateChannels');
+    },
+    get target() {
+      return t('connectorImport.privateChannels');
+    },
   },
   {
     kind: 'direct_message',
-    get label() { return t('connectorImport.directMessages'); },
-    get target() { return t('connectorImport.directMessages'); },
+    get label() {
+      return t('connectorImport.directMessages');
+    },
+    get target() {
+      return t('connectorImport.directMessages');
+    },
   },
   {
     kind: 'group_direct_message',
-    get label() { return t('connectorImport.groupDms'); },
-    get target() { return t('connectorImport.privateChannels'); },
+    get label() {
+      return t('connectorImport.groupDms');
+    },
+    get target() {
+      return t('connectorImport.privateChannels');
+    },
   },
 ];
 

@@ -1,4 +1,6 @@
-use super::{GATEWAY_PATH_PREFIX, egress_app, health_router, mount_at_root_and_prefix};
+use super::{
+    GATEWAY_PATH_PREFIX, egress_app, health_router, mount_agent_sessions, mount_at_root_and_prefix,
+};
 use agent_egress_core::error::EgressError;
 use agent_egress_core::service::EgressService;
 use agent_egress_inbound::axum_router::EgressRouterState;
@@ -323,5 +325,32 @@ async fn coding_agent_commands_keep_internal_auth_and_user_at_both_mounts() {
                 }
             }
         }
+    }
+}
+
+#[tokio::test]
+async fn bot_permissions_mount_at_the_root_and_tool_approvals_under_sessions() {
+    use axum::{Router, routing::get};
+
+    for (path, expected) in [
+        ("/bots/one/action-requests", StatusCode::OK),
+        ("/agent-harness/bots/one/action-requests", StatusCode::OK),
+        (
+            "/agent-sessions/bots/one/action-requests",
+            StatusCode::NOT_FOUND,
+        ),
+        ("/agent-sessions/one/approvals", StatusCode::OK),
+        ("/one/approvals", StatusCode::NOT_FOUND),
+    ] {
+        let routes = mount_agent_sessions(
+            Router::new(),
+            Router::new().route("/{session_id}/approvals", get(|| async {})),
+            Router::new().route("/bots/{bot_id}/action-requests", get(|| async {})),
+        );
+        let response = mount_at_root_and_prefix(routes, GATEWAY_PATH_PREFIX)
+            .oneshot(Request::builder().uri(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), expected, "{path}");
     }
 }

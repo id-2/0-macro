@@ -9,14 +9,26 @@ use entity_access_core::{
 };
 use rox_authorization_core::models::RoxAuthorization;
 
+use super::account_manager::{entity_scopes, refuse_out_of_scope};
+
+/// Refuse an account manager whose grant reaches no entity of this kind. The
+/// route catalog admits it to `/messages/{parent_type}/...` when its grant
+/// reaches any kind of parent, so the kind in hand is checked here.
+fn within_grant(principal: &RoxAuthorization, entity_type: EntityType) -> Result<(), AccessError> {
+    refuse_out_of_scope(Some(principal), entity_scopes(entity_type))
+        .map_err(|_| AccessError::Unauthorized)
+}
+
 /// Mint a parent capability while preserving bot identity and its verified scope.
 /// Identity-less internal services and harness credentials cannot impersonate a message author.
+/// An account manager reaches only the kinds of entity its grant covers.
 pub async fn principal_entity_access_receipt<T: RequiredPermission>(
     service: &impl EntityAccessService,
     principal: &RoxAuthorization,
     entity_id: &str,
     entity_type: EntityType,
 ) -> Result<EntityAccessReceipt<T>, AccessError> {
+    within_grant(principal, entity_type)?;
     match principal {
         RoxAuthorization::Bot(authentication) => {
             let scope = super::bot::map_bot_access_scope(authentication)
@@ -54,6 +66,7 @@ pub async fn message_sender_entity_access_receipt<T: RequiredPermission>(
     entity_id: &str,
     entity_type: EntityType,
 ) -> Result<EntityAccessReceipt<T>, AccessError> {
+    within_grant(principal, entity_type)?;
     if let RoxAuthorization::User(user) = principal
         && let Some(agent_id) = user.agent_id
     {

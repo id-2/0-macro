@@ -1,4 +1,5 @@
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { getWebOrigin } from '@core/util/webOrigin';
 import type { MessageParent } from '@service-storage/messages';
@@ -78,11 +79,11 @@ function createDefaultEffects(): ChannelMessageActionEffects {
     copyToClipboard: (text) => navigator.clipboard.writeText(text),
     notifyCopyLinkFailure: (error) => {
       console.error('failed to copy link', error);
-      toast.failure('Failed to copy link');
+      toast.failure(t('messageActions.copyLinkFailed'));
     },
     notifyCopyMessageTextFailure: (error) => {
       console.error('failed to copy message text', error);
-      toast.failure('Failed to copy message');
+      toast.failure(t('messageActions.copyTextFailed'));
     },
   };
 }

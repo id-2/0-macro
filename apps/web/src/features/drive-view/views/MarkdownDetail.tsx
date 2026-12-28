@@ -17,6 +17,7 @@ import {
 import { loadMarkdownCachedSnapshot } from '@block-md/queries/markdown-document-operations';
 import type { MarkdownDocumentKind } from '@block-md/types';
 import { MarkdownHeaderActions } from '@block-md/views/markdown-header-parts';
+import { isMarkdownWide } from '@block-md/wide-mode';
 import {
   useGlobalBlockOrchestrator,
   useGlobalNotificationSource,
@@ -24,6 +25,10 @@ import {
 import { useSplitHeaderScope } from '@components/app/SplitHeaderScope';
 import { SidePanel } from '@components/app/side-panel';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
+import {
+  fileDisplayFailedMessage,
+  fileLoadingLabel,
+} from '@core/component/file-display-copy';
 import { blockNameToDefaultFile } from '@core/constant/allBlocks';
 import { ENABLE_MARKDOWN_SIDE_PANEL } from '@core/constant/featureFlags';
 import { createMethodRegistration } from '@core/orchestrator';
@@ -33,6 +38,7 @@ import { useItemRawName } from '@queries/preview';
 import { invalidateDocumentLoadBundle } from '@queries/storage/documentLoad/documentLoadBundle';
 import { Telemetry } from '@rox-one/observability';
 import { Button } from '@ui';
+import { Skeleton } from '@ui/components/Skeleton';
 import {
   createComputed,
   ErrorBoundary,
@@ -55,16 +61,36 @@ export type MarkdownDetailProps = {
   children?: (context: MarkdownDetailContext) => JSX.Element;
 };
 
-function DetailFailedPanel(props: { onAction?: () => void }) {
+export function MarkdownDetailBodyState(props: {
+  kind?: 'document' | 'task';
+  error?: unknown;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  const kind = () => props.kind ?? 'document';
+
   return (
-    <div role="alert" class="grid size-full place-items-center text-ink-muted">
-      <div class="flex max-w-xl flex-col items-center gap-3 px-6 text-center">
-        <span>{t('tasksProjects.fileDisplayFailed')}</span>
-        <Button variant="secondary" size="sm" onClick={props.onAction}>
-          {t('common.tryAgain')}
-        </Button>
+    <Show
+      when={props.error !== undefined}
+      fallback={
+        <Skeleton.DocPage
+          label={fileLoadingLabel(kind())}
+          wide={isMarkdownWide()}
+        />
+      }
+    >
+      <div
+        role="alert"
+        class="grid size-full place-items-center text-ink-muted"
+      >
+        <div class="flex max-w-xl flex-col items-center gap-3 px-6 text-center">
+          <span>{fileDisplayFailedMessage(kind())}</span>
+          <Button variant="secondary" size="sm" onClick={props.onAction}>
+            {props.actionLabel ?? t('drive.reset')}
+          </Button>
+        </div>
       </div>
-    </div>
+    </Show>
   );
 }
 
@@ -83,7 +109,13 @@ export function DetailErrorBoundary(
           'entity.type': props.entityType,
           'entity.id': props.entityId,
         });
-        return <DetailFailedPanel onAction={reset} />;
+        return (
+          <MarkdownDetailBodyState
+            error={error}
+            actionLabel={t('drive.tryAgain')}
+            onAction={reset}
+          />
+        );
       }}
     >
       {props.children}
@@ -193,7 +225,7 @@ export function MarkdownDetail(props: MarkdownDetailProps) {
       recover={invalidateDocumentLoadBundle}
       documentId={props.documentId}
       entityType="md"
-      label={props.kind === 'task' ? 'task' : 'document'}
+      kind={props.kind === 'task' ? 'task' : 'document'}
       load={loadMarkdownDocument}
       dispose={(data) => data.source.cleanup()}
     >

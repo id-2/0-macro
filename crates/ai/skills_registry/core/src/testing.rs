@@ -15,8 +15,8 @@ use crate::{
         SkillSessionAction, SkillSessionJournalEntry, ToggleRegisteredSkillResponse,
     },
     ports::{
-        NewSkillRecord, SkillUpdatePlan, SkillsRegistryRepository, StoredBoundSkill,
-        StoredRuntimeSkill, StoredSessionJournalRow,
+        NewRevisionBody, NewSkillRecord, SkillUpdatePlan, SkillsRegistryRepository,
+        StoredBoundSkill, StoredRuntimeSkill, StoredSessionJournalRow,
     },
     starter_catalog::StarterSkillSeed,
 };
@@ -121,6 +121,11 @@ impl InMemorySkillsRepo {
                 .owner_team_id
                 .is_some_and(|tid| state.team_memberships.contains(&(user_id.to_string(), tid))),
         }
+    }
+
+    /// A team's skill, for a person who is not in that team any more.
+    fn left_owning_team(state: &FakeState, user_id: &str, skill: &StoredSkill) -> bool {
+        skill.scope_kind == SkillScopeKind::Team && !Self::is_visible(state, user_id, skill)
     }
 
     fn effective_install(
@@ -468,14 +473,29 @@ impl SkillsRegistryRepository for InMemorySkillsRepo {
         let now = Utc::now();
 
         let new_rev_id = if let Some(rev) = &plan.new_revision {
+            let (markdown_body, content_sha256) = match &rev.body {
+                NewRevisionBody::Replaced {
+                    markdown_body,
+                    content_sha256,
+                } => (markdown_body.clone(), content_sha256.clone()),
+                NewRevisionBody::Latest => {
+                    let latest_id = state
+                        .skills
+                        .get(&skill_id)
+                        .ok_or(SkillRegistryError::NotFound)?
+                        .latest_revision_id;
+                    let latest = &state.revisions[&latest_id];
+                    (latest.markdown_body.clone(), latest.content_sha256.clone())
+                }
+            };
             state.revisions.insert(
                 rev.revision_id,
                 SkillRevisionRecord {
                     id: rev.revision_id,
                     skill_id,
                     revision_number: current_max_rev + 1,
-                    content_sha256: rev.content_sha256.clone(),
-                    markdown_body: rev.markdown_body.clone(),
+                    content_sha256,
+                    markdown_body,
                     frontmatter_json: rev.frontmatter_json.clone(),
                     created_by: rev.created_by.clone(),
                     created_at: now,
@@ -734,7 +754,8 @@ impl SkillsRegistryRepository for InMemorySkillsRepo {
                 content_sha256: rev.content_sha256.clone(),
                 markdown_body: rev.markdown_body.clone(),
                 runtime_enabled,
-                is_archived: skill.archived_at.is_some(),
+                is_unavailable: skill.archived_at.is_some()
+                    || Self::left_owning_team(&state, user_id, skill),
             });
         }
         Ok(rows)
@@ -804,7 +825,9 @@ impl SkillsRegistryRepository for InMemorySkillsRepo {
             .into_iter()
             .filter_map(|b| {
                 let skill = state.skills.get(&b.skill_id)?;
-                if skill.archived_at.is_some() || !Self::effective_install(&state, user_id, skill).0
+                if skill.archived_at.is_some()
+                    || Self::left_owning_team(&state, user_id, skill)
+                    || !Self::effective_install(&state, user_id, skill).0
                 {
                     return None;
                 }

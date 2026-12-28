@@ -155,6 +155,8 @@ impl<Sessions: RoutineSessions> RoutineAgents for TargetRunner<Sessions> {
             _ => None,
         };
         let session = PrepareRoutineSession {
+            parent_session_id: None,
+            reasoning_effort: None,
             billing: Default::default(),
             instructions,
             selection: ValidateRoutineSession {

@@ -1,3 +1,4 @@
+import { ENABLE_NEW_DOCUMENT_BLOCKS } from '@core/constant/featureFlags';
 import { COLLABORATION_TAG, LOCAL_STATUS_TAG } from '@rox-one/lexical-core';
 import {
   $addUpdateTag,
@@ -12,7 +13,10 @@ import {
   type SerializedEditorState,
 } from 'lexical';
 import { MarkdownEditorErrors } from '../../constants';
-import { MARKDOWN_VERSION_COUNTER } from '../../version';
+import {
+  MARKDOWN_ROLLBACK_VERSION,
+  MARKDOWN_VERSION_COUNTER,
+} from '../../version';
 
 type DocumentMetadata = {
   version: number;
@@ -131,6 +135,9 @@ export function $applyDocumentMetadataFromSerialized(
 export function documentMetadataPlugin(props: {
   onVersionError?: (error: MarkdownEditorErrors) => void;
 }) {
+  const stamp = ENABLE_NEW_DOCUMENT_BLOCKS
+    ? MARKDOWN_VERSION_COUNTER
+    : MARKDOWN_ROLLBACK_VERSION;
   // Lexical runs the root's transform last in every update that changes the
   // document, so the stamp is part of the same update, and the same write, as
   // the edit that needs it.
@@ -141,8 +148,9 @@ export function documentMetadataPlugin(props: {
         props.onVersionError?.(MarkdownEditorErrors.VERSION_MISMATCH_ERROR);
         return;
       }
-      if (meta.version === MARKDOWN_VERSION_COUNTER) return;
+      // Never lower a stamp: the document may hold the newer node types.
+      if (meta.version >= stamp) return;
       if (NOT_LOCAL_EDIT_TAGS.some((tag) => $hasUpdateTag(tag))) return;
-      $setDocumentVersion(MARKDOWN_VERSION_COUNTER);
+      $setDocumentVersion(stamp);
     });
 }

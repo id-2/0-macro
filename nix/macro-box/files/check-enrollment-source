@@ -1,6 +1,6 @@
 # Fails macrod-enroll with a readable reason before macrod runs. With no
 # source but an enrollment marker, the computer is already enrolled and
-# `macrod enroll` decides.
+# `roxd enroll` decides.
 enrolled() {
   [ -s "$MACRO_ENROLLED_MARKER" ]
 }

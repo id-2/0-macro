@@ -56,7 +56,7 @@ function RemoveButton(props: {
         event.stopPropagation();
         props.onRemove(props.attachment);
       }}
-      aria-label={`Remove ${props.attachment.name}`}
+      aria-label={t('channelView.removeNamed', { name: props.attachment.name })}
     >
       <XIcon class="text-ink-muted group-hover:text-failure size-3 [@media(hover:none)]:size-4" />
     </button>

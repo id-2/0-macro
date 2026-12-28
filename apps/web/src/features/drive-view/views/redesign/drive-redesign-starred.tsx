@@ -18,6 +18,7 @@ type ResolvedFavorite = {
 };
 
 function StarredRow(props: ResolvedFavorite) {
+  let nameText!: HTMLButtonElement;
   const { actions } = useDriveView();
   const { host } = useDriveRedesign();
   const kind = () =>
@@ -37,9 +38,14 @@ function StarredRow(props: ResolvedFavorite) {
       }
     >
       <FavoriteIcon favorite={props.favorite} class="size-5 shrink-0" />
-      <Tooltip label={props.name()} class="min-w-0 flex-1">
+      <Tooltip
+        label={props.name()}
+        class="min-w-0 flex-1"
+        measureTarget={() => nameText}
+      >
         {/* The row's own click opens it; this gives the keyboard the same. */}
         <button
+          ref={nameText}
           type="button"
           data-open-item
           class="min-w-0 flex-1 truncate text-left font-medium text-ink outline-none"
@@ -80,6 +86,7 @@ function StarredGridCard(props: ResolvedFavorite) {
         ? { type: props.favorite.documentSubType }
         : undefined,
     });
+  let nameText!: HTMLButtonElement;
 
   return (
     <div
@@ -110,8 +117,13 @@ function StarredGridCard(props: ResolvedFavorite) {
         </Button>
       </div>
       <div class="flex flex-col gap-1 p-3">
-        <Tooltip label={props.name()} class="min-w-0 max-w-full">
+        <Tooltip
+          label={props.name()}
+          class="min-w-0 max-w-full"
+          measureTarget={() => nameText}
+        >
           <button
+            ref={nameText}
             type="button"
             data-open-item
             class="line-clamp-2 min-h-[2.25rem] text-left text-sm leading-snug font-medium text-ink outline-none"

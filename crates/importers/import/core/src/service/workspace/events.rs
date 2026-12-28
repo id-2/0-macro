@@ -13,8 +13,8 @@ use agent_runtime_protocol_core::notification::{
     NotificationEvent, ReviewSettlement,
 };
 use agent_session_core::notifications::{PendingNotification, ProduceNotification};
-use connectors_core::service::McpConnectionsService;
 use import_notion_core::ports::NotionConnections;
+use integrations_core::service::McpConnectionsService;
 use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 

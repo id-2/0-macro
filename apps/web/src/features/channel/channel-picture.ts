@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { createStaticFile } from '@core/util/create';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -17,11 +18,11 @@ const PICTURE_MIME_TYPES = [
 
 function isAcceptedPicture(file: File) {
   if (!PICTURE_MIME_TYPES.includes(file.type) || file.size === 0) {
-    toast.failure('Choose a PNG, JPG, WebP, or GIF image');
+    toast.failure(t('channelView.pictureWrongType'));
     return false;
   }
   if (file.size > 16 * 1000 * 1000) {
-    toast.failure('Choose an image smaller than 16 MB');
+    toast.failure(t('channelView.pictureTooLarge'));
     return false;
   }
   return true;

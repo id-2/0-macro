@@ -363,4 +363,13 @@ export default {
     many: '{{count}} уведомлений',
     other: '{{count}} уведомления',
   },
+  accountManagerApproved: 'теперь может управлять вашим аккаунтом',
+  accountManagerClaimed: 'получил доступ к вашему аккаунту',
+  accountManagerFirstUsed: 'начал работать в вашем аккаунте',
+  countAccountManagerNotices: {
+    one: '{{count}} уведомление о доступе к аккаунту',
+    few: '{{count}} уведомления о доступе к аккаунту',
+    many: '{{count}} уведомлений о доступе к аккаунту',
+    other: '{{count}} уведомления о доступе к аккаунту',
+  },
 };

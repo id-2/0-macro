@@ -746,6 +746,7 @@ async fn only_the_owner_changes_an_unbound_routine_that_asks_a_bot() {
         let consent = crate::sponsorship::ConfirmSponsorshipRequest {
             ceiling_micro_usd: 2_500_000,
             ends_at: None,
+            scope_digest: None,
         };
         service
             .confirm_sponsorship(owner_receipt(id), Requester::Person, consent)

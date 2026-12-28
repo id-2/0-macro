@@ -5,6 +5,7 @@ import {
 } from '@channel/Call/call-media-telemetry';
 import type { BackgroundEffect } from '@core/media/background-effect';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { isMacDesktopPlatform } from '@core/util/platform';
 import { type Span, Telemetry } from '@rox-one/observability';
 import { createSignal, onCleanup } from 'solid-js';
 import type {
@@ -50,7 +51,9 @@ function mediaErrorMessage(device: 'microphone' | 'camera', error: unknown) {
     case 'SecurityError':
       return {
         permission: true,
-        text: t('meetings.accessBlocked', { device: label }),
+        text: isMacDesktopPlatform()
+          ? t('meetings.accessBlockedDesktop', { device: label })
+          : t('meetings.accessBlocked', { device: label }),
       };
     case 'NotReadableError':
     case 'AbortError':

@@ -1,5 +1,6 @@
+import { Language, setInterfaceLanguage } from '@app/lib/i18n';
 import { err, ok } from 'neverthrow';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 const fetchWithToken = vi.hoisted(() => vi.fn());
 vi.mock('@core/constant/servers', async (importOriginal) => ({
@@ -12,6 +13,11 @@ vi.mock('@core/constant/servers', async (importOriginal) => ({
 vi.mock('@core/util/fetchWithToken', () => ({ fetchWithToken }));
 
 import { emailClient } from './client';
+import { schedulingClient } from './scheduling';
+
+beforeEach(() => {
+  setInterfaceLanguage(Language.en);
+});
 
 it.each([
   ['credentials_unreadable', 'credentials_unreadable'],
@@ -74,6 +80,22 @@ it('opts mail import uploads in to compact receipts and reads one item', async (
     'https://gateway.example/email/email/imports/job%2F1/items/key%201',
     { signal, personalSession: true }
   );
+});
+
+it('finishes a link with the token its consent returned', async () => {
+  fetchWithToken.mockResolvedValue(ok({ link_id: 'link-1' }));
+  await emailClient.init({
+    linkId: 'attempt-1',
+    completionToken: 'consent-token',
+    forceShare: true,
+  });
+  const url = new URL(fetchWithToken.mock.lastCall?.[0] as string);
+  expect(url.pathname).toBe('/email/email/init');
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    link_id: 'attempt-1',
+    completion_token: 'consent-token',
+    force_share: 'true',
+  });
 });
 
 async function initFailure(status: number, body: string) {
@@ -253,5 +275,34 @@ it.each([
     const result = await write();
     expect(result.isErr()).toBe(true);
     expect(fetchWithToken).toHaveBeenCalledTimes(1);
+  }
+);
+
+it.each([
+  [
+    { message: 'Connect a calendar to create a booking link' },
+    'bookingCalendar',
+  ],
+  [{ rule: 'title', message: 'Title too long' }, 'title'],
+])(
+  'preserves the booking refusal across the fetch boundary',
+  async (body, rule) => {
+    fetchWithToken.mockImplementationOnce(async (_url, init) => {
+      const error = await init.errorResponseFilter(
+        Response.json(body, { status: 400 })
+      );
+      return err([error]);
+    });
+    const result = await schedulingClient.save({
+      id: 'page',
+      name: '',
+      description: '',
+      schedules: [],
+      eventTypes: [],
+      revision: 0,
+    });
+    expect(result._unsafeUnwrapErr()).toEqual([
+      { code: 'HTTP_ERROR', status: 400, arg: rule, message: body.message },
+    ]);
   }
 );

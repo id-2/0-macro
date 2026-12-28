@@ -34,13 +34,11 @@ import { projectAgentWriteAllowed } from '@property/agent-assignee/agent-assigne
 import { confirmProjectAgent } from '@property/agent-assignee/confirm-project-agent';
 import { countLiveProjectTasks } from '@property/agent-assignee/project-live-task-count';
 import { PropertyValueIcon } from '@property/component/propertyValue';
-import {
-  PROPERTY_OPTION_IDS,
-  SYSTEM_PROPERTY_IDS,
-} from '@property/identifiers';
+import { SYSTEM_PROPERTY_IDS } from '@property/identifiers';
 import { getEntityValues } from '@property/utils';
 import { localeDateFormat } from '@property/utils/date-format';
 import { formatOptionValue } from '@property/utils/formatting';
+import { isClosedStatus } from '@property/utils/task-status';
 import { agentDisplayName } from '@queries/bots/profiles';
 import { Button, ButtonGroup, Dropdown, Input } from '@ui';
 import {
@@ -76,7 +74,10 @@ import {
   projectTimelineTimed,
   projectTimelineWholeDayEnd,
 } from '../queries/project-timeline';
-import { createProjectRowMenus } from './project-row-menus';
+import {
+  createProjectRowMenus,
+  type ProjectRowMenuHost,
+} from './project-row-menus';
 import {
   ProjectSavedViewActions,
   ProjectSavedViewStatus,
@@ -102,6 +103,9 @@ const dayName = (day: string) =>
     timeZone: 'UTC',
   }).format(new Date(`${day}T00:00:00Z`));
 
+/** What the header gives up, in order, when its actions would overflow it. */
+const HEADER_COLLAPSE_ORDER = ['optionLabels', 'viewOptions', 'title'] as const;
+
 export function ProjectsCollection(props: {
   onOpen(id: string, metadata?: ProjectListActivation): void;
   createAssigneeName: (id: Accessor<string>) => Accessor<string>;
@@ -120,6 +124,7 @@ export function ProjectsCollection(props: {
   onChangeIcon?(project: ProjectRowData['project']): void;
   /** Omit where the host cannot show the project's Share menu. */
   onShare?(id: string): void;
+  favorite?: ProjectRowMenuHost['favorite'];
 }) {
   const context = useProjectsContext();
   const collection = props.collection;
@@ -141,7 +146,9 @@ export function ProjectsCollection(props: {
   let timeline: HTMLDivElement | undefined;
   let focusSearch: (() => void) | undefined;
   const [actions, setActions] = createSignal<HTMLDivElement>();
-  const collapsed = createLabelCollapse(actions, () => ['optionLabels'], {
+  // A narrow pane drops the labels, hides the view options, then shortens the
+  // title, rather than push New, Search and the filters past the header's edge.
+  const collapsed = createLabelCollapse(actions, () => HEADER_COLLAPSE_ORDER, {
     watchContent: true,
   });
   const [openMenu, setOpenMenu] = createSignal<'filters' | 'sort'>();
@@ -423,6 +430,8 @@ export function ProjectsCollection(props: {
     },
     sort: {
       description: () => t('tasksView.sortProjects'),
+      // A hidden sort menu has no trigger to open beside.
+      condition: () => !collapsed('viewOptions'),
       run: () => {
         setOpenMenu('sort');
         return true;
@@ -490,7 +499,7 @@ export function ProjectsCollection(props: {
       onOpenChange={(open) => setOpenMenu(open ? 'filters' : undefined)}
       isSelected={isFilterSelected}
       onSelectionChange={selectFilter}
-      onClear={clearFilters}
+      onClear={activeCount() ? clearFilters : undefined}
     />
   );
   const dueDateControl = () => (
@@ -574,18 +583,25 @@ export function ProjectsCollection(props: {
       <Show when={!isTouchDevice()}>
         <ListHeader
           actionsRef={setActions}
-          title={<ViewSidebar.Title caret={false}>{title()}</ViewSidebar.Title>}
+          title={
+            <div class={collapsed('title') ? 'max-w-16 truncate' : 'contents'}>
+              <ViewSidebar.Title caret={false}>{title()}</ViewSidebar.Title>
+            </div>
+          }
         >
           <ProjectSavedViewActions />
-          <HeaderActionGroup
-            label={t('tasksView.projectViewOptions')}
-            size="md"
-          >
-            {layoutControl()}
-            {sortControl()}
-            {groupControl()}
-            <ContentScaleDropdown grouped />
-          </HeaderActionGroup>
+          {/* A wrapper the row keeps, so hiding the group never removes a child. */}
+          <div class={collapsed('viewOptions') ? 'hidden' : 'contents'}>
+            <HeaderActionGroup
+              label={t('tasksView.projectViewOptions')}
+              size="md"
+            >
+              {layoutControl()}
+              {sortControl()}
+              {groupControl()}
+              <ContentScaleDropdown grouped />
+            </HeaderActionGroup>
+          </div>
           {props.createAction ?? (
             <ViewCreateButton
               aria-label={t('viewMenus.newProject')}
@@ -630,7 +646,10 @@ export function ProjectsCollection(props: {
           when={ready()}
           fallback={
             <Show when={savedViews?.draft.view().kind === 'loading'}>
-              <ProjectRowsSkeleton label={t('tasksView.loadingView')} />
+              <ProjectRowsSkeleton
+                label={t('tasksView.loadingView')}
+                class="px-2 mobile:px-1"
+              />
             </Show>
           }
         >
@@ -660,6 +679,7 @@ export function ProjectsCollection(props: {
                     onCopyId={props.onCopyId}
                     onChangeIcon={props.onChangeIcon}
                     onShare={props.onShare}
+                    favorite={props.favorite}
                     ref={(element) => {
                       grid = element;
                     }}
@@ -768,10 +788,7 @@ export function ProjectsCollection(props: {
                           }
                           title={entity().project.name}
                           deadlineWarning={
-                            statusOptionId(entity()) !==
-                              PROPERTY_OPTION_IDS.STATUS.COMPLETED &&
-                            statusOptionId(entity()) !==
-                              PROPERTY_OPTION_IDS.STATUS.CANCELED
+                            !isClosedStatus(statusOptionId(entity()))
                           }
                           onClick={(event) =>
                             props.onOpen(entity().id, {

@@ -10,7 +10,9 @@ use teams_core::model::BillingCadence;
 use teams_core::team_repo::TeamService;
 use utoipa::ToSchema;
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::NotAccountManager,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
 };
 
 use super::{PaidPlan, StripeOperationError, refuse_team_member_purchase};
@@ -81,7 +83,7 @@ pub struct CheckoutSessionV2Response {
 #[tracing::instrument(skip(ctx, user, optional_team), err, fields(seats = tracing::field::Empty))]
 pub async fn create_checkout_session<Eas: EntityAccessService>(
     State(ctx): State<ApiContext>,
-    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, NotAccountManager<UserOrInternal>>,
     optional_team: OptionalMacroUserTeamExtractorV2<OwnerTeamRole, Eas, AuthorizationService>,
     Json(req): Json<CreateCheckoutSessionV2Request>,
 ) -> Result<Json<CheckoutSessionV2Response>, StripeOperationError> {

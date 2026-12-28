@@ -16,20 +16,18 @@ import { useGantt } from './gantt-context';
 /** Compose with labelWidth={0}; row labels share the calendar's native vertical scroll. */
 export function GanttSidebarToggle() {
   const gantt = useGantt();
+  const toggleLabel = () => {
+    const open = gantt.sidebar.open();
+    return gantt.say(() =>
+      open ? t('tasksView.timelineHideItems') : t('tasksView.timelineShowItems')
+    );
+  };
   onCleanup(() => gantt.sidebar.setTrigger(undefined));
   return (
     <div class="absolute left-3 top-2 z-40">
       <Button
-        aria-label={
-          gantt.sidebar.open()
-            ? t('tasksView.timelineHideItems')
-            : t('tasksView.timelineShowItems')
-        }
-        tooltip={
-          gantt.sidebar.open()
-            ? t('tasksView.timelineHideItems')
-            : t('tasksView.timelineShowItems')
-        }
+        aria-label={toggleLabel()}
+        tooltip={toggleLabel()}
         ref={gantt.sidebar.setTrigger}
         size="icon-md"
         variant="secondary"
@@ -129,10 +127,11 @@ export function GanttLabel(
  * Header dates fade out under them rather than running into them.
  */
 export function GanttControls(props: ParentProps) {
+  const gantt = useGantt();
   return (
     <div
       role="group"
-      aria-label={t('tasksView.timelineControls')}
+      aria-label={gantt.say(() => t('tasksView.timelineControls'))}
       class="absolute right-0 top-2 z-40 flex items-center gap-2 bg-panel pr-3 pl-2 before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-8 before:bg-gradient-to-l before:from-panel before:to-transparent"
     >
       {props.children}
@@ -142,10 +141,13 @@ export function GanttControls(props: ParentProps) {
 
 /** Group headings stay visible across the list and calendar, independent of the drawer. */
 export function GanttGroupHeader(
-  props: Omit<JSX.HTMLAttributes<HTMLDivElement>, 'style'>
+  props: Omit<JSX.HTMLAttributes<HTMLDivElement>, 'style'> & {
+    /** Extra styles, such as a tint's color; the header owns its width. */
+    style?: JSX.CSSProperties;
+  }
 ) {
   const gantt = useGantt();
-  const [local, rest] = splitProps(props, ['children', 'class']);
+  const [local, rest] = splitProps(props, ['children', 'class', 'style']);
   const width = () => {
     const visible = gantt.visibleRange();
     return (
@@ -162,7 +164,7 @@ export function GanttGroupHeader(
         'group/header sticky left-1 z-[25] my-0.5 flex h-[calc(100%-4px)] items-center rounded-lg border border-edge-muted text-xs font-medium text-ink-muted hover:bg-active',
         local.class
       )}
-      style={{ width: `${Math.max(0, width() - 8)}px` }}
+      style={{ ...local.style, width: `${Math.max(0, width() - 8)}px` }}
     >
       {local.children}
     </Surface>

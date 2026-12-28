@@ -79,16 +79,23 @@ vi.mock('@solid-primitives/resize-observer', () => ({
     height: 800,
   }),
 }));
+vi.mock('@core/component/ScrollArea', () => ({
+  ScrollArea: {
+    Root: (props: ParentProps<{ style?: JSX.CSSProperties }>) => (
+      <div data-testid="scroll" style={props.style}>
+        {props.children}
+      </div>
+    ),
+    Viewport: (
+      props: ParentProps<{ ref?: (element: HTMLDivElement) => void }>
+    ) => <div ref={props.ref}>{props.children}</div>,
+    Scrollbar: () => null,
+  },
+}));
+vi.mock('@app/components/discussion/page-jump-button', () => ({
+  PageJumpButton: () => null,
+}));
 vi.mock('@ui', () => ({
-  Scroll: (props: {
-    children: JSX.Element;
-    style?: JSX.CSSProperties;
-    scrollRef?: (element: HTMLDivElement) => void;
-  }) => (
-    <div data-testid="scroll" style={props.style} ref={props.scrollRef}>
-      {props.children}
-    </div>
-  ),
   Button: (props: { onClick?: () => void; 'aria-label'?: string }) => (
     <button
       type="button"

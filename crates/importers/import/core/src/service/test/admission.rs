@@ -1,6 +1,6 @@
 use super::*;
 use ai_billing_core::{AiAdmissionError, AiAdmissionService, DenyReason};
-use connectors_core::models::{
+use integrations_core::models::{
     McpConnections, McpHandle, Permitted, Result as ConnectorResult, Sought, Upstream,
 };
 use std::sync::Mutex;
@@ -377,7 +377,11 @@ impl McpConnectionsService for NoConnector {
     type Server = ();
     type Tools = Tools;
 
-    async fn connections(&self, _: &RoxUserIdStr<'static>) -> ConnectorResult<McpConnections<()>> {
+    async fn connections(
+        &self,
+        _: &RoxUserIdStr<'static>,
+        _: integrations_core::served::Actor,
+    ) -> ConnectorResult<McpConnections<()>> {
         panic!("unexpected connection lookup")
     }
 
@@ -385,6 +389,7 @@ impl McpConnectionsService for NoConnector {
         &self,
         _: &RoxUserIdStr<'static>,
         _: Sought<'_>,
+        _: integrations_core::served::Actor,
     ) -> ConnectorResult<McpConnections<()>> {
         panic!("unexpected scoped connection lookup")
     }

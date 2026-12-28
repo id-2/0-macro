@@ -9,7 +9,9 @@ use {
     entity_access_core::models::EntityType, entity_access_core::ports::EntityAccessService,
 };
 use {
-    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::NotAccountManager,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
 };
 use {teams_core::model::SetTeamMemberPlanError, teams_core::team_repo::TeamService};
 
@@ -54,7 +56,7 @@ pub struct ChangePlanResponse {
 #[tracing::instrument(skip(ctx, user), err, fields(plan = ?req.plan))]
 pub async fn change_plan(
     State(ctx): State<ApiContext>,
-    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, NotAccountManager<UserOrInternal>>,
     Json(req): Json<ChangePlanRequest>,
 ) -> Result<Json<ChangePlanResponse>, StripeOperationError> {
     let user_id = &user.authorization.user.rox_user_id;

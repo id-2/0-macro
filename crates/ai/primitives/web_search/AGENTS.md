@@ -5,7 +5,7 @@ port with Exa and Tavily adapters behind the `WebSearch`/`WebFetch` tools and
 cognition's `POST /web/search` and `/web/fetch`. The service meters vendor
 credits to the user (`UsageAmount::ProviderCredits`, pricing ids `exa` and `tavily`).
 A new vendor also needs its `ai_pricing` row (a migration).
-Check: `cargo test -p web_search_core -p web_search_inbound -p web_search_outbound --features axum` (vendors mocked, no network). Layers: [`core`](core/AGENTS.md), [`inbound`](inbound/AGENTS.md), [`outbound`](outbound/AGENTS.md).
+Check: `just rust-test -p web_search_core -p web_search_inbound -p web_search_outbound --features axum` (vendors mocked, no network). Layers: [`core`](core/AGENTS.md), [`inbound`](inbound/AGENTS.md), [`outbound`](outbound/AGENTS.md).
 
 - Exa answers when `EXA_API_KEY` is set, Tavily otherwise. Exa reports dollars, so its credit is $0.001.
 - Both keys are optional at startup so a missing secret can't stop a
