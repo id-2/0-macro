@@ -36,9 +36,10 @@
     -->
     <style>
       #boot-shell {
-        --bs-page: #15191E;
-        --bs-panel: #121212;
-        --bs-ink: oklch(1 0 0);
+        /* The default theme, Rox Sky; a saved theme replaces these below. */
+        --bs-page: #eaf5fe;
+        --bs-panel: #f6fbff;
+        --bs-ink: #0d1824;
         --bs-edge: color-mix(in oklch, var(--bs-ink) 8%, transparent);
         position: fixed;
         inset: 0;
@@ -49,13 +50,6 @@
         color: var(--bs-ink);
         transition: opacity 180ms ease-out;
         pointer-events: none;
-      }
-      @media (prefers-color-scheme: light) {
-        #boot-shell {
-          --bs-page: oklch(0.964 0 0);
-          --bs-panel: oklch(1 0 0);
-          --bs-ink: oklch(0.16 0 0);
-        }
       }
       html[data-site-color-scheme="light"] #boot-shell {
         --bs-page: oklch(0.964 0 0);

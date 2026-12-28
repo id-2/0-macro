@@ -4,6 +4,7 @@ import {
   DEFAULT_DARK_THEME,
   DEFAULT_LIGHT_THEME,
   DEFAULT_THEMES,
+  NEUTRAL_LIGHT_THEME,
   ROX_EXTENDED_THEMES,
 } from '../constants';
 import type {
@@ -12,6 +13,7 @@ import type {
   ThemeV1,
   ThemeV3,
 } from '../types/themeTypes';
+import { hasNoThemeSettings } from '../utils/firstVisit';
 import { resolveThemeColors } from '../utils/resolvedThemeColors';
 import { normalizeThemeColorTokens } from '../utils/themeColorTokens';
 import {
@@ -20,6 +22,11 @@ import {
   convertThemev2v3,
 } from '../utils/themeMigrations';
 import { isThemeV2, isThemeV3 } from '../utils/themeValidation';
+
+// Read before the signals below: creating and applying them writes these keys.
+const firstVisit = hasNoThemeSettings(
+  typeof localStorage === 'undefined' ? undefined : localStorage
+);
 
 export const [isThemeSaved, setIsThemeSaved] = createSignal<boolean>(true);
 
@@ -102,7 +109,7 @@ export const [committedThemeAccent, setCommittedThemeAccent] = createSignal(
 // theme when themeMode is 'light' (or 'system' + OS light), the dark theme when
 // 'dark' (or 'system' + OS dark).
 export const [lightModeTheme, setLightModeTheme] = makePersisted(
-  createSignal<string>(DEFAULT_LIGHT_THEME),
+  createSignal<string>(firstVisit ? DEFAULT_LIGHT_THEME : NEUTRAL_LIGHT_THEME),
   { name: 'rox-light-mode-theme' }
 );
 
@@ -143,6 +150,13 @@ export const [themeMode, setThemeMode] = makePersisted(
   createSignal<ThemeMode>(initialThemeMode()),
   { name: 'macro-theme-mode' }
 );
+
+// A new person starts in the light-blue theme whatever the OS prefers. Stored at
+// once, because the next visit no longer counts as the first.
+if (firstVisit) {
+  setLightModeTheme(DEFAULT_LIGHT_THEME);
+  setThemeMode('light');
+}
 
 const supportsMatchMedia =
   typeof window !== 'undefined' && typeof window.matchMedia === 'function';

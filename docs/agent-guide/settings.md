@@ -767,6 +767,18 @@ themes from the clipboard. The pencil beside a theme pill opens the inline theme
 editor under that row: a custom theme is edited in place, a default theme opens
 as a `<name> copy` fork.
 
+A browser with no theme settings starts in the light-blue **Rox Sky** theme with
+the mode set to **Light**, whatever the device prefers. A browser that has opened
+the app before keeps its mode and themes; without a chosen light theme it stays
+on Rox Light (saved id `Macro Light`). The choice is stored per browser, so an
+existing account starts in Rox Sky on a new device. To see the first visit
+again, clear the site's local storage.
+
+Rox Sky uses `#EAF5FE` outside `#F6FBFF` content panels, white cards and
+controls, `#C9DCEB` frame borders, and a darker blue accent
+(`oklch(0.5 0.13 245deg)`), so links and secondary text keep a 4.5:1 contrast on
+every surface, including selected rows.
+
 The default Macro Dark theme uses a neutral `#0E0E0E` outer background and
 `#121212` inset content panels. The app rail follows the outer background;
 text and accent colors retain their existing palette.
