@@ -72,6 +72,8 @@ export default {
   done: 'Done',
   close: 'Close',
   pairingInvalid: 'This pairing code is invalid, expired, or already claimed.',
+  lookupFailed: "We couldn't check this code. Check the code and your connection, then try again.",
+  approveFailed: "We couldn't connect this machine. Try again.",
   machineConnected: 'Machine connected',
   pairingDescription: 'Connect an agent running on your own machine.',
   pairingFinishing:
