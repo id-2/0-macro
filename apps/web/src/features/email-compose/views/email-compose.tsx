@@ -294,8 +294,7 @@ function LoadedEmailComposeView(
     <ComposeProvider value={ctxValue}>
       {/* On touch devices the composer fills the screen and keeps its send
           actions in the header, so it holds the bottom accessory slot empty
-          and the page's New button cannot float over the message. Persistent
-          prompts wait too, as they do over the full-screen reply composer. */}
+          and the page's New button cannot float over the message. */}
       <FloatRegion region="accessory" />
       <Show when={!composeContext.presentation.isMobile()}>
         <SplitHeaderLeft>
@@ -319,7 +318,6 @@ function LoadedEmailComposeView(
       <div
         ref={composer}
         class="relative flex flex-col size-full min-h-0 overflow-hidden text-sm"
-        data-holds-prompts
       >
         <Show when={state.operationSource}>
           {(source) => (
@@ -471,10 +469,7 @@ function PendingCompose(props: {
           />
         </SplitHeaderRight>
       </Show>
-      <div
-        class="relative flex size-full min-h-0 flex-col overflow-hidden text-sm"
-        data-holds-prompts
-      >
+      <div class="relative flex size-full min-h-0 flex-col overflow-hidden text-sm">
         <ComposeCard>
           <div class="size-full p-4 touch:min-h-full touch:bg-surface touch:pt-[calc(var(--mobile-content-inset-top)+.5rem)]">
             {props.children}

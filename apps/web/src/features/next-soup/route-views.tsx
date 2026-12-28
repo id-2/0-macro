@@ -28,7 +28,7 @@ function TrackedRecentView() {
   const preset = getViewPreset('recent');
   return (
     <SoupView
-      viewName="Recent"
+      viewName={t('viewMenus.recent')}
       initialFilters={preset?.filters}
       initialClientFilters={preset?.clientFilters}
       initialClientSort={['touched_at']}
@@ -48,7 +48,7 @@ export const RecentRouteView = withAuth(() => {
           when={posthog.flagsLoaded()}
           fallback={
             <div class="flex size-full min-h-0 flex-col pt-12">
-              <SoupListSkeleton label="Loading Recent" />
+              <SoupListSkeleton label={t('common.loading')} />
             </div>
           }
         >

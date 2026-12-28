@@ -14,8 +14,8 @@ use crate::{
         CaptureSource, CreateKbReplicantCommand, CreateKbSmartRuleCommand, ExtractedPayload,
         InboxState, KbDatabase, KbGroup, KbRecordBlobMeta, KbRecordDetail, KbRecordSummary,
         KbSmartGroup, KbSmartGroupConfig, KbSmartGroupRunResult, KbSmartRule, KbSmartRuleAction,
-        KbSmartRuleRunResult, KbSmartRuleTrigger, KbTagCount, KbTriggeredSmartRules,
-        UpdateKbSmartRuleCommand, kb_record_uri,
+        KbSmartRuleRun, KbSmartRuleRunResult, KbSmartRuleTrigger, KbTagCount,
+        KbTriggeredSmartRules, UpdateKbSmartRuleCommand, kb_record_uri,
     },
     ports::{InMemoryKbBlobStore, InMemoryKbRoutineRunner, KbEmbedder, NoopKbEmbedder},
 };
@@ -670,11 +670,7 @@ impl KbRepository for FakeRepo {
         Ok(())
     }
 
-    async fn run_smart_rule(
-        &self,
-        _: &str,
-        rule_id: Uuid,
-    ) -> Result<KbSmartRuleRunResult, KbError> {
+    async fn run_smart_rule(&self, _: &str, rule_id: Uuid) -> Result<KbSmartRuleRun, KbError> {
         let rule = self
             .rules
             .lock()
@@ -706,12 +702,15 @@ impl KbRepository for FakeRepo {
                 }
             }
         }
-        Ok(KbSmartRuleRunResult {
-            rule,
-            matched_count,
-            modified_record_ids,
-            started_routine_ids: Vec::new(),
-            failed_routine_ids: Vec::new(),
+        Ok(KbSmartRuleRun {
+            error: None,
+            result: KbSmartRuleRunResult {
+                rule,
+                matched_count,
+                modified_record_ids,
+                started_routine_ids: Vec::new(),
+                failed_routine_ids: Vec::new(),
+            },
         })
     }
 

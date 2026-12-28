@@ -1,6 +1,10 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { ElicitationSchema } from '@service-agent-fold/generated/types';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { initialValues, toContent, validate } from './elicitation-form';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 /** The Claude Code single-select question after the fold collapsed its pair. */
 const colour: ElicitationSchema = {

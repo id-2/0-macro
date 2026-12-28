@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -6,9 +7,19 @@ import {
   within,
 } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { ListControlOption } from './ListDropdowns';
 import type { ListViewColumnItem } from './ListViewMenu';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 let coarsePointer = false;
 Object.defineProperty(window, 'matchMedia', {

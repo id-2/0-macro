@@ -1,9 +1,10 @@
 /**
  * Compact header chip for the session's linked Macro task: its title, opening
  * the task in a split. While the preview loads, or when the viewer cannot see
- * the task, it reads "Task" and still opens it.
+ * the task, it reads t('agentSession.task') and still opens it.
  */
 
+import { t } from '@app/lib/i18n';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { PopupPreview } from '@core/component/DocumentPreview';
 import { EntityIcon } from '@core/component/EntityIcon';
@@ -28,13 +29,14 @@ function TaskChipButton(props: {
       { preferNewSplit: openInNewSplitForMention(event.shiftKey, true) }
     );
   });
-  const label = () => props.title?.replaceAll('\n', ' ').trim() || 'Task';
+  const label = () =>
+    props.title?.replaceAll('\n', ' ').trim() || t('agentSession.task');
 
   return (
     <button
       type="button"
       data-agent-task={props.taskId}
-      title={props.title ?? 'Open task'}
+      title={props.title ?? t('agentSession.openTask')}
       {...navHandlers}
     >
       <ChipShell>
@@ -79,7 +81,9 @@ function PreviewedTaskChip(props: { taskId: string }): JSX.Element {
 export function AgentTaskChip(props: { taskId: string }): JSX.Element {
   return (
     <Layer depth={2}>
-      <Suspense fallback={<Skeleton.Chip label="Loading task" />}>
+      <Suspense
+        fallback={<Skeleton.Chip label={t('agentSession.loadingTask')} />}
+      >
         <PreviewedTaskChip taskId={props.taskId} />
       </Suspense>
     </Layer>

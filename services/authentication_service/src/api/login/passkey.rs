@@ -1,13 +1,20 @@
+use std::marker::PhantomData;
+
 use axum::{
     Json,
-    extract::{self, State},
-    http::{HeaderMap, StatusCode},
+    extract::{self, FromRef, FromRequestParts, State},
+    http::{HeaderMap, StatusCode, request::Parts},
     response::{IntoResponse, Response},
 };
 use chrono::Duration;
-use rox_auth::constant::{ROX_REGISTRATION_SESSION_COOKIE, SessionCookieScope};
-use rox_authorization_core::models::RoxUserAuthentication;
-use rox_authorization_inbound::{OptionalMacroAuthorizationExtractor, UserOnly};
+use rox_auth::{
+    constant::{ROX_REGISTRATION_SESSION_COOKIE, SessionCookieScope},
+    credential::{CredentialKind, TokenSource, request_credential},
+};
+use rox_authorization_core::{models::RoxUserAuthentication, ports::RoxAuthorizationService};
+use rox_authorization_inbound::{
+    OptionalMacroAuthorizationExtractor, RoxAuthorizationRejection, RoxAuthorizationState, UserOnly,
+};
 use rox_db_client::user::{account::AccountStatus, handles::HandleError};
 use rox_user_id::handle::MailboxHandle;
 use tower_cookies::Cookies;
@@ -75,6 +82,62 @@ pub(in crate::api) struct AssertPasskeyRequest {
     signature: String,
     #[serde(default)]
     attempt_id: Option<Uuid>,
+}
+
+/// The signed-in user calling a passkey step, if there is one.
+///
+/// A browser keeps sending its previous session's cookie while it signs in
+/// again, and that cookie may have expired or been signed with a key since
+/// replaced. It says nothing about the sign-in in progress, which the
+/// registration session proves, so a refused cookie counts as no caller
+/// instead of refusing the step. A credential the client chose to send (a
+/// bearer, query token or API key) is still refused when it isn't valid.
+pub(in crate::api) struct PasskeyCaller<Svc> {
+    user: Option<RoxUserAuthentication>,
+    _service: PhantomData<fn() -> Svc>,
+}
+
+impl<S, Svc> FromRequestParts<S> for PasskeyCaller<Svc>
+where
+    RoxAuthorizationState<Svc>: FromRef<S>,
+    Svc: RoxAuthorizationService,
+    S: Send + Sync + 'static,
+{
+    type Rejection = RoxAuthorizationRejection;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let optional =
+            OptionalMacroAuthorizationExtractor::<Svc, UserOnly>::from_request_parts(parts, state)
+                .await;
+        let user = match optional {
+            Ok(extracted) => extracted.authorization,
+            Err(refused)
+                if refused.status == StatusCode::UNAUTHORIZED && authenticates_by_cookie(parts) =>
+            {
+                tracing::info!("ignored a refused session cookie on a passkey step");
+                None
+            }
+            Err(refused) => return Err(refused),
+        };
+        Ok(Self {
+            user,
+            _service: PhantomData,
+        })
+    }
+}
+
+/// Whether a session cookie is the credential this request authenticates with.
+/// A cookie that can't be read as one stays refused, as on every other route.
+fn authenticates_by_cookie(parts: &mut Parts) -> bool {
+    request_credential(parts).is_ok_and(|credential| {
+        matches!(
+            credential.kind,
+            CredentialKind::UserToken {
+                source: TokenSource::Cookie,
+                ..
+            }
+        )
+    })
 }
 
 /// Best-effort owner reporting for passkey sign-in outcomes. Never blocks the
@@ -500,10 +563,10 @@ pub(in crate::api) async fn lookup(
         (status = 500, body = String),
     )
 )]
-#[tracing::instrument(skip(ctx, auth, cookies, req), err(Debug))]
+#[tracing::instrument(skip(ctx, caller, cookies, req), err(Debug))]
 pub(in crate::api) async fn challenge(
     State(ctx): State<ApiContext>,
-    auth: OptionalMacroAuthorizationExtractor<AuthorizationService, UserOnly>,
+    caller: PasskeyCaller<AuthorizationService>,
     cookies: Cookies,
     extract::Json(req): extract::Json<ChallengeRequest>,
 ) -> Result<Response, Response> {
@@ -540,7 +603,7 @@ pub(in crate::api) async fn challenge(
         match authorize_passkey_registration_async(
             RegistrationSessionStore::global(),
             reg_token.as_deref(),
-            auth.authorization.as_ref(),
+            caller.user.as_ref(),
             &email,
             req.attempt_id,
         )
@@ -701,10 +764,10 @@ async fn activate_pending_registration(
         (status = 500, body = String),
     )
 )]
-#[tracing::instrument(skip(ctx, auth, cookies, headers, req), err(Debug))]
+#[tracing::instrument(skip(ctx, caller, cookies, headers, req), err(Debug))]
 pub(in crate::api) async fn register_passkey(
     State(ctx): State<ApiContext>,
-    auth: OptionalMacroAuthorizationExtractor<AuthorizationService, UserOnly>,
+    caller: PasskeyCaller<AuthorizationService>,
     cookies: Cookies,
     headers: HeaderMap,
     extract::Json(req): extract::Json<RegisterPasskeyRequest>,
@@ -719,7 +782,7 @@ pub(in crate::api) async fn register_passkey(
     let registration_auth = match authorize_passkey_registration_async(
         RegistrationSessionStore::global(),
         reg_token.as_deref(),
-        auth.authorization.as_ref(),
+        caller.user.as_ref(),
         &email,
         req.attempt_id,
     )
@@ -1137,7 +1200,163 @@ pub(in crate::api) async fn assert_passkey(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
+    use axum::{
+        Router,
+        body::{Body, to_bytes},
+        http::{Request, header},
+        routing::post,
+    };
+    use rootcause::Report;
+    use rox_auth::credential::{USER_API_KEY_HEADER, access_token_cookie_name};
+    use rox_authorization_core::models::{
+        InternalIdentityClaims, RoxAuthorizationError, ValidatedCredential,
+    };
+    use shared_types::user::UserContext;
+    use tower::ServiceExt;
+
     use super::*;
+
+    /// Accepts the token `current` and refuses the rest, `expired` as expired.
+    #[derive(Clone)]
+    struct FakeSessions;
+
+    impl RoxAuthorizationService for FakeSessions {
+        async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<RoxAuthorizationError>> {
+            match jwt {
+                "current" => Ok(UserContext {
+                    user_id: "macro|person@example.com".to_owned(),
+                    ..UserContext::default()
+                }),
+                "expired" => Err(Report::new(RoxAuthorizationError::CredentialsExpired)),
+                _ => Err(Report::new(RoxAuthorizationError::InvalidCredentials)),
+            }
+        }
+
+        async fn authorize_identity(
+            &self,
+            jwt: &str,
+        ) -> Result<ValidatedCredential, Report<RoxAuthorizationError>> {
+            self.authorize(jwt).await.map(ValidatedCredential::session)
+        }
+
+        async fn authorize_internal(
+            &self,
+            _: &str,
+            _: InternalIdentityClaims,
+        ) -> Result<Option<UserContext>, Report<RoxAuthorizationError>> {
+            Err(Report::new(RoxAuthorizationError::InvalidCredentials))
+        }
+    }
+
+    #[test]
+    fn both_registration_steps_read_the_caller_through_passkey_caller() {
+        let _: fn(
+            State<ApiContext>,
+            PasskeyCaller<AuthorizationService>,
+            Cookies,
+            extract::Json<ChallengeRequest>,
+        ) -> _ = challenge;
+        let _: fn(
+            State<ApiContext>,
+            PasskeyCaller<AuthorizationService>,
+            Cookies,
+            HeaderMap,
+            extract::Json<RegisterPasskeyRequest>,
+        ) -> _ = register_passkey;
+    }
+
+    /// The status a passkey step's caller check answers, and who it found.
+    async fn passkey_caller(uri: &str, headers: &[(&str, String)]) -> (StatusCode, String) {
+        async fn who(caller: PasskeyCaller<FakeSessions>) -> String {
+            caller.user.map_or_else(
+                || "nobody".to_owned(),
+                |user| authenticated_human_email(&user).unwrap_or_default(),
+            )
+        }
+        let app = Router::new()
+            .route("/", post(who))
+            .with_state(RoxAuthorizationState::new(Arc::new(FakeSessions)));
+        let mut request = Request::post(uri);
+        for (name, value) in headers {
+            request = request.header(*name, value);
+        }
+        let response = app
+            .oneshot(request.body(Body::empty()).expect("valid request"))
+            .await
+            .expect("infallible router");
+        let status = response.status();
+        let body = to_bytes(response.into_body(), 1024).await.expect("body");
+        (status, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    fn session_cookie(token: &str) -> (&'static str, String) {
+        (
+            header::COOKIE.as_str(),
+            format!(
+                "{}={token}; {ROX_REGISTRATION_SESSION_COOKIE}=in-progress",
+                access_token_cookie_name()
+            ),
+        )
+    }
+
+    #[tokio::test]
+    async fn a_refused_session_cookie_does_not_block_a_passkey_step() {
+        for stale in ["old-signing-key", "expired"] {
+            assert_eq!(
+                passkey_caller("/", &[session_cookie(stale)]).await,
+                (StatusCode::OK, "nobody".to_owned()),
+                "cookie {stale}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_current_session_cookie_still_names_the_caller() {
+        assert_eq!(
+            passkey_caller("/", &[session_cookie("current")]).await,
+            (StatusCode::OK, "person@example.com".to_owned())
+        );
+        assert_eq!(
+            passkey_caller("/", &[]).await,
+            (StatusCode::OK, "nobody".to_owned())
+        );
+    }
+
+    #[tokio::test]
+    async fn refused_explicit_credentials_still_block_a_passkey_step() {
+        let bearer = |token: &str| (header::AUTHORIZATION.as_str(), format!("Bearer {token}"));
+        let cases = [
+            ("/", vec![bearer("old-signing-key")]),
+            (
+                "/",
+                vec![bearer("old-signing-key"), session_cookie("current")],
+            ),
+            ("/", vec![bearer("expired"), session_cookie("expired")]),
+            ("/", vec![(USER_API_KEY_HEADER, "unknown".to_owned())]),
+            (
+                "/",
+                vec![
+                    (USER_API_KEY_HEADER, "unknown".to_owned()),
+                    session_cookie("expired"),
+                ],
+            ),
+            ("/?macro-api-token=old-signing-key", vec![]),
+            ("/", vec![session_cookie("%FF")]),
+            (
+                "/",
+                vec![(header::AUTHORIZATION.as_str(), "Basic eA==".to_owned())],
+            ),
+        ];
+        for (uri, headers) in cases {
+            assert_eq!(
+                passkey_caller(uri, &headers).await.0,
+                StatusCode::UNAUTHORIZED,
+                "{uri} {headers:?}"
+            );
+        }
+    }
 
     #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
     async fn owner_directory_direct_passkey_registration_requires_verified_email_and_passkey(

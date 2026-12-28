@@ -81,7 +81,7 @@ function UnnamedEntity(props: {
           class="min-w-0 truncate text-ink-extra-muted"
           label={t('activity.unnamedReason')}
         >
-          ({t('activity.unnamed')})
+          <span class="truncate">({t('activity.unnamed')})</span>
         </Tooltip>
       </Show>
     </>
@@ -98,18 +98,22 @@ function UnnamedEntity(props: {
  * glyph. Mentions and click-to-open handlers arrive already resolved so this
  * leaf stays presentational. `openLabel` makes the line a keyboard target
  * that does what a click does. `compact` is the side panel's density;
- * `propertyValuesBelow` ends a property change at its name, for a caller
- * that lists the values under the line.
+ * `propertyValuesBelow` leaves a property change's values, and beside a
+ * record its name too, to a caller that lists them under the line.
  */
 export function ActivityTimelineRow(props: {
   entry: FeedEntry;
   actorName?: string;
+  /** The actor is the reader, so the sentence speaks to them. */
+  viewer?: boolean;
   showActor?: boolean;
   compact?: boolean;
   rail?: RailEnds;
   display?: EntityDisplay;
   /** The kind of item, said before its name or, without a display, instead of it. */
   typeLabel?: string;
+  /** `typeLabel` as the object of the viewer's own verb. */
+  typeObjectLabel?: string;
   /** Explains that this kind of item never has a name here. */
   unnamed?: boolean;
   propertyDefinition?: PropertyDefinitionDomain;
@@ -124,11 +128,22 @@ export function ActivityTimelineRow(props: {
   const head = () => entryHead(props.entry);
   const described = () => describeRun(props.entry);
   const action = () => described().action;
-  const parts = () => describeActionForEntity(action());
+  // Without its actor a line says what happened, not what "you" did.
+  const viewer = () => props.viewer === true && showActor();
+  const parts = () => describeActionForEntity(action(), viewer());
   const propertyChange = () => {
     const current = action();
     return current.kind === 'property-changed' ? current : undefined;
   };
+  // With its property named below, a change's line reads "changed <record>".
+  const connector = () =>
+    props.display && propertyChange() && props.propertyValuesBelow
+      ? undefined
+      : parts().connector;
+  const typeLabel = () =>
+    viewer() && !connector()
+      ? (props.typeObjectLabel ?? props.typeLabel)
+      : props.typeLabel;
   // Rows with a named entity, and property runs anywhere, take the count as
   // a suffix ("… 5 times", "… 3 changes"); a plain phrase without an entity
   // folds it in instead ("made 5 edits").
@@ -203,7 +218,13 @@ export function ActivityTimelineRow(props: {
           <span class="shrink-0 font-medium text-ink">
             <ActorName
               name={
-                actorName() && t('activity.actorPrefix', { name: actorName() })
+                actorName() &&
+                t(
+                  viewer() ? 'activityYou.actorPrefix' : 'activity.actorPrefix',
+                  {
+                    name: actorName(),
+                  }
+                )
               }
             />
           </span>
@@ -231,7 +252,7 @@ export function ActivityTimelineRow(props: {
                   <UnnamedEntity
                     verb={showActor() ? parts().verb : capitalize(parts().verb)}
                     connector={parts().connector}
-                    typeLabel={props.typeLabel ?? ''}
+                    typeLabel={typeLabel() ?? ''}
                     explained={props.unnamed === true}
                   />
                 }
@@ -249,6 +270,7 @@ export function ActivityTimelineRow(props: {
                     propertyValueLabel={props.propertyValueLabel}
                     propertyValuesBelow={props.propertyValuesBelow}
                     capitalize={!showActor()}
+                    viewer={viewer()}
                   />
                 </span>
               </Show>
@@ -274,18 +296,21 @@ export function ActivityTimelineRow(props: {
                         definition={props.propertyDefinition}
                         valueLabel={props.propertyValueLabel}
                         valuesBelow={props.propertyValuesBelow}
+                        nameBelow={props.propertyValuesBelow}
+                        beforeRecord
                         capitalize={!showActor()}
+                        viewer={viewer()}
                         class="contents"
                       />
                     )}
                   </Show>
                 </span>
-                <Show when={parts().connector}>
+                <Show when={connector()}>
                   {(connector) => (
                     <span class="shrink-0 text-ink-muted">{connector()}</span>
                   )}
                 </Show>
-                <Show when={props.typeLabel}>
+                <Show when={typeLabel()}>
                   {(label) => (
                     <span class="sr-only shrink-0 text-ink-extra-muted @2xl/u-list:not-sr-only">
                       {label()}

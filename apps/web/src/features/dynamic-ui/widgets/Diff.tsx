@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Badge, Card, cn } from '@ui';
 import { createMemo, For, Show } from 'solid-js';
 import type { WidgetOf } from '../view';
@@ -32,7 +33,11 @@ export function DiffWidget(props: DiffWidgetProps) {
       <div class="flex items-center justify-between gap-2 border-b border-edge-muted bg-control px-3 py-1.5">
         <Show
           when={props.path}
-          fallback={<span class="text-ink-muted text-xs">Diff</span>}
+          fallback={
+            <span class="text-ink-muted text-xs">
+              {t('agentInteractions.diff')}
+            </span>
+          }
         >
           {(path) => (
             <span class="text-ink truncate font-mono text-xs font-medium">
@@ -41,7 +46,9 @@ export function DiffWidget(props: DiffWidgetProps) {
           )}
         </Show>
         <Badge size="xs" variant="outline">
-          {props.style === 'split' ? 'Split' : 'Unified'}
+          {props.style === 'split'
+            ? t('agentInteractions.diffSplit')
+            : t('agentInteractions.diffUnified')}
         </Badge>
       </div>
       <div class="overflow-x-auto bg-surface py-1 font-mono text-xs leading-5">

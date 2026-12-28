@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import DownloadSimple from '@icon/system/regular/download-simple.svg';
 import X from '@icon/system/regular/x.svg';
 import { Button, Dialog, Panel } from '@ui';
@@ -38,17 +39,17 @@ export function CalendarFilePreview(props: {
       <Panel depth={2} class="rounded-xl">
         <Panel.Header class="flex items-center gap-2 px-6">
           <Dialog.Title class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
-            {props.fileName || 'Calendar file'}
+            {props.fileName || t('emailMessage.calendarFile')}
           </Dialog.Title>
           <Show when={props.onDownload}>
             <Button variant="secondary" onClick={() => props.onDownload?.()}>
               <DownloadSimple class="size-4 shrink-0 touch:size-6" />
-              Download .ics
+              {t('emailMessage.downloadIcs')}
             </Button>
           </Show>
           <Button
-            aria-label="Close"
-            tooltip="Close"
+            aria-label={t('emailMessage.close')}
+            tooltip={t('emailMessage.close')}
             variant="ghost"
             size="icon-md"
             class="mobile:hidden"

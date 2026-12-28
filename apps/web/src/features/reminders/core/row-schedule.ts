@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { EmailFollowup } from '@service-storage/generated/schemas/emailFollowup';
 import { formatReminderOccurrence } from './schedule-instant';
 
@@ -12,17 +13,22 @@ export function emailReminderScheduleLabel(
     viewerTimezone,
     viewerTimezone
   );
-  if (!instant) return 'Schedule unavailable';
+  if (!instant) return t('emailReminder.unavailable');
   const status = {
-    archiving: 'Scheduling return',
-    pending: new Date(followup.remindAt).getTime() <= now ? 'Due' : 'Returning',
-    returning: 'Returning to inbox',
-    returned: 'Returned',
-    cancelled: 'Cancelled',
-    removed: 'Removed',
+    archiving: t('emailReminder.schedulingReturn'),
+    pending:
+      new Date(followup.remindAt).getTime() <= now
+        ? t('emailReminder.due')
+        : t('emailReminder.returning'),
+    returning: t('emailReminder.returningInbox'),
+    returned: t('emailReminder.returned'),
+    cancelled: t('emailReminder.cancelled'),
+    removed: t('emailReminder.removed'),
   }[followup.state];
   const conditional =
     followup.condition === 'if_no_reply' &&
     (followup.state === 'pending' || followup.state === 'archiving');
-  return `${status}: ${instant}${conditional ? ' if no reply' : ''}`;
+  return conditional
+    ? t('emailReminder.rowIfNoReply', { status, date: instant })
+    : `${status}: ${instant}`;
 }

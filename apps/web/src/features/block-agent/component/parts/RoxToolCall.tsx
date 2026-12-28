@@ -11,6 +11,7 @@
  * Only registered result renderers supply disclosures; raw payloads stay hidden.
  */
 
+import { t } from '@app/lib/i18n';
 import {
   hasToolRenderer,
   RenderTool,
@@ -87,10 +88,12 @@ export function RoxToolCall(props: {
     return match(props.common.label)
       .with(
         'Delegate',
-        () => extractPartialTitle(props.detail.input) ?? 'Starting subagent'
+        () =>
+          extractPartialTitle(props.detail.input) ??
+          t('agentSession.startingSubagent')
       )
-      .with('StopRun', () => 'Stopping subagent')
-      .with('MessageRun', () => 'Messaging subagent')
+      .with('StopRun', () => t('agentSession.stoppingSubagent'))
+      .with('MessageRun', () => t('agentSession.messagingSubagent'))
       .otherwise(() => undefined);
   };
 
@@ -174,10 +177,10 @@ function resultSummary(response: ToolResponse | undefined): string | undefined {
         ? data.additional_matches.length
         : 0;
     const count = data.results.length + additional;
-    return `${count} ${count === 1 ? 'result' : 'results'}`;
+    return t('agentSession.resultCount', { count });
   }
   if ('items' in data && Array.isArray(data.items)) {
-    return `${data.items.length} ${data.items.length === 1 ? 'item' : 'items'}`;
+    return t('agentSession.items', { count: data.items.length });
   }
   return undefined;
 }
@@ -188,8 +191,8 @@ function responseError(response: ToolResponse | undefined): string | undefined {
   if (typeof data !== 'object' || data === null) return undefined;
   if ('success' in data && data.success === false) {
     return 'message' in data && typeof data.message === 'string'
-      ? data.message || 'The tool did not succeed.'
-      : 'The tool did not succeed.';
+      ? data.message || t('agentSession.toolFailed')
+      : t('agentSession.toolFailed');
   }
   return undefined;
 }

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { MintCredential } from '@channel/Bots/MintCredential';
 import { useBotQuery } from '@queries/bots/bots';
 import { Card } from '@ui';
@@ -23,10 +24,12 @@ export function BotCredential(props: BotCredentialProps) {
             depth={3}
             role="region"
             class="gap-2 p-3"
-            aria-label={`Token for ${loaded().name}`}
+            aria-label={t('agentInteractions.tokenFor', {
+              name: loaded().name,
+            })}
           >
             <h3 class="text-sm font-semibold text-ink">
-              Token for {loaded().name}
+              {t('agentInteractions.tokenFor', { name: loaded().name })}
               {props.label ? ` · ${props.label}` : ''}
             </h3>
             <MintCredential

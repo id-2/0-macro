@@ -178,8 +178,8 @@ function ConnectedInvitation(
           get notice() {
             return query.isError
               ? resolved()
-                ? 'Calendar unavailable. Showing last-known details and response.'
-                : 'Calendar unavailable. Showing saved invitation details.'
+                ? t('emailThread.calendarLastKnown')
+                : t('emailThread.calendarSaved')
               : undefined;
           },
           retryCalendar: () => {
@@ -220,7 +220,9 @@ function ConnectedInvitation(
       />
       <Show when={showDay() && resolved()}>
         {(current) => (
-          <Suspense fallback={<AgendaSkeleton label="Loading your day" />}>
+          <Suspense
+            fallback={<AgendaSkeleton label={t('emailThread.loadingDay')} />}
+          >
             <CalendarInvitationDay
               invitation={displayedInvitation(props.invitation, current())}
               eventId={current().eventId}

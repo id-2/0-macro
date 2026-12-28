@@ -54,6 +54,8 @@ const mocks = vi.hoisted(() => ({
   rootId: (): string | null => 'root',
   navigationCount: (): number => 0,
   post: vi.fn(),
+  place: vi.fn(),
+  toastFailure: vi.fn(),
   postBlock: vi.fn(),
   patchThread: vi.fn(),
   threadUpdated: (_parent: object, _state: object): void => {},
@@ -118,7 +120,16 @@ vi.mock('@queries/messages/document-messages', () => ({
 }));
 vi.mock('@queries/messages/mutations', () => ({
   newMessageId: () => mocks.newMessageId(),
-  usePatchThreadMutation: () => ({ mutate: mocks.patchThread }),
+  usePatchThreadMutation: () => ({
+    mutate: mocks.patchThread,
+    mutateAsync: mocks.patchThread,
+  }),
+}));
+vi.mock('@queries/messages/marked-discussions', () => ({
+  returnDiscussionToMark: (...args: unknown[]) => mocks.place(...args),
+}));
+vi.mock('@core/component/Toast/Toast', () => ({
+  toast: { failure: mocks.toastFailure },
 }));
 vi.mock('@queries/messages/sync', () => ({
   onThreadStateUpdated: (listener: typeof mocks.threadUpdated) => {
@@ -155,6 +166,8 @@ afterEach(() => {
   mocks.publish.mockReset().mockResolvedValue(true);
   mocks.removePublished.mockReset().mockResolvedValue(true);
   mocks.post.mockReset();
+  mocks.place.mockReset();
+  mocks.toastFailure.mockReset();
   mocks.postBlock.mockReset();
   mocks.patchThread.mockReset();
   mocks.canEdit = () => false;
@@ -628,6 +641,190 @@ describe('inline comment link navigation', () => {
     expect(f.state.comments.activeCommentThread).toBe('root');
     expect(f.state.comments.highlightedCommentId).toBe('reply');
     expect(callbacks.size).toBe(0);
+  });
+});
+
+describe('a comment whose text is deleted', () => {
+  const markedText = 'Commented text';
+  const anchored: MessageListItem = {
+    ...thread,
+    state: {
+      ...thread.state,
+      anchor: { type: 'markdown', mark_id: 'mark', marked_text: markedText },
+    },
+  };
+  const detachedThread: MessageListItem = {
+    ...thread,
+    state: { ...thread.state, anchor: null, detached_text: markedText },
+  };
+
+  function commented() {
+    mocks.canEdit = () => true;
+    const f = setup();
+    f.loadMarks();
+    f.setThreads([anchored]);
+    return {
+      ...f,
+      deleteText: () =>
+        f.editor.update(() => $getRoot().clear(), { discrete: true }),
+      restoreText: f.loadMarks,
+    };
+  }
+
+  /** Lets every mocked answer run its continuations. */
+  async function settle() {
+    for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+  }
+
+  it('returns to the text when undo brings the text back', async () => {
+    const f = commented();
+    let answer!: () => void;
+    mocks.patchThread.mockReturnValue(
+      new Promise<void>((resolve) => {
+        answer = resolve;
+      })
+    );
+    mocks.place.mockResolvedValue('placed');
+
+    f.deleteText();
+    expect(mocks.patchThread).toHaveBeenCalledExactlyOnceWith({
+      parent: { type: 'document', id: 'document' },
+      rootId: 'root',
+      patch: { detach_anchor: true },
+    });
+    f.restoreText();
+    await Promise.resolve();
+    // The server must see the detach first, or it would undo the reattach.
+    expect(mocks.place).not.toHaveBeenCalled();
+    f.setThreads([detachedThread]);
+    answer();
+
+    await vi.waitFor(() => expect(mocks.place).toHaveBeenCalledOnce());
+    expect(mocks.place.mock.calls[0].slice(0, 2)).toEqual([
+      { rootId: 'root', place: { markId: 'mark', markedText } },
+      'document',
+    ]);
+    expect(mocks.toastFailure).not.toHaveBeenCalled();
+  });
+
+  it('stays detached while the text is gone', async () => {
+    const f = commented();
+    mocks.patchThread.mockResolvedValue(undefined);
+    f.deleteText();
+    f.restoreText();
+    f.deleteText();
+    await settle();
+    expect(mocks.place).not.toHaveBeenCalled();
+  });
+
+  it('leaves the text again when redo deletes it while it returns', async () => {
+    const f = commented();
+    let detached!: () => void;
+    let placed!: (outcome: 'placed') => void;
+    mocks.patchThread
+      .mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          detached = resolve;
+        })
+      )
+      .mockResolvedValue(undefined);
+    mocks.place.mockReturnValue(
+      new Promise<'placed'>((resolve) => {
+        placed = resolve;
+      })
+    );
+    f.deleteText();
+    f.restoreText();
+    f.setThreads([detachedThread]);
+    detached();
+    await vi.waitFor(() => expect(mocks.place).toHaveBeenCalledOnce());
+    f.deleteText();
+    expect(mocks.patchThread).toHaveBeenCalledOnce();
+    placed('placed');
+    await vi.waitFor(() => expect(mocks.patchThread).toHaveBeenCalledTimes(2));
+  });
+
+  it('waits for a block move that takes the text away while it returns', async () => {
+    const f = commented();
+    mocks.patchThread.mockResolvedValue(undefined);
+    let placed!: (outcome: 'placed') => void;
+    mocks.place.mockReturnValue(
+      new Promise<'placed'>((resolve) => {
+        placed = resolve;
+      })
+    );
+    f.deleteText();
+    f.setThreads([detachedThread]);
+    f.restoreText();
+    await vi.waitFor(() => expect(mocks.place).toHaveBeenCalledOnce());
+    f.editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'started');
+    f.deleteText();
+    placed('placed');
+    await settle();
+    f.setThreads([anchored]);
+    expect(mocks.patchThread).toHaveBeenCalledOnce();
+    f.editor.dispatchCommand(BLOCK_MOVE_COMMAND, 'settled');
+    expect(mocks.patchThread).toHaveBeenCalledTimes(2);
+  });
+
+  it('stays quiet when the discussion left the document with its text', async () => {
+    const f = commented();
+    mocks.patchThread.mockResolvedValue(undefined);
+    mocks.place.mockResolvedValue('gone');
+    f.deleteText();
+    f.setThreads([]);
+    f.restoreText();
+    await vi.waitFor(() => expect(mocks.place).toHaveBeenCalledOnce());
+    await settle();
+    expect(mocks.toastFailure).not.toHaveBeenCalled();
+  });
+
+  it('is not asked for back once it is known to have left the document', async () => {
+    const f = commented();
+    mocks.patchThread.mockResolvedValue(undefined);
+    f.deleteText();
+    mocks.threadUpdated(thread.parent, {
+      ...thread.state,
+      deleted_at: '2026-09-30T00:00:00Z',
+    });
+    f.restoreText();
+    await settle();
+    expect(mocks.place).not.toHaveBeenCalled();
+  });
+
+  it('returns even when the answer to the detach was lost', async () => {
+    const f = commented();
+    mocks.patchThread.mockRejectedValue(new Error('connection lost'));
+    mocks.place.mockResolvedValue('placed');
+    f.deleteText();
+    f.restoreText();
+    await vi.waitFor(() => expect(mocks.place).toHaveBeenCalledOnce());
+  });
+
+  it('retries a failed return only when the text comes back again', async () => {
+    const f = commented();
+    mocks.patchThread.mockResolvedValue(undefined);
+    mocks.place.mockResolvedValueOnce('failed').mockResolvedValueOnce('placed');
+    f.deleteText();
+    f.setThreads([detachedThread]);
+    f.restoreText();
+    await vi.waitFor(() => expect(mocks.toastFailure).toHaveBeenCalledOnce());
+
+    for (const word of [' one', ' two', ' three'])
+      f.editor.update(
+        () => {
+          const [text] = $getRoot().getAllTextNodes();
+          text.getParentOrThrow().append($createTextNode(word).setFormat(1));
+        },
+        { discrete: true }
+      );
+    await settle();
+    expect(mocks.place).toHaveBeenCalledOnce();
+
+    f.deleteText();
+    f.restoreText();
+    await vi.waitFor(() => expect(mocks.place).toHaveBeenCalledTimes(2));
+    expect(mocks.toastFailure).toHaveBeenCalledOnce();
   });
 });
 
