@@ -770,7 +770,8 @@ as a `<name> copy` fork.
 A browser with no theme settings starts in the light-blue **Rox Sky** theme with
 the mode set to **Light**, whatever the device prefers. A browser that has opened
 the app before keeps its mode and themes; without a chosen light theme it stays
-on Rox Light (saved id `Macro Light`). The choice is stored per browser, so an
+on Rox Light (saved id `Macro Light`). Deleting a custom light theme that is in use
+switches light mode to Rox Sky. The choice is stored per browser, so an
 existing account starts in Rox Sky on a new device. To see the first visit
 again, clear the site's local storage.
 
