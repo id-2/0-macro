@@ -403,6 +403,7 @@ store=$(mktemp -d)
 rev=$(bun run graph snapshot "$store" | jq -r .id)
 bun run graph get "$store" "$rev" Document.delete
 bun run graph history "$store" "$rev" Document.delete
+bun run graph stats "$store" "$rev"
 bun run graph check "$store" "$rev" Document.delete
 bun run graph build "$store"
 bun run graph verify "$store" "$rev"
@@ -432,6 +433,7 @@ parent reuses that revision. Two worktrees can start at the same revision.
 
 ```sh
 bun run graph diff "$store" "$rev" "$left"
+bun run graph stats "$store" "$left" "$rev"
 bun run graph merge "$store" "$rev" "$left" "$right"
 ```
 
@@ -444,6 +446,7 @@ types and behavior. Check coordinated changes in the actual source tree.
 
 | Command | Scope |
 | --- | --- |
+| `stats` | Measure definition-object references, distinct objects, and UTF-8 payload bytes for a revision. With an optional previous revision, measure shared and exclusive objects by content hash. No source, operation names, or new object records are emitted. |
 | `diff` | Traverse reverse references in both versions, including cycles. List affected operation names, including aliases whose targets changed. |
 | `verify` | Snapshot the current checkout relative to the supplied revision and run TypeScript semantic diagnostics on files containing affected definitions, callers and linked tests. Exit nonzero on diagnostics. |
 | `check` | Check isolated snippet syntax, optionally just a named closure. Methods and expressions get temporary wrappers. This never resolves imported types. |
@@ -456,6 +459,13 @@ options, filename and source bytes. Every hit checks the stored output
 checksum. Integrity hashes detect damage but cannot authenticate writers.
 Concurrent first misses may compute the same output before publication.
 Store retention and access controls belong to the host.
+
+The `stats` byte totals are definition payload bytes, not filesystem
+allocation, cache size, or overhead of revision records. `referenceBytes`
+counts each lexical definition reference; `uniqueBytes` counts its content
+hash only once. `onlyCurrent` and `onlyPrevious` are relative to the chosen
+snapshots; they do not imply new writes or deletions in the backing store.
+The report verifies each referenced definition object before counting it.
 
 ### Compare measured implementations
 
