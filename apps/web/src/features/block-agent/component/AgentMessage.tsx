@@ -55,6 +55,7 @@ import { isCodeModeSupportCall } from '../state/code-mode-support';
 import { isControlMessage } from '../state/control-message';
 import { notificationMessageParts } from '../state/notification-message';
 import { agentContextText, promptOrigin } from '../state/prompt-origin';
+import { routineTask } from '../state/routine-prompt';
 import { sectionSteps } from '../state/section-steps';
 import { thoughtIsStreaming } from '../state/thought-streaming';
 import {
@@ -110,7 +111,7 @@ function AgentMessagePart(props: {
           <TextPart
             text={
               props.message.author.kind === 'user'
-                ? stripAgentContext(part().text)
+                ? routineTask(part().text, stripAgentContext(part().text))
                 : linkChangedCode(changes, localizeAgentText(part().text))
             }
             inFlight={props.inFlight}
@@ -356,7 +357,9 @@ function replySentAt(message: FoldedMessage): string | undefined {
  * just working. A run of calls says what it is doing on its own line.
  */
 function workingLabel(message: FoldedMessage): string {
-  return message.parts.at(-1)?.kind === 'plan' ? 'Planning' : 'Working';
+  return message.parts.at(-1)?.kind === 'plan'
+    ? t('agentSession.planning')
+    : t('agentSession.working');
 }
 
 /**

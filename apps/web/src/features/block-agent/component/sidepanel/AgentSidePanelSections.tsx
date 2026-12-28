@@ -204,7 +204,7 @@ export function AgentSidePanelSections() {
           id="files"
           title={
             <SidePanel.CountTitle
-              label="Changed files"
+              label={t('agentSession.changedFiles')}
               count={files().length}
             />
           }
@@ -288,11 +288,21 @@ function ReferencesSectionConditional(props: { sessionId?: string }) {
       {(sessionId) => (
         <SidePanel.Section
           id="references"
-          title={<SidePanel.CountTitle label="References" count={count()} />}
+          title={
+            <SidePanel.CountTitle
+              label={t('agentSession.references')}
+              count={count()}
+            />
+          }
           order={40}
         >
           <Suspense
-            fallback={<Skeleton.List label="Loading references" count={2} />}
+            fallback={
+              <Skeleton.List
+                label={t('agentSession.loadingReferences')}
+                count={2}
+              />
+            }
           >
             <div class="text-xs">
               <References documentId={sessionId()} entityType="agent_session" />

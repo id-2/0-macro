@@ -1,3 +1,4 @@
+import { calendarBannerLinkIds } from '@app/features/calendar/primitives/calendar-banner-links';
 import { t } from '@app/lib/i18n';
 import { useKeyedPersistentToasts } from '@core/component/Toast/useKeyedPersistentToasts';
 import { useUserId } from '@core/context/user';
@@ -35,25 +36,42 @@ export function GmailReauthenticationPrompt() {
           link.needs_reauth &&
           (link.provider !== 'IMAP' || link.rox_id === userId())
       ),
-    key: (link) => link.id,
+    // "Maybe later" holds for the rest of the day, reloads included. The grant
+    // is still dead tomorrow, so a new day asks again.
+    key: (link) => `${link.id}:${new Date().toDateString()}`,
+    persistKey: 'macro:inbox-reconnect:dismissed',
+    itemsLoaded: () => linksQuery.isSuccess && userId() !== undefined,
+    // The calendar's banner already offers this same reconnect.
+    paused: (link) => calendarBannerLinkIds().includes(link.id),
     toast: (link, dismiss) => ({
-      title:
-        reconnectScopes(link) === 'gmail_and_calendar'
-          ? 'Reconnect email and calendar'
-          : 'Reconnect inbox',
+      get title() {
+        return reconnectScopes(link) === 'gmail_and_calendar'
+          ? t('calendarPrompt.reconnectBothTitle')
+          : t('calendarPrompt.reconnectInboxTitle');
+      },
       icon:
         reconnectScopes(link) === 'gmail_and_calendar'
           ? CalendarIcon
           : EnvelopeIcon,
       color: 'var(--color-failure)',
       titleColor: 'var(--color-failure)',
-      dismissLabel: t('common.maybeLater'),
+      get dismissLabel() {
+        return t('common.maybeLater');
+      },
       content(): string {
-        return `Sync stopped for ${link.email_address}. Reconnect to restore ${reconnectScopes(link) === 'gmail_and_calendar' ? 'email and calendar' : 'email'} sync.`;
+        return reconnectScopes(link) === 'gmail_and_calendar'
+          ? t('calendarPrompt.reconnectBothContent', {
+              email: link.email_address,
+            })
+          : t('calendarPrompt.reconnectInboxContent', {
+              email: link.email_address,
+            });
       },
       actions: [
         {
-          label: 'Reconnect',
+          get label() {
+            return t('calendarPrompt.reconnectAction');
+          },
           icon: ArrowCounterClockwise,
           onClick: () => {
             // Suppress re-prompting until the inbox recovers; on native the page

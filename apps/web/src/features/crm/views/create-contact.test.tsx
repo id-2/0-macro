@@ -1,12 +1,15 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { type Accessor, createSignal } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { layOutVirtualLists } from '../components/virtual-list-layout';
 import { type CrmContext, CrmProvider } from '../context/crm-context';
 import type { NewContact } from '../core/contact';
 import type { RecordPrivacy } from '../core/record-privacy';
 import { CreateContactModal } from './create-contact';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 /** The CRM members New contact reads; reading any other fails the test. */
 function crmContext(members: Partial<CrmContext>): CrmContext {

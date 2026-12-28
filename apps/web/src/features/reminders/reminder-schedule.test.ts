@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   formatReminderInstant,
   reminderQuickPresets,
 } from './reminder-schedule';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 describe('reminderQuickPresets', () => {
   it('shows actual common times and hides Later today after 5pm', () => {

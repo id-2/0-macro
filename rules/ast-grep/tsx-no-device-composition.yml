@@ -99,6 +99,7 @@ ignores:
   - apps/web/src/features/property/editors/popover/StartDueEditor.tsx
   # Phone country picker: a searchable combobox on desktop, a PickerSheet on touch.
   - apps/web/src/features/crm/components/phone-country-picker.tsx
+  - apps/web/src/features/skills/route-views.tsx
   # Not yet split.
   - apps/web/src/features/activity/views/my-activity-view.tsx
   - apps/web/src/features/agent-session-activity/components/activity-row.tsx

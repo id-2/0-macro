@@ -1,5 +1,7 @@
 /** An agent account's setup page and the tag that marks agent accounts. */
 export default {
+  noMacroAi:
+    'Аккаунты агентов в команде бесплатны, но без ИИ от Rox: подключите свой ключ модели.',
   tag: 'Агент',
   /** An agent teammate's tag: whose agent it is, by the owner's first name. */
   ownedTag: 'Агент ({{owner}})',

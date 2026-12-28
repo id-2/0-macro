@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"count!\" FROM (\n                 SELECT 1 FROM owner_supply_allocation_outbox\n                 WHERE next_attempt_at <= statement_timestamp() AND attempts = 0\n                 LIMIT $1\n             ) due",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "671b775048c6081ff040cec97f173fdbeb9176383a727460f0f5c6fd8e513a14"
+}

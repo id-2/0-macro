@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import XIcon from '@icon/system/regular/x.svg';
 import { Button } from '@ui';
@@ -25,8 +26,8 @@ export function ParticipantsActionSheet(
               {props.title}
             </MobileDrawer.Title>
             <Button
-              aria-label="Close"
-              tooltip="Close"
+              aria-label={t('common.close')}
+              tooltip={t('common.close')}
               variant="ghost"
               size="icon-md"
               onClick={() => props.onOpenChange(false)}

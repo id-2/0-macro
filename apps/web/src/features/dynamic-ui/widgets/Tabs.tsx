@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Card, Tabs as UiTabs } from '@ui';
 import { createSignal, For, type JSX, Show } from 'solid-js';
 import { useViewState } from '../state';
@@ -41,7 +42,7 @@ export function TabsWidget(props: TabsWidgetProps) {
           {(title) => <h3 class="text-ink text-sm font-semibold">{title()}</h3>}
         </Show>
         <UiTabs
-          aria-label={props.title ?? 'Tabs'}
+          aria-label={props.title ?? t('agentInteractions.tabs')}
           size="sm"
           options={props.items.map((item) => ({
             value: item.value,

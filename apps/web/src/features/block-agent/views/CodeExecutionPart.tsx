@@ -107,7 +107,7 @@ export function CodeExecutionPart(props: {
         <Suspense
           fallback={
             <Skeleton.Root
-              label="Loading workspace activity"
+              label={t('agentSession.loadingActivity')}
               class="flex h-8 items-center gap-2"
             >
               <Skeleton.Box radius="sm" class="size-4" />

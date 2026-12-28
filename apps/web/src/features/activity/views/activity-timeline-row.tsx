@@ -4,24 +4,26 @@ import {
   ActivityRowDetail,
   ActivityTimelineRow as ActivityTimelineRowView,
 } from '../components/activity-timeline-row';
-import {
-  changeWithValues,
-  PropertyChangeValues,
-} from '../components/property-change';
+import { PropertyChangeValues } from '../components/property-change';
 import {
   type OpenEntityTarget,
   useActivityContext,
 } from '../context/activity-context';
 import { entryAction, entryHead, type FeedEntry } from '../core/collapse-runs';
-import { entityTypeLabel } from '../core/entity-type-label';
+import {
+  entityTypeLabel,
+  entityTypeObjectLabel,
+} from '../core/entity-type-label';
 import type { RailEnds } from '../core/feed-rows';
+import { isViewer } from '../primitives/actor-name';
 import { createEntityOpener } from '../primitives/entity-opener';
+import { createPropertyValueLabel } from '../primitives/property-value-label';
 
 /**
  * Feed and tool row: presentational chrome plus the entity mention. Pass
  * `onOpen` to make the row click-to-open; leave it out for inert rows.
- * `valuesBelow` lists a property change's values under the line, for a
- * line too narrow to hold them and the record.
+ * `valuesBelow` lists a changed property and its values under the line, for
+ * a line too narrow to hold them and the record.
  */
 export function ActivityTimelineRow(props: {
   entry: FeedEntry;
@@ -56,24 +58,32 @@ export function ActivityTimelineRow(props: {
         })
       : undefined;
 
-  const valuesBelow = () =>
-    props.valuesBelow
-      ? changeWithValues(entryAction(props.entry), definition())
+  const valueLabel = createPropertyValueLabel(context, () =>
+    entryAction(props.entry)
+  );
+  const valuesBelow = () => {
+    const action = entryAction(props.entry);
+    return props.valuesBelow && action.kind === 'property-changed'
+      ? action
       : undefined;
+  };
 
   return (
     <>
       <ActivityTimelineRowView
         entry={props.entry}
         actorName={props.actorName}
+        viewer={isViewer(context, head().actorId)}
         showActor={props.showActor}
         rail={props.rail}
         display={opener()?.display}
         rowProps={openable() ? opener()?.handlers : undefined}
         openLabel={openLabel()}
         typeLabel={typeLabel()}
+        typeObjectLabel={entityTypeObjectLabel(head().entityType, block())}
         unnamed={opener() === undefined}
         propertyDefinition={definition()}
+        propertyValueLabel={valueLabel}
         propertyValuesBelow={valuesBelow() !== undefined}
       />
       <Show when={valuesBelow()}>
@@ -82,7 +92,12 @@ export function ActivityTimelineRow(props: {
             railBelow={props.rail?.below ?? false}
             contentProps={openable() ? opener()?.handlers : undefined}
           >
-            <PropertyChangeValues action={change()} definition={definition()} />
+            <PropertyChangeValues
+              action={change()}
+              definition={definition()}
+              valueLabel={valueLabel}
+              named={opener() !== undefined}
+            />
           </ActivityRowDetail>
         )}
       </Show>

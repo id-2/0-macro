@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Select, SelectFieldTrigger } from '@ui/components/Select';
 import { Tooltip } from '@ui/components/Tooltip';
 import { type ComponentProps, createMemo } from 'solid-js';
@@ -34,7 +35,7 @@ export function ViewSelect<Value extends string>(props: {
           if (option && option.value !== props.value)
             props.onChange(option.value);
         }}
-        placeholder={props.placeholder ?? 'Choose…'}
+        placeholder={props.placeholder ?? t('databaseView.choosePlaceholder')}
         disabled={props.disabled}
         class={props.class ?? 'min-w-0 flex-1'}
         itemComponent={(item) => (

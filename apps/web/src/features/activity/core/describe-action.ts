@@ -33,6 +33,14 @@ function loggedLength(total: number): string {
   return t('activity.lengthHoursMinutes', { hours, minutes });
 }
 
+/**
+ * Which words name the action: the viewer's own ("You created") agree with
+ * "you" in languages where verbs do, everyone else's stay neutral.
+ */
+function voice(viewer: boolean) {
+  return viewer ? ('activityYou' as const) : ('activity' as const);
+}
+
 /** An action of a newer deployment, by its humanized raw tag. */
 function tagWords(tag: string): string {
   return tag.replaceAll('_', ' ');
@@ -70,72 +78,77 @@ export function describeRun(entry: FeedEntry): {
  * folded into the phrase ("made 5 edits", "opened this 5 times") so a run
  * without a named entity never reads as "made an edit 5 times". Unknown
  * actions (rows written by a newer deployment) fall back to their humanized
- * raw tag rather than hiding the row.
+ * raw tag rather than hiding the row. `viewer` says the actor is the reader.
  */
-export function describeAction(action: ActivityAction, count = 1): string {
+export function describeAction(
+  action: ActivityAction,
+  count = 1,
+  viewer = false
+): string {
+  const said = voice(viewer);
   if (count < 2) {
     return match(action)
-      .with({ kind: 'task-added' }, () => t('activity.taskAdded'))
-      .with({ kind: 'task-removed' }, () => t('activity.taskRemoved'))
-      .with({ kind: 'created' }, () => t('activity.created'))
-      .with({ kind: 'edited' }, () => t('activity.edited'))
-      .with({ kind: 'opened' }, () => t('activity.opened'))
-      .with({ kind: 'deleted' }, () => t('activity.deleted'))
-      .with({ kind: 'messaged' }, () => t('activity.messaged'))
-      .with({ kind: 'email-sent' }, () => t('activity.emailSent'))
-      .with({ kind: 'property-changed' }, () => t('activity.propertyChanged'))
-      .with({ kind: 'participant-added' }, () => t('activity.participantAdded'))
+      .with({ kind: 'task-added' }, () => t(`${said}.taskAdded`))
+      .with({ kind: 'task-removed' }, () => t(`${said}.taskRemoved`))
+      .with({ kind: 'created' }, () => t(`${said}.created`))
+      .with({ kind: 'edited' }, () => t(`${said}.edited`))
+      .with({ kind: 'opened' }, () => t(`${said}.opened`))
+      .with({ kind: 'deleted' }, () => t(`${said}.deleted`))
+      .with({ kind: 'messaged' }, () => t(`${said}.messaged`))
+      .with({ kind: 'email-sent' }, () => t(`${said}.emailSent`))
+      .with({ kind: 'property-changed' }, () => t(`${said}.propertyChanged`))
+      .with({ kind: 'participant-added' }, () => t(`${said}.participantAdded`))
       .with({ kind: 'participant-removed' }, () =>
-        t('activity.participantRemoved')
+        t(`${said}.participantRemoved`)
       )
-      .with({ kind: 'call-started' }, () => t('activity.callStarted'))
-      .with({ kind: 'responded' }, () => t('activity.responded'))
+      .with({ kind: 'call-started' }, () => t(`${said}.callStarted`))
+      .with({ kind: 'responded' }, () => t(`${said}.responded`))
       .with({ kind: 'time-logged' }, (logged) =>
-        t('activity.timeLogged', { length: loggedLength(logged.minutes) })
+        t(`${said}.timeLogged`, { length: loggedLength(logged.minutes) })
       )
       .with({ kind: 'record-merged' }, (merge) =>
-        t('activity.recordMerged', { names: mergedNames(merge) })
+        t(`${said}.recordMerged`, { names: mergedNames(merge) })
       )
       .with({ kind: 'unknown' }, (unknown) =>
-        t('activity.unknownAction', { tag: tagWords(unknown.tag) })
+        t(`${said}.unknownAction`, { tag: tagWords(unknown.tag) })
       )
       .exhaustive();
   }
   return match(action)
-    .with({ kind: 'task-added' }, () => t('activity.taskAddedMany', { count }))
+    .with({ kind: 'task-added' }, () => t(`${said}.taskAddedMany`, { count }))
     .with({ kind: 'task-removed' }, () =>
-      t('activity.taskRemovedMany', { count })
+      t(`${said}.taskRemovedMany`, { count })
     )
-    .with({ kind: 'created' }, () => t('activity.createdMany', { count }))
-    .with({ kind: 'edited' }, () => t('activity.editedMany', { count }))
-    .with({ kind: 'opened' }, () => t('activity.openedMany', { count }))
-    .with({ kind: 'deleted' }, () => t('activity.deletedMany', { count }))
-    .with({ kind: 'messaged' }, () => t('activity.messagedMany', { count }))
-    .with({ kind: 'email-sent' }, () => t('activity.emailSentMany', { count }))
+    .with({ kind: 'created' }, () => t(`${said}.createdMany`, { count }))
+    .with({ kind: 'edited' }, () => t(`${said}.editedMany`, { count }))
+    .with({ kind: 'opened' }, () => t(`${said}.openedMany`, { count }))
+    .with({ kind: 'deleted' }, () => t(`${said}.deletedMany`, { count }))
+    .with({ kind: 'messaged' }, () => t(`${said}.messagedMany`, { count }))
+    .with({ kind: 'email-sent' }, () => t(`${said}.emailSentMany`, { count }))
     .with({ kind: 'property-changed' }, () =>
-      t('activity.propertyChangedMany', { count })
+      t(`${said}.propertyChangedMany`, { count })
     )
     .with({ kind: 'participant-added' }, () =>
-      t('activity.participantAddedMany', { count })
+      t(`${said}.participantAddedMany`, { count })
     )
     .with({ kind: 'participant-removed' }, () =>
-      t('activity.participantRemovedMany', { count })
+      t(`${said}.participantRemovedMany`, { count })
     )
     .with({ kind: 'call-started' }, () =>
-      t('activity.callStartedMany', { count })
+      t(`${said}.callStartedMany`, { count })
     )
-    .with({ kind: 'responded' }, () => t('activity.respondedMany', { count }))
+    .with({ kind: 'responded' }, () => t(`${said}.respondedMany`, { count }))
     .with({ kind: 'time-logged' }, (logged) =>
-      t('activity.timeLoggedMany', {
+      t(`${said}.timeLoggedMany`, {
         length: loggedLength(logged.minutes),
         count,
       })
     )
     .with({ kind: 'record-merged' }, () =>
-      t('activity.recordMergedMany', { count })
+      t(`${said}.recordMergedMany`, { count })
     )
     .with({ kind: 'unknown' }, (unknown) =>
-      t('activity.unknownActionMany', { tag: tagWords(unknown.tag), count })
+      t(`${said}.unknownActionMany`, { tag: tagWords(unknown.tag), count })
     )
     .exhaustive();
 }
@@ -147,61 +160,65 @@ export function describeAction(action: ActivityAction, count = 1): string {
  * #general", "changed Status *on* *Doc*"), which languages with cases
  * replace with a mark that needs none.
  */
-export function describeActionForEntity(action: ActivityAction): {
+export function describeActionForEntity(
+  action: ActivityAction,
+  viewer = false
+): {
   verb: string;
   connector?: string;
 } {
+  const said = voice(viewer);
   return match(action)
     .with({ kind: 'task-added' }, () => ({
-      verb: t('activity.taskAddedVerb'),
+      verb: t(`${said}.taskAddedVerb`),
       connector: t('activity.taskAddedConnector'),
     }))
     .with({ kind: 'task-removed' }, () => ({
-      verb: t('activity.taskRemovedVerb'),
+      verb: t(`${said}.taskRemovedVerb`),
       connector: t('activity.taskRemovedConnector'),
     }))
-    .with({ kind: 'created' }, () => ({ verb: t('activity.createdVerb') }))
-    .with({ kind: 'edited' }, () => ({ verb: t('activity.editedVerb') }))
-    .with({ kind: 'opened' }, () => ({ verb: t('activity.openedVerb') }))
-    .with({ kind: 'deleted' }, () => ({ verb: t('activity.deletedVerb') }))
+    .with({ kind: 'created' }, () => ({ verb: t(`${said}.createdVerb`) }))
+    .with({ kind: 'edited' }, () => ({ verb: t(`${said}.editedVerb`) }))
+    .with({ kind: 'opened' }, () => ({ verb: t(`${said}.openedVerb`) }))
+    .with({ kind: 'deleted' }, () => ({ verb: t(`${said}.deletedVerb`) }))
     .with({ kind: 'messaged' }, () => ({
-      verb: t('activity.messagedVerb'),
+      verb: t(`${said}.messagedVerb`),
       connector: t('activity.messagedConnector'),
     }))
     .with({ kind: 'email-sent' }, () => ({
-      verb: t('activity.emailSentVerb'),
+      verb: t(`${said}.emailSentVerb`),
       connector: t('activity.emailSentConnector'),
     }))
     .with({ kind: 'property-changed' }, () => ({
-      verb: t('activity.propertyChangedVerb'),
+      verb: t(`${said}.propertyChangedVerb`),
       connector: t('activity.propertyChangedConnector'),
     }))
     .with({ kind: 'participant-added' }, () => ({
-      verb: t('activity.participantAddedVerb'),
+      verb: t(`${said}.participantAddedVerb`),
       connector: t('activity.participantAddedConnector'),
     }))
     .with({ kind: 'participant-removed' }, () => ({
-      verb: t('activity.participantRemovedVerb'),
+      verb: t(`${said}.participantRemovedVerb`),
       connector: t('activity.participantRemovedConnector'),
     }))
     .with({ kind: 'call-started' }, () => ({
-      verb: t('activity.callStartedVerb'),
+      verb: t(`${said}.callStartedVerb`),
       connector: t('activity.callStartedConnector'),
     }))
     .with({ kind: 'responded' }, () => ({
-      verb: t('activity.respondedVerb'),
+      verb: t(`${said}.respondedVerb`),
       connector: t('activity.respondedConnector'),
     }))
     .with({ kind: 'time-logged' }, (logged) => ({
-      verb: t('activity.timeLogged', { length: loggedLength(logged.minutes) }),
+      verb: t(`${said}.timeLogged`, { length: loggedLength(logged.minutes) }),
       connector: t('activity.timeLoggedConnector'),
     }))
     .with({ kind: 'record-merged' }, (merge) => ({
-      verb: t('activity.recordMergedVerb', { names: mergedNames(merge) }),
+      verb: t(`${said}.recordMergedVerb`, { names: mergedNames(merge) }),
       connector: t('activity.recordMergedConnector'),
     }))
     .with({ kind: 'unknown' }, (unknown) => ({
-      verb: t('activity.unknownAction', { tag: tagWords(unknown.tag) }),
+      verb: t(`${said}.unknownAction`, { tag: tagWords(unknown.tag) }),
       connector: t('activity.unknownActionConnector'),
     }))
     .exhaustive();

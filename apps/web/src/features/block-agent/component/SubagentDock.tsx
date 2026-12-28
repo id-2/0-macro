@@ -8,6 +8,7 @@
  * as all running subagents finish.
  */
 
+import { t } from '@app/lib/i18n';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { useSessionActivity } from '@core/agent-session/session-activity';
 import {
@@ -85,9 +86,9 @@ function SubagentDockRow(props: {
     const liveLine =
       sanitizeLiveSubagentStep(activity()) ||
       sanitizeLiveSubagentStep(run.currentTool);
-    const parts: string[] = [liveLine || 'Working in background'];
+    const parts: string[] = [liveLine || t('agentSession.workingInBackground')];
     if (run.toolCount > 0) {
-      parts.push(run.toolCount === 1 ? '1 tool' : `${run.toolCount} tools`);
+      parts.push(t('agentSession.toolCount', { count: run.toolCount }));
     }
     if (elapsed) parts.push(elapsed);
     return parts.join(' · ');
@@ -148,25 +149,29 @@ function SubagentDockRow(props: {
             </button>
 
             <div class="flex shrink-0 items-center gap-1">
-              <Tooltip label="Open subagent session" as="span">
+              <Tooltip label={t('agentSession.openSubagent')} as="span">
                 <button
                   type="button"
-                  aria-label={`Open ${run().title}`}
+                  aria-label={t('agentSession.openNamed', {
+                    title: run().title,
+                  })}
                   class="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] text-ink-extra-muted transition-colors hover:bg-ink/10 hover:text-ink"
                   onClick={(event) => {
                     event.stopPropagation();
                     props.onOpen();
                   }}
                 >
-                  <span class="hidden sm:inline">Open</span>
+                  <span class="hidden sm:inline">{t('agentSession.open')}</span>
                   <ArrowUpRight class="size-3" aria-hidden="true" />
                 </button>
               </Tooltip>
               <Show when={!props.readOnly}>
-                <Tooltip label="Stop subagent" as="span">
+                <Tooltip label={t('agentSession.stopSubagent')} as="span">
                   <button
                     type="button"
-                    aria-label={`Stop ${run().title}`}
+                    aria-label={t('agentSession.stopNamed', {
+                      title: run().title,
+                    })}
                     disabled={stopping()}
                     class="rounded-md border border-edge-muted bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-muted transition-colors hover:border-failure/40 hover:bg-failure-bg hover:text-failure-ink disabled:opacity-50"
                     onClick={(event) => {
@@ -174,7 +179,9 @@ function SubagentDockRow(props: {
                       props.onStop();
                     }}
                   >
-                    {stopping() ? 'Stopping…' : 'Stop'}
+                    {stopping()
+                      ? t('agentSession.stopping')
+                      : t('common.agentStop')}
                   </button>
                 </Tooltip>
               </Show>
@@ -317,7 +324,9 @@ export function SubagentDock(props: SubagentDockProps) {
             <WorkingDots />
             <span class="min-w-0 truncate text-xs font-medium text-ink">
               <TextShimmer
-                text={`${runningRuns().length} ${runningRuns().length === 1 ? 'subagent' : 'subagents'} running`}
+                text={t('agentSession.subagentsRunning', {
+                  count: runningRuns().length,
+                })}
                 active
                 truncate
                 class="max-w-full"
@@ -339,7 +348,9 @@ export function SubagentDock(props: SubagentDockProps) {
             <button
               type="button"
               aria-label={
-                expanded() ? 'Collapse subagents' : 'Expand subagents'
+                expanded()
+                  ? t('agentSession.collapseSubagents')
+                  : t('agentSession.expandSubagents')
               }
               class="flex size-5 items-center justify-center rounded text-ink-extra-muted hover:bg-hover hover:text-ink"
               onClick={() => setExpanded((open) => !open)}

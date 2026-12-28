@@ -1494,9 +1494,14 @@ is refused with a note to start follow-up routines with
 `macro.routines.create` instead. A routine that already defines sub-routines
 saves its edits either way.
 
-On desktop, the list's top bar has **Routines** on the left, with **All** and **Discover**
-when suggestions are enabled. **Create routine** and search are on the right.
+On desktop, the list's top bar has **Routines** on the left, with **All**, **Runs**
+and, when suggestions are enabled, **Discover**. **Create routine** and search are on the right.
 **Cmd/Ctrl+F** focuses search, which matches name, Trigger and Steps.
+
+**Runs** (`?s0.routines.tab=runs`) lists each routine's last run, newest first,
+with its result and, when it failed or was skipped, the reason. A row opens
+that routine on its own history (`?s0.routine.tab=history`). The Agents view's
+quick action for run logs opens this tab.
 
 With a pointer, **All** and **Discover** center their content in a
 width-constrained column. Use the **On only** switch at the right of **Your routines**
@@ -1550,7 +1555,7 @@ violet dot while it has AI picks this browser hasn't shown there. Opening or lea
 marks them seen. The [sidebar dialog cards](setup-cards.md#suggested-routines)
 show more details and support edits inside the cards.
 
-On touch devices, **All** and **Discover** use the same pill row as Inbox.
+On touch devices, **All**, **Runs** and **Discover** use the same pill row as Inbox.
 **All** shows the saved cards in one column, grouped under **When something
 happens** and **On a schedule**. Tap a card to open it or use its switch to
 turn it on or off. **Discover** holds the template library and suggestions.
