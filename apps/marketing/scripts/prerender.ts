@@ -1,3 +1,5 @@
+import { openInstallerRedirects } from '../../../infra/stacks/website/edge-redirects';
+import availability from '../seo/availability.json';
 import downloadRedirects from '../seo/download-redirects.json';
 import redirects from '../seo/page-redirects.json';
 /**
@@ -574,7 +576,9 @@ async function main(): Promise<void> {
     );
   }
   // Static-host fallback for installer links; the CDN issues a 302.
-  for (const [source, destination] of Object.entries(downloadRedirects)) {
+  for (const [source, destination] of Object.entries(
+    openInstallerRedirects(downloadRedirects, availability.installers)
+  )) {
     const out = outputPathFor(source);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(

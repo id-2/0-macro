@@ -4,6 +4,7 @@ import { compile } from '@mdx-js/mdx';
 import remarkGfm from 'remark-gfm';
 import type { Plugin } from 'vite';
 import { parse } from 'yaml';
+import availability from '../seo/availability.json';
 import redirects from '../seo/page-redirects.json';
 import { FEATURE_PAGES } from '../src/features/marketing/core/navigation';
 import { TUTORIAL_VIDEOS } from '../src/features/marketing/core/tutorial-videos';
@@ -200,9 +201,26 @@ function documentationMarkup(slug: string, title: string) {
   };
 }
 
+/**
+ * The text exports carry no components: a `<Soon>` notice stays as a paragraph
+ * until its item opens, and `<Open>` text appears once it has.
+ */
+export function resolveAvailability(
+  body: string,
+  open: Record<string, unknown> = availability
+): string {
+  return body.replace(
+    /<(Soon|Open) of="(\w+)">\n([\s\S]*?)<\/\1>\n?/g,
+    (_match, tag: string, item: string, text: string) =>
+      Boolean(open[item]) === (tag === 'Open')
+        ? text.replace(/^ {2}/gm, '')
+        : ''
+  );
+}
+
 function markdownDoc(filename: string, slug: string): string {
   const { title, body } = readDoc(filename);
-  const linked = body
+  const linked = resolveAvailability(body)
     .replace(
       /(href|src|poster)="([^"]+)"/g,
       (_, attr, url) => `${attr}="${docsHref(url, slug)}"`

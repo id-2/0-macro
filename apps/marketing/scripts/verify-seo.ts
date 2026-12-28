@@ -4,6 +4,7 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { Window } from 'happy-dom';
 import baseline from '../seo/migration-baseline.json';
+import availability from '../seo/availability.json';
 import redirects from '../seo/page-redirects.json';
 
 const directory = path.resolve(import.meta.dirname, '../dist');
@@ -32,7 +33,9 @@ const updatedTitles: Record<string, string> = {
   '/calls': 'Rox Calls — Team-level memory',
   '/channels': 'Rox Chat — Focused team chat',
   '/documents': 'Rox Docs | Write With Your Team and Your Agents',
-  '/download': 'Download Rox Alpha',
+  '/download': availability.installers.length
+    ? 'Download Rox Alpha'
+    : 'Rox в браузере',
   '/tasks': 'Rox Tasks — Task management for people and agents',
 };
 
