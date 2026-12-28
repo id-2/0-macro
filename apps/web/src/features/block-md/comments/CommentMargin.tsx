@@ -49,6 +49,7 @@ const useCommentsContext = (
     },
     setThreadHeight,
     canComment: permissions.canComment,
+    canDecideEdits: permissions.canEdit,
     isDocumentOwner: permissions.isOwner,
     documentId: documentId(),
     documentType: documentKind === 'document' ? 'md' : documentKind,

@@ -19873,6 +19873,55 @@
         }
       }
     },
+    "/documents/{document_id}/discussions/{thread_id}/suggested-edits": {
+      "get": {
+        "tags": ["document"],
+        "summary": "The edits suggested in a discussion, for anyone who can read the document.",
+        "operationId": "list_suggested_edits",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "description": "Document identity",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "thread_id",
+            "in": "path",
+            "description": "Root message of the discussion",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedEditList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Document access denied"
+          },
+          "404": {
+            "description": "Document or discussion not found"
+          }
+        }
+      }
+    },
     "/documents/{document_id}/export": {
       "get": {
         "tags": ["document"],
@@ -21770,6 +21819,105 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{document_id}/suggested-edits/{message_id}/decision": {
+      "post": {
+        "tags": ["document"],
+        "summary": "Accept or reject a suggested edit. Only a signed-in person decides: an agent\nacting for one, an API key or an account manager is refused, so an agent\ncannot accept its own edit. Accepting replaces the text the discussion is on\nonly while it still reads as it did when the edit was suggested. Repeating a\ndecision succeeds.",
+        "operationId": "decide_suggested_edit",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "description": "Document identity",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "message_id",
+            "in": "path",
+            "description": "The reply that carries the suggestion",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideSuggestedEditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedEdit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a decision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Edit access denied, or the caller is not a signed-in person"
+          },
+          "404": {
+            "description": "Document or suggested edit not found"
+          },
+          "409": {
+            "description": "The text changed or is gone, another edit is being applied, or it was already decided the other way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedEditFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The edit would change more than plain text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedEditFailure"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The write failed and may have applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedEditFailure"
                 }
               }
             }
@@ -58105,6 +58253,18 @@
           "startsOnOrBefore"
         ]
       },
+      "DecideSuggestedEditRequest": {
+        "type": "object",
+        "description": "A decision on a suggested edit.",
+        "required": ["decision"],
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/SuggestedEditDecision",
+            "description": "Accept or reject."
+          }
+        },
+        "additionalProperties": false
+      },
       "DefaultBotState": {
         "type": "string",
         "description": "How far a user's default bot has come.",
@@ -93129,6 +93289,107 @@
             "description": "Indicates if an error occurred"
           }
         }
+      },
+      "SuggestedEdit": {
+        "type": "object",
+        "description": "An edit suggested in a discussion.",
+        "required": [
+          "messageId",
+          "threadId",
+          "originalText",
+          "replacementText",
+          "status",
+          "createdAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was suggested."
+          },
+          "decidedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When it was accepted or rejected."
+          },
+          "decidedBy": {
+            "type": ["string", "null"],
+            "description": "Who accepted or rejected it."
+          },
+          "messageId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The reply that carries the suggestion."
+          },
+          "originalText": {
+            "type": "string",
+            "description": "The text as it read when the edit was suggested."
+          },
+          "replacementText": {
+            "type": "string",
+            "description": "What the text would read instead."
+          },
+          "status": {
+            "$ref": "#/components/schemas/SuggestedEditStatus",
+            "description": "Where it stands."
+          },
+          "threadId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The discussion it was made in."
+          }
+        }
+      },
+      "SuggestedEditDecision": {
+        "type": "string",
+        "description": "What a person decided about a suggested edit.",
+        "enum": ["accept", "reject"]
+      },
+      "SuggestedEditFailure": {
+        "type": "object",
+        "description": "A decision that was not carried out.",
+        "required": ["error", "message"],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/SuggestedEditFailureCode",
+            "description": "What went wrong."
+          },
+          "message": {
+            "type": "string",
+            "description": "What happened, in a sentence; internal causes are logged, not returned."
+          }
+        }
+      },
+      "SuggestedEditFailureCode": {
+        "type": "string",
+        "description": "Why a decision was not carried out.",
+        "enum": [
+          "text_changed",
+          "text_gone",
+          "busy",
+          "already_decided",
+          "unsupported",
+          "write_failed"
+        ]
+      },
+      "SuggestedEditList": {
+        "type": "object",
+        "description": "The edits suggested in a discussion.",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedEdit"
+            },
+            "description": "Oldest first."
+          }
+        }
+      },
+      "SuggestedEditStatus": {
+        "type": "string",
+        "description": "Where a suggested edit stands.",
+        "enum": ["pending", "applying", "accepted", "rejected"]
       },
       "SurfaceState": {
         "type": "string",

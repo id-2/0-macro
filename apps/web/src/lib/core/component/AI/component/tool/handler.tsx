@@ -98,6 +98,7 @@ import {
   editCommentHandler,
   readDiscussionHandler,
   resolveCommentHandler,
+  suggestEditHandler,
 } from './Comments';
 import { connectMcpServerHandler } from './ConnectMcpServer';
 import { createDocumentHandler } from './CreateDocument';
@@ -387,6 +388,7 @@ const toolHandlers: ToolHandlerMap<RenderContext> = {
   ReadDiscussion: readDiscussionHandler,
   Comment: commentHandler,
   CommentOnText: commentOnTextHandler,
+  SuggestEdit: suggestEditHandler,
   ResolveComment: resolveCommentHandler,
   EditComment: editCommentHandler,
   DeleteComment: deleteCommentHandler,

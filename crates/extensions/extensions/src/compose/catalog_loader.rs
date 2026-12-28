@@ -393,10 +393,10 @@ fn manifest_slot_claims(manifest: &serde_json::Value) -> Vec<SlotClaim> {
 }
 
 /// Declared `agentTool` entries of a manifest JSON value.
-fn manifest_tool_entries(manifest: &serde_json::Value) -> Vec<ToolEntry> {
+fn manifest_tool_entries(manifest: &serde_json::Value) -> Option<Vec<ToolEntry>> {
     extension_manifest::decode_manifest(manifest)
+        .ok()
         .map(|decoded| tool_entries(&decoded))
-        .unwrap_or_default()
 }
 
 /// Default settings object collected from every setting declaration in `manifest`.
@@ -433,7 +433,7 @@ struct ManifestFacts {
     slot_claims: Vec<SlotClaim>,
     agent_context: AgentContextDecl,
     bot_template: Option<BotTemplate>,
-    tool_entries: Vec<ToolEntry>,
+    tool_entries: Option<Vec<ToolEntry>>,
     data_version: u32,
     settings_schema_version: u32,
     default_settings: serde_json::Value,
@@ -505,7 +505,7 @@ fn load_manifest_facts(dir: &Path, package_id: &str) -> BTreeMap<String, Manifes
                     slot_claims: slot_claims(&decoded),
                     agent_context: AgentContextDecl::of_manifest_value(&manifest),
                     bot_template: decoded.bot_template.clone(),
-                    tool_entries: tool_entries(&decoded),
+                    tool_entries: Some(tool_entries(&decoded)),
                     data_version: decoded.data_version,
                     // ExtensionManifest does not define a settingsSchemaVersion field yet.
                     settings_schema_version: 1,
@@ -522,7 +522,7 @@ fn load_manifest_facts(dir: &Path, package_id: &str) -> BTreeMap<String, Manifes
                     slot_claims: Vec::new(),
                     agent_context: AgentContextDecl::of_manifest_value(&manifest),
                     bot_template: None,
-                    tool_entries: Vec::new(),
+                    tool_entries: None,
                     data_version: 1,
                     settings_schema_version: 1,
                     default_settings: serde_json::json!({}),
@@ -697,7 +697,9 @@ fn catalog_from_verified(
                     if let Some(template) = &facts.bot_template {
                         bot_templates.insert(version.clone(), template.clone());
                     }
-                    tool_entries_by_version.insert(version.clone(), facts.tool_entries.clone());
+                    if let Some(entries) = &facts.tool_entries {
+                        tool_entries_by_version.insert(version.clone(), entries.clone());
+                    }
                     (
                         facts.data_version,
                         facts.settings_schema_version,
@@ -853,7 +855,9 @@ fn load_control_package(
         rail_panels.insert(version.clone(), count_rail_panels(&value));
         slot_claims.insert(version.clone(), manifest_slot_claims(&value));
         agent_context.insert(version.clone(), AgentContextDecl::of_manifest_value(&value));
-        tool_entries_by_version.insert(version.clone(), manifest_tool_entries(&value));
+        if let Some(entries) = manifest_tool_entries(&value) {
+            tool_entries_by_version.insert(version.clone(), entries);
+        }
     }
 
     let release = BundledRelease {
@@ -1010,6 +1014,11 @@ impl BuiltinCatalog {
 mod test {
     use super::*;
     use chrono::TimeZone;
+
+    #[test]
+    fn invalid_manifest_does_not_claim_to_have_no_agent_tools() {
+        assert!(manifest_tool_entries(&serde_json::json!({})).is_none());
+    }
 
     fn repo_extensions_dir() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../extensions")

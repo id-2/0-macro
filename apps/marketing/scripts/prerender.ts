@@ -575,6 +575,9 @@ async function main(): Promise<void> {
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, buildHtml(template, manifest, route, html, seo));
   }
+  // A redirected installer can leave the fallback tab open during a download.
+  const tabIcon =
+    '<link rel="icon" href="/rox-intro.svg?v=311d42b2e31e" type="image/svg+xml"><script defer src="/rox-favicon.js"></script>';
   // Static-host fallback; the CDN and local servers issue the actual HTTP 308.
   for (const [source, destination] of Object.entries(redirects)) {
     const out = source.endsWith('.md')
@@ -583,7 +586,7 @@ async function main(): Promise<void> {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(
       out,
-      `<!doctype html><html><head><meta name="robots" content="noindex"><link rel="canonical" href="${BASE_URL}${destination}"><title>Page moved</title><script>location.replace(${JSON.stringify(destination)}+location.search+location.hash)</script></head><body><a href="${destination}">Continue to the page</a></body></html>`
+      `<!doctype html><html><head><meta name="robots" content="noindex">${tabIcon}<link rel="canonical" href="${BASE_URL}${destination}"><title>Page moved</title><script>location.replace(${JSON.stringify(destination)}+location.search+location.hash)</script></head><body><a href="${destination}">Continue to the page</a></body></html>`
     );
   }
   // Static-host fallback for installer links; the CDN issues a 302.
@@ -594,7 +597,7 @@ async function main(): Promise<void> {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(
       out,
-      `<!doctype html><html><head><meta name="robots" content="noindex"><title>Downloading Rox</title><script>location.replace(${JSON.stringify(destination)})</script></head><body><a href="${destination}">Download Rox</a></body></html>`
+      `<!doctype html><html><head><meta name="robots" content="noindex">${tabIcon}<title>Downloading Rox</title><script>location.replace(${JSON.stringify(destination)})</script></head><body><a href="${destination}">Download Rox</a></body></html>`
     );
   }
   const homepage = await renderHomepage();

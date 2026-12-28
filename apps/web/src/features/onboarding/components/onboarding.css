@@ -3,8 +3,6 @@
 html[data-theme-light='true'] .onboarding-flow,
 html[data-theme-light='false'] .onboarding-flow {
   color-scheme: light;
-  --onboarding-intro-background: linear-gradient(145deg, #f7f9fc, #e8eef6);
-  --onboarding-intro-shadow: 0 8px 30px -12px #232b3520;
   --color-surface: #e8eef6;
   --color-surface-0: #e8eef6;
   --color-surface-1: #f1f5fa;
@@ -87,8 +85,6 @@ html[data-theme-light='false'] .onboarding-flow.onboarding-lapis-light {
   --color-accent-contrast: #e8eef6;
   --color-accent-contrast-muted: #d5dde7;
   --color-input: #f6f9fc;
-  --onboarding-intro-background: linear-gradient(145deg, #f7f9fc, #e8eef6);
-  --onboarding-intro-shadow: 0 8px 30px -12px #232b3520;
   --glass-tint: #232b35;
   --glass-shade-color: #232b35;
 }

@@ -12,8 +12,10 @@ moves; never replace their native IDs or data maps. Validate the entire proposal
 before writes, including when scalar validation is disabled. One setState call
 commits once; one native batch notifies once. Subtrees with no tree schema
 read as one native `toJSON`, and a native batch registers only containers the
-registry has not seen, so undo of a large edit stays linear. Atomic Value fields remain plain
-map registers. Dispose Mirror before the document owner frees its LoroDoc.
+registry has not seen, so undo of a large edit stays linear. Node data that no batch touched
+keeps its identity (`TreeNodeData`), and data known by identity is neither read,
+validated nor written again; anything that changes a node must reach that cache.
+Atomic Value fields remain plain map registers. Dispose Mirror before the document owner frees its LoroDoc.
 
 ## Checks
 

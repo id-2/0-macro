@@ -94,6 +94,39 @@ export function compareEffects(
   };
 }
 
+/** Counts descriptor evidence, not permissions or executed effects. */
+export function summarizeEffects(
+  operations: Pick<z.infer<typeof operationSchema>, 'status'>[],
+  host: Pick<
+    z.infer<typeof hostSchema>,
+    'documented' | 'broker' | 'testing' | 'differs'
+  >[]
+) {
+  const sdk = { total: operations.length, mapped: 0, unmapped: 0, stale: 0 };
+  for (const operation of operations) sdk[operation.status]++;
+
+  const declarations = {
+    total: host.length,
+    matching: 0,
+    different: 0,
+    missing: 0,
+  };
+  for (const call of host) {
+    if (
+      !call.documented.length ||
+      call.broker === null ||
+      call.testing === null
+    ) {
+      declarations.missing++;
+    } else if (call.differs) {
+      declarations.different++;
+    } else {
+      declarations.matching++;
+    }
+  }
+  return { version: 1, scope: 'summary', sdk, host: declarations } as const;
+}
+
 type ReportIndex = EffectGraph &
   Pick<ReturnType<typeof capabilityIndex>, 'operations'> & {
     documentedHost?: ReturnType<typeof hostData>;
@@ -105,12 +138,16 @@ export function effectReport(
   args: string[]
 ) {
   const [name, value] = args;
-  if (args.length > 2 || (name === '--diff' && !value))
+  if (
+    args.length > 2 ||
+    (name === '--diff' && !value) ||
+    (name === '--summary' && args.length !== 1)
+  )
     throw new Error(
-      'Expected [operation [options-json]] or --diff <snapshot.json>'
+      'Expected [operation [options-json]], --summary or --diff <snapshot.json>'
     );
 
-  if (name !== undefined && name !== '--diff') {
+  if (name !== undefined && name !== '--diff' && name !== '--summary') {
     const entry = index.operations.find((op) => op.name === name);
     if (!entry) throw new Error(`Unknown SDK operation ${name}`);
     const operation = describeOperation(index, entry);
@@ -135,6 +172,7 @@ export function effectReport(
     hostCount: host.length,
     host,
   } as const;
+  if (name === '--summary') return summarizeEffects(operations, host);
   if (value === undefined) return report;
   let previous: unknown;
   try {

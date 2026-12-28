@@ -4,13 +4,13 @@ import { spatial } from './spatial';
 export const finishes = {
   clear: {
     name: 'Liquid Glass · Clear',
-    sky: '#E7FAFF',
-    base: '#8CC6F3',
-    ink: '#215982',
-    shade: '#194365',
+    sky: '#FFFFFF',
+    base: '#EDF7FF',
+    ink: '#4F91BC',
+    shade: '#427FA8',
     specular: '#7AC6E9',
-    rim: '#538DB8',
-    opacity: 0.52,
+    rim: '#C8E5F9',
+    opacity: 0.97,
   },
   frost: {
     name: 'Liquid Glass · Frost',
@@ -48,36 +48,19 @@ export function lightPosition(x: number, y: number) {
 }
 export function surface(id: string, material: Material, small = false) {
   const p = finishes[material];
-  const url = (part: string) => 'url(#' + id + '-' + part + ')';
-  const rect = `x=".65" y=".65" width="98.7" height="98.7" rx="${spatial.radius}"`;
-  if (small)
-    return `<rect width="100" height="100" rx="21" fill="${p.sky}" stroke="${p.rim}" stroke-width="2"/>`;
-  const bevel = `<linearGradient id="${id}-edge" x1=".16" y1="0" x2=".82" y2="1">
-    <stop stop-color="white"/><stop offset=".16" stop-color="#fff" stop-opacity=".54"/><stop offset=".38" stop-color="${p.rim}" stop-opacity=".63"/><stop offset=".56" stop-color="white"/><stop offset=".8" stop-color="${p.rim}" stop-opacity=".3"/><stop offset="1" stop-color="white"/></linearGradient>
-    <radialGradient id="${id}-lens" cx=".5" cy=".4" r=".63">
-    <stop offset=".55" stop-color="#FFF" stop-opacity="0"/><stop offset=".85" stop-color="${p.rim}" stop-opacity=".18"/><stop offset=".94" stop-color="white" stop-opacity=".31"/><stop offset="1" stop-color="white" stop-opacity=".67"/></radialGradient>
-    <radialGradient id="${id}-pool" gradientUnits="userSpaceOnUse" cx="${spatial.lightX}" cy="${spatial.lightY}" r="57" data-rox-light="1">
-      <stop stop-color="white" stop-opacity=".92"/><stop offset="1" stop-color="#FFF" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="${id}-shine" gradientUnits="userSpaceOnUse" x1="23" y1="4" x2="72" y2="83" data-rox-light="${spatial.sheenDepth}">
-     <stop stop-color="white" stop-opacity="0"/><stop offset=".28" stop-color="white" stop-opacity="0"/><stop offset=".4" stop-color="white" stop-opacity=".42"/><stop offset=".415" stop-color="white" stop-opacity=".21"/><stop offset=".6" stop-color="#FFF" stop-opacity="0"/><stop offset=".9" stop-color="${p.specular}" stop-opacity=".22"/><stop offset="1" stop-color="#FFF" stop-opacity=".05"/>
-    </linearGradient>`;
-  const prism = material === 'prism';
+  const rect = `width="100" height="100" rx="${spatial.radius}"`;
+  if (small) return `<rect ${rect} fill="${p.sky}"/>`;
+  // One silhouette owns the edge. No inset strokes or offset copies
+  // of the letter: the only moving light is behind the solid ink.
   return `<defs>
-  <linearGradient id="${id}-plate" x1="0" y1="0" x2="${prism ? '.5' : '0'}" y2="1">
-   <stop stop-color="#FFF"/><stop offset=".45" stop-color="${p.sky}"/><stop offset=".89" stop-color="${prism ? '#CFD1FF' : '#D2E9FA'}"/><stop offset="1" stop-color="${p.base}"/>
+  <linearGradient id="${id}-plate" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="${p.sky}"/><stop offset=".42" stop-color="${p.sky}"/><stop offset="1" stop-color="${p.base}"/>
   </linearGradient>
-  <linearGradient id="${id}-metal" gradientUnits="userSpaceOnUse" x1="29" y1="16" x2="63" y2="85" data-rox-light="${spatial.glyphDepth}">
-    <stop stop-color="${p.ink}"/><stop offset=".21" stop-color="${p.specular}"/><stop offset=".32" stop-color="${p.ink}"/><stop offset=".51" stop-color="${p.shade}"/><stop offset=".7" stop-color="${p.ink}"/><stop offset=".81" stop-color="${p.specular}"/><stop offset="1" stop-color="${p.ink}"/>
-  </linearGradient>${bevel}</defs>
-  <rect ${rect} fill="${url('plate')}" fill-opacity="${p.opacity}" stroke="${p.rim}" stroke-opacity=".68" stroke-width="1.25"/>
-  <rect ${rect} fill="${url('lens')}"/>
-  <rect ${rect} fill="${url('pool')}"/>
-  <rect x="1.25" y="1.25" width="97.5" height="97.5" rx="20.65" fill="none" stroke="${url('edge')}" stroke-width="1.8"/>
-  <rect x="3.3" y="3.3" width="93.4" height="93.4" rx="18.7" fill="none" stroke="#fff" stroke-opacity=".64" stroke-width=".5"/>
-  <path d="M7 20Q9 6 25 5H74Q87 5 91 14" fill="none" stroke="white" stroke-opacity=".69" stroke-width="1.2"/>
-  <path d="M10 88Q14 96 28 96H73Q87 96 93 85" fill="none" stroke="white" stroke-opacity=".65" stroke-width=".86"/>
-  <rect ${rect} fill="${url('shine')}"/>`;
+  <radialGradient id="${id}-pool" gradientUnits="userSpaceOnUse" cx="${spatial.lightX}" cy="${spatial.lightY}" r="72" data-rox-light="1">
+    <stop stop-color="white" stop-opacity=".84"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+  </radialGradient></defs>
+  <rect ${rect} fill="url(#${id}-plate)" fill-opacity="${p.opacity}"/>
+  <rect ${rect} fill="url(#${id}-pool)"/>`;
 }
 
 /** Light follows only the active tile, never a window-level pointer listener. */

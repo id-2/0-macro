@@ -16,6 +16,7 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
+import { OwnerSelect } from './OwnerSelect';
 
 /** What still keeps a pool from serving requests, if anything. */
 function nextStep(pool: SupplyPoolRow): string | undefined {
@@ -874,23 +875,15 @@ function SourceForm(props: {
           : `Добавить источник в «${props.pool.name}»`}
       </h3>
       <div class="owner-form owner-form-grid">
-        <label>
-          Провайдер источника
-          <select
-            value={provider()}
-            onChange={(e) => setProvider(e.currentTarget.value)}
-            disabled={!!props.source}
-          >
-            <For each={options}>
-              {([id, label]) => <option value={id}>{label}</option>}
-            </For>
-            <Show
-              when={props.source && !options.some(([id]) => id === provider())}
-            >
-              <option value={provider()}>{provider()}</option>
-            </Show>
-          </select>
-        </label>
+        <OwnerSelect
+          label="Провайдер источника"
+          disabled={!!props.source}
+          options={options.map(([value, label]) => ({ value, label }))}
+          // A saved source may have a provider the list no longer offers.
+          placeholder={provider()}
+          value={provider()}
+          onChange={setProvider}
+        />
         <label>
           UUID подключения в шлюзе
           <input
@@ -1145,39 +1138,35 @@ function PoolForm(props: {
         </p>
       </Show>
       <div class="owner-form owner-form-grid">
-        <label>
-          Тип пула
-          <select
-            disabled={!!existing}
-            value={kind()}
-            onChange={(e) => {
-              const next = e.currentTarget.value as SupplyPoolRow['pool_kind'];
-              setKind(next);
-              setRouting(
-                next === 'free_upstream' ? 'priority_order' : 'least_used'
-              );
-              setWindow(
-                next === 'free_upstream'
-                  ? 'unlimited'
-                  : next === 'subscription'
-                    ? '5h'
-                    : '30d'
-              );
-            }}
-          >
-            <option value="api_key">Платный API</option>
-            <option value="subscription">Подписка</option>
-            <option
-              value="free_upstream"
-              disabled={
+        <OwnerSelect<SupplyPoolRow['pool_kind']>
+          label="Тип пула"
+          disabled={!!existing}
+          options={[
+            { value: 'api_key', label: 'Платный API' },
+            { value: 'subscription', label: 'Подписка' },
+            {
+              value: 'free_upstream',
+              label: 'Бесплатный резерв',
+              disabled:
                 !existing &&
-                props.pools.some((p) => p.pool_id === props.freePoolId)
-              }
-            >
-              Бесплатный резерв
-            </option>
-          </select>
-        </label>
+                props.pools.some((p) => p.pool_id === props.freePoolId),
+            },
+          ]}
+          value={kind()}
+          onChange={(next) => {
+            setKind(next);
+            setRouting(
+              next === 'free_upstream' ? 'priority_order' : 'least_used'
+            );
+            setWindow(
+              next === 'free_upstream'
+                ? 'unlimited'
+                : next === 'subscription'
+                  ? '5h'
+                  : '30d'
+            );
+          }}
+        />
         <label>
           Идентификатор пула
           <input
@@ -1193,35 +1182,22 @@ function PoolForm(props: {
             onInput={(e) => setName(e.currentTarget.value)}
           />
         </label>
-        <label>
-          Окно
-          <select
-            disabled={!!existing}
-            value={windowKind()}
-            onChange={(e) =>
-              setWindow(e.currentTarget.value as SupplyPoolRow['window_kind'])
-            }
-          >
-            <For each={WINDOWS}>
-              {(value) => (
-                <option value={value}>
-                  {value === 'unlimited' ? 'Без окна' : windowName(value)}
-                </option>
-              )}
-            </For>
-          </select>
-        </label>
-        <label>
-          Маршрутизация
-          <select
-            value={routing()}
-            onChange={(e) => setRouting(e.currentTarget.value)}
-          >
-            <For each={ROUTING}>
-              {([value, label]) => <option value={value}>{label}</option>}
-            </For>
-          </select>
-        </label>
+        <OwnerSelect<SupplyPoolRow['window_kind']>
+          label="Окно"
+          disabled={!!existing}
+          options={WINDOWS.map((value) => ({
+            value,
+            label: value === 'unlimited' ? 'Без окна' : windowName(value),
+          }))}
+          value={windowKind()}
+          onChange={setWindow}
+        />
+        <OwnerSelect
+          label="Маршрутизация"
+          options={ROUTING.map(([value, label]) => ({ value, label }))}
+          value={routing()}
+          onChange={setRouting}
+        />
         <label>
           Буфер (%)
           <input
@@ -1263,22 +1239,17 @@ function PoolForm(props: {
           Пул включён
         </label>
         <Show when={!isFree()}>
-          <label>
-            Бесплатный резерв
-            <select
-              value={fallback()}
-              onChange={(e) => setFallback(e.currentTarget.value)}
-            >
-              <option value="">Не использовать</option>
-              <For
-                each={props.pools.filter(
-                  (p) => p.pool_role === 'fallback_free'
-                )}
-              >
-                {(p) => <option value={p.pool_id}>{p.name}</option>}
-              </For>
-            </select>
-          </label>
+          <OwnerSelect
+            label="Бесплатный резерв"
+            options={[
+              { value: '', label: 'Не использовать' },
+              ...props.pools
+                .filter((p) => p.pool_role === 'fallback_free')
+                .map((p) => ({ value: p.pool_id, label: p.name })),
+            ]}
+            value={fallback()}
+            onChange={setFallback}
+          />
           <Show when={fallback()}>
             <fieldset class="owner-fieldset">
               <legend>Когда переходить на резерв</legend>

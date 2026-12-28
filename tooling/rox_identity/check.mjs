@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const web = fileURLToPath(new URL("../../apps/web/", import.meta.url));
+const marketing = fileURLToPath(new URL("../../apps/marketing/", import.meta.url));
 const checks = [
 	["Launchers", root, "node", "apps/web/tauri/src-tauri/icons/regenerate.cjs", "--check"],
 	["Web and site", root, "bun", "tooling/rox_identity/export.ts", "--check"],
@@ -12,6 +13,7 @@ const checks = [
 	[
 		"Activity and motion", web, "bun", "run", "test", "--",
 		"src/lib/core/identity/favicon.test.ts",
+		"src/features/auth/views/auth-view.test.tsx",
 		"src/features/theme/signals/rox-mark.test.ts",
 		"src/lib/tauri/navigation.test.ts",
 		"src/lib/tauri/desktop-activity.test.ts",
@@ -25,6 +27,8 @@ const checks = [
 	],
 	["Browser", web, "just", "test-functional", "rox-identity.spec.ts"],
 	["Browser types", web, "bun", "run", "type-check:functional"],
+	["Website types", marketing, "bun", "run", "type-check"],
+	["Website prerender and SEO", marketing, "bun", "run", "build"],
 	["App types", web, "bun", "run", "type-check"],
 ];
 

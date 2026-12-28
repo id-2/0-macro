@@ -29,8 +29,6 @@ import { DialogTheme } from '../components/dialogs/DialogTheme';
 import { UtilWrap } from '../components/utils/UtilWrap';
 import { analytics } from '../utils/utilAnalytic';
 
-import { utilFaviconEffect } from '../utils/utilFavicon';
-
 const RouteReplaceApps = lazy(
   () => import('../../features/marketing/views/ReplaceAppsPage')
 );
@@ -327,7 +325,6 @@ export const App: Component<{
   // The animal clock now starts itself while animate() subscribers exist —
   // no unconditional global rAF loop.
   applyTheme('Macro');
-  utilFaviconEffect();
 
   return (
     <Router root={RootLayout} url={props.url}>

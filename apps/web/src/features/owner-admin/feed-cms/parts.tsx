@@ -1,5 +1,5 @@
 import type { JSX } from 'solid-js';
-import { createUniqueId, For, Match, Show, Switch } from 'solid-js';
+import { createUniqueId, Match, Show, Switch } from 'solid-js';
 import {
   type CommandDraft,
   CommandRunner,
@@ -9,6 +9,7 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from '../OwnerAdmin';
+import { OwnerSelect, pairOptions } from '../OwnerSelect';
 import type { FeedReads } from './model';
 
 /** Reads one `view` of the feed; `query` is undefined while there is none. */
@@ -150,20 +151,11 @@ export function ChoiceField(props: {
   onChange: (value: string) => void;
 }) {
   return (
-    <label>
-      {props.label}
-      <select
-        value={props.value}
-        onChange={(event) => props.onChange(event.currentTarget.value)}
-      >
-        <For each={props.options}>
-          {([value, label]) => (
-            <option value={value} selected={value === props.value}>
-              {label}
-            </option>
-          )}
-        </For>
-      </select>
-    </label>
+    <OwnerSelect
+      label={props.label}
+      options={pairOptions(props.options)}
+      value={props.value}
+      onChange={(value) => props.onChange(value)}
+    />
   );
 }

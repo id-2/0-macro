@@ -47,4 +47,4 @@ Photoshop). Layers: [`core`](core/AGENTS.md), [`inbound`](inbound/AGENTS.md), [`
   ship. Keep the scan's property definition check outside the `OFFSET 0` fence
   or stale statistics read every Source row.
 - Realtime sync is `services/sync_service`; discussion comments are the
-  `messages` toolset (only the mark-placing `CommentOnText` lives here).
+  `messages` toolset (only the mark-placing `CommentOnText` and `SuggestEdit` live here).

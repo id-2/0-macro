@@ -1,65 +1,140 @@
-// The website deploys independently. Sample the app's motion at design time
-// and reuse the launcher's artwork without importing the web app at runtime.
+// Generate independently deployed artwork from the app's actual path sampler.
 import { readFileSync, writeFileSync } from "node:fs";
-import {
-	frame,
-	introMs,
-	pen,
-} from "../../apps/web/src/lib/core/identity/motion";
+import { fileURLToPath } from "node:url";
+import sharp from "sharp";
+import { finishes, surface } from "../../apps/web/src/lib/core/identity/finish";
+import { frame, initial, letterMoveMs, pen, signatureMs } from "../../apps/web/src/lib/core/identity/motion";
+import { productSvg } from "../../apps/web/src/lib/core/identity/products";
+import { siteIllustrations } from "./site-illustrations";
+import { spatial } from "../../apps/web/src/lib/core/identity/spatial";
 
-const master = readFileSync(
-	new URL("../../apps/web/public/rox-mark.svg", import.meta.url),
-	"utf8",
-);
-const form = master.match(/<path id="form" ([^>]+) d="([^"]+)"\/>/);
-if (
-	!form?.[1].includes(`stroke-width="${pen}"`) ||
-	!master.includes('width="1024" height="1024"')
-) {
-	throw new Error(
-		"Expected the shared launcher artwork with a single reusable contour",
-	);
-}
-
-function scaled(size: number) {
-	return master.replace(
-		'width="1024" height="1024"',
-		`width="${size}" height="${size}"`,
-	);
-}
-
-function emit(path: string, svg: string) {
-	const file = new URL(`../../apps/marketing/${path}`, import.meta.url);
+function emit(path: string, data: string) {
+	const file = new URL(`../../${path}`, import.meta.url);
 	if (process.argv.includes("--check")) {
-		if (readFileSync(file, "utf8") !== svg) {
+		if (readFileSync(file, "utf8") !== data)
 			throw new Error(`Stale ${path}. Run bun tooling/rox_identity/export.ts`);
-		}
-		return;
+	} else {
+		writeFileSync(file, data);
 	}
-	writeFileSync(file, svg);
 }
 
-// Motion is opt-in. Browsers without media queries or SMIL see the exact
-// master drawing. All relief layers reference one animated geometry.
-const steps = 60;
-const samples = Array.from({ length: steps + 1 }, (_, i) =>
-	frame("intro", (introMs * i) / steps).replace(/\d+\.\d+/g, (value) =>
-		String(Math.round(Number(value) * 10) / 10),
-	),
-);
-const intro = scaled(192).replace(
-	form[0],
-	`<style>.motion{display:none}@media(prefers-reduced-motion:no-preference){.motion{display:inline}.rest{display:none}}</style>
-    <g id="form" ${form[1]}>
-      <path class="rest" d="${form[2]}"/>
-      <path class="motion" d="${form[2]}">
-        <animate attributeName="d" dur="${introMs}ms" values="${samples.join(";")}"/>
-      </path>
-    </g>`,
-);
-emit("public/rox-intro.svg", intro);
-// The agent appears in a row of circular portraits.
-emit(
-	"src/assets/people/macro-agent.svg",
-	scaled(32).replace(/rx="[^"]+"/g, 'rx="50"'),
-);
+const { ink, sky } = finishes.clear;
+// Preserve the end of every hold. SVG interpolates the moving cubics between
+// samples. A duplicate hold otherwise makes the whole plateau drift.
+const samples: { time: number; d: string }[] = [];
+for (let time = 0; time <= signatureMs; time += 20) {
+	const d = frame("idle", time);
+	const end = samples.length - 1;
+	if (samples[end]?.d === d && samples[end - 1]?.d === d)
+		samples[end].time = time;
+	else samples.push({ time, d });
+}
+// The open ends of X change ownership on the outgoing stroke. At the
+// exact end of the hold, swap the coincident arms before SVG interpolates.
+const finalMove = signatureMs - letterMoveMs;
+const index = samples.findIndex((s) => s.time === finalMove);
+if (index < 0) throw new Error("Missing X hold");
+const svgSamples = samples.slice();
+svgSamples.splice(index + 1, 0, {
+	time: finalMove,
+	d: frame("idle", finalMove + 0.001),
+});
+const values = svgSamples.map(({ d }) => d).join(";");
+const times = svgSamples.map(({ time }) => time / signatureMs).join(";");
+const animation = `<animate attributeName="d" dur="${signatureMs}ms" keyTimes="${times}" values="${values}" repeatCount="indefinite"/>`;
+const attrs = `fill="none" stroke="${ink}" stroke-width="${pen}" stroke-linecap="round" stroke-linejoin="round"`;
+function mark(size: number, moving = true) {
+	const resting = `<path id="form" ${attrs} d="${initial}"/>`;
+	const active = `<style>.rox-motion{display:none}@media(prefers-reduced-motion:no-preference){.rox-motion{display:inline}.rox-rest{display:none}}</style>
+<g class="rox-rest">${resting}</g>
+<path class="rox-motion" ${attrs} d="${initial}">${animation}</path>`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100">
+${surface("rox", "clear")}
+${moving ? active : resting}
+</svg>\n`;
+}
+
+const intro = mark(192);
+siteIllustrations(intro, emit);
+emit("apps/web/public/rox-mark.svg", mark(1024));
+emit("tooling/rox_identity/launcher.svg", mark(1024, false));
+emit("tooling/rox_identity/rox-play.motion.svg", productSvg("clear", undefined, true));
+emit("apps/marketing/public/rox-intro.svg", intro);
+emit("apps/marketing/src/assets/people/macro-agent.svg", mark(32).replace(/rx="[^"]+"/g, 'rx="50"'));
+emit("apps/docs/favicon.svg", mark(48));
+emit("services/cla_service/src/identity.ts", `// Generated by tooling/rox_identity/export.ts\nexport const LOGO_SVG = ${JSON.stringify(mark(36))};\n`);
+
+// Most browser tabs rasterize the first SVG frame. Advance the link itself,
+// with no layout reads and no timer while the user requests reduced motion.
+const tab = samples.filter((s, i) => i % 3 === 0 || s.d === samples[i - 1]?.d ||
+	s.d === samples[i + 1]?.d || s.time === signatureMs);
+const script = `// Generated by tooling/rox_identity/export.ts
+(() => {
+  const link = document.querySelector('link[rel="icon"]');
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 48;
+  const ctx = canvas.getContext('2d');
+  if (!link || !ctx?.roundRect || typeof Path2D !== 'function') return;
+  const samples = ${JSON.stringify(tab)};
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let timer;
+  let previous;
+  function draw() {
+    clearTimeout(timer);
+    const time = motion.matches ? 0 : performance.now() % ${signatureMs};
+    const next = samples.findIndex(s => s.time > time);
+    const d = samples[next - 1].d;
+    if (d !== previous) {
+      previous = d;
+      ctx.setTransform(.48, 0, 0, .48, 0, 0);
+      ctx.clearRect(0, 0, 100, 100);
+      ctx.beginPath();
+      ctx.roundRect(0, 0, 100, 100, ${spatial.radius});
+      ctx.fillStyle = '${sky}';
+      ctx.fill();
+      ctx.strokeStyle = '${ink}';
+      ctx.lineWidth = ${pen};
+      ctx.lineJoin = ctx.lineCap = 'round';
+      ctx.stroke(new Path2D(d));
+      link.type = 'image/png';
+      link.href = canvas.toDataURL();
+    }
+    if (!motion.matches) timer = setTimeout(draw,
+      Math.max(document.hidden ? 250 : 50, Math.ceil(samples[next].time - time)));
+  }
+  motion.addEventListener('change', draw);
+  document.addEventListener('visibilitychange', draw);
+  draw();
+})();
+`;
+emit("apps/marketing/public/rox-favicon.js", script);
+
+// SVG consumers include progress clips, calendar, tool and update icons.
+// Keep their currentColor channels and transparent backgrounds.
+for (const variant of ["", "-badge", "-wireframe"]) {
+	const badge = variant === "-badge"
+		? '<circle cx="80" cy="20" r="8" fill="currentColor" stroke="none"/>'
+		: "";
+	const width = variant === "-wireframe" ? 4 : pen;
+	const icon = `<svg width="100%" height="100%" viewBox="12 12 76 76" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+  <style>.rox-motion{display:none}@media(prefers-reduced-motion:no-preference){.rox-motion{display:inline}.rox-rest{display:none}}</style>
+  <path class="rox-rest" d="${initial}"/>
+  <path class="rox-motion" d="${initial}">${animation}</path>
+  ${badge}
+</svg>\n`;
+	emit(`apps/web/src/components/icon/rox-logo${variant}.svg`, icon);
+}
+
+// Notification services accept raster icons. Bake only their resting frame.
+for (const material of ["clear", "frost", "prism"] as const) {
+	const file = new URL(`../../apps/web/public/rox-mark-${material}.png`, import.meta.url);
+	const svg = Buffer.from(productSvg(material));
+	const image = sharp(svg).resize(256, 256).ensureAlpha();
+	if (process.argv.includes("--check")) {
+		const existing = await sharp(fileURLToPath(file)).ensureAlpha().raw().toBuffer();
+		if (!(await image.raw().toBuffer()).equals(existing))
+			throw new Error(`Stale notification icon: ${material}`);
+	} else {
+		writeFileSync(file, await image.png({ compressionLevel: 9 }).toBuffer());
+	}
+}

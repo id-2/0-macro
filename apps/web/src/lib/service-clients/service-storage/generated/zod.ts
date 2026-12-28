@@ -36901,6 +36901,51 @@ export const ReadDesignResponse = zod
   .describe('A design file described as text.');
 
 /**
+ * @summary The edits suggested in a discussion, for anyone who can read the document.
+ */
+export const ListSuggestedEditsParams = zod.object({
+  document_id: zod.string().describe('Document identity'),
+  thread_id: zod.uuid().describe('Root message of the discussion'),
+});
+
+export const ListSuggestedEditsResponse = zod
+  .object({
+    items: zod
+      .array(
+        zod
+          .object({
+            createdAt: zod.iso
+              .datetime({ offset: true })
+              .describe('When it was suggested.'),
+            decidedAt: zod.iso
+              .datetime({ offset: true })
+              .nullish()
+              .describe('When it was accepted or rejected.'),
+            decidedBy: zod
+              .string()
+              .nullish()
+              .describe('Who accepted or rejected it.'),
+            messageId: zod
+              .uuid()
+              .describe('The reply that carries the suggestion.'),
+            originalText: zod
+              .string()
+              .describe('The text as it read when the edit was suggested.'),
+            replacementText: zod
+              .string()
+              .describe('What the text would read instead.'),
+            status: zod
+              .enum(['pending', 'applying', 'accepted', 'rejected'])
+              .describe('Where it stands.'),
+            threadId: zod.uuid().describe('The discussion it was made in.'),
+          })
+          .describe('An edit suggested in a discussion.')
+      )
+      .describe('Oldest first.'),
+  })
+  .describe('The edits suggested in a discussion.');
+
+/**
  * @summary Generates a presigned url to download the raw content of the document
 For files with modification layers, they will not be applied in the downloaded file.
  */
@@ -49829,6 +49874,46 @@ export const ReadSpreadsheetResponse = zod
       .describe('Result of a persisted atomic edit.'),
   ])
   .describe('Structured output from a deterministic workbook operation.');
+
+/**
+ * @summary Accept or reject a suggested edit. Only a signed-in person decides: an agent
+acting for one, an API key or an account manager is refused, so an agent
+cannot accept its own edit. Accepting replaces the text the discussion is on
+only while it still reads as it did when the edit was suggested. Repeating a
+decision succeeds.
+ */
+export const DecideSuggestedEditParams = zod.object({
+  document_id: zod.string().describe('Document identity'),
+  message_id: zod.uuid().describe('The reply that carries the suggestion'),
+});
+
+export const DecideSuggestedEditBody = zod
+  .object({
+    decision: zod.enum(['accept', 'reject']).describe('Accept or reject.'),
+  })
+  .describe('A decision on a suggested edit.');
+
+export const DecideSuggestedEditResponse = zod
+  .object({
+    createdAt: zod.iso
+      .datetime({ offset: true })
+      .describe('When it was suggested.'),
+    decidedAt: zod.iso
+      .datetime({ offset: true })
+      .nullish()
+      .describe('When it was accepted or rejected.'),
+    decidedBy: zod.string().nullish().describe('Who accepted or rejected it.'),
+    messageId: zod.uuid().describe('The reply that carries the suggestion.'),
+    originalText: zod
+      .string()
+      .describe('The text as it read when the edit was suggested.'),
+    replacementText: zod.string().describe('What the text would read instead.'),
+    status: zod
+      .enum(['pending', 'applying', 'accepted', 'rejected'])
+      .describe('Where it stands.'),
+    threadId: zod.uuid().describe('The discussion it was made in.'),
+  })
+  .describe('An edit suggested in a discussion.');
 
 /**
  * @summary Gets the team-share state of a document. The team is resolved from the

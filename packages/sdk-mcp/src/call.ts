@@ -1,13 +1,18 @@
 import { match, P } from 'ts-pattern';
 import type { Macro } from '../../sdk/src/macro';
 import { RoxApiError, RoxError } from '../../sdk/src/utils/unwrap';
-import type { Catalog, Operation, PathStep } from './catalog';
+import {
+  type Catalog,
+  DEFAULT_MAX_ITEMS,
+  MAX_ITEMS_INPUT,
+  type Operation,
+  type PathStep,
+} from './catalog';
 import {
   type PolicyAssessment,
   type PolicyControl,
   policyAllows,
 } from './policy';
-import { DEFAULT_MAX_ITEMS, MAX_ITEMS_INPUT } from './tools';
 import { HandleInput, type InputValidators } from './validate';
 
 /** Why an operation failed, as the caller sees it. */

@@ -17,6 +17,7 @@ Document models, receipts-based access policy, lifecycle services, content workf
 - `markdown_backfill`: Domain service for backfilling markdown content lifecycle from sync-service state.
 - `markdown_body`: Revision-checked reads and writes of a markdown document's body.
 - `create`: Backend-owned document creation orchestration.
+- `suggested_edit`: Edits suggested for a discussion's text, and the decision that writes them (a signed-in person's, never an agent's).
 - also: `starter`, `upload_finalize`, `legacy_office_upgrade`, `models`, `notion_markdown`, `permission_token`, `response`, `skill_description`, `text_comment`, `spreadsheet`, `word_document`, `presentation`, `design`, `photoshop`, `illustrator`, `ports`, `released_attachments`, `service`, `purge`, `text`
 
 ## Boundaries

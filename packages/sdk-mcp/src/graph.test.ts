@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -12,7 +13,11 @@ import ts from 'typescript6';
 import { describe, expect, test } from 'vitest';
 import { adapterDigest } from '../scripts/adapter-tools';
 import { buildSdk, checkGraph, emit } from '../scripts/graph-check';
-import { affectedOperations, mergeGraphs } from '../scripts/graph-merge';
+import {
+  affectedOperations,
+  mergeGraphs,
+  traceImpact,
+} from '../scripts/graph-merge';
 import { verify } from '../scripts/graph-snapshot';
 import { type GraphSnapshot, GraphStore } from '../scripts/graph-store';
 import { rank, requireCompleteTests } from '../scripts/graph-trials';
@@ -118,7 +123,180 @@ describe('definition merge and impact', () => {
   });
 });
 
+describe('static impact trace', () => {
+  test('traces an exact route to callers, aliases and linked tests through cycles', ({
+    onTestFinished,
+  }) => {
+    const directory = mkdtempSync(join(tmpdir(), 'sdk-trace-'));
+    onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
+    const store = new GraphStore(directory);
+    const route = 'sample GET /items/{id}';
+    const node = {
+      source: 'private source',
+      calls: [],
+      routes: [],
+      boundaries: [],
+    };
+    const graph: GraphSnapshot = {
+      version: 1,
+      operations: { Read: 'root', Alias: 'root', Other: 'other' },
+      definitions: {
+        root: store.putDefinition({ ...node, calls: ['middle', 'routeB'] }),
+        middle: store.putDefinition({ ...node, calls: ['routeA'] }),
+        routeA: store.putDefinition({
+          ...node,
+          calls: ['root'],
+          routes: [route],
+          boundaries: ['external()'],
+        }),
+        routeB: store.putDefinition({ ...node, routes: [route] }),
+        other: store.putDefinition({
+          ...node,
+          routes: ['sample POST /items/{id}'],
+        }),
+        'tests/root.test.ts': store.putDefinition({
+          ...node,
+          form: 'test',
+          calls: ['root'],
+        }),
+        'tests/middle.test.ts': store.putDefinition({
+          ...node,
+          form: 'test',
+          calls: ['middle'],
+        }),
+        'tests/other.test.ts': store.putDefinition({
+          ...node,
+          form: 'test',
+          calls: ['other'],
+        }),
+      },
+    };
+    const rev = store.commit(graph, []);
+    const snapshot = store.readRevision(rev).graph;
+    expect(traceImpact(snapshot, 'route', route, store.readDefinition)).toEqual(
+      {
+        selector: { kind: 'route', value: route },
+        coverage: 'partial',
+        status: 'matched',
+        matches: ['routeA', 'routeB'],
+        affectedDefinitions: ['middle', 'root', 'routeA', 'routeB'],
+        operations: [
+          { name: 'Alias', chain: ['root', 'routeB'] },
+          { name: 'Read', chain: ['root', 'routeB'] },
+        ],
+        tests: [
+          {
+            file: 'tests/middle.test.ts',
+            chain: ['tests/middle.test.ts', 'middle', 'routeA'],
+          },
+          {
+            file: 'tests/root.test.ts',
+            chain: ['tests/root.test.ts', 'root', 'routeB'],
+          },
+        ],
+        boundaryDefinitions: ['routeA'],
+      }
+    );
+    expect(
+      traceImpact(snapshot, 'operation', 'Alias', store.readDefinition)
+    ).toMatchObject({
+      matches: ['root'],
+      tests: [
+        {
+          file: 'tests/middle.test.ts',
+          chain: ['tests/middle.test.ts', 'middle', 'routeA', 'root'],
+        },
+        { file: 'tests/root.test.ts', chain: ['tests/root.test.ts', 'root'] },
+      ],
+    });
+    expect(
+      traceImpact(snapshot, 'definition', 'routeB', store.readDefinition)
+    ).toMatchObject({
+      matches: ['routeB'],
+      operations: [{ name: 'Alias' }, { name: 'Read' }],
+    });
+    expect(
+      traceImpact(snapshot, 'route', 'sample GET /items', store.readDefinition)
+    ).toMatchObject({
+      status: 'not-indexed',
+      coverage: 'partial',
+      matches: [],
+      operations: [],
+      tests: [],
+    });
+    expect(
+      traceImpact(snapshot, 'operation', 'toString', store.readDefinition)
+    ).toMatchObject({
+      status: 'not-indexed',
+      operations: [],
+    });
+  });
+});
+
 describe('shared definition store', () => {
+  test('measures shared definition payloads between revisions without new objects', ({
+    onTestFinished,
+  }) => {
+    const directory = mkdtempSync(join(tmpdir(), 'sdk-graph-'));
+    onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
+    const store = new GraphStore(directory);
+    const common = { calls: [], routes: [], boundaries: [] };
+    const reused = store.putDefinition({ ...common, source: 'shared λ' });
+    const old = store.putDefinition({ ...common, source: 'old' });
+    const next = store.putDefinition({ ...common, source: 'newer' });
+    const previous = store.commit(
+      {
+        version: 1,
+        operations: { read: 'a' },
+        definitions: { a: reused, b: reused, c: old },
+      },
+      []
+    );
+    const current = store.commit(
+      {
+        version: 1,
+        operations: { read: 'a', alias: 'a' },
+        definitions: { a: reused, b: next, c: next },
+      },
+      [previous]
+    );
+    const objects = join(directory, 'objects');
+    const bytes = (id: string) => readFileSync(join(objects, id)).byteLength;
+    const before = readdirSync(objects).sort();
+    const report = store.stats(current, previous);
+    expect(report).toEqual({
+      current: {
+        revision: current,
+        operations: 2,
+        definitionReferences: 3,
+        uniqueObjects: 2,
+        referenceBytes: bytes(reused) + 2 * bytes(next),
+        uniqueBytes: bytes(reused) + bytes(next),
+      },
+      previous: {
+        revision: previous,
+        operations: 1,
+        definitionReferences: 3,
+        uniqueObjects: 2,
+        referenceBytes: 2 * bytes(reused) + bytes(old),
+        uniqueBytes: bytes(reused) + bytes(old),
+      },
+      shared: { objects: 1, bytes: bytes(reused) },
+      onlyCurrent: { objects: 1, bytes: bytes(next) },
+      onlyPrevious: { objects: 1, bytes: bytes(old) },
+    });
+    expect(store.stats(current)).toEqual({ current: report.current });
+    expect(store.stats(current, current)).toMatchObject({
+      shared: { objects: 2, bytes: bytes(reused) + bytes(next) },
+      onlyCurrent: { objects: 0, bytes: 0 },
+      onlyPrevious: { objects: 0, bytes: 0 },
+    });
+    expect(JSON.stringify(report)).not.toContain('shared λ');
+    expect(readdirSync(objects).sort()).toEqual(before);
+    writeFileSync(join(objects, old), '{}');
+    expect(() => store.stats(current, previous)).toThrow('mismatch');
+  });
+
   test('selects the transitive slice, matches test references, and keeps both parents', ({
     onTestFinished,
   }) => {

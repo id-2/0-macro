@@ -1,5 +1,11 @@
 import { match } from 'ts-pattern';
-import type { Catalog, HintClass, Operation } from './catalog';
+import {
+  type Catalog,
+  type HintClass,
+  OPERATION_INPUT,
+  type Operation,
+  operationInputFields,
+} from './catalog';
 import { type JsonSchema, JsonSchemaWriter } from './schema';
 
 /**
@@ -29,13 +35,7 @@ export type Tool = {
   operations: ReadonlyMap<string, Operation>;
 };
 
-/** The input that selects an operation in an `entity` tool. */
-export const OPERATION_INPUT = 'op';
-
-/** The input capping how many items an iterating operation collects. */
-export const MAX_ITEMS_INPUT = 'maxItems';
-export const DEFAULT_MAX_ITEMS = 50;
-const MAX_ITEMS_LIMIT = 200;
+export { DEFAULT_MAX_ITEMS, MAX_ITEMS_INPUT, OPERATION_INPUT } from './catalog';
 
 /** Longest operation summary an `entity` tool's description lists. */
 const SUMMARY_LENGTH = 160;
@@ -104,32 +104,23 @@ function operationInputs(
 ) {
   const properties: JsonSchema = {};
   const required: string[] = [];
-  if (operation.receiver.kind === 'handle') {
-    const reference = writer.handle(operation.receiver.class);
-    const handle = catalog.handles[operation.receiver.class];
-    properties[operation.receiver.property] = {
-      ...reference,
-      description: `The ${operation.receiver.class} to act on: ${
-        typeof reference.description === 'string' ? reference.description : ''
-      }${handle?.description ? ` ${firstSentence(handle.description)}` : ''}`.trim(),
-    };
-    required.push(operation.receiver.property);
+  for (const field of operationInputFields(operation)) {
+    let schema = writer.property(field);
+    if (
+      operation.receiver.kind === 'handle' &&
+      field.name === operation.receiver.property
+    ) {
+      const handle = catalog.handles[operation.receiver.class];
+      schema = {
+        ...schema,
+        description: `The ${operation.receiver.class} to act on: ${
+          typeof schema.description === 'string' ? schema.description : ''
+        }${handle?.description ? ` ${firstSentence(handle.description)}` : ''}`.trim(),
+      };
+    }
+    properties[field.name] = schema;
+    if (!field.optional) required.push(field.name);
   }
-  for (const parameter of operation.parameters) {
-    properties[parameter.name] = writer.property(
-      parameter.rest
-        ? { ...parameter, schema: { type: 'array', items: parameter.schema } }
-        : parameter
-    );
-    if (!parameter.optional) required.push(parameter.name);
-  }
-  if (operation.iterable)
-    properties[MAX_ITEMS_INPUT] = {
-      type: 'integer',
-      minimum: 1,
-      maximum: MAX_ITEMS_LIMIT,
-      description: `Most items to return (default ${DEFAULT_MAX_ITEMS}).`,
-    };
   return { properties, required };
 }
 
