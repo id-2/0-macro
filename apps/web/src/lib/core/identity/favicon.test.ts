@@ -272,7 +272,16 @@ it('holds a readable compass pose at each turn and closes the loading loop', () 
   const track = presets.Play;
   const poses = track.map((step) => glyphs[step.symbol]);
   expect(poses).toEqual([
-    'r', 'o', 'squircle', 'square', 'x', 'arrow', 'up', 'right', 'play', 'triangle',
+    'r',
+    'o',
+    'squircle',
+    'square',
+    'x',
+    'arrow',
+    'up',
+    'right',
+    'play',
+    'triangle',
   ]);
   let ms = 0;
   for (const step of track) {
@@ -291,7 +300,9 @@ it('keeps the legacy indices and imports every new preset without a broken seam'
   const distinct = new Set(glyphs.map((g) => contour(g, g, 0, 1)));
   expect(distinct.size).toBe(glyphs.length);
   for (const steps of Object.values(presets)) {
-    const flow = readFlow(JSON.stringify({ format: 'rox-one', version: 4, steps }));
+    const flow = readFlow(
+      JSON.stringify({ format: 'rox-one', version: 4, steps })
+    );
     expect(flow?.steps).toEqual(steps);
     expect(flowFrame(steps, durationOf(steps))).toEqual(flowFrame(steps, 0));
   }
@@ -299,7 +310,8 @@ it('keeps the legacy indices and imports every new preset without a broken seam'
     for (const b of glyphs) {
       for (let effect = 57; effect <= effectCount; effect++) {
         const path = contour(a, b, 0.5, effect);
-        if (/NaN|Infinity|undefined/.test(path)) throw Error(`${a}/${b}/${effect}`);
+        if (/NaN|Infinity|undefined/.test(path))
+          throw Error(`${a}/${b}/${effect}`);
       }
     }
   }
@@ -310,11 +322,16 @@ it('exports explicit hold coordinates and a reduced-motion fallback for the main
     const svg = productSvg('clear', undefined, true, steps);
     expect(svg).toContain('prefers-reduced-motion');
     expect(svg).toContain(`dur="${durationOf(steps)}ms"`);
-    const times = svg.match(/keyTimes="([^"]+)"/)?.[1].split(';').map(Number);
+    const times = svg
+      .match(/keyTimes="([^"]+)"/)?.[1]
+      .split(';')
+      .map(Number);
     expect(times?.[0]).toBe(0);
     expect(times?.at(-1)).toBe(1);
     expect(times?.every((time, i) => !i || time > times[i - 1])).toBe(true);
-    expect(svg.match(/values="([^"]+)"/)?.[1].split(';')).toHaveLength(times?.length ?? 0);
+    expect(svg.match(/values="([^"]+)"/)?.[1].split(';')).toHaveLength(
+      times?.length ?? 0
+    );
   }
 });
 

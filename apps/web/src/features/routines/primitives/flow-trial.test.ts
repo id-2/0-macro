@@ -76,7 +76,8 @@ it('does not attach a late receipt to the next revision', async () => {
 });
 
 it('refreshes an immediately finished receipt and reads late usage', async () => {
-  const { flow, start, trial, usage, refreshHistory, invalidateTrial } = setup();
+  const { flow, start, trial, usage, refreshHistory, invalidateTrial } =
+    setup();
   await vi.waitFor(() => expect(flow.ready()).toBe(true));
   vi.useFakeTimers();
   trial.mockResolvedValueOnce({ ...running, status: 'completed' });

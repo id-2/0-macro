@@ -53,11 +53,14 @@ export function createFlowTrial(
     // Execution history can commit just after the terminal run status.
     // Retry only the read, never the paid operation.
     if ((!cost || cost.partial) && attempt < 2 && !trial()?.claimExpired) {
-      timer = setTimeout(() => {
-        if (signal.aborted) return;
-        updateHistory();
-        fireAndForget(readUsage(id, runId, signal, attempt + 1), 'routines');
-      }, attempt === 0 ? 1500 : 4500);
+      timer = setTimeout(
+        () => {
+          if (signal.aborted) return;
+          updateHistory();
+          fireAndForget(readUsage(id, runId, signal, attempt + 1), 'routines');
+        },
+        attempt === 0 ? 1500 : 4500
+      );
     }
   }
   async function poll() {

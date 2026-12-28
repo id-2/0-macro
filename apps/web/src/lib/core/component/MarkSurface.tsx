@@ -17,13 +17,7 @@ export function MarkSurface(props: {
   createEffect(() => {
     layer();
     const host = node.ownerSVGElement;
-    if (
-      !host ||
-      props.small ||
-      props.still ||
-      !reflections()
-    )
-      return;
+    if (!host || props.small || props.still || !reflections()) return;
     const dispose = trackLight(host);
     if (dispose) onCleanup(dispose);
   });

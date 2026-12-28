@@ -14,7 +14,11 @@ import {
   selection,
   summarize,
 } from './feedback';
-import { appendRequestCards, beforeLibrary, requestPack } from './request-library';
+import {
+  appendRequestCards,
+  beforeLibrary,
+  requestPack,
+} from './request-library';
 
 const choice = {
   workflow: 'W013',
@@ -85,7 +89,9 @@ describe('suggestion feedback', () => {
     expect(acknowledge(rejected, 'one', receipt)).toEqual(waiting);
     expect(acknowledge(waiting, 'one', undefined)).toBe(waiting);
     const duplicate = { ...attempt, attempt: 'two' };
-    expect(acknowledge([...waiting, duplicate], 'two', receipt)).toEqual(waiting);
+    expect(acknowledge([...waiting, duplicate], 'two', receipt)).toEqual(
+      waiting
+    );
     expect(acknowledge([], 'one', receipt)).toEqual([]);
   });
 
@@ -188,12 +194,18 @@ describe('local suggestion history', () => {
   it('keeps votes reversible, account scoped and free of text', () => {
     const { first, second, other, dispose } = stores();
     first.begin(choice, true)?.(receipt);
-    const rows = observeReplies(second.data().rows, 'me', 'chat', [prompt, reply]);
+    const rows = observeReplies(second.data().rows, 'me', 'chat', [
+      prompt,
+      reply,
+    ]);
     second.settle(rows.rows);
     const id = first.data().rows[0].attempt;
     first.vote(id, 'unhelpful');
     second.vote(id, 'helpful');
-    expect(summarize(first.data().rows)).toMatchObject({ helpful: 1, rated: 1 });
+    expect(summarize(first.data().rows)).toMatchObject({
+      helpful: 1,
+      rated: 1,
+    });
     expect(other.data().rows.length).toBe(0);
     const key = userScopedStorageKey('request-options:feedback:v1', 'me');
     expect(localStorage.getItem(key)).not.toContain('private');

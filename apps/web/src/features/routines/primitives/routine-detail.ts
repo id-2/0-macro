@@ -63,11 +63,13 @@ export function createRoutineDetail(
       previous.configurationKey !== baselineKey
     )
       throw new RoutineConflictError();
-    const saved = await source.update(draft, baselineRevision).catch((error) => {
-      if (thrownResultErrorHasCode(error, 'CONFLICT'))
-        throw new RoutineConflictError();
-      throw error;
-    });
+    const saved = await source
+      .update(draft, baselineRevision)
+      .catch((error) => {
+        if (thrownResultErrorHasCode(error, 'CONFLICT'))
+          throw new RoutineConflictError();
+        throw error;
+      });
     baselineRevision = saved.revision;
     baselineKey = saved.configurationKey;
     // Saving names steps' outputs; keep those names so a later edit, such

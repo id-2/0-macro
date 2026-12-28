@@ -22,15 +22,23 @@ test('switches loops, scrubs the closing transition and reopens an edited projec
 }) => {
   await page.goto(route);
   const menu = page.getByLabel('Sequence', { exact: true });
-  for (const name of ['Compass', 'Bubble', 'Sprint', 'Ripple', 'Classic', 'Play']) {
+  for (const name of [
+    'Compass',
+    'Bubble',
+    'Sprint',
+    'Ripple',
+    'Classic',
+    'Play',
+  ]) {
     await menu.click();
     await page.getByRole('option', { name: new RegExp('^' + name) }).click();
     await expect(menu).toContainText(name);
   }
   await page.getByText('Edit steps', { exact: false }).click();
-  const step = (n: number) => page.getByRole('button', {
-    name: new RegExp('^Step ' + n + ' ·'),
-  });
+  const step = (n: number) =>
+    page.getByRole('button', {
+      name: new RegExp('^Step ' + n + ' ·'),
+    });
   const preview = page.locator('svg[data-rox-state="loading"] path[id]');
   const path = () => preview.getAttribute('d');
   await step(1).click();
@@ -60,7 +68,9 @@ test('switches loops, scrubs the closing transition and reopens an edited projec
   expect(await save(page, 'Save JSON')).toBe(json);
   await page.getByRole('button', { name: 'Reset motion' }).click();
   await importProject(page, json);
-  await expect(page.getByRole('button', { name: 'Reset motion' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Reset motion' })
+  ).toBeVisible();
   expect(await save(page, 'Save JSON')).toBe(json);
   await page.getByLabel('Animate', { exact: true }).click();
   const svg = await save(page, 'Save SVG');
@@ -80,16 +90,21 @@ test.describe('touch and reduced motion', () => {
   }) => {
     await page.goto(route);
     await page.getByText('Edit steps', { exact: false }).tap();
-    const project = (length: number) => JSON.stringify({
-      version: 4,
-      format: 'rox-one',
-      steps: Array(length).fill({ symbol: 9, fx: 71, hold: 0, move: 0.25 }),
-    });
+    const project = (length: number) =>
+      JSON.stringify({
+        version: 4,
+        format: 'rox-one',
+        steps: Array(length).fill({ symbol: 9, fx: 71, hold: 0, move: 0.25 }),
+      });
     await importProject(page, project(1));
     const buttons = page.getByRole('button', { name: /^Step [0-9]+ ·/ });
     await expect(buttons).toHaveCount(1);
-    await expect(page.getByRole('button', { name: 'Remove step' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Remove step' })).toHaveCount(
+      0
+    );
+    await expect(
+      page.getByRole('button', { name: 'Play', exact: true })
+    ).toHaveCount(0);
     await page.getByRole('button', { name: 'Add step' }).tap();
     await expect(buttons).toHaveCount(2);
     await page.getByRole('button', { name: 'Remove step' }).tap();
@@ -103,8 +118,12 @@ test.describe('touch and reduced motion', () => {
     await importProject(page, '{');
     await expect(page.getByText(/Invalid sequence/)).toBeVisible();
     await expect(buttons).toHaveCount(40);
-    expect(await page.evaluate(() =>
-      document.documentElement.scrollWidth <= document.documentElement.clientWidth
-    )).toBe(true);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth
+      )
+    ).toBe(true);
   });
 });

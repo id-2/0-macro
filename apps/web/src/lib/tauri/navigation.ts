@@ -45,10 +45,7 @@ export function useTauriNavigationEffect() {
         }
         return;
       }
-      if (
-        getNativeMobilePlatform() === 'ios' &&
-        payload.path === '/agents'
-      ) {
+      if (getNativeMobilePlatform() === 'ios' && payload.path === '/agents') {
         const destination = activityDestination(payload.query);
         if (destination) {
           navigate(destination);

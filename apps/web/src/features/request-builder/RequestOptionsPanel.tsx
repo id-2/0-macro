@@ -282,7 +282,9 @@ export function RequestOptionsPanel(props: {
         </Button>
       </div>
       <Show
-        when={props.matches.length > 0 || props.options.libraryStart !== undefined}
+        when={
+          props.matches.length > 0 || props.options.libraryStart !== undefined
+        }
       >
         <ErrorBoundary
           fallback={

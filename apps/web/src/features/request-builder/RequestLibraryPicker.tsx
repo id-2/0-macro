@@ -151,7 +151,9 @@ export default function RequestLibraryPicker(
   );
 }
 
-function PackEditor(props: LibraryProps & { pack: RequestPack; draft: string }) {
+function PackEditor(
+  props: LibraryProps & { pack: RequestPack; draft: string }
+) {
   const workflow = props.pack.workflow[0].id;
   const intent = props.pack.prompt[0].id;
   const prior = untrack(() => props.options.selection);

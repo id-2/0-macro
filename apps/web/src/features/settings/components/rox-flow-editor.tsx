@@ -8,7 +8,7 @@ import {
   presets,
   type Step,
 } from '@core/identity/flow';
-import { contour, effects, glyph, type Glyph } from '@core/identity/geometry';
+import { contour, effects, type Glyph, glyph } from '@core/identity/geometry';
 import {
   loadingFlow,
   markMaterial,
@@ -54,24 +54,77 @@ const symbols: Record<Glyph, () => string> = {
   eye: () => `◉ ${t('appearance.roxEye')}`,
 };
 const effectOptions = [
-  'Shear', 'Shake', 'Pinch', 'Lift', 'Swerve', 'Spin', 'Rock', 'Flip',
-  'Orbit', 'Split', 'Lens', 'Vortex', 'Wave', 'Arch', 'Ring', 'Curl',
-  'Fold', 'Draw', 'Pulse', 'Switch', 'R → O', 'O → X', 'X → R', 'Cascade',
-  'Scissor', 'Contract', 'Square', 'Diamond', 'Plus', 'Play', 'Hexagon',
-  'Eight', 'Tilt', 'Reverse', 'Relay', 'Fan', 'Pivot', 'Iris', 'Flux',
-  'Surge', 'Slide', 'Echo', 'Blink', 'Ribbon', 'Spread', 'Accordion',
-  'Hourglass', 'Chevron', 'Brackets', 'Window', 'Petals', 'Heart', 'Leaf',
-  'Star', 'Spiral', 'Knot', ...effects,
+  'Shear',
+  'Shake',
+  'Pinch',
+  'Lift',
+  'Swerve',
+  'Spin',
+  'Rock',
+  'Flip',
+  'Orbit',
+  'Split',
+  'Lens',
+  'Vortex',
+  'Wave',
+  'Arch',
+  'Ring',
+  'Curl',
+  'Fold',
+  'Draw',
+  'Pulse',
+  'Switch',
+  'R → O',
+  'O → X',
+  'X → R',
+  'Cascade',
+  'Scissor',
+  'Contract',
+  'Square',
+  'Diamond',
+  'Plus',
+  'Play',
+  'Hexagon',
+  'Eight',
+  'Tilt',
+  'Reverse',
+  'Relay',
+  'Fan',
+  'Pivot',
+  'Iris',
+  'Flux',
+  'Surge',
+  'Slide',
+  'Echo',
+  'Blink',
+  'Ribbon',
+  'Spread',
+  'Accordion',
+  'Hourglass',
+  'Chevron',
+  'Brackets',
+  'Window',
+  'Petals',
+  'Heart',
+  'Leaf',
+  'Star',
+  'Spiral',
+  'Knot',
+  ...effects,
 ].map((name, i) => ({ id: String(i), name: `${i + 1} · ${name}` }));
 
 function downloadSteps(steps: Step[]) {
-  const project = JSON.stringify({
-    format: 'rox-one',
-    version: 4,
-    material: markMaterial(),
-    reflections: reflections(),
-    steps,
-  }, null, 2);
+  const project = JSON.stringify(
+    {
+      format: 'rox-one',
+      version: 4,
+      material: markMaterial(),
+      reflections: reflections(),
+      steps,
+    },
+    null,
+    2
+  );
   const blob = new Blob([project], { type: 'application/json' });
   const name = 'rox-liquid-glass.json';
   fireAndForget(
@@ -197,11 +250,14 @@ export function RoxFlowEditor(props: { onEdit: () => void }) {
           {t('appearance.roxJson')}
         </Button>
       </div>
-      <details onToggle={(event) => {
-        if (!event.currentTarget.open) seek();
-      }}>
+      <details
+        onToggle={(event) => {
+          if (!event.currentTarget.open) seek();
+        }}
+      >
         <summary class="cursor-pointer text-sm">
-          {t('appearance.roxEdit')} · {steps().length} · {(durationOf(steps()) / 1000).toFixed(2)} s
+          {t('appearance.roxEdit')} · {steps().length} ·{' '}
+          {(durationOf(steps()) / 1000).toFixed(2)} s
         </summary>
         <div class="flex flex-wrap gap-1.5 my-3">
           <Index each={steps()}>
@@ -216,10 +272,22 @@ export function RoxFlowEditor(props: { onEdit: () => void }) {
                   seek(0);
                 }}
               >
-                <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" aria-hidden="true">
+                <svg
+                  viewBox="0 0 100 100"
+                  fill="none"
+                  stroke="currentColor"
+                  aria-hidden="true"
+                >
                   <path
-                    d={contour(glyphs[step().symbol], glyphs[step().symbol], 0, 1)}
-                    stroke-width={pen} stroke-linecap="round" stroke-linejoin="round"
+                    d={contour(
+                      glyphs[step().symbol],
+                      glyphs[step().symbol],
+                      0,
+                      1
+                    )}
+                    stroke-width={pen}
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
                   />
                 </svg>
               </button>
@@ -227,7 +295,10 @@ export function RoxFlowEditor(props: { onEdit: () => void }) {
           </Index>
         </div>
         <div class="flex items-center gap-2 text-xs flex-wrap mb-3">
-          <span>{symbols[glyphs[current().symbol]]()} → {symbols[glyphs[target().symbol]]()}</span>
+          <span>
+            {symbols[glyphs[current().symbol]]()} →{' '}
+            {symbols[glyphs[target().symbol]]()}
+          </span>
           <Show when={!reduce()}>
             <Button variant="ghost" onClick={replay}>
               {playing() ? t('video.pause') : t('video.play')}
@@ -272,7 +343,9 @@ export function RoxFlowEditor(props: { onEdit: () => void }) {
           <Index each={['hold', 'move'] as const}>
             {(key) => (
               <label class="min-w-0">
-                {key() === 'hold' ? t('appearance.roxHold') : t('appearance.roxMove')}
+                {key() === 'hold'
+                  ? t('appearance.roxHold')
+                  : t('appearance.roxMove')}
                 <input
                   class="settings-input w-full"
                   type="number"
@@ -287,22 +360,50 @@ export function RoxFlowEditor(props: { onEdit: () => void }) {
           </Index>
         </div>
         <div class="flex flex-wrap gap-2 mt-3 items-center">
-          <button type="button" class="size-9 rounded-medium border border-edge disabled:opacity-40"
-            aria-label={t('appearance.roxBack')} disabled={index() === 0} onClick={() => move(-1)}>←</button>
-          <button type="button" class="size-9 rounded-medium border border-edge disabled:opacity-40"
-            aria-label={t('appearance.roxNext')} disabled={index() === steps().length - 1} onClick={() => move(1)}>→</button>
+          <button
+            type="button"
+            class="size-9 rounded-medium border border-edge disabled:opacity-40"
+            aria-label={t('appearance.roxBack')}
+            disabled={index() === 0}
+            onClick={() => move(-1)}
+          >
+            ←
+          </button>
+          <button
+            type="button"
+            class="size-9 rounded-medium border border-edge disabled:opacity-40"
+            aria-label={t('appearance.roxNext')}
+            disabled={index() === steps().length - 1}
+            onClick={() => move(1)}
+          >
+            →
+          </button>
           <Show when={steps().length < 40}>
-            <Button variant="ghost" onClick={() => {
-              const next = steps().slice();
-              next.splice(index() + 1, 0, { ...current(), symbol: glyph.play });
-              seek(0);
-              save(next, index() + 1);
-            }}>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                const next = steps().slice();
+                next.splice(index() + 1, 0, {
+                  ...current(),
+                  symbol: glyph.play,
+                });
+                seek(0);
+                save(next, index() + 1);
+              }}
+            >
               {t('appearance.roxAdd')}
             </Button>
           </Show>
           <Show when={steps().length > 1}>
-            <Button variant="ghost" onClick={() => save(steps().filter((_, i) => i !== index()), index())}>
+            <Button
+              variant="ghost"
+              onClick={() =>
+                save(
+                  steps().filter((_, i) => i !== index()),
+                  index()
+                )
+              }
+            >
               {t('appearance.roxDelete')}
             </Button>
           </Show>

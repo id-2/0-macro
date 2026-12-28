@@ -2865,13 +2865,8 @@ async fn a_stale_editor_cannot_overwrite_or_enable_a_new_configuration() {
 
     original.name = "stale rename".into();
     assert_policy(
-        svc.update_action_at_revision(
-            edit_receipt(id),
-            update(original),
-            Requester::Person,
-            stale,
-        )
-        .await,
+        svc.update_action_at_revision(edit_receipt(id), update(original), Requester::Person, stale)
+            .await,
         ActionPolicyError::UpdateConflict,
     );
     assert_policy(

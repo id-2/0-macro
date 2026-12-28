@@ -12,7 +12,8 @@ export default {
   roxAdd: 'Add step',
   roxDelete: 'Remove step',
   roxJson: 'Save JSON',
-  roxLiquid: 'Choose a loop or edit each step. Transfers and alerts keep their own symbols.',
+  roxLiquid:
+    'Choose a loop or edit each step. Transfers and alerts keep their own symbols.',
   roxNorthWest: 'Up left',
   roxUp: 'Up',
   roxRight: 'Right',

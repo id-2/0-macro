@@ -204,7 +204,12 @@ function morph(a: number, b: number, A: Shape, B: Shape, t: number): Shape {
     ];
   }
   if (a === 3 && b === 6) {
-    const corners = [bent(TL, C, BL), bent(TL, C, TR), bent(TR, C, BR), bent(BL, C, BR)];
+    const corners = [
+      bent(TL, C, BL),
+      bent(TL, C, TR),
+      bent(TR, C, BR),
+      bent(BL, C, BR),
+    ];
     return mix(A, corners, ease(t));
   }
   if (a === 11 && b === 0) {
@@ -444,10 +449,22 @@ motifs[43] = ribbon;
 // Endpoints coincide with the unmodified pose. Equal points travel
 // together, including joins in R. Apply the pen only after fitting.
 export const effects = [
-  'Flick', 'Ricochet', 'Skipping stone', 'Bubble',
-  'Flutter', 'Sail', 'Tide', 'Magnet',
-  'Spring', 'Gyroscope', 'Helix', 'Breeze',
-  'Slingshot', 'Ribbon roll', 'Prism', 'Refraction',
+  'Flick',
+  'Ricochet',
+  'Skipping stone',
+  'Bubble',
+  'Flutter',
+  'Sail',
+  'Tide',
+  'Magnet',
+  'Spring',
+  'Gyroscope',
+  'Helix',
+  'Breeze',
+  'Slingshot',
+  'Ribbon roll',
+  'Prism',
+  'Refraction',
 ] as const;
 export const effectCount = 56 + effects.length;
 
@@ -469,27 +486,45 @@ function bendGlass(input: Shape, index: number, t: number, r: number) {
         return [x * bulge, y * bulge];
       }
       case 4:
-        return [x + 0.27 * r * Math.cos(2.6 * y - phase), y + 0.1 * r * snap * x];
+        return [
+          x + 0.27 * r * Math.cos(2.6 * y - phase),
+          y + 0.1 * r * snap * x,
+        ];
       case 5:
         return [x + 0.31 * r * (1 - y * y), y * (1 + 0.19 * r * x)];
       case 6:
-        return [x - 0.21 * r * Math.cos(phase + 2 * y), y + 0.23 * r * Math.sin(phase - 2 * x)];
+        return [
+          x - 0.21 * r * Math.cos(phase + 2 * y),
+          y + 0.23 * r * Math.sin(phase - 2 * x),
+        ];
       case 7:
         return [x * (1 + 0.32 * r * y), y * (1 - 0.32 * r * x)];
       case 8:
-        return [x + 0.19 * r * snap * y, y + 0.15 * r * Math.cos(phase * 1.5 + 2.4 * x)];
+        return [
+          x + 0.19 * r * snap * y,
+          y + 0.15 * r * Math.cos(phase * 1.5 + 2.4 * x),
+        ];
       case 9:
         return rot([x * (1 - 0.34 * r), y], 0.85 * r * wave);
       case 10:
         return rot([x, y], 0.68 * r * Math.sin(radius * 3.1 - phase));
       case 11:
-        return [x + 0.35 * r * Math.sin(2 * y + phase), y - 0.2 * r * Math.sin(2 * y - phase)];
+        return [
+          x + 0.35 * r * Math.sin(2 * y + phase),
+          y - 0.2 * r * Math.sin(2 * y - phase),
+        ];
       case 12:
         return rot([x - 0.32 * r * wave * y, y], -0.43 * r);
       case 13:
-        return [x + 0.22 * r * Math.cos(2 * x + phase), y + 0.22 * r * Math.sin(2 * x + phase)];
+        return [
+          x + 0.22 * r * Math.cos(2 * x + phase),
+          y + 0.22 * r * Math.sin(2 * x + phase),
+        ];
       case 14:
-        return [x + 0.3 * r * (Math.abs(y) - 0.5), y + 0.36 * r * (Math.abs(x) - 0.5)];
+        return [
+          x + 0.3 * r * (Math.abs(y) - 0.5),
+          y + 0.36 * r * (Math.abs(x) - 0.5),
+        ];
       default:
         return rot([x, y], 0.43 * r * Math.cos(2 * (x - y) + phase));
     }
@@ -512,7 +547,8 @@ function shape(id1: number, id2: number, u: number, fx: number) {
     direction(id2) !== undefined &&
     id1 !== id2 &&
     [0, 17, 18, 23, 24].includes(fx)
-  ) return blend;
+  )
+    return blend;
   if (id1 === id2) {
     if (fx === 0)
       return map(A, ([x, y]) => [x + 0.18 * r * y, y + 0.14 * r * x]);

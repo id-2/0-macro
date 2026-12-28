@@ -96,7 +96,12 @@ fn menus_report_each_measured_queue_while_the_dock_gives_alerts_priority() {
     assert_eq!(report.progress_for(Signal::Running), &[25, 75]);
     assert_eq!(report.progress_for(Signal::Upload), &[34]);
     assert!(report.progress_for(Signal::Download).is_empty());
-    assert!(report.disconnected().progress_for(Signal::Upload).is_empty());
+    assert!(
+        report
+            .disconnected()
+            .progress_for(Signal::Upload)
+            .is_empty()
+    );
     let stale = Report {
         running: 1,
         ..report

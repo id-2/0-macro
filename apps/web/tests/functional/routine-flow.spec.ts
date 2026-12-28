@@ -58,8 +58,7 @@ test('a stale rename cannot roll back an order saved from Canvas', async ({
           : current;
       const method = request.method();
       if (method === 'GET') {
-        if (url.searchParams.has('parent'))
-          return route.fulfill({ json: [] });
+        if (url.searchParams.has('parent')) return route.fulfill({ json: [] });
         if (!path) return route.fulfill({ json: [row] });
         if (path === `/${id}`) return route.fulfill({ json: row });
         if (path === `/${id}/flow`) {
@@ -131,5 +130,8 @@ test('a stale rename cannot roll back an order saved from Canvas', async ({
     `PUT /${id}`,
     `PUT /${id}`,
   ]);
-  expect(current.task.steps.map((step) => step.type)).toEqual(['agent', 'code']);
+  expect(current.task.steps.map((step) => step.type)).toEqual([
+    'agent',
+    'code',
+  ]);
 });

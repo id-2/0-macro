@@ -91,9 +91,7 @@ export function RequestRating(props: { sample: Sample; store: FeedbackStore }) {
         {t('agentControls.feedbackNo')}
       </Button>
       <span role="status">
-        <Show when={props.sample.vote}>
-          {t('agentControls.feedbackSaved')}
-        </Show>
+        <Show when={props.sample.vote}>{t('agentControls.feedbackSaved')}</Show>
       </span>
     </div>
   );

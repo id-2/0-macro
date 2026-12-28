@@ -294,7 +294,10 @@ export function preferences(pack: RequestPack, rows: Sample[], draft: string) {
   const preferred = new Set<string>();
   if (!scores.size) return preferred;
   const explicit = new Set(
-    draft.slice(0, 4096).toUpperCase().match(/\b[WPRCM]\d{3}\b/g) ?? []
+    draft
+      .slice(0, 4096)
+      .toUpperCase()
+      .match(/\b[WPRCM]\d{3}\b/g) ?? []
   );
   for (const list of Object.values(pack)) {
     if (!list.length) continue;

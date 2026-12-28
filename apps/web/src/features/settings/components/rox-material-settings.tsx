@@ -93,17 +93,13 @@ export function RoxMaterialSettings() {
     productSvg(markMaterial(), product(), motion() && !!product())
   );
   function download() {
-    const vector = motion() && !product()
-      ? productSvg(markMaterial(), undefined, true, loadingFlow()?.steps)
-      : svg();
+    const vector =
+      motion() && !product()
+        ? productSvg(markMaterial(), undefined, true, loadingFlow()?.steps)
+        : svg();
     const blob = new Blob([vector], { type: 'image/svg+xml' });
     const name =
-      [
-        'rox',
-        markMaterial(),
-        product(),
-        motion() ? 'motion' : undefined,
-      ]
+      ['rox', markMaterial(), product(), motion() ? 'motion' : undefined]
         .filter(Boolean)
         .join('-') + '.svg';
     fireAndForget(
@@ -179,7 +175,11 @@ export function RoxMaterialSettings() {
           <Show
             when={product()}
             fallback={
-              <RoxMark size={44} class="shrink-0" state={motion() ? 'loading' : 'idle'} />
+              <RoxMark
+                size={44}
+                class="shrink-0"
+                state={motion() ? 'loading' : 'idle'}
+              />
             }
           >
             <img
