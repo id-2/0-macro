@@ -209,6 +209,7 @@ import planRaise from './en/plan-raise';
 import prPage from './en/pr-page';
 import promptBlock from './en/prompt-block';
 import propertyPopover from './en/property-popover';
+import reconnectPrompt from './en/reconnect-prompt';
 import reviewsView from './en/reviews-view';
 import routineCatalog from './en/routine-catalog';
 import routineDrafts from './en/routine-drafts';
@@ -340,6 +341,7 @@ export default {
   artifacts,
   calendar,
   calendarPrompt,
+  reconnectPrompt,
   calls,
   callsView,
   channelComposer,

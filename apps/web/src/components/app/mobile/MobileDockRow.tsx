@@ -41,7 +41,7 @@ import {
 } from './mobile-dock-views';
 import {
   type MobileDockNavId,
-  useForegroundMobileView,
+  useActiveDockView,
   useMobileNavNavigate,
 } from './use-mobile-nav';
 
@@ -206,12 +206,9 @@ function MoreViewsDrawer(props: {
  */
 function MobileNavigationDockRow(props: { vertical?: boolean }) {
   const navigate = useMobileNavNavigate();
-  const foregroundView = useForegroundMobileView();
-  // Projects keeps its create action but belongs to the Tasks dock destination.
-  const activeView = () =>
-    foregroundView() === 'projects' ? 'tasks' : foregroundView();
+  const activeView = useActiveDockView();
   const availableViews = useMobileDockViews();
-  // The dock's bell is Home, and opens Notifications when that view is on.
+  // The dock's bell has the id `home` and opens Notifications.
   const unread = useNavigationUnread({ homeIsNotifications: true });
   const userId = useUserId();
   const { prefs: sidebarPrefs } = useSidebarPrefsOrFallback();
