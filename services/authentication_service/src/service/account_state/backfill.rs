@@ -929,7 +929,7 @@ mod tests {
         .fetch_one(&pool)
         .await
         .unwrap();
-        assert_eq!(desired_count, 7);
+        assert_eq!(desired_count, 6);
 
         let second = run_backfill(&pool, BackfillOptions::apply()).await.unwrap();
         assert_eq!(second.created_accounts, 0);

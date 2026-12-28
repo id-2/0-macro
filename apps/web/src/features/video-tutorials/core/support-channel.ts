@@ -1,12 +1,10 @@
 /**
- * Every person who signs up gets a private support channel with the Rox
- * team, owned by them and named `Rox Support x <email local part>`
- * (or legacy `Macro Support x <email local part>`, `support_channel_name` in
- * the authentication service's create-user webhook). Nothing else marks it, so
- * it is found by that name and owner.
- * Rox team members belong to many customers' support channels and own
- * none; for them the link opens the most recently active one, so the team
- * sees what customers see and lands where support is happening.
+ * People who signed up before 2026-12-28 may have a private support channel,
+ * owned by them and named `Rox Support x <email local part>` (or legacy
+ * `Macro Support x <email local part>`). New accounts get none. Nothing else
+ * marks it, so it is found by that name and owner.
+ * People who answered support belong to many such channels and own none; for
+ * them the link opens the most recently active one.
  */
 const SUPPORT_CHANNEL_NAME_PREFIXES = [
   'Rox Support x ',

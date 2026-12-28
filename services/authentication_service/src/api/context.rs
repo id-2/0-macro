@@ -308,10 +308,6 @@ pub(crate) type TeamAgentOwnerTimeZoneType = team_agents_core::owner_time_zone::
     >,
 >;
 
-pub(crate) type FavoritesServiceType = favorites_core::service::FavoritesServiceImpl<
-    favorites_outbound::pg_favorites_repo::PgFavoritesRepo,
->;
-
 /// Session authorization that additionally enforces account state (RX owner admin U8).
 ///
 /// Cryptographic validation still happens in [`decode_jwt::handler`] via the
@@ -534,8 +530,6 @@ pub(crate) struct ApiContext {
     pub enterprise: Arc<crate::outbound::enterprise::EnterpriseServiceType>,
     pub domain_notice_service: Arc<DomainNoticeServiceType>,
     pub channel_service: Arc<ChannelServiceType>,
-    pub channel_messages: Arc<dyn messages_core::api::MessageCommands>,
-    pub favorites_service: Arc<FavoritesServiceType>,
     pub entity_access_service: Arc<EntityAccessServiceType>,
     pub native_app_service: Arc<NativeAppServiceImpl<DefaultBundleFetcher>>,
     pub analytics_client: Arc<AnalyticsClient>,
@@ -620,7 +614,7 @@ pub struct TokenContext {
 
 impl ApiContext {
     /// Builds live [`crate::service::provisioning::ProvisioningDependencies`] bound to
-    /// `document_storage_service` and `channels` / support welcome delivery.
+    /// `document_storage_service` and `channels`.
     pub(crate) fn provisioning_dependencies(
         &self,
     ) -> crate::service::provisioning::ProvisioningDependencies {
@@ -628,16 +622,13 @@ impl ApiContext {
             self.db.clone(),
             self.document_storage_rpc_client.clone(),
             self.channel_service.clone(),
-            self.channel_messages.clone(),
-            self.favorites_service.clone(),
-            self.entity_access_service.clone(),
         )
     }
 
     /// Spawns an immediate scoped provisioning worker tick for `owner_id` so newly
     /// activated accounts (Passkey or SSO) get their `@rox.one` mailbox, personal
-    /// calendar, personal folder, starter docs/tasks, and welcome channel without
-    /// waiting for the 5-second background poll interval.
+    /// calendar, personal folder, and starter docs/tasks without waiting for the
+    /// 5-second background poll interval.
     pub(crate) fn spawn_provisioning_tick_for_owner(&self, owner_id: uuid::Uuid) {
         let db = self.db.clone();
         let deps = self.provisioning_dependencies();

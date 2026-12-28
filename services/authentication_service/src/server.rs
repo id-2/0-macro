@@ -545,10 +545,9 @@ async fn run_server() -> anyhow::Result<()> {
         config.service_internal_auth_key.to_string(),
         ConnectionGatewayUrl::new()?.to_string(),
     ));
-    // Authentication creates channels and posts support welcome messages in-process, so its
-    // channel service must dispatch the same realtime, notification, contact, and broker side
-    // effects as the document-storage channel API. Channel broker events drive live search
-    // indexing.
+    // Authentication creates channels in-process, so its channel service must dispatch the
+    // same realtime, notification, contact, and broker side effects as the document-storage
+    // channel API. Channel broker events drive live search indexing.
     let channel_side_effects = ChannelSideEffectService::new(
         PgChannelSideEffectContext::new(db.clone()),
         ConnectionGatewayChannelRealtimePublisher::new(connection_gateway_client.clone()),
@@ -561,46 +560,6 @@ async fn run_server() -> anyhow::Result<()> {
         PgChannelsRepo::new(db.clone()),
         channel_event_dispatcher.clone(),
         PgChannelReferenceSharePermissions::new(db.clone(), entity_access_service_impl.clone()),
-    );
-    // The welcome message goes through the shared message service so it gets the
-    // same persistence and delivery as every other channel message.
-    let channel_messages: Arc<dyn messages_core::api::MessageCommands> = Arc::new(
-        messages_core::service::MessageService::new(
-            messages_outbound::pg_message_repo::PgMessageRepository::new(db.clone())
-                .with_initiatives(project_outbound::InitiativeMessageParentReader::new(
-                    project_outbound::PgInitiativeRepo::new(db.clone()),
-                ))
-                .with_crm(crm_outbound::lookup::PgCrmParentReader::new(db.clone())),
-            messages_core::effects::MessageEffects::new(
-                messages_outbound::broker::BrokerMessagePublisher::new(rox_event_broker.clone()),
-                messages_core::ports::NoMessageEventPublisher,
-                channels_core::message_delivery::ChannelMessageDelivery::new(
-                    PgChannelsRepo::new(db.clone()),
-                    channel_event_dispatcher.clone(),
-                    PgChannelReferenceSharePermissions::new(
-                        db.clone(),
-                        entity_access_service_impl.clone(),
-                    ),
-                    messages_outbound::connection_gateway::ConnectionGatewayMessages(
-                        connection_gateway_client.clone(),
-                    ),
-                    channels_outbound::pg_agent_creations::PgAgentCreations::new(db.clone()),
-                ),
-            ),
-        )
-        .with_group_recipients(channels_core::group_mentions::ChannelGroupRecipients(
-            PgChannelsRepo::new(db.clone()),
-        ))
-        .with_references(
-            messages_outbound::entity_access_audience::EntityAccessMessageReferences(
-                (*entity_access_service_impl).clone(),
-            ),
-        )
-        .with_media_sizes(
-            messages_outbound::static_media_sizes::StaticFileMediaSizes::new(
-                (*static_file_service_client).clone(),
-            ),
-        ),
     );
 
     let foreign_entity_service =
@@ -1156,9 +1115,6 @@ async fn run_server() -> anyhow::Result<()> {
         db.clone(),
         document_storage_rpc_client.clone(),
         channel_service.clone(),
-        channel_messages.clone(),
-        favorites_service.clone(),
-        entity_access_service_impl.clone(),
     );
     let provisioning_worker = crate::service::provisioning::spawn_provisioning_worker_with_deps(
         db.clone(),
@@ -1281,8 +1237,6 @@ async fn run_server() -> anyhow::Result<()> {
         shown_emails,
         domain_notice_service,
         channel_service,
-        channel_messages,
-        favorites_service,
         entity_access_service: entity_access_service_impl,
         referral_service: Arc::new(referral_service),
         user_language_service,

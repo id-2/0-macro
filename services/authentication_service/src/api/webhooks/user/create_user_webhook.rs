@@ -2,7 +2,7 @@
 mod test;
 
 use analytics_client::MetaActionSource;
-use std::{collections::HashSet, future::Future, time::Duration};
+use std::{future::Future, time::Duration};
 
 use crate::service::default_bot::give_default_bot;
 use crate::service::signup_policy::SignupPolicy;
@@ -27,9 +27,6 @@ use crate::service::user::signup_meta::{
 use crate::service::user::signup_recovery::{
     ExistingAccountResolution, IncomingSignup, SignupRecoveryError, resolve_existing_signup_account,
 };
-use crate::service::user::support_channel_welcome::{
-    AuthorizedSupportChannelMessages, post_support_channel_welcome,
-};
 use crate::{
     api::{
         context::{ApiContext, AuthorizationService},
@@ -37,49 +34,14 @@ use crate::{
     },
     rate_limit_config::RATE_LIMIT_CONFIG,
 };
-use channels_core::{
-    models::{CreateChannelRequest, CreateChannelType},
-    ports::ChannelService,
-};
-use entity_kind::EntityType;
-use favorites_core::ports::FavoritesService;
 use fusionauth::error::FusionAuthClientError;
-use rox_user_id::{
-    email::{Email, ReadEmailParts},
-    user_id::RoxUserIdStr,
-};
+use rox_user_id::{email::Email, user_id::RoxUserIdStr};
 use shared_types::authentication::webhooks::{
     FusionAuthUserWebhook, User as FusionAuthWebhookUser,
 };
 use teams_core::team_repo::TeamService;
 use tracing::Instrument;
 use upstream_error::UpstreamError;
-
-/// Rox team members added to every new user's support channel.
-/// Includes an agent teammate (`agents.macro.invalid`) so it can follow
-/// those threads; existing channels are unchanged.
-pub(crate) const ROX_SUPPORT_EMAILS: [&str; 16] = [
-    "jacob@rox.one",
-    "julia@rox.one",
-    "teo@rox.one",
-    "valentina@rox.one",
-    "chaitanya@rox.one",
-    "austin@rox.one",
-    "eric.hayes@rox.one",
-    "gab@rox.one",
-    "hutch@rox.one",
-    "jackson@rox.one",
-    "peter@rox.one",
-    "rahul@rox.one",
-    "sean@rox.one",
-    "timmy-90eedb@agents.macro.invalid",
-    "wolf@rox.one",
-    "zhamilya@rox.one",
-];
-
-pub(crate) fn support_channel_name<T: AsRef<str>>(email: &Email<T>) -> String {
-    format!("Rox Support x {}", email.local_part())
-}
 
 /// Name the identity provider gave us, as (first, last).
 ///
@@ -740,13 +702,6 @@ pub(crate) fn spawn_domain_team_join(ctx: &ApiContext, user_id: &str) {
 /// Marketing and sample content for a person's new account. Fire-and-forget:
 /// none of it may block signing in.
 fn spawn_human_signup_content(ctx: &ApiContext, user_id: &str, email: &str) {
-    let support_channel_name = match Email::parse_from_str(email) {
-        Ok(email) => support_channel_name(&email),
-        Err(e) => {
-            tracing::error!(error=?e, "unable to parse email for support channel");
-            return;
-        }
-    };
     let user_id = user_id.to_string();
 
     // The bot this person starts with. Opening their chats finishes it if this
@@ -789,83 +744,22 @@ fn spawn_human_signup_content(ctx: &ApiContext, user_id: &str, email: &str) {
 
     // Seed the starter documents (the "Rox how to guide" and the starter
     // tasks it links to, with the guide pinned to the new user's sidebar
-    // favorites), then create a private support channel connecting the new
-    // user with the Rox support team and post the welcome script — which
-    // mentions the guide, so seeding runs first. Fire-and-forget: neither a
-    // failed seeding (retried, then skipped) nor a failed channel creation
-    // may block user creation.
+    // favorites). Fire-and-forget: a failed seeding (retried, then skipped)
+    // may not block user creation.
     tokio::spawn({
         let db = ctx.db.clone();
         let document_storage_rpc_client = ctx.document_storage_rpc_client.clone();
-        let channel_service = ctx.channel_service.clone();
-        let channel_messages = ctx.channel_messages.clone();
-        let entity_access_service = ctx.entity_access_service.clone();
-        let favorites_service = ctx.favorites_service.clone();
-        let user_id = user_id.clone();
-        let support_channel_name = support_channel_name.clone();
         async move {
             let owner_id = match RoxUserIdStr::try_from(user_id) {
                 Ok(owner_id) => owner_id,
                 Err(e) => {
-                    tracing::error!(error=?e, "unable to parse user id for starter docs and support channel");
+                    tracing::error!(error=?e, "unable to parse user id for starter docs");
                     return;
                 }
             };
 
-            initialize_starter_docs_with_retries(&db, &document_storage_rpc_client, &owner_id).await;
-
-            let participants = match ROX_SUPPORT_EMAILS
-                .into_iter()
-                .map(RoxUserIdStr::try_from_email)
-                .collect::<Result<HashSet<_>, _>>()
-            {
-                Ok(participants) => participants,
-                Err(e) => {
-                    tracing::error!(error=?e, "unable to parse support user ids for support channel");
-                    return;
-                }
-            };
-
-            let participants_count = participants.len();
-            let channel = match channel_service
-                .create_system_channel(
-                    owner_id.clone(),
-                    CreateChannelRequest {
-                        name: Some(support_channel_name),
-                        channel_type: CreateChannelType::Private,
-                        team_id: None,
-                        auto_join_team: false,
-                        participants,
-                    },
-                )
-                .await
-            {
-                Ok(channel) => channel,
-                Err(e) => {
-                    tracing::error!(error=?e, "failed to create Rox support channel");
-                    return;
-                }
-            };
-            tracing::info!(channel_id=%channel.id, participant_count=participants_count, "created Rox support channel");
-
-            let channel_entity = EntityType::Channel.with_entity_str(&channel.id);
-            if let Err(e) = favorites_service
-                .add_favorite_with_established_access(&owner_id, &channel_entity)
-                .await
-            {
-                tracing::error!(error=?e, channel_id=%channel.id, "failed to favorite Rox support channel");
-            }
-
-            let welcome_gateway =
-                AuthorizedSupportChannelMessages::new(channel_messages, entity_access_service);
-            let _ = post_support_channel_welcome(&welcome_gateway, &channel.id, owner_id)
-                .await
-                .inspect(|_| {
-                    tracing::info!(channel_id=%channel.id, "posted Rox support welcome message");
-                })
-                .inspect_err(|e| {
-                    tracing::error!(error=?e, channel_id=%channel.id, "failed to post Rox support welcome message");
-                });
+            initialize_starter_docs_with_retries(&db, &document_storage_rpc_client, &owner_id)
+                .await;
         }
         .in_current_span()
     });
