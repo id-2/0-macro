@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 124
 title: "fix(shell): keep phone chrome and corner notices off the controls"
 date: 2026-12-28
 area: "shell"
@@ -72,4 +72,4 @@ cover the dock's selection and the height of the lift.
 - `data-holds-prompts` marks composers at the bottom:
   [#8735](https://github.com/macro-inc/macro/pull/8735).
 
-[#0](https://github.com/rox-one/rox/pull/0).
+[#124](https://github.com/rox-one/rox/pull/124).
