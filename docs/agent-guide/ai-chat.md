@@ -2828,7 +2828,9 @@ Bots** ([bots guide](../guides/bots.md)).
 - **Ready-made bots** are in the extensions gallery under **Bots**. **Add bot**
   makes a bot of the person's own, with all its automations off, and opens the
   chat with it. A template they have already shows **You have it** and leads to
-  that bot's chat (**View**, then **Open chat**); it makes no second bot. Later
+  that bot's chat (**View**, then **Open chat**). If the chat cannot open, the
+  bot's profile offers another way to it. After deletion the template can be
+  added again, even if the gallery has yet to refresh its list. Later
   versions are offered part by part under **Bot updates** and never applied by
   themselves.
 - **The model** is chosen by Rox and shown nowhere, including to agents. A

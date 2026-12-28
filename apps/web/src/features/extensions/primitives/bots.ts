@@ -135,14 +135,17 @@ export function createBotStore(
   const own = bots.own();
   const [category, setCategory] = createSignal<BotCategory>();
 
-  const installed = createMemo(() =>
-    installedBots(
-      fromTemplates.data() ?? [],
-      own.data() ?? [],
+  const installed = createMemo(() => {
+    // Deleting a bot can leave an origin until the next catalog read.
+    const personal = own.data() ?? [];
+    const ids = new Set(personal.map((bot) => bot.id));
+    return installedBots(
+      (fromTemplates.data() ?? []).filter((bot) => ids.has(bot.botId)),
+      personal,
       templates.data() ?? [],
       language()
-    )
-  );
+    );
+  });
 
   const list = createMemo((): BotListView => {
     const all = templates.data();
@@ -189,14 +192,20 @@ export function createBotStore(
   // The screen always shows a plan made for it: for this template, language
   // and zone. A plan already confirmed is left to finish.
   const planFor = createMemo(() =>
-    template() && profileId()
-      ? [template()?.id, profileId(), language(), bots.timeZone()].join('\n')
+    template() && profileId() && bots.session() !== undefined
+      ? [
+          JSON.stringify([bots.session(), template()?.id]),
+          profileId(),
+          language(),
+          bots.timeZone(),
+        ].join('\n')
       : undefined
   );
   createEffect(
     on(planFor, (wanted, previous) => {
-      const openedOther = wanted?.split('\n')[0] !== previous?.split('\n')[0];
-      if (flow.phase().t === 'applying' && !openedOther) return;
+      const changedOwnerOrTemplate =
+        wanted?.split('\n')[0] !== previous?.split('\n')[0];
+      if (flow.phase().t === 'applying' && !changedOwnerOrTemplate) return;
       flow.close();
       if (wanted) plan();
     })
@@ -238,7 +247,8 @@ export function createBotStore(
           : { t: 'failed', template: open, code: phase.failure.code };
       case 'done': {
         const { application, code } = phase.outcome;
-        if (application === 'applied') return { t: 'opening', template: open };
+        if (application === 'applied' && phase.outcome.botId)
+          return { t: 'opening', template: open };
         return code === LIMIT
           ? { t: 'limit', template: open }
           : { t: 'failed', template: open, code };
@@ -252,7 +262,9 @@ export function createBotStore(
     if (phase.t !== 'done' || phase.outcome.application !== 'applied') return;
     const id = phase.outcome.botId;
     if (!id) return;
+    const session = bots.session();
     const saved = await bots.read(id);
+    if (session !== bots.session() || flow.phase() !== phase) return;
     onCreated({ id, name: saved?.name ?? name, handle: saved?.handle });
   }
 

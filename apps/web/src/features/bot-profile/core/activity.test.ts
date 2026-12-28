@@ -40,6 +40,28 @@ const REQUEST: ActionRequest = {
 };
 
 describe('groupWork', () => {
+  it('shows a pending request only once while the session list catches up', () => {
+    const work = groupWork({
+      sessions: [session('asking', 'running', REQUEST.createdAt)],
+      requests: [REQUEST],
+      actions: [],
+    });
+    expect(work.running).toEqual([]);
+  });
+
+  it('uses the newest action for a missing session regardless of page order', () => {
+    const latest = {
+      ...action('b', 'gone'),
+      createdAt: '2026-12-22T00:00:00Z',
+    };
+    const work = groupWork({
+      sessions: [],
+      requests: [],
+      actions: [action('a', 'gone'), latest],
+    });
+    expect(work.finished[0]?.title).toBe(latest.summary);
+  });
+
   it('sorts work by what the owner has to do about it, newest first', () => {
     const work = groupWork({
       sessions: [

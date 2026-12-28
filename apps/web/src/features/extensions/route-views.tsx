@@ -62,7 +62,7 @@ export const ExtensionsRouteView = withAuth(() => {
   const navigate = useNavigate();
   const extensionHost = useOptionalExtensionHost();
   const openBot = useOpenBotProfile();
-  const agentDm = useOpenAgentDm();
+  const agentDm = useOpenAgentDm(openBot);
 
   const capabilities = {
     source: createExtensionsSource(extensionsClient),
