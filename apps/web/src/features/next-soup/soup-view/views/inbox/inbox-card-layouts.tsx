@@ -1781,7 +1781,7 @@ export function AccountManagerNoticeCardLayout(props: InboxCardLayoutProps) {
   const title = () => {
     const content = notice();
     if (!content) return undefined;
-    const name = agentName() ?? UNKNOWN_SENDER_NAME;
+    const name = agentName() ?? unknownSenderName();
     return `${name} ${accountManagerNoticeAction(content.stage)}`;
   };
 

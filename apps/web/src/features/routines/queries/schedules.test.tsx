@@ -221,7 +221,7 @@ describe('routine activation', () => {
 
 it('reads the terms again when the server refuses to confirm outdated ones', async () => {
   const { queryKey } = scheduledActionKeys.sponsorship({
-    scheduleId: routine.id,
+    scheduleId: routine.id!,
   });
   queryClient.setQueryData(queryKey, { scopeDigest: 'shown' });
   confirmSponsorship.mockResolvedValueOnce(
@@ -243,7 +243,7 @@ it('reads the terms again when the server refuses to confirm outdated ones', asy
 
   const refused = await confirm
     .mutateAsync({
-      scheduleId: routine.id,
+      scheduleId: routine.id!,
       body: { ceilingMicroUsd: 1_000_000, scopeDigest: 'shown' },
     })
     .catch((error: unknown) => error);

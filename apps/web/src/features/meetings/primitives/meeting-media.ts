@@ -52,8 +52,8 @@ function mediaErrorMessage(device: 'microphone' | 'camera', error: unknown) {
       return {
         permission: true,
         text: isMacDesktopPlatform()
-          ? `${label} access is blocked. Allow Rox to use it in your system privacy settings, ${retry}`
-          : `${label} access is blocked. Allow it in your browser (and system) settings, ${retry}`,
+          ? t('meetings.accessBlockedDesktop', { device: label })
+          : t('meetings.accessBlocked', { device: label }),
       };
     case 'NotReadableError':
     case 'AbortError':
