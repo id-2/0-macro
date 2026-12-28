@@ -160,6 +160,22 @@ export function createDesktopReporter() {
   );
 }
 
+// Windows and Linux learn the system motion preference from the webview.
+// A login page has no account snapshot. Sending a synthetic disconnect would
+// revoke pending menu navigation or acknowledge the wrong generation.
+export function observeGuestMotion() {
+  if (getCurrentWebviewWindow().label !== 'main') return;
+  const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const sync = () =>
+    fireAndForget(
+      emitTo({ kind: 'App' }, 'rox-desktop-motion', media?.matches ?? false),
+      'desktop-activity'
+    );
+  media?.addEventListener?.('change', sync);
+  onCleanup(() => media?.removeEventListener?.('change', sync));
+  sync();
+}
+
 export function connectDesktopActivity(options: {
   report: ReturnType<typeof createDesktopReporter>;
   user: string;

@@ -128,6 +128,21 @@ pub(crate) fn install(app: &AppHandle<AppRuntime>) {
     });
     #[cfg(target_os = "macos")]
     menu::dock::install(app);
+    // The login screen has no account snapshot. Its OS preference must
+    // never acknowledge or revoke a pending navigation command.
+    let preferences = inputs.clone();
+    app.listen("rox-desktop-motion", move |event| {
+        let Ok(reduced) = serde_json::from_str::<bool>(event.payload()) else {
+            return;
+        };
+        preferences.send_if_modified(|state| {
+            if state.report.connected || state.report.reduced_motion == reduced {
+                return false;
+            }
+            state.report.reduced_motion = reduced;
+            true
+        });
+    });
     let handle = app.clone();
     app.listen("rox-desktop-activity", move |event| {
         let Some(report) = Report::parse(event.payload()) else {
@@ -195,7 +210,7 @@ pub(crate) fn shutdown(app: &AppHandle<AppRuntime>) {
         #[cfg(target_os = "macos")]
         {
             menu::dock::shutdown();
-            macos::paint("idle", 0, None);
+            macos::paint(None);
         }
     }
 }
@@ -212,16 +227,17 @@ async fn render(
     let mut last_surface = None;
     #[cfg(target_os = "macos")]
     let mut last_progress = Vec::<u8>::new();
+    #[cfg(target_os = "macos")]
+    let mut frames = art::progress::Frames::default();
     loop {
         let input = *updates.borrow_and_update();
         if input.shutdown {
             break;
         }
-        // AppIndicator writes icon updates to disk, so use one pose per state.
         let now = started.elapsed().as_millis() as u64;
-        let tick = clock.tick(input.report, input.paused || cfg!(target_os = "linux"), now);
+        let tick = clock.tick(input.report, input.paused, now);
         let signal = tick.signal;
-        let frame = (signal, art::frame_index(signal.track(), tick.frame_ms));
+        let frame = (signal, art::frame_index(tick.frame_ms));
         let labels = (input, signal);
         let surface = art::glass::Surface {
             material: input.report.material,
@@ -235,17 +251,13 @@ async fn render(
         #[cfg(target_os = "macos")]
         let progress = input.report.visible_progress();
         #[cfg(target_os = "macos")]
-        let redraw_dock = if progress.is_empty() {
-            redraw || !last_progress.is_empty()
-        } else {
-            restyle || progress != last_progress || (surface.reflections && redraw)
-        };
+        let redraw_dock = redraw || progress != last_progress;
         #[cfg(not(target_os = "macos"))]
         let redraw_dock = false;
         if redraw || redraw_dock || relabel {
             #[cfg(target_os = "macos")]
             let overlay = if redraw_dock {
-                art::progress::render(progress, surface, signal.track(), tick.frame_ms)
+                frames.get(progress, surface, signal, tick.frame_ms)
             } else {
                 None
             };
@@ -263,8 +275,8 @@ async fn render(
                     return;
                 }
                 #[cfg(target_os = "macos")]
-                if redraw_dock {
-                    macos::paint(signal.track(), tick.frame_ms, overlay.as_deref());
+                if let Some(bytes) = overlay.as_deref() {
+                    macos::paint(Some(bytes));
                 }
                 if redraw
                     && let Some(menu) = &menu
@@ -311,6 +323,10 @@ async fn render(
             }
             continue;
         };
+        // AppIndicator writes a PNG for each change. Sample fewer intermediate
+        // poses on Linux but keep the same wall-clock phase across platforms.
+        #[cfg(target_os = "linux")]
+        let delay = delay.max(120);
         // Include the cost of the AppKit draw in the frame budget.
         let deadline = started + Duration::from_millis(now + delay);
         tokio::select! {

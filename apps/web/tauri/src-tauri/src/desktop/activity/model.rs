@@ -1,5 +1,5 @@
-//! Status changes interrupt the launch sequence. Updating counts within a
-//! status must never restart it or keep an idle machine awake.
+//! A single phase spans authentication, task and transfer changes. Only
+//! the tempo and the status overlay change when a new report arrives.
 use super::art::{INTRO_MS, next_change};
 use serde::Deserialize;
 
@@ -201,19 +201,6 @@ impl Report {
 }
 
 impl Signal {
-    pub(super) fn track(self) -> &'static str {
-        match self {
-            Self::Idle => "idle",
-            Self::Intro => "intro",
-            Self::Running => "running",
-            Self::Waiting => "waiting",
-            Self::Error => "error",
-            Self::Upload => "upload",
-            Self::Download => "download",
-            Self::Success => "success",
-        }
-    }
-
     pub(super) fn label(self, locale: Locale) -> &'static str {
         let (en, ru) = match self {
             Self::Idle => ("Ready", "Всё спокойно"),
@@ -233,11 +220,10 @@ impl Signal {
 }
 
 pub(super) struct Playback {
-    signal: Signal,
+    launching: bool,
     last_ms: u64,
     phase: u64,
     rate: u64,
-    paused: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -251,45 +237,37 @@ pub(super) struct Tick {
 impl Playback {
     pub(super) fn launch() -> Self {
         Self {
-            signal: Signal::Intro,
+            launching: true,
             last_ms: 0,
             phase: 0,
             rate: 8,
-            paused: false,
         }
     }
     pub(super) fn tick(&mut self, report: Report, paused: bool, now: u64) -> Tick {
         let paused = paused || report.reduced_motion;
         let mut signal = report.signal();
-        if self.signal == Signal::Intro && signal == Signal::Idle && now < INTRO_MS && !paused {
+        self.launching &= signal == Signal::Idle && now < INTRO_MS && !paused;
+        if self.launching {
             signal = Signal::Intro;
         }
-        // Only loops restart on resume. Turning motion back on must not
-        // replay a settled alert.
-        let resume = self.paused
-            && !paused
-            && matches!(signal, Signal::Running | Signal::Upload | Signal::Download);
-        if signal != self.signal || resume {
-            self.phase = 0;
-            self.signal = signal;
-        } else {
-            // Accumulate time at the previous speed before changing gears.
-            let delta = now.saturating_sub(self.last_ms);
-            self.phase = self.phase.saturating_add(delta.saturating_mul(self.rate));
-        }
+        // Charge time to the previous rate before accepting the next report.
+        // A pause selects the initial R and stops all scheduled native draws.
+        let delta = now.saturating_sub(self.last_ms);
         self.last_ms = now;
-        self.rate = report.rate(signal);
-        self.paused = paused;
-        let elapsed = self.phase / 8;
-        let wake_ms = if paused {
-            None
+        self.phase = if paused {
+            0
         } else {
-            next_change(signal.track(), elapsed)
-                .map(|ms| (ms * 8 - self.phase % 8).div_ceil(self.rate))
+            self.phase.saturating_add(delta.saturating_mul(self.rate))
         };
+        self.rate = if paused { 0 } else { report.rate(signal) };
+        let frame_ms = self.phase / 8;
+        let wake_ms = (!paused).then(|| {
+            let ms = next_change(frame_ms);
+            (ms * 8 - self.phase % 8).div_ceil(self.rate)
+        });
         Tick {
             signal,
-            frame_ms: if wake_ms.is_some() { elapsed } else { 0 },
+            frame_ms,
             wake_ms,
         }
     }
