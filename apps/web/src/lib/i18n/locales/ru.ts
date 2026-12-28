@@ -3,6 +3,7 @@ import { ruExtensionNamespaces } from './extensions/ru';
 import accountManager from './ru/account-manager';
 import actionFields from './ru/action-fields';
 import activity from './ru/activity';
+import activityYou from './ru/activity-you';
 import agentAssignee from './ru/agent-assignee';
 import agentAutoArchive from './ru/agent-auto-archive';
 import agentCards from './ru/agent-cards';
@@ -182,6 +183,7 @@ export default {
   accountManager,
   actionFields,
   activity,
+  activityYou,
   agentAssignee,
   agentAutoArchive,
   agentCards,

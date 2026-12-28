@@ -1,5 +1,6 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import type { PropertyDefinitionDomain } from '@property/types';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { propertyEntityReferences, propertyValueLabel } from './property-value';
 
 const definition = {
@@ -13,6 +14,9 @@ const definition = {
     { id: 'opt-done', value: { type: 'string', value: 'Completed' } },
   ],
 } as unknown as PropertyDefinitionDomain;
+
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 describe('propertyValueLabel', () => {
   it('validates stored references before a host resolves their names', () => {
