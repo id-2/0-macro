@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO account_manager_setting_events\n                (agent_account_id, kind, actor_account_id, actor_credential)\n            SELECT agent.rox_user_id, $2,\n                (SELECT actor.rox_user_id FROM \"User\" actor WHERE actor.id = $3),\n                $4\n            FROM \"User\" agent\n            WHERE agent.id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bc36c545eb67a8f462acfb1264ca4dd9bf438b57bf0016c2de4dcf253d700c75"
+}

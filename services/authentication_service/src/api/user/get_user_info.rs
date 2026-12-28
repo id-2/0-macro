@@ -24,7 +24,7 @@ use {
             (status = 500, body=ErrorResponse),
         )
     )]
-#[tracing::instrument(skip(ctx, authorization), fields(user_id=%authorization.authorization.user.rox_user_id))]
+#[tracing::instrument(skip(ctx, authorization), fields(fusionauth_user_id = %authorization.authorization.user.user_context.fusion_user_id))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,

@@ -189,7 +189,6 @@ export default {
   share: 'Поделиться',
   presenterSharing: '{{name}} делится экраном',
   youAreSharing: 'Вы делитесь экраном',
-  everyoneCanSee: 'Его видят все участники звонка',
   stopSharing: 'Остановить демонстрацию',
   shareFailed: 'Не удалось начать демонстрацию экрана. Повторите попытку.',
   maximizeScreenShare: 'Развернуть демонстрацию экрана',

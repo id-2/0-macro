@@ -51,7 +51,7 @@ export default {
     'Замените правила доступа с помощью JSON. Ваш агент также может управлять ими за вас.',
   policyDefinition: 'Описание правил',
   policyFormatHelp:
-    'Используйте правила типов thread, address, contact, domain и company. Для людей, компаний и цепочек указывайте ID их записей.',
+    'Используйте правила типов thread, address, contact, domain и company с полем kind. Для людей, компаний и цепочек указывайте ID их записей.',
   policyJsonLabel: 'JSON правил доступа',
   policyFormat: 'Формат правил',
   policyWhenSaved: 'При сохранении',
@@ -61,11 +61,11 @@ export default {
   policySaving: 'Проверка и сохранение…',
   policySaved: 'Правила сохранены. Подходящие письма теперь доступны команде.',
   policyInvalidJson:
-    'Проверьте JSON. Укажите schema_version: 1 и список include.',
+    'Проверьте JSON. Укажите schema_version: 1 и список include с правилами, у которых есть поле kind.',
   policyCanonicalized:
     'Правила были нормализованы, отсортированы и очищены от дубликатов. В редакторе показана сохранённая версия.',
   policyBroadWarning:
-    'Правило {{index}} может охватить большую часть вашей почты, так как совпадает с вашим адресом или доменом.',
+    'Правило {{index}} может охватить большую часть вашей почты, так как совпадает с вашим собственным адресом.',
   policyInactiveWarning:
     'У правила {{index}} сейчас нет активных целей. Сохранённое правило сохраняется.',
   policyConflictTitle: 'Настройки доступа изменились после открытия',
@@ -244,7 +244,6 @@ export default {
   removePhone: 'Удалить телефон',
   savePhone: 'Сохранить',
   callPhone: 'Позвонить на {{number}}',
-  phonePlaceholder: 'Номер телефона',
   phoneInvalid: 'Введите корректный номер телефона.',
   phoneChanged: 'Этот номер изменился. Закройте редактор и попробуйте снова.',
   phoneCountry: 'Код страны',
@@ -277,10 +276,7 @@ export default {
     'Письма и новые контакты с этого домена привязываются к этой компании.',
   companyDomainRemoveHelp:
     'Контакты и история переписки сохранятся. Новые письма с этого домена больше не будут привязываться к этой компании.',
-  companyDomainTaken:
-    'Этот домен уже указан у компании «{{company}}». Сначала удалите его там.',
-  companyDomainTakenArchived:
-    'Этот домен уже указан у архивной компании. Администратор команды может восстановить её или удалить у неё домен.',
+  companyDomainTaken: 'Этот домен уже указан у компании «{{company}}».',
   companyDomainInvalid:
     'Этот домен нельзя добавить. Укажите корпоративный домен, например example.com; личные почтовые сервисы добавить нельзя.',
   companyDomainNamesCompany:
@@ -469,8 +465,7 @@ export default {
   sharedMailboxesTitle: 'Общие почтовые ящики',
   sharedMailboxSharing: 'Передаёт письма в CRM',
   sharedMailboxStopped: 'Передача остановлена',
-  sharedMailboxOptions: 'Параметры для {{name}}',
-  sharedMailboxRemove: 'Удалить добавленное этим ящиком…',
+  sharedMailboxRemove: 'Удалить',
   sharedMailboxesLoadFailed: 'Не удалось загрузить общие почтовые ящики.',
   trashTitle: 'Корзина',
   trashFrom: 'Из {{mailbox}}',
@@ -716,10 +711,9 @@ export default {
     many: 'Объединить {{count}} человек',
     other: 'Объединить {{count}} человек',
   },
-  mergeDifferentCompaniesTitle:
-    'Некоторые из этих людей относятся к другим компаниям',
+  mergeDifferentCompaniesTitle: 'Оставьте другую запись',
   mergeDifferentCompaniesBody:
-    'Человек в другой компании с рабочим адресом или без адреса не может сменить компанию при объединении. Сначала объедините их компании или оставьте запись, привязанную к нужной компании.',
+    'Синхронизация почты вернёт этих людей в их компании. Оставьте вместо этого запись одного из них.',
   mergeDifferentCompaniesPerson: '{{name}} — {{company}}',
   mergePeopleBlockedTitle: 'Этих людей пока нельзя объединить',
   mergePeopleRefusePermission:
@@ -748,12 +742,4 @@ export default {
   // The foot of a contact chip's hover card, which only a pointer opens.
   mentionContactCardHint: 'Нажмите, чтобы открыть карточку контакта',
   mentionCompanyCardHint: 'Нажмите, чтобы открыть карточку компании',
-  // Uncopied legacy Stage, Owner, or Revenue rows still shown on a company.
-  legacyCompanyDealFieldsNote: {
-    one: 'Сделки теперь хранятся в записях воронок. Это значение доступно только для чтения.',
-    few: 'Сделки теперь хранятся в записях воронок. Эти значения доступны только для чтения.',
-    many: 'Сделки теперь хранятся в записях воронок. Эти значения доступны только для чтения.',
-    other:
-      'Сделки теперь хранятся в записях воронок. Эти значения доступны только для чтения.',
-  },
 };

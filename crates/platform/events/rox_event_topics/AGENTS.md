@@ -10,4 +10,4 @@ Defines Kafka topic types and names. The infrastructure topic inventory is deriv
 
 ## Checks
 
-- `cargo test -p rox_event_topics`
+- `just rust-test -p rox_event_topics`

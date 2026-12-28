@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT link_id, thread_id, body_text, body_html_sanitized, body_rox\n            FROM email_messages\n            WHERE id = $1\n              AND NOT COALESCE((mailbox_state->>'provider_missing')::boolean, false)\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "link_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "thread_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "body_text",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "body_html_sanitized",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "body_rox",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "35cec9e0338f37126d3c8458431f60f8c944adf21d8b3bd85445d14371ff7647"
+}

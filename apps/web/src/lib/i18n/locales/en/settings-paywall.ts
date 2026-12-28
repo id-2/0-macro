@@ -99,4 +99,8 @@ export default {
     other:
       'You’ve used {{count}} AI image processing requests today. Upgrade for higher limits.',
   },
+  agentNotIncluded: 'Rox AI isn’t included',
+  agentNotIncludedHint:
+    'Agent accounts don’t include Rox AI. Use your own model key.',
+  gotIt: 'Got it',
 };

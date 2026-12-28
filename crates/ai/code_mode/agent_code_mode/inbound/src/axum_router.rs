@@ -333,6 +333,18 @@ async fn ensure_may_decide(
         })
 }
 
+/// Judged as CRM's Delete judges it: an API key or an SDK or MCP token of the
+/// person's is not their own session.
+fn card_caller(
+    authorization: &rox_authorization_core::models::RoxUserAuthentication,
+) -> CardCaller {
+    if authorization.is_human_session() {
+        CardCaller::PersonSession
+    } else {
+        CardCaller::OtherCredential
+    }
+}
+
 #[utoipa::path(post, path = "/agent-sessions/{session_id}/reviews/{review_id}", tag = "agent-sessions", operation_id = "decide_session_review", params(("session_id" = Uuid, Path), ("review_id" = Uuid, Path)), request_body = ReviewDecision, responses((status = 200, body = ReviewRecord), (status = 403), (status = 409)))]
 /// Save edits or atomically claim the exact draft revision the user submitted.
 pub async fn decide_review<Access: EntityAccessService, Auth: RoxAuthorizationService>(
@@ -352,11 +364,12 @@ pub async fn decide_review<Access: EntityAccessService, Auth: RoxAuthorizationSe
     .await?;
     state
         .reviews
-        .decide(
+        .decide_from(
             &access.entity_access_receipt,
             &caller.authorization.rox_user_id,
             ReviewId(id),
             decision,
+            card_caller(&caller.authorization),
         )
         .await
         .map(Json)
@@ -440,8 +453,8 @@ pub async fn call_connected_app_tool<Access: EntityAccessService, Auth: RoxAutho
 
 #[utoipa::path(post, path = "/agent-sessions/{session_id}/code-executions/{execution_id}/connected-apps/discover", tag = "agent-sessions", operation_id = "discover_connected_apps",
     params(("session_id" = Uuid, Path), ("execution_id" = Uuid, Path)),
-    request_body = connectors_inbound::toolset::DiscoveryRequest,
-    responses((status = 200, body = connectors_inbound::toolset::DiscoverConnectorsResponse), (status = 400), (status = 403), (status = 404)))]
+    request_body = integrations_inbound::toolset::DiscoveryRequest,
+    responses((status = 200, body = integrations_inbound::toolset::DiscoverConnectorsResponse), (status = 400), (status = 403), (status = 404)))]
 /// Search the connectable app catalog, or inspect one app's tools and connection status.
 pub async fn discover_connected_apps<Access: EntityAccessService, Auth: RoxAuthorizationService>(
     access: AgentSessionAccessLevelExtractor<EditAccessLevel, Access, Auth>,
@@ -449,7 +462,8 @@ pub async fn discover_connected_apps<Access: EntityAccessService, Auth: RoxAutho
     State(state): State<CodeExecutionRouterState<Access, Auth>>,
     Path((_session, execution)): Path<(Uuid, Uuid)>,
     body: Bytes,
-) -> Result<Json<connectors_inbound::toolset::DiscoverConnectorsResponse>, CodeExecutionApiError> {
+) -> Result<Json<integrations_inbound::toolset::DiscoverConnectorsResponse>, CodeExecutionApiError>
+{
     let request = decode(&body).map_err(CodeExecutionApiError)?;
     state
         .connected_apps
@@ -466,8 +480,8 @@ pub async fn discover_connected_apps<Access: EntityAccessService, Auth: RoxAutho
 
 #[utoipa::path(post, path = "/agent-sessions/{session_id}/code-executions/{execution_id}/connected-apps/servers", tag = "agent-sessions", operation_id = "add_connected_mcp_server",
     params(("session_id" = Uuid, Path), ("execution_id" = Uuid, Path)),
-    request_body = connectors_inbound::toolset::ConnectMcpServer,
-    responses((status = 200, body = connectors_inbound::toolset::ConnectMcpServerResponse), (status = 400), (status = 403), (status = 404)))]
+    request_body = integrations_inbound::toolset::ConnectMcpServer,
+    responses((status = 200, body = integrations_inbound::toolset::ConnectMcpServerResponse), (status = 400), (status = 403), (status = 404)))]
 /// Add a custom MCP server to the execution account's connections.
 pub async fn add_connected_mcp_server<
     Access: EntityAccessService,
@@ -478,7 +492,7 @@ pub async fn add_connected_mcp_server<
     State(state): State<CodeExecutionRouterState<Access, Auth>>,
     Path((_session, execution)): Path<(Uuid, Uuid)>,
     body: Bytes,
-) -> Result<Json<connectors_inbound::toolset::ConnectMcpServerResponse>, CodeExecutionApiError> {
+) -> Result<Json<integrations_inbound::toolset::ConnectMcpServerResponse>, CodeExecutionApiError> {
     let server = decode(&body).map_err(CodeExecutionApiError)?;
     state
         .connected_apps

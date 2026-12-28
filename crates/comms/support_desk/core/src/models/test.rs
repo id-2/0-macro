@@ -1,8 +1,8 @@
 use super::*;
 
-fn team(name: &str, slug: &str) -> SupportTeam {
-    SupportTeam {
-        id: Uuid::nil(),
+fn team(name: &str, slug: &str) -> SupportClient {
+    SupportClient {
+        owner: SupportOwner::Team(Uuid::nil()),
         name: name.into(),
         slug: slug.into(),
     }

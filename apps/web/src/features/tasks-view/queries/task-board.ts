@@ -6,6 +6,7 @@ import {
   getTaskDueDate,
   getTaskPriorityOptionId,
   getTaskReferencedEntityIds,
+  getTaskStatus,
   getTaskStatusOptionId,
   isTaskClosed,
   isTaskCompleted,
@@ -16,6 +17,7 @@ import { SYSTEM_PROPERTY_IDS } from '@property/identifiers';
 import type { PropertyApiValues } from '@property/types';
 import type { DateField } from '@property/utils/start-due';
 import { systemOptionLabel } from '@property/utils/system-labels';
+import { systemTaskStatusId } from '@property/utils/task-status';
 import { readStoredDate } from '@property/utils/whole-day';
 import {
   moveTaskAssignees,
@@ -66,7 +68,9 @@ export function toBoardTask(
     deadline: calendar
       ? taskDueDateBucket(getTaskDueDate(task), calendar)
       : undefined,
-    statusId: getTaskStatusOptionId(task),
+    // A catalog option joins the lane of the system status it presents as.
+    statusId:
+      systemTaskStatusId(getTaskStatus(task)) ?? getTaskStatusOptionId(task),
     priorityId: getTaskPriorityOptionId(task),
     // Include both people and agent assignees. Their original reference types are retained on writes.
     assigneeIds: getTaskReferencedEntityIds(

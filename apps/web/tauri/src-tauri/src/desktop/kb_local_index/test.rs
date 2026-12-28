@@ -107,3 +107,29 @@ fn restored_registrations_keep_their_folder_id_and_list_all_files() {
 
     assert!(restored.files("not-a-folder").is_err());
 }
+
+#[test]
+fn an_unavailable_folder_stays_registered_and_resumes_under_its_id() {
+    let parent = tempfile::tempdir().unwrap();
+    let root = parent.path().join("disk");
+    fs::create_dir(&root).unwrap();
+    fs::write(root.join("a.md"), "alpha").unwrap();
+    let first = DesktopKbLocalIndexes::default();
+    let folder_id = first.register_path(&root, None).unwrap().summary.folder_id;
+    let persisted = first.persisted().unwrap();
+
+    // The next launch happens while the disk is disconnected.
+    let away = parent.path().join("away");
+    fs::rename(&root, &away).unwrap();
+    let state = DesktopKbLocalIndexes::default();
+    assert!(state.register_path(&root, Some(folder_id.clone())).is_err());
+    state.set_unavailable(persisted[0].clone()).unwrap();
+    assert!(state.list().unwrap().is_empty());
+    assert_eq!(state.persisted().unwrap(), persisted);
+
+    // Picking the folder again once it is back continues the same registration.
+    fs::rename(&away, &root).unwrap();
+    let resumed = state.register_path(&root, None).unwrap();
+    assert_eq!(resumed.summary.folder_id, folder_id);
+    assert_eq!(state.persisted().unwrap(), persisted);
+}

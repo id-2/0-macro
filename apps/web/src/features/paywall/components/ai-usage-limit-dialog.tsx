@@ -13,6 +13,9 @@ function title(code: AiDenyCode): string {
     )
     .with('ai_overage_limit_reached', () => t('settingsPaywall.overage'))
     .with('ai_overage_payment_failed', () => t('settingsPaywall.paymentFailed'))
+    .with('ai_agent_account_not_included', () =>
+      t('settingsPaywall.agentNotIncluded')
+    )
     .exhaustive();
 }
 
@@ -86,10 +89,14 @@ function DetailRow(props: { label: string; children: JSX.Element }) {
 }
 
 export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
+  // Nothing an agent account buys gives it Macro AI, so it gets no offers.
+  const agentAccount = () => props.code === 'ai_agent_account_not_included';
+  const shownOffer = () => (agentAccount() ? undefined : props.offer);
   const description = () => {
+    if (agentAccount()) return t('settingsPaywall.agentNotIncludedHint');
     const reset = resetLabel(props.resetsAt);
     if (props.freePlan) return t('settingsPaywall.subscribe');
-    const keepGoing = props.offer
+    const keepGoing = shownOffer()
       ? t('settingsPaywall.addToContinue')
       : t('settingsPaywall.checkOptions');
     return reset
@@ -97,9 +104,9 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
       : keepGoing;
   };
   const autoReloadMode = () =>
-    props.offer?.mode === 'auto-reload' ? props.offer.autoReload : undefined;
+    shownOffer()?.mode === 'auto-reload' ? shownOffer()?.autoReload : undefined;
   const creditsMode = () =>
-    props.offer?.mode === 'credits' ? props.offer : undefined;
+    shownOffer()?.mode === 'credits' ? shownOffer() : undefined;
   /** No pack fits in what is left of the monthly credit limit. */
   const limitReached = () => {
     const offer = creditsMode();
@@ -112,9 +119,9 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
   };
   /** A declined one-time charge the payer can fix with a new card. */
   const fixCard = () =>
-    !!creditsMode()?.creditsDeclined && !props.offer?.teamCard;
+    !!creditsMode()?.creditsDeclined && !shownOffer()?.teamCard;
   const error = () => {
-    const offer = props.offer;
+    const offer = shownOffer();
     if (offer?.error) return offer.error;
     if (autoReloadMode()?.paymentFailed) return t('settingsPaywall.cantCharge');
     if (creditsMode()?.creditsDeclined)
@@ -131,7 +138,7 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
     }
   };
   const primaryLabel = () => {
-    const offer = props.offer;
+    const offer = shownOffer();
     if (!offer)
       return props.freePlan
         ? t('settingsPaywall.viewPlans')
@@ -156,7 +163,7 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
       : t('settingsPaywall.turnOn');
   };
   const onPrimary = () => {
-    const offer = props.offer;
+    const offer = shownOffer();
     if (!offer) return props.onOpenSettings();
     if (offer.mode === 'credits')
       return fixCard() ? props.onAddPaymentMethod?.() : props.onBuyCredits?.();
@@ -187,7 +194,7 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
             </Show>
           </header>
 
-          <Show when={props.offer}>
+          <Show when={shownOffer()}>
             {(offer) => (
               <div class="flex flex-col gap-3 px-6 pb-6">
                 <Show when={offer().autoReload}>
@@ -310,7 +317,7 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
 
           <footer class="flex flex-col-reverse gap-2 border-t border-edge-muted px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
             <Show
-              when={props.offer}
+              when={shownOffer()}
               fallback={<span class="hidden sm:block" />}
             >
               <Button
@@ -321,20 +328,29 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
                 {t('settingsPaywall.usageSettings')}
               </Button>
             </Show>
-            <div class="flex flex-col-reverse gap-2 sm:flex-row">
-              <Button variant="ghost" onClick={props.onClose}>
-                {t('settingsPaywall.dismiss')}
-              </Button>
-              <Button
-                variant="primary"
-                disabled={
-                  props.offer?.pending || (limitReached() && !fixCard())
-                }
-                onClick={onPrimary}
-              >
-                {primaryLabel()}
-              </Button>
-            </div>
+            <Show
+              when={!agentAccount()}
+              fallback={
+                <Button variant="primary" onClick={props.onClose}>
+                  {t('settingsPaywall.gotIt')}
+                </Button>
+              }
+            >
+              <div class="flex flex-col-reverse gap-2 sm:flex-row">
+                <Button variant="ghost" onClick={props.onClose}>
+                  {t('settingsPaywall.dismiss')}
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={
+                    shownOffer()?.pending || (limitReached() && !fixCard())
+                  }
+                  onClick={onPrimary}
+                >
+                  {primaryLabel()}
+                </Button>
+              </div>
+            </Show>
           </footer>
         </section>
       </Surface>

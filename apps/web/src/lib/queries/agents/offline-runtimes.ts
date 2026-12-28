@@ -3,6 +3,7 @@ import { useRunnableHarnessDirectoryQuery } from '@queries/harnesses/harnesses';
 import type { Harness } from '@service-storage/client';
 import { type Accessor, createMemo } from 'solid-js';
 import { useAgentsQuery } from './agents';
+import { isPairedRuntime } from './paired-runtime';
 
 /** The agent fields the lookup reads; structural so tests need no wire type. */
 type AgentLike = {
@@ -33,7 +34,7 @@ export function offlineAgentBotIds(
     agents
       .filter(
         (agent) =>
-          agent.harness === 'macrod' &&
+          isPairedRuntime(agent.harness) &&
           !(agent.harness_id && connected.has(agent.harness_id))
       )
       .map((agent) => agent.bot.id)

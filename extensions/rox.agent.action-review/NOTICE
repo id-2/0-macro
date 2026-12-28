@@ -10,7 +10,7 @@ path `packages/experimental/auto-review`.
 |---|---|---|
 | `crates/extension_packages/src/action_review/policy.rs` | `src/index.ts` (`REVIEW_POLICY`, `parseDecision`, `topLevelMemberCount`) | Ported to Rust under MIT: strict 6-shape risk/decision parser rejecting duplicate JSON keys, `low+deny`, `high+allow`, and `reason` on `allow`; policy wording updated for Rox advisory semantics. |
 | `crates/extension_packages/src/action_review/mod.rs`, `host.rs` | `src/index.ts` | Rewritten as an advisory-only narrowing stage before the Rox host policy gate: `AdvisoryOutcome` has no allow-override variant; `HostVerdict::Refuse` ALWAYS remains refused even when the reviewer model returns `allow`; fail-closed reviewer errors hold for owner confirmation; adds `diagnose`, `on_disable`, `delete_data`. |
-| `apps/web/src/extensions/rox.agent.action-review/*` | `README.md` behaviour | Written in SolidJS for Rox `@macro-inc/extension-sdk`. |
+| `apps/web/src/extensions/rox.agent.action-review/*` | `README.md` behaviour | Written in SolidJS for Rox `@rox-one/extension-sdk`. |
 
 Dropped deliberately:
 - Upstream "Auto" permission preset that executes allowed calls with full host access (violates the Rox D11 security invariant: model recommendation can never weaken host policy).

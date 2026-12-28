@@ -1,6 +1,17 @@
-import { registerMarkdownShortcuts, type Transformer } from '@lexical/markdown';
+import { ENABLE_NEW_DOCUMENT_BLOCKS } from '@core/constant/featureFlags';
+import {
+  type ElementTransformer,
+  registerMarkdownShortcuts,
+  type Transformer,
+} from '@lexical/markdown';
 import { mergeRegister } from '@lexical/utils';
-import { isConversionOnlyTransformer } from '@rox-one/lexical-core';
+import {
+  $createDetailsNode,
+  $createDetailsSummaryNode,
+  DetailsNode,
+  DetailsSummaryNode,
+  isConversionOnlyTransformer,
+} from '@rox-one/lexical-core';
 import {
   $getSelection,
   $isParagraphNode,
@@ -9,6 +20,22 @@ import {
   KEY_ENTER_COMMAND,
   type LexicalEditor,
 } from 'lexical';
+import { $isPageBlock } from '../toggle/toggleSelection';
+
+const TOGGLE_SHORTCUT: ElementTransformer = {
+  type: 'element',
+  dependencies: [DetailsNode, DetailsSummaryNode],
+  regExp: /^>> /,
+  export: () => null,
+  replace: (parent, children) => {
+    if (!$isParagraphNode(parent) || !$isPageBlock(parent)) return false;
+    const details = $createDetailsNode(true);
+    const summary = $createDetailsSummaryNode().append(...children);
+    parent.replace(details);
+    details.append(summary);
+    summary.selectStart();
+  },
+};
 
 function getRegExp(transformer: Transformer) {
   const { type } = transformer;
@@ -34,7 +61,10 @@ function registerMarkdownShortcutsPlugins(
 ) {
   // Not all editor flavors support all nodes. Filter the available markdown shortcuts
   // to only those with all dependencies available.
-  const transformers = props.transformers.filter((transformer) => {
+  const offered = ENABLE_NEW_DOCUMENT_BLOCKS
+    ? [TOGGLE_SHORTCUT, ...props.transformers]
+    : props.transformers;
+  const transformers = offered.filter((transformer) => {
     if (isConversionOnlyTransformer(transformer)) return false;
     if (
       transformer.type === 'element' ||

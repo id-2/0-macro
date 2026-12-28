@@ -75,7 +75,7 @@ impl SesClient {
     }
 
     /// Sends an invitation email to the user
-    #[tracing::instrument(skip(self))]
+    #[tracing::instrument(skip_all)]
     pub async fn invite_user(&self, organization_name: &str, email: &str) -> anyhow::Result<()> {
         let Some(invite_email) = self.invite_email.clone() else {
             return Err(anyhow::anyhow!("invite_email is not set"));
@@ -91,7 +91,7 @@ impl SesClient {
     }
 
     /// Sends an email to the user
-    #[tracing::instrument(skip(self, subject, content))]
+    #[tracing::instrument(skip_all)]
     pub async fn send_email(
         &self,
         from_email: &str,

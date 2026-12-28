@@ -56,12 +56,20 @@ export function GanttCreateArea(props: {
         };
         const caption = () => {
           const exact = times();
-          if (exact) return formatGanttTimeRange(exact);
+          if (exact)
+            return formatGanttTimeRange(
+              exact,
+              undefined,
+              gantt.locale(),
+              gantt.clock()
+            );
           return (
             props.hint?.(range()) ??
-            t('tasksView.timelineDueOn', {
-              date: formatGanttDay(range().end - 1),
-            })
+            gantt.say(() =>
+              t('tasksView.timelineDueOn', {
+                date: formatGanttDay(range().end - 1, true, gantt.locale()),
+              })
+            )
           );
         };
         return (

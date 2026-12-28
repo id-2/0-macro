@@ -6,7 +6,7 @@ import CaretRight from '@icon/system/regular/caret-right.svg';
 import Indent from '@icon/system/regular/text-indent.svg';
 import Outdent from '@icon/system/regular/text-outdent.svg';
 import { Key } from '@solid-primitives/keyed';
-import { Button, Scroll } from '@ui';
+import { Button } from '@ui';
 import {
   createMemo,
   createSignal,
@@ -19,6 +19,7 @@ import {
 import { createStore } from 'solid-js/store';
 import { BlockCard, EditBlock, OpenBlock } from './BlockCard';
 import { BlockReferenceButton } from './BlockReferences';
+import { BlockScroll } from './BlockScroll';
 import {
   calendarMonth,
   dayNumber,
@@ -161,7 +162,7 @@ export function BlockKanban(
         </p>
       }
     >
-      <Scroll orientation="both" scrollRef={setScroller}>
+      <BlockScroll orientation="both" scrollRef={setScroller}>
         <div class="flex min-h-full items-start gap-3 p-4">
           <For each={columns().columns}>
             {(column, position) => {
@@ -199,7 +200,7 @@ export function BlockKanban(
             }}
           </For>
         </div>
-      </Scroll>
+      </BlockScroll>
     </Show>
   );
 }
@@ -314,7 +315,7 @@ export function BlockCalendar(
           </span>
         </Show>
       </div>
-      <Scroll orientation="both">
+      <BlockScroll orientation="both">
         <div class="grid min-w-[42rem] grid-cols-7 gap-px bg-edge-muted">
           <For each={month().days.slice(0, 7)}>
             {(day) => (
@@ -388,7 +389,7 @@ export function BlockCalendar(
             }}
           </Key>
         </div>
-      </Scroll>
+      </BlockScroll>
     </DateNotice>
   );
 }
@@ -424,7 +425,7 @@ export function BlockTimeline(
           </span>
         </Show>
       </div>
-      <Scroll orientation="both" scrollRef={setScroller}>
+      <BlockScroll orientation="both" scrollRef={setScroller}>
         <ol class="min-w-[36rem] p-2">
           <GrowingRows rows={rows()} first={16} scroller={scroller()} end="li">
             {(row, index) => (
@@ -463,7 +464,7 @@ export function BlockTimeline(
             )}
           </GrowingRows>
         </ol>
-      </Scroll>
+      </BlockScroll>
     </DateNotice>
   );
 }
@@ -481,7 +482,7 @@ export function BlockOutlineList(
   const [scroller, setScroller] = createSignal<HTMLDivElement>();
   const top = createMemo(() => shallowest(props.rows));
   return (
-    <Scroll orientation="both" scrollRef={setScroller}>
+    <BlockScroll orientation="both" scrollRef={setScroller}>
       <ol class="flex flex-col gap-0.5 p-3">
         <GrowingRows
           rows={props.rows}
@@ -504,7 +505,7 @@ export function BlockOutlineList(
           )}
         </GrowingRows>
       </ol>
-    </Scroll>
+    </BlockScroll>
   );
 }
 
@@ -528,7 +529,7 @@ export function BlockLanes(
   const [scroller, setScroller] = createSignal<HTMLDivElement>();
   const data = createMemo(() => outlineLanes(props.all, shown(props)));
   return (
-    <Scroll orientation="both" scrollRef={setScroller}>
+    <BlockScroll orientation="both" scrollRef={setScroller}>
       <div class="flex min-h-full items-start gap-3 p-4">
         <Key each={data().lanes} by={(lane) => lane.head.key}>
           {(lane, position) => (
@@ -569,7 +570,7 @@ export function BlockLanes(
           )}
         </Key>
       </div>
-    </Scroll>
+    </BlockScroll>
   );
 }
 
@@ -695,7 +696,7 @@ export function BlockMindMap(
           )}
         </Show>
       </div>
-      <Scroll orientation="both">
+      <BlockScroll orientation="both">
         <div ref={map} class="p-6">
           <ul class="flex flex-col gap-2">
             <Key each={tree()} by={(node) => node.row.key}>
@@ -703,7 +704,7 @@ export function BlockMindMap(
             </Key>
           </ul>
         </div>
-      </Scroll>
+      </BlockScroll>
     </>
   );
 }

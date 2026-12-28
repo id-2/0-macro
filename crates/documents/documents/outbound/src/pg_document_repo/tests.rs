@@ -4067,6 +4067,7 @@ async fn a_scoped_session_cant_share_a_document_through_creation_or_a_folder(poo
         );
         assert_refused(
             repo.edit_document(EditDocumentRepoArgs {
+                actor_id: TEST_DOCUMENT_OWNER_ID.to_string(),
                 document_id: TEST_DOCUMENT_ID.to_string(),
                 document_name: None,
                 project_id: Some(SHARED_PROJECT_ID.to_string()),
@@ -4108,6 +4109,7 @@ const UNREGISTERED_DOCUMENT_ID: &str = "unregistered-document";
 
 fn move_args(document_id: &str, project_id: &str) -> EditDocumentRepoArgs {
     EditDocumentRepoArgs {
+        actor_id: TEST_DOCUMENT_OWNER_ID.to_string(),
         document_id: document_id.to_string(),
         document_name: Some("renamed".to_string()),
         project_id: Some(project_id.to_string()),
@@ -4367,7 +4369,7 @@ async fn task_catalog_binding_backfill_is_bounded_and_preserves_selected_statuse
         )
         .execute(&pool)
         .await?;
-        sqlx::query!("INSERT INTO entity_properties (id, entity_id, entity_type, property_definition_id, values) VALUES ($1, $2, 'TASK', $3, $4)", id, id.to_string(), models_properties::shared::task_status::BuiltinTaskStatus::DEFINITION_UUID, serde_json::json!({"type":"SelectOption","value":[models_properties::shared::task_status::BuiltinTaskStatus::COMPLETED_UUID]}))
+        sqlx::query!("INSERT INTO entity_properties (id, entity_id, entity_type, property_definition_id, values) VALUES ($1, $2, 'TASK', $3, $4)", id, id.to_string(), system_properties_core::model::SystemPropertyKey::STATUS_UUID, serde_json::json!({"type":"SelectOption","value":[system_properties_core::model::StatusOption::COMPLETED_UUID]}))
             .execute(&pool).await?;
     }
     sqlx::query!(
@@ -4437,11 +4439,11 @@ async fn task_catalog_binding_backfill_is_bounded_and_preserves_selected_statuse
             .await?,
             "personal"
         );
-        let value = sqlx::query_scalar!("SELECT values AS \"values!: serde_json::Value\" FROM entity_properties WHERE entity_id = $1 AND property_definition_id = $2", id.to_string(), models_properties::shared::task_status::BuiltinTaskStatus::DEFINITION_UUID)
+        let value = sqlx::query_scalar!("SELECT values AS \"values!: serde_json::Value\" FROM entity_properties WHERE entity_id = $1 AND property_definition_id = $2", id.to_string(), system_properties_core::model::SystemPropertyKey::STATUS_UUID)
             .fetch_one(&pool).await?;
         assert_eq!(
             value["value"][0],
-            models_properties::shared::task_status::BuiltinTaskStatus::COMPLETED_UUID.to_string()
+            system_properties_core::model::StatusOption::COMPLETED_UUID.to_string()
         );
     }
     assert_eq!(

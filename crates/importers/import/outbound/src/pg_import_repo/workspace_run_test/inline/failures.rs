@@ -219,6 +219,7 @@ impl NotionConnections for IncompleteViewsConnected {
     async fn for_user(
         &self,
         _: &RoxUserIdStr<'static>,
+        _: &str,
     ) -> std::result::Result<Option<Inline>, NotionError> {
         Ok(Some(Inline {
             incomplete_views: true,

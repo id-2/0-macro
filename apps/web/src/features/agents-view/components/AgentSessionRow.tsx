@@ -1,6 +1,6 @@
 import { ViewSidebar } from '@app/components/view-shell';
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
-import { interfaceLanguage } from '@app/lib/i18n';
+import { t } from '@app/lib/i18n';
 import { cn, pressHandlers } from '@ui';
 import { children, type JSX, Show } from 'solid-js';
 import {
@@ -61,15 +61,9 @@ export function AgentSessionRow(props: {
         aria-label={props.title}
         aria-description={[
           props.failed
-            ? interfaceLanguage() === 'en'
-              ? 'Last turn failed'
-              : 'Последний ход завершился ошибкой'
+            ? t('agentsView.lastTurnFailed')
             : conversationStateLabel(props.state),
-          props.unread
-            ? interfaceLanguage() === 'en'
-              ? 'Unread'
-              : 'Непрочитано'
-            : undefined,
+          props.unread ? t('agentsView.statusUnread') : undefined,
         ]
           .filter(Boolean)
           .join(' · ')}
@@ -139,13 +133,7 @@ export function AgentSessionStatusIndicator(props: {
     >
       <span
         data-agent-status-indicator
-        aria-label={
-          props.unread
-            ? interfaceLanguage() === 'en'
-              ? 'Unread'
-              : 'Непрочитано'
-            : undefined
-        }
+        aria-label={props.unread ? t('agentsView.statusUnread') : undefined}
         class={cn(
           'size-1.5 shrink-0 rounded-full',
           props.failed && 'bg-failure',

@@ -51,7 +51,6 @@ function NewMeetingMenu(props: NewMeetingActions) {
           fallback={
             <Dropdown.Trigger
               aria-label={t('channelUi.newCall')}
-              tooltip={t('channelUi.newCall')}
               variant="primary"
               size="sm"
               class="gap-1.5 px-2"

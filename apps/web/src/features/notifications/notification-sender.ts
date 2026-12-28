@@ -13,6 +13,8 @@ type SenderMetadataContent = {
   botName?: string;
   routineName?: string;
   computerName?: string;
+  /** An account manager notice names the agent as it was when sent. */
+  managerName?: string | null;
   /**
    * An agent teammate's computer setup names the agent; a ping from agent
    * code also carries its avatar.
@@ -48,6 +50,7 @@ export function getNotificationSenderFallbackName(
     .with('ai_response', () => t('notificationText.roxAgent'))
     .with('routine_run_finished', () => content?.routineName)
     .with('agent_sign_in_expiry', () => content?.computerName)
+    .with('account_manager_notice', () => content?.managerName ?? undefined)
     .with('computer_setup', () => content?.agent?.name ?? content?.computerName)
     .with(
       'ping',

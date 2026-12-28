@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT rox_id FROM email_links WHERE id = $1 AND deleting_at IS NULL AND disconnect_requested_at IS NULL AND NOT needs_reauth",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rox_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "906a794492813d9afab7fdbbd8dda566b62517e66bc44e49318db237f6206010"
+}

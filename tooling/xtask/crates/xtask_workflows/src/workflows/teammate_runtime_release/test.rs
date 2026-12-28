@@ -73,7 +73,7 @@ fn fixture(version: &str) -> Fixture {
     while [ "$1" != --out-link ]; do shift; done
     out=$2; echo build >> "$STUB_NIX_LOG"
     teammate=$(jq -r .version packages/teammate/package.json)
-    modules="$out/node_modules/@macro-inc"
+    modules="$out/node_modules/@rox-one"
     mkdir -p "$modules/teammate" "$modules/muppet" "$modules/sdk" "$modules/observability"
     printf '%s' "$STUB_RUNTIME" > "$out/node_modules/runtime.js"
     echo lock > "$out/bun.lock"; echo '{}' > "$out/template.json"; mkdir -p "$out/transpiler-cache"
@@ -300,7 +300,7 @@ fn the_plan_evaluates_the_derivation_and_asks_the_cli_without_building() {
     assert_eq!(
         cli_log(&fixture),
         vec![format!(
-            "runtime publish --source {FIRST_SHA} --drv {FIRST_DRV} --template-contract {contract}"
+            "--env prod runtime publish --source {FIRST_SHA} --drv {FIRST_DRV} --template-contract {contract}"
         )]
     );
     assert_eq!(nix_calls(&fixture, "eval"), 1);
@@ -345,7 +345,7 @@ fn the_publish_step_builds_and_hands_the_cli_the_bundle() {
         cli_log(&fixture),
         vec![
             format!(
-                "runtime publish --source {FIRST_SHA} --drv {FIRST_DRV} --template-contract {contract} --bundle {}",
+                "--env prod runtime publish --source {FIRST_SHA} --drv {FIRST_DRV} --template-contract {contract} --bundle {} --yes",
                 fixture.root.join("artifact").display()
             ),
             "manifest.json".to_owned(),

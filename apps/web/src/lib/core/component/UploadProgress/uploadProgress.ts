@@ -118,3 +118,23 @@ function summarizeUploads(
 }
 
 export const uploadProgress = () => summarizeUploads(uploads());
+
+/** Per-file wire progress, in start order. A phase change ends its byte meter. */
+export function measuredUploadProgress(): number[] {
+  const percentages: number[] = [];
+  for (const { phase, sent, size } of uploads()) {
+    if (
+      phase !== 'sending' ||
+      sent === null ||
+      !Number.isSafeInteger(sent) ||
+      !Number.isSafeInteger(size) ||
+      size <= 0 ||
+      sent < 0 ||
+      sent > size
+    )
+      continue;
+    percentages.push(Math.floor((100 * sent) / size));
+    if (percentages.length === 3) break;
+  }
+  return percentages;
+}

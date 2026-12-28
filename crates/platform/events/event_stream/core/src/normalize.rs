@@ -68,6 +68,5 @@ pub fn normalize<E: TopicEvent>(
             broker_envelope,
         },
         audience: public.audience,
-        stage: public.stage,
     }))
 }

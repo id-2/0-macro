@@ -1863,3 +1863,341 @@ async fn create_channel_accepts_private_channels() {
     assert_eq!(creates.len(), 1);
     assert_eq!(creates[0].channel_type, CreateChannelType::Private);
 }
+
+/// An account manager's key for [`TEST_USER_ID`]'s account.
+const MANAGER_KEY: &str = "mak_manager";
+/// [`TEST_USER_ID`]'s own API key.
+const OWN_KEY: &str = "mak_own";
+
+/// Admits [`MANAGER_KEY`] and [`OWN_KEY`], both acting as [`TEST_USER_ID`].
+#[derive(Clone)]
+struct Keys;
+
+impl rox_authorization_core::ports::UserApiKeyAuthorizer for Keys {
+    async fn authorize_user_api_key(
+        &self,
+        api_key: &str,
+    ) -> Result<rox_authorization_core::models::AuthorizedUserApiKey, Report<RoxAuthorizationError>>
+    {
+        let account_manager = match api_key {
+            OWN_KEY => None,
+            MANAGER_KEY => Some(rox_authorization_core::models::AccountManagerCredential {
+                grant_id: Uuid::nil(),
+                manager_user_id: RoxUserIdStr::try_from("macro|agent@example.com").unwrap(),
+                via: rox_authorization_core::models::AccountManagerVia::LegacyKey,
+                scopes: rox_authorization_core::models::ScopeSet::ALL,
+            }),
+            _ => return Err(Report::new(RoxAuthorizationError::InvalidCredentials)),
+        };
+        Ok(rox_authorization_core::models::AuthorizedUserApiKey {
+            user_context: model_user::UserContext {
+                user_id: TEST_USER_ID.to_owned(),
+                fusion_user_id: "test-fusion-user".to_owned(),
+                permissions: None,
+                organization_id: None,
+            },
+            account_manager,
+        })
+    }
+}
+
+/// A router whose authorization admits the session bearer and both API keys.
+fn keyed_router<S: ChannelService>(service: S) -> Router {
+    let authorization = RoxAuthorizationState::new(Arc::new(RoxAuthorizationServiceImpl::new(
+        FakeJwtValidator::default(),
+        InternalAuthConfig {
+            api_key: VALID_INTERNAL_KEY.to_string(),
+            default_user_id: None,
+        },
+        rox_authorization_core::ports::NoBotAuthorizer,
+        Keys,
+    )));
+    channels_router(ChannelsRouterState::new(
+        service,
+        TestAccessService::allow(),
+        authorization,
+    ))
+}
+
+/// The three credentials that act as [`TEST_USER_ID`], and the status each
+/// should get on a route an account manager may not use.
+fn refusal_cases() -> [(&'static str, &'static str, String, StatusCode); 3] {
+    [
+        (
+            "manager key",
+            rox_authorization_inbound::USER_API_KEY_HEADER,
+            MANAGER_KEY.to_owned(),
+            StatusCode::FORBIDDEN,
+        ),
+        (
+            "own key",
+            rox_authorization_inbound::USER_API_KEY_HEADER,
+            OWN_KEY.to_owned(),
+            StatusCode::OK,
+        ),
+        (
+            "session",
+            header::AUTHORIZATION.as_str(),
+            format!("Bearer {VALID_BEARER_TOKEN}"),
+            StatusCode::OK,
+        ),
+    ]
+}
+
+/// A join code is a bearer link to the channel that outlasts an account
+/// manager's revocation, so a manager's key may not fetch it; the person's
+/// session and own key may.
+#[tokio::test]
+async fn an_account_manager_cannot_get_a_channel_join_code() {
+    for (credential, name, value, expected) in refusal_cases() {
+        let channel_id = Uuid::new_v4();
+        let service = JoinLinkService::new(channel_id, Uuid::new_v4(), vec![]);
+        let requested_channel_ids = service.requested_channel_ids.clone();
+        let response = keyed_router(service)
+            .oneshot(
+                Request::get(format!("/{channel_id}/join-link"))
+                    .header(name, &value)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), expected, "{credential}");
+        let requested = requested_channel_ids.lock().unwrap().clone();
+        if expected == StatusCode::FORBIDDEN {
+            assert!(requested.is_empty(), "{credential}: {requested:?}");
+        } else {
+            assert_eq!(requested, vec![channel_id], "{credential}");
+        }
+    }
+}
+
+/// A participant an account manager adds keeps the channel and its history
+/// after the manager's revocation, so a manager's key may not add anyone;
+/// the person's session and own key may.
+#[tokio::test]
+async fn an_account_manager_cannot_add_channel_participants() {
+    for (credential, name, value, expected) in refusal_cases() {
+        let response = keyed_router(RecordingMutationService::default())
+            .oneshot(
+                Request::post(format!("/{}/participants", Uuid::new_v4()))
+                    .header(name, &value)
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        serde_json::json!({ "participants": ["macro|outsider@example.com"] })
+                            .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), expected, "{credential}");
+    }
+}
+
+/// An item an account manager shares with a channel stays open to its members
+/// after the manager's revocation, and may be outside its grant, so a manager's
+/// key may not share one. The person's own credentials reach the service, which
+/// shares nothing here.
+#[tokio::test]
+async fn an_account_manager_cannot_share_an_item_with_a_channel() {
+    for (credential, name, value, expected) in refusal_cases() {
+        let service = RecordingMutationService::default();
+        let shares = service.shares.clone();
+        let response = keyed_router(service)
+            .oneshot(
+                Request::post(format!("/{}/shares", Uuid::new_v4()))
+                    .header(name, &value)
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        serde_json::json!({
+                            "entityType": "document",
+                            "entityId": Uuid::new_v4(),
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let refused = expected == StatusCode::FORBIDDEN;
+        assert_eq!(
+            response.status() == StatusCode::FORBIDDEN,
+            refused,
+            "{credential}"
+        );
+        assert_eq!(shares.lock().unwrap().is_empty(), refused, "{credential}");
+    }
+}
+
+/// [`TEST_USER_ID`] acting through an account manager with only channels, or
+/// in their own session.
+fn caller(manager: bool) -> rox_authorization_core::models::RoxUserAuthentication {
+    use rox_authorization_core::models::{
+        AccountManagerCredential, AccountManagerScope, AccountManagerVia, CredentialOrigin,
+    };
+    let origin = if manager {
+        CredentialOrigin::AccountManager(AccountManagerCredential {
+            grant_id: Uuid::nil(),
+            manager_user_id: RoxUserIdStr::try_from("macro|agent@example.com").unwrap(),
+            via: AccountManagerVia::Delegated,
+            scopes: ScopeSet::of(&[AccountManagerScope::Channels]),
+        })
+    } else {
+        CredentialOrigin::Session
+    };
+    RoxUserAuthentication {
+        origin,
+        agent_id: None,
+        agent_via: None,
+        routine_id: None,
+        artifact_id: None,
+        rox_user_id: RoxUserIdStr::try_from(TEST_USER_ID.to_owned()).unwrap(),
+        user_context: model_user::UserContext {
+            user_id: TEST_USER_ID.to_owned(),
+            fusion_user_id: "test-fusion-user".to_owned(),
+            permissions: None,
+            organization_id: None,
+        },
+    }
+}
+
+#[tokio::test]
+async fn a_channels_manager_changes_no_mentions_of_a_document() {
+    let service = TestAccessService::allow();
+    let edits = |manager| {
+        let service = &service;
+        async move {
+            require_document_edit_access(service, &caller(manager), "document", "doc")
+                .await
+                .is_ok()
+        }
+    };
+    assert!(!edits(true).await);
+    assert!(edits(false).await);
+}
+
+#[test]
+fn a_channels_manager_sees_no_references_from_outside_channels() {
+    let comment_on = |kind: &str| {
+        AttachmentEntityReference::Comment(AttachmentCommentReference {
+            parent_entity_type: kind.into(),
+            parent_entity_id: "parent".into(),
+            message_id: Uuid::nil(),
+            thread_id: None,
+            sender_id: TEST_USER_ID.into(),
+            message_content: "text".into(),
+            message_created_at: Utc::now(),
+            attachment_created_at: Utc::now(),
+        })
+    };
+    let manager = RoxAuthorization::User(caller(true));
+    let person = RoxAuthorization::User(caller(false));
+    for kind in ["document", "initiative", "crm_company", "call", "unknown"] {
+        assert!(
+            !reference_within_grant(&manager, &comment_on(kind)),
+            "{kind}"
+        );
+        assert!(reference_within_grant(&person, &comment_on(kind)), "{kind}");
+    }
+}
+
+// --- Batch preview tests ---
+
+/// Records the size of each preview batch it is asked for.
+#[derive(Default)]
+struct PreviewService {
+    batches: Arc<Mutex<Vec<usize>>>,
+}
+
+impl ChannelService for PreviewService {
+    async fn set_channel_picture(
+        &self,
+        _access: ChannelPictureAccess,
+        _picture_id: Option<uuid::Uuid>,
+    ) -> Result<(), ChannelMutationErr> {
+        unimplemented!("picture mutation is not used by this fixture")
+    }
+
+    async fn get_channel_attachments(
+        &self,
+        _channel_id: ChannelId,
+        _query: Query<Uuid, CreatedAt, ()>,
+        _limit: u16,
+        _attachment_type: Option<channels_core::models::ChannelAttachmentType>,
+    ) -> Result<ChannelAttachmentsPage, ChannelMessagesErr> {
+        unimplemented!("attachments are not used by this fixture")
+    }
+
+    async fn get_channel_participants(
+        &self,
+        _channel_id: ChannelId,
+    ) -> Result<Vec<ChannelParticipant>, ChannelMessagesErr> {
+        unimplemented!("participants are not used by this fixture")
+    }
+
+    async fn get_attachment_references(
+        &self,
+        _entity_type: String,
+        _entity_id: String,
+        _user_id: String,
+    ) -> Result<Vec<channels_core::models::AttachmentEntityReference>, ChannelMessagesErr> {
+        unimplemented!("attachment references are not used by this fixture")
+    }
+
+    async fn get_user_display_names(
+        &self,
+        _user_ids: Vec<RoxUserIdStr<'static>>,
+    ) -> Result<std::collections::HashMap<RoxUserIdStr<'static>, String>, ChannelMessagesErr> {
+        unimplemented!("display names are not used by this fixture")
+    }
+
+    async fn batch_get_channel_previews(
+        &self,
+        _viewer_user_id: RoxUserIdStr<'static>,
+        _org_id: Option<i64>,
+        channel_ids: Vec<String>,
+    ) -> Result<Vec<ChannelPreview>, ChannelMessagesErr> {
+        self.batches.lock().unwrap().push(channel_ids.len());
+        Ok(vec![])
+    }
+}
+
+fn preview_request(count: usize) -> Request<Body> {
+    let channel_ids: Vec<String> = (0..count).map(|_| Uuid::new_v4().to_string()).collect();
+    Request::post("/preview")
+        .header("content-type", "application/json")
+        .body(Body::from(
+            serde_json::json!({ "channel_ids": channel_ids }).to_string(),
+        ))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn batch_preview_refuses_more_than_the_cap_before_any_lookup() {
+    let service = PreviewService::default();
+    let batches = service.batches.clone();
+    let router = channels_router(ChannelsRouterState::new(
+        service,
+        TestAccessService::allow(),
+        authorization_state(),
+    ))
+    .layer(axum::middleware::map_request(attach_bearer));
+
+    let at_cap = router
+        .clone()
+        .oneshot(preview_request(MAX_BATCH_CHANNEL_IDS))
+        .await
+        .unwrap();
+    assert_eq!(at_cap.status(), StatusCode::OK);
+
+    let over_cap = router
+        .oneshot(preview_request(MAX_BATCH_CHANNEL_IDS + 1))
+        .await
+        .unwrap();
+    assert_eq!(over_cap.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(*batches.lock().unwrap(), vec![MAX_BATCH_CHANNEL_IDS]);
+}

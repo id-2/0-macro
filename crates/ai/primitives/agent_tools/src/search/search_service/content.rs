@@ -6,6 +6,7 @@ use super::types::{
 use ai_toolset::{AsyncTool, RequestContext, ServiceContext, ToolCallError, ToolResult};
 use ai_toolset::{ToolAnnotated, ToolAnnotations};
 use async_trait::async_trait;
+use document_storage_rpc::UnifiedSearchQuery;
 use email_core::ports::EmailService;
 use item_filters::{EmailFilters, EntityFilters};
 use properties_types::service::tag_sets::{TagFilter, TagMatch};
@@ -168,18 +169,19 @@ impl AsyncTool<SearchToolContext> for ContentSearch {
             time_zone: None,
         };
 
+        let acting_user = RoxUserIdStr((*request_context.user_id).clone());
         let response = search_context
             .search_client
-            .search_unified(
-                (*request_context.user_id).as_ref(),
-                search_request,
-                None,
-                PAGE_SIZE,
-            )
+            .search_unified(UnifiedSearchQuery {
+                acting_user,
+                request: search_request,
+                cursor: None,
+                page_size: PAGE_SIZE,
+            })
             .await
             .map_err(|e| ToolCallError {
                 description: format!("failed to perform content search: {}", e),
-                internal_error: e,
+                internal_error: anyhow::Error::from_boxed(e),
             })?;
 
         // Drop the chat the agent is currently running inside so it never

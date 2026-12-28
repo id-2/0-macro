@@ -33,6 +33,7 @@ it.each(['pending', 'error'])(
               settings: {
                 signature: '<p>Shared signature</p>',
                 signature_on_replies_forwards: true,
+                alias_signatures: [],
               },
             },
             {
@@ -49,6 +50,7 @@ it.each(['pending', 'error'])(
               settings: {
                 signature: '',
                 signature_on_replies_forwards: false,
+                alias_signatures: [],
               },
             },
           ],
@@ -192,7 +194,11 @@ it("names an inbox by its saved From name before the owner's profile name", () =
         needs_reauth: false,
         draft_is_signal: false,
         sendAs: null,
-        settings: { signature: '', signature_on_replies_forwards: false },
+        settings: {
+          signature: '',
+          signature_on_replies_forwards: false,
+          alias_signatures: [],
+        },
       };
       const source = (sender_name: string | undefined) =>
         createEmailInboxSource(

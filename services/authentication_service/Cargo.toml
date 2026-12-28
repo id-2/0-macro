@@ -11,7 +11,7 @@ path = "src/main.rs"
 
 [[bin]]
 name = "generate_keys"
-path = "src/bin/generate_keys.rs"
+path = "src/bin/generate_keys/main.rs"
 
 [[bin]]
 name = "authentication_service_openapi"
@@ -36,6 +36,7 @@ cursor_api_key = { workspace = true }
 analytics_client = { workspace = true }
 anyhow = { workspace = true }
 async-trait = { workspace = true }
+authentication_service_rpc = { workspace = true }
 async-stripe = { workspace = true, default-features = false, features = [
   "billing",
   "checkout",
@@ -55,15 +56,17 @@ channels_inbound = { workspace = true, default-features = false }
 channels_outbound = { workspace = true, default-features = true }
 chrono = { workspace = true }
 chrono-tz = { workspace = true }
-comms_db_client = { workspace = true }
+clap = { workspace = true }
 connection_gateway_client = { workspace = true }
 cookie = { workspace = true }
 decode_jwt = { workspace = true }
-document_storage_service_client = { workspace = true }
+document_storage_rpc = { workspace = true }
+email_service_rpc = { workspace = true }
 sfs_types = { workspace = true }
 static_file_service_client = { workspace = true }
 agent_credentials = { workspace = true, features = ["postgres"] }
-email_db_client = { workspace = true }
+email_links_core = { workspace = true }
+email_links_outbound = { workspace = true }
 email_validator = { workspace = true }
 enterprise = { workspace = true, features = ["inbound", "outbound"] }
 entity_access_outbound = { workspace = true, default-features = true }
@@ -80,6 +83,7 @@ rox_aws_config = { workspace = true }
 rox_cache_client = { workspace = true, features = [
   "auth",
   "auth_rate_limit",
+  "email_code_signup_rate_limit",
   "login_code_rate_limit",
   "mobile_welcome_email_rate_limit",
   "verify_email_rate_limit",
@@ -97,12 +101,11 @@ rox_queues = { workspace = true }
 rox_middleware = { workspace = true, features = [
   "tracking",
 ] }
-mention_utils = { workspace = true }
+rox_rpc = { workspace = true }
 rox_tower_layers = { workspace = true }
 rox_user_id = { workspace = true }
 rox_uuid = { workspace = true }
 maud = { version = "0.27.0" }
-mobile_welcome_email_db_client = { workspace = true }
 email_types = { workspace = true }
 model_notifications = { workspace = true }
 mockall = { workspace = true }
@@ -124,7 +127,6 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 serde_utils = { workspace = true, features = ["urlencode"] }
 ses_client = { workspace = true }
-sha1 = { workspace = true }
 sha2 = { workspace = true }
 sqlx = { workspace = true }
 sqs_client = { workspace = true, features = [
@@ -159,7 +161,6 @@ agent_attribution = {workspace = true}
 agent_correlation_inbound = {workspace = true, default-features = false}
 agent_correlation_outbound = {workspace = true, default-features = false}
 scheduled_action_outbound = { workspace = true, default-features = false }
-crm_outbound = {workspace = true, features = ["lookup"], default-features = false}
 agent_api_keys_core = {workspace = true, default-features = false}
 agent_api_keys_outbound = {workspace = true, default-features = false}
 ai_admission = {workspace = true, features = ["postgres"], default-features = false}
@@ -168,7 +169,6 @@ ai_billing_inbound = {workspace = true, default-features = false}
 ai_billing_outbound = {workspace = true, default-features = false}
 ai_usage_core = {workspace = true, default-features = false}
 ai_usage_outbound = {workspace = true, default-features = false}
-project_outbound = {workspace = true, features = ["messages", "postgres"], default-features = false}
 codex_connection_core = {workspace = true, default-features = false}
 codex_connection_outbound = {workspace = true, default-features = false}
 calendar_events_core = {workspace = true, default-features = false, features = ["schema"]}
@@ -184,7 +184,7 @@ user_api_key_core = {workspace = true,  default-features = false}
 user_api_key_outbound = {workspace = true, features = ["postgres"], default-features = false}
 team_agents_core = {workspace = true,  default-features = false}
 team_agents_inbound = {workspace = true,  default-features = false}
-team_agents_outbound = {workspace = true,  default-features = false}
+team_agents_outbound = {workspace = true, default-features = false, features = ["email-rpc"]}
 email_core = {workspace = true,  default-features = false}
 email_outbound = {workspace = true, features = ["http_client"], default-features = false}
 entity_access_core = {workspace = true,  default-features = true}
@@ -210,8 +210,6 @@ rox_authorization_inbound = {workspace = true, default-features = false}
 rox_authorization_outbound = {workspace = true, features = ["postgres"], default-features = true}
 rox_event_broker_core = {workspace = true, default-features = false}
 rox_event_broker_outbound = {workspace = true,  default-features = true}
-messages_core = {workspace = true, features = ["broker"], default-features = false}
-messages_outbound = {workspace = true, features = ["broker", "delivery", "static_media"], default-features = false}
 native_app_service_core = {workspace = true, default-features = false}
 native_app_service_inbound = {workspace = true, default-features = false}
 native_app_service_outbound = {workspace = true, default-features = false}
@@ -257,9 +255,12 @@ rox_kms = { workspace = true, features = ["fake"] }
 aes-gcm = { workspace = true }
 feature_flags_core = { workspace = true, features = ["test-utils"] }
 cool_asserts = "2"
+hyper-util = { workspace = true, features = ["tokio"] }
 rox_auth = { workspace = true, features = ["testing"] }
 rox_db_migrator = { workspace = true }
+rox_rpc = { workspace = true, features = ["test-support"] }
 serde_urlencoded = { workspace = true }
+tonic = { workspace = true }
 tracing-subscriber = { workspace = true }
 wiremock = { workspace = true }
 

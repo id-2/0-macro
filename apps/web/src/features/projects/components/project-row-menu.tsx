@@ -26,6 +26,7 @@ import DotsThreeIcon from '@icon/system/regular/dots-three.svg';
 import LinkIcon from '@icon/system/regular/link.svg';
 import PaintBrushIcon from '@icon/system/regular/paint-brush.svg';
 import PencilIcon from '@icon/system/regular/pencil-line.svg';
+import StarIcon from '@icon/system/regular/star.svg';
 import TaskInProgressIcon from '@icon/system/regular/task-in-progress.svg';
 import TrashIcon from '@icon/system/regular/trash-simple.svg';
 import PriorityHighIcon from '@icon/wide-priority-high.svg';
@@ -71,6 +72,11 @@ type ProjectMenuProps = {
   onCopyId(row: ProjectRow): void | Promise<unknown>;
   /** Omit where the host cannot show the Share menu. */
   onShare?(row: ProjectRow): void;
+  /** Omit where the host cannot favorite projects. */
+  favorite?: {
+    isFavorited(row: ProjectRow): boolean;
+    toggle(rows: readonly ProjectRow[]): void;
+  };
   onDelete(rows: readonly ProjectRow[]): void;
 };
 
@@ -146,6 +152,7 @@ function projectMenuEntries(
       tabs: Boolean(props.onOpenInNewTab) && canOpenInNewTab(),
       share: Boolean(props.onShare),
       appearance: Boolean(props.onChangeIcon),
+      favorite: Boolean(props.favorite),
       status: Boolean(props.status),
       priority: Boolean(props.priority),
     }
@@ -199,6 +206,17 @@ function projectMenuEntries(
         )
         .with('priority', (id) =>
           options(id, t('entityActions.setPriority'), props.priority)
+        )
+        .with('favorite', (id) =>
+          action(
+            id,
+            // Like other entity menus: Unfavorite once every target is one.
+            rows.every((row) => props.favorite?.isFavorited(row))
+              ? t('entityActions.unfavorite')
+              : t('entityActions.favorite'),
+            () => props.favorite?.toggle(rows),
+            StarIcon
+          )
         )
         .with('copy-link', (id) =>
           action(
@@ -397,7 +415,9 @@ function ProjectMenuItems(props: ProjectMenuProps) {
                         shortcut={action.shortcut}
                         disabled={action.disabled}
                         class={
-                          action.destructive ? 'text-failure-ink' : undefined
+                          action.destructive
+                            ? 'text-failure-ink data-highlighted:text-failure-ink'
+                            : undefined
                         }
                         onClick={action.run}
                         onCopy={async () => (await action.run()) !== false}

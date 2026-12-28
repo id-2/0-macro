@@ -13,7 +13,7 @@ use bots_core::{
     ports::{BotError, BotService, KeyedPersonalBots, PersonalBotRefusal},
     proposals::NewPersonalBot,
 };
-use connectors_core::service::ConnectionManagementService;
+use integrations_core::service::ConnectionManagementService;
 use extensions::domain::{
     bot_template::{
         BotChanges, BotContents, BotTemplateInstaller, CreateBotError, CreatedBot, NewBot,

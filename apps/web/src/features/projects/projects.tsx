@@ -4,6 +4,7 @@ import { usePipelineRecordDisplay } from '@app/features/crm/pipeline-record-ment
 import {
   makeCopyEntityIdAction,
   makeCopyLinkAction,
+  makeFavoriteAction,
 } from '@app/features/next-soup/actions';
 import { TasksCreateAction } from '@app/features/tasks-view/tasks-create-action';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
@@ -24,7 +25,9 @@ import {
 } from '@core/constant/featureFlags';
 import { useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { throwOnErr } from '@core/util/result';
+import type { InitiativeEntity } from '@entity';
 import { usePropertyUserDisplay } from '@property/hooks/usePropertyUserDisplay';
 import { useWholeDayDates, wholeDayZone } from '@property/utils/whole-day';
 import { queryClient } from '@queries/client';
@@ -294,6 +297,7 @@ function ProjectsCollectionHost(props: ProjectsTabProps) {
         onCopyLink={rowMenus.onCopyLink}
         onCopyId={rowMenus.onCopyId}
         onShare={rowMenus.onShare}
+        favorite={rowMenus.favorite}
         onChangeIcon={rowMenus.changeIcon()}
       />
       <rowMenus.ShareLauncher />
@@ -307,22 +311,32 @@ function useProjectRowMenuHost() {
   const copyId = makeCopyEntityIdAction({ silent: true });
   const changeIcon = useChangeEntityIcon();
   const appearanceFlag = useFeatureFlag(enableEntityAppearance);
+  const favoriteAction = makeFavoriteAction();
   const [sharing, setSharing] = createSignal<string>();
+  const projectEntity = (project: Project): InitiativeEntity => ({
+    type: 'initiative',
+    id: project.id,
+    name: project.name,
+    ownerId: '',
+    appearance: project.appearance,
+  });
   return {
     canOpenInNewSplit: () => globalSplitManager()?.canAppendSplit() ?? false,
     onCopyLink: (id: string) => copyLink.executeByBlock(id, 'initiative'),
     onCopyId: (id: string) => copyId.executeById(id),
     onShare: (projectId: string) => setSharing(projectId),
+    favorite: {
+      isFavorited: (project: Project) =>
+        favoriteAction.isFavorited(projectEntity(project)),
+      toggle: (projects: readonly Project[]) =>
+        fireAndForget(
+          favoriteAction.execute(projects.map(projectEntity)),
+          'projects'
+        ),
+    },
     changeIcon: () =>
       appearanceFlag().enabled
-        ? (project: Project) =>
-            changeIcon({
-              type: 'initiative',
-              id: project.id,
-              name: project.name,
-              ownerId: '',
-              appearance: project.appearance,
-            })
+        ? (project: Project) => changeIcon(projectEntity(project))
         : undefined,
     ShareLauncher: () => (
       <Show when={sharing()} keyed>
@@ -346,6 +360,11 @@ type CrmRecordProjectsListProps = {
   loadingContent: JSX.Element;
   errorContent: (retry: () => Promise<void>) => JSX.Element;
   emptyContent: JSX.Element;
+  /**
+   * Called once each time the list starts failing, kept rows or not, so the
+   * record can be read again: its projects fail once it is archived.
+   */
+  onFailure?: () => void;
 };
 
 /**
@@ -379,6 +398,21 @@ function CrmRecordProjectsListHost(props: CrmRecordProjectsListProps) {
     'projects.collection',
     () => collection.state().kind === 'loading'
   );
+  createEffect(
+    on(
+      () => {
+        const state = collection.state();
+        return (
+          state.kind === 'error' ||
+          (state.kind === 'ready' && !!state.backgroundError)
+        );
+      },
+      (failed, wasFailed) => {
+        if (failed && !wasFailed) props.onFailure?.();
+      },
+      { defer: true }
+    )
+  );
   const rowMenus = useProjectRowMenuHost();
   return (
     <>
@@ -393,6 +427,7 @@ function CrmRecordProjectsListHost(props: CrmRecordProjectsListProps) {
         onCopyLink={rowMenus.onCopyLink}
         onCopyId={rowMenus.onCopyId}
         onShare={rowMenus.onShare}
+        favorite={rowMenus.favorite}
         onChangeIcon={rowMenus.changeIcon()}
         ref={props.ref}
         loadingContent={props.loadingContent}

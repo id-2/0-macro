@@ -2,6 +2,7 @@ import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { type Accessor, createSignal, onCleanup } from 'solid-js';
 import type {
+  EmailAttachmentChange,
   EmailAttachmentStorage,
   EmailComposeFeedback,
   EmailConnectivity,
@@ -67,6 +68,24 @@ export function createAttachmentPersistence(options: {
   const [uploading, setUploading] = createSignal(false);
   let generation = 0;
   const [removals, setRemovals] = createSignal(0);
+  // Every save adds the draft's forwarded files again. Adds and removals run
+  // one at a time, in order, so a removal never reaches the server before an
+  // add already under way (refused as unknown) or an add of the removed file
+  // after it (putting it back on the draft).
+  let forwarding: Promise<unknown> = Promise.resolve();
+  const inForwardOrder = <T>(run: () => Promise<T>): Promise<T> => {
+    const next = forwarding.then(run, run);
+    forwarding = next.catch(() => undefined);
+    return next;
+  };
+  const isForwarded = (attachmentId: string) =>
+    options.attachments
+      .list()
+      .some(
+        (attachment) =>
+          attachment.type === 'forwarded' &&
+          attachment.attachmentId === attachmentId
+      );
 
   return {
     uploading: () => uploading() || removals() > 0,
@@ -182,17 +201,23 @@ export function createAttachmentPersistence(options: {
             options.attachments.markUploadComplete(attachment.attachmentId);
         }
       }
-      const forwarded = options.attachments
-        .list()
-        .filter((attachment) => attachment.type === 'forwarded');
-      if (forwarded.length) {
-        await options.services.addForwardedAttachments({
-          draftId,
-          inboxId: inbox.inboxId,
-          draftGeneration,
-          attachments: forwarded.map(({ attachmentId }) => ({ attachmentId })),
-        });
-      }
+      await inForwardOrder(async () => {
+        // Read when this turn comes: a file removed while earlier work ran is
+        // not added back.
+        const forwarded = options.attachments
+          .list()
+          .filter((attachment) => attachment.type === 'forwarded');
+        for (const { attachmentId } of forwarded) {
+          if (!stillCurrent()) return;
+          if (!isForwarded(attachmentId)) continue;
+          await options.services.addForwardedAttachments({
+            draftId,
+            inboxId: inbox.inboxId,
+            draftGeneration,
+            attachments: [{ attachmentId }],
+          });
+        }
+      });
     },
     async remove(attachment: DraftFormAttachment) {
       const state = options.attachments;
@@ -203,7 +228,10 @@ export function createAttachmentPersistence(options: {
       const removalGeneration = generation;
       const operation =
         attachment.type === 'forwarded'
-          ? options.services.removeForwardedAttachment
+          ? (request: EmailAttachmentChange) =>
+              inForwardOrder(() =>
+                options.services.removeForwardedAttachment(request)
+              )
           : options.services.removeAttachment;
       const request =
         draftId && attachment.attachmentId
