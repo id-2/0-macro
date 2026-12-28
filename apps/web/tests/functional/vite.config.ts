@@ -58,6 +58,7 @@ export default defineConfig(async (environment) => {
           assignAgents: resolve(directory, 'assign-agents/index.html'),
           blockWhiteboard: resolve(directory, 'block-whiteboard/index.html'),
           agentEvidence: resolve(directory, 'agent-evidence/index.html'),
+          roxIdentity: resolve(directory, 'rox-identity/index.html'),
           buttonGroupFocus: resolve(directory, 'button-group-focus/index.html'),
           crmMultiInbox: resolve(directory, 'crm-multi-inbox/index.html'),
           entityPickerKeys: resolve(directory, 'entity-picker-keys/index.html'),

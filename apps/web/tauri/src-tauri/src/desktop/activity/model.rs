@@ -20,6 +20,17 @@ pub(super) enum Locale {
     Ru,
 }
 
+/// Materials affect only the application mark. The menu-bar icon stays a template.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum Material {
+    #[default]
+    #[serde(alias = "titanium")]
+    Clear,
+    Frost,
+    Prism,
+}
+
 /// Fractions come only from observed plan steps or transferred bytes.
 /// The 512-byte message limit also bounds the temporary vector on decode.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -64,6 +75,10 @@ pub(super) struct Report {
     pub(super) progress: Progress,
     #[serde(default)]
     pub(super) upload_progress: Progress,
+    #[serde(default)]
+    pub(super) material: Material,
+    #[serde(default)]
+    pub(super) reflections: Option<bool>,
     pub(super) reduced_motion: bool,
     pub(super) locale: Locale,
 }
@@ -112,6 +127,8 @@ impl Report {
             generation: self.generation,
             sequence: self.sequence,
             locale: self.locale,
+            material: self.material,
+            reflections: self.reflections,
             reduced_motion: self.reduced_motion,
             ..Self::default()
         }
@@ -125,8 +142,18 @@ impl Report {
         }
     }
 
+    #[cfg(any(target_os = "macos", test))]
     pub(super) fn visible_progress(&self) -> &[u8] {
-        let (progress, total) = match self.signal() {
+        self.progress_for(self.signal())
+    }
+
+    // Each menu row can show its own measurements even while another signal
+    // takes priority on the single Dock icon.
+    pub(super) fn progress_for(&self, signal: Signal) -> &[u8] {
+        if !self.connected {
+            return &[];
+        }
+        let (progress, total) = match signal {
             Signal::Running => (&self.progress, self.running),
             Signal::Upload => (&self.upload_progress, self.uploads),
             _ => return &[],
@@ -146,9 +173,9 @@ impl Report {
             _ => return 8,
         };
         match count {
-            0..=2 => 8,
-            3..=7 => 9,
-            _ => 10,
+            0..=2 => 9,
+            3..=7 => 10,
+            _ => 11,
         }
     }
 
@@ -191,9 +218,9 @@ impl Signal {
         let (en, ru) = match self {
             Self::Idle => ("Ready", "Всё спокойно"),
             Self::Intro => ("Starting", "Запуск"),
-            Self::Running => ("Agents working", "Агенты работают"),
-            Self::Waiting => ("Needs your input", "Ждут ответа"),
-            Self::Error => ("Operation failed", "Ошибка"),
+            Self::Running => ("Working in background", "Фоновая работа"),
+            Self::Waiting => ("Decision required", "Нужно решение"),
+            Self::Error => ("Needs attention", "Требует внимания"),
             Self::Upload => ("Uploading", "Отправка"),
             Self::Download => ("Downloading", "Скачивание"),
             Self::Success => ("Transfer complete", "Передача завершена"),

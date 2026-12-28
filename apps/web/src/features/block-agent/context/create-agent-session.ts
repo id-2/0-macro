@@ -26,7 +26,7 @@ import {
   retainRecentlyViewed,
 } from '@core/agent-session/recently-viewed';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { isDesktopPlatform } from '@core/util/platform';
+import { isPlatform } from '@core/util/platform';
 import type { AgentSessionRenamedEvent } from '@queries/agent-session/realtime-protocol';
 import {
   subscribeAgentSessionRenamed,
@@ -176,7 +176,7 @@ export function createAgentSession(
     };
   };
   const [metadata, setMetadata] = createSignal<SessionMetadata>();
-  if (isDesktopPlatform()) {
+  if (isPlatform(['desktop', 'ios'])) {
     trackDesktopPlan(options.userId, sessionId, () =>
       metadata()?.turn === 'running' ? list.at(-1) : undefined
     );
