@@ -42,6 +42,7 @@ import {
   Show,
 } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
+import { RoxMarkIcon } from '../../../app/components/graphics/RoxMarkIcon';
 import ClickUp from '../../../assets/icons/logo-clickup.svg';
 import Linear from '../../../assets/icons/logo-linear.svg';
 import Notion from '../../../assets/icons/logo-notion.svg';
@@ -361,7 +362,7 @@ export function DocumentationNavigation(props: { currentPath: string }) {
             >
               <span class="doc-nav-label">
                 <span class="doc-nav-icon-slot">
-                  <Home class="doc-nav-icon" aria-hidden="true" />
+                  <RoxMarkIcon class="size-5" />
                 </span>
                 <span>Home</span>
               </span>

@@ -475,9 +475,6 @@
   fill: color-mix(in oklch, var(--b2), var(--b0));
   stroke: color-mix(in srgb, #fff 6%, transparent);
   stroke-width: 1px;
-}
-
-.post-cover-svg rect[rx] {
   filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.1));
 }
 

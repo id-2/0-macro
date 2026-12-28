@@ -19,6 +19,7 @@
 // Bundled as a text module (see `rules` in wrangler.jsonc) so the served text
 // and CLA_VERSION deploy atomically and can never drift.
 import claMarkdown from "../CLA.md";
+import { LOGO_SVG } from "./identity";
 
 export interface Env {
   DB: D1Database;
@@ -450,11 +451,7 @@ function escapeHtml(text: string): string {
     .replaceAll("'", "&#39;");
 }
 
-// Serve a single response even before external assets become available.
-const LOGO_SVG = `<svg width="36" height="36" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <rect width="100" height="100" rx="21.5" fill="#EAF5FE"/>
-  <path fill="none" stroke="#486780" stroke-width="10.2" stroke-linecap="round" stroke-linejoin="round" d="M25.1 25.1V74.9M25.1 25.1H61.08C68.71 25.1 74.9 31.29 74.9 38.92S68.71 52.74 61.08 52.74H25.1M52.12 52.74L74.9 74.9"/>
-</svg>`;
+// Keep the entire signing flow script-free, including the looping mark.
 const FAVICON_DATA_URI = "data:image/svg+xml," + encodeURIComponent(LOGO_SVG);
 
 function pageShell(title: string, content: string): string {
