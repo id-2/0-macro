@@ -199,10 +199,9 @@ export function OptionSelect<Value extends string>(
           depthOffset={props.depthOffset}
           // Typing here finds an option, so it must not run an app hotkey.
           data-owns-keyboard
-          onKeyDown={listKeyDown}
           class="max-h-[min(20rem,var(--kb-popper-content-available-height))] max-w-[min(24rem,calc(100vw-1rem))]"
         >
-          <Select.Listbox />
+          <Select.Listbox onKeyDown={listKeyDown} />
         </Select.Content>
       </Select>
       <Tooltip.Portal>
