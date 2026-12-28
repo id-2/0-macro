@@ -148,7 +148,7 @@ impl AnalyticsClient {
     ///
     /// Returns `Ok(())` if PostHog is not configured (no-op).
     ///
-    /// - `distinct_id`: Unique identifier for the user (e.g., email or user ID)
+    /// - `distinct_id`: The user ID; PostHog receives its hash, never the email in it
     /// - `event_name`: Name of the event (e.g., "subscription_created")
     /// - `properties`: Additional event properties
     #[tracing::instrument(skip(self, distinct_id, properties), err)]

@@ -8,6 +8,7 @@ version = "0.1.0"
 chrono = { workspace = true }
 hex = { workspace = true }
 rox_env = { workspace = true }
+regex = { workspace = true }
 reqwest = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

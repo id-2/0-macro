@@ -3154,6 +3154,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "hex",
+ "regex",
  "reqwest 0.13.4",
  "rox_env",
  "serde",
