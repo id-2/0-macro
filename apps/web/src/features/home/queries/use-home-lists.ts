@@ -8,6 +8,7 @@ import {
   QUICK_ACCESS_FEED_OPTIONS,
   type SoupEntityFilter,
   type SoupItemsInput,
+  type SoupItemsQueryOptions,
   useSoupItemsQuery,
 } from '@queries/soup/items';
 import {
@@ -28,16 +29,20 @@ export type HomeEntities = {
   hasMore: Accessor<boolean>;
   /** When the server last answered while Home was open. */
   checkedAt: Accessor<Date | undefined>;
+  /** Why the last request failed. */
+  failure: Accessor<Error | undefined>;
+  fetching: Accessor<boolean>;
   retry: () => void;
 };
 
 /** One Home list: the entities of its kinds and whether they are an answer. */
 export function useHomeEntities(
   input: Accessor<SoupItemsInput | undefined>,
-  belongs: Accessor<SoupEntityFilter>
+  belongs: Accessor<SoupEntityFilter>,
+  options: SoupItemsQueryOptions = QUICK_ACCESS_FEED_OPTIONS
 ): HomeEntities {
   const query = useSoupItemsQuery(input, () => ({
-    ...QUICK_ACCESS_FEED_OPTIONS,
+    ...options,
     enabled: input() !== undefined,
     meta: { itemFilter: belongs() },
   }));
@@ -66,6 +71,8 @@ export function useHomeEntities(
     stale: () => state().stale,
     hasMore: () => state().status === 'ready' && query.hasNextPage,
     checkedAt,
+    failure: () => query.fetchError ?? query.error ?? undefined,
+    fetching: () => query.isFetching,
     retry: () => fireAndForget(query.refetch(), 'home-list-retry'),
   };
 }
@@ -81,7 +88,10 @@ const isMyOpenTask =
     });
 
 /** The same open tasks the Tasks section lists under "My tasks" by default. */
-export function useMyOpenTasks(userId: Accessor<string | undefined>) {
+export function useMyOpenTasks(
+  userId: Accessor<string | undefined>,
+  sort: Parameters<typeof buildFlatTaskSoupInput>[0]['sort'] = []
+) {
   const input = createMemo(() =>
     userId()
       ? buildFlatTaskSoupInput({
@@ -89,7 +99,7 @@ export function useMyOpenTasks(userId: Accessor<string | undefined>) {
           userId: userId(),
           facets: DEFAULT_TASK_FACET_SELECTION,
           groupBy: 'none',
-          sort: [],
+          sort,
         })
       : undefined
   );

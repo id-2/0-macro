@@ -63,6 +63,7 @@ import create from './en/create';
 import crm from './en/crm';
 import crmExtra from './en/crm-extra';
 import crmRecord from './en/crm-record';
+import dailyBrief from './en/daily-brief';
 import databaseAnswers from './en/database-answers';
 import databaseView from './en/database-view';
 import dictation from './en/dictation';
@@ -363,6 +364,7 @@ export default {
   supportDesk,
   crm,
   crmRecord,
+  dailyBrief,
   databaseAnswers,
   dictation,
   documentLoading,
