@@ -2810,6 +2810,25 @@ class ReleaseQACostTests(unittest.TestCase):
                 self.report["calls"][0] = {**call, field: bad}
                 self.assertIsNone(self.assess(self.cost, "S")["total_micros"])
 
+    def test_impossible_cache_cost_blocks_even_when_the_split_reconciles(self):
+        call = self.report["calls"][1]
+        call["tokens"]["cacheWrite"] = 100_000
+        for read, write in ((10, 0), (0.100001, 0), (0, 0.100001), (0.05, 0.050002)):
+            with self.subTest(read=read, write=write):
+                call.update(cacheReadUsd=read, cacheWriteUsd=write)
+                self.report["cacheSplit"].update(readUsd=read, writeUsd=write)
+                result = self.assess(self.cost, "S")
+                self.assertIsNone(result["total_micros"])
+                self.assertIn("work_cost_mismatch", result["reasons"])
+
+    def test_independently_rounded_cache_charges_can_sum_to_one_extra_micro(self):
+        # A read of 0.0499996 and write of 0.0500006 USD total 0.1000002 before round6.
+        call = self.report["calls"][1]
+        call["tokens"]["cacheWrite"] = 100_000
+        call.update(cacheReadUsd=0.05, cacheWriteUsd=0.050001)
+        self.report["cacheSplit"].update(readUsd=0.05, writeUsd=0.050001)
+        self.assertEqual(self.assess(self.cost, "S")["total_micros"], 5_103_031)
+
     def test_one_micro_is_not_lost_when_aggregating_retries_on_the_same_step(self):
         self.report["calls"].append({**self.report["calls"][0], "callId": "retry", "costUsd": 0.000001})
         self.report["calls"][-1]["tokens"] = {"input": 0, "output": 1, "cacheRead": 0, "cacheWrite": 0}

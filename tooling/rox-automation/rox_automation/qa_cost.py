@@ -120,6 +120,11 @@ def _model_cost(report: object, session: str, reasons: set[str], call_ids: set[s
         if unknown:
             reasons.add("unpriced_call")
             amount = 0
+        elif cache_read is not None and cache_write is not None:
+            # work_cost/pricing.rs rounds both cache charges and the total independently.
+            # Neither part can exceed the total, but their sum can exceed it by one micro.
+            if max(cache_read, cache_write) > amount or cache_read + cache_write > amount + 1:
+                reasons.add("work_cost_mismatch")
 
         groups, key = (steps, index) if owner == session else (children, owner)
         subtotal, missing = groups.get(key, (0, 0))
