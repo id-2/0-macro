@@ -181,7 +181,7 @@ export default {
   teamFeedSectionTitle: 'Rox news feed',
   teamFeedShowOnHome: 'Show on Home',
   teamFeedShowOnHomeDescription:
-    'Shows the news feed panel on the Home screen.',
+    'Adds the Feed widget to your Home. Its place and width are set there, in Customize.',
   teamFeedViewMode: 'Display mode',
   teamFeedViewModeDescription:
     'Choose a compact list or cards with text and pictures.',

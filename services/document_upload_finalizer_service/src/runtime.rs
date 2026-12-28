@@ -2,6 +2,7 @@ use anyhow::Context as _;
 use bots_outbound::pg_bots_repo::PgBotsRepo;
 use documents_outbound::markdown_init::LexicalSyncMarkdownInitializer;
 use documents_outbound::pg_document_repo::PgDocumentRepo;
+use documents_outbound::pg_storage_usage::PgStorageUsageRepo;
 use entity_registry_core::OwnerGrantPolicy;
 use entity_registry_db_utils::OwnedEntityRegistrar;
 use lexical_client::LexicalClient;
@@ -59,8 +60,9 @@ impl AppContext {
 
         let registrar =
             OwnedEntityRegistrar::new(OwnerGrantPolicy::new(PgBotsRepo::new(db_pool.clone())));
+        let storage_usage = PgStorageUsageRepo::new(db_pool.clone());
         let repo = PgDocumentRepo::new(db_pool, registrar);
-        let document_port = PgDocumentUploadPort::new(repo);
+        let document_port = PgDocumentUploadPort::new(repo, storage_usage);
         let s3_client = rox_aws_config::s3_client().await;
         let object_reader = S3DocumentObjectReader::new(s3_client.clone());
         let convert_queue = rox_queues::ConvertQueue::new();

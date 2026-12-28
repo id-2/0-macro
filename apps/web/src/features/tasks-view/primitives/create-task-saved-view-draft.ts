@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { type Accessor, createMemo } from 'solid-js';
 import type { SavedViewSource } from '../../saved-views/context/saved-views-source';
 import {
@@ -23,7 +24,9 @@ export type TaskSavedViewSelection = SavedViewSelection<TaskSavedViewIssue>;
 
 export function taskSavedViewTitle(view: TaskSavedViewSelection): string {
   if (view.kind === 'saved') return view.record.name;
-  return view.kind === 'new' ? 'New view' : 'Saved view';
+  return view.kind === 'new'
+    ? t('viewMenus.newView')
+    : t('tasksView.savedView');
 }
 
 /** Task-specific encoding; confirmed revision and draft ownership are shared. */

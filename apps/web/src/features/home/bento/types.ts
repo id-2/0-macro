@@ -11,7 +11,8 @@ export type HomeWidgetId =
   | 'agents-mail'
   | 'pinned-bases'
   | 'crm-pipeline'
-  | 'today-calendar';
+  | 'today-calendar'
+  | 'feed';
 
 export type HomeWidgetSpan = '1/3' | '1/2' | '2/3' | 'full';
 
@@ -29,6 +30,8 @@ export type HomeLayoutPrefs = {
   widgets: HomeWidgetConfig[];
   activeDockPanel: HomeDockPanel;
   showActivityToggle: boolean;
+  /** `widgets` is a copy of what the server has, not a choice kept only here. */
+  synced: boolean;
 };
 
 /** A row of a list widget. */

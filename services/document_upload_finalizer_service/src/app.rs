@@ -11,6 +11,8 @@ use {
     documents_core::upload_finalize::UploadedDocumentFinalizer,
 };
 
+use documents_core::storage_usage::StoredVersion;
+
 use crate::ports::{DocumentObjectReader, DocumentUploadMetadataPort};
 
 /// Storage object-created event normalized at the inbound adapter boundary.
@@ -20,6 +22,8 @@ pub struct ObjectCreated {
     pub bucket: String,
     /// S3 object key.
     pub key: String,
+    /// S3 object size, when the event carries it.
+    pub size_bytes: Option<i64>,
 }
 
 /// Application use case for finalizing document uploads from object-created events.
@@ -95,6 +99,24 @@ where
             tracing::warn!(%document_id, key=%event.key, "document storage object exists but document metadata does not");
             return Ok(());
         };
+
+        // Redelivered events count the same version again without effect.
+        if let DocumentKey::Versioned { version_id, .. } = document_key {
+            match event.size_bytes {
+                Some(size_bytes) => {
+                    self.document_port
+                        .record_stored_version(
+                            document_id,
+                            StoredVersion::Instance(version_id),
+                            size_bytes,
+                        )
+                        .await?
+                }
+                None => {
+                    tracing::warn!(%document_id, version_id, "upload event has no size; storage not counted")
+                }
+            }
+        }
 
         let markdown = if matches!(document_context.try_file_type(), Some(FileType::Md)) {
             Some(

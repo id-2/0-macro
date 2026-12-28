@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { registerHotkey, useHotkeyDOMScope } from '@core/hotkey/hotkeys';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
@@ -76,6 +77,10 @@ import {
 } from 'solid-js';
 import { PickerRowsSkeleton } from '../editors/picker-skeleton';
 import { outsideTeamEntity } from '../editors/selectors/outside-assignees';
+import {
+  propertyDisplayName,
+  propertyNameInSentence,
+} from '../utils/system-labels';
 import { EntityPropertyEditor } from './entity-property-editor';
 import { createGuardedHighlight } from './guarded-highlight';
 import { useAllProperties } from './hooks/useAllProperties';
@@ -396,7 +401,7 @@ export function PropertyEditorDialog(props: {
 
   const { dispose: disposeHotkey } = registerHotkey({
     hotkey: ['escape'],
-    description: 'Close property editor',
+    description: () => t('taskProperties.closeEditor'),
     keyDownHandler: () => {
       props.onClose();
       return true;
@@ -600,7 +605,9 @@ function PropertyList(props: {
     const name = createPropertyName().toLowerCase();
     if (!name) return false;
     return properties().some(
-      (property) => property.displayName.trim().toLowerCase() === name
+      (property) =>
+        property.displayName.trim().toLowerCase() === name ||
+        propertyDisplayName(property).trim().toLowerCase() === name
     );
   };
   const showCreatePropertyOption = () =>
@@ -687,10 +694,12 @@ function PropertyList(props: {
       fallback={
         <Show
           when={!propertiesPending()}
-          fallback={<PickerRowsSkeleton label="Loading properties" />}
+          fallback={
+            <PickerRowsSkeleton label={t('taskProperties.loadingProperties')} />
+          }
         >
           <CommandMenuEmptyState>
-            No matching properties found
+            {t('taskProperties.noMatchingProperties')}
           </CommandMenuEmptyState>
         </Show>
       }
@@ -711,14 +720,16 @@ function PropertyList(props: {
               <PencilIcon class="size-4 text-ink-muted opacity-50" />
               <div class="flex-1 text-left flex">
                 <p class="text-sm font-medium">
-                  Create property "{createPropertyName()}"
+                  {t('taskProperties.createPropertyNamed', {
+                    name: createPropertyName(),
+                  })}
                 </p>
               </div>
             </Match>
             <Match when={row.type === 'tags'}>
               <TagIcon class="size-4 text-ink-muted opacity-50" />
               <div class="flex-1 text-left flex">
-                <p class="text-sm font-medium">Tags</p>
+                <p class="text-sm font-medium">{t('viewMenus.tags')}</p>
               </div>
             </Match>
             <Match when={row.type === 'property' && row.property}>
@@ -729,7 +740,9 @@ function PropertyList(props: {
                     class="opacity-50"
                   />
                   <div class="flex-1 text-left flex">
-                    <p class="text-sm font-medium">{property().displayName}</p>
+                    <p class="text-sm font-medium">
+                      {propertyDisplayName(property())}
+                    </p>
                   </div>
                 </>
               )}
@@ -738,7 +751,10 @@ function PropertyList(props: {
         )}
       </CommandMenuList>
       <Show when={propertiesPending()}>
-        <PickerRowsSkeleton label="Loading properties" count={3} />
+        <PickerRowsSkeleton
+          label={t('taskProperties.loadingProperties')}
+          count={3}
+        />
       </Show>
     </Show>
   );
@@ -812,7 +828,7 @@ function TagAssignmentEditor(props: {
   let syncedEntityIds = props.entities.map((entity) => entity.id).join('\0');
 
   createEffect(() => {
-    props.setPlaceholder('Change or add tags...');
+    props.setPlaceholder(t('taskProperties.changeOrAddTags'));
   });
 
   createEffect(() => {
@@ -839,7 +855,8 @@ function TagAssignmentEditor(props: {
     )
   );
 
-  const teamName = () => currentTeamQuery.data?.team.name?.trim() || 'Team';
+  const teamName = () =>
+    currentTeamQuery.data?.team.name?.trim() || t('taskProperties.ownerTeam');
 
   const tagItems = createMemo<TagOptionItem[]>(() => {
     const items: TagOptionItem[] = [];
@@ -1261,15 +1278,15 @@ function TagAssignmentEditor(props: {
   return (
     <Show
       when={!tagsQuery.isLoading && !waitsForSavedTags()}
-      fallback={<PickerRowsSkeleton label="Loading tags" />}
+      fallback={<PickerRowsSkeleton label={t('taskProperties.loadingTags')} />}
     >
       <Show
         when={rowCount() > 0}
         fallback={
           <CommandMenuEmptyState>
             {(tagsQuery.data ?? []).length === 0
-              ? 'No tags available'
-              : 'No tags match your search'}
+              ? t('taskProperties.noTagsAvailable')
+              : t('taskProperties.noTagsMatch')}
           </CommandMenuEmptyState>
         }
       >
@@ -1291,13 +1308,15 @@ function TagAssignmentEditor(props: {
               <Match when={row.type === 'clear'}>
                 <CircleDashedEmpty class="size-4 text-ink-muted opacity-50" />
                 <span class="min-w-0 flex-1 truncate text-ink-muted">
-                  Clear all tags
+                  {t('taskProperties.clearAllTags')}
                 </span>
               </Match>
               <Match when={row.type === 'create'}>
                 <TagIcon class="size-4 text-ink-muted opacity-50" />
                 <span class="min-w-0 flex-1 truncate">
-                  Create new tag "{createLabel()}"
+                  {t('taskProperties.createNewTagNamed', {
+                    name: createLabel(),
+                  })}
                 </span>
               </Match>
               <Match when={row.type === 'tag' && row.item}>
@@ -1318,7 +1337,9 @@ function TagAssignmentEditor(props: {
                     </Show>
                     <button
                       type="button"
-                      aria-label={`Edit ${tagOptionLabel(item().option)}`}
+                      aria-label={t('taskProperties.editNamed', {
+                        name: tagOptionLabel(item().option),
+                      })}
                       class="ml-1 flex size-5 shrink-0 items-center justify-center rounded text-ink-extra-muted opacity-0 outline-none hover:bg-hover hover:text-ink group-hover:opacity-100 focus-visible:opacity-100"
                       onMouseDown={(event) => {
                         event.preventDefault();
@@ -1555,11 +1576,17 @@ function SelectPropertyEditor(props: {
   createEffect(() => {
     if (props.property.isMultiSelect) {
       props.setPlaceholder(
-        `Add ${props.property.displayName.toLowerCase()}...`
+        t('taskProperties.addValuePlaceholder', {
+          property: propertyNameInSentence(props.property),
+        })
       );
       return;
     }
-    props.setPlaceholder(`Set ${props.property.displayName.toLowerCase()}...`);
+    props.setPlaceholder(
+      t('taskProperties.setValuePlaceholder', {
+        property: propertyNameInSentence(props.property),
+      })
+    );
   });
 
   createEffect(() => {
@@ -1758,13 +1785,13 @@ function SelectPropertyEditor(props: {
           when={waitsForSavedValue()}
           fallback={
             <CommandMenuEmptyState>
-              No matching options found
+              {t('taskProperties.noMatchingOptions')}
             </CommandMenuEmptyState>
           }
         >
           <SavedValueStatus
             state={props.savedValueState}
-            valuesLabel={props.property.displayName.toLowerCase()}
+            valuesLabel={propertyNameInSentence(props.property)}
           />
         </Show>
       }
@@ -1787,7 +1814,9 @@ function SelectPropertyEditor(props: {
             <Match when={row.type === 'clear'}>
               <CircleDashedEmpty class="size-4 text-ink-muted opacity-50" />
               <span class="min-w-0 flex-1 truncate text-ink-muted">
-                Clear all {props.property.displayName.toLowerCase()}
+                {t('taskProperties.clearAll', {
+                  property: propertyNameInSentence(props.property),
+                })}
               </span>
             </Match>
             <Match when={row.type === 'option' && row.option}>
@@ -1969,7 +1998,11 @@ function DatePropertyEditor(props: {
   setPlaceholder: Setter<string>;
 }) {
   createEffect(() => {
-    props.setPlaceholder(`Set ${props.property.displayName.toLowerCase()}...`);
+    props.setPlaceholder(
+      t('taskProperties.setValuePlaceholder', {
+        property: propertyNameInSentence(props.property),
+      })
+    );
   });
 
   const dateOptions = useDateSearch({
@@ -2015,12 +2048,12 @@ function DatePropertyEditor(props: {
           when={props.searchValue().trim()}
           fallback={
             <CommandMenuEmptyState>
-              Enter a date or duration
+              {t('taskProperties.enterDateOrDuration')}
             </CommandMenuEmptyState>
           }
         >
           <CommandMenuEmptyState>
-            No dates match "{props.searchValue()}"
+            {t('taskDates.noDatesMatch', { query: props.searchValue() })}
           </CommandMenuEmptyState>
         </Show>
       }

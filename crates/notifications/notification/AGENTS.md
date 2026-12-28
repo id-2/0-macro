@@ -40,6 +40,7 @@ channel settings combine only in `channel_delivery`. Layers: [`core`](core/AGENT
   needs a migration.
 - `EmailContent` is queued JSON: keep `#[serde(default)]` on optional fields.
   An SES configuration set that doesn't exist fails every send.
+- `localized_titles` retitles a push per recipient at ingress.
 - Never record notification payloads on spans. Ingress carries the sender's
   trace context (`src/trace_context.rs`); never forward baggage.
 - iOS and Android push payloads gain fields optionally; keep older payloads

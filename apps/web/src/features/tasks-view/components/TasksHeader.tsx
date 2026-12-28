@@ -28,7 +28,12 @@ import {
 import { TasksControls } from './TasksControls';
 
 /** What the header gives up, in order, when its actions would overflow it. */
-const HEADER_COLLAPSE_ORDER = ['layout', 'viewOptions'] as const;
+const HEADER_COLLAPSE_ORDER = [
+  'optionLabels',
+  'layoutLabels',
+  'layout',
+  'viewOptions',
+] as const;
 
 export type TasksHeaderProps = {
   /** Moves the keyboard from the search field into the list. */
@@ -117,9 +122,9 @@ export function TasksHeader(props: TasksHeaderProps) {
   const panel = useSplitPanelOrThrow();
   const { state, setState } = useTasksView();
   let focusSearch: (() => void) | undefined;
-  // A narrow pane (the desktop window has no minimum width) hides the layout
-  // switch, then sort and group, rather than push New and Search past the
-  // header's edge. Each comes back once there is room.
+  // A narrow pane (the desktop window has no minimum width) drops the labels,
+  // then hides the layout switch, then sort and group, rather than push New
+  // and Search past the header's edge. Each comes back once there is room.
   const [actions, setActions] = createSignal<HTMLDivElement>();
   const collapsed = createLabelCollapse(actions, () => HEADER_COLLAPSE_ORDER, {
     watchContent: true,
@@ -128,7 +133,7 @@ export function TasksHeader(props: TasksHeaderProps) {
     scopeId: panel.splitHotkeyScope,
     enabled: () => panel.isPanelActive() && !isTouchDevice(),
     search: {
-      description: 'Search tasks',
+      description: () => t('tasksView.searchTasks'),
       run: () => {
         focusSearch?.();
         return true;
@@ -142,7 +147,7 @@ export function TasksHeader(props: TasksHeaderProps) {
         actionsRef={setActions}
         title={
           <div class="flex min-w-0 items-center gap-1">
-            <ViewBreadcrumbs.Outlet aria-label="Task location" />
+            <ViewBreadcrumbs.Outlet aria-label={t('tasksView.taskLocation')} />
             <TaskSavedViewMenu />
           </div>
         }
@@ -150,12 +155,14 @@ export function TasksHeader(props: TasksHeaderProps) {
         <TaskSaveViewButton />
         <TaskSavedViewActions />
         <TasksControls
+          layoutLabels={!collapsed('layoutLabels')}
+          optionLabels={!collapsed('optionLabels')}
           hideLayout={collapsed('layout')}
           hideViewOptions={collapsed('viewOptions')}
         />
         <TasksCreateAction presentation="toolbar" />
         <ListHeaderSearch
-          label="Search tasks"
+          label={t('tasksView.searchTasks')}
           value={state.search}
           onValueChange={(search) => setState('search', search)}
           focusResults={props.focusSearchResults}

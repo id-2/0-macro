@@ -431,7 +431,7 @@ export function TaskGridLayout(props: TaskGridLayoutProps) {
             >
               <OwnerLabel
                 ownerId={props.entity.ownerId}
-                viewerLabel="Me"
+                viewerLabel={t('viewMenus.me')}
                 iconOnly
                 iconClass="@max-[840px]/u-list:size-5"
               />

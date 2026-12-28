@@ -174,7 +174,7 @@ export default {
   teamFeedSectionTitle: 'Новостная лента Rox',
   teamFeedShowOnHome: 'Показывать на Главной',
   teamFeedShowOnHomeDescription:
-    'Включает боковую панель ленты новостей на стартовом экране.',
+    'Добавляет виджет «Лента» на вашу Главную. Место и ширина меняются там же, кнопкой «Настроить».',
   teamFeedViewMode: 'Режим отображения',
   teamFeedViewModeDescription:
     'Выберите компактный список или карточки с текстом и картинками.',

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import ProjectIcon from '@icon/system/regular/cube.svg';
 import { Show } from 'solid-js';
 import { AppearanceGlyph } from '../../entity-appearance/components/appearance-glyph';
@@ -16,7 +17,7 @@ export function ProjectChip(props: {
       fallback={
         <span class="text-ink-extra-muted">
           {props.reference?.state === 'unavailable'
-            ? 'Unavailable project'
+            ? t('tasksView.unavailableProject')
             : '—'}
         </span>
       }

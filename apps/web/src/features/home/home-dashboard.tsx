@@ -9,6 +9,8 @@ import {
   driveFolderContent,
   drivePinsContent,
 } from '@app/features/drive-view/drive-hosted-content';
+import { useOpenFeedPage } from '@app/features/feed/context/feed-context';
+import { FeedWidget } from '@app/features/feed/FeedWidget';
 import { openEntityInSplitFromUnifiedList } from '@app/features/next-soup/utils';
 import {
   tasksTabSearch,
@@ -404,12 +406,17 @@ function ConnectedStatusWidget() {
 
   const disk = (): HomeIndicator => {
     if (!queryReadyGate(quota)) return { failed: quota.isError };
-    const { quota_bytes, used_bytes = 0, documents } = quota.data;
+    const {
+      quota_bytes,
+      used_bytes = 0,
+      documents,
+      usage_complete,
+    } = quota.data;
     if (quota_bytes === undefined) return { failed: true };
     const total = formatStorageBytes(quota_bytes);
-    // The server does not add ordinary uploads to `used_bytes` yet, so with
-    // files on the disk the number is only a lower bound.
-    const undercounted = documents > 0;
+    // Files uploaded before sizes were counted are missing from the number
+    // until the account is recounted, so for it this is only a lower bound.
+    const undercounted = !usage_complete && documents > 0;
     const usage = () => {
       if (used_bytes === 0)
         return undercounted
@@ -469,6 +476,18 @@ function ActivityDock() {
   return <HomeWidgetList state={rows} empty={t('home.activityEmpty')} />;
 }
 
+function FeedHomeWidget() {
+  const openFeed = useOpenFeedPage();
+  return (
+    <HomeWidgetFrame
+      id="feed"
+      actions={[{ label: t('home.open'), onClick: openFeed }]}
+    >
+      <FeedWidget onOpenFeed={openFeed} />
+    </HomeWidgetFrame>
+  );
+}
+
 function HomeWidget(props: { id: HomeWidgetId }) {
   const navigation = useHomeNavigation();
   const section = (viewId: string, label = t('home.open')) => ({
@@ -482,6 +501,7 @@ function HomeWidget(props: { id: HomeWidgetId }) {
     .with('ask-rox', () => <ConnectedAskRoxWidget />)
     .with('my-tasks', () => <MyTasksWidget />)
     .with('drive-pinned', () => <DrivePinsWidget />)
+    .with('feed', () => <FeedHomeWidget />)
     .with('shortcuts', () => <ShortcutsWidget />)
     .with('video-lessons', () => <VideoLessonsWidget />)
     .with('recent-sessions', (id) => (

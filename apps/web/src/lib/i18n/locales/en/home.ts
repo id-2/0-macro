@@ -11,6 +11,20 @@ export default {
   editTitle: 'Arranging widgets',
   editHelp:
     'Drag a widget, or use its arrow buttons. Pick a width for each one. Changes are saved when you press Done.',
+  sourcePersonal: 'You see your own layout.',
+  sourceTeam:
+    "You see your team's layout and will follow its changes until you save your own.",
+  sourceGlobal:
+    'You see the shared layout and will follow its changes until you save your own.',
+  sourceBuiltin: 'You see the standard layout.',
+  saveFailed: 'The layout was not saved. Try again.',
+  teamDefaultTitle: 'Team layout',
+  teamDefaultHelp:
+    'New members and everyone who has not saved their own layout see the team layout. Saved personal layouts stay as they are.',
+  teamDefaultSave: 'Make this the team layout',
+  teamDefaultSaved: 'Team layout saved',
+  teamDefaultClear: 'Remove team layout',
+  teamDefaultCleared: 'Team layout removed',
   catalogTitle: 'Widgets',
   catalogHelp: 'Ticked widgets are shown on Home.',
   widthLabel: 'Width: {{title}}',
@@ -61,11 +75,11 @@ export default {
   diskTitle: 'Disk space',
   diskUsage: '{{used}} of {{quota}}',
   diskHint:
-    'Space taken by your files out of your personal storage. Team storage is counted separately.',
+    'Space taken by your files out of your personal storage. Files in the trash count until they are deleted for good. Team storage is counted separately.',
   diskTotal: '{{quota}} total',
   diskAtLeast: 'At least {{used}} of {{quota}}',
   diskNotCounted:
-    'You have files, but their size has not been counted yet, so the real use is higher.',
+    'Files uploaded earlier are not counted yet, so the real use may be higher.',
   askTitle: 'Ask Rox',
   askHint:
     'Starts a new chat with an agent and opens it in a panel on the right. Your message is sent as the first one.',
@@ -132,6 +146,9 @@ export default {
   shortcutSettings: 'Settings',
   shortcutUndo: 'Undo',
   shortcutAll: 'All shortcuts',
+  feedTitle: 'Feed',
+  feedHint:
+    'Rox news and community posts, newest first. Open a post to read it in the feed.',
   videosTitle: 'Video lessons',
   videosHint: 'Short videos about Home, agents and databases.',
   videosTouch: 'Video lessons can be watched on a computer.',

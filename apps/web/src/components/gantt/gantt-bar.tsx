@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { cn, Layer } from '@ui';
 import { endOfDay, startOfDay } from 'date-fns';
 import {
@@ -177,10 +178,13 @@ export function GanttBar(
         const dates = () => {
           const exact = timedRange();
           if (exact) return formatGanttTimeRange(exact, local.wholeDay);
-          return `${formatGanttDay(bar().start)} → ${bar().end === undefined ? 'No end date' : formatGanttDay(bar().end!)}`;
+          return `${formatGanttDay(bar().start)} → ${bar().end === undefined ? t('tasksView.timelineNoEndDate') : formatGanttDay(bar().end!)}`;
         };
         const description = () =>
-          `${local.title ?? 'Timeline item'}: ${dates()}`;
+          t('tasksView.timelineItemDates', {
+            title: local.title ?? t('tasksView.timelineItem'),
+            dates: dates(),
+          });
         const dragged = () => {
           const exact = timedRange();
           if (exact)

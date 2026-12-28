@@ -1,3 +1,4 @@
+import { ContentScale } from '@app/components/view-shell';
 import { TasksControls } from '@app/features/tasks-view/components/TasksControls';
 import { TaskList } from '@app/features/tasks-view/components/task-list/TaskList';
 import { useTasksDataSource } from '@app/features/tasks-view/queries/use-tasks-query';
@@ -102,35 +103,39 @@ function RecordTasksBody(props: { scope: CrmRecordScope }) {
       createAction={{ label: t('crmExtra.newTask'), onClick: composeTask }}
       toolbarCreate
     >
-      <TaskList
-        loadingContent={<CrmListSkeleton label={t('crmExtra.loadingTasks')} />}
-        errorContent={
-          <CrmListError
-            title={t('crmExtra.tasksFailed')}
-            onRetry={() => source.refresh()}
-          />
-        }
-        emptyContent={
-          state.search.trim() && source.hasMore() ? (
-            <span>{t('crmExtra.searchMoreTasks')}</span>
-          ) : state.search.trim() ? (
-            <CrmListSearchEmpty
-              title={t('crmExtra.noTasksMatch')}
-              onClearSearch={() => setState('search', '')}
+      <ContentScale>
+        <TaskList
+          loadingContent={
+            <CrmListSkeleton label={t('crmExtra.loadingTasks')} />
+          }
+          errorContent={
+            <CrmListError
+              title={t('crmExtra.tasksFailed')}
+              onRetry={() => source.refresh()}
             />
-          ) : (
-            <CrmListEmpty
-              title={t('crmExtra.noTasks')}
-              graphic={EmptyStateTasksGraphic}
-              description={t('crmExtra.noTasksHint')}
-              action={{ label: t('crmExtra.newTask'), onClick: composeTask }}
-            />
-          )
-        }
-        ref={(element) => {
-          listElement = element;
-        }}
-      />
+          }
+          emptyContent={
+            state.search.trim() && source.hasMore() ? (
+              <span>{t('crmExtra.searchMoreTasks')}</span>
+            ) : state.search.trim() ? (
+              <CrmListSearchEmpty
+                title={t('crmExtra.noTasksMatch')}
+                onClearSearch={() => setState('search', '')}
+              />
+            ) : (
+              <CrmListEmpty
+                title={t('crmExtra.noTasks')}
+                graphic={EmptyStateTasksGraphic}
+                description={t('crmExtra.noTasksHint')}
+                action={{ label: t('crmExtra.newTask'), onClick: composeTask }}
+              />
+            )
+          }
+          ref={(element) => {
+            listElement = element;
+          }}
+        />
+      </ContentScale>
     </RecordSection>
   );
 }

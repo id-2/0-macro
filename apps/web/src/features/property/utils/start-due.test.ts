@@ -1,5 +1,6 @@
 import { formatDuration } from '@app/components/date-time-range/time-options';
 import { interfaceLanguageReady, setInterfaceLanguage } from '@app/lib/i18n';
+import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
 import {
   afterAll,
   afterEach,
@@ -33,6 +34,14 @@ import {
   timelineDates,
   withStartDateBeforeDue,
 } from './start-due';
+
+// These tests read the English texts.
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const NOW = new Date(2026, 10, 20);
 
@@ -1007,9 +1016,7 @@ describe('pickerTimeOptions', () => {
     setInterfaceLanguage('en');
   });
 
-  // The picker isn't translated yet: German lengths ("2 Std.") beside its
-  // English labels would mix two languages in one list.
-  it("keeps due times' lengths English in another interface language", async () => {
+  it("gives due times' lengths in the interface language", async () => {
     setInterfaceLanguage('de');
     await interfaceLanguageReady(10_000);
     expect(formatDuration(120)).toBe('2 Std.');
@@ -1025,7 +1032,7 @@ describe('pickerTimeOptions', () => {
     );
 
     expect(options.find((option) => option.value === '16:00')?.detail).toBe(
-      '2h'
+      '2 Std.'
     );
   });
 });

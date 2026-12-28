@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Skeleton } from '@ui/components/Skeleton';
 import { For, Match, Switch } from 'solid-js';
 import type { TasksViewState } from './types';
@@ -43,7 +44,7 @@ export function GanttSkeleton(props: { label: string; rows?: number }) {
 export function TaskRowsSkeleton(props: { label?: string; count?: number }) {
   return (
     <Skeleton.List
-      label={props.label ?? 'Loading tasks'}
+      label={props.label ?? t('tasksView.loadingTasks')}
       count={props.count ?? 8}
       variant="entity"
       class="min-h-0 flex-1 overflow-hidden px-2"
@@ -56,10 +57,13 @@ export function TasksSkeleton(props: { layout: TasksViewState['layout'] }) {
   return (
     <Switch fallback={<TaskRowsSkeleton />}>
       <Match when={props.layout === 'board'}>
-        <Skeleton.Board label="Loading tasks" class="min-h-0 flex-1" />
+        <Skeleton.Board
+          label={t('tasksView.loadingTasks')}
+          class="min-h-0 flex-1"
+        />
       </Match>
       <Match when={props.layout === 'gantt'}>
-        <GanttSkeleton label="Loading timeline" />
+        <GanttSkeleton label={t('tasksView.loadingTimeline')} />
       </Match>
     </Switch>
   );

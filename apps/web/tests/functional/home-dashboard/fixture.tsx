@@ -1,4 +1,7 @@
 import '../../../src/index.css';
+import { FeedContextProvider } from '@app/features/feed/context/feed-context';
+import { FeedWidget } from '@app/features/feed/FeedWidget';
+import { createFeedSession } from '@app/features/feed/primitives/feed-session';
 import { HomeBentoView } from '@app/features/home/bento/HomeBentoView';
 import {
   HomeWidgetFrame,
@@ -18,6 +21,9 @@ import { macroDarkTheme } from '@app/features/theme/themes/rox-dark';
 import { macroLightTheme } from '@app/features/theme/themes/rox-light';
 import { applyTheme } from '@app/features/theme/utils/themeUtils';
 import { setInterfaceLanguage, t } from '@app/lib/i18n';
+import { queryClient } from '@queries/client';
+import type { FeedPost, RoxFeedApi } from '@queries/rox-feed/rox-feed';
+import { QueryClientProvider } from '@tanstack/solid-query';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 
@@ -53,6 +59,36 @@ const LISTS: Partial<Record<HomeWidgetId, HomeListState>> = {
   'drive-pinned': { status: 'ready', items: [] },
   'agents-mail': { status: 'error', items: [], retry: () => {} },
 };
+
+const feedApi: Partial<RoxFeedApi> = {
+  page: async () => [
+    {
+      id: 'post',
+      title: 'Что нового на Главной',
+      sourceName: 'Rox',
+      publishedAt: CHECKED_AT.toISOString(),
+      viewsCount: 0,
+    } as FeedPost,
+  ],
+  categories: async () => [],
+};
+
+function FixtureFeed() {
+  const session = createFeedSession('reader');
+  return (
+    <FeedContextProvider
+      value={{
+        userId: () => 'reader',
+        session: () => session,
+        api: feedApi as RoxFeedApi,
+      }}
+    >
+      <HomeWidgetFrame id="feed">
+        <FeedWidget onOpenFeed={() => {}} />
+      </HomeWidgetFrame>
+    </FeedContextProvider>
+  );
+}
 
 function HomeFixture() {
   const [draft, setDraft] = createSignal('');
@@ -95,6 +131,7 @@ function HomeFixture() {
         />
       );
     if (id === 'shortcuts') return <ShortcutsWidget />;
+    if (id === 'feed') return <FixtureFeed />;
     if (id === 'video-lessons') return <VideoLessonsWidget />;
     return (
       <HomeWidgetFrame
@@ -127,4 +164,11 @@ setInterfaceLanguage('ru');
 applyTheme(
   params.get('theme') === 'dark' ? macroDarkTheme.id : macroLightTheme.id
 );
-render(() => <HomeFixture />, document.getElementById('root')!);
+render(
+  () => (
+    <QueryClientProvider client={queryClient}>
+      <HomeFixture />
+    </QueryClientProvider>
+  ),
+  document.getElementById('root')!
+);

@@ -1,3 +1,4 @@
+import { ContentScale } from '@app/components/view-shell';
 import { Match, Suspense, Switch } from 'solid-js';
 import { TaskList, type TaskListProps } from './components/task-list/TaskList';
 import { TasksBoard } from './tasks-board';
@@ -13,28 +14,30 @@ export function TasksContent(props: TaskListProps) {
     <Suspense
       fallback={props.loadingContent ?? <TasksSkeleton layout={state.layout} />}
     >
-      <Switch>
-        <Match when={state.layout === 'board'}>
-          <TasksBoard ref={props.ref} />
-        </Match>
-        <Match when={state.layout === 'gantt'}>
-          <TasksGantt ref={props.ref} />
-        </Match>
-        {/* A tree URL draws the plain list until the tree rows land. */}
-        <Match when={state.layout === 'list' || state.layout === 'tree'}>
-          <TaskList
-            ref={props.ref}
-            referencePropertyIds={props.referencePropertyIds}
-            emptyContent={props.emptyContent}
-            loadingContent={props.loadingContent}
-            errorContent={props.errorContent}
-            listStart={props.listStart}
-            scrollContainer={props.scrollContainer}
-            scrollStart={props.scrollStart}
-            stickyInset={props.stickyInset}
-          />
-        </Match>
-      </Switch>
+      <ContentScale>
+        <Switch>
+          <Match when={state.layout === 'board'}>
+            <TasksBoard ref={props.ref} />
+          </Match>
+          <Match when={state.layout === 'gantt'}>
+            <TasksGantt ref={props.ref} />
+          </Match>
+          {/* A tree URL draws the plain list until the tree rows land. */}
+          <Match when={state.layout === 'list' || state.layout === 'tree'}>
+            <TaskList
+              ref={props.ref}
+              referencePropertyIds={props.referencePropertyIds}
+              emptyContent={props.emptyContent}
+              loadingContent={props.loadingContent}
+              errorContent={props.errorContent}
+              listStart={props.listStart}
+              scrollContainer={props.scrollContainer}
+              scrollStart={props.scrollStart}
+              stickyInset={props.stickyInset}
+            />
+          </Match>
+        </Switch>
+      </ContentScale>
     </Suspense>
   );
 }

@@ -153,4 +153,5 @@ export default {
   collapseNamed: 'Collapse {{name}}',
   expandNamed: 'Expand {{name}}',
   untitledChat: 'Untitled chat',
+  documentation: 'Documentation',
 };

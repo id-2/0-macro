@@ -3,6 +3,10 @@ import { Gantt } from '@app/components/gantt/gantt';
 import type { GanttGroupMove } from '@app/components/gantt/gantt-group-drag';
 import { ganttGroupPlacement } from '@app/components/gantt/gantt-group-placement';
 import {
+  type ActiveFilter,
+  ActiveFilters,
+  ContentScale,
+  ContentScaleDropdown,
   ListFilterDropdown,
   type ListFilterGroup,
   ListGroupDropdown,
@@ -18,8 +22,10 @@ import {
 } from '@app/components/view-shell/ListHeader';
 import { MobileListLayout } from '@app/components/view-shell/MobileListLayout';
 import { ViewCreateButton } from '@app/components/view-shell/ViewCreateButton';
+import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
+import { createLabelCollapse } from '@core/signal/create-label-collapse';
 import { compareDateDesc } from '@core/util/date';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { buildStartDateDefaultProperty } from '@entity/extractors-property/property-helpers';
@@ -33,6 +39,8 @@ import {
   SYSTEM_PROPERTY_IDS,
 } from '@property/identifiers';
 import { getEntityValues } from '@property/utils';
+import { localeDateFormat } from '@property/utils/date-format';
+import { formatOptionValue } from '@property/utils/formatting';
 import { agentDisplayName } from '@queries/bots/profiles';
 import { Button, ButtonGroup, Dropdown, Input } from '@ui';
 import {
@@ -84,6 +92,16 @@ import { ProjectsList } from './projects-list';
 
 type FilterGroup = ProjectFilterGroup;
 
+/** A `YYYY-MM-DD` day as the interface language writes it. */
+const dayName = (day: string) =>
+  day &&
+  localeDateFormat('filter-day', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T00:00:00Z`));
+
 export function ProjectsCollection(props: {
   onOpen(id: string, metadata?: ProjectListActivation): void;
   createAssigneeName: (id: Accessor<string>) => Accessor<string>;
@@ -111,8 +129,8 @@ export function ProjectsCollection(props: {
   const title = () => {
     const view = savedViews?.draft.view();
     if (view?.kind === 'saved') return view.record.name;
-    if (view?.kind === 'new') return 'New view';
-    return props.title ?? 'Projects';
+    if (view?.kind === 'new') return t('viewMenus.newView');
+    return props.title ?? t('tasksView.projects');
   };
   const ready = () => {
     const view = savedViews?.draft.view();
@@ -122,6 +140,10 @@ export function ProjectsCollection(props: {
   let grid: HTMLDivElement | undefined;
   let timeline: HTMLDivElement | undefined;
   let focusSearch: (() => void) | undefined;
+  const [actions, setActions] = createSignal<HTMLDivElement>();
+  const collapsed = createLabelCollapse(actions, () => ['optionLabels'], {
+    watchContent: true,
+  });
   const [openMenu, setOpenMenu] = createSignal<'filters' | 'sort'>();
   const isGantt = () =>
     props.ganttEnabled && !isTouchDevice() && collection.layout() === 'gantt';
@@ -140,7 +162,7 @@ export function ProjectsCollection(props: {
   const filters = (): ListFilterGroup<FilterGroup, string>[] => [
     ...(['status', 'priority'] as const).map((id) => ({
       id,
-      label: id === 'status' ? 'Status' : 'Priority',
+      label: id === 'status' ? t('viewMenus.status') : t('viewMenus.priority'),
       selectionMode: 'single' as const,
       options:
         definition(
@@ -152,7 +174,7 @@ export function ProjectsCollection(props: {
             ? [
                 {
                   id: option.id,
-                  label: option.value.value,
+                  label: formatOptionValue(option),
                   icon: () => (
                     <PropertyValueIcon optionId={option.id} class="size-3.5" />
                   ),
@@ -163,9 +185,9 @@ export function ProjectsCollection(props: {
     })),
     {
       id: 'assignee',
-      label: 'Assignee',
+      label: t('viewMenus.assignee'),
       selectionMode: 'single',
-      options: [{ id: 'me', label: 'Assigned to me' }],
+      options: [{ id: 'me', label: t('viewMenus.assignedToMe') }],
     },
   ];
   const clearFilters = () => {
@@ -180,9 +202,39 @@ export function ProjectsCollection(props: {
     Number(Boolean(collection.priority())) +
     Number(collection.mine()) +
     Number(Boolean(collection.dueAfter() || collection.dueBefore()));
-  const filtered = () =>
-    collection.scope() !== 'all' ||
-    Boolean(collection.search().trim() || activeCount());
+  const activeFilters = (): ActiveFilter[] => {
+    const active: ActiveFilter[] = filters().flatMap((group) => {
+      const values = group.options.filter((option) =>
+        isFilterSelected(group.id, option.id)
+      );
+      return values.length
+        ? [
+            {
+              id: group.id,
+              label: group.label,
+              values: values.map((option) => option.label),
+              onRemove: () => selectFilter(group.id, '', false),
+            },
+          ]
+        : [];
+    });
+    if (collection.dueAfter() || collection.dueBefore())
+      active.push({
+        id: 'due',
+        label: t('viewMenus.dueDate'),
+        values: [
+          t('viewMenus.customRangeSummary', {
+            start: dayName(collection.dueAfter()) || t('viewMenus.any'),
+            end: dayName(collection.dueBefore()) || t('viewMenus.any'),
+          }),
+        ],
+        onRemove: () => {
+          collection.setDueAfter('');
+          collection.setDueBefore('');
+        },
+      });
+    return active;
+  };
   // The timeline takes the grid's place, so focus follows the layout shown.
   const focusList = () => {
     if (isGantt())
@@ -356,21 +408,21 @@ export function ProjectsCollection(props: {
     scopeId: props.scopeId,
     enabled: props.isActive,
     search: {
-      description: 'Search projects',
+      description: () => t('viewMenus.searchProjectsLabel'),
       run: () => {
         focusSearch?.();
         return true;
       },
     },
     filter: {
-      description: 'Filter projects',
+      description: () => t('tasksView.filterProjects'),
       run: () => {
         setOpenMenu('filters');
         return true;
       },
     },
     sort: {
-      description: 'Sort projects',
+      description: () => t('tasksView.sortProjects'),
       run: () => {
         setOpenMenu('sort');
         return true;
@@ -381,8 +433,9 @@ export function ProjectsCollection(props: {
     <Show when={!isTouchDevice()}>
       <ViewLayoutDropdown
         grouped
+        showValue={!collapsed('optionLabels')}
         size="icon-md"
-        label="Project layout"
+        label={t('tasksView.projectLayout')}
         layouts={props.ganttEnabled ? ['list', 'gantt'] : ['list']}
         value={isGantt() ? 'gantt' : 'list'}
         onChange={(layout) => {
@@ -394,8 +447,9 @@ export function ProjectsCollection(props: {
   const sortControl = () => (
     <ListSortDropdown
       grouped
+      showValue={!collapsed('optionLabels')}
       size="icon-md"
-      label="Sort projects"
+      label={t('tasksView.sortProjects')}
       value={collection.sort()}
       options={[...PROJECT_SORT_OPTIONS]}
       onChange={collection.setSort}
@@ -406,8 +460,9 @@ export function ProjectsCollection(props: {
   const groupControl = () => (
     <ListGroupDropdown
       grouped
+      showValue={!collapsed('optionLabels')}
       size="icon-md"
-      label="Group projects"
+      label={t('tasksView.groupProjects')}
       value={collection.groupBy()}
       options={[...PROJECT_GROUP_OPTIONS]}
       onChange={collection.setGroupBy}
@@ -428,7 +483,7 @@ export function ProjectsCollection(props: {
     <ListFilterDropdown
       grouped
       size={activeCount() ? 'md' : 'icon-md'}
-      label="Filter projects"
+      label={t('tasksView.filterProjects')}
       activeCount={activeCount()}
       groups={filters()}
       open={openMenu() === 'filters'}
@@ -442,8 +497,8 @@ export function ProjectsCollection(props: {
     <Dropdown>
       <Dropdown.Trigger
         as={ButtonGroup.Button}
-        aria-label="Filter due date"
-        tooltip="Filter due date"
+        aria-label={t('tasksView.filterDueDate')}
+        tooltip={t('tasksView.filterDueDate')}
         variant="ghost"
         size="icon-md"
       >
@@ -452,7 +507,7 @@ export function ProjectsCollection(props: {
       <Dropdown.Content>
         <div class="flex flex-col gap-3 p-2">
           <label class="flex flex-col gap-1 text-xs">
-            From
+            {t('viewMenus.from')}
             <Input
               type="date"
               value={collection.dueAfter()}
@@ -462,7 +517,7 @@ export function ProjectsCollection(props: {
             />
           </label>
           <label class="flex flex-col gap-1 text-xs">
-            Through
+            {t('viewMenus.through')}
             <Input
               type="date"
               value={collection.dueBefore()}
@@ -479,7 +534,7 @@ export function ProjectsCollection(props: {
               collection.setDueBefore('');
             }}
           >
-            Clear dates
+            {t('tasksView.clearDates')}
           </Button>
         </div>
       </Dropdown.Content>
@@ -493,7 +548,7 @@ export function ProjectsCollection(props: {
           search={
             <ListHeaderSearch
               wide
-              label="Search projects"
+              label={t('viewMenus.searchProjectsLabel')}
               value={collection.search()}
               onValueChange={collection.setSearch}
               focusResults={focusList}
@@ -518,22 +573,27 @@ export function ProjectsCollection(props: {
     >
       <Show when={!isTouchDevice()}>
         <ListHeader
+          actionsRef={setActions}
           title={<ViewSidebar.Title caret={false}>{title()}</ViewSidebar.Title>}
         >
           <ProjectSavedViewActions />
-          <HeaderActionGroup label="Project view options" size="md">
+          <HeaderActionGroup
+            label={t('tasksView.projectViewOptions')}
+            size="md"
+          >
             {layoutControl()}
             {sortControl()}
             {groupControl()}
+            <ContentScaleDropdown grouped />
           </HeaderActionGroup>
           {props.createAction ?? (
             <ViewCreateButton
-              aria-label="New project"
+              aria-label={t('viewMenus.newProject')}
               onClick={() => props.onCreate()}
             />
           )}
           <ListHeaderSearch
-            label="Search projects"
+            label={t('viewMenus.searchProjectsLabel')}
             value={collection.search()}
             onValueChange={collection.setSearch}
             focusResults={focusList}
@@ -541,162 +601,204 @@ export function ProjectsCollection(props: {
               focusSearch = focus;
             }}
           />
-          <HeaderActionGroup label="Project filters" size="md">
+          <HeaderActionGroup label={t('tasksView.projectFilters')} size="md">
             {filterControl()}
             {dueDateControl()}
           </HeaderActionGroup>
         </ListHeader>
       </Show>
-      <ViewShell.Content>
+      <ViewShell.Content class="flex flex-col">
         <ProjectSavedViewStatus />
+        <div
+          class="shrink-0"
+          classList={{
+            'touch:pt-(--mobile-content-inset-top)': activeFilters().length > 0,
+          }}
+        >
+          <ActiveFilters
+            filters={activeFilters()}
+            count={
+              collection.state().kind === 'ready'
+                ? { value: collection.count(), hasMore: collection.hasMore() }
+                : undefined
+            }
+            onClear={clearFilters}
+            onEmptied={focusList}
+          />
+        </div>
         <Show
           when={ready()}
           fallback={
             <Show when={savedViews?.draft.view().kind === 'loading'}>
-              <ProjectRowsSkeleton label="Loading view" />
+              <ProjectRowsSkeleton label={t('tasksView.loadingView')} />
             </Show>
           }
         >
-          <Show
-            when={isGantt()}
-            fallback={
-              <ProjectsList
-                collection={collection}
-                commands={commands}
-                definitions={definitions.properties}
-                scopeId={props.scopeId}
-                isActive={props.isActive}
-                canOpenInNewSplit={props.canOpenInNewSplit}
-                onOpen={props.onOpen}
-                onCopyLink={props.onCopyLink}
-                onCopyId={props.onCopyId}
-                onChangeIcon={props.onChangeIcon}
-                onShare={props.onShare}
-                ref={(element) => {
-                  grid = element;
-                }}
-                loadingContent={<ProjectRowsSkeleton />}
-                errorContent={
-                  <div
-                    role="alert"
-                    class="grid flex-1 place-items-center gap-3 text-sm text-ink-muted"
-                  >
-                    <span>Projects couldn’t be loaded.</span>
-                    <Button
-                      variant="ghost"
-                      onClick={() =>
-                        fireAndForget(collection.refresh(), 'projects')
-                      }
-                    >
-                      Try again
-                    </Button>
-                  </div>
-                }
-                emptyContent={
-                  <ProjectsEmptyState
-                    filtered={filtered()}
-                    onCreate={() => props.onCreate()}
-                    onClearFilters={
-                      activeCount() || collection.search().trim()
-                        ? () => {
+          <div
+            class="min-h-0 flex-1"
+            style={{
+              // The chips already clear the floating touch header.
+              '--mobile-content-inset-top':
+                isTouchDevice() && activeFilters().length > 0
+                  ? '0px'
+                  : undefined,
+            }}
+          >
+            <ContentScale>
+              <Show
+                when={isGantt()}
+                fallback={
+                  <ProjectsList
+                    collection={collection}
+                    commands={commands}
+                    definitions={definitions.properties}
+                    scopeId={props.scopeId}
+                    isActive={props.isActive}
+                    canOpenInNewSplit={props.canOpenInNewSplit}
+                    onOpen={props.onOpen}
+                    onCopyLink={props.onCopyLink}
+                    onCopyId={props.onCopyId}
+                    onChangeIcon={props.onChangeIcon}
+                    onShare={props.onShare}
+                    ref={(element) => {
+                      grid = element;
+                    }}
+                    loadingContent={<ProjectRowsSkeleton />}
+                    errorContent={
+                      <div
+                        role="alert"
+                        class="grid flex-1 place-items-center gap-3 text-sm text-ink-muted"
+                      >
+                        <span>{t('tasksView.projectsLoadFailed')}</span>
+                        <Button
+                          variant="ghost"
+                          onClick={() =>
+                            fireAndForget(collection.refresh(), 'projects')
+                          }
+                        >
+                          {t('tasksView.tryAgain')}
+                        </Button>
+                      </div>
+                    }
+                    emptyContent={
+                      <Show
+                        when={collection.emptiness() !== 'checking'}
+                        fallback={<ProjectRowsSkeleton />}
+                      >
+                        <ProjectsEmptyState
+                          scope={collection.scope()}
+                          noMatches={collection.emptiness() === 'no-matches'}
+                          onCreate={() => props.onCreate()}
+                          onClearFilters={() => {
                             clearFilters();
                             collection.setSearch('');
-                          }
-                        : undefined
+                          }}
+                        />
+                      </Show>
                     }
                   />
                 }
-              />
-            }
-          >
-            <ProjectsGantt
-              collection={collection}
-              startDates={startDatesEnabled()}
-              items={ganttRows.items}
-              groupMoves={{
-                scope: groupMoveScope(),
-                canDrag: canDragProject,
-                canDrop: (move) => !!resolveGroupMove(move),
-                getPlacement: (move) =>
-                  ganttGroupPlacement({
-                    items: ganttRows.items(),
-                    move,
-                    getEntity: (row) =>
-                      row.kind === 'entity' ? row.entity : undefined,
-                    getGroup: (row) =>
-                      row.kind === 'section-header' ? undefined : row.groupId,
-                    compare: (left, right) => {
-                      const key =
-                        collection.sort() === 'created'
-                          ? 'createdAt'
-                          : 'updatedAt';
-                      return compareDateDesc(
-                        left.project[key],
-                        right.project[key]
-                      );
-                    },
-                  }),
-                onMove: moveProjectGroup,
-              }}
-              onOpen={props.onOpen}
-              createAssigneeName={props.createAssigneeName}
-              onCreate={
-                definition(SYSTEM_PROPERTY_IDS.DUE_DATE)?.valueType === 'DATE'
-                  ? (dates) => createOnTimeline(dates.end)
-                  : undefined
-              }
-              ref={(element) => {
-                timeline = element;
-              }}
-              renderEntity={(entity, label) => (
-                <ganttMenus.Menu entity={entity()}>
-                  <Gantt.Row>
-                    {label}
-                    <Gantt.Bar
-                      {...projectTimelineDates(entity(), startDatesEnabled())}
-                      timed={
-                        startDatesEnabled() && projectTimelineTimed(entity())
-                      }
-                      wholeDay={
-                        startDatesEnabled()
-                          ? projectTimelineWholeDayEnd(entity())
-                          : undefined
-                      }
-                      regroup={startDatesEnabled()}
-                      onReschedule={
-                        startDatesEnabled() && canRescheduleProject(entity().id)
-                          ? (range) => rescheduleProject(entity().id, range)
-                          : undefined
-                      }
-                      title={entity().project.name}
-                      deadlineWarning={
-                        statusOptionId(entity()) !==
-                          PROPERTY_OPTION_IDS.STATUS.COMPLETED &&
-                        statusOptionId(entity()) !==
-                          PROPERTY_OPTION_IDS.STATUS.CANCELED
-                      }
-                      onClick={(event) =>
-                        props.onOpen(entity().id, {
-                          event,
-                          newSplit:
-                            event.shiftKey ||
-                            event.ctrlKey ||
-                            event.metaKey ||
-                            event.altKey,
-                        })
-                      }
-                    >
-                      <PropertyValueIcon
-                        optionId={statusOptionId(entity()) ?? ''}
-                        class="size-3.5 shrink-0"
-                      />
-                      <Gantt.BarTitle>{entity().project.name}</Gantt.BarTitle>
-                    </Gantt.Bar>
-                  </Gantt.Row>
-                </ganttMenus.Menu>
-              )}
-            />
-          </Show>
+              >
+                <ProjectsGantt
+                  collection={collection}
+                  startDates={startDatesEnabled()}
+                  items={ganttRows.items}
+                  groupMoves={{
+                    scope: groupMoveScope(),
+                    canDrag: canDragProject,
+                    canDrop: (move) => !!resolveGroupMove(move),
+                    getPlacement: (move) =>
+                      ganttGroupPlacement({
+                        items: ganttRows.items(),
+                        move,
+                        getEntity: (row) =>
+                          row.kind === 'entity' ? row.entity : undefined,
+                        getGroup: (row) =>
+                          row.kind === 'section-header'
+                            ? undefined
+                            : row.groupId,
+                        compare: (left, right) => {
+                          const key =
+                            collection.sort() === 'created'
+                              ? 'createdAt'
+                              : 'updatedAt';
+                          return compareDateDesc(
+                            left.project[key],
+                            right.project[key]
+                          );
+                        },
+                      }),
+                    onMove: moveProjectGroup,
+                  }}
+                  onOpen={props.onOpen}
+                  createAssigneeName={props.createAssigneeName}
+                  onCreate={
+                    definition(SYSTEM_PROPERTY_IDS.DUE_DATE)?.valueType ===
+                    'DATE'
+                      ? (dates) => createOnTimeline(dates.end)
+                      : undefined
+                  }
+                  ref={(element) => {
+                    timeline = element;
+                  }}
+                  renderEntity={(entity, label) => (
+                    <ganttMenus.Menu entity={entity()}>
+                      <Gantt.Row>
+                        {label}
+                        <Gantt.Bar
+                          {...projectTimelineDates(
+                            entity(),
+                            startDatesEnabled()
+                          )}
+                          timed={
+                            startDatesEnabled() &&
+                            projectTimelineTimed(entity())
+                          }
+                          wholeDay={
+                            startDatesEnabled()
+                              ? projectTimelineWholeDayEnd(entity())
+                              : undefined
+                          }
+                          regroup={startDatesEnabled()}
+                          onReschedule={
+                            startDatesEnabled() &&
+                            canRescheduleProject(entity().id)
+                              ? (range) => rescheduleProject(entity().id, range)
+                              : undefined
+                          }
+                          title={entity().project.name}
+                          deadlineWarning={
+                            statusOptionId(entity()) !==
+                              PROPERTY_OPTION_IDS.STATUS.COMPLETED &&
+                            statusOptionId(entity()) !==
+                              PROPERTY_OPTION_IDS.STATUS.CANCELED
+                          }
+                          onClick={(event) =>
+                            props.onOpen(entity().id, {
+                              event,
+                              newSplit:
+                                event.shiftKey ||
+                                event.ctrlKey ||
+                                event.metaKey ||
+                                event.altKey,
+                            })
+                          }
+                        >
+                          <PropertyValueIcon
+                            optionId={statusOptionId(entity()) ?? ''}
+                            class="size-3.5 shrink-0"
+                          />
+                          <Gantt.BarTitle>
+                            {entity().project.name}
+                          </Gantt.BarTitle>
+                        </Gantt.Bar>
+                      </Gantt.Row>
+                    </ganttMenus.Menu>
+                  )}
+                />
+              </Show>
+            </ContentScale>
+          </div>
         </Show>
         <ganttMenus.Dialogs />
       </ViewShell.Content>

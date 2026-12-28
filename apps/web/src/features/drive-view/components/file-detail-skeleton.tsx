@@ -61,7 +61,18 @@ export function FileDetailSkeleton(props: {
   entityType: BlockName;
   label: string;
 }): JSX.Element {
-  const label = () => `Loading ${props.label}`;
+  const label = () =>
+    match(props.entityType)
+      .with('md', () =>
+        props.label === 'task'
+          ? t('tasksView.loadingTask')
+          : t('documentLoading.document')
+      )
+      .with('pdf', () => t('documentLoading.pdf'))
+      .with('code', () => t('documentLoading.code'))
+      .with('image', () => t('documentLoading.image'))
+      .with('video', () => t('documentLoading.video'))
+      .otherwise(() => t('documentLoading.file'));
   return match(props.entityType)
     .with('md', () => <Skeleton.DocPage label={label()} />)
     .with('pdf', () => <Skeleton.DocPage label={label()} variant="pdf" />)

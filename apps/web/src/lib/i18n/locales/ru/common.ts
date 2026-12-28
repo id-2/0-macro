@@ -163,4 +163,5 @@ export default {
   collapseNamed: 'Свернуть {{name}}',
   expandNamed: 'Развернуть {{name}}',
   untitledChat: 'Чат без названия',
+  documentation: 'Документация',
 };
