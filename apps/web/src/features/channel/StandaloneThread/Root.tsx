@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useThreadRepliesQuery } from '@queries/messages/thread-replies';
 import { useMessageTimelineByIdsQuery } from '@queries/messages/timeline';
 import type {
@@ -21,7 +22,7 @@ export function Root(props: RootProps) {
   return (
     <Suspense
       fallback={
-        <Skeleton.Root label="Loading thread" class="block">
+        <Skeleton.Root label={t('channelView.loadingThread')} class="block">
           <Skeleton.List variant="channel-message" count={1} />
           <ThreadRepliesContainer>
             <Skeleton.List variant="channel-message" count={1} />

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { type JSX, Show } from 'solid-js';
 import { InputFlag } from '../Input';
 import type { MessageData } from '../Message';
@@ -49,16 +50,17 @@ export function UnifiedReplyInput(props: {
                 <Show
                   when={!props.threadHasReplies() && props.getTargetMessage()}
                   keyed
-                  fallback="Replying to thread"
+                  fallback={t('channelView.replyingToThread')}
                 >
                   {(target) => (
                     <>
-                      Replying to <SenderName message={target} />
+                      {t('channelView.replyingTo')}{' '}
+                      <SenderName message={target} />
                     </>
                   )}
                 </Show>
               }
-              dismissLabel="Stop replying"
+              dismissLabel={t('channelView.stopReplying')}
               onActivate={() => props.onNavigateToTarget()}
               onDismiss={() => props.onExit()}
             />

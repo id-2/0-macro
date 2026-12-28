@@ -1,4 +1,5 @@
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
+import { t } from '@app/lib/i18n';
 import { useMessageActionDrawer } from '@channel/Mobile/message-action-drawer-context';
 import { touchHandler } from '@core/directive/touchHandler';
 import type { MessageActions, MessageData } from '@core/messages/types';
@@ -143,7 +144,9 @@ function DeletedMessageLayout() {
         placement="content"
         class="ph-no-capture flex min-h-(--user-icon-width) items-center"
       >
-        <p class="text-sm text-ink-muted italic">This message was deleted.</p>
+        <p class="text-sm text-ink-muted italic">
+          {t('channelView.messageDeleted')}
+        </p>
       </Message.Slot>
     </Message.Layout>
   );

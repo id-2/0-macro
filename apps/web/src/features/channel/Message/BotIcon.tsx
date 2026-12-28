@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { staticFileSizedUrl } from '@core/constant/servers';
 import { Avatar, type AvatarSize } from '@ui';
 import { Show } from 'solid-js';
@@ -38,7 +39,7 @@ export function BotIcon(props: BotIconProps) {
               // shows surface color rather than what's behind it.
               class="bg-surface"
               src={staticFileSizedUrl(url, 'small')}
-              alt={props.name ?? 'Bot'}
+              alt={props.name ?? t('channelView.bot')}
               onError={(e) => {
                 if (!triedFallback) {
                   triedFallback = true;
