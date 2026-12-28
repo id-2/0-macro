@@ -9,6 +9,8 @@ use super::*;
 #[test]
 fn allowed_original_urls_are_accepted() {
     for original_url in [
+        "rox:///login",
+        "rox:///github-link-callback",
         "macro://login",
         "macro:///welcome",
         "macro:///otherthing",
