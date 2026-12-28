@@ -44,7 +44,8 @@ instead.
   to do those in Rox.
 - Rox refuses a managed client (403) anything that would outlast your
   access, move money, or can't be undone: webhooks, public links, giving
-  other accounts access, channel join links and adding channel participants,
+  other accounts access, channel join links, adding channel participants or
+  sharing an item with a channel,
   team invites and member or role changes, push devices, connectors and MCP
   servers, bots and agents, computer settings, billing, permanent deletes,
   and routines that run as them. Tell them to do it themselves; don't retry

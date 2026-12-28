@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT user_id\n        FROM team_user\n        WHERE team_id = $1\n        ORDER BY (team_role = 'owner') DESC, (team_role = 'admin') DESC, user_id\n        LIMIT 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5548428cd17f71774ee286d9a888913591034b5c2ac28d9294173355bbabbb18"
+}

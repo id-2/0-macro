@@ -488,6 +488,10 @@ const SEND_MESSAGE: Operations = &[
         "/messages/{parent_type}/{parent_id}/items/{id}/reactions",
     ),
     ("PATCH", "/messages/{parent_type}/{parent_id}/threads/{id}"),
+    (
+        "POST",
+        "/messages/{parent_type}/{parent_id}/threads/{id}/move",
+    ),
     ("POST", "/messages/{parent_type}/{parent_id}/typing"),
     ("POST", "/v1/user_notifications/send"),
 ];
@@ -1054,4 +1058,8 @@ const OWNER_ONLY: Operations = &[
     ("POST", "/user/workspace-layouts"),
     ("PATCH", "/user/workspace-layouts/{id}"),
     ("DELETE", "/user/workspace-layouts/{id}"),
+    ("PUT", "/user/home-layout"),
+    ("DELETE", "/user/home-layout"),
+    ("PUT", "/team/home-layout"),
+    ("DELETE", "/team/home-layout"),
 ];

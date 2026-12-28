@@ -103,6 +103,14 @@ describe('decodeActivityEvent', () => {
     ).toBe('crm-company');
   });
 
+  it('decodes agent sessions, so their rows can show the title', () => {
+    expect(
+      decodeActivityEvent({ ...createdEvent, entityType: 'AGENT_SESSION' })
+        .entityType
+    ).toBe('agent-session');
+    expect(decodeToolEntityType('agent_session')).toBe('agent-session');
+  });
+
   it('decodes database activity now that its editor is available', () => {
     expect(
       decodeActivityEvent({ ...createdEvent, entityType: 'DATABASE' })

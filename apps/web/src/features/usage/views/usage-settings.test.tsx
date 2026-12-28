@@ -458,6 +458,37 @@ it('shows masked status and error alert when public stats sync fails', () => {
   expect(screen.queryByRole('button', { name: 'Admin Studio' })).toBeNull();
 });
 
+it('claims nothing about the public name while it is unknown', () => {
+  const lab = createBillingLab('pro');
+  render(() => (
+    <UsageSettingsView
+      context={{
+        ...lab.usage,
+        publicStats: {
+          visibility: () => undefined,
+          handle: () => null,
+          isOwner: () => false,
+          pending: () => false,
+          error: () => 'Sign in on stats.rox.one to sync visibility.',
+          toggleVisibility: async () => {},
+          openStatsPortal: () => {},
+          openMyProfile: () => {},
+          openAdminStudio: () => {},
+        },
+      }}
+    />
+  ));
+
+  expect(screen.queryByText(/^Visible:/)).toBeNull();
+  expect(screen.queryByText(/^Hidden:/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Hide username' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Show username' })).toBeNull();
+  expect(screen.getByRole('alert')).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Open stats.rox.one' })
+  ).toBeTruthy();
+});
+
 it('tells an agent account it has no Rox AI, with no meter or offers', () => {
   const lab = createBillingLab('team-agent-account');
   render(() => <UsageSettingsView context={lab.usage} />);

@@ -91,6 +91,15 @@ const proxyOrigin: string | undefined =
     : resolveProxyOrigin(rawLocalBackendOrigin);
 const wsProxyOrigin = proxyOrigin?.replace(/^http/, 'ws');
 
+// A production bundle served from its own origin (the desktop app on
+// `tauri://`) for a deployment that puts every service behind one public
+// origin. 'same-origin' is the origin a web bundle is served from. Unset =>
+// the hosted gateway.
+const selfHostedOrigin =
+  import.meta.env.MODE === 'production'
+    ? parseSelfHostedOrigin(import.meta.env.VITE_ROX_SELF_HOSTED_ORIGIN)
+    : undefined;
+
 // Follow the page's hostname (keeping the proxy's port) so the app works from
 // any `*.localhost` alias. Hostnames get separate cookie jars, so opening tabs
 // like alice.localhost:8090 / carol.localhost:8090 gives each seeded persona an
@@ -112,7 +121,9 @@ function resolveProxyOrigin(configured: string | undefined) {
 export const SERVER_HOSTS: Servers =
   import.meta.env.MODE === 'development' || import.meta.env.MODE === 'test'
     ? selectLocalServers()
-    : serverHostRemote;
+    : selfHostedOrigin
+      ? selfHostedServers(selfHostedOrigin)
+      : serverHostRemote;
 
 /**
  * The app talks to a self-contained local stack (`run_local`, `just stack`)
@@ -126,32 +137,74 @@ export function usesLocalStackProxy(): boolean {
   );
 }
 
+/**
+ * Where the browser goes once the session has ended. Only a stack on this
+ * machine has FusionAuth on a local port; a deployment behind one public
+ * origin returns to its own sign-in page.
+ */
+function proxyLogoutUrl(origin: string): string {
+  const { hostname } = new URL(origin);
+  return hostname === 'localhost' || hostname.endsWith('.localhost')
+    ? serverHostLocal['auth-logout']
+    : `${origin}/app/login`;
+}
+
 function proxyServers(): Servers | undefined {
-  if (!proxyOrigin || !wsProxyOrigin) return undefined;
+  if (!proxyOrigin) return undefined;
   return {
-    'auth-service': `${proxyOrigin}/auth`,
-    'auth-logout': serverHostLocal['auth-logout'],
+    ...singleOriginServers(proxyOrigin),
+    'auth-logout': proxyLogoutUrl(proxyOrigin),
     'pdf-service': serverHostLocal['pdf-service'], // no local container
-    'document-storage-service': `${proxyOrigin}/dss`,
-    'websocket-service': `${wsProxyOrigin}/websocket`,
-    'cognition-service': `${proxyOrigin}/cognition`,
-    'connection-gateway': `${wsProxyOrigin}/connection-gateway`,
-    'notification-service': `${proxyOrigin}/notification`,
-    'static-file': `${proxyOrigin}/static-file`,
-    'unfurl-service': `${proxyOrigin}/unfurl`,
-    'agent-harness': `${proxyOrigin}/agent-harness`,
-    preview: `${proxyOrigin}/preview`,
-    contacts: `${proxyOrigin}/contacts`,
-    'email-service': `${proxyOrigin}/email`,
+    flagpig: `${proxyOrigin}/flagpig`,
+  };
+}
+
+function selfHostedServers(origin: string): Servers {
+  return {
+    ...singleOriginServers(origin),
+    'auth-logout': `${origin}/auth-logout`,
+    'pdf-service': `${origin}/pdf`,
+  };
+}
+
+function singleOriginServers(
+  origin: string
+): Omit<Servers, 'auth-logout' | 'pdf-service'> {
+  const wsOrigin = origin.replace(/^http/, 'ws');
+  return {
+    'auth-service': `${origin}/auth`,
+    'document-storage-service': `${origin}/dss`,
+    'websocket-service': `${wsOrigin}/websocket`,
+    'cognition-service': `${origin}/cognition`,
+    'connection-gateway': `${wsOrigin}/connection-gateway`,
+    'notification-service': `${origin}/notification`,
+    'static-file': `${origin}/static-file`,
+    'unfurl-service': `${origin}/unfurl`,
+    'agent-harness': `${origin}/agent-harness`,
+    preview: `${origin}/preview`,
+    contacts: `${origin}/contacts`,
+    'email-service': `${origin}/email`,
     // calendar_service is in the local inventory, so the proxy has a /calendar
     // route to it (Caddy strips the prefix); the client drops /calendar and
     // re-appends it via this host.
-    'calendar-service': `${proxyOrigin}/calendar`,
-    'image-proxy-service': `${proxyOrigin}/image-proxy`,
-    'scheduled-action': `${proxyOrigin}/scheduled-action`,
-    'agent-git': `${proxyOrigin}/agent-git`,
-    flagpig: `${proxyOrigin}/flagpig`,
+    'calendar-service': `${origin}/calendar`,
+    'image-proxy-service': `${origin}/image-proxy`,
+    'scheduled-action': `${origin}/scheduled-action`,
+    'agent-git': `${origin}/agent-git`,
   };
+}
+
+function parseSelfHostedOrigin(
+  configured: string | undefined
+): string | undefined {
+  if (!configured) return undefined;
+  if (configured === 'same-origin') return globalThis.location?.origin;
+  if (!/^https?:\/\/[^/?#@\\\s]+$/i.test(configured)) {
+    throw new Error(
+      'VITE_ROX_SELF_HOSTED_ORIGIN must be same-origin or an HTTP(S) origin without credentials, a path, a query, or a fragment.'
+    );
+  }
+  return new URL(configured).origin;
 }
 
 function selectLocalServers(): Servers {
@@ -220,6 +273,12 @@ function selectSyncServiceHost():
     return {
       worker: `https://${overrideHost}`,
       ws: `wss://${overrideHost}`,
+    };
+  }
+  if (selfHostedOrigin) {
+    return {
+      worker: `${selfHostedOrigin}/sync`,
+      ws: `${selfHostedOrigin.replace(/^http/, 'ws')}/sync`,
     };
   }
   if (import.meta.env.MODE !== 'development') {

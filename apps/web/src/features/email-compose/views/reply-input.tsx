@@ -947,7 +947,7 @@ function LoadedReplyInputView(
               ref={bottomBarRef}
               class="shrink-0 flex min-w-0 justify-end pt-1.5"
             >
-              <div class="flex shrink-0 items-center gap-1">
+              <div class="flex shrink-0 items-center gap-1" data-holds-prompts>
                 <Button
                   variant="ghost"
                   onClick={deleteDraftAndReset}

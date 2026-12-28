@@ -1,4 +1,5 @@
 import { subscribeSessionTurns } from '@core/agent-session/session-turn';
+import { measuredUploadProgress } from '@core/component/UploadProgress/uploadProgress';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { catchToResult } from '@core/util/result';
 import { observeTransfers, transferCounts } from '@core/util/rox-activity';
@@ -7,6 +8,7 @@ import { Telemetry } from '@rox-one/observability';
 import { emitTo, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { type Accessor, createEffect, createSignal, onCleanup } from 'solid-js';
+import { desktopPlans } from './desktop-activity-plans';
 
 export type Transfer = ReturnType<typeof transferCounts> & {
   transfer: 'idle' | 'success' | 'error';
@@ -23,8 +25,9 @@ function sessionCounts(changed: () => void) {
   const failures = new Map<string, ReturnType<typeof setTimeout>>();
   const update = (id: string, turn: string | null | undefined) => {
     if (turn === undefined) return; // Log activity alone carries no turn.
-    const active = running.delete(id);
-    const blocked = waiting.delete(id);
+    // Keep start order even when a live row repeats the same state.
+    const active = running.has(id);
+    const blocked = waiting.has(id);
     if (turn === 'failed' && (active || blocked)) {
       failures.set(
         id,
@@ -39,7 +42,9 @@ function sessionCounts(changed: () => void) {
     }
     if (turn === 'starting' || turn === 'running' || turn === 'stopping')
       running.add(id);
+    else running.delete(id);
     if (turn === 'blocked') waiting.add(id);
+    else waiting.delete(id);
     changed();
   };
   onCleanup(() => {
@@ -47,6 +52,17 @@ function sessionCounts(changed: () => void) {
   });
   return {
     update,
+    target: (action: 'waiting' | 'failed') =>
+      (action === 'waiting' ? waiting : failures).keys().next().value,
+    progress(plans: ReadonlyMap<string, number>) {
+      const values: number[] = [];
+      for (const id of running) {
+        const percent = plans.get(id);
+        if (percent !== undefined) values.push(percent);
+        if (values.length === 3) break;
+      }
+      return values;
+    },
     counts: () => ({
       running: running.size,
       waiting: waiting.size,
@@ -62,12 +78,16 @@ type Report = Transfer & {
   connected: boolean;
   locale: 'ru' | 'en';
   reducedMotion: boolean;
+  progress?: number[];
+  uploadProgress?: number[];
 };
 
 // Shared by all account mounts within this document. A lost acknowledgement
 // must not block sign-out, and a late report must not replace a newer one.
 let sequence = 0;
 let generation = 0;
+// Older desktop builds reject the entire report on an unknown field.
+let supportsProgress = false;
 async function publish(payload: Report) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -140,7 +160,11 @@ export function connectDesktopActivity(options: {
   user: string;
   language: Accessor<string>;
   subscribeRows: typeof subscribeAgentSessionRows;
-  open: (target: 'agents' | 'transfers', transfers: Accessor<Transfer>) => void;
+  open: (
+    target: 'agents' | 'transfers',
+    transfers: Accessor<Transfer>,
+    session?: Accessor<string | undefined>
+  ) => void;
 }) {
   const webview = getCurrentWebviewWindow();
   let closed = false;
@@ -151,14 +175,22 @@ export function connectDesktopActivity(options: {
   const [transfers, setTransfers] = createSignal(EMPTY);
   const sessions = sessionCounts(schedule);
   let locale: 'ru' | 'en' = 'en';
+  let plans = new Map<string, number>();
+  let uploads: number[] = [];
 
   // Only bounded metadata crosses IPC. An older binary simply has no listener.
   function send(force = false) {
     if (menu !== 'ready' || closed) return;
+    const progress = supportsProgress ? sessions.progress(plans) : [];
+    const uploadProgress = supportsProgress
+      ? uploads.slice(0, transfers().uploads)
+      : [];
     options.report(
       {
         ...sessions.counts(),
         ...transfers(),
+        ...(progress.length && { progress }),
+        ...(uploadProgress.length && { uploadProgress }),
         locale,
         connected: true,
         reducedMotion: media?.matches ?? false,
@@ -176,6 +208,14 @@ export function connectDesktopActivity(options: {
   createEffect(() => {
     locale = options.language() === 'ru' ? 'ru' : 'en';
     schedule();
+  });
+  createEffect(() => {
+    plans = desktopPlans(options.user);
+    if (supportsProgress) schedule();
+  });
+  createEffect(() => {
+    uploads = measuredUploadProgress();
+    if (supportsProgress) schedule();
   });
   onCleanup(subscribeSessionTurns(sessions.update));
   onCleanup(
@@ -210,17 +250,26 @@ export function connectDesktopActivity(options: {
         if (closed) return;
         if (action === 'agents' || action === 'transfers') {
           options.open(action, transfers);
+        } else if (action === 'waiting' || action === 'failed') {
+          // The shell can name a destination, never an ID or a route.
+          options.open('agents', transfers, () => sessions.target(action));
         } else if (
           action &&
           typeof action === 'object' &&
           'generation' in action &&
           typeof action.generation === 'number' &&
           Number.isSafeInteger(action.generation) &&
-          action.generation > generation &&
+          action.generation >= generation &&
           action.generation <= 0xffffffff
         ) {
+          const next =
+            'supportsProgress' in action && action.supportsProgress === true;
+          const restarted = action.generation !== generation;
+          if (!restarted && (supportsProgress || !next)) return;
           generation = action.generation;
-          send(true);
+          supportsProgress = next;
+          // Same generation only needs a new report if the data changed.
+          send(restarted);
         }
       })
     );

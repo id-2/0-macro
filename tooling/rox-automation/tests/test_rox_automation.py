@@ -2491,6 +2491,16 @@ class FrontendBuildTests(unittest.TestCase):
         self.logs = self.root / "logs"
         self.logs.mkdir()
 
+    def test_site_sends_text_edits_to_its_own_origin(self):
+        directory = "/nix/store/" + "a" * 32 + "-tools/bin"
+        with patch.object(Path, "is_dir", return_value=True), patch.object(
+                frontend_build.shutil, "which", side_effect=lambda name, path: f"{directory}/{name}"):
+            env, _ = frontend_build._build_environment(
+                {"variables": {"PATH": {"value": directory}}}, {}, self.root, "a" * 40, "https://app.example.com")
+        # Unset, the web client falls back to a worker outside this deployment.
+        self.assertEqual(env["VITE_AI_EDITING_WORKER_URL"], "/ai-editing")
+        self.assertEqual(env["VITE_LOCAL_BACKEND_ORIGIN"], "https://app.example.com")
+
     def test_real_child_exit_and_environment_isolation(self):
         phases = []
         base = frontend_build._base_environment(self.root)
@@ -2634,13 +2644,15 @@ class FrontendBuildTests(unittest.TestCase):
         (source / "apps/web/package.json").write_text('{"name":"@rox-one/web"}')
         sha = "a" * 40
         order: list[str] = []
+        environments: dict[str, dict] = {}
 
         def fake_source_tree(*args, before):
             order.append(f"source_tree:{before}")
             return "b" * 40
 
-        def fake_run_phase(name, *args, **kwargs):
+        def fake_run_phase(name, command, cwd, env, *args, **kwargs):
             order.append(f"phase:{name}")
+            environments[name] = env
             return "{}" if name == "nix-environment" else ""
 
         def fake_build_env(*args):
@@ -2656,9 +2668,29 @@ class FrontendBuildTests(unittest.TestCase):
             patch.object(frontend_build, "_build_environment", side_effect=fake_build_env),
             patch.object(frontend_build, "_artifact", side_effect=fake_artifact),
         ):
-            receipt = frontend_build.build(source, sha, "https://app.example.com")
+            key = "phc_" + "a" * 24
+            receipt = frontend_build.build(source, sha, "https://app.example.com", key)
         self.assertEqual(receipt["phase"], "built")
         self.assertEqual(order[-2:], ["source_tree:False", "artifact"])
+        self.assertEqual(environments["bundle"]["VITE_POSTHOG_API_KEY"], key)
+        self.assertEqual(environments["bundle"]["VITE_POSTHOG_HOST"], "https://us.i.posthog.com")
+        self.assertEqual(receipt["posthogHost"], "https://us.i.posthog.com")
+        self.assertNotIn(key, json.dumps(receipt))
+
+    def test_posthog_settings_accept_only_a_project_key_and_https_origin(self):
+        key = "phc_" + "a" * 24
+        self.assertEqual(frontend_build._posthog_environment(None, None), {})
+        self.assertEqual(
+            frontend_build._posthog_environment(key, "https://eu.i.posthog.com/"),
+            {"VITE_POSTHOG_API_KEY": key, "VITE_POSTHOG_HOST": "https://eu.i.posthog.com"},
+        )
+        for bad_key, bad_host in (
+            ("phx_" + "a" * 24, None), ("", None), (None, "https://eu.i.posthog.com"),
+            (key, "http://eu.i.posthog.com"), (key, "https://eu.i.posthog.com/path"),
+        ):
+            with self.subTest(key=bad_key, host=bad_host), self.assertRaises(frontend_build.BuildError) as raised:
+                frontend_build._posthog_environment(bad_key, bad_host)
+            self.assertNotIn("aaaa", str(raised.exception))
 
     def test_exited_leader_cannot_leave_a_live_child_after_unlock(self):
         child_code = (

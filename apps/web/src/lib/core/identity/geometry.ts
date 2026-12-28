@@ -1,4 +1,4 @@
-// Signal Mint geometry, from the single-stroke mode of the Rox One editor.
+// Rox geometry, from the single-stroke mode of the Rox One editor.
 // All contours share the same topology so that even open strokes can fold
 // into a closed letter without opacity swaps or changes in stroke width.
 type Point = number[];

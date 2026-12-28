@@ -348,8 +348,8 @@ export function Channel(props: ChannelProps) {
         if (loadAroundMessageId === restoreAroundMessageId) {
           setRestoreLost(true);
         } else {
-          toast.alert('Message no longer available', {
-            subtext: 'Showing the latest messages instead.',
+          toast.alert(t('channelView.messageUnavailable'), {
+            subtext: t('channelView.showingLatest'),
           });
         }
         clearStaleRestoredChannelData(props.channelId);

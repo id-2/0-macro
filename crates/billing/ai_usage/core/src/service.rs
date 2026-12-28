@@ -7,9 +7,10 @@ use chrono::Utc;
 use super::counting::AiUsageEnforcement;
 use super::ports::*;
 
-/// The existing Macro-admin policy for usage reporting and price changes.
+/// Usage reports and price changes are for people in the managed staff list.
+/// An `@rox.one` address alone grants nothing: any person can hold one.
 fn require_admin(actor: &rox_user_id::user_id::RoxUserIdStr<'_>) -> Result<()> {
-    if actor.email_str().ends_with("@rox.one") {
+    if actor.is_macro_staff() {
         Ok(())
     } else {
         Err(UsageError::Forbidden)
@@ -155,7 +156,7 @@ impl<Repo> UsageService for UsageServiceImpl<Repo>
 where
     Repo: UsageRepo + Clone + 'static,
 {
-    #[tracing::instrument(skip(self, actor), err)]
+    #[tracing::instrument(skip_all, err)]
     async fn get_usage(
         &self,
         actor: rox_user_id::user_id::RoxUserIdStr<'static>,

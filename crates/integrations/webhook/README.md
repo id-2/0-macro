@@ -420,7 +420,8 @@ user-facing message, and the HTTP client resolves through a filter that drops
 blocked answers at connect time, so a DNS answer that changes after preflight
 is still refused (reported as a retryable network failure). The client ignores
 system proxy settings. Local environments
-(`WebhookEndpointSchemePolicy::HttpAndHttps`) allow HTTP and local addresses.
+(`WebhookEndpointSchemePolicy::HttpAndHttps`) allow HTTP and local addresses,
+unless `USER_HOSTS_PUBLIC_ONLY=true`.
 
 Every 2xx response succeeds. Network errors, timeouts, DNS resolution failures,
 and HTTP 408, 429, and 5xx responses are retryable. Other non-2xx responses and

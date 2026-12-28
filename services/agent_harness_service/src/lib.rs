@@ -575,6 +575,13 @@ pub async fn run() -> anyhow::Result<()> {
         .await
         .context("failed to connect to roxdb")?;
 
+    // Staff-only routes and agents read this process's copy of the staff list.
+    // Without it everyone is refused, so a failure here does not stop the start.
+    match rox_db_client::user::account::sync_staff_registry_from_db(&pool).await {
+        Ok(staff_count) => tracing::info!(staff_count, "synced staff registry from database"),
+        Err(error) => tracing::warn!(?error, "failed to sync staff registry from database"),
+    }
+
     // Built before the sessions rather than beside the other channel plumbing
     // below: this service owns the live actors, so it is where a session's
     // frames are streamed from.
@@ -945,9 +952,10 @@ pub async fn run() -> anyhow::Result<()> {
     // The connection services every consumer below binds on.
     let connectors_service = Arc::new(connectors.connectors.clone());
 
-    // Session egress reaches only public addresses, except on a local stack
-    // whose MCP and preview services sit on the compose network.
-    let mcp_address_policy = public_address::AddressPolicy::for_environment(config.environment);
+    // Session egress reaches only public addresses, except on a developer's
+    // stack. A stack's own MCP and preview services on the compose network
+    // are reached under either policy.
+    let mcp_address_policy = public_address::AddressPolicy::for_user_hosts(config.environment)?;
 
     // Every session's MCP servers: Macro's own under the reserved `macro`
     // slug, then the owner's connections as the connectors decide them. The
@@ -3464,7 +3472,8 @@ pub async fn run() -> anyhow::Result<()> {
             .with_session_tasks(session_task_links)
             .with_updates(updates)
             .with_auto_archive(auto_archive)
-            .with_tool_approvals(tool_approval_answers.merge(bot_action_modes))
+            .with_tool_approvals(tool_approval_answers)
+            .with_bot_action_modes(bot_action_modes)
             .with_app_connections(app_connections)
             .with_code_executions(code_executions)
             .with_teammates(teammates)

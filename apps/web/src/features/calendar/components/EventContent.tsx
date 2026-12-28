@@ -158,7 +158,15 @@ export function EventContent(props: EventContentProps) {
         <Show when={!isMonthView() && timeText()}>
           {(text) => (
             <span class="calendar-event-time mt-0.5 shrink-0 truncate leading-tight opacity-85 tabular-nums">
-              {text()}
+              <span class="calendar-event-time-range">{text()}</span>
+              {/* Shown instead of the range where the block is too low for two
+                  lines, which leaves the title its room. */}
+              <span class="calendar-event-time-start hidden">
+                {formatCompactCalendarTime(
+                  new Date(props.event.start),
+                  props.timeFormat
+                )}
+              </span>
             </span>
           )}
         </Show>

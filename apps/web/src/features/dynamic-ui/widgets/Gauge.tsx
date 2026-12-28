@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Card, cn } from '@ui';
 import { Show } from 'solid-js';
 import { useViewState } from '../state';
@@ -33,7 +34,7 @@ export function Gauge(props: GaugeProps) {
       <div
         class="flex items-center gap-3"
         role="meter"
-        aria-label={props.label ?? 'Gauge'}
+        aria-label={props.label ?? t('agentInteractions.gauge')}
         aria-valuemin={min()}
         aria-valuemax={max()}
         aria-valuenow={value()}

@@ -32,7 +32,9 @@ import { createRoutineListSource } from './queries/routine-sources';
 import { RoutineDetail } from './routine-detail';
 import { startRoutineDraft } from './routine-draft-start';
 import {
+  ROUTINE_HISTORY_SEARCH,
   routineContent,
+  routineDetailSearch,
   routineIdFromContent,
   routineListSearch,
 } from './routine-navigation';
@@ -52,11 +54,11 @@ function RoutinesContent() {
   const panel = useSplitPanelOrThrow();
   const fromWorkspaceDrawer = useWorkspaceDrawerEntry();
   const selectedId = () => routineIdFromContent(panel.handle.content());
-  const open = (id?: string, activate = true) =>
+  const open = (id?: string, activate = true, history = false) =>
     layout.openWithSplit(routineContent(id), {
       handle: panel.handle,
       activate,
-      search: {},
+      search: history ? ROUTINE_HISTORY_SEARCH : {},
     });
   let focusSearch: (() => void) | undefined;
   useViewControlHotkeys({
@@ -90,6 +92,7 @@ function RoutinesContent() {
   const catalog = useRoutineCatalog();
   const discover = useRoutinesDiscover();
   const mobileSearch = useEntryState('routines.search', { default: '' });
+  const [detailSearch] = createSearchParams(routineDetailSearch);
   const [listSearch, setListSearch] = createSearchParams(routineListSearch);
   let creator: ReturnType<typeof layout.popoverSplit>;
   /** New routine: describe it, pick a template, or start fresh. */
@@ -135,7 +138,7 @@ function RoutinesContent() {
             userId={userId}
             registerSearchFocus={(focus) => (focusSearch = focus)}
             onCreate={create}
-            onOpen={(id) => open(id)}
+            onOpen={(id, history) => open(id, true, history)}
             composer={
               <RoutinesDraftInput
                 defaultModel={defaultModelForPlan(hasPaidAccess())}
@@ -184,6 +187,7 @@ function RoutinesContent() {
           >
             <RoutineDetail
               scheduleId={id}
+              initialTab={detailSearch.tab}
               onBack={() =>
                 isTouchDevice() && panel.handle.canGoBack()
                   ? panel.handle.goBack()

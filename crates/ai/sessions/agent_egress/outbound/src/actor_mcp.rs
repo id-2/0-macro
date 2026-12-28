@@ -41,8 +41,9 @@ struct AccountSession {
 pub struct HttpActorMcpTransport {
     policy: AddressPolicy,
     client: TracedClient,
-    /// For the connector service, Macro's own: not address-guarded (its
-    /// origin was checked when the call was resolved), never redirected.
+    /// For the connector service and a local stack's own services: not
+    /// address-guarded (their origins come from configuration), never
+    /// redirected.
     connector_client: TracedClient,
     sessions: Mutex<lru::LruCache<AccountSession, Connection>>,
 }
@@ -80,8 +81,10 @@ impl HttpActorMcpTransport {
     ) -> Result<Arc<Client>, EgressError> {
         // A signed call's origin was checked against the configured
         // connector when it was resolved (`UpstreamCall::signed`).
+        let local_service = upstream.is_local_service();
         let signer = match upstream.authorization() {
             UpstreamCredential::Signed(signer) => Some(Arc::clone(signer)),
+            _ if local_service => None,
             _ => {
                 guarded_http::check_url(self.policy, upstream.url())
                     .map_err(|error| EgressError::Upstream(rootcause::report!(error).into()))?;
@@ -147,8 +150,13 @@ impl HttpActorMcpTransport {
                             .await
                     }
                     None => {
+                        let client = if local_service {
+                            &self.connector_client
+                        } else {
+                            &self.client
+                        };
                         let transport =
-                            StreamableHttpClientTransport::with_client(self.client.clone(), config);
+                            StreamableHttpClientTransport::with_client(client.clone(), config);
                         tokio::time::timeout(handshake, mcp_toolset::client_info().serve(transport))
                             .await
                     }

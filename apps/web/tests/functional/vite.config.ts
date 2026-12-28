@@ -143,6 +143,7 @@ export default defineConfig(async (environment) => {
           moveToFolder: resolve(directory, 'move-to-folder/index.html'),
           appNavigation: resolve(directory, 'app-navigation/index.html'),
           homeDashboard: resolve(directory, 'home-dashboard/index.html'),
+          shellChrome: resolve(directory, 'shell-chrome/index.html'),
           prPageLarge: resolve(directory, 'pr-page-large/index.html'),
           changesPaneLarge: resolve(directory, 'changes-pane-large/index.html'),
           previewAndStageControls: resolve(
@@ -169,6 +170,7 @@ export default defineConfig(async (environment) => {
             directory,
             'integrations-catalog/index.html'
           ),
+          skillsMobile: resolve(directory, 'skills-mobile/index.html'),
           settingsSearchTarget: resolve(
             directory,
             'settings-search-target/index.html'

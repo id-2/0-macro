@@ -10,7 +10,7 @@ export function registerEmailHotkeys(
   registerHotkey({
     hotkey: 'r',
     scopeId: scopeId,
-    description: 'Reply to message',
+    description: t('emailThread.replyToMessage'),
     keyDownHandler: handlers.replyToFocusedMessage,
     hotkeyToken: TOKENS.email.reply,
     displayPriority: 9,
@@ -31,7 +31,7 @@ export function registerEmailHotkeys(
   registerHotkey({
     hotkey: 'f',
     scopeId: scopeId,
-    description: 'Forward message',
+    description: t('emailThread.forwardMessage'),
     keyDownHandler: handlers.forwardFocusedMessage,
     hotkeyToken: TOKENS.email.forward,
     displayPriority: 7,
@@ -39,7 +39,7 @@ export function registerEmailHotkeys(
   registerHotkey({
     hotkey: 'e',
     scopeId,
-    description: 'Mark done',
+    description: t('emailThread.actionMarkDone'),
     // Mark done opens the next thread, so a held key would archive thread
     // after thread; auto-repeat is ignored.
     keyDownHandler: (event) => (event?.repeat ? true : handlers.markDone()),
@@ -50,7 +50,7 @@ export function registerEmailHotkeys(
   registerHotkey({
     hotkey: 'shift+e',
     scopeId,
-    description: 'Mark as not done',
+    description: t('emailThread.actionMarkNotDone'),
     keyDownHandler: (event) => (event?.repeat ? true : handlers.markNotDone()),
     hotkeyToken: TOKENS.entity.action.markNotDone,
     displayPriority: 10,
@@ -59,7 +59,7 @@ export function registerEmailHotkeys(
   registerHotkey({
     hotkey: 'u',
     scopeId,
-    description: 'Mark as unread',
+    description: t('emailThread.actionMarkUnread'),
     keyDownHandler: handlers.markUnread,
     hotkeyToken: TOKENS.entity.action.markUnread,
     displayPriority: 9,
@@ -68,7 +68,7 @@ export function registerEmailHotkeys(
   registerHotkey({
     hotkey: 'shift+u',
     scopeId,
-    description: 'Mark as read',
+    description: t('emailThread.actionMarkRead'),
     keyDownHandler: handlers.markRead,
     hotkeyToken: TOKENS.entity.action.markRead,
     displayPriority: 9,
@@ -76,7 +76,7 @@ export function registerEmailHotkeys(
   });
   registerHotkey({
     scopeId: scopeId,
-    description: 'Block sender',
+    description: t('emailThread.blockSender'),
     keyDownHandler: handlers.blockSender,
     hotkeyToken: TOKENS.email.blockSender,
     displayPriority: 5,
@@ -84,7 +84,7 @@ export function registerEmailHotkeys(
   });
   registerHotkey({
     scopeId: scopeId,
-    description: 'Mark sender as Signal',
+    description: t('emailThread.senderSignal'),
     keyDownHandler: handlers.markSenderSignal,
     hotkeyToken: TOKENS.email.markSenderSignal,
     displayPriority: 5,
@@ -92,7 +92,7 @@ export function registerEmailHotkeys(
   });
   registerHotkey({
     scopeId: scopeId,
-    description: 'Mark sender as Noise',
+    description: t('emailThread.senderNoise'),
     keyDownHandler: handlers.markSenderNoise,
     hotkeyToken: TOKENS.email.markSenderNoise,
     displayPriority: 5,
@@ -101,14 +101,14 @@ export function registerEmailHotkeys(
   registerHotkey({
     hotkey: ['arrowup', 'p'],
     scopeId,
-    description: 'Previous message',
+    description: t('emailThread.previousMessage'),
     keyDownHandler: handlers.navigateToPreviousMessage,
     hotkeyToken: TOKENS.email.previousMessage,
   });
   registerHotkey({
     hotkey: ['arrowdown', 'n'],
     scopeId,
-    description: 'Next message',
+    description: t('emailThread.nextMessage'),
     keyDownHandler: handlers.navigateToNextMessage,
     hotkeyToken: TOKENS.email.nextMessage,
   });
@@ -130,7 +130,7 @@ export function registerEmailHotkeys(
   registerHotkey({
     hotkey: 'o',
     scopeId,
-    description: 'Expand or collapse message',
+    description: t('emailThread.toggleMessage'),
     keyDownHandler: handlers.expandFocusedMessage,
     hotkeyToken: TOKENS.email.expandMessage,
     displayPriority: 6,
@@ -138,7 +138,7 @@ export function registerEmailHotkeys(
   registerHotkey({
     hotkey: 'shift+o',
     scopeId,
-    description: 'Expand all messages',
+    description: t('emailThread.expandAll'),
     keyDownHandler: handlers.expandAllMessages,
     hotkeyToken: TOKENS.email.expandAllMessages,
     displayPriority: 6,

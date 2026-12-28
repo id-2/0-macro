@@ -395,6 +395,8 @@
         VITE_POSTHOG_API_KEY = posthogApiKey;
         VITE_OTEL_EXPORTER_URL = otelExporterUrl;
         VITE_OTEL_ENV = otelEnv;
+        # Tauri's beforeBuildCommand, which sets this elsewhere, is off here.
+        VITE_ROX_SELF_HOSTED_ORIGIN = "https://app.rox.one";
 
         buildPhase = ''
           runHook preBuild

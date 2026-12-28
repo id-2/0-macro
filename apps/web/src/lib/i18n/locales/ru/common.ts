@@ -18,6 +18,10 @@ export default {
   startDiscussion: 'Начать обсуждение',
   addToDiscussion: 'Добавить в обсуждение…',
   discussionViewOnly: 'У вас доступ только на просмотр.',
+  discussionTextDeleted:
+    'Текст, к которому относился комментарий, удалён из документа.',
+  discussionReattachError:
+    'Текст вернулся, но комментарий не удалось вернуть на место. Он остался в обсуждении.',
   discussionUnavailable: 'Обсуждение недоступно для этого элемента.',
   discussionLoadError: 'Не удалось загрузить обсуждение.',
   loadEarlierMessages: 'Загрузить более ранние сообщения',
@@ -186,4 +190,6 @@ export default {
   translationFailedDescription: 'Оригинал не изменён. Повторите попытку.',
   documentation: 'Документация',
   continueInSplit: 'Продолжить редактирование в панели',
+  scrollToBottom: 'Прокрутить вниз',
+  scrollToTop: 'Прокрутить вверх',
 };

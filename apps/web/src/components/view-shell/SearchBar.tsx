@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import MagnifyingGlassIcon from '@icon/system/regular/magnifying-glass.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import { TextField } from '@kobalte/core/text-field';
@@ -161,8 +162,16 @@ export function SearchBar(props: SearchBarProps) {
           }
         >
           <Button
-            aria-label={local.onClose ? 'Close search' : 'Clear search'}
-            tooltip={local.onClose ? 'Close search' : 'Clear search'}
+            aria-label={
+              local.onClose
+                ? t('commandMenu.closeSearch')
+                : t('searchResults.clearSearch')
+            }
+            tooltip={
+              local.onClose
+                ? t('commandMenu.closeSearch')
+                : t('searchResults.clearSearch')
+            }
             type="button"
             variant="ghost"
             size="icon-xs"

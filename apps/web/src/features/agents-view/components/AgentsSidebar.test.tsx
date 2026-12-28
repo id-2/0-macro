@@ -320,7 +320,7 @@ describe('mixed Agents sidebar', () => {
       'Беседа',
       'Рабочий агент',
       'Агент для кода',
-      'Рутина',
+      'Автоматизация',
     ]);
     expect(
       menuItems.map((item) => item.getAttribute('aria-describedby'))
@@ -445,7 +445,7 @@ describe('mixed Agents sidebar', () => {
 
     expect(badge()).toBeNull();
     fireEvent.keyDown(
-      await openOption('Показать скрытые запуски рутин', 'menuitemcheckbox'),
+      await openOption('Показать скрытые запуски автоматизаций', 'menuitemcheckbox'),
       { key: 'Enter' }
     );
     await waitFor(() => expect(change).toHaveBeenLastCalledWith(true));

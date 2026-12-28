@@ -8,8 +8,8 @@ import type { EntityDisplay } from '../context/activity-context';
 /**
  * An activity row's entity reference rendered as a real document mention —
  * the same decorator the editor and notification rows use, with its hover
- * preview, access states, and click-to-open. Entity kinds without a block
- * mapping fall back to a plain icon + name chip.
+ * preview, access states, and click-to-open. Agent sessions and entity kinds
+ * without a block mapping read as a plain icon + name chip.
  *
  * Takes the already-resolved display from the view so each row
  * subscribes to the entity's preview once. Must render under a
@@ -21,7 +21,8 @@ export function EntityMention(props: {
 }) {
   const mentionMarkdown = () => {
     const blockName = props.display.blockOrFileType();
-    if (!blockName) return undefined;
+    // A document mention would look a session up as a document.
+    if (!blockName || blockName === 'agent') return undefined;
     return `<m-document-mention>${JSON.stringify({
       documentId: props.entityId,
       documentName: props.display.name(),

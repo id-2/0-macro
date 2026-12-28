@@ -99,7 +99,7 @@ describe('recordChoiceProblem', () => {
       )
     ).toEqual({
       field: 'email',
-      message: 'Enter an email like jane@example.com',
+      message: 'Enter an email like jane@acme.com',
     });
     expect(
       recordChoiceProblem(

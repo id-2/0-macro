@@ -1738,6 +1738,40 @@ async fn preview_uses_only_the_authenticated_session_token_at_a_fixed_destinatio
     assert!(service.credentials.asked.lock().unwrap().is_empty());
 }
 
+/// The forwarder tells the stack's own service from a host a user chose by
+/// this mark, so only the configured cleartext destination carries it.
+#[tokio::test]
+async fn only_a_local_stacks_own_service_is_marked() {
+    for (url, local_cleartext) in [
+        ("http://preview-gateway:8080/mcp", true),
+        ("https://preview-control.example/mcp", false),
+    ] {
+        let service = EgressServiceImpl::new(
+            StubSessions::granting(),
+            SpyCredentials::knowing(),
+            SpyGithubTokens::default(),
+            SpyForwarder::answering(&[]),
+        )
+        .with_preview_mcp(url.parse().unwrap(), local_cleartext)
+        .unwrap();
+        service
+            .proxy(
+                &SessionToken::new("session-token"),
+                EgressTarget::McpServer(McpDestination::Preview),
+                request(Method::POST, &[]),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            service
+                .forward
+                .forwarded(|parts| parts.extensions.get::<LocalServiceCall>().is_some()),
+            local_cleartext,
+            "{url}"
+        );
+    }
+}
+
 fn asker() -> RoxUserIdStr<'static> {
     RoxUserIdStr::try_from_email("asker@rox.one").expect("a valid user id")
 }

@@ -1,6 +1,7 @@
 import {
   fetchContactDirectoryByIds,
   fetchContactDirectoryPage,
+  fetchContactNamedPeople,
   fetchContactReferencePage,
 } from '@service-storage/graphql-contacts';
 import { cleanup, render } from '@solidjs/testing-library';
@@ -17,6 +18,7 @@ import { createContactRecipientSource } from './recipient-window';
 vi.mock('./backfill', () => ({ loadContactCheckpoint: vi.fn() }));
 vi.mock('@service-storage/graphql-contacts', () => ({
   fetchContactDirectoryPage: vi.fn(),
+  fetchContactNamedPeople: vi.fn(),
   fetchContactReferencePage: vi.fn(),
   fetchContactDirectoryByIds: vi.fn(),
 }));
@@ -743,6 +745,12 @@ it('lists a typed address, then a typed teammate, first when a recipient picker 
         ],
         nextCursor: 'next',
       },
+    },
+  });
+  vi.mocked(fetchContactNamedPeople).mockResolvedValueOnce({
+    user: {
+      id: viewer,
+      contactsNamedBy: [contact('teo.adams@example.com', 'Teo Adams')],
     },
   });
   vi.mocked(fetchContactReferencePage).mockResolvedValue({

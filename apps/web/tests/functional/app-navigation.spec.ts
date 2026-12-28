@@ -85,3 +85,33 @@ test('keeps help, settings and the account on the top bar', async ({
   for (const id of ['brand', 'help', 'settings', 'account'])
     await expect(item(page, id)).toBeInViewport({ ratio: 1 });
 });
+
+for (const density of ['A', 'B', 'C', 'D', 'E'])
+  for (const position of ['left', 'top'])
+    test(`opens with the navigation ${position} in density ${density}`, async ({
+      page,
+    }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await open(page, { position, density });
+      await expect(page.locator('[data-ui="top-nav-bar"]')).toHaveCount(
+        position === 'top' ? 1 : 0
+      );
+      await item(page, 'documents').click();
+      await expect(item(page, 'documents')).toHaveAttribute(
+        'aria-current',
+        'page'
+      );
+      expect(errors).toEqual([]);
+    });
+
+test('shows the rail when the top bar breaks', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, { position: 'top', broken: '' });
+  await expect(page.locator('[data-ui="sidebar-rail"]')).toBeVisible();
+  await expect(item(page, 'settings')).toBeInViewport({ ratio: 1 });
+  const content = (await page.locator('main').boundingBox())!;
+  expect(content.x).toBeGreaterThan(0);
+  expect(content.y).toBe(0);
+});

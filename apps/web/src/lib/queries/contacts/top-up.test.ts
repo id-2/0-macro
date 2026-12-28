@@ -128,11 +128,11 @@ it('stores the contacts an invalidation names, under the contact write scope', a
   expect(fetchContactDirectoryByIds).toHaveBeenCalledExactlyOnceWith(
     [PERSON],
     expect.any(AbortSignal),
-    { lists: false }
+    { lists: true }
   );
   expect(cache.hydrateQuery).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
-      operationName: 'ContactDirectoryByUserIds',
+      operationName: 'ContactDirectoryByUserIdsWithLists',
       data: { user: { id: VIEWER, contactsByUserIds: [contact(PERSON)] } },
       hydrationScope: {
         identity: VIEWER,

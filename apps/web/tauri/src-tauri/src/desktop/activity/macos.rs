@@ -12,7 +12,7 @@ pub(super) fn reduce_motion() -> bool {
 
 /// Called by the main-thread renderer. Decode only the selected 256px frame,
 /// never the entire animation, and release temporary objects on this tick.
-pub(super) fn paint(state: &str, elapsed: u64) {
+pub(super) fn paint(state: &str, elapsed: u64, progress: Option<&[u8]>) {
     let Some(mtm) = MainThreadMarker::new() else {
         return;
     };
@@ -20,7 +20,7 @@ pub(super) fn paint(state: &str, elapsed: u64) {
         let image = if state == "idle" {
             None
         } else {
-            let bytes = NSData::with_bytes(art::dock(state, elapsed));
+            let bytes = NSData::with_bytes(progress.unwrap_or_else(|| art::dock(state, elapsed)));
             NSImage::initWithData(NSImage::alloc(), &bytes)
         };
         // SAFETY: AppKit explicitly accepts nil to restore the bundle image.

@@ -60,7 +60,7 @@ vi.mock('@app/features/reminders/reminder-composer', () => ({}));
 vi.mock('@app/lib/analytics/posthog', () => ({
   useFeatureFlag: (flag: { key: string }) => () => ({
     enabled:
-      flag.key === 'enable-carousel-create-menu-v2' &&
+      flag.key === 'enable-carousel-create-menu' &&
       host.carouselFlag() === true,
   }),
 }));

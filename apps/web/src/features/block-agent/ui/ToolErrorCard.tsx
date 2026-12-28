@@ -8,6 +8,7 @@
  * tokens and Tailwind.
  */
 
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import Check from '@icon/system/regular/check.svg';
 import Copy from '@icon/system/regular/copy.svg';
@@ -105,7 +106,11 @@ export function ToolErrorCard(props: ToolErrorCardProps) {
           variant="ghost"
           size="sm"
           class="shrink-0 px-1 text-ink-extra-muted hover:text-ink-muted"
-          aria-label={copied() ? 'Copied' : 'Copy error'}
+          aria-label={
+            copied()
+              ? t('agentInteractions.copied')
+              : t('agentInteractions.copyError')
+          }
           onMouseDown={(event) => event.preventDefault()}
           onClick={(event) => {
             event.stopPropagation();

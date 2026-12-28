@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { openExternalUrl } from '@core/util/url';
 import CalendarBlank from '@icon/system/regular/calendar-blank.svg';
 import CalendarCheck from '@icon/system/regular/calendar-check.svg';
@@ -33,9 +34,24 @@ import {
 } from '../core/calendar-invitation';
 
 const RESPONSES = [
-  { value: 'accepted', label: 'Yes' },
-  { value: 'tentative', label: 'Maybe' },
-  { value: 'declined', label: 'No' },
+  {
+    value: 'accepted',
+    get label() {
+      return t('emailMessage.yes');
+    },
+  },
+  {
+    value: 'tentative',
+    get label() {
+      return t('emailMessage.maybe');
+    },
+  },
+  {
+    value: 'declined',
+    get label() {
+      return t('emailMessage.no');
+    },
+  },
 ] as const;
 
 const EYEBROW_TONE = {
@@ -118,27 +134,34 @@ export function CalendarInviteCard(props: {
   } => {
     if (cancelled())
       return {
-        text: 'Cancelled',
-        suffix: organizer() && `by ${organizer()}`,
+        text: t('emailMessage.cancelled'),
+        suffix:
+          organizer() &&
+          t('emailMessage.cancelledBy', { name: organizer() ?? '' }),
         tone: 'failure',
       };
     if (shared())
       return {
-        text: 'Shared event',
-        suffix: organizer() && `organized by ${organizer()}`,
+        text: t('emailMessage.sharedEvent'),
+        suffix:
+          organizer() &&
+          t('emailMessage.organizedBy', { name: organizer() ?? '' }),
         tone: 'neutral',
       };
     if (resolved()?.isNewer)
-      return { text: 'Updated in your calendar', tone: 'accent' };
+      return { text: t('emailMessage.updatedInCalendar'), tone: 'accent' };
     if (props.invitation.sequence > 0)
       return {
-        text: 'Updated invitation',
-        suffix: organizer() && `from ${organizer()}`,
+        text: t('emailMessage.updatedInvitation'),
+        suffix:
+          organizer() &&
+          t('emailMessage.fromName', { name: organizer() ?? '' }),
         tone: 'accent',
       };
     return {
-      text: 'Invitation',
-      suffix: organizer() && `from ${organizer()}`,
+      text: t('emailMessage.invitation'),
+      suffix:
+        organizer() && t('emailMessage.fromName', { name: organizer() ?? '' }),
       tone: 'neutral',
     };
   };
@@ -155,54 +178,36 @@ export function CalendarInviteCard(props: {
     ['resolved', 'ambiguous'].includes(props.actions?.resolution?.kind ?? '');
   const sharedStatus = () =>
     match(props.actions?.resolution?.kind)
-      .with('resolved', () => 'On your calendar.')
-      .with(
-        'ambiguous',
-        () =>
-          'This event matches multiple accounts. Open your calendar to choose.'
+      .with('resolved', () => t('emailMessage.onCalendar'))
+      .with('ambiguous', () => t('emailMessage.matchesEvent'))
+      .with('no_match', () => t('emailMessage.notOnCalendar'))
+      .with('disconnected', () => t('emailMessage.connectToAdd'))
+      .with('still_syncing', 'loading', () =>
+        t('emailMessage.checkingCalendar')
       )
-      .with('no_match', () => 'Not on your calendar.')
-      .with('disconnected', () => 'Connect a calendar to add this event.')
-      .with(
-        'still_syncing',
-        'loading',
-        () => 'Checking your connected calendar…'
-      )
-      .with(
-        'unavailable',
-        () => 'Calendar unavailable. Saved event details are shown.'
-      )
+      .with('unavailable', () => t('emailMessage.savedEvent'))
       .otherwise(() =>
         props.inCalendarFile
-          ? 'Shared event.'
-          : 'Shared event. Open the original email or event attachment to add it to a calendar.'
+          ? t('emailMessage.sharedEventStatus')
+          : t('emailMessage.sharedEventOriginal')
       );
   const fallbackStatus = () =>
     match(props.actions?.resolution?.kind)
-      .with('disconnected', () => 'Connect a calendar to respond from Rox.')
-      .with(
-        'ambiguous',
-        () =>
-          'This invitation matches multiple accounts. Open your calendar to choose.'
+      .with('disconnected', () => t('emailMessage.connectToRespond'))
+      .with('ambiguous', () => t('emailMessage.matchesInvitation'))
+      .with('still_syncing', 'loading', () =>
+        t('emailMessage.checkingCalendar')
       )
-      .with(
-        'still_syncing',
-        'loading',
-        () => 'Checking your connected calendar…'
-      )
-      .with(
-        'unavailable',
-        () => 'Calendar unavailable. Saved invitation details are shown.'
-      )
+      .with('unavailable', () => t('emailMessage.savedInvitationShown'))
       .with('resolved', () =>
         resolved()?.isStale
-          ? 'Waiting for your calendar to catch up. Responses are paused until it does.'
-          : 'Your connected calendar does not allow a response to this event.'
+          ? t('emailMessage.waitingCalendar')
+          : t('emailMessage.responseNotAllowed')
       )
       .otherwise(() =>
         props.inCalendarFile
-          ? 'Saved invitation.'
-          : 'Saved invitation. Open the original email or invitation attachment for more options.'
+          ? t('emailMessage.savedInvitation')
+          : t('emailMessage.savedInvitationOriginal')
       );
   const lastResponse = () => {
     if (shared()) return;
@@ -227,7 +232,7 @@ export function CalendarInviteCard(props: {
       }
     >
       <section
-        aria-label={`${shared() ? 'Shared event' : 'Calendar invitation'}: ${title() || 'Untitled event'}`}
+        aria-label={`${shared() ? t('emailMessage.sharedEvent') : t('emailMessage.calendarInvitation')}: ${title() || t('emailMessage.untitledEvent')}`}
         class="my-3 flex min-w-0 flex-col gap-4 rounded-xl border border-edge bg-surface-2 p-5 text-sm text-ink"
       >
         <header class="flex min-w-0 flex-col gap-1.5">
@@ -236,7 +241,7 @@ export function CalendarInviteCard(props: {
             <Show when={eyebrow().suffix}> {eyebrow().suffix}</Show>
           </p>
           <h3 class="text-base font-semibold leading-snug wrap-anywhere">
-            {title() || 'Calendar notification'}
+            {title() || t('emailMessage.calendarNotification')}
           </h3>
         </header>
         <Show when={props.actions?.notice}>
@@ -251,7 +256,7 @@ export function CalendarInviteCard(props: {
                 class="h-auto border-0 p-0 text-xs font-medium text-accent"
                 onClick={() => props.actions?.retryCalendar?.()}
               >
-                Retry calendar
+                {t('emailMessage.retryCalendar')}
               </Button>
             </Show>
           </p>
@@ -273,7 +278,7 @@ export function CalendarInviteCard(props: {
           </MetaRow>
           <Show when={!cancelled() && (invite().location || conference())}>
             <MetaRow icon={conference() ? <VideoCamera /> : <MapPin />}>
-              {invite().location || 'Online meeting'}
+              {invite().location || t('emailMessage.onlineMeeting')}
             </MetaRow>
           </Show>
           <Show when={!cancelled() && invite().attendees.length > 0}>
@@ -290,8 +295,10 @@ export function CalendarInviteCard(props: {
                   onClick={() => setAttendeesExpanded((value) => !value)}
                 >
                   {attendeesExpanded()
-                    ? 'Show fewer'
-                    : `+${invite().attendees.length - 3} more`}
+                    ? t('emailMessage.showFewer')
+                    : t('emailMessage.moreAttendees', {
+                        count: invite().attendees.length - 3,
+                      })}
                 </Button>
               </Show>
             </MetaRow>
@@ -311,7 +318,9 @@ export function CalendarInviteCard(props: {
               aria-expanded={descriptionExpanded()}
               onClick={() => setDescriptionExpanded((value) => !value)}
             >
-              {descriptionExpanded() ? 'Show less' : 'Show more'}
+              {descriptionExpanded()
+                ? t('emailMessage.showLess')
+                : t('emailMessage.showMore')}
             </Button>
           </div>
         </Show>
@@ -338,7 +347,9 @@ export function CalendarInviteCard(props: {
                       {shared() ? sharedStatus() : fallbackStatus()}
                       <Show when={lastResponse()}>
                         <span class="mt-1 block text-xs">
-                          Last response: {lastResponse()}
+                          {t('emailMessage.lastResponse', {
+                            response: lastResponse() ?? '',
+                          })}
                         </span>
                       </Show>
                     </p>
@@ -347,7 +358,7 @@ export function CalendarInviteCard(props: {
               >
                 <Tabs
                   touch="segmented"
-                  aria-label="Your response"
+                  aria-label={t('emailMessage.yourResponse')}
                   options={RESPONSES}
                   value={
                     RESPONSES.find(
@@ -369,23 +380,23 @@ export function CalendarInviteCard(props: {
                     variant="secondary"
                     onClick={() => props.actions?.connectCalendar?.()}
                   >
-                    Connect calendar
+                    {t('emailMessage.connectCalendar')}
                   </Button>
                 </Show>
                 <Show when={conference() && props.actions?.openExternal}>
                   <Button
                     variant="primary"
-                    aria-label="Join meeting"
+                    aria-label={t('emailMessage.joinMeeting')}
                     onClick={() => props.actions?.openExternal?.(conference()!)}
                   >
                     <VideoCamera class="size-3.5 touch:size-4" />
-                    Join
+                    {t('emailMessage.join')}
                   </Button>
                 </Show>
                 <Show when={props.actions?.openCalendar}>
                   <Button
-                    aria-label="Open in calendar"
-                    tooltip="Open in calendar"
+                    aria-label={t('emailMessage.openInCalendar')}
+                    tooltip={t('emailMessage.openInCalendar')}
                     variant="secondary"
                     size="icon-md"
                     onClick={(event) =>
@@ -403,7 +414,9 @@ export function CalendarInviteCard(props: {
               <p class="flex flex-wrap items-center gap-x-1 text-xs text-ink-subtle">
                 <Show when={canRespond()}>
                   <span class="wrap-anywhere">
-                    Responding as {resolved()?.respondingEmail}
+                    {t('emailMessage.respondingAs', {
+                      email: resolved()?.respondingEmail ?? '',
+                    })}
                   </span>
                 </Show>
                 <Show when={canRespond() && props.actions?.showDay}>
@@ -416,7 +429,7 @@ export function CalendarInviteCard(props: {
                     aria-expanded={props.actions?.dayExpanded}
                     onClick={() => props.actions?.showDay?.()}
                   >
-                    View your day
+                    {t('emailMessage.viewDay')}
                   </Button>
                 </Show>
               </p>
@@ -427,7 +440,7 @@ export function CalendarInviteCard(props: {
               class="text-xs text-ink-muted empty:hidden"
             >
               {props.actions?.pending
-                ? 'Saving response…'
+                ? t('emailMessage.savingResponse')
                 : props.actions?.error}
             </p>
           </div>
@@ -445,18 +458,19 @@ function SchedulingNotification(props: {
 }) {
   const counter = () => props.invitation.method === 'counter';
   const title = (responder: string) =>
-    invitationDisplayTitle(props.invitation.title, responder) ?? 'this event';
+    invitationDisplayTitle(props.invitation.title, responder) ??
+    t('emailMessage.thisEvent');
   // A counter-proposal names its proposer as the one attendee.
   const responders = () =>
     counter()
       ? props.invitation.attendees.slice(0, 1)
       : props.invitation.attendees;
   const verb = (status?: string | null) => {
-    if (counter()) return 'proposed a new time for';
-    if (status === 'ACCEPTED') return 'accepted';
-    if (status === 'DECLINED') return 'declined';
-    if (status === 'TENTATIVE') return 'responded maybe to';
-    return 'replied to';
+    if (counter()) return t('emailMessage.verbProposed');
+    if (status === 'ACCEPTED') return t('emailMessage.verbAccepted');
+    if (status === 'DECLINED') return t('emailMessage.verbDeclined');
+    if (status === 'TENTATIVE') return t('emailMessage.verbMaybe');
+    return t('emailMessage.verbReplied');
   };
   const badge = (status?: string | null) => {
     if (counter())
@@ -483,10 +497,13 @@ function SchedulingNotification(props: {
   );
   return (
     <section
-      aria-label={`Calendar invitation: ${invitationDisplayTitle(props.invitation.title) || 'Untitled event'}`}
+      aria-label={`${t('emailMessage.calendarInvitation')}: ${invitationDisplayTitle(props.invitation.title) || t('emailMessage.untitledEvent')}`}
       class="my-3 flex min-w-0 flex-col gap-3 rounded-xl border border-edge bg-surface-2 p-5 text-sm text-ink"
     >
-      <For each={responders()} fallback={row('A guest', undefined)}>
+      <For
+        each={responders()}
+        fallback={row(t('emailMessage.guest'), undefined)}
+      >
         {(participant) =>
           row(participantName(participant), participant.participation_status)
         }
@@ -505,7 +522,7 @@ function SchedulingNotification(props: {
             aria-expanded={props.actions?.dayExpanded}
             onClick={() => props.actions?.showDay?.()}
           >
-            View your day
+            {t('emailMessage.viewDay')}
           </Button>
         </Show>
       </div>

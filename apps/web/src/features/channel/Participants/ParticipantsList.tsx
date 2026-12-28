@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { ScrollArea } from '@core/component/ScrollArea';
 import type { ChannelParticipant } from '@queries/channel/types';
 
@@ -20,7 +21,10 @@ export function ParticipantsList(props: {
   const [scrollRoot, setScrollRoot] = createSignal<HTMLDivElement>();
 
   return (
-    <ScrollArea.Root class="h-full w-full" aria-label="Participants list">
+    <ScrollArea.Root
+      class="h-full w-full"
+      aria-label={t('channelView.participantsList')}
+    >
       <ScrollArea.Viewport ref={setScrollRoot} class="h-full flex-auto">
         <div>
           <Show

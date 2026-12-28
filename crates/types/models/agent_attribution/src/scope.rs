@@ -110,6 +110,8 @@ const SENDS: &[(&str, &str)] = &[
     ("PATCH", "/messages/{type}/{id}/items/{id}"),
     ("POST", "/messages/{type}/{id}/items/{id}/reactions"),
     ("PATCH", "/messages/{type}/{id}/threads/{id}"),
+    // Shows a discussion to the readers of another document.
+    ("POST", "/messages/{type}/{id}/threads/{id}/move"),
     ("POST", "/messages/{type}/{id}/typing"),
     ("POST", "/channels"),
     ("POST", "/channels/activity"),
@@ -332,7 +334,7 @@ const SENDS: &[(&str, &str)] = &[
 /// which can block a domain's mail for the whole team, and disconnecting a
 /// connector, which revokes
 /// the provider's grant to the account, forgetting the apps connected before,
-/// a saved workspace layout, and rolling a mail import back. A page at "Can use" may
+/// a saved workspace or Home layout, and rolling a mail import back. A page at "Can use" may
 /// move things to the trash but never makes these. Paths as the SDK sends
 /// them; the harness test `an_artifact_page_deletes_nothing_for_good` holds
 /// the list to the SDK's catalog.
@@ -358,6 +360,8 @@ const PERMANENT_DELETES: &[(&str, &str)] = &[
     ("DELETE", "/connectors/{kind}/{id}"),
     ("DELETE", "/connectors/previous"),
     ("DELETE", "/user/workspace-layouts/{id}"),
+    ("DELETE", "/user/home-layout"),
+    ("DELETE", "/team/home-layout"),
     // Takes every message of an import back out of the mailbox.
     ("POST", "/email/imports/{id}/rollback"),
     ("DELETE", "/properties/definitions/{id}"),

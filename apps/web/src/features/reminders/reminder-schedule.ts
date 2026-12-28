@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { getDefaultTimezone } from '@core/util/cron';
 import { formatReminderOccurrence } from './core/schedule-instant';
 
@@ -38,18 +39,26 @@ export function reminderQuickPresets(now: Date): ReminderQuickPreset[] {
   );
 
   return [
-    { id: 'in-30-minutes', label: 'In 30m', date: inThirtyMinutes },
+    {
+      id: 'in-30-minutes',
+      label: t('emailReminder.in30'),
+      date: inThirtyMinutes,
+    },
     ...(laterToday > now
       ? ([
-          { id: 'later-today', label: 'Later today', date: laterToday },
+          {
+            id: 'later-today',
+            label: t('emailReminder.laterToday'),
+            date: laterToday,
+          },
         ] satisfies ReminderQuickPreset[])
       : []),
     {
       id: 'tomorrow-morning',
-      label: 'Tomorrow',
+      label: t('emailReminder.tomorrow'),
       date: tomorrowMorning,
     },
-    { id: 'next-week', label: 'Next week', date: nextWeek },
+    { id: 'next-week', label: t('emailReminder.nextWeek'), date: nextWeek },
   ];
 }
 
@@ -58,5 +67,7 @@ export function formatReminderInstant(
   date: Date,
   timezone: string = getDefaultTimezone()
 ): string {
-  return formatReminderOccurrence(date, timezone) ?? 'Schedule unavailable';
+  return (
+    formatReminderOccurrence(date, timezone) ?? t('emailReminder.unavailable')
+  );
 }

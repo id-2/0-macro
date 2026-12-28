@@ -18,10 +18,10 @@ export function ChannelPinGrid(props: ParentProps<{ horizontal?: boolean }>) {
       role="group"
       aria-label={t('channelsUi.pinnedConversations')}
       class={cn(
-        'flex gap-y-4 px-(--mobile-chrome-gutter) pt-2 pb-5',
+        'flex px-(--mobile-chrome-gutter)',
         props.horizontal
-          ? 'scrollbar-hidden gap-2 overflow-x-auto overscroll-x-contain'
-          : 'flex-wrap justify-center'
+          ? 'scrollbar-hidden gap-3 overflow-x-auto overscroll-x-contain pb-4'
+          : 'flex-wrap justify-center gap-y-4 pt-2 pb-5'
       )}
     >
       {props.children}
@@ -34,6 +34,8 @@ export function ChannelPin(props: {
   unread: boolean;
   /** Unread messages that mention the viewer; replaces the unread dot. */
   mentions?: number;
+  /** The size of the bots' circles in the strip above this row. */
+  compact?: boolean;
   onActivate: (event: MouseEvent) => void;
 }) {
   return (
@@ -41,11 +43,21 @@ export function ChannelPin(props: {
     <div data-soup-entity data-press-surface class="rounded-xl py-1">
       <button
         type="button"
-        class="flex w-full min-w-0 flex-col items-center gap-2 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        class={cn(
+          'flex w-full min-w-0 flex-col items-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-accent',
+          props.compact ? 'gap-1.5' : 'gap-2'
+        )}
         onClick={(event) => props.onActivate(event)}
       >
-        <span class="relative size-22 shrink-0">
-          <span class="grid size-full place-items-center overflow-hidden rounded-full bg-surface-2 text-ink-muted [&_img]:size-full [&_img]:object-cover [&_svg]:size-9">
+        <span
+          class={cn('relative shrink-0', props.compact ? 'size-14' : 'size-22')}
+        >
+          <span
+            class={cn(
+              'grid size-full place-items-center overflow-hidden rounded-full bg-surface-2 text-ink-muted [&_img]:size-full [&_img]:object-cover',
+              props.compact ? '[&_svg]:size-6' : '[&_svg]:size-9'
+            )}
+          >
             <Entity.Icon
               entity={props.channel}
               suppressClick
@@ -70,7 +82,8 @@ export function ChannelPin(props: {
         </span>
         <span
           class={cn(
-            'max-w-full truncate px-1 text-xs',
+            'max-w-full truncate text-xs',
+            !props.compact && 'px-1',
             props.unread || (props.mentions ?? 0) > 0
               ? 'text-ink'
               : 'text-ink-muted'

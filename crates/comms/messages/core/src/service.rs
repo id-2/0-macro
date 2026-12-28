@@ -1160,19 +1160,9 @@ impl<R: MessageRepository, E: MessageEventPublisher> MessageService<R, E> {
                     continue;
                 }
                 MessageReferenceKind::Automation => continue,
-                MessageReferenceKind::Document => EntityType::Document,
-                MessageReferenceKind::Form => EntityType::Form,
-                MessageReferenceKind::Channel => EntityType::Channel,
-                MessageReferenceKind::EmailThread => EntityType::EmailThread,
-                MessageReferenceKind::Call => EntityType::Call,
-                MessageReferenceKind::CalendarEvent => EntityType::CalendarEvent,
-                MessageReferenceKind::Chat => EntityType::Chat,
-                MessageReferenceKind::AgentSession => EntityType::AgentSession,
-                MessageReferenceKind::Project => EntityType::Project,
-                MessageReferenceKind::CrmCompany => EntityType::CrmCompany,
-                MessageReferenceKind::CrmContact => EntityType::CrmContact,
-                MessageReferenceKind::ExternalChat => EntityType::ExternalChat,
-                _ => return Err(MessageError::Invalid("unsupported message reference")),
+                kind => kind
+                    .entity_type()
+                    .ok_or(MessageError::Invalid("unsupported message reference"))?,
             };
             if !self
                 .references

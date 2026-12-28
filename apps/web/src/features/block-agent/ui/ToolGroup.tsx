@@ -10,6 +10,7 @@
  * because the cards themselves appear once it opens.
  */
 
+import { t } from '@app/lib/i18n';
 import { CollapseTransition } from '@ui/components/CollapseTransition';
 import { createSignal, createUniqueId, type JSX, Show } from 'solid-js';
 import { ActivityLine, type ActivityLineStep } from './ActivityLine';
@@ -57,7 +58,7 @@ export function ToolGroup(props: ToolGroupProps) {
           when={props.live}
           fallback={
             <span class="min-w-0 truncate">
-              {`Used ${props.count} ${props.count === 1 ? 'tool' : 'tools'}`}
+              {t('agentSession.usedTools', { count: props.count })}
             </span>
           }
         >
@@ -74,7 +75,7 @@ export function ToolGroup(props: ToolGroupProps) {
         <div
           id={contentId}
           role="region"
-          aria-label="Tool calls"
+          aria-label={t('agentSession.toolCalls')}
           class="flex min-w-0 flex-col"
         >
           {props.children}
