@@ -589,6 +589,83 @@ export type ComputerUsage = {
 export type ConnectedModel = 'claude' | 'codex' | 'cursor';
 
 /**
+ * What a consumption was spent on.
+ */
+export type ConsumedResource = {
+    /**
+     * The part of Rox that used it, such as `chat`.
+     */
+    feature: string;
+    /**
+     * The model or service.
+     */
+    model: string;
+};
+
+/**
+ * Amounts that add up. Money is in billionths of a dollar, so that days and
+ * resources sum to exactly the same total.
+ */
+export type Consumption = {
+    /**
+     * Audio that was transcribed, in milliseconds.
+     */
+    audioMs: number;
+    /**
+     * The part of `costNanoUsd` that is running time of browsers for bots.
+     */
+    browserCostNanoUsd: number;
+    /**
+     * Tokens read from or written to a model's cache.
+     */
+    cachedTokens: number;
+    /**
+     * Requests to AI models and AI services.
+     */
+    calls: number;
+    /**
+     * Everything with a known price, at model prices. Not a bill. Calls paid
+     * by a key of the person's own are left out.
+     */
+    costNanoUsd: number;
+    /**
+     * Tokens sent to models, without those read from or written to a cache.
+     */
+    inputTokens: number;
+    /**
+     * Tokens models answered with.
+     */
+    outputTokens: number;
+    /**
+     * Calls paid by an API key an agent brought, not by the team.
+     */
+    ownKeyCalls: number;
+    /**
+     * Calls whose price is unknown, so `costNanoUsd` misses them.
+     */
+    unpricedCalls: number;
+};
+
+/**
+ * The same consumption three ways: `days` and `resources` each add up to
+ * `total`.
+ */
+export type ConsumptionBreakdown = {
+    /**
+     * By day, oldest first, without days nothing was used on.
+     */
+    days: Array<DayConsumption>;
+    /**
+     * By resource, the most expensive first.
+     */
+    resources: Array<ResourceConsumption>;
+    /**
+     * The whole period.
+     */
+    total: Consumption;
+};
+
+/**
  * The currency of every amount.
  */
 export type CostCurrency = 'usd';
@@ -926,6 +1003,20 @@ export type CursorModelsResponse = {
      * The offered models, in the order Cursor returned them.
      */
     models: Array<CursorModelOption>;
+};
+
+/**
+ * One day's consumption.
+ */
+export type DayConsumption = {
+    /**
+     * The day, in UTC.
+     */
+    day: string;
+    /**
+     * What was used on it.
+     */
+    used: Consumption;
 };
 
 /**
@@ -1908,6 +1999,35 @@ export type LookupRequest = {
 };
 
 /**
+ * One person's consumption on the team.
+ */
+export type MemberConsumption = {
+    /**
+     * Whether this is an agent teammate. What its creator pays for is counted
+     * with the creator.
+     */
+    agent: boolean;
+    /**
+     * Since when their usage is counted here: when they are known to have
+     * joined. Nothing means it is not recorded, so nothing is counted.
+     */
+    countedSince?: string | null;
+    disk?: null | MemberDisk;
+    /**
+     * Whether they still are on the team.
+     */
+    seat: MemberSeat;
+    /**
+     * What they used.
+     */
+    used: ConsumptionBreakdown;
+    /**
+     * Who.
+     */
+    userId: string;
+};
+
+/**
  * The disk space of a person's own files.
  */
 export type MemberDisk = {
@@ -1924,6 +2044,11 @@ export type MemberDisk = {
      */
     usedBytes: number;
 };
+
+/**
+ * Whether someone is still on the team.
+ */
+export type MemberSeat = 'current' | 'former';
 
 /**
  * What one person has used. AI figures cover the report's period; the rest is
@@ -2538,6 +2663,20 @@ export type ResolvedTimeZone = {
      * The IANA zone.
      */
     timeZone: string;
+};
+
+/**
+ * One resource's consumption.
+ */
+export type ResourceConsumption = {
+    /**
+     * What was used.
+     */
+    resource: ConsumedResource;
+    /**
+     * How much of it.
+     */
+    used: Consumption;
 };
 
 export type RoxApiTokenResponse = {
@@ -3534,6 +3673,37 @@ export type TeamBotLimits = {
      * The team's people.
      */
     members: Array<TeamMemberBotLimit>;
+};
+
+/**
+ * A team's consumption over a period, for its owner.
+ */
+export type TeamConsumption = {
+    /**
+     * The first day, in UTC.
+     */
+    from: string;
+    /**
+     * Everyone who was on the team in the period, the most expensive first.
+     */
+    members: Array<MemberConsumption>;
+    /**
+     * When this was read. Later usage isn't in it.
+     */
+    readAt: string;
+    /**
+     * Since when it is recorded who is on the team. Usage before that can't
+     * be told apart from people's own and isn't counted.
+     */
+    recordedSince?: string | null;
+    /**
+     * The whole team.
+     */
+    team: ConsumptionBreakdown;
+    /**
+     * The last day, in UTC.
+     */
+    to: string;
 };
 
 /**
@@ -6358,6 +6528,41 @@ export type CompleteTeamComputerSetupResponses = {
 };
 
 export type CompleteTeamComputerSetupResponse = CompleteTeamComputerSetupResponses[keyof CompleteTeamComputerSetupResponses];
+
+export type GetTeamConsumptionData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * The first day, such as `2026-12-01`.
+         */
+        from: string;
+        /**
+         * The last day, such as `2026-12-31`.
+         */
+        to: string;
+    };
+    url: '/team/consumption';
+};
+
+export type GetTeamConsumptionErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    500: ErrorResponse;
+    /**
+     * The period is too long to add up in time
+     */
+    503: ErrorResponse;
+};
+
+export type GetTeamConsumptionError = GetTeamConsumptionErrors[keyof GetTeamConsumptionErrors];
+
+export type GetTeamConsumptionResponses = {
+    200: TeamConsumption;
+};
+
+export type GetTeamConsumptionResponse = GetTeamConsumptionResponses[keyof GetTeamConsumptionResponses];
 
 export type PatchTeamCrmSettingsData = {
     body: PatchTeamCrmSettingsRequest;
