@@ -62,6 +62,7 @@ queryClient.setQueryData(authKeys.userInfo.queryKey, {
 
 function HomeWidgetsFixture() {
   const tracker = useHomeSurfaceTracker();
+  const [brief, setBrief] = createSignal(params.has('brief'));
   return (
     <HomeSurfaceProvider tracker={tracker}>
       <div class="h-dvh">
@@ -74,6 +75,12 @@ function HomeWidgetsFixture() {
           }
           renderActivityDock={() => null}
           onShown={tracker.setShown}
+          pages={
+            <button type="button" onClick={() => setBrief(false)}>
+              Widgets
+            </button>
+          }
+          page={brief() ? () => <p>Brief</p> : undefined}
         />
         <output class="sr-only" data-testid="opened">
           {`${opened().type}:${opened().id}`}

@@ -316,6 +316,27 @@ test('Home reports places and states, and use only once it is allowed', async ({
     });
 });
 
+test('Home reports nothing about widgets while another page is open', async ({
+  page,
+}) => {
+  const server = await stubServer(page, state());
+  await page.clock.install();
+  await page.goto(`${FIXTURE}?brief`);
+  await expect(page.getByText('Brief')).toBeVisible();
+  await page.clock.runFor(10_000);
+  expect(server.reports).toEqual([]);
+
+  await page.getByRole('button', { name: 'Widgets' }).click();
+  await expect(session(page, REPORT)).toBeVisible();
+  await page.clock.runFor(10_000);
+  await expect
+    .poll(() => server.reports.at(-1)?.widgets)
+    .toEqual([
+      { id: 'mail-assistant', state: 'ready' },
+      { id: 'session-review', state: 'ready' },
+    ]);
+});
+
 for (const [inboxes, text] of [
   ['none', 'Почтовый ящик не подключён.'],
   ['expired', 'Почтовый ящик нужно подключить заново.'],
