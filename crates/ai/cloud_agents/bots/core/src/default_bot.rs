@@ -9,7 +9,7 @@ use crate::{
     ports::{BotError, DefaultBotRecords, DefaultBots},
 };
 use ai_toolset::action_policy::Wording;
-use channels_core::agent_dm::AgentDirectMessages;
+use channels_core::{agent_dm::AgentDirectMessages, models::GetOrCreateChannelResponse};
 use entity_kind::EntityType;
 use favorites_core::{models::FavoritesError, ports::FavoritesService};
 use rox_user_id::user_id::RoxUserIdStr;
@@ -101,6 +101,18 @@ impl<F: FavoritesService> BotChats for PinnedBotChats<F> {
             .direct_messages
             .get_or_create(user_id.clone(), bot_id)
             .await?;
+
+        self.pin_chat(user_id, bot_id, &chat).await
+    }
+}
+
+impl<F: FavoritesService> PinnedBotChats<F> {
+    async fn pin_chat(
+        &self,
+        user_id: &RoxUserIdStr<'static>,
+        bot_id: BotId,
+        chat: &GetOrCreateChannelResponse,
+    ) -> anyhow::Result<()> {
         let channel = EntityType::Channel.with_entity_str(&chat.channel_id);
 
         match self
@@ -124,15 +136,31 @@ impl<B: DefaultBotRecords, F: FavoritesService> DefaultBotSetup<B, F> {
     /// Finish the chats of a claim, reporting whether all of them are ready.
     /// The bots exist already, so a failure is logged and left to a later call.
     async fn finish(&self, user_id: &RoxUserIdStr<'static>, claim: &DefaultBotClaim) -> bool {
-        let mut all_open = true;
-        for bot_id in &claim.personal_bot_ids {
-            if let Err(error) = self.chats.open_pinned_chat(user_id, *bot_id).await {
-                tracing::error!(?error, %bot_id, "failed to open a personal bot's chat");
-                all_open = false;
+        // An owner can have several older bots. Wait until every chat
+        // opens before showing pins: retrying a failed chat could otherwise
+        // restore a pin the owner already removed.
+        let mut chats = Vec::with_capacity(claim.personal_bot_ids.len());
+        for &bot_id in &claim.personal_bot_ids {
+            match self
+                .chats
+                .direct_messages
+                .get_or_create(user_id.clone(), bot_id)
+                .await
+            {
+                Ok(chat) => chats.push((bot_id, chat)),
+                Err(error) => {
+                    tracing::error!(?error, %bot_id, "failed to open a personal bot's chat")
+                }
             }
         }
-        if !all_open {
+        if chats.len() != claim.personal_bot_ids.len() {
             return false;
+        }
+        for (bot_id, chat) in chats {
+            if let Err(error) = self.chats.pin_chat(user_id, bot_id, &chat).await {
+                tracing::error!(?error, %bot_id, "failed to pin a personal bot's chat");
+                return false;
+            }
         }
 
         self.bots
