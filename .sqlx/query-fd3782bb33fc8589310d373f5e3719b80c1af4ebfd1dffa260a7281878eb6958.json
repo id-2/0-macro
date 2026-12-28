@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                sc.channel_id,\n                c.name AS \"stored!\",\n                sc.team_id,\n                sc.user_id,\n                COALESCE(t.name, COALESCE(\n                    NULLIF(TRIM(CONCAT_WS(' ', i.first_name, i.last_name)), ''),\n                    NULLIF(TRIM(u.name), ''),\n                    CASE\n                    WHEN ru.mailbox_handle_claimed_at IS NOT NULL THEN ru.username\n                    ELSE SPLIT_PART(u.email, '@', 1)\n                END\n                )) AS \"name!\",\n                COALESCE(t.slug, CASE\n                    WHEN ru.mailbox_handle_claimed_at IS NOT NULL THEN ru.username\n                    ELSE SPLIT_PART(u.email, '@', 1)\n                END) AS \"slug!\"\n            FROM support_channel sc\n            JOIN comms_channels c ON c.id = sc.channel_id\n            LEFT JOIN team t ON t.id = sc.team_id\n            LEFT JOIN \"User\" u ON u.id = sc.user_id\n            LEFT JOIN rox_user ru ON ru.id = u.rox_user_id\n            LEFT JOIN rox_user_info i ON i.rox_user_id = ru.id\n            WHERE t.archived_at IS NULL\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "channel_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "stored!",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "slug!",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "fd3782bb33fc8589310d373f5e3719b80c1af4ebfd1dffa260a7281878eb6958"
+}

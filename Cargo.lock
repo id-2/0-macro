@@ -30068,6 +30068,7 @@ dependencies = [
  "rox_uuid",
  "sqlx",
  "support_desk_core",
+ "tokio",
  "tracing",
  "uuid",
  "workspace-hack",
