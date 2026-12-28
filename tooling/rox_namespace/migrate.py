@@ -1,10 +1,11 @@
-"""Render an operator-only PostgreSQL plan, atomic data backfill or guarded undo.
+"""Render an operator-only PostgreSQL plan or guarded undo, or run a backfill.
 
-Read the adjacent runbook before applying. No connection, login or network IO here.
+Read the adjacent runbook first. Only --apply connects to the database.
 """
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -133,36 +134,71 @@ ORDER BY r.normalized;
 """
 
 
-def render(apply=False, receipt=None):
-    names = claim_names(json.loads((ROOT / REGISTRY).read_text()))
-    mutate = apply or receipt is not None
-    sql = "BEGIN;\n" if mutate else "BEGIN READ ONLY;\n"
-    sql += """SET LOCAL search_path = pg_catalog;
+SETTINGS = """SET LOCAL search_path = pg_catalog;
 SET LOCAL standard_conforming_strings = on;
 SET LOCAL lock_timeout = '500ms';
 SET LOCAL statement_timeout = '2s';
 SET LOCAL idle_in_transaction_session_timeout = '5s';
 """
-    if mutate:
-        # Skip a busy database. Existing registration paths span three tables,
-        # so a write lock on handles alone cannot exclude a legacy racing claim.
-        sql += """LOCK TABLE public.handles, public.rox_user, public.rox_mailboxes
+
+# Exclude concurrent writes on all three ownership paths. Skip a busy database.
+LOCKS = """LOCK TABLE public.handles, public.rox_user, public.rox_mailboxes
     IN SHARE ROW EXCLUSIVE MODE NOWAIT;
 """
+
+
+def registry():
+    return claim_names(json.loads((ROOT / REGISTRY).read_text()))
+
+
+def render(receipt=None):
+    names = registry()
     if receipt is not None:
-        sql += undo(receipt, names)
-    else:
-        sql += inventory(names) + (BACKFILL if apply else PLAN)
-    return sql + "COMMIT;\n"
+        return "BEGIN;\n" + SETTINGS + LOCKS + undo(receipt, names) + "COMMIT;\n"
+    return "BEGIN READ ONLY;\n" + SETTINGS + inventory(names) + PLAN + "COMMIT;\n"
+
+
+def persist_receipt(path, receipt):
+    # Never truncate an earlier run, including one with an unknown commit outcome.
+    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        json.dump(receipt, stream, separators=(",", ":"))
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+
+
+def apply(connection, path):
+    statement = inventory(registry()) + BACKFILL
+    with connection.transaction():
+        connection.execute(SETTINGS + LOCKS)
+        receipt, = connection.execute(statement).fetchone()
+        # A failed write, flush or directory sync aborts the transaction.
+        persist_receipt(path, receipt)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--apply", action="store_true")
+    mode.add_argument("--apply", type=Path, metavar="NEW_RECEIPT")
     mode.add_argument("--rollback", type=Path, metavar="RECEIPT")
     args = parser.parse_args()
-    prior = json.loads(args.rollback.read_text()) if args.rollback else None
-    if args.rollback and prior is None:
-        parser.error("empty rollback receipt")
-    print(render(args.apply, prior))
+    if args.apply:
+        if not os.environ.get("PGSERVICE") and not (
+            os.environ.get("PGHOST") and os.environ.get("PGDATABASE")
+        ):
+            parser.error("set PGSERVICE or both PGHOST and PGDATABASE for --apply")
+        import psycopg
+
+        with psycopg.connect("", autocommit=True) as conn:
+            apply(conn, args.apply)
+    else:
+        prior = json.loads(args.rollback.read_text()) if args.rollback else None
+        if args.rollback and prior is None:
+            parser.error("empty rollback receipt")
+        print(render(prior))
