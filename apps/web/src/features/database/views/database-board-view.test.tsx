@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import '../tests/board-layout';
 import type { CardPosition } from '@service-storage/generated/schemas/cardPosition';
 import type { DatabaseView } from '@service-storage/generated/schemas/databaseView';
@@ -13,6 +14,7 @@ import { err, ok, okAsync, ResultAsync } from 'neverthrow';
 import { createSignal, Show } from 'solid-js';
 import {
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -29,6 +31,8 @@ import type { CardMoved } from '../core/view-state';
 import type { DatabaseOpFailure } from '../core/write-failure';
 import type { BoardPositionsState } from '../primitives/board-layout';
 import { DatabaseBoardView } from './database-board-view';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const engine = vi.hoisted(() => ({
   board:

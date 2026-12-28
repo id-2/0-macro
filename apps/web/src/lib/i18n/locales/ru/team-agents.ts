@@ -143,4 +143,6 @@ export default {
     'Не удалось добавить сервер. Проверьте URL и попробуйте снова.',
   addServerNeedsHttps:
     'Используйте URL с https://. Rox подключается к серверам MCP только по https.',
+  goToMacroMates: 'Перейти в чат',
+  macroMatesCardNames: 'В чате: {{names}}',
 };

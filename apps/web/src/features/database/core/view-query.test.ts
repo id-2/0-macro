@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type {
   FilterGroup,
   FilterNode,
@@ -21,6 +22,8 @@ import {
   withSort,
   withSortMoved,
 } from './view-query';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const name: DatabaseViewColumn = {
   id: 'name',

@@ -56,7 +56,9 @@ export function AttachmentChip(props: AttachmentChipProps) {
         variant="ghost"
         size="icon-xs"
         class="-my-0.5"
-        aria-label={`Remove ${props.attachment.name}`}
+        aria-label={t('channelView.removeNamed', {
+          name: props.attachment.name,
+        })}
         onClick={(event) => {
           event.stopPropagation();
           props.onRemove(props.attachment);

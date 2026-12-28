@@ -202,6 +202,7 @@ fn thread(root: &Message) -> MessageThread {
             created_at: root.created_at,
             updated_at: root.created_at,
             deleted_at: None,
+            detached_text: None,
         },
         root: root.clone(),
         replies: Vec::new(),

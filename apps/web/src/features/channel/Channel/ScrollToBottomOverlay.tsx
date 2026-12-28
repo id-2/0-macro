@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { FloatRegions } from '@components/app/mobile/float-regions/float-region-state';
 import { MobileDockButton } from '@components/app/mobile/MobileDockButton';
 import { MobileDockIsland } from '@components/app/mobile/MobileDockIsland';
@@ -55,7 +56,7 @@ export function ScrollToBottomOverlay(props: ScrollToBottomOverlayProps) {
                 props.onScrollToBottom();
               }}
             >
-              Scroll to bottom
+              {t('common.scrollToBottom')}
             </button>
           }
         >

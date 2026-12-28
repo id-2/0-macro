@@ -20,11 +20,14 @@ import {
 } from 'solid-js';
 import { match } from 'ts-pattern';
 import { ConversationPicker } from '../components/conversation-picker';
+import {
+  formatBytes,
+  jobStatusLabel,
+  phaseLabel,
+} from '../components/import-labels';
 import { ImportProgress } from '../components/import-progress';
 import {
   DialogSectionTitle,
-  formatBytes,
-  humanize,
   jobTone,
   NativeCheckbox,
   Notice,
@@ -91,7 +94,7 @@ function phaseDisplay(phase: ImportPhase): StatusDisplay {
     .with('interrupted', 'cancelling', () => 'warning' as const)
     .with('terminal', () => 'success' as const)
     .exhaustive();
-  return { tone, label: humanize(phase) };
+  return { tone, label: phaseLabel(phase) };
 }
 
 /** Confirmed jobs outlive dialog content; closing an unconfirmed review discards its file. */
@@ -202,7 +205,7 @@ export function ImportDialog(props: Props): JSX.Element {
 
   async function chooseFile(file: File | undefined): Promise<void> {
     const page = source.page();
-    if (!file || !page || localActive()) return;
+    if (!file || !page || !page.importEnabled || localActive()) return;
     resetSession();
     setJobId(undefined);
     setHistoryReceipt(undefined);
@@ -290,8 +293,14 @@ export function ImportDialog(props: Props): JSX.Element {
   }
 
   const discovery = () => controller()?.discovery();
-  const canCancel = () =>
-    (controller() && phase() !== 'terminal') || (job() && !terminal(job()!));
+  const importOff = () => source.page()?.importEnabled === false;
+  // Before the first server write there is nothing to cancel: Close discards.
+  const canCancel = () => {
+    const current = phase();
+    if (current !== undefined)
+      return current !== 'terminal' && !REVIEW_PHASES.has(current);
+    return Boolean(job() && !terminal(job()!));
+  };
   const cancelPending = () =>
     cancelling() || phase() === 'cancelling' || job()?.status === 'cancelling';
   const canChooseAnother = () =>
@@ -299,7 +308,8 @@ export function ImportDialog(props: Props): JSX.Element {
     (!localActive() ||
       phase() === 'selecting' ||
       (phase() === 'interrupted' && !discovery()));
-  const fileDisabled = () => !source.page() || localActive() || busy();
+  const fileDisabled = () =>
+    !source.page() || importOff() || localActive() || busy();
   const error = () => actionError() ?? controller()?.error();
   const warning = () => refreshWarning() ?? controller()?.warning();
   const unsupported = () =>
@@ -449,6 +459,10 @@ export function ImportDialog(props: Props): JSX.Element {
               </ActionDialogShell.Description>
             </ActionDialogShell.Header>
 
+            <Show when={importOff()}>
+              <Notice tone="info">{t('connectorImport.importOff')}</Notice>
+            </Show>
+
             <Show
               when={choosingMethod()}
               fallback={
@@ -473,7 +487,8 @@ export function ImportDialog(props: Props): JSX.Element {
                   ref={methodButton}
                   type="button"
                   aria-label={t('connectorImport.importWithHistory')}
-                  class="flex w-full items-center gap-4 rounded-lg border border-edge-muted p-4 text-left hover:bg-ink/4 focus-visible:outline-accent"
+                  disabled={importOff()}
+                  class="flex w-full items-center gap-4 rounded-lg border border-edge-muted p-4 text-left hover:bg-ink/4 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50"
                   onClick={() => {
                     setImportSelected(true);
                     queueMicrotask(() => fileInput?.focus());
@@ -606,14 +621,17 @@ export function ImportDialog(props: Props): JSX.Element {
                         <NativeCheckbox
                           class="mt-0.5"
                           checked={confirmed()}
-                          aria-label={t('connectorImport.confirmSourceLabel')}
+                          aria-labelledby="slack-import-source-label"
                           aria-describedby="slack-import-source-hint"
                           onChange={(event) =>
                             setConfirmed(event.currentTarget.checked)
                           }
                         />
                         <span class="min-w-0 flex-1">
-                          <span class="block text-sm text-ink">
+                          <span
+                            id="slack-import-source-label"
+                            class="block text-sm text-ink"
+                          >
                             {t('connectorImport.slackExportBelongsToTeam')}
                           </span>
                           <span
@@ -910,13 +928,12 @@ function JobHistory(props: {
                 >
                   <StatusDot tone={jobTone(receipt().status)} />
                   <span class="min-w-0 flex-1 truncate text-ink">
-                    {when(receipt())} · {humanize(receipt().status)}
+                    {when(receipt())} · {jobStatusLabel(receipt().status)}
                   </span>
                   <span class="shrink-0 text-xs text-ink-muted">
-                    {receipt().conversations.length}{' '}
-                    {receipt().conversations.length === 1
-                      ? t('connectorImport.conversationSingular')
-                      : t('connectorImport.conversationsPlural')}{' '}
+                    {t('connectorImport.conversationCount', {
+                      count: receipt().conversations.length,
+                    })}{' '}
                     ·{' '}
                     {receipt().includeMessageHistory
                       ? t('connectorImport.withHistory')

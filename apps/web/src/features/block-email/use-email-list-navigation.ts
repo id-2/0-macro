@@ -13,6 +13,7 @@ import {
   getListNavigationSource,
   listNavigationSourceId,
 } from '@app/features/soup/collection/list-navigation-source';
+import { t } from '@app/lib/i18n';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
 import { toast } from '@core/component/Toast/Toast';
@@ -83,7 +84,7 @@ export function useEmailListNavigation(
         notificationSource,
       });
     } catch {
-      toast.failure('Unable to open the next or previous email');
+      toast.failure(t('emailThread.navigationFailed'));
     }
   };
   /** Resolves whether it archived the thread through `archiveThread`. */
@@ -130,8 +131,7 @@ export function useEmailListNavigation(
       if (next) await open(next, referredFrom);
       return archived;
     } catch {
-      if (isCurrent())
-        toast.failure('Unable to open the next or previous email');
+      if (isCurrent()) toast.failure(t('emailThread.navigationFailed'));
       return false;
     } finally {
       setNavigating(false);

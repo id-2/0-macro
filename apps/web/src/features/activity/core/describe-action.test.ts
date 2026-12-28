@@ -279,3 +279,22 @@ describe('Russian wording', () => {
     expect(phrase).toBe('объединено с этой записью: Old Co');
   });
 });
+
+describe('what the viewer did', () => {
+  it('agrees with "you" in Russian and stays neutral for everyone else', () => {
+    setInterfaceLanguage('ru');
+    expect(describeActionForEntity({ kind: 'created' }, true).verb).toBe(
+      'создали'
+    );
+    expect(describeActionForEntity({ kind: 'created' }).verb).toBe('создано');
+    expect(describeAction({ kind: 'edited' }, 5, true)).toBe('внесли 5 правок');
+    expect(describeAction({ kind: 'edited' }, 5)).toBe('внесено 5 правок');
+  });
+
+  it('reads the same as anyone else in English', () => {
+    setInterfaceLanguage('en');
+    for (const [action, phrase] of DESCRIBE_CASES) {
+      expect(describeAction(action, 1, true)).toBe(phrase);
+    }
+  });
+});

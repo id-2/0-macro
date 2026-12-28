@@ -13,6 +13,8 @@ import type { SourceBinding } from './sourceBinding.ts';
  * Admin list result, also supplying upload limits before a job exists.
  */
 export interface ImportPage {
+  /** Whether this team may start an import; existing receipts stay readable. */
+  importEnabled: boolean;
   /** At most 50 job receipts, newest first. */
   jobs: ImportProgress[];
   /** Effective server limits. */

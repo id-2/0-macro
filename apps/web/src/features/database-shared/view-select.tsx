@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   OptionSelect,
   type OptionSelectOption,
@@ -20,7 +21,7 @@ export function ViewSelect<Value extends string>(props: {
       options={props.options}
       value={props.value}
       onChange={props.onChange}
-      placeholder={props.placeholder ?? 'Choose…'}
+      placeholder={props.placeholder ?? t('databaseView.choosePlaceholder')}
       disabled={props.disabled}
       class={props.class ?? 'flex-1'}
     />

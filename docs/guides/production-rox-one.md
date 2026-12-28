@@ -285,6 +285,8 @@ origin and `VITE_LOCAL_STACK`, `VITE_LOCAL_SERVERS`, and `VITE_LOCAL_ONLY` flags
 `VITE_AI_EDITING_WORKER_URL=/ai-editing` keeps AI document edits on the same
 origin; without it the web client calls a worker outside the deployment.
 This self-hosted mode deliberately differs from the upstream SaaS build.
+Product events are off unless the build gets `--posthog-key`; see the
+[PostHog runbook](../runbooks/posthog.md).
 The package recipe produces the hashed cache JavaScript, Wasm, and compressed
 sidecar together; do not copy a separate legacy Wasm directory over it. The
 icon alias is checked as part of the same artifact.

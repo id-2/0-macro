@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import MagnifyingGlassIcon from '@icon/system/regular/magnifying-glass.svg';
 import { InputGroup } from '@ui';
 
@@ -20,8 +21,8 @@ export function ParticipantsSearchInput(props: {
         type="search"
         value={props.value}
         onInput={(event) => props.onInput(event.currentTarget.value)}
-        placeholder={props.placeholder ?? 'Search participants'}
-        aria-label={props.placeholder ?? 'Search participants'}
+        placeholder={props.placeholder ?? t('channelView.searchParticipants')}
+        aria-label={props.placeholder ?? t('channelView.searchParticipants')}
       />
       <InputGroup.Addon
         align="inline-end"

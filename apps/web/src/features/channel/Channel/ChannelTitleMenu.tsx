@@ -59,10 +59,10 @@ type ChannelTitleMenuProps = {
   >['triggerProps'];
 };
 
-const DEFAULT_TRIGGER_PROPS = {
+const defaultTriggerProps = () => ({
   size: 'icon-sm' as const,
-  'aria-label': 'Channel actions',
-};
+  'aria-label': t('channelView.channelActions'),
+});
 
 /**
  * The conversation's entity actions behind the same ellipsis a document's
@@ -86,7 +86,7 @@ export function ChannelTitleMenu(props: ChannelTitleMenuProps) {
           entity={current()}
           list={actions.list}
           viewContext={CHANNEL_ACTION_VIEW_CONTEXT}
-          triggerProps={props.triggerProps ?? DEFAULT_TRIGGER_PROPS}
+          triggerProps={props.triggerProps ?? defaultTriggerProps()}
           onCloseAutoFocus={(event) => {
             if (!findOnClose) return;
             findOnClose = false;
@@ -140,7 +140,7 @@ export function ChannelTitleSheet(
           entity={current()}
           list={actions.list}
           viewContext={CHANNEL_ACTION_VIEW_CONTEXT}
-          triggerProps={props.triggerProps ?? DEFAULT_TRIGGER_PROPS}
+          triggerProps={props.triggerProps ?? defaultTriggerProps()}
           extraActions={[
             ...(props.onFind
               ? [

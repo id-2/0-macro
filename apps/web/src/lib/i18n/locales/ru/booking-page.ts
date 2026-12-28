@@ -104,4 +104,6 @@ export default {
   rescheduling: 'Переносим…',
   confirmNewTime: 'Подтвердить новое время',
   keepCurrentTime: 'Оставить текущее время',
+  noTimesInMonth: 'Свободного времени нет: {{month}}.',
+  goToMonth: 'Перейти: {{month}}',
 };
