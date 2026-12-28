@@ -171,4 +171,35 @@ describe('OptionSelect', () => {
     await waitFor(() => expect(isOpen(trigger)).toBe(false));
     expect(screen.getByRole('dialog', { name: 'Share' })).toBe(dialog);
   });
+
+  it('keeps the keys pressed in the list from the panel around it', async () => {
+    const panelKeys: string[] = [];
+    render(() => (
+      <div onKeyDown={(event) => panelKeys.push(event.key)}>
+        <OptionSelect
+          label="Layout"
+          options={LAYOUTS}
+          value="board"
+          onChange={() => {}}
+        />
+      </div>
+    ));
+    const trigger = screen.getByRole('button');
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    const board = await focusedOption('Board');
+    panelKeys.length = 0;
+    fireEvent.keyDown(board, { key: 'ArrowDown' });
+    fireEvent.keyDown(await focusedOption('List'), { key: 'Escape' });
+    await waitFor(() => expect(isOpen(trigger)).toBe(false));
+    expect(panelKeys).toEqual([]);
+  });
+
+  it('closes on Tab without choosing', async () => {
+    const { changes, trigger } = setup();
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    fireEvent.keyDown(await focusedOption('Board'), { key: 'ArrowDown' });
+    fireEvent.keyDown(await focusedOption('List'), { key: 'Tab' });
+    await waitFor(() => expect(isOpen(trigger)).toBe(false));
+    expect(changes).toEqual([]);
+  });
 });

@@ -1,4 +1,10 @@
-import { type ComponentProps, createMemo, type JSX, Show } from 'solid-js';
+import {
+  type ComponentProps,
+  createMemo,
+  createSignal,
+  type JSX,
+  Show,
+} from 'solid-js';
 import { cn } from '../utils/classname';
 import { createVariants } from '../utils/variants';
 import { Button } from './Button';
@@ -97,7 +103,20 @@ export function OptionSelect<Value extends string>(
   });
   const selected = () =>
     options().find((option) => option.value === props.value) ?? null;
+  const [open, setOpen] = createSignal(false);
   let shownLabel: HTMLElement | undefined;
+
+  function listKeyDown(event: KeyboardEvent) {
+    // The list is portaled, but Solid still bubbles its events to the panel
+    // around the select, whose own Escape would close that too.
+    event.stopPropagation();
+    // The portal is last in the page, so Tab would leave the page with the
+    // list still open. Closing puts focus back on the button.
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      setOpen(false);
+    }
+  }
 
   const optionIcon = (option: Option) => (
     <Show when={props.icon}>
@@ -127,6 +146,8 @@ export function OptionSelect<Value extends string>(
     <Tooltip.Root measureTarget={() => shownLabel}>
       <Select<Option>
         class={cn('min-w-0', props.class)}
+        open={open()}
+        onOpenChange={setOpen}
         options={options()}
         // Kobalte reads an empty key as no key.
         optionValue={(option) => `value:${option.value}`}
@@ -178,6 +199,7 @@ export function OptionSelect<Value extends string>(
           depthOffset={props.depthOffset}
           // Typing here finds an option, so it must not run an app hotkey.
           data-owns-keyboard
+          onKeyDown={listKeyDown}
           class="max-h-[min(20rem,var(--kb-popper-content-available-height))] max-w-[min(24rem,calc(100vw-1rem))]"
         >
           <Select.Listbox />
