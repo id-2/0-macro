@@ -319,7 +319,7 @@ export function KbInspectorPane() {
                 </div>
 
                 {/* Tab Body */}
-                <div class="min-h-0 flex-1 overflow-y-auto p-3 text-xs">
+                <div class="min-h-0 flex-1 overflow-y-auto p-3 text-xs touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+1rem)]">
                   {match(kb.inspectorTab())
                     .with('info', () => (
                       <div class="flex flex-col gap-3">
