@@ -141,7 +141,9 @@ fn rewrites_read_the_declarations_the_errors_name() {
         "TS2345 [ERROR]: Argument of type 'string' is not assignable to parameter of type 'Macro<RoxOpts>'.".into(),
         "TS2339 [ERROR]: Property 'create' does not exist on type 'TaskNamespace'.".into(),
     ]);
-    assert_eq!(names, ["create", "TaskNamespace", "string", "Rox"]);
+    // The SDK's class keeps its own name, whatever the product is called.
+    let (sdk_class, _) = "Macro<RoxOpts>".split_once('<').unwrap();
+    assert_eq!(names, ["create", "TaskNamespace", "string", sdk_class]);
     let declarations = sdk_declarations(
         &names.iter().map(String::as_str).collect::<Vec<_>>(),
         REWRITE_DECLARATION_BYTES,
