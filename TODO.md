@@ -5,17 +5,20 @@
 Keep sign-off evidence against the exact revision under review. Local checks
 can proceed independently of hosted CI. See the [identity guide](tooling/rox_identity/README.md).
 
+### Local acceptance
+
+- [ ] Run `node tooling/rox_identity/check.mjs` from an installed checkout.
+  It includes the desktop and touch editor suite, bounds, imports, exports,
+  generation checks and web typechecks. Record the revision and results.
+
 ### Before release
 
-- [ ] Run the web typecheck with enough memory. Run the identity, theme,
-  transfers, desktop activity, session and locale tests and scoped lint.
-  Open Appearance on a small touch screen and desktop. Exercise all six
-  presets, 1 and 40 steps, reorder, reload, malformed import, reduced motion
-  and hidden tabs. Reopen an exported JSON file and compare the SVG timeline.
-- [ ] Rebuild the launcher set using the canonical Sharp generator. Review
-  antialiasing, highlights and transparency against the current raster exports.
-  Commit the canonical output after visual review. Run the desktop, site and
-  spatial generation checks and verify a second generation has no diff.
+- [ ] Run scoped lint. In the app verify focus by keyboard, rapid edits
+  to a selected step, pausing in a hidden tab, restoring a draft and native
+  file handoff on mobile. Compare the saved motion with the active preview.
+- [ ] Run the read-only launcher check under Node with Sharp, then regenerate
+  in a clean worktree. Confirm that a second generation produces no diff.
+  Review the 16 and 32 px edges and the large installed icon on a device.
 - [ ] Build the full macOS CEF and Wry clients and run the native activity
   tests. Verify menu-bar pin, unpin, 99+ overflow, pause, Dock priorities,
   three simultaneous measured tasks, failed and waiting session links,
@@ -24,7 +27,11 @@ can proceed independently of hosted CI. See the [identity guide](tooling/rox_ide
 - [ ] Test the signed app on macOS with light and dark menu bars, increased
   contrast and reduced motion. Check cold launch, the installed icon,
   notification icons and recovery after sleep with no lingering timer.
-- [ ] Run the Swift package tests and `just ios-widgets` on the simulator.
+- [ ] Compare the ordinary Xcode target bundle identifiers with the last
+  signed archive. They differ from the widget overlay. Preserve upgrade
+  continuity and app group access before changing any release identifiers.
+- [ ] Run `bun tooling/rox_identity/check-apple.mjs --simulator` on macOS.
+  Use `--signed PATH.app` for entitlement and embedded bundle verification.
   Build the standard app without the extension and the opt-in version with
   the widget profile and shared app group. On a physical iOS 17+ device,
   check status-only and measurements modes, lock screen, Dynamic Island,

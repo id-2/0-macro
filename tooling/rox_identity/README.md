@@ -12,6 +12,10 @@ Open **Appearance → Rox icon**. Choose Clear, Frost or Prism. Under Loading
 animation choose a loop and expand Edit steps. Select a tile to change its
 symbol, outgoing effect, hold or move time in milliseconds. The horizontal
 controls move the selected step in the sequence. Add inserts Play after it.
+Select a step to stop at its starting pose. Drag the slider to inspect
+the transition into the next step, including the last-to-first join.
+Play runs just that transition. Loop or closing the editor returns to
+the shared clock. With reduced motion, use the slider to inspect poses.
 Save JSON before replacing a custom sequence. Import JSON restores it locally.
 Reset motion restores Play. With the main icon selected, enable Animation to
 export the current sequence as SVG.
@@ -49,7 +53,23 @@ export the current sequence as SVG.
   byte totals show direction and count. See the [native guide](../../apps/web/tauri/src-tauri/README.md)
   and [spatial components](spatial.md).
 
+## Local verification
+
+From an installed checkout run `node tooling/rox_identity/check.mjs`.
+It runs generation checks, scoped unit tests, the desktop and touch
+Playwright scenarios, and both web typechecks sequentially. It reports
+all failed or missing checks and returns a nonzero status on any failure.
+The browser suite requires the web build toolchain, Chromium and Just.
+The Apple checks remain separate. On a Mac run
+`bun tooling/rox_identity/check-apple.mjs --simulator`. For a signed
+widget build, use `--signed PATH.app` to check the embedded extensions.
+
 ## Generate assets
+
+Use `apps/web/tauri/src-tauri/icons/regenerate.sh --check` to verify the
+installed art without replacing assets. It compares decoded pixels for
+PNG files so compression alone cannot invalidate an icon. Omit the flag
+to regenerate the set from the Clear master.
 
 From the repository root, use `bun tooling/rox_identity/products.ts OUTPUT`
 with an empty output directory. It creates six main loops, one base SVG per material and a
