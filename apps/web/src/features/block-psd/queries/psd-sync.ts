@@ -27,6 +27,15 @@ export async function initializePsdSync(
 }
 
 /** The live transport; it fetches a fresh permission token on each connect. */
-export function connectPsdSync(documentId: string): PsdConnection {
-  return createSyncServiceSource(documentId, undefined);
+export function connectPsdSync(
+  documentId: string,
+  account: string | undefined
+): PsdConnection {
+  return createSyncServiceSource(
+    documentId,
+    undefined,
+    undefined,
+    undefined,
+    account
+  );
 }

@@ -1,3 +1,4 @@
+import { useAccountCopy } from '@core/collab-surface/account-copy';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import { schema } from '@loro-mirror/core';
@@ -9,8 +10,6 @@ import {
   LoroManagerError,
 } from '@rox-one/collaboration/collab/manager';
 import {
-  IDBSnapshotStore,
-  LORO_SNAPSHOT_DB_NAME,
   loadCachedState,
   type SnapshotStore,
 } from '@rox-one/collaboration/collab/snapshot-store';
@@ -21,12 +20,7 @@ import {
   type SyncSourceEvent,
   SyncSourceStatus,
 } from '@rox-one/collaboration/collab/source';
-import {
-  BrowserWALStore,
-  LORO_WAL_DB_NAME,
-  type WALStore,
-  WALSyncer,
-} from '@rox-one/collaboration/collab/wal';
+import { type WALStore, WALSyncer } from '@rox-one/collaboration/collab/wal';
 import type { PeerPresence } from '@rox-one/graphics/loro';
 import type { Span } from '@rox-one/observability';
 import type { LoroDoc } from 'loro-crdt';
@@ -95,6 +89,9 @@ function serializeSnapshot<T>(
   return result;
 }
 
+const UNSENT_NOT_RECOVERED =
+  'Unable to recover local canvas changes. Your local data was preserved.';
+
 // A failed request's text names hosts and transport internals, which tell the
 // person nothing; the span keeps it. Opening calls more than one service, so
 // the message names none of them.
@@ -116,6 +113,10 @@ export function createCanvasSession(options: CanvasSessionOptions) {
       };
       resetWork = settle();
       return work;
+    }
+    /** Takes `snapshot` as the document before anything shows the current one. */
+    replaceSeed(snapshot: Uint8Array) {
+      return super.reset(snapshot);
     }
     private async recoverSnapshot(snapshot: Uint8Array) {
       const from = this.doc.oplogVersion();
@@ -146,7 +147,7 @@ export function createCanvasSession(options: CanvasSessionOptions) {
           });
           return result;
         }
-        await replayWAL();
+        if (!(await replayWAL())) throw new Error(UNSENT_NOT_RECOVERED);
         if (disposed) return result;
         readSharedCanvas(this.doc);
         observeValidation();
@@ -197,12 +198,15 @@ export function createCanvasSession(options: CanvasSessionOptions) {
   let validationDoc: LoroDoc | undefined;
   let stopValidation = () => {};
   let lastAppend = Promise.resolve();
-  const walStore =
-    options.persistence?.wal ??
-    new BrowserWALStore<Uint8Array>(LORO_WAL_DB_NAME, options.documentId);
-  const snapshotStore =
-    options.persistence?.snapshots ??
-    new IDBSnapshotStore<Uint8Array>(LORO_SNAPSHOT_DB_NAME, options.documentId);
+  const copy =
+    options.persistence ??
+    useAccountCopy({
+      documentId: options.documentId,
+      account: options.userId,
+      canEdit: options.canEdit,
+    });
+  const snapshotStore: SnapshotStore<Uint8Array> = copy.snapshots;
+  const walStore: WALStore<Uint8Array> = copy.wal;
   // Finish writes already in progress before releasing the document at teardown.
   let snapshotWork = Promise.resolve();
   const snapshots: SnapshotStore<Uint8Array> = {
@@ -308,7 +312,7 @@ export function createCanvasSession(options: CanvasSessionOptions) {
     bindings: { onRemoteState: () => {} },
     readonly: () => !options.canEdit(),
     snapshotStore: snapshots,
-    makeChatter: options.persistence?.makeChatter,
+    makeChatter: copy.makeChatter,
   });
   const unsubscribeManager = manager.onStateChange(() => {
     if (!started || disposed || resetting) return;
@@ -363,28 +367,62 @@ export function createCanvasSession(options: CanvasSessionOptions) {
       );
     // A lost/corrupt cache can leave valid undelivered WAL entries. Replay them
     // against the server seed too, before sending them or exposing the scene.
-    await replayWAL();
+    const holdsUnsent = (await replayWAL()) || (await mergeOnServer());
+    if (disposed) return;
     readSharedCanvas(manager.doc);
     if (initial.awareness.length)
       awareness.importRemoteAwareness(initial.awareness);
     if (!started) await start();
     if (options.canEdit()) await wal.flush();
-    if (!failedUpdates.size) setFailure(undefined);
+    if (!holdsUnsent) setFailure(UNSENT_NOT_RECOVERED);
+    else if (!failedUpdates.size) setFailure(undefined);
   }
-  async function replayWAL() {
+  /**
+   * Applies this browser's stored edits to the document. False when the
+   * document can't take an unsent one: it was seeded with a server copy that
+   * starts after the version the edit builds on. The server already holds the
+   * delivered ones.
+   */
+  async function replayWAL(): Promise<boolean> {
+    let holdsUnsent = true;
     for (const entry of await walStore.getAll()) {
-      if (disposed) return;
+      if (disposed) return holdsUnsent;
       const replay = manager.importUpdate(entry.update);
       if (
+        !entry.delivered &&
         replay.isErr() &&
         !replay.error.every(
           (error) => error.code === LoroManagerError.ImportPending
         )
       )
-        throw new Error(
-          'Unable to recover local canvas changes. Your local data was preserved.'
-        );
+        holdsUnsent = false;
     }
+    return holdsUnsent;
+  }
+  /**
+   * The server keeps the canvas's whole history, so it can merge an edit this
+   * browser's seed is too new to take: send the unsent edits first, then open
+   * the merged copy. False for a person who can only view, whose edits stay
+   * stored; throws when the edits did not reach the server.
+   */
+  async function mergeOnServer(): Promise<boolean> {
+    if (!options.canEdit()) return false;
+    await wal.flush();
+    if (disposed) return true;
+    if ((await wal.summary()).dirty > 0) throw new Error(UNSENT_NOT_RECOVERED);
+    if (started) {
+      await engine.reset();
+      return true;
+    }
+    const merged = await live.requestSnapshot();
+    if (disposed) return true;
+    if (
+      merged.isErr() ||
+      (await manager.replaceSeed(merged.value)).isErr() ||
+      !(await replayWAL())
+    )
+      throw new Error(UNSENT_NOT_RECOVERED);
+    return true;
   }
   async function hydrate() {
     await wal.ready();

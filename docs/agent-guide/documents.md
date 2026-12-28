@@ -79,6 +79,14 @@ view shows **Loading access requests…** until its own request-state read lands
 never a request row or **Could not load access requests** left over from before
 the change, and a document deleted while it is open shows the not-found view.
 
+Edits made offline stay in the browser under the account that made them, for every
+collaborative file type. In the same browser another account neither sees nor sends
+them; they go out when their author opens the document again. Edits stored before
+this was so have no known author: an editor who opens the document sees **Unsent
+edits on this device**. **They're mine, add them** adds and sends them as that
+account's; **Leave them here** keeps them unsent, and the question returns after a
+reload.
+
 In **People with access**, a non-owner can use **Request access** beneath the
 owner to request a supported upgrade (**Comment** or **Edit**). PDFs offer
 Comment; view-only email sharing has no upgrade. Requests can be sent or changed

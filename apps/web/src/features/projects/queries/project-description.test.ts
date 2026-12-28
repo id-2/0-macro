@@ -57,7 +57,7 @@ describe('project description sessions', () => {
     });
     const { session, cleanup } = createRoot((cleanup) => ({
       cleanup,
-      session: createProjectDescriptionSession('description', port),
+      session: createProjectDescriptionSession('description', port, 'me'),
     }));
     try {
       await session.loaded;
@@ -82,7 +82,7 @@ describe('project description sessions', () => {
     });
     const { session, cleanup } = createRoot((cleanup) => ({
       cleanup,
-      session: createProjectDescriptionSession('description', port),
+      session: createProjectDescriptionSession('description', port, 'me'),
     }));
     expect(authorization?.aborted).toBe(false);
     session.dispose();
@@ -101,7 +101,7 @@ describe('project description sessions', () => {
     const port = transport(async () => 'token');
     const { session, cleanup } = createRoot((cleanup) => ({
       cleanup,
-      session: createProjectDescriptionSession('description', port),
+      session: createProjectDescriptionSession('description', port, 'me'),
     }));
     try {
       await session.loaded;

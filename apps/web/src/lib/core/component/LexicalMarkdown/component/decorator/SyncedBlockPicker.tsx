@@ -246,6 +246,7 @@ function BlockList(props: {
           session={{
             loroManager,
             syncSource: () => props.data.source,
+            account: props.data.account,
             connectionError: () => undefined,
           }}
           canEdit={() => false}

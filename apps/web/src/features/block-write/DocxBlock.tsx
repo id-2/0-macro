@@ -158,8 +158,13 @@ export default function DocxBlock(props: { share?: string }) {
               canEdit,
               canComment,
               openDocument: () => openOfficeDocument(documentId),
-              connect: () =>
-                connectDocxSync(documentId, loaded.token, loaded.authorization),
+              connect: (account) =>
+                connectDocxSync(
+                  documentId,
+                  loaded.token,
+                  loaded.authorization,
+                  account
+                ),
             });
             const state = session.state;
             // Remount the editor only when the collaborative document is replaced.

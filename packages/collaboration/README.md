@@ -3,7 +3,9 @@
 Shared collaboration runtime used by the web app and non-browser workers.
 
 - `@rox-one/collaboration/collab/*` contains the Loro manager, sync engine,
-  awareness, snapshots, and write-ahead log.
+  awareness, snapshots, and write-ahead log. `account-copy.ts` opens one
+  account's snapshot, log and tab channel for a document: the server credits an
+  update to whoever sends it, so never key any of them by document alone.
 - `@rox-one/collaboration/sync-service/*` contains the sync-service wire
   protocol and transport. Callers provide the environment-specific URL/token.
 - `@rox-one/collaboration/websocket` contains the typed WebSocket runtime;

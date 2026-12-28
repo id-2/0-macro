@@ -177,21 +177,21 @@ The link is `rox:///open?v=1&to=<screen>&s=<salt>&a=<fingerprint>`.
 
 | Finding | Where | Consequence |
 | --- | --- | --- |
-| Unsent document edits are dropped after 7 days, while the saved snapshot still shows them. Later edits depend on the dropped ones, so the server cannot apply them | `WAL_TTL_MS` in `packages/collaboration/src/collab/wal.ts`; shallow snapshot in `engine.ts` | Silent loss in every mode; blocks hybrid |
-| Snapshots and unsent edits are stored under the document id only, and signing out does not clear them | `wal.ts`, `snapshot-store.ts`; `apps/web/src/lib/core/auth/logout.ts` | On a shared computer the next account can find them |
 | Documents open without a network only in the mobile apps | `offline-context-runtime.ts` | The desktop app has no offline documents |
 | RoxD stores no workspace data and has no mode | `crates/ai/roxd` | The local store is new work |
+
+Two earlier findings are fixed: unsent edits were dropped after 7 days, and
+snapshots and unsent edits were stored without the account
+([postmortem](../../postmortems/2026/2026-12-28-pr123-deliver-unsent-edits-however-old.md)).
 
 ## Order of work
 
 Each step can be released alone and leaves today's behaviour in place.
 
-1. Stop dropping unsent edits by age. Store them under the account, and settle what
-   signing out does with unsent work.
-2. Let the authentication service accept `rox` as a return scheme beside `macro`
-   (`services/authentication_service/src/api/login/sso.rs` accepts only `macro`
-   today) and release it. Then switch the app to `rox:///login`, and add the open
-   link.
+1. Done: unsent edits are no longer dropped by age, and are stored under the
+   account. Signing out leaves them on the device for that account's next visit.
+2. Partly done: the desktop app returns from sign-in through `rox:///login`. Left:
+   the open link.
 3. Add the mode record, read only by settings. Everyone is "not chosen".
 4. Offline documents on the desktop, under cloud mode.
 5. The local store and the single send check, with nothing sent from it.

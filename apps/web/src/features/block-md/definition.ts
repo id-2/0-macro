@@ -1,8 +1,8 @@
 import { defineBlock, type ExtractLoadType, LoadErrors } from '@core/block';
 import { ENABLE_MARKDOWN_LIVE_COLLABORATION } from '@core/constant/featureFlags';
 import { lazy } from '@core/util/lazy';
-import { NOOP_SPAN } from '@rox-one/observability';
 import { fetchSyncDocumentOpenContext } from '@queries/storage/documentLoad/sync-document-context';
+import { NOOP_SPAN } from '@rox-one/observability';
 import { makeFileFromBlob } from '@service-storage/util/makeFileFromBlob';
 import { createSyncServiceSource } from '@service-sync/source';
 import { err, ok } from 'neverthrow';
@@ -44,7 +44,11 @@ export const definition = defineBlock({
           context.value;
         loadSpan.setAttr('doc.context.cached', context.value.fromCache);
 
-        const { source: syncSource, doInitialSync } = createSyncServiceSource(
+        const {
+          source: syncSource,
+          doInitialSync,
+          account,
+        } = createSyncServiceSource(
           source.id,
           token,
           authorization,
@@ -73,6 +77,7 @@ export const definition = defineBlock({
           userAccessLevel,
           syncSource,
           doInitialSync,
+          account,
           documentMetadata,
         });
       });

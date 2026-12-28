@@ -4,7 +4,9 @@ import * as logger from './logger';
 import type { RawUpdate } from './shared';
 import { disposeTelemetryFor } from './telemetry';
 import { MockLiveSyncSource, MockWALStore, makeTestWAL } from './testing';
-import { WAL_TTL_MS, WALSyncer } from './wal';
+import { type WALEntry, WALSyncer } from './wal';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 afterEach(() => {
   disposeTelemetryFor('wal-telemetry-test');
@@ -40,35 +42,35 @@ describe('WALSyncer', () => {
     vi.spyOn(logger, 'logSyncService').mockImplementation(() => {});
     const store = new MockWALStore<RawUpdate>();
     const error = new DOMException('Temporarily unavailable', 'UnknownError');
-    const retry = Promise.withResolvers<number>();
-    const prune = vi
-      .spyOn(store, 'pruneExpired')
+    const retry = Promise.withResolvers<WALEntry<RawUpdate>[]>();
+    const read = vi
+      .spyOn(store, 'getAll')
       .mockRejectedValueOnce(error)
       .mockReturnValueOnce(retry.promise);
     const push = vi.fn(async () => true);
     const wal = new WALSyncer(store, push);
 
     await expect(wal.ready()).rejects.toBe(error);
-    expect(prune).toHaveBeenCalledOnce();
+    expect(read).toHaveBeenCalledOnce();
     const ready = wal.ready();
     expect(wal.ready()).toBe(ready);
     const append = wal.append(new Uint8Array([1]));
-    expect(prune).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenCalledTimes(2);
     expect(await store.count()).toBe(0);
 
-    retry.resolve(0);
+    retry.resolve([]);
     await append;
     await wal.pendingFlush;
     await wal.ready();
-    expect(prune).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenCalledTimes(2);
     expect(push).toHaveBeenCalledExactlyOnceWith([new Uint8Array([1])]);
   });
 
   it('handles constructor setup failure even when no caller immediately awaits ready', async () => {
     const log = vi.spyOn(logger, 'logSyncService').mockImplementation(() => {});
     const store = new MockWALStore<RawUpdate>();
-    const error = new Error('Initial prune failed');
-    const prune = vi.spyOn(store, 'pruneExpired').mockRejectedValueOnce(error);
+    const error = new Error('Initial read failed');
+    const read = vi.spyOn(store, 'getAll').mockRejectedValueOnce(error);
     const wal = new WALSyncer(store, async () => true);
 
     await vi.waitFor(() =>
@@ -83,9 +85,9 @@ describe('WALSyncer', () => {
         })
       )
     );
-    expect(prune).toHaveBeenCalledOnce();
+    expect(read).toHaveBeenCalledOnce();
     await wal.ready();
-    expect(prune).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it('reports distinct flush failures with their stacks during the same outage', async () => {
@@ -438,49 +440,41 @@ describe('WALSyncer', () => {
     expect(await walStore.count()).toBe(1); // undelivered entry survives prune
   });
 
-  it('pruneExpired drops entries older than the TTL', async () => {
-    const walStore = new MockWALStore<RawUpdate>();
+  it('sends edits left unsent long ago, oldest first, and reports their age', async () => {
+    const log = vi.spyOn(logger, 'logSyncService').mockImplementation(() => {});
+    const store = new MockWALStore<RawUpdate>();
     const now = Date.now();
-    walStore.seedEntry(new Uint8Array([1]), now - WAL_TTL_MS - 1000); // expired
-    walStore.seedEntry(new Uint8Array([2]), now - 60_000); // fresh
-    walStore.seedEntry(new Uint8Array([3]), now - WAL_TTL_MS - 1); // expired
+    store.seedEntry(new Uint8Array([1]), now - 400 * DAY_MS);
+    store.seedEntry(new Uint8Array([2]), now - 8 * DAY_MS);
+    store.seedEntry(new Uint8Array([3]), now - 60_000);
+    const push = vi.fn(async (_updates: RawUpdate[]) => true);
 
-    const deleted = await walStore.pruneExpired(WAL_TTL_MS);
+    const wal = new WALSyncer(store, push, 'wal-telemetry-test');
+    await wal.flushPending();
 
-    expect(deleted).toBe(2);
-    const remaining = await walStore.getAll();
-    expect(remaining.map((e) => e.update)).toEqual([new Uint8Array([2])]);
+    expect(push).toHaveBeenCalledExactlyOnceWith([
+      new Uint8Array([1]),
+      new Uint8Array([2]),
+      new Uint8Array([3]),
+    ]);
+    expect(await undeliveredCount(store)).toBe(0);
+    const [report] = log.mock.calls
+      .map(([entry]) => entry)
+      .filter((entry) => entry.message.includes('left by another session'));
+    expect(report?.context.misc).toMatchObject({ 'wal.backlog': 3 });
+    expect(
+      report?.context.misc?.['wal.oldest_entry_age_ms']
+    ).toBeGreaterThanOrEqual(400 * DAY_MS);
   });
 
-  it('pruneExpired keeps delivered entries even when expired', async () => {
-    const walStore = new MockWALStore<RawUpdate>();
-    const now = Date.now();
-    walStore.seedEntry(new Uint8Array([1]), now - WAL_TTL_MS - 1000, true); // expired + delivered
-    walStore.seedEntry(new Uint8Array([2]), now - WAL_TTL_MS - 1000); // expired, undelivered
-    walStore.seedEntry(new Uint8Array([3]), now - 60_000); // fresh
+  it('keeps old unsent edits while they cannot be delivered', async () => {
+    const store = new MockWALStore<RawUpdate>();
+    store.seedEntry(new Uint8Array([1]), Date.now() - 400 * DAY_MS);
+    const wal = new WALSyncer(store, async () => false);
 
-    const deleted = await walStore.pruneExpired(WAL_TTL_MS);
+    await wal.flushPending();
+    await wal.pruneDelivered(); // the snapshot tick
 
-    expect(deleted).toBe(1); // only the undelivered expired entry
-    const remaining = await walStore.getAll();
-    expect(remaining).toHaveLength(2);
-    expect(remaining.map((e) => e.update)).toContainEqual(new Uint8Array([1])); // delivered survives
-    expect(remaining.map((e) => e.update)).toContainEqual(new Uint8Array([3])); // fresh survives
-  });
-
-  it('prunes expired entries on construction so cold-start replay skips them', async () => {
-    const live = new MockLiveSyncSource();
-    const walStore = new MockWALStore<RawUpdate>();
-    walStore.seedEntry(new Uint8Array([1]), Date.now() - WAL_TTL_MS - 1000);
-    walStore.seedEntry(new Uint8Array([2]), Date.now() - 60_000);
-
-    new WALSyncer(walStore, (updates) => live.pushUpdate(updates));
-
-    // Constructor schedules the prune asynchronously — wait for it.
-    await vi.waitFor(async () => {
-      const entries = await walStore.getAll();
-      expect(entries).toHaveLength(1);
-      expect(entries[0]!.update).toEqual(new Uint8Array([2]));
-    });
+    expect(await undeliveredCount(store)).toBe(1);
   });
 });

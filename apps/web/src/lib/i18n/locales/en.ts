@@ -282,6 +282,7 @@ import teammateSidebar from './en/teammate-sidebar';
 import themeNames from './en/theme-names';
 import timeTracking from './en/time-tracking';
 import tutorials from './en/tutorials';
+import unsentEdits from './en/unsent-edits';
 import video from './en/video';
 import viewMenus from './en/view-menus';
 import workspaceLayouts from './en/workspace-layouts';
@@ -523,6 +524,7 @@ export default {
   themeNames,
   timeTracking,
   tutorials,
+  unsentEdits,
   video,
   viewMenus,
   workspaceLayouts,

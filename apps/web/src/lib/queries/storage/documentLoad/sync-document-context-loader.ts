@@ -42,7 +42,7 @@ export function createSyncDocumentContextLoader(options: {
     documentId: string,
     session?: DocumentCacheSession
   ) => Promise<FreshSyncDocumentContext>;
-  hasLocalSnapshot: (documentId: string) => Promise<boolean>;
+  hasLocalSnapshot: (documentId: string, userId: string) => Promise<boolean>;
   onSessionChange: (listener: () => void) => () => void;
 }) {
   const { cache } = options;
@@ -129,7 +129,10 @@ export function createSyncDocumentContextLoader(options: {
       if (session) {
         const cached = await cache.read(session, documentId);
         assertSession(cache, session);
-        if (cached && (await options.hasLocalSnapshot(documentId))) {
+        if (
+          cached &&
+          (await options.hasLocalSnapshot(documentId, session.userId))
+        ) {
           assertSession(cache, session);
           return {
             ...cached,

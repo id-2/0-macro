@@ -1,21 +1,13 @@
 import { t } from '@app/lib/i18n';
 import { ingestLocalSnapshot } from '@core/collab-surface/createCollabSurface';
 import type { CollabMarkdownSession } from '@core/collab-surface/types';
+import { openAccountCopy } from '@rox-one/collaboration/collab/account-copy';
 import { createLoroManager } from '@rox-one/collaboration/collab/manager';
-import type { RawUpdate } from '@rox-one/collaboration/collab/shared';
-import {
-  IDBSnapshotStore,
-  LORO_SNAPSHOT_DB_NAME,
-} from '@rox-one/collaboration/collab/snapshot-store';
 import type {
   InitialSync,
   LiveSyncSource,
   SyncError,
 } from '@rox-one/collaboration/collab/source';
-import {
-  BrowserWALStore,
-  LORO_WAL_DB_NAME,
-} from '@rox-one/collaboration/collab/wal';
 import { MARKDOWN_LORO_SCHEMA } from '@rox-one/lexical-core/markdown-loro-schema';
 import type { ResultAsync } from 'neverthrow';
 import { createSignal, getOwner, runWithOwner } from 'solid-js';
@@ -35,7 +27,8 @@ export type ProjectDescriptionTransport<Access> = {
 /** Join the project's description surface; fresh authorization precedes local snapshot reads. */
 export function createProjectDescriptionSession<Access>(
   surfaceId: string,
-  transport: ProjectDescriptionTransport<Access>
+  transport: ProjectDescriptionTransport<Access>,
+  account: string | undefined
 ): CollabMarkdownSession & { dispose(): void; loaded: Promise<void> } {
   const owner = getOwner();
   const loroManager = createLoroManager(MARKDOWN_LORO_SCHEMA, {
@@ -52,8 +45,7 @@ export function createProjectDescriptionSession<Access>(
       // Local cache failures must not prevent a fresh server snapshot.
       void ingestLocalSnapshot(
         loroManager,
-        new IDBSnapshotStore<RawUpdate>(LORO_SNAPSHOT_DB_NAME, surfaceId),
-        new BrowserWALStore<RawUpdate>(LORO_WAL_DB_NAME, surfaceId)
+        openAccountCopy(surfaceId, account)
       ).catch(() => {});
       const connection = runWithOwner(owner, () =>
         transport.connect(surfaceId, access)
@@ -80,6 +72,7 @@ export function createProjectDescriptionSession<Access>(
   return {
     loroManager,
     syncSource,
+    account,
     connectionError,
     loaded,
     dispose: () => {

@@ -217,7 +217,7 @@ function DocumentSession(props: {
     exists: () => documentSyncExists(props.documentId),
     initialize: (snapshot) =>
       initializeDocumentSync(props.documentId, snapshot),
-    connect: () => connectDocumentSync(props.documentId),
+    connect: (account) => connectDocumentSync(props.documentId, account),
   });
   const ready = () => {
     const state = session.state();

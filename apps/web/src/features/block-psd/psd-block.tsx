@@ -220,7 +220,7 @@ function PsdSession(props: {
     displayName,
     exists: () => psdSyncExists(props.documentId),
     initialize: (snapshot) => initializePsdSync(props.documentId, snapshot),
-    connect: () => connectPsdSync(props.documentId),
+    connect: (account) => connectPsdSync(props.documentId, account),
   });
   const ready = () => {
     const state = session.state();

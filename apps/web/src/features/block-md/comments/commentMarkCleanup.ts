@@ -49,8 +49,8 @@ export function createCommentMarkCleanup(
   return {
     flush,
     async enqueue(markId: string) {
-      // Persist before trying the network. Unlike document edits, abandoned
-      // anchor removals do not expire while this document remains unopened.
+      // Persist before trying the network: like document edits, abandoned
+      // anchor removals wait however long this document remains unopened.
       await store.append(markId);
       await flush();
     },

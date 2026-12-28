@@ -11,20 +11,14 @@ export type WALEntry<T> = {
   update: T;
   /** True once the entry has been acked by its transport. Pruned at the next snapshot. */
   delivered: boolean;
-  /** Epoch ms when the entry was appended. Used to drop stale undelivered edits. */
+  /** Epoch ms when the entry was appended. */
   createdAt: number;
 };
 
-function hasId<T>(
-  entry: Omit<WALEntry<T>, 'id'> & { id?: number }
-): entry is WALEntry<T> {
-  return entry.id !== undefined;
-}
-
-export function hasExpired<T>(entry: WALEntry<T>, cutoff: number): boolean {
-  return !entry.delivered && entry.createdAt < cutoff;
-}
-
+/**
+ * An undelivered entry may be the only copy of an edit, and the document's
+ * later edits depend on it, so a store never drops one, however old.
+ */
 export interface WALStore<T> {
   /** Stores an undelivered entry; resolves with its id. */
   append(update: T): Promise<number>;
@@ -34,13 +28,8 @@ export interface WALStore<T> {
   markDelivered(ids: number[]): Promise<void>;
   /** Drop all delivered entries. Called by the snapshot tick after a save. */
   pruneDelivered(): Promise<void>;
-  /** Drop entries older than `ttlMs`. Returns the number deleted. */
-  pruneExpired(ttlMs: number): Promise<number>;
   count(): Promise<number>;
 }
-
-/** Undelivered entries older than this are dropped without replay. */
-export const WAL_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 1 week
 
 /** DB name for the Loro doc-update WAL. Each WAL "purpose" (loro updates,
  *  offline comments, etc.) gets its own DB so schemas don't collide. */
@@ -167,25 +156,51 @@ export class BrowserWALStore<T> implements WALStore<T> {
     await tx.done;
   }
 
-  public async pruneExpired(ttlMs: number): Promise<number> {
-    const entries = await this.getAll();
-    const cutoff = Date.now() - ttlMs;
-    const tx = await this.database.transaction('updates', 'readwrite');
-    const store = tx.objectStore('updates');
-    let deleted = 0;
-    for (const row of entries) {
-      if (hasId(row) && hasExpired(row, cutoff)) {
-        await store.delete(row.id);
-        deleted++;
-      }
-    }
-    await tx.done;
-    return deleted;
-  }
-
   public async count(): Promise<number> {
     return (await this.getAll()).length;
   }
+}
+
+/** The scopes with stored entries whose name starts with `prefix`. */
+export async function scopesStartingWith(
+  dbName: string,
+  prefix: string
+): Promise<string[]> {
+  const database = new RecoverableDatabase<WALSchema<unknown>>(
+    dbName,
+    DB_VERSION,
+    upgradeWAL
+  );
+  const tx = await database.transaction('updates', 'readonly');
+  const rows = await tx.store
+    .index('scopeId')
+    .getAll(IDBKeyRange.bound(prefix, `${prefix}\uffff`));
+  await tx.done;
+  return [...new Set(rows.map((row) => row.scopeId))];
+}
+
+/**
+ * Moves `from`'s undelivered entries to `to` in one transaction, keeping their
+ * order, and returns their updates.
+ */
+export async function moveUndelivered<T>(
+  dbName: string,
+  from: string,
+  to: string
+): Promise<T[]> {
+  const database = new RecoverableDatabase<WALSchema<T>>(
+    dbName,
+    DB_VERSION,
+    upgradeWAL
+  );
+  const tx = await database.transaction('updates', 'readwrite');
+  const rows = await tx.store.index('scopeId').getAll(from);
+  const undelivered = rows.filter((row) => !row.delivered);
+  await Promise.all([
+    ...undelivered.map((row) => tx.store.put({ ...row, scopeId: to })),
+    tx.done,
+  ]);
+  return undelivered.map((row) => row.update);
 }
 
 export class InMemoryWALStore<T> implements WALStore<T> {
@@ -214,13 +229,6 @@ export class InMemoryWALStore<T> implements WALStore<T> {
 
   async pruneDelivered(): Promise<void> {
     this.entries = this.entries.filter((e) => !e.delivered);
-  }
-
-  async pruneExpired(ttlMs: number): Promise<number> {
-    const cutoff = Date.now() - ttlMs;
-    const before = this.entries.length;
-    this.entries = this.entries.filter((e) => !hasExpired(e, cutoff));
-    return before - this.entries.length;
   }
 
   async count(): Promise<number> {
@@ -300,8 +308,8 @@ export class WALSyncer<T> {
     | undefined;
 
   /**
-   * Exists so that we can not "do stuff" until we have pruned expired entries
-   * (like when snapshot loading occurs right after construction for example).
+   * Settles once {@link setup} has read the store, so this session's own
+   * writes are never taken for an earlier session's.
    */
   private readyPromise?: Promise<void>;
 
@@ -314,18 +322,23 @@ export class WALSyncer<T> {
     void this.ready();
   }
 
-  /* Drops expired entries and picks up what an earlier session left unsent. */
+  /** Picks up what an earlier session left unsent. */
   private async setup(): Promise<void> {
-    const deleted = await this.store.pruneExpired(WAL_TTL_MS);
     // Every write this session starts waits for `ready()`, so the store holds
     // only earlier sessions' entries here.
     this.backlog = (await this.store.getAll()).filter((e) => !e.delivered);
-    if (deleted > 0 && this.label) {
+    const oldest = this.backlog[0];
+    if (oldest && this.label) {
       logSyncService({
         documentId: this.label,
-        level: 'warn',
-        context: { wal: await this.summary() },
-        message: `WAL: dropped ${deleted} expired entries`,
+        level: 'info',
+        context: {
+          misc: {
+            'wal.backlog': this.backlog.length,
+            'wal.oldest_entry_age_ms': Date.now() - oldest.createdAt,
+          },
+        },
+        message: `WAL: ${this.backlog.length} unsent entries left by another session`,
       });
     }
   }
@@ -676,16 +689,13 @@ export class WALSyncer<T> {
   }
 }
 
-/** Build a WAL syncer wired to a Loro live sync source: BrowserWALStore for
+/** Build a WAL syncer wired to a Loro live sync source: `store` for
  *  persistence, live.pushUpdate as the transport, and reconnect events
  *  trigger a re-flush. */
 export function createWALSyncSource(
-  live: LiveSyncSource
+  live: LiveSyncSource,
+  store: WALStore<RawUpdate>
 ): WALSyncer<RawUpdate> {
-  const store = new BrowserWALStore<RawUpdate>(
-    LORO_WAL_DB_NAME,
-    live.documentId
-  );
   const syncer = new WALSyncer<RawUpdate>(
     store,
     (updates) => live.pushUpdate(updates),

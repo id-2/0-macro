@@ -146,7 +146,9 @@ connectors and document cards use bounds-only ghosts; connector endpoint drafts
 are not broadcast. On touch, check selection and gesture awareness without hover.
 
 Disconnect an initialized editor, edit, reopen from its local cache, then reconnect.
-The unsent edits must survive and reach the other peers. Disconnecting removes
+The unsent edits must survive and reach the other peers, also when the cached
+copy is gone and others edited the canvas since. In the same browser, another
+account must neither see nor send them. Disconnecting removes
 remote overlays locally; absent peers expire after ten seconds. If the first
 connection or local storage fails, the original JSON opens read-only with Retry.
 If a live session cannot save locally, keep it open and use Retry saving; the
