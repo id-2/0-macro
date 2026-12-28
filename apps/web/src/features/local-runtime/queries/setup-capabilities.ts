@@ -12,6 +12,7 @@ import {
   useCreateAgentMutation,
 } from '@queries/agents/agents';
 import { agentModelsQueryOptions } from '@queries/agents/models';
+import { PAIRED_RUNTIME_HARNESS } from '@queries/agents/paired-runtime';
 import { queryClient } from '@queries/client';
 import {
   fetchCurrentHarnesses,
@@ -101,7 +102,7 @@ export function useSetupCapabilities(
         name: agent.name,
         handle: agent.handle,
         description: agent.description,
-        harness: 'macrod',
+        harness: PAIRED_RUNTIME_HARNESS,
         harnessId: agent.harnessId,
         defaultModel: agent.defaultModel,
         instructions: '',
