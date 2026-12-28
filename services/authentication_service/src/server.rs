@@ -1169,6 +1169,7 @@ async fn run_server() -> anyhow::Result<()> {
         channel_messages.clone(),
         favorites_service.clone(),
         entity_access_service_impl.clone(),
+        rox_event_broker.clone(),
     );
     let provisioning_worker = crate::service::provisioning::spawn_provisioning_worker_with_deps(
         db.clone(),

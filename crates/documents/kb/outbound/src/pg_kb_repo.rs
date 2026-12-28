@@ -54,6 +54,10 @@ impl KbRepository for PgKbRepo {
         self.bootstrap_impl(user_id).await
     }
 
+    async fn ensure_default_inbox(&self, user_id: &str) -> Result<Option<KbDatabase>, KbError> {
+        self.ensure_default_inbox_impl(user_id).await
+    }
+
     async fn create_database(
         &self,
         user_id: &str,

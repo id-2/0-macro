@@ -316,15 +316,8 @@ pub async fn build(
         s3_client.clone(),
         config.document_storage_bucket.to_string(),
     );
-    let kb_tool_context = agent_tools::build_kb_tool_context(
-        db.clone(),
-        s3_client.clone(),
-        config.document_storage_bucket.to_string(),
-        config.openai_api_key.to_string(),
-        &internal_api_key,
-    )?;
     let s3_upload_adapter = S3UploadUrlAdapter::new(
-        s3_client,
+        s3_client.clone(),
         config.document_storage_bucket.to_string(),
         config.docx_document_upload_bucket.to_string(),
     );
@@ -354,6 +347,14 @@ pub async fn build(
         .context("failed to create kafka event publisher")?,
         rox_event_broker_outbound::spawner::TrackedSpawner::new(event_broker_tracker.clone()),
     );
+    let kb_tool_context = agent_tools::build_kb_tool_context(
+        db.clone(),
+        s3_client.clone(),
+        config.document_storage_bucket.to_string(),
+        config.openai_api_key.to_string(),
+        &internal_api_key,
+        rox_event_broker.clone(),
+    )?;
     let properties_service = agent_tools::build_properties_service_with_broker(
         db.clone(),
         entity_access_service.clone(),

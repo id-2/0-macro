@@ -30,6 +30,16 @@ struct DbGroupRow {
 }
 
 impl PgKbRepo {
+    pub(super) async fn ensure_default_inbox_impl(
+        &self,
+        user_id: &str,
+    ) -> Result<Option<KbDatabase>, KbError> {
+        let mut tx = self.pool.begin().await.map_err(anyhow::Error::from)?;
+        let (inbox, created) = ensure_default_inbox_tx(&mut tx, user_id).await?;
+        tx.commit().await.map_err(anyhow::Error::from)?;
+        Ok(created.then_some(inbox))
+    }
+
     #[allow(
         clippy::disallowed_methods,
         reason = "runtime query for offline SQLx compatibility"
@@ -39,7 +49,7 @@ impl PgKbRepo {
         user_id: &str,
     ) -> Result<KbBootstrapResponse, KbError> {
         let mut tx = self.pool.begin().await.map_err(anyhow::Error::from)?;
-        let default_db = ensure_default_inbox_tx(&mut tx, user_id).await?;
+        let (default_db, _) = ensure_default_inbox_tx(&mut tx, user_id).await?;
         tx.commit().await.map_err(anyhow::Error::from)?;
 
         let db_rows = sqlx::query!(

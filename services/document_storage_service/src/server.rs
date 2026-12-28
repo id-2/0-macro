@@ -2278,22 +2278,27 @@ async fn run_server() -> anyhow::Result<()> {
         ));
     // The file-document routes read and write what the matching AI tools do.
     let s3_raw_client = rox_aws_config::s3_client().await;
-    let kb_service = Arc::new(KbServiceImpl::with_adapters(
-        PgKbRepo::new(db.clone()),
-        kb_outbound::s3_blob_store::S3KbBlobStore::new(
-            s3_raw_client.clone(),
-            config.document_storage_bucket.to_string(),
-        ),
-        kb_outbound::model_embedder::ModelKbEmbedder::new(TextEmbedding3Small::new(
-            openai_api_key.clone(),
+    let kb_service = Arc::new(
+        KbServiceImpl::with_adapters(
+            PgKbRepo::new(db.clone()),
+            kb_outbound::s3_blob_store::S3KbBlobStore::new(
+                s3_raw_client.clone(),
+                config.document_storage_bucket.to_string(),
+            ),
+            kb_outbound::model_embedder::ModelKbEmbedder::new(TextEmbedding3Small::new(
+                openai_api_key.clone(),
+            )),
+            kb_outbound::routine_runner::RoutineServiceKbRunner::new(
+                routines_outbound::RoutineClient::new(
+                    service_urls::ScheduledActionServiceUrl::new()?.as_ref(),
+                    config.internal_api_key.as_ref(),
+                )?,
+            ),
+        )
+        .with_folder_events(Arc::new(
+            kb_outbound::folder_events::BrokerKbFolderEvents::new(rox_event_broker.clone()),
         )),
-        kb_outbound::routine_runner::RoutineServiceKbRunner::new(
-            routines_outbound::RoutineClient::new(
-                service_urls::ScheduledActionServiceUrl::new()?.as_ref(),
-                config.internal_api_key.as_ref(),
-            )?,
-        ),
-    ));
+    );
     consumer_tracker.spawn(crate::kb_smart_rules::run(
         kb_service.clone(),
         consumer_cancellation_token.clone(),

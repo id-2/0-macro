@@ -629,6 +629,7 @@ impl ApiContext {
             self.channel_messages.clone(),
             self.favorites_service.clone(),
             self.entity_access_service.clone(),
+            self.event_broker.clone(),
         )
     }
 
