@@ -7,4 +7,6 @@ pub mod models;
 
 pub mod ports;
 
+pub mod report;
+
 pub mod service;

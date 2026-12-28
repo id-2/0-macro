@@ -490,6 +490,7 @@ const FILE_UPLOADS: &[(&str, &str)] = &[("PUT", "/api/file"), ("POST", "/api/fil
 const MCP_PRIVILEGED: &[(&str, &str)] = &[
     ("GET", "/ai-billing/summary"),
     ("GET", "/ai-billing/plans"),
+    ("GET", "/team/consumption"),
     ("GET", "/team/usage"),
     ("PATCH", "/ai-billing/overage"),
     ("PATCH", "/ai-billing/auto-reload"),

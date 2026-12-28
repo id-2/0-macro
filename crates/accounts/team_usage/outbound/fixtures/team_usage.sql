@@ -29,6 +29,8 @@ INSERT INTO accounts (id, status) VALUES
     ('0a000000-0000-0000-0000-000000000001'::uuid, 'active');
 INSERT INTO account_user_links (account_id, user_profile_id, rox_user_id, is_primary) VALUES
     ('0a000000-0000-0000-0000-000000000001'::uuid, 'macro|lead@test.com', 'dddddddd-dddd-dddd-dddd-ddddddddddd1'::uuid, TRUE);
+-- Known to be on the team from the first counted call on.
+UPDATE owner_team_membership_history SET valid_from = '2026-12-01T00:00:00Z';
 INSERT INTO storage_accounts (owner_kind, owner_id, quota_bytes) VALUES
     ('account', '0a000000-0000-0000-0000-000000000001'::uuid, 1000)
 ON CONFLICT (owner_kind, owner_id) DO UPDATE SET quota_bytes = 1000;

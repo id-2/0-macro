@@ -95,6 +95,7 @@ use {
     system_status_outbound::pg_system_status_repo::PgSystemStatusRepo,
 };
 use {
+    team_usage_core::service::TeamConsumptionServiceImpl,
     team_usage_core::service::TeamUsageServiceImpl,
     team_usage_outbound::pg_team_usage_repo::PgTeamUsageRepo,
 };
@@ -212,6 +213,7 @@ pub(crate) type ReferralServiceType =
 pub(crate) type GtmInviteServiceType = GtmInviteServiceImpl<PgGtmInviteRepo>;
 
 pub(crate) type TeamUsageServiceType = TeamUsageServiceImpl<PgTeamUsageRepo>;
+pub(crate) type TeamConsumptionServiceType = TeamConsumptionServiceImpl<PgTeamUsageRepo>;
 pub(crate) type HomeLayoutsServiceType = HomeLayoutsServiceImpl<PgHomeLayoutsRepo>;
 pub(crate) type WorkspaceLayoutsServiceType = WorkspaceLayoutsServiceImpl<PgWorkspaceLayoutsRepo>;
 pub(crate) type UserLanguageServiceType = crate::service::default_bot::LanguageNamesDefaultBot<
@@ -548,6 +550,7 @@ pub(crate) struct ApiContext {
     pub gtm_invite_service: Arc<GtmInviteServiceType>,
     pub user_language_service: Arc<UserLanguageServiceType>,
     pub team_usage_service: Arc<TeamUsageServiceType>,
+    pub team_consumption_service: Arc<TeamConsumptionServiceType>,
     pub home_layouts_service: Arc<HomeLayoutsServiceType>,
     pub workspace_layouts_service: Arc<WorkspaceLayoutsServiceType>,
     pub system_status_service: Arc<SystemStatusServiceType>,

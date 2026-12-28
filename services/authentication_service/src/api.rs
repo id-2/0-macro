@@ -358,6 +358,13 @@ fn api_router(state: ApiContext) -> Router {
                     authorization_state: state.authorization_state.clone(),
                 },
             ))
+            .merge(team_usage_inbound::consumption_router::team_consumption_router(
+                team_usage_inbound::consumption_router::TeamConsumptionRouterState {
+                    service: state.team_consumption_service.clone(),
+                    entity_access_service: state.entity_access_service.clone(),
+                    authorization_state: state.authorization_state.clone(),
+                },
+            ))
             .merge(home_layouts_inbound::axum_router::team_home_layout_router(
                     home_layouts_state,
                 )),

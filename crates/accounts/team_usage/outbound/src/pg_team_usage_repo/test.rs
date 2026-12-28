@@ -18,6 +18,7 @@ async fn adds_up_each_persons_usage_on_the_team(pool: Pool<Postgres>) -> anyhow:
         user_id: RoxUserIdStr::parse_from_str("macro|lead@test.com")
             .unwrap()
             .into_owned(),
+        counted_since: Some(since),
         input_tokens: 60,
         output_tokens: 6,
         cached_tokens: 1100,
@@ -34,6 +35,7 @@ async fn adds_up_each_persons_usage_on_the_team(pool: Pool<Postgres>) -> anyhow:
         user_id: RoxUserIdStr::parse_from_str("macro|member@test.com")
             .unwrap()
             .into_owned(),
+        counted_since: None,
         input_tokens: 0,
         output_tokens: 0,
         cached_tokens: 0,
@@ -56,5 +58,25 @@ async fn adds_up_each_persons_usage_on_the_team(pool: Pool<Postgres>) -> anyhow:
 
     let outsider = person("macro|other@test.com")?;
     assert_eq!(repo.usage(TEAM, &outsider, since).await?, []);
+    Ok(())
+}
+
+#[sqlx::test(
+    migrator = "ROX_DB_MIGRATIONS",
+    fixtures(path = "../../fixtures", scripts("team_consumption"))
+)]
+async fn leaves_out_what_was_used_before_joining(pool: Pool<Postgres>) -> anyhow::Result<()> {
+    let since = Utc.with_ymd_and_hms(2026, 12, 9, 0, 0, 0).unwrap();
+    let joined = Utc.with_ymd_and_hms(2026, 12, 10, 8, 0, 0).unwrap();
+
+    let team = PgTeamUsageRepo::new(pool)
+        .usage(TEAM, &UsageScope::Team, since)
+        .await?;
+
+    let late = team
+        .iter()
+        .find(|it| it.user_id.as_ref() == "macro|late@test.com")
+        .expect("on the team");
+    assert_eq!((late.counted_since, late.input_tokens), (Some(joined), 7));
     Ok(())
 }

@@ -1,5 +1,6 @@
 //! PostgreSQL implementation of the [`TeamUsageRepo`] port.
 
+mod consumption;
 #[cfg(test)]
 mod test;
 
@@ -53,12 +54,23 @@ impl TeamUsageRepo for PgTeamUsageRepo {
         sqlx::query!("SET LOCAL statement_timeout = '15s'")
             .execute(&mut *transaction)
             .await?;
-        // Each member is one range of `ai_usage_user_id_created_at_idx`; the
-        // other tables are keyed lookups.
+        // Each stay on the team is one range of an `ai_usage` index on
+        // (user_id, created_at); the other tables are keyed lookups.
         let rows = sqlx::query!(
             r#"
+            WITH seat AS MATERIALIZED (
+                -- A change of role ends one interval and starts the next.
+                SELECT history.user_profile_id as user_id,
+                       MIN(history.valid_from) as counted_since,
+                       range_agg(tstzrange(history.valid_from, history.valid_until)) as during
+                FROM owner_team_membership_history history
+                WHERE history.team_id = $1
+                  AND ($3::text IS NULL OR history.user_profile_id = $3)
+                GROUP BY history.user_profile_id
+            )
             SELECT
                 member.user_id,
+                seat.counted_since as "counted_since?",
                 ai.input_tokens as "input_tokens!",
                 ai.output_tokens as "output_tokens!",
                 ai.cached_tokens as "cached_tokens!",
@@ -85,6 +97,7 @@ impl TeamUsageRepo for PgTeamUsageRepo {
                 ) as "cursor!"
             FROM team_user member
             JOIN "User" person ON person.id = member.user_id
+            LEFT JOIN seat ON seat.user_id = member.user_id
             CROSS JOIN LATERAL (
                 SELECT
                     COALESCE(SUM(usage.input_tokens), 0)::bigint as input_tokens,
@@ -94,8 +107,11 @@ impl TeamUsageRepo for PgTeamUsageRepo {
                     ), 0)::bigint as cached_tokens,
                     COUNT(DISTINCT usage.agent_session_id) as agent_sessions,
                     COUNT(DISTINCT usage.routine_run_id) as routine_runs
-                FROM ai_usage usage
-                WHERE usage.user_id = member.user_id AND usage.created_at >= $2
+                FROM unnest(seat.during) as stay(during)
+                JOIN ai_usage usage
+                  ON usage.user_id = member.user_id
+                 AND usage.created_at >= GREATEST($2, lower(stay.during))
+                 AND usage.created_at < COALESCE(upper(stay.during), 'infinity')
             ) ai
             LEFT JOIN account_user_links link ON link.user_profile_id = member.user_id
             LEFT JOIN storage_accounts disk
@@ -120,6 +136,7 @@ impl TeamUsageRepo for PgTeamUsageRepo {
                     user_id: RoxUserIdStr::parse_from_str(&row.user_id)
                         .map_err(decode)?
                         .into_owned(),
+                    counted_since: row.counted_since,
                     input_tokens: count(row.input_tokens)?,
                     output_tokens: count(row.output_tokens)?,
                     cached_tokens: count(row.cached_tokens)?,

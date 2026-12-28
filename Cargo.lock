@@ -30817,16 +30817,24 @@ name = "team_usage_inbound"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "bot_id",
  "chrono",
  "entity_access_core",
  "entity_access_inbound",
  "model_error_response",
+ "model_user",
+ "rootcause",
  "rox_authorization_core",
  "rox_authorization_inbound",
+ "rox_user_id",
+ "serde",
  "team_usage_core",
  "thiserror 2.0.18",
+ "tokio",
+ "tower 0.5.3",
  "tracing",
  "utoipa",
+ "uuid",
  "workspace-hack",
 ]
 
@@ -30834,6 +30842,7 @@ dependencies = [
 name = "team_usage_outbound"
 version = "0.1.0"
 dependencies = [
+ "ai_usage_core",
  "anyhow",
  "chrono",
  "rox_db_migrator",

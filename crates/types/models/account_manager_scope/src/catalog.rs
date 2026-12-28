@@ -1742,6 +1742,7 @@ pub(crate) const CATALOG: &[(&str, &str, Requirement)] = &[
         "/team/computers/{computer_id}/setup-complete",
         NEVER,
     ),
+    ("GET", "/team/consumption", NEVER),
     ("PATCH", "/team/crm", NEVER),
     ("POST", "/team/domain-notice", NEVER),
     ("POST", "/team/invite", NEVER),

@@ -109,6 +109,7 @@ use {
     system_status_outbound::pg_system_status_repo::PgSystemStatusRepo,
 };
 use {
+    team_usage_core::service::TeamConsumptionServiceImpl,
     team_usage_core::service::TeamUsageServiceImpl,
     team_usage_outbound::pg_team_usage_repo::PgTeamUsageRepo,
 };
@@ -1181,6 +1182,9 @@ async fn run_server() -> anyhow::Result<()> {
     let inbox_grant_relocations = crate::rpc::account_links::InboxGrantRelocations::default();
     let sign_in_code_tasks = TaskTracker::new();
     let team_usage_service = Arc::new(TeamUsageServiceImpl::new(PgTeamUsageRepo::new(db.clone())));
+    let team_consumption_service = Arc::new(TeamConsumptionServiceImpl::new(PgTeamUsageRepo::new(
+        db.clone(),
+    )));
     let api_context = ApiContext {
         admin_sources: Arc::new(crate::service::owner_admins::sources::AdminSources::from_env()),
         sign_in_code_tasks: sign_in_code_tasks.clone(),
@@ -1241,6 +1245,7 @@ async fn run_server() -> anyhow::Result<()> {
         user_roles_and_permissions_service: Arc::new(user_roles_and_permissions_service),
         teams_service,
         team_usage_service,
+        team_consumption_service,
         enterprise,
         stripe_inbox,
         computer_service,

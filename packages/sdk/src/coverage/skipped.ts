@@ -115,6 +115,9 @@ export const authExcluded = [
   'getSubscriptionStatus',
   'getTeamByInviteLink',
   'getTeamInviteLink',
+  // Names people and what was spent on each: the owner reads it in the app,
+  // and the server refuses every program.
+  'getTeamConsumption',
   'getTeamUsage',
   'getSystemStatus',
   // Introductory offers belong to the app's subscription checkout flow.

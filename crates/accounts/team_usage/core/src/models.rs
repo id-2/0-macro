@@ -45,6 +45,10 @@ pub struct MemberUsage {
     /// The person.
     #[schema(value_type = String)]
     pub user_id: RoxUserIdStr<'static>,
+    /// Since when their AI usage is counted here: when they are known to have
+    /// joined the team. Nothing means it is not recorded, so nothing is
+    /// counted.
+    pub counted_since: Option<DateTime<Utc>>,
     /// Tokens sent to models, without those read from or written to a cache.
     pub input_tokens: u64,
     /// Tokens models answered with.

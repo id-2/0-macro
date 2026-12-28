@@ -9,6 +9,7 @@ postgres = ["dep:sqlx"]
 
 [dependencies]
 workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
+ai_usage_core = { workspace = true }
 chrono = { workspace = true }
 rox_user_id = { workspace = true }
 sqlx = { workspace = true, optional = true }
