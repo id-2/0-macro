@@ -16,7 +16,7 @@
           }
         }
         // Pages designed for a light background only.
-        if (/^\/changelog\/?$/.test(location.pathname)) theme = 'cream';
+        if (/^\/(?:changelog|directory|plugins(?:\/[^/]+)?)\/?$/.test(location.pathname)) theme = 'cream';
         var light = theme === 'cream';
         var root = document.documentElement;
         root.dataset.themeLight = String(light);

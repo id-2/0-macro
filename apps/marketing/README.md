@@ -438,6 +438,40 @@ The manifest describes the web build. Services, workers and feature flags are
 switched on separately and the command cannot see them, so write `нет` or no
 note while a change still waits for one of them.
 
+## Directory
+
+`/directory` is the Russian home page of rox.directory: how to choose AI by
+data. Its products are in `src/features/directory/core/products.ts`, with the
+meaning they have in the product line. None of them has launched, so each has a
+state and a planned address without a link, and the page has `noindex`. When one
+launches, change its `state` and link its address.
+
+## Plugins
+
+`/plugins` is a Russian page with the extensions and bots of Rox, and
+`/plugins/<package>` is the page of one package. These pages, `/directory` and
+the changelog are always light (`LIGHT_PATHS`) and share `light-page.css`.
+
+The data comes from the signed list of packages in `extensions/index`, the
+Russian texts in `extensions/locales/ru` and the bot templates in
+`extensions/catalog/bots`. The site cannot import them, so after any change
+there run:
+
+```sh
+bun run plugins
+```
+
+It writes `src/features/plugins/data/catalog.json`; a test fails while that file
+is behind the list. Withdrawn releases are left out. The command stops, naming
+the package, when it finds a permission without a text (`PERMISSIONS` in
+`core/catalog.ts`, the same words as in the app), a category without a group
+(`GROUP_CATEGORIES` and `PLACED` in `scripts/plugins/build.ts`), or no Russian
+card, description, icon or bot template.
+
+The pages have `noindex`, and only `/directory` links to them: a package in the
+list may not work in the released app yet. Remove `noindex` in `PluginsPage.tsx`
+once the list holds only packages that are known to work there.
+
 ## Feature-page pattern
 
 `FeaturePageSection` in `src/features/marketing/components/FeaturePage.tsx`

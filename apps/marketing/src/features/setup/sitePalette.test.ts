@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyPalette,
   choosePalette,
+  LIGHT_PATHS,
   preferredPalette,
   SITE_PALETTE_STORAGE_KEY,
   sitePalette,
@@ -72,12 +73,19 @@ describe('website palette policy', () => {
     expect(preferredPalette()).toBe('cream');
   });
 
-  it('keeps the changelog light whatever the visitor chose', () => {
+  it.each([
+    '/changelog',
+    '/directory',
+    '/directory/',
+    '/plugins',
+    '/plugins/acme-one',
+  ])('keeps %s light whatever the visitor chose', (path) => {
     localStorage.setItem(SITE_PALETTE_STORAGE_KEY, 'dark');
-    history.replaceState(null, '', '/changelog?theme=dark');
+    history.replaceState(null, '', `${path}?theme=dark`);
     expect(preferredPalette()).toBe('cream');
     // The router knows the next page before the address changes.
     expect(preferredPalette('/pricing')).toBe('dark');
+    expect(preferredPalette(`${path}x/y/z`)).toBe('dark');
   });
 
   it('ignores a stored value that is not a palette', () => {
@@ -108,6 +116,12 @@ describe('website palette policy', () => {
     choosePalette('cream');
     expect(document.documentElement.dataset.palette).toBe('cream');
     setItem.mockRestore();
+  });
+
+  it('paints the same pages light before the app starts', () => {
+    expect(readFileSync('index.html', 'utf8')).toContain(
+      `if (${LIGHT_PATHS}.test(location.pathname)) theme = 'cream';`
+    );
   });
 
   // The inline scripts run before any stylesheet or module, so they carry

@@ -38,7 +38,7 @@ function storedPalette(): SitePalette | undefined {
 }
 
 /** Pages that are designed for a light background only. */
-export const LIGHT_PATHS = /^\/changelog\/?$/;
+export const LIGHT_PATHS = /^\/(?:changelog|directory|plugins(?:\/[^/]+)?)\/?$/;
 
 /**
  * Dark unless the visitor chose otherwise. The OS color scheme is deliberately

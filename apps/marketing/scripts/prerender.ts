@@ -37,6 +37,7 @@ const {
   criticalCss,
   postRoutes,
   documentationRoutes,
+  pluginRoutes,
 } = (await import(
   // @ts-expect-error -- untyped build artifact; the cast restores the types
   '../dist-prerender/prerenderEntry.js'
@@ -90,6 +91,8 @@ const STATIC_ROUTES = [
 
   '/pricing',
   '/changelog',
+  '/directory',
+  '/plugins',
   '/download',
   '/tour',
   '/partners',
@@ -132,6 +135,8 @@ const ROUTE_MODULES: Array<[RegExp, string]> = [
   [/^\/sdk$/, 'src/features/marketing/views/SdkPage.tsx'],
   [/^\/pricing$/, 'src/app/routes/RoutePricing.tsx'],
   [/^\/changelog$/, 'src/features/changelog/views/ChangelogPage.tsx'],
+  [/^\/directory$/, 'src/features/directory/views/DirectoryPage.tsx'],
+  [/^\/plugins(\/.+)?$/, 'src/features/plugins/views/PluginsPage.tsx'],
   [/^\/download$/, 'src/app/routes/RouteDownload.tsx'],
   [/^\/tour$/, 'src/features/marketing/views/SalesPage.tsx'],
   [/^\/partners$/, 'src/app/routes/RoutePartners.tsx'],
@@ -206,6 +211,8 @@ const ROUTE_LABELS: Record<string, string> = {
   '/sdk': 'Macro SDK',
   '/pricing': 'Pricing',
   '/changelog': 'Что нового',
+  '/directory': 'Rox Directory',
+  '/plugins': 'Расширения и боты',
   '/download': 'Download',
   '/tour': 'Macro tour',
   '/partners': 'Partner Program',
@@ -303,6 +310,12 @@ function buildBreadcrumb(route: string, seo: PageSeo): object | null {
 
   if (/^\/posts\/.+$/.test(route)) {
     trail.push({ name: 'Blog', url: `${BASE_URL}/posts` });
+    trail.push({ name: seo.title, url: canonicalUrl(seo.path) });
+  } else if (/^\/plugins\/.+$/.test(route)) {
+    trail.push({
+      name: ROUTE_LABELS['/plugins'],
+      url: `${BASE_URL}/plugins`,
+    });
     trail.push({ name: seo.title, url: canonicalUrl(seo.path) });
   } else if (route === '/partners/terms') {
     trail.push({
@@ -561,7 +574,12 @@ async function main(): Promise<void> {
   const template = fs.readFileSync(templatePath, 'utf-8');
   const manifest: Manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
 
-  const routes = [...STATIC_ROUTES, ...postRoutes, ...documentationRoutes];
+  const routes = [
+    ...STATIC_ROUTES,
+    ...directoryRoutes,
+    ...postRoutes,
+    ...documentationRoutes,
+  ];
   const rendered: Array<{ route: string; seo: PageSeo; html: string }> = [];
 
   for (const route of routes) {
