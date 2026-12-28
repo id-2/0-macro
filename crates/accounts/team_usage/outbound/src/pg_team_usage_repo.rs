@@ -54,8 +54,9 @@ impl TeamUsageRepo for PgTeamUsageRepo {
         sqlx::query!("SET LOCAL statement_timeout = '15s'")
             .execute(&mut *transaction)
             .await?;
-        // Each stay on the team is one range of an `ai_usage` index on
-        // (user_id, created_at); the other tables are keyed lookups.
+        // Each member is one range of an `ai_usage` index on (user_id,
+        // created_at) from `since` on, matched to their stays on the team; the
+        // other tables are keyed lookups.
         let rows = sqlx::query!(
             r#"
             WITH seat AS MATERIALIZED (
@@ -110,7 +111,10 @@ impl TeamUsageRepo for PgTeamUsageRepo {
                 FROM unnest(seat.during) as stay(during)
                 JOIN ai_usage usage
                   ON usage.user_id = member.user_id
-                 AND usage.created_at >= GREATEST($2, lower(stay.during))
+                 -- Bounds the index range by itself: the planner can't use a
+                 -- stay's own start for that.
+                 AND usage.created_at >= $2
+                 AND usage.created_at >= lower(stay.during)
                  AND usage.created_at < COALESCE(upper(stay.during), 'infinity')
             ) ai
             LEFT JOIN account_user_links link ON link.user_profile_id = member.user_id

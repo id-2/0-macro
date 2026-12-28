@@ -5,7 +5,7 @@
 //! one row of their own, so the rows always add up to the total.
 
 use ai_usage_core::BROWSER_TIME;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{PgConnection, Row, postgres::PgRow};
@@ -20,6 +20,9 @@ mod test;
 pub(super) const VIEW: &str = "people_spend";
 /// Accounts listed one by one; the rest are added up in one row.
 const LISTED: i64 = 100;
+/// Longest period added up. Every call in it is read, so a longer one would
+/// only run into the time limit.
+const LONGEST: TimeDelta = TimeDelta::days(31);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -33,7 +36,7 @@ pub(super) struct Period {
 impl Period {
     pub(super) fn parse(query: &Value) -> Result<Self, ChangeError> {
         let period = Self::deserialize(query).map_err(|_| ChangeError::Invalid)?;
-        if period.from >= period.until {
+        if period.from >= period.until || period.until - period.from > LONGEST {
             return Err(ChangeError::Invalid);
         }
         Ok(period)

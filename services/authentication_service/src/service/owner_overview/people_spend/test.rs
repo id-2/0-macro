@@ -27,6 +27,7 @@ fn a_period_needs_both_ends_in_order() {
         json!({"view": VIEW}),
         period("2026-12-02T00:00:00Z", "2026-12-01T00:00:00Z"),
         period("2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z"),
+        period("2026-12-01T00:00:00Z", "2027-01-01T00:00:01Z"),
         json!({"view": VIEW, "from": "2026-12-01T00:00:00Z", "until": "2026-12-02T00:00:00Z",
                "account_id": ANNA}),
     ] {

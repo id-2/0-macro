@@ -35,7 +35,7 @@ impl TeamUsageRepo for FakeRepo {
 }
 
 fn user() -> RoxUserIdStr<'static> {
-    RoxUserIdStr::parse_from_str("macro|first@test.com")
+    RoxUserIdStr::parse_from_str("macro|first@example.com")
         .expect("valid user id")
         .into_owned()
 }
