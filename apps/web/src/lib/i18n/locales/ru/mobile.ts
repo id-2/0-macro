@@ -64,4 +64,5 @@ export default {
   updateFailedDescription:
     'Попробуйте позже. Rox загружает обновления автоматически по Wi-Fi.',
   updateOk: 'ОК',
+  comments: 'Комментарии',
 };
