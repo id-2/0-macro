@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { ConnectorIcon } from '@core/connectors/ConnectorIcon';
 import ArrowRightIcon from '@icon/system/regular/arrow-right.svg';
 import { Spinner } from '@ui/components/Spinner';
@@ -25,10 +26,10 @@ export function GranolaPromoChip(props: {
       </span>
       <span class="min-w-0 flex-1">
         <span class="block truncate text-sm font-medium text-ink">
-          Connect Granola
+          {t('callsView.connectGranola')}
         </span>
         <span class="block text-xs text-ink-muted">
-          Import meetings as calls
+          {t('callsView.importMeetings')}
         </span>
       </span>
       <Show

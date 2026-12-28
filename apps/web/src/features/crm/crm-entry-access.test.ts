@@ -1,11 +1,14 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { createRoot, createSignal } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { CrmContact } from './core/contact';
 import {
   useQuickAccessCrmCompaniesQuery,
   useQuickAccessCrmContactsQuery,
 } from './crm-search';
 import { createCrmUserCardActions } from './crm-user-action';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const state = vi.hoisted(() => ({
   allowed: (): boolean => true,

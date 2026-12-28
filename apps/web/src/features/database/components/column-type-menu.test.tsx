@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -6,7 +7,7 @@ import {
   waitFor,
 } from '@solidjs/testing-library';
 import { okAsync } from 'neverthrow';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type {
   DatabaseColumnCasts,
   DatabaseColumnConversion,
@@ -16,6 +17,8 @@ import type {
 } from '../core/column-schema';
 import type { DatabaseViewColumn } from '../core/database-view';
 import { DatabaseColumnHeader } from './database-column-header';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('../../../lib/core/mobile/isMobile', () => ({ isMobile: () => false }));
 

@@ -1,4 +1,5 @@
 import type { EmailMessage } from '@app/features/email-message/core/email-message';
+import { t } from '@app/lib/i18n';
 
 import { getFirstName } from './name';
 
@@ -18,14 +19,14 @@ export function getSenderDisplayName(
   currentUserEmail?: string
 ): string {
   if (isViewerAddress(message.from?.email, currentUserEmail)) {
-    return 'Me';
+    return t('emailMessage.me');
   }
   const from = message.from;
-  if (!from) return 'Unknown';
+  if (!from) return t('emailMessage.unknown');
   if (from.name) {
     return getFirstName(from.name);
   }
-  return from.email ?? 'Unknown';
+  return from.email ?? t('emailMessage.unknown');
 }
 
 /**
@@ -48,7 +49,8 @@ export function getRecipientDisplayName(
   recipient: Recipient,
   currentUserEmail?: string
 ): string {
-  if (isViewerAddress(recipient.email, currentUserEmail)) return 'Me';
+  if (isViewerAddress(recipient.email, currentUserEmail))
+    return t('emailMessage.meRecipient');
   return recipient.name
     ? getFirstName(recipient.name)
     : (recipient.email?.split('@')[0] ?? '');

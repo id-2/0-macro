@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 /**
  * Editing a view's typed filter tree and sort keys. A node is addressed by its
  * path of indexes from the root group; `[]` is the root.
@@ -69,9 +70,15 @@ function choice(label: string, operator: FilterOperator): FilterOperatorChoice {
   return { id: operatorId(operator), label, operator };
 }
 
-const PRESENCE = [
-  choice('is empty', { kind: 'presence', operator: 'isEmpty' }),
-  choice('is not empty', { kind: 'presence', operator: 'isNotEmpty' }),
+const presence = () => [
+  choice(t('databaseView.opIsEmpty'), {
+    kind: 'presence',
+    operator: 'isEmpty',
+  }),
+  choice(t('databaseView.opIsNotEmpty'), {
+    kind: 'presence',
+    operator: 'isNotEmpty',
+  }),
 ];
 
 /**
@@ -84,67 +91,124 @@ export function filterOperators(
   return match(columnValueKind(column))
     .returnType<FilterOperatorChoice[]>()
     .with('text', () => [
-      choice('contains', { kind: 'text', operator: 'contains' }),
-      choice('does not contain', { kind: 'text', operator: 'doesNotContain' }),
-      choice('is', { kind: 'text', operator: 'is' }),
-      choice('is not', { kind: 'text', operator: 'isNot' }),
-      choice('starts with', { kind: 'text', operator: 'startsWith' }),
-      choice('ends with', { kind: 'text', operator: 'endsWith' }),
-      ...PRESENCE,
+      choice(t('databaseView.opContains'), {
+        kind: 'text',
+        operator: 'contains',
+      }),
+      choice(t('databaseView.opNotContains'), {
+        kind: 'text',
+        operator: 'doesNotContain',
+      }),
+      choice(t('databaseView.opIs'), { kind: 'text', operator: 'is' }),
+      choice(t('databaseView.opIsNot'), { kind: 'text', operator: 'isNot' }),
+      choice(t('databaseView.opStartsWith'), {
+        kind: 'text',
+        operator: 'startsWith',
+      }),
+      choice(t('databaseView.opEndsWith'), {
+        kind: 'text',
+        operator: 'endsWith',
+      }),
+      ...presence(),
     ])
     .with('number', () => [
-      choice('is', { kind: 'number', operator: 'is' }),
-      choice('is not', { kind: 'number', operator: 'isNot' }),
-      choice('is greater than', { kind: 'number', operator: 'greaterThan' }),
-      choice('is at least', { kind: 'number', operator: 'greaterThanOrEqual' }),
-      choice('is less than', { kind: 'number', operator: 'lessThan' }),
-      choice('is at most', { kind: 'number', operator: 'lessThanOrEqual' }),
-      ...PRESENCE,
+      choice(t('databaseView.opIs'), { kind: 'number', operator: 'is' }),
+      choice(t('databaseView.opIsNot'), { kind: 'number', operator: 'isNot' }),
+      choice(t('databaseView.opGreater'), {
+        kind: 'number',
+        operator: 'greaterThan',
+      }),
+      choice(t('databaseView.opAtLeast'), {
+        kind: 'number',
+        operator: 'greaterThanOrEqual',
+      }),
+      choice(t('databaseView.opLess'), {
+        kind: 'number',
+        operator: 'lessThan',
+      }),
+      choice(t('databaseView.opAtMost'), {
+        kind: 'number',
+        operator: 'lessThanOrEqual',
+      }),
+      ...presence(),
     ])
     .with('date', () => [
-      choice('is before', { kind: 'date', operator: 'before' }),
-      choice('is after', { kind: 'date', operator: 'after' }),
-      choice('is on or before', { kind: 'date', operator: 'onOrBefore' }),
-      choice('is on or after', { kind: 'date', operator: 'onOrAfter' }),
-      ...PRESENCE,
+      choice(t('databaseView.opBefore'), { kind: 'date', operator: 'before' }),
+      choice(t('databaseView.opAfter'), { kind: 'date', operator: 'after' }),
+      choice(t('databaseView.opOnOrBefore'), {
+        kind: 'date',
+        operator: 'onOrBefore',
+      }),
+      choice(t('databaseView.opOnOrAfter'), {
+        kind: 'date',
+        operator: 'onOrAfter',
+      }),
+      ...presence(),
     ])
     .with('dateRange', () => [
-      choice('contains', { kind: 'dateRange', operator: 'contains' }),
-      choice('does not contain', {
+      choice(t('databaseView.opContains'), {
+        kind: 'dateRange',
+        operator: 'contains',
+      }),
+      choice(t('databaseView.opNotContains'), {
         kind: 'dateRange',
         operator: 'doesNotContain',
       }),
-      choice('starts after', { kind: 'dateRange', operator: 'startsAfter' }),
-      choice('starts on or before', {
+      choice(t('databaseView.opStartsAfter'), {
+        kind: 'dateRange',
+        operator: 'startsAfter',
+      }),
+      choice(t('databaseView.opStartsOnOrBefore'), {
         kind: 'dateRange',
         operator: 'startsOnOrBefore',
       }),
-      choice('ends before', { kind: 'dateRange', operator: 'endsBefore' }),
-      choice('ends on or after', {
+      choice(t('databaseView.opEndsBefore'), {
+        kind: 'dateRange',
+        operator: 'endsBefore',
+      }),
+      choice(t('databaseView.opEndsOnOrAfter'), {
         kind: 'dateRange',
         operator: 'endsOnOrAfter',
       }),
-      ...PRESENCE,
+      ...presence(),
     ])
     .with('checkbox', () => [
-      choice('is checked', { kind: 'checkbox', checked: true }),
-      choice('is unchecked', { kind: 'checkbox', checked: false }),
+      choice(t('databaseView.opChecked'), { kind: 'checkbox', checked: true }),
+      choice(t('databaseView.opUnchecked'), {
+        kind: 'checkbox',
+        checked: false,
+      }),
     ])
     .with('options', () =>
       column.isMultiSelect
         ? [
-            choice('has any of', { kind: 'options', operator: 'hasAny' }),
-            choice('has all of', { kind: 'options', operator: 'hasAll' }),
-            choice('has none of', { kind: 'options', operator: 'hasNone' }),
-            ...PRESENCE,
+            choice(t('databaseView.opHasAny'), {
+              kind: 'options',
+              operator: 'hasAny',
+            }),
+            choice(t('databaseView.opHasAll'), {
+              kind: 'options',
+              operator: 'hasAll',
+            }),
+            choice(t('databaseView.opHasNone'), {
+              kind: 'options',
+              operator: 'hasNone',
+            }),
+            ...presence(),
           ]
         : [
-            choice('is any of', { kind: 'options', operator: 'isAnyOf' }),
-            choice('is none of', { kind: 'options', operator: 'isNoneOf' }),
-            ...PRESENCE,
+            choice(t('databaseView.opIsAny'), {
+              kind: 'options',
+              operator: 'isAnyOf',
+            }),
+            choice(t('databaseView.opIsNone'), {
+              kind: 'options',
+              operator: 'isNoneOf',
+            }),
+            ...presence(),
           ]
     )
-    .with('entities', () => PRESENCE)
+    .with('entities', presence)
     .exhaustive();
 }
 
