@@ -91,15 +91,68 @@ Declared edges are marked in `boundaries`. Missing, duplicate or stale endpoints
 fail the snapshot. Source hashes cover only extracted text. Recheck the contract
 if routing, attributes or configuration change elsewhere.
 
+## Give a worker the local map
+
+With the SDK dependencies available, run this on a clean trusted checkout.
+Build outside the repository once per Git tree and pass the absolute context
+directory to the automation service when starting it.
+
+```bash
+store=$(mktemp -d)
+just tooling/definition_index/prepare "$store" > "$store/report.json"
+export ROX_DEFINITION_CONTEXT="$store/contexts"
+echo 'Check RoutineBoard' | just tooling/definition_index/context "$store"
+just tooling/definition_index/worker-check
+```
+
+When the Genome tooling is present, add `--genome` to prepare. This attaches
+the reviewed contract nodes, for example `extension:rox.factory@0.1.0/board`.
+The report gives the raw snapshot in `id` and the worker revision in
+`contextRevision`. For history pass the previous raw ID to `--previous`.
+Use `--bridges /absolute/path.json` to include reviewed transport edges.
+Keep one source of trusted writes per store. A failed build leaves the
+previous lookup table available. Missing files and parse errors stop publication.
+Duplicate declarations remain excluded and appear in the report.
+
+For automatic refresh, keep one trusted builder on a dedicated clean checkout.
+Run `just tooling/definition_index/prepare "$store" --watch 60` there, adding
+`--genome` if present. It writes a JSON line after each complete build and
+polls the local Git tree every minute. It never fetches or switches branches.
+Use the existing repository updater to advance the checkout. Each changed
+tree triggers a full scan and links the last raw revision as its parent.
+Monitor storage, as past revisions and lookup tables are retained. Restart
+after changing tooling or external bridge files. Build errors stop the loop
+except during local Git changes. This command installs no service.
+
+With the environment variable set, both WorktreeWorker paths attach matching
+metadata to newly dispatched tasks. The worker reads an immutable SQLite table
+for the current Git tree. It needs Python and Git, no Bun or graph traversal.
+The table contains identifiers and relationships without source bodies. Both
+the graph and the table are private. Use only with workers allowed to see this
+repository. The environment variable is removed from the external agent command.
+
+Use an exact definition key in backticks, a tracked path, or a unique symbol
+name (quote short plain names). The reader considers the first 12,000 characters
+and at most 128 distinct tokens. It selects up to five roots and both incoming
+and outgoing neighbors. Packets have at most 20 entries and 4,096 JSON bytes.
+A row with `calls: 0` calls row zero, while `calledBy: 0` is called by row zero.
+Each row records one relationship to a root, not the complete edge set.
+Unmatched tasks, absent tables and dirty tracked files keep the original
+prompt. Existing file snippets for whole-file edits remain in place.
+The optional map adds context and does not guarantee lower token usage.
+
 ## Coverage
 
-- The TypeScript parser identifies named top-level functions, arrow and function
-  bindings, class methods, named and default relative imports and JSX tags.
-- Rust and SQL use lexical extraction. Rust identifies function bodies, local
-  calls and candidate SQL references in strings. SQL indexes common `CREATE`
-  statements and relation references. It does not replay migrations.
-- Attributes, shadowing, nested declarations, module resolution, macros, member
-  calls, dynamic SQL, aliases and generated code can yield false or missing
+- TypeScript uses per-file compiler bindings, tracked tsconfig aliases,
+  imported names, namespace calls, re-exports and JSX. Literal cases in
+  supported test suites are read-only nodes keyed by ordinal within the file.
+  Reordering cases may change those keys. This is not full project type checking.
+- Rust uses lexical extraction, conventional crate module paths, grouped
+  imports, aliases, selected method calls and static SQLx query file references.
+  SQL indexes common DDL, conditional declarations in DO blocks, query files
+  and candidate relation references. It does not replay migrations.
+- Attributes, conditional compilation, nested declarations, module resolution,
+  dynamic SQL, macro expansions and generated code can yield false or missing
   links. Duplicate keys are skipped and reported. Unresolved references appear
-  in `boundaries`. All traces are partial. Use them to guide inspection and
-  test selection. Never infer authorization or skip required checks from them.
+  in `boundaries`. Use partial traces for inspection and test selection.
+  Never infer authorization or skip required checks from them.

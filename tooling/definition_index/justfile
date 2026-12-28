@@ -109,4 +109,147 @@ verify:
         assert run('show',combined,'cycle.ts#function:left')['calls']==['sdk-target']
         assert run('trace',combined,'sdk-target')['affectedDefinitions']==[
             'cycle.ts#function:left','sdk-target']
+        # Follow a local import through a method, query_file! and conditional
+        # DDL. A quoted mixed-case name is distinct from the lower-case name.
+        Path('src').mkdir()
+        Path('src/schema.sql').write_text("""
+        DO $block$ BEGIN IF true THEN
+          CREATE TABLE "posts"(id int);
+          CREATE TABLE "Posts"(id int);
+          EXECUTE 'CREATE TABLE invisible(id int)';
+        END IF; END $block$;
+        """)
+        Path('src/read.sql').write_text('SELECT * FROM public."posts";')
+        Path('src/lib.rs').write_text('''
+        mod data;
+        use crate::{data::{Reader, open as connect}};
+        fn render() { connect(); Reader::boot(); }
+        ''')
+        Path('src/data.rs').write_text('''
+        pub fn open() { log!("couldn't update store"); }
+        impl Reader {
+            pub fn boot() { Self::start(); }
+            fn start() { sqlx::query_file!("src/read.sql"); }
+            fn check(&self) { self.preview(); }
+            fn preview(&self) { sqlx::query!(r#"SELECT * FROM "Posts""#); }
+        }
+        fn dynamic() { let s = "WITH posts AS (SELECT 1) SELECT * FROM posts"; }
+        fn outer() { fn inner() {} }
+        ''')
+        subprocess.run(['git','add','src'],check=True)
+        source = run('snapshot','--path','src/')
+        assert not source['issues'], source
+        code = source['id']
+        posts = 'src/schema.sql#table:posts'
+        assert run('show',code,posts)['source'] == 'CREATE TABLE "posts"(id int);'
+        assert not run('find',code,'invisible')
+        reader = 'src/data.rs#fn:impl Reader::'
+        entry = 'src/lib.rs#fn:render'
+        assert set(run('trace',code,posts)['affectedDefinitions']) == {
+            posts,'src/read.sql#query:statement', reader+'start', reader+'boot',entry}
+        assert run('show',code,entry)['calls'] == [reader+'boot','src/data.rs#fn:open']
+        case = 'src/schema.sql#table:"Posts"'
+        assert set(run('trace',code,case)['affectedDefinitions']) == {
+            case,reader+'preview',reader+'check'}
+        nested = 'src/data.rs#fn:inner'
+        run('patch',code,nested,run('show',code,nested)['hash'],proposal='fn inner() { open() }',reject=True)
+
+        Path('tsconfig.json').write_text(json.dumps({'compilerOptions':{'paths':{'@local/*':['./*']}}}))
+        Path('bill.ts').write_text('export function amount() { return 2 } function hidden(){}')
+        Path('barrel.ts').write_text("export {amount as total} from './bill'")
+        Path('client.ts').write_text("""
+        import {total} from '@local/barrel';
+        import * as billing from '@local/bill';
+        export function use(){return total()}
+        export function shadow(total){return total()}
+        export function ns(){return billing.amount()}
+        export function hidden(){return billing.hidden()}
+        """)
+        Path('client.test.ts').write_text("""
+        import {describe, it as test} from 'vitest';
+        import {use} from './client';
+        describe('private suite title',()=>{test('private title',()=>use())})
+        """)
+        subprocess.run(['git','add','.'],check=True)
+        rev = run('snapshot')['id']
+        for fn in ('use','ns'): assert run('show',rev,'client.ts#function:'+fn)['calls']==['bill.ts#function:amount']
+        for fn in ('shadow','hidden'): assert not run('show',rev,'client.ts#function:'+fn)['calls']
+        case='client.test.ts#test:1'
+        assert case in run('trace',rev,'bill.ts#function:amount')['affectedDefinitions']
+        run('patch',rev,case,run('show',rev,case)['hash'],proposal="test('edit',()=>{})",reject=True)
+        # Check the Python worker against the exact revision just published by the CLI.
+        import sys
+        worker = str(root.parent / 'rox-automation')
+        sys.path.insert(0, worker)
+        from rox_automation.graph_context import worker_context
+        subprocess.run(['git','-c','user.name=Fixture','-c','user.email=fixture@example.invalid',
+                        'commit','-qm','test: exercise context lookup'],check=True)
+        env = dict(os.environ, PYTHONPATH=worker)
+        prepare = [sys.executable,root/'context.py','prepare',store]
+        prepared = json.loads(subprocess.check_output(prepare,env=env))
+        assert prepared['contextRevision'] == rev
+        os.environ['ROX_DEFINITION_CONTEXT'] = str(store/'contexts')
+        packet = worker_context(checkout, 'Review', '`client.ts#function:use`')
+        data = json.loads(packet.splitlines()[-1])
+        assert data["revision"] == rev and "private title" not in packet
+        assert len(packet.splitlines()[-1]) <= 4096 and len(data['definitions']) == 3
+        found = {item["key"]:item for item in data["definitions"]}
+        assert found['bill.ts#function:amount']['calledBy'] == 0 and found[case]['calls'] == 0
+        assert 'return total' not in packet and worker_context(checkout,'','no such symbol') == ''
+        Path('client.ts').write_text('function changed() {}')
+        assert not worker_context(checkout, '', '`client.ts#function:use`')
+        assert subprocess.run(prepare,env=env,capture_output=True).returncode
+        subprocess.run(['git','restore','client.ts'],check=True)
+        assert packet == worker_context(checkout, '', '`client.ts#function:use`')
+        db = store / 'contexts' / (prepared['tree'] + '.sqlite')
+        db.chmod(0o644)
+        assert not worker_context(checkout, '', '`client.ts#function:use`')
+
+        import sqlite3
+        db.chmod(0o600)
+        connection = sqlite3.connect(db)
+        with connection:
+            connection.execute("DELETE FROM node WHERE label=?",('bill.ts#function:amount',))
+        connection.close()
+        assert not worker_context(checkout, '', '`client.ts#function:use`')
+
+        # Simulate a sparse checkout with a tracked file excluded from disk.
+        subprocess.run(['git','update-index','--skip-worktree','bill.ts'],check=True)
+        Path('bill.ts').unlink()
+        failed = subprocess.run(prepare,env=env,capture_output=True)
+        assert failed.returncode and b'incomplete source scan' in failed.stderr, failed.stderr
+        subprocess.run(['git','update-index','--no-skip-worktree','bill.ts'],check=True)
+        subprocess.run(['git','restore','bill.ts'],check=True)
+
+        # A second clean tree gets a new table and the previous raw revision
+        # as its parent. No new revision should be built for a dirty checkout.
+        import select
+        with subprocess.Popen([*prepare,'--watch','1'],env=env,stdout=subprocess.PIPE,text=True) as process:
+            def result():
+                assert select.select([process.stdout],[],[],20)[0], 'refresh timeout'
+                return json.loads(process.stdout.readline())
+            try:
+                first = result()
+                assert first['id'] == rev
+                Path('bill.ts').write_text('export function amount(){return 3}')
+                subprocess.run(['git','-c','user.name=Fixture','-c','user.email=fixture@example.invalid',
+                                'commit','-qam','test: update dependency'],check=True)
+                next_report = result()
+                assert next_report['id'] != rev and next_report['tree'] != first['tree']
+                history = run('history',next_report['id'],'bill.ts#function:amount')
+                assert len(history) == 2 and history[1]['id'] == rev
+                assert next_report['id'] in worker_context(checkout, '', '`client.ts#function:use`')
+            finally:
+                process.terminate()
         print('Definition index verification passed')
+
+# Build on a clean checkout, once per Git tree, before dispatch.
+prepare +args:
+    @PYTHONPATH=../rox-automation python3 -B context.py prepare "$@"
+
+# Read task text from stdin. No source bodies are returned.
+context store:
+    @PYTHONPATH=../rox-automation python3 -B context.py context "$1"
+
+worker-check:
+    @PYTHONPATH=../rox-automation python3 -B -m unittest discover -s ../rox-automation/tests

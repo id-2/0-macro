@@ -10,15 +10,22 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
-import { GraphStore, hash } from '../../packages/sdk-mcp/scripts/graph-store.ts';
-import { impact, traceImpact } from '../../packages/sdk-mcp/scripts/graph-merge.ts';
+import {
+  impact,
+  traceImpact,
+} from '../../packages/sdk-mcp/scripts/graph-merge.ts';
+import {
+  GraphStore,
+  hash,
+} from '../../packages/sdk-mcp/scripts/graph-store.ts';
 import { extract } from './extract.mjs';
+import { createTypeScriptProject } from './typescript.mjs';
 
 const usage =
   'snapshot STORE [--previous REV] [--sdk SDK_REV] [--path PREFIX] [--bridges FILE] | find STORE REV QUERY | show|trace STORE REV KEY | slice|history STORE REV ROOT | diff STORE BEFORE AFTER | patch STORE REV KEY HASH < replacement';
 const utf8 = new TextDecoder('utf8', { fatal: true, ignoreBOM: true });
 
-function tracked(root) {
+function tracked(root, configs) {
   const listing = execFileSync('git', ['ls-files', '--stage', '-z'], {
     cwd: root,
     maxBuffer: 128 * 1024 * 1024,
@@ -28,6 +35,7 @@ function tracked(root) {
     const tab = entry.indexOf('\t');
     if (!/^100(644|755) \w+ 0$/.test(entry.slice(0, tab))) continue;
     const file = entry.slice(tab + 1);
+    if (/(^|\/)tsconfig[^/]*\.json$/.test(file)) configs?.add(file);
     if (/\.(?:rs|sql|[cm]?ts|tsx)$/.test(file) && !file.endsWith('.d.ts'))
       files.add(file);
   }
@@ -83,18 +91,22 @@ function scan(store, root, { previous, sdk, path, bridges }) {
   // Bind only unambiguous labels. Show unresolved references in boundaries so
   // an absent edge cannot be mistaken for a complete dependency analysis.
   function bind(symbol, key) {
-    if (symbols.has(symbol) && symbols.get(symbol) !== key) symbols.set(symbol, null);
+    if (symbols.has(symbol) && symbols.get(symbol) !== key)
+      symbols.set(symbol, null);
     else symbols.set(symbol, key);
   }
   for (const [op, key] of operations) bind(`sdk:${op}`, key);
-  for (const file of tracked(root)) {
+  const configs = new Set();
+  const sources = tracked(root, configs);
+  const project = createTypeScriptProject(root, sources, configs);
+  for (const file of sources) {
     if (path && !file.startsWith(path)) continue;
     if (sdkGraph && file.startsWith('packages/sdk/')) continue;
     let text;
     let found;
     try {
       text = source(root, file);
-      found = extract(file, text);
+      found = extract(file, text, project);
     } catch (e) {
       issues.push({ file, problem: e.code ?? e.message });
       continue;
@@ -104,20 +116,26 @@ function scan(store, root, { previous, sdk, path, bridges }) {
     for (const d of found) {
       if (items.has(d.key)) ambiguous.add(d.key);
       items.set(d.key, d);
+      for (const symbol of d.symbols ?? []) bind(symbol, d.key);
       if (['view', 'table'].includes(d.kind)) {
         bind(`relation:${d.name}`, d.key);
-        if (d.name.startsWith('public.')) bind(`relation:${d.name.slice(7)}`, d.key);
+        if (d.name.startsWith('public.'))
+          bind(`relation:${d.name.slice(7)}`, d.key);
       } else {
         bind(`${file}:${d.name}`, d.key);
         if (d.isDefault) bind(`${file}:default`, d.key);
       }
     }
   }
-  if (!files.size) throw new Error('no tracked source files parsed for this scope');
+  if (!files.size)
+    throw new Error('no tracked source files parsed for this scope');
   for (const key of ambiguous) {
     issues.push({ key, problem: 'duplicate declaration' });
     items.delete(key);
   }
+  project.link(items.values());
+  project.modules.clear();
+  const count = items.size;
   let lastFile;
   let contents;
   let links = 0;
@@ -138,7 +156,9 @@ function scan(store, root, { previous, sdk, path, bridges }) {
       if (matches.length === 1 && matches[0] && !ambiguous.has(matches[0])) {
         edges.add(matches[0]);
       } else {
-        d.unknown.add((matches.length ? 'ambiguous:' : 'unresolved:') + names[0]);
+        d.unknown.add(
+          (matches.length ? 'ambiguous:' : 'unresolved:') + names[0]
+        );
       }
     }
     links += edges.size;
@@ -152,10 +172,15 @@ function scan(store, root, { previous, sdk, path, bridges }) {
         calls: [...edges].sort(),
         routes: [],
         boundaries: [...d.unknown].sort(),
-      }),
+      })
     );
     operations.set(d.key, d.key);
+    items.delete(d.key);
   }
+  // The SDK validates and canonicalizes the whole revision. Release the
+  // extraction tables before it materializes those additional copies.
+  symbols.clear();
+  Bun.gc(true);
   const declared = bridges ? connect(store, definitions, bridges) : 0;
   const id = store.commit(
     {
@@ -163,7 +188,7 @@ function scan(store, root, { previous, sdk, path, bridges }) {
       definitions: Object.fromEntries(definitions),
       operations: Object.fromEntries(operations),
     },
-    previous ? [previous] : [],
+    previous ? [previous] : []
   );
   return {
     id,
@@ -171,7 +196,7 @@ function scan(store, root, { previous, sdk, path, bridges }) {
     sdk: sdk ?? null,
     files: files.size,
     withoutDefinitions,
-    definitions: items.size,
+    definitions: count,
     links: links + declared,
     declared,
     unresolved,
@@ -180,7 +205,8 @@ function scan(store, root, { previous, sdk, path, bridges }) {
 }
 
 function select(store, graph, key) {
-  if (!Object.hasOwn(graph.definitions, key)) throw new Error('definition missing');
+  if (!Object.hasOwn(graph.definitions, key))
+    throw new Error('definition missing');
   const id = graph.definitions[key];
   const record = store.readDefinition(id);
   return { key, hash: id, sourceHash: hash(record.source), ...record };
@@ -196,12 +222,15 @@ function preview(store, root, graph, key, expected) {
     file.split('/').includes('migrations') ||
     !tracked(root).has(file)
   ) {
-    throw new Error('only tracked Rust or TypeScript source is eligible for a patch');
+    throw new Error(
+      'only tracked Rust or TypeScript source is eligible for a patch'
+    );
   }
   const before = source(root, file);
   const matches = extract(file, before).filter((d) => d.key === key);
   if (matches.length !== 1) throw new Error('definition missing or ambiguous');
   const [old] = matches;
+  if (old.unsafePatch) throw new Error('unsafe declaration span');
   if (before.slice(old.start, old.end) !== stored.source)
     throw new Error('definition changed since snapshot');
 
@@ -212,11 +241,12 @@ function preview(store, root, graph, key, expected) {
   const changed = extract(file, after).filter((d) => d.key === key);
   if (
     changed.length !== 1 ||
+    changed[0].unsafePatch ||
     changed[0].start !== old.start ||
     changed[0].end !== old.start + next.length
   ) {
     throw new Error(
-      'replacement must preserve a single declaration of the same identity',
+      'replacement must preserve a single declaration of the same identity'
     );
   }
   const dir = mkdtempSync(join(tmpdir(), 'definition-preview-'));
@@ -225,10 +255,14 @@ function preview(store, root, graph, key, expected) {
     const b = join(dir, 'after');
     writeFileSync(a, before, { mode: 0o600 });
     writeFileSync(b, after, { mode: 0o600 });
-    const diff = spawnSync('diff', ['-u', '-L', `a/${file}`, '-L', `b/${file}`, a, b], {
-      encoding: 'utf8',
-      maxBuffer: 16 * 1024 * 1024,
-    });
+    const diff = spawnSync(
+      'diff',
+      ['-u', '-L', `a/${file}`, '-L', `b/${file}`, a, b],
+      {
+        encoding: 'utf8',
+        maxBuffer: 16 * 1024 * 1024,
+      }
+    );
     if (diff.status !== 1 || !diff.stdout)
       throw new Error('could not create unified diff');
     execFileSync('git', ['apply', '--check', '-'], {
@@ -246,7 +280,9 @@ function main() {
   const [command, directory, ...args] = process.argv.slice(2);
   if (!directory) throw new Error(usage);
   const root = realpathSync(
-    execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim(),
+    execFileSync('git', ['rev-parse', '--show-toplevel'], {
+      encoding: 'utf8',
+    }).trim()
   );
   const dir = realpathSync(resolve(directory));
   const info = statSync(dir);
@@ -284,7 +320,12 @@ function main() {
     case 'slice':
       return { coverage: 'partial', ...store.slice(graph, value) };
     case 'trace': {
-      const report = traceImpact(graph, 'definition', value, store.readDefinition);
+      const report = traceImpact(
+        graph,
+        'definition',
+        value,
+        store.readDefinition
+      );
       if (report.status !== 'matched') process.exitCode = 1;
       return report;
     }
@@ -293,7 +334,11 @@ function main() {
     case 'diff':
       return {
         coverage: 'partial',
-        affected: impact(graph, store.readRevision(value).graph, store.readDefinition),
+        affected: impact(
+          graph,
+          store.readRevision(value).graph,
+          store.readDefinition
+        ),
       };
     case 'patch':
       return preview(store, root, graph, value, expected);
@@ -305,7 +350,7 @@ function main() {
 try {
   const output = main();
   process.stdout.write(
-    typeof output === 'string' ? output : `${JSON.stringify(output, null, 2)}\n`,
+    typeof output === 'string' ? output : `${JSON.stringify(output, null, 2)}\n`
   );
 } catch (error) {
   console.error(error.message);
