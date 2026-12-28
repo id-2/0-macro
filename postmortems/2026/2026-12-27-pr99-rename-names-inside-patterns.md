@@ -1,8 +1,14 @@
 ---
-pr: 0
+pr: 99
 title: "fix(rebrand): rename hosts and packages written inside patterns"
 date: 2026-12-27
 area: rebrand
+crates:
+  - "rox_rebrand"
+  - "lexical-core"
+  - "teammate"
+  - "macro-box"
+  - "xtask_workflows"
 paths:
   - "tooling/rox_rebrand/apply.py"
   - "packages/lexical-core/nodes/BookingLinkMentionNode.ts"

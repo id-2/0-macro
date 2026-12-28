@@ -193,6 +193,7 @@ impl<S: KbService> AsyncTool<KbToolContext<S>> for KbSearch {
                     sort_direction: Some(self.sort_direction.unwrap_or(KbSortDirection::Desc)),
                     limit: self.limit,
                     cursor: self.cursor.clone(),
+                    quotes: None,
                     query_embedding: None,
                 },
             )

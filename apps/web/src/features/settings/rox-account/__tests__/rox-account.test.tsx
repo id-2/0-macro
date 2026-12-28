@@ -1438,6 +1438,35 @@ describe('S9: personal model limits', () => {
     expect(document.activeElement).toBe(refresh);
   });
 
+  it('asks once for a failing snapshot while the identity settles', async () => {
+    const fetchAccountQuotas = vi.fn(async () => {
+      throw new Error('unavailable');
+    });
+    const client = makeClient({ fetchAccountQuotas });
+    const [account, setAccount] = createSignal(ACCOUNT_ALICE);
+
+    render(() => (
+      <AccountScopeProvider account={account} client={client}>
+        <InferenceUsage />
+      </AccountScopeProvider>
+    ));
+    expect(
+      await screen.findByText('Не удалось загрузить лимиты моделей')
+    ).toBeTruthy();
+
+    // The teams queries settle one after another, each with a new object.
+    setAccount({ ...ACCOUNT_ALICE, teams: [] });
+    setAccount({ ...ACCOUNT_ALICE });
+    await Promise.resolve();
+    expect(fetchAccountQuotas).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Обновить лимиты' }));
+    await vi.waitFor(() => expect(fetchAccountQuotas).toHaveBeenCalledTimes(2));
+
+    setAccount(ACCOUNT_BOB);
+    await vi.waitFor(() => expect(fetchAccountQuotas).toHaveBeenCalledTimes(3));
+  });
+
   it('shows no data when the injected client does not implement quotas', async () => {
     render(() => (
       <AccountScopeProvider account={() => ACCOUNT_ALICE} client={makeClient()}>

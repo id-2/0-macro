@@ -34,6 +34,7 @@ import {
   useUpdateKbRecordTagsMutation,
 } from '../queries/use-kb';
 import { KbClassifyPanel } from './KbClassifyPanel';
+import { KbDocumentActionsBar } from './KbDocumentActionsBar';
 import { KbReplicantsControl } from './KbReplicantsControl';
 import { KbRichPreview } from './KbRichPreview';
 
@@ -306,6 +307,8 @@ export function KbInspectorPane() {
                   </Button>
                 </div>
 
+                <KbDocumentActionsBar record={detail()} />
+
                 {/* Inspector Tabs */}
                 <div class="border-b border-edge-muted px-3 py-2">
                   <Tabs
@@ -319,7 +322,7 @@ export function KbInspectorPane() {
                 </div>
 
                 {/* Tab Body */}
-                <div class="min-h-0 flex-1 overflow-y-auto p-3 text-xs">
+                <div class="min-h-0 flex-1 overflow-y-auto p-3 text-xs touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+1rem)]">
                   {match(kb.inspectorTab())
                     .with('info', () => (
                       <div class="flex flex-col gap-3">

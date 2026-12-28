@@ -164,7 +164,7 @@ function DesktopTasksControls(props: Omit<TasksControlsProps, 'inline'>) {
             isSelected={filters.isSelected}
             selectedIds={filters.selectedIds}
             onSelectionChange={filters.setSelected}
-            onClear={filters.clear}
+            onClear={filters.activeCount() ? filters.clear : undefined}
             aiFilter={{
               placeholder: t('tasksView.filterWithAi'),
               onSubmit: filters.applyDescription,
