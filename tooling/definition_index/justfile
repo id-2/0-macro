@@ -1,0 +1,255 @@
+# Run with just -f tooling/definition_index/justfile index <command> ...
+set positional-arguments
+
+index +args:
+    bun --no-install ./index.mjs "$@"
+
+# Exercise the CLI on a disposable tracked tree, including a stale preview.
+verify:
+    #!/usr/bin/env python3
+    import hashlib
+    import json
+    import os
+    from pathlib import Path
+    import subprocess
+    import tempfile
+
+    root = Path.cwd()
+    with tempfile.TemporaryDirectory() as private:
+        store = Path(private)
+        checkout = store / 'checkout'
+        checkout.mkdir()
+        os.chdir(checkout)
+        subprocess.run(['git', 'init', '-q'], check=True)
+        Path('schema.sql').write_text("""
+        CREATE TABLE public.notes (id int);
+        CREATE VIEW available AS SELECT id FROM notes;
+        """)
+        Path('read.rs').write_text('''
+        // fn hidden() {}
+        impl Local {
+            pub fn load() { query!(r#"SELECT * FROM available"#); }
+        }
+        ''')
+        Path('amount.ts').write_text("export function value() { return 5; }\n")
+        Path('card.tsx').write_text("import {value as get} from './amount'; export const Card = () => <span>{get()}</span>;\n")
+        Path('page.tsx').write_text("import {Card} from './card'; export function Page() { return <Card/>; }\n")
+        Path('cycle.ts').write_text("function left() { right() } function right() { left(); ext.call() }\n")
+        subprocess.run(['git','add','.'],check=True)
+
+        def run(command,*args,proposal='',reject=False):
+            result = subprocess.run(['bun','--no-install',root / 'index.mjs',command,store,*args],
+                                    text=True,input=proposal,capture_output=True)
+            if reject:
+                assert result.returncode and not result.stdout, result
+                return
+            assert not result.returncode, result.stderr
+            return result.stdout if command == 'patch' else json.loads(result.stdout)
+
+        base = run('snapshot')
+        assert base['definitions'] == 8 and not base['issues'], base
+        rev = base['id']
+        assert rev == run('snapshot','--previous',rev)['id']
+        table = run('find', rev,'table:public.notes')[0]
+        assert 'read.rs#fn:impl Local::load' in run('trace', rev,table['key'])['affectedDefinitions']
+        assert len(run('trace',rev,'cycle.ts#function:left')['affectedDefinitions']) == 2
+        assert run('show',rev,'cycle.ts#function:right')['boundaries'] == ['member:call']
+        item, = run('find',rev,'function:value')
+        bridges = store / 'bridges.json'
+        reader = 'read.rs#fn:impl Local::load'
+        rust = run('show',rev,reader)
+        assert rust['source'].startswith('pub fn load')
+        assert '+        ' in run('patch',rev,reader,rust['hash'],proposal='pub fn load() {}')
+        bridge = {'from':item['key'], 'to':reader,
+                  'fromHash':run('show',rev,item['key'])['sourceHash'],
+                  'toHash':run('show',rev,reader)['sourceHash']}
+        bridges.write_text(json.dumps([bridge]))
+        combined = run('snapshot','--bridges',bridges)
+        assert combined['declared'] == 1
+        assert 'page.tsx#function:Page' in run('trace',combined['id'],table['key'])['affectedDefinitions']
+        view = run('slice',combined['id'],'page.tsx#function:Page')
+        assert table['key'] in view['definitions'] and len(view['definitions']) == 6
+        bridges.write_text(json.dumps([bridge,bridge]))
+        run('snapshot','--bridges',bridges,reject=True)
+        bridges.write_text(json.dumps([bridge]))
+        old = (rev,item['key'],item['hash'])
+        run('patch',rev,table['key'],table['hash'],proposal='CREATE TABLE public.notes (n text);',reject=True)
+        updated = "export function value() { return 8; }"
+        run('patch',*old,proposal=updated + ' function injected(){}',reject=True)
+        run('patch',rev,item['key'],'0'*64,proposal=updated,reject=True)
+        patch = run('patch',*old,proposal=updated)
+        assert Path('amount.ts').read_text()=="export function value() { return 5; }\n"
+        subprocess.run(['git','apply','-'],input=patch,text=True,check=True)
+        run('snapshot','--bridges',bridges,reject=True)
+        run('patch',*old,proposal=updated,reject=True)
+        new = run('snapshot','--previous',rev)['id']
+        assert run('diff',rev,new)['affected']['definitions']==[
+            'amount.ts#function:value', 'card.tsx#binding:Card', 'page.tsx#function:Page']
+        assert len(run('history',new,item['key']))==2
+        Path('amount.ts').write_text('\n\n'+updated+'\n')
+        assert run('snapshot','--previous',new)['id']==new
+        Path('amount.ts').unlink()
+        Path('amount.ts').symlink_to('cycle.ts')
+        assert run('snapshot')['issues'][0]['file']=='amount.ts'
+        run('patch',*old,proposal=updated,reject=True)
+
+        # A compiler-produced SDK snapshot can contribute shared definitions
+        # without re-parsing the same files or changing their operation names.
+        def put(record):
+            data = json.dumps(record,separators=(',',':')).encode()
+            key = hashlib.sha256(data).hexdigest()
+            (store / 'objects' / key).write_bytes(data)
+            return key
+
+        target = put(dict(source='fixture',calls=[],routes=[],boundaries=[]))
+        sdk = put(dict(graph=dict(version=1,operations={'Document.content':'sdk-target'},
+                                   definitions={'sdk-target':target}),parents=[]))
+        Path('cycle.ts').write_text('function left() { sdk.Document.content() }')
+        combined = run('snapshot','--sdk',sdk,'--path','cycle.ts')['id']
+        assert run('show',combined,'cycle.ts#function:left')['calls']==['sdk-target']
+        assert run('trace',combined,'sdk-target')['affectedDefinitions']==[
+            'cycle.ts#function:left','sdk-target']
+        # Follow a local import through a method, query_file! and conditional
+        # DDL. A quoted mixed-case name is distinct from the lower-case name.
+        Path('src').mkdir()
+        Path('src/schema.sql').write_text("""
+        DO $block$ BEGIN IF true THEN
+          CREATE TABLE "posts"(id int);
+          CREATE TABLE "Posts"(id int);
+          EXECUTE 'CREATE TABLE invisible(id int)';
+        END IF; END $block$;
+        """)
+        Path('src/read.sql').write_text('SELECT * FROM public."posts";')
+        Path('src/lib.rs').write_text('''
+        mod data;
+        use crate::{data::{Reader, open as connect}};
+        fn render() { connect(); Reader::boot(); }
+        ''')
+        Path('src/data.rs').write_text('''
+        pub fn open() { log!("couldn't update store"); }
+        impl Reader {
+            pub fn boot() { Self::start(); }
+            fn start() { sqlx::query_file!("src/read.sql"); }
+            fn check(&self) { self.preview(); }
+            fn preview(&self) { sqlx::query!(r#"SELECT * FROM "Posts""#); }
+        }
+        fn dynamic() { let s = "WITH posts AS (SELECT 1) SELECT * FROM posts"; }
+        fn outer() { fn inner() {} }
+        ''')
+        subprocess.run(['git','add','src'],check=True)
+        source = run('snapshot','--path','src/')
+        assert not source['issues'], source
+        code = source['id']
+        posts = 'src/schema.sql#table:posts'
+        assert run('show',code,posts)['source'] == 'CREATE TABLE "posts"(id int);'
+        assert not run('find',code,'invisible')
+        reader = 'src/data.rs#fn:impl Reader::'
+        entry = 'src/lib.rs#fn:render'
+        assert set(run('trace',code,posts)['affectedDefinitions']) == {
+            posts,'src/read.sql#query:statement', reader+'start', reader+'boot',entry}
+        assert run('show',code,entry)['calls'] == [reader+'boot','src/data.rs#fn:open']
+        case = 'src/schema.sql#table:"Posts"'
+        assert set(run('trace',code,case)['affectedDefinitions']) == {
+            case,reader+'preview',reader+'check'}
+        nested = 'src/data.rs#fn:inner'
+        run('patch',code,nested,run('show',code,nested)['hash'],proposal='fn inner() { open() }',reject=True)
+
+        Path('tsconfig.json').write_text(json.dumps({'compilerOptions':{'paths':{'@local/*':['./*']}}}))
+        Path('bill.ts').write_text('export function amount() { return 2 } function hidden(){}')
+        Path('barrel.ts').write_text("export {amount as total} from './bill'")
+        Path('client.ts').write_text("""
+        import {total} from '@local/barrel';
+        import * as billing from '@local/bill';
+        export function use(){return total()}
+        export function shadow(total){return total()}
+        export function ns(){return billing.amount()}
+        export function hidden(){return billing.hidden()}
+        """)
+        Path('client.test.ts').write_text("""
+        import {describe, it as test} from 'vitest';
+        import {use} from './client';
+        describe('private suite title',()=>{test('private title',()=>use())})
+        """)
+        subprocess.run(['git','add','.'],check=True)
+        rev = run('snapshot')['id']
+        for fn in ('use','ns'): assert run('show',rev,'client.ts#function:'+fn)['calls']==['bill.ts#function:amount']
+        for fn in ('shadow','hidden'): assert not run('show',rev,'client.ts#function:'+fn)['calls']
+        case='client.test.ts#test:1'
+        assert case in run('trace',rev,'bill.ts#function:amount')['affectedDefinitions']
+        run('patch',rev,case,run('show',rev,case)['hash'],proposal="test('edit',()=>{})",reject=True)
+        # Check the Python worker against the exact revision just published by the CLI.
+        import sys
+        worker = str(root.parent / 'rox-automation')
+        sys.path.insert(0, worker)
+        from rox_automation.graph_context import worker_context
+        subprocess.run(['git','-c','user.name=Fixture','-c','user.email=fixture@example.invalid',
+                        'commit','-qm','test: exercise context lookup'],check=True)
+        env = dict(os.environ, PYTHONPATH=worker)
+        prepare = [sys.executable,root/'context.py','prepare',store]
+        prepared = json.loads(subprocess.check_output(prepare,env=env))
+        assert prepared['contextRevision'] == rev
+        os.environ['ROX_DEFINITION_CONTEXT'] = str(store/'contexts')
+        packet = worker_context(checkout, 'Review', '`client.ts#function:use`')
+        data = json.loads(packet.splitlines()[-1])
+        assert data["revision"] == rev and "private title" not in packet
+        assert len(packet.splitlines()[-1]) <= 4096 and len(data['definitions']) == 3
+        found = {item["key"]:item for item in data["definitions"]}
+        assert found['bill.ts#function:amount']['calledBy'] == 0 and found[case]['calls'] == 0
+        assert 'return total' not in packet and worker_context(checkout,'','no such symbol') == ''
+        Path('client.ts').write_text('function changed() {}')
+        assert not worker_context(checkout, '', '`client.ts#function:use`')
+        assert subprocess.run(prepare,env=env,capture_output=True).returncode
+        subprocess.run(['git','restore','client.ts'],check=True)
+        assert packet == worker_context(checkout, '', '`client.ts#function:use`')
+        db = store / 'contexts' / (prepared['tree'] + '.sqlite')
+        db.chmod(0o644)
+        assert not worker_context(checkout, '', '`client.ts#function:use`')
+
+        import sqlite3
+        db.chmod(0o600)
+        connection = sqlite3.connect(db)
+        with connection:
+            connection.execute("DELETE FROM node WHERE label=?",('bill.ts#function:amount',))
+        connection.close()
+        assert not worker_context(checkout, '', '`client.ts#function:use`')
+
+        # Simulate a sparse checkout with a tracked file excluded from disk.
+        subprocess.run(['git','update-index','--skip-worktree','bill.ts'],check=True)
+        Path('bill.ts').unlink()
+        failed = subprocess.run(prepare,env=env,capture_output=True)
+        assert failed.returncode and b'incomplete source scan' in failed.stderr, failed.stderr
+        subprocess.run(['git','update-index','--no-skip-worktree','bill.ts'],check=True)
+        subprocess.run(['git','restore','bill.ts'],check=True)
+
+        # A second clean tree gets a new table and the previous raw revision
+        # as its parent. No new revision should be built for a dirty checkout.
+        import select
+        with subprocess.Popen([*prepare,'--watch','1'],env=env,stdout=subprocess.PIPE,text=True) as process:
+            def result():
+                assert select.select([process.stdout],[],[],20)[0], 'refresh timeout'
+                return json.loads(process.stdout.readline())
+            try:
+                first = result()
+                assert first['id'] == rev
+                Path('bill.ts').write_text('export function amount(){return 3}')
+                subprocess.run(['git','-c','user.name=Fixture','-c','user.email=fixture@example.invalid',
+                                'commit','-qam','test: update dependency'],check=True)
+                next_report = result()
+                assert next_report['id'] != rev and next_report['tree'] != first['tree']
+                history = run('history',next_report['id'],'bill.ts#function:amount')
+                assert len(history) == 2 and history[1]['id'] == rev
+                assert next_report['id'] in worker_context(checkout, '', '`client.ts#function:use`')
+            finally:
+                process.terminate()
+        print('Definition index verification passed')
+
+# Build on a clean checkout, once per Git tree, before dispatch.
+prepare +args:
+    @PYTHONPATH=../rox-automation python3 -B context.py prepare "$@"
+
+# Read task text from stdin. No source bodies are returned.
+context store:
+    @PYTHONPATH=../rox-automation python3 -B context.py context "$1"
+
+worker-check:
+    @PYTHONPATH=../rox-automation python3 -B -m unittest discover -s ../rox-automation/tests

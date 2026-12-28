@@ -17,6 +17,7 @@ from typing import Any, Optional
 from .config import Config
 from .evidence import CommandProof, CriterionResult, EvidenceBundle, render_public_evidence_pr_body, validate_evidence_pr_body
 from .github_client import GitHubClient
+from .graph_context import worker_context
 from .linear_client import LinearClient, LinearIssue
 from .security import is_authorized_github_actor, scan_and_redact_public_text
 from .slack_client import SlackClient
@@ -248,6 +249,7 @@ class WorktreeWorker:
                 continue
         context_block = ("\n\nEXISTING FILE SNAPSHOTS:\n" + "\n\n".join(ref_snippets)) if ref_snippets else ""
 
+        context_block += worker_context(worktree, title, spec_md)
         allowed_dirs = ", ".join(f"{d}/" for d in sorted(ALLOWED_WORKSPACE_TOP_LEVEL_DIRS))
         prompt = (
             "You are an autonomous software engineer implementing a scoped task inside a clean git worktree.\n"
@@ -315,8 +317,10 @@ class WorktreeWorker:
     ) -> tuple[bool, str, list[CommandProof]]:
         spec_file = worktree / ".rox-task-spec.md"
         results_file = worktree / ".rox-task-result.json"
-        spec_file.write_text(f"# {title}\n\n{spec_md}\n", encoding="utf-8")
+        context = worker_context(worktree, title, spec_md)
+        spec_file.write_text(f"# {title}\n\n{spec_md}{context}\n", encoding="utf-8")
         env = os.environ.copy()
+        env.pop("ROX_DEFINITION_CONTEXT", None)
         env.update(
             {
                 "WORKTREE_DIR": str(worktree),

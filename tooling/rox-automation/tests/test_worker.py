@@ -18,7 +18,7 @@ import unittest
 from contextlib import redirect_stdout
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 TESTS_DIR = str(Path(__file__).resolve().parent)
 if TESTS_DIR not in sys.path:
@@ -382,6 +382,39 @@ class WorkspacePatchPathGuardTests(unittest.TestCase):
             self.assertEqual(out_bad.status, "needs_human")
             self.assertIsNone(out_bad.pr_number)
             self.assertEqual(len(fake_gh.prs), prs_before)
+
+
+class DefinitionContextTests(unittest.TestCase):
+    def test_both_worker_prompts_receive_the_same_map(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg = Config(worker_cmd="local", llm_api_base="https://example.invalid", llm_api_key="fixture")
+            worker = WorktreeWorker(config=cfg, store=Mock(), linear=Mock(), github=Mock(), slack=Mock())
+            marker = "tooling/fixture.ts#function:related"
+            packet = {"revision": "1" * 64, "coverage": "partial", "definitions": [{"key": marker}]}
+
+            def inspect_prompt(*args, **kwargs):
+                env = kwargs["env"]
+                self.assertNotIn("ROX_DEFINITION_CONTEXT", env)
+                spec = Path(env["TASK_SPEC_FILE"]).read_text()
+                self.assertEqual(json.loads(spec.splitlines()[-1]), packet)
+                return 0, "", "", 0.0
+
+            with (
+                patch.dict(os.environ, {"ROX_DEFINITION_CONTEXT": str(root)}),
+                patch("rox_automation.graph_context.lookup", return_value=packet),
+                patch("rox_automation.worker._run_cmd", side_effect=inspect_prompt),
+                patch("urllib.request.urlopen") as request,
+            ):
+                worker._run_external_worker(root, Mock(), "Task", "Work")
+                self.assertFalse((root / ".rox-task-spec.md").exists())
+                request.return_value.__enter__.return_value.read.return_value = json.dumps({
+                    "choices": [{"message": {"content": '{"needs_human_reason":"review"}'}}]
+                }).encode()
+                worker._run_llm_patch_worker(root, "Task", "Work")
+                body = json.loads(request.call_args.args[0].data)
+                prompt = body["messages"][-1]["content"]
+                self.assertEqual(json.loads(prompt.splitlines()[-1]), packet)
 
 
 class AgentWorkerRunnerScriptTests(unittest.TestCase):
