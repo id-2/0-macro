@@ -78,6 +78,19 @@ describe('a guess before the first run', () => {
 });
 
 describe('cron times', () => {
+  it('does not silently discard extra steps or range limits', () => {
+    expect(parseCron('0 */5/2 8 * * *')).toBeUndefined();
+    expect(parseCron('0 0 8-9-10 * * *')).toBeUndefined();
+  });
+
+  it('accepts complete names and abbreviations, never arbitrary prefixes', () => {
+    const full = parseCron('0 0 8 * January Friday');
+    expect(full).toBeDefined();
+    expect(full).toEqual(parseCron('0 0 8 * JAN FRI'));
+    expect(parseCron('0 0 8 * Januaryy FRI')).toBeUndefined();
+    expect(parseCron('0 0 8 * JAN FRIDGE')).toBeUndefined();
+  });
+
   const times = (expression: string, zone: string, day: string) => {
     const read = parseCron(expression);
     if (!read) throw new Error(`Unreadable: ${expression}`);

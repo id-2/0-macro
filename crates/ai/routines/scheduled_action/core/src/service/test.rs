@@ -65,6 +65,7 @@ const FOREIGN_USER: &str = "macro|other@rox.one";
 
 #[derive(Default)]
 pub struct FakeRepo {
+    trial_receipt: Mutex<Option<(Uuid, crate::dry_run::TrialRequest, Uuid)>>,
     actions: Mutex<Vec<ScheduledAction>>,
     activities: Mutex<Vec<activity_core::models::Activity>>,
     /// Routines whose owner chose their appearance.
@@ -221,6 +222,24 @@ fn check_active_limit(
 }
 
 impl ScheduledActionRepo for FakeRepo {
+    async fn replay_trial(
+        &self,
+        id: Uuid,
+        request: crate::dry_run::TrialRequest,
+    ) -> Result<Option<Uuid>> {
+        Ok(self
+            .trial_receipt
+            .lock()
+            .unwrap()
+            .as_ref()
+            .filter(|(action, key, _)| {
+                *action == id
+                    && key.idempotency_key == request.idempotency_key
+                    && key.expected_revision == request.expected_revision
+            })
+            .map(|(_, _, run)| *run))
+    }
+
     async fn set_appearance(
         &self,
         change: crate::appearance::ChangeAppearance,
@@ -2824,4 +2843,55 @@ pub fn service_with_sponsorship(enabled: bool) -> (Arc<TestService>, Arc<TestSpo
         .with_sponsorship(gate),
     );
     (service, sponsorship_repo)
+}
+
+#[tokio::test]
+async fn a_stale_editor_cannot_overwrite_or_enable_a_new_configuration() {
+    let svc = service(true);
+    let mut original = configuration(false);
+    original.enabled = false;
+    let action = svc
+        .create_action(&user_principal(), original.clone())
+        .await
+        .unwrap();
+    let id = action.id.unwrap();
+    let stale = Some(action.configuration_revision.get());
+    let mut fresh = original.clone();
+    fresh.task["prompt"] = json!("remote edit");
+    let saved = svc
+        .update_action_at_revision(edit_receipt(id), update(fresh), Requester::Person, stale)
+        .await
+        .unwrap();
+
+    original.name = "stale rename".into();
+    assert_policy(
+        svc.update_action_at_revision(edit_receipt(id), update(original), Requester::Person, stale)
+            .await,
+        ActionPolicyError::UpdateConflict,
+    );
+    assert_policy(
+        svc.set_enabled_at_revision(edit_receipt(id), true, Requester::Person, stale)
+            .await,
+        ActionPolicyError::UpdateConflict,
+    );
+    let current = svc.repo.get_action(&id).await.unwrap().unwrap();
+    assert_eq!(current.configuration_revision, saved.configuration_revision);
+    assert_eq!(current.task, saved.task);
+    assert!(!current.enabled);
+
+    let enabled = svc
+        .set_enabled_at_revision(
+            edit_receipt(id),
+            true,
+            Requester::Person,
+            Some(saved.configuration_revision.get()),
+        )
+        .await
+        .unwrap();
+    assert!(enabled.enabled);
+    let paused = svc
+        .set_enabled_at_revision(edit_receipt(id), false, Requester::Person, stale)
+        .await
+        .unwrap();
+    assert!(!paused.enabled);
 }

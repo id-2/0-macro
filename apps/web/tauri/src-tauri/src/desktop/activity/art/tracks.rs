@@ -35,6 +35,27 @@ pub(super) const WAITING: (u64, &[usize]) = (
 pub(super) const SUCCESS: (u64, &[usize]) =
     (450, &[108, 109, 110, 111, 112, 113, 114, 115, 116, 117]);
 pub(super) const ERROR: (u64, &[usize]) = (360, &[118, 119, 120, 121, 122, 121, 120, 119]);
+pub(super) const CLEAR: super::glass::Finish = super::glass::Finish {
+    sky: [231, 250, 255],
+    base: [140, 198, 243],
+    shade: [25, 67, 101],
+    specular: [122, 198, 233],
+    opacity: 0.52,
+};
+pub(super) const FROST: super::glass::Finish = super::glass::Finish {
+    sky: [250, 252, 255],
+    base: [198, 218, 237],
+    shade: [53, 77, 107],
+    specular: [155, 175, 198],
+    opacity: 0.91,
+};
+pub(super) const PRISM: super::glass::Finish = super::glass::Finish {
+    sky: [229, 238, 255],
+    base: [178, 167, 249],
+    shade: [57, 50, 111],
+    specular: [130, 217, 238],
+    opacity: 0.77,
+};
 #[cfg(any(target_os = "macos", test))]
 pub(super) const DOCK_OFFSETS: &[usize] = &[
     0, 12928, 26003, 39660, 53731, 67839, 81923, 95760, 109322, 122761, 136216, 149579, 162964,

@@ -367,6 +367,18 @@
           "markdownDescription": "Denies the get_pending_notification command without any pre-configured scope."
         },
         {
+          "description": "Enables the publish_activity command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-publish-activity",
+          "markdownDescription": "Enables the publish_activity command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the publish_activity command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-publish-activity",
+          "markdownDescription": "Denies the publish_activity command without any pre-configured scope."
+        },
+        {
           "description": "Enables the register_for_remote_notifications command without any pre-configured scope.",
           "type": "string",
           "const": "allow-register-for-remote-notifications",
