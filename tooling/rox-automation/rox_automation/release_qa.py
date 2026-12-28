@@ -102,7 +102,7 @@ def evaluate(job, target, origin, trace):
             checks.append(qa_probe.probe(case, trace_id=trace, timeout=remaining))
 
     if time.time() >= job["deadline"]:
-        return result, [(origin, "deadline")]
+        return result, [(origin, "deadline")], None
     try:
         proof = release.verify(target, target.releases / job["release_id"] / "source",
                                job["sha"], origin, trace_id=trace, additional_checks=observe)
@@ -116,6 +116,7 @@ def evaluate(job, target, origin, trace):
         result["verification"] = {"digest": fingerprint(proof), "index": proof["indexSha256"],
                                   "assets": len(proof["files"]), "duration_ms": proof["durationMs"]}
     except (ReleaseError, KeyError, ValueError, OSError, TypeError):
+        proof = None
         issues.append((origin, "unverified_build"))
     if time.time() >= job["deadline"]:
         issues.append((origin, "deadline"))
@@ -134,7 +135,7 @@ def evaluate(job, target, origin, trace):
         issues.append((scope, verdict))
     if not blocked:
         result["release"] = "FAIL" if issues else "PASS"
-    return result, issues
+    return result, issues, proof
 
 
 def run(root, ledger, key, target_config, target, origin):
@@ -145,8 +146,8 @@ def run(root, ledger, key, target_config, target, origin):
         # A successful replay is historical evidence only. Never release on it.
         return ledger.report(key), 3
     trace = ledger.trace(key)
-    result, incidents = evaluate(job, target, origin, trace)
-    saved = ledger.finish(key, result, incidents)
+    result, incidents, proof = evaluate(job, target, origin, trace)
+    saved = ledger.finish(key, result, incidents, proof=proof)
     report = ledger.report(key)
     latest = report["attempts"][-1]
     # A second controller may have claimed a retest since finish committed.
@@ -155,6 +156,36 @@ def run(root, ledger, key, target_config, target, origin):
     receipt = latest["receipt"]
     passed = saved and receipt is not None and receipt["release"] == "PASS"
     return report, 0 if passed else 1
+
+
+def audit(root, ledger, target_config):
+    """Check a quiescent restore without expiring reservations or contacting the host."""
+    db = ledger.db
+    db.execute("BEGIN")
+    require([r[0] for r in db.execute("PRAGMA integrity_check")] == ["ok"]
+            and db.execute("PRAGMA foreign_key_check").fetchone() is None, "Damaged backup")
+    total = pending = priced = proofs = 0
+    for row in db.execute("SELECT * FROM attempts ORDER BY id"):
+        key = token(row["id"])
+        job = _read(root / f"job-{key}.json")
+        validate_job(job, ledger.policy, key)
+        require(fingerprint(job) == row["request"]
+                and fingerprint([VERIFIER, target_config, job["scenarios"]]) == row["suite"], "Wrong order")
+        receipt, proof = ledger.evidence(row)
+        total += 1
+        pending += int(receipt is None)
+        proofs += int(proof is not None)
+        if row["price_hash"] is not None:
+            data = _read(root / f"cost-{key}.json")
+            require(receipt and data["receipt_digest"] == fingerprint(receipt)
+                    and fingerprint(data["cost"]) == row["price_hash"], "Wrong cost envelope")
+            ledger.check_price(row, data["cost"])
+            priced += 1
+        else:
+            require(row["price"] is None, "Unbound price")
+    last_event = db.execute("SELECT coalesce(max(sequence),0) FROM events").fetchone()[0]
+    return {"tenant": ledger.policy["tenant"], "attempts": total, "pending": pending,
+            "metered": priced, "proofs": proofs, "last_event": last_event}
 
 
 def dispatch(args):
@@ -166,12 +197,18 @@ def dispatch(args):
         require(not root.is_relative_to(base.resolve()) and not base.resolve().is_relative_to(root),
                 "Control files must be separate from served and release directories")
     db = root / "outcomes.sqlite3"
-    try:
+    initialize = args.command == "init"
+    if initialize:
         db.touch(mode=0o600, exist_ok=False)
-    except FileExistsError:
-        pass
     _private(db)
-    with closing(Ledger(db, policy)) as ledger:
+    readonly = args.command in ("proof", "audit")
+    with closing(Ledger(db, policy, initialize=initialize, readonly=readonly)) as ledger:
+        if initialize:
+            return {"initialized": True, "tenant": policy["tenant"]}, 0
+        if args.command == "proof":
+            return ledger.proof(token(args.attempt)), 0
+        if args.command == "audit":
+            return audit(root, ledger, target_config), 0
         if args.command == "status":
             return ledger.status(), 0
         if args.command == "resolve":
@@ -193,8 +230,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--control", required=True, type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("run", "report", "price"):
+    for name in ("run", "report", "price", "proof"):
         commands.add_parser(name).add_argument("attempt")
+    commands.add_parser("init")
+    commands.add_parser("audit")
     commands.add_parser("status")
     resolve = commands.add_parser("resolve")
     resolve.add_argument("incident")
@@ -202,7 +241,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         result, code = dispatch(args)
-    except (OSError, sqlite3.Error, ValueError, ReleaseError, RecursionError) as error:
+    except (OSError, sqlite3.Error, ValueError, ReleaseError, RecursionError, KeyError, TypeError) as error:
         # Input errors may contain paths or private evidence. Only expose the class.
         print(encoded({"error": type(error).__name__, "command": args.command}), file=sys.stderr)
         return 2

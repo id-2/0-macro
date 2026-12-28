@@ -2892,6 +2892,7 @@ class ReleaseQAFlowTests(unittest.TestCase):
         self.cost = {"compute_micros": 11, "browser_micros": 7, "other_micros": 2,
                      "human_minutes": 3, "micros_per_minute": 1000, "work_cost": None}
         self.save("job-first", self.job)
+        self.invoke("init")
         fetcher = patch.object(release, "fetch_digest", side_effect=self.fetch_artifact)
         fetcher.start()
         self.addCleanup(fetcher.stop)
@@ -2947,13 +2948,116 @@ class ReleaseQAFlowTests(unittest.TestCase):
         self.invoke("run", "first", code=2)
         self.assertEqual(priced, self.invoke("report", "first"))
 
+    def test_restore_audits_inputs_and_preserves_the_running_lease(self):
+        import sqlite3
+        from contextlib import closing
+        from rox_automation.qa_ledger import LEASE_SECONDS
+
+        self.invoke("init", code=2)
+        with patch.object(self.qa.qa_probe, "_get", side_effect=self.get):
+            initial = self.invoke("run", "first")["attempts"][0]
+        envelope = {"receipt_digest": initial["digest"], "cost": self.cost}
+        self.save("cost-first", envelope)
+        priced = self.invoke("price", "first")
+        second = {**self.job, "order": "second", "attempt": "next"}
+        self.save("job-next", second)
+        with closing(self.qa.Ledger(self.control / "outcomes.sqlite3", self.policy)) as ledger:
+            self.assertTrue(ledger.claim(second, initial["receipt"]["suite"]))
+        baseline = self.invoke("audit")
+        self.assertEqual(baseline, {"tenant": "team", "attempts": 2, "pending": 1,
+                                    "proofs": 1, "metered": 1, "last_event": 6})
+        source = self.control
+        self.control = self.root / "restored"
+        self.control.mkdir(mode=0o700)
+        for path in source.glob("*.json"):
+            shutil.copy2(path, self.control)
+        db = self.control / "outcomes.sqlite3"
+        db.touch(mode=0o600)
+        with closing(sqlite3.connect(source / db.name)) as original, closing(sqlite3.connect(db)) as copy:
+            original.backup(copy)
+        source.rename(self.root / "offline")
+        self.assertEqual(self.invoke("audit"), baseline)
+        self.assertEqual(self.invoke("report", "first"), priced)
+        self.save("cost-first", {**envelope, "cost": {**self.cost, "human_minutes": 9}})
+        self.invoke("audit", code=2)
+        self.save("cost-first", envelope)
+        self.save("job-next", {**second, "sha": "c"*40})
+        self.invoke("audit", code=2)
+        self.save("job-next", second)
+        with patch("time.time", return_value=time.time()+LEASE_SECONDS+1):
+            self.assertEqual(self.invoke("audit"), baseline)
+            with patch.object(release, "verify") as verify:
+                report = self.invoke("run", "next", code=3)
+                verify.assert_not_called()
+            self.assertEqual(report["attempts"][0]["receipt"]["release"], "BLOCKED")
+            self.assertEqual(self.invoke("report", "next"), report)
+            self.assertEqual(self.invoke("audit")["pending"], 0)
+            self.assertEqual(self.invoke("status")["open"][0]["occurrences"], 1)
+        self.assertEqual(self.invoke("price", "first"), priced)
+
+    @unittest.skipUnless(os.geteuid() == 0, "requires a separate worker UID")
+    def test_worker_is_denied_access_to_control_and_cannot_edit_verifier(self):
+        self.root.chmod(0o755)
+        worker = pwd.getpwuid(self.policy["worker_uid"])
+        self.save("cost-first", {"cost": self.cost})
+        script = """
+import os, sys
+assert os.geteuid() == int(sys.argv[1])
+for path in sys.argv[2:-1]:
+    for flags in (os.O_RDONLY, os.O_WRONLY):
+        try:
+            descriptor = os.open(path, flags)
+        except PermissionError:
+            continue
+        os.close(descriptor)
+        sys.exit(1)
+if os.access(sys.argv[-1], os.W_OK) or os.access(os.path.dirname(sys.argv[-1]), os.W_OK):
+    sys.exit(1)
+"""
+        subprocess.run([sys.executable, "-I", "-c", script, str(worker.pw_uid),
+                        self.control / "policy.json", self.control / "outcomes.sqlite3",
+                        self.control / "cost-first.json", self.qa.__file__], check=True,
+                       user=worker.pw_uid, group=worker.pw_gid, extra_groups=[], cwd="/")
+
+    def test_missing_or_damaged_ledger_never_restarts_intake(self):
+        db = self.control / "outcomes.sqlite3"
+        self.invoke("status")
+        db.unlink()
+        self.invoke("status", code=2)
+        self.assertFalse(db.exists())
+        with patch.object(release, "verify") as verify:
+            self.invoke("run", "first", code=2)
+            verify.assert_not_called()
+        db.touch(mode=0o600)
+        self.invoke("status", code=2)
+        self.assertEqual(db.stat().st_size, 0)
+
+    def test_proof_survives_reverification_and_detects_damage(self):
+        import sqlite3
+        from contextlib import closing
+
+        with patch.object(self.qa.qa_probe, "_get", side_effect=self.get):
+            first = self.invoke("run", "first")["attempts"][0]
+        original = json.loads((self.state / "frontend-verification.json").read_text())
+        self.save("job-retry", {**self.job, "attempt": "retry", "revision": 2, "sha": "b"*40})
+        self.invoke("run", "retry", code=1)
+        self.assertNotEqual(original, json.loads((self.state / "frontend-verification.json").read_text()))
+        self.assertEqual(self.invoke("proof", "first"), original)
+        self.invoke("proof", "retry", code=2)
+        self.save("cost-first", {"receipt_digest": first["digest"], "cost": self.cost})
+        with closing(sqlite3.connect(self.control / "outcomes.sqlite3")) as db, db:
+            db.execute("UPDATE attempts SET proof='{}' WHERE id='first'")
+        self.invoke("proof", "first", code=2)
+        self.invoke("report", "first", code=2)
+        self.invoke("price", "first", code=2)
+
     def test_retest_superseding_first_report_cannot_inherit_its_success_exit(self):
         ledger = self.qa.Ledger
         finish = ledger.finish
         self.save("job-retry", {**self.job, "attempt": "retry", "revision": 2})
 
-        def interleaved_finish(store, key, result, incidents):
-            saved = finish(store, key, result, incidents)
+        def interleaved_finish(store, key, result, incidents, *, proof=None):
+            saved = finish(store, key, result, incidents, proof=proof)
             if key == "first":
                 # A second controller gets the release lock before the first reads its report.
                 with patch.object(self.qa.qa_probe, "_get", side_effect=TimeoutError()):
@@ -3032,10 +3136,11 @@ class ReleaseQAFlowTests(unittest.TestCase):
         self.assertEqual(self.invoke("status")["open"][0]["reason"], "deadline")
 
     def test_control_rejected_before_any_database_write(self):
+        (self.control / "outcomes.sqlite3").unlink()
         original = json.loads((self.control / "release.json").read_text())
         for key in ("live", "releases"):
             self.save("release", {**original, key: str(self.root)})
-            for command in (("status",), ("run", "first"), ("report", "first"),
+            for command in (("init",), ("status",), ("run", "first"), ("report", "first"),
                             ("price", "first"), ("resolve", "issue", "1")):
                 self.invoke(*command, code=2)
             self.assertFalse((self.control / "outcomes.sqlite3").exists())

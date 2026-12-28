@@ -30,49 +30,60 @@ def require(condition, message):
 class Ledger:
     """One controller-owned directory per tenant. Serialize admission, never network I/O."""
 
-    def __init__(self, path: Path, policy: dict):
+    def __init__(self, path: Path, policy: dict, *, initialize=False, readonly=False):
         self.policy = policy
-        self.db = sqlite3.connect(path, timeout=10)
+        mode = "ro" if readonly else "rw"
+        self.db = sqlite3.connect(f"{path.as_uri()}?mode={mode}", uri=True, timeout=10)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
+        try:
+            if initialize:
+                self._create()
+            tables = {row[0] for row in self.db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+            require({"identity", "attempts", "usage", "incidents", "events"} <= tables, "Incomplete ledger")
+            row = self.db.execute("SELECT tenant,evaluator_uid,worker_uid FROM identity WHERE singleton=1").fetchone()
+            require(row and dict(row) == {k: policy[k] for k in row.keys()}, "Ledger identity mismatch")
+        except (sqlite3.Error, ValueError):
+            self.db.close()
+            raise
+
+    def _create(self):
         self.db.executescript("""
-            CREATE TABLE IF NOT EXISTS identity(
-                singleton INTEGER PRIMARY KEY CHECK(singleton=1), tenant TEXT NOT NULL
+            BEGIN IMMEDIATE;
+            CREATE TABLE identity(
+                singleton INTEGER PRIMARY KEY CHECK(singleton=1), tenant TEXT NOT NULL,
+                evaluator_uid INTEGER NOT NULL, worker_uid INTEGER NOT NULL
             );
-            CREATE TABLE IF NOT EXISTS attempts(
+            CREATE TABLE attempts(
                 id TEXT PRIMARY KEY, order_id TEXT NOT NULL, revision INTEGER NOT NULL,
                 release_id TEXT NOT NULL, sha TEXT NOT NULL, suite TEXT NOT NULL,
                 owner TEXT NOT NULL, session TEXT NOT NULL, request TEXT NOT NULL,
                 trace TEXT UNIQUE NOT NULL, created INTEGER NOT NULL, started INTEGER, deadline INTEGER NOT NULL,
                 status TEXT NOT NULL CHECK(status IN ('deferred','running','done')),
-                receipt TEXT, price_hash TEXT, price TEXT, UNIQUE(order_id,revision)
+                receipt TEXT, proof TEXT, price_hash TEXT, price TEXT, UNIQUE(order_id,revision)
             );
-            CREATE INDEX IF NOT EXISTS active ON attempts(status,started);
-            CREATE INDEX IF NOT EXISTS waiting ON attempts(status,deadline);
-            CREATE UNIQUE INDEX IF NOT EXISTS billed_session ON attempts(session)
+            CREATE INDEX active ON attempts(status,started);
+            CREATE INDEX waiting ON attempts(status,deadline);
+            CREATE UNIQUE INDEX billed_session ON attempts(session)
                 WHERE session <> 'model-free';
-            CREATE TABLE IF NOT EXISTS usage(
+            CREATE TABLE usage(
                 call_hash TEXT PRIMARY KEY, attempt TEXT NOT NULL REFERENCES attempts(id)
             );
-            CREATE INDEX IF NOT EXISTS usage_owner ON usage(attempt);
-            CREATE TABLE IF NOT EXISTS incidents(
+            CREATE INDEX usage_owner ON usage(attempt);
+            CREATE TABLE incidents(
                 key TEXT PRIMARY KEY, reason TEXT NOT NULL, first_seen INTEGER NOT NULL,
                 last_seen INTEGER NOT NULL, occurrences INTEGER NOT NULL,
                 latest TEXT NOT NULL REFERENCES attempts(id), closed INTEGER
             );
-            CREATE INDEX IF NOT EXISTS open_incidents ON incidents(closed,first_seen);
-            CREATE TABLE IF NOT EXISTS events(
+            CREATE INDEX open_incidents ON incidents(closed,first_seen);
+            CREATE TABLE events(
                 sequence INTEGER PRIMARY KEY, at INTEGER NOT NULL,
                 attempt TEXT NOT NULL REFERENCES attempts(id), kind TEXT NOT NULL, details TEXT NOT NULL
             );
-            CREATE INDEX IF NOT EXISTS history ON events(attempt,sequence);
+            CREATE INDEX history ON events(attempt,sequence);
         """)
         with self.db:
-            self.db.execute("INSERT OR IGNORE INTO identity VALUES(1,?)", (policy["tenant"],))
-            tenant = self.db.execute("SELECT tenant FROM identity").fetchone()[0]
-        if tenant != policy["tenant"]:
-            self.db.close()
-            raise ValueError("Tenant mismatch")
+            self.db.execute("INSERT INTO identity VALUES(1,:tenant,:evaluator_uid,:worker_uid)", self.policy)
 
     def close(self):
         self.db.close()
@@ -147,15 +158,15 @@ class Ledger:
             self._event(key, "started", {"suite": suite})
             return True
 
-    def finish(self, attempt, result, incidents):
+    def finish(self, attempt, result, incidents, *, proof=None):
         with self._write() as now:
             row = self._attempt(attempt)
             if row["status"] != "running":
                 return False
-            self._finish(row, result, incidents, now)
+            self._finish(row, result, incidents, now, proof)
             return True
 
-    def _finish(self, row, result, incidents, now):
+    def _finish(self, row, result, incidents, now, proof=None):
         key = row["id"]
         links = []
         for scope, reason in sorted(set(incidents)):
@@ -177,14 +188,52 @@ class Ledger:
             "worker_uid": self.policy["worker_uid"],
             "accepted": result["release"] in ("PASS", "FAIL"),
         }
-        self.db.execute("UPDATE attempts SET status='done',receipt=? WHERE id=?", (encoded(receipt), key))
+        self._validate_proof(receipt, proof)
+        self.db.execute("UPDATE attempts SET status='done',receipt=?,proof=? WHERE id=?",
+                        (encoded(receipt), encoded(proof) if proof else None, key))
         self._event(key, "evaluated", {"digest": fingerprint(receipt), "incidents": links})
+
+    @staticmethod
+    def _validate_proof(receipt, proof):
+        verification = receipt.get("verification")
+        if verification is None:
+            require(proof is None and receipt["release"] == "BLOCKED", "Missing verification")
+            return
+        require(isinstance(proof, dict) and isinstance(verification, dict)
+                and verification.get("digest") == fingerprint(proof)
+                and proof.get("traceId") == receipt["trace"], "Invalid verification")
+
+    def evidence(self, row):
+        if row["status"] != "done":
+            require(row["receipt"] is None and row["proof"] is None, "Unfinished assessment")
+            return None, None
+        receipt = json.loads(row["receipt"] or "null")
+        proof = json.loads(row["proof"] or "null")
+        event = self.db.execute("SELECT details FROM events WHERE attempt=? AND kind='evaluated'",
+                                (row["id"],)).fetchone()
+        require(isinstance(receipt, dict) and event and receipt.get("attempt") == row["id"]
+                and receipt.get("trace") == row["trace"]
+                and json.loads(event["details"])["digest"] == fingerprint(receipt), "Invalid receipt")
+        self._validate_proof(receipt, proof)
+        return receipt, proof
+
+    def proof(self, attempt):
+        _, proof = self.evidence(self._attempt(attempt))
+        require(proof is not None, "No static verification for this attempt")
+        return proof
+
+    def check_price(self, row, cost):
+        assessment = assess_cost(cost, row["session"])
+        calls = {fingerprint(cid) for cid in assessment.pop("call_ids")}
+        recorded = {r[0] for r in self.db.execute("SELECT call_hash FROM usage WHERE attempt=?", (row["id"],))}
+        require(assessment == json.loads(row["price"] or "null") and calls == recorded, "Invalid price")
 
     def price(self, attempt, receipt_digest, cost):
         """A separately metered export is sealed against this exact assessment."""
         with self._write():
             row = self._attempt(attempt)
-            require(row["status"] == "done" and fingerprint(json.loads(row["receipt"])) == receipt_digest,
+            receipt, _ = self.evidence(row)
+            require(receipt is not None and fingerprint(receipt) == receipt_digest,
                     "Cost does not match receipt")
             digest = fingerprint(cost)
             if row["price_hash"] == digest:
@@ -232,7 +281,7 @@ class Ledger:
             complete = True
             for row in rows:
                 price = json.loads(row["price"]) if row["price"] else None
-                receipt = json.loads(row["receipt"]) if row["receipt"] else None
+                receipt, _ = self.evidence(row)
                 known += price["known_micros"] if price else 0
                 complete = complete and bool(price and price["complete"])
                 attempts.append({"id": row["id"], "status": row["status"], "receipt": receipt,

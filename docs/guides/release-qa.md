@@ -8,7 +8,9 @@ control path, environment, release target or JSON. This local trust boundary dep
 permissions. There is no public ingestion API. The policy identifies the worker by configuration.
 The controller verifies its own effective UID and checks the worker account exists and is different.
 It cannot attest who authored a commit. Before adoption, run a denial test as the actual worker
-against the protected directory and the controller checkout.
+against the protected directory, meter and controller checkout. Use the publisher identity
+that owns the publisher state, can inspect the container and can inspect Git as the checkout
+owner. A container test with synthetic accounts does not qualify the deployment accounts.
 
 ## Setup
 
@@ -48,6 +50,20 @@ Budget 10 seconds per case within the existing 300-second verification deadline.
 Keep suites short because verification owns the publication lock. Dynamic content, login,
 mail delivery and end-user interactions need different evidence.
 
+## Initialize once
+
+Install the policy and target first. Only a fresh tenant directory may be initialized.
+
+```bash
+export PYTHONPATH="$PWD/tooling/rox-automation"
+python3 -m rox_automation.release_qa --control /srv/qa/demo init
+```
+
+Every other command requires an existing ledger matching the tenant and both user IDs.
+A missing file, incomplete schema or identity mismatch stops the command. Never run init
+to recover a lost ledger. This schema supersedes the unreleased prototype. Preserve old
+test ledgers separately, without importing their verdicts.
+
 ## Run after publication
 
 ```bash
@@ -61,12 +77,19 @@ The CLI calls the existing verifier for the approved release and SHA. It indepen
 collects observations while the same release lock is held. A successful static receipt
 alone does not imply route acceptance. A confirmed defect is a useful, accepted QA report
 with a failed release. Missing proof, timeout or an expired lease blocks acceptance.
-Archive the protected order, the matching static verification receipt and the QA report
-together before any subsequent verification overwrites the static receipt. SHA-256 identifies
-content. The private controller and access controls establish who can attest to it.
+The private ledger retains the original static proof with the attempt even when a new verification
+overwrites the publisher's latest file. Use `proof first` only in a private terminal. It includes
+the origin and asset names. Ordinary reports expose a digest and counts. The proof and probes use
+one trace ID and a different span for every GET. Locate it in the ingress logs via `traceparent`.
+The client identifies itself as `Rox-Release-QA/1.0`. An edge denial is insufficient evidence
+of an outage. Keep access controls in place. SHA-256 identifies content. Only the private
+controller and access controls establish who can attest to it.
 
 | Command | Exit semantics |
 |---|---|
+| init | 0 after creating a new private ledger, 2 if the file already exists |
+| proof | 0 for the verified original static receipt, 2 if missing or inconsistent |
+| audit | 0 after inspecting a consistent snapshot. Always compare counts and the last event with the independent checkpoint |
 | run | 0 only for a fresh PASS, 1 for FAIL or BLOCKED, 3 for duplicate, expired, held or superseded attempts |
 | report, status | 0 when read successfully. Reading never authorizes release |
 | price | 0 when the order can enter cost analysis, 4 for missing costs or acceptance |
@@ -102,7 +125,8 @@ python3 -m rox_automation.release_qa --control /srv/qa/demo resolve "$incident" 
 ```
 
 - Price once per receipt. A partial record can be completed with an updated envelope
-  retaining metered IDs and at least the known subtotal. An identical retry is a no-op.
+  retaining metered IDs and at least the known subtotal. Cache costs cannot exceed the
+  call total except for one micro of independent rounding on their sum. An identical retry is a no-op.
   Repeated usage across attempts conflicts. A final cost is sealed. An order includes
   both attempts and stays unpriced if either lacks a complete cost.
 - Use a new attempt ID, revision 2, same owner, order, verifier, target configuration
@@ -119,3 +143,29 @@ python3 -m rox_automation.release_qa --control /srv/qa/demo resolve "$incident" 
 - To disable, stop invoking this optional command and keep the ledger for audit.
   No production schema change is needed. Use the existing release rollback procedure
   for the application itself. The controller never moves money.
+
+
+## Rehearse recovery before a live order
+
+1. Pause intake and quiesce all writers, including the trusted meter. Record `audit` output
+   and the last accepted order and trace in a separate protected location.
+2. Back up the database using the SQLite backup API. Copy the matching policy, release,
+   job and latest submitted cost files. Preserve private permissions and verify that a
+   second audit on the source agrees. Do not copy a running database as an ordinary file.
+3. Restore into a separate private directory, with the same UID mapping and no access
+   to publication. Use the original target configuration. Do not run init or run.
+4. Check the restored copy before any operation that might expire a reservation.
+
+```bash
+python3 -m rox_automation.release_qa --control /srv/qa/restored audit
+python3 -m rox_automation.release_qa --control /srv/qa/restored proof first
+```
+
+Audit is read-only. It checks SQLite integrity and foreign keys, matches the original jobs
+and criteria, validates receipt and static evidence digests, and recalculates recorded costs
+and usage IDs from the matching envelopes. It reports attempts, pending work, proofs, metered
+attempts (including partial ones) and the latest event sequence. It cannot detect a consistent
+but stale snapshot without the independent checkpoint, prove completeness of external meters,
+or authorize a release. Stop if a file or checkpoint differs. Reconcile pending attempts and
+the source of charges before restoring service. On a normal ledger operation, expired leases
+become blocked exactly once. A historical success does not permit a second run.
