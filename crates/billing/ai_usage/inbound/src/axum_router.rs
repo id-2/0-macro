@@ -376,7 +376,7 @@ pub async fn list_usage_ledger_handler<T: UsageService, Auth: RoxAuthorizationSe
     ),
     tag = "ai_usage"
 )]
-#[tracing::instrument(skip(service, user))]
+#[tracing::instrument(skip_all)]
 pub async fn get_usage_handler<T: UsageService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<T>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,

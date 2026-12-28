@@ -9,7 +9,7 @@ crates:
 paths:
   - crates/billing/ai_usage/core/src/service.rs
   - services/agent_harness_service/src/lib.rs
-severity: security
+severity: user-facing
 source: written
 ---
 
@@ -25,6 +25,8 @@ person's AI costs and to change the prices those costs are computed from.
 Sign-up refuses first-party addresses today, so no way for an outsider to use
 this was found. That refusal was the only thing in the way.
 
+A report about chosen people also wrote their addresses to the request's trace.
+
 The managed staff list could not have been used in its place: the service with
 these routes never loaded it. For the same reason real staff were refused the
 staff-only coding agent there.
@@ -38,8 +40,14 @@ staff list replaced the other domain checks and missed this one.
 ## Fix
 
 Both operations ask the managed staff list. The agent service loads the list at
-startup, as the authentication service does. If loading fails, everyone is
-refused.
+startup, as the authentication service does. If loading fails, the list stays as
+`ROX_STAFF_USER_IDS` set it, which is empty by default, so everyone is refused.
+Traces no longer carry the report's filters.
+
+Nothing in the product adds a person to `staff_roles`, so until a row is added
+both operations refuse everyone. The bot spend line of the owner panel reads the
+same report and shows an error, before this change too: the owner is a separate
+right, which these routes do not know.
 
 ## Prior art
 

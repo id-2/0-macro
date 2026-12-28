@@ -1023,10 +1023,11 @@ async fn usage_spans_never_carry_the_users_email() {
         let _ = service
             .set_pricing(person.clone(), "whisper-1".into(), pricing)
             .await;
-        service
-            .get_usage(staff(), UsageApiParams::default())
-            .await
-            .unwrap();
+        let about_one_person = UsageApiParams {
+            include_users: vec![person.clone()],
+            ..UsageApiParams::default()
+        };
+        service.get_usage(staff(), about_one_person).await.unwrap();
     })
     .await;
 

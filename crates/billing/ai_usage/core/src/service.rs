@@ -156,7 +156,7 @@ impl<Repo> UsageService for UsageServiceImpl<Repo>
 where
     Repo: UsageRepo + Clone + 'static,
 {
-    #[tracing::instrument(skip(self, actor), err)]
+    #[tracing::instrument(skip_all, err)]
     async fn get_usage(
         &self,
         actor: rox_user_id::user_id::RoxUserIdStr<'static>,
