@@ -1,17 +1,9 @@
 import { t } from '@app/lib/i18n';
 import type { ConnectedModel } from '@service-auth/generated/schemas/connectedModel';
-import type { MemberUsage } from '@service-auth/generated/schemas/memberUsage';
 import { Button, Skeleton } from '@ui';
 import { Match, Show, Switch } from 'solid-js';
+import type { MemberStats } from '../core/team-member-activity';
 import { UsageFigures, UsagePeriod } from './usage-figures';
-
-/** What the viewer may know of a member's statistics. */
-export type MemberStats =
-  | { status: 'loading' }
-  | { status: 'error'; retry: () => void }
-  /** The viewer is neither this person nor a team admin. */
-  | { status: 'private' }
-  | { status: 'ready'; since: string; usage: MemberUsage };
 
 const MODEL_NAMES: Record<ConnectedModel, string> = {
   claude: 'Claude',

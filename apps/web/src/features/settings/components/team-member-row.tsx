@@ -4,6 +4,11 @@ import { UserIcon } from '@core/component/UserIcon';
 import ChevronDownIcon from '@icon/system/regular/caret-down.svg';
 import { Button, cn } from '@ui';
 import { createSignal, createUniqueId, type JSX, Show } from 'solid-js';
+import { match } from 'ts-pattern';
+import {
+  type MemberPresence,
+  presenceState,
+} from '../core/team-member-activity';
 
 /**
  * Text that may be an email address, which a narrow row wraps before its
@@ -20,17 +25,19 @@ export function AddressBreak(props: { text: string }) {
   );
 }
 
-export type MemberPresence = { online: boolean; lastSeenAt?: string | null };
-
 function presenceText(presence: MemberPresence) {
-  if (presence.online) return t('teamMembers.online');
-  if (!presence.lastSeenAt) return t('teamMembers.neverSeen');
-  return t('teamMembers.lastSeen', {
-    when: new Intl.DateTimeFormat(formatLocale(), {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(presence.lastSeenAt)),
-  });
+  return match(presenceState(presence))
+    .with({ kind: 'online' }, () => t('teamMembers.online'))
+    .with({ kind: 'neverSeen' }, () => t('teamMembers.neverSeen'))
+    .with({ kind: 'lastSeen' }, ({ at }) =>
+      t('teamMembers.lastSeen', {
+        when: new Intl.DateTimeFormat(formatLocale(), {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }).format(at),
+      })
+    )
+    .exhaustive();
 }
 
 /**
@@ -119,7 +126,7 @@ export function TeamMemberRow(props: {
             <ChevronDownIcon
               class={cn(
                 'size-4 transition-transform motion-reduce:transition-none',
-                open() && 'rotate-180'
+                !open() && 'rotate-180'
               )}
             />
           </Button>

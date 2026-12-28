@@ -3,6 +3,7 @@ import { agentCreatorContent } from '@app/features/agent-creator/agent-creator-c
 import { isUpgrade } from '@app/features/paywall/plans';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
+import { usePending } from '@app/observability/flow';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { enableCrmMemberAccessChanges } from '@core/constant/featureFlags';
 import { useUserId } from '@core/context/user';
@@ -65,16 +66,15 @@ import { AgentVoiceDialog } from './components/agent-voice-dialog';
 import { SettingsRowsSkeleton } from './components/settings-skeletons';
 import { TeamAgentRow } from './components/team-agent-row';
 import { TeamInviteRow } from './components/team-invite-row';
-import {
-  type MemberStats,
-  TeamMemberDetails,
-} from './components/team-member-details';
-import {
-  type MemberPresence,
-  TeamMemberRow,
-} from './components/team-member-row';
+import { TeamMemberDetails } from './components/team-member-details';
+import { TeamMemberRow } from './components/team-member-row';
 import { TeamUsageSection } from './components/team-usage-section';
 import { teamAgentComputer, teamAgentSetupStep } from './core/team-agent-setup';
+import {
+  type MemberPresence,
+  type MemberStats,
+  memberStats,
+} from './core/team-member-activity';
 import { raiseEndsTrial, seatRaiseConfirmation } from './plan-raise';
 import {
   SettingsCard,
@@ -551,6 +551,14 @@ export function TeamMembers(props: { team: TeamSummary }) {
   };
   const presenceQuery = useTeamPresenceQuery(currentTeamId);
   const usageQuery = useTeamUsageQuery(currentTeamId);
+  usePending(
+    'settings.team_presence',
+    () => currentTeamId() !== undefined && presenceQuery.isPending
+  );
+  usePending(
+    'settings.team_usage',
+    () => currentTeamId() !== undefined && usageQuery.isPending
+  );
   const usage = () =>
     queryReadyGate(usageQuery) ? usageQuery.data : undefined;
   const presenceById = createMemo(
@@ -561,19 +569,15 @@ export function TeamMembers(props: { team: TeamSummary }) {
           : []
       )
   );
-  const statsOf = (member: TeamMember): MemberStats => {
-    if (member.user_id !== userId() && !isAdminOrOwner())
-      return { status: 'private' };
-    const known = usage();
-    if (!known)
-      return usageQuery.isError
-        ? { status: 'error', retry: () => usageQuery.refetch() }
-        : { status: 'loading' };
-    const own = known.members.find(({ userId }) => userId === member.user_id);
-    return own
-      ? { status: 'ready', since: known.since, usage: own }
-      : { status: 'private' };
-  };
+  const statsOf = (member: TeamMember) =>
+    memberStats({
+      memberId: member.user_id,
+      viewerId: userId(),
+      viewerIsAdmin: isAdminOrOwner(),
+      usage: usage(),
+      failed: usageQuery.isError,
+      retry: () => usageQuery.refetch(),
+    });
   const openDirectMessage = useOpenDirectMessage();
   // Someone on a free team is billed on their own, so their summary says
   // nothing about the team.
