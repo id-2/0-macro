@@ -1,3 +1,4 @@
+import { flowFrame, presets } from './flow';
 import { contour, type Glyph } from './geometry';
 export type MarkState =
   | 'idle'
@@ -9,12 +10,12 @@ export type MarkState =
   | 'download'
   | 'success'
   | 'error';
-export const ink = '#486780';
+export const ink = '#215982';
 export const errorInk = '#A33957';
 export function inkFor(state: MarkState) {
   return state === 'error' ? errorInk : ink;
 }
-export const tile = '#EAF5FE';
+export const tile = '#E7FAFF';
 export const pen = 10.2;
 export const initial = contour('r', 'r', 0, 21);
 const check = 'M25.1 51 42 68 74.9 34';
@@ -25,33 +26,24 @@ type Beat = readonly [
   hold: number,
   move: number,
 ];
-// Durations in ms. Intro plays once. Loading keeps the original 5.08 s loop.
+// Durations in ms. The one-shot launch signature is shared with the Dock.
 const signature: Beat[] = [
   ['r', 'o', 21, 680, 1120],
   ['o', 'x', 22, 480, 1040],
   ['x', 'r', 23, 580, 1180],
 ];
-const tracks: Record<'loading' | 'thinking' | 'sync', Beat[]> = {
-  loading: signature,
-  thinking: [
-    ['play', 'triangle', 21, 200, 740],
-    ['triangle', 'r', 21, 160, 640],
-    ['r', 'oval', 21, 250, 780],
-    ['oval', 'play', 21, 160, 800],
-  ],
-  sync: [
-    ['o', 'square', 27, 120, 660],
-    ['square', 'plus', 29, 120, 500],
-    ['plus', 'x', 25, 120, 440],
-    ['x', 'o', 26, 120, 700],
-  ],
-};
+const thinking: Beat[] = [
+  ['play', 'triangle', 21, 200, 740],
+  ['triangle', 'r', 21, 160, 640],
+  ['r', 'oval', 21, 250, 780],
+  ['oval', 'play', 21, 160, 800],
+];
 export const introMs = 1740;
 export const transferMs = 1100;
 const duration = (track: Beat[]) =>
   track.reduce((sum, step) => sum + step[3] + step[4], 0);
 const signatureMs = duration(signature);
-export const thinkingMs = duration(tracks.thinking);
+export const thinkingMs = duration(thinking);
 
 export function still(state: MarkState) {
   switch (state) {
@@ -83,12 +75,15 @@ function beatAt(track: Beat[], elapsed: number) {
 }
 /** Wall time until the first moving contour, including the compressed intro. */
 export function holdMs(state: MarkState, ms: number): number {
+  if (state === 'loading' || state === 'sync') {
+    const loop = state === 'loading' ? presets.Play : presets.Bubble;
+    return Math.max(0, flowFrame(loop, ms).delay);
+  }
   const intro = state === 'intro';
   if (intro && ms >= introMs) return 0;
-  if (!intro && state !== 'loading' && state !== 'thinking' && state !== 'sync')
-    return 0;
+  if (!intro && state !== 'thinking') return 0;
   const rate = intro ? signatureMs / introMs : 1;
-  const slot = beatAt(intro ? signature : tracks[state], ms * rate);
+  const slot = beatAt(intro ? signature : thinking, ms * rate);
   return slot ? Math.max(0, slot.beat[3] - slot.t) / rate : 0;
 }
 function play(track: Beat[], elapsed: number) {
@@ -102,8 +97,9 @@ export function frame(state: MarkState, ms: number) {
     return ms >= introMs
       ? initial
       : play(signature, (ms * signatureMs) / introMs);
-  if (state === 'loading' || state === 'thinking' || state === 'sync')
-    return play(tracks[state], ms);
+  if (state === 'loading') return flowFrame(presets.Play, ms).path;
+  if (state === 'sync') return flowFrame(presets.Bubble, ms).path;
+  if (state === 'thinking') return play(thinking, ms);
   if (state === 'download' || state === 'upload') {
     const offset =
       (Math.round(4000 * Math.sin((ms * 2 * Math.PI) / transferMs)) / 1000) *

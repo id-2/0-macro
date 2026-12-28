@@ -52,28 +52,28 @@ export const BENEFIT_PAGES: Record<string, BenefitPage> = {
         id: 'pull-requests',
         title: 'Follow a PR back to the discussion.',
         description:
-          'Mention a Macro GitHub PR in Macro Chat to keep the code tied to the discussion. Jump from the thread to the diff or back from the PR to see why the change happened.',
+          'Mention a Rox GitHub PR in Rox Chat to keep the code tied to the discussion. Jump from the thread to the diff or back from the PR to see why the change happened.',
         scene: 'pr-channel',
       },
       {
         id: 'customer-context',
         title: 'Keep the customer email attached.',
         description:
-          'Create a task straight from Macro Mail and the thread stays attached as its source. Anyone picking up the work in Macro Tasks can read the customer’s exact words in one click.',
+          'Create a task straight from Rox Mail and the thread stays attached as its source. Anyone picking up the work in Rox Tasks can read the customer’s exact words in one click.',
         scene: 'task-email',
       },
       {
         id: 'follow-references',
         title: 'See where a document came up.',
         description:
-          'Open References on any doc in Macro Docs to see every channel, task, and email pointing to it. Mention it once and both sides stay linked automatically.',
+          'Open References on any doc in Rox Docs to see every channel, task, and email pointing to it. Mention it once and both sides stay linked automatically.',
         scene: 'references',
       },
       {
         id: 'related-tasks',
         title: 'Link tasks to each other.',
         description:
-          'Mention one task inside another in Macro Tasks and both sides link automatically. Follow blockers and related work without anyone manually maintaining a tracker.',
+          'Mention one task inside another in Rox Tasks and both sides link automatically. Follow blockers and related work without anyone manually maintaining a tracker.',
         scene: 'task-task',
       },
     ],
@@ -88,23 +88,23 @@ export const BENEFIT_PAGES: Record<string, BenefitPage> = {
     sections: [
       {
         id: 'automatic-tags',
-        title: 'Automatically tag your Macro Mail.',
+        title: 'Automatically tag your Rox Mail.',
         description:
-          'Run a routine on incoming Macro Mail to tag threads by customer, topic, and urgency the moment they land without manual filing.',
+          'Run a routine on incoming Rox Mail to tag threads by customer, topic, and urgency the moment they land without manual filing.',
         scene: 'auto-tags',
       },
       {
         id: 'tag-tasks',
         title: 'Sort new tasks as they arrive.',
         description:
-          'Let Macro Agents categorize new Macro Tasks by team and set priority from the request itself so triage happens before anyone opens the board.',
+          'Let Rox Agents categorize new Rox Tasks by team and set priority from the request itself so triage happens before anyone opens the board.',
         scene: 'task-tags',
       },
       {
         id: 'shared-tags',
         title: 'Use one tag across your work.',
         description:
-          'Put the same tag on a customer’s Macro Mail thread, Macro Calls notes, and follow-up Macro Tasks. Tags are shared across the team so everyone sees the full picture.',
+          'Put the same tag on a customer’s Rox Mail thread, Rox Calls notes, and follow-up Rox Tasks. Tags are shared across the team so everyone sees the full picture.',
         scene: 'shared-tags',
       },
       {
@@ -126,9 +126,9 @@ export const BENEFIT_PAGES: Record<string, BenefitPage> = {
     sections: [
       {
         id: 'share-in-channel',
-        title: 'Share access through Macro Chat.',
+        title: 'Share access through Rox Chat.',
         description:
-          'Drop a doc from Macro Docs, a thread from Macro Mail, or a task into Macro Chat and every member can open it right away just like attaching a file to an email.',
+          'Drop a doc from Rox Docs, a thread from Rox Mail, or a task into Rox Chat and every member can open it right away just like attaching a file to an email.',
         scene: 'channel-access',
       },
       {
@@ -159,21 +159,21 @@ export const BENEFIT_PAGES: Record<string, BenefitPage> = {
         id: 'customer-events',
         title: 'Act on a customer’s email.',
         description:
-          'Trigger Macro Routines whenever a customer writes into Macro Mail. Macro Agents read the request, open follow-up Macro Tasks, and draft a reply using past threads and calls.',
+          'Trigger Rox Routines whenever a customer writes into Rox Mail. Rox Agents read the request, open follow-up Rox Tasks, and draft a reply using past threads and calls.',
         scene: 'customer-event',
       },
       {
         id: 'engineering-events',
         title: 'Keep the team up to date.',
         description:
-          'Trigger an update when a status changes in Macro Tasks. Macro Agents post what changed right in Macro Chat the moment an engineering task ships.',
+          'Trigger an update when a status changes in Rox Tasks. Rox Agents post what changed right in Rox Chat the moment an engineering task ships.',
         scene: 'engineering-event',
       },
       {
         id: 'property-events',
         title: 'Follow up after a client call.',
         description:
-          'Kick off follow-ups the second Macro Calls wraps up. Macro Agents read the transcript, draft a client recap in Macro Mail, and create next-step Macro Tasks automatically.',
+          'Kick off follow-ups the second Rox Calls wraps up. Rox Agents read the transcript, draft a client recap in Rox Mail, and create next-step Rox Tasks automatically.',
         scene: 'property-event',
       },
     ],
@@ -190,21 +190,21 @@ export const BENEFIT_PAGES: Record<string, BenefitPage> = {
         id: 'search-workspace',
         title: 'Find it wherever it happened.',
         description:
-          'Press / to search across Macro Mail, Macro Chat, Macro Docs, and Macro Calls at once instead of guessing which app something lives in.',
+          'Press / to search across Rox Mail, Rox Chat, Rox Docs, and Rox Calls at once instead of guessing which app something lives in.',
         scene: 'search',
       },
       {
         id: 'agent-search',
         title: 'Give agents one place to look.',
         description:
-          'Across disconnected SaaS apps agents burn tool calls hitting rate-limited connectors just to piece together basic history. Macro Agents search one unified index with full permissions intact.',
+          'Across disconnected SaaS apps agents burn tool calls hitting rate-limited connectors just to piece together basic history. Rox Agents search one unified index with full permissions intact.',
         scene: 'agent-search',
       },
       {
         id: 'search-history',
         title: 'Search in parallel across your workspace.',
         description:
-          'Macro Agents fire parallel queries across emails, threads, docs, tasks, and call transcripts to synthesize one cited answer linked straight to the source records.',
+          'Rox Agents fire parallel queries across emails, threads, docs, tasks, and call transcripts to synthesize one cited answer linked straight to the source records.',
         scene: 'parallel-search',
       },
     ],

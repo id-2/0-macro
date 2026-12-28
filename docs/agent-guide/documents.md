@@ -1962,7 +1962,8 @@ Layout and test hooks:
   Effect Options (`pptx-animation-options`) holds directions
   (`pptx-animation-option-<value>`) and, for text, Sequence As One Object /
   By Paragraph (`pptx-animation-sequence-object|paragraph`). Timing: Start
-  (`pptx-animation-start` select: onClick, withPrevious, afterPrevious),
+  (`pptx-animation-start`, a button that opens a list: On Click, With
+  Previous, After Previous),
   Duration and Delay in seconds (`pptx-animation-duration`,
   `pptx-animation-delay`), Move Earlier/Later (`pptx-animation-earlier|later`).
   Preview (`pptx-animation-preview`) plays the slide in place. The Animation
@@ -1982,7 +1983,8 @@ Layout and test hooks:
   from the center, with the selection shaded as `pptx-ruler-span`), Gridlines
   (`pptx-view-gridlines`, drawn as `pptx-gridlines`), and Grid settings
   (`pptx-view-grid-settings`: Snap objects to grid `pptx-view-snap-grid`,
-  spacing `pptx-view-grid-spacing` in points, and smart guides
+  spacing `pptx-view-grid-spacing`, a list in inches such as `1/2"`, and smart
+  guides
   `pptx-view-smart-guides`, and Display drawing guides
   `pptx-view-drawing-guides`). Snapping moves the dragged box's top-left corner
   to the grid where no smart guide is within reach; Alt-drag snaps to

@@ -139,7 +139,7 @@ describe('RouteDownload', () => {
       screen.getByRole('img', { name: 'QR code for Google Play' })
     ).toBeTruthy();
     expect(
-      screen.getByRole('link', { name: 'Get Macro on Google Play' })
+      screen.getByRole('link', { name: 'Get Rox on Google Play' })
     ).toHaveProperty('href', ANDROID_PLAY_STORE_URL);
   });
 

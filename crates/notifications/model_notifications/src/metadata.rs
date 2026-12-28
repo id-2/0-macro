@@ -1794,6 +1794,13 @@ impl NotificationExtIos for ExternalChatMessageMetadata {
             entity_kind::ExternalChatProvider::WhatsApp => {
                 Some(MobilePushPreference::WhatsappMobileNotification)
             }
+            // The one mobile switch for external chats is named after WhatsApp;
+            // chats of other messengers follow the general settings.
+            entity_kind::ExternalChatProvider::Telegram
+            | entity_kind::ExternalChatProvider::Max
+            | entity_kind::ExternalChatProvider::VkTeams
+            | entity_kind::ExternalChatProvider::Bitrix24
+            | entity_kind::ExternalChatProvider::Lark => None,
         }
     }
 }

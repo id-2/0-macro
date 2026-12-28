@@ -12,6 +12,7 @@
  * publishes for those too), and the last event wins unconditionally.
  */
 
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { setRoxQueue } from '@core/rox-activity';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -61,6 +62,8 @@ export function createQueueController(options: {
   sessionId: Accessor<string | undefined>;
   /** The folded transcript: the dedupe source for dispatched entries. */
   messages: Accessor<FoldedMessage[]>;
+  /** A successful edit or removal invalidates the original prompt. */
+  onDiscard?: (sessionId: string, actionId: string) => void;
 }): QueueController {
   const [queued, setQueued] = createSignal<QueuedActionDto[]>([]);
 
@@ -142,9 +145,10 @@ export function createQueueController(options: {
       .editQueued(sessionId, actionId, prompt)
       .catch(() => undefined);
     if (result === undefined || (result.isErr() && !isDispatched(result))) {
-      toast.failure('The queued message could not be edited');
+      toast.failure(t('agentSession.queuedNotEdited'));
       return false;
     }
+    if (result.isOk()) options.onDiscard?.(sessionId, actionId);
     return true;
   };
 
@@ -155,8 +159,9 @@ export function createQueueController(options: {
       .removeQueued(sessionId, actionId)
       .catch(() => undefined);
     if (result === undefined || (result.isErr() && !isDispatched(result))) {
-      toast.failure('The queued message could not be removed');
+      toast.failure(t('agentSession.queuedNotRemoved'));
     }
+    if (result?.isOk()) options.onDiscard?.(sessionId, actionId);
   };
 
   const steer = async (actionId: string) => {

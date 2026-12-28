@@ -1,4 +1,5 @@
 use super::{
+    Inputs,
     art::INTRO_MS,
     model::{Locale, Playback, Report, Signal, Transfer},
 };
@@ -119,7 +120,7 @@ fn long_jobs_settle_without_polling_even_when_counts_keep_changing() {
     let first = clock.tick(r, false, 500);
     assert!(first.wake_ms.is_some());
     r.running = 100;
-    assert_eq!(clock.tick(r, false, 1550).frame_ms, 1050);
+    assert_eq!(clock.tick(r, false, 1550).frame_ms, 1181);
     let rest = clock.tick(r, false, 500 + 7460);
     assert_eq!(rest.signal, Signal::Running);
     assert_eq!(rest.wake_ms, None);
@@ -229,7 +230,7 @@ fn wire_message_is_bounded_and_sign_out_discards_all_activity() {
     let json = r#"{"connected":true,"running":7,"waiting":2,"failed":1,"downloads":0,"uploads":3,"transfer":"idle","reducedMotion":false,"locale":"ru"}"#;
     let report = Report::parse(json).unwrap();
     assert_eq!(report.locale, Locale::Ru);
-    assert_eq!(report.signal().label(report.locale), "Ждут ответа");
+    assert_eq!(report.signal().label(report.locale), "Нужно решение");
     assert_eq!(report.signal().track(), "waiting");
     assert_eq!(
         Report::parse(&json.replace("true", "false")),
@@ -283,13 +284,105 @@ fn workload_changes_tempo_without_resetting_the_current_pose_or_reviving_a_loop(
     report.running = 3;
     assert_eq!(clock.tick(report, false, 500).frame_ms, before.frame_ms);
     report.running = 100;
-    assert_eq!(clock.tick(report, false, 1300).frame_ms, 1400);
-    assert_eq!(clock.tick(report, false, 2100).frame_ms, 2400);
-    assert_eq!(clock.tick(report, false, 6147).wake_ms, Some(1));
-    assert_eq!(clock.tick(report, false, 6148).wake_ms, None);
+    assert_eq!(clock.tick(report, false, 1300).frame_ms, 1562);
+    assert_eq!(clock.tick(report, false, 2100).frame_ms, 2662);
+    assert_eq!(clock.tick(report, false, 5589).wake_ms, Some(1));
+    assert_eq!(clock.tick(report, false, 5590).wake_ms, None);
     report.running = 1;
-    assert_eq!(clock.tick(report, false, 6149).wake_ms, None);
+    assert_eq!(clock.tick(report, false, 5591).wake_ms, None);
     report.uploads = 8;
-    assert_eq!(clock.tick(report, false, 7000).wake_ms, Some(56));
-    assert_eq!(clock.tick(report, false, 9640).wake_ms, None);
+    assert_eq!(clock.tick(report, false, 7000).wake_ms, Some(51));
+    assert_eq!(clock.tick(report, false, 9400).wake_ms, None);
+}
+
+#[test]
+fn glass_is_default_and_does_not_revive_a_disconnected_queue() {
+    use super::model::Material;
+    let json = r#"{"connected":true,"running":2,"waiting":0,"failed":0,"downloads":0,"uploads":0,"transfer":"idle","reducedMotion":false,"locale":"en"}"#;
+    let mut current = Report::parse(json).expect("valid existing client");
+    assert_eq!(current.material, Material::Clear);
+    let legacy = json.replace("{", r#"{"material":"titanium","#);
+    assert_eq!(Report::parse(&legacy), Some(current));
+    let selected = json.replace(
+        "{",
+        r#"{"material":"prism","reflections":false,"sequence":1,"#,
+    );
+    assert!(current.accept(Report::parse(&selected).expect("valid material")));
+    assert_eq!(current.material, Material::Prism);
+    assert_eq!(current.reflections, Some(false));
+    assert_eq!(current.next_document().material, Material::Prism);
+    assert_eq!(current.next_document().signal(), Signal::Idle);
+    assert!(Report::parse(&selected.replace("prism", "sunset")).is_none());
+    assert!(Report::parse(&selected.replace("false", "1")).is_none());
+}
+
+#[test]
+fn queued_frames_cannot_repaint_a_disconnected_or_replaced_document() {
+    let queued = Inputs {
+        report: Report {
+            sequence: 4,
+            running: 2,
+            ..user()
+        },
+        pending: Some("agents"),
+        ..Inputs::default()
+    };
+    assert!(queued.can_present(queued));
+    let mut current = queued;
+    current.report.sequence += 1;
+    assert!(current.can_present(queued));
+    current.report.running += 1;
+    assert!(!current.can_present(queued));
+    current.disconnect(current.report.next_document());
+    assert!(!current.can_present(queued));
+    assert!(!current.delivered(queued));
+    assert_eq!(current.pending, Some("agents"));
+
+    current.shutdown = true;
+    assert!(!current.can_present(current));
+    assert!(!current.delivered(queued));
+}
+
+#[test]
+fn a_fresh_sign_out_clears_navigation_even_when_counts_are_already_zero() {
+    let reset = Report {
+        sequence: 5,
+        ..Report::default()
+    };
+    let mut current = Inputs {
+        report: reset,
+        pending: Some("transfers"),
+        paused: true,
+        ..Inputs::default()
+    };
+    assert!(!current.accept(Report {
+        sequence: 4,
+        ..reset
+    }));
+    assert_eq!(current.pending, Some("transfers"));
+    assert!(current.accept(Report {
+        sequence: 6,
+        ..reset
+    }));
+    assert_eq!(current.pending, None);
+    assert!(current.paused);
+}
+
+#[test]
+fn successful_delivery_only_consumes_the_requested_route() {
+    let queued = Inputs {
+        report: user(),
+        pending: Some("agents"),
+        ..Inputs::default()
+    };
+    let mut current = queued;
+    current.pending = Some("transfers");
+    assert!(!current.delivered(queued));
+    assert_eq!(current.pending, Some("transfers"));
+    let newer = current;
+    current.report.running = 3;
+    assert!(current.delivered(newer));
+    assert!(!current.delivered(newer));
+    assert_eq!(current.report.running, 3);
+    assert_eq!(current.pending, None);
 }

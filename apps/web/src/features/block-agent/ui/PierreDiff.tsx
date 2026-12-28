@@ -23,6 +23,7 @@ import {
   createThemeType,
   PIERRE_STYLE_VARIABLES,
 } from '@app/components/diff-view/pierre/theme';
+import { t } from '@app/lib/i18n';
 import {
   type FileDiffOptions,
   FileDiff as PierreFileDiffInstance,
@@ -140,7 +141,7 @@ function PierreFileView(props: {
   return (
     <Show
       when={!failed()}
-      fallback={<DiffNote>diff could not be rendered</DiffNote>}
+      fallback={<DiffNote>{t('agentSession.diffFailed')}</DiffNote>}
     >
       <div
         ref={container}
@@ -170,7 +171,7 @@ function FileDiffBlock(props: {
         when={longestSide() <= MAX_RENDER_LINES}
         fallback={
           <DiffNote>
-            large diff ({longestSide().toLocaleString()} lines)
+            {t('agentSession.largeDiff', { count: longestSide() })}
           </DiffNote>
         }
       >
@@ -205,7 +206,7 @@ export function PierreDiff(props: { diffs: FileDiff[] }): JSX.Element {
             when={workers().kind === 'failed'}
             fallback={
               <Skeleton.Root
-                label="Loading diff"
+                label={t('agentSession.loadingDiff')}
                 class="flex flex-col rounded-md border border-edge-muted py-2"
               >
                 <For each={[240, 160, 300, 200, 120, 260]}>
@@ -218,7 +219,7 @@ export function PierreDiff(props: { diffs: FileDiff[] }): JSX.Element {
               </Skeleton.Root>
             }
           >
-            <DiffNote>diff could not be rendered</DiffNote>
+            <DiffNote>{t('agentSession.diffFailed')}</DiffNote>
           </Show>
         }
       >

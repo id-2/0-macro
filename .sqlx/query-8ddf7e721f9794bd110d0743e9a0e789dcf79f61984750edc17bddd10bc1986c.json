@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM messenger_bot_account WHERE id = $1 AND user_id = $2 AND generation = $3 AND state = 'connected'\n            FOR SHARE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8ddf7e721f9794bd110d0743e9a0e789dcf79f61984750edc17bddd10bc1986c"
+}

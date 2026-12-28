@@ -92,6 +92,10 @@ use {
 };
 
 use {
+    daily_briefs_core::service::DailyBriefsServiceImpl,
+    daily_briefs_outbound::pg_daily_briefs_repo::PgDailyBriefsRepo,
+};
+use {
     gtm_invite_core::service::GtmInviteServiceImpl,
     gtm_invite_outbound::pg_gtm_invite_repo::PgGtmInviteRepo,
 };
@@ -107,6 +111,11 @@ use {
     system_status_core::service::SystemStatusServiceImpl,
     system_status_outbound::connection_gateway_broadcaster::ConnectionGatewayStatusBroadcaster,
     system_status_outbound::pg_system_status_repo::PgSystemStatusRepo,
+};
+use {
+    team_usage_core::service::TeamConsumptionServiceImpl,
+    team_usage_core::service::TeamUsageServiceImpl,
+    team_usage_outbound::pg_team_usage_repo::PgTeamUsageRepo,
 };
 use {
     user_language_core::service::UserLanguageServiceImpl,
@@ -1105,6 +1114,10 @@ async fn run_server() -> anyhow::Result<()> {
             bots.clone(),
         ));
 
+    let daily_briefs_service = Arc::new(DailyBriefsServiceImpl::new(PgDailyBriefsRepo::new(
+        db.clone(),
+    )));
+
     let home_layouts_service = Arc::new(HomeLayoutsServiceImpl::new(PgHomeLayoutsRepo::new(
         db.clone(),
     )));
@@ -1176,6 +1189,10 @@ async fn run_server() -> anyhow::Result<()> {
     let ai_payment_gateway = Arc::new(ai_payment_gateway);
     let inbox_grant_relocations = crate::rpc::account_links::InboxGrantRelocations::default();
     let sign_in_code_tasks = TaskTracker::new();
+    let team_usage_service = Arc::new(TeamUsageServiceImpl::new(PgTeamUsageRepo::new(db.clone())));
+    let team_consumption_service = Arc::new(TeamConsumptionServiceImpl::new(PgTeamUsageRepo::new(
+        db.clone(),
+    )));
     let api_context = ApiContext {
         admin_sources: Arc::new(crate::service::owner_admins::sources::AdminSources::from_env()),
         sign_in_code_tasks: sign_in_code_tasks.clone(),
@@ -1235,6 +1252,8 @@ async fn run_server() -> anyhow::Result<()> {
         stripe_webhook_secret,
         user_roles_and_permissions_service: Arc::new(user_roles_and_permissions_service),
         teams_service,
+        team_usage_service,
+        team_consumption_service,
         enterprise,
         stripe_inbox,
         computer_service,
@@ -1248,6 +1267,7 @@ async fn run_server() -> anyhow::Result<()> {
         entity_access_service: entity_access_service_impl,
         referral_service: Arc::new(referral_service),
         user_language_service,
+        daily_briefs_service,
         home_layouts_service,
         workspace_layouts_service,
         gtm_invite_service,

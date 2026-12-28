@@ -1067,4 +1067,7 @@ const OWNER_ONLY: Operations = &[
     ("DELETE", "/user/home-layout"),
     ("PUT", "/team/home-layout"),
     ("DELETE", "/team/home-layout"),
+    // The brief's settings are the person's own and refuse them as well.
+    ("PUT", "/user/daily-brief"),
+    ("POST", "/user/daily-brief/shown"),
 ];

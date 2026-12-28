@@ -52665,7 +52665,9 @@ export const ExternalChatsResponseItem = zod
       .describe(
         "The group's picture, or a direct chat's person's, as the owner's\naccount sees it: a static file id; `null` when hidden, unset or not\nfetched yet."
       ),
-    provider: zod.enum(['whatsapp']).describe('The service the chat lives in.'),
+    provider: zod
+      .enum(['whatsapp', 'telegram', 'max', 'vk_teams', 'bitrix24', 'lark'])
+      .describe('The service the chat lives in.'),
     sendReason: zod
       .union([
         zod.null(),
@@ -52698,7 +52700,9 @@ export const ExternalChatAddBody = zod
     kind: zod
       .enum(['group', 'direct'])
       .describe('Group or direct chat; must match what `remote_id` is.'),
-    provider: zod.enum(['whatsapp']).describe('The service the chat lives in.'),
+    provider: zod
+      .enum(['whatsapp', 'telegram', 'max', 'vk_teams', 'bitrix24', 'lark'])
+      .describe('The service the chat lives in.'),
     remoteId: zod
       .string()
       .describe(
@@ -52728,11 +52732,15 @@ export const externalChatResponseTwoDisappearingSecondsMin = 0;
 
 export const externalChatResponseTwoLimitsAttachmentLimitBytesMin = 0;
 
+export const externalChatResponseTwoLimitsCaptionLimitCharsMin = 0;
+
 export const externalChatResponseTwoLimitsMaxAttachmentsMin = 0;
 
 export const externalChatResponseTwoLimitsMutationWindowSecondsMin = 0;
 
 export const externalChatResponseTwoLimitsTextLimitBytesMin = 0;
+
+export const externalChatResponseTwoLimitsTextLimitCharsMin = 0;
 
 export const ExternalChatResponse = zod
   .object({
@@ -52801,7 +52809,9 @@ export const ExternalChatResponse = zod
       .describe(
         "The group's picture, or a direct chat's person's, as the owner's\naccount sees it: a static file id; `null` when hidden, unset or not\nfetched yet."
       ),
-    provider: zod.enum(['whatsapp']).describe('The service the chat lives in.'),
+    provider: zod
+      .enum(['whatsapp', 'telegram', 'max', 'vk_teams', 'bitrix24', 'lark'])
+      .describe('The service the chat lives in.'),
     sendReason: zod
       .union([
         zod.null(),
@@ -52845,6 +52855,13 @@ export const ExternalChatResponse = zod
           attachmentTypes: zod
             .array(zod.string())
             .describe('Supported attachment MIME types.'),
+          captionLimitChars: zod
+            .int()
+            .min(externalChatResponseTwoLimitsCaptionLimitCharsMin)
+            .nullish()
+            .describe(
+              'Maximum characters under a file, counted the same way; `null` when the\ntext limits apply.'
+            ),
           maxAttachments: zod
             .int()
             .min(externalChatResponseTwoLimitsMaxAttachmentsMin)
@@ -52864,6 +52881,13 @@ export const ExternalChatResponse = zod
             .int()
             .min(externalChatResponseTwoLimitsTextLimitBytesMin)
             .describe('Maximum UTF-8 bytes per text send.'),
+          textLimitChars: zod
+            .int()
+            .min(externalChatResponseTwoLimitsTextLimitCharsMin)
+            .nullish()
+            .describe(
+              'Maximum characters per text send, in UTF-16 code units, for a provider\nthat counts characters; `null` when only the byte limit applies.'
+            ),
         })
         .describe('Size and mutation limits.'),
       members: zod
@@ -126279,3 +126303,322 @@ export const GetOfficeProjectionResponse = zod
   .describe(
     'Response body for `GET /documents/{document_id}/office/projection`.'
   );
+
+/**
+ * @summary The messengers that are on, what each allows, and the caller's bots.
+ */
+export const messengerBotsResponseMessengersItemCapabilitiesAttachmentLimitBytesMin = 0;
+
+export const messengerBotsResponseMessengersItemCapabilitiesCaptionLimitCharsMin = 0;
+
+export const messengerBotsResponseMessengersItemCapabilitiesMaxAttachmentsMin = 0;
+
+export const messengerBotsResponseMessengersItemCapabilitiesMutationWindowSecondsMin = 0;
+
+export const messengerBotsResponseMessengersItemCapabilitiesTextLimitBytesMin = 0;
+
+export const messengerBotsResponseMessengersItemCapabilitiesTextLimitCharsMin = 0;
+
+export const MessengerBotsResponse = zod
+  .object({
+    accounts: zod
+      .array(
+        zod
+          .object({
+            botId: zod.string().describe("The bot's id at the messenger."),
+            connectedAt: zod.iso
+              .datetime({ offset: true })
+              .describe('When it was last connected.'),
+            generation: zod
+              .int()
+              .describe(
+                'Changes with every connect and disconnect; a disconnect names it.'
+              ),
+            id: zod.uuid().describe('Account id.'),
+            lastError: zod
+              .string()
+              .nullish()
+              .describe(
+                'Why reading does not work now: a stable code, `null` while it works.'
+              ),
+            lastSyncedAt: zod.iso
+              .datetime({ offset: true })
+              .nullish()
+              .describe(
+                'The last time its events were read; `null` before the first read.'
+              ),
+            name: zod.string().describe('Its name.'),
+            provider: zod
+              .enum([
+                'whatsapp',
+                'telegram',
+                'max',
+                'vk_teams',
+                'bitrix24',
+                'lark',
+              ])
+              .describe('The messenger.'),
+            readsAllMessages: zod
+              .boolean()
+              .nullish()
+              .describe(
+                'It receives every message of its groups; `null` when the messenger\ndoes not say.'
+              ),
+            server: zod
+              .string()
+              .describe(
+                "Address of the messenger's server the bot belongs to."
+              ),
+            state: zod
+              .enum(['connected', 'signed_out', 'disconnected'])
+              .describe('Current state.'),
+            userId: zod
+              .string()
+              .describe(
+                'The person who connected it, the only one who sends with it.'
+              ),
+            username: zod
+              .string()
+              .nullish()
+              .describe('Its public handle, without `@`.'),
+          })
+          .describe('A bot a person connected.')
+      )
+      .describe("The caller's newest bot of each messenger, in any state."),
+    messengers: zod
+      .array(
+        zod
+          .object({
+            capabilities: zod
+              .object({
+                attachmentLimitBytes: zod
+                  .int()
+                  .min(
+                    messengerBotsResponseMessengersItemCapabilitiesAttachmentLimitBytesMin
+                  )
+                  .describe('Largest attachment in bytes.'),
+                attachmentTypes: zod
+                  .array(zod.string())
+                  .describe('Supported attachment MIME types.'),
+                captionLimitChars: zod
+                  .int()
+                  .min(
+                    messengerBotsResponseMessengersItemCapabilitiesCaptionLimitCharsMin
+                  )
+                  .nullish()
+                  .describe(
+                    'Maximum characters under a file, counted the same way; `null` when the\ntext limits apply.'
+                  ),
+                maxAttachments: zod
+                  .int()
+                  .min(
+                    messengerBotsResponseMessengersItemCapabilitiesMaxAttachmentsMin
+                  )
+                  .describe('Attachments per send.'),
+                mutationWindowSeconds: zod
+                  .int()
+                  .min(
+                    messengerBotsResponseMessengersItemCapabilitiesMutationWindowSecondsMin
+                  )
+                  .describe(
+                    'Edits and deletes are offered this long after sending.'
+                  ),
+                mutations: zod
+                  .array(
+                    zod
+                      .enum(['reaction', 'edit', 'delete'])
+                      .describe('Deliberate operations on an existing message.')
+                  )
+                  .describe('Supported message operations.'),
+                textLimitBytes: zod
+                  .int()
+                  .min(
+                    messengerBotsResponseMessengersItemCapabilitiesTextLimitBytesMin
+                  )
+                  .describe('Maximum UTF-8 bytes per text send.'),
+                textLimitChars: zod
+                  .int()
+                  .min(
+                    messengerBotsResponseMessengersItemCapabilitiesTextLimitCharsMin
+                  )
+                  .nullish()
+                  .describe(
+                    'Maximum characters per text send, in UTF-16 code units, for a provider\nthat counts characters; `null` when only the byte limit applies.'
+                  ),
+              })
+              .describe('Limits of a send.'),
+            fields: zod
+              .array(
+                zod
+                  .object({
+                    name: zod
+                      .string()
+                      .describe(
+                        'Key in the connect request; the app words its label from it.'
+                      ),
+                    secret: zod
+                      .boolean()
+                      .describe(
+                        'Hide it while typing; it is sealed and never shown again.'
+                      ),
+                  })
+                  .describe('A value the person enters to connect their bot.')
+              )
+              .describe('What the person enters.'),
+            listsChats: zod
+              .boolean()
+              .describe(
+                "The messenger lists the bot's chats. Otherwise a chat appears once\nsomething happens in it after the bot joined."
+              ),
+            provider: zod
+              .enum([
+                'whatsapp',
+                'telegram',
+                'max',
+                'vk_teams',
+                'bitrix24',
+                'lark',
+              ])
+              .describe('The messenger.'),
+            reportsDeletions: zod
+              .boolean()
+              .describe('Deletions made in the messenger reach Macro.'),
+            reportsEdits: zod
+              .boolean()
+              .describe('Edits made in the messenger reach Macro.'),
+          })
+          .describe(
+            "What a messenger's official bot API allows, for the person to read before\nconnecting."
+          )
+      )
+      .describe('Messengers this deployment turned on; empty when none is.'),
+  })
+  .describe("The messengers that are on, and the caller's bots.");
+
+/**
+ * @summary The chats the caller's connected bot is in.
+ */
+export const MessengerBotChatsParams = zod.object({
+  provider: zod.enum([
+    'whatsapp',
+    'telegram',
+    'max',
+    'vk_teams',
+    'bitrix24',
+    'lark',
+  ]),
+});
+
+export const MessengerBotChatsResponseItem = zod
+  .object({
+    canPost: zod.boolean().describe('The bot may write in it.'),
+    chatId: zod.uuid().nullish().describe('The external chat, once added.'),
+    kind: zod.enum(['group', 'direct']).describe('Group or direct chat.'),
+    lastActivityAt: zod.iso
+      .datetime({ offset: true })
+      .describe('When something last happened in it.'),
+    member: zod.boolean().describe('The bot is in it.'),
+    name: zod.string().describe('Its name at the messenger.'),
+    remoteId: zod.string().describe('`remoteId` to add it with.'),
+  })
+  .describe("A chat the caller's bot is or was in.");
+export const MessengerBotChatsResponse = zod.array(
+  MessengerBotChatsResponseItem
+);
+
+/**
+ * @summary Check the caller's bot with its messenger and connect it.
+ */
+export const MessengerBotConnectParams = zod.object({
+  provider: zod.enum([
+    'whatsapp',
+    'telegram',
+    'max',
+    'vk_teams',
+    'bitrix24',
+    'lark',
+  ]),
+});
+
+export const MessengerBotConnectBody = zod
+  .object({
+    fields: zod
+      .record(zod.string(), zod.string())
+      .describe(
+        'Values by field name, as `GET /messenger-bots` lists the fields. A\ntoken is sealed at once and never returned.'
+      ),
+  })
+  .describe('What the owner entered to connect their bot.');
+
+export const MessengerBotConnectResponse = zod
+  .object({
+    botId: zod.string().describe("The bot's id at the messenger."),
+    connectedAt: zod.iso
+      .datetime({ offset: true })
+      .describe('When it was last connected.'),
+    generation: zod
+      .int()
+      .describe(
+        'Changes with every connect and disconnect; a disconnect names it.'
+      ),
+    id: zod.uuid().describe('Account id.'),
+    lastError: zod
+      .string()
+      .nullish()
+      .describe(
+        'Why reading does not work now: a stable code, `null` while it works.'
+      ),
+    lastSyncedAt: zod.iso
+      .datetime({ offset: true })
+      .nullish()
+      .describe(
+        'The last time its events were read; `null` before the first read.'
+      ),
+    name: zod.string().describe('Its name.'),
+    provider: zod
+      .enum(['whatsapp', 'telegram', 'max', 'vk_teams', 'bitrix24', 'lark'])
+      .describe('The messenger.'),
+    readsAllMessages: zod
+      .boolean()
+      .nullish()
+      .describe(
+        'It receives every message of its groups; `null` when the messenger\ndoes not say.'
+      ),
+    server: zod
+      .string()
+      .describe("Address of the messenger's server the bot belongs to."),
+    state: zod
+      .enum(['connected', 'signed_out', 'disconnected'])
+      .describe('Current state.'),
+    userId: zod
+      .string()
+      .describe('The person who connected it, the only one who sends with it.'),
+    username: zod
+      .string()
+      .nullish()
+      .describe('Its public handle, without `@`.'),
+  })
+  .describe('A bot a person connected.');
+
+/**
+ * @summary Forget the bot's token and stop reading. Added chats and their messages
+stay; the token itself is revoked at the messenger.
+ */
+export const MessengerBotDisconnectParams = zod.object({
+  provider: zod.enum([
+    'whatsapp',
+    'telegram',
+    'max',
+    'vk_teams',
+    'bitrix24',
+    'lark',
+  ]),
+});
+
+export const MessengerBotDisconnectBody = zod
+  .object({
+    generation: zod.int().describe('Fences a retry against a later reconnect.'),
+  })
+  .describe('The connection the owner deliberately ends.');
+
+export const MessengerBotDisconnectResponse = zod.void();

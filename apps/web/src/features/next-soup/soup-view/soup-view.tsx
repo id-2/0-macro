@@ -554,7 +554,7 @@ export const SoupView = (props: SoupViewProps) => {
                 }
               >
                 <Show when={props.filterBarVariant !== 'tag'}>
-                  <HeaderActionGroup label="Filters" size="md">
+                  <HeaderActionGroup label={t('viewMenus.filters')} size="md">
                     <UnifiedFilterDropdown
                       grouped
                       hideLabel
@@ -564,7 +564,7 @@ export const SoupView = (props: SoupViewProps) => {
                     />
                   </HeaderActionGroup>
                 </Show>
-                <HeaderActionGroup label="View options" size="md">
+                <HeaderActionGroup label={t('drive.viewOptions')} size="md">
                   <Show when={!isComponentListView('home')}>
                     <SoupViewContextSort grouped />
                   </Show>
@@ -620,7 +620,10 @@ export const SoupView = (props: SoupViewProps) => {
             ref={setAgentInput}
             class="absolute bottom-0 inset-x-px pb-2.5 px-2 flex justify-center pointer-events-none"
           >
-            <div class="pointer-events-auto w-full min-w-0 max-w-3xl">
+            <div
+              data-holds-prompts={isTouchDevice() ? undefined : ''}
+              class="pointer-events-auto w-full min-w-0 max-w-3xl"
+            >
               <MobileAgentComposer />
             </div>
           </div>

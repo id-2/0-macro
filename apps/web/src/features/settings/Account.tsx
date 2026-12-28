@@ -35,12 +35,19 @@ import {
   useOwnUserName,
 } from '@queries/auth/user-name-self';
 import { authServiceClient } from '@service-auth/client';
-import { Button, Dialog, Dropdown, HoldButton, Panel, Tooltip } from '@ui';
+import {
+  Button,
+  Dialog,
+  Dropdown,
+  HoldButton,
+  OptionSelect,
+  Panel,
+  Tooltip,
+} from '@ui';
 import { Spinner } from '@ui/components/Spinner';
 import {
   createEffect,
   createSignal,
-  For,
   type JSX,
   Match,
   onCleanup,
@@ -528,27 +535,20 @@ export function Account() {
                     {t('settingsAccount.optional')}
                   </span>
                 </span>
-                <select
+                <OptionSelect
                   id="delete-reason"
-                  class="settings-input w-full"
+                  label={t('settingsAccount.deleteWhy')}
+                  class="w-full"
+                  options={[
+                    {
+                      value: '',
+                      label: t('settingsAccount.deleteSelectReason'),
+                    },
+                    ...ACCOUNT_DELETION_REASON_OPTIONS,
+                  ]}
                   value={deleteReason() ?? ''}
-                  onChange={(event) =>
-                    setDeleteReason(
-                      (event.currentTarget.value || undefined) as
-                        | AccountDeletionReason
-                        | undefined
-                    )
-                  }
-                >
-                  <option value="">
-                    {t('settingsAccount.deleteSelectReason')}
-                  </option>
-                  <For each={ACCOUNT_DELETION_REASON_OPTIONS}>
-                    {(option) => (
-                      <option value={option.value}>{option.label}</option>
-                    )}
-                  </For>
-                </select>
+                  onChange={(reason) => setDeleteReason(reason || undefined)}
+                />
               </label>
               <label
                 class="flex flex-col gap-1.5 text-sm"

@@ -88,11 +88,7 @@ for (const previous of indexedRoutes) {
   if (previous.path !== '/') {
     const expectedTitle =
       updatedTitles[previous.path] ?? renamed(previous.title);
-    // Articles keep the company name they were written with.
-    const title = previous.path.startsWith('/posts/')
-      ? renamed(doc.title)
-      : doc.title;
-    assert.equal(title, expectedTitle, `${previous.path}: title changed`);
+    assert.equal(doc.title, expectedTitle, `${previous.path}: title changed`);
   }
   for (const type of previous.schemaTypes)
     assert(
@@ -283,7 +279,6 @@ for (const route of [
   '/github',
   '/pricing',
   '/partners',
-  '/posts',
   '/docs/switch-to-macro',
 ]) {
   assert(

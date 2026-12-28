@@ -1,0 +1,11 @@
+"Idle" = "Idle";
+"Working" = "Working";
+"Needs attention" = "Needs attention";
+"Decision needed" = "Decision needed";
+"Uploading" = "Uploading";
+"Downloading" = "Downloading";
+"Complete" = "Complete";
+"Failed" = "Failed";
+"No recent activity" = "No recent activity";
+"View agent and transfer status." = "View agent and transfer status.";
+"Open" = "Open";

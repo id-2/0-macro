@@ -325,7 +325,6 @@ export function DocumentDatabase(props: {
                       <ViewSelect
                         label="Database table"
                         class="min-w-0 max-w-40"
-                        truncatedTooltip
                         value={shown().table.id}
                         options={tables().map(({ table }) => ({
                           value: table.id,
@@ -343,7 +342,6 @@ export function DocumentDatabase(props: {
                         <ViewSelect
                           label="Database view"
                           class="min-w-0 max-w-40"
-                          truncatedTooltip
                           value={currentView().id}
                           options={[
                             allRecordsView(shown().table),

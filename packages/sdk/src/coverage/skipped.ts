@@ -102,6 +102,10 @@ export const authExcluded = [
   'getAiBillingSummary',
   'getCodexConnection',
   'getCursorApiKey',
+  // When a person's own brief opens in the app and what it leaves out.
+  'getDailyBrief',
+  'postDailyBriefShown',
+  'putDailyBrief',
   'getGithubPullRequestMergeability',
   // PR page lifecycle controls follow the existing web-only GitHub actions.
   'getGithubPullRequestMergeOptions',
@@ -115,6 +119,10 @@ export const authExcluded = [
   'getSubscriptionStatus',
   'getTeamByInviteLink',
   'getTeamInviteLink',
+  // Names people and what was spent on each: the owner reads it in the app,
+  // and the server refuses every program.
+  'getTeamConsumption',
+  'getTeamUsage',
   'getSystemStatus',
   // Introductory offers belong to the app's subscription checkout flow.
   'getTrialEligibility',
@@ -295,6 +303,7 @@ export const connectionExcluded = [
   'batchSendMessageHandler',
   'broadcastMessageHandler',
   'getEntityHandler',
+  'getTeamPresence',
   'sendMessageHandler',
 ] as const satisfies readonly (keyof ConnectionSdk)[];
 
@@ -637,6 +646,12 @@ export const storageExcluded = [
   'meetingLeave',
   'meetingParticipants',
   'mentionPreviews',
+  // A messenger bot is connected with its token in the owner's own session,
+  // so a program never holds or replaces it.
+  'messengerBotChats',
+  'messengerBotConnect',
+  'messengerBotDisconnect',
+  'messengerBots',
   // Idempotent lazy upgrade of a legacy v0 Office archive into a live sync room on editor open.
   'openOfficeDocument',
   // An agent's approval request card: a person in the channel reads and

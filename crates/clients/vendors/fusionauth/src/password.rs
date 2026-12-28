@@ -50,23 +50,18 @@ async fn login(
             Ok((body.token.into(), body.refresh_token.into()))
         }
         reqwest::StatusCode::ACCEPTED => {
-            let body = res.text().await.map_err(FusionAuthClientError::transport)?;
-
-            tracing::warn!(body=%body, "user not registered to application");
+            tracing::warn!("user not registered to application");
             Err(FusionAuthClientError::UserNotRegistered)
         }
         reqwest::StatusCode::NOT_FOUND => Err(FusionAuthClientError::IncorrectCode),
         _ => {
-            let headers = res.headers().clone();
-            let body = res.text().await.map_err(FusionAuthClientError::transport)?;
-
             if status.as_u16() == 212 {
                 // Email not verified
-                tracing::warn!(status=%status, body=%body, "user not verified");
+                tracing::warn!(status=%status, "user not verified");
                 return Err(FusionAuthClientError::UserNotVerified);
             }
 
-            Err(FusionAuthClientError::unexpected(status, &headers, body))
+            Err(FusionAuthClientError::unexpected_response(res).await)
         }
     }
 }

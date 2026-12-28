@@ -20,7 +20,9 @@ import { match } from 'ts-pattern';
 import { useOptionalAgentSession } from '../../context/AgentSessionContext';
 import {
   describeToolCall,
+  owners,
   possessive,
+  yours,
 } from '../../state/tool-approval-wording';
 import { ToolCard } from '../../ui';
 
@@ -36,9 +38,9 @@ export function ToolApprovalPart(props: {
   };
   const owner = () => {
     const ownerId = session?.session()?.ownerId;
-    if (!ownerId) return "the owner's";
+    if (!ownerId) return owners();
     return ownerId === session?.userId()
-      ? 'your'
+      ? yours()
       : possessive(session?.displayName(ownerId) ?? ownerId);
   };
   // "Read your email", from "read your email".
@@ -50,16 +52,22 @@ export function ToolApprovalPart(props: {
     );
     return action.charAt(0).toUpperCase() + action.slice(1);
   };
+  const named = (outcome: string) => {
+    const name = by();
+    return name ? t('agentSession.byPerson', { outcome, name }) : outcome;
+  };
   const outcome = () =>
     match(props.part.status)
-      .with('pending', () => 'Waiting for approval')
+      .with('pending', () => t('agentSession.waitingApproval'))
       .with('approved', () => {
-        const approved = props.part.remembered ? 'Always allowed' : 'Approved';
-        return by() ? `${approved} by ${by()}` : approved;
+        const approved = props.part.remembered
+          ? t('agentSession.alwaysAllowed')
+          : t('agentSession.approved');
+        return named(approved);
       })
-      .with('denied', () => (by() ? `Declined by ${by()}` : 'Declined'))
-      .with('cancelled', () => (by() ? `Cancelled by ${by()}` : 'Cancelled'))
-      .with('expired', () => 'Not approved in time')
+      .with('denied', () => named(t('agentSession.declined')))
+      .with('cancelled', () => named(t('agentSession.cancelled')))
+      .with('expired', () => t('agentSession.notApprovedInTime'))
       .exhaustive();
 
   const hold = () =>

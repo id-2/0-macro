@@ -43,10 +43,10 @@ export function seedAgentWorkflows(w: DummyWorkspace) {
       ...all,
       {
         id: 'beacon-email',
-        sender: 'Austin Barron <austin@example.com>',
+        sender: 'Austin Baker <austin@example.com>',
         subject: 'One more thing before Friday',
         snippet: 'Can our 12 clients upload without accounts?',
-        body: 'Hi Julia,\n\nWe talked about our 8 internal reviewers on Tuesday. We also need 12 clients to send us files without creating accounts. Can we include that in the trial?\n\nLet’s discuss on Friday.\nAustin Barron',
+        body: 'Hi Julia,\n\nWe talked about our 8 internal reviewers on Tuesday. We also need 12 clients to send us files without creating accounts. Can we include that in the trial?\n\nLet’s discuss on Friday.\nAustin Baker',
         time: 'Thursday',
         account: 'work',
         folder: 'inbox',
@@ -109,7 +109,7 @@ export function seedAgentWorkflows(w: DummyWorkspace) {
         duration: 0.5,
         calendar: 'work',
         description:
-          'Agree on the first trial for client file uploads with Austin Barron. Julia hosts.',
+          'Agree on the first trial for client file uploads with Austin Baker. Julia hosts.',
       },
       {
         id: 'westlake-meeting',

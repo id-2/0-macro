@@ -1,9 +1,13 @@
 /** @vitest-environment jsdom */
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { MagicChipView } from './MagicChipView';
 import type { MagicChipPresentation } from './presentation';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('./MagicChipPullRequest', () => ({
   MagicChipPullRequest: () => <button type="button">Open PR fixture</button>,

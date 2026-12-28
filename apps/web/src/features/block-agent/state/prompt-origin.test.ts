@@ -1,9 +1,13 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   type AgentContextPrompt,
   composeAgentContextPrompt,
 } from '@rox-one/lexical-core/utils/agent-context';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { agentContextText, promptOrigin } from './prompt-origin';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const julia = {
   id: 'macro|julia@example.com',

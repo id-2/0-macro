@@ -71,12 +71,11 @@ async fn refresh_grant_reports_a_refresh_token_fusionauth_no_longer_holds() {
         OAuth2TokenError {
             error: "invalid_grant".into(),
             error_reason: Some("refresh_token_not_found".into()),
-            error_description: Some("The refresh_token is invalid.".into()),
         }
     );
     assert_eq!(
         refusal.to_string(),
-        "invalid_grant (refresh_token_not_found): The refresh_token is invalid."
+        "invalid_grant (refresh_token_not_found)"
     );
 }
 
@@ -104,7 +103,8 @@ async fn refresh_grant_keeps_a_400_without_an_oauth_body_generic() {
         .expect_err("a 400 is an error");
 
     assert!(
-        matches!(&error, FusionAuthClientError::Generic(body) if body.message == "<html>bad</html>"),
+        matches!(&error, FusionAuthClientError::Generic(body)
+            if body.message == "unexpected response from fusionauth: status 400 Bad Request"),
         "got {error:?}"
     );
 }

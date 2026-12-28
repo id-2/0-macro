@@ -11,7 +11,10 @@ mod test;
 use crate::AppRuntime;
 use menu::StatusMenu;
 use model::{Playback, Report};
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, Mutex, PoisonError, Weak},
+    time::Duration,
+};
 use tauri::{AppHandle, Emitter, EventTarget, Listener, Manager};
 use tokio::sync::{oneshot, watch};
 use tokio::time::Instant;
@@ -22,11 +25,65 @@ const MAIN: &str = "main";
 struct Inputs {
     report: Report,
     paused: bool,
+    #[cfg(target_os = "macos")]
+    pin: Option<menu::Pin>,
     pending: Option<&'static str>,
     shutdown: bool,
 }
+
+impl Inputs {
+    // A reset can arrive after a window loss has already zeroed every count.
+    // Its newer sequence must still revoke a queued route. Older reports
+    // must leave both the current document and its pending command alone.
+    fn accept(&mut self, report: Report) -> bool {
+        let sequence = self.report.sequence;
+        let changed = self.report.accept(report);
+        if !report.connected && (changed || self.report.sequence != sequence) {
+            self.disconnect(report);
+            return self.pending.take().is_some() || changed;
+        }
+        changed
+    }
+
+    // Re-check at the UI boundary. While a Dock bitmap was being rendered,
+    // the window may have navigated, signed out or entered shutdown.
+    fn can_present(&self, mut frame: Self) -> bool {
+        // A heartbeat advances ordering without changing the image. Keep
+        // generation and all visible state in the comparison.
+        frame.report.sequence = self.report.sequence;
+        !self.shutdown && *self == frame
+    }
+
+    // Delivery can race a new measurement. Preserve the newer counts while
+    // clearing only the command delivered to this connected document.
+    fn delivered(&mut self, frame: Self) -> bool {
+        if self.shutdown
+            || !self.report.connected
+            || self.report.generation != frame.report.generation
+            || self.pending != frame.pending
+        {
+            return false;
+        }
+        self.pending.take().is_some()
+    }
+
+    // A menu-bar counter is opt-in for one connected document. Preserve the
+    // animation preference and any generic navigation queued for its successor.
+    fn disconnect(&mut self, report: Report) {
+        self.report = report;
+        #[cfg(target_os = "macos")]
+        {
+            self.pin = None;
+        }
+    }
+}
+
 struct Controller {
     inputs: watch::Sender<Inputs>,
+    // Our only lasting reference to the tray; Tauri releases its own on the
+    // main thread after `RunEvent::Exit`. AppKit aborts the process when a
+    // status item is released on another thread, so `render` holds a `Weak`.
+    tray: Mutex<Option<Arc<StatusMenu>>>,
 }
 
 // libappindicator-sys 0.9 panics if dlopen fails, before Tauri can return
@@ -73,9 +130,13 @@ pub(crate) fn install(app: &AppHandle<AppRuntime>) {
     if tray.is_none() && !cfg!(target_os = "macos") {
         return;
     }
+    let painter = tray.as_ref().map(Arc::downgrade).unwrap_or_default();
     app.manage(Controller {
         inputs: inputs.clone(),
+        tray: Mutex::new(tray),
     });
+    #[cfg(target_os = "macos")]
+    menu::dock::install(app);
     let handle = app.clone();
     app.listen("rox-desktop-activity", move |event| {
         let Some(report) = Report::parse(event.payload()) else {
@@ -88,16 +149,11 @@ pub(crate) fn install(app: &AppHandle<AppRuntime>) {
                 return false;
             }
             let first = report.connected && !state.report.connected;
-            if !state.report.accept(report) {
-                return false;
-            }
-            if first {
+            let changed = state.accept(report);
+            if first && changed {
                 resync = Some(report.generation);
             }
-            if !report.connected {
-                state.pending = None;
-            }
-            true
+            changed
         });
         // Reply after releasing the watch lock. The main window always
         // installs its menu listener before publishing its first snapshot.
@@ -105,11 +161,11 @@ pub(crate) fn install(app: &AppHandle<AppRuntime>) {
             let _ = handle.emit_to(
                 EventTarget::webview_window(MAIN),
                 "rox-desktop-open",
-                serde_json::json!({ "generation": generation, "supportsProgress": true }),
+                serde_json::json!({ "generation": generation, "supportsProgress": true, "supportsMaterial": true }),
             );
         }
     });
-    tauri::async_runtime::spawn(render(app.clone(), tray, updates));
+    tauri::async_runtime::spawn(render(app.clone(), painter, updates));
 }
 
 // Reloads and renderer crashes can discard the JS cleanup without destroying
@@ -120,7 +176,7 @@ pub(crate) fn on_document_lost(app: &AppHandle<AppRuntime>, label: &str) {
     {
         controller
             .inputs
-            .send_modify(|v| v.report = v.report.next_document());
+            .send_modify(|v| v.disconnect(v.report.next_document()));
     }
 }
 
@@ -133,7 +189,7 @@ pub(crate) fn on_window(app: &AppHandle<AppRuntime>, label: &str, event: &tauri:
     };
     match event {
         tauri::WindowEvent::Destroyed => controller.inputs.send_modify(|v| {
-            v.report = v.report.next_document();
+            v.disconnect(v.report.next_document());
             v.pending = None;
         }),
         tauri::WindowEvent::Focused(true) => {
@@ -142,23 +198,37 @@ pub(crate) fn on_window(app: &AppHandle<AppRuntime>, label: &str, event: &tauri:
         _ => {}
     }
 }
+
+/// Runs on the main thread, from `RunEvent::Exit`.
 pub(crate) fn shutdown(app: &AppHandle<AppRuntime>) {
     if let Some(controller) = app.try_state::<Controller>() {
         controller.inputs.send_modify(|v| v.shutdown = true);
+
+        let tray = controller
+            .tray
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        drop(tray);
+
         #[cfg(target_os = "macos")]
-        macos::paint("idle", 0, None);
+        {
+            menu::dock::shutdown();
+            macos::paint("idle", 0, None);
+        }
     }
 }
 
 async fn render(
     app: AppHandle<AppRuntime>,
-    tray: Option<Arc<StatusMenu>>,
+    tray: Weak<StatusMenu>,
     mut updates: watch::Receiver<Inputs>,
 ) {
     let started = Instant::now();
     let mut clock = Playback::launch();
     let mut previous = None;
     let mut last_frame = None;
+    let mut last_surface = None;
     #[cfg(target_os = "macos")]
     let mut last_progress = Vec::<u8>::new();
     loop {
@@ -166,20 +236,20 @@ async fn render(
         if input.shutdown {
             break;
         }
-        if input.report.connected
-            && let Some(route) = input.pending
-            && let Some(controller) = app.try_state::<Controller>()
-        {
-            controller.inputs.send_modify(|v| v.pending = None);
-            menu::open_section(&app, route);
-        }
         // AppIndicator writes icon updates to disk, so use one pose per state.
         let now = started.elapsed().as_millis() as u64;
         let tick = clock.tick(input.report, input.paused || cfg!(target_os = "linux"), now);
         let signal = tick.signal;
         let frame = (signal, art::frame_index(signal.track(), tick.frame_ms));
-        let labels = (input.report, input.paused, signal);
-        let redraw = last_frame != Some(frame);
+        let labels = (input, signal);
+        let surface = art::glass::Surface {
+            material: input.report.material,
+            reflections: input.report.reflections.unwrap_or(true)
+                && !input.paused
+                && !input.report.reduced_motion,
+        };
+        let restyle = last_surface != Some(surface);
+        let redraw = last_frame != Some(frame) || restyle;
         let relabel = previous != Some(labels);
         #[cfg(target_os = "macos")]
         let progress = input.report.visible_progress();
@@ -187,14 +257,14 @@ async fn render(
         let redraw_dock = if progress.is_empty() {
             redraw || !last_progress.is_empty()
         } else {
-            progress != last_progress
+            restyle || progress != last_progress || (surface.reflections && redraw)
         };
         #[cfg(not(target_os = "macos"))]
         let redraw_dock = false;
         if redraw || redraw_dock || relabel {
             #[cfg(target_os = "macos")]
             let overlay = if redraw_dock {
-                art::progress::render(progress)
+                art::progress::render(progress, surface, signal.track(), tick.frame_ms)
             } else {
                 None
             };
@@ -202,17 +272,25 @@ async fn render(
             // without playing a backlog of obsolete frames.
             let (done, painted) = oneshot::channel();
             let menu = tray.clone();
+            let handle = app.clone();
             let dispatched = app.run_on_main_thread(move || {
+                let Some(controller) = handle.try_state::<Controller>() else {
+                    return;
+                };
+                if !controller.inputs.borrow().can_present(input) {
+                    let _ = done.send(false);
+                    return;
+                }
+                let menu = menu.upgrade();
                 #[cfg(target_os = "macos")]
                 if redraw_dock {
                     macos::paint(signal.track(), tick.frame_ms, overlay.as_deref());
                 }
-                if redraw {
-                    if let Some(menu) = &menu
-                        && let Err(error) = menu.frame(signal, tick.frame_ms)
-                    {
-                        tracing::debug!(?error, "tray frame unavailable");
-                    }
+                if redraw
+                    && let Some(menu) = &menu
+                    && let Err(error) = menu.frame(signal, tick.frame_ms, surface)
+                {
+                    tracing::debug!(?error, "tray frame unavailable");
                 }
                 if relabel
                     && let Some(menu) = &menu
@@ -220,10 +298,23 @@ async fn render(
                 {
                     tracing::warn!(?error, "could not update tray status");
                 }
-                let _ = done.send(());
+                // Never hold the watch lock while emitting to a webview.
+                if relabel
+                    && input.report.connected
+                    && let Some(route) = input.pending
+                    && menu::open_section(&handle, route)
+                {
+                    controller.inputs.send_if_modified(|v| v.delivered(input));
+                }
+                let _ = done.send(true);
             });
-            if dispatched.is_err() || painted.await.is_err() {
+            if dispatched.is_err() {
                 break;
+            }
+            match painted.await {
+                Ok(true) => {}
+                Ok(false) => continue,
+                Err(_) => break,
             }
             #[cfg(target_os = "macos")]
             if redraw_dock {
@@ -232,6 +323,7 @@ async fn render(
             }
             previous = Some(labels);
             last_frame = Some(frame);
+            last_surface = Some(surface);
         }
         let Some(delay) = tick.wake_ms else {
             if updates.changed().await.is_err() {

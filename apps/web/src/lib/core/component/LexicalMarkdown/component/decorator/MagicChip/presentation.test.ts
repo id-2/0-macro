@@ -1,10 +1,14 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { FoldedMessage } from '@service-agent-fold/generated/types';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   deriveMagicChipPresentation,
   flattenToLine,
   presentationStatus,
 } from './presentation';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const response = (overrides: Partial<FoldedMessage> = {}): FoldedMessage => ({
   agentSessionId: 'session',

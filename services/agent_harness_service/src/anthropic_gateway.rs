@@ -44,9 +44,7 @@ use {
     ai_usage_core::AiFeature,
     ai_usage_core::UsageContext,
     ai_usage_core::UsageRecorder,
-    ai_usage_core::financial::{
-        InvocationId, ProviderModel, RateSnapshot, RateVersion, TokenRates,
-    },
+    ai_usage_core::financial::{InvocationId, ProviderModel, TokenRates},
     ai_usage_core::{ModelPricing, UsageRepo},
 };
 use {brain_gateway_core::rejection::REFUSAL_HEADER, brain_gateway_core::rejection::RefusalCode};
@@ -56,6 +54,7 @@ use limits::CallLimits;
 use usage::{SseUsage, TokenUsage};
 
 pub(crate) mod brain;
+mod cost_bound;
 mod held_send;
 mod limits;
 pub(crate) mod screen_notices;
@@ -816,14 +815,18 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
                 Rejection::SPONSORSHIP_UNPRICEABLE
             })?
             .ok_or(Rejection::SPONSORSHIP_UNPRICEABLE)?;
-        let now = chrono::Utc::now();
-        let snapshot = RateSnapshot {
-            version: RateVersion::new(),
-            model: provider_model,
-            effective_at: now,
-            tokens: rates,
-        };
-        let priced = snapshot.tokens.price(budget).map_err(|error| {
+        // Serialize before reserving so no fallible step remains between a
+        // reserved hold and the send or its proven-unsent release.
+        let rewritten =
+            serde_json::to_vec(&value).map_err(|_| Rejection::SPONSORSHIP_UNPRICEABLE)?;
+        let priced = cost_bound::most_expensive(
+            &value,
+            rewritten.len(),
+            support.input_token_ceiling,
+            budget.output(),
+            rates,
+        )
+        .map_err(|error| {
             tracing::warn!(
                 error = ?error,
                 model = model.pricing_id(),
@@ -838,12 +841,8 @@ async fn forward<Sessions: AgentSessionRepo, Computers: BotComputers>(
             terms_version: grant.terms_version,
             invocation_id: InvocationId::new().as_uuid(),
             amount_micro_usd,
-            expires_at: now + chrono::Duration::minutes(15),
+            expires_at: chrono::Utc::now() + chrono::Duration::minutes(15),
         };
-        // Serialize before reserving so no fallible step remains between a
-        // reserved hold and the send or its proven-unsent release.
-        let rewritten =
-            serde_json::to_vec(&value).map_err(|_| Rejection::SPONSORSHIP_UNPRICEABLE)?;
         let reserved = HeldSend::reserve(
             Arc::clone(gate),
             grant,

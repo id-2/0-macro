@@ -63,7 +63,6 @@ import {
   Switch,
 } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
-import { match } from 'ts-pattern';
 import { AgentPill, AssignToAgentPill } from '../../agent-assignee/AgentPill';
 import {
   agentAssigneeHost,
@@ -73,7 +72,10 @@ import {
 } from '../../agent-assignee/agent-assignee';
 import { useAssigneeEditor } from '../../agent-assignee/assignee-editor-context';
 import { EntityDisplayName } from '../../component/EntityDisplayName';
-import { propertyDisplayName } from '../../utils/system-labels';
+import {
+  emptyPropertyLabel,
+  propertyDisplayName,
+} from '../../utils/system-labels';
 import {
   type CollectionSaveOutcome,
   EntityCollectionProperty,
@@ -822,13 +824,7 @@ function EmptyPropertyValue(props: {
 }) {
   const label = () =>
     props.getEmptyLabel?.(props.property) ??
-    match(props.property.propertyDefinitionId)
-      .with(SYSTEM_PROPERTY_IDS.ASSIGNEES, () => t('viewMenus.unassigned'))
-      .with(SYSTEM_PROPERTY_IDS.STATUS, () => t('tasksView.noStatus'))
-      .with(SYSTEM_PROPERTY_IDS.PRIORITY, () => t('tasksView.noPriority'))
-      .with(SYSTEM_PROPERTY_IDS.DUE_DATE, () => t('tasksView.noDueDate'))
-      .with(SYSTEM_PROPERTY_IDS.PROJECT, () => t('taskProperties.noProject'))
-      .otherwise(() => t('tasksView.notSet'));
+    emptyPropertyLabel(props.property.propertyDefinitionId);
 
   return (
     <PropertyNS.Empty

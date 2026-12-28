@@ -578,7 +578,7 @@ export function CallFollowupDemo() {
   return (
     <div ref={root}>
       <ProductDemo
-        label="Ask @Macro to update a task from a call"
+        label="Ask @Rox to update a task from a call"
         onInteract={playback.pause}
         height={560}
         mobileHeight={600}
@@ -661,7 +661,7 @@ export function CallFollowupDemo() {
               </For>
               <Show when={followups().length > 0}>
                 <p class="text-sm text-ink-muted">
-                  This sample keeps your message here. Open Macro to work with
+                  This sample keeps your message here. Open Rox to work with
                   an agent.
                 </p>
               </Show>

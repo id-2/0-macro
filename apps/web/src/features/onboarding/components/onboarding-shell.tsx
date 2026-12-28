@@ -1,4 +1,6 @@
 import { OnboardingToastStack } from '@app/features/auth/motion/onboarding-toast-stack';
+import { useTitleBarOverPage } from '@components/app/title-bar-context';
+import { hasOverlayTitleBar } from '@core/util/platform';
 import ArrowDownIcon from '@icon/system/regular/arrow-down.svg';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import { cn } from '@ui/utils/classname';
@@ -21,6 +23,8 @@ export function OnboardingShell(props: {
   const explainer = createMemo(() => props.explainer);
   const heroFooter = children(() => props.heroFooter);
   let details!: HTMLDivElement;
+  const underTitleBar = hasOverlayTitleBar();
+  useTitleBarOverPage();
   return (
     <div
       data-theme-light="true"
@@ -56,13 +60,22 @@ export function OnboardingShell(props: {
       `
       }</style>
 
-      {/* On phones, long steps scroll under the back button; fade them out
-        beneath it. Content starts below this band, so nothing is covered at rest. */}
+      {/* On phones, long steps scroll under the back button, and in the macOS
+        app under the window buttons; fade them out beneath those. Content
+        starts below this band, so nothing is covered at rest. */}
       <div
         aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 top-0 z-40 h-22 bg-linear-to-b from-surface from-60% to-transparent sm:hidden"
+        class={cn(
+          'pointer-events-none absolute inset-x-0 top-0 z-40 h-22 bg-linear-to-b from-surface from-60% to-transparent',
+          underTitleBar ? 'sm:h-14' : 'sm:hidden'
+        )}
       />
-      <header class="absolute left-6 top-5 z-50 sm:left-10">
+      <header
+        class={cn(
+          'absolute left-6 z-50 sm:left-10',
+          underTitleBar ? 'top-11' : 'top-5'
+        )}
+      >
         <Show when={props.onBack}>
           <button
             type="button"
@@ -88,7 +101,9 @@ export function OnboardingShell(props: {
         <div
           data-onboarding-hero
           class={cn(
-            'relative z-[3] flex min-h-full items-center justify-center px-6 pt-24',
+            'relative z-[3] flex min-h-full items-center justify-center px-6',
+            // Clear of the back button, which the title bar pushes down.
+            underTitleBar ? 'pt-28' : 'pt-24',
             explainer() ? 'pb-32' : heroFooter() ? 'pb-24' : 'pb-10'
           )}
         >

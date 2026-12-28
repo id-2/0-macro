@@ -4392,6 +4392,9 @@ dependencies = [
  "cursor_api_key",
  "cursor_cloud_agents_core",
  "cursor_cloud_agents_outbound",
+ "daily_briefs_core",
+ "daily_briefs_inbound",
+ "daily_briefs_outbound",
  "datastore_env_vars",
  "decode_jwt",
  "document_storage_rpc",
@@ -4517,6 +4520,9 @@ dependencies = [
  "team_agents_inbound",
  "team_agents_outbound",
  "team_id",
+ "team_usage_core",
+ "team_usage_inbound",
+ "team_usage_outbound",
  "teams_core",
  "teams_inbound",
  "teams_outbound",
@@ -9414,6 +9420,53 @@ dependencies = [
 ]
 
 [[package]]
+name = "daily_briefs_core"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "rootcause",
+ "rox_user_id",
+ "serde",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "workspace-hack",
+]
+
+[[package]]
+name = "daily_briefs_inbound"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "daily_briefs_core",
+ "model_error_response",
+ "rox_authorization_core",
+ "rox_authorization_inbound",
+ "serde",
+ "thiserror 2.0.18",
+ "tracing",
+ "utoipa",
+ "workspace-hack",
+]
+
+[[package]]
+name = "daily_briefs_outbound"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "daily_briefs_core",
+ "rootcause",
+ "rox_db_migrator",
+ "rox_user_id",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "workspace-hack",
+]
+
+[[package]]
 name = "darling"
 version = "0.20.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10712,6 +10765,9 @@ dependencies = [
  "messages_core",
  "messages_inbound",
  "messages_outbound",
+ "messenger_bot_core",
+ "messenger_bot_inbound",
+ "messenger_bot_outbound",
  "mockall",
  "model_notifications",
  "model_owner",
@@ -18972,10 +19028,15 @@ name = "last_online_tracker_core"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "entity_access_core",
  "rootcause",
  "rox_user_id",
+ "serde",
+ "thiserror 2.0.18",
  "tokio",
  "tracing",
+ "utoipa",
+ "uuid",
  "workspace-hack",
 ]
 
@@ -18983,10 +19044,18 @@ dependencies = [
 name = "last_online_tracker_inbound"
 version = "0.1.0"
 dependencies = [
+ "axum",
+ "entity_access_core",
+ "entity_access_inbound",
  "last_online_tracker_core",
+ "model_error_response",
+ "rox_authorization_core",
+ "rox_authorization_inbound",
  "rox_user_id",
+ "thiserror 2.0.18",
  "tokio",
  "tracing",
+ "utoipa",
  "workspace-hack",
 ]
 
@@ -18994,11 +19063,16 @@ dependencies = [
 name = "last_online_tracker_outbound"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "chrono",
  "last_online_tracker_core",
  "redis",
  "rootcause",
+ "rox_db_migrator",
  "rox_user_id",
+ "sqlx",
+ "tracing",
+ "uuid",
  "workspace-hack",
 ]
 
@@ -19398,6 +19472,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "local_services_core"
+version = "0.1.0"
+dependencies = [
+ "rootcause",
+ "serde",
+ "serde_json",
+ "strum 0.27.2",
+ "thiserror 2.0.18",
+ "tokio",
+ "url",
+ "workspace-hack",
+]
+
+[[package]]
+name = "local_services_outbound"
+version = "0.1.0"
+dependencies = [
+ "local_services_core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "workspace-hack",
+]
+
+[[package]]
 name = "local_telemetry_config"
 version = "0.1.0"
 dependencies = [
@@ -19740,6 +19842,8 @@ dependencies = [
  "hex",
  "hosted_runtimes_core",
  "lazy-regex",
+ "local_services_core",
+ "local_services_outbound",
  "macrod_core",
  "messages_core",
  "mimalloc",
@@ -20387,6 +20491,80 @@ dependencies = [
  "system_properties_core",
  "tokio",
  "tracing",
+ "uuid",
+ "wiremock",
+ "workspace-hack",
+]
+
+[[package]]
+name = "messenger_bot_core"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "external_chat_core",
+ "infer 0.19.0",
+ "rootcause",
+ "rox_kms",
+ "rox_user_id",
+ "serde",
+ "strum 0.27.2",
+ "thiserror 2.0.18",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "messenger_bot_inbound"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "external_chat_core",
+ "external_chat_inbound",
+ "messenger_bot_core",
+ "rox_authorization_core",
+ "rox_authorization_inbound",
+ "serde",
+ "utoipa",
+ "workspace-hack",
+]
+
+[[package]]
+name = "messenger_bot_outbound"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "egress_guard",
+ "entity_access_core",
+ "entity_access_db_utils",
+ "entity_kind",
+ "entity_registry_db_utils",
+ "external_chat_core",
+ "external_chat_outbound",
+ "messenger_bot_core",
+ "model_owner",
+ "reqwest 0.13.4",
+ "rootcause",
+ "rox_db_migrator",
+ "rox_kms",
+ "rox_tower_layers",
+ "rox_user_id",
+ "serde",
+ "serde_json",
+ "service_urls",
+ "sha2 0.10.9",
+ "share_permission_db_utils",
+ "sqlx",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
  "uuid",
  "wiremock",
  "workspace-hack",
@@ -30771,6 +30949,65 @@ dependencies = [
  "sqlx",
  "strum 0.27.2",
  "utoipa",
+ "workspace-hack",
+]
+
+[[package]]
+name = "team_usage_core"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "entity_access_core",
+ "rootcause",
+ "rox_user_id",
+ "serde",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "team_usage_inbound"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "bot_id",
+ "chrono",
+ "entity_access_core",
+ "entity_access_inbound",
+ "model_error_response",
+ "model_user",
+ "rootcause",
+ "rox_authorization_core",
+ "rox_authorization_inbound",
+ "rox_user_id",
+ "serde",
+ "team_usage_core",
+ "thiserror 2.0.18",
+ "tokio",
+ "tower 0.5.3",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "team_usage_outbound"
+version = "0.1.0"
+dependencies = [
+ "ai_usage_core",
+ "anyhow",
+ "chrono",
+ "rox_db_migrator",
+ "rox_user_id",
+ "sqlx",
+ "team_usage_core",
+ "tracing",
+ "uuid",
  "workspace-hack",
 ]
 

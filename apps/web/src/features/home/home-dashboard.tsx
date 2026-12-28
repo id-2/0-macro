@@ -5,6 +5,7 @@ import {
 } from '@app/features/agents-view/primitives/composer-draft';
 import { createAgentRosterSource } from '@app/features/agents-view/queries/agent-roster-source';
 import { startPendingSession } from '@app/features/block-agent/context/pending-session';
+import { HomeBrief } from '@app/features/daily-brief/home-brief';
 import {
   driveFolderContent,
   drivePinsContent,
@@ -17,6 +18,7 @@ import {
   tasksTabSearchCodec,
 } from '@app/features/tasks-view/tasks-tab-search';
 import { formatLocale, t } from '@app/lib/i18n';
+import { createSearchParams } from '@app/lib/split-router';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import {
   favoriteSplitContent,
@@ -27,7 +29,9 @@ import { useSplitLayout } from '@components/app/split-layout/layout';
 import { toast } from '@core/component/Toast/Toast';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { useUserId } from '@core/context/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { useOpenDirectMessage } from '@core/util/open-direct-message';
 import { type EntityData, getTaskDueDate, isTaskEntity } from '@entity';
 import type { TaskEntityWithProperties } from '@entity/types/entity';
 import {
@@ -40,7 +44,10 @@ import {
   useHarnessesQuery,
   useHarnessRoundTrip,
 } from '@queries/harnesses/harnesses';
+import { useTeamPresenceQuery } from '@queries/team/activity';
+import { useCurrentTeamQuery } from '@queries/team/teams';
 import type { SoupInitialInput } from '@service-storage/graphql/generated/graphql';
+import { Tabs } from '@ui';
 import { createMemo, mapArray } from 'solid-js';
 import { match, P } from 'ts-pattern';
 import { conversationState } from '../agents-view/core/conversation-state';
@@ -61,6 +68,8 @@ import {
   type RoxdMachine,
   StatusWidget,
 } from './bento/widgets/StatusWidget';
+import { byPresence } from './core/team-online';
+import { type HomePageId, homePageSearch } from './home-page-search';
 import { HOME_BENTO_INPUT } from './queries/home-bento-query';
 import {
   HOME_AGENTS_MAIL_INPUT,
@@ -488,6 +497,86 @@ function FeedHomeWidget() {
   );
 }
 
+/** Who on the team is online. Agents aren't counted. */
+function TeamOnlineWidget() {
+  const viewerId = useUserId();
+  const { openSettings } = useSettingsState();
+  const openDirectMessage = useOpenDirectMessage();
+  const team = useCurrentTeamQuery();
+  const teamId = () => (queryReadyGate(team) ? team.data?.team.id : undefined);
+  const presence = useTeamPresenceQuery(teamId);
+  const people = createMemo(() =>
+    queryReadyGate(presence) ? byPresence(presence.data.members) : []
+  );
+  const withoutTeam = () => queryReadyGate(team) && !team.data;
+
+  const rows = mapArray(
+    () => people().slice(0, LIST_ROWS),
+    (person): HomeListItem => {
+      const name = getDisplayName(tryRoxId(person.userId));
+      const isViewer = person.userId === viewerId();
+      return {
+        id: person.userId,
+        label: isViewer ? `${name} ${t('teamMembers.you')}` : name,
+        badge: person.online ? t('home.teamOnlineNow') : undefined,
+        detail:
+          !person.online && person.lastSeenAt
+            ? compactAge(
+                new Date(person.lastSeenAt).getTime(),
+                Date.now(),
+                formatLocale()
+              )
+            : undefined,
+        onClick: isViewer
+          ? undefined
+          : () => fireAndForget(openDirectMessage(person.userId), 'home'),
+      };
+    }
+  );
+  const checkedAt = () =>
+    queryReadyGate(presence) ? new Date(presence.data.checkedAt) : undefined;
+  const status = (): HomeListState['status'] => {
+    if (withoutTeam() || queryReadyGate(presence)) return 'ready';
+    return team.isError || presence.isError ? 'error' : 'loading';
+  };
+  const openMembers = () =>
+    openSettings(withoutTeam() ? 'Team' : 'Team Members');
+
+  return (
+    <HomeWidgetFrame
+      id="team-online"
+      meta={
+        people().length > 0
+          ? t('home.countOf', {
+              shown: people().filter(({ online }) => online).length,
+              total: people().length,
+            })
+          : undefined
+      }
+      checkedAt={checkedAt()}
+      actions={
+        withoutTeam()
+          ? undefined
+          : [{ label: t('home.teamOnlineAction'), onClick: openMembers }]
+      }
+    >
+      <HomeWidgetList
+        state={{
+          status: status(),
+          items: rows(),
+          stale: presence.isError,
+          retry: () => (team.isError ? team.refetch() : presence.refetch()),
+        }}
+        empty={t('home.teamOnlineEmpty')}
+        emptyAction={{
+          label: t('home.teamOnlineEmptyAction'),
+          onClick: openMembers,
+        }}
+      />
+    </HomeWidgetFrame>
+  );
+}
+
 function HomeWidget(props: { id: HomeWidgetId }) {
   const navigation = useHomeNavigation();
   const section = (viewId: string, label = t('home.open')) => ({
@@ -502,6 +591,7 @@ function HomeWidget(props: { id: HomeWidgetId }) {
     .with('my-tasks', () => <MyTasksWidget />)
     .with('drive-pinned', () => <DrivePinsWidget />)
     .with('feed', () => <FeedHomeWidget />)
+    .with('team-online', () => <TeamOnlineWidget />)
     .with('shortcuts', () => <ShortcutsWidget />)
     .with('video-lessons', () => <VideoLessonsWidget />)
     .with('recent-sessions', (id) => (
@@ -583,10 +673,26 @@ function HomeWidget(props: { id: HomeWidgetId }) {
     .exhaustive();
 }
 
-/** Home as a grid of widgets, each reading its own data while it is shown. */
+/** Home's pages: a grid of widgets and the daily brief. A page reads its data
+ * while it is shown. */
 export function HomeDashboard() {
+  const [search, setSearch] = createSearchParams(homePageSearch);
   return (
     <HomeBentoView
+      pages={
+        <Tabs<HomePageId>
+          size="sm"
+          touch="segmented"
+          aria-label={t('dailyBrief.pages')}
+          value={search.view}
+          onChange={(view) => setSearch({ view })}
+          options={[
+            { value: 'widgets', label: t('dailyBrief.widgets') },
+            { value: 'brief', label: t('dailyBrief.tab') },
+          ]}
+        />
+      }
+      page={search.view === 'brief' ? () => <HomeBrief /> : undefined}
       renderWidget={(id) => <HomeWidget id={id} />}
       renderActivityDock={() => <ActivityDock />}
     />

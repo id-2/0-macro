@@ -74,10 +74,12 @@ final class NotificationsPlugin: Plugin, UNUserNotificationCenterDelegate {
     @objc override public func load(webview: WKWebView) {
         super.load(webview: webview)
         appWebview = webview
+        clearActivity()
         loadObservation = webview.observe(\.isLoading, options: [.new]) { [weak self] _, change in
             guard change.newValue == true, let self else { return }
             // A retained native channel belongs to the previous JavaScript
             // realm. New and old OTA bundles explicitly choose their contract.
+            self.clearActivity()
             self.notificationChannel = nil
             self.launchAware = false
             self.frontendReady = false
@@ -241,6 +243,7 @@ final class NotificationsPlugin: Plugin, UNUserNotificationCenterDelegate {
         let args = try invoke.parseArgs(ConfigureArgs.self)
         DispatchQueue.main.async {
             do {
+                if args.recipientId == nil { self.clearActivity() }
                 try self.store().configureRecipient(args.recipientId)
                 if try self.store().pending(at: Self.nowMs) == nil { self.reveal() }
                 invoke.resolve()

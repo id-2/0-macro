@@ -2,12 +2,16 @@
  * @vitest-environment jsdom
  */
 
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { render, screen } from '@solidjs/testing-library';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   MediaLoadingPlaceholder,
   mediaFileNameFromUrl,
 } from './MediaLoadingPlaceholder';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 describe('MediaLoadingPlaceholder', () => {
   it('reserves a 16:9 card and names the file that is still loading', () => {
@@ -36,9 +40,9 @@ describe('MediaLoadingPlaceholder', () => {
 
 describe('mediaFileNameFromUrl', () => {
   it('keeps a file name and drops opaque ids', () => {
-    expect(
-      mediaFileNameFromUrl('https://files.rox.one/walkthrough.mp4')
-    ).toBe('walkthrough.mp4');
+    expect(mediaFileNameFromUrl('https://files.rox.one/walkthrough.mp4')).toBe(
+      'walkthrough.mp4'
+    );
     expect(
       mediaFileNameFromUrl(
         'https://static-file-service-dev.rox.one/file/499fcf96-b38f-4660-9994-8b6a7da58f13'

@@ -1,6 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { Button } from '@ui';
+import { Button, OptionSelect } from '@ui';
 import { createSignal, For, Show } from 'solid-js';
 import { SettingsCard, SettingsRow, SettingsSection } from '../primitives';
 import { useOptionalAccountScope, useScopedQuery } from './AccountScopeContext';
@@ -175,22 +175,22 @@ function RoxMailInner(props: RoxMailProps) {
                 stackOnNarrow
                 label={t('roxAccount.mailPrimarySenderLabel')}
               >
-                <select
-                  aria-label={t('roxAccount.mailPrimarySenderLabel')}
-                  class="settings-input w-64 max-w-full"
+                <OptionSelect
+                  label={t('roxAccount.mailPrimarySenderLabel')}
+                  class="w-64 max-w-full"
                   disabled={busy()}
+                  options={senderOptions().map((address) => ({
+                    value: address,
+                    label: address,
+                  }))}
                   value={data().primarySender}
-                  onChange={(event) =>
+                  onChange={(address) =>
                     fireAndForget(
-                      handlePrimaryChange(event.currentTarget.value),
+                      handlePrimaryChange(address),
                       'rox-mail-primary-sender'
                     )
                   }
-                >
-                  <For each={senderOptions()}>
-                    {(addr) => <option value={addr}>{addr}</option>}
-                  </For>
-                </select>
+                />
               </SettingsRow>
               <SettingsRow
                 stackOnNarrow

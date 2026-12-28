@@ -37,17 +37,6 @@ const RouteReplaceApps = lazy(
   () => import('../../features/marketing/views/ReplaceAppsPage')
 );
 
-const RouteWallOfLove = lazy(() =>
-  import('../routes/RouteWallOfLove').then((module) => ({
-    default: module.RouteWallOfLove,
-  }))
-);
-
-const RouteJobs = lazy(() =>
-  import('../routes/RouteJobs').then((module) => ({
-    default: module.RouteJobs,
-  }))
-);
 const RouteLegal = lazy(() =>
   import('../routes/RouteLegal').then((module) => ({
     default: module.RouteLegal,
@@ -75,12 +64,19 @@ const RouteTest = lazy(() =>
     default: module.RouteTest,
   }))
 );
-const PostsIndex = lazy(() => import('../../routes/posts/index'));
-const PostPage = lazy(() => import('../../routes/posts/PostPage'));
 const RouteStartupsRedirect = lazy(() =>
   import('../routes/RouteStartupsRedirect').then((module) => ({
     default: module.RouteStartupsRedirect,
   }))
+);
+const RouteChangelog = lazy(
+  () => import('../../features/changelog/views/ChangelogPage')
+);
+const RouteDirectory = lazy(
+  () => import('../../features/directory/views/DirectoryPage')
+);
+const RoutePlugins = lazy(
+  () => import('../../features/plugins/views/PluginsPage')
 );
 const RouteTasks = lazy(() =>
   import('../routes/RouteTasks').then((module) => ({
@@ -144,9 +140,11 @@ const RouteWorkspaceFeature = lazy(
 // prerendered HTML. Otherwise the root paints only the header on a cold visit.
 export function preloadProductRoute(pathname: string) {
   const routes = new Map([
-    ['/wall-of-love', RouteWallOfLove],
     ['/replace-apps', RouteReplaceApps],
     ['/pricing', RoutePricing],
+    ['/changelog', RouteChangelog],
+    ['/directory', RouteDirectory],
+    ['/plugins', RoutePlugins],
     ['/tasks', RouteTasks],
     ['/email', RouteEmail],
     ['/documents', RouteDocuments],
@@ -167,6 +165,8 @@ export function preloadProductRoute(pathname: string) {
     ['/skills', RouteWorkspaceFeature],
     ['/sdk', RouteSdk],
   ]);
+  // Every package has a page of its own.
+  if (pathname.startsWith('/plugins/')) return RoutePlugins.preload();
   return routes.get(pathname.replace(/\/$/, ''))?.preload();
 }
 
@@ -218,7 +218,9 @@ const RootLayout: ParentComponent = (props) => {
   createEffect(() => {
     void location.search;
     void location.pathname;
-    if (!isServer) applyPalette(preferredPalette(), location.pathname);
+    if (!isServer) {
+      applyPalette(preferredPalette(location.pathname), location.pathname);
+    }
   });
   let scrollRef!: HTMLDivElement;
   const [headerCtaActive, setHeaderCtaActive] = createSignal(false);
@@ -332,18 +334,14 @@ export const App: Component<{
   return (
     <Router root={RootLayout} url={props.url}>
       <Route path="/" component={RouteHomepage} />
-      <Route path="/wall-of-love" component={RouteWallOfLove} />
       <Route path="/replace-apps" component={RouteReplaceApps} />
       <Route path="/docs" component={DocumentationPage} />
       <Route path="/docs/*" component={DocumentationPage} />
-      <Route path="/jobs" component={RouteJobs} />
       <Route path="/legal" component={RouteLegal} />
       <Route path="/terms" component={RouteTerms} />
       <Route path="/privacy" component={RoutePrivacy} />
       <Route path="/delete-account" component={RouteDeleteAccount} />
       <Route path="/dpa" component={RouteDpa} />
-      <Route path="/posts" component={PostsIndex} />
-      <Route path="/posts/:slug" component={PostPage} />
       <Route path="/startups" component={RouteStartupsRedirect} />
       <Route path="/tasks" component={RouteTasks} />
       <Route path="/demo" component={RouteDemo} />
@@ -374,6 +372,9 @@ export const App: Component<{
       <Route path="/sdk" component={RouteSdk} />
 
       <Route path="/pricing" component={RoutePricing} />
+      <Route path="/changelog" component={RouteChangelog} />
+      <Route path="/directory" component={RouteDirectory} />
+      <Route path="/plugins/:package?" component={RoutePlugins} />
       <Route path="/download" component={RouteDownload} />
       {/* Paid-social landing page: noindex and kept out of the nav. */}
       <Route path="/tour" component={RouteTour} />

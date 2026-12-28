@@ -476,4 +476,7 @@ export default {
   movePickerMove: 'Переместить',
   movePickerSearchHint: '↑ ↓ выбрать · Enter переместить',
   movePickerNamingHint: 'Enter создать · Esc отмена',
+  saveToKb: 'Сохранить в базу знаний',
+  toastSavedToKb: 'Сохранено в базе знаний',
+  toastSaveToKbFailed: 'Не удалось сохранить письмо в базу знаний',
 };

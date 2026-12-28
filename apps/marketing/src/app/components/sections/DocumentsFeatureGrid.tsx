@@ -418,7 +418,7 @@ export function DocumentsFeatureGrid() {
 
   return (
     <section
-      aria-label="Why Macro Docs"
+      aria-label="Why Rox Docs"
       style={{
         'box-sizing': 'border-box',
         display: 'grid',

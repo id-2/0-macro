@@ -58,6 +58,17 @@ impl LastOnlineRepo for MockRepo {
     ) -> Result<Option<DateTime<Utc>>, Report> {
         Ok(self.data.lock().unwrap().get(user.as_ref()).copied())
     }
+
+    async fn get_last_online_many(
+        &self,
+        users: &[RoxUserIdStr<'static>],
+    ) -> Result<Vec<Option<DateTime<Utc>>>, Report> {
+        let data = self.data.lock().unwrap();
+        Ok(users
+            .iter()
+            .map(|user| data.get(user.as_ref()).copied())
+            .collect())
+    }
 }
 
 fn test_user() -> RoxUserIdStr<'static> {

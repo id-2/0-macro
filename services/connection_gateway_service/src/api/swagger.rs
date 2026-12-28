@@ -39,6 +39,7 @@ impl Modify for SecurityAddon {
             message::batch_send_message_handler,
             message::broadcast_message_handler,
             entities::get_entity_handler,
+            last_online_tracker_inbound::axum_router::get_team_presence_handler::<crate::context::TeamPresence, crate::context::EntityAccess, crate::context::AuthorizationService>,
         ),
         components(
             schemas(
@@ -60,6 +61,9 @@ impl Modify for SecurityAddon {
 
                 StreamEvent,
                 StreamItem,
+
+                last_online_tracker_core::team_presence::TeamPresence,
+                last_online_tracker_core::team_presence::TeamMemberPresence,
             ),
         ),
         tags(

@@ -903,6 +903,12 @@ impl Modify for StableTags {
         whatsapp_linked_inbound::router::lookup,
         whatsapp_linked_inbound::router::import_history,
 
+        // Messenger bots people connect
+        messenger_bot_inbound::router::bots,
+        messenger_bot_inbound::router::connect,
+        messenger_bot_inbound::router::disconnect,
+        messenger_bot_inbound::router::chats,
+
         access_requests_inbound::axum_router::state_handler,
         access_requests_inbound::axum_router::submit_handler,
         access_requests_inbound::axum_router::cancel_handler,

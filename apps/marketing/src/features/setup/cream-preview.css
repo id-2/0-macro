@@ -121,21 +121,6 @@ html[data-palette='cream'] .homepage-screen {
    that runs off the edge. A dark window hides it; a light one does not. */
 html[data-palette='cream'] .homepage-screen { clip-path: border-box; }
 
-/* ---- Wall of love ----------------------------------------------------- */
-html[data-palette='cream'] .wall-of-love {
-  --love-accent: #a8506b;
-  --love-intro: var(--site-body-ink);
-  --love-quote: #33312e;
-  --love-card-fill: rgb(250 249 248 / 72%);
-  --love-rim: 29 28 26;
-}
-/* The monograms keep white initials, so their tints turn opaque and deeper. */
-html[data-palette='cream'] .love-avatar { --initial-top: #857a80; --initial-bottom: #675f65; }
-html[data-palette='cream'] .love-card { box-shadow: 0 4px 12px -8px #0005; }
-html[data-palette='cream'] .love-card::before { content: none; }
-html[data-palette='cream'] .love-card:nth-child(3n + 2) .love-avatar { --initial-top: #76828d; --initial-bottom: #58636f; }
-html[data-palette='cream'] .love-card:nth-child(3n) .love-avatar { --initial-top: #7f8376; --initial-bottom: #5f6659; }
-
 /* ---- Page aura ---------------------------------------------------------
    The per-page color wash and the homepage's section ovals are tuned for
    black, where they read as a glow. On cream the same strength shifts the
@@ -503,14 +488,12 @@ html[data-palette='cream'] .homepage-sheet-toolbar .homepage-sheet-tool {
 html[data-palette='cream'] :is(
   h1, h2, h3,
   [class*='font-[Roboto_Slab'],
-  .homepage-testimonials blockquote,
   .unification-before,
   .sales-calc-saved strong
 ),
 html[data-palette='cream'] :is(
   h1, h2, h3,
   [class*='font-[Roboto_Slab'],
-  .homepage-testimonials blockquote,
   .unification-before,
   .sales-calc-saved strong
 ) :is(span, em, strong, a) {

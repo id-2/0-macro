@@ -38,7 +38,7 @@ lists what this group may depend on. `just hakari` reports edges that break it.
 | [`contacts/core`](contacts/core/AGENTS.md) (package `contacts_core`) | Part of Contacts: the contact graph, meaning who each user knows, built from message and call activity and explicit relationships. |
 | [`contacts/inbound`](contacts/inbound/AGENTS.md) (package `contacts_inbound`) | Part of Contacts: the HTTP handlers, router, DTOs and Swagger, and the SQS worker that ingests contact-affecting events (feature `worker`), both driving … |
 | [`contacts/outbound`](contacts/outbound/AGENTS.md) (package `contacts_outbound`) | Part of Contacts: the adapters behind `contacts_core`'s ports. |
-| [`external_chat`](external_chat/AGENTS.md) | External chats: a chat from another messaging service (WhatsApp is the one provider) added to Macro as an independently shared `ExternalChat` entity. |
+| [`external_chat`](external_chat/AGENTS.md) | External chats: a chat from another messaging service (WhatsApp, or a messenger through a bot) added to Macro as an independently shared `ExternalChat` entity. |
 | [`external_chat/core`](external_chat/core/AGENTS.md) (package `external_chat_core`) | Part of `external_chat`: the domain: models, ports and services. No I/O. |
 | [`external_chat/inbound`](external_chat/inbound/AGENTS.md) (package `external_chat_inbound`) | Part of `external_chat`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
 | [`external_chat/outbound`](external_chat/outbound/AGENTS.md) (package `external_chat_outbound`) | Part of `external_chat`: the outbound adapters behind the core's ports: storage, queues and external clients. |
@@ -48,6 +48,10 @@ lists what this group may depend on. `just hakari` reports edges that break it.
 | [`messages/core`](messages/core/AGENTS.md) (package `messages_core`) | Part of `messages`: the domain: models, ports and services. No direct adapter I/O. |
 | [`messages/inbound`](messages/inbound/AGENTS.md) (package `messages_inbound`) | Part of `messages`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
 | [`messages/outbound`](messages/outbound/AGENTS.md) (package `messages_outbound`) | Part of `messages`: the outbound adapters behind the core's ports: storage, queues and external clients. |
+| [`messenger_bot`](messenger_bot/AGENTS.md) | External chats of messengers reached through a person's own bot (Telegram, MAX, VK Teams, Bitrix24, Lark): connecting, the bot's chats, polling, the send outbox. Off until configured. |
+| [`messenger_bot/core`](messenger_bot/core/AGENTS.md) (package `messenger_bot_core`) | Part of `messenger_bot`: the domain: models, ports and services. No I/O. |
+| [`messenger_bot/inbound`](messenger_bot/inbound/AGENTS.md) (package `messenger_bot_inbound`) | Part of `messenger_bot`: the `/messenger-bots` routes. |
+| [`messenger_bot/outbound`](messenger_bot/outbound/AGENTS.md) (package `messenger_bot_outbound`) | Part of `messenger_bot`: storage, token sealing and the messengers' HTTP adapters. |
 | [`slack_integration`](slack_integration/AGENTS.md) | Part of the channels/chat (messaging) feature — lets a team bring its Slack history into Macro. |
 | [`slack_integration/core`](slack_integration/core/AGENTS.md) (package `slack_integration_core`) | Part of `slack_integration`: the domain: models, ports and services. No I/O. |
 | [`slack_integration/inbound`](slack_integration/inbound/AGENTS.md) (package `slack_integration_inbound`) | Part of `slack_integration`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |

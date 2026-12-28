@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT remote_id, kind, title, member, can_post, last_activity_at, chat_id\n            FROM messenger_bot_chat WHERE account_id = $1 ORDER BY last_activity_at DESC, remote_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "remote_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "member",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "can_post",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "last_activity_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "chat_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "824800fb0c5411a049bd585aad04a0921b109c8e5e0b1f3e1928f0777dcfecd9"
+}

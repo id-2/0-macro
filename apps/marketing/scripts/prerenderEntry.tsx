@@ -13,8 +13,12 @@ import {
   consumeServerSeo,
   type PageSeo,
 } from '../src/app/utils/utilSeo';
+import {
+  type Catalog,
+  packagePath,
+} from '../src/features/plugins/core/catalog';
+import catalog from '../src/features/plugins/data/catalog.json';
 import { themes } from '../src/lib/theme/signals/themeSignals';
-import { posts } from '../src/routes/posts/registry';
 
 export type { PageSeo };
 export { buildSeoTagsHtml, canonicalUrl };
@@ -26,11 +30,9 @@ export async function renderPage(
   return { html, seo: consumeServerSeo() };
 }
 
-/** Routes for every published post, straight from the registry. */
-export const postRoutes: string[] = posts.map((p) => `/posts/${p.meta.slug}`);
-
-export const postDates: Record<string, string | undefined> = Object.fromEntries(
-  posts.map((p) => [`/posts/${p.meta.slug}`, p.meta.date])
+/** A page for every package of the catalog. */
+export const pluginRoutes: string[] = (catalog as Catalog).packages.map(
+  packagePath
 );
 
 /**

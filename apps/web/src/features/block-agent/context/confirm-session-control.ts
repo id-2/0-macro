@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { AgentSession } from '@core/agent-session/AgentSession';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { type Span, Telemetry } from '@rox-one/observability';
@@ -95,7 +96,7 @@ async function awaitConfirmation(
         finish(
           error instanceof Error
             ? error
-            : new Error('Could not confirm the session setting.')
+            : new Error(t('agentSession.settingUnconfirmed'))
         );
       }
     };
@@ -123,7 +124,7 @@ async function awaitConfirmation(
         if (!finished) {
           session.retract(actionId);
           span.setAttr('agent.control.outcome', 'retracted');
-          finish(new Error('The agent did not confirm the selected setting.'));
+          finish(new Error(t('agentSession.settingNotConfirmed')));
         }
       }
     };

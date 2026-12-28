@@ -20,6 +20,7 @@ files:
   - apps/web/src/features/agent-evidence/core/**
   - apps/web/src/features/agent-creator/core/**
   - 'apps/web/src/features/{time-tracking,task-templates}/core/**'
+  - apps/web/src/features/examples/core/**
   - apps/web/src/features/entity-appearance/core/**
   - apps/web/src/features/passwords/core/**
   - apps/web/src/features/agent-requests/core/**
@@ -50,6 +51,7 @@ files:
   - apps/web/src/features/block-spreadsheet/core/**
   - apps/web/src/features/property/tags/core/**
   - apps/web/src/features/activity/core/**
+  - apps/web/src/features/daily-brief/core/**
   - apps/web/src/features/drive-view/core/**
   - apps/web/src/features/email-message/core/**
   - apps/web/src/features/email-thread/core/**

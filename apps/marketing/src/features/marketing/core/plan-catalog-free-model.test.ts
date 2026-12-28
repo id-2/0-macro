@@ -1,6 +1,18 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import cognition from '../../../../../../packages/sdk/specs/cognition.json';
 import { catalogRow, PLAN_CATALOG } from './plan-catalog';
+
+// Read, not imported: the website must not import from another package.
+const cognition = JSON.parse(
+  readFileSync(
+    path.resolve(
+      import.meta.dirname,
+      '../../../../../../packages/sdk/specs/cognition.json'
+    ),
+    'utf8'
+  )
+);
 
 /** Public names of the ids the backend may publish as its free model. */
 const PUBLIC_NAMES: Record<string, string> = {

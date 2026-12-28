@@ -1,3 +1,4 @@
+import '@app/lib/i18n/vitest.setup';
 import type { DatabaseDetail } from '@service-storage/generated/schemas/databaseDetail';
 import { fireEvent, render, waitFor } from '@solidjs/testing-library';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';

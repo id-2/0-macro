@@ -14522,6 +14522,11 @@ export type ExternalChatCapabilities = {
      */
     attachmentTypes: Array<string>;
     /**
+     * Maximum characters under a file, counted the same way; `null` when the
+     * text limits apply.
+     */
+    captionLimitChars?: number | null;
+    /**
      * Attachments per send.
      */
     maxAttachments: number;
@@ -14537,6 +14542,11 @@ export type ExternalChatCapabilities = {
      * Maximum UTF-8 bytes per text send.
      */
     textLimitBytes: number;
+    /**
+     * Maximum characters per text send, in UTF-16 code units, for a provider
+     * that counts characters; `null` when only the byte limit applies.
+     */
+    textLimitChars?: number | null;
 };
 
 /**
@@ -14932,7 +14942,7 @@ export type ExternalChatPollOption = {
 /**
  * The messaging service an external chat lives in.
  */
-export type ExternalChatProvider = 'whatsapp';
+export type ExternalChatProvider = 'whatsapp' | 'telegram' | 'max' | 'vk_teams' | 'bitrix24' | 'lark';
 
 /**
  * Grouped reactions.
@@ -36030,6 +36040,187 @@ export type ViewDisplay = {
 
 export type U32 = number;
 
+/**
+ * A bot a person connected.
+ */
+export type MessengerBotAccount = {
+    /**
+     * The bot's id at the messenger.
+     */
+    botId: string;
+    /**
+     * When it was last connected.
+     */
+    connectedAt: string;
+    /**
+     * Changes with every connect and disconnect; a disconnect names it.
+     */
+    generation: number;
+    /**
+     * Account id.
+     */
+    id: string;
+    /**
+     * Why reading does not work now: a stable code, `null` while it works.
+     */
+    lastError?: string | null;
+    /**
+     * The last time its events were read; `null` before the first read.
+     */
+    lastSyncedAt?: string | null;
+    /**
+     * Its name.
+     */
+    name: string;
+    /**
+     * The messenger.
+     */
+    provider: ExternalChatProvider;
+    /**
+     * It receives every message of its groups; `null` when the messenger
+     * does not say.
+     */
+    readsAllMessages?: boolean | null;
+    /**
+     * Address of the messenger's server the bot belongs to.
+     */
+    server: string;
+    /**
+     * Current state.
+     */
+    state: MessengerBotState;
+    /**
+     * The person who connected it, the only one who sends with it.
+     */
+    userId: string;
+    /**
+     * Its public handle, without `@`.
+     */
+    username?: string | null;
+};
+
+/**
+ * A chat the caller's bot is or was in.
+ */
+export type MessengerBotChat = {
+    /**
+     * The bot may write in it.
+     */
+    canPost: boolean;
+    /**
+     * The external chat, once added.
+     */
+    chatId?: string | null;
+    /**
+     * Group or direct chat.
+     */
+    kind: ExternalChatKind;
+    /**
+     * When something last happened in it.
+     */
+    lastActivityAt: string;
+    /**
+     * The bot is in it.
+     */
+    member: boolean;
+    /**
+     * Its name at the messenger.
+     */
+    name: string;
+    /**
+     * `remoteId` to add it with.
+     */
+    remoteId: string;
+};
+
+/**
+ * What the owner entered to connect their bot.
+ */
+export type MessengerBotConnect = {
+    /**
+     * Values by field name, as `GET /messenger-bots` lists the fields. A
+     * token is sealed at once and never returned.
+     */
+    fields: {
+        [key: string]: string;
+    };
+};
+
+/**
+ * What a messenger's official bot API allows, for the person to read before
+ * connecting.
+ */
+export type MessengerBotDescriptor = {
+    /**
+     * Limits of a send.
+     */
+    capabilities: ExternalChatCapabilities;
+    /**
+     * What the person enters.
+     */
+    fields: Array<MessengerBotField>;
+    /**
+     * The messenger lists the bot's chats. Otherwise a chat appears once
+     * something happens in it after the bot joined.
+     */
+    listsChats: boolean;
+    /**
+     * The messenger.
+     */
+    provider: ExternalChatProvider;
+    /**
+     * Deletions made in the messenger reach Macro.
+     */
+    reportsDeletions: boolean;
+    /**
+     * Edits made in the messenger reach Macro.
+     */
+    reportsEdits: boolean;
+};
+
+/**
+ * The connection the owner deliberately ends.
+ */
+export type MessengerBotDisconnect = {
+    /**
+     * Fences a retry against a later reconnect.
+     */
+    generation: number;
+};
+
+/**
+ * A value the person enters to connect their bot.
+ */
+export type MessengerBotField = {
+    /**
+     * Key in the connect request; the app words its label from it.
+     */
+    name: string;
+    /**
+     * Hide it while typing; it is sealed and never shown again.
+     */
+    secret: boolean;
+};
+
+/**
+ * Whether Macro may use the bot.
+ */
+export type MessengerBotState = 'connected' | 'signed_out' | 'disconnected';
+
+/**
+ * The messengers that are on, and the caller's bots.
+ */
+export type MessengerBots = {
+    /**
+     * The caller's newest bot of each messenger, in any state.
+     */
+    accounts: Array<MessengerBotAccount>;
+    /**
+     * Messengers this deployment turned on; empty when none is.
+     */
+    messengers: Array<MessengerBotDescriptor>;
+};
+
 export type ListAccountManagersData = {
     body?: never;
     path?: never;
@@ -54928,3 +55119,61 @@ export type GetOfficeProjectionResponses = {
 };
 
 export type GetOfficeProjectionResponse = GetOfficeProjectionResponses[keyof GetOfficeProjectionResponses];
+
+export type MessengerBotsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/messenger-bots';
+};
+
+export type MessengerBotsResponses = {
+    200: MessengerBots;
+};
+
+export type MessengerBotsResponse = MessengerBotsResponses[keyof MessengerBotsResponses];
+
+export type MessengerBotChatsData = {
+    body?: never;
+    path: {
+        provider: ExternalChatProvider;
+    };
+    query?: never;
+    url: '/messenger-bots/{provider}/chats';
+};
+
+export type MessengerBotChatsResponses = {
+    200: Array<MessengerBotChat>;
+};
+
+export type MessengerBotChatsResponse = MessengerBotChatsResponses[keyof MessengerBotChatsResponses];
+
+export type MessengerBotConnectData = {
+    body: MessengerBotConnect;
+    path: {
+        provider: ExternalChatProvider;
+    };
+    query?: never;
+    url: '/messenger-bots/{provider}/connect';
+};
+
+export type MessengerBotConnectResponses = {
+    200: MessengerBotAccount;
+};
+
+export type MessengerBotConnectResponse = MessengerBotConnectResponses[keyof MessengerBotConnectResponses];
+
+export type MessengerBotDisconnectData = {
+    body: MessengerBotDisconnect;
+    path: {
+        provider: ExternalChatProvider;
+    };
+    query?: never;
+    url: '/messenger-bots/{provider}/disconnect';
+};
+
+export type MessengerBotDisconnectResponses = {
+    204: void;
+};
+
+export type MessengerBotDisconnectResponse = MessengerBotDisconnectResponses[keyof MessengerBotDisconnectResponses];

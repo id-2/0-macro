@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import {
   type DocumentPreviewContentProps,
@@ -8,11 +9,11 @@ import { HoverCard } from '@core/component/HoverCard';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { openInNewSplitForMention } from '@core/util/openInNewSplit';
 import { useNativeSplitNavigationHandler } from '@core/util/useSplitNavigationHandler';
+import { useAgentSessionMentionPreview } from '@queries/agent-session/mentions';
 import {
   $isAgentSessionMentionNode,
   type AgentSessionMentionDecoratorProps,
 } from '@rox-one/lexical-core';
-import { useAgentSessionMentionPreview } from '@queries/agent-session/mentions';
 import {
   $getNodeByKey,
   $isRootOrShadowRoot,
@@ -56,10 +57,11 @@ export function AgentSessionMention(props: AgentSessionMentionDecoratorProps) {
   };
   const label = () => {
     const current = preview();
-    if (current?.access === 'no_access') return 'Private agent session';
-    if (current?.access === 'does_not_exist') return 'Deleted agent session';
-    if (query.isError) return 'Agent session unavailable';
-    return session()?.name || props.label || 'Agent session';
+    if (current?.access === 'no_access') return t('agentChip.privateSession');
+    if (current?.access === 'does_not_exist')
+      return t('agentChip.deletedSession');
+    if (query.isError) return t('agentChip.sessionUnavailable');
+    return session()?.name || props.label || t('agentChip.session');
   };
   const selected = () =>
     wrapper?.selection?.type === 'node' &&

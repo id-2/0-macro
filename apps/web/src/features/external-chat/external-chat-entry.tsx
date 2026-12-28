@@ -24,7 +24,7 @@ export function ExternalChatSkeleton(props: { leading?: JSX.Element } = {}) {
       />
       <div class="flex min-h-0 flex-1 items-end justify-center overflow-hidden px-2 pb-4 touch:pb-(--mobile-content-inset-bottom)">
         <Skeleton.List
-          label="Loading conversation"
+          label={t('common.loadingConversation')}
           variant="channel-message"
           count={3}
           class="macro-message-width"

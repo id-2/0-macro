@@ -36,6 +36,7 @@ import TextAlignLeft from '@icon/system/regular/text-align-left.svg';
 import TextAlignRight from '@icon/system/regular/text-align-right.svg';
 import Unite from '@icon/system/regular/unite.svg';
 import { Button } from '@ui/components/Button';
+import { OptionSelect } from '@ui/components/OptionSelect';
 import { type Component, For, type JSX, Show } from 'solid-js';
 import type { Rect } from '../core/geometry';
 import type { Arrangement } from '../core/layers';
@@ -429,26 +430,18 @@ function TextSections(props: {
           }
         />
         <div class="grid grid-cols-2 gap-1.5">
-          <select
-            aria-label="Font style"
-            data-testid="ai-font-style"
-            class="min-w-0 rounded-md bg-inset px-1.5 py-1 text-ink outline-none"
-            value={props.text.style}
+          <OptionSelect
+            label="Font style"
+            testId="ai-font-style"
+            size="sm"
             disabled={!props.editable}
-            onChange={(e) =>
-              props.actions.onText({ style: e.currentTarget.value }, false)
-            }
-          >
-            <For
-              each={
-                props.text.styles.includes(props.text.style)
-                  ? props.text.styles
-                  : [props.text.style, ...props.text.styles]
-              }
-            >
-              {(s) => <option value={s}>{s}</option>}
-            </For>
-          </select>
+            options={(props.text.styles.includes(props.text.style)
+              ? props.text.styles
+              : [props.text.style, ...props.text.styles]
+            ).map((style) => ({ value: style, label: style }))}
+            value={props.text.style}
+            onChange={(style) => props.actions.onText({ style }, false)}
+          />
           <NumberField
             label="pt"
             value={round(props.text.size)}
@@ -623,18 +616,17 @@ export function PropertiesPanel(props: {
                   testId="ai-field-opacity"
                   onChange={(v, live) => props.editable && a.onOpacity(v, live)}
                 />
-                <select
-                  aria-label="Blending mode"
-                  data-testid="ai-blend"
-                  class="min-w-0 rounded-md bg-inset px-1.5 py-1 text-ink outline-none"
-                  value={m().blend ?? 'normal'}
+                <OptionSelect
+                  label="Blending mode"
+                  testId="ai-blend"
+                  size="sm"
                   disabled={!props.editable}
-                  onChange={(e) => a.onBlend(e.currentTarget.value)}
-                >
-                  <For each={Object.entries(BLEND_LABELS)}>
-                    {([value, label]) => <option value={value}>{label}</option>}
-                  </For>
-                </select>
+                  options={Object.entries(BLEND_LABELS).map(
+                    ([value, label]) => ({ value, label })
+                  )}
+                  value={m().blend ?? 'normal'}
+                  onChange={(blend) => a.onBlend(blend)}
+                />
               </div>
             )}
           </Show>

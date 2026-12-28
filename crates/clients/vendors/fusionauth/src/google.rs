@@ -55,7 +55,7 @@ impl FusionAuthClient {
     #[tracing::instrument(skip(self, id_token))]
     pub fn parse_google_id_token(&self, id_token: &str) -> Result<oauth::GoogleUserInfo> {
         let result = oauth::decode_google_id_token(id_token).map_err(|e| {
-            tracing::error!(error=?e, "unable to parse google id token");
+            tracing::error!(error=%e, "unable to parse google id token");
             FusionAuthClientError::Generic(GenericErrorResponse {
                 message: e.to_string(),
             })

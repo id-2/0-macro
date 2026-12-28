@@ -364,7 +364,7 @@ function WorkspaceSidebarOther(props: {
                         active={w.selected() === session.id}
                         onClick={() => {
                           w.setAgentMode(
-                            session.runtime === 'Macro' ? 'work' : 'code'
+                            session.runtime === 'Rox' ? 'work' : 'code'
                           );
                           props.navigate('agents', session.id);
                         }}
@@ -464,7 +464,7 @@ function WorkspaceSidebarOther(props: {
             <Group title="Calendars">
               <div class="flex items-center gap-2 px-2 py-2 text-sm">
                 <Calendar class="size-4" />
-                jacob@coparse.com
+                jacob@rox.one
               </div>
               <label class="flex items-center gap-2 px-2 text-sm">
                 <input

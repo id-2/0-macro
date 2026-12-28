@@ -2,12 +2,8 @@ import { t } from '@app/lib/i18n';
 import { useMaybeBlockId } from '@core/block';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
-import CaretDownIcon from '@icon/system/regular/caret-down.svg';
-import CheckIcon from '@icon/system/regular/check.svg';
 import SlidersIcon from '@icon/system/regular/sliders-horizontal.svg';
 import XIcon from '@icon/system/regular/x.svg';
-import type { CollectionNode } from '@kobalte/core';
-import { Select } from '@kobalte/core/select';
 import { queryReadyGate } from '@queries/gate';
 import {
   useCreatePropertyDefinitionMutation,
@@ -21,13 +17,12 @@ import type { PropertyDataType } from '@service-properties/generated/schemas/pro
 import type { PropertyDefinition } from '@service-properties/generated/schemas/propertyDefinition';
 import type { PropertyDefinitionResponse } from '@service-properties/generated/schemas/propertyDefinitionResponse';
 import {
-  addCtrlJKMenuNavigation,
   Button,
   CommandMenuShell,
   cn,
   Dialog,
   Hotkey,
-  Layer,
+  OptionSelect,
   Tabs,
 } from '@ui';
 import {
@@ -38,7 +33,6 @@ import {
   Index,
   type JSX,
   Match,
-  onCleanup,
   Show,
   Switch,
 } from 'solid-js';
@@ -64,9 +58,6 @@ import {
 import { propertyDisplayName } from '../../utils/system-labels';
 
 type DataTypeValue = PropertyTypeValue;
-type DataTypeOption = ReturnType<
-  typeof getPropertyDataTypeDropdownOptions
->[number];
 
 type Option<T> = {
   id: string;
@@ -675,77 +666,23 @@ export const CreatePropertyModal: Component<CreatePropertyModalProps> = (
             </Switch>
 
             <EditorRow label={t('taskProperties.fieldType')}>
-              <Select<DataTypeOption>
+              <OptionSelect
+                label={t('taskProperties.fieldType')}
+                size="row"
                 options={dataTypeDropdownOptions}
-                value={selectedDataTypeOption()}
-                onChange={(option) => {
-                  if (!option) return;
-                  setSelectedDataType(option.value);
-                  resetOptionsForType(option.value);
+                value={selectedDataTypeOption().value}
+                onChange={(type) => {
+                  setSelectedDataType(type);
+                  resetOptionsForType(type);
                   setIsMultiSelect(false);
                 }}
-                optionValue="value"
-                optionTextValue="label"
-                gutter={4}
-                placement="bottom-start"
-                itemComponent={(itemProps: {
-                  item: CollectionNode<DataTypeOption>;
-                }) => (
-                  <Select.Item
-                    item={itemProps.item}
-                    class="flex w-full cursor-default items-center justify-between gap-2 rounded-lg p-1.5 px-2 text-left text-sm font-normal text-ink outline-none data-highlighted:bg-ink/5 data-disabled:cursor-not-allowed data-disabled:opacity-50"
-                  >
-                    <div class="flex min-w-0 items-center gap-2">
-                      <PropertyDataTypeIcon
-                        property={dataTypeIconProperty(
-                          itemProps.item.rawValue.value
-                        )}
-                        class="size-4 shrink-0 text-ink-muted"
-                      />
-                      <Select.ItemLabel class="truncate">
-                        {itemProps.item.rawValue.label}
-                      </Select.ItemLabel>
-                    </div>
-                    <Select.ItemIndicator>
-                      <CheckIcon class="size-3 shrink-0" />
-                    </Select.ItemIndicator>
-                  </Select.Item>
+                icon={(type) => (
+                  <PropertyDataTypeIcon
+                    property={dataTypeIconProperty(type)}
+                    class="size-4 text-ink-muted"
+                  />
                 )}
-              >
-                <Select.Trigger class="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-edge-muted bg-surface px-3 text-left text-sm text-ink outline-none hover:bg-hover focus-visible:border-accent data-expanded:bg-hover">
-                  <Select.Value<DataTypeOption>>
-                    {(state) => (
-                      <span class="flex min-w-0 items-center gap-2">
-                        <PropertyDataTypeIcon
-                          property={dataTypeIconProperty(
-                            state.selectedOption().value
-                          )}
-                          class="size-4 shrink-0 text-ink-muted"
-                        />
-                        <span class="truncate">
-                          {state.selectedOption().label}
-                        </span>
-                      </span>
-                    )}
-                  </Select.Value>
-                  <CaretDownIcon class="size-3 shrink-0 text-ink-muted" />
-                </Select.Trigger>
-                <Select.Portal>
-                  <Layer depth={3}>
-                    <Select.Content
-                      class="menu-surface z-action-menu min-w-56 overflow-y-auto p-1.5 menu-open-animation"
-                      ref={(el) => {
-                        const clean = addCtrlJKMenuNavigation(el, () => ({
-                          wrap: true,
-                        }));
-                        onCleanup(clean);
-                      }}
-                    >
-                      <Select.Listbox class="flex flex-col gap-(--app-border-width)" />
-                    </Select.Content>
-                  </Layer>
-                </Select.Portal>
-              </Select>
+              />
             </EditorRow>
 
             <Show when={hasTeam()}>
