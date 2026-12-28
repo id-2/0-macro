@@ -33,8 +33,9 @@ export function useSuggestedEditsQuery(
   rootId: Accessor<string>,
   enabled: Accessor<boolean>
 ) {
-  return useQuery(() =>
-    suggestedEditsQueryOptions(documentId(), rootId(), enabled())
+  return useQuery(
+    () => suggestedEditsQueryOptions(documentId(), rootId(), enabled()),
+    () => queryClient
   );
 }
 
@@ -52,29 +53,32 @@ export function invalidateSuggestedEdits(documentId: string, rootId: string) {
 export function useDecideSuggestedEditMutation(
   onRefused: (error: unknown) => void
 ) {
-  return useMutation(() => ({
-    mutationFn: (input: {
-      documentId: string;
-      rootId: string;
-      messageId: string;
-      decision: SuggestedEditDecision;
-    }) =>
-      suggestedEditsClient.decide(
-        input.documentId,
-        input.messageId,
-        input.decision
-      ),
-    onSuccess: (decided, input) => {
-      queryClient.setQueryData<SuggestedEdit[]>(
-        messageKeys.suggestedEdits(input.documentId, input.rootId).queryKey,
-        (edits) =>
-          edits?.map((edit) =>
-            edit.messageId === decided.messageId ? decided : edit
-          )
-      );
-    },
-    onError: onRefused,
-    onSettled: (_decided, _error, input) =>
-      invalidateSuggestedEdits(input.documentId, input.rootId),
-  }));
+  return useMutation(
+    () => ({
+      mutationFn: (input: {
+        documentId: string;
+        rootId: string;
+        messageId: string;
+        decision: SuggestedEditDecision;
+      }) =>
+        suggestedEditsClient.decide(
+          input.documentId,
+          input.messageId,
+          input.decision
+        ),
+      onSuccess: (decided, input) => {
+        queryClient.setQueryData<SuggestedEdit[]>(
+          messageKeys.suggestedEdits(input.documentId, input.rootId).queryKey,
+          (edits) =>
+            edits?.map((edit) =>
+              edit.messageId === decided.messageId ? decided : edit
+            )
+        );
+      },
+      onError: onRefused,
+      onSettled: (_decided, _error, input) =>
+        invalidateSuggestedEdits(input.documentId, input.rootId),
+    }),
+    () => queryClient
+  );
 }
