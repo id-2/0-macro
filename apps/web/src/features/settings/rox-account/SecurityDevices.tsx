@@ -13,6 +13,11 @@ import {
   useScopedDraft,
   useScopedQuery,
 } from './AccountScopeContext';
+import {
+  formatSecurityDate,
+  sessionDescription,
+  sessionTitle,
+} from './session-display';
 import type { SecurityDevicesSnapshot } from './types';
 
 export function SecurityDevices() {
@@ -199,7 +204,7 @@ export function SecurityDevices() {
                     stackOnNarrow
                     label={t('roxAccount.securityAddPasskey')}
                   >
-                    <div class="flex items-center gap-2">
+                    <div class="flex min-w-0 flex-wrap items-center gap-2">
                       <input
                         type="text"
                         aria-label={t('roxAccount.securityAddPasskey')}
@@ -237,13 +242,13 @@ export function SecurityDevices() {
                             when={renamingId() === passkey.id}
                             fallback={passkey.name}
                           >
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
                               <input
                                 type="text"
                                 aria-label={t(
                                   'roxAccount.securityRenamePasskey'
                                 )}
-                                class="settings-input w-48"
+                                class="settings-input w-48 max-w-full"
                                 value={renameDraft()}
                                 onInput={(event) =>
                                   setRenameDraft(event.currentTarget.value)
@@ -277,12 +282,12 @@ export function SecurityDevices() {
                         description={
                           passkey.lastUsedAt
                             ? t('roxAccount.securityPasskeyLastUsed', {
-                                date: passkey.lastUsedAt,
+                                date: formatSecurityDate(passkey.lastUsedAt),
                               })
                             : t('roxAccount.securityPasskeyNeverUsed')
                         }
                       >
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -353,8 +358,9 @@ export function SecurityDevices() {
                   <For each={data().sessions}>
                     {(session) => (
                       <SettingsRow
-                        label={session.deviceLabel}
-                        description={`${session.locationHint} · ${session.lastActiveAt}`}
+                        stackOnNarrow
+                        label={sessionTitle(session)}
+                        description={sessionDescription(session)}
                       >
                         <Show
                           when={!session.current}
