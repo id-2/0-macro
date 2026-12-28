@@ -364,4 +364,5 @@ export default {
   noDiffText: 'Нет текста различий для этого файла',
   blockDescription: 'Просмотр запроса на слияние в GitHub',
   noAccess: 'Нет доступа',
+  references: 'Упоминания',
 };

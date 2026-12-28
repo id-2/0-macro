@@ -35,6 +35,7 @@ const {
   themeHtmlStyle,
   criticalCss,
   documentationRoutes,
+  pluginRoutes,
 } = (await import(
   // @ts-expect-error -- untyped build artifact; the cast restores the types
   '../dist-prerender/prerenderEntry.js'
@@ -84,6 +85,9 @@ const STATIC_ROUTES = [
   '/sdk',
 
   '/pricing',
+  '/changelog',
+  '/directory',
+  '/plugins',
   '/download',
   '/tour',
   '/partners',
@@ -96,7 +100,6 @@ const STATIC_ROUTES = [
 // the build manifest so prerendered pages link their stylesheets up front (no
 // flash of unstyled content) and preload their chunks.
 const ROUTE_MODULES: Array<[RegExp, string]> = [
-  [/^\/$/, 'src/features/marketing/components/HomepageSections.tsx'],
   [/^\/forms$/, 'src/features/marketing/views/ProductFormsPage.tsx'],
   [
     /^\/(spreadsheets|databases|canvas|snippets|calendar|booking-links|drive|routines|skills)$/,
@@ -123,6 +126,9 @@ const ROUTE_MODULES: Array<[RegExp, string]> = [
   [/^\/github$/, 'src/features/marketing/views/ProductReviewsPage.tsx'],
   [/^\/sdk$/, 'src/features/marketing/views/SdkPage.tsx'],
   [/^\/pricing$/, 'src/app/routes/RoutePricing.tsx'],
+  [/^\/changelog$/, 'src/features/changelog/views/ChangelogPage.tsx'],
+  [/^\/directory$/, 'src/features/directory/views/DirectoryPage.tsx'],
+  [/^\/plugins(\/.+)?$/, 'src/features/plugins/views/PluginsPage.tsx'],
   [/^\/download$/, 'src/app/routes/RouteDownload.tsx'],
   [/^\/tour$/, 'src/features/marketing/views/SalesPage.tsx'],
   [/^\/partners$/, 'src/app/routes/RoutePartners.tsx'],
@@ -174,7 +180,6 @@ function collectChunkAssets(
 // Short, human-readable names for each route, used for breadcrumb trails.
 // Google promotes these into the per-page hierarchy shown under a result.
 const ROUTE_LABELS: Record<string, string> = {
-  '/': 'Home',
   '/replace-apps': 'Replace 27+ apps',
   '/legal': 'Legal',
   '/terms': 'Terms',
@@ -191,6 +196,9 @@ const ROUTE_LABELS: Record<string, string> = {
   '/github': 'GitHub',
   '/sdk': 'Rox SDK',
   '/pricing': 'Pricing',
+  '/changelog': 'Что нового',
+  '/directory': 'Rox Directory',
+  '/plugins': 'Расширения и боты',
   '/download': 'Download',
   '/tour': 'Rox tour',
   '/partners': 'Partner Program',
@@ -283,7 +291,13 @@ function buildBreadcrumb(route: string, seo: PageSeo): object | null {
     { name: 'Home', url: `${BASE_URL}/` },
   ];
 
-  if (route === '/partners/terms') {
+  if (/^\/plugins\/.+$/.test(route)) {
+    trail.push({
+      name: ROUTE_LABELS['/plugins'],
+      url: `${BASE_URL}/plugins`,
+    });
+    trail.push({ name: seo.title, url: canonicalUrl(seo.path) });
+  } else if (route === '/partners/terms') {
     trail.push({
       name: ROUTE_LABELS['/partners'],
       url: `${BASE_URL}/partners`,
@@ -422,6 +436,7 @@ function buildHtml(
 ): string {
   // Replace the template's default SEO tags with the route's own.
   let html = template
+    .replace('<html lang="en"', `<html lang="${seo.lang ?? 'en'}"`)
     .replace(/[ \t]*<title>.*?<\/title>\n?/s, '')
     .replace(/[ \t]*<(?:meta|link)\s[^>]*data-seo[^>]*>\n?/g, '');
 
@@ -514,13 +529,6 @@ function writeSitemapAndRobots(
   );
 }
 
-const JOURNEY_SEO: PageSeo = {
-  title: 'Rox — The unified workspace for your company.',
-  description:
-    'Email, messages, tasks, and agents in one inbox. CRDT documents with live agent edits, workspace search and memory, and a CRM built from your email.',
-  path: '/',
-};
-
 async function main(): Promise<void> {
   const templatePath = path.join(DIST_DIR, 'index.html');
   const manifestPath = path.join(DIST_DIR, '.vite/manifest.json');
@@ -530,7 +538,7 @@ async function main(): Promise<void> {
   const template = fs.readFileSync(templatePath, 'utf-8');
   const manifest: Manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
 
-  const routes = [...STATIC_ROUTES, ...documentationRoutes];
+  const routes = [...STATIC_ROUTES, ...pluginRoutes, ...documentationRoutes];
   const rendered: Array<{ route: string; seo: PageSeo; html: string }> = [];
 
   for (const route of routes) {
@@ -577,11 +585,11 @@ async function main(): Promise<void> {
   const homepage = await renderHomepage();
   fs.writeFileSync(
     path.join(DIST_DIR, 'index.html'),
-    buildHtml(template, manifest, '/', homepage.html, JOURNEY_SEO)
+    buildHtml(template, manifest, '/', homepage.html, homepage.seo)
       .replace('<div id="root"', '<div id="root" data-hydrate-homepage')
       .replace('</head>', `${homepage.hydration}</head>`)
   );
-  writeSitemapAndRobots([{ route: '/', seo: JOURNEY_SEO }, ...rendered]);
+  writeSitemapAndRobots([{ route: '/', seo: homepage.seo }, ...rendered]);
 
   console.log(
     `[prerender] Wrote ${rendered.length} pages + sitemap.xml + robots.txt`
@@ -601,9 +609,10 @@ function journeyHtml(seo: PageSeo, structuredData: string[] = []): string {
   );
 }
 const start = journeyHtml({
-  ...JOURNEY_SEO,
   path: '/start',
   title: 'Get started with Rox',
+  description:
+    'Email, messages, tasks, and agents in one inbox. CRDT documents with live agent edits, workspace search and memory, and a CRM built from your email.',
   noindex: true,
 });
 fs.mkdirSync(path.join(DIST_DIR, 'start'), { recursive: true });

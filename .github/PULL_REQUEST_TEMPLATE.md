@@ -31,3 +31,12 @@
 ## 5. Risks, Limitations & Unverified Surfaces
 
 - <!-- Explicitly declare any untested paths, rollback steps, or follow-ups -->
+
+## Что нового
+
+<!--
+Text for the public changelog, in Russian. Write "нет" when users will not
+notice the change. Kinds: Новое, Улучшено, Исправлено. Example:
+
+- Новое · Чат: Поиск по переписке. Находит сообщения и вложения.
+-->

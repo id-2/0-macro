@@ -114,34 +114,37 @@ export function catalogRow<Id extends string>(
   return row;
 }
 
+/** Every account gets the same quota: `PERSONAL_QUOTA_BYTES` on the server. */
+const PERSONAL_STORAGE = '1 TB';
+
 /** Limits used by both a plan's card and its matrix column. */
 const LIMITS = {
   free: {
     models: 'Rox R1 Max',
     usage: 'Limited',
     emailAccounts: 'Up to 2',
-    storage: '5 GB',
+    storage: PERSONAL_STORAGE,
     routines: '10',
   },
   pro: {
     models: 'All',
     usage: 'Standard',
     emailAccounts: 'Unlimited',
-    storage: '100 GB',
+    storage: PERSONAL_STORAGE,
     routines: '1,000',
   },
   business: {
     models: 'All',
     usage: '3× Pro',
     emailAccounts: 'Unlimited',
-    storage: '500 GB',
+    storage: PERSONAL_STORAGE,
     routines: '3,000',
   },
   max: {
     models: 'All',
     usage: '10× Pro',
     emailAccounts: 'Unlimited',
-    storage: '1 TB',
+    storage: PERSONAL_STORAGE,
     routines: '10,000',
   },
 } as const;
