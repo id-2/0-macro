@@ -1,0 +1,16 @@
+set positional-arguments
+
+default:
+    @just --list
+
+# Print a reproducible input batch. No journal or external calls.
+scenario agents="1000":
+    @python3 -B scenario.py "$1"
+
+# Read an event array from stdin or a file. Use absolute paths from the repo root.
+run +args:
+    @python3 -B factory.py "$@"
+
+# Exercise replay, projection, concurrent writers, accounting and funding gates.
+check:
+    @python3 -B scenario.py --verify
