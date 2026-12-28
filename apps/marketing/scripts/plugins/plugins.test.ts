@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { permissionReach } from '../../../web/src/features/extensions/core/permission-model';
+import {
+  byReach,
+  permissionReach,
+} from '../../../web/src/features/extensions/core/permission-model';
 import { ruExtensionNamespaces } from '../../../web/src/lib/i18n/locales/extensions/ru';
 import {
   accessSummary,
@@ -9,6 +12,7 @@ import {
   countPackages,
   matchPackages,
   PERMISSIONS,
+  type Permission,
   packagePath,
   parseFilter,
   REACHES,
@@ -215,6 +219,10 @@ describe('published catalog', () => {
     }
     for (const [reach, text] of Object.entries(REACHES))
       expect(text).toBe(title(reach));
+    const ids = Object.keys(PERMISSIONS) as Permission[];
+    expect(sortedPermissions(entry({ permissions: ids }))).toEqual(
+      byReach(ids, (id) => id).map((id) => PERMISSIONS[id])
+    );
   });
 
   it('has a drawing for every package', () => {

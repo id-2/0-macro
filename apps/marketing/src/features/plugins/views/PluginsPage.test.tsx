@@ -107,6 +107,9 @@ describe('PluginsPage', () => {
     root.scrollTop = 0;
     fireEvent.click(back);
     await waitFor(() => expect(root.scrollTop).toBe(1234));
+    expect(document.activeElement).toBe(
+      document.querySelector('.plugins-cards a')
+    );
     root.remove();
   });
 

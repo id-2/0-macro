@@ -576,7 +576,7 @@ async function main(): Promise<void> {
 
   const routes = [
     ...STATIC_ROUTES,
-    ...directoryRoutes,
+    ...pluginRoutes,
     ...postRoutes,
     ...documentationRoutes,
   ];

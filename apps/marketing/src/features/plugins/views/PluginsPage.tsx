@@ -37,6 +37,8 @@ import './plugins.css';
 const { packages, icons } = published as Catalog;
 
 const LIST_PATH = '/plugins';
+const NOTE =
+  'Каталог готовится: часть пакетов может ещё не работать в приложении.';
 const APP_URL = 'https://app.rox.one/';
 const GROUP_CHOICES: { id?: GroupId; title: string }[] = [
   { title: 'Все' },
@@ -173,6 +175,7 @@ function PackageList(props: { onOpen: () => void }) {
           Расширения и боты для почты, документов, задач и кода. У каждого
           заранее видно, к чему он получит доступ.
         </p>
+        <p class="plugins-note">{NOTE}</p>
         <div class="plugins-search">
           <IconSearch aria-hidden="true" />
           <input
@@ -353,6 +356,7 @@ function PackageDetails(props: { item: CatalogPackage; listPath: string }) {
           Открыть Rox
         </a>
       </header>
+      <p class="plugins-note">{NOTE}</p>
 
       <div class="plugins-columns">
         <div>
@@ -370,9 +374,10 @@ function PackageDetails(props: { item: CatalogPackage; listPath: string }) {
                   fallback={<p>Пакет не запрашивает доступов.</p>}
                 >
                   <p>
-                    Новый бот доступен во всех ваших каналах и может обращаться
-                    ко всем сервисам, которые вы подключили. Сузить это можно в
-                    профиле бота.
+                    Бот может читать то, что видите вы в Rox, и обращаться к
+                    сервисам, которые вы подключили. Новый бот отвечает во всех
+                    ваших каналах. Каналы, сервисы и то, что бот делает сам,
+                    настраиваются в его профиле.
                   </p>
                   <Show when={props.item.services}>
                     {(services) => (
@@ -499,11 +504,18 @@ export default function PluginsPage() {
   createEffect(
     on(
       () => params.package,
-      (slug) => {
+      (slug, previous) => {
         const back = !slug && `${LIST_PATH}${location.search}` === listPath;
         const settle = () => {
           if (slug) page.querySelector('h1')?.focus({ preventScroll: true });
-          else if (back) scrollRoot()?.scrollTo({ top: listScroll });
+          else if (back) {
+            page
+              .querySelector<HTMLElement>(
+                `.plugins-cards a[href$="/${previous}"]`
+              )
+              ?.focus({ preventScroll: true });
+            scrollRoot()?.scrollTo({ top: listScroll });
+          }
         };
         // The site scrolls every new page to its top in the next frame, so the
         // place in the list is set again after that.
@@ -523,7 +535,7 @@ export default function PluginsPage() {
           when={item()}
           fallback={
             <section class="plugins-empty">
-              <h1>Такого пакета нет</h1>
+              <h1 tabindex="-1">Такого пакета нет</h1>
               <p>Возможно, его убрали из каталога или в адресе опечатка.</p>
               <A class="plugins-pill" href={LIST_PATH}>
                 Показать весь каталог
