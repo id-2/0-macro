@@ -12,18 +12,33 @@ import type { MemberUsageDisk } from './memberUsageDisk';
 as of now.
  */
 export interface MemberUsage {
-  /** Agent sessions that called a model. */
+  /**
+   * Agent sessions that called a model.
+   * @minimum 0
+   */
   agentSessions: number;
-  /** Tokens read from or written to a model's cache. */
+  /**
+   * Tokens read from or written to a model's cache.
+   * @minimum 0
+   */
   cachedTokens: number;
   /** Model accounts of their own that are connected now. */
   connectedModels: ConnectedModel[];
   disk?: MemberUsageDisk;
-  /** Tokens sent to models, without those read from or written to a cache. */
+  /**
+   * Tokens sent to models, without those read from or written to a cache.
+   * @minimum 0
+   */
   inputTokens: number;
-  /** Tokens models answered with. */
+  /**
+   * Tokens models answered with.
+   * @minimum 0
+   */
   outputTokens: number;
-  /** Routine runs that called a model. */
+  /**
+   * Routine runs that called a model.
+   * @minimum 0
+   */
   routineRuns: number;
   /** The person. */
   userId: string;

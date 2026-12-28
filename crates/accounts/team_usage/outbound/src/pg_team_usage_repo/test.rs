@@ -15,7 +15,9 @@ async fn adds_up_each_persons_usage_on_the_team(pool: Pool<Postgres>) -> anyhow:
     let repo = PgTeamUsageRepo::new(pool);
     let since = Utc.with_ymd_and_hms(2026, 12, 1, 0, 0, 0).unwrap();
     let lead = MemberUsage {
-        user_id: "macro|lead@test.com".to_string(),
+        user_id: RoxUserIdStr::parse_from_str("macro|lead@test.com")
+            .unwrap()
+            .into_owned(),
         input_tokens: 60,
         output_tokens: 6,
         cached_tokens: 1100,
@@ -29,7 +31,9 @@ async fn adds_up_each_persons_usage_on_the_team(pool: Pool<Postgres>) -> anyhow:
         connected_models: vec![ConnectedModel::Claude, ConnectedModel::Codex],
     };
     let member = MemberUsage {
-        user_id: "macro|member@test.com".to_string(),
+        user_id: RoxUserIdStr::parse_from_str("macro|member@test.com")
+            .unwrap()
+            .into_owned(),
         input_tokens: 0,
         output_tokens: 0,
         cached_tokens: 0,

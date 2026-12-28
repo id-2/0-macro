@@ -4,6 +4,7 @@
 mod test;
 
 use chrono::{DateTime, Utc};
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -23,6 +24,15 @@ impl PgTeamUsageRepo {
     }
 }
 
+fn decode(error: impl std::error::Error + Send + Sync + 'static) -> sqlx::Error {
+    sqlx::Error::Decode(Box::new(error))
+}
+
+/// A count or size, which the database keeps as a signed number.
+fn count(value: i64) -> Result<u64, sqlx::Error> {
+    u64::try_from(value).map_err(decode)
+}
+
 impl TeamUsageRepo for PgTeamUsageRepo {
     type Err = sqlx::Error;
 
@@ -37,6 +47,12 @@ impl TeamUsageRepo for PgTeamUsageRepo {
             UsageScope::Team => None,
             UsageScope::Member(user_id) => Some(user_id.as_ref()),
         };
+        // A large team's calls of the period can be millions of rows, so a
+        // read that takes too long gives its connection back.
+        let mut transaction = self.pool.begin().await?;
+        sqlx::query!("SET LOCAL statement_timeout = '15s'")
+            .execute(&mut *transaction)
+            .await?;
         // Each member is one range of `ai_usage_user_id_created_at_idx`; the
         // other tables are keyed lookups.
         let rows = sqlx::query!(
@@ -94,35 +110,39 @@ impl TeamUsageRepo for PgTeamUsageRepo {
             since,
             only,
         )
-        .fetch_all(&self.pool)
+        .fetch_all(&mut *transaction)
         .await?;
+        transaction.commit().await?;
 
-        Ok(rows
-            .into_iter()
-            .map(|row| MemberUsage {
-                user_id: row.user_id,
-                input_tokens: row.input_tokens,
-                output_tokens: row.output_tokens,
-                cached_tokens: row.cached_tokens,
-                agent_sessions: row.agent_sessions,
-                routine_runs: row.routine_runs,
-                disk: match (row.used_bytes, row.quota_bytes, row.usage_complete) {
-                    (Some(used_bytes), Some(quota_bytes), Some(complete)) => Some(MemberDisk {
-                        used_bytes,
-                        quota_bytes,
-                        complete,
-                    }),
-                    _ => None,
-                },
-                connected_models: [
-                    (row.claude, ConnectedModel::Claude),
-                    (row.codex, ConnectedModel::Codex),
-                    (row.cursor, ConnectedModel::Cursor),
-                ]
-                .into_iter()
-                .filter_map(|(connected, model)| connected.then_some(model))
-                .collect(),
+        rows.into_iter()
+            .map(|row| {
+                Ok(MemberUsage {
+                    user_id: RoxUserIdStr::parse_from_str(&row.user_id)
+                        .map_err(decode)?
+                        .into_owned(),
+                    input_tokens: count(row.input_tokens)?,
+                    output_tokens: count(row.output_tokens)?,
+                    cached_tokens: count(row.cached_tokens)?,
+                    agent_sessions: count(row.agent_sessions)?,
+                    routine_runs: count(row.routine_runs)?,
+                    disk: match (row.used_bytes, row.quota_bytes, row.usage_complete) {
+                        (Some(used_bytes), Some(quota_bytes), Some(complete)) => Some(MemberDisk {
+                            used_bytes: count(used_bytes)?,
+                            quota_bytes: count(quota_bytes)?,
+                            complete,
+                        }),
+                        _ => None,
+                    },
+                    connected_models: [
+                        (row.claude, ConnectedModel::Claude),
+                        (row.codex, ConnectedModel::Codex),
+                        (row.cursor, ConnectedModel::Cursor),
+                    ]
+                    .into_iter()
+                    .filter_map(|(connected, model)| connected.then_some(model))
+                    .collect(),
+                })
             })
-            .collect())
+            .collect()
     }
 }

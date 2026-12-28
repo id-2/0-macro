@@ -57,10 +57,6 @@ use {
     gtm_invite_outbound::pg_gtm_invite_repo::PgGtmInviteRepo,
 };
 use {
-    team_usage_core::service::TeamUsageServiceImpl,
-    team_usage_outbound::pg_team_usage_repo::PgTeamUsageRepo,
-};
-use {
     home_layouts_core::service::HomeLayoutsServiceImpl,
     home_layouts_outbound::pg_home_layouts_repo::PgHomeLayoutsRepo,
 };
@@ -97,6 +93,10 @@ use {
     system_status_core::service::SystemStatusServiceImpl,
     system_status_outbound::connection_gateway_broadcaster::ConnectionGatewayStatusBroadcaster,
     system_status_outbound::pg_system_status_repo::PgSystemStatusRepo,
+};
+use {
+    team_usage_core::service::TeamUsageServiceImpl,
+    team_usage_outbound::pg_team_usage_repo::PgTeamUsageRepo,
 };
 use {
     user_language_core::service::UserLanguageServiceImpl,

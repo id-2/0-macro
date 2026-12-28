@@ -11,8 +11,14 @@
 export interface MemberDisk {
   /** Whether `usedBytes` covers every file. When not, they use at least that. */
   complete: boolean;
-  /** Bytes set aside for them. */
+  /**
+   * Bytes set aside for them.
+   * @minimum 0
+   */
   quotaBytes: number;
-  /** Bytes counted so far. */
+  /**
+   * Bytes counted so far.
+   * @minimum 0
+   */
   usedBytes: number;
 }

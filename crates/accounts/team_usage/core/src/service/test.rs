@@ -40,6 +40,18 @@ fn user() -> RoxUserIdStr<'static> {
         .into_owned()
 }
 
+fn receipt(role: TeamRole) -> EntityAccessReceipt<MemberTeamRole> {
+    EntityAccessReceipt::try_new(
+        EntityAccessAuth::Authenticated(user()),
+        Entity {
+            entity_id: TEAM.to_string(),
+            entity_type: EntityType::Team,
+        },
+        EntityPermission::TeamRole { role },
+    )
+    .expect("every role is a member")
+}
+
 #[tokio::test]
 async fn only_admins_and_the_owner_see_the_whole_team() {
     let now = Utc.with_ymd_and_hms(2026, 12, 28, 9, 0, 0).unwrap();
@@ -52,15 +64,7 @@ async fn only_admins_and_the_owner_see_the_whole_team() {
     ] {
         let whole_team = scope == UsageScope::Team;
         let service = TeamUsageServiceImpl::new(FakeRepo::default());
-        let receipt = EntityAccessReceipt::try_new(
-            EntityAccessAuth::Authenticated(user()),
-            Entity {
-                entity_id: TEAM.to_string(),
-                entity_type: EntityType::Team,
-            },
-            EntityPermission::TeamRole { role },
-        )
-        .expect("every role is a member");
+        let receipt = receipt(role);
 
         let usage = service.team_usage(receipt, now).await.expect("usage");
 
@@ -68,4 +72,31 @@ async fn only_admins_and_the_owner_see_the_whole_team() {
         assert_eq!(usage.whole_team, whole_team);
         assert_eq!(*service.repo.asked.lock().unwrap(), [(TEAM, scope, since)]);
     }
+}
+
+#[tokio::test]
+async fn a_whole_team_is_read_once_while_it_is_fresh() {
+    let start = Utc.with_ymd_and_hms(2026, 12, 28, 9, 0, 0).unwrap();
+    let service = TeamUsageServiceImpl::new(FakeRepo::default());
+    let ask = |role, now| service.team_usage(receipt(role), now);
+
+    let (first, second) = tokio::join!(
+        ask(TeamRole::Admin, start),
+        ask(TeamRole::Owner, start + TimeDelta::minutes(4)),
+    );
+    assert_eq!(first.expect("usage").until, start);
+    assert_eq!(second.expect("usage").until, start);
+    assert_eq!(service.repo.asked.lock().unwrap().len(), 1);
+
+    // A member never gets the team's copy.
+    let own = ask(TeamRole::Member, start).await.expect("usage");
+    assert!(!own.whole_team);
+    assert_eq!(service.repo.asked.lock().unwrap().len(), 2);
+
+    let later = start + TimeDelta::minutes(5);
+    assert_eq!(
+        ask(TeamRole::Admin, later).await.expect("usage").until,
+        later
+    );
+    assert_eq!(service.repo.asked.lock().unwrap().len(), 3);
 }

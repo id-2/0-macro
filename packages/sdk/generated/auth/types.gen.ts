@@ -3703,7 +3703,8 @@ export type TeamUsage = {
      */
     since: string;
     /**
-     * When this was read, and the period's end.
+     * When this was read, and the period's end. A whole team's usage can be
+     * a few minutes old.
      */
     until: string;
     /**

@@ -14,7 +14,8 @@ export interface TeamUsage {
   members: MemberUsage[];
   /** Start of the period AI usage is counted from. */
   since: string;
-  /** When this was read, and the period's end. */
+  /** When this was read, and the period's end. A whole team's usage can be
+a few minutes old. */
   until: string;
   /** Whether `members` is the whole team. Otherwise it is the caller alone. */
   wholeTeam: boolean;
