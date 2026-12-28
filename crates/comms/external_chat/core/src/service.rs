@@ -12,7 +12,7 @@ use uuid::Uuid;
 mod test;
 mod timeline;
 
-/// DSS use cases for external chats of one provider.
+/// DSS use cases for external chats of the providers `P` serves.
 pub struct ExternalChatService<P> {
     provider: Arc<P>,
     chats: Arc<dyn ChatRepository>,
@@ -120,8 +120,13 @@ impl<P: ChatProvider> ExternalChatService<P> {
         let request = &intent;
         let (user, chat_id) = receipt_scope(access)?;
         tracing::Span::current().record("chat_id", tracing::field::display(chat_id));
+        let chat = self
+            .chats
+            .chat(chat_id)
+            .await?
+            .ok_or(ExternalChatError::NotFound)?;
         validate_request(request, |text, mentions| {
-            self.provider.validate_mentions(text, mentions)
+            self.provider.validate_mentions(&chat, text, mentions)
         })?;
         let digest: [u8; 32] = Sha256::digest(
             serde_json::to_vec(request)
@@ -135,7 +140,7 @@ impl<P: ChatProvider> ExternalChatService<P> {
             progress,
         }) = self
             .provider
-            .stored_send(chat_id, user, request.idempotency_key)
+            .stored_send(&chat, user, request.idempotency_key)
             .await?
         {
             if request_sha256 != digest {
@@ -144,13 +149,9 @@ impl<P: ChatProvider> ExternalChatService<P> {
             tracing::Span::current().record("send_id", tracing::field::display(progress.id));
             return Ok(progress);
         }
+        validate_limits(request, &self.provider.capabilities(&chat))?;
         self.send_rate_limiter.check(user).await?;
-        let chat = self
-            .chats
-            .chat(chat_id)
-            .await?
-            .ok_or(ExternalChatError::NotFound)?;
-        let account = self.provider.account(user).await?;
+        let account = self.provider.account(chat.provider, user).await?;
         if let Some(block) = self.reply_block(account.as_ref(), &chat).await? {
             return Err(refusal(block).into());
         }
@@ -223,7 +224,7 @@ impl<P: ChatProvider> ExternalChatService<P> {
         let (user, chat_id) = receipt_scope(access)?;
         tracing::Span::current().record("chat_id", tracing::field::display(chat_id));
         let kind = MediaKind::of(mime).ok_or(ExternalChatError::Invalid(
-            "this file type cannot be sent to WhatsApp",
+            "this file type cannot be sent to an external chat",
         ))?;
         let filename = filename.trim();
         if bytes.is_empty()
@@ -244,7 +245,16 @@ impl<P: ChatProvider> ExternalChatService<P> {
             .chat(chat_id)
             .await?
             .ok_or(ExternalChatError::NotFound)?;
-        let account = self.provider.account(user).await?;
+        let limits = self.provider.capabilities(&chat);
+        if !limits
+            .attachment_types
+            .iter()
+            .any(|sendable| sendable == mime)
+            || bytes.len() > limits.attachment_limit_bytes as usize
+        {
+            return Err(ExternalChatError::Invalid("this file cannot be sent to this chat").into());
+        }
+        let account = self.provider.account(chat.provider, user).await?;
         if let Some(block) = self.reply_block(account.as_ref(), &chat).await? {
             return Err(refusal(block).into());
         }
@@ -296,7 +306,12 @@ impl<P: ChatProvider> ExternalChatService<P> {
         if ids.len() > BATCH_LIMIT {
             return Err(ExternalChatError::Invalid("too many messages in one request").into());
         }
-        self.provider.sends_for(chat_id, user, ids).await
+        let chat = self
+            .chats
+            .chat(chat_id)
+            .await?
+            .ok_or(ExternalChatError::NotFound)?;
+        self.provider.sends_for(&chat, user, ids).await
     }
 }
 
@@ -441,6 +456,47 @@ pub(crate) fn validate_request(
             Err(ExternalChatError::Invalid("invalid message operation").into())
         }
     }
+}
+
+/// Check a request against what its provider offers for the chat; the store
+/// limits of [`validate_request`] apply to every provider.
+pub(crate) fn validate_limits(
+    request: &SendReply,
+    limits: &Capabilities,
+) -> ExternalChatResult<()> {
+    let (text, chars) = match &request.message {
+        ReplyContent::Text { text, .. } => (Some(text), limits.text_limit_chars),
+        ReplyContent::Media { caption, .. } => {
+            if limits.max_attachments == 0 {
+                return Err(ExternalChatError::Invalid("files cannot be sent to this chat").into());
+            }
+            (
+                caption.as_ref(),
+                limits.caption_limit_chars.or(limits.text_limit_chars),
+            )
+        }
+        ReplyContent::Mutation {
+            operation, text, ..
+        } => {
+            if !limits.mutations.contains(operation) {
+                return Err(ExternalChatError::Invalid(
+                    "this chat does not support that message operation",
+                )
+                .into());
+            }
+            (text.as_ref(), limits.text_limit_chars)
+        }
+    };
+    let Some(text) = text else { return Ok(()) };
+    if text.len() > limits.text_limit_bytes as usize
+        || chars.is_some_and(|limit| text.encode_utf16().count() > limit as usize)
+    {
+        return Err(ExternalChatError::Invalid(
+            "the message is empty or longer than the text limit",
+        )
+        .into());
+    }
+    Ok(())
 }
 
 /// Edits and deletes are limited to the person's own recent messages.

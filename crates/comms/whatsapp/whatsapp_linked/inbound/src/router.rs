@@ -14,8 +14,9 @@ use std::sync::Arc;
 use uuid::Uuid;
 use whatsapp_linked_core::{models::*, service::WhatsAppService};
 use {
-    external_chat_inbound::router::ApiError, external_chat_inbound::router::authority,
-    external_chat_inbound::router::no_store,
+    external_chat_inbound::router::ApiError, external_chat_inbound::router::PeopleOnly,
+    external_chat_inbound::router::authority, external_chat_inbound::router::no_store,
+    external_chat_inbound::router::refuse_programs,
 };
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
@@ -80,8 +81,13 @@ where
     Auth: RoxAuthorizationService,
     S: Send + Sync + 'static,
 {
+    // A pairing links a WhatsApp phone to the account for as long as it stays
+    // linked, and its QR code or passkey is all a phone needs.
     let people_only = axum::middleware::from_fn_with_state(
-        state.authorization_state.clone(),
+        PeopleOnly {
+            authorization: state.authorization_state.clone(),
+            refusal: "An agent's program cannot pair WhatsApp. Tell the user to connect it themselves in Rox, under Settings.",
+        },
         refuse_programs::<Auth>,
     );
     no_store(
@@ -105,50 +111,6 @@ where
             .route("/history-import", post(import_history::<Auth>)),
     )
     .with_state(state)
-}
-
-/// A pairing links a WhatsApp phone to the account for as long as it stays
-/// linked, and its QR code or passkey is all a phone needs, so only a person
-/// starts one or reads its code: never an agent's program (a credential
-/// signed for an agent or a routine run, or the code-mode header). A
-/// credential that does not verify is rejected here.
-async fn refuse_programs<Auth: RoxAuthorizationService>(
-    State(authorization): State<rox_authorization_inbound::RoxAuthorizationState<Auth>>,
-    request: axum::extract::Request,
-    next: axum::middleware::Next,
-) -> axum::response::Response {
-    use axum::{extract::FromRequestParts as _, response::IntoResponse as _};
-    let (mut parts, body) = request.into_parts();
-    let principal = match rox_authorization_inbound::OptionalMacroAuthorizationExtractor::<
-        Auth,
-        rox_authorization_inbound::AnyPrincipal,
-    >::from_request_parts(&mut parts, &authorization)
-    .await
-    {
-        Ok(extractor) => extractor.authorization,
-        Err(rejection) => return rejection.into_response(),
-    };
-    let program = match &principal {
-        Some(rox_authorization_core::models::RoxAuthorization::User(user)) => {
-            rox_authorization_inbound::is_program_run(user.attribution(), &parts.headers)
-        }
-        _ => parts
-            .headers
-            .contains_key(rox_authorization_inbound::CODE_EXECUTION_HEADER),
-    };
-    if program {
-        tracing::warn!("refused a WhatsApp pairing to a program");
-        return (
-            StatusCode::FORBIDDEN,
-            Json(serde_json::json!({
-                "code": "forbidden",
-                "message": "An agent's program cannot pair WhatsApp. Tell the user to connect it themselves in Rox, under Settings.",
-            })),
-        )
-            .into_response();
-    }
-    next.run(axum::extract::Request::from_parts(parts, body))
-        .await
 }
 
 /// The caller's own account.

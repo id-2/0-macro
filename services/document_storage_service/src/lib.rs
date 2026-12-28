@@ -17,6 +17,7 @@ mod extensions_runtime;
 mod external_chat;
 mod imported_channel_updates;
 mod kb_smart_rules;
+mod messenger_bots;
 pub mod model;
 mod outbound;
 mod passwords_cleanup;

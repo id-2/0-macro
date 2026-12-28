@@ -254,6 +254,9 @@ members = [
   "crates/comms/messages/core",
   "crates/comms/messages/inbound",
   "crates/comms/messages/outbound",
+  "crates/comms/messenger_bot/core",
+  "crates/comms/messenger_bot/inbound",
+  "crates/comms/messenger_bot/outbound",
   "crates/comms/slack_integration/core",
   "crates/comms/slack_integration/inbound",
   "crates/comms/slack_integration/outbound",
@@ -1414,6 +1417,9 @@ message_parent = { path = "crates/types/models/message_parent" }
 messages_core = { path = "crates/comms/messages/core", default-features = false }
 messages_inbound = { path = "crates/comms/messages/inbound", default-features = false }
 messages_outbound = { path = "crates/comms/messages/outbound", default-features = false }
+messenger_bot_core = { path = "crates/comms/messenger_bot/core", default-features = false }
+messenger_bot_inbound = { path = "crates/comms/messenger_bot/inbound", default-features = false }
+messenger_bot_outbound = { path = "crates/comms/messenger_bot/outbound", default-features = false }
 mobile_welcome_email_db_client = { path = "crates/accounts/mobile_welcome_email_db_client" }
 model_error_response = { path = "crates/types/primitives/model_error_response" }
 model_file_type = { path = "crates/types/models/model_file_type" }
