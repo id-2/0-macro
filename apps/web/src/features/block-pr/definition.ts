@@ -2,10 +2,10 @@ import { t } from '@app/lib/i18n';
 import { defineBlock, type ExtractLoadType, LoadErrors } from '@core/block';
 import { lazy } from '@core/util/lazy';
 import { ok } from 'neverthrow';
-import { PrPageSkeleton } from './component/PrSkeletons';
+import { PrViewSkeleton } from './pr-view-skeleton';
 
 export const definition = defineBlock({
-  loading: PrPageSkeleton,
+  loading: PrViewSkeleton,
   name: 'pr',
   get description() {
     return t('prPage.blockDescription');

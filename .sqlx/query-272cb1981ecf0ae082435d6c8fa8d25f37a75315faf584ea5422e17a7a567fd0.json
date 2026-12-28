@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, rox_id, is_primary\n                       FROM email_links\n                       WHERE id = $1 AND deleting_at IS NULL\n                         AND disconnect_requested_at IS NULL AND NOT needs_reauth\n                       FOR SHARE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "rox_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "is_primary",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "272cb1981ecf0ae082435d6c8fa8d25f37a75315faf584ea5422e17a7a567fd0"
+}

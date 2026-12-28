@@ -55,6 +55,11 @@ local development guide. Every rule below is required for a production rollout.
   - `document_storage_service` and `agent_harness_service`: `GROQ_API_KEY`,
     `GROQ_API_BASE`.
   - `agent_harness_service`: `ROX_API_KEY`, `ROX_API_BASE`.
+- Set `USER_HOSTS_PUBLIC_ONLY=true` on `document_storage_service` and
+  `agent_harness_service`. The host runs `ENVIRONMENT=local`, where users' MCP
+  servers and webhooks may otherwise reach the stack's internal addresses. With
+  it, webhook endpoints must use HTTPS; the stack's own MCP and preview
+  services stay reachable.
 - Never put the Rox API key, Resend key, tunnel token, or JWT secrets into the
   repository, the frontend bundle, screenshots, or logs. The frontend receives
   only non-secret deployment settings.
@@ -277,6 +282,8 @@ filesystem sandbox; the build user must not have access to production secrets.
 The build runs a frozen filtered Bun install, all ten Wasm recipes sequentially,
 then the canonical `just bundle development` with the configured local backend
 origin and `VITE_LOCAL_STACK`, `VITE_LOCAL_SERVERS`, and `VITE_LOCAL_ONLY` flags.
+`VITE_AI_EDITING_WORKER_URL=/ai-editing` keeps AI document edits on the same
+origin; without it the web client calls a worker outside the deployment.
 This self-hosted mode deliberately differs from the upstream SaaS build.
 Product events are off unless the build gets `--posthog-key`; see the
 [PostHog runbook](../runbooks/posthog.md).

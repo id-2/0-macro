@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useCurrentDay } from '@core/signal/currentDay';
 import { formatConversationDay } from '@core/util/time';
 import { Show } from 'solid-js';
@@ -18,15 +19,17 @@ export function NewDivider(props: NewDividerProps) {
     !props.isReply && props.listMeta?.isFirstNewMessage === true;
   const text = () =>
     isDateDividerVisible(props.createdAt, props.listMeta, props.isReply)
-      ? `${formatConversationDay(props.createdAt, currentDay())} - New`
-      : 'New';
+      ? t('channelView.dayWithNew', {
+          day: formatConversationDay(props.createdAt, currentDay()),
+        })
+      : t('channelView.newMessages');
 
   return (
     <Show when={isVisible()}>
       <button
         type="button"
         class="w-full text-left"
-        title="Mark as read"
+        title={t('channelView.markAsRead')}
         onClick={props.onDismiss}
       >
         <MessageFlag text={text()} highlight />

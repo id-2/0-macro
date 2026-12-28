@@ -13,7 +13,7 @@ use bots_outbound::{
     browser_access_kms::{KmsLoginCipher, NoLoginKey},
     browser_sessions::PgBrowserSessions,
 };
-use connectors_core::{models::Status, service::ConnectionManagementService};
+use integrations_core::{models::Status, service::ConnectionManagementService};
 use extension_packages::agent_browser::{BrowserRuntime, CloudflareBrowsers, CloudflareConfig};
 use notification_core::service::NotificationIngress;
 use rox_kms::{Kms, KmsKeyId};

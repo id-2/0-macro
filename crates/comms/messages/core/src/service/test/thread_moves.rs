@@ -7,7 +7,8 @@ const EDITOR: &str = "macro|editor@example.com";
 fn to_other(mark: u128) -> ThreadMove {
     ThreadMove {
         document_id: "other".into(),
-        mark_id: Uuid::from_u128(mark),
+        mark_id: Some(Uuid::from_u128(mark)),
+        block_id: None,
         marked_text: Some("  moved text ".into()),
         nonce: Some("moved".into()),
     }
@@ -174,4 +175,83 @@ async fn moving_never_hands_out_the_right_to_delete_other_peoples_discussions() 
             assert!(events.0.lock().unwrap().is_empty());
         }
     }
+}
+
+fn on_block(block_id: &str) -> ThreadMove {
+    ThreadMove {
+        mark_id: None,
+        block_id: Some(block_id.into()),
+        marked_text: None,
+        ..to_other(0)
+    }
+}
+
+#[tokio::test]
+async fn a_whole_block_discussion_moves_to_the_blocks_id_there_and_keeps_its_type() {
+    let mut repo = fixture();
+    repo.state.resolved = true;
+    repo.state.anchor = Some(ThreadAnchor::MarkdownBlock {
+        block_id: "old-id".into(),
+        block_type: Some("image".into()),
+    });
+    let service = MessageService::new(repo.clone(), Events::default());
+    let place = |input| {
+        service.move_thread(
+            access(EDITOR, "doc", AccessLevel::Edit),
+            access(EDITOR, "other", AccessLevel::Edit),
+            repo.state.root_id,
+            input,
+        )
+    };
+    let state = place(on_block("new-id")).await.unwrap();
+    assert_eq!(
+        state.anchor,
+        Some(ThreadAnchor::MarkdownBlock {
+            block_id: "new-id".into(),
+            block_type: Some("image".into()),
+        })
+    );
+    // A discussion never changes from a block to text on its way.
+    for wrong in [
+        to_other(2),
+        on_block("not an id"),
+        ThreadMove {
+            mark_id: Some(Uuid::from_u128(2)),
+            ..on_block("new-id")
+        },
+        ThreadMove {
+            block_id: None,
+            ..on_block("new-id")
+        },
+    ] {
+        assert!(matches!(place(wrong).await, Err(MessageError::Invalid(_))));
+    }
+}
+
+#[tokio::test]
+async fn a_repeated_block_move_succeeds_only_for_the_same_block() {
+    let mut repo = fixture();
+    repo.message.parent = MessageParent::parse("document", "other").unwrap();
+    repo.state.anchor = Some(ThreadAnchor::MarkdownBlock {
+        block_id: "new-id".into(),
+        block_type: None,
+    });
+    let service = MessageService::new(repo.clone(), Events::default());
+    let again = |input| {
+        service.move_thread(
+            access(EDITOR, "doc", AccessLevel::Edit),
+            access(EDITOR, "other", AccessLevel::Edit),
+            repo.state.root_id,
+            input,
+        )
+    };
+    assert!(again(on_block("new-id")).await.is_ok());
+    assert!(matches!(
+        again(on_block("another")).await,
+        Err(MessageError::NotFound)
+    ));
+    assert!(matches!(
+        again(to_other(2)).await,
+        Err(MessageError::NotFound)
+    ));
 }

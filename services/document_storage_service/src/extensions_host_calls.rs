@@ -197,7 +197,7 @@ where
             .await
             .map_err(access_error)?;
         self.properties
-            .update_task_status(task_id, status)
+            .update_task_status(task_id, status.display_value())
             .await
             .map_err(|error| {
                 tracing::warn!(error = ?error, "extension task status update failed");

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { getImageDimensions, getVideoDimensions } from '@core/util/media';
 import {
@@ -114,7 +115,7 @@ export async function uploadInputAttachments(options: {
     if (!options.tracker.attachments().some((item) => item.id === pendingId)) {
       if (previewSrc) URL.revokeObjectURL(previewSrc);
       // Not quiet: the caller's own failure says nothing about the limit.
-      toast.failure(`Could not attach ${file.name}: attachment limit reached`);
+      toast.failure(t('channelView.attachmentLimit', { name: file.name }));
       continue;
     }
 
@@ -129,7 +130,9 @@ export async function uploadInputAttachments(options: {
       if (!isActive()) continue;
 
       if (result.failed) {
-        failure(result.reason ?? `Failed to upload ${file.name}`);
+        failure(
+          result.reason ?? t('channelView.uploadFailed', { name: file.name })
+        );
         continue;
       }
 

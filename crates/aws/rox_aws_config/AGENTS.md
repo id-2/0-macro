@@ -10,7 +10,7 @@ Builds shared AWS SDK configuration and normalizes AWS endpoint URLs for the loc
 
 ## Checks
 
-- `cargo test -p rox_aws_config`
+- `just rust-test -p rox_aws_config`
 
 ## Gotchas
 

@@ -1,8 +1,8 @@
+import { t } from '@app/lib/i18n';
 import { UserIcon } from '@core/component/UserIcon';
 import { useCurrentDay } from '@core/signal/currentDay';
 import { formatConversationDay } from '@core/util/time';
 import CaretRight from '@icon/system/regular/caret-right.svg';
-import { t } from '@app/lib/i18n';
 import { cn } from '@ui';
 import { For, type JSX, Show, splitProps } from 'solid-js';
 import { getThreadReplyCountLabel } from './utils/thread-reply-indicator-helpers';
@@ -93,7 +93,9 @@ export function ThreadCollapsedIndicator(props: ThreadCollapsedIndicatorProps) {
       <Show when={local.latestReplyAt}>
         {(latestReplyAt) => (
           <span class="text-ink-muted whitespace-nowrap @max-[40rem]:hidden">
-            Last reply {formatConversationDay(latestReplyAt(), currentDay())}
+            {t('channelView.lastReply', {
+              day: formatConversationDay(latestReplyAt(), currentDay()),
+            })}
           </span>
         )}
       </Show>

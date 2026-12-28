@@ -183,6 +183,12 @@ pub struct ProjectTree {
 /// Result returned by project creation and editing.
 pub type MutatedProject = Project;
 
+/// How deep folders may nest, a root folder being depth 1.
+///
+/// RoxDB enforces it on every write of `"Project"."parentId"`
+/// (`project_check_nesting`); change both together.
+pub const MAX_FOLDER_DEPTH: u8 = 100;
+
 /// Errors produced by project operations.
 #[derive(Debug, thiserror::Error)]
 pub enum ProjectError {
@@ -218,6 +224,12 @@ pub enum ProjectError {
     /// The requested parent would recursively nest the project.
     #[error("project is recursively nested")]
     RecursiveNesting,
+    /// The change would put a folder deeper than [`MAX_FOLDER_DEPTH`].
+    #[error("folders can be nested at most {max} deep")]
+    NestingTooDeep {
+        /// The deepest a folder may sit.
+        max: u8,
+    },
     /// An internal operation failed.
     #[error("{0}")]
     Internal(#[from] anyhow::Error),

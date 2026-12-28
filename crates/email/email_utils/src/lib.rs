@@ -2,6 +2,7 @@ pub mod body_parsed;
 pub mod body_replyless;
 pub mod bounded_html;
 pub mod generic_email;
+pub mod inline_images;
 pub mod normalize_contact;
 pub mod rox_sender;
 pub mod sanitizer;

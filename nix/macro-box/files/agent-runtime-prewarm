@@ -15,7 +15,7 @@ trap 'rm -rf "$scratch"' EXIT
 cd "$scratch"
 status=0
 env -i BUN_RUNTIME_TRANSPILER_CACHE_PATH="$cache" \
-  "$bun" "$runtime/node_modules/@macro-inc/teammate/cli.ts" run || status=$?
+  "$bun" "$runtime/node_modules/@rox-one/teammate/cli.ts" run || status=$?
 if [[ $status != 78 ]]; then
   echo "loading the runtime exited $status, not 78" >&2
   exit 1

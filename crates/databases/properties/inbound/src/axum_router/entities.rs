@@ -13,7 +13,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use entity_access_core::models::EditAccessLevel;
+use entity_access_core::models::{EditAccessLevel, ViewAccessLevel};
 use entity_access_core::ports::EntityAccessService;
 use properties_types::api::{PropertyTargetEntityType, PropertyTargetReference, SetPropertyValue};
 use properties_types::service::entity_property_with_definition::EntityPropertyWithDefinition;
@@ -22,6 +22,7 @@ use thiserror::Error;
 use utoipa::ToSchema;
 use uuid::Uuid;
 use {
+    rox_authorization_core::models::RoxAuthorization,
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::UserOrInternal,
@@ -30,7 +31,7 @@ use {
 use super::extract::{
     EditReceiptExtractor, SetPropertyReceipt, SetPropertyReceiptExtractor, ViewReceiptExtractor,
 };
-use super::extract::{mint_authenticated_receipt, mint_view_receipt, target_entity_type};
+use super::extract::{mint_caller_receipt, target_entity_type};
 use super::{PropertiesRouterState, properties_err_status};
 use properties_core::error::PropertiesErr;
 use properties_core::model::PropertyAccessReceiptExt;
@@ -265,7 +266,7 @@ pub async fn get_bulk_entity_properties<
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Json(request): Json<BulkEntityPropertiesRequest>,
 ) -> Result<Json<HashMap<String, EntityPropertiesResponse>>, GetBulkEntityPropertiesErr> {
-    let user = user.authorization.user.rox_user_id;
+    let caller = RoxAuthorization::User(user.authorization.user);
     // The public endpoint requires explicit property IDs. An empty property_ids
     // means "no properties requested", so return early with empty result.
     if request.entities.is_empty() || request.property_ids.is_empty() {
@@ -277,9 +278,9 @@ pub async fn get_bulk_entity_properties<
     // permission to view.
     let mut receipts = Vec::with_capacity(request.entities.len());
     for entity_ref in &request.entities {
-        match mint_view_receipt(
+        match mint_caller_receipt::<ViewAccessLevel, A>(
             state.entity_access_service.as_ref(),
-            Some(&user),
+            &caller,
             &entity_ref.entity_id,
             target_entity_type(entity_ref.entity_type),
         )
@@ -418,7 +419,7 @@ pub async fn set_entity_property<
             if let Some(delta) = delta {
                 let view = access
                     .clone()
-                    .try_into_requirement::<entity_access_core::models::ViewAccessLevel>()
+                    .try_into_requirement::<ViewAccessLevel>()
                     .map_err(|_| PropertiesErr::PermissionDenied)?;
                 state
                     .properties_service
@@ -852,7 +853,7 @@ pub async fn bulk_update_entities_property_options<
 ) -> Result<Json<BulkUpdateEntitiesPropertyOptionsResponse>, BulkUpdateEntitiesPropertyOptionsErr> {
     tracing::info!("bulk updating property options across entities");
 
-    let user = user.authorization.user.rox_user_id;
+    let caller = RoxAuthorization::User(user.authorization.user);
     validate_bulk_entities_option_request(&request)?;
 
     let BulkUpdateEntitiesPropertyOptionsRequest {
@@ -870,9 +871,9 @@ pub async fn bulk_update_entities_property_options<
     let mut granted_indices: Vec<usize> = Vec::new();
 
     for (index, entity_ref) in entities.iter().enumerate() {
-        match mint_authenticated_receipt::<EditAccessLevel, A>(
+        match mint_caller_receipt::<EditAccessLevel, A>(
             state.entity_access_service.as_ref(),
-            &user,
+            &caller,
             &entity_ref.entity_id,
             target_entity_type(entity_ref.entity_type),
         )
@@ -988,7 +989,7 @@ pub async fn delete_entity_property<
     State(state): State<PropertiesRouterState<S, A, Auth>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Result<StatusCode, DeleteEntityPropertyErr> {
-    let user = user.authorization.user.rox_user_id;
+    let caller = RoxAuthorization::User(user.authorization.user);
     tracing::info!("removing entity property");
 
     // The entity this property is attached to is only known after a lookup, so
@@ -999,9 +1000,9 @@ pub async fn delete_entity_property<
         .await?
         .ok_or(PropertiesErr::EntityPropertyNotFound)?;
 
-    let access = mint_authenticated_receipt::<EditAccessLevel, A>(
+    let access = mint_caller_receipt::<EditAccessLevel, A>(
         state.entity_access_service.as_ref(),
-        &user,
+        &caller,
         &property_info.entity_id,
         property_info.entity_type,
     )

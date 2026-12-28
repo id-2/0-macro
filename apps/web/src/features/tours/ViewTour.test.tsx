@@ -22,7 +22,6 @@ vi.mock('@app/lib/analytics/posthog', () => ({
 // `override` is what VITE_ENABLE_IN_APP_TOURS set at build time.
 const toursFlag = vi.hoisted(() => ({
   key: 'enable-in-app-tours-v2',
-  override: undefined as boolean | undefined,
   fallback: true,
 }));
 vi.mock('@core/constant/featureFlags', async (importOriginal) => ({
@@ -74,7 +73,7 @@ beforeEach(() => {
   vi.stubEnv('DEV', false);
   setDesktop(true);
   setFlagOn(true);
-  toursFlag.override = undefined;
+  vi.unstubAllEnvs();
   localStorage.clear();
   wiring.userId = 'tour-user';
   wiring.links = [];
@@ -141,7 +140,7 @@ describe('ViewTour', () => {
   });
 
   it('reopens on localhost for a tour author without touching saved dismissals', () => {
-    toursFlag.override = true;
+    vi.stubEnv('VITE_ENABLE_IN_APP_TOURS', 'true');
     vi.stubEnv('DEV', true);
     vi.stubGlobal('location', { hostname: 'localhost' });
     localStorage.setItem(key('plain'), JSON.stringify({ status: 'dismissed' }));

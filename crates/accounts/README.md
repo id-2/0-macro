@@ -2,10 +2,10 @@
 
 ## What it is
 
-Accounts and teams: team membership and seats, onboarding, user API keys and languages, invites, account managers, system status, the native app service, last-online tracking, and the Microsoft OAuth grant and mobile welcome email stores.
+Accounts and teams: team membership and seats, onboarding, user API keys and languages, invites, account managers, system status, the native app service, and last-online tracking.
 
 Layer: `domain` in [`.config/layers.toml`](../../.config/layers.toml), which
-lists what this group may depend on. `cargo x deps` reports edges that break it.
+lists what this group may depend on. `just hakari` reports edges that break it.
 
 ## Crates
 
@@ -27,13 +27,11 @@ lists what this group may depend on. `cargo x deps` reports edges that break it.
 | [`last_online_tracker/core`](last_online_tracker/core/AGENTS.md) (package `last_online_tracker_core`) | Part of `last_online_tracker`: the domain: models, ports and services. No I/O. |
 | [`last_online_tracker/inbound`](last_online_tracker/inbound/AGENTS.md) (package `last_online_tracker_inbound`) | Part of `last_online_tracker`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
 | [`last_online_tracker/outbound`](last_online_tracker/outbound/AGENTS.md) (package `last_online_tracker_outbound`) | Part of `last_online_tracker`: the outbound adapters behind the core's ports: storage, queues and external clients. |
-| [`microsoft_oauth_grant_db_utils`](microsoft_oauth_grant_db_utils/AGENTS.md) | Compatibility helpers for encrypted Microsoft OAuth envelopes in the legacy `microsoft_oauth_grants` table, keyed by owner and normalized email address. |
-| [`mobile_welcome_email_db_client`](mobile_welcome_email_db_client/AGENTS.md) |  |
 | [`native_app_service`](native_app_service/) | Part of the native apps (Tauri desktop and iOS). |
 | [`native_app_service/core`](native_app_service/core/) (package `native_app_service_core`) | Part of `native_app_service`: the domain: models, ports and services. No I/O. |
 | [`native_app_service/inbound`](native_app_service/inbound/) (package `native_app_service_inbound`) | Part of `native_app_service`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
 | [`native_app_service/outbound`](native_app_service/outbound/) (package `native_app_service_outbound`) | Part of `native_app_service`: the outbound adapters behind the core's ports: storage, queues and external clients. |
-| [`onboarding`](onboarding/AGENTS.md) | Part of the onboarding feature (`/setup`). |
+| [`onboarding`](onboarding/AGENTS.md) | Part of the onboarding feature (`/setup`), and the claims behind the mobile lead's "continue on desktop" email. |
 | [`onboarding/core`](onboarding/core/AGENTS.md) (package `onboarding_core`) | Part of `onboarding`: the domain: models, ports and services. No I/O. |
 | [`onboarding/inbound`](onboarding/inbound/AGENTS.md) (package `onboarding_inbound`) | Part of `onboarding`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
 | [`onboarding/outbound`](onboarding/outbound/AGENTS.md) (package `onboarding_outbound`) | Part of `onboarding`: the outbound adapters behind the core's ports: storage, queues and external clients. |
@@ -41,10 +39,6 @@ lists what this group may depend on. `cargo x deps` reports edges that break it.
 | [`system_status/core`](system_status/core/AGENTS.md) (package `system_status_core`) | Part of `system_status`: the domain: models, ports and services. No I/O. |
 | [`system_status/inbound`](system_status/inbound/AGENTS.md) (package `system_status_inbound`) | Part of `system_status`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
 | [`system_status/outbound`](system_status/outbound/AGENTS.md) (package `system_status_outbound`) | Part of `system_status`: the outbound adapters behind the core's ports: storage, queues and external clients. |
-| [`team_usage`](team_usage/AGENTS.md) | What each person on a team used: AI tokens, agent sessions, routine runs, disk space and connected model accounts. |
-| [`team_usage/core`](team_usage/core/AGENTS.md) (package `team_usage_core`) | Part of `team_usage`: the domain: models, ports and services. No I/O. |
-| [`team_usage/inbound`](team_usage/inbound/AGENTS.md) (package `team_usage_inbound`) | Part of `team_usage`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
-| [`team_usage/outbound`](team_usage/outbound/AGENTS.md) (package `team_usage_outbound`) | Part of `team_usage`: the outbound adapters behind the core's ports: storage, queues and external clients. |
 | [`teams`](teams/AGENTS.md) | Part of account/workspace management — team membership, invites, roles, CRM/analytics settings, and the `macro.teams` lifecycle event producer that other features … |
 | [`teams/core`](teams/core/AGENTS.md) (package `teams_core`) | Part of `teams`: the domain: models, ports and services. No I/O. |
 | [`teams/inbound`](teams/inbound/AGENTS.md) (package `teams_inbound`) | Part of `teams`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core. |
@@ -66,5 +60,5 @@ lists what this group may depend on. `cargo x deps` reports edges that break it.
 
 - Add a crate here: create `crates/accounts/<name>` with its own `AGENTS.md`
   (from `.agents/templates/AGENTS.md`), add it to the root `members` and run
-  `cargo x deps`, which adds its `[workspace.dependencies]` entry once
+  `just hakari`, which adds its `[workspace.dependencies]` entry once
   something depends on it. Add it to the table above.

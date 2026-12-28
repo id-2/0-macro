@@ -51,7 +51,6 @@ import type {
   SetGithubPullRequestDraftResponse,
   SetGithubPullRequestStateRequest,
   SetGithubPullRequestStateResponse,
-  TeamUsage,
   TrialEligibility,
   UserQuota,
   WorkspaceLayout,
@@ -324,6 +323,9 @@ const githubUpdateErrorResponseHandler = githubChangeErrorResponseHandler({
   rejected: 'GitHub declined to change the pull request',
 });
 
+/** Link-status responses that report the account's state, not a failure. */
+const GITHUB_LINK_STATUS_ANSWERS = [404, 428] as const;
+
 const githubErrorResponseHandler: ErrorResponseHandler<GithubReauthenticationErrorCode> =
   async function handleGithubErrorResponse(response) {
     switch (response.status) {
@@ -594,12 +596,6 @@ export const authServiceClient = {
   async deleteTeamHomeLayout() {
     return fetchWithAuth<EmptyResponse>(`${authHost}/team/home-layout`, {
       method: 'DELETE',
-    });
-  },
-  /** What the team used; for a plain member, only their own row. */
-  async getTeamUsage() {
-    return fetchWithAuth<TeamUsage>(`${authHost}/team/usage`, {
-      method: 'GET',
     });
   },
   async getUserNames(args: PostGetNamesRequestBody) {
@@ -1288,6 +1284,8 @@ export const authServiceClient = {
       >(`${authHost}/link/github/status`, {
         method: 'GET',
         errorResponseHandler: githubErrorResponseHandler,
+        // No link (404) and an expired token (428) are answers, not failures.
+        trace: { expectedStatusCodes: GITHUB_LINK_STATUS_ANSWERS },
       })
     ).map((result) => result);
   },

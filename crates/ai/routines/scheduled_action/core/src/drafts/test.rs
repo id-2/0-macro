@@ -248,7 +248,10 @@ impl RoutineSessions for Sessions {
         self.prepared.lock().unwrap().push(command);
         let run = agent_attribution::context::current_routine_run();
         self.runs.lock().unwrap().push(run);
-        Ok(PreparedRoutineSession { session_id })
+        Ok(PreparedRoutineSession {
+            reasoning_effort_applied: false,
+            session_id,
+        })
     }
 
     async fn prompt(

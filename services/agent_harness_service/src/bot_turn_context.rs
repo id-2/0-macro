@@ -19,10 +19,10 @@ use bots_core::action_modes::{ActionModes, models::Caller, ports::BotRun};
 use bots_core::lifecycle::BotPauses;
 use bots_core::models::AgentMcpServers;
 use bots_outbound::action_modes::PgActionModes;
-use connectors_core::models::{ConnectorId, ConnectorKey, Status};
-use connectors_core::service::McpConnectionsService;
 use email_core::models::UserProvider;
 use email_core::ports::EmailUserService as _;
+use integrations_core::models::{ConnectorId, ConnectorKey, Status};
+use integrations_core::service::McpConnectionsService;
 use memory_core::BotMemoryService as _;
 use rootcause::Report;
 use rox_user_id::user_id::RoxUserIdStr;
@@ -91,9 +91,10 @@ pub trait BotResources: Send + Sync + 'static {
         bot: BotId,
     ) -> Result<Vec<String>, Report>;
 
-    /// Which services of `owner` a session given `apps` reaches.
+    /// Which services of `owner` `session`, given `apps`, reaches.
     async fn services(
         &self,
+        session: AgentSessionId,
         owner: &RoxUserIdStr<'static>,
         apps: &AgentMcpServers,
     ) -> Result<BotServices, Report>;
@@ -134,6 +135,7 @@ impl<Connections: McpConnectionsService> BotResources for ToolResources<Connecti
 
     async fn services(
         &self,
+        session: AgentSessionId,
         owner: &RoxUserIdStr<'static>,
         apps: &AgentMcpServers,
     ) -> Result<BotServices, Report> {
@@ -146,7 +148,10 @@ impl<Connections: McpConnectionsService> BotResources for ToolResources<Connecti
             .map_err(|error| rootcause::report!("{error}").into_dynamic())?;
         let connections = self
             .connections
-            .connections(owner)
+            .connections(
+                owner,
+                integrations_core::served::Actor::AgentSession(session.to_string()),
+            )
             .await
             .map_err(|error| rootcause::report!(error).into_dynamic())?;
 
@@ -317,7 +322,10 @@ impl<Sessions: AgentSessionRepo> BotTurnContexts<Sessions> {
                         .await
                         .map_err(|error| rootcause::report!(error).into_dynamic())
                 }),
-                part("services", self.resources.services(owner, &row.mcp_servers)),
+                part(
+                    "services",
+                    self.resources.services(session, owner, &row.mcp_servers)
+                ),
             );
             Some((run.map(|run| run_kind(run, &row.origin)), services))
         };

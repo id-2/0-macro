@@ -25,8 +25,8 @@ use super::{
         extract_frontmatter_json, normalize_skill_slug, verify_markdown_sha256,
     },
     ports::{
-        NewRevisionPayload, NewSkillRecord, SkillUpdatePlan, SkillsRegistryRepository,
-        SkillsRegistryService, StoredSessionJournalRow,
+        NewRevisionBody, NewRevisionPayload, NewSkillRecord, SkillUpdatePlan,
+        SkillsRegistryRepository, SkillsRegistryService, StoredSessionJournalRow,
     },
     starter_catalog::{StarterSkillSeed, builtin_starter_skills},
 };
@@ -163,7 +163,7 @@ pub fn fold_session_journal(
 
         match action {
             SkillSessionAction::Loaded => {
-                if row.is_archived {
+                if row.is_unavailable {
                     loaded_by_skill.remove(&skill_id);
                     continue;
                 }
@@ -540,19 +540,19 @@ impl<R: SkillsRegistryRepository + Clone> SkillsRegistryService for SkillsRegist
             let content_sha256 = compute_markdown_sha256(&markdown_body);
             Some(NewRevisionPayload {
                 revision_id: Uuid::now_v7(),
-                content_sha256,
-                markdown_body,
+                body: NewRevisionBody::Replaced {
+                    markdown_body,
+                    content_sha256,
+                },
                 frontmatter_json,
                 created_by: user_id.to_string(),
             })
         } else if let Some(explicit_fm) = cmd.frontmatter_json {
             let frontmatter_json =
                 validate_frontmatter_object(Some(explicit_fm), &existing.latest_markdown_body)?;
-            let content_sha256 = compute_markdown_sha256(&existing.latest_markdown_body);
             Some(NewRevisionPayload {
                 revision_id: Uuid::now_v7(),
-                content_sha256,
-                markdown_body: existing.latest_markdown_body.clone(),
+                body: NewRevisionBody::Latest,
                 frontmatter_json,
                 created_by: user_id.to_string(),
             })

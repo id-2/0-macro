@@ -37,9 +37,7 @@ use {
 };
 use {
     last_online_tracker_core::services::LastOnlineService,
-    last_online_tracker_core::team_presence::TeamPresenceServiceImpl,
     last_online_tracker_inbound::LastOnlineWorker,
-    last_online_tracker_outbound::pg_team_seen_repo::PgTeamSeenRepo,
     last_online_tracker_outbound::redis::RedisLastOnlineRepo,
     last_online_tracker_outbound::time::DefaultTime as LastOnlineDefaultTime,
 };
@@ -125,12 +123,6 @@ async fn main() -> Result<()> {
         .connect(config.rox_db_url.as_ref())
         .await?;
 
-    let team_presence = Arc::new(TeamPresenceServiceImpl::new(
-        LastOnlineDefaultTime,
-        RedisLastOnlineRepo::new(redis_connection.clone()),
-        PgTeamSeenRepo::new(pgpool.clone()),
-    ));
-
     let stream_service = RedisPostgresStreamRepo::new((*redis_client).clone(), pgpool.clone());
     let stream_manager = RedisPostgresStreamManager::new(stream_service.obj());
 
@@ -154,7 +146,6 @@ async fn main() -> Result<()> {
         frecency_ingestor_service: EventIngestorImpl::new(FrecencyPgStorage::new(pgpool.clone())),
         stream_manager,
         last_online_worker,
-        team_presence,
         seen_recorder,
     };
 

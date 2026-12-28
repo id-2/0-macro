@@ -1,9 +1,23 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import type { AgentSessionNotificationKind } from '@service-notification/generated/schemas/agentSessionNotificationKind';
 import type { ChannelNotificationKind } from '@service-notification/generated/schemas/channelNotificationKind';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   AGENT_SESSION_PRESET_KINDS,
   agentSessionPresetFor,
@@ -17,6 +31,9 @@ import {
   type ChannelSettingsMenuProps,
   NotificationSettingsPage,
 } from './NotificationSettingsMenu';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 // This project builds without the SVG plugin, so icons render as nothing.
 vi.mock('@icon/system/regular/arrow-left.svg', () => ({ default: () => null }));

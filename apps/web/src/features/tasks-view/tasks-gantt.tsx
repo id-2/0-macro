@@ -10,16 +10,16 @@ import { t } from '@app/lib/i18n';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
+import { TaskStatusIcon } from '@core/component/TaskStatusIcon';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { getTaskStatusOptionId, type TaskEntityWithProperties } from '@entity';
+import { getTaskStatus, type TaskEntityWithProperties } from '@entity';
 import { markRowNotificationsSeenOnOpen } from '@notifications/mark-row-seen';
-import { PropertyValueIcon } from '@property/component/propertyValue';
 import { usePropertyEntityDisplay } from '@property/hooks/usePropertyEntityDisplay';
 import { usePropertyUserDisplay } from '@property/hooks/usePropertyUserDisplay';
 import { useStartDateEnabled } from '@property/hooks/useStartDateEnabled';
-import { PROPERTY_OPTION_IDS } from '@property/identifiers';
-import type { Accessor, JSX } from 'solid-js';
+import { isClosedStatus } from '@property/utils/task-status';
+import { type Accessor, type JSX, Show } from 'solid-js';
 import { TASK_SORT_DEFINITIONS } from './constants';
 import {
   taskGanttDates,
@@ -85,11 +85,10 @@ export function TasksGantt(props: { ref?: (element: HTMLDivElement) => void }) {
     const list = toSingleEntityActionListState(task);
     const deadlineWarning = () => {
       const entity = task();
-      const status = getTaskStatusOptionId(entity);
+      const status = getTaskStatus(entity);
       return (
         !(entity.subType?.type === 'task' && entity.subType.is_completed) &&
-        status !== PROPERTY_OPTION_IDS.STATUS.COMPLETED &&
-        status !== PROPERTY_OPTION_IDS.STATUS.CANCELED
+        !isClosedStatus(status)
       );
     };
     return (
@@ -115,10 +114,15 @@ export function TasksGantt(props: { ref?: (element: HTMLDivElement) => void }) {
           deadlineWarning={deadlineWarning()}
           onClick={(event) => onOpen(task(), event)}
         >
-          <PropertyValueIcon
-            optionId={getTaskStatusOptionId(task()) ?? ''}
-            class="size-3.5 shrink-0"
-          />
+          <Show when={getTaskStatus(task())}>
+            {(status) => (
+              <TaskStatusIcon
+                decorative
+                status={status()}
+                class="size-3.5 shrink-0"
+              />
+            )}
+          </Show>
           <Gantt.BarTitle>{task().name}</Gantt.BarTitle>
         </Gantt.Bar>
       </SoupEntityContextMenu>

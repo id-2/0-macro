@@ -276,6 +276,10 @@ pub struct ConfirmSponsorshipRequest {
     /// Optional expiration timestamp; must be in the future if present.
     #[serde(default)]
     pub ends_at: Option<DateTime<Utc>>,
+    /// The `scopeDigest` of the view the person is agreeing to. The routine may have changed
+    /// since they opened it; then the confirmation is refused. Absent from older clients.
+    #[serde(default)]
+    pub scope_digest: Option<String>,
 }
 
 /// Optional reason metadata when revoking sponsorship consent.
@@ -1426,6 +1430,13 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
             let (actions_snapshot, _) = summarize_actions(&current.task);
             let trigger_snapshot = summarize_trigger(&current.trigger);
             let scope_digest = compute_scope_digest(current);
+            if request
+                .scope_digest
+                .as_ref()
+                .is_some_and(|viewed| *viewed != scope_digest)
+            {
+                return Err(ActionPolicyError::UpdateConflict.into());
+            }
             let term = SponsorshipTerm {
                 starts_at: now,
                 ends_at: request.ends_at,

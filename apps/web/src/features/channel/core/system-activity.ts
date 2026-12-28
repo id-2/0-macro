@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { match } from 'ts-pattern';
 import type { AgentRequestEvent } from '../../agent-requests/core/request';
 
@@ -33,12 +34,14 @@ export function requesterLabel(
 
 export function callDuration(durationMs: number): string {
   const seconds = Math.max(0, Math.floor(durationMs / 1000));
-  if (seconds < 60) return `${seconds} ${seconds === 1 ? 'second' : 'seconds'}`;
+  if (seconds < 60) return t('channelView.seconds', { count: seconds });
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
-  const hours = Math.floor(minutes / 60);
+  if (minutes < 60) return t('channelView.minutes', { count: minutes });
+  const hours = t('channelView.hours', { count: Math.floor(minutes / 60) });
   const remainder = minutes % 60;
-  return `${hours} ${hours === 1 ? 'hour' : 'hours'}${remainder ? ` ${remainder} ${remainder === 1 ? 'minute' : 'minutes'}` : ''}`;
+  return remainder
+    ? `${hours} ${t('channelView.minutes', { count: remainder })}`
+    : hours;
 }
 
 /** Whether the actor added themselves: joined rather than added someone. */
@@ -58,32 +61,36 @@ export function systemActivityDescription(
   return match(event.action)
     .with({ kind: 'renamed' }, ({ name }) =>
       name
-        ? { verb: 'renamed the channel to', subject: name }
-        : { verb: 'renamed the channel' }
+        ? { verb: t('channelView.renamedTo'), subject: name }
+        : { verb: t('channelView.renamed') }
     )
     .with({ kind: 'picture_changed' }, () => ({
-      verb: 'updated the channel profile picture',
+      verb: t('channelView.pictureChanged'),
     }))
     .with({ kind: 'participant_added' }, () =>
       isSelfJoin(event)
-        ? { verb: 'joined the channel' }
-        : { verb: 'added', subject: participantName }
+        ? { verb: t('channelView.joined') }
+        : { verb: t('channelView.added'), subject: participantName }
     )
     .with({ kind: 'participant_removed' }, ({ participant }) =>
       participant === event.actorId
-        ? { verb: 'left the channel' }
-        : { verb: 'removed', subject: participantName }
+        ? { verb: t('channelView.left') }
+        : { verb: t('channelView.removed'), subject: participantName }
     )
     .with({ kind: 'call_ended' }, ({ durationMs }) => ({
-      verb: `started a call that lasted ${callDuration(durationMs)}`,
+      verb: t('channelView.callLasted', {
+        duration: callDuration(durationMs),
+      }),
     }))
     .with({ kind: 'access_requested' }, () => ({
-      verb: 'asked to join the channel',
+      verb: t('channelView.askedToJoin'),
     }))
     .with({ kind: 'agent_requested' }, () => ({
-      verb: 'asked for a credential',
+      verb: t('channelView.askedForCredential'),
     }))
-    .with({ kind: 'unknown' }, () => ({ verb: 'updated the channel' }))
+    .with({ kind: 'unknown' }, () => ({
+      verb: t('channelView.updatedChannel'),
+    }))
     .exhaustive();
 }
 

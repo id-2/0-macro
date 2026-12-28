@@ -24,6 +24,7 @@ fn updated(
     value: Option<PropertyValue>,
 ) -> PropertyTopicEvent {
     PropertyTopicEvent::EntityPropertyUpdated(EntityPropertyUpdatedMetadata {
+        acting_session_id: None,
         entity_property_id: Uuid::from_u128(1),
         entity_id: TASK.to_string(),
         entity_type,

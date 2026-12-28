@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   type GroupableMessage,
   shouldGroupWithPreviousMessage,
@@ -37,10 +38,10 @@ export function getThreadReplyCountLabel(
   /** Whether replies are previewed above the count, so these are the rest. */
   previewed = true
 ): string {
-  const more = previewed ? ' more' : '';
-  return `${collapsedRepliesCount}${more} repl${
-    collapsedRepliesCount === 1 ? 'y' : 'ies'
-  }`;
+  return t(
+    previewed ? 'channelView.moreReplyCount' : 'channelView.replyCount',
+    { count: collapsedRepliesCount }
+  );
 }
 
 export function getUniqueReplyUserIds(

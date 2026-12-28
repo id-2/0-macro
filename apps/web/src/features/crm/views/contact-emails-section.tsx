@@ -17,7 +17,10 @@ import { RecordItemList } from './record-item-list';
 import { readableMail, useContactMail } from './record-mail';
 import { useContactEmailsQuery } from './use-crm';
 
-export function ContactEmailsSection(props: { contact?: CrmContactResponse }) {
+export function ContactEmailsSection(props: {
+  contact?: CrmContactResponse;
+  onFailure?: () => void;
+}) {
   const email = () => props.contact?.email ?? undefined;
   // The list covers every address; a new email goes to the primary.
   const mail = useContactMail(() => props.contact);
@@ -26,19 +29,18 @@ export function ContactEmailsSection(props: { contact?: CrmContactResponse }) {
   const [view, setView] = createSignal<EmailView>('team');
   const [signalView, setSignalView] = createSignal<EmailSignalView>('all');
   const emailsQuery = readableMail(
-    useContactEmailsQuery(mail.addresses, view, signalView),
+    useContactEmailsQuery(mail.scope, view, signalView),
     mail.block
   );
-
   const emptyTitle = () => {
     const signal = signalView() === 'signal';
     if (view() === 'me')
       return signal
-        ? t('crmExtra.noSignalContactMe')
-        : t('crmExtra.noEmailsContactMe');
+        ? t('crmRecord.noContactSignalEmailsInInbox')
+        : t('crmRecord.noContactEmailsInInbox');
     return signal
-      ? t('crmExtra.noSignalContact')
-      : t('crmExtra.noEmailsContact');
+      ? t('crmRecord.noContactSignalEmails')
+      : t('crmRecord.noContactEmails');
   };
 
   return (
@@ -47,7 +49,7 @@ export function ContactEmailsSection(props: { contact?: CrmContactResponse }) {
       search={search()}
       onSearchChange={setSearch}
       createAction={{
-        label: t('crmExtra.newEmail'),
+        label: t('crmRecord.newEmail'),
         onClick: () => crm.openEmailComposer(email()),
       }}
       actions={
@@ -61,23 +63,23 @@ export function ContactEmailsSection(props: { contact?: CrmContactResponse }) {
           }}
         >
           <Tabs
-            aria-label={t('crmExtra.emailImportance')}
+            aria-label={t('crmRecord.emailImportance')}
             size="sm"
             touch="inset"
             options={[
-              { value: 'signal', label: t('crmExtra.signal') },
-              { value: 'all', label: t('crmExtra.all') },
+              { value: 'signal', label: t('crmRecord.importanceSignal') },
+              { value: 'all', label: t('crmRecord.importanceAll') },
             ]}
             value={signalView()}
             onChange={setSignalView}
           />
           <Tabs
-            aria-label={t('crmExtra.emailInboxes')}
+            aria-label={t('crmRecord.emailInboxes')}
             size="sm"
             touch="inset"
             options={[
-              { value: 'team', label: t('crmExtra.team') },
-              { value: 'me', label: t('crmExtra.me') },
+              { value: 'team', label: t('crmRecord.inboxTeam') },
+              { value: 'me', label: t('crmRecord.inboxMe') },
             ]}
             value={view()}
             onChange={setView}
@@ -87,6 +89,8 @@ export function ContactEmailsSection(props: { contact?: CrmContactResponse }) {
     >
       <RecordItemList
         source={emailsQuery}
+        label={t('crmRecord.emails')}
+        onFailure={props.onFailure}
         search={mail.block() ? undefined : search()}
         pending={!props.contact || mail.checking()}
         onClearSearch={() => setSearch('')}
@@ -96,9 +100,9 @@ export function ContactEmailsSection(props: { contact?: CrmContactResponse }) {
               <CrmListEmpty
                 graphic={EmptyStateEmailGraphic}
                 title={emptyTitle()}
-                description={t('crmExtra.emailThisContact')}
+                description={t('crmRecord.contactEmailsSource')}
                 action={{
-                  label: t('crmExtra.newEmail'),
+                  label: t('crmRecord.newEmail'),
                   onClick: () => crm.openEmailComposer(email()),
                 }}
               />
@@ -107,13 +111,13 @@ export function ContactEmailsSection(props: { contact?: CrmContactResponse }) {
             <Match when={mail.block() === 'archived'}>
               <CrmListEmpty
                 graphic={EmptyStateEmailGraphic}
-                title={t('crmExtra.emailsArchivedPerson')}
+                title={t('crmRecord.contactEmailsArchived')}
               />
             </Match>
             <Match when={mail.block() === 'syncOff'}>
               <CrmListEmpty
                 graphic={EmptyStateEmailGraphic}
-                title={t('crmExtra.emailSyncOffPerson')}
+                title={t('crmRecord.contactEmailSyncOff')}
               />
             </Match>
           </Switch>

@@ -7,8 +7,8 @@ use axum::{
     http::StatusCode,
     routing::get,
 };
-use connectors_core::models::{ConnectorKey, Status};
-use connectors_core::service::ConnectionManagementService;
+use integrations_core::models::{ConnectorKey, Status};
+use integrations_core::service::ConnectionManagementService;
 use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -191,7 +191,8 @@ async fn connection_status(
 }
 
 fn setup_url() -> Result<String, AgentOnboardingFailure> {
-    let origin = agent_tools::connectors_config::app_origin().map_err(internal)?;
+    let origin = service_urls::AppServiceUrl::new().map_err(internal)?;
+    let origin = url::Url::parse(origin.as_str()).map_err(internal)?;
     wizard_url(&origin).ok_or_else(|| internal("invalid configured app origin"))
 }
 

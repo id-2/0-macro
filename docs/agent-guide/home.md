@@ -22,10 +22,6 @@ Pinned tab, the same favorites.
   the first that exists in that order. A default never changes a saved own layout;
   saving a layout equal to the default goes back to following it. Team admins and
   the owner also see **Make this the team layout** and **Remove team layout**.
-- **Team online** (off at first) lists the team's people, those with Rox open now
-  first, with how many of everyone that is. The others show how long ago they
-  were last seen. Press a person to write to them, **Members** for the list in
-  Settings. Agents aren't counted.
 - **Disk** counts uploads of the person's own files, the trash included. "At
   least" means files from before counting began are not in the number yet
   ([recount](../runbooks/storage-usage-recount.md)).

@@ -3,7 +3,7 @@
 //! graph it replaces. See `services/contacts_service/README.md` for the run
 //! order. Writes its report as JSON to `--report`; logs go to stdout.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -15,34 +15,11 @@ use contacts_outbound::repository::DbContactsRepository;
 use datastore_env_vars::DatabaseUrl;
 use rootcause::Report;
 use rox_entrypoint::RoxEntrypoint;
-use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use {
     contacts_core::backfill::BackfillPass, contacts_core::backfill::BackfillRequest,
     contacts_core::backfill::BackfillSettings, contacts_core::backfill::DirectoryBackfill,
 };
-
-/// Every address the signup support roster (`ROX_SUPPORT_EMAILS` in
-/// `authentication_service`'s `create_user_webhook.rs`) has held. Each
-/// version kept the first three, so any channel created from one holds an
-/// address here.
-const SUPPORT_ROSTER: [&str; 15] = [
-    "jacob@rox.one",
-    "julia@rox.one",
-    "teo@rox.one",
-    "valentina@rox.one",
-    "chaitanya@rox.one",
-    "austin@rox.one",
-    "eric.hayes@rox.one",
-    "gab@rox.one",
-    "hutch@rox.one",
-    "jackson@rox.one",
-    "peter@rox.one",
-    "rahul@rox.one",
-    "sean@rox.one",
-    "wolf@rox.one",
-    "zhamilya@rox.one",
-];
 
 /// No single statement the backfill sends should run longer than this.
 const STATEMENT_TIMEOUT: &str = "60s";
@@ -75,11 +52,6 @@ struct Cli {
     /// Milliseconds to rest between reads and after every hundred writes.
     #[arg(long, default_value_t = 20)]
     pause_ms: u64,
-
-    /// Support-roster addresses, comma separated; defaults to every address
-    /// the roster has held.
-    #[arg(long, value_delimiter = ',')]
-    support_roster: Vec<String>,
 }
 
 #[derive(Subcommand)]
@@ -129,19 +101,6 @@ async fn main() -> Result<(), Report> {
     RoxEntrypoint::default().init();
     let cli = Cli::parse();
 
-    let roster: Vec<String> = if cli.support_roster.is_empty() {
-        SUPPORT_ROSTER
-            .iter()
-            .map(|email| (*email).to_owned())
-            .collect()
-    } else {
-        cli.support_roster
-    };
-    let support_roster = roster
-        .iter()
-        .map(|email| RoxUserIdStr::try_from_email(email.trim()))
-        .collect::<Result<HashSet<_>, _>>()?;
-
     // Opened first, so a bad path fails before anything is written.
     let mut report_file = std::fs::File::create(&cli.report)?;
 
@@ -162,7 +121,6 @@ async fn main() -> Result<(), Report> {
             edge_page_size: cli.edge_page_size,
             contact_page_size: cli.contact_page_size,
             pause: Duration::from_millis(cli.pause_ms),
-            support_roster,
         },
     };
 

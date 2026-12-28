@@ -1,3 +1,4 @@
+import { exportedPdfDownloadSource } from '@block-pdf/queries/pdf-download';
 import type { BlockName } from '@core/block';
 import { fileTypeToResolvedBlockName } from '@core/constant/allBlocks';
 import {
@@ -8,6 +9,8 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import type { EntityData } from '@entity';
 import {
   exportedDocxDownloadSource,
+  exportedPptxDownloadSource,
+  exportedSpreadsheetDownloadSource,
   storedDocumentDownloadSource,
 } from '@queries/storage/document-download';
 import { match } from 'ts-pattern';
@@ -22,8 +25,13 @@ function documentDownloadSource(
 ): DownloadSource | undefined {
   if (entity.type !== 'document' || !entity.fileType) return undefined;
   const { id, name, fileType } = entity;
-  // Storage rebuilds a Word document from its parts, whichever block opens it.
+  // Storage rebuilds Office documents from their live sync room or v0 archive,
+  // whichever block opens them.
   if (fileType === 'docx') return exportedDocxDownloadSource(id, name);
+  if (fileType === 'pptx') return exportedPptxDownloadSource(id, name);
+  if (fileType === 'xlsx' || fileType === 'xlsm') {
+    return exportedSpreadsheetDownloadSource(id, name, fileType);
+  }
   return (
     match<BlockName, DownloadSource | undefined>(
       fileTypeToResolvedBlockName(fileType)
@@ -39,10 +47,12 @@ function documentDownloadSource(
         'fig',
         () => storedDocumentDownloadSource(id)
       )
+      .with('pdf', () => exportedPdfDownloadSource(id, name))
       // Markdown, canvas and spreadsheet content lives in the sync service and
-      // exports from the open editor; a PDF's download bakes in the markup and
-      // comments its open viewer has loaded.
-      .with('md', 'canvas', 'spreadsheet', 'pdf', () => undefined)
+      // exports from the open editor.
+      .with('md', 'canvas', 'spreadsheet', () => undefined)
+      // An artifact's content is its versions, read through the artifact API.
+      .with('artifact', () => undefined)
       .with(
         'write',
         'call',

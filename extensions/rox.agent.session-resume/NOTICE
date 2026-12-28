@@ -9,7 +9,7 @@ path `packages/experimental/session-auto-resume`.
 | Rox file | Upstream file | Mode |
 |---|---|---|
 | `crates/extension_packages/src/session_resume/mod.rs` | `src/domain.ts` (continuation prompt text), `src/index.ts`, `src/types.ts` | Continuation prompt ported under MIT ("Harness" replaced by "Rox"). Multi-replica attempt counter replaces single-process `settled`/`settleMs`: auto-resumes ONCE (`attempts == 0`), moves to `awaiting-decision` on second failure (`attempts >= 1`) requiring explicit manual confirmation; adds idempotency key `(sessionId, turnActionId)`, `diagnose`, `on_disable`, `delete_data`. |
-| `apps/web/src/extensions/rox.agent.session-resume/*` | `src/client/*` (React) | Rewritten in SolidJS for Rox `@macro-inc/extension-sdk`: recovery card with Select all, Continue selected, Do not continue, and per-item status. |
+| `apps/web/src/extensions/rox.agent.session-resume/*` | `src/client/*` (React) | Rewritten in SolidJS for Rox `@rox-one/extension-sdk`: recovery card with Select all, Continue selected, Do not continue, and per-item status. |
 
 Not reused:
 - Single-process `settled` flag and `settleMs` timer, Cordis `storageDomain`, Typert remote RPC, `icon.svg`, `docs/preview.svg`, and the name "DeepSeek Harness".

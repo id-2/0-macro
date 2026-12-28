@@ -19,7 +19,7 @@ use tracing::Instrument as _;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
-    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::require_internal,
 };
 
 use crate::http::AfterPush;
@@ -73,14 +73,15 @@ where
     Auth: RoxAuthorizationService,
     Outer: Send + Sync + 'static,
 {
+    let auth = state.authorization_state.clone();
     Router::new()
         .route(
             "/internal/brain-migrations/{number}/unanswered",
-            get(unanswered::<Service, Auth>),
+            get(unanswered::<Service, Auth>).layer(require_internal(auth.clone())),
         )
         .route(
             "/internal/repos/{agent_user_id}/migrations",
-            get(status::<Service, Auth>),
+            get(status::<Service, Auth>).layer(require_internal(auth)),
         )
         .with_state(state)
 }

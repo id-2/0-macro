@@ -1932,6 +1932,31 @@ class FrontendReleaseTests(unittest.TestCase):
             frontend_release.rollback(self.target, self.source, self.sha)
         self.assertEqual(frontend_release.inventory(self.live), current)
 
+    def test_source_map_may_change_only_beside_an_unchanged_script(self) -> None:
+        def built(name: str, data: bytes) -> None:
+            (self.dist / name).write_bytes(data)
+            build_path = self.source.parent / "frontend-build.json"
+            build = json.loads(build_path.read_text())
+            build["artifactDigest"] = frontend_release.artifact_digest(frontend_release.inventory(self.dist))
+            frontend_release.write_receipt(build_path, build)
+
+        name = "app-Abcd1234.js.map"
+        built(name, b"map without generated sources")
+        (self.live / name).write_bytes(b"map with generated sources")
+        with self.assertRaisesRegex(frontend_release.ReleaseError, "hashed asset"):
+            frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
+        (self.live / "app-Abcd1234.js").write_bytes(b"script")
+        built("app-Abcd1234.js", b"other script")
+        with self.assertRaisesRegex(frontend_release.ReleaseError, "hashed asset"):
+            frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
+        built("app-Abcd1234.js", b"script")
+        before = frontend_release.inventory(self.live)
+        frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
+        self.assertEqual((self.live / name).read_bytes(), b"map without generated sources")
+        frontend_release.rollback(self.target, self.source, self.sha)
+        restored = frontend_release.inventory(self.live)
+        self.assertEqual({key: restored[key] for key in before}, before)
+
     def test_publisher_state_lives_outside_build_dir_and_authenticates_old_index(self) -> None:
         bad_inside_releases = frontend_release.ReleaseTarget(
             live=self.live, releases=self.source.parent.parent, lock=self.target.lock,
@@ -2465,6 +2490,16 @@ class FrontendBuildTests(unittest.TestCase):
         self.root = Path(temporary.name).resolve()
         self.logs = self.root / "logs"
         self.logs.mkdir()
+
+    def test_site_sends_text_edits_to_its_own_origin(self):
+        directory = "/nix/store/" + "a" * 32 + "-tools/bin"
+        with patch.object(Path, "is_dir", return_value=True), patch.object(
+                frontend_build.shutil, "which", side_effect=lambda name, path: f"{directory}/{name}"):
+            env, _ = frontend_build._build_environment(
+                {"variables": {"PATH": {"value": directory}}}, {}, self.root, "a" * 40, "https://app.example.com")
+        # Unset, the web client falls back to a worker outside this deployment.
+        self.assertEqual(env["VITE_AI_EDITING_WORKER_URL"], "/ai-editing")
+        self.assertEqual(env["VITE_LOCAL_BACKEND_ORIGIN"], "https://app.example.com")
 
     def test_real_child_exit_and_environment_isolation(self):
         phases = []

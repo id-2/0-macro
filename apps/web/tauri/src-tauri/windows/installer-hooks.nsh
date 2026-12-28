@@ -1,6 +1,6 @@
 ; Tauri NSIS installer hooks (bundle > windows > nsis > installerHooks).
 ;
-; Macro runs the bundled macrod.exe from the install directory, and Windows
+; Macro runs the bundled roxd.exe from the install directory, and Windows
 ; cannot replace or delete an executable while it runs. The template stops
 ; Rox.exe itself; macrod exits soon after its parent, but not always before
 ; the installer reaches its file. Stop whatever runs that exact file first,

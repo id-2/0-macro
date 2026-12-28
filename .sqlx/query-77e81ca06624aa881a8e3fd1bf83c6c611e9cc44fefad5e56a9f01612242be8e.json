@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT link_id FROM rox_user_links\n                           WHERE link_id = $1 AND child_rox_id = $2 AND primary_rox_id = $3\n                           FOR SHARE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "link_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "77e81ca06624aa881a8e3fd1bf83c6c611e9cc44fefad5e56a9f01612242be8e"
+}
