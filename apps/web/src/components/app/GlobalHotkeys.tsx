@@ -19,6 +19,7 @@ import {
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { inEnglish, t } from '@app/lib/i18n';
 import { beginInteraction } from '@app/observability/flow';
+import { isThemeOffered } from '@app/signal/global-defaults';
 import { useSubscribeToKeypress } from '@app/signal/hotkeyRoot';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { useHandleFileUpload } from '@app/util/handleFileUpload';
@@ -537,6 +538,8 @@ export default function GlobalShortcuts() {
     }
   };
 
+  const offeredThemes = themes().filter((theme) => isThemeOffered(theme.id));
+
   // "System preference" mirrors the Active-theme dropdown's first option: follow
   // the OS scheme rather than pinning a fixed theme.
   registerHotkey({
@@ -563,7 +566,7 @@ export default function GlobalShortcuts() {
     onHighlightEnd: scheduleThemePreviewEnd,
   });
 
-  themes().forEach((theme) => {
+  offeredThemes.forEach((theme) => {
     registerHotkey({
       scopeId: setThemeScope.commandScopeId,
       description: () => themeFullName(theme),
@@ -592,7 +595,7 @@ export default function GlobalShortcuts() {
     runWithInputFocused: true,
   });
 
-  themes().forEach((theme) => {
+  offeredThemes.forEach((theme) => {
     registerHotkey({
       scopeId: setPreferredLightScope.commandScopeId,
       description: () => themeFullName(theme),
@@ -618,7 +621,7 @@ export default function GlobalShortcuts() {
     runWithInputFocused: true,
   });
 
-  themes().forEach((theme) => {
+  offeredThemes.forEach((theme) => {
     registerHotkey({
       scopeId: setPreferredDarkScope.commandScopeId,
       description: () => themeFullName(theme),

@@ -797,6 +797,9 @@ retains theme search, editing, copying, custom theme creation, and importing
 themes from the clipboard. The pencil beside a theme pill opens the inline theme
 editor under that row: a custom theme is edited in place, a default theme opens
 as a `<name> copy` fork.
+Until a person picks a theme for a mode, it is the one the platform owner set for
+everyone, or the built-in one. A theme the owner removed is missing from the
+selectors, except for people already using it.
 
 A browser with no theme settings starts in the light-blue **Rox Sky** theme with
 the mode set to **Light**, whatever the device prefers. A browser that has opened

@@ -1,3 +1,6 @@
+use std::sync::Arc;
+
+use ai_billing_core::{PlanTerms, PlanTermsByTier, PlanTermsSource};
 use rox_user_id::user_id::RoxUserIdStr;
 use rox_uuid::Uuid;
 use {
@@ -99,4 +102,27 @@ async fn enterprise_teams_count_as_max() {
 async fn propagates_billing_lookup_errors() {
     let plans = EntitlementRoutinePlans::new(FailingPlans);
     assert!(plans.plan(&owner()).await.is_err());
+}
+
+#[derive(Debug)]
+struct TenOnMax;
+
+#[async_trait::async_trait]
+impl PlanTermsSource for TenOnMax {
+    async fn plan_terms(&self) -> ai_billing_core::Result<PlanTermsByTier> {
+        let terms = PlanTerms {
+            max_active_routines: Some(10),
+            ..PlanTerms::default()
+        };
+        Ok([(PlanTier::Max, terms)].into_iter().collect())
+    }
+}
+
+#[tokio::test]
+async fn the_owners_limit_replaces_the_built_in_one_of_that_plan_only() {
+    let plans = EntitlementRoutinePlans::new(FailingPlans).with_terms(Arc::new(TenOnMax));
+    for (tier, expected) in [(PlanTier::Max, 10), (PlanTier::Business, 3_000)] {
+        let limit = plans.limit(tier).await.unwrap();
+        assert_eq!((limit.plan(), limit.max_active()), (tier, expected));
+    }
 }

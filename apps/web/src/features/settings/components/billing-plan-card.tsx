@@ -174,6 +174,9 @@ export function BillingPlanCard(props: {
             interval={props.interval}
             state={props.state}
           />
+          <Show when={props.state.catalog?.[props.plan]?.description}>
+            {(text) => <p class="text-xs text-ink-muted">{text()}</p>}
+          </Show>
           <Show when={service()}>
             {(label) => <p class="text-xs text-ink-muted">{label()}</p>}
           </Show>

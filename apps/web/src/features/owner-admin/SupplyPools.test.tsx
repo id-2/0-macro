@@ -154,7 +154,7 @@ const MATRIX_FIXTURE: AllocationsMatrixResponse = {
       account_id: '00000000-0000-0000-0000-000000000011',
       status: 'active',
       handle: 'alice',
-      plan_tier: 'pro',
+      plan_tier: 'premium',
       allocations: [
         {
           pool_id: 'pool_claude_max',
@@ -665,7 +665,7 @@ describe('AllocationsMatrix', () => {
         ? {
             presets: [
               {
-                tier: 'pro',
+                tier: 'premium',
                 pool_id: 'pool_claude_max',
                 limit_amount: 45,
                 allow_free_fallback: true,
@@ -701,7 +701,7 @@ describe('AllocationsMatrix', () => {
     await waitFor(() => screen.getByText('@alice'));
     fireEvent.click(screen.getByRole('button', { name: 'Шаблоны тарифов' }));
     const edit = await screen.findByRole('button', {
-      name: 'Изменить шаблон pro · Claude Max',
+      name: 'Изменить шаблон Pro · Claude Max',
     });
     fireEvent.click(edit);
     const limit = (await screen.findByRole('spinbutton', {
@@ -722,7 +722,7 @@ describe('AllocationsMatrix', () => {
       domain: 'allocations',
       input: {
         action: 'upsert_preset',
-        tier: 'pro',
+        tier: 'premium',
         pool_id: 'pool_claude_max',
         limit_amount: 52.5,
         allow_free_fallback: false,
@@ -784,7 +784,7 @@ describe('AllocationsMatrix', () => {
       account_id: `00000000-0000-0000-0000-0000000000${id}`,
       status: 'active',
       handle,
-      plan_tier: 'pro',
+      plan_tier: 'premium',
       allocations: [
         {
           ...cell,
@@ -832,7 +832,7 @@ describe('AllocationsMatrix', () => {
       </OwnerAdminProvider>
     ));
     await waitFor(() => screen.getByText('@bob'));
-    expect(screen.getByText('По тарифу pro: 45 RU')).toBeTruthy();
+    expect(screen.getByText('По тарифу Pro: 45 RU')).toBeTruthy();
     expect((screen.getByLabelText('Лимит bob') as HTMLInputElement).value).toBe(
       '45'
     );

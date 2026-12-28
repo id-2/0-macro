@@ -33,6 +33,7 @@ mod merge;
 mod mobile_welcome_email;
 
 mod github_pull_requests;
+mod global_defaults;
 mod health;
 mod inference_keys;
 mod inference_usage;
@@ -376,6 +377,7 @@ fn api_router(state: ApiContext) -> Router {
                 )),
         )
         .merge(team_bot_limits::router::<crate::api::context::AuthorizationService, _>())
+        .merge(global_defaults::router::<crate::api::context::AuthorizationService, _>())
         .merge(hosted_runtimes_inbound::axum_router::team_router(
             computer_router_state(&state),
         ))
@@ -460,6 +462,7 @@ fn api_router(state: ApiContext) -> Router {
             ai_billing_inbound::AiBillingRouterState {
                 service: state.ai_billing_service.clone(),
                 pricing: state.ai_billing_service.pricing(),
+                plan_terms: state.plan_terms.clone(),
                 authorization_state: state.authorization_state.clone(),
             },
         ))

@@ -19,6 +19,7 @@ pub mod join_notification;
 pub mod model;
 pub mod open_seat_release;
 pub mod owned_entity_cleanup;
+pub mod seat_plan_sales;
 pub mod subscription_terms;
 pub mod team_analytics;
 pub mod team_channels;

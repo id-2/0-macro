@@ -44,3 +44,14 @@ it('keeps a dark theme pinned before the mode setting existed', async () => {
   localStorage.setItem('macro-theme-should-match-system', 'false');
   expect((await load()).mode).toBe('dark');
 });
+
+it("follows the owner's light theme on a new browser until the person picks one", async () => {
+  await load();
+  localStorage.setItem(
+    'rox-global-defaults',
+    JSON.stringify({ lightTheme: 'Paper' })
+  );
+  expect((await load()).theme).toBe('Paper');
+  localStorage.setItem('rox-light-mode-theme', '"Rox Sky"');
+  expect((await load()).theme).toBe('Rox Sky');
+});

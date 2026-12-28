@@ -1,6 +1,8 @@
 //! Personal plan-change policy. Downgrades preserve already paid access until renewal.
 use rox_user_id::user_id::RoxUserIdStr;
+use std::sync::Arc;
 use teams_core::model::SeatPlan;
+use teams_core::seat_plan_sales::{EveryPlanOnSale, SeatPlanSales};
 
 /// Active personal subscription facts, with provider identity kept opaque.
 pub struct PersonalSubscription {
@@ -57,11 +59,20 @@ pub trait PlanGateway: Send + Sync {
 /// Owns upgrade/downgrade timing; the gateway handles provider details.
 pub struct PlanService<G> {
     gateway: G,
+    sales: Arc<dyn SeatPlanSales>,
 }
 impl<G: PlanGateway> PlanService<G> {
     /// Compose policy with its provider port.
     pub fn new(gateway: G) -> Self {
-        Self { gateway }
+        Self {
+            gateway,
+            sales: Arc::new(EveryPlanOnSale),
+        }
+    }
+    /// Refuses moves to the plans the platform owner took off sale.
+    pub fn with_sales(mut self, sales: Arc<dyn SeatPlanSales>) -> Self {
+        self.sales = sales;
+        self
     }
     /// Select immediate upgrade, renewal downgrade or cancellation of a pending change.
     pub async fn change(
@@ -74,6 +85,10 @@ impl<G: PlanGateway> PlanService<G> {
         }
         let subscription = self.gateway.personal_subscription(user).await?;
         let action = action(subscription.plan, target, subscription.trialing);
+        // Keeping the current plan is not a purchase, whatever is on sale.
+        if action != PlanAction::KeepCurrent && !self.sales.on_sale(target).await? {
+            return Err(PlanChangeError::PlanUnavailable);
+        }
         let active = if matches!(action, PlanAction::Upgrade { .. }) {
             target
         } else {
@@ -142,6 +157,30 @@ mod test {
         assert_eq!(
             *service.gateway.calls.lock().unwrap(),
             vec![PlanAction::ScheduleDowngrade, PlanAction::KeepCurrent]
+        );
+    }
+    #[derive(Debug)]
+    struct NothingOnSale;
+    impl SeatPlanSales for NothingOnSale {
+        fn on_sale(&self, _: SeatPlan) -> teams_core::seat_plan_sales::OnSaleFuture<'_> {
+            Box::pin(async { Ok(false) })
+        }
+    }
+    #[tokio::test]
+    async fn off_sale_plans_refuse_moves_but_keep_their_subscribers() {
+        let service = PlanService::new(Fake {
+            calls: Mutex::new(Vec::new()),
+        })
+        .with_sales(Arc::new(NothingOnSale));
+        let user = RoxUserIdStr::try_from("macro|max@example.com").unwrap();
+        assert!(matches!(
+            service.change(&user, SeatPlan::Premium).await,
+            Err(PlanChangeError::PlanUnavailable)
+        ));
+        service.change(&user, SeatPlan::Max).await.unwrap();
+        assert_eq!(
+            *service.gateway.calls.lock().unwrap(),
+            vec![PlanAction::KeepCurrent]
         );
     }
     #[test]
