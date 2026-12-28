@@ -6,6 +6,7 @@ import { parseCacheRevision } from '@graphql-cache/protocol';
 import {
   fetchContactDirectoryByIds,
   fetchContactDirectoryPage,
+  fetchContactNamedPeople,
   fetchContactReferencePage,
 } from '@service-storage/graphql-contacts';
 import { render } from '@solidjs/testing-library';
@@ -19,6 +20,7 @@ vi.mock('@queries/contacts/backfill', () => ({
 }));
 vi.mock('@service-storage/graphql-contacts', () => ({
   fetchContactDirectoryPage: vi.fn(),
+  fetchContactNamedPeople: vi.fn(),
   fetchContactReferencePage: vi.fn(),
   fetchContactDirectoryByIds: vi.fn(),
 }));
@@ -452,6 +454,12 @@ it('lists a typed teammate first when a tab without the cache reads people from 
     },
   });
   // Its exact search reaches one stranger; the teammates sort beyond its scan.
+  vi.mocked(fetchContactNamedPeople).mockResolvedValueOnce({
+    user: {
+      id: viewer,
+      contactsNamedBy: [contact('teo.adams@example.com', 'Teo Adams')],
+    },
+  });
   vi.mocked(fetchContactReferencePage).mockResolvedValue({
     user: {
       id: viewer,
