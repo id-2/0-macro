@@ -2065,7 +2065,11 @@ export function PptxEditor() {
       const inEditor =
         !active || active === document.body || root.contains(active);
       if (!inEditor || active === stage) return;
-      if (active?.closest('[role="menu"],[role="dialog"],[data-owns-keyboard]'))
+      if (
+        active?.closest(
+          '[role="menu"],[role="dialog"],[aria-haspopup="listbox"],[data-owns-keyboard]'
+        )
+      )
         return;
       // An open ribbon menu takes Escape even before focus moves into it
       // (the selection stays).

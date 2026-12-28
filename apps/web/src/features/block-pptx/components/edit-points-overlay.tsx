@@ -295,7 +295,11 @@ export function EditPointsOverlay(props: {
       // An open menu takes its own keys (Escape closes just the menu).
       if (!ep.active() || document.querySelector('[role="menu"]')) return;
       const target = e.target as HTMLElement | null;
-      if (target?.closest('input,textarea,select,[contenteditable="true"]'))
+      if (
+        target?.closest(
+          'input,textarea,[aria-haspopup="listbox"],[role="listbox"],[contenteditable="true"]'
+        )
+      )
         return;
       if (e.key === 'Escape') {
         e.preventDefault();

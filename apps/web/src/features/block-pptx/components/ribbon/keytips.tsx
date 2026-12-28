@@ -28,7 +28,7 @@ interface Badge {
   y: number;
 }
 
-const CONTROLS = 'button, input, select, [role="combobox"], [role^="menuitem"]';
+const CONTROLS = 'button, input, [role="combobox"], [role^="menuitem"]';
 
 function visible(element: HTMLElement) {
   const rect = element.getBoundingClientRect();
@@ -37,7 +37,7 @@ function visible(element: HTMLElement) {
 
 /** A text field or list: a KeyTip puts the keyboard in it, not a click. */
 function isField(element: HTMLElement) {
-  if (element instanceof HTMLSelectElement) return true;
+  if (element.getAttribute('aria-haspopup') === 'listbox') return true;
   if (element.getAttribute('role') === 'combobox') return true;
   return (
     element instanceof HTMLInputElement &&
