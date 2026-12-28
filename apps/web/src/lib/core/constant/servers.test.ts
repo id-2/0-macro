@@ -2,12 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { staticFileSizedUrl } from './servers';
 
 describe('staticFileSizedUrl', () => {
-  it.each([
-    'data:image/png;base64,aW1hZ2U=',
-    'blob:https://rox.one/avatar-id',
-  ])('preserves embedded or local image sources: %s', (url) => {
-    expect(staticFileSizedUrl(url, 'small')).toBe(url);
-  });
+  it.each(['data:image/png;base64,aW1hZ2U=', 'blob:https://rox.one/avatar-id'])(
+    'preserves embedded or local image sources: %s',
+    (url) => {
+      expect(staticFileSizedUrl(url, 'small')).toBe(url);
+    }
+  );
 
   it('requests a thumbnail for uploaded images', () => {
     expect(
