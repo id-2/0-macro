@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messenger_bot_send SET state = $2, message_id = $3, error_code = $4, claimed_until = NULL,\n                retry_at = now() + make_interval(secs => $5), updated_at = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7202781e99d6bf859e22ada653fb1897ae274baf85f2797c65059b647232866f"
+}

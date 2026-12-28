@@ -5,8 +5,8 @@
  * one drag can be one undo step. Presentational.
  */
 
-import { cn, TruncatedText } from '@ui';
-import { createSignal, For, type JSX, Show } from 'solid-js';
+import { cn, OptionSelect, TruncatedText } from '@ui';
+import { createSignal, type JSX, Show } from 'solid-js';
 
 const clamp = (v: number, min: number, max: number) =>
   Math.min(max, Math.max(min, v));
@@ -258,7 +258,9 @@ export function ScrubField(props: {
 }
 
 export function SelectField<T extends string>(props: {
-  label?: string;
+  label: string;
+  /** For a place with no room for the label; it still names the control. */
+  hideLabel?: boolean;
   value: T;
   options: readonly { value: T; label: string }[];
   disabled?: boolean;
@@ -268,21 +270,19 @@ export function SelectField<T extends string>(props: {
 }) {
   return (
     <label class="flex min-w-0 items-center gap-1.5 text-ink-muted text-xs">
-      <Show when={props.label}>
+      <Show when={!props.hideLabel}>
         <span class="shrink-0">{props.label}</span>
       </Show>
-      <select
-        class="h-6 min-w-0 flex-1 rounded border border-edge-muted bg-input px-1 text-ink text-xs outline-none"
+      <OptionSelect
+        label={props.label}
+        testId={props.testId}
+        size="sm"
+        class="flex-1"
+        options={props.options}
         value={props.value}
         disabled={props.disabled}
-        aria-label={props.label}
-        data-testid={props.testId}
-        onChange={(e) => props.onChange(e.currentTarget.value as T)}
-      >
-        <For each={props.options}>
-          {(o) => <option value={o.value}>{o.label}</option>}
-        </For>
-      </select>
+        onChange={props.onChange}
+      />
     </label>
   );
 }

@@ -222,7 +222,8 @@ test('a project rollup follows its expenses here and in other documents', async 
   const addField = async (index: number, name: string, type: string) => {
     await page.getByRole('button', { name: 'Add field' }).click();
     await page.getByLabel(`Field name ${index}`).fill(name);
-    await page.getByLabel(`Type ${index}`).selectOption(type);
+    await page.getByRole('button', { name: `Type ${index}` }).click();
+    await page.getByRole('option', { name: type }).click();
   };
   const save = () =>
     page.getByRole('button', { name: 'Save', exact: true }).click();

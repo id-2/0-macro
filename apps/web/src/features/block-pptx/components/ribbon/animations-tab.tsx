@@ -26,6 +26,7 @@ import ListNumbers from '@icon/system/regular/list-numbers.svg';
 import Play from '@icon/system/regular/play.svg';
 import Plus from '@icon/system/regular/plus.svg';
 import Sliders from '@icon/system/regular/sliders-horizontal.svg';
+import { OptionSelect } from '@ui';
 import { For, type JSX, Show } from 'solid-js';
 import {
   CLASS_LABELS,
@@ -68,11 +69,11 @@ export function AnimationIcon(props: { class: string }) {
   );
 }
 
-const START_LABELS: Record<AnimationStart, string> = {
-  onClick: 'On Click',
-  withPrevious: 'With Previous',
-  afterPrevious: 'After Previous',
-};
+const START_OPTIONS: { value: AnimationStart; label: string }[] = [
+  { value: 'onClick', label: 'On Click' },
+  { value: 'withPrevious', label: 'With Previous' },
+  { value: 'afterPrevious', label: 'After Previous' },
+];
 
 /** The effect gallery: None, then each class's effects. */
 function Gallery(props: {
@@ -318,24 +319,20 @@ export function AnimationsTab() {
         <RibbonStack>
           <label class="flex items-center gap-1 text-ink-muted text-xs">
             <span class="w-14">Start</span>
-            <select
-              class="h-7 rounded-md border border-edge-muted bg-input px-1 text-ink text-xs"
-              data-testid="pptx-animation-start"
+            <OptionSelect
+              label="Start"
+              testId="pptx-animation-start"
+              size="sm"
               disabled={ro() || !current()}
+              options={START_OPTIONS}
               value={current()?.start ?? 'onClick'}
-              onChange={(e) =>
+              onChange={(start) =>
                 fireAndForget(
-                  c.updateAnimations(indexes(), {
-                    start: e.currentTarget.value as AnimationStart,
-                  }),
+                  c.updateAnimations(indexes(), { start }),
                   'pptx-editor'
                 )
               }
-            >
-              <For each={Object.entries(START_LABELS)}>
-                {([value, label]) => <option value={value}>{label}</option>}
-              </For>
-            </select>
+            />
           </label>
           <div class="flex items-center gap-1 text-ink-muted text-xs">
             <span class="w-14" aria-hidden="true">

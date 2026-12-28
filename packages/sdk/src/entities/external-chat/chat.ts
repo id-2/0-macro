@@ -33,7 +33,7 @@ export type ExternalChatContent =
     };
 
 /**
- * A chat from an external messaging provider (WhatsApp today), added to Macro
+ * A chat from an external messaging provider (WhatsApp, or a messenger's bot), added to Macro
  * by its owner and shareable like any other entity: a group or a direct chat.
  */
 export class ExternalChat extends FavoritableEntity<ExternalChatDetail> {
@@ -63,7 +63,7 @@ export class ExternalChat extends FavoritableEntity<ExternalChatDetail> {
     );
   }
 
-  /** The messaging provider the chat lives in, such as `whatsapp`. */
+  /** The messaging provider the chat lives in, such as `whatsapp` or `telegram`. */
   readonly provider = this.field('provider');
   /** Display name: the group's, or a direct chat's other person. */
   readonly name = this.field('name');
@@ -106,6 +106,8 @@ export class ExternalChat extends FavoritableEntity<ExternalChatDetail> {
     if (!community) return undefined;
     return match(provider)
       .with('whatsapp', () => communityOf(this.client, community))
+      // Only WhatsApp has communities.
+      .with('telegram', 'max', 'vk_teams', 'bitrix24', 'lark', () => undefined)
       .exhaustive();
   }
 

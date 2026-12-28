@@ -1,3 +1,5 @@
+import { chooseSelectOption } from '@app/features/settings/tests/select-helpers';
+import '@app/lib/i18n/vitest.setup';
 import { showDatabaseSql } from '@core/constant/featureFlags';
 import { fireEvent, render, waitFor } from '@solidjs/testing-library';
 import { errAsync, okAsync, ResultAsync } from 'neverthrow';
@@ -173,9 +175,10 @@ describe('question editor', () => {
     ));
     await result.findByText(/This chart’s columns are unavailable/);
     expect(result.getByRole('table')).toBeTruthy();
-    fireEvent.change(result.getByLabelText('Display answer as'), {
-      target: { value: 'line' },
-    });
+    chooseSelectOption(
+      result.getByLabelText('Display answer as'),
+      'Line chart'
+    );
     expect(
       result.getByRole('img', { name: 'Total by Stage. Line chart.' })
     ).toBeTruthy();
@@ -235,16 +238,17 @@ describe('question editor', () => {
     expect(
       result.getByRole('img', { name: 'Tasks by status. Bar chart.' })
     ).toBeTruthy();
-    expect(
-      (result.getByLabelText('Display answer as') as HTMLSelectElement).value
-    ).toBe('bar');
+    expect(result.getByLabelText('Display answer as').textContent).toBe(
+      'Bar chart'
+    );
     fireEvent.click(result.getByRole('button', { name: 'Insert' }));
     expect(save).toHaveBeenLastCalledWith(
       expect.objectContaining({ displayMode: 'bar', chart })
     );
-    fireEvent.change(result.getByLabelText('Display answer as'), {
-      target: { value: 'line' },
-    });
+    chooseSelectOption(
+      result.getByLabelText('Display answer as'),
+      'Line chart'
+    );
     expect(
       result.getByRole('img', { name: 'Tasks by status. Line chart.' })
     ).toBeTruthy();
@@ -252,9 +256,10 @@ describe('question editor', () => {
     expect(save).toHaveBeenLastCalledWith(
       expect.objectContaining({ displayMode: 'line', chart })
     );
-    fireEvent.change(result.getByLabelText('Display answer as'), {
-      target: { value: 'table' },
-    });
+    chooseSelectOption(
+      result.getByLabelText('Display answer as'),
+      'Result table'
+    );
     expect(result.getByRole('table')).toBeTruthy();
     result.unmount();
   });
@@ -789,26 +794,19 @@ describe('question editor', () => {
         />
       </PlainAnswerDisplay>
     ));
-    const format = (await result.findByRole('combobox', {
-      name: 'Display answer as',
-    })) as HTMLSelectElement;
-    expect(format.value).toBe('table');
-    expect(format.selectedOptions[0]?.label).toBe('Result table');
+    const format = await result.findByLabelText('Display answer as');
+    expect(format.textContent).toBe('Result table');
     fireEvent.click(result.getByRole('button', { name: 'Refresh answer' }));
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
     await result.findByRole('button', { name: 'Insert' });
-    const refreshedFormat = result.getByRole('combobox', {
-      name: 'Display answer as',
-    }) as HTMLSelectElement;
-    expect(refreshedFormat.value).toBe('table');
-    expect(refreshedFormat.selectedOptions[0]?.label).toBe('Result table');
+    const refreshedFormat = result.getByLabelText('Display answer as');
+    expect(refreshedFormat.textContent).toBe('Result table');
     fireEvent.click(result.getByRole('button', { name: 'Insert' }));
     expect(save).toHaveBeenLastCalledWith(
       expect.objectContaining({ displayMode: 'table' })
     );
-    fireEvent.change(refreshedFormat, { target: { value: 'scalar' } });
-    expect(refreshedFormat.value).toBe('scalar');
-    expect(refreshedFormat.selectedOptions[0]?.label).toBe('Inline answer');
+    chooseSelectOption(refreshedFormat, 'Inline answer');
+    expect(refreshedFormat.textContent).toBe('Inline answer');
     fireEvent.click(result.getByRole('button', { name: 'Insert' }));
     expect(save).toHaveBeenLastCalledWith(
       expect.objectContaining({ displayMode: 'scalar' })

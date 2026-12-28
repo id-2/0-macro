@@ -896,6 +896,34 @@ service_url! {
 }
 
 service_url! {
+    /// Telegram's Bot API, <https://core.telegram.org/bots/api>.
+    pub struct TelegramBotApiUrl {
+        local: "https://api.telegram.org",
+        dev: "https://api.telegram.org",
+        prod: "https://api.telegram.org",
+    }
+}
+
+service_url! {
+    /// MAX's bot API, <https://dev.max.ru/docs-api>. Its certificate is signed
+    /// by the Russian Ministry of Digital Development's authority.
+    pub struct MaxBotApiUrl {
+        local: "https://platform-api2.max.ru",
+        dev: "https://platform-api2.max.ru",
+        prod: "https://platform-api2.max.ru",
+    }
+}
+
+service_url! {
+    /// Lark's server API, <https://open.larksuite.com/document>.
+    pub struct LarkApiUrl {
+        local: "https://open.larksuite.com",
+        dev: "https://open.larksuite.com",
+        prod: "https://open.larksuite.com",
+    }
+}
+
+service_url! {
     /// The artifact content domain. Each artifact's page is served from
     /// `<document id>.<this host>` and Macro's frame document from
     /// `frame.<this host>`, by the document storage service. It sits in the

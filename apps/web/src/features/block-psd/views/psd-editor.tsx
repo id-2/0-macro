@@ -257,7 +257,12 @@ export function PsdEditor() {
 
   const onKeyDown = (e: KeyboardEvent) => {
     const target = e.target as HTMLElement;
-    if (target.closest('input, textarea, select, [contenteditable="true"]'))
+    if (
+      target.closest(
+        // An OptionSelect's button and list take letters and arrows themselves.
+        'input, textarea, [aria-haspopup="listbox"], [role="listbox"], [contenteditable="true"]'
+      )
+    )
       return;
     // Typed before the text box opened: the text's first characters.
     if (

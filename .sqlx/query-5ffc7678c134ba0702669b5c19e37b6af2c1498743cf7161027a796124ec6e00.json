@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messenger_bot_account SET poll_cursor = COALESCE($2, poll_cursor), last_synced_at = now(), last_error = NULL,\n                poll_failures = 0 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5ffc7678c134ba0702669b5c19e37b6af2c1498743cf7161027a796124ec6e00"
+}

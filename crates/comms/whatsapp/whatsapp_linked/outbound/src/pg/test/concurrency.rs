@@ -8,7 +8,7 @@ use {external_chat_core::ports::ChatProvider, external_chat_core::ports::SendInt
 async fn sends_and_roster_refreshes_share_a_consistent_lock_order(pool: PgPool) {
     let (_, session, repository, binding, alice, _) = adopted(&pool).await;
     let account = WhatsAppProvider::new(repository.clone())
-        .account(&person(ALICE))
+        .account(ExternalChatProvider::WhatsApp, &person(ALICE))
         .await
         .unwrap()
         .unwrap();

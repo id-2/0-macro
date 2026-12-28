@@ -19,6 +19,7 @@ files:
   - apps/web/src/features/time-tracking/primitives/**
   - apps/web/src/features/task-templates/queries/**
   - apps/web/src/features/task-templates/primitives/**
+  - apps/web/src/features/examples/primitives/**
   - apps/web/src/features/entity-appearance/queries/**
   - apps/web/src/features/entity-appearance/primitives/**
   - apps/web/src/features/passwords/queries/**

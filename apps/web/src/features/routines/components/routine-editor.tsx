@@ -93,7 +93,7 @@ function RoutineSection(props: {
 
 /**
  * A routine's page: its trigger, steps, connections, and settings in one
- * column, with its runs on a second tab.
+ * column, with separate tabs for runs and an optional board.
  */
 export function RoutineEditor(props: {
   draft: ScheduleDraft;
@@ -107,8 +107,9 @@ export function RoutineEditor(props: {
   }) => JSX.Element;
   onChange: (update: (draft: ScheduleDraft) => ScheduleDraft) => void;
   disabled?: boolean;
-  tab: 'settings' | 'history';
-  onTab: (tab: 'settings' | 'history') => void;
+  tab: 'settings' | 'history' | 'flow';
+  flow?: () => JSX.Element;
+  onTab: (tab: 'settings' | 'history' | 'flow') => void;
   onBack: () => void;
   /** Right of the header: save state and Run now. */
   headerActions?: JSX.Element;
@@ -174,6 +175,15 @@ export function RoutineEditor(props: {
             label: t('routinesUi.overview'),
             count: undefined,
           },
+          ...(props.flow
+            ? [
+                {
+                  value: 'flow',
+                  label: t('routinesUi.flowBoard'),
+                  count: undefined,
+                },
+              ]
+            : []),
           {
             value: 'history',
             label: t('routinesUi.runs'),
@@ -246,9 +256,15 @@ export function RoutineEditor(props: {
         })}
       </Show>
       <TabSelector.Root
+        data-routine-owner=""
         value={props.tab}
         onChange={(value) => {
-          if (value === 'settings' || value === 'history') props.onTab(value);
+          if (
+            value === 'settings' ||
+            value === 'history' ||
+            (value === 'flow' && props.flow)
+          )
+            props.onTab(value);
         }}
         class="@container/routine flex size-full min-h-0 min-w-0 flex-col text-ink"
       >
@@ -264,8 +280,8 @@ export function RoutineEditor(props: {
               />
             </ViewShell.TopBarTitle>
             <Show when={!props.creating}>
-              <div class="shrink-0 @max-[600px]/routine:order-last @max-[600px]/routine:w-full">
-                <TabSelector class="w-fit touch:pointer-events-auto">
+              <div class="max-w-full min-w-0 shrink-0 @max-[600px]/routine:order-last @max-[600px]/routine:w-full">
+                <TabSelector class="w-fit max-w-full touch:pointer-events-auto">
                   <TabSelector.List aria-label={t('routinesUi.routineDetails')}>
                     <For each={tabs()}>
                       {(tab) => (
@@ -294,8 +310,8 @@ export function RoutineEditor(props: {
           </ViewShell.TopBar>
         </Show>
         <Show when={props.mobile && !props.creating}>
-          <div class="shrink-0 px-4 pt-3">
-            <TabSelector class="w-fit">
+          <div class="min-w-0 shrink-0 px-4 pt-3">
+            <TabSelector class="w-fit max-w-full">
               <TabSelector.List aria-label={t('routinesUi.routineDetails')}>
                 <For each={tabs()}>
                   {(tab) => (
@@ -482,6 +498,14 @@ export function RoutineEditor(props: {
             )}
           </Show>
         </TabSelector.Panel>
+        <Show when={props.flow}>
+          <TabSelector.Panel
+            value="flow"
+            class="flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
+          >
+            <Show when={props.tab === 'flow'}>{props.flow?.()}</Show>
+          </TabSelector.Panel>
+        </Show>
         <TabSelector.Panel
           value="history"
           class="flex min-h-0 flex-1 flex-col overflow-hidden outline-none"

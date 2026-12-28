@@ -340,7 +340,10 @@ async fn a_step_gets_exactly_the_extension_tools_it_names_when_its_owner_has_the
         .unwrap();
     assert_eq!(
         *tools.bound.lock().unwrap(),
-        [(handle.session_id, vec!["ext__acme__weekly_report".to_owned()])]
+        [(
+            handle.session_id,
+            vec!["ext__acme__weekly_report".to_owned()]
+        )]
     );
 }
 

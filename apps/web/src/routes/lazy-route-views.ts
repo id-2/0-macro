@@ -22,6 +22,10 @@ export const ExternalRouteView = lazyNamed(
   () => import('@app/features/external-view/route-views'),
   'ExternalRouteView'
 );
+export const ExternalBotRouteView = lazyNamed(
+  () => import('@app/features/external-view/route-views'),
+  'ExternalBotRouteView'
+);
 export const ExternalChatRouteView = lazyNamed(
   () => import('@app/features/external-view/route-views'),
   'ExternalChatRouteView'
@@ -187,6 +191,10 @@ export const SkillsRouteView = lazyNamed(
   () => import('@app/features/skills/route-views'),
   'SkillsRouteView'
 );
+export const ExamplesRouteView = lazyNamed(
+  () => import('@app/features/examples/route-views'),
+  'ExamplesRouteView'
+);
 export const ExtensionsRouteView = lazyNamed(
   () => import('@app/features/extensions/route-views'),
   'ExtensionsRouteView'
@@ -246,10 +254,12 @@ export const OTHER_APP_VIEWS = [
   SettingsRouteView,
   BookingLinksRouteView,
   ExternalRouteView,
+  ExternalBotRouteView,
   ExternalChatRouteView,
   PasswordsRouteView,
   ContactsRouteView,
   KbRouteView,
   SkillsRouteView,
+  ExamplesRouteView,
   ExtensionsRouteView,
 ];

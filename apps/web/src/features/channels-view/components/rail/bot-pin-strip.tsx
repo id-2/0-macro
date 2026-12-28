@@ -10,6 +10,7 @@ import { Button, cn, Tooltip } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import { createMemo, Match, Show, Switch } from 'solid-js';
 import { useChannelsView } from '../../channels-view-context';
+import { unlistedBotPins } from '../../core/bot-pins';
 import { useMyBots, useOpenBotChat } from '../../primitives/my-bots';
 import { BotAvatar, botLabel } from './bot-avatar';
 
@@ -50,8 +51,8 @@ function BotPin(props: {
         >
           <BotAvatar bot={props.bot} />
         </span>
-        <Show when={props.phone}>
-          <span class="w-16 truncate text-center text-xs text-ink-muted">
+        <Show when={props.phone || props.bot.isDefault}>
+          <span class="max-w-24 truncate text-center text-xs text-ink-muted">
             {props.bot.name}
           </span>
         </Show>
@@ -125,12 +126,16 @@ function BotPins(props: BotPinsProps) {
 
 /** The bots pinned above the chat list; a circle opens that bot's chat. */
 function BotPinStrip(props: {
+  pinned?: ReadonlySet<string>;
   /** The conversation on screen. */
   activeChannelId?: string;
   phone?: boolean;
   onOpenChannel: (channelId: string) => void;
 }) {
   const mine = useMyBots();
+  const visible = createMemo(() =>
+    unlistedBotPins(mine.bots(), mine.chatId, props.pinned)
+  );
   const open = useOpenBotChat(mine.chatId, (id) => props.onOpenChannel(id));
   const activeBotId = () => {
     const active = props.activeChannelId;
@@ -140,8 +145,12 @@ function BotPinStrip(props: {
 
   return (
     <BotPins
-      bots={mine.bots()}
-      state={mine.state()}
+      bots={visible()}
+      state={
+        mine.state() === 'list' && visible().length === 0
+          ? 'empty'
+          : mine.state()
+      }
       activeBotId={activeBotId()}
       phone={props.phone}
       onOpen={(bot) => fireAndForget(open(bot), 'channels-view.bot-chat')}
@@ -167,7 +176,7 @@ export function RailBotStrip() {
  * The strip above the touch chat list. A phone opens a chat on its own page, a
  * wide touch pane beside the list.
  */
-export function TouchBotStrip() {
+export function TouchBotStrip(props: { pinned: ReadonlySet<string> }) {
   const { mobileLayout, selectedChannel, setSelectedChannel } =
     useChannelsView();
   const layout = useSplitLayout();
@@ -185,16 +194,22 @@ export function TouchBotStrip() {
   return (
     <BotPinStrip
       phone
+      pinned={props.pinned}
       activeChannelId={selectedChannel()?.id}
       onOpenChannel={openChannel}
     />
   );
 }
 
-/** The chats the strip already shows, so a list of pins can leave them out. */
-export function useBotChatIds(): () => ReadonlySet<string> {
-  const mine = useMyBots();
-  return createMemo(
-    () => new Set(mine.bots().flatMap((bot) => mine.chatId(bot.id) ?? []))
-  );
+/** Known personal DM ids, default first. No provisioning from this observer. */
+export function useBotChatPins(): () => ReadonlyMap<string, MyBot> {
+  const mine = useMyBots('read-only');
+  return createMemo(() => {
+    const pins = new Map<string, MyBot>();
+    for (const bot of mine.bots()) {
+      const id = mine.chatId(bot.id);
+      if (id) pins.set(id, bot);
+    }
+    return pins;
+  });
 }

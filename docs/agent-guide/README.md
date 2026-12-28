@@ -31,8 +31,9 @@ verified live against a local stack (`just run_local`, which needs no terminal: 
 | [pull-requests.md](pull-requests.md) | Pull request review |
 | [activity.md](activity.md) | Activity |
 | [feed.md](feed.md) | News feed: page, side panel, home widget, and where its posts are edited |
+| [examples.md](examples.md) | Example projects: the catalog, categories, and what a card opens |
 | [notifications.md](notifications.md) | Notifications |
-| [external.md](external.md) | External tab: linking WhatsApp by QR, adding and sharing external chats, mocking `/whatsapp` and `/external-chats` |
+| [external.md](external.md) | External tab: linking WhatsApp by QR, connecting messenger bots by token, adding and sharing external chats, mocking `/whatsapp`, `/messenger-bots` and `/external-chats` |
 | [settings.md](settings.md) | Settings sections, including Slack import and team membership |
 | [onboarding.md](onboarding.md) | Onboarding resume links, bypass, and setup plan |
 | [setup-cards.md](setup-cards.md) | Sidebar import and setup cards, the connector import dialog, and permanent dismissal |

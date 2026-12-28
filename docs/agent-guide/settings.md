@@ -395,6 +395,37 @@ every settings row. **Default link sharing** shows its three options side by
 side on a settings page at least 720px wide, and as a dropdown below that,
 phones included.
 
+#### Presence and statistics
+
+**Team → Members** says under each person's name whether they are **Online** (Rox
+is open now) or when they were last seen, which is not their last sign-in. The
+arrow on a row opens **Send a message** and their statistics: tokens, agent sessions
+and routine runs over 30 days, disk space, and which model accounts of their own are
+connected (names only, never keys). Admins and the owner see everyone's, plus a
+**Team usage** section with totals, the plan allowance used and the credit
+balance. Other members see only their own. An agent teammate's usage counts
+towards the person who created it. Usage from before someone joined the team is
+left out, and a person whose joining was never recorded has none counted.
+
+#### Usage by person
+
+The team's owner, and nobody else, also gets **Usage by person** at the end of
+**Team → Members**: **This month**, **Last month** or **Custom** (up to 366
+days, in UTC). It lists the whole team and then each person, with former members
+marked. The arrow on a row opens cost, AI calls, tokens, compute and disk space,
+then the same amounts **By day** or **By resource** (feature and model), each
+with a total.
+
+- Cost is worked out from model prices in US dollars and is not a bill. Calls
+  without a known price, and calls paid with a person's own key, are counted
+  beside it and never read as $0.
+- Compute is the running time of bots' browsers. Time on computers isn't
+  recorded by person, nor disk space by day; the section says so.
+- "Updated …" is when the figures were read. They stay for five minutes;
+  **Refresh** reads them again.
+- "This period took too long to add up" means the server stopped after 15
+  seconds: choose a shorter period.
+
 #### Agent teammates
 
 **Team → Members** has **+ Invite Human** (the people invite dialog) and,
@@ -766,6 +797,22 @@ retains theme search, editing, copying, custom theme creation, and importing
 themes from the clipboard. The pencil beside a theme pill opens the inline theme
 editor under that row: a custom theme is edited in place, a default theme opens
 as a `<name> copy` fork.
+
+A browser with no theme settings starts in the light-blue **Rox Sky** theme with
+the mode set to **Light**, whatever the device prefers. A browser that has opened
+the app before keeps its mode and themes; without a chosen light theme it stays
+on Rox Light (saved id `Macro Light`). Deleting a custom light theme that is in use
+switches light mode to Rox Sky. The choice is stored per browser, so an
+existing account starts in Rox Sky on a new device. To see the first visit
+again, clear the site's local storage.
+
+Rox Sky draws a gradient from `#89B9DF` to `#EAF5FE` behind the desktop frame and
+Home (on phones, behind Home only). Pages sit on `#F6FBFF` panels with white
+cards and controls, `#C9DCEB` frame borders, white pills in the rail, and a blue
+primary button (`#2277BF`, white text). The accent for links and text is darker
+(`oklch(0.49 0.13 245deg)`), so links and secondary text keep a 4.5:1 contrast on
+every panel, including selected rows. Text drawn on the gradient itself may use
+only the first three content colors. Other themes set no gradient.
 
 The default Macro Dark theme uses a neutral `#0E0E0E` outer background and
 `#121212` inset content panels. The app rail follows the outer background;

@@ -94,7 +94,13 @@ export function groupWork(input: {
     actions: actionsBySession.get(session.id) ?? [],
   }));
   for (const [id, actions] of actionsBySession) {
-    const latest = actions[0];
+    const latest = actions.reduce<ExternalAction | undefined>(
+      (last, action) =>
+        !last || Date.parse(action.createdAt) > Date.parse(last.createdAt)
+          ? action
+          : last,
+      undefined
+    );
     if (listed.has(id) || !latest) continue;
     items.push({
       id,
@@ -111,7 +117,7 @@ export function groupWork(input: {
   const settled = items.filter((item) => !asking.has(item.id));
   return {
     waiting: settled.filter((item) => item.state === 'waiting'),
-    running: items.filter((item) => item.state === 'running'),
+    running: settled.filter((item) => item.state === 'running'),
     finished: settled.filter(
       (item) => item.state === 'finished' || item.state === 'failed'
     ),

@@ -9,13 +9,9 @@ import { NumberField } from '@core/component/OfficeRibbon/controls';
 import CaretDown from '@icon/system/regular/caret-down.svg';
 import { Popover } from '@kobalte/core/popover';
 import { Telemetry } from '@rox-one/observability';
-import { Checkbox, Slider, Tabs } from '@ui';
-import {
-  Select,
-  SelectFieldTrigger,
-  selectTriggerClasses,
-} from '@ui/components/Select';
-import { createSignal, type JSX, onCleanup, Show } from 'solid-js';
+import { Checkbox, OptionSelect, Slider, Tabs } from '@ui';
+import { selectTriggerClasses } from '@ui/components/Select';
+import { createSignal, type JSX, onCleanup } from 'solid-js';
 import { type Swatch, swatchCss } from '../core/palette';
 import { ColorPicker } from './ribbon/color-picker';
 
@@ -221,64 +217,24 @@ export function PaneSelect<T extends string>(props: {
   disabled?: boolean;
   testId?: string;
 }) {
-  type Option = { value: T; label: string };
-  const selected = () => props.options.find((o) => o.value === props.value);
   return (
     <PaneRow label={props.label}>
-      <Select<Option>
+      <OptionSelect<T>
+        label={props.label}
+        testId={props.testId}
+        size="row"
+        class="w-full"
         options={props.options}
-        value={selected() ?? null}
-        onChange={(option) => {
-          if (option && option.value !== props.value)
-            props.onChange(option.value);
-        }}
-        optionValue="value"
-        optionTextValue="label"
-        placeholder="—"
+        value={props.value}
         disabled={props.disabled}
-        gutter={4}
-        itemComponent={(item) => (
-          <Select.Item
-            item={item.item}
-            class="flex h-7 cursor-default items-center gap-2 rounded-md px-2 text-xs outline-none data-[highlighted]:bg-ink/5"
-          >
-            <Show when={props.preview}>
-              {(preview) => (
-                <span class="flex w-12 shrink-0 items-center">
-                  {preview()(item.item.rawValue.value)}
-                </span>
-              )}
-            </Show>
-            <Select.ItemLabel>{item.item.rawValue.label}</Select.ItemLabel>
-          </Select.Item>
-        )}
-      >
-        <Select.Trigger
-          as={SelectFieldTrigger}
-          aria-label={props.label}
-          data-testid={props.testId}
-          class="w-full text-ink text-xs"
-        >
-          <Select.Value<Option>>
-            {(state) => (
-              <span class="flex min-w-0 items-center gap-2">
-                <Show when={props.preview}>
-                  {(preview) => (
-                    <span class="flex w-10 shrink-0 items-center">
-                      {preview()(state.selectedOption().value)}
-                    </span>
-                  )}
-                </Show>
-                <span class="truncate">{state.selectedOption().label}</span>
-              </span>
-            )}
-          </Select.Value>
-          <Select.Icon />
-        </Select.Trigger>
-        <Select.Content>
-          <Select.Listbox class="p-1" />
-        </Select.Content>
-      </Select>
+        onChange={props.onChange}
+        icon={
+          props.preview &&
+          ((value) => (
+            <span class="flex w-10 items-center">{props.preview?.(value)}</span>
+          ))
+        }
+      />
     </PaneRow>
   );
 }

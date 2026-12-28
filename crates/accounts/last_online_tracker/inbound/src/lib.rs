@@ -1,5 +1,7 @@
 //! Part of `last_online_tracker`: the inbound adapters: HTTP routes, AI tools, workers and listeners that drive the core.
 
+pub mod axum_router;
+
 use rox_user_id::user_id::RoxUserIdStr;
 use tokio::task::JoinHandle;
 

@@ -78,6 +78,7 @@ import emailThread from './en/email-thread';
 import emailViews from './en/email-views';
 import entityActions from './en/entity-actions';
 import entityIcons from './en/entity-icons';
+import examples from './en/examples';
 import extControlPackage from './en/ext-control-package';
 import extInteractiveAnswers from './en/ext-interactive-answers';
 import extTeamTasks from './en/ext-team-tasks';
@@ -197,6 +198,7 @@ import markdownEditor from './en/markdown-editor';
 import markdownImage from './en/markdown-image';
 import meetings from './en/meetings';
 import messageActions from './en/message-actions';
+import messengerBots from './en/messenger-bots';
 import mobile from './en/mobile';
 import modelPicker from './en/model-picker';
 import myBots from './en/my-bots';
@@ -269,6 +271,7 @@ import tasksProjects from './en/tasks-projects';
 import tasksView from './en/tasks-view';
 import teamAgents from './en/team-agents';
 import teamBotLimits from './en/team-bot-limits';
+import teamConsumption from './en/team-consumption';
 import teamJoin from './en/team-join';
 import teamMembers from './en/team-members';
 import teammatePeople from './en/teammate-people';
@@ -299,6 +302,7 @@ export default {
   channelsUi,
   externalChat,
   externalConversation,
+  messengerBots,
   feed,
   feedCategories,
   changesView,
@@ -371,6 +375,7 @@ export default {
   emailThread,
   emailViews,
   entityActions,
+  examples,
   entityIcons,
   extActionReview,
   extActivityBoard,
@@ -504,6 +509,7 @@ export default {
   tasksView,
   teamAgents,
   teamBotLimits,
+  teamConsumption,
   teamJoin,
   teamMembers,
   teammatePeople,

@@ -93,7 +93,7 @@ impl CommunityReference {
 #[cfg_attr(feature = "schema", schema(as = WhatsAppCannotAdd))]
 pub enum CannotAdd {
     /// The account's WhatsApp left the group or was removed.
-    #[error("your WhatsApp is not in this group any more")]
+    #[error("your account is not in this group any more")]
     NotInGroup,
     /// A community itself has no messages; its groups can be added.
     #[error("a community has no messages of its own; add one of its groups")]
@@ -102,7 +102,7 @@ pub enum CannotAdd {
     #[error("your chat with yourself can't be added to Rox")]
     OwnChat,
     /// A direct chat that is not in the account's chat list.
-    #[error("this chat is not in your WhatsApp chat list")]
+    #[error("this chat is not in your chat list")]
     NotInChatList,
 }
 
@@ -478,6 +478,12 @@ pub const MUTATION_WINDOW_SECONDS: i64 = 10 * 60;
 pub struct Capabilities {
     /// Maximum UTF-8 bytes per text send.
     pub text_limit_bytes: u32,
+    /// Maximum characters per text send, in UTF-16 code units, for a provider
+    /// that counts characters; `null` when only the byte limit applies.
+    pub text_limit_chars: Option<u32>,
+    /// Maximum characters under a file, counted the same way; `null` when the
+    /// text limits apply.
+    pub caption_limit_chars: Option<u32>,
     /// Supported message operations.
     pub mutations: Vec<Mutation>,
     /// Edits and deletes are offered this long after sending.
@@ -494,6 +500,8 @@ impl Default for Capabilities {
     fn default() -> Self {
         Self {
             text_limit_bytes: TEXT_LIMIT_BYTES as u32,
+            text_limit_chars: None,
+            caption_limit_chars: None,
             mutations: vec![Mutation::Reaction, Mutation::Edit, Mutation::Delete],
             mutation_window_seconds: MUTATION_WINDOW_SECONDS as u32,
             max_attachments: 1,
@@ -552,20 +560,24 @@ pub enum ExternalChatError {
     /// The chat can't be added to Macro.
     #[error("{0}")]
     CannotAdd(CannotAdd),
+    /// The messenger did not accept what the caller entered; the app words it
+    /// from the code.
+    #[error("the messenger did not accept this: {0}")]
+    Refused(&'static str),
     /// Absent or outside the caller's authorized scope.
     #[error("not found")]
     NotFound,
     /// The caller lacks authority for this operation.
-    #[error("you do not have permission for this WhatsApp operation")]
+    #[error("you do not have permission for this operation")]
     Forbidden,
     /// An agent's program sent without quoting the user's approval.
     #[error("{PROGRAM_SEND_REFUSAL}")]
     ConfirmationRequired,
     /// Conflicts with an existing identity, transaction or idempotency key.
-    #[error("this conflicts with an existing WhatsApp connection or request")]
+    #[error("this conflicts with an existing connection or request")]
     Conflict,
     /// The account is not connected.
-    #[error("connect your WhatsApp account first")]
+    #[error("connect your account at this messenger first")]
     Disconnected,
     /// The intent expired before it was attempted.
     #[error("send_expired")]
@@ -574,10 +586,10 @@ pub enum ExternalChatError {
     #[error("lease_fenced")]
     Fenced,
     /// The person's deliberate send request budget is exhausted.
-    #[error("wait one second before sending another WhatsApp request")]
+    #[error("wait one second before sending another request")]
     RateLimited,
     /// Retryable infrastructure failure.
-    #[error("WhatsApp is temporarily unavailable; retry shortly")]
+    #[error("the messenger is temporarily unavailable; retry shortly")]
     Unavailable,
     /// The account has too many events waiting to be stored; the session
     /// service leaves the event unacknowledged and WhatsApp redelivers it.
@@ -585,7 +597,7 @@ pub enum ExternalChatError {
     Backlogged,
     /// Stored data broke an invariant; retrying does not help. The report
     /// carries the cause.
-    #[error("something went wrong with this WhatsApp chat")]
+    #[error("something went wrong with this chat")]
     Internal,
 }
 
@@ -598,6 +610,7 @@ impl ExternalChatError {
             Self::CannotAdd(CannotAdd::Community) => "cannot_add_community",
             Self::CannotAdd(CannotAdd::OwnChat) => "cannot_add_own_chat",
             Self::CannotAdd(CannotAdd::NotInChatList) => "cannot_add_not_in_chat_list",
+            Self::Refused(code) => code,
             Self::NotFound => "not_found",
             Self::Forbidden => "forbidden",
             Self::ConfirmationRequired => "confirmation_required",

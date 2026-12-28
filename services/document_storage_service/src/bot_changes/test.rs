@@ -13,7 +13,6 @@ use bots_core::{
     proposals::{BotCaller, BotRoutinePriority, ProposalStatus, ProposeBotChangeRequest},
     service::{BotServiceImpl, UncheckedMcpApps},
 };
-use integrations_core::mcp_runtime::Connectors;
 use entity_access_core::{
     models::{EntityAccessReceipt, ViewAccessLevel},
     service::EntityAccessServiceImpl,
@@ -28,6 +27,7 @@ use extensions::domain::bot_template::{
 use harnesses_core::service::HarnessServiceImpl;
 use harnesses_outbound::pg_harness_repo::PgHarnessRepo;
 use hosted_runtimes_outbound::pg::PgComputerAgents;
+use integrations_core::mcp_runtime::Connectors;
 use rootcause::Report;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_event_broker_core::NoopMacroEventBroker;

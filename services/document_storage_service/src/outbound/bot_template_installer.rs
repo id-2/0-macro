@@ -13,13 +13,13 @@ use bots_core::{
     ports::{BotError, BotService, KeyedPersonalBots, PersonalBotRefusal},
     proposals::NewPersonalBot,
 };
-use integrations_core::service::ConnectionManagementService;
 use extensions::domain::{
     bot_template::{
         BotChanges, BotContents, BotTemplateInstaller, CreateBotError, CreatedBot, NewBot,
     },
     models::{PortError, UserId},
 };
+use integrations_core::service::ConnectionManagementService;
 use rox_user_id::user_id::RoxUserIdStr;
 use skills_core::ports::BotSkillSetRepo;
 use uuid::Uuid;

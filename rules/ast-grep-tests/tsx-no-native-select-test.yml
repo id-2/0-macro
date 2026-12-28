@@ -1,0 +1,7 @@
+id: tsx-no-native-select
+valid:
+  - const a = <OptionSelect label="Period" options={options} value={value()} onChange={setValue} />;
+  - const a = <Select options={options}><Select.Trigger /></Select>;
+invalid:
+  - const a = <select value={value()} onChange={change}><option value="7d">Week</option></select>;
+  - const a = <select />;
