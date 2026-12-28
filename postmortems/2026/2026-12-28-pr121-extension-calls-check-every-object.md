@@ -54,14 +54,14 @@ source: written
 ## Fix
 
 - The nil id has a name, `Scope::INSTALLED_TEAM`, and the broker resolves it from
-  the install. In a team profile it covers objects of that team and the caller's
-  own objects that no team holds. In a personal profile, which has no team, it
+  the install. In a team profile it covers objects of that team and those that no
+  team holds and the caller can open. In a personal profile, which has no team, it
   covers what the caller can already open. The caller's own rights are checked
   after the grant. Stored grants work again without a migration or new consent.
 - `model.complete` names the session's team, so a team install can call it.
 - `rox.work-cost` computes a report through its storage key only after the same
   decision as its tool. A failed journal read fails `sessions.search`; it used to
-  look like an empty result.
+  look like the session had no match. Reports stored earlier stay readable.
 - `authorized_sessions` makes one broker decision per session, and both
   `sessions.list`, `sessions.search` and the activity board use it. The other
   tools ask about the session they were given (`ToolAccess::require_session`).
