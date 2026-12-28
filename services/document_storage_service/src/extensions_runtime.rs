@@ -553,7 +553,15 @@ async fn storage_get<A: RoxAuthorizationService>(
             platform: state.host_calls.platform.clone(),
         }
         .require_session(profile, &user_id, &package, sid)
-        .await?;
+        .await
+        // The session header reads this key and shows nothing for a missing report.
+        .map_err(|err| {
+            if leaves_row_out(&err) {
+                RuntimeError::new(StatusCode::NOT_FOUND, "not_found")
+            } else {
+                err
+            }
+        })?;
         if let Ok((report_val, rev)) =
             compute_and_store_work_cost_report(&state.pool, profile, query.install, &user_id, sid)
                 .await
