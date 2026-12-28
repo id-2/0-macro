@@ -13,6 +13,7 @@ import { chatAttachmentMentionToMarkdown } from '@core/component/AI/util/chatAtt
 import { toast } from '@core/component/Toast/Toast';
 import {
   enableEntityAppearance,
+  enableRoutineFlow,
   enableRoutineSharing,
 } from '@core/constant/featureFlags';
 import { useUserId } from '@core/context/user';
@@ -27,6 +28,7 @@ import {
   createAgentHistoryMetadata,
   createChatHistoryMetadata,
 } from './queries/history-metadata';
+import { routineFlowApi } from './queries/routine-flow';
 import { createRoutineDetailSource } from './queries/routine-sources';
 import { runRefusalMessage } from './queries/run-refusal';
 import {
@@ -81,6 +83,7 @@ export function RoutineDetail(props: {
   const panel = useSplitPanelOrThrow();
   const userId = useUserId();
   const hasPaidAccess = useHasPaidAccess();
+  const flow = useFeatureFlag(enableRoutineFlow);
   const sharing = useFeatureFlag(enableRoutineSharing);
   const appearanceFlag = useFeatureFlag(enableEntityAppearance);
   const changeSubRoutineIcon = useChangeSubRoutineIcon();
@@ -192,6 +195,7 @@ export function RoutineDetail(props: {
       <RoutineDetailView
         mobileHeader={(header) => <MobileRoutineEditorHeader {...header} />}
         source={source}
+        flowApi={flow().enabled ? routineFlowApi : undefined}
         userId={userId}
         identityIcon={
           appearanceFlag().enabled && ownedByViewer() && source.entity()

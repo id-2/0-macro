@@ -45,7 +45,8 @@ export default {
   validation_missing_source: 'The source node is missing for {{nodes}}.',
   validation_missing_target: 'The target node is missing for {{nodes}}.',
   repair_duplicates: 'Separate duplicates',
-  repair_explanation: 'Keep one copy of each connection. Repeated nodes get new IDs. Links stay on the first node until you reconnect them.',
+  repair_explanation:
+    'Keep one copy of each connection. Repeated nodes get new IDs. Links stay on the first node until you reconnect them.',
   validation_duplicate_edge: 'The connection {{nodes}} already exists.',
   validation_empty: 'Add at least one node to build a workflow.',
   timeline_empty: 'No workflow runs started yet.',

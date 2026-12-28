@@ -43,6 +43,7 @@ import { type RunItem, runItem } from '../core/run-start';
 export type { HistoryMetadata } from '../context/history';
 
 type RoutineHistoryProps = {
+  onCanvas?: (record: HistoryRecord) => void;
   records: readonly HistoryRecord[];
   isPending: boolean;
   createChatMetadata: (id: string) => Accessor<HistoryMetadata>;
@@ -100,6 +101,7 @@ function runTime(record: HistoryRecord): string | undefined {
 }
 
 type RunRowProps = {
+  onCanvas?: RoutineHistoryProps['onCanvas'];
   record: HistoryRecord;
   title: string;
   /** The run's title is still loading: a line stands in for it. */
@@ -192,6 +194,23 @@ function RunRow(props: RunRowProps) {
           </button>
         )}
       </Show>
+      <Show
+        when={
+          props.onCanvas &&
+          props.record.revision !== undefined &&
+          !hasStepDetail(props.record)
+        }
+      >
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          class="ml-6"
+          onClick={() => props.onCanvas?.(props.record)}
+        >
+          {t('routinesUi.flowOpen')}
+        </Button>
+      </Show>
     </div>
   );
 }
@@ -276,6 +295,7 @@ function SkippedRow(props: { record: HistoryRecord; skip: HistorySkip }) {
 
 /** A run that only ran its agent: its row opens the conversation. */
 function SessionRow(props: {
+  onCanvas?: RoutineHistoryProps['onCanvas'];
   record: HistoryRecord;
   resource: HistoryResource;
   createMetadata: (id: string) => Accessor<HistoryMetadata>;
@@ -294,6 +314,7 @@ function SessionRow(props: {
   return (
     <RunRow
       record={props.record}
+      onCanvas={props.onCanvas}
       title={title()}
       titleLoading={metadata().status === 'pending'}
       summary={
@@ -331,6 +352,7 @@ function RunEntry(props: {
           fallback={
             <RunRow
               record={props.record}
+              onCanvas={props.history.onCanvas}
               title={emptyRunTitle(props.record)}
               summary={
                 failedRun(props.record)
@@ -343,6 +365,7 @@ function RunEntry(props: {
         >
           <RunRow
             record={props.record}
+            onCanvas={props.history.onCanvas}
             title={lines().title}
             summary={lines().summary}
             failure={lines().failure}
@@ -367,6 +390,7 @@ function RunEntry(props: {
         >
           <SessionRow
             record={props.record}
+            onCanvas={props.history.onCanvas}
             resource={resource}
             createMetadata={
               resource.type === 'chat'
@@ -594,6 +618,17 @@ export function RoutineHistory(props: RoutineHistoryProps): JSX.Element {
                 <CaretLeftIcon class="size-4" />
                 {t('routinesUi.runs')}
               </Button>
+              <Show when={props.onCanvas && record().revision !== undefined}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  class="mx-3 mt-3"
+                  onClick={() => props.onCanvas?.(record())}
+                >
+                  {t('routinesUi.flowOpen')}
+                </Button>
+              </Show>
               <RunDetail
                 record={record()}
                 title={stepLines(record(), describe).title}
