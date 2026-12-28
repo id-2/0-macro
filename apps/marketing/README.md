@@ -9,7 +9,8 @@ The website has two palettes: dark, the default, and a light cream palette
 (`cream`: page `#f3efe8`, ink `#1d1c1a`). The theme toggle beside the sidebar
 search (`ThemeToggle`, also in the phone menu) switches between them and keeps
 the choice in `localStorage` under `macro-site-palette`. `?theme=cream` or
-`?theme=dark` pins a palette for one URL. The site does not follow the
+`?theme=dark` pins a palette for one URL. `/changelog` ignores both and is
+always light. The site does not follow the
 operating system's color scheme; `preferredPalette` in
 `src/features/setup/sitePalette.ts` says where to add that fallback. The
 inline first-paint scripts in `index.html` and `start.html` apply the same
@@ -395,6 +396,81 @@ homepage hydration entry. Unknown preview routes return 404. The build smoke
 check verifies that every product page's app screens render without horizontal
 overflow on a phone, in addition to homepage hydration, first-paint colors, and live theme changes in its shell
 and native previews.
+
+## Changelog
+
+`/changelog` is a Russian page built from merged pull requests of
+`rox-one/rox`. It lists only what already runs in the app, so it is empty until
+the first release that qualifies. The page is always light (`LIGHT_PATHS` in
+`sitePalette.ts`) and stays out of search results while it is empty.
+
+An entry is published when all of this holds:
+
+1. The pull request is merged and has a note for readers: the section
+   `Что нового` in its description, or an entry in `changelog/notes.md`, which
+   wins over the description. Titles are never published. `нет` means that
+   readers do not need to know.
+2. Its merge commit is part of the live build. The app names its commit in
+   `/app/bundle-manifest.json`; a label there instead of a commit adds nothing.
+   A rollback removes entries that are no longer live.
+3. No later live pull request says `Reverts #N` or `Reverts commit <sha>`. If
+   readers already saw the change, the revert itself needs a note.
+4. Its text does not touch protection, keys or access. Such an entry is held
+   until a person reads it and writes `## #N проверено` in the notes file.
+5. Every line of the note follows the format. One broken line holds back all
+   notes of that pull request, and the report names it.
+
+After a release is live, run `bun run changelog`, read its report and the diff
+of `src/features/changelog/data/changelog.json`, and open a pull request. A pull
+request description can be edited after the merge, so this diff is the review.
+The command reads public pages and needs no token; `GITHUB_TOKEN` is only for
+the hourly limit of anonymous requests. To see which entries a commit would
+bring, without touching the published file:
+
+```sh
+bun run changelog --preview <commit> --out /tmp/changelog.json
+```
+
+The preview writes only data. To look at it on the page, put it in place of
+`changelog.json` on your machine and do not commit it.
+
+The manifest describes the web build. Services, workers and feature flags are
+switched on separately and the command cannot see them, so write `нет` or no
+note while a change still waits for one of them.
+
+## Directory
+
+`/directory` is the Russian home page of rox.directory: how to choose AI by
+data. Its products are in `src/features/directory/core/products.ts`, with the
+meaning they have in the product line. None of them has launched, so each has a
+state and a planned address without a link, and the page has `noindex`. When one
+launches, change its `state` and link its address.
+
+## Plugins
+
+`/plugins` is a Russian page with the extensions and bots of Rox, and
+`/plugins/<package>` is the page of one package. These pages, `/directory` and
+the changelog are always light (`LIGHT_PATHS`) and share `light-page.css`.
+
+The data comes from the signed list of packages in `extensions/index`, the
+Russian texts in `extensions/locales/ru` and the bot templates in
+`extensions/catalog/bots`. The site cannot import them, so after any change
+there run:
+
+```sh
+bun run plugins
+```
+
+It writes `src/features/plugins/data/catalog.json`; a test fails while that file
+is behind the list. Withdrawn releases are left out. The command stops, naming
+the package, when it finds a permission without a text (`PERMISSIONS` in
+`core/catalog.ts`, the same words as in the app), a category without a group
+(`GROUP_CATEGORIES` and `PLACED` in `scripts/plugins/build.ts`), or no Russian
+card, description, icon or bot template.
+
+The pages have `noindex`, and only `/directory` links to them: a package in the
+list may not work in the released app yet. Remove `noindex` in `PluginsPage.tsx`
+once the list holds only packages that are known to work there.
 
 ## Feature-page pattern
 

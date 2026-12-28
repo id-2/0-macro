@@ -99,7 +99,8 @@ function SaveState(props: {
     <span
       title={props.invalid}
       class={cn(
-        'px-1.5 text-xs @max-[600px]/routine:hidden',
+        // On a phone the header is outside the routine's container.
+        'px-1.5 text-xs @max-[600px]/routine:hidden max-[600px]:hidden',
         props.failed || props.invalid ? 'text-failure' : 'text-ink-extra-muted'
       )}
     >

@@ -169,9 +169,7 @@ export function AgentComposer(props: {
     // The runtime refuses it too; saying so here keeps the pick from looking
     // like it failed for no reason.
     if (pinned() && model !== metadata()?.model) {
-      toast.failure(
-        'Processing is pinned to the selected model. Allow helper models to change models.'
-      );
+      toast.failure(t('agentSession.pinnedModel'));
       return false;
     }
     const resetSpeed = !selection && isMacroHarness(session()?.harness);
@@ -186,7 +184,7 @@ export function AgentComposer(props: {
       toast.failure(
         error instanceof Error
           ? error.message
-          : 'The model settings could not be changed'
+          : t('agentSession.modelSettingsFailed')
       );
       return false;
     } finally {
@@ -220,7 +218,7 @@ export function AgentComposer(props: {
       toast.failure(
         error instanceof Error
           ? error.message
-          : 'The processing setting could not be changed'
+          : t('agentSession.processingFailed')
       );
     } finally {
       setConfiguring(false);
@@ -377,7 +375,7 @@ export function AgentComposer(props: {
         delivery?.();
         if (sessionId() === target && userId() === owner)
           persistedDraft.setDraft(markdown);
-        toast.failure('The speed setting could not be applied. Please retry.');
+        toast.failure(t('agentSession.speedFailed'));
         return false;
       } finally {
         setConfiguring(false);
@@ -404,7 +402,7 @@ export function AgentComposer(props: {
     // typed meanwhile.
     const refused = act(
       promptActionOf(prompt, attachments, turnOptions),
-      'The message could not be sent',
+      t('agentSession.messageNotSent'),
       delivery
     );
     attachmentTracker.clearAttachments();
@@ -491,14 +489,14 @@ export function AgentComposer(props: {
         />
       </Show>
       <Show when={resuming()}>
-        <ComposerNotice text="Waking the agent's sandbox…" active />
+        <ComposerNotice text={t('agentSession.waking')} active />
       </Show>
       <Show when={pendingElicitation() && !ownerOnly()}>
         <ComposerNotice
           text={
             interactions.canAnswer()
-              ? 'The agent is waiting for your answer above; Skip lets it continue without one. Messages sent now are queued.'
-              : 'The agent is waiting for an editor to answer above. Messages sent now are queued.'
+              ? t('agentSession.waitingYourAnswer')
+              : t('agentSession.waitingEditorAnswer')
           }
         />
       </Show>

@@ -22,6 +22,7 @@ import {
   getOwner,
   type JSX,
   runWithOwner,
+  untrack,
   useContext,
 } from 'solid-js';
 import type {
@@ -206,7 +207,11 @@ function formEntityDisplay(entityId: Accessor<string>): EntityDisplay {
 
 /** A session's title from the preview its mentions read, which checks access. */
 function agentSessionEntityDisplay(entityId: Accessor<string>): EntityDisplay {
-  const preview = useAgentSessionMentionPreview(entityId, () => true);
+  // Rows build their display in a memo, and the preview reads its own result
+  // while mounting. Tracked there, each result would mount the preview again.
+  const preview = untrack(() =>
+    useAgentSessionMentionPreview(entityId, () => true)
+  );
   const session = () => {
     const current = preview.isSuccess ? preview.data : undefined;
     return current?.access === 'access' ? current.data : undefined;

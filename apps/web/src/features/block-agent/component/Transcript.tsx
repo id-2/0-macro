@@ -1,4 +1,5 @@
 /** Top-aligned agent messages with end-following for overflowing transcripts. */
+
 import {
   createReplyFeedback,
   RequestRating,
@@ -7,6 +8,7 @@ import {
   TransformHiddenNotice,
   useContentTransform,
 } from '@app/lib/extension-host/views/content-transform';
+import { t } from '@app/lib/i18n';
 import { ScrollToBottomOverlay } from '@channel/Channel/ScrollToBottomOverlay';
 import {
   ThreadList,
@@ -115,8 +117,8 @@ export function Transcript(props: { searchTarget?: AgentMessageTarget }) {
   // What the wait is: the prompt still on the wire, or the agent at work.
   const workingLabel = () =>
     match(turn())
-      .with('starting', () => 'Sending')
-      .otherwise(() => 'Working');
+      .with('starting', () => t('agentSession.sending'))
+      .otherwise(() => t('agentSession.working'));
   const eventsById = createMemo(
     () =>
       new Map(

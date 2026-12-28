@@ -286,7 +286,7 @@ export default {
   teamWorkspaceDeficitBanner:
     'Deficit mode: team storage exceeds available capacity by {{deficit}}. New uploads are restricted until space is freed or contributions increase.',
   teamWorkspacePrivacyGuarantee:
-    'Team admins see only aggregate storage contributions and team resources — never members’ personal files, personal model keys, personal spend, or personal notes.',
+    'Team admins see team resources, storage, and how much AI each member used while on the team. The team owner also sees its cost. Neither sees members’ personal files, personal model keys, or personal notes.',
 
   // Contacts Directory
   contactsTitle: 'Contacts',

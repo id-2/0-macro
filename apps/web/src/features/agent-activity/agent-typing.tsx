@@ -3,6 +3,7 @@ import { InteractionCard } from '@app/features/agent-interactions/components/Int
 import type { AgentInteraction } from '@app/features/agent-interactions/context/interaction';
 import { createInteractionController } from '@app/features/agent-interactions/primitives/create-interaction-controller';
 import { isPersonalBotSession } from '@app/features/agents-view/core/agent-kind';
+import { t } from '@app/lib/i18n';
 import {
   isWorkingTurn,
   sessionTurn,
@@ -102,8 +103,8 @@ function AgentTypingEntry(props: {
   const name = () => {
     const known = firstParty();
     if (known) return known;
-    if (queryReadyGate(profile)) return profile.data?.name ?? 'Agent';
-    return profile.isError ? 'Agent' : '';
+    if (queryReadyGate(profile)) return profile.data?.name ?? t('common.agent');
+    return profile.isError ? t('common.agent') : '';
   };
   const avatarUrl = () =>
     queryReadyGate(profile) ? profile.data?.avatarUrl : undefined;
@@ -161,9 +162,9 @@ function AgentTypingEntry(props: {
     setStopping(true);
     try {
       const result = await live.issue({ type: 'stop' });
-      if (result?.isErr()) toast.failure('The agent could not be stopped');
+      if (result?.isErr()) toast.failure(t('common.agentStopFailed'));
     } catch {
-      toast.failure('The agent could not be stopped');
+      toast.failure(t('common.agentStopFailed'));
     } finally {
       setStopping(false);
     }

@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { AgentActivityRow } from '@rox-one/lexical-core';
 import type {
   ActivityRow,
@@ -8,7 +9,7 @@ import { cleanup, render, waitFor } from '@solidjs/testing-library';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import { ok } from 'neverthrow';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 const live = vi.hoisted(() => ({ acquired: [] as (string | undefined)[] }));
 const code = vi.hoisted(() => ({ read: vi.fn() }));
@@ -44,6 +45,9 @@ vi.mock('@app/features/dynamic-ui/DashboardToolView.lazy', () => ({
 
 import type { AgentActivityData } from '@rox-one/lexical-core';
 import { AgentActivity as Activity } from './agent-activity';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 function AgentActivity(props: AgentActivityData) {
   return (

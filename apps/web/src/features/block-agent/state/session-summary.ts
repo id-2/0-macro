@@ -4,6 +4,7 @@
  * `FoldedMessage[]`; the Solid layer wraps calls in memos.
  */
 
+import { t } from '@app/lib/i18n';
 import type {
   FoldedMessage,
   MessagePart,
@@ -11,6 +12,13 @@ import type {
 } from '@service-agent-fold/generated/types';
 import { diffLines } from 'diff';
 import type { CountItem } from '../ui';
+
+type ActivityLabel =
+  | 'agentSession.filesEdited'
+  | 'agentSession.filesRead'
+  | 'agentSession.searches'
+  | 'agentSession.commands'
+  | 'agentSession.fetches';
 
 /** Sum added/removed lines across file diffs for a +/− badge. */
 export function countDiffChanges(
@@ -83,21 +91,18 @@ export function activityCounts(messages: FoldedMessage[]): CountItem[] {
       if (kind in counts) counts[kind as keyof typeof counts] += 1;
     }
   }
+  // The label alone, in the form for one and for the count shown.
+  const item = (key: keyof typeof counts, label: ActivityLabel): CountItem => ({
+    key,
+    count: counts[key],
+    one: t(label, { count: 1 }),
+    other: t(label, { count: counts[key] }),
+  });
   return [
-    {
-      key: 'edit',
-      count: counts.edit,
-      one: 'file edited',
-      other: 'files edited',
-    },
-    { key: 'read', count: counts.read, one: 'file read', other: 'files read' },
-    { key: 'search', count: counts.search, one: 'search', other: 'searches' },
-    {
-      key: 'terminal',
-      count: counts.terminal,
-      one: 'command',
-      other: 'commands',
-    },
-    { key: 'fetch', count: counts.fetch, one: 'fetch', other: 'fetches' },
+    item('edit', 'agentSession.filesEdited'),
+    item('read', 'agentSession.filesRead'),
+    item('search', 'agentSession.searches'),
+    item('terminal', 'agentSession.commands'),
+    item('fetch', 'agentSession.fetches'),
   ];
 }

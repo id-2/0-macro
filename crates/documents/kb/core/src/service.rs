@@ -14,8 +14,8 @@ use super::{
         DEFAULT_KB_LIMIT, KB_EMBEDDING_DIMS, KbBlobPayload, KbBootstrapResponse,
         KbClassifyResponse, KbDatabase, KbError, KbGroup, KbRecordDetail, KbRecordSummary,
         KbSearchQuery, KbSearchResult, KbSmartGroup, KbSmartGroupPredicate, KbSmartGroupRunResult,
-        KbSmartRule, KbSmartRuleAction, KbSmartRuleRunResult, KbSmartRuleTrigger, KbTag,
-        KbTagCount, MAX_KB_LIMIT, MAX_KB_PAYLOAD_BYTES, MAX_KB_SMART_RULE_ACTIONS,
+        KbSmartRule, KbSmartRuleAction, KbSmartRuleRun, KbSmartRuleRunResult, KbSmartRuleTrigger,
+        KbTag, KbTagCount, MAX_KB_LIMIT, MAX_KB_PAYLOAD_BYTES, MAX_KB_SMART_RULE_ACTIONS,
         MAX_KB_TAG_BATCH, UpdateKbRecordCommand, UpdateKbRecordTagsCommand,
         UpdateKbSmartGroupCommand, UpdateKbSmartRuleCommand, kb_blob_key, parse_kb_record_id,
         resolve_smart_rule_interval,
@@ -122,12 +122,18 @@ impl<R: KbRepository, B, E, X: KbRoutineRunner> KbServiceImpl<R, B, E, X> {
     }
 
     /// Run one Smart Rule over its database, then start its routines when it matched.
+    ///
+    /// Routines start before a failure is reported: the records it did handle may
+    /// not match again, so a repeated run could never start them.
     async fn execute_smart_rule(
         &self,
         user_id: &str,
         rule_id: Uuid,
     ) -> Result<KbSmartRuleRunResult, KbError> {
-        let mut res = self.repo.run_smart_rule(user_id, rule_id).await?;
+        let KbSmartRuleRun {
+            result: mut res,
+            error,
+        } = self.repo.run_smart_rule(user_id, rule_id).await?;
         if res.matched_count > 0 {
             // Anyone who edits the database may run the rule, but only its creator
             // may start their own routines by hand.
@@ -138,7 +144,7 @@ impl<R: KbRepository, B, E, X: KbRoutineRunner> KbServiceImpl<R, B, E, X> {
                 res.failed_routine_ids = res.rule.routine_ids().collect();
             }
         }
-        Ok(res)
+        error.map_or(Ok(res), Err)
     }
 
     /// Evaluate `trigger` rules against one record, start the routines of every rule that
