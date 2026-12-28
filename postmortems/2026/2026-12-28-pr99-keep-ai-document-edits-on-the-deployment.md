@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 99
 title: "fix(release): keep AI document edits on the deployment"
 date: 2026-12-28
 area: "release"
@@ -15,7 +15,7 @@ source: written
 
 # fix(release): keep AI document edits on the deployment
 
-[#0](https://github.com/macro-inc/macro/pull/0).
+[#99](https://github.com/rox-one/rox/pull/99).
 
 ## Symptom
 

@@ -1,6 +1,7 @@
 import accountManager from './en/account-manager';
 import actionFields from './en/action-fields';
 import activity from './en/activity';
+import activityYou from './en/activity-you';
 import agentAssignee from './en/agent-assignee';
 import agentAutoArchive from './en/agent-auto-archive';
 import agentCards from './en/agent-cards';
@@ -299,6 +300,7 @@ export default {
   accountManager,
   actionFields,
   activity,
+  activityYou,
   agentAssignee,
   agentAutoArchive,
   agentCards,

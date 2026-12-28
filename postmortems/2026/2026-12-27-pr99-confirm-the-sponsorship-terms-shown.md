@@ -1,8 +1,11 @@
 ---
-pr: 0
+pr: 99
 title: "fix(routines): confirm the sponsorship terms the person was shown"
 date: 2026-12-27
 area: "scheduled_action"
+crates:
+  - "scheduled_action_core"
+  - "web"
 paths:
   - "crates/ai/routines/scheduled_action/core/src/sponsorship.rs"
   - "apps/web/src/features/routines/components/routine-schedule-settings.tsx"
