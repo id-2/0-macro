@@ -4320,6 +4320,7 @@ export * from './threadPatchResolved';
 export * from './threadState';
 export * from './threadStateAnchor';
 export * from './threadStateDeletedAt';
+export * from './threadStateDetachedText';
 export * from './timeEntry';
 export * from './timeEntryCursor';
 export * from './timeEntryEndedAt';

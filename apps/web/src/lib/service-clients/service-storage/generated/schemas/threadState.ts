@@ -6,6 +6,7 @@
  */
 import type { ThreadStateAnchor } from './threadStateAnchor';
 import type { ThreadStateDeletedAt } from './threadStateDeletedAt';
+import type { ThreadStateDetachedText } from './threadStateDetachedText';
 
 /**
  * State belonging to a whole thread, keyed by its root message.
@@ -16,6 +17,10 @@ export interface ThreadState {
   created_at: string;
   /** Explicit deletion of the entire thread, distinct from root deletion. */
   deleted_at?: ThreadStateDeletedAt;
+  /** The text this discussion was on before that text was deleted from its
+document; empty when no copy of it was kept. Absent while anchored and
+for discussions that were always about the whole parent. */
+  detached_text?: ThreadStateDetachedText;
   /** Whether this discussion has been resolved. */
   resolved: boolean;
   /** Root message UUID; there is no separate thread identity. */

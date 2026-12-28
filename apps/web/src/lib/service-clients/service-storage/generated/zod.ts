@@ -5876,6 +5876,12 @@ export const guestCallChatReadThreadResponse = zod
                   .describe(
                     'Explicit deletion of the entire thread, distinct from root deletion.'
                   ),
+                detached_text: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
+                  ),
                 resolved: zod
                   .boolean()
                   .describe('Whether this discussion has been resolved.'),
@@ -91149,6 +91155,12 @@ export const messageTimelineResponse = zod
                     .describe(
                       'Explicit deletion of the entire thread, distinct from root deletion.'
                     ),
+                  detached_text: zod
+                    .string()
+                    .nullish()
+                    .describe(
+                      'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
+                    ),
                   resolved: zod
                     .boolean()
                     .describe('Whether this discussion has been resolved.'),
@@ -93384,6 +93396,12 @@ export const entityMessageGetThreadResponse = zod
           .describe(
             'Explicit deletion of the entire thread, distinct from root deletion.'
           ),
+        detached_text: zod
+          .string()
+          .nullish()
+          .describe(
+            'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
+          ),
         resolved: zod
           .boolean()
           .describe('Whether this discussion has been resolved.'),
@@ -93553,6 +93571,12 @@ export const entityMessageDeleteThreadResponse = zod
       .nullish()
       .describe(
         'Explicit deletion of the entire thread, distinct from root deletion.'
+      ),
+    detached_text: zod
+      .string()
+      .nullish()
+      .describe(
+        'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
       ),
     resolved: zod
       .boolean()
@@ -93737,6 +93761,12 @@ export const entityMessagePatchThreadResponse = zod
       .describe(
         'Explicit deletion of the entire thread, distinct from root deletion.'
       ),
+    detached_text: zod
+      .string()
+      .nullish()
+      .describe(
+        'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
+      ),
     resolved: zod
       .boolean()
       .describe('Whether this discussion has been resolved.'),
@@ -93917,6 +93947,12 @@ export const entityMessageMoveThreadResponse = zod
       .nullish()
       .describe(
         'Explicit deletion of the entire thread, distinct from root deletion.'
+      ),
+    detached_text: zod
+      .string()
+      .nullish()
+      .describe(
+        'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
       ),
     resolved: zod
       .boolean()
@@ -94338,6 +94374,12 @@ export const messageTimelineEntriesResponse = zod
                             .nullish()
                             .describe(
                               'Explicit deletion of the entire thread, distinct from root deletion.'
+                            ),
+                          detached_text: zod
+                            .string()
+                            .nullish()
+                            .describe(
+                              'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
                             ),
                           resolved: zod
                             .boolean()
@@ -95044,6 +95086,12 @@ export const messageTimelineEntriesResponse = zod
                             .nullish()
                             .describe(
                               'Explicit deletion of the entire thread, distinct from root deletion.'
+                            ),
+                          detached_text: zod
+                            .string()
+                            .nullish()
+                            .describe(
+                              'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
                             ),
                           resolved: zod
                             .boolean()
