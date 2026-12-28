@@ -3625,6 +3625,12 @@ preview replies per thread. Expand a thread to load its replies;
 `Load earlier messages` pages backward. Live updates preserve unsent replies
 and edits while updating the surrounding thread.
 
+Deleting all of a comment's marked text moves its thread into `Discussion`, under
+`The commented text was deleted from the document.` and a quote of that text (no
+quote when no copy was kept). Undo, or pasting the cut text back in the same
+session, returns the thread to the text and removes the note. Discussions that
+were never on text, and threads detached before this was recorded, show no note.
+
 Discussion and comment headers show when a message was sent
 [as channels do](channels.md#message-times).
 

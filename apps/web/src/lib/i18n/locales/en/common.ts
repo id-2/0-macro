@@ -13,6 +13,9 @@ export default {
   startDiscussion: 'Start a discussion',
   addToDiscussion: 'Add to the discussion…',
   discussionViewOnly: 'You have view-only access.',
+  discussionTextDeleted: 'The commented text was deleted from the document.',
+  discussionReattachError:
+    'The text is back, but its comment could not be reattached. Find it in the discussion.',
   discussionUnavailable: 'Discussion is unavailable for this item.',
   discussionLoadError: 'Could not load discussion.',
   loadEarlierMessages: 'Load earlier messages',
