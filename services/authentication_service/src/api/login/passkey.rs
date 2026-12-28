@@ -92,7 +92,7 @@ pub(in crate::api) struct AssertPasskeyRequest {
 /// registration session proves, so a refused cookie counts as no caller
 /// instead of refusing the step. A credential the client chose to send (a
 /// bearer, query token or API key) is still refused when it isn't valid.
-pub(super) struct PasskeyCaller<Svc> {
+pub(in crate::api) struct PasskeyCaller<Svc> {
     user: Option<RoxUserAuthentication>,
     _service: PhantomData<fn() -> Svc>,
 }
@@ -1250,6 +1250,23 @@ mod tests {
         }
     }
 
+    #[test]
+    fn both_registration_steps_read_the_caller_through_passkey_caller() {
+        let _: fn(
+            State<ApiContext>,
+            PasskeyCaller<AuthorizationService>,
+            Cookies,
+            extract::Json<ChallengeRequest>,
+        ) -> _ = challenge;
+        let _: fn(
+            State<ApiContext>,
+            PasskeyCaller<AuthorizationService>,
+            Cookies,
+            HeaderMap,
+            extract::Json<RegisterPasskeyRequest>,
+        ) -> _ = register_passkey;
+    }
+
     /// The status a passkey step's caller check answers, and who it found.
     async fn passkey_caller(uri: &str, headers: &[(&str, String)]) -> (StatusCode, String) {
         async fn who(caller: PasskeyCaller<FakeSessions>) -> String {
@@ -1318,6 +1335,13 @@ mod tests {
             ),
             ("/", vec![bearer("expired"), session_cookie("expired")]),
             ("/", vec![(USER_API_KEY_HEADER, "unknown".to_owned())]),
+            (
+                "/",
+                vec![
+                    (USER_API_KEY_HEADER, "unknown".to_owned()),
+                    session_cookie("expired"),
+                ],
+            ),
             ("/?macro-api-token=old-signing-key", vec![]),
             ("/", vec![session_cookie("%FF")]),
             (
