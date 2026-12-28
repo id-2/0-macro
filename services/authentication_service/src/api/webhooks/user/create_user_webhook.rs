@@ -86,8 +86,7 @@ fn signup_requested_agent(user: &FusionAuthWebhookUser) -> bool {
 }
 
 /// Whether post-signup business effects (domain team auto-join, starter documents,
-/// support channel, Loops marketing sequence, experiments, and referral rewards)
-/// may run inside the FusionAuth `user.create` webhook.
+/// Loops marketing sequence, experiments, and referral rewards) may run inside the FusionAuth `user.create` webhook.
 ///
 /// Unactivated (`pending`) accounts must wait for transactional activation
 /// (`account.activated.v1`) so abandoning registration never triggers external
@@ -455,7 +454,7 @@ async fn create_user_webhook(
     }
 
     // Gate all post-signup business effects (conversion analytics, experiments,
-    // domain team auto-join, starter documents, support channel, Loops marketing,
+    // domain team auto-join, starter documents, Loops marketing,
     // and referral rewards) until the account has completed transactional
     // activation (`account.activated.v1`).
     let account_is_active = is_account_active_for_profile(&ctx.db, &user_id)
@@ -588,8 +587,7 @@ async fn create_user_webhook(
         // code proves the address.
         spawn_domain_team_join(ctx, &user_id);
 
-        // Agents get an SDK token instead: no marketing sequence, sample content,
-        // or support channel.
+        // Agents get an SDK token instead: no marketing sequence or sample content.
         spawn_human_signup_content(ctx, &user_id, &email);
     } else {
         tracing::info!(

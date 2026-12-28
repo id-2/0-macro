@@ -5236,7 +5236,7 @@ mod tests {
             .await
             .unwrap();
 
-        // First wave: storage folder fails, while mailbox, calendar, inference_key, starter_content, and starter_channel succeed.
+        // First wave: storage folder fails, while mailbox, calendar, inference_key, and starter_content succeed.
         let wave1 = engine.run_all_due_once(t0).await.unwrap();
         assert_eq!(wave1.len(), 5);
 
