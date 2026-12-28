@@ -8,6 +8,8 @@ mod bot_binding;
 #[cfg(test)]
 mod check;
 #[cfg(test)]
+mod confirmed_plans;
+#[cfg(test)]
 mod dry_runs;
 #[cfg(test)]
 mod inboxes;
@@ -402,6 +404,8 @@ pub struct FakeExecutor {
     calls: Mutex<Vec<ScheduledAction>>,
     /// Trials: whether the owner started each, and the event it ran on.
     trials: Mutex<Vec<(bool, Option<crate::event_trigger::EventReference>)>>,
+    /// Confirmations of plans, in the order they came.
+    confirmed: Mutex<Vec<Uuid>>,
     admission_error: Mutex<Option<ai_billing_core::AiAdmissionError>>,
 }
 
@@ -423,7 +427,17 @@ impl ScheduledActionExecutor for FakeExecutor {
                 resource_type: ExecutionResourceType::Chat,
                 id: "manual-chat".into(),
             }),
+            run_id: None,
         })
+    }
+
+    async fn execute_confirmed(
+        &self,
+        action: ScheduledAction,
+        confirmation: Uuid,
+    ) -> Result<InProgressExecution> {
+        self.confirmed.lock().unwrap().push(confirmation);
+        self.execute_action(action).await
     }
 
     async fn execute_dry_run(
@@ -437,6 +451,7 @@ impl ScheduledActionExecutor for FakeExecutor {
             action_id: action.id.unwrap(),
             chat_id: None,
             resource: None,
+            run_id: None,
         })
     }
 }
@@ -2577,8 +2592,21 @@ impl crate::sponsorship::SponsorshipRepository for TestSponsorshipRepo {
     fn pause_paid_runs(
         &self,
         action_id: Uuid,
+        judged_terms: Option<i64>,
         reason: crate::sponsorship::SponsorshipPauseReason,
     ) -> futures::future::BoxFuture<'_, Result<()>> {
+        let latest_terms = self
+            .state
+            .lock()
+            .unwrap()
+            .records
+            .iter()
+            .filter(|r| r.action_id == action_id)
+            .map(|r| r.terms_version)
+            .max();
+        if latest_terms != judged_terms {
+            return Box::pin(async { Ok(()) });
+        }
         if let Some(action) = self
             .repo
             .actions

@@ -14,6 +14,7 @@ import type {
   AgentRepositoryBranchesResponse,
   AgentSessionChangesPatchResponse,
   AgentSessionChangesResponse,
+  AgentSessionEvidenceResponse,
   AgentSessionQueueResponse,
   AgentSessionResponse,
   AnswerToolApprovalResponse,
@@ -35,6 +36,7 @@ import type {
   PreviewAgentSessionsResponse,
   PullRequestSessionsResponse,
   PullRequestsSessionsResponse,
+  ReviewAgentSessionEvidenceRequest,
   SandboxSize,
   SandboxSizeBody,
   ScreenTicket,
@@ -577,6 +579,28 @@ export const agentHarnessServiceClient = {
     return fetchWithToken<AgentSessionChangesResponse>(
       `${agentHarnessHost}/agent-sessions/${sessionId}/changes/refresh`,
       { method: 'POST' }
+    );
+  },
+
+  /** What is recorded about the session's latest result. */
+  getEvidence(sessionId: string) {
+    return fetchWithToken<AgentSessionEvidenceResponse>(
+      `${agentHarnessHost}/agent-sessions/${sessionId}/evidence`,
+      { method: 'GET' }
+    );
+  },
+
+  /** Record the caller's decision on one result. 409 when it has changed. */
+  reviewEvidence(sessionId: string, review: ReviewAgentSessionEvidenceRequest) {
+    return fetchWithToken<AgentSessionEvidenceResponse>(
+      `${agentHarnessHost}/agent-sessions/${sessionId}/evidence/review`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(review),
+        // Only a person may review, not a token that a program could hold.
+        personalSession: true,
+      }
     );
   },
 

@@ -71,13 +71,13 @@ afterEach(() => {
 describe('native update descriptions', () => {
   it('explains how app updates arrive', () => {
     expect(nativeUpdateDescription(DISABLED)).toMatch(
-      /^Download the latest (?:Rox|Macro) app to update\.$/
+      /^Download the latest Rox app to update\.$/
     );
     expect(nativeUpdateDescription(IDLE)).toMatch(
-      /^(?:Rox|Macro) checks for app updates automatically\.$/
+      /^Rox checks for app updates automatically\.$/
     );
     expect(nativeUpdateDescription(READY)).toMatch(
-      /^An app update is ready\. It will install when you quit (?:Rox|Macro)\.$/
+      /^An app update is ready\. It will install when you quit Rox\.$/
     );
   });
 

@@ -1,3 +1,4 @@
+import { beginRoxActivity } from '@core/rox-activity';
 import { createAmplitudeFromStream } from '@solid-primitives/stream';
 import { createRoot } from 'solid-js';
 import {
@@ -47,6 +48,7 @@ export class AudioRecorder implements RecorderHandle {
   private state: State = 'idle';
   private stream: MediaStream | undefined;
   private recorder: MediaRecorder | undefined;
+  private endListening: (() => void) | undefined;
   private releaseMeter: (() => void) | undefined;
   private cancelDeadline: (() => void) | undefined;
   private chunks: Blob[] = [];
@@ -110,6 +112,8 @@ export class AudioRecorder implements RecorderHandle {
       this.startedAt = this.clock.now();
       this.state = 'recording';
       recorder.start(RECORDING_CHUNK_MS);
+      // Permission prompts and cancelled requests never count as capture.
+      this.endListening = beginRoxActivity('listening');
       this.cancelDeadline = this.clock.schedule(
         () => this.stopAtLimit(),
         MAX_RECORDING_MS
@@ -217,6 +221,8 @@ export class AudioRecorder implements RecorderHandle {
     if (this.stream) stopTracks(this.stream);
     this.stream = undefined;
     this.owner.release(this);
+    this.endListening?.();
+    this.endListening = undefined;
   }
 }
 

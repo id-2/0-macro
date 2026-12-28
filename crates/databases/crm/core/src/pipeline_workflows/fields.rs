@@ -536,7 +536,7 @@ fn person(field: &str, value: &str, viewer: &RoxUserIdStr<'_>) -> Result<String,
         .map(|_| id.clone())
         .map_err(|_| {
             format!(
-                "\"{field}\" takes a person: \"me\", an email address, or a Macro user id like \
+                "\"{field}\" takes a person: \"me\", an email address, or a Rox user id like \
                  macro|sam@example.com, not \"{value}\"."
             )
         })

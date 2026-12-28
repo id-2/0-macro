@@ -1,0 +1,26 @@
+// Search's filter chips and their pickers. Labels other views share are in
+// view-menus.
+export default {
+  title: 'Search filters',
+  open: 'Open search filters',
+  filterByType: 'Filter by type',
+  change: 'Change {{name}} filter',
+  showAll: 'Show all: {{name}}',
+  match: 'Match',
+  anyOf: 'any of',
+  allOf: 'all of',
+  in: 'In',
+  from: 'From',
+  inbox: 'Inbox',
+  allChannels: 'All channels',
+  anyone: 'Anyone',
+  anyStatus: 'Any status',
+  anyPriority: 'Any priority',
+  anyTag: 'Any tag',
+  searchChannels: 'Search channels...',
+  searchSenders: 'Search senders...',
+  searchSpeakers: 'Search speakers...',
+  filterByStatus: 'Filter by status...',
+  filterByPriority: 'Filter by priority...',
+  attended: 'Attended',
+};

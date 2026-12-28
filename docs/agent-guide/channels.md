@@ -1,5 +1,47 @@
 # Channels and Messaging
 
+## Contacts inside Chat
+
+The **Chats / Contacts** switch above Chat's list replaces the conversations
+with the viewer's contacts and leaves the open conversation where it is. The
+New menu, the Direct messages section menu, and the empty detail open Contacts
+too, and `/app/contacts` redirects to Chat with `sN.channels.list=contacts`.
+
+- Choosing a person opens the direct chat with them beside the list and focuses
+  the composer; a first chat is a local draft until something is sent, so
+  opening one creates no channel and sends nothing. Shift-click opens a split.
+  On a phone the chat covers the list and Back returns to the contacts.
+- **All / Saved / Team** filter the list, and the count is the number of rows
+  shown. The server is asked from two characters on; when that fails the loaded
+  contacts stay and a Retry row says so.
+- The row menu has Message, Send email, Copy email, and Save to contacts.
+  **Add contact** saves an address; a name typed there stays on the device.
+- Opening Chat again starts on the conversations; only the same history entry
+  keeps Contacts.
+
+With no conversation open the detail offers **Start a message**, **Create
+channel**, and **Open contacts**.
+
+## Support channels
+
+Where a deployment has a support desk, every workspace has one team channel,
+"Служба поддержки x {team handle}", with all its members and the support account.
+
+- **Members** open it like any channel. A row under the header counts the people
+  in it and who is online; it opens to the full list. They can write at any time.
+- **People who answer as support** get a **Support channels** row above their
+  conversations, with the number of workspaces waiting. It replaces the list
+  (`sN.channels.list=support`) with one row per workspace: team name, last
+  message, and unread count. Opening a row shows the same messages the members
+  see, with their authors; the arrow goes back to the chats.
+- Answers go out from the support account, and the composer header says so. A
+  reply that didn't arrive stays in the conversation with **Retry** and
+  **Discard**; Retry never posts it twice.
+- **Reply in thread** on a message answers under it.
+- A new question notifies everyone who answers as support; the notification opens
+  that workspace's conversation.
+- No online or offline mark means the server doesn't know.
+
 ## Deleting a channel
 
 The channel owner can permanently delete their channel, including a direct
@@ -973,7 +1015,7 @@ replies (at most 8, no duplicates); follow-ups carry only their own files.
 Files elsewhere in the channel appear only as `<attachment>` entries in its
 context. To check, post an image on a thread root, mention an agent in a
 reply without attaching anything, and confirm it describes the image.
-Macro Coding Agent (`@coder`) is unavailable in mention suggestions, including
+Rox Coder (`@coder`) is unavailable in mention suggestions, including
 when it appears among existing participants or bots. Check with the agents
 rollout both enabled and disabled.
 

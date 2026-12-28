@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import SidebarIcon from '@icon/system/regular/sidebar-simple.svg';
 import { Button, cn, Layer, Surface } from '@ui';
 import {
@@ -20,10 +21,14 @@ export function GanttSidebarToggle() {
     <div class="absolute left-3 top-2 z-40">
       <Button
         aria-label={
-          gantt.sidebar.open() ? 'Hide timeline items' : 'Show timeline items'
+          gantt.sidebar.open()
+            ? t('tasksView.timelineHideItems')
+            : t('tasksView.timelineShowItems')
         }
         tooltip={
-          gantt.sidebar.open() ? 'Hide timeline items' : 'Show timeline items'
+          gantt.sidebar.open()
+            ? t('tasksView.timelineHideItems')
+            : t('tasksView.timelineShowItems')
         }
         ref={gantt.sidebar.setTrigger}
         size="icon-md"
@@ -127,7 +132,7 @@ export function GanttControls(props: ParentProps) {
   return (
     <div
       role="group"
-      aria-label="Timeline controls"
+      aria-label={t('tasksView.timelineControls')}
       class="absolute right-0 top-2 z-40 flex items-center gap-2 bg-panel pr-3 pl-2 before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-8 before:bg-gradient-to-l before:from-panel before:to-transparent"
     >
       {props.children}

@@ -1251,7 +1251,7 @@ fn agent_session_ref() -> AgentSessionNotificationRef {
         session_id: Uuid::parse_str("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa").unwrap(),
         session_name: "Fix the flaky test".to_string(),
         bot_id: Uuid::parse_str("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb").unwrap(),
-        bot_name: "Macro Coder".to_string(),
+        bot_name: "Rox Coder".to_string(),
         parent: Some(AgentSessionOriginParent {
             kind: "channel".to_string(),
             id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc".to_string(),
@@ -1274,7 +1274,7 @@ fn agent_session_settled_serializes_flat_and_formats() {
 
     let value = serde_json::to_value(&metadata).unwrap();
     assert_eq!(value["sessionId"], "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
-    assert_eq!(value["botName"], "Macro Coder");
+    assert_eq!(value["botName"], "Rox Coder");
     assert_eq!(value["threadId"], "dddddddd-dddd-4ddd-8ddd-dddddddddddd");
     assert!(value.get("announcementMessageId").is_none());
     assert_eq!(value["turn"], 3);
@@ -1282,7 +1282,14 @@ fn agent_session_settled_serializes_flat_and_formats() {
     let parsed: AgentSessionSettledMetadata = serde_json::from_value(value).unwrap();
     assert_eq!(parsed, metadata);
 
-    assert_eq!(metadata.format_title(None).unwrap(), "Macro Coder finished");
+    assert_eq!(metadata.format_title(None).unwrap(), "Rox Coder finished");
+    assert_eq!(
+        metadata.localized_titles(),
+        [(
+            model_user::Language::Russian,
+            "Rox Coder завершил работу".to_string()
+        )]
+    );
     assert_eq!(metadata.format_body(None).unwrap(), "Done. All tests pass.");
 
     let event: NotifEvent = serde_json::from_value(serde_json::json!({
@@ -1326,7 +1333,7 @@ fn agent_session_settled_push_groups_with_the_thread_and_collapses_per_session()
     assert!(matches!(
         apns.aps.alert,
         Some(Alert::Dictionary(AlertDictionary { title: Some(ref title), body: Some(ref body), .. }))
-            if title == "Macro Coder finished" && body == "Done."
+            if title == "Rox Coder finished" && body == "Done."
     ));
     assert_eq!(apns.push_notification_data.notification_id, notification_id);
 
@@ -1352,7 +1359,14 @@ fn agent_session_waiting_for_input_is_time_sensitive() {
 
     assert_eq!(
         metadata.format_title(None).unwrap(),
-        "Macro Coder needs an answer"
+        "Rox Coder needs an answer"
+    );
+    assert_eq!(
+        metadata.localized_titles(),
+        [(
+            model_user::Language::Russian,
+            "Rox Coder ждёт вашего ответа".to_string()
+        )]
     );
     assert_eq!(
         metadata.format_body(None).unwrap(),
@@ -1791,7 +1805,7 @@ fn pings_push_who_sent_them_what_about_and_the_senders_words() {
         entity_name: Some("Deploy plan".to_string()),
         agent: Some(PingAgent {
             id: Uuid::nil(),
-            name: "Macro".to_string(),
+            name: "Rox".to_string(),
             avatar_url: Some("https://example.com/macro.png".to_string()),
         }),
         message: None,
@@ -1808,7 +1822,7 @@ fn pings_push_who_sent_them_what_about_and_the_senders_words() {
                 "entityName": "Deploy plan",
                 "agent": {
                     "id": "00000000-0000-0000-0000-000000000000",
-                    "name": "Macro",
+                    "name": "Rox",
                     "avatarUrl": "https://example.com/macro.png",
                 },
             },
@@ -1820,13 +1834,13 @@ fn pings_push_who_sent_them_what_about_and_the_senders_words() {
     // One line, as a digest shows it.
     assert_eq!(
         metadata.format_title(None).unwrap(),
-        "Macro pinged you — Deploy plan"
+        "Rox pinged you — Deploy plan"
     );
     let apns = metadata.as_apns(None, &entity, Uuid::nil()).unwrap();
     let Some(Alert::Dictionary(alert)) = apns.aps.alert else {
         panic!("pings push an alert");
     };
-    assert_eq!(alert.title.as_deref(), Some("Macro pinged you"));
+    assert_eq!(alert.title.as_deref(), Some("Rox pinged you"));
     assert_eq!(alert.subtitle.as_deref(), Some("Deploy plan"));
     assert_eq!(alert.body.as_deref(), Some("All 3 services are live."));
     assert_eq!(

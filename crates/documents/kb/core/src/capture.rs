@@ -365,5 +365,6 @@ pub fn record_command(
         group_id: cmd.group_id.clone(),
         tags,
         embedding: None,
+        source_object_id: None,
     }
 }

@@ -4,6 +4,7 @@ import {
   ListSortDropdown,
 } from '@app/components/view-shell/ListDropdowns';
 import { MobileFilterDrawer } from '@app/components/view-shell/MobileFilterDrawer';
+import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
@@ -13,17 +14,52 @@ import type { ActivityFilters } from '../context/crm-context';
 import type { CrmActivityViewState } from '../core/activity-view';
 
 const SORT_OPTIONS = [
-  { id: 'updated_at', label: 'Last updated' },
-  { id: 'created_at', label: 'Date created' },
-  { id: 'viewed_at', label: 'Last viewed' },
+  {
+    id: 'updated_at',
+    get label() {
+      return t('crmExtra.lastUpdated');
+    },
+  },
+  {
+    id: 'created_at',
+    get label() {
+      return t('crmExtra.dateCreated');
+    },
+  },
+  {
+    id: 'viewed_at',
+    get label() {
+      return t('crmExtra.lastViewed');
+    },
+  },
 ] satisfies { id: CrmActivityViewState['sort']; label: string }[];
 const GROUP_OPTIONS = [
-  { id: 'date', label: 'Date' },
-  { id: 'none', label: 'None' },
+  {
+    id: 'date',
+    get label() {
+      return t('crmExtra.date');
+    },
+  },
+  {
+    id: 'none',
+    get label() {
+      return t('crmExtra.none');
+    },
+  },
 ] satisfies { id: CrmActivityViewState['groupBy']; label: string }[];
 const DIRECTION_OPTIONS = [
-  { id: 'desc', label: 'Newest first' },
-  { id: 'asc', label: 'Oldest first' },
+  {
+    id: 'desc',
+    get label() {
+      return t('crmExtra.newestFirst');
+    },
+  },
+  {
+    id: 'asc',
+    get label() {
+      return t('crmExtra.oldestFirst');
+    },
+  },
 ] satisfies { id: CrmActivityViewState['direction']; label: string }[];
 
 export function ActivityControls(props: {
@@ -42,13 +78,18 @@ export function ActivityControls(props: {
         <MobileFilterDrawer
           open={drawerOpen()}
           onOpenChange={setDrawerOpen}
-          triggerLabel={`Open ${props.label} filters`}
-          label={`${props.label} list controls`}
+          triggerLabel={t('crmExtra.openFilters', { name: props.label })}
+          label={t('crmExtra.listControls', { name: props.label })}
           activeCount={props.filters.activeCount()}
           onClear={props.filters.clear}
         >
-          <MobileDrawer.Label class="pt-4">Sort</MobileDrawer.Label>
-          <MobileDrawer.Section role="radiogroup" aria-label="Sort">
+          <MobileDrawer.Label class="pt-4">
+            {t('crmExtra.sort')}
+          </MobileDrawer.Label>
+          <MobileDrawer.Section
+            role="radiogroup"
+            aria-label={t('crmExtra.sort')}
+          >
             <For each={SORT_OPTIONS}>
               {(option) => (
                 <MobileFilterDrawer.Option
@@ -61,7 +102,10 @@ export function ActivityControls(props: {
               )}
             </For>
           </MobileDrawer.Section>
-          <MobileDrawer.Section role="radiogroup" aria-label="Direction">
+          <MobileDrawer.Section
+            role="radiogroup"
+            aria-label={t('crmExtra.direction')}
+          >
             <For each={DIRECTION_OPTIONS}>
               {(option) => (
                 <MobileFilterDrawer.Option
@@ -74,8 +118,13 @@ export function ActivityControls(props: {
               )}
             </For>
           </MobileDrawer.Section>
-          <MobileDrawer.Label class="pt-4">Group</MobileDrawer.Label>
-          <MobileDrawer.Section role="radiogroup" aria-label="Group">
+          <MobileDrawer.Label class="pt-4">
+            {t('crmExtra.group')}
+          </MobileDrawer.Label>
+          <MobileDrawer.Section
+            role="radiogroup"
+            aria-label={t('crmExtra.group')}
+          >
             <For each={GROUP_OPTIONS}>
               {(option) => (
                 <MobileFilterDrawer.Option
@@ -88,7 +137,9 @@ export function ActivityControls(props: {
               )}
             </For>
           </MobileDrawer.Section>
-          <MobileDrawer.Label class="pt-4">Filters</MobileDrawer.Label>
+          <MobileDrawer.Label class="pt-4">
+            {t('crmExtra.filters')}
+          </MobileDrawer.Label>
           <Accordion
             multiple
             collapsible
@@ -154,7 +205,7 @@ export function ActivityControls(props: {
         </MobileFilterDrawer>
       }
     >
-      <HeaderActionGroup label={`${props.label} filters`}>
+      <HeaderActionGroup label={t('crmExtra.filtersOf', { name: props.label })}>
         <ListFilterDropdown
           label={`Filter ${props.label}`}
           activeCount={props.filters.activeCount()}
@@ -165,7 +216,9 @@ export function ActivityControls(props: {
           onClear={props.filters.clear}
         />
       </HeaderActionGroup>
-      <HeaderActionGroup label={`${props.label} view options`}>
+      <HeaderActionGroup
+        label={t('crmExtra.viewOptionsOf', { name: props.label })}
+      >
         <ListSortDropdown
           label={`Sort ${props.label}`}
           value={props.state.sort}
@@ -173,13 +226,13 @@ export function ActivityControls(props: {
           onChange={props.setSort}
         />
         <ListSortDropdown
-          label="Sort direction"
+          label={t('crmExtra.sortDirection')}
           value={props.state.direction}
           options={DIRECTION_OPTIONS}
           onChange={props.setDirection}
         />
         <ListGroupDropdown
-          label="Group by"
+          label={t('crmExtra.groupBy')}
           value={props.state.groupBy}
           options={GROUP_OPTIONS}
           onChange={props.setGroupBy}

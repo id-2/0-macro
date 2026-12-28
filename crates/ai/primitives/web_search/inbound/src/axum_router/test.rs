@@ -57,9 +57,9 @@ impl SearchProvider for FakeProvider {
         Ok(Billed {
             credits: Some(1),
             value: vec![WebSearchResult {
-                title: "Macro".into(),
+                title: "Rox".into(),
                 url: "https://rox.one/".into(),
-                snippet: "Macro is a workspace.".into(),
+                snippet: "Rox is a workspace.".into(),
                 published_at: None,
                 content: None,
             }],
@@ -226,9 +226,9 @@ async fn search_returns_results_and_meters_the_caller() {
     assert_eq!(
         json_body(response).await,
         json!({ "results": [{
-            "title": "Macro",
+            "title": "Rox",
             "url": "https://rox.one/",
-            "snippet": "Macro is a workspace."
+            "snippet": "Rox is a workspace."
         }] })
     );
     let checks = limiter.checks.lock().unwrap();

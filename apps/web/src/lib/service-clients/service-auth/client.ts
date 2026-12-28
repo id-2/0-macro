@@ -23,6 +23,7 @@ import type {
 } from './ai-billing-types';
 import { fetchWithAuth as _fetchWithAuth } from './fetch';
 import type {
+  ApplicableHomeLayouts,
   CheckoutSessionV2Response,
   CursorApiKeyStatus,
   CursorModelsResponse,
@@ -35,6 +36,7 @@ import type {
   GithubPullRequestMergeOptions,
   GithubPullRequestNumber,
   GmailLinkStatusResponse,
+  HomeLayout,
   InitGithubLinkResponse,
   InitGmailLinkResponse,
   InitOutlookLinkResponse,
@@ -51,6 +53,9 @@ import type {
   SetGithubPullRequestStateResponse,
   TrialEligibility,
   UserQuota,
+  WorkspaceLayout,
+  WorkspaceLayoutPatch,
+  WorkspaceLayoutsList,
 } from './generated/schemas';
 import type { AgentApiKey } from './generated/schemas/agentApiKey';
 import type { AgentSetupParams } from './generated/schemas/agentSetupParams';
@@ -535,6 +540,60 @@ export const authServiceClient = {
         body: JSON.stringify(args),
       })
     ).map((result) => result);
+  },
+  async listWorkspaceLayouts() {
+    return fetchWithAuth<WorkspaceLayoutsList>(
+      `${authHost}/user/workspace-layouts`,
+      { method: 'GET' }
+    );
+  },
+  /** The caller picks the id, so a retry saves the same layout again. */
+  async createWorkspaceLayout(layout: WorkspaceLayout) {
+    return fetchWithAuth<WorkspaceLayout>(
+      `${authHost}/user/workspace-layouts`,
+      { method: 'POST', body: JSON.stringify(layout) }
+    );
+  },
+  async updateWorkspaceLayout(id: string, patch: WorkspaceLayoutPatch) {
+    return fetchWithAuth<WorkspaceLayout>(
+      `${authHost}/user/workspace-layouts/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(patch) }
+    );
+  },
+  async deleteWorkspaceLayout(id: string) {
+    return fetchWithAuth<EmptyResponse>(
+      `${authHost}/user/workspace-layouts/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    );
+  },
+  async getHomeLayouts() {
+    return fetchWithAuth<ApplicableHomeLayouts>(
+      `${authHost}/user/home-layout`,
+      { method: 'GET' }
+    );
+  },
+  async savePersonalHomeLayout(layout: HomeLayout) {
+    return fetchWithAuth<HomeLayout>(`${authHost}/user/home-layout`, {
+      method: 'PUT',
+      body: JSON.stringify(layout),
+    });
+  },
+  async deletePersonalHomeLayout() {
+    return fetchWithAuth<EmptyResponse>(`${authHost}/user/home-layout`, {
+      method: 'DELETE',
+    });
+  },
+  /** The default for the caller's team, which they must administer. */
+  async saveTeamHomeLayout(layout: HomeLayout) {
+    return fetchWithAuth<HomeLayout>(`${authHost}/team/home-layout`, {
+      method: 'PUT',
+      body: JSON.stringify(layout),
+    });
+  },
+  async deleteTeamHomeLayout() {
+    return fetchWithAuth<EmptyResponse>(`${authHost}/team/home-layout`, {
+      method: 'DELETE',
+    });
   },
   async getUserNames(args: PostGetNamesRequestBody) {
     return (

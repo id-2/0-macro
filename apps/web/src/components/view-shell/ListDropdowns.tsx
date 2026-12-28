@@ -47,6 +47,10 @@ type ListDropdownOpenProps = {
 
 type SingleSelectDropdownProps<TId extends string> = {
   label: string;
+  /** The current choice in words, when the options do not name it. */
+  valueLabel?: string;
+  /** Names the current choice beside the icon. */
+  showValue?: boolean;
   icon: JSX.Element;
   value: TId;
   options: ListControlOption<TId>[];
@@ -57,9 +61,22 @@ type SingleSelectDropdownProps<TId extends string> = {
   contentClass?: string;
 } & ListDropdownOpenProps;
 
-function SingleSelectDropdown<TId extends string>(
+export function SingleSelectDropdown<TId extends string>(
   props: SingleSelectDropdownProps<TId>
 ) {
+  const valueLabel = () =>
+    props.valueLabel ??
+    props.options.find((option) => option.id === props.value)?.label;
+  const name = () => {
+    const value = valueLabel();
+    return value
+      ? t('tasksProjects.optionWithValue', { label: props.label, value })
+      : props.label;
+  };
+  const triggerSize = () => {
+    if (props.showValue) return props.grouped ? 'sm' : 'md';
+    return props.size ?? (props.grouped ? 'icon-sm' : 'icon-md');
+  };
   return (
     <Dropdown
       open={props.open}
@@ -67,15 +84,18 @@ function SingleSelectDropdown<TId extends string>(
       placement="bottom-end"
     >
       <Dropdown.Trigger
-        aria-label={props.label}
-        tooltip={props.label}
+        aria-label={name()}
+        tooltip={props.showValue ? props.label : name()}
         as={props.grouped ? ButtonGroup.Button : Button}
         ref={props.triggerRef}
         variant="ghost"
-        size={props.size ?? (props.grouped ? 'icon-sm' : 'icon-md')}
+        size={triggerSize()}
         class={props.class}
       >
         {props.icon}
+        <Show when={props.showValue}>
+          <span class="whitespace-nowrap">{valueLabel()}</span>
+        </Show>
       </Dropdown.Trigger>
       <Dropdown.Content class={cn('min-w-40', props.contentClass)}>
         <Dropdown.Group>
@@ -407,7 +427,7 @@ export function ListFilterDropdown<
             class={props.class}
           >
             <FilterIcon class="size-4 shrink-0" />
-            <CountBadge count={props.activeCount ?? 0} />
+            <CountBadge variant="neutral" count={props.activeCount ?? 0} />
           </Dropdown.Trigger>
         }
       >

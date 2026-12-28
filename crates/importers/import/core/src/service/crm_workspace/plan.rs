@@ -483,7 +483,7 @@ fn deal_row<'a>(
             losses.push(CrmLoss::DealWithoutCompany);
             (
                 NotionDecision::Skip,
-                Some("It has no company, and Macro pipelines track companies."),
+                Some("It has no company, and Rox pipelines track companies."),
             )
         }
         _ => (NotionDecision::Copy, None),

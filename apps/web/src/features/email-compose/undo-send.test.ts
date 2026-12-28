@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   EmailSendCancellationPending,
   EmailSendCancellationTooLate,
@@ -5,9 +6,11 @@ import {
   type EmailSendIntent,
 } from '@queries/email/send-queue';
 import { createRoot } from 'solid-js';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { endUndoSend } from './primitives/undo-send-claim';
 import { runQueuedUndoSend } from './undo-send';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const mocks = vi.hoisted(() => ({
   read: vi.fn(),
@@ -32,7 +35,7 @@ vi.mock('@queries/email/send-queue', () => ({
   EmailSendDeliveryUnconfirmed: class extends Error {
     constructor() {
       super(
-        'Delivery unconfirmed; check your sent mail. We will not resend automatically.'
+        'Delivery unconfirmed; check your sent mail. It may still go out within a day.'
       );
     }
   },
@@ -117,7 +120,7 @@ it.each([
   [new Error('restore failed'), 'Failed to undo send', undefined],
   [
     new EmailSendDeliveryUnconfirmed(),
-    'Delivery unconfirmed; check your sent mail. We will not resend automatically.',
+    'Delivery unconfirmed; check your sent mail. It may still go out within a day.',
     undefined,
   ],
 ])(

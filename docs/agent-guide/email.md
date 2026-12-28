@@ -204,8 +204,8 @@ same inbox with its saved servers and empty passwords; when the saved settings
 can't be read it opens blank server fields instead of creating another link.
 Test with synthetic credentials only.
 
-The chooser, the IMAP form, Mailbox settings and the Email empty states use the
-interface language; the rest of **Settings → Email** is still English.
+The chooser, the IMAP form, Mailbox settings, the Email empty states and
+**Settings → Email** use the interface language.
 
 ## Historical mail import
 
@@ -252,6 +252,21 @@ items another device imported also appear.
 Permanent content failures are recorded as failed. A completed job can contain
 both imported and failed items; failed bytes require a new corrected import,
 not resume of the terminal manifest.
+
+**Catch up** on a completed import that came from an IMAP or Gmail snapshot
+shows the commands that copy only what the old mailbox received since. An
+occurrence an earlier import delivered is listed as **Already here from an
+earlier import** and is not copied again. Imports of EML files have no source
+to return to and no **Catch up**.
+
+**Roll back** on a completed or cancelled import first asks the server what it
+would do, then shows the number of messages to delete and lists those that stay
+because they were moved, starred, answered or otherwise used, or because a later
+import from the same mailbox counts them as delivered. Nothing is
+deleted before **Delete N messages**. The old mailbox is not touched. A second
+rollback changes nothing, and a rolled-back import offers no **Roll back**.
+Verify that an opened but otherwise unchanged message is removed, and that a
+moved, starred or answered one stays with **Open message**.
 
 Closing the tab or leaving the view disposes file handles and stops dispatching
 new uploads. Import history loads from the service in pages of 20, not from

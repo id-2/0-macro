@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH correlation AS (\n            INSERT INTO agent_correlations (id, agent_session_id) VALUES ($2, $3)\n            ON CONFLICT (id) DO NOTHING\n        )\n        INSERT INTO activity_events\n            (id, actor_id, subject_id, action, entity_type, entity_id, occurred_at,\n             agent_correlation_id, agent_verb, agent_session_id, action_payload)\n        VALUES ($1, 'bot|a', 'bot|a', $4, 'document', 'doc', now(), $2, 'documents.update', $3,\n                '{\"text\": \"private words\"}')\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "61ccd088b5898a3377539410cae6ede2c10852ba38b9b20e0ed1bbaebc502751"
+}

@@ -1,5 +1,29 @@
 # AI Chat (Agents)
 
+## Read the Rox activity mark
+
+The lower-right symbol on Home summarizes agent sessions observed in this
+window. Hover or focus Home for the current state and counts when several
+sessions are busy. Agents shows the focused conversation's step when known.
+Each session counts once as active, even if it is streaming many tool events.
+A queued follow-up is counted separately without hiding a running step.
+
+Microphone capture takes priority, followed by pending approvals, recent
+errors and a held remote computer. Two or more running sessions show parallel
+work. A single running session shows its step. Otherwise the mark shows queued
+work, a paused session, workspace sync, the latest result or idle, in that
+order. Tool names and structured commands help distinguish steps such as
+reading and verifying. Unrecognized tools show the generic tool symbol.
+
+An error stays visible for up to 12 seconds and a completion or cancellation
+for 3.5 seconds. Without fresh events, active steps expire after two minutes
+and pending approvals, pauses and queue entries after 30 minutes. Expiry only
+affects the mark. It never changes the actual work or approves a request.
+
+In Settings → Appearance, choose automatic colors or a fixed palette,
+select an X and set the letter motion to hover, loop or static. Reduced
+motion leaves a still symbol that continues to reflect state changes.
+
 ## Delete an agent conversation
 
 Deleting a conversation from its title menu returns its split to the preceding
@@ -164,7 +188,7 @@ words, never the prompt's hidden context. The sent prompt is fully opaque from
 the first paint, and its `Context` chip is already in place, so nothing shifts
 when the server confirms it.
 
-A session started by mentioning the agent in a thread (for example `@macro` in a
+A session started by mentioning the agent in a thread (for example `@rox` in a
 channel) gets no opener. Its thread reply is one message that updates only as
 each passage finishes, so the line would arrive with the text after it. The
 reply starts with the chosen model's answer.
@@ -1969,10 +1993,10 @@ supported edits and retry behavior.
 
 ## In channels
 
-Mention `@Macro` in any channel message to open an **agent session** — a
+Mention `@Rox` (typing `@macro` finds it too) in any channel message to open an **agent session** — a
 dedicated transcript at `/app/agent/<uuid>` whose replies also stream back into the thread.
-`@cursor` opens a session. Macro Coding Agent (`@coder`) is unavailable in mention
-suggestions. There is only ever one Macro entry in the mention menu.
+`@cursor` opens a session. Rox Coder (`@coder`) is unavailable in mention
+suggestions. There is only ever one Rox entry in the mention menu.
 
 ## Agent sessions
 
@@ -2086,7 +2110,7 @@ and new-conversation inputs and to the mobile **Ask AI** composer. On desktop
 Enter still sends and Shift+Enter inserts a newline. Tapping the model opens a
 bottom sheet listing every model the same way, with a check on the current one
 — pick a row to switch. Models read as names even when the runtime reports
-only ids: Macro Agent's `anthropic/claude-sonnet-5-5` shows as **Sonnet 5.5**. On desktop the
+only ids: Rox Agent's `anthropic/claude-sonnet-5-5` shows as **Sonnet 5.5**. On desktop the
 transcript and composer use the shared channel message width so expanding **Context** only
 grows vertically; your messages are right-aligned bubbles and the model pill
 sits inside the composer's bottom row, before the microphone and Send or Stop. Tap the session title
@@ -2435,6 +2459,16 @@ unsent notes persist per session in localStorage. A fresh capture expands files
 with at most 40 changed lines (additions + deletions) and collapses larger files,
 on desktop and phones. File toggles and **Collapse all / Expand all** override
 these defaults; selecting a file in the tree expands it.
+
+The side panel's **Evidence** section shows once the session has a result. It
+opens with a verdict, then a row for each of nine groups, and a group with
+nothing recorded says so. When the agent changed the rules its result is checked
+by, the files are listed and the verdict is **Needs a person to review it**
+until someone decides; the decision then replaces it. After a capture that
+failed or is still running, the verdict is **There may be a newer result**, and
+an edited record comes before every other verdict. **Approve** and **Request
+changes** show for viewers who can edit the session, except on those two.
+See [the design](../design/agent-result-evidence.md).
 
 An agent's references to changed files in its reply are links: markdown links
 (`[pane.tsx:12](apps/web/src/pane.tsx#L12)`) and inline code that names a changed
@@ -2792,8 +2826,11 @@ Bots** ([bots guide](../guides/bots.md)).
   fills the message field), ready automations (**Set up** makes one that is
   off) and ready bots (**View**). One that needs an app shows **Connect**.
 - **Ready-made bots** are in the extensions gallery under **Bots**. **Add bot**
-  makes a separate copy whose automations are all off. Later versions are
-  offered part by part under **Bot updates** and never applied by themselves.
+  makes a bot of the person's own, with all its automations off, and opens the
+  chat with it. A template they have already shows **You have it** and leads to
+  that bot's chat (**View**, then **Open chat**); it makes no second bot. Later
+  versions are offered part by part under **Bot updates** and never applied by
+  themselves.
 - **The model** is chosen by Rox and shown nowhere, including to agents. A
   bot's session has no model picker, and a program that asks for another model
   gets an error or the same model.

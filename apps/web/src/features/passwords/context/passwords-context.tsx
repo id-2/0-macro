@@ -212,6 +212,8 @@ export type PasswordScope = {
 };
 export type PasswordCapabilities = {
   scope: PasswordScope;
+  /** The viewer's own vault, outside any team: nothing in it can be shared. */
+  personal?: boolean;
   source: PasswordSource;
   metadata: PasswordVaultMetadata;
   recipients: Accessor<PasswordRecipient[]>;

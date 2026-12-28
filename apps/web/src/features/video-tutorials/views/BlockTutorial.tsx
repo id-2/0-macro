@@ -2,6 +2,7 @@ import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { Match, Show, Switch } from 'solid-js';
 import { TUTORIALS, type Tutorial } from '../catalog';
 import {
+  TutorialCardView,
   TutorialPillView,
   TutorialRowView,
   TutorialSidebarItemView,
@@ -55,7 +56,7 @@ export type TutorialEntryWording = {
 
 function Entry(props: {
   tutorial: Tutorial;
-  variant: 'row' | 'pill' | 'sidebar';
+  variant: 'row' | 'pill' | 'sidebar' | 'card';
   class?: string;
   /** Label the entry with the block's name, among other tutorials. */
   named?: boolean;
@@ -111,13 +112,16 @@ function Entry(props: {
     onDismiss: dismiss,
   });
   return (
-    <Show when={!state.dismissed()}>
+    <Show when={props.variant === 'card' || !state.dismissed()}>
       <Switch>
         <Match when={props.variant === 'row'}>
           <TutorialRowView {...entry()} />
         </Match>
         <Match when={props.variant === 'pill'}>
           <TutorialPillView {...entry()} class={props.class} />
+        </Match>
+        <Match when={props.variant === 'card'}>
+          <TutorialCardView {...entry()} posterUrl={props.tutorial.posterUrl} />
         </Match>
         <Match when={props.variant === 'sidebar'}>
           <TutorialSidebarItemView
@@ -210,6 +214,15 @@ export function TutorialSidebarItem(props: {
           wording={props.wording}
         />
       )}
+    </Show>
+  );
+}
+
+/** The entry with its poster, in a list of lessons. It can't be dismissed. */
+export function TutorialCard(props: { tutorial: TutorialId }) {
+  return (
+    <Show when={availableTutorial(props.tutorial)}>
+      {(tutorial) => <Entry tutorial={tutorial()} variant="card" />}
     </Show>
   );
 }

@@ -1,5 +1,21 @@
 import { usePreference } from '@app/lib/preferences/use-preference';
-import { createMemo } from 'solid-js';
+import { queryReadyGate } from '@queries/gate';
+import { createEffect, createMemo, createSignal, on } from 'solid-js';
+import {
+  useHomeLayoutsQuery,
+  useSavePersonalHomeLayout,
+  useSaveTeamHomeLayout,
+} from '../queries/home-layouts';
+import {
+  createDefaultHomeLayout,
+  fromLayout,
+  HOME_BENTO_PREFS_KEY,
+  moveWidgetInList,
+  normalizeHomeLayout,
+  reorderWidgetList,
+  sameWidgets,
+  toPlacements,
+} from './home-layout';
 import type {
   HomeDockPanel,
   HomeLayoutPrefs,
@@ -8,324 +24,139 @@ import type {
   HomeWidgetSpan,
 } from './types';
 
-export const HOME_BENTO_PREFS_KEY = 'macro:home:bento:v1';
+/** Whose arrangement Home shows. */
+export type HomeLayoutSource = 'personal' | 'team' | 'global' | 'builtin';
 
-export type HomeWidgetMeta = {
-  id: HomeWidgetId;
-  title: string;
-  description: string;
-  category: 'core' | 'learning' | 'ops' | 'extra';
-  defaultSpan: HomeWidgetSpan;
-  defaultEnabled: boolean;
-  allowedSpans: HomeWidgetSpan[];
-};
-
-export const HOME_WIDGET_CATALOG: HomeWidgetMeta[] = [
-  {
-    id: 'mac-status',
-    title: 'Статус системы',
-    description: 'Встроенная строка macOS: roxd, токены, спарклайн, синк',
-    category: 'core',
-    defaultSpan: 'full',
-    defaultEnabled: true,
-    allowedSpans: ['full'],
-  },
-  {
-    id: 'ask-rox',
-    title: 'Спросить Rox',
-    description: 'Быстрый композитор с Rox R1 Max, режимами и @-чипами',
-    category: 'core',
-    defaultSpan: '2/3',
-    defaultEnabled: true,
-    allowedSpans: ['1/2', '2/3', 'full'],
-  },
-  {
-    id: 'recent-sessions',
-    title: 'Последние сессии · Топ 7',
-    description: 'Семь последних диалогов и агентских сессий',
-    category: 'core',
-    defaultSpan: '1/3',
-    defaultEnabled: true,
-    allowedSpans: ['1/3', '1/2', 'full'],
-  },
-  {
-    id: 'shortcuts',
-    title: 'Шорткаты',
-    description: 'Шпаргалка горячих клавиш в две колонки',
-    category: 'learning',
-    defaultSpan: '1/3',
-    defaultEnabled: true,
-    allowedSpans: ['1/3', '1/2', '2/3'],
-  },
-  {
-    id: 'video-lessons',
-    title: 'Видеоуроки',
-    description: 'Короткие превью 16:9 по возможностям Rox',
-    category: 'learning',
-    defaultSpan: '1/3',
-    defaultEnabled: true,
-    allowedSpans: ['1/3', '1/2', '2/3'],
-  },
-  {
-    id: 'team-announcements',
-    title: 'Анонсы · от команды Rox',
-    description: 'Эфиры и релизы с бейджем Live и экспортом в календарь',
-    category: 'learning',
-    defaultSpan: '1/3',
-    defaultEnabled: true,
-    allowedSpans: ['1/3', '1/2', '2/3'],
-  },
-  {
-    id: 'drive-pinned',
-    title: 'Диск · закреплённые',
-    description: 'Избранные документы, PDF и медиафайлы',
-    category: 'ops',
-    defaultSpan: '1/2',
-    defaultEnabled: true,
-    allowedSpans: ['1/3', '1/2', '2/3', 'full'],
-  },
-  {
-    id: 'team-chats',
-    title: 'Чаты команды',
-    description: 'Непрочитанные каналы и личные сообщения',
-    category: 'ops',
-    defaultSpan: '1/2',
-    defaultEnabled: true,
-    allowedSpans: ['1/3', '1/2', '2/3', 'full'],
-  },
-  {
-    id: 'my-tasks',
-    title: 'Мои задачи',
-    description: 'Фокус дня и ближайшие дедлайны',
-    category: 'ops',
-    defaultSpan: '1/2',
-    defaultEnabled: true,
-    allowedSpans: ['1/3', '1/2', '2/3', 'full'],
-  },
-  {
-    id: 'agents-mail',
-    title: 'Агенты и почта',
-    description: 'Сводка фоновых агентов и важных писем',
-    category: 'ops',
-    defaultSpan: '1/2',
-    defaultEnabled: true,
-    allowedSpans: ['1/3', '1/2', '2/3', 'full'],
-  },
-  {
-    id: 'pinned-bases',
-    title: 'Закреплённые базы',
-    description: 'Таблицы, реестры и вики-базы знаний',
-    category: 'extra',
-    defaultSpan: '1/3',
-    defaultEnabled: false,
-    allowedSpans: ['1/3', '1/2', '2/3', 'full'],
-  },
-  {
-    id: 'pr-reviews',
-    title: 'Ревью PR',
-    description: 'Ожидающие код-ревью и статусы CI',
-    category: 'extra',
-    defaultSpan: '1/3',
-    defaultEnabled: false,
-    allowedSpans: ['1/3', '1/2', '2/3', 'full'],
-  },
-  {
-    id: 'crm-pipeline',
-    title: 'Воронка CRM',
-    description: 'Сделки в работе и прогноз закрытия',
-    category: 'extra',
-    defaultSpan: '1/3',
-    defaultEnabled: false,
-    allowedSpans: ['1/3', '1/2', '2/3', 'full'],
-  },
-  {
-    id: 'passwords-quick',
-    title: 'Пароли',
-    description: 'Быстрый доступ к ключам и 2FA-кодам',
-    category: 'extra',
-    defaultSpan: '1/3',
-    defaultEnabled: false,
-    allowedSpans: ['1/3', '1/2', '2/3'],
-  },
-  {
-    id: 'today-calendar',
-    title: 'Календарь на сегодня',
-    description: 'Ближайшие встречи и свободные слоты',
-    category: 'extra',
-    defaultSpan: '1/3',
-    defaultEnabled: false,
-    allowedSpans: ['1/3', '1/2', '2/3', 'full'],
-  },
-];
-
-export const HOME_WIDGET_META_MAP: Record<HomeWidgetId, HomeWidgetMeta> =
-  Object.fromEntries(
-    HOME_WIDGET_CATALOG.map((meta) => [meta.id, meta])
-  ) as Record<HomeWidgetId, HomeWidgetMeta>;
-
-export function createDefaultHomeLayout(): HomeLayoutPrefs {
-  return {
-    version: 1,
-    widgets: HOME_WIDGET_CATALOG.map((meta, index) => ({
-      id: meta.id,
-      enabled: meta.defaultEnabled,
-      order: index,
-      span: meta.defaultSpan,
-    })),
-    activeDockPanel: 'none',
-    showNewsToggle: true,
-    showActivityToggle: true,
-  };
-}
-
-export const DEFAULT_HOME_LAYOUT: HomeLayoutPrefs = createDefaultHomeLayout();
-
-const VALID_SPANS = new Set<HomeWidgetSpan>(['1/3', '1/2', '2/3', 'full']);
-const VALID_DOCK_PANELS = new Set<HomeDockPanel>(['none', 'news', 'activity']);
-
-/** Merge saved or partial layout prefs with defaults so every widget ID is present once. */
-export function normalizeHomeLayout(
-  raw?: Partial<HomeLayoutPrefs> | null
-): HomeLayoutPrefs {
-  const defaults = createDefaultHomeLayout();
-  if (!raw || typeof raw !== 'object') return defaults;
-
-  const savedById = new Map<HomeWidgetId, Partial<HomeWidgetConfig>>();
-  if (Array.isArray(raw.widgets)) {
-    for (const item of raw.widgets) {
-      if (
-        item &&
-        typeof item.id === 'string' &&
-        item.id in HOME_WIDGET_META_MAP
-      ) {
-        savedById.set(item.id as HomeWidgetId, item);
-      }
-    }
-  }
-
-  const widgets: HomeWidgetConfig[] = defaults.widgets.map((def, idx) => {
-    const saved = savedById.get(def.id);
-    if (!saved) return def;
-    const span =
-      saved.span && VALID_SPANS.has(saved.span) ? saved.span : def.span;
-    return {
-      id: def.id,
-      enabled: typeof saved.enabled === 'boolean' ? saved.enabled : def.enabled,
-      order:
-        typeof saved.order === 'number' && Number.isFinite(saved.order)
-          ? saved.order
-          : idx,
-      span,
-    };
-  });
-
-  widgets.sort((a, b) => a.order - b.order);
-  const reindexed = widgets.map((w, order) => ({ ...w, order }));
-
-  const activeDockPanel =
-    raw.activeDockPanel && VALID_DOCK_PANELS.has(raw.activeDockPanel)
-      ? raw.activeDockPanel
-      : 'none';
-
-  return {
-    version: 1,
-    widgets: reindexed,
-    activeDockPanel,
-    showNewsToggle:
-      typeof raw.showNewsToggle === 'boolean' ? raw.showNewsToggle : true,
-    showActivityToggle:
-      typeof raw.showActivityToggle === 'boolean'
-        ? raw.showActivityToggle
-        : true,
-  };
-}
-
-export function reorderWidgetList(
-  widgets: HomeWidgetConfig[],
-  sourceId: HomeWidgetId,
-  targetId: HomeWidgetId
-): HomeWidgetConfig[] {
-  if (sourceId === targetId) return widgets;
-  const sorted = [...widgets].sort((a, b) => a.order - b.order);
-  const sourceIndex = sorted.findIndex((w) => w.id === sourceId);
-  const targetIndex = sorted.findIndex((w) => w.id === targetId);
-  if (sourceIndex === -1 || targetIndex === -1) return widgets;
-
-  const [moved] = sorted.splice(sourceIndex, 1);
-  if (!moved) return widgets;
-  sorted.splice(targetIndex, 0, moved);
-  return sorted.map((w, order) => ({ ...w, order }));
-}
-
+/**
+ * Home's widgets, their order and widths: the person's own arrangement, else
+ * their team's, else the installation's, else the built-in one. The browser
+ * keeps a copy, so Home opens arranged before the server answers. Arranging
+ * works on a draft: `save` keeps it, `cancel` drops it, and leaving Home
+ * without saving drops it too.
+ */
 export function useHomeLayout() {
   const [rawLayout, setRawLayout] = usePreference<HomeLayoutPrefs>(
     HOME_BENTO_PREFS_KEY,
     { default: createDefaultHomeLayout() }
   );
+  const layoutsQuery = useHomeLayoutsQuery();
+  const savePersonal = useSavePersonalHomeLayout();
+  const saveTeam = useSaveTeamHomeLayout();
+  const [draft, setDraft] = createSignal<HomeWidgetConfig[]>();
 
-  const layout = createMemo(() => normalizeHomeLayout(rawLayout()));
+  const layouts = createMemo(() =>
+    queryReadyGate(layoutsQuery) ? layoutsQuery.data : undefined
+  );
+  const source = createMemo<HomeLayoutSource | undefined>(() => {
+    const known = layouts();
+    if (!known) return undefined;
+    if (known.personal) return 'personal';
+    if (known.team) return 'team';
+    return known.global ? 'global' : 'builtin';
+  });
+  /** What Home shows a person who has not arranged it themselves. */
+  const defaultWidgets = createMemo(() => {
+    const shared = layouts()?.team ?? layouts()?.global;
+    return shared ? fromLayout(shared) : createDefaultHomeLayout().widgets;
+  });
 
+  const kept = createMemo(() => normalizeHomeLayout(rawLayout()));
+  const savedWidgets = createMemo(() => {
+    const known = layouts();
+    if (!known) return kept().widgets;
+    return known.personal ? fromLayout(known.personal) : defaultWidgets();
+  });
+
+  // The copy follows the server. One the server refused to take over stays
+  // marked as this browser's own, for the next read to offer again.
+  createEffect(
+    on(layouts, (known) => {
+      if (known && !known.onlyInThisBrowser)
+        setRawLayout((prev) => ({
+          ...normalizeHomeLayout(prev),
+          widgets: savedWidgets(),
+          synced: true,
+        }));
+    })
+  );
+
+  const layout = createMemo<HomeLayoutPrefs>(() => ({
+    ...kept(),
+    widgets: draft() ?? savedWidgets(),
+  }));
   const visibleWidgets = createMemo(() =>
     layout()
       .widgets.filter((w) => w.enabled)
       .sort((a, b) => a.order - b.order)
   );
+  const editing = () => draft() !== undefined;
 
-  const update = (updater: (current: HomeLayoutPrefs) => HomeLayoutPrefs) => {
-    setRawLayout((prev) => updater(normalizeHomeLayout(prev)));
-  };
+  const edit = (change: (widgets: HomeWidgetConfig[]) => HomeWidgetConfig[]) =>
+    setDraft((widgets) => change(widgets ?? savedWidgets()));
 
-  const setWidgetSpan = (id: HomeWidgetId, span: HomeWidgetSpan) => {
-    update((current) => ({
-      ...current,
-      widgets: current.widgets.map((w) => (w.id === id ? { ...w, span } : w)),
-    }));
-  };
+  const setWidgetSpan = (id: HomeWidgetId, span: HomeWidgetSpan) =>
+    edit((widgets) => widgets.map((w) => (w.id === id ? { ...w, span } : w)));
 
-  const toggleWidget = (id: HomeWidgetId, enabled?: boolean) => {
-    update((current) => ({
-      ...current,
-      widgets: current.widgets.map((w) =>
-        w.id === id
-          ? {
-              ...w,
-              enabled: typeof enabled === 'boolean' ? enabled : !w.enabled,
-            }
-          : w
-      ),
-    }));
-  };
+  const toggleWidget = (id: HomeWidgetId, enabled: boolean) =>
+    edit((widgets) =>
+      widgets.map((w) => (w.id === id ? { ...w, enabled } : w))
+    );
 
-  const reorderWidgets = (sourceId: HomeWidgetId, targetId: HomeWidgetId) => {
-    update((current) => ({
-      ...current,
-      widgets: reorderWidgetList(current.widgets, sourceId, targetId),
-    }));
-  };
+  const reorderWidgets = (sourceId: HomeWidgetId, targetId: HomeWidgetId) =>
+    edit((widgets) => reorderWidgetList(widgets, sourceId, targetId));
 
-  const setActiveDockPanel = (activeDockPanel: HomeDockPanel) => {
-    update((current) => ({ ...current, activeDockPanel }));
-  };
+  const moveWidget = (id: HomeWidgetId, step: -1 | 1) =>
+    edit((widgets) => moveWidgetInList(widgets, id, step));
 
   const toggleDockPanel = (panel: Exclude<HomeDockPanel, 'none'>) => {
-    update((current) => ({
-      ...current,
-      activeDockPanel: current.activeDockPanel === panel ? 'none' : panel,
-    }));
+    setRawLayout((prev) => {
+      const current = normalizeHomeLayout(prev);
+      return {
+        ...current,
+        activeDockPanel: current.activeDockPanel === panel ? 'none' : panel,
+      };
+    });
   };
 
-  const resetLayout = () => {
-    setRawLayout(createDefaultHomeLayout());
+  /**
+   * Keeps the draft as the person's own arrangement. One equal to the default
+   * is not theirs: they go on following the default when it changes. Rejects,
+   * with the draft still open, when the server did not take it.
+   */
+  const save = async () => {
+    const widgets = draft();
+    if (!widgets) return;
+    const known = layouts();
+    const follow = known && sameWidgets(widgets, defaultWidgets());
+    const alreadyFollowing = follow && !known.personal;
+    if (!alreadyFollowing)
+      await savePersonal.mutateAsync(follow ? null : toPlacements(widgets));
+    setDraft(undefined);
   };
 
   return {
     layout,
     visibleWidgets,
+    editing,
+    source,
+    startEditing: () => edit((widgets) => widgets),
+    save,
+    saving: () => savePersonal.isPending,
+    cancel: () => setDraft(undefined),
+    /** Puts the default arrangement in the draft, still to be saved. */
+    resetDraft: () => setDraft(defaultWidgets()),
     setWidgetSpan,
     toggleWidget,
     reorderWidgets,
-    setActiveDockPanel,
+    moveWidget,
     toggleDockPanel,
-    resetLayout,
+    team: {
+      canEdit: () => layouts()?.canEditTeam ?? false,
+      hasDefault: () => Boolean(layouts()?.team),
+      saving: () => saveTeam.isPending,
+      /** Makes the arrangement on screen the team's default. */
+      save: () => saveTeam.mutateAsync(toPlacements(layout().widgets)),
+      clear: () => saveTeam.mutateAsync(null),
+    },
   };
 }

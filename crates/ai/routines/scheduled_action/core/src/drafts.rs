@@ -1335,7 +1335,7 @@ fn catalog_examples(conditions: bool) -> String {
         })
         .collect();
     format!(
-        "Macro's own routines that are code, as worked examples (a cron trigger here leaves out its `timezone`; yours needs one):\n{examples}"
+        "Rox's own routines that are code, as worked examples (a cron trigger here leaves out its `timezone`; yours needs one):\n{examples}"
     )
 }
 

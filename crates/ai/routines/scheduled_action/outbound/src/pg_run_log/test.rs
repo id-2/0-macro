@@ -88,6 +88,27 @@ async fn one_firing_is_one_run(pool: PgPool) {
     assert_eq!(f.statuses().await.len(), 1);
 }
 
+/// Even one whose run was cut short: a scheduled firing would start over.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn one_confirmed_plan_is_one_run(pool: PgPool) {
+    let f = fixture(pool).await;
+    let key = RunKey::Confirmed(generate_uuid_v7());
+
+    let (cut_short, begun) = f.begin(key).await;
+    assert_eq!(begun, BeginRun::Started);
+    assert_eq!(f.begin(key).await.1, BeginRun::AlreadyRan);
+    assert_eq!(f.statuses().await, [(key.to_string(), "running".into())]);
+    f.log
+        .finish(cut_short, RunStatus::Completed, Utc::now())
+        .await
+        .unwrap();
+    assert_eq!(f.begin(key).await.1, BeginRun::AlreadyRan);
+
+    let another = RunKey::Confirmed(generate_uuid_v7());
+    assert_eq!(f.begin(another).await.1, BeginRun::Started);
+    assert_eq!(f.statuses().await.len(), 2);
+}
+
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_repeat_learns_what_the_attempt_that_died_did(pool: PgPool) {
     let f = fixture(pool).await;

@@ -290,6 +290,12 @@ fn api_router(state: ApiContext) -> Router {
     });
     let inference_usage_router = inference_usage::router(inference_usage_state);
 
+    let home_layouts_state = home_layouts_inbound::axum_router::HomeLayoutsRouterState::new(
+        state.home_layouts_service.clone(),
+        state.entity_access_service.clone(),
+        state.authorization_state.clone(),
+    );
+
     let app = Router::new()
         .merge(native_app_service_inbound::native_app_router(RouterState {
             inner: state.native_app_service.clone(),
@@ -311,14 +317,24 @@ fn api_router(state: ApiContext) -> Router {
         .nest("/oauth2", oauth2::router())
         .nest(
             "/user",
-            user::router(state.clone()).merge(
-                user_language_inbound::axum_router::user_language_router(
+            user::router(state.clone())
+                .merge(user_language_inbound::axum_router::user_language_router(
                     user_language_inbound::axum_router::UserLanguageRouterState::new(
                         state.user_language_service.clone(),
                         state.authorization_state.clone(),
                     ),
+                ))
+                .merge(home_layouts_inbound::axum_router::personal_home_layout_router(
+                    home_layouts_state.clone(),
+                ))
+                .merge(
+                    workspace_layouts_inbound::axum_router::workspace_layouts_router(
+                        workspace_layouts_inbound::axum_router::WorkspaceLayoutsRouterState::new(
+                            state.workspace_layouts_service.clone(),
+                            state.authorization_state.clone(),
+                        ),
+                    ),
                 ),
-            ),
         )
         .nest("/link", link::router(state.clone()))
         .nest("/cursor-api-key", cursor_api_key::router())
@@ -331,7 +347,10 @@ fn api_router(state: ApiContext) -> Router {
                 service: state.teams_service.clone(),
                 entity_access_service: state.entity_access_service.clone(),
                 authorization_state: state.authorization_state.clone(),
-            }),
+            })
+            .merge(home_layouts_inbound::axum_router::team_home_layout_router(
+                    home_layouts_state,
+                )),
         )
         .merge(team_bot_limits::router::<crate::api::context::AuthorizationService, _>())
         .merge(hosted_runtimes_inbound::axum_router::team_router(

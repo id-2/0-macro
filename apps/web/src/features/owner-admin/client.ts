@@ -28,11 +28,13 @@ export type OwnerDomain =
   | 'membership'
   | 'policy'
   | 'services'
+  | 'overview'
   | 'capacity'
   | 'supply'
   | 'allocations'
   | 'team_limits'
-  | 'admins';
+  | 'admins'
+  | 'feed';
 
 export type TeamLimitSpec = {
   max_members?: number | null;
@@ -548,6 +550,14 @@ export function describeOwnerError(error: unknown): {
           'Шлюз недоступен: соединение потеряно. Ничего не применено.',
         code: String(typed.code ?? 'gateway_lost'),
         retryable: true,
+      };
+    }
+    if (typed.code === 'last_owner') {
+      return {
+        message:
+          'Нельзя убрать последнего владельца. Сначала назначьте другого, который уже входил в Rox.',
+        code: 'last_owner',
+        retryable: false,
       };
     }
     if (typed.status === 401 || typed.status === 403) {

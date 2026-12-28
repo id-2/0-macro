@@ -34,11 +34,13 @@ use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
 use crate::extensions_host_calls::{HostCallBackends, parse_task_status};
+use crate::extensions_journal::{
+    JournalPage, find_in_journal, load_projected_journal, load_session_plan,
+};
 use crate::extensions_runtime::{
     PgActivityBoardHost, PgTracesHost, RuntimeError, STORAGE_VALUE_MAX_BYTES, check_install_grant,
-    compute_and_store_work_cost_report, has_session_access, load_projected_journal,
-    load_projected_journal_raw, load_session_snapshot_json, load_task_snapshot_json,
-    load_visible_sessions_json,
+    compute_and_store_work_cost_report, has_session_access, load_session_snapshot_json,
+    load_task_snapshot_json, load_visible_sessions_json,
 };
 use crate::service::s3::S3;
 
@@ -314,7 +316,7 @@ impl InspectorHost for PgInspectorHost {
     ) -> Result<Vec<InspectorRawEvent>, InspectorError> {
         let sid = Uuid::parse_str(session_id)
             .map_err(|_| InspectorError::new("not_found", "invalid session id"))?;
-        let (entries, _) = load_projected_journal_raw(&self.pool, sid)
+        let entries = load_projected_journal(&self.pool, sid, JournalPage::default())
             .await
             .map_err(|_| InspectorError::new("host_unavailable", "db"))?;
         Ok(entries
@@ -1228,60 +1230,7 @@ pub(crate) async fn handle_extended_broker_call(
             if !has_session_access(pool, sid, user_id).await? {
                 return Err(RuntimeError::new(StatusCode::NOT_FOUND, "not_found"));
             }
-            let rows = sqlx::query(
-                "SELECT direction, content FROM agent_session_log
-                 WHERE agent_session_id = $1
-                 ORDER BY created_at ASC, id ASC LIMIT 500",
-            )
-            .bind(sid)
-            .fetch_all(pool)
-            .await
-            .map_err(RuntimeError::db)?;
-            let mut turn: u64 = 0;
-            let mut latest_entries: Vec<Value> = Vec::new();
-            for row in rows {
-                let direction: String = row.try_get("direction").unwrap_or_default();
-                let content: Value = row.try_get("content").unwrap_or(Value::Null);
-                let method = content.get("method").and_then(Value::as_str);
-                if direction == "to_runtime" && method == Some("session/prompt") {
-                    turn += 1;
-                } else if direction == "to_server"
-                    && method == Some("session/update")
-                    && content
-                        .pointer("/params/update/sessionUpdate")
-                        .and_then(Value::as_str)
-                        == Some("plan")
-                    && let Some(items) = content
-                        .pointer("/params/update/entries")
-                        .and_then(Value::as_array)
-                {
-                    latest_entries = items
-                        .iter()
-                        .enumerate()
-                        .map(|(idx, item)| {
-                            let raw_title = item
-                                .get("content")
-                                .or_else(|| item.get("title"))
-                                .and_then(Value::as_str)
-                                .unwrap_or_default();
-                            let status = item
-                                .get("status")
-                                .and_then(Value::as_str)
-                                .unwrap_or("pending");
-                            json!({
-                                "key": format!("step-{}", idx + 1),
-                                "title": scrub_text(raw_title),
-                                "status": status,
-                            })
-                        })
-                        .collect();
-                }
-            }
-            json!({
-                "sessionId": sid.to_string(),
-                "turn": turn,
-                "entries": latest_entries,
-            })
+            load_session_plan(pool, sid).await?
         }
         "sessions.search" => {
             check_install_grant(pool, install_id, &["sessions.read"], "sessions.read").await?;
@@ -1324,22 +1273,16 @@ pub(crate) async fn handle_extended_broker_call(
                     continue;
                 }
                 if let Ok(sid) = Uuid::parse_str(sid_str)
-                    && let Ok(journal) = load_projected_journal(pool, sid).await
+                    && let Ok(Some(entry)) = find_in_journal(pool, sid, &query).await
                 {
-                    for entry in journal {
-                        if let Some(ref text) = entry.text
-                            && text.to_lowercase().contains(&query)
-                        {
-                            let snippet: String = text.chars().take(180).collect();
-                            hits.push(json!({
-                                "sessionId": sid_str,
-                                "title": title,
-                                "turn": entry.turn,
-                                "snippet": snippet,
-                            }));
-                            break;
-                        }
-                    }
+                    let snippet: String =
+                        entry.text.unwrap_or_default().chars().take(180).collect();
+                    hits.push(json!({
+                        "sessionId": sid_str,
+                        "title": title,
+                        "turn": entry.turn,
+                        "snippet": snippet,
+                    }));
                 }
             }
             let total = hits.len();

@@ -1,18 +1,19 @@
 import { t } from '@app/lib/i18n';
+import CheckIcon from '@icon/system/regular/check.svg';
 import FolderIcon from '@icon/system/regular/folder.svg';
-import LockIcon from '@icon/system/regular/lock.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
-import UsersIcon from '@icon/system/regular/users.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import { Button, Checkbox, Dropdown, Input } from '@ui';
 import { createSignal, For, Index, type JSX, Show } from 'solid-js';
 import { match } from 'ts-pattern';
+import { draftAccessScope } from '../core/access-scope';
 import { isSecretField, KIND_LAYOUTS, type PasswordSlot } from '../core/kinds';
 import {
   folderPath,
   type PasswordDraft,
   type PasswordFolder,
 } from '../core/types';
+import { AccessLabel } from './access-label';
 import { GeneratorMenu } from './generator-menu';
 
 function inputType(slot: PasswordSlot) {
@@ -58,6 +59,8 @@ export function ItemForm(props: {
   folders: PasswordFolder[];
   /** Sharing and the initial favorite are chosen on create; detail controls change them later. */
   isNew: boolean;
+  /** A personal vault is open to its owner only, so there is no choice to make. */
+  personal?: boolean;
   onChange: (draft: PasswordDraft) => void;
   onTotpKey: (value: string) => void;
 }) {
@@ -94,8 +97,62 @@ export function ItemForm(props: {
       ? folderPath(props.folders, props.draft.folderId).join(' / ') ||
         t('passwords.noFolder')
       : t('passwords.noFolder');
+  const scope = () => draftAccessScope(props.draft, !!props.personal);
+  const scopeHint = () => {
+    if (props.personal) return t('passwords.scopePersonalHint');
+    return props.draft.private
+      ? t('passwords.scopePrivateHint')
+      : t('passwords.scopeTeamHint');
+  };
   return (
     <div class="flex flex-col gap-4">
+      <Show when={props.isNew}>
+        <div
+          role="group"
+          aria-labelledby={id('scope')}
+          aria-describedby={id('scope-hint')}
+          class="flex flex-col gap-1.5"
+        >
+          <span id={id('scope')} class="text-xs text-ink-muted">
+            {t('passwords.whoCanUse')}
+          </span>
+          <Show
+            when={!props.personal}
+            fallback={
+              <span class="text-sm text-ink">
+                <AccessLabel scope={scope()} />
+              </span>
+            }
+          >
+            <div class="flex flex-wrap gap-2">
+              <For each={[false, true]}>
+                {(isPrivate) => (
+                  <Button
+                    variant={
+                      props.draft.private === isPrivate ? 'secondary' : 'ghost'
+                    }
+                    size="sm"
+                    aria-pressed={props.draft.private === isPrivate}
+                    onClick={() =>
+                      props.onChange({ ...props.draft, private: isPrivate })
+                    }
+                  >
+                    <AccessLabel
+                      scope={draftAccessScope({ private: isPrivate }, false)}
+                    />
+                    <Show when={props.draft.private === isPrivate}>
+                      <CheckIcon class="size-3.5 shrink-0" />
+                    </Show>
+                  </Button>
+                )}
+              </For>
+            </div>
+          </Show>
+          <p id={id('scope-hint')} class="text-xs text-ink-muted">
+            {scopeHint()}
+          </p>
+        </div>
+      </Show>
       <Field
         label={t('passwords.name')}
         for={id('name')}
@@ -314,45 +371,6 @@ export function ItemForm(props: {
             </For>
           </Dropdown.Content>
         </Dropdown>
-        <Show when={props.isNew}>
-          <Dropdown>
-            <Dropdown.Trigger
-              variant="secondary"
-              size="sm"
-              aria-label={t('passwords.whoCanUse')}
-            >
-              <Show
-                when={props.draft.private}
-                fallback={<UsersIcon class="size-4" />}
-              >
-                <LockIcon class="size-4" />
-              </Show>
-              <span>
-                {props.draft.private
-                  ? t('passwords.private')
-                  : t('passwords.sharedWithTeam')}
-              </span>
-            </Dropdown.Trigger>
-            <Dropdown.Content class="min-w-48 max-w-[calc(100vw-2rem)]">
-              <Dropdown.Item
-                onSelect={() =>
-                  props.onChange({ ...props.draft, private: false })
-                }
-              >
-                <UsersIcon class="size-4 shrink-0" />
-                <span>{t('passwords.sharedWithTeam')}</span>
-              </Dropdown.Item>
-              <Dropdown.Item
-                onSelect={() =>
-                  props.onChange({ ...props.draft, private: true })
-                }
-              >
-                <LockIcon class="size-4 shrink-0" />
-                <span>{t('passwords.private')}</span>
-              </Dropdown.Item>
-            </Dropdown.Content>
-          </Dropdown>
-        </Show>
         <Show when={props.isNew}>
           <Checkbox
             checked={props.draft.favorite}

@@ -6,13 +6,16 @@ import agentAutoArchive from './en/agent-auto-archive';
 import agentCards from './en/agent-cards';
 import agentControls from './en/agent-controls';
 import agentCreator from './en/agent-creator';
+import agentEvidence from './en/agent-evidence';
 import agentNavigation from './en/agent-navigation';
 import agentNotificationSettings from './en/agent-notification-settings';
+import agentObjectAccess from './en/agent-object-access';
 import agentRequests from './en/agent-requests';
 import agentScreen from './en/agent-screen';
 import agentSetup from './en/agent-setup';
 import agentUi from './en/agent-ui';
 import agentWork from './en/agent-work';
+import aiStudio from './en/ai-studio';
 import aiToolRows from './en/ai-tool-rows';
 import aiUsage from './en/ai-usage';
 import appearance from './en/appearance';
@@ -24,8 +27,10 @@ import botScenarios from './en/bot-scenarios';
 import botSchedule from './en/bot-schedule';
 import botSpend from './en/bot-spend';
 import calendar from './en/calendar';
+import calendarExtra from './en/calendar-extra';
 import calendarPrompt from './en/calendar-prompt';
 import calls from './en/calls';
+import callsView from './en/calls-view';
 import changesView from './en/changes-view';
 import channelComposer from './en/channel-composer';
 import channelLabels from './en/channel-labels';
@@ -33,6 +38,7 @@ import channelNotificationStacks from './en/channel-notification-stacks';
 import channelSections from './en/channel-sections';
 import channelUi from './en/channel-ui';
 import channelsUi from './en/channels-ui';
+import codexConnection from './en/codex-connection';
 import commandMenu from './en/command-menu';
 import commands from './en/commands';
 import common from './en/common';
@@ -40,8 +46,10 @@ import computers from './en/computers';
 import connectorCallback from './en/connector-callback';
 import connectorImport from './en/connector-import';
 import connectorRemoval from './en/connector-removal';
+import contacts from './en/contacts';
 import create from './en/create';
 import crm from './en/crm';
+import crmExtra from './en/crm-extra';
 import crmRecord from './en/crm-record';
 import databaseAnswers from './en/database-answers';
 import dictation from './en/dictation';
@@ -98,6 +106,7 @@ import extExternalTaskboard from './en/extExternalTaskboard';
 import extensionHost from './en/extension-host';
 import extensions from './en/extensions';
 import externalChat from './en/external-chat';
+import externalConversation from './en/external-conversation';
 import extFactory from './en/extFactory';
 import extFonts from './en/extFonts';
 import extForage from './en/extForage';
@@ -114,6 +123,7 @@ import extKeepAwake from './en/extKeepAwake';
 import extLinear from './en/extLinear';
 import extMachineFiles from './en/extMachineFiles';
 import extMachinesGlance from './en/extMachinesGlance';
+import extMarkdown from './en/extMarkdown';
 import extNotion from './en/extNotion';
 import extOfficeReadonly from './en/extOfficeReadonly';
 import extOpenDesign from './en/extOpenDesign';
@@ -157,18 +167,27 @@ import extWorkProgress from './en/extWorkProgress';
 import extWorkspaceEditor from './en/extWorkspaceEditor';
 import extWorkspaces from './en/extWorkspaces';
 import extXcode from './en/extXcode';
+import feed from './en/feed';
+import feedCategories from './en/feed-categories';
 import githubConnect from './en/github-connect';
+import home from './en/home';
 import imap from './en/imap';
 import importJobs from './en/import-jobs';
 import kb from './en/kb';
 import localRuntime from './en/local-runtime';
+import mailCompose from './en/mail-compose';
 import mailImport from './en/mail-import';
+import mailView from './en/mail-view';
 import markdownEditor from './en/markdown-editor';
+import meetings from './en/meetings';
 import messageActions from './en/message-actions';
 import mobile from './en/mobile';
+import modelPicker from './en/model-picker';
 import myBots from './en/my-bots';
 import nav from './en/nav';
+import notificationText from './en/notification-text';
 import notificationsInbox from './en/notifications-inbox';
+import onboardingPlans from './en/onboarding-plans';
 import passwords from './en/passwords';
 import planRaise from './en/plan-raise';
 import prPage from './en/pr-page';
@@ -184,43 +203,81 @@ import routinesList from './en/routines-list';
 import routinesUi from './en/routines-ui';
 import roxAccount from './en/rox-account';
 import runtimeSharing from './en/runtime-sharing';
+import savedViews from './en/saved-views';
 import scheduling from './en/scheduling';
+import schedulingExtra from './en/scheduling-extra';
+import searchFilters from './en/search-filters';
 import searchOperators from './en/search-operators';
 import searchResults from './en/search-results';
+import settingsAccount from './en/settings-account';
 import settingsAgents from './en/settings-agents';
+import settingsApiKeys from './en/settings-api-keys';
+import settingsAppearance from './en/settings-appearance';
 import settingsBilling from './en/settings-billing';
+import settingsBots from './en/settings-bots';
 import settingsDownloads from './en/settings-downloads';
 import settingsEmail from './en/settings-email';
 import settingsIntegrations from './en/settings-integrations';
 import settingsLanguage from './en/settings-language';
+import settingsMachines from './en/settings-machines';
+import settingsMail from './en/settings-mail';
 import settingsNativeApp from './en/settings-native-app';
 import settingsNav from './en/settings-nav';
+import settingsNavigation from './en/settings-navigation';
+import settingsNotifications from './en/settings-notifications';
+import settingsPaywall from './en/settings-paywall';
+import settingsPlans from './en/settings-plans';
+import settingsRelay from './en/settings-relay';
+import settingsRoxMailbox from './en/settings-rox-mailbox';
+import settingsSearch from './en/settings-search';
+import settingsShortcuts from './en/settings-shortcuts';
+import settingsSignature from './en/settings-signature';
+import settingsTags from './en/settings-tags';
 import settingsTasks from './en/settings-tasks';
+import settingsTeam from './en/settings-team';
+import settingsUsage from './en/settings-usage';
 import skills from './en/skills';
 import splitMenu from './en/split-menu';
 import subRoutines from './en/sub-routines';
 import suggestions from './en/suggestions';
+import supportDesk from './en/support-desk';
 import syncedBlock from './en/synced-block';
 import tabs from './en/tabs';
 import taskDates from './en/task-dates';
+import taskPlan from './en/task-plan';
+import taskProperties from './en/task-properties';
+import tasksProjects from './en/tasks-projects';
+import tasksView from './en/tasks-view';
 import teamAgents from './en/team-agents';
 import teamBotLimits from './en/team-bot-limits';
 import teamJoin from './en/team-join';
 import teamMembers from './en/team-members';
 import teammatePeople from './en/teammate-people';
 import teammateSidebar from './en/teammate-sidebar';
+import themeNames from './en/theme-names';
 import timeTracking from './en/time-tracking';
 import tutorials from './en/tutorials';
 import video from './en/video';
 import viewMenus from './en/view-menus';
+import workspaceLayouts from './en/workspace-layouts';
 export default {
+  crmExtra,
+  schedulingExtra,
+  calendarExtra,
+  meetings,
+  mailCompose,
+  mailView,
   agentUi,
+  aiStudio,
   channelUi,
   routinesUi,
   routineCatalog,
   connectorImport,
   channelsUi,
   externalChat,
+  externalConversation,
+  feed,
+  feedCategories,
   changesView,
   reviewsView,
   accountManager,
@@ -231,6 +288,7 @@ export default {
   agentCards,
   agentControls,
   agentCreator,
+  agentEvidence,
   agentNavigation,
   agentNotificationSettings,
   agentRequests,
@@ -250,6 +308,7 @@ export default {
   calendar,
   calendarPrompt,
   calls,
+  callsView,
   channelComposer,
   channelLabels,
   channelNotificationStacks,
@@ -261,6 +320,8 @@ export default {
   connectorCallback,
   connectorRemoval,
   create,
+  contacts,
+  supportDesk,
   crm,
   crmRecord,
   databaseAnswers,
@@ -303,6 +364,7 @@ export default {
   extInteractiveAnswers,
   extLinear,
   extMachineFiles,
+  extMarkdown,
   extNotion,
   extOfficeReadonly,
   extOpenDesign,
@@ -331,6 +393,7 @@ export default {
   extensionHost,
   extensions,
   githubConnect,
+  home,
   imap,
   importJobs,
   kb,
@@ -340,7 +403,26 @@ export default {
   mobile,
   myBots,
   nav,
+  settingsAccount,
+  settingsApiKeys,
+  settingsAppearance,
+  settingsMachines,
+  settingsMail,
+  settingsNavigation,
+  settingsNotifications,
+  settingsPaywall,
+  onboardingPlans,
+  settingsPlans,
+  settingsRelay,
+  settingsRoxMailbox,
+  settingsSearch,
+  settingsShortcuts,
+  settingsSignature,
+  settingsTags,
+  settingsTeam,
+  settingsUsage,
   syncedBlock,
+  notificationText,
   notificationsInbox,
   passwords,
   planRaise,
@@ -355,9 +437,15 @@ export default {
   roxAccount,
   runtimeSharing,
   scheduling,
+  savedViews,
+  searchFilters,
   searchOperators,
   searchResults,
+  agentObjectAccess,
   settingsAgents,
+  modelPicker,
+  codexConnection,
+  settingsBots,
   settingsBilling,
   settingsDownloads,
   settingsEmail,
@@ -369,19 +457,25 @@ export default {
   skills,
   splitMenu,
   subRoutines,
+  taskPlan,
   suggestions,
   tabs,
   taskDates,
+  taskProperties,
+  tasksProjects,
+  tasksView,
   teamAgents,
   teamBotLimits,
   teamJoin,
   teamMembers,
   teammatePeople,
   teammateSidebar,
+  themeNames,
   timeTracking,
   tutorials,
   video,
   viewMenus,
+  workspaceLayouts,
   extAdvisor,
   extAgentAnnotations,
   extAgentCalendar,

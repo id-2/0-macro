@@ -1,9 +1,11 @@
+import { beginRoxActivity } from '@core/rox-activity';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { type Span, Telemetry } from '@rox-one/observability';
 import {
   type Accessor,
   batch,
   createEffect,
+  createMemo,
   createSignal,
   on,
   onCleanup,
@@ -769,6 +771,13 @@ export function createScreenSession(options: ScreenSessionOptions) {
   createEffect(() => {
     const lease = drivingMe() ? store.server?.leaseId : undefined;
     if (lease) onCleanup(holdTabDrive(lease));
+  });
+
+  // Owning a drive lease alone does not mean the agent stopped working.
+  // A held computer overlays the status without creating another session.
+  const held = createMemo(() => store.server?.agentHeld === true);
+  createEffect(() => {
+    if (held()) onCleanup(beginRoxActivity('paused'));
   });
 
   /**

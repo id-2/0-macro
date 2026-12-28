@@ -53,7 +53,7 @@ impl EventAccess for GithubPullRequestTopicEvent {
             Self::Updated(update) => {
                 if update.foreign_entity_ids.is_empty() {
                     return Ok(Access::Internal {
-                        reason: "a pull request update that touched no Macro record has no audience",
+                        reason: "a pull request update that touched no Rox record has no audience",
                     });
                 }
                 let github_key = update.github_key.to_lowercase();

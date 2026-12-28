@@ -6,6 +6,7 @@
  */
 import type { ExtensionCatalogItemBot } from './extensionCatalogItemBot';
 import type { ExtensionCatalogItemInstalledVersion } from './extensionCatalogItemInstalledVersion';
+import type { ExtensionCatalogItemManifest } from './extensionCatalogItemManifest';
 import type { ExtensionCatalogItemRevocationReason } from './extensionCatalogItemRevocationReason';
 import type { ExtensionCompatibilityVerdict } from './extensionCompatibilityVerdict';
 import type { ExtensionPolicyVerdict } from './extensionPolicyVerdict';
@@ -37,4 +38,7 @@ export interface ExtensionCatalogItem {
   revoked: boolean;
   /** i18n key of the one-line summary. */
   summaryKey: string;
+  /** Manifest of the locally signed test bundle, which no app build contains. Absent for every
+other package: the app has their manifests. */
+  manifest?: ExtensionCatalogItemManifest;
 }

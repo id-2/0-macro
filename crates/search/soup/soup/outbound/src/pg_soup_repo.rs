@@ -1,4 +1,6 @@
 use crate::pg_soup_repo::expanded::dynamic::{ExpandedDynamicCursorArgs, GroupedDynamicCursorArgs};
+use agent_object_access_core::models::AccessLevel;
+use entity_access_outbound::{documents_withheld_from_agent, threads_withheld_from_agent};
 use item_filters::ast::EntityFilterAst;
 use pagination_types::{Identify, SortOn};
 use properties_types::service::property_definition_with_options::PropertyDefinitionWithOptions;
@@ -14,7 +16,9 @@ use soup_core::{
     ports::SoupRepo,
 };
 use soup_types::{SoupProperty, item::SoupItem};
+use std::collections::HashMap;
 use system_properties_core::model::SystemPropertyKey;
+use uuid::Uuid;
 
 mod agent_session;
 mod attention;
@@ -424,6 +428,24 @@ impl SoupRepo for PgSoupRepo {
         limit: u16,
     ) -> Result<Vec<entity_kind::Entity<'static>>, Self::Err> {
         attention_unread::attention_unread_entities(&self.pool.0, user_id, types, limit).await
+    }
+
+    async fn withheld_from_agent<'a>(
+        &self,
+        user_id: RoxUserIdStr<'a>,
+        documents: &'a [Uuid],
+        email_threads: &'a [Uuid],
+    ) -> Result<HashMap<Uuid, AccessLevel>, Self::Err> {
+        let document_ids: Vec<String> = documents.iter().map(Uuid::to_string).collect();
+        let documents =
+            documents_withheld_from_agent(&self.pool.0, &user_id, &document_ids).await?;
+        let mut withheld =
+            threads_withheld_from_agent(&self.pool.0, &user_id, email_threads).await?;
+        for (id, level) in documents {
+            let id = Uuid::parse_str(&id).map_err(|error| sqlx::Error::Decode(error.into()))?;
+            withheld.insert(id, level);
+        }
+        Ok(withheld)
     }
 }
 

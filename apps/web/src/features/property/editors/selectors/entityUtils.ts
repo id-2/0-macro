@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { isBotPrincipalId } from '@core/constant/macroAgent';
 import {
   type Bucket,
@@ -231,7 +232,7 @@ export function getEntityName(entity: CombinedEntity): string {
 
   const data = entity.data;
   if (data.type === 'email') {
-    return data.name ?? 'No Subject';
+    return data.name ?? t('taskProperties.noSubject');
   }
   return data.name ?? '';
 }

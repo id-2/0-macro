@@ -164,7 +164,7 @@ pub fn run() -> impl std::future::Future<Output = anyhow::Result<()>> {
 async fn serve() -> anyhow::Result<()> {
     let args = Args::parse();
     let agent = RoxUserIdStr::parse_from_str(&args.agent)
-        .map_err(|error| anyhow::anyhow!("--agent is not a Macro user id: {error:?}"))?
+        .map_err(|error| anyhow::anyhow!("--agent is not a Rox user id: {error:?}"))?
         .into_owned();
     let pool = sqlx::postgres::PgPoolOptions::new()
         .max_connections(4)

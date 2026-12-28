@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { describe, expect, it } from 'vitest';
 import {
   buildInsightPeriod,
@@ -136,9 +137,9 @@ describe('scheduling insights', () => {
     expect(
       insightRangeError({ from: '2026-02-30', to: '2026-03-01' })
     ).toBeDefined();
-    expect(
-      insightRangeError({ from: '2026-09-19', to: '2026-09-18' })
-    ).toContain('End date');
+    expect(insightRangeError({ from: '2026-09-19', to: '2026-09-18' })).toBe(
+      t('schedulingExtra.insightsOrder')
+    );
     expect(
       insightRangeError({ from: '2025-01-01', to: '2026-12-31' })
     ).toContain('366');
@@ -148,8 +149,9 @@ describe('scheduling insights', () => {
   });
 
   it('does not claim an infinite growth rate from an empty preceding period', () => {
-    expect(insightComparison(5, 0)).toBe('New');
-    expect(insightComparison(0, 0)).toBe('0%');
+    expect(insightComparison(5, 0)).toBeUndefined();
+    expect(insightComparison(0, 0)).toBeUndefined();
+    expect(insightComparison(5, 5)).toBe('0%');
     expect(insightComparison(0, 5)).toBe('-100%');
     expect(insightComparison(20, 5)).toBe('+300%');
   });

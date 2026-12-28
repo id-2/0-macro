@@ -1,6 +1,5 @@
-import GridLoader from '@icon/rox-grid-noise-loader-4.svg';
 import PaperPlaneRight from '@icon/system/regular/paper-plane-right.svg';
-import { cn } from '@ui';
+import { cn, Spinner } from '@ui';
 import { createSignal, onMount } from 'solid-js';
 
 const defaultPlaceholder = 'Generate with AI...';
@@ -114,11 +113,8 @@ export function InlineInputLoading(props: InlineInputLoadingProps) {
         rows={props?.options?.defaultLines ?? 1}
         placeholder={props?.options?.placeholderText ?? defaultPlaceholder}
       />
-      <div
-        class="text-ink-muted bg-transparent rounded-full flex flex-col justify-center items-center py-1"
-        onClick={() => {}}
-      >
-        <GridLoader width={20} height={20} class="text-accent" />
+      <div class="flex items-center justify-center py-1">
+        <Spinner motion="thinking" class="text-accent" />
       </div>
     </div>
   );

@@ -119,7 +119,9 @@ export function BookingsPanel(props: {
                             (member) => member.id === id
                           );
                           return (
-                            member?.name || member?.email || 'Calendar host'
+                            member?.name ||
+                            member?.email ||
+                            t('schedulingExtra.calendarHost')
                           );
                         })
                         .join(', ')}

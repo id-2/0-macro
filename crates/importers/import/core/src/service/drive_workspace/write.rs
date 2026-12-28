@@ -950,16 +950,16 @@ const MAX_RESERVATIONS: usize = 8;
 
 /// The reason a row whose copy changed while it was being settled waits.
 pub(super) const COPY_CHANGED: &str =
-    "Its copy in Macro changed while it was being saved; plan again to retry it.";
+    "Its copy in Rox changed while it was being saved; plan again to retry it.";
 /// A write that found another process holding its run; never shown, the
 /// job stops as handed over.
 pub(super) const SUPERSEDED: &str = "Another process is finishing this import.";
 /// A Doc or file row reached the write without a copy target.
-pub(super) const NO_TARGET: &str = "Macro could not save this item; plan again to retry it.";
+pub(super) const NO_TARGET: &str = "Rox could not save this item; plan again to retry it.";
 
 /// The reason a row whose copy was made could not be marked imported.
 pub const COPY_NOT_RECORDED: &str =
-    "Its copy is in Macro, but Macro could not record it yet; the next run settles it.";
+    "Its copy is in Rox, but Rox could not record it yet; the next run settles it.";
 /// The reason a row waits on a copy in the user's trash.
 pub(super) const IN_TRASH: &str =
     "Its earlier copy is in your trash; restore it, or empty the trash and plan again.";
@@ -974,7 +974,7 @@ pub(super) fn write_failure(error: &ImportError, row: &ImportEntity) -> &'static
                 "The Google Drive import is not turned on for this account."
             }
             ImportError::CopyNotRecorded => COPY_NOT_RECORDED,
-            _ => "Macro could not save this item; plan again to retry it.",
+            _ => "Rox could not save this item; plan again to retry it.",
         };
     };
     let export = serde_json::from_value::<DriveMeta>(row.metadata.clone())
@@ -1007,7 +1007,7 @@ pub(super) fn write_failure(error: &ImportError, row: &ImportEntity) -> &'static
             "The Google Drive connection stopped working; reconnect it and plan again."
         }
         DriveError::ProjectQuota => {
-            "Macro's daily Google Drive quota is used up; try again tomorrow."
+            "Rox's daily Google Drive quota is used up; try again tomorrow."
         }
         DriveError::InvalidValue { .. } | DriveError::ListingIncomplete => {
             "Google Drive could not list this item; plan again."

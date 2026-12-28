@@ -820,12 +820,10 @@ describe('T22: account & Personal <-> Team scope isolation (desktop & mobile)', 
     expect(bioInput.value).toBe('UNSAVED ALICE SECRET DRAFT');
 
     // 1. Switch Personal -> Team: unfinished draft MUST disappear immediately
-    // and the ownership banner must explicitly show Acme Studio as owner & payer.
+    // and the switcher must announce Acme Studio as the active context.
     fireEvent.click(screen.getByRole('tab', { name: 'Acme Studio' }));
-    expect(
-      screen.getAllByText(/Ресурс: Acme Studio · Плательщик: Acme Studio/)
-        .length
-    ).toBeGreaterThan(0);
+    expect(screen.getByText('Активный контекст: Acme Studio')).toBeTruthy();
+    expect(screen.queryByText(/Плательщик/)).toBeNull();
     expect(screen.queryByDisplayValue('UNSAVED ALICE SECRET DRAFT')).toBeNull();
 
     // 2. Switch back to Personal -> starts a new in-flight request for Alice,
@@ -915,7 +913,8 @@ describe('T22: account & Personal <-> Team scope isolation (desktop & mobile)', 
     ));
 
     // Mobile list view shows ScopeSwitcher + list items.
-    expect(screen.getByText(/Ресурс: Личное · Плательщик: вы/)).toBeTruthy();
+    expect(screen.getByText('Активный контекст: Личное')).toBeTruthy();
+    expect(screen.queryByText(/Плательщик/)).toBeNull();
     fireEvent.click(screen.getByText('Диск'));
 
     // Detail screen renders StorageDrive with personal file and Back button.
@@ -1550,9 +1549,7 @@ describe('T22: RU/EN localization, keyboard navigation, Contacts directory, Over
       expect(
         screen.getByText('Receiving works, sending is being configured')
       ).toBeTruthy();
-      expect(
-        screen.getAllByText('Resource owner: Personal · Payer: You').length
-      ).toBeGreaterThan(0);
+      expect(screen.getByText('Active scope: Personal')).toBeTruthy();
     });
   });
 

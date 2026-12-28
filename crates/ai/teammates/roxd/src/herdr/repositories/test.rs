@@ -65,7 +65,7 @@ async fn a_new_session_fetches_main_and_gets_its_own_worktree() {
     let path = workspaces.prepare("session-a", URL).await.unwrap();
 
     assert_eq!(*workspaces.store.refreshes.lock().unwrap(), 1);
-    assert_eq!(path, root.path().join("macrod/worktrees/session-a"));
+    assert_eq!(path, root.path().join("roxd/worktrees/session-a"));
     assert_eq!(
         git(&path, &["branch", "--show-current"]).await.unwrap(),
         "macro/session-a"

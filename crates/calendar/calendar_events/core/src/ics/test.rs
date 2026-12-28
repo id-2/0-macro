@@ -156,6 +156,20 @@ fn a_macro_call_leaves_neither_its_join_line_nor_its_link_as_the_location() {
 }
 
 #[test]
+fn the_join_line_an_event_got_before_the_rename_goes_too() {
+    let mut event = export(all_day());
+    event.description = Some(format!(
+        "<p>Bring the budget draft</p>\n<p>Join Rox call: <a href=\"{CALL_URL}\">{CALL_URL}</a></p>"
+    ));
+    event.location = Some(CALL_URL.to_string());
+
+    let document = render_event_ics(&event, IcsPurpose::Share);
+
+    assert!(!document.contains("Join "), "{document}");
+    assert!(!document.contains("/meet/join/"), "{document}");
+}
+
+#[test]
 fn a_macro_call_keeps_a_physical_location_and_drops_an_empty_description() {
     let mut event = export(all_day());
     let (description, location) = attach_macro_call(None, Some("Room 4"), CALL_URL);
@@ -293,7 +307,7 @@ fn a_forward_keeps_the_macro_call_it_would_strip_from_a_share() {
         .expect("the description stays");
     assert!(description.contains("Bring the budget draft"), "{lines:?}");
     assert!(
-        description.ends_with(&format!("\\nJoin Macro call: {CALL_URL}")),
+        description.ends_with(&format!("\\nJoin Rox call: {CALL_URL}")),
         "{lines:?}"
     );
     assert!(lines.contains(&"METHOD:PUBLISH".to_string()));

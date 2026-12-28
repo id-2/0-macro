@@ -4,20 +4,19 @@ export type HomeWidgetId =
   | 'recent-sessions'
   | 'shortcuts'
   | 'video-lessons'
-  | 'team-announcements'
   | 'drive-pinned'
+  | 'drive-recent'
   | 'team-chats'
   | 'my-tasks'
   | 'agents-mail'
   | 'pinned-bases'
-  | 'pr-reviews'
   | 'crm-pipeline'
-  | 'passwords-quick'
-  | 'today-calendar';
+  | 'today-calendar'
+  | 'feed';
 
 export type HomeWidgetSpan = '1/3' | '1/2' | '2/3' | 'full';
 
-export type HomeDockPanel = 'none' | 'news' | 'activity';
+export type HomeDockPanel = 'none' | 'activity';
 
 export type HomeWidgetConfig = {
   id: HomeWidgetId;
@@ -30,6 +29,32 @@ export type HomeLayoutPrefs = {
   version: 1;
   widgets: HomeWidgetConfig[];
   activeDockPanel: HomeDockPanel;
-  showNewsToggle: boolean;
   showActivityToggle: boolean;
+  /** `widgets` is a copy of what the server has, not a choice kept only here. */
+  synced: boolean;
+};
+
+/** A row of a list widget. */
+export type HomeListItem = {
+  id: string;
+  label: string;
+  detail?: string;
+  badge?: string;
+  onClick?: () => void;
+};
+
+/**
+ * What a list widget knows about its list. `ready` with no items is an
+ * answer: there is nothing. The other two states never say that.
+ */
+export type HomeListStatus = 'loading' | 'error' | 'ready';
+
+export type HomeListState = {
+  status: HomeListStatus;
+  items: readonly HomeListItem[];
+  /** The rows are the last saved ones: refreshing them failed. */
+  stale?: boolean;
+  /** When the server last answered, once it has since Home opened. */
+  checkedAt?: Date;
+  retry?: () => void;
 };

@@ -54,6 +54,15 @@ and each tab keeps its own instance, scroll, and history. Within one tab an
 entity still has one split: opening it again focuses that split, while
 Cmd+click or **Open in new tab** on it opens another instance in a new tab.
 
+**Workspace layouts** saves the open tabs, their splits and split sizes under a
+name, per user, and opens them on any device. Open it from the rail's **More**
+menu or by that name in Cmd+K (not on touch devices). The dialog has a name field with
+**Save**, and one row per layout: the row opens it, its `…` menu offers
+**Replace with current layout**, **Rename**, and **Delete**. Opening one closes
+every open tab, running the active tab's unsaved-changes guards. Where there
+are no tabs (browser, Windows), a layout opens its active tab only, and
+replacing a layout updates that tab and keeps the others.
+
 Deleting a project, document, or task removes it from Back and Forward in
 parked tabs as well as the active tab. A parked split currently showing the
 deleted item returns to its preceding page, or its list when nothing came
@@ -316,7 +325,7 @@ successfully rather than hashing the empty JavaScript placeholder.
 | `/app/routines` | Routines list in the Agents workspace |
 | `/app/routines/new` | A new routine's page, saved only by **Create routine** |
 | `/app/routines/<uuid>` | Routine settings, triggers, and run history in the Agents workspace |
-| `/app/agent/<uuid>` | An agent session (opened from `@macro`, `@coder` or `@cursor`) |
+| `/app/agent/<uuid>` | An agent session (opened from `@rox`, `@coder` or `@cursor`) |
 | `/app/md/<doc>/chat/<chat>` | Doc + doc-scoped chat in a split |
 | `/app/md/<doc>/channel/<channel>` | Doc + channel in a split |
 | `/app/settings/account` | Settings (also `/app/settings/api-keys`, `/mcp-server`, `/shortcuts`, etc.) |
@@ -700,7 +709,9 @@ the rail by default; Home answers `g h`. Its unread dot follows Home's unread do
 External (plug icon, `g x`) appears on the rail only with the
 `enable-whatsapp-linked` flag; it starts shown and can be hidden like other apps.
 
-- Top: buttons `Create` and `Search`. Clicking `Search` (or `/`) opens and
+- Top: the Rox mark, then `Create` and `Search`. The mark shows what Rox is
+  doing across all sessions (its tooltip says it in words) and opens Home;
+  Shift+click opens Home in a new split. Clicking `Search` (or `/`) opens and
   focuses global search with an empty query and no rows, or brings forward a
   split already showing Search as it is; Shift+click opens another empty one in
   a new split, including when Search is already active. The command menu stays
@@ -709,12 +720,16 @@ External (plug icon, `g x`) appears on the rail only with the
   `Agents`, `Customers`. Customers is
   hidden only once CRM access is proven denied, including in More, customization,
   and the phone dock, and stays while that check is pending or has failed.
+  Captions are shown whole; a long name has a shorter caption (`Knowledge` for
+  Knowledge Base), and the button's accessible name stays the full one.
   Calendar shows a next-meeting badge (`Now`, or
   minutes under an hour away) unless **Next meeting countdown** is off in
   **Settings → Calendar**.
-- Bottom: `Settings` (`Ctrl ;`) — a gear with the signed-in account's profile
-  photo as a badge in its corner. It opens Settings directly in the active
-  split (Shift-click for a new split); there is no account menu. Log out lives
+- Bottom: `Settings` (`Ctrl ;`), a gear, and under it `Account`, the signed-in
+  person's photo. The gear opens Settings directly in the active split
+  (Shift-click for a new split) and keeps an open Settings page's section; the
+  photo opens **Settings → Account**. Only one of them is marked as the current
+  page. There is no account menu. Log out lives
   on **Settings → Account**, and the command menu is `Ctrl K`.
 
 Above Settings, the question-mark **Help** button opens a menu: **Message
@@ -1207,8 +1222,12 @@ first, followed by the remaining choices in this order: **Docs** (Document, Snip
 (Task, Project, Reminder), **AI** (Agent, Routine, Skill), and **Other** (Code and
 any uncategorized entries). Only available entries appear.
 Recent items appear only at the top, not again in their categories. With no
-history, the list starts with Document. Hover or keyboard navigation updates the right detail panel;
-click a row or press Enter to start that creation flow. List icons are monochrome:
+history, the list starts with Document. Keyboard navigation moves the selection and the right detail panel.
+Hovering a row only previews it: the panel describes it under **Preview. Click the row to create it.**, while the
+selected row, the main button and Enter keep the selection, and the preview ends when the pointer leaves the list.
+Click a row or press Enter to start that creation flow. The agent entry reads **Chat with agent** and its button
+**Start agent chat**: it starts a session. **New agent** (`J` in shortcut mode), for team
+administrators who may invite agents, creates an agent instead. List icons are monochrome:
 muted normally and full ink on the selected row. The detail panel centers
 its block-colored icon tile with a solid theme-aware fill and shared glass rim,
 and description over
@@ -1472,24 +1491,25 @@ show progress in **New routine**, then open for review before saving.
 The grid fits up to three cards per row and drops columns in narrower panes.
 A card shows a tile with the routine's icon tinted by its colour (or its
 trigger's area, grey while off), its name with room for two lines, its
-**…** menu and an on/off switch. The line below the name says:
+**…** menu and an on/off switch. The first line below the name says what
+starts it, such as **Weekdays at 9:00 AM**. The second says:
 
-- what starts it and its last run, such as **Weekdays at 9:00 AM · Ran 9:00
-  AM** after a green dot (grey for a skipped or stopped run), or **Not run
-  yet**, then **· N sub-routines** when its runs created any;
+- **On** or **Off**, then its last run and when, or **Not run yet** when it has
+  never run, then **N sub-routines** when its runs created any;
 - **Running now** with a spinning mark and, for its owner, **Stop** (named
   **Stop the run of <name>**), which ends the run in progress; it reads **Stopping…** until the
   run ends (**Stop** comes back after 15 seconds if that end never arrives),
   and the run's details then say it was stopped;
-- **Failed <when> · <why>** in failure colour, the whole reason in a tooltip;
-- **<trigger> · Off** while it is off.
+- a failed last run in failure colour with its reason, the whole reason in a
+  tooltip.
 
 Clicking a card opens the routine in the same pane. Switching one off shows
 **<name> is off**, **Its settings and past runs are kept**, with **Undo**,
 which switches it back on (no Undo while a run is in progress or once a
-one-time routine has run, which its switch can't turn back on). With no routines, the page shows **Nothing is
-running yet** with **New routine** and, where suggestions are on, **Browse
-Discover**, which opens the Discover tab.
+one-time routine has run, which its switch can't turn back on). With no routines, the page shows **No routines yet**
+with **New routine** and, where suggestions are on, **Browse
+Discover**, which opens the Discover tab. When **On only** hides every routine,
+the page says none is on, how many are off, and offers **Show all**.
 
 When `enable-routine-starter-templates` is on (on in development; PostHog
 decides in deployed environments), **Templates** above the routines shows the
@@ -1524,6 +1544,13 @@ Android Back or Escape returns to the pills and keeps the query for the next
 search. Opening a routine and going back restores the search results.
 In a draft, the floating **New** button hides so **Create routine** is
 available at the bottom.
+
+A routine that isn't created yet, from a template, a description or blank,
+opens with a card saying when it starts, what it does, what it can access and
+what happens after it is created. A bar fixed under the page says it is a draft
+and holds **Turn on at once**, **Cancel** and **Create routine**. The switch is off
+by default, so a created routine runs nothing until its owner turns it on; only
+**Turn on** on a suggestion creates one that is already on.
 
 Right-clicking a row (a long press on a tablet) opens its menu, and the row
 stays highlighted while it is open: **Open in new split** (disabled without
@@ -1569,6 +1596,14 @@ templates as compact cards. **Browse Discover** opens the full library where
 Discover is available. Elsewhere, **Show all templates** expands the preview.
 **Use template** opens the editor with the template's
 steps and schedule. **Start fresh** opens a blank editor.
+
+**Preview plan**, beside **Draft it** (also in the touch sheet), shows what AI
+would do before anything is created: the goal and numbered steps, or **One
+question first** with **Continue**, or why it can't be done. **Edit task** goes
+back to the description. **Create routine from plan** drafts a routine and opens
+it with **Enabled** off; it is saved only by **Create routine**. When its steps
+aren't one code step followed by one **Ask AI** step, a toast says that it
+can't be confirmed as a plan.
 
 On touch devices, the floating **Routine** button and the header's **Create
 routine** button open the same AI creation sheet. Describe what should happen
@@ -1738,7 +1773,15 @@ routine starts with the sentence it was drafted from, a template's with the
 template's description), then a line with the **Enabled** switch (disabled
 while a run is going or the routine can't run, with the reason in its tooltip
 and, on touch, under the line), **Owned by**
-and **Last run**, with **Compose with agent** at the right end of that line. Below are labelled sections, each on a raised surface:
+and **Last run**, with **Compose with agent** at the right end of that line.
+The owner of a routine that is off, with one code step followed by one **Ask
+AI** step, then sees a **Plan** panel. **Review plan** shows exactly what would
+run, with **Show code**; **Confirm and run once** runs that version one time
+and leaves the routine off. While a paid routine's **Payment sponsorship
+consent** isn't confirmed, no run starts: the panel says so, and **Go to
+payment consent** jumps to that card. The panel then follows the run to its result, with
+**Open the run**, **All runs** and **Review again**. If the routine changed
+since the plan was shown, it has to be reviewed again. Below are labelled sections, each on a raised surface:
 **Trigger** (with **Next run** at its right) holds the trigger sentences above;
 **Steps** (with the AI calls per run at its right) holds
 the steps (a single **Ask AI** step for routines without other steps; it holds
@@ -2246,6 +2289,11 @@ tasks** and **Open pull requests** switches, then **Auto-archive**: **When its
 pull requests merge** and **When its machine session closes** switches. The
 switches are off by default; each saves on toggle and reverts with a toast if the
 save fails.
+The same page has what agents may read of the viewer's email and documents, each
+section hidden while it has nothing: open access requests with approve and decline;
+**What agents may read**, one select per agent the viewer created and kind of
+object (a failed save keeps the old level and shows a toast); **Approved for a task**
+with **Take back** on each row; and **Recently refused**, the latest 20 refusals.
 
 Home does not bind Delete or Backspace to deleting list items. These keys remain
 available to the open editor (for example, clearing a selected spreadsheet range).

@@ -12,7 +12,7 @@ import {
   enableRoxOverhaulDrive,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
-import SpinnerIcon from '@icon/system/regular/spinner.svg';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { createMemo, createSignal, type JSX, Show, Suspense } from 'solid-js';
 import { DrivePinnedFoldersBar } from '../components/DrivePinnedFoldersBar';
 import { DriveQuickActionsBar } from '../components/DriveQuickActionsBar';
@@ -22,7 +22,6 @@ import { DriveContentSkeleton } from '../components/redesign/drive-empty-state';
 import { useDriveView } from '../context/drive-context';
 import { driveLocationBreadcrumbs } from '../core/breadcrumbs';
 import { driveCreateDestinationLabel } from '../core/location-label';
-import { DRIVE_TABS } from '../core/types';
 import { useDriveDetailNavigation } from '../drive-detail-navigation';
 import { DriveBreadcrumbs } from './drive-breadcrumbs';
 import {
@@ -46,7 +45,7 @@ function DriveBrowser() {
 }
 
 function DriveOverhaulHeader() {
-  const { state, sidebar, actions } = useDriveView();
+  const { state, sidebar, actions, pinnedFolders } = useDriveView();
   const [templatesOpen, setTemplatesOpen] = createSignal(false);
 
   const destination = () =>
@@ -96,11 +95,19 @@ function DriveOverhaulHeader() {
           }}
         />
       </Show>
-      <DrivePinnedFoldersBar
-        folders={sidebar.folders()}
-        activeFolderId={state.projectId()}
-        onSelectFolder={state.selectFolder}
-      />
+      <Show when={pinnedFolders}>
+        {(pins) => (
+          <DrivePinnedFoldersBar
+            folders={sidebar.folders()}
+            activeFolderId={state.projectId()}
+            pinnedIds={pins().ids()}
+            onTogglePin={(folderId) =>
+              fireAndForget(pins().toggle(folderId), 'drive-pinned-folders')
+            }
+            onSelectFolder={state.selectFolder}
+          />
+        )}
+      </Show>
     </div>
   );
 }

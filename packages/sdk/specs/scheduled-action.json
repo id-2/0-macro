@@ -1348,6 +1348,94 @@
         }
       }
     },
+    "/scheduled-actions/task-plans/preview": {
+      "post": {
+        "tags": ["scheduled actions"],
+        "operationId": "preview_task_plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewTaskPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "A question, why the task can't be done, or the steps it would take; nothing was run, saved or allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "AI usage limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiAdmissionErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "AI failed, or its answer isn't a valid plan",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI usage validation unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiAdmissionErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scheduled-actions/usage": {
       "post": {
         "tags": ["scheduled actions"],
@@ -2249,6 +2337,216 @@
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scheduled-actions/{id}/plan": {
+      "get": {
+        "tags": ["scheduled actions"],
+        "summary": "What the routine would do if its owner confirmed it now, with the version\nand confirmation id to confirm. Starts and stores nothing.",
+        "operationId": "get_routine_plan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of a routine of one code step and one Ask AI step that is off",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutinePlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not one code step followed by one Ask AI step",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The routine is on, so it also starts by itself",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scheduled-actions/{id}/plan/execute": {
+      "post": {
+        "tags": ["scheduled actions"],
+        "summary": "Run the plan the owner confirmed now, once per confirmation. The run is in\nthe routine's history like any other started by hand.",
+        "operationId": "execute_routine_plan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of the routine whose plan was shown",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRoutinePlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InProgressExecution"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not one code step followed by one Ask AI step",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "AI allowance exhausted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiAdmissionErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An API key or a program asked: only the owner themselves can confirm",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The routine changed or is on, it is running, or this confirmation already started a run",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The routine's apps aren't all connected, or its agent can't use apps",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutineAppsErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI usage validation unavailable; retry later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiAdmissionErrorBody"
                 }
               }
             }
@@ -4766,6 +5064,13 @@
           "model": {
             "type": ["string", "null"],
             "description": "Required when no agent is selected; otherwise overrides the agent's default model."
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Tools of the owner's extensions this step may call, by their agent\ntool names (`ext__<package>__<tool>`). The step gets these and no\nother extension tool. Each must be installed, enabled and granted\nwhen the step runs, or the step fails before its agent starts; every\ncall is checked again. Written only when there are some, so other\nprograms stay readable by replicas that don't know the field."
           }
         },
         "additionalProperties": false
@@ -4923,6 +5228,11 @@
           "missing_connection",
           "awaiting_dry_run"
         ]
+      },
+      "BlockedReason": {
+        "type": "string",
+        "description": "Why a task can't be done as asked.",
+        "enum": ["unsupported", "needs_owner_decision", "not_allowed"]
       },
       "BotCapsChange": {
         "type": "object",
@@ -5519,6 +5829,21 @@
         ],
         "description": "Why an event-triggered run was skipped before it started."
       },
+      "ConfirmRoutinePlan": {
+        "type": "object",
+        "description": "The owner's confirmation of a [`RoutinePlan`], with the values it had.",
+        "required": ["version", "confirmation_id"],
+        "properties": {
+          "confirmation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "$ref": "#/components/schemas/PlanVersion"
+          }
+        },
+        "additionalProperties": false
+      },
       "ConfirmSponsorshipRequest": {
         "type": "object",
         "description": "Request payload from the responsible user confirming payment sponsorship.",
@@ -5717,6 +6042,13 @@
             "type": "boolean",
             "description": "Whether triggers may ask AI a yes/no question before a run. This host\nmust also be able to answer it."
           },
+          "extensionTools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftExtensionTool"
+            },
+            "description": "Tools of the person's enabled extensions an Ask AI step may name, as\ntheir client lists them. The step's run checks each again, so a\nlisting that is wrong or stale only fails that step."
+          },
           "timezone": {
             "type": "string",
             "description": "IANA time zone schedules are written in, e.g. `America/New_York`."
@@ -5792,6 +6124,22 @@
             "description": "The connected app's tool it uses."
           }
         }
+      },
+      "DraftExtensionTool": {
+        "type": "object",
+        "description": "A tool of the person's extensions an Ask AI step may call.",
+        "required": ["name"],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "What it does, as its extension describes it."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its agent tool name, `ext__<package>__<tool>`."
+          }
+        },
+        "additionalProperties": false
       },
       "DraftJob": {
         "allOf": [
@@ -6662,9 +7010,14 @@
               },
               {
                 "$ref": "#/components/schemas/ExecutionResource",
-                "description": "Absent only in responses from legacy workers."
+                "description": "Absent in responses from legacy workers, and when the run starts with\na code step: its agent's session is created later."
               }
             ]
+          },
+          "run_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The id of its record in the routine's history once it ends. Absent only\nin responses from legacy workers."
           }
         }
       },
@@ -7037,10 +7390,135 @@
         ],
         "description": "A JSON text, number, boolean or null that payload values are compared with."
       },
+      "PlanPreview": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The task can't be planned until the person answers.",
+            "required": ["question", "outcome"],
+            "properties": {
+              "outcome": {
+                "type": "string",
+                "enum": ["clarification"]
+              },
+              "question": {
+                "type": "string",
+                "description": "The one thing to ask them."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The task can't be done as asked.",
+            "required": ["reason", "explanation", "outcome"],
+            "properties": {
+              "explanation": {
+                "type": "string",
+                "description": "What stops it, for the person."
+              },
+              "outcome": {
+                "type": "string",
+                "enum": ["blocked"]
+              },
+              "reason": {
+                "$ref": "#/components/schemas/BlockedReason",
+                "description": "What kind of thing stops it."
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskPlan",
+                "description": "The steps it would take."
+              },
+              {
+                "type": "object",
+                "required": ["outcome"],
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": ["plan"]
+                  }
+                }
+              }
+            ],
+            "description": "The steps it would take."
+          }
+        ],
+        "description": "What came of planning a task. None of it has happened or been allowed."
+      },
+      "PlanStep": {
+        "type": "object",
+        "description": "One step of a plan.",
+        "required": ["title", "description", "uses"],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "What it would do and what it results in."
+          },
+          "title": {
+            "type": "string",
+            "description": "A few words naming it."
+          },
+          "uses": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "The earlier steps whose results it reads, by place from zero."
+          }
+        },
+        "additionalProperties": false
+      },
       "PlanTier": {
         "type": "string",
         "description": "The plans a user can be on, cheapest first.",
         "enum": ["free", "premium", "business", "max"]
+      },
+      "PlanVersion": {
+        "type": "string",
+        "description": "Which definition of a routine a plan is: it changes with the routine's task\nor trigger. Opaque to clients."
+      },
+      "PlannedAgent": {
+        "type": "object",
+        "description": "A plan's second step.",
+        "required": ["instructions"],
+        "properties": {
+          "instructions": {
+            "type": "string"
+          }
+        }
+      },
+      "PlannedCode": {
+        "type": "object",
+        "description": "A plan's first step.",
+        "required": ["title", "summary", "source"],
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "PreviewTaskPlanRequest": {
+        "type": "object",
+        "description": "A task to plan, in the person's words.",
+        "required": ["task"],
+        "properties": {
+          "task": {
+            "type": "string",
+            "description": "What they want done."
+          }
+        },
+        "additionalProperties": false
       },
       "PropertySelector": {
         "type": "object",
@@ -7691,6 +8169,30 @@
       "RoutineModelId": {
         "type": "string",
         "description": "A nonblank model identifier. Runtime catalogs, not the scheduler, own availability."
+      },
+      "RoutinePlan": {
+        "type": "object",
+        "description": "What a routine would do if its owner confirmed it now.",
+        "required": ["version", "confirmation_id", "first", "second"],
+        "properties": {
+          "confirmation_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Names the confirmation this plan asks for. It starts one run, however\noften it is sent."
+          },
+          "first": {
+            "$ref": "#/components/schemas/PlannedCode",
+            "description": "The code, whose output the agent reads."
+          },
+          "second": {
+            "$ref": "#/components/schemas/PlannedAgent",
+            "description": "The agent, which starts only once the code succeeded."
+          },
+          "version": {
+            "$ref": "#/components/schemas/PlanVersion",
+            "description": "Confirming names this version; a routine changed since is refused."
+          }
+        }
       },
       "RoutinePreferences": {
         "type": "object",
@@ -9862,6 +10364,24 @@
           "partId": {
             "type": ["string", "null"],
             "description": "A part of it, such as one message in a channel."
+          }
+        },
+        "additionalProperties": false
+      },
+      "TaskPlan": {
+        "type": "object",
+        "description": "The steps a task would take, in order.",
+        "required": ["goal", "steps"],
+        "properties": {
+          "goal": {
+            "type": "string",
+            "description": "What is true once every step is done."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanStep"
+            }
           }
         },
         "additionalProperties": false

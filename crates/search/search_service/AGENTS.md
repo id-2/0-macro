@@ -24,6 +24,7 @@ search Postgres (`name_search`); every other type name-searches OpenSearch. Guid
   fields go in `simple_unified::unified_search_span`, which a test reads back.
 - Search never returns trashed items: enrichment drops them, so unenriched
   `/search/simple` is not covered.
+- Every endpoint drops hits in `SearchAdapters::withheld_from_agent`.
 - Every term is ANDed, so a term the tokenizer analyzes to nothing empties the search:
   route term handling through `terms::drop_wordless_terms`. Measure before loosening
   the short-term bounds in the query builders.

@@ -651,7 +651,7 @@ describe('Excel workbook files', () => {
     sheet.getRow(1).height = 50;
     sheet.getRow(2).hidden = true;
     sheet.getCell('C1').value = {
-      text: 'Macro',
+      text: 'Rox',
       hyperlink: 'https://rox.one',
     };
     sheet.getCell('C2').value = {
@@ -690,7 +690,7 @@ describe('Excel workbook files', () => {
     expect(imported.sheets[0].cells.C2.value).toBe('bold plain');
   });
 
-  it('shortens text longer than a Macro cell holds instead of rejecting the workbook', async () => {
+  it('shortens text longer than a Rox cell holds instead of rejecting the workbook', async () => {
     const workbook = new ExcelJS.Workbook();
     workbook.addWorksheet('Notes').getCell('A1').value = 'x'.repeat(12_000);
     const imported = await decodeXlsx(await file(workbook));

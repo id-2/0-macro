@@ -55,11 +55,14 @@ export function EventEditorStepMenu(props: {
       overflowPadding={16}
     >
       <Dropdown.Trigger
-        tooltip="Jump to step"
+        tooltip={t('schedulingExtra.jumpToStep')}
         type="button"
         variant="ghost"
         size="icon-md"
-        aria-label={`Jump to step, current step ${props.step + 1} of ${EVENT_EDITOR_STEPS.length}`}
+        aria-label={t('schedulingExtra.jumpToStepCurrent', {
+          step: props.step + 1,
+          total: EVENT_EDITOR_STEPS.length,
+        })}
         disabled={props.disabled}
         class="text-xl font-medium leading-snug tracking-wide text-ink"
       >
@@ -87,7 +90,10 @@ export function EventEditorStepMenu(props: {
           <For each={EVENT_EDITOR_STEPS}>
             {(step, index) => (
               <Dropdown.Item
-                aria-label={`Step ${index() + 1}: ${step.heading}`}
+                aria-label={t('schedulingExtra.stepName', {
+                  step: index() + 1,
+                  heading: step.heading,
+                })}
                 aria-current={index() === props.step ? 'step' : undefined}
                 disabled={props.disabled}
                 onSelect={() => {

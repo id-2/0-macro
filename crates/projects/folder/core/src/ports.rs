@@ -3,7 +3,7 @@
 //! These traits define the contracts implemented by inbound-facing services
 //! and outbound infrastructure adapters.
 
-use std::future::Future;
+use std::{collections::HashSet, future::Future};
 
 use bulk_upload_types::{
     BulkUploadRequest, BulkUploadRequestDocuments, UploadExtractFolderRequest,
@@ -97,6 +97,14 @@ pub trait ProjectRepo: Send + Sync + 'static {
         limit: usize,
     ) -> impl Future<Output = Result<ProjectTree, Self::Err>> + Send;
 
+    /// The ids among `document_ids` whose content their owners keep from
+    /// `user`; none for anyone who is not an agent.
+    fn documents_withheld_from<'a>(
+        &self,
+        user: RoxUserIdStr<'a>,
+        document_ids: &'a [String],
+    ) -> impl Future<Output = Result<HashSet<String>, Self::Err>> + Send;
+
     /// Get the project's share permission configuration.
     fn get_project_share_permission(
         &self,
@@ -130,10 +138,13 @@ pub trait ProjectRepo: Send + Sync + 'static {
         team_id: uuid::Uuid,
     ) -> impl Future<Output = Result<bool, Self::Err>> + Send;
 
-    /// Get previews for the supplied project identifiers.
+    /// Get previews for the supplied project identifiers. A project in the
+    /// trash previews only to its owner, `viewer_id`; for anyone else it does
+    /// not exist. No other access rule applies.
     fn batch_get_project_preview(
         &self,
         project_ids: &[String],
+        viewer_id: Option<RoxUserIdStr<'static>>,
     ) -> impl Future<Output = Result<Vec<ProjectPreviewV2>, Self::Err>> + Send;
 
     /// Get the link-share preference of the team `owner` resolves to, per
@@ -598,7 +609,8 @@ pub trait ProjectService: Send + Sync + 'static {
         root_project_id: &ProjectId,
     ) -> impl Future<Output = Result<Vec<String>, ProjectError>> + Send;
 
-    /// Get project previews without applying per-project access filtering.
+    /// Get project previews without applying per-project access filtering;
+    /// the caller must hide those the viewer may not read.
     fn get_batch_preview(
         &self,
         actor: Option<RoxUserIdStr<'static>>,

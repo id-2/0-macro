@@ -1407,11 +1407,11 @@ async fn a_lost_connection_is_told_apart_from_an_object_that_is_not_shared() {
     assert!(matches!(forbidden, NotionError::Forbidden), "{forbidden:?}");
     assert_eq!(
         revoked.to_string(),
-        "Notion no longer accepts Macro's connection (it was revoked or expired); reconnect Notion"
+        "Notion no longer accepts Rox's connection (it was revoked or expired); reconnect Notion"
     );
     assert_eq!(
         unavailable.to_string(),
-        "Macro couldn't use your Notion connection; reconnect Notion"
+        "Rox couldn't use your Notion connection; reconnect Notion"
     );
 }
 

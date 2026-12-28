@@ -2,6 +2,10 @@
 
 export const entityResolverSchema = {
   CompleteMutationRoot: {
+    addFeedComment: {
+      targets: ['GraphqlFeedComment'],
+      argumentPaths: [['input', 'itemId']],
+    },
     addPropertyOption: {
       targets: ['GraphqlPropertyOption'],
       argumentPaths: [
@@ -12,6 +16,13 @@ export const entityResolverSchema = {
     clearPasswordItemCredentialUse: {
       targets: ['PasswordItem'],
       argumentPaths: [['itemId'], ['vaultId']],
+    },
+    createChannelTab: {
+      targets: ['GraphqlChannelTab'],
+      argumentPaths: [
+        ['input', 'channelId'],
+        ['input', 'targetEntityId'],
+      ],
     },
     createInitiative: {
       targets: ['GraphqlSoupInitiative'],
@@ -92,6 +103,10 @@ export const entityResolverSchema = {
       targets: ['PasswordItem'],
       argumentPaths: [['itemId'], ['vaultId']],
     },
+    toggleFeedReaction: {
+      targets: ['GraphqlFeedItem'],
+      argumentPaths: [['itemId']],
+    },
     updateEmailThreadLabel: {
       targets: ['GraphqlSoupEmailThread'],
       argumentPaths: [
@@ -116,6 +131,10 @@ export const entityResolverSchema = {
         ['input', 'id'],
         ['input', 'sharing', 'teamId'],
       ],
+    },
+    voteFeedItem: {
+      targets: ['GraphqlFeedItem'],
+      argumentPaths: [['input', 'itemId']],
     },
   },
   GraphqlUser: {
@@ -188,6 +207,9 @@ export type GeneratedEntityResolverSchema = typeof entityResolverSchema;
 export type GeneratedEntityResolverTarget =
   | 'GraphqlCalendar'
   | 'GraphqlChannelActivity'
+  | 'GraphqlChannelTab'
+  | 'GraphqlFeedComment'
+  | 'GraphqlFeedItem'
   | 'GraphqlProperty'
   | 'GraphqlPropertyOption'
   | 'GraphqlSavedView'
@@ -225,6 +247,7 @@ export type GeneratedEntityResolverArgumentPath =
   | readonly ['input', 'channelId']
   | readonly ['input', 'entityId']
   | readonly ['input', 'id']
+  | readonly ['input', 'itemId']
   | readonly ['input', 'labelId']
   | readonly ['input', 'messageId']
   | readonly ['input', 'optionId']
@@ -232,6 +255,7 @@ export type GeneratedEntityResolverArgumentPath =
   | readonly ['input', 'propertyDefinitionId']
   | readonly ['input', 'sharedTeamId']
   | readonly ['input', 'sharing', 'teamId']
+  | readonly ['input', 'targetEntityId']
   | readonly ['input', 'threadId']
   | readonly ['input', 'value', 'entityReference', 'specificMessageId']
   | readonly ['input', 'value', 'selectOption']

@@ -1,4 +1,5 @@
 import { useViewControlHotkeys } from '@app/components/view-shell';
+import { t } from '@app/lib/i18n';
 import type { Accessor } from 'solid-js';
 
 /**
@@ -18,7 +19,7 @@ export function useEmailSearchHotkeys(options: {
     scopeId: options.scopeId,
     enabled: options.enabled,
     search: {
-      description: 'Search email',
+      description: t('emailViews.searchEmail'),
       condition: options.canSearch,
       run: () => {
         if (!focusListSearch) return false;

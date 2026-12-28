@@ -103,6 +103,7 @@ impl From<UnifiedSearchArgs> for EmailSearchArgs {
             bcc: args.email_search_args.bcc,
             recipients: args.email_search_args.recipients,
             label_link_ids: args.email_search_args.label_link_ids,
+            own_domains: args.email_search_args.own_domains,
             include_labels: args.email_search_args.include_labels,
             exclude_labels: args.email_search_args.exclude_labels,
             importance: args.email_search_args.importance,

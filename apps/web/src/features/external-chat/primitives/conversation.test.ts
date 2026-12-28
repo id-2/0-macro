@@ -1,8 +1,12 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { err, ok } from 'neverthrow';
 import { createRoot } from 'solid-js';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chat, createFakeChat, messages } from '../tests/fake-capabilities';
 import { createConversation } from './conversation';
+
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 function mountConversation(fake = createFakeChat()) {
   const notify = vi.fn();

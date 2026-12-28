@@ -2,6 +2,7 @@ import { useDefaultTimeZone } from '@app/features/calendar-time-zone/calendar-ti
 import { type Accessor, onCleanup } from 'solid-js';
 import { RoutineDescribe } from './components/routine-describe';
 import type { ScheduleDraft } from './core/draft';
+import type { TaskPlanControls } from './primitives/task-plan';
 import {
   type ComposerContext,
   composeRoutine,
@@ -29,6 +30,8 @@ export function RoutineAiComposer(props: {
   /** Use a drafted routine, remembering the description it came from. */
   apply(draft: ScheduleDraft, description: string): void;
   current: Accessor<ScheduleDraft>;
+  /** Previews what AI would do for the description, before drafting. */
+  taskPlan?: Pick<TaskPlanControls, 'preview' | 'leftTask' | 'forgetTask'>;
   initialDescription?: string;
   defaultModel: string;
   decisionsEnabled: boolean;
@@ -51,7 +54,7 @@ export function RoutineAiComposer(props: {
       {
         ...draft,
         name: draft.name || props.current().name,
-        enabled: props.current().enabled ?? true,
+        enabled: props.current().enabled ?? false,
       },
       description
     );
@@ -60,7 +63,8 @@ export function RoutineAiComposer(props: {
   return (
     <RoutineDescribe
       onDescribe={describe}
-      initialValue={props.initialDescription}
+      onPreview={props.taskPlan?.preview}
+      initialValue={props.taskPlan?.leftTask() ?? props.initialDescription}
       disabled={props.disabled}
       inline={props.inline}
     />

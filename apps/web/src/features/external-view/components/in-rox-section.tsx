@@ -1,9 +1,11 @@
 import { ViewSidebar } from '@app/components/view-shell';
 import { ViewSkeleton } from '@app/components/view-shell/ViewSkeleton';
+import { t } from '@app/lib/i18n';
 import UserIcon from '@phosphor/user.svg';
 import UsersThreeIcon from '@phosphor/users-three.svg';
 import { Button, Tooltip } from '@ui';
-import { For, Match, Show, Switch } from 'solid-js';
+import { For, type JSX, Match, Show, Switch } from 'solid-js';
+import { match } from 'ts-pattern';
 import { ProviderPicture } from '../../external-chat/components/provider-picture';
 import type { ChatSummary } from '../../external-chat/core/chat';
 import { providerIdentity } from '../../external-chat/providers/identity';
@@ -12,18 +14,21 @@ import {
   conversationSections,
   nameInCommunity,
 } from '../../whatsapp-linked/core/chat';
+import type { ConnectionState } from '../core/connection-state';
 
 function readOnlyReason(chat: ChatSummary): string {
   return chat.kind === 'direct'
-    ? 'You can read this chat. Only its owner can reply.'
-    : `You can read this group. Your ${providerIdentity(chat.provider).label} isn't in it, so you can't send.`;
+    ? t('externalChat.readOnlyDirect')
+    : t('externalChat.readOnlyGroup', {
+        provider: providerIdentity(chat.provider).label,
+      });
 }
 
 export function UnreadCount(props: { count: number }) {
   return (
     <Show when={props.count > 0}>
       <span
-        aria-label={`${props.count} unread messages`}
+        aria-label={t('externalChat.unreadMessages', { count: props.count })}
         class="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-accent px-1 text-xs font-medium leading-none tabular-nums text-accent-contrast"
       >
         {props.count}
@@ -71,13 +76,35 @@ function ChatRow(props: {
       <Show when={!props.chat.canSend}>
         <Tooltip label={readOnlyReason(props.chat)} as="span" class="shrink-0">
           <span class="text-xs text-ink-extra-muted">
-            Read-only
+            {t('externalChat.readOnly')}
             <span class="sr-only">: {readOnlyReason(props.chat)}</span>
           </span>
         </Tooltip>
       </Show>
       <UnreadCount count={props.chat.unreadCount} />
     </ViewSidebar.Item>
+  );
+}
+
+/** Why a provider has no chats here, and so what to do next. */
+function emptyNote(connection: ConnectionState): string {
+  return match(connection)
+    .with('checking', () => t('externalChat.sideChecking'))
+    .with('unknown', () => t('externalChat.sideUnknown'))
+    .with('not-connected', () => t('externalChat.sideNotConnected'))
+    .with('signed-out', () => t('externalChat.sideSignedOut'))
+    .with('connected', () => t('externalChat.sideNoneChosen'))
+    .exhaustive();
+}
+
+function ConnectionNote(props: { children: JSX.Element }) {
+  return (
+    <p
+      role="status"
+      class="px-(--sidebar-item-inset) py-1.5 text-sm text-ink-muted"
+    >
+      {props.children}
+    </p>
   );
 }
 
@@ -90,6 +117,8 @@ function ChatRow(props: {
 export function InMacroChats(props: {
   /** The provider's name: "WhatsApp chats in Macro". */
   label: string;
+  /** The viewer's own account on the provider. */
+  connection: ConnectionState;
   chats: ChatSummary[] | undefined;
   isPending: boolean;
   isError: boolean;
@@ -106,16 +135,20 @@ export function InMacroChats(props: {
           <Show
             when={chats().length}
             fallback={
-              <p class="px-(--sidebar-item-inset) py-1.5 text-sm text-ink-extra-muted">
-                No chats added yet
-              </p>
+              <ConnectionNote>{emptyNote(props.connection)}</ConnectionNote>
             }
           >
             <div
               role="navigation"
-              aria-label={`${props.label} chats in Rox`}
+              aria-label={t('externalChat.chatsInRox', {
+                provider: props.label,
+              })}
               class="flex flex-col"
             >
+              {/* The chats stay readable, but nothing new arrives. */}
+              <Show when={props.connection === 'signed-out'}>
+                <ConnectionNote>{emptyNote('signed-out')}</ConnectionNote>
+              </Show>
               <ConversationSectionList
                 sections={conversationSections(chats())}
                 isOpen={props.isOpen}
@@ -147,13 +180,13 @@ export function InMacroChats(props: {
         )}
       </Match>
       <Match when={props.isPending}>
-        <ViewSkeleton.Rows label="Loading chats" count={3} />
+        <ViewSkeleton.Rows label={t('externalChat.loadingChats')} count={3} />
       </Match>
       <Match when={props.isError}>
         <div class="flex items-center gap-2 px-(--sidebar-item-inset) py-1.5 text-sm text-ink-muted">
-          <span role="alert">Couldn't load your chats.</span>
+          <span role="alert">{t('externalChat.chatsLoadFailed')}</span>
           <Button size="sm" variant="ghost" onClick={props.onRetry}>
-            Try again
+            {t('common.tryAgain')}
           </Button>
         </div>
       </Match>

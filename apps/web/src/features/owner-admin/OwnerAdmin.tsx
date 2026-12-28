@@ -1,4 +1,4 @@
-import { useParams } from '@app/lib/split-router';
+import { useNavigate, useParams } from '@app/lib/split-router';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { Button } from '@ui/components/Button';
 import {
@@ -10,6 +10,7 @@ import {
   For,
   type JSX,
   Match,
+  on,
   onCleanup,
   type ParentProps,
   Show,
@@ -20,6 +21,7 @@ import {
 import { Admins } from './Admins';
 import { AllocationsMatrix } from './AllocationsMatrix';
 import { Audit } from './Audit';
+import { BusinessOverview } from './BusinessOverview';
 import { Capacity } from './Capacity';
 import {
   createHttpOwnerAdminClient,
@@ -34,13 +36,17 @@ import {
   type OwnerSudoPreview,
 } from './client';
 import { Directory } from './Directory';
+import { FeedCms } from './feed-cms/FeedCms';
 import { Keys } from './Keys';
 import { Limits } from './Limits';
+import { Monitoring } from './Monitoring';
 import { OwnerOverview } from './Overview';
+import { OwnerDiff, OwnerTime } from './present';
 import { Services } from './Services';
 import { SupplyPools } from './SupplyPools';
 import { TeamLimits } from './TeamLimits';
 import { Usage } from './Usage';
+import './owner-admin.css';
 
 // ---------------------------------------------------------------------------
 // Sections. Only the section slug travels in the route; object selection uses
@@ -59,10 +65,12 @@ export const OWNER_SECTIONS = [
   'spaces',
   'keys',
   'rules',
+  'feed',
   'spend',
   'capacity',
   'services',
   'audit',
+  'grafana',
 ] as const;
 
 export type OwnerSection = (typeof OWNER_SECTIONS)[number];
@@ -70,19 +78,21 @@ export type OwnerSection = (typeof OWNER_SECTIONS)[number];
 const SECTION_LABELS: Record<OwnerSection, string> = {
   overview: 'Обзор',
   supply: 'Источники и пулы',
-  allocations: 'Нарезка лимитов',
+  allocations: 'Лимиты и шаблоны тарифов',
   team_limits: 'Лимиты команд',
-  admins: 'Доступ в админку',
+  admins: 'Доступ в эту панель',
   people: 'Люди',
   companies: 'Компании',
   teams: 'Команды',
   spaces: 'Пространства',
-  keys: 'Ключи',
-  rules: 'Правила',
+  keys: 'Ключи API',
+  rules: 'Правила доступа',
+  feed: 'Новостная лента',
   spend: 'Расход',
   capacity: 'Мощность',
-  services: 'Сервисы',
+  services: 'Состояние сервисов',
   audit: 'Журнал',
+  grafana: 'Сервер и Grafana',
 };
 
 type OwnerNavigationGroup = {
@@ -95,18 +105,20 @@ const OWNER_NAVIGATION: readonly [
   ...OwnerNavigationGroup[],
 ] = [
   { label: SECTION_LABELS.overview, sections: ['overview'] },
-  { label: SECTION_LABELS.supply, sections: ['supply'] },
-  {
-    label: SECTION_LABELS.allocations,
-    sections: ['allocations', 'team_limits'],
-  },
-  { label: SECTION_LABELS.people, sections: ['people'] },
+  { label: 'Люди и доступ', sections: ['people', 'keys', 'admins'] },
   { label: 'Команды и компании', sections: ['teams', 'companies', 'spaces'] },
-  { label: SECTION_LABELS.rules, sections: ['rules'] },
-  { label: 'Расход и мощность', sections: ['spend', 'capacity'] },
-  { label: 'Сервисы и ключи', sections: ['services', 'keys', 'admins'] },
+  { label: SECTION_LABELS.feed, sections: ['feed'] },
+  {
+    label: 'Тарифы и лимиты',
+    sections: ['allocations', 'team_limits', 'rules'],
+  },
+  { label: 'Модели и расход', sections: ['supply', 'spend', 'capacity'] },
+  { label: 'Мониторинг', sections: ['services', 'grafana'] },
   { label: SECTION_LABELS.audit, sections: ['audit'] },
 ];
+
+/** Sections drawn by the directory: lists of people, teams and companies. */
+const DIRECTORY_SECTIONS = ['people', 'companies', 'teams', 'spaces'] as const;
 
 export function isOwnerSection(
   value: string | undefined
@@ -135,6 +147,10 @@ export type OwnerAdminContextValue = {
     { view: 'pool' | 'account'; id: string } | undefined
   >;
   openAllocations: (view: 'pool' | 'account', id: string) => void;
+  /** The one person the people section shows, or everyone when unset. */
+  personTarget: Accessor<string | undefined>;
+  openPerson: (accountId: string) => void;
+  showEveryone: () => void;
   /** Monotonic key: every session/object switch that must discard late data. */
   epoch: Accessor<number>;
   beginRequest: () => {
@@ -150,6 +166,9 @@ export type OwnerAdminContextValue = {
   interval: Accessor<'24h' | '7d' | '30d'>;
   setInterval: (next: '24h' | '7d' | '30d') => void;
   timezone: Accessor<string>;
+  /** Shows ids and source values next to their readable form. */
+  showSource: Accessor<boolean>;
+  setShowSource: (next: boolean) => void;
   freshness: Accessor<string | undefined>;
   setFreshness: (next: string | undefined) => void;
   /** Register a cleanup hook invoked synchronously on session/section switch. */
@@ -161,6 +180,7 @@ const OwnerAdminContext = createContext<OwnerAdminContextValue>();
 export type OwnerAdminProviderProps = ParentProps<{
   client?: OwnerAdminClient;
   initialSection?: OwnerSection;
+  onSectionChange?: (next: OwnerSection) => void;
 }>;
 
 export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
@@ -176,6 +196,7 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
     view: 'pool' | 'account';
     id: string;
   }>();
+  const [personTarget, setPersonTarget] = createSignal<string>();
   const rememberSudo = (expiresAt?: string | null) => {
     const deadline = expiresAt ? Date.parse(expiresAt) : 0;
     setSudoExpiresAt(deadline > Date.now() ? deadline : 0);
@@ -197,6 +218,7 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
   const [timezone] = createSignal(
     Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC'
   );
+  const [showSource, setShowSource] = createSignal(false);
   const [freshness, setFreshness] = createSignal<string | undefined>(undefined);
 
   const controllers = new Set<AbortController>();
@@ -224,6 +246,7 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
     setCsrf(undefined);
     setSudoExpiresAt(0);
     setAllocationTarget(undefined);
+    setPersonTarget(undefined);
     setAdmission({ state: 'loading' });
     setEpoch((n) => n + 1);
     setFreshness(undefined);
@@ -276,7 +299,9 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
   const setSection = (next: OwnerSection) => {
     if (next === section()) return;
     setSectionState(next);
+    props.onSectionChange?.(next);
     if (next !== 'allocations') setAllocationTarget(undefined);
+    if (next !== 'people') setPersonTarget(undefined);
     // Section switch bumps the epoch so a late response from the previous
     // section can never paint over the new one.
     setEpoch((n) => n + 1);
@@ -318,6 +343,12 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
       setAllocationTarget({ view, id });
       setSection('allocations');
     },
+    personTarget,
+    openPerson: (accountId) => {
+      setPersonTarget(accountId);
+      setSection('people');
+    },
+    showEveryone: () => setPersonTarget(undefined),
     epoch,
     beginRequest,
     closeSession,
@@ -326,6 +357,8 @@ export function OwnerAdminProvider(props: OwnerAdminProviderProps) {
     interval,
     setInterval,
     timezone,
+    showSource,
+    setShowSource,
     freshness,
     setFreshness,
     registerReset,
@@ -926,28 +959,11 @@ export function CommandRunner(props: {
         {(shown) => (
           <div class="owner-preview">
             <div class="owner-preview-title">Предварительный эффект</div>
-            <dl class="owner-kv">
-              <div>
-                <dt>Было</dt>
-                <dd>
-                  <code>{JSON.stringify(shown().before)}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>Станет</dt>
-                <dd>
-                  <code>{JSON.stringify(shown().after)}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>Версия цели</dt>
-                <dd>{String(shown().version)}</dd>
-              </div>
-              <div>
-                <dt>Предпросмотр действует до</dt>
-                <dd>{String(shown().expires_at)}</dd>
-              </div>
-            </dl>
+            <OwnerDiff before={shown().before} after={shown().after} />
+            <p class="owner-note">
+              Подтвердить нужно до <OwnerTime value={shown().expires_at} />.
+              Потом предпросмотр придётся открыть заново.
+            </p>
             <label class="owner-confirm">
               <input
                 type="checkbox"
@@ -958,7 +974,7 @@ export function CommandRunner(props: {
                 onInput={(event) => setConfirmed(event.currentTarget.checked)}
                 onChange={(event) => setConfirmed(event.currentTarget.checked)}
               />
-              Подтверждаю применение именно этого эффекта
+              Подтверждаю именно эти изменения
             </label>
             <div class="owner-row-actions">
               <button
@@ -995,13 +1011,17 @@ export function CommandRunner(props: {
       <Show when={phase() === 'done' && receipt()}>
         {(confirmedReceipt) => (
           <div role="status" class="owner-status owner-status-ok">
-            Применено: команда <code>{confirmedReceipt().command_id}</code>,
-            поколение {confirmedReceipt().generation}
-            <Show when={confirmedReceipt().result !== undefined}>
-              {' '}
-              · результат{' '}
-              <code>{JSON.stringify(confirmedReceipt().result)}</code>
-            </Show>
+            Применено и записано в журнал.
+            <details>
+              <summary>Номер команды и ответ сервера</summary>
+              <code>{confirmedReceipt().command_id}</code>, поколение{' '}
+              {confirmedReceipt().generation}
+              <Show when={confirmedReceipt().result !== undefined}>
+                <div>
+                  <code>{JSON.stringify(confirmedReceipt().result)}</code>
+                </div>
+              </Show>
+            </details>
           </div>
         )}
       </Show>
@@ -1011,7 +1031,7 @@ export function CommandRunner(props: {
             <div>{problem().message}</div>
             <Show when={problem().retryable}>
               <button type="button" class="owner-btn" onClick={retry}>
-                Повторить безопасно (тот же идентификатор команды)
+                Повторить безопасно: изменение не применится дважды
               </button>
             </Show>
             <button
@@ -1032,75 +1052,97 @@ export function CommandRunner(props: {
 // Shell: top bar (search + interval/timezone/freshness), left nav, sections.
 // ---------------------------------------------------------------------------
 
+const SEARCHABLE: readonly OwnerSection[] = [
+  'allocations',
+  'supply',
+  'people',
+  'companies',
+  'teams',
+  'spaces',
+  'keys',
+  'services',
+  'feed',
+];
+
+/** Sections that count over the shared period. The others say their own. */
+const WITH_PERIOD: readonly OwnerSection[] = ['overview', 'spend'];
+
 function TopBar(props: { search: string; onSearch: (query: string) => void }) {
   const owner = useOwnerAdmin();
-  let searchRef: HTMLInputElement | undefined;
   return (
     <header class="owner-topbar">
-      <div class="owner-brand">Владелец · Rox</div>
-      <input
-        ref={searchRef}
-        type="search"
-        role="searchbox"
-        aria-label="Поиск по разделу"
-        placeholder="Поиск по разделу…"
-        class="owner-search"
-        value={props.search}
-        disabled={
-          ![
-            'allocations',
-            'supply',
-            'people',
-            'companies',
-            'teams',
-            'spaces',
-            'keys',
-          ].includes(owner.section())
-        }
-        onInput={(event) => props.onSearch(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key === '/') {
-            event.preventDefault();
-            searchRef?.focus();
-          }
-        }}
-      />
-      <label class="owner-interval">
-        Период
-        <select
-          aria-label="Интервал"
-          value={owner.interval()}
-          onChange={(event) =>
-            owner.setInterval(event.currentTarget.value as '24h' | '7d' | '30d')
+      <div class="owner-brand">Панель владельца</div>
+      <Show when={SEARCHABLE.includes(owner.section())}>
+        <input
+          type="search"
+          role="searchbox"
+          aria-label="Поиск по разделу"
+          placeholder="Поиск по разделу…"
+          class="owner-search"
+          value={props.search}
+          onInput={(event) => props.onSearch(event.currentTarget.value)}
+        />
+      </Show>
+      <Show when={WITH_PERIOD.includes(owner.section())}>
+        <label class="owner-interval">
+          Период
+          <select
+            aria-label="Интервал"
+            value={owner.interval()}
+            onChange={(event) =>
+              owner.setInterval(
+                event.currentTarget.value as '24h' | '7d' | '30d'
+              )
+            }
+          >
+            <option value="24h">24 часа</option>
+            <option value="7d">7 дней</option>
+            <option value="30d">30 дней</option>
+          </select>
+        </label>
+      </Show>
+      <div class="owner-topbar-end">
+        <Show when={owner.freshness()}>
+          {(note) => (
+            <span class="owner-tz" aria-live="polite">
+              {note()}
+            </span>
+          )}
+        </Show>
+        <span class="owner-tz" title="В этом поясе показаны все даты">
+          Время: {owner.timezone()}
+        </span>
+        <label
+          class="owner-inline-check owner-tz"
+          title="Рядом с именами и датами появятся ID и значения из базы"
+        >
+          <input
+            type="checkbox"
+            checked={owner.showSource()}
+            onChange={(event) =>
+              owner.setShowSource(event.currentTarget.checked)
+            }
+          />
+          ID и исходные значения
+        </label>
+        <Show
+          when={
+            owner.admission().state === 'admitted' &&
+            owner.client().previewSudo &&
+            owner.client().activateSudo
           }
         >
-          <option value="24h">24 ч</option>
-          <option value="7d">7 дн</option>
-          <option value="30d">30 дн</option>
-        </select>
-      </label>
-      <span class="owner-tz" title="Часовой пояс отображения">
-        {owner.timezone()}
-      </span>
-      <span class="owner-freshness" aria-live="polite" title="Свежесть данных">
-        {owner.freshness() ?? 'свежесть неизвестна'}
-      </span>
-      <Show
-        when={
-          owner.admission().state === 'admitted' &&
-          owner.client().previewSudo &&
-          owner.client().activateSudo
-        }
-      >
-        <SudoControl />
-      </Show>
-      <button
-        type="button"
-        class="owner-btn"
-        onClick={() => owner.closeSession()}
-      >
-        Закрыть сессию
-      </button>
+          <SudoControl />
+        </Show>
+        <button
+          type="button"
+          class="owner-btn"
+          title="Стирает загруженные данные и отменяет разрешение на правки"
+          onClick={() => owner.closeSession()}
+        >
+          Закрыть сессию
+        </button>
+      </div>
     </header>
   );
 }
@@ -1177,6 +1219,8 @@ export function OwnerAdminRoot() {
     void owner.section();
     setSearch('');
   });
+  const directorySection = () =>
+    DIRECTORY_SECTIONS.find((name) => name === owner.section());
   const denied = createMemo(() => {
     const admission = owner.admission();
     return admission.state === 'denied' ? admission : undefined;
@@ -1184,7 +1228,6 @@ export function OwnerAdminRoot() {
 
   return (
     <div class="owner-admin">
-      <style>{OWNER_CSS}</style>
       <TopBar search={search()} onSearch={setSearch} />
       <div class="owner-body">
         <nav aria-label="Разделы владельца" class="owner-nav" role="tablist">
@@ -1284,7 +1327,10 @@ export function OwnerAdminRoot() {
             </Show>
             <Switch>
               <Match when={owner.section() === 'overview'}>
-                <OwnerOverview />
+                <div class="owner-stack">
+                  <BusinessOverview />
+                  <OwnerOverview />
+                </div>
               </Match>
               <Match when={owner.section() === 'supply'}>
                 <SupplyPools search={search()} />
@@ -1301,35 +1347,17 @@ export function OwnerAdminRoot() {
               <Match when={owner.section() === 'admins'}>
                 <Admins />
               </Match>
-              <Match
-                when={
-                  owner.section() === 'people' ||
-                  owner.section() === 'companies'
-                }
-              >
-                <Directory
-                  search={search()}
-                  initialTab={
-                    owner.section() === 'companies' ? 'companies' : 'people'
-                  }
-                />
-              </Match>
-              <Match
-                when={
-                  owner.section() === 'teams' || owner.section() === 'spaces'
-                }
-              >
-                <Directory
-                  search={search()}
-                  initialTab="teams"
-                  spaces={owner.section() === 'spaces'}
-                />
+              <Match when={directorySection()}>
+                {(name) => <Directory search={search()} section={name()} />}
               </Match>
               <Match when={owner.section() === 'keys'}>
                 <Keys search={search()} />
               </Match>
               <Match when={owner.section() === 'rules'}>
                 <Limits />
+              </Match>
+              <Match when={owner.section() === 'feed'}>
+                <FeedCms search={search()} />
               </Match>
               <Match when={owner.section() === 'spend'}>
                 <Usage search={search()} />
@@ -1343,6 +1371,9 @@ export function OwnerAdminRoot() {
               <Match when={owner.section() === 'audit'}>
                 <Audit />
               </Match>
+              <Match when={owner.section() === 'grafana'}>
+                <Monitoring />
+              </Match>
             </Switch>
           </Show>
         </main>
@@ -1351,130 +1382,34 @@ export function OwnerAdminRoot() {
   );
 }
 
+/** Follows Back and Forward: the address changed without a click here. */
+function SectionFromAddress(props: { section: string | undefined }) {
+  const owner = useOwnerAdmin();
+  createEffect(
+    on(
+      () => props.section,
+      (next) => owner.setSection(isOwnerSection(next) ? next : 'overview'),
+      { defer: true }
+    )
+  );
+  return null;
+}
+
 /** Route entry: gated owner console. Only the section slug travels in the URL. */
 export function OwnerAdminRouteView() {
   const params = useParams<{ section?: string }>();
+  const navigate = useNavigate();
   const initial = isOwnerSection(params.section) ? params.section : 'overview';
   return (
-    <OwnerAdminProvider initialSection={initial}>
+    <OwnerAdminProvider
+      initialSection={initial}
+      onSectionChange={(section) => {
+        if (section === (params.section ?? 'overview')) return;
+        fireAndForget(navigate(`/owner/${section}`), 'owner-admin');
+      }}
+    >
+      <SectionFromAddress section={params.section} />
       <OwnerAdminRoot />
     </OwnerAdminProvider>
   );
 }
-
-const OWNER_CSS = `
-.owner-admin { font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.48; color: #0f172a; background: #f8fafc; min-height: 100%; }
-.owner-admin code { font-family: 'Rox Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
-.owner-topbar { display: flex; gap: 10px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #e2e8f0; background: #fff; position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
-.owner-brand { font-weight: 700; letter-spacing: -0.01em; color: #0f172a; margin-right: 8px; }
-.owner-search { flex: 1 1 180px; min-width: 140px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; background: #f8fafc; }
-.owner-search:focus { background: #fff; }
-.owner-interval { display: flex; gap: 6px; align-items: center; color: #475569; }
-.owner-interval select { font: inherit; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
-.owner-tz, .owner-freshness { color: #64748b; white-space: nowrap; font-size: 12px; }
-.owner-body { display: flex; min-height: calc(100vh - 52px); }
-.owner-nav { display: flex; flex-direction: column; gap: 3px; padding: 12px 10px; border-right: 1px solid #e2e8f0; min-width: 196px; background: #fff; }
-.owner-nav-item { text-align: left; padding: 7px 11px; border: 1px solid transparent; border-radius: 7px; background: none; font: inherit; color: #334155; cursor: pointer; }
-.owner-nav-item:hover { background: #f1f5f9; color: #0f172a; }
-.owner-admin :is(button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--color-accent, #2563eb); outline-offset: 2px; }
-.owner-nav-active { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; font-weight: 600; }
-.owner-main { flex: 1; padding: 18px 20px; min-width: 0; max-width: 1440px; }
-.owner-subnav { display: flex; flex-wrap: wrap; gap: 4px; padding-block-end: 9px; margin-block-end: 12px; border-bottom: 1px solid var(--owner-edge); }
-.owner-section h2 { font-size: 17px; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 10px; color: #0f172a; }
-.owner-section h3 { font-size: 14px; font-weight: 600; margin: 14px 0 8px; color: #1e293b; }
-.owner-split { display: flex; gap: 14px; align-items: flex-start; }
-.owner-list { flex: 1 1 38%; min-width: 240px; display: flex; flex-direction: column; gap: 6px; max-height: 72vh; overflow: auto; }
-.owner-card { flex: 1 1 62%; min-width: 0; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
-.owner-row { border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 11px; background: #fff; cursor: pointer; }
-.owner-row:hover { background: #f8fafc; border-color: #cbd5e1; }
-.owner-row-selected { border-color: #2563eb; background: #eff6ff; }
-.owner-kv { display: grid; gap: 6px; margin: 0 0 10px; }
-.owner-kv > div { display: grid; grid-template-columns: 180px 1fr; gap: 8px; }
-.owner-kv dt { color: #64748b; }
-.owner-kv dd { margin: 0; overflow-wrap: anywhere; }
-.owner-kv code { font-size: 12px; background: #f1f5f9; padding: 1px 5px; border-radius: 4px; }
-.owner-status { padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; }
-.owner-status-error { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
-.owner-status-ok { border-color: #86efac; background: #f0fdf4; color: #166534; }
-.owner-unknown { color: #94a3b8; border-bottom: 1px dotted #94a3b8; }
-.owner-note { color: #64748b; font-size: 12px; }
-.owner-btn { font: inherit; font-weight: 500; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: #1e293b; cursor: pointer; }
-.owner-btn:hover:not(:disabled) { background: #f1f5f9; }
-.owner-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.owner-btn-primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
-.owner-btn-primary:hover:not(:disabled) { background: #1e40af; }
-.owner-back { display: none; margin-bottom: 8px; }
-.owner-row-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-.owner-preview { border: 1px solid #bfdbfe; background: #eff6ff; border-radius: 8px; padding: 10px 12px; margin-top: 10px; }
-.owner-preview-title { font-weight: 600; margin-bottom: 6px; color: #1e3a8a; }
-.owner-confirm { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; }
-.owner-command { margin-top: 12px; }
-.owner-form { display: grid; gap: 10px; margin: 10px 0; }
-.owner-form label { display: grid; gap: 4px; color: #334155; font-size: 12px; font-weight: 500; }
-.owner-form input, .owner-form select, .owner-form textarea { font: inherit; font-weight: 400; padding: 6px 9px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #0f172a; }
-.owner-table { border-collapse: collapse; width: 100%; font-size: 12px; background: #fff; border-radius: 8px; overflow: hidden; }
-.owner-table th, .owner-table td { border: 1px solid #e2e8f0; padding: 7px 9px; text-align: left; vertical-align: top; }
-.owner-table th { background: #f8fafc; font-weight: 600; color: #334155; }
-.owner-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-.owner-card-head h3 { margin: 0; font-size: 14px; }
-.owner-card-free { border-color: #0f766e; background: #f0fdfa; }
-.owner-pool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 10px 0 16px; }
-.owner-form-grid { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
-.owner-app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 6px; margin-top: 8px; }
-.owner-app-chip { display: flex !important; flex-direction: row; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid #cbd5e1; border-radius: 7px; background: #f8fafc; cursor: pointer; font-weight: 500; color: #1e293b; }
-.owner-app-chip:hover { background: #eff6ff; border-color: #93c5fd; }
-.owner-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
-.owner-badge-ok { background: #dcfce7; color: #166534; }
-.owner-badge-warn { background: #fef3c7; color: #92400e; }
-.owner-badge-danger { background: #fee2e2; color: #991b1b; }
-.owner-badge-free { background: #ccfbf1; color: #0f766e; }
-.owner-admin { --owner-surface: var(--color-surface, #fff); --owner-base: var(--color-surface-2, #f8fafc); --owner-ink: var(--color-ink, #0f172a); --owner-muted: var(--color-ink-muted, #475569); --owner-edge: var(--color-edge, #cbd5e1); --owner-accent: var(--color-accent, #1d4ed8); color: var(--owner-ink); background: var(--owner-base); }
-.owner-admin :is(.owner-topbar, .owner-nav, .owner-card, .owner-status:not(.owner-status-error, .owner-status-ok), .owner-row, .owner-form input, .owner-form select, .owner-form textarea, .owner-interval select, .owner-table, .owner-limit-input, .owner-btn:not(.owner-btn-primary)) { background: var(--owner-surface); color: var(--owner-ink); border-color: var(--owner-edge); }
-.owner-admin :is(.owner-preview, .owner-table th, .owner-kv code, .owner-search, .owner-app-chip) { color: var(--owner-ink); background: var(--owner-base); border-color: var(--owner-edge); }
-.owner-admin :is(.owner-brand, .owner-section h2, .owner-section h3, .owner-preview-title, .owner-nav-item) { color: var(--owner-ink); }
-.owner-admin :is(.owner-note, .owner-kv dt, .owner-interval, .owner-tz, .owner-freshness, .owner-form label) { color: var(--owner-muted); }
-.owner-admin :is(.owner-nav-item:hover, .owner-nav-active, .owner-btn:not(.owner-btn-primary):hover:not(:disabled), .owner-row:hover, .owner-row-selected, .owner-app-chip:hover) { background: color-mix(in srgb, var(--owner-accent) 12%, var(--owner-surface)); color: var(--owner-ink); }
-.owner-admin :is(.owner-card, .owner-table) { box-shadow: none; }
-.owner-admin .owner-table :is(th, td) { border: 0; border-bottom: 1px solid var(--owner-edge); overflow-wrap: anywhere; }
-.owner-admin .owner-table td { border-color: var(--owner-edge); }
-.owner-admin .owner-card-free { border-inline-start: 3px solid #0d9488; }
-.owner-admin .owner-card-head { align-items: baseline; }
-.owner-admin :is(.owner-section, .owner-card) p { margin: 0; }
-.owner-stack { display: grid; min-width: 0; gap: 12px; }
-.owner-actions-inline { margin-top: 0; align-items: center; }
-.owner-table-scroll { max-width: 100%; overflow: auto; }
-.owner-limit-input { width: 7.5em; min-width: 0; font: inherit; border: 1px solid var(--owner-edge, #cbd5e1); border-radius: 6px; padding: 5px 7px; }
-.owner-form .owner-inline-check { display: flex; gap: 6px; align-items: center; }
-.owner-form :is(input, select, textarea), .owner-form label { min-width: 0; }
-.owner-form-grid { grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
-.owner-pool-grid { grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); }
-.owner-fieldset { min-width: 0; padding: 8px 12px; border: 1px solid var(--owner-edge, #cbd5e1); border-radius: 6px; }
-.owner-editor-list { list-style: none; margin: 0; padding: 0; }
-.owner-editor-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 8px; border-bottom: 1px solid var(--owner-edge, #cbd5e1); }
-.owner-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 10px 20px; padding-block: 12px; margin: 0; border-block: 1px solid var(--owner-edge); }
-.owner-metrics dt, .owner-metrics small { font-size: 12px; color: var(--owner-muted); }
-.owner-metrics dd { font-family: 'Rox Mono', ui-monospace, monospace; font-size: 23px; margin: 0; }
-.owner-overview-pool { display: grid; align-content: start; gap: 8px; }
-.owner-pool-reading strong { display: block; font-family: 'Rox Mono', ui-monospace, monospace; font-size: 19px; }
-.owner-pool-reading span { color: var(--owner-muted); }
-.owner-pool-meter { width: 100%; height: 12px; accent-color: var(--owner-accent); }
-.owner-pool-meter::-webkit-meter-bar { background: var(--owner-base); border-color: var(--owner-edge); }
-.owner-pool-meter::-webkit-meter-optimum-value { background: var(--owner-accent); }
-.owner-pool-foot { display: flex; flex-wrap: wrap; gap: 5px 12px; align-items: baseline; }
-@media (max-width: 760px) {
-  .owner-split-open .owner-list { display: none; }
-  .owner-split .owner-card { flex-basis: 100%; }
-  .owner-split-open .owner-back { display: inline-block; }
-  .owner-nav { flex-direction: row; overflow-x: auto; min-width: 0; border-right: none; border-bottom: 1px solid #e2e8f0; }
-  .owner-body { flex-direction: column; }
-  .owner-main { padding: 12px; }
-  .owner-nav-item { white-space: nowrap; }
-  .owner-kv > div { grid-template-columns: minmax(90px, 40%) minmax(0, 1fr); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .owner-admin * { transition: none !important; animation: none !important; }
-}
-@media screen and (prefers-reduced-motion: no-preference) {
-  .owner-row, .owner-btn, .owner-app-chip { transition: background-color 120ms ease, border-color 120ms ease; }
-}
-`;

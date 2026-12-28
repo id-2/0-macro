@@ -89,6 +89,7 @@ import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { onElementConnect } from '@core/util/onElementConnect';
 import { bufToString } from '@core/util/string';
+import { useDocTags } from '@property/tags';
 import type { LoroManager } from '@rox-one/collaboration/collab/manager';
 import {
   $isInlineSearchNode,
@@ -96,7 +97,6 @@ import {
   type PeerIdValidator,
 } from '@rox-one/lexical-core';
 import { Telemetry } from '@rox-one/observability';
-import { useDocTags } from '@property/tags';
 import { EntityType } from '@service-properties/generated/schemas/entityType';
 import { isIOS } from '@solid-primitives/platform';
 import { createCallback } from '@solid-primitives/rootless';
@@ -127,16 +127,10 @@ false && fileFolderDrop;
 const EDITOR_CLICK_TARGET_HEIGHT = 80;
 
 function getBlankMarkdownPlaceholder(canEdit: boolean) {
-  if (!canEdit) return 'This document is blank...';
-
-  const hints = [
-    "'/' for commands",
-    "'@' to reference files",
-    "';' for snippets",
-  ];
-  if (ENABLE_MARKDOWN_AI_GENERATE) hints.push("'space' for AI writing");
-
-  return `Press ${hints.join(', ')}...`;
+  if (!canEdit) return t('tasksProjects.blankReadOnly');
+  return ENABLE_MARKDOWN_AI_GENERATE
+    ? t('tasksProjects.blankHintsWithAi')
+    : t('tasksProjects.blankHints');
 }
 
 export function MarkdownEditor(props: {

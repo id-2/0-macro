@@ -1,4 +1,14 @@
 use super::*;
+use agent_runtime_protocol_core::channel::Channel;
+use agent_runtime_protocol_core::schema::executor::{
+    ExecutorCapabilities, ExecutorCapability, ExecutorLeaseScope, ExecutorRequest,
+    ExecutorRequestPayload, ExecutorResponse, ExecutorResponsePayload, FilesRequest,
+    LeaseChannelAddress, WorktreeRequest, WorktreeResponse,
+};
+use agent_runtime_protocol_core::schema::v0::{
+    RUNTIME_ACCEPTS_HEADER, ToRuntimeMessage, ToServerMessage,
+};
+use agent_runtime_protocol_outbound::websocket::connect_runtime;
 use futures::StreamExt as _;
 use harness_id::HarnessId;
 use tokio::net::TcpListener;
@@ -233,4 +243,203 @@ async fn the_agent_starts_while_the_runtime_dials() {
         .unwrap();
     assert_eq!(line, "up\n");
     let (_socket, _) = listener.accept().await.unwrap();
+}
+
+/// The service's end of one real dial: the capability header it was sent and
+/// the socket behind it.
+struct Gateway {
+    accepts: String,
+    to_runtime: tokio::sync::mpsc::UnboundedSender<ToRuntimeMessage>,
+    from_runtime: tokio::sync::mpsc::UnboundedReceiver<ToServerMessage>,
+}
+
+impl Gateway {
+    #[expect(
+        clippy::result_large_err,
+        reason = "the handshake callback's error type is fixed by tungstenite's Callback trait"
+    )]
+    async fn accept(listener: &TcpListener) -> Self {
+        let (socket, _) = listener.accept().await.unwrap();
+        let mut accepts = String::new();
+        let stream = tokio_tungstenite::accept_hdr_async(
+            socket,
+            |request: &tungstenite::handshake::server::Request, response| {
+                accepts = request.headers()[RUNTIME_ACCEPTS_HEADER]
+                    .to_str()
+                    .unwrap()
+                    .to_owned();
+                Ok(response)
+            },
+        )
+        .await
+        .unwrap();
+        let Channel { tx, rx } = connect_runtime(stream);
+        Self {
+            accepts,
+            to_runtime: tx,
+            from_runtime: rx,
+        }
+    }
+
+    fn send(&self, request_id: &str, lease: &str, payload: ExecutorRequestPayload) {
+        self.to_runtime
+            .send(ToRuntimeMessage::ExecutorRequest(Box::new(
+                ExecutorRequest {
+                    request_id: request_id.to_owned(),
+                    channel: LeaseChannelAddress::new(lease, 1, "harness", "conn"),
+                    payload,
+                },
+            )))
+            .unwrap();
+    }
+
+    async fn response(&mut self) -> ExecutorResponse {
+        let wait = async {
+            loop {
+                match self.from_runtime.recv().await.expect("the runtime is up") {
+                    ToServerMessage::ExecutorResponse(response) => break *response,
+                    _ => continue,
+                }
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(20), wait)
+            .await
+            .expect("the runtime answers")
+    }
+
+    async fn ask(
+        &mut self,
+        request_id: &str,
+        lease: &str,
+        payload: ExecutorRequestPayload,
+    ) -> ExecutorResponsePayload {
+        self.send(request_id, lease, payload);
+        let response = self.response().await;
+        assert_eq!(response.request_id, request_id);
+        response.payload
+    }
+}
+
+fn open_directory_lease(resource_kind: &str, root: &Path) -> ExecutorRequestPayload {
+    ExecutorRequestPayload::LeaseOpen {
+        profile_id: "profile".to_owned(),
+        install_id: "install".to_owned(),
+        authority_epoch: 0,
+        resource_kind: resource_kind.to_owned(),
+        resource_key: root.display().to_string(),
+        exclusive: false,
+        ttl_seconds: 60,
+        scope: ExecutorLeaseScope::PathPrefix {
+            prefix: root.display().to_string(),
+        },
+    }
+}
+
+fn git(repo: &Path, args: &[&str]) {
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+        .args(["-c", "commit.gpgsign=false"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "git {args:?}: {output:?}");
+}
+
+/// A repository with one commit, at its canonical path.
+fn repository(directory: &tempfile::TempDir) -> PathBuf {
+    let repo = directory.path().canonicalize().unwrap();
+    git(&repo, &["init", "-q"]);
+    std::fs::write(repo.join("README.md"), "hello\n").unwrap();
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-q", "-m", "first"]);
+    repo
+}
+
+#[tokio::test]
+async fn the_daemon_serves_git_worktrees_and_files_it_advertises() {
+    let directory = tempfile::tempdir().unwrap();
+    let repo = repository(&directory);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let _runtime = start_runtime(&listener);
+    let mut gateway = Gateway::accept(&listener).await;
+    let advertised = ExecutorCapabilities::from_header_tokens(gateway.accepts.split(','));
+    assert!(advertised.supports(ExecutorCapability::Worktree));
+    assert!(advertised.supports(ExecutorCapability::Files));
+
+    let opened = gateway
+        .ask("open", "lease", open_directory_lease("worktree", &repo))
+        .await;
+    assert!(
+        matches!(opened, ExecutorResponsePayload::LeaseOpened { .. }),
+        "got {opened:?}"
+    );
+
+    let created = gateway
+        .ask(
+            "create",
+            "lease",
+            ExecutorRequestPayload::Worktree(WorktreeRequest::Create {
+                repo_root: repo.display().to_string(),
+                name: "task-1".to_owned(),
+                base_ref: "HEAD".to_owned(),
+            }),
+        )
+        .await;
+    let worktree = repo.join(".agents/worktrees/task-1");
+    match created {
+        ExecutorResponsePayload::Worktree(WorktreeResponse::Created { path, .. }) => {
+            assert_eq!(Path::new(&path), worktree);
+        }
+        other => panic!("got {other:?}"),
+    }
+    assert!(worktree.join("README.md").is_file());
+
+    let stat = gateway
+        .ask(
+            "stat",
+            "lease",
+            ExecutorRequestPayload::Files(FilesRequest::Stat {
+                path: "README.md".to_owned(),
+            }),
+        )
+        .await;
+    assert!(
+        matches!(stat, ExecutorResponsePayload::Files(_)),
+        "got {stat:?}"
+    );
+
+    let removed = gateway
+        .ask(
+            "remove",
+            "lease",
+            ExecutorRequestPayload::Worktree(WorktreeRequest::Remove { force: false }),
+        )
+        .await;
+    assert_eq!(
+        removed,
+        ExecutorResponsePayload::Worktree(WorktreeResponse::Removed)
+    );
+    assert!(!worktree.exists());
+}
+
+/// The terminal and SSH adapters the daemon is built with are test doubles: the
+/// terminal echoes input without running it, and SSH knows no hosts. The
+/// provider CLI adapter has no binaries configured.
+#[tokio::test]
+async fn the_daemon_does_not_advertise_what_it_cannot_run() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let _runtime = start_runtime(&listener);
+    let gateway = Gateway::accept(&listener).await;
+    let advertised = ExecutorCapabilities::from_header_tokens(gateway.accepts.split(','));
+    for capability in [
+        ExecutorCapability::Terminal,
+        ExecutorCapability::SshEnv,
+        ExecutorCapability::ProviderCli,
+        ExecutorCapability::Browser,
+        ExecutorCapability::DesktopCua,
+    ] {
+        assert!(!advertised.supports(capability), "{capability:?}");
+    }
 }

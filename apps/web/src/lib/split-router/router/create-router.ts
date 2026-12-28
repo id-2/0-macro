@@ -179,6 +179,7 @@ export function createSplitRouter(options: SplitRouterOptions) {
     discardPanes: layout.discard,
     layoutFromHref: layout.fromHref,
     layoutHref: layout.href,
+    portableLayout: layout.portable,
     createPaneId: panes.createPaneId,
     activatePane: panes.activate,
     registerGuard: guards.register,

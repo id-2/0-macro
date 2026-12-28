@@ -1,4 +1,5 @@
 import { useOpenAgentDm } from '@app/features/agent-dms/open-agent-dm';
+import { ObjectAccessRequests } from '@app/features/agent-requests/views/object-access-requests';
 import {
   type AgentKind,
   isCoderHarness,
@@ -27,7 +28,11 @@ import { RoxMark } from '@core/component/RoxMark';
 import { toast } from '@core/component/Toast/Toast';
 import { displayName } from '@core/constant/brand';
 import { ENABLE_AGENT_DMS } from '@core/constant/featureFlags';
-import { ROX_AGENT_BOT_ID, ROX_HARNESS_NAME } from '@core/constant/macroAgent';
+import {
+  ROX_AGENT_BOT_ID,
+  ROX_AGENT_HANDLE,
+  ROX_HARNESS_NAME,
+} from '@core/constant/macroAgent';
 import { ROX_NEW_BOT_ID } from '@core/constant/macroNew';
 import { useChannelDirectory } from '@core/context/channels';
 import { useUserId } from '@core/context/user';
@@ -102,6 +107,7 @@ import {
 } from './agentSettingsState';
 import { ConnectorAppPicker } from './ConnectorAppPicker';
 import { CursorConnectPage } from './CursorConnectPage';
+import { AgentObjectAccessSetting } from './components/agent-object-access-setting';
 import { AgentSetupStrips } from './components/agent-setup-strips';
 import { AutoArchiveSetting } from './components/auto-archive-setting';
 import { CodingPreferencesSetting } from './components/coding-preferences-setting';
@@ -179,7 +185,7 @@ function macroAgentSummary(): AgentSummary {
   return {
     id: ROX_AGENT_BOT_ID,
     name: displayName,
-    tag: 'macro',
+    tag: ROX_AGENT_HANDLE,
     instructions: '',
     whereItRuns: t('settingsAgents.inMacro').replace(/\bMacro\b/g, displayName),
     defaultModel: MODEL_PRETTYNAME[Model.sonnet55],
@@ -557,6 +563,8 @@ export function Agents(props: {
             </SettingsSurface>
           </section>
 
+          <ObjectAccessRequests />
+          <AgentObjectAccessSetting />
           <CodingPreferencesSetting />
           <AutoArchiveSetting />
         </SettingsPage>

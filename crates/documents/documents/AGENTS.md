@@ -29,6 +29,10 @@ Photoshop). Layers: [`core`](core/AGENTS.md), [`inbound`](inbound/AGENTS.md), [`
   `soft_delete_document`; keep all three in step. New file-version writers take
   `save_document`'s row lock. Link attachments only via
   `link_live_document_email`, whose lock orders the link against the drain.
+- Every upload that stays in storage is recorded once in
+  `document_storage_usage` (`storage_usage::StorageUsageRepo`); triggers keep
+  `storage_accounts.used_bytes` in step. Never write that counter for a
+  document yourself. Earlier uploads: [recount](../../../docs/runbooks/storage-usage-recount.md).
 - Presentation writes are conditional on the version read
   (`save_document_if_latest`); a newer version means retry or 409, never overwrite.
 - Wire `DocumentAudience` wherever sharing can change, so `document.updated`

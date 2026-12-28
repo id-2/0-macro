@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { NotifEvent } from '@service-notification/generated/schemas/notifEvent';
 
 /**
@@ -23,10 +24,10 @@ export function isEntityDiscussionEvent(
 export function entityDiscussionVerb(metadata: EntityDiscussionEvent): string {
   switch (metadata.content.reason) {
     case 'mention':
-      return 'mentioned you';
+      return t('notificationText.mentionedYou');
     case 'reply':
-      return 'replied';
+      return t('notificationText.replied');
     default:
-      return 'commented';
+      return t('notificationText.commented');
   }
 }

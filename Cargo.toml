@@ -23,6 +23,9 @@ members = [
   "crates/accounts/gtm_invite/core",
   "crates/accounts/gtm_invite/inbound",
   "crates/accounts/gtm_invite/outbound",
+  "crates/accounts/home_layouts/core",
+  "crates/accounts/home_layouts/inbound",
+  "crates/accounts/home_layouts/outbound",
   "crates/accounts/last_online_tracker/core",
   "crates/accounts/last_online_tracker/inbound",
   "crates/accounts/last_online_tracker/outbound",
@@ -45,6 +48,9 @@ members = [
   "crates/accounts/user_language/core",
   "crates/accounts/user_language/inbound",
   "crates/accounts/user_language/outbound",
+  "crates/accounts/workspace_layouts/core",
+  "crates/accounts/workspace_layouts/inbound",
+  "crates/accounts/workspace_layouts/outbound",
   "crates/ai/cloud_agents/bots/core",
   "crates/ai/cloud_agents/bots/inbound",
   "crates/ai/cloud_agents/bots/outbound",
@@ -112,6 +118,9 @@ members = [
   "crates/ai/sessions/agent_changes/core",
   "crates/ai/sessions/agent_changes/inbound",
   "crates/ai/sessions/agent_changes/outbound",
+  "crates/ai/sessions/agent_evidence/core",
+  "crates/ai/sessions/agent_evidence/inbound",
+  "crates/ai/sessions/agent_evidence/outbound",
   "crates/ai/sessions/agent_harness/core",
   "crates/ai/sessions/agent_harness/inbound",
   "crates/ai/sessions/agent_harness/outbound",
@@ -149,9 +158,6 @@ members = [
   "crates/ai/teammates/agent_approvals/core",
   "crates/ai/teammates/agent_approvals/inbound",
   "crates/ai/teammates/agent_approvals/outbound",
-  "crates/ai/teammates/agent_object_access/core",
-  "crates/ai/teammates/agent_object_access/inbound",
-  "crates/ai/teammates/agent_object_access/outbound",
   "crates/ai/teammates/agent_credentials",
   "crates/ai/teammates/agent_egress/core",
   "crates/ai/teammates/agent_egress/inbound",
@@ -166,6 +172,9 @@ members = [
   "crates/ai/teammates/agent_mailbox/core",
   "crates/ai/teammates/agent_mailbox/inbound",
   "crates/ai/teammates/agent_mailbox/outbound",
+  "crates/ai/teammates/agent_object_access/core",
+  "crates/ai/teammates/agent_object_access/inbound",
+  "crates/ai/teammates/agent_object_access/outbound",
   "crates/ai/teammates/brain_gateway/core",
   "crates/ai/teammates/brain_gateway/inbound",
   "crates/ai/teammates/brain_gateway/outbound",
@@ -251,6 +260,9 @@ members = [
   "crates/comms/slack_integration/core",
   "crates/comms/slack_integration/inbound",
   "crates/comms/slack_integration/outbound",
+  "crates/comms/support_desk/core",
+  "crates/comms/support_desk/inbound",
+  "crates/comms/support_desk/outbound",
   "crates/comms/whatsapp/whatsapp_linked/core",
   "crates/comms/whatsapp/whatsapp_linked/inbound",
   "crates/comms/whatsapp/whatsapp_linked/outbound",
@@ -1036,9 +1048,6 @@ agent_approval_events = { path = "crates/ai/teammates/agent_approval_events" }
 agent_approvals_core = { path = "crates/ai/teammates/agent_approvals/core" }
 agent_approvals_inbound = { path = "crates/ai/teammates/agent_approvals/inbound" }
 agent_approvals_outbound = { path = "crates/ai/teammates/agent_approvals/outbound" }
-agent_object_access_core = { path = "crates/ai/teammates/agent_object_access/core" }
-agent_object_access_inbound = { path = "crates/ai/teammates/agent_object_access/inbound" }
-agent_object_access_outbound = { path = "crates/ai/teammates/agent_object_access/outbound" }
 agent_attribution = { path = "crates/types/models/agent_attribution" }
 agent_changes_core = { path = "crates/ai/sessions/agent_changes/core", default-features = false }
 agent_changes_inbound = { path = "crates/ai/sessions/agent_changes/inbound", default-features = false }
@@ -1053,6 +1062,9 @@ agent_credentials = { path = "crates/ai/teammates/agent_credentials" }
 agent_egress_core = { path = "crates/ai/teammates/agent_egress/core", default-features = false }
 agent_egress_inbound = { path = "crates/ai/teammates/agent_egress/inbound", default-features = false }
 agent_egress_outbound = { path = "crates/ai/teammates/agent_egress/outbound", default-features = false }
+agent_evidence_core = { path = "crates/ai/sessions/agent_evidence/core", default-features = false }
+agent_evidence_inbound = { path = "crates/ai/sessions/agent_evidence/inbound", default-features = false }
+agent_evidence_outbound = { path = "crates/ai/sessions/agent_evidence/outbound", default-features = false }
 agent_fold_core = { path = "crates/ai/folds/agent_fold/core", default-features = false }
 agent_fold_inbound = { path = "crates/ai/folds/agent_fold/inbound", default-features = false }
 agent_git_core = { path = "crates/ai/teammates/agent_git/core", default-features = false }
@@ -1072,6 +1084,9 @@ agent_mailbox_core = { path = "crates/ai/teammates/agent_mailbox/core", default-
 agent_mailbox_fake_vendor = { path = "crates/testing/agent_mailbox_fake_vendor" }
 agent_mailbox_inbound = { path = "crates/ai/teammates/agent_mailbox/inbound", default-features = false }
 agent_mailbox_outbound = { path = "crates/ai/teammates/agent_mailbox/outbound", default-features = false }
+agent_object_access_core = { path = "crates/ai/teammates/agent_object_access/core" }
+agent_object_access_inbound = { path = "crates/ai/teammates/agent_object_access/inbound" }
+agent_object_access_outbound = { path = "crates/ai/teammates/agent_object_access/outbound" }
 agent_preview_core = { path = "crates/ai/sessions/agent_preview/core", default-features = false }
 agent_preview_inbound = { path = "crates/ai/sessions/agent_preview/inbound", default-features = false }
 agent_preview_outbound = { path = "crates/ai/sessions/agent_preview/outbound", default-features = false }
@@ -1342,6 +1357,9 @@ harnessd_protocol = { path = "crates/ai/teammates/harnessd_protocol" }
 harnesses_core = { path = "crates/ai/cloud_agents/harnesses/core", default-features = false }
 harnesses_inbound = { path = "crates/ai/cloud_agents/harnesses/inbound", default-features = false }
 harnesses_outbound = { path = "crates/ai/cloud_agents/harnesses/outbound", default-features = false }
+home_layouts_core = { path = "crates/accounts/home_layouts/core", default-features = false }
+home_layouts_inbound = { path = "crates/accounts/home_layouts/inbound", default-features = false }
+home_layouts_outbound = { path = "crates/accounts/home_layouts/outbound", default-features = false }
 hosted_runtimes_core = { path = "crates/ai/teammates/hosted_runtimes/core", default-features = false }
 hosted_runtimes_inbound = { path = "crates/ai/teammates/hosted_runtimes/inbound", default-features = false }
 hosted_runtimes_outbound = { path = "crates/ai/teammates/hosted_runtimes/outbound", default-features = false }
@@ -1568,6 +1586,9 @@ suggestions_core = { path = "crates/ai/suggestions/suggestions/core", default-fe
 suggestions_db_utils = { path = "crates/ai/suggestions/suggestions_db_utils" }
 suggestions_inbound = { path = "crates/ai/suggestions/suggestions/inbound", default-features = false }
 suggestions_outbound = { path = "crates/ai/suggestions/suggestions/outbound", default-features = false }
+support_desk_core = { path = "crates/comms/support_desk/core", default-features = false }
+support_desk_inbound = { path = "crates/comms/support_desk/inbound", default-features = false }
+support_desk_outbound = { path = "crates/comms/support_desk/outbound", default-features = false }
 sync_service_bebop_schema = { path = "services/sync_service/bebop_schema" }
 sync_service_client = { path = "crates/clients/services/sync_service_client" }
 system_properties_core = { path = "crates/databases/system_properties/core", default-features = false }
@@ -1641,6 +1662,9 @@ whatsmeow_proto = { path = "crates/comms/whatsapp/whatsmeow_proto" }
 whatsmeow_signal = { path = "crates/comms/whatsapp/whatsmeow_signal" }
 work_feed_core = { path = "crates/search/feeds/work_feed/core", default-features = false }
 worker_rs_otel = { path = "crates/platform/telemetry/worker_rs_otel" }
+workspace_layouts_core = { path = "crates/accounts/workspace_layouts/core", default-features = false }
+workspace_layouts_inbound = { path = "crates/accounts/workspace_layouts/inbound", default-features = false }
+workspace_layouts_outbound = { path = "crates/accounts/workspace_layouts/outbound", default-features = false }
 xtask_graph = { path = "tooling/xtask/crates/xtask_graph" }
 xtask_local_telemetry = { path = "tooling/xtask/crates/xtask_local_telemetry" }
 xtask_paths = { path = "tooling/xtask/crates/xtask_paths" }

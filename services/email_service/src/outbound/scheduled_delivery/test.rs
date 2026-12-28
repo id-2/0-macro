@@ -7,7 +7,7 @@ use {
     email_core::scheduled_delivery::SubmissionError,
 };
 
-use super::{apply_sent_ids, classify_preparation_error, classify_submission_error};
+use super::{apply_sent_ids, classify_preparation_error, classify_submission_error, may_resubmit};
 
 #[test]
 fn response_decode_failure_is_ambiguous_only_after_submission() {
@@ -22,6 +22,17 @@ fn response_decode_failure_is_ambiguous_only_after_submission() {
         classify_submission_error(error),
         SubmissionError::Uncertain(_)
     ));
+}
+
+#[test]
+fn a_rox_send_is_repeated_only_while_its_key_is_kept() {
+    let now = chrono::Utc::now();
+    let hours_ago = |hours| Some(now - chrono::Duration::hours(hours));
+    assert!(may_resubmit(hours_ago(0), now));
+    assert!(may_resubmit(hours_ago(22), now));
+    assert!(!may_resubmit(hours_ago(23), now));
+    // A claim from before submissions were recorded.
+    assert!(!may_resubmit(None, now));
 }
 
 #[test]

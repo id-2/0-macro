@@ -313,6 +313,26 @@ python3 -m rox_automation.release --config "$ROX_RELEASE_CONFIG" verify \
   --source "$ROX_RELEASE_SOURCE" --sha "$ROX_RELEASE_SHA"
 ```
 
+A live build whose manifest `gitSha` is a label instead of a commit has no Git
+identity, so `inspect` refuses it by default. Its bytes are then the only
+identity it has, and may be the only copy of that version. Confirm in the
+serving directory which build it is, find and save its source if it exists,
+then name the exact label:
+
+```sh
+python3 -m rox_automation.release --config "$ROX_RELEASE_CONFIG" inspect \
+  --source "$ROX_RELEASE_SOURCE" --sha "$ROX_RELEASE_SHA" \
+  --live-label "$ROX_LIVE_LABEL"
+```
+
+The result reports `"currentIdentity": "content"` and `currentPayloadSha256`, a
+digest of every live path, size and hash. Pass that digest to `publish` as
+`--expected-payload` together with `--expected-index`. Publication refuses such
+a predecessor without the digest, or if any live file changed since the review.
+It snapshots the reviewed files before the first write and records the label and
+digest as `predecessor` in the receipt, so `rollback` restores exactly those
+files. A manifest without a `gitSha` stays blocked.
+
 Publication holds one filesystem lock, checks the exact artifact, current
 index, and live `index.html`/`bundle-manifest.json` `rox-bundle-build`
 consistency, refuses to proceed if any release for the target remains in an
@@ -446,8 +466,9 @@ out of Git and out of release artifacts in every case.
 
 ### Activation boundary
 
-These commands are not wired to the daemon's `in_review` state or GitHub push
-events. Before enabling unattended execution, accept the installed intake
+The daemon's [review sequence](linear-slack-automation.md#review-merge-release-next-task)
+can start these commands once per merge SHA through `ROX_RELEASE_CMD`. It is off
+by default. Before enabling unattended execution, accept the installed intake
 version, single dispatcher, claim fencing, review/CI gates, authorized host
 access, host resource limits, and a complete release/verification/recovery run.
 Missing evidence leaves the release blocked; adding a schedule does not satisfy

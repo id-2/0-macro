@@ -7073,6 +7073,11 @@ export type CreateKbRecordCommand = {
      */
     rawEml?: string | null;
     /**
+     * Registered document object (block) this record quotes. The caller must be able to view the
+     * document that holds it.
+     */
+    sourceObjectId?: string | null;
+    /**
      * Origin URL (for Web Clipper payloads).
      */
     sourceUrl?: string | null;
@@ -13153,7 +13158,7 @@ export type ExtensionApplyOutcome = {
      */
     application: ExtensionApplication;
     /**
-     * The bot the operation created.
+     * The bot created or reused.
      */
     botId?: string | null;
     /**
@@ -13436,6 +13441,13 @@ export type ExtensionCatalogItem = {
      * i18n key of the one-line summary.
      */
     summaryKey: string;
+    /**
+     * Manifest of the locally signed test bundle, which no app build contains. Absent for every
+     * other package: the app has their manifests.
+     */
+    manifest?: {
+        [key: string]: unknown;
+    } | null;
 };
 
 /**
@@ -14171,6 +14183,34 @@ export type ExtensionSafeModeReason = 'manual' | 'launch' | 'crash_loop' | 'agen
  */
 export type ExtensionSafeModeState = {
     safeMode?: null | ExtensionSafeMode;
+};
+
+/**
+ * Web code of the test bundle, served as data to an app build that does not contain it.
+ */
+export type ExtensionTestBundle = {
+    /**
+     * The published manifest.
+     */
+    manifest: {
+        [key: string]: unknown;
+    };
+    /**
+     * Package id.
+     */
+    packageId: string;
+    /**
+     * Release version.
+     */
+    version: string;
+    /**
+     * Lower-case hex SHA-256 of `workerSource`.
+     */
+    workerSha256: string;
+    /**
+     * JavaScript of the sandbox worker.
+     */
+    workerSource: string;
 };
 
 /**
@@ -18356,6 +18396,11 @@ export type KbRecordDetail = {
      * Structured provenance metadata (`png` dimensions, clipper metadata, etc.).
      */
     sourceMeta: unknown;
+    /**
+     * Document object (block) this record quotes, for its permanent link. Absent when the block
+     * is gone or the caller cannot view the document that holds it.
+     */
+    sourceObjectId?: string | null;
     /**
      * Origin URL when captured from the web.
      */
@@ -31779,6 +31824,29 @@ export type ThreadChannelShare = {
 };
 
 /**
+ * Where a document discussion goes when the text it marks moves.
+ */
+export type ThreadMove = {
+    /**
+     * Document that now holds the marked text. The discussion's own document
+     * puts a detached discussion back on its text.
+     */
+    document_id: string;
+    /**
+     * Mark that covers the text there.
+     */
+    mark_id: string;
+    /**
+     * The marked text; trimmed and bounded like a new discussion's.
+     */
+    marked_text?: string | null;
+    /**
+     * Client nonce for the shared thread update events.
+     */
+    nonce?: string | null;
+};
+
+/**
  * The thread a session was opened from, when it was.
  */
 export type ThreadOrigin = {
@@ -41748,6 +41816,10 @@ export type GetBatchPreviewHandlerData = {
 };
 
 export type GetBatchPreviewHandlerErrors = {
+    /**
+     * document_ids exceeds MAX_PREVIEW_IDS
+     */
+    400: GenericErrorResponse;
     401: GenericErrorResponse;
     404: GenericErrorResponse;
     500: GenericErrorResponse;
@@ -44627,6 +44699,30 @@ export type ExtensionsSafeModeExitResponses = {
 
 export type ExtensionsSafeModeExitResponse = ExtensionsSafeModeExitResponses[keyof ExtensionsSafeModeExitResponses];
 
+export type ExtensionsTestBundleData = {
+    body?: never;
+    path: {
+        package: string;
+        version: string;
+    };
+    query?: never;
+    url: '/extensions/test-bundles/{package}/{version}';
+};
+
+export type ExtensionsTestBundleErrors = {
+    403: ExtensionFailure;
+    404: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsTestBundleError = ExtensionsTestBundleErrors[keyof ExtensionsTestBundleErrors];
+
+export type ExtensionsTestBundleResponses = {
+    200: ExtensionTestBundle;
+};
+
+export type ExtensionsTestBundleResponse = ExtensionsTestBundleResponses[keyof ExtensionsTestBundleResponses];
+
 export type ExternalChatsData = {
     body?: never;
     path?: never;
@@ -47293,6 +47389,23 @@ export type EntityMessagePatchThreadResponses = {
 
 export type EntityMessagePatchThreadResponse = EntityMessagePatchThreadResponses[keyof EntityMessagePatchThreadResponses];
 
+export type EntityMessageMoveThreadData = {
+    body: ThreadMove;
+    path: {
+        parent_type: string;
+        parent_id: string;
+        id: string;
+    };
+    query?: never;
+    url: '/messages/{parent_type}/{parent_id}/threads/{id}/move';
+};
+
+export type EntityMessageMoveThreadResponses = {
+    200: ThreadState;
+};
+
+export type EntityMessageMoveThreadResponse = EntityMessageMoveThreadResponses[keyof EntityMessageMoveThreadResponses];
+
 export type MessageTimelineEntriesData = {
     body?: never;
     path: {
@@ -49168,6 +49281,10 @@ export type GetBatchProjectPreviewData = {
 };
 
 export type GetBatchProjectPreviewErrors = {
+    /**
+     * project_ids exceeds MAX_PREVIEW_IDS
+     */
+    400: GenericErrorResponse;
     401: GenericErrorResponse;
     500: GenericErrorResponse;
 };

@@ -10,11 +10,11 @@ import { createPromptRunner } from './prompt-runner';
 const MACRO: RosterAgent = {
   id: 'macro',
   kind: 'agent',
-  name: 'Macro',
+  name: 'Rox',
   handle: 'macro',
   harness: 'in-memory',
   share: 'system',
-  runtime: { label: 'Macro', connected: true },
+  runtime: { label: 'Rox', connected: true },
 };
 
 const RESEARCHER: RosterAgent = {
@@ -25,7 +25,7 @@ const RESEARCHER: RosterAgent = {
   handle: 'researcher',
   harness: 'in-memory',
   share: 'team',
-  runtime: { label: 'Macro', connected: true },
+  runtime: { label: 'Rox', connected: true },
 };
 
 const CURSOR: RosterAgent = {
@@ -71,7 +71,7 @@ function setup(overrides: Partial<PromptBlockContext> = {}) {
 }
 
 describe('createPromptRunner', () => {
-  it('starts on Auto and sends a chat prompt to Macro', async () => {
+  it('starts on Auto and sends a chat prompt to Rox', async () => {
     const { runner, started, chooseMode } = setup();
 
     expect(runner.choice()).toBe('auto');
@@ -109,7 +109,7 @@ describe('createPromptRunner', () => {
     ]);
   });
 
-  it('starts on Macro where Auto is off', async () => {
+  it('starts on Rox where Auto is off', async () => {
     const { runner, started, chooseMode } = setup({
       autoAvailable: () => false,
     });

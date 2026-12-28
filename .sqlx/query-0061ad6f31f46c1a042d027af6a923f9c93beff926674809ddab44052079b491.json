@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT document.\"updatedAt\" AS \"updated_at!\"\n                FROM \"Document\" document\n                WHERE document.id = $1 AND document.owner = $2 AND document.\"deletedAt\" IS NULL\n                  AND NOT EXISTS (\n                      SELECT 1 FROM document_sub_type\n                      WHERE document_sub_type.document_id = document.id\n                        AND document_sub_type.sub_type = 'task'\n                  )\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "updated_at!",
+        "type_info": "Timestamp"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0061ad6f31f46c1a042d027af6a923f9c93beff926674809ddab44052079b491"
+}

@@ -43,7 +43,7 @@ async function universalEmail(page: Page, subject: string): Promise<void> {
 }
 
 for (const provider of PROVIDERS) {
-  test.describe(`elsewhere in Macro, with ${anInbox(provider)}`, () => {
+  test.describe(`elsewhere in Rox, with ${anInbox(provider)}`, () => {
     test.use({ provider });
 
     // When this fails, an email written in the universal input is not sent:

@@ -1,6 +1,7 @@
 import { Button } from '@ui/components/Button';
 import { createMemo, For, Show } from 'solid-js';
 import type { SupplyDashboard, SupplyPoolRow } from './client';
+import { windowName } from './labels';
 import {
   OwnerEmpty,
   OwnerErrorView,
@@ -45,9 +46,10 @@ export function OwnerOverview() {
     <section aria-label="Обзор" class="owner-section owner-stack">
       <div class="owner-card-head">
         <div>
-          <h2>Обзор ёмкости</h2>
+          <h2>Мощность и резерв сейчас</h2>
           <p class="owner-note">
-            Текущие окна, выданные лимиты и состояние бесплатного резерва.
+            Состояние на момент снимка, а не за период сводки. У каждого пула
+            своё окно, оно указано в карточке.
           </p>
         </div>
         <Button
@@ -57,7 +59,7 @@ export function OwnerOverview() {
           onClick={supply.refetch}
           disabled={supply.loading()}
         >
-          Обновить
+          Обновить мощность
         </Button>
       </div>
       <Show
@@ -212,7 +214,7 @@ function PoolOverview(props: { pool: SupplyPoolRow; live: boolean }) {
         }
       >
         <p class="owner-note">
-          Окно {pool.window_kind} · буфер {pool.safe_buffer_pct}%
+          Окно {windowName(pool.window_kind)} · буфер {pool.safe_buffer_pct}%
         </p>
         <Show
           when={props.live && pool.capacity}

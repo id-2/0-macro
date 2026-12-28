@@ -203,7 +203,7 @@ impl CalendarMacroCallService for MockMutations {
             .push((event_id, patch, scope));
         Ok(calendar_events_core::models::CalendarEvent {
             description: Some(format!(
-                "<p>Join Macro call: <a href=\"{MEETING_URL}\">{MEETING_URL}</a></p>"
+                "<p>Join Rox call: <a href=\"{MEETING_URL}\">{MEETING_URL}</a></p>"
             )),
             ..sample_event(Vec::new())
         })
@@ -880,7 +880,7 @@ async fn create_with_a_macro_call_mints_a_meeting_and_writes_its_link_into_the_e
         draft.description.as_deref(),
         Some(
             format!(
-                "<p>Agenda</p>\n<p>Join Macro call: <a href=\"{MEETING_URL}\">{MEETING_URL}</a></p>"
+                "<p>Agenda</p>\n<p>Join Rox call: <a href=\"{MEETING_URL}\">{MEETING_URL}</a></p>"
             )
             .as_str()
         )
@@ -907,7 +907,7 @@ async fn mcp_toolset_accepts_add_macro_call() {
         .unwrap();
 
     assert_eq!(event["eventId"], Uuid::from_u128(7).to_string());
-    assert_eq!(event["macroCallUrl"], MEETING_URL);
+    assert_eq!(event["roxCallUrl"], MEETING_URL);
     assert_eq!(meeting_links.requests.lock().unwrap().len(), 1);
     assert_eq!(mutations.created.lock().unwrap().len(), 1);
 }

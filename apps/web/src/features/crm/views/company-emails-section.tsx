@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import EmptyStateEmailGraphic from '@design/empty-state-email.svg';
 import type { CrmCompanyEntity } from '@entity';
 import { Tabs } from '@ui';
@@ -28,23 +29,27 @@ export function CompanyEmailsSection(props: { company?: CrmCompanyEntity }) {
   );
 
   const emptyMessage = () => {
-    if (mail.block() === 'archived')
-      return 'Emails are hidden while this company is archived.';
-    const kind = signalView() === 'signal' ? 'signal emails' : 'emails';
-    if (view() === 'me') return `No ${kind} with this company in your inbox.`;
+    if (mail.block() === 'archived') return t('crmExtra.emailsArchivedCompany');
+    const signal = signalView() === 'signal';
+    if (view() === 'me')
+      return signal
+        ? t('crmExtra.noSignalCompanyMe')
+        : t('crmExtra.noEmailsCompanyMe');
     if (props.company?.emailSync === false) {
-      return 'Email sync is disabled for this company.';
+      return t('crmExtra.emailSyncOffCompany');
     }
-    return `No ${kind} with this company yet.`;
+    return signal
+      ? t('crmExtra.noSignalCompany')
+      : t('crmExtra.noEmailsCompany');
   };
 
   return (
     <RecordSection
-      title="Emails"
+      title={t('crmExtra.emails')}
       search={search()}
       onSearchChange={setSearch}
       createAction={{
-        label: 'New email',
+        label: t('crmExtra.newEmail'),
         disabled: props.company?.emailSync === false,
         onClick: () => crm.openEmailComposer(),
       }}
@@ -59,23 +64,23 @@ export function CompanyEmailsSection(props: { company?: CrmCompanyEntity }) {
           }}
         >
           <Tabs
-            aria-label="Email importance"
+            aria-label={t('crmExtra.emailImportance')}
             size="sm"
             touch="inset"
             options={[
-              { value: 'signal', label: 'Signal' },
-              { value: 'all', label: 'All' },
+              { value: 'signal', label: t('crmExtra.signal') },
+              { value: 'all', label: t('crmExtra.all') },
             ]}
             value={signalView()}
             onChange={setSignalView}
           />
           <Tabs
-            aria-label="Email inboxes"
+            aria-label={t('crmExtra.emailInboxes')}
             size="sm"
             touch="inset"
             options={[
-              { value: 'team', label: 'Team' },
-              { value: 'me', label: 'Me' },
+              { value: 'team', label: t('crmExtra.team') },
+              { value: 'me', label: t('crmExtra.me') },
             ]}
             value={view()}
             onChange={setView}
@@ -101,7 +106,7 @@ export function CompanyEmailsSection(props: { company?: CrmCompanyEntity }) {
               props.company?.emailSync === false
                 ? undefined
                 : {
-                    label: 'New email',
+                    label: t('crmExtra.newEmail'),
                     onClick: () => crm.openEmailComposer(),
                   }
             }

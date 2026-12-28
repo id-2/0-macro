@@ -8,6 +8,7 @@ vi.mock('@notifications/mark-row-seen', () => ({
   markRowNotificationsSeenOnOpen: vi.fn(),
 }));
 
+import { emailComposeRoute } from '@app/routes/routes';
 import type { TagSetResponse } from '@service-properties/generated/schemas/tagSetResponse';
 import { cleanup, render } from '@solidjs/testing-library';
 import { createRoot, createSignal } from 'solid-js';
@@ -30,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   /** Whether the remote flag with this PostHog key is on. */
   flag: (_key: string): boolean => true,
   tab: (): string => 'important',
+  matches: (): { id: string }[] => [],
   savedView: (): string | undefined => undefined,
   tagSets: (): TagSetResponse[] => [],
   inboxLabels: (): { id: string; fullName: string; linkId?: string }[] => [],
@@ -74,7 +76,7 @@ vi.mock('@app/lib/split-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@app/lib/split-router')>()),
   useNavigate: () => mocks.navigate,
   useRouteParams: () => mocks.useRouteParams(),
-  useMatches: () => () => [],
+  useMatches: () => () => mocks.matches(),
   usePane: () => () => 'mail-pane',
   useSplitRouter: () => ({ entry: () => undefined }),
   createSearchParams: () => [
@@ -146,6 +148,7 @@ afterEach(() => {
   mocks.flag = () => true;
   mocks.tab = () => 'important';
   mocks.savedView = () => undefined;
+  mocks.matches = () => [];
   mocks.tagSets = () => [];
   mocks.list = undefined;
 });
@@ -224,6 +227,30 @@ describe('email view inbox reconciliation', () => {
     expect(view.selectedThread()).toBeUndefined();
     expect(mocks.navigate).toHaveBeenCalledOnce();
   });
+});
+
+it('returns from a new email to the tab it was opened from', () => {
+  const [tab, setTab] = createSignal('noise');
+  const [matches, setMatches] = createSignal<{ id: string }[]>([]);
+  mocks.tab = tab;
+  mocks.matches = matches;
+  const { view } = mount();
+  view.setTab('noise');
+
+  // A new email's route names no tab, so its search reads as the default.
+  setMatches([{ id: emailComposeRoute.id }]);
+  setTab('important');
+  expect(view.state.tab).toBe('noise');
+
+  view.closeThread();
+  expect(mocks.navigate).toHaveBeenLastCalledWith(
+    expect.anything(),
+    expect.objectContaining({
+      search: expect.objectContaining({
+        mail: expect.objectContaining({ tab: 'noise' }),
+      }),
+    })
+  );
 });
 
 it('narrows a running search to the tab picked, keeping its words', () => {

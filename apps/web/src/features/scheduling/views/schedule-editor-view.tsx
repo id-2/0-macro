@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { createSignal } from 'solid-js';
 import { unwrap } from 'solid-js/store';
@@ -35,7 +36,9 @@ export function ScheduleEditor(props: {
       await props.onSave(draft());
     } catch (error) {
       setError(
-        error instanceof Error ? error.message : 'Could not save schedule.'
+        error instanceof Error
+          ? error.message
+          : t('schedulingExtra.scheduleSaveFailed')
       );
     }
   };

@@ -15,8 +15,14 @@ pub fn object_created_from_event(event: &EventBridgeEvent) -> Option<ObjectCreat
         .and_then(|object| object.get("key"))
         .and_then(|key| key.as_str())?;
 
+    let size_bytes = detail
+        .get("object")
+        .and_then(|object| object.get("size"))
+        .and_then(|size| size.as_i64());
+
     Some(ObjectCreated {
         bucket: bucket.to_string(),
         key: key.to_string(),
+        size_bytes,
     })
 }

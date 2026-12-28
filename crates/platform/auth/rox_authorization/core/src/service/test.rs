@@ -185,7 +185,7 @@ fn bot_authentication() -> BotAuthentication {
             routine_id: None,
             artifact_id: None,
             rox_user_id: RoxUserIdStr::try_from("macro|acting@example.com".to_string())
-                .expect("valid Macro user id"),
+                .expect("valid Rox user id"),
             user_context: UserContext {
                 user_id: "macro|acting@example.com".to_string(),
                 fusion_user_id: "fusion-acting-user".to_string(),

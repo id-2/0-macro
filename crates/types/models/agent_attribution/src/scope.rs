@@ -61,7 +61,8 @@ impl ArtifactScope {
 
 /// Requests that reach someone else: sending or scheduling mail, invites
 /// and calendar changes guests hear of, posts, reactions, mentions, shares,
-/// channel and call membership, team and booking settings, routines (which
+/// channel and call membership, team and booking settings, disabling or
+/// enabling a teammate and the runtimes the team may use, routines (which
 /// act later), connected apps and their tools, webhooks, pings, and fetching
 /// or searching the web, whose request carries what it's given out. Also the
 /// requests that start work with the person's full access: a new or warmed
@@ -136,6 +137,7 @@ const SENDS: &[(&str, &str)] = &[
     ("POST", "/agent-sessions/{id}/queue/{id}/steer"),
     ("POST", "/agent-sessions/{id}/tool-approvals/{id}"),
     ("POST", "/agent-sessions/{id}/reviews/{id}"),
+    ("POST", "/agent-sessions/{id}/evidence/review"),
     ("PATCH", "/agent-sessions/{id}/permissions"),
     ("POST", "/chats/{id}/tool/call"),
     ("POST", "/chats/{id}/tool/update"),
@@ -178,6 +180,23 @@ const SENDS: &[(&str, &str)] = &[
     ("POST", "/harnesses/{id}/claude-sign-out"),
     // A screen ticket is a person's, to watch or drive in their browser.
     ("POST", "/computers/{id}/screen/tickets"),
+    // A team's computers cost money and teammates run on them: a person buys,
+    // stops and gives them up in the app.
+    ("POST", "/team/computers"),
+    ("POST", "/team/computers/{id}/power"),
+    ("POST", "/team/computers/{id}/retry"),
+    ("POST", "/team/computers/{id}/setup-complete"),
+    ("POST", "/team/computers/{id}/release"),
+    // An agent teammate as the whole team sees it, the agent's own change to
+    // itself (`/team_agents/me`) included, and what a team admin sets for it.
+    // Its first report of being online tells its inviter.
+    ("POST", "/team_agents"),
+    ("DELETE", "/team_agents/{id}"),
+    ("POST", "/team_agents/me/online"),
+    ("PATCH", "/team_agents/{id}"),
+    ("PUT", "/team_agents/{id}/voice"),
+    ("PUT", "/team_agents/{id}/browser_country"),
+    ("POST", "/team_agents/{id}/mailbox/revoke"),
     ("PATCH", "/external-chats/{id}/permissions"),
     ("PATCH", "/crm/pipelines/{id}/permissions"),
     ("PATCH", "/databases/{id}/permissions"),
@@ -261,6 +280,7 @@ const SENDS: &[(&str, &str)] = &[
     ("POST", "/scheduled-actions/{id}/sponsorship/revoke"),
     ("POST", "/scheduled-actions/{id}/dry-run"),
     ("POST", "/scheduled-actions/{id}/execute"),
+    ("POST", "/scheduled-actions/{id}/plan/execute"),
     ("PUT", "/scheduled-actions/{id}/template"),
     ("POST", "/scheduled-actions/{id}/template/activate"),
     ("POST", "/call/record/{id}/decline"),
@@ -284,6 +304,10 @@ const SENDS: &[(&str, &str)] = &[
     ("PUT", "/crm/email-privacy"),
     ("PUT", "/crm/email-privacy/policy"),
     ("POST", "/team/auto-join-domain/toggle"),
+    ("POST", "/team/members/{id}/disable"),
+    ("POST", "/team/members/{id}/enable"),
+    ("PUT", "/team/runtime-presets"),
+    ("DELETE", "/team/runtime-presets"),
     ("PUT", "/scheduling/links/{id}"),
     ("PUT", "/scheduling/settings"),
     ("POST", "/github_pull_requests/draft"),
@@ -294,7 +318,8 @@ const SENDS: &[(&str, &str)] = &[
 /// deleting what a person keeps that has no trash to restore it from (files,
 /// initiatives, call records, collaborative surfaces, agent sessions,
 /// routines, a bot's memory, passwords and their one-time codes, property definitions, saved
-/// views, task and project templates, time entries and planned sessions,
+/// views, workspace layouts, task and project templates, time entries and
+/// planned sessions, the mail an import brought in,
 /// drafts, messages, external chats,
 /// connected inboxes, stored API keys and Codex sign-ins, the team's CRM
 /// stages, the account, the team and its agents), and removing a mailbox's
@@ -338,11 +363,14 @@ const PERMANENT_DELETES: &[(&str, &str)] = &[
     ("DELETE", "/time/planned/{id}"),
     ("DELETE", "/email/drafts/{id}"),
     ("DELETE", "/email/links/{id}"),
+    // Removes the messages the import created.
+    ("POST", "/email/imports/{id}/rollback"),
     ("DELETE", "/messages/{type}/{id}/items/{id}"),
     ("DELETE", "/messages/{type}/{id}/threads/{id}"),
     ("DELETE", "/call/guest-chat/{id}/messages/{id}"),
     ("DELETE", "/external-chats/{id}"),
     ("DELETE", "/user/me"),
+    ("DELETE", "/user/workspace-layouts/{id}"),
     ("DELETE", "/team"),
     ("DELETE", "/team_agents/{id}"),
 ];

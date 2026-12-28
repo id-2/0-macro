@@ -40,6 +40,9 @@ Family guide: [`entity_access`](../AGENTS.md).
   as `Arc<sqlx::Error>`; `anyhow_access_error` classifies both forms, so route
   new callers' errors through it.
 
+- Every document or email thread read passes `queries/agent_object_floor.rs`
+  (`docs/design/agent-object-access.md`); a failed check refuses.
+
 ## Checks
 
 - `cargo test -p entity_access_outbound --all-features` (`SQLX_OFFLINE`

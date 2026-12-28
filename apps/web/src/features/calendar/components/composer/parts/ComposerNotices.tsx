@@ -11,6 +11,13 @@ export function ComposerNotices() {
     model.state().outOfOffice?.autoDeclineMode !== 'decline_none';
   return (
     <>
+      <Show when={!model.isEdit()}>
+        <p class="text-xs text-ink-muted" data-calendar-draft-notice>
+          {model.controller.selectedGuests().length > 0
+            ? t('calendarExtra.draftNoticeGuests')
+            : t('calendarExtra.draftNotice')}
+        </p>
+      </Show>
       <Show when={model.options.detailsReadOnlyReason}>
         {(reason) => <p class="text-xs text-ink-muted">{reason()}</p>}
       </Show>

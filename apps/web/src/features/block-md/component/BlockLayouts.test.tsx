@@ -138,6 +138,28 @@ describe('layouts that move blocks', () => {
     expect(onField).toHaveBeenCalledWith(block, 'Due', second);
   });
 
+  it('opens up a calendar day that has more blocks than it shows', () => {
+    const now = new Date();
+    const due = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-10`;
+    const rows = Array.from({ length: 8 }, (_, i) => ({
+      ...row(`k${i}`, { Due: due }),
+      fieldTypes: { Due: 'date' as const },
+    }));
+    dispose = render(
+      () => <BlockCalendar rows={rows} field="Due" onOpen={() => {}} />,
+      document.body
+    );
+    const shown = () =>
+      document.querySelectorAll('section [aria-label^="Block k"]').length;
+    expect(shown()).toBe(5);
+    const more = [...document.querySelectorAll('button')].find((button) =>
+      button.ariaLabel?.includes(t('common.showMore'))
+    );
+    expect(more?.textContent).toContain('+3');
+    more?.click();
+    expect(shown()).toBe(8);
+  });
+
   it('moves the selected branch in the outline from the mind map', () => {
     const parent = row('a', {});
     const child = { ...row('b', {}), depth: 1 };

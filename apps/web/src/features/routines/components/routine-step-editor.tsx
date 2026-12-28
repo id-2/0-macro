@@ -41,7 +41,7 @@ export function RoutineStepsSummary(props: {
       : 0);
   const cost = () =>
     calls()
-      ? `${calls()} AI ${calls() === 1 ? 'call' : 'calls'} per ${subject() ?? 'run'}`
+      ? t(`routinesUi.callsPer_${subject() ?? 'run'}`, { count: calls() })
       : undefined;
   return (
     <Show when={cost()}>

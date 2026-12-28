@@ -1,0 +1,89 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id, agent_user_id, user_id, object_kind, object_id, level,\n                   fragment AS \"fragment: Json<FragmentSelector>\",\n                   external_model, task_id, request_id, created_at, expires_at\n            FROM (\n                -- OFFSET 0 keeps the planner from walking everyone's grants\n                -- newest first until it has met $2 of this person's.\n                SELECT * FROM agent_object_access_grants\n                WHERE user_id = $1\n                  AND revoked_at IS NULL\n                  AND (expires_at IS NULL OR expires_at > now())\n                OFFSET 0\n            ) own\n            ORDER BY id DESC\n            LIMIT $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "agent_user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "object_kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "object_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "level",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "fragment: Json<FragmentSelector>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 7,
+        "name": "external_model",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "task_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 9,
+        "name": "request_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 10,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 11,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "578e98efb5db8f7e753747837dbb044bfd7b89e861f3e262f98ca2822e1e00bd"
+}

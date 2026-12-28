@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+from visible_name import rename_visible_name  # noqa: E402
 from rules import (  # noqa: E402
     EXPLICIT_FILE_RENAMES,
     FORBIDDEN_THIRD_PARTY_TRACKER_IDS,
@@ -30,7 +31,7 @@ from rules import (  # noqa: E402
     NPM_SCOPE_FROM,
     NPM_SCOPE_TO,
     PRESERVED_IDENTIFIERS,
-    PRESERVED_JWT_IDENTIFIERS_BY_PATH,
+    PRESERVED_WIRE_IDENTIFIERS_BY_PATH,
     PROTECTED_PATH_PREFIXES,
     RENAMED_CRATE_BASES,
     SKIP_DIRS,
@@ -466,7 +467,7 @@ def rewrite_text_content(rel: str, text: str) -> str:
     if Path(rel).name == "Cargo.lock":
         return rewrite_cargo_lock(text)
     orig = text
-    preserved = PRESERVED_JWT_IDENTIFIERS_BY_PATH.get(rel, frozenset())
+    preserved = PRESERVED_WIRE_IDENTIFIERS_BY_PATH.get(rel, frozenset())
 
     # 1. Upstream auto-deploy / noisy schedule workflow neutralization
     if rel.startswith(".github/workflows/"):
@@ -635,6 +636,9 @@ def rewrite_text_content(rel: str, text: str) -> str:
         text = text.replace("macro://", "rox://")
     if rel.startswith("apps/web/tauri/") and rel.endswith("crash_reporter.cfg"):
         text = text.replace("ProductName=Macro", "ProductName=Rox")
+
+    # 12. The bare name in text people read
+    text = rename_visible_name(rel, text)
 
     return text if text != orig else orig
 

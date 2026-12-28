@@ -1,11 +1,14 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { CellWrite } from '@core/database-sql/generated/types';
 import { createRoot } from 'solid-js';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DatabaseViewColumn } from '../../database/core/database-view';
 import type { PipelineTransfer } from '../context/pipelines';
 import { createCrmCsv } from '../core/export';
 import type { Pipeline } from '../core/pipeline';
 import { createCompanyImport } from './import-companies';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const file = (text: string, name = 'companies.csv') => ({
   name,
@@ -230,7 +233,7 @@ describe('company import', () => {
             },
           ]
         ),
-        'Macro Customers Oct 16 2026.csv'
+        'Rox Customers Oct 16 2026.csv'
       )
     );
     expect(state.pipelineData()?.fields).toEqual(['Stage', 'Owner']);
@@ -245,7 +248,7 @@ describe('company import', () => {
     expect(create).toHaveBeenCalledTimes(3);
     expect(
       created.map((pipeline) => [pipeline.name, pipeline.sharing])
-    ).toEqual([['Macro Customers Oct 16 2026', 'private']]);
+    ).toEqual([['Rox Customers Oct 16 2026', 'private']]);
     expect(state.pipeline()?.added).toBe(2);
     expect(inserted).toEqual([
       [

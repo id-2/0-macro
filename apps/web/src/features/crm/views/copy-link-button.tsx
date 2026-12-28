@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import LinkIcon from '@icon/system/regular/link.svg';
 import { Button, ButtonGroup, CopyButton } from '@ui';
@@ -10,6 +11,10 @@ export function CrmCopyLinkButton(props: {
 }) {
   const { copyRecordLink } = useCrmContext();
   const copyLink = () => copyRecordLink({ type: props.type, id: props.id });
+  const copyLabel = () =>
+    props.type === 'company'
+      ? t('crmExtra.copyCompanyLink')
+      : t('crmExtra.copyContactLink');
   const size = () => {
     if (isTouchDevice()) return 'icon-lg';
     return props.grouped ? 'icon-sm' : 'icon-md';
@@ -17,11 +22,11 @@ export function CrmCopyLinkButton(props: {
 
   return (
     <CopyButton
-      aria-label={`Copy ${props.type} link`}
+      aria-label={copyLabel()}
       as={props.grouped ? ButtonGroup.Button : Button}
       variant="ghost"
       size={size()}
-      tooltip={`Copy ${props.type} link`}
+      tooltip={copyLabel()}
       onClick={copyLink}
       icon={<LinkIcon class="size-4 touch:size-6" />}
     ></CopyButton>

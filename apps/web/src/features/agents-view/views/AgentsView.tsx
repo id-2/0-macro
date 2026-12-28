@@ -287,7 +287,7 @@ function AgentsWorkspace(props: AgentsViewProps) {
       kindForBot(botId, rosterSource.roster())
     );
 
-  onMount(() => panel.handle.setDisplayName('Agents'));
+  onMount(() => panel.handle.setDisplayName(t('agentWork.agents')));
 
   let composerFocus: (() => void) | undefined;
   const showComposer = () => {
@@ -476,7 +476,7 @@ function AgentsWorkspace(props: AgentsViewProps) {
       referredFrom: 'agents',
     });
     if (result.status === 'reused' && result.owner !== result.sourceOwner) {
-      toast.alert('Content already open');
+      toast.alert(t('agentWork.alreadyOpen'));
     }
   };
   const startConversation = (start: StartConversation) => {
@@ -517,9 +517,9 @@ function AgentsWorkspace(props: AgentsViewProps) {
   };
   const backToPreviousPage = () => leaveAgentsPage(panel.handle);
   const pageTitle = () => {
-    if (page() === 'routines') return 'Routines';
-    if (page() === 'agents') return 'Agents';
-    if (page() === 'connections') return 'Integrations';
+    if (page() === 'routines') return t('agentWork.routines');
+    if (page() === 'agents') return t('agentWork.agents');
+    if (page() === 'connections') return t('settingsNav.tabIntegrations');
     if (page() === 'archived') return t('viewMenus.archived');
     return undefined;
   };
@@ -824,6 +824,16 @@ function AgentsWorkspace(props: AgentsViewProps) {
                               <SectionQuickBar
                                 sectionId="agents"
                                 class="shrink-0"
+                                actions={{
+                                  'new-agent': () =>
+                                    openPage('agents', 'agent', 'agents'),
+                                  'open-prompts': () =>
+                                    layout.openWithSplit(
+                                      { type: 'component', id: 'skills' },
+                                      { referredFrom: 'agents' }
+                                    ),
+                                  'open-logs': () => openPage('routines'),
+                                }}
                               />
                               <div class="body">
                                 {/* Integrations shows its own copy; the new

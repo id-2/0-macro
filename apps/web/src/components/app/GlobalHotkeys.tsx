@@ -11,6 +11,10 @@ import {
   useCreateCommands,
 } from '@app/features/command/Launcher';
 import { openMacroMcpSetupModal } from '@app/features/integrations/mcp-setup/RoxMcpSetupModal';
+import {
+  canUseWorkspaceLayouts,
+  openWorkspaceLayouts,
+} from '@app/features/workspace-layouts/open-workspace-layouts';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { inEnglish, t } from '@app/lib/i18n';
 import { beginInteraction } from '@app/observability/flow';
@@ -55,6 +59,7 @@ import {
   themes,
 } from '@theme/signals/themeSignals';
 import type { ThemeV3 } from '@theme/types/themeTypes';
+import { themeFullName } from '@theme/utils/themeDisplayName';
 import {
   applySystemTheme,
   applyTheme,
@@ -400,6 +405,18 @@ export default function GlobalShortcuts() {
     keyDownHandler: createNewSplitBelow,
   });
 
+  registerHotkey({
+    scopeId: 'global',
+    description: () => t('workspaceLayouts.title'),
+    condition: canUseWorkspaceLayouts,
+    keyDownHandler: () => {
+      fireAndForget(openWorkspaceLayouts(), 'workspace-layouts');
+      return true;
+    },
+    keywords: ['layout', 'workspace', 'tabs', 'splits', 'save', 'restore'],
+    runWithInputFocused: true,
+  });
+
   // Open settings to a specific tab, switching the page in place if settings
   // are already open.
   const openSettingsAt = (tab?: SettingsTab) => {
@@ -576,7 +593,7 @@ export default function GlobalShortcuts() {
 
   const ThemeDisplay: Component<{ theme: ThemeV3 }> = (props) => (
     <div class="flex items-center gap-2">
-      {props.theme.name}
+      {themeFullName(props.theme)}
       <ThemeChips theme={props.theme} size="sm" />
     </div>
   );
@@ -628,7 +645,7 @@ export default function GlobalShortcuts() {
   themes().forEach((theme) => {
     registerHotkey({
       scopeId: setThemeScope.commandScopeId,
-      description: `${theme.name}`,
+      description: () => themeFullName(theme),
       keyDownHandler: () => {
         // Change the theme currently being viewed without switching between
         // static and system-driven theme modes.
@@ -657,7 +674,7 @@ export default function GlobalShortcuts() {
   themes().forEach((theme) => {
     registerHotkey({
       scopeId: setPreferredLightScope.commandScopeId,
-      description: `${theme.name}`,
+      description: () => themeFullName(theme),
       keyDownHandler: () => {
         setLightModeTheme(theme.id);
         analytics.track('theme_changed', { themeId: theme.id });
@@ -683,7 +700,7 @@ export default function GlobalShortcuts() {
   themes().forEach((theme) => {
     registerHotkey({
       scopeId: setPreferredDarkScope.commandScopeId,
-      description: `${theme.name}`,
+      description: () => themeFullName(theme),
       keyDownHandler: () => {
         setDarkModeTheme(theme.id);
         analytics.track('theme_changed', { themeId: theme.id });

@@ -19,16 +19,21 @@ use {
 
 use crate::{
     api::context::{ApiContext, AuthorizationService},
-    outbound::signup_recovery::{AccountDeletionGuard, AccountDeletionLockError},
+    outbound::{
+        closed_account_keys::CoreKeyRevoker,
+        signup_recovery::{AccountDeletionGuard, AccountDeletionLockError},
+    },
     service::{
         account_lifecycle::{
-            AccountAccess, AccountClosure, ClosureState, LifecycleError, account_access,
+            AccountAccess, AccountClosure, ClosureState, LastAdmin, LifecycleError, account_access,
             account_access_by_profile, account_access_by_rox_user, block_erasure, close_account,
             current_closure, erasure_receipts, mark_erased_in_tx,
         },
-        user::delete_user::{
-            ErasureRunOutcome, UserDeletionGateway, erase_user_data_with_receipts,
-            receipts_cover_required,
+        user::{
+            closure_work::finish_closure,
+            delete_user::{
+                ErasureRunOutcome, erase_user_data_with_receipts, receipts_cover_required,
+            },
         },
     },
 };
@@ -563,22 +568,39 @@ fn spawn_redis_session_clear(ctx: &ApiContext, user_ids: Vec<String>) {
 }
 
 /// Closes an account that has no closure row yet (e.g. the FusionAuth user was
-/// deleted outside self-delete) and stops live work through the existing
-/// deletion gateway where feasible. Idempotent: an already-closed account
-/// reports `already_closed` and only the session stop re-runs.
+/// deleted outside self-delete) and ends its live work. Idempotent: for an
+/// already-closed account only the work that hasn't ended yet is repeated.
 #[tracing::instrument(skip(ctx, user_ids), fields(account_id = %account_id), err)]
 async fn close_account_first(
     ctx: &ApiContext,
     account_id: Uuid,
     user_ids: &[String],
 ) -> anyhow::Result<()> {
-    match close_account(&ctx.db, account_id, "fusionauth_delete_webhook", None).await {
+    let closed = close_account(
+        &ctx.db,
+        &ctx.admin_sources,
+        account_id,
+        "fusionauth_delete_webhook",
+        None,
+        LastAdmin::Report,
+    )
+    .await;
+    match closed {
         Ok(closed) => {
             tracing::info!(
                 generation = closed.access_generation,
                 already_closed = closed.already_closed,
                 "account closed from delete webhook"
             );
+            // Its span has any error, and the sweep repeats what is left.
+            let _ = finish_closure(
+                &ctx.db,
+                ctx.user_deletion.as_ref(),
+                &CoreKeyRevoker,
+                account_id,
+                closed.closure.generation,
+            )
+            .await;
         }
         // No lifecycle row for this account: nothing lifecycle-managed exists,
         // so there is nothing to close and nothing to erase.
@@ -588,30 +610,6 @@ async fn close_account_first(
         }
         Err(error) => {
             return Err(anyhow::anyhow!("unable to close account: {error}"));
-        }
-    }
-
-    let users: Vec<RoxUserIdStr<'static>> = user_ids
-        .iter()
-        .filter_map(|id| match RoxUserIdStr::try_from(id.clone()) {
-            Ok(user) => Some(user),
-            Err(error) => {
-                tracing::warn!(error=?error, id, "skipping unparsable profile id while stopping sessions");
-                None
-            }
-        })
-        .collect();
-    for user in &users {
-        if let Err(error) = ctx
-            .user_deletion
-            .as_ref()
-            .delete_scheduled_actions(user)
-            .await
-        {
-            tracing::warn!(error=?error, %user, "unable to stop scheduled actions at closure");
-        }
-        if let Err(error) = ctx.user_deletion.as_ref().delete_agent_sessions(user).await {
-            tracing::warn!(error=?error, %user, "unable to stop agent sessions at closure");
         }
     }
     spawn_redis_session_clear(ctx, user_ids.to_vec());

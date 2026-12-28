@@ -1,6 +1,7 @@
 import { useListInteractions } from '@app/components/list';
 import { ListViewport } from '@app/components/list/ListViewport';
 import { TaskGroupHeader } from '@app/features/tasks-view/components/task-list/TaskGroupHeader';
+import { t } from '@app/lib/i18n';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { EntitySelectionToolbarModal } from '@entity/EntitySelectionToolbarModal';
@@ -72,7 +73,7 @@ export function ProjectsList(props: ProjectsListProps) {
     element: () => grid,
     activation: {
       createMetadata: (intent) => ({ newSplit: intent === 'alternate' }),
-      alternateDescription: 'Open project in new split',
+      alternateDescription: t('tasksView.openProjectInNewSplit'),
     },
     disclosure: {
       isHeader: (row) => row.kind === 'group-header',
@@ -122,7 +123,7 @@ export function ProjectsList(props: ProjectsListProps) {
           props.ref?.(element);
         }}
         role="grid"
-        aria-label="Projects"
+        aria-label={t('tasksView.projects')}
         aria-multiselectable="true"
         aria-activedescendant={list.focus.key()}
         tabIndex={0}
@@ -141,7 +142,7 @@ export function ProjectsList(props: ProjectsListProps) {
         />
         <Show when={backgroundError()}>
           <p role="status" class="px-3 text-xs text-ink-muted">
-            Could not refresh projects. Showing the last loaded list.
+            {t('tasksView.projectsListRefreshFailed')}
           </p>
         </Show>
         <Switch>
@@ -242,7 +243,7 @@ export function ProjectsList(props: ProjectsListProps) {
                               })
                             }
                           >
-                            Load more projects
+                            {t('tasksView.loadMoreProjects')}
                           </Button>
                         </div>
                       </div>

@@ -7,6 +7,7 @@ import type { InboxDecision, InboxRowAction } from '../core/inbox-row';
 const actionLabel = (action: InboxRowAction) =>
   match(action.kind)
     .with('open', () => t('notificationsInbox.actionOpen'))
+    .with('continue', () => t('notificationsInbox.actionContinue'))
     .with('answer', () => t('notificationsInbox.actionAnswer'))
     .with('review', () => t('notificationsInbox.actionReview'))
     .with('approve', () => t('notificationsInbox.actionApprove'))

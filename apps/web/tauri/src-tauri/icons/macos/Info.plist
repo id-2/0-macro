@@ -4,8 +4,6 @@
 <dict>
 	<key>CFBundleIconFile</key>
 	<string>Rox</string>
-	<key>CFBundleIconName</key>
-	<string>Rox</string>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>INSendMessageIntent</string>

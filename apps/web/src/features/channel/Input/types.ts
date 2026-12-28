@@ -1,5 +1,6 @@
 import type { EntityIconSelector } from '@core/component/EntityIcon';
 import type { ItemMention } from '@core/component/LexicalMarkdown/plugins';
+import type { IUser } from '@core/user/types';
 import type { EntityData } from '@entity';
 import type { PersistenceKey } from '@queries/persistence';
 import type { InputAttachmentTracker as Tracker } from './attachment-tracker';
@@ -129,6 +130,12 @@ export type InputHandle = {
     coordinates: EntityMentionInsertCoordinates
   ) => void;
   clearEntityMentionInsertionPreview?: () => void;
+};
+
+/** What the channel composer offers its host beyond every input's handle. */
+export type ChannelInputHandle = InputHandle & {
+  /** Mentions people or agents at the caret, as choosing them after `@` does. */
+  insertUserMentions: (users: readonly IUser[]) => Promise<void>;
 };
 
 export type InputAttachmentTracker = Tracker;

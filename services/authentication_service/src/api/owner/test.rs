@@ -148,9 +148,9 @@ fn absent_ambiguous_or_nil_binding_does_not_enable_owner_access() {
         Some(&format!("{id},{id}")),
         Some(&Uuid::nil().to_string()),
     ] {
-        assert!(configured_owner(input).is_none());
+        assert!(parse_account(input).is_none());
     }
-    assert_eq!(configured_owner(Some(&id.to_string())), Some(id));
+    assert_eq!(parse_account(Some(&id.to_string())), Some(id));
 }
 
 #[test]
@@ -2006,4 +2006,137 @@ async fn failed_result_audit_rolls_back_command_delivery_and_passkey_consumption
             Some("42501")
         );
     }
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn an_unconfirmed_address_does_not_open_the_owner_console(db: PgPool) {
+    let person = Person::create(&db).await;
+    let mut state = OwnerState::new(
+        db.clone(),
+        JwtValidationArgs::new_testing(),
+        None,
+        None,
+        WebAuthnConfig::new(RP, ORIGIN),
+    );
+    state.admins.emails = vec![person.profile.strip_prefix("macro|").unwrap().to_owned()];
+    let mut conn = db.acquire().await.unwrap();
+    assert!(
+        state
+            .admins
+            .admits(&mut conn, person.account)
+            .await
+            .expect("admission lookup")
+    );
+
+    sqlx::query("UPDATE rox_user SET signup_confirmed = false WHERE id = $1")
+        .bind(person.subject)
+        .execute(&db)
+        .await
+        .unwrap();
+    assert!(
+        !state
+            .admins
+            .admits(&mut conn, person.account)
+            .await
+            .expect("admission lookup")
+    );
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn claiming_a_granted_address_later_does_not_open_the_owner_console(db: PgPool) {
+    let person = Person::create(&db).await;
+    let mut state = OwnerState::new(
+        db.clone(),
+        JwtValidationArgs::new_testing(),
+        None,
+        None,
+        WebAuthnConfig::new(RP, ORIGIN),
+    );
+    state.admins.grants = true;
+    let mut conn = db.acquire().await.unwrap();
+    sqlx::query("INSERT INTO owner_platform_admins (email) VALUES ('ada.example@rox.one')")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    let handle = rox_user_id::handle::MailboxHandle::parse("ada.example").unwrap();
+    rox_db_client::user::handles::claim_handle_for_account_in_tx(
+        &mut conn,
+        person.account,
+        &handle,
+        None,
+    )
+    .await
+    .unwrap();
+    assert!(
+        !state
+            .admins
+            .admits(&mut conn, person.account)
+            .await
+            .expect("admission lookup")
+    );
+
+    sqlx::query(
+        "UPDATE owner_platform_admins SET account_id = $1 WHERE email = 'ada.example@rox.one'",
+    )
+    .bind(person.account)
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+    assert!(
+        state
+            .admins
+            .admits(&mut conn, person.account)
+            .await
+            .expect("admission lookup")
+    );
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn a_summary_page_scans_without_holding_the_journal_lock(db: PgPool) {
+    let c = Client::new(&db).await;
+    // Model usage cannot be read until this lock goes.
+    let mut blocker = db.begin().await.unwrap();
+    sqlx::query("LOCK TABLE ai_usage IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *blocker)
+        .await
+        .unwrap();
+    sqlx::raw_sql(
+        "CREATE FUNCTION journal_written() RETURNS trigger LANGUAGE plpgsql AS
+         $$ BEGIN PERFORM pg_notify('journal', ''); RETURN NULL; END $$;
+         CREATE TRIGGER journal_written AFTER INSERT ON owner_audit_events
+         FOR EACH ROW WHEN (NEW.action = 'overview') EXECUTE FUNCTION journal_written()",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    let mut journal = sqlx::postgres::PgListener::connect_with(&db).await.unwrap();
+    journal.listen("journal").await.unwrap();
+    let query = json!({"domain":"overview","query":{"window_hours":24}});
+    let page = send(&c.routes, c.post("/owner/read", &query), StatusCode::OK);
+    let closure = async {
+        // Delivered when the transaction that wrote the journal entry commits.
+        journal.recv().await.unwrap();
+        let mut other = db.begin().await.unwrap();
+        let free: bool = sqlx::query_scalar("SELECT pg_try_advisory_xact_lock($1)")
+            .bind(ADMIN_LOCK)
+            .fetch_one(&mut *other)
+            .await
+            .unwrap();
+        blocker.rollback().await.unwrap();
+        free
+    };
+
+    let (page, free) = tokio::join!(page, closure);
+
+    assert!(free);
+    // Measured, so the page was still waiting when the lock was tried.
+    assert_eq!(page["models"].get("unknown"), None);
+
+    let invalid = json!({"domain":"overview","query":{"window_hours":0}});
+    send(
+        &c.routes,
+        c.post("/owner/read", &invalid),
+        StatusCode::BAD_REQUEST,
+    )
+    .await;
 }

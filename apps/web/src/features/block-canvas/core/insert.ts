@@ -1,7 +1,8 @@
-export type CanvasInsertMode = 'media' | 'reference';
+export type CanvasInsertMode = 'media' | 'image' | 'reference';
 
 export function canInsertAsset(mode: CanvasInsertMode, blockType: string) {
-  return mode === 'reference' || blockType === 'image' || blockType === 'video';
+  if (mode === 'reference' || blockType === 'image') return true;
+  return mode === 'media' && blockType === 'video';
 }
 
 /** Clockwise equal slices, with the first option centered above the origin. */

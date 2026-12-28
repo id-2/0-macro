@@ -285,6 +285,8 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         "auth.redeemGtmInviteLink",
         "auth.joinTeamByInviteLink",
         "auth.toggleTeamNonAdminInvites",
+        // Its route refuses every program.
+        "auth.patchTeamMemberPlan",
         "auth.postProfilePictures",
         // Its route refuses a scoped session tools.
         "cognition.sendChatMessage",
@@ -296,6 +298,8 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         "email.deleteScheduledDraft",
         // Cancelling the caller's queued mail stops a send.
         "email.cancelAgentMailboxQueuedSend",
+        // Its route refuses every program.
+        "email.rollbackMailImport",
         "email.recoverDraftTransfer",
         "email.addDraftAttachment",
         "email.removeDraftAttachment",
@@ -312,6 +316,8 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
         // A user's own notification settings for one channel reach nobody.
         "notification.updateChannelNotificationSettings",
         "notification.resetChannelNotificationSettings",
+        // Splits a task into steps for the caller and saves nothing.
+        "scheduled-action.previewTaskPlan",
         "scheduled-action.dismissRoutineSuggestion",
         "scheduled-action.retireRoutineSuggestion",
         "scheduled-action.suggestRoutine",
@@ -493,6 +499,10 @@ fn a_run_that_sends_nothing_is_refused_every_send_in_the_sdk() {
             "harness",
             "/tool",
             "/web/",
+            "/members/",
+            "runtime-presets",
+            "/computers",
+            "team_agents",
         ]
         .iter()
         .any(|word| text.contains(word))
@@ -804,7 +814,6 @@ fn an_artifact_page_deletes_nothing_for_good() {
         "notification.removeUnsubscribeItems",
         "notification.resetChannelNotificationSettings",
         "storage.unblockCrmDomain",
-        "auth.clearTeamRuntimePresets",
         "scheduled-action.unshareScheduledActionTemplate",
         "storage.deleteDatabaseWebhook",
         "storage.deleteWebhook",
@@ -920,7 +929,7 @@ async fn a_run_signs_its_sessions_scope_into_its_credential(pool: sqlx::PgPool) 
             assert!(token.agent_correlation_id.is_some());
             token.agent_scope
         }
-        JwtToken::RoxAccessToken(_) => panic!("a code-mode credential is a Macro API token"),
+        JwtToken::RoxAccessToken(_) => panic!("a code-mode credential is a Rox API token"),
     };
     for (scope, name) in [
         (Some(SessionScope::Generation), Some("generation")),

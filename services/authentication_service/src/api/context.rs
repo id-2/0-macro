@@ -56,6 +56,10 @@ use {
     gtm_invite_outbound::pg_gtm_invite_repo::PgGtmInviteRepo,
 };
 use {
+    home_layouts_core::service::HomeLayoutsServiceImpl,
+    home_layouts_outbound::pg_home_layouts_repo::PgHomeLayoutsRepo,
+};
+use {
     native_app_service_core::service::NativeAppServiceImpl,
     native_app_service_outbound::DefaultBundleFetcher,
 };
@@ -92,6 +96,8 @@ use {
 use {
     user_language_core::service::UserLanguageServiceImpl,
     user_language_outbound::pg_user_language_repo::PgUserLanguageRepo,
+    workspace_layouts_core::service::WorkspaceLayoutsServiceImpl,
+    workspace_layouts_outbound::pg_workspace_layouts_repo::PgWorkspaceLayoutsRepo,
 };
 
 use crate::account_link_state::AccountLinkStateKey;
@@ -200,6 +206,8 @@ pub(crate) type ReferralServiceType =
 
 pub(crate) type GtmInviteServiceType = GtmInviteServiceImpl<PgGtmInviteRepo>;
 
+pub(crate) type HomeLayoutsServiceType = HomeLayoutsServiceImpl<PgHomeLayoutsRepo>;
+pub(crate) type WorkspaceLayoutsServiceType = WorkspaceLayoutsServiceImpl<PgWorkspaceLayoutsRepo>;
 pub(crate) type UserLanguageServiceType = crate::service::default_bot::LanguageNamesDefaultBot<
     UserLanguageServiceImpl<PgUserLanguageRepo>,
     BotsServiceType,
@@ -465,6 +473,8 @@ pub(crate) type BotsServiceType = bots_core::service::BotServiceImpl<
 #[derive(Clone, FromRef)]
 pub(crate) struct ApiContext {
     pub db: PgPool,
+    /// Who can open the owner console.
+    pub admin_sources: Arc<crate::service::owner_admins::sources::AdminSources>,
     pub inbox_connections:
         Arc<email_core::inbox_entitlement::InboxConnectionService<email_outbound::EmailPgRepo>>,
     pub github_link_service: Arc<GithubLinkServiceType>,
@@ -529,6 +539,8 @@ pub(crate) struct ApiContext {
     pub referral_service: Arc<ReferralServiceType>,
     pub gtm_invite_service: Arc<GtmInviteServiceType>,
     pub user_language_service: Arc<UserLanguageServiceType>,
+    pub home_layouts_service: Arc<HomeLayoutsServiceType>,
+    pub workspace_layouts_service: Arc<WorkspaceLayoutsServiceType>,
     pub system_status_service: Arc<SystemStatusServiceType>,
     pub rate_limit_service: RateLimiter,
     /// Publishes user profile events such as `user.picture_changed`.

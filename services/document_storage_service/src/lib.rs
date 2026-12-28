@@ -12,6 +12,7 @@ mod extensions_broker_calls;
 mod extensions_dispatcher;
 mod extensions_events_scheduler;
 mod extensions_host_calls;
+mod extensions_journal;
 mod extensions_runtime;
 mod external_chat;
 mod imported_channel_updates;
@@ -23,6 +24,7 @@ mod released_attachments;
 mod server;
 mod service;
 mod soup_source_items;
+mod support_desk;
 
 /// The service's OpenAPI document, rendered by the `*_openapi` binary.
 pub use api::swagger::ApiDoc;

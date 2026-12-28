@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock('@tauri-apps/api/core', () => ({
@@ -9,6 +10,9 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 import { authenticateWhatsAppPasskey } from './authenticator';
+
+beforeAll(() => setInterfaceLanguage('en'));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 describe('authenticateWhatsAppPasskey', () => {
   it('passes the challenge verbatim and returns the assertion', async () => {

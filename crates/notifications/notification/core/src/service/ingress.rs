@@ -37,6 +37,7 @@ use crate::service::SendNotificationError;
 use ::futures::future::join_all;
 use chrono::Utc;
 use entity_kind::{Entity, EntityType};
+use model_user::Language;
 use pagination_types::{CreatedAt, PaginateOn, Paginated, Query, TypeEraseCursor};
 use rootcause::Report;
 use rootcause::prelude::ResultExt;
@@ -609,8 +610,10 @@ where
                 );
             }
 
-            let mobile_endpoints =
+            let mut mobile_endpoints =
                 group_mobile_endpoints(device_endpoints, &notification.mobile_push_exclusions);
+            self.set_localized_titles(&mut mobile_endpoints, &build_apns.localized_titles)
+                .await;
 
             if !mobile_endpoints.is_empty() {
                 let BuildApnsOutput { notif, attr, .. } = build_apns;
@@ -641,6 +644,33 @@ where
             QueueMessageNeedsStateMachine::new(messages),
             apns_collapse_key,
         ))
+    }
+
+    /// Give each recipient the title in their language, when there is one. A
+    /// failed read leaves the default title: the alert matters more than its
+    /// language.
+    async fn set_localized_titles(
+        &self,
+        recipients: &mut HashMap<RoxUserIdStr<'static>, UserApnsEndpoints>,
+        titles: &[(Language, String)],
+    ) {
+        if titles.is_empty() || recipients.is_empty() {
+            return;
+        }
+        let user_ids: Vec<_> = recipients.keys().cloned().collect();
+        let languages = match self.repository.get_languages(&user_ids).await {
+            Ok(languages) => languages,
+            Err(error) => {
+                tracing::error!(?error, "failed to read push recipients' languages");
+                return;
+            }
+        };
+        for (user_id, recipient) in recipients {
+            recipient.title = languages.get(user_id).and_then(|language| {
+                let own = titles.iter().find(|(titled, _)| titled == language);
+                own.map(|(_, title)| title.clone())
+            });
+        }
     }
 
     /// Process a type-erased notification request from the ingress queue.
@@ -901,6 +931,7 @@ fn group_mobile_endpoints(
                 UserApnsEndpoints {
                     endpoints: ios,
                     android_endpoints: android,
+                    title: None,
                     digest_state: None,
                 },
             ))

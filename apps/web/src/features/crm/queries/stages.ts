@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { throwOnErr } from '@core/util/result';
 import type { CrmStageInput } from '@service-storage/generated/schemas/crmStageInput';
 import { queryOptions, useMutation, useQuery } from '@tanstack/solid-query';
@@ -53,8 +54,8 @@ export function useReplaceCrmStagesMutation(deps: CrmQueryDependencies) {
         throwOnErr(() => deps.storage.replaceCrmTeamStages({ stages })),
       onSuccess: () => invalidateStageReaders(deps),
       onError: (error: Error) => {
-        console.error('Failed to update default stages', error);
-        deps.feedback.failure('Failed to update default stages');
+        console.error(t('crmExtra.stagesUpdateFailed'), error);
+        deps.feedback.failure(t('crmExtra.stagesUpdateFailed'));
       },
     }),
     () => deps.client
@@ -67,8 +68,8 @@ export function useResetCrmStagesMutation(deps: CrmQueryDependencies) {
       mutationFn: () => throwOnErr(() => deps.storage.resetCrmTeamStages()),
       onSuccess: () => invalidateStageReaders(deps),
       onError: (error: Error) => {
-        console.error('Failed to reset default stages', error);
-        deps.feedback.failure('Failed to reset default stages');
+        console.error(t('crmExtra.stagesResetFailed'), error);
+        deps.feedback.failure(t('crmExtra.stagesResetFailed'));
       },
     }),
     () => deps.client

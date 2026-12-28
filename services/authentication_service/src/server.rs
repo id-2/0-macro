@@ -93,6 +93,10 @@ use {
     gtm_invite_outbound::pg_gtm_invite_repo::PgGtmInviteRepo,
 };
 use {
+    home_layouts_core::service::HomeLayoutsServiceImpl,
+    home_layouts_outbound::pg_home_layouts_repo::PgHomeLayoutsRepo,
+};
+use {
     referral_core::service::ReferralServiceImpl,
     referral_outbound::pg_referral_repo::PgReferralRepo,
 };
@@ -104,6 +108,8 @@ use {
 use {
     user_language_core::service::UserLanguageServiceImpl,
     user_language_outbound::pg_user_language_repo::PgUserLanguageRepo,
+    workspace_layouts_core::service::WorkspaceLayoutsServiceImpl,
+    workspace_layouts_outbound::pg_workspace_layouts_repo::PgWorkspaceLayoutsRepo,
 };
 
 use crate::{
@@ -1033,6 +1039,27 @@ async fn run_server() -> anyhow::Result<()> {
         .map_err(|error| anyhow::anyhow!("{error:?}"))?,
     );
 
+    // Repeats what closing an account couldn't end, on any replica.
+    let closure_sweep = tokio::spawn({
+        let db = db.clone();
+        let user_deletion = user_deletion.clone();
+        async move {
+            let mut interval = tokio::time::interval(CLOSURE_SWEEP_INTERVAL);
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                interval.tick().await;
+                // The round's span records its counts and any failure.
+                let _ = crate::service::user::closure_work::finish_due_closures(
+                    &db,
+                    user_deletion.as_ref(),
+                    &crate::outbound::closed_account_keys::CoreKeyRevoker,
+                    chrono::Utc::now(),
+                )
+                .await;
+            }
+        }
+    });
+
     // Cleanup continues while new connections are disabled or OAuth is unconfigured.
     let grant_repository = crate::outbound::microsoft::PgMicrosoftGrants::new(db.clone());
     let grant_cleanup = tokio::spawn(async move {
@@ -1121,6 +1148,14 @@ async fn run_server() -> anyhow::Result<()> {
             bots.clone(),
         ));
 
+    let home_layouts_service = Arc::new(HomeLayoutsServiceImpl::new(PgHomeLayoutsRepo::new(
+        db.clone(),
+    )));
+
+    let workspace_layouts_service = Arc::new(WorkspaceLayoutsServiceImpl::new(
+        PgWorkspaceLayoutsRepo::new(db.clone()),
+    ));
+
     let channel_service = Arc::new(channel_service);
 
     // Background resource provisioning worker: polls `domain_outbox` and
@@ -1185,6 +1220,9 @@ async fn run_server() -> anyhow::Result<()> {
     };
     let server_result = api::setup_and_serve(
         ApiContext {
+            admin_sources: Arc::new(
+                crate::service::owner_admins::sources::AdminSources::from_env(),
+            ),
             inbox_connections: Arc::new(email_core::inbox_entitlement::InboxConnectionService(
                 email_outbound::EmailPgRepo::new(
                     db.clone(),
@@ -1253,6 +1291,8 @@ async fn run_server() -> anyhow::Result<()> {
             entity_access_service: entity_access_service_impl,
             referral_service: Arc::new(referral_service),
             user_language_service,
+            home_layouts_service,
+            workspace_layouts_service,
             gtm_invite_service,
             system_status_service,
             native_app_service: Arc::new(NativeAppServiceImpl {
@@ -1314,6 +1354,9 @@ async fn run_server() -> anyhow::Result<()> {
     let _ = invitation_delivery.await;
     team_invitation_delivery.abort();
     let _ = team_invitation_delivery.await;
+    // An interrupted closure keeps the receipts it has; the next sweep goes on.
+    closure_sweep.abort();
+    let _ = closure_sweep.await;
     grant_cleanup.abort();
     let _ = grant_cleanup.await;
     owner_team_event_delivery.abort();
@@ -1407,6 +1450,7 @@ const PROVISIONING_WORKER_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
 const STRIPE_INBOX_READS_PER_SECOND: u32 = 2;
 /// Stripe reads for the daily audit, which one replica runs.
 const STRIPE_AUDIT_READS_PER_SECOND: u32 = 5;
+const CLOSURE_SWEEP_INTERVAL: Duration = Duration::from_secs(5 * 60);
 const MICROSOFT_GRANT_CLEANUP_INTERVAL: Duration = Duration::from_secs(5 * 60);
 const IDENTITY_LINK_RELEASE_INTERVAL: Duration = Duration::from_secs(5 * 60);
 

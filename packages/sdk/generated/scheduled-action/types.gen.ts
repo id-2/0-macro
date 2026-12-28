@@ -175,6 +175,15 @@ export type AgentStep = {
      * Required when no agent is selected; otherwise overrides the agent's default model.
      */
     model?: string | null;
+    /**
+     * Tools of the owner's extensions this step may call, by their agent
+     * tool names (`ext__<package>__<tool>`). The step gets these and no
+     * other extension tool. Each must be installed, enabled and granted
+     * when the step runs, or the step fails before its agent starts; every
+     * call is checked again. Written only when there are some, so other
+     * programs stay readable by replicas that don't know the field.
+     */
+    tools?: Array<string>;
 };
 
 /**
@@ -267,6 +276,11 @@ export type AttachDraft = {
  * Why a bot's routine doesn't run although its owner has it on.
  */
 export type BlockReason = 'bot_paused' | 'failures' | 'daily_limit' | 'bot_cap' | 'missing_connection' | 'awaiting_dry_run';
+
+/**
+ * Why a task can't be done as asked.
+ */
+export type BlockedReason = 'unsupported' | 'needs_owner_decision' | 'not_allowed';
 
 /**
  * A change of a bot's caps: absent leaves a cap as it is, `null` removes it.
@@ -677,6 +691,14 @@ export type ConditionResult = {
 };
 
 /**
+ * The owner's confirmation of a [`RoutinePlan`], with the values it had.
+ */
+export type ConfirmRoutinePlan = {
+    confirmation_id: string;
+    version: PlanVersion;
+};
+
+/**
  * Request payload from the responsible user confirming payment sponsorship.
  */
 export type ConfirmSponsorshipRequest = {
@@ -774,6 +796,12 @@ export type DraftContext = {
      */
     conditions?: boolean;
     /**
+     * Tools of the person's enabled extensions an Ask AI step may name, as
+     * their client lists them. The step's run checks each again, so a
+     * listing that is wrong or stale only fails that step.
+     */
+    extensionTools?: Array<DraftExtensionTool>;
+    /**
      * IANA time zone schedules are written in, e.g. `America/New_York`.
      */
     timezone: string;
@@ -815,6 +843,20 @@ export type DraftDetails = {
      * The connected app's tool it uses.
      */
     tool?: string;
+};
+
+/**
+ * A tool of the person's extensions an Ask AI step may call.
+ */
+export type DraftExtensionTool = {
+    /**
+     * What it does, as its extension describes it.
+     */
+    description?: string;
+    /**
+     * Its agent tool name, `ext__<package>__<tool>`.
+     */
+    name: string;
 };
 
 /**
@@ -1289,6 +1331,11 @@ export type InProgressExecution = {
     action_id: string;
     chat_id?: string | null;
     resource?: null | ExecutionResource;
+    /**
+     * The id of its record in the routine's history once it ends. Absent only
+     * in responses from legacy workers.
+     */
+    run_id?: string | null;
 };
 
 /**
@@ -1527,9 +1574,82 @@ export type PayloadCondition = {
 export type PayloadScalar = null | boolean | number | string;
 
 /**
+ * What came of planning a task. None of it has happened or been allowed.
+ */
+export type PlanPreview = {
+    outcome: 'clarification';
+    /**
+     * The one thing to ask them.
+     */
+    question: string;
+} | {
+    /**
+     * What stops it, for the person.
+     */
+    explanation: string;
+    outcome: 'blocked';
+    /**
+     * What kind of thing stops it.
+     */
+    reason: BlockedReason;
+} | (TaskPlan & {
+    outcome: 'plan';
+});
+
+/**
+ * One step of a plan.
+ */
+export type PlanStep = {
+    /**
+     * What it would do and what it results in.
+     */
+    description: string;
+    /**
+     * A few words naming it.
+     */
+    title: string;
+    /**
+     * The earlier steps whose results it reads, by place from zero.
+     */
+    uses: Array<number>;
+};
+
+/**
  * The plans a user can be on, cheapest first.
  */
 export type PlanTier = 'free' | 'premium' | 'business' | 'max';
+
+/**
+ * Which definition of a routine a plan is: it changes with the routine's task
+ * or trigger. Opaque to clients.
+ */
+export type PlanVersion = string;
+
+/**
+ * A plan's second step.
+ */
+export type PlannedAgent = {
+    instructions: string;
+};
+
+/**
+ * A plan's first step.
+ */
+export type PlannedCode = {
+    source: string;
+    summary: string;
+    title: string;
+};
+
+/**
+ * A task to plan, in the person's words.
+ */
+export type PreviewTaskPlanRequest = {
+    /**
+     * What they want done.
+     */
+    task: string;
+};
 
 /**
  * Narrows a task property change filter to one property and, optionally, the
@@ -1952,6 +2072,29 @@ export type RoutineLimitErrorBody = {
  * A nonblank model identifier. Runtime catalogs, not the scheduler, own availability.
  */
 export type RoutineModelId = string;
+
+/**
+ * What a routine would do if its owner confirmed it now.
+ */
+export type RoutinePlan = {
+    /**
+     * Names the confirmation this plan asks for. It starts one run, however
+     * often it is sent.
+     */
+    confirmation_id: string;
+    /**
+     * The code, whose output the agent reads.
+     */
+    first: PlannedCode;
+    /**
+     * The agent, which starts only once the code succeeded.
+     */
+    second: PlannedAgent;
+    /**
+     * Confirming names this version; a routine changed since is refused.
+     */
+    version: PlanVersion;
+};
 
 /**
  * The preferences of a bot's routine an owner changes; absent ones stay.
@@ -3231,6 +3374,17 @@ export type Target = {
 };
 
 /**
+ * The steps a task would take, in order.
+ */
+export type TaskPlan = {
+    /**
+     * What is true once every step is done.
+     */
+    goal: string;
+    steps: Array<PlanStep>;
+};
+
+/**
  * A user-specific part of a shared routine.
  */
 export type TemplateVariable = {
@@ -3982,6 +4136,42 @@ export type RetireRoutineSuggestionResponses = {
 
 export type RetireRoutineSuggestionResponse = RetireRoutineSuggestionResponses[keyof RetireRoutineSuggestionResponses];
 
+export type PreviewTaskPlanData = {
+    body: PreviewTaskPlanRequest;
+    path?: never;
+    query?: never;
+    url: '/scheduled-actions/task-plans/preview';
+};
+
+export type PreviewTaskPlanErrors = {
+    400: string;
+    401: string;
+    /**
+     * AI usage limit reached
+     */
+    402: AiAdmissionErrorBody;
+    500: string;
+    /**
+     * AI failed, or its answer isn't a valid plan
+     */
+    502: string;
+    /**
+     * AI usage validation unavailable
+     */
+    503: AiAdmissionErrorBody;
+};
+
+export type PreviewTaskPlanError = PreviewTaskPlanErrors[keyof PreviewTaskPlanErrors];
+
+export type PreviewTaskPlanResponses = {
+    /**
+     * A question, why the task can't be done, or the steps it would take; nothing was run, saved or allowed
+     */
+    200: PlanPreview;
+};
+
+export type PreviewTaskPlanResponse = PreviewTaskPlanResponses[keyof PreviewTaskPlanResponses];
+
 export type ListScheduledActionsUsageData = {
     body: RoutinesUsageRequest;
     path?: never;
@@ -4362,6 +4552,90 @@ export type ListScheduledActionHistoryResponses = {
 };
 
 export type ListScheduledActionHistoryResponse = ListScheduledActionHistoryResponses[keyof ListScheduledActionHistoryResponses];
+
+export type GetRoutinePlanData = {
+    body?: never;
+    path: {
+        /**
+         * ID of a routine of one code step and one Ask AI step that is off
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/scheduled-actions/{id}/plan';
+};
+
+export type GetRoutinePlanErrors = {
+    /**
+     * Not one code step followed by one Ask AI step
+     */
+    400: string;
+    401: string;
+    404: string;
+    /**
+     * The routine is on, so it also starts by itself
+     */
+    409: string;
+    500: string;
+};
+
+export type GetRoutinePlanError = GetRoutinePlanErrors[keyof GetRoutinePlanErrors];
+
+export type GetRoutinePlanResponses = {
+    200: RoutinePlan;
+};
+
+export type GetRoutinePlanResponse = GetRoutinePlanResponses[keyof GetRoutinePlanResponses];
+
+export type ExecuteRoutinePlanData = {
+    body: ConfirmRoutinePlan;
+    path: {
+        /**
+         * ID of the routine whose plan was shown
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/scheduled-actions/{id}/plan/execute';
+};
+
+export type ExecuteRoutinePlanErrors = {
+    /**
+     * Not one code step followed by one Ask AI step
+     */
+    400: string;
+    401: string;
+    /**
+     * AI allowance exhausted
+     */
+    402: AiAdmissionErrorBody;
+    /**
+     * An API key or a program asked: only the owner themselves can confirm
+     */
+    403: string;
+    404: string;
+    /**
+     * The routine changed or is on, it is running, or this confirmation already started a run
+     */
+    409: string;
+    /**
+     * The routine's apps aren't all connected, or its agent can't use apps
+     */
+    422: RoutineAppsErrorBody;
+    500: string;
+    /**
+     * AI usage validation unavailable; retry later
+     */
+    503: AiAdmissionErrorBody;
+};
+
+export type ExecuteRoutinePlanError = ExecuteRoutinePlanErrors[keyof ExecuteRoutinePlanErrors];
+
+export type ExecuteRoutinePlanResponses = {
+    200: InProgressExecution;
+};
+
+export type ExecuteRoutinePlanResponse = ExecuteRoutinePlanResponses[keyof ExecuteRoutinePlanResponses];
 
 export type SetScheduledActionPreferencesData = {
     body: RoutinePreferences;

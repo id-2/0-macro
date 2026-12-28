@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { ENABLE_MARKDOWN_COMMENTS } from '@core/constant/featureFlags';
 import { hasNativeEditMenu } from '@core/mobile/nativeEditMenu';
@@ -9,6 +10,7 @@ import ChatTeardrop from '@icon/system/regular/chat-teardrop.svg';
 import CheckSquareIcon from '@icon/system/regular/check-square.svg?component-solid';
 import GridIcon from '@icon/system/regular/grid-four.svg';
 import LinkIcon from '@icon/system/regular/link.svg?component-solid';
+import QuotesIcon from '@icon/system/regular/quotes.svg?component-solid';
 import { Button, Spinner } from '@ui';
 import {
   createEffect,
@@ -55,6 +57,7 @@ export function TouchSelectionToolbar(props: {
   createTaskLabel: string;
   isConverting: boolean;
   showTableOption: boolean;
+  showQuoteCardOption: boolean;
   showEditWithAiOption: boolean;
   /** The caret/selection touches an existing comment thread. */
   showOpenCommentOption: boolean;
@@ -62,6 +65,7 @@ export function TouchSelectionToolbar(props: {
   setPopupVisible: (visible: boolean) => void;
   onCreateTask: () => void;
   onConvertListToTable: () => void;
+  onSaveQuoteCard: () => void;
   onOpenComment: () => void;
   onShare: () => void;
   onInsertComment: () => void;
@@ -161,6 +165,18 @@ export function TouchSelectionToolbar(props: {
           </>
         ),
         onSelect: () => props.onInsertComment(),
+      });
+    }
+    if (props.showQuoteCardOption) {
+      list.push({
+        key: 'quote-card',
+        content: () => (
+          <>
+            <QuotesIcon class="size-4" />
+            {t('markdownEditor.quoteCardShort')}
+          </>
+        ),
+        onSelect: () => props.onSaveQuoteCard(),
       });
     }
     list.push({

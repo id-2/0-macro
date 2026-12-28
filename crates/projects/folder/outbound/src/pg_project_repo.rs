@@ -14,13 +14,15 @@ mod upload_folder;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use self::sql_types::LinkShare;
+use entity_access_outbound::documents_withheld_from_agent;
 use entity_registry_core::BotFacts;
 use entity_registry_db_utils::{NewEntityRecord, OwnedEntityRegistrar, RegisteredEntityType};
 use model_owner::Owner;
 use permissions_types::share_permission::TeamLinkShareDefault;
+use rox_user_id::user_id::RoxUserIdStr;
 use shared_types::project::{
     BasicProject, Project, ProjectPreviewData, ProjectPreviewV2, ProjectWithUploadRequest,
     WithProjectId,
@@ -337,6 +339,16 @@ impl<B: BotFacts + 'static> ProjectRepo for PgProjectRepo<B> {
         tree::get_project_tree(&self.pool, project_id, limit).await
     }
 
+    #[tracing::instrument(err, skip_all, fields(document_count = document_ids.len()))]
+    async fn documents_withheld_from<'a>(
+        &self,
+        user: RoxUserIdStr<'a>,
+        document_ids: &'a [String],
+    ) -> Result<HashSet<String>, Self::Err> {
+        let withheld = documents_withheld_from_agent(&self.pool, &user, document_ids).await?;
+        Ok(withheld.into_keys().collect())
+    }
+
     #[tracing::instrument(err, skip(self))]
     async fn get_project_share_permission(
         &self,
@@ -402,10 +414,11 @@ impl<B: BotFacts + 'static> ProjectRepo for PgProjectRepo<B> {
         team_share::get_team_share_facts(&self.pool, project_id).await
     }
 
-    #[tracing::instrument(err, skip(self, project_ids))]
+    #[tracing::instrument(err, skip(self, project_ids, viewer_id), fields(project_count = project_ids.len()))]
     async fn batch_get_project_preview(
         &self,
         project_ids: &[String],
+        viewer_id: Option<RoxUserIdStr<'static>>,
     ) -> Result<Vec<ProjectPreviewV2>, Self::Err> {
         let found = sqlx::query!(
             r#"
@@ -419,6 +432,7 @@ impl<B: BotFacts + 'static> ProjectRepo for PgProjectRepo<B> {
                     ARRAY[p.name] AS path
                 FROM "Project" p
                 WHERE p.id = ANY($1)
+                    AND (p."deletedAt" IS NULL OR p."userId" = $2)
 
                 UNION ALL
 
@@ -443,6 +457,7 @@ impl<B: BotFacts + 'static> ProjectRepo for PgProjectRepo<B> {
             ORDER BY id
             "#,
             project_ids,
+            viewer_id.as_ref().map(|viewer| viewer.as_ref()),
         )
         .try_map(|row| {
             Ok(ProjectPreviewData {

@@ -7,6 +7,7 @@ import type {
   EmailThreadListNavigation,
 } from '@app/features/email-thread/context/email-thread-context';
 import { focusRestoredRow } from '@app/features/next-soup/actions/restore-row-focus';
+import { t } from '@app/lib/i18n';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
 import { toast } from '@core/component/Toast/Toast';
 import { isScopeInActiveBranch } from '@core/hotkey/utils';
@@ -145,7 +146,7 @@ export function useEmailDetailListNavigation(
       });
     },
     isHeldElsewhere: (entity) => threadShownElsewhere(entity.id),
-    onError: () => toast.failure('Unable to open the next or previous email'),
+    onError: () => toast.failure(t('mailView.stepFailed')),
   });
 
   return {

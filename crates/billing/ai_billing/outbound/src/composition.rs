@@ -8,7 +8,9 @@ use crate::{
 };
 use ai_billing_core::TeamSeats;
 #[cfg(feature = "pg-admission")]
-use ai_billing_core::admission::{RoutineConsentAdmission, RoutineConsents};
+use ai_billing_core::admission::{
+    PinnedSessionAdmission, PinnedSessions, RoutineConsentAdmission, RoutineConsents,
+};
 use ai_billing_core::{
     AiAdmissionService, AiPricing, AiUsageBilling, BillingAdmissionService, BillingServiceImpl,
     ports::NoOpSettlementTrigger,
@@ -72,6 +74,8 @@ impl SettlementRoute {
 /// `TeamRepositoryImpl`). `pricing` is the host's mandatory startup
 /// configuration. `consents` answers for requests a routine's code makes; a
 /// host that serves none passes [`ai_billing_core::admission::NoRoutineRequests`].
+/// `sessions` tells which agent sessions may start no AI beside their own
+/// model.
 #[cfg(feature = "pg-admission")]
 pub fn pg_admission_service<T: TeamSeats>(
     pool: PgPool,
@@ -79,9 +83,15 @@ pub fn pg_admission_service<T: TeamSeats>(
     enforcement: AiUsageEnforcement,
     pricing: AiPricing,
     consents: Arc<dyn RoutineConsents>,
+    sessions: Arc<dyn PinnedSessions>,
 ) -> Arc<dyn AiAdmissionService> {
     let billing = admission_service(pool.clone(), pg_roles(&pool), teams, enforcement, pricing);
-    Arc::new(RoutineConsentAdmission::new(billing, consents))
+    // The pin is asked first: a refusal there must not have the routine's owner
+    // asked for a consent that would not help.
+    Arc::new(PinnedSessionAdmission::new(
+        Arc::new(RoutineConsentAdmission::new(billing, consents)),
+        sessions,
+    ))
 }
 
 /// The Postgres roles service the `pg_*` compositions read plans from.

@@ -82,6 +82,17 @@ maybe_env_vars! {
     pub struct BotBrowserCloudflareAccountId;
     /// API token of that account with "Browser Run - Edit". A secret.
     pub struct BotBrowserCloudflareApiToken;
+    /// The shared support account, by email address. Goes together with the
+    /// operators; without both there is no support desk.
+    pub struct SupportUserEmail;
+    /// Email addresses of the people who answer as support, comma-separated.
+    pub struct SupportOperatorEmails;
+    /// `true` creates a support channel for every workspace. Off when unset;
+    /// existing support channels work either way.
+    pub struct SupportChannelsEnabled;
+    /// Redis where the connection gateway records who was last connected. The
+    /// support desk shows no presence without it.
+    pub struct LastOnlineRedisUri;
     /// Rollout gate for entities owned by bots or teams.
     pub struct EnableNonUserOwners;
     /// Optional name of the LiveKit agent to dispatch for call transcription.
@@ -265,6 +276,11 @@ pub struct Config {
         LocalOrRemoteSecret<DocumentStorageServiceCloudfrontSignerPrivateKey>,
 
     pub document_permission_jwt: DocumentPermissionJwt,
+
+    pub support_user_email: SupportUserEmail,
+    pub support_operator_emails: SupportOperatorEmails,
+    pub support_channels_enabled: SupportChannelsEnabled,
+    pub last_online_redis_uri: LastOnlineRedisUri,
 
     pub livekit_transcription_agent_name: LivekitTranscriptionAgentName,
     pub internal_call_secret: InternalCallSecret,

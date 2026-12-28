@@ -556,49 +556,14 @@ pub(crate) fn parse_deleted_by_query(
 }
 
 /// Deletes all email messages with a specific user_id
-#[tracing::instrument(skip(client))]
+#[tracing::instrument(skip_all)]
 pub async fn delete_email_by_user_id(client: &opensearch::OpenSearch, user_id: &str) -> Result<()> {
-    let query = serde_json::json!({
-        "query": {
-            "term": {
-                "user_id": user_id
-            }
-        },
-    });
-
-    let response = client
-        .delete_by_query(opensearch::DeleteByQueryParts::Index(&[
-            SearchIndex::Emails.as_ref(),
-        ]))
-        .body(query)
-        .refresh(true) // Ensure the index reflects changes immediately
-        .send()
-        .await
-        .map_err(|err| {
-            OpensearchClientError::request_failed(OpensearchOperation::DeleteEmailByUserId, &err)
-        })?;
-
-    let status_code = response.status_code();
-
-    if !status_code.is_success() {
-        let body = response.text().await.map_err(|err| {
-            OpensearchClientError::deserialization_failed(
-                OpensearchOperation::DeleteEmailByUserId,
-                &err,
-            )
-        })?;
-
-        tracing::error!(
-            status_code = ?status_code,
-            body = ?body,
-            "error deleting emails by user id"
-        );
-
-        return Err(OpensearchClientError::Unknown {
-            details: body,
-            operation: OpensearchOperation::DeleteEmailByUserId,
-        });
-    }
-
-    Ok(())
+    super::by_query::delete_refreshed(
+        client,
+        SearchIndex::Emails.as_ref(),
+        serde_json::json!({ "term": { "user_id": user_id } }),
+        OpensearchOperation::DeleteEmailByUserId,
+        super::by_query::MissingIndex::Fail,
+    )
+    .await
 }

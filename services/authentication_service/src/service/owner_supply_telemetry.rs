@@ -589,7 +589,7 @@ mod tests {
             "free_fallback_pool_id": "pool_free_models",
             "pools": [{
                 "pool_id": "pool_usd",
-                "name": "Edited in Macro",
+                "name": "Edited in Rox",
                 "unit": "usd",
                 "window_kind": "24h",
                 "pool_kind": "api_key",
@@ -634,7 +634,7 @@ mod tests {
         assert_eq!(output["generated_at"], "2026-12-21T01:00:00.123Z");
         assert_eq!(output["total_fallback_requests_24h"], 3);
         assert_eq!(pool["telemetry_live"], true);
-        assert_eq!(pool["name"], "Edited in Macro");
+        assert_eq!(pool["name"], "Edited in Rox");
         assert_eq!(pool["capacity"]["raw_cap"], 1.000_001);
         assert_eq!(pool["healthy_sources"], 1);
         assert!(pool.get("assigned_accounts").is_none());

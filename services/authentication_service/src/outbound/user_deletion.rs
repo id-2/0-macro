@@ -80,7 +80,7 @@ impl<T: TeamService<stripe_sdk_types::StripeSdk>, O: OnboardingRepo, C: ContactL
         })
     }
 
-    #[tracing::instrument(skip(self, base, user), fields(user = %user), err)]
+    #[tracing::instrument(skip(self, base, user), err)]
     async fn delete_owned(
         &self,
         base: &str,
@@ -98,6 +98,8 @@ impl<T: TeamService<stripe_sdk_types::StripeSdk>, O: OnboardingRepo, C: ContactL
             .header(INTERNAL_API_KEY_HEADER, &self.internal_key)
             .send()
             .await
+            // The URL ends in the profile id, which is an email.
+            .map_err(reqwest::Error::without_url)
             .context_with(|| format!("failed to delete user's {resource}"))?;
         let status = response.status();
         if status != reqwest::StatusCode::NO_CONTENT {

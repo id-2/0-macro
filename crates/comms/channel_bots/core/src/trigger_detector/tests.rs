@@ -271,7 +271,7 @@ async fn an_agents_follow_up_is_inferred_for_macro_and_labelled_by_its_name() {
     let root = message(1, None, "question");
     let mut answer = message(2, Some(root.id), "previous answer");
     answer.sender_id = channel_sender::ChannelSender::new_from_bot(bot_id::ROX_AI_BOT_ID);
-    let mut trigger = message(3, Some(root.id), "Macro, can you double-check this?");
+    let mut trigger = message(3, Some(root.id), "Rox, can you double-check this?");
     trigger.sender_id = channel_sender::ChannelSender::new_from_bot(bot_id::CURSOR_BOT_ID);
     trigger.triggered_by = Some(user().to_string());
     trigger.bot_profile = Some(messages_core::models::BotSenderProfile {
@@ -411,7 +411,7 @@ async fn rox_never_infers_a_reply_to_its_own_message() {
 
 #[tokio::test]
 async fn an_unattributed_agent_follow_up_infers_nothing() {
-    let mut trigger = message(3, Some(Uuid::from_u128(1)), "Macro, thoughts?");
+    let mut trigger = message(3, Some(Uuid::from_u128(1)), "Rox, thoughts?");
     trigger.sender_id = channel_sender::ChannelSender::new_from_bot(bot_id::CURSOR_BOT_ID);
     let classifier = classifier(Ok(true));
     let detector = MentionOrInferredDetector::new(

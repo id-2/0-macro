@@ -1397,3 +1397,84 @@ async fn run_history_is_the_last_run_and_the_last_success_ignoring_skipped_runs(
         }
     );
 }
+
+/// Gives `owner` an account with `status`.
+async fn give_account(pool: &PgPool, owner: &str, status: &str) -> Uuid {
+    let account = Uuid::new_v4();
+    sqlx::query("INSERT INTO accounts (id, status) VALUES ($1, $2)")
+        .bind(account)
+        .bind(status)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO account_user_links (account_id, user_profile_id, is_primary)
+         VALUES ($1, $2, true)",
+    )
+    .bind(account)
+    .bind(owner)
+    .execute(pool)
+    .await
+    .unwrap();
+    account
+}
+
+async fn set_account_status(pool: &PgPool, account: Uuid, status: &str) {
+    sqlx::query("UPDATE accounts SET status = $2 WHERE id = $1")
+        .bind(account)
+        .bind(status)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+/// Closing an account deletes its routines only afterwards, over HTTP, and that
+/// can fail: until they are gone, none of them may start.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_closed_accounts_routines_do_not_start(pool: PgPool) {
+    insert_user(&pool, USER_A).await;
+    insert_user(&pool, USER_B).await;
+    let account = give_account(&pool, USER_A, "active").await;
+    give_account(&pool, USER_B, "active").await;
+    let repo = test_repo(pool.clone());
+    let due = Utc::now() - chrono::Duration::minutes(1);
+    let mut ids = Vec::new();
+    for owner in [USER_A, USER_B] {
+        let action = ScheduledAction {
+            next_run_at: Some(due),
+            ..sample_action(user_owner(owner), "due")
+        };
+        let action = repo.create_action(action, None).await.unwrap();
+        sqlx::query("UPDATE scheduled_action SET next_run_at = $2 WHERE id = $1")
+            .bind(action.id.unwrap())
+            .bind(due)
+            .execute(&pool)
+            .await
+            .unwrap();
+        ids.push(action.id.unwrap());
+    }
+    let read = repo.get_next_unclaimed_actions(10).await.unwrap();
+    assert_eq!(read.len(), 2);
+    let closed = read.iter().find(|a| a.id == Some(ids[0])).unwrap();
+
+    set_account_status(&pool, account, "closed").await;
+
+    // The poller may have read it just before the closure.
+    let claim = repo
+        .claim_action(&ids[0], closed.configuration_revision, closed.next_run_at)
+        .await;
+    assert!(claim.is_err(), "a closed account's routine was claimed");
+    let due: Vec<_> = repo
+        .get_next_unclaimed_actions(10)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter_map(|a| a.id)
+        .collect();
+    assert_eq!(due, [ids[1]]);
+
+    set_account_status(&pool, account, "active").await;
+    repo.claim_action(&ids[0], closed.configuration_revision, closed.next_run_at)
+        .await
+        .unwrap();
+}

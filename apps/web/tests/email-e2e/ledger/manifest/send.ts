@@ -583,7 +583,7 @@ export const send = {
       surface: 'SC-18',
       fn: ['F-135'],
       state:
-        'toast: Delivery unconfirmed — Check your sent mail. We will not resend automatically.',
+        'toast: Delivery unconfirmed — Check your sent mail. It may still go out within a day.',
       trigger: 'send outcome unknown',
       source: ['src/features/email-compose/primitives/queued-send-notice.ts'],
     },
@@ -647,7 +647,7 @@ export const send = {
       surface: 'SC-18',
       fn: ['F-134'],
       state:
-        'toast: Delivery unconfirmed; check your sent mail. We will not resend automatically.',
+        'toast: Delivery unconfirmed; check your sent mail. It may still go out within a day.',
       trigger: 'Undo of a send whose delivery is unconfirmed',
       source: [
         'src/features/email-compose/undo-send.ts',
@@ -949,7 +949,7 @@ export const send = {
       surface: 'SC-09',
       fn: ['F-147'],
       state:
-        'Delivery unconfirmed — This email may already have been sent. Check Sent. We will not resend automatically. — Check status',
+        'Delivery unconfirmed — This email may already have been sent. Check Sent. It may still go out within a day. — Check status',
       trigger: 'scheduled delivery outcome unknown',
       source: [
         'src/features/email-compose/components/email-schedule-summary.tsx',
@@ -1374,7 +1374,7 @@ export const send = {
       surface: 'SC-16',
       fn: ['F-120'],
       state:
-        'Draft synchronization unavailable (Saved on this device; waiting to sync when a local copy exists) — Queued changes are preserved. Update or reload Macro to recover local storage. (Reload)',
+        'Draft synchronization unavailable (Saved on this device; waiting to sync when a local copy exists) — Queued changes are preserved. Update or reload Rox to recover local storage. (Reload)',
       trigger: 'local draft store needs a reload to recover',
       source: ['src/features/email-compose/primitives/draft-sync-status.ts'],
     },
@@ -1504,7 +1504,7 @@ export const send = {
       surface: 'SC-17',
       fn: ['F-135'],
       state:
-        'Delivery unconfirmed. Your email may already have been sent. Check your sent mail. We will not resend automatically. (Check status, no Cancel)',
+        'Delivery unconfirmed. Your email may already have been sent. Check your sent mail. It may still go out within a day. (Check status, no Cancel)',
       trigger: 'unknown outcome of a send from this device',
       source: ['src/features/email-compose/queued-send-status.tsx'],
     },
@@ -1556,7 +1556,7 @@ export const send = {
       state:
         'Send failed before delivery. Access to this inbox has changed. Cancel to recover this draft.',
       trigger:
-        'the server reports the attempt FAILED because Outlook refused Macro access to the draft',
+        'the server reports the attempt FAILED because Outlook refused Rox access to the draft',
       source: ['src/features/email-compose/queued-send-status.tsx'],
       providers: ['outlook'],
     },
@@ -1588,7 +1588,7 @@ export const send = {
       surface: 'SC-17',
       fn: ['F-135'],
       state:
-        'Delivery unconfirmed. Check sent mail; we will not resend automatically. (Check status)',
+        'Delivery unconfirmed. Check sent mail; it may still go out within a day. (Check status)',
       trigger: 'unknown outcome of a send from another device',
       source: ['src/features/email-compose/queued-send-status.tsx'],
     },

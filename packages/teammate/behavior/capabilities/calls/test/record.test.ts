@@ -110,7 +110,7 @@ test('an unrecorded call is kept from what the agent heard and said, by name, su
   );
 });
 
-test("a recorded call is kept from Macro's transcript and summary, and no model is asked", async () => {
+test("a recorded call is kept from Rox's transcript and summary, and no model is asked", async () => {
   const { context, files, asked } = rig({
     summary: 'Ann and Timmy planned the launch.',
     lines: [
@@ -123,7 +123,7 @@ test("a recorded call is kept from Macro's transcript and summary, and no model 
     source: 'macro',
   });
   const page = files.get(paths.transcript('call-1')) ?? '';
-  expect(page).toContain("Macro's recording");
+  expect(page).toContain("Rox's recording");
   expect(page).toContain('Ann: Launch Tuesday?\nTimmy: Tuesday works.');
   expect(page).toContain('Ann and Timmy planned the launch.');
   expect(asked).toEqual([]);

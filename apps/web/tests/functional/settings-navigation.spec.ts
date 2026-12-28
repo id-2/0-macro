@@ -4,11 +4,19 @@ import type {
   CreateImport,
   ImportItemReceipt,
   ImportJob,
+  ImportRollbackReport,
 } from '../../src/lib/service-clients/service-email/generated/schemas';
 
 const fixture = '/tests/functional/settings-navigation/index.html';
 
-async function openFixture(page: Page, width: number, height: number) {
+const hubTabsFixture = '/tests/functional/settings-navigation/hub-tabs.html';
+
+async function openFixture(
+  page: Page,
+  width: number,
+  height: number,
+  path = fixture
+) {
   await page.setViewportSize({ width, height });
   // The app defaults to Russian independently of the browser locale.
   await page.addInitScript(() => {
@@ -17,7 +25,7 @@ async function openFixture(page: Page, width: number, height: number) {
   await page.routeWebSocket('**', (socket) => socket.close());
   await page.route('https://**', (route) => route.abort());
   await page.route('**/__macro_dev/**', (route) => route.abort());
-  await page.goto(fixture, { waitUntil: 'commit' });
+  await page.goto(path, { waitUntil: 'commit' });
 }
 
 test('closes the narrow navigation overlay and reveals the target when picking a search result', async ({
@@ -118,6 +126,26 @@ test('keeps docked navigation open on wide viewports when picking a search resul
   ).toBeVisible();
 });
 
+test('selects hub tabs by click and keyboard, with focus on the shown tab', async ({
+  page,
+}) => {
+  await openFixture(page, 390, 844, hubTabsFixture);
+  const section = page.locator('output');
+  const tab = (name: string) => page.getByRole('tab', { name });
+
+  await tab('Extensions').click();
+  await expect(section).toHaveText('extensions');
+  await page.keyboard.press('End');
+  await expect(section).toHaveText('bots');
+  await expect(tab('Webhook bots')).toBeFocused();
+  await expect(tab('Webhook bots')).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('ArrowRight');
+  await expect(section).toHaveText('catalog');
+  await expect(tab('Catalog')).toBeFocused();
+  await expect(tab('Catalog')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('tab', { selected: true })).toHaveCount(1);
+});
+
 for (const width of [390, 1280]) {
   test.describe(`mail import at ${width}px`, () => {
     test.use({
@@ -160,6 +188,7 @@ for (const width of [390, 1280]) {
             .length,
           imported: value.entries.filter((item) => item.state === 'imported')
             .length,
+          already_present: 0,
           failed: value.entries.filter((item) => item.state === 'failed')
             .length,
           total_bytes: value.entries.reduce(
@@ -188,6 +217,7 @@ for (const width of [390, 1280]) {
               entry,
               state: 'pending',
               deleted: false,
+              already_present: false,
               error: null,
               message_id: null,
               thread_id: null,
@@ -196,6 +226,7 @@ for (const width of [390, 1280]) {
               total: 0,
               pending: 0,
               imported: 0,
+              already_present: 0,
               failed: 0,
               total_bytes: 0,
               imported_bytes: 0,
@@ -413,6 +444,146 @@ for (const width of [390, 1280]) {
       expect(pageErrors).toEqual([]);
     });
 
+    test(`rolls back only after a counted confirmation and offers catch-up (${width}px)`, async ({
+      page,
+    }, testInfo) => {
+      const names = ['first.eml', 'second.eml', 'moved.eml', 'earlier.eml'];
+      let job: ImportJob = {
+        id: 'finished-import',
+        target_link_id: 'archive-inbox',
+        state: 'completed',
+        created_at: '2026-12-24T10:00:00Z',
+        updated_at: '2026-12-24T10:00:00Z',
+        fallback_received_at: '2026-12-24T10:00:00Z',
+        source: { key: 'a'.repeat(64), kind: 'gmail', cursors: [] },
+        counts: {
+          total: 4,
+          pending: 0,
+          imported: 4,
+          already_present: 1,
+          failed: 0,
+          total_bytes: 40,
+          imported_bytes: 40,
+        },
+        entries: names.map((filename) => ({
+          state: 'imported',
+          deleted: false,
+          already_present: filename === 'earlier.eml',
+          message_id: filename,
+          thread_id: filename,
+          entry: {
+            key: filename,
+            filename,
+            sha256: 'b'.repeat(64),
+            size: 10,
+            is_read: true,
+            is_starred: false,
+          },
+        })),
+      };
+      const kept = [
+        {
+          key: 'moved.eml',
+          filename: 'moved.eml',
+          message_id: 'moved.eml',
+          thread_id: 'moved.eml',
+        },
+      ];
+      const report = (done: boolean): ImportRollbackReport => ({
+        job_id: job.id,
+        target_link_id: job.target_link_id,
+        rolled_back_at: done ? '2026-12-24T11:00:00Z' : null,
+        removable: done ? 0 : 2,
+        removed: done ? 2 : 0,
+        already_deleted: 0,
+        already_present: 1,
+        kept,
+      });
+      const rollbacks: string[] = [];
+      await page.route('**/email/imports**', async (route) => {
+        const request = route.request();
+        const path = new URL(request.url()).pathname;
+        if (path.endsWith('/rollback')) {
+          rollbacks.push(request.method());
+          const done = request.method() === 'POST';
+          if (done)
+            job = {
+              ...job,
+              rolled_back_at: '2026-12-24T11:00:00Z',
+              entries: job.entries.map((item) => {
+                if (item.already_present) return item;
+                return item.entry.key === 'moved.eml'
+                  ? { ...item, rollback: 'kept' }
+                  : { ...item, rollback: 'removed', deleted: true };
+              }),
+            };
+          await route.fulfill({ json: report(done) });
+          return;
+        }
+        await route.fulfill({
+          json:
+            path === '/email/imports'
+              ? { jobs: [job], next_cursor: null }
+              : job,
+        });
+      });
+      await openFixture(page, width, 844);
+      if (width < 600)
+        await page.getByRole('button', { name: 'Show navigation' }).click();
+      await page.getByRole('button', { name: 'Email', exact: true }).click();
+      await page.getByRole('button', { name: 'View import' }).click();
+      await expect(
+        page.getByText('1 message was already here from an earlier import')
+      ).toBeVisible();
+
+      await page.getByRole('button', { name: 'Catch up', exact: true }).click();
+      await page.getByLabel('Mailbox address').fill('owner@example.test');
+      await expect(page.getByText('rox_import.py since')).toBeVisible();
+      await expect(page.getByText('--since ~/rox-mail-import/')).toBeVisible();
+      await page.getByRole('button', { name: 'Catch up', exact: true }).click();
+      await expect(page.getByText('rox_import.py since')).toHaveCount(0);
+
+      const rollBack = page.getByRole('button', {
+        name: 'Roll back',
+        exact: true,
+      });
+      await rollBack.click();
+      const dialog = page.getByRole('dialog');
+      await expect(
+        dialog.getByText('2 messages copied by this import will be deleted')
+      ).toBeVisible();
+      await expect(dialog.getByText('moved.eml')).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath(`mail-import-rollback-${width}.png`),
+      });
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      expect(rollbacks).toEqual(['GET']);
+
+      await rollBack.click();
+      await dialog
+        .getByRole('button', { name: 'Delete 2 messages', exact: true })
+        .click();
+      await expect(
+        page.getByText('Rolled back: 2 removed · 1 kept')
+      ).toBeVisible();
+      await expect(dialog).toHaveCount(0);
+      expect(rollbacks).toEqual(['GET', 'GET', 'POST']);
+      await expect(rollBack).toHaveCount(0);
+      const files = page.getByRole('region', {
+        name: 'Import files and results',
+      });
+      await expect(files.getByText('Removed by the rollback')).toHaveCount(2);
+      await expect(
+        files.getByText(
+          'Changed or used after the import, so the rollback kept it'
+        )
+      ).toHaveCount(1);
+      await page.screenshot({
+        path: testInfo.outputPath(`mail-import-rolled-back-${width}.png`),
+      });
+    });
+
     test(`finds and reopens an unfinished import beyond an empty page and a retry (${width}px)`, async ({
       page,
     }, testInfo) => {
@@ -440,11 +611,13 @@ for (const width of [390, 1280]) {
             },
             state: 'pending',
             deleted: false,
+            already_present: false,
           },
         ],
         counts: {
           pending: 1,
           imported: 0,
+          already_present: 0,
           failed: 0,
           total: 1,
           total_bytes: content.length,
@@ -469,6 +642,7 @@ for (const width of [390, 1280]) {
           ...unfinished.counts,
           pending: 0,
           imported: 1,
+          already_present: 0,
           imported_bytes: content.length,
         },
       };

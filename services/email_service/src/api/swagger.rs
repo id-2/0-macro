@@ -80,6 +80,8 @@ use {
         email::imports::get_job,
         email::imports::get_item,
         email::imports::control,
+        email::imports::rollback_preview,
+        email::imports::rollback,
         email::imports::upload,
         agent_mailbox_inbound::axum_router::get_own_mailbox,
         agent_mailbox_inbound::axum_router::list_messages,

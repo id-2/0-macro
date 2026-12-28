@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   type Accessor,
@@ -156,7 +157,7 @@ export function createIncomingMeetingInvitations(
       // The visual countdown and dismissal timer share the same capped deadline.
       expiresAt: new Date(now + durationMs).toISOString(),
       recipientId,
-      callerName: 'Someone',
+      callerName: t('meetings.someone'),
     };
     const key = keyOf(invitation);
     setInvitations((items) => [invitation, ...items]);

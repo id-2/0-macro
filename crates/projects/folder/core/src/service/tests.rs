@@ -651,6 +651,56 @@ async fn content_attributes_owner_access_to_every_item_for_internal_receipts() {
     assert_eq!(content[0].user_access_level, AccessLevel::Owner);
 }
 
+/// A folder shared with an agent holds two documents, one kept from it.
+fn folder_with_a_withheld_document(times: usize) -> MockProjectRepo {
+    let mut repo = MockProjectRepo::new();
+    repo.expect_get_project_tree().returning(|_, _| {
+        Box::pin(async {
+            let item = |id: &str| crate::models::ProjectTreeItem {
+                kind: crate::models::ProjectItemKind::Document,
+                id: id.to_owned(),
+                project_id: "root".to_owned(),
+                name: format!("{id} name"),
+            };
+            Ok(ProjectTree {
+                folders: vec![],
+                items: vec![item("kept"), item("open")],
+            })
+        })
+    });
+    repo.expect_documents_withheld_from()
+        .times(times)
+        .returning(|_, documents| {
+            assert_eq!(documents, ["kept", "open"]);
+            Box::pin(async { Ok(["kept".to_owned()].into()) })
+        });
+    repo
+}
+
+#[tokio::test]
+async fn a_folder_leaves_out_documents_kept_from_the_agent_reading_it() {
+    for (reader, reads_levels, expected) in [
+        ("macro|helper@agents.macro.invalid", 1, vec!["open"]),
+        ("macro|owner@example.com", 0, vec!["kept", "open"]),
+    ] {
+        let tree = service(
+            folder_with_a_withheld_document(reads_levels),
+            RecordingBulkUpload::default(),
+        )
+        .get_project_tree(
+            receipt(
+                EntityAccessAuth::Authenticated(user_id(reader)),
+                AccessLevel::View,
+            ),
+            10,
+        )
+        .await
+        .unwrap();
+        let ids: Vec<_> = tree.items.iter().map(|item| item.id.as_str()).collect();
+        assert_eq!(ids, expected, "{reader}");
+    }
+}
+
 #[tokio::test]
 async fn pending_projects_isolate_status_failures_and_root_mismatches() {
     let mut repo = MockProjectRepo::new();
@@ -706,10 +756,14 @@ async fn pending_projects_isolate_status_failures_and_root_mismatches() {
 async fn preview_deduplicates_ids_before_calling_repository() {
     let mut repo = MockProjectRepo::new();
     repo.expect_batch_get_project_preview()
-        .withf(|ids| {
-            ids.len() == 2 && ids.iter().any(|id| id == "one") && ids.iter().any(|id| id == "two")
+        .withf(|ids, viewer_id| {
+            ids.len() == 2
+                && ids.iter().any(|id| id == "one")
+                && ids.iter().any(|id| id == "two")
+                && viewer_id.as_ref().map(|viewer| viewer.as_ref())
+                    == Some("macro|owner@example.com")
         })
-        .return_once(|_| {
+        .return_once(|_, _| {
             Box::pin(async {
                 Ok(vec![ProjectPreviewV2::Found(ProjectPreviewData {
                     id: "one".to_string(),

@@ -44,7 +44,7 @@ export function getEntityName(entity: CombinedEntity): string {
 
   const data = entity.data;
   if (data.type === 'email') {
-    return data.name ?? 'No Subject';
+    return data.name ?? t('taskProperties.noSubject');
   }
   return data.name ?? '';
 }
@@ -236,7 +236,9 @@ export function PropertyEntityRow(props: {
             when={props.agentRow}
             fallback={
               <Show when={isBotPrincipalId(props.entity.id)}>
-                <span class="shrink-0 text-xs text-ink-muted">Agent</span>
+                <span class="shrink-0 text-xs text-ink-muted">
+                  {t('taskProperties.agentBadge')}
+                </span>
               </Show>
             }
           >

@@ -1,5 +1,6 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { UnifiedNotification } from '@notifications/types';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { NotificationInboxRow } from '../context/notifications-inbox-context';
 import type { InboxActor } from '../core/inbox-row';
 import {
@@ -96,6 +97,10 @@ function teamJoinRow(
     type: 'team_member_joined',
   };
 }
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
 
 describe('team join labels', () => {
   it('uses a known mailbox for an unnamed agent and a generic label while it is unavailable', () => {
@@ -824,17 +829,17 @@ describe('describeInboxCard', () => {
           tag: 'agent_session_settled',
           content: {
             sessionName: 'Build the tracker',
-            botName: 'Macro',
+            botName: 'Rox',
             excerpt: `Update ${id}`,
           },
         },
       }) as unknown as UnifiedNotification;
     const row: NotificationInboxRow = {
       ...stack('agent', [settled('2'), settled('1')]),
-      actor: { kind: 'agent', name: 'Macro' },
+      actor: { kind: 'agent', name: 'Rox' },
     };
     expect(describeInboxCard(row, people)).toEqual({
-      who: 'Macro finished',
+      who: 'Rox finished',
       what: 'Build the tracker',
       body: 'Update 2',
     });

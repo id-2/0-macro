@@ -43,4 +43,7 @@ sessions and excludes legacy chats. Layers: [`core`](core/AGENTS.md), [`inbound`
   date-only values read in the viewer's zone. Never change deployed timestamp
   cursor encodings.
 - Don't widen `unexpanded` to hydrate; add an `expanded` path.
+- Every page passes `core/src/service/agent_levels.rs`, which leaves out or
+  blanks what people keep from an agent. A new way to list documents or email
+  applies it; placeholders appear only in unfiltered lists by time.
 - Page size caps at 500, including merged email and CRM-contact legs.

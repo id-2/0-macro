@@ -19,6 +19,7 @@ use crate::outbound::acp_process::{AcpProcess, AgentEvent, AttachedAgent, Runnin
 use crate::self_knowledge::SelfKnowledge;
 use crate::turns::ActiveTurns;
 use agent_client_protocol::{LineDirection, RawJsonRpcMessage};
+use agent_runtime_protocol_core::schema::executor::ExecutorRequest;
 use roxd::executor::ExecutorEngine;
 use tokio::sync::{Notify, oneshot};
 use tokio::task::JoinSet;
@@ -239,6 +240,13 @@ async fn relay(
         .clone()
         .expect("the bridge holds the sender");
     let mut probe_tasks = JoinSet::new();
+    let (executor_requests, queued_requests) = tokio::sync::mpsc::unbounded_channel();
+    let mut executor_tasks = JoinSet::new();
+    executor_tasks.spawn(serve_executor(
+        Arc::clone(executor),
+        queued_requests,
+        to_service.clone(),
+    ));
     let mut self_knowledge = SelfKnowledge::default();
     let mut lease_sweep = tokio::time::interval(LOCAL_LEASE_SWEEP_INTERVAL);
     lease_sweep.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -246,9 +254,11 @@ async fn relay(
     loop {
         tokio::select! {
             _ = lease_sweep.tick() => {
-                let expired = {
-                    let mut engine = executor.lock().expect("executor lock poisoned");
-                    engine.sweep_expired_and_cleanup()
+                // A running request holds the engine and sweeps before it
+                // starts; waiting for it here would stall the agent's traffic.
+                let expired = match executor.try_lock() {
+                    Ok(mut engine) => engine.sweep_expired_and_cleanup(),
+                    Err(_) => continue,
                 };
                 for evt in expired {
                     if to_service
@@ -320,22 +330,7 @@ async fn relay(
                     }
                     Some(ToRuntimeMessage::AgentsChanged) => agents_changed.notify_one(),
                     Some(ToRuntimeMessage::ExecutorRequest(request)) => {
-                        let (response, events) = {
-                            let mut engine = executor.lock().expect("executor lock poisoned");
-                            engine.handle_request(*request)
-                        };
-                        for evt in events {
-                            if to_service
-                                .send(ToServerMessage::ExecutorEvent(Box::new(evt)))
-                                .is_err()
-                            {
-                                return Ok(Relayed::Closed);
-                            }
-                        }
-                        if to_service
-                            .send(ToServerMessage::ExecutorResponse(Box::new(response)))
-                            .is_err()
-                        {
+                        if executor_requests.send(*request).is_err() {
                             return Ok(Relayed::Closed);
                         }
                     }
@@ -348,6 +343,9 @@ async fn relay(
                 #[cfg(unix)]
                 {
                     probe_tasks.shutdown().await;
+                    // It holds a sender too, and the socket closes only once
+                    // every sender is gone.
+                    executor_tasks.shutdown().await;
                     to_service_slot.take();
                     let handed = hand_off(agent, to_service, from_service, turns, &mut self_knowledge, computer).await;
                     let _ = request.send(handed);
@@ -356,6 +354,48 @@ async fn relay(
                 #[cfg(not(unix))]
                 match request {}
             }
+        }
+    }
+}
+
+/// Answer executor requests one at a time, in the order they arrived. Git and
+/// file work blocks, so it runs off the relay's loop: a slow checkout must not
+/// hold up the agent's own messages.
+async fn serve_executor(
+    executor: Arc<Mutex<ExecutorEngine>>,
+    mut requests: tokio::sync::mpsc::UnboundedReceiver<ExecutorRequest>,
+    to_service: tokio::sync::mpsc::UnboundedSender<ToServerMessage>,
+) {
+    while let Some(request) = requests.recv().await {
+        let engine = Arc::clone(&executor);
+        let span = tracing::info_span!(
+            "roxd.executor.request",
+            request_id = %request.request_id,
+            lease_id = %request.channel.lease_id,
+        );
+        let handled = tokio::task::spawn_blocking(move || {
+            let _entered = span.entered();
+            engine
+                .lock()
+                .expect("executor lock poisoned")
+                .handle_request(request)
+        })
+        .await;
+        let (response, events) = match handled {
+            Ok(handled) => handled,
+            Err(error) => {
+                tracing::error!(error = ?error, "an executor request did not finish");
+                return;
+            }
+        };
+        for event in events {
+            let _ = to_service.send(ToServerMessage::ExecutorEvent(Box::new(event)));
+        }
+        if to_service
+            .send(ToServerMessage::ExecutorResponse(Box::new(response)))
+            .is_err()
+        {
+            return;
         }
     }
 }

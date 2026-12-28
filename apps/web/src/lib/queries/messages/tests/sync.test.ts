@@ -789,6 +789,35 @@ describe.each([
   });
 });
 
+it('reads a discussion that moved to an open document with its text', () => {
+  const parent: MessageParent = { type: 'document', id: 'document-id' };
+  const key = getMessageTimelineQueryKey(parent, null);
+  const announce = (root_id: string) => {
+    testQueryClient.setQueryData<MessageTimelineData>(key, {
+      pages: [
+        {
+          entries: [{ type: 'message', message: item(parent) }],
+          next_cursor: null,
+          previous_cursor: null,
+        },
+      ],
+      pageParams: [null],
+    });
+    handleMessageEvent({
+      parent,
+      actor: 'macro|b@example.com',
+      change: {
+        type: 'thread_updated',
+        state: { ...state, root_id },
+      },
+    });
+    return testQueryClient.getQueryState(key)?.isInvalidated;
+  };
+  expect(announce('moved-here')).toBe(true);
+  // One it already shows needs no fetch.
+  expect(announce('root')).toBe(false);
+});
+
 describe('live timeline activity', () => {
   const parent: MessageParent = { type: 'channel', id: 'live-activity' };
   const root = (id: string, created_at: string) => ({

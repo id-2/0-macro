@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { type Accessor, createSignal } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import type { SchedulingCapabilities } from '../context/scheduling-context';
@@ -128,7 +129,9 @@ export function createSchedulingOwner(
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save your changes.');
+      setError(
+        e instanceof Error ? e.message : t('schedulingExtra.changesSaveFailed')
+      );
     }
   };
   const bookingAction = async (id: string, fn: () => Promise<void>) => {
@@ -149,10 +152,7 @@ export function createSchedulingOwner(
       setPendingSchedule(pending);
       const scheduleId =
         profile.defaultScheduleId ?? profile.schedules[0]?.id ?? pending?.id;
-      if (!scheduleId)
-        throw new Error(
-          'Choose an availability schedule before creating a link.'
-        );
+      if (!scheduleId) throw new Error(t('schedulingExtra.scheduleBeforeLink'));
       setCreateActive(true);
       setEvent(
         newEventType(scheduleId, [capabilities.userId()], !!scope().teamId)

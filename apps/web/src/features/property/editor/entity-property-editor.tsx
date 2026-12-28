@@ -52,9 +52,30 @@ import type {
   PropertyApiValues,
   PropertyDefinitionDomain,
 } from '../types';
+import { propertyNameInSentence } from '../utils/system-labels';
 import { createGuardedHighlight } from './guarded-highlight';
 import { useEntitiesForProperty } from './hooks/useEntitiesForProperty';
 import { type SavedValueState, SavedValueStatus } from './saved-value-status';
+
+const SEARCH_PLACEHOLDERS: Record<string, () => string> = {
+  USER: () => t('taskProperties.searchForUser'),
+  DOCUMENT: () => t('taskProperties.searchForDocument'),
+  CHANNEL: () => t('taskProperties.searchForChannel'),
+  PROJECT: () => t('tasksProjects.searchFolder'),
+  CHAT: () => t('taskProperties.searchForChat'),
+  COMPANY: () => t('taskProperties.searchForCompany'),
+  CONTACT: () => t('taskProperties.searchForContact'),
+  THREAD: () => t('taskProperties.searchForThread'),
+  TASK: () => t('taskProperties.searchForTask'),
+  INITIATIVE: () => t('tasksProjects.searchProject'),
+};
+
+function searchPlaceholder(entityType: string | null | undefined): string {
+  return (
+    (entityType ? SEARCH_PLACEHOLDERS[entityType]?.() : undefined) ??
+    t('taskProperties.searchForEntity')
+  );
+}
 
 type EntityPropertyRow =
   | { type: 'clear'; separatorBefore: boolean }
@@ -148,9 +169,7 @@ export function EntityPropertyEditor(props: {
   });
 
   createEffect(() => {
-    const entityTypeLabel =
-      props.property?.specificEntityType?.toLowerCase() || 'entity';
-    props.setPlaceholder(`Search for ${entityTypeLabel}...`);
+    props.setPlaceholder(searchPlaceholder(props.property?.specificEntityType));
   });
 
   createEffect(() => {
@@ -405,7 +424,8 @@ export function EntityPropertyEditor(props: {
       useProjectAgentGuard({
         projectId,
         agentName: (id) =>
-          users()?.find((user) => user.id === id)?.name || 'Agent',
+          users()?.find((user) => user.id === id)?.name ||
+          t('taskProperties.agent'),
         owner: editorOwner,
       })
     );
@@ -475,8 +495,8 @@ export function EntityPropertyEditor(props: {
                   <Switch
                     fallback={
                       props.searchValue().trim()
-                        ? 'No matching entities found'
-                        : 'No entities available'
+                        ? t('taskProperties.noMatchingEntities')
+                        : t('taskProperties.noEntitiesAvailable')
                     }
                   >
                     <Match when={isAssignees() && team.isError()}>
@@ -491,7 +511,9 @@ export function EntityPropertyEditor(props: {
             <SavedValueStatus
               state={props.savedValueState}
               valuesLabel={
-                props.property?.displayName.toLowerCase() ?? 'values'
+                props.property
+                  ? propertyNameInSentence(props.property)
+                  : t('taskProperties.values')
               }
             />
           </Show>
@@ -544,8 +566,11 @@ export function EntityPropertyEditor(props: {
               <Match when={row.type === 'clear'}>
                 <CircleDashedEmpty class="size-4 text-ink-muted opacity-50" />
                 <span class="min-w-0 flex-1 truncate text-ink-muted">
-                  Clear all{' '}
-                  {props.property?.displayName.toLowerCase() ?? 'entities'}
+                  {t('taskProperties.clearAll', {
+                    property: props.property
+                      ? propertyNameInSentence(props.property)
+                      : t('taskProperties.entities'),
+                  })}
                 </span>
               </Match>
               <Match when={row.type === 'entity' && row.entity}>

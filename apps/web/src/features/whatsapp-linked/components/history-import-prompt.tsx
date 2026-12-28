@@ -43,22 +43,26 @@ export function WhatsAppHistoryImportPrompt() {
     persistKey: 'macro:whatsapp-history-prompt:dismissed',
     itemsLoaded: () => chats.isSuccess && userId() !== undefined,
     toast: (group) => ({
-      title: 'Import WhatsApp history',
+      get title() {
+        return t('externalChat.importTitle');
+      },
       icon: ImportIcon,
       color: 'var(--color-accent)',
-      dismissLabel: t('common.notNow'),
+      get dismissLabel() {
+        return t('common.notNow');
+      },
       content(): string {
         return historyPromptText(group);
       },
       actions: [
         {
-          label: 'Import',
+          get label() {
+            return t('externalChat.importAction');
+          },
           onClick: () =>
             fireAndForget(
               importHistory.mutateAsync().catch(() => {
-                toast.failure(
-                  "Couldn't start importing your WhatsApp history. Try again."
-                );
+                toast.failure(t('externalChat.importFailed'));
               }),
               'whatsapp-linked.import-history'
             ),

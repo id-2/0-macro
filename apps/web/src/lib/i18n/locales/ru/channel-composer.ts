@@ -1,7 +1,7 @@
 export default {
   addToMessage: 'Добавить к сообщению',
-  shareWith: 'Введите @, чтобы поделиться: {{name}}',
-  share: 'Введите @, чтобы поделиться',
+  shareWith: 'Сообщение: {{name}}. @ добавит упоминание',
+  share: 'Сообщение. @ добавит упоминание',
   messageBot: 'Сообщение: {{name}}',
   messageAgent: 'Сообщение агенту',
   mention: 'Упомянуть',
@@ -14,6 +14,7 @@ export default {
   newForm: 'Новая форма',
   newDocument: 'Новый документ',
   askMacro: 'Спросить Rox',
+  assignAgents: 'Поручить агентам',
   joinCall: 'Присоединиться к звонку',
   startCall: 'Начать звонок',
   microphone: 'Диктовка или запись',

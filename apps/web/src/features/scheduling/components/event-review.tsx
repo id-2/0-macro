@@ -178,6 +178,11 @@ export function EventReview(props: {
                 ? t('scheduling.statusActive')
                 : t('scheduling.statusPaused')}
             </ReviewValue>
+            <ReviewValue label={t('schedulingExtra.accessLabel')}>
+              {props.active && !props.draft.requiresConfirmation
+                ? t('schedulingExtra.accessAnyone')
+                : t('schedulingExtra.accessOff')}
+            </ReviewValue>
             <ReviewValue label={t('scheduling.meetingLocation')}>
               {props.draft.roxCall ||
               props.draft.googleMeet ||

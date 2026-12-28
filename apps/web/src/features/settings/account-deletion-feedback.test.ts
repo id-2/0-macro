@@ -1,3 +1,4 @@
+import { err, ok } from 'neverthrow';
 import { describe, expect, it } from 'vitest';
 import {
   ACCOUNT_DELETION_FEEDBACK_MAX_LENGTH,
@@ -38,36 +39,51 @@ describe('performAccountDeletion', () => {
   it('captures feedback before deleting and logs out after success', async () => {
     const calls: string[] = [];
 
-    const deleted = await performAccountDeletion({
+    const outcome = await performAccountDeletion({
       captureFeedback: () => calls.push('capture-feedback'),
       deleteUser: async () => {
         calls.push('delete-user');
-        return { isErr: () => false };
+        return ok(null);
       },
       logout: async () => {
         calls.push('logout');
       },
     });
 
-    expect(deleted).toBe(true);
+    expect(outcome).toBe('deleted');
     expect(calls).toEqual(['capture-feedback', 'delete-user', 'logout']);
   });
 
   it('does not log out when account deletion fails', async () => {
     const calls: string[] = [];
 
-    const deleted = await performAccountDeletion({
+    const outcome = await performAccountDeletion({
       captureFeedback: () => calls.push('capture-feedback'),
       deleteUser: async () => {
         calls.push('delete-user');
-        return { isErr: () => true };
+        return err([{ code: 'SERVER_ERROR' }]);
       },
       logout: async () => {
         calls.push('logout');
       },
     });
 
-    expect(deleted).toBe(false);
+    expect(outcome).toBe('failed');
     expect(calls).toEqual(['capture-feedback', 'delete-user']);
+  });
+
+  it('keeps the last administrator signed in and says why', async () => {
+    let loggedOut = false;
+
+    const outcome = await performAccountDeletion({
+      captureFeedback: () => {},
+      deleteUser: async () => err([{ code: 'CONFLICT' }]),
+      logout: async () => {
+        loggedOut = true;
+      },
+    });
+
+    expect(outcome).toBe('last_admin');
+    expect(loggedOut).toBe(false);
   });
 });

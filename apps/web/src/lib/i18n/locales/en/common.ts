@@ -133,7 +133,13 @@ export default {
   agentTurnFailedBanner:
     'An error was encountered with your session. Send another message to continue',
   agentTurnFailedReply: 'I ran into an error and stopped before finishing.',
-  agentStatusReady: 'Ready',
+  agentStatusReady: 'Ready to continue',
+  agentLastRun: 'Last run',
+  agentLastRunFinished: 'Finished',
+  agentLastRunFailed: 'Stopped with an error',
+  agentLastRunCancelled: 'Stopped',
+  agentLastRunLimited: 'Stopped at its limit',
+  agentLastRunRefused: 'Declined the request',
   agentStatusStarting: 'Starting',
   agentStatusDisconnected: 'Disconnected',
   hotkeyThen: 'then',
@@ -145,4 +151,5 @@ export default {
   keyboardShortcutsEverywhere: 'Everywhere',
   untitledConversation: 'Untitled conversation',
   untitledChat: 'Untitled chat',
+  documentation: 'Documentation',
 };

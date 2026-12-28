@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { TOKENS } from '@core/hotkey/tokens';
 import StarFillIcon from '@icon/system/fill/star-fill.svg?component-solid';
 import ArrowCounterClockwiseIcon from '@icon/system/regular/arrow-counter-clockwise.svg';
@@ -16,7 +17,7 @@ function EmailActionGroup(
   return (
     <div
       role="group"
-      aria-label="Email actions"
+      aria-label={t('mailView.actions')}
       class={cn('flex items-center gap-1', props.class)}
       onPointerDown={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.stopPropagation()}
@@ -46,12 +47,14 @@ export function EmailStarAction(props: {
       )}
     >
       <Button
-        aria-label={props.starred ? 'Unstar email' : 'Star email'}
+        aria-label={props.starred ? t('mailView.unstar') : t('mailView.star')}
         variant="ghost"
         size="icon-sm"
         class={props.starred ? 'text-ink-muted' : 'text-ink-extra-muted'}
         tooltip={{
-          content: props.starred ? 'Remove from favorites' : 'Add to favorites',
+          content: props.starred
+            ? t('mailView.removeFavorite')
+            : t('mailView.addFavorite'),
           hotkey: TOKENS.email.star,
         }}
         aria-pressed={props.starred}
@@ -95,9 +98,13 @@ export function EmailRowActions(props: {
       </Show>
       <Show when={!props.restore && (!props.archived || props.canUnarchive)}>
         <Button
-          aria-label={props.archived ? 'Unarchive email' : 'Archive email'}
+          aria-label={
+            props.archived ? t('mailView.unarchive') : t('mailView.archive')
+          }
           tooltip={{
-            content: props.archived ? 'Unarchive email' : 'Archive email',
+            content: props.archived
+              ? t('mailView.unarchive')
+              : t('mailView.archive'),
             hotkey: props.archived
               ? TOKENS.entity.action.markNotDone
               : TOKENS.entity.action.markDone,
@@ -114,9 +121,9 @@ export function EmailRowActions(props: {
         </Button>
       </Show>
       <Button
-        aria-label="Open command menu"
+        aria-label={t('mailView.openCommands')}
         tooltip={{
-          content: 'Open command menu',
+          content: t('mailView.openCommands'),
           hotkey: TOKENS.global.commandMenu,
         }}
         variant="ghost"

@@ -2,14 +2,14 @@
 
 ## What it is
 
-Knowledge Base (KB) domain service, outbound Postgres / S3 / embedding adapters, and Axum + MCP inbound adapters for Universal Inbox capture (original bytes kept in object storage), full-text + vector `rank` search, Smart Groups, Replicants, Smart Rules (on import, on tag, scheduled, manual), tagging, bidirectional `@links`, and `See Also` recommendations.
+Knowledge Base (KB) service with Postgres / S3 / embedding and Axum + MCP adapters: Universal Inbox capture (original bytes kept in object storage), full-text + vector `rank` search, Smart Groups, Replicants, Smart Rules (on import, on tag, scheduled, manual), tags, `@links`, and `See Also`.
 
 ## Start here
 
 - `core/src/models.rs`: Domain models, `rox://kb/<id>` URI helpers, and `KbError`.
-- `core/src/extractor.rs`: Synchronous text extraction for `md`, `txt`, `pdf`, `png`, `eml`, and HTML clipper payloads.
-- `core/src/service.rs`: Use-case orchestration, URI validation, and structured audit logging.
-- `core/src/ports.rs`: `KbRepository`, `KbBlobStore`, and `KbEmbedder` ports; `testing` feature adds in-memory blob store and no-op embedder.
+- `core/src/extractor.rs`: Text extraction for `md`, `txt`, `pdf`, `png`, `eml`, and HTML clipper payloads.
+- `core/src/service.rs`: Use cases, URI validation, audit logging.
+- `core/src/ports.rs`: `KbRepository`, `KbBlobStore`, `KbEmbedder`; `testing` adds in-memory blob store and no-op embedder.
 - `outbound/src/pg_kb_repo.rs`: Single-query search/Smart Group CTEs enforcing `entity_access`, `team_user`, and `comms_channel_participants`.
 - `outbound/src/s3_blob_store.rs` (feature `s3`) and `outbound/src/model_embedder.rs`: capture blob storage and `text-embedding-3-small` record embeddings.
 - `inbound/src/axum_router.rs` and `inbound/src/toolset.rs`: `/kb/v1` REST handlers and `kb_*` MCP tools.
@@ -32,10 +32,11 @@ Knowledge Base (KB) domain service, outbound Postgres / S3 / embedding adapters,
 ## Gotchas
 
 - Canonical item links are `rox://kb/<document_id>` only; `x-devonthink*` and `x-rox://` are rejected.
-- `search` and `run_smart_group` must execute in one SQL query with zero N+1 lookups.
+- `search` and `run_smart_group` run as one SQL query, no N+1.
 - Unauthorized record/group/database/smart-group lookups return `KbError::NotFound` (`404`).
 - Scheduled Smart Rules are claimed with `FOR UPDATE SKIP LOCKED`, so several service replicas never run one rule twice per interval.
 - `run_routine` runs once per rule run with matches (not per record), as the rule's creator, via `KbRoutineRunner` (`kb_outbound::routine_runner`, feature `routines`). Failed starts go to `failedRoutineIds`; record actions stay applied.
+- Only the creator may redirect a rule's routines (`KbSmartRule::redirects_routines`) or start them by hand, and only while able to edit the database.
 
 ## Related
 

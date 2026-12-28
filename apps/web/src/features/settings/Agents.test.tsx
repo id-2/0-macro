@@ -98,6 +98,12 @@ vi.mock('./components/coding-preferences-setting', () => ({
 vi.mock('./components/conversation-defaults-setting', () => ({
   ConversationDefaultsSetting: () => null,
 }));
+vi.mock('./components/agent-object-access-setting', () => ({
+  AgentObjectAccessSetting: () => null,
+}));
+vi.mock('@app/features/agent-requests/views/object-access-requests', () => ({
+  ObjectAccessRequests: () => null,
+}));
 vi.mock('./components/auto-archive-setting', () => ({
   AutoArchiveSetting: () => null,
 }));
@@ -545,7 +551,7 @@ describe('Agents', () => {
       within(list)
         .getAllByText(/^@/)
         .map((tag) => tag.textContent)
-    ).toEqual(['@macro']);
+    ).toEqual(['@rox']);
     expect(within(list).getByText('Team')).toBeTruthy();
     expect(
       within(list).getByText(`In ${displayName} · Sonnet 5.5 · All channels`)
@@ -669,7 +675,7 @@ describe('Agents', () => {
       within(list)
         .getAllByText(/^@/)
         .map((tag) => tag.textContent)
-    ).toEqual(['@macro', '@release-helper', '@bug-fixer']);
+    ).toEqual(['@rox', '@release-helper', '@bug-fixer']);
     expect(within(list).queryByText('Coordinates releases.')).toBeNull();
     expect(within(list).queryByText('Finds and fixes bugs.')).toBeNull();
 
@@ -823,7 +829,7 @@ describe('Agents', () => {
       within(screen.getByRole('region', { name: 'Your agents' }))
         .getAllByText(/^@/)
         .map((tag) => tag.textContent)
-    ).toEqual(['@macro']);
+    ).toEqual(['@rox']);
   });
 
   it("does not list another team's mentionable agent in Settings", () => {
@@ -2081,7 +2087,7 @@ describe('Agents', () => {
     ).toBeTruthy();
   });
 
-  it('shows and saves a Macro agent on a retired model as its replacement', async () => {
+  it('shows and saves a Rox agent on a retired model as its replacement', async () => {
     agentMocks.query.data = [
       {
         bot: {

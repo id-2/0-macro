@@ -1,4 +1,4 @@
-use super::{ChangeError, PgConnection, Uuid, Value, json};
+use super::{ChangeError, PgConnection, Uuid, Value, json, people};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 
@@ -16,6 +16,8 @@ enum View {
     Invitations,
     Usage,
     AccountStateBackfill,
+    /// Sign-ins and devices of one account.
+    Activity,
 }
 
 #[derive(Deserialize)]
@@ -33,6 +35,7 @@ struct Query {
     key_id: Option<Uuid>,
     model: Option<String>,
     assignment_id: Option<Uuid>,
+    window_hours: Option<i64>,
     limit: Option<i64>,
     offset: Option<i64>,
 }
@@ -54,6 +57,7 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
         || offset.checked_add(limit).is_none()
         || search.is_some_and(|s| s.len() > 320 || s.chars().any(char::is_control))
         || (usage_filters && !matches!(q.view, View::Usage))
+        || (q.window_hours.is_some() && q.view != View::Activity)
         || q.from
             .zip(q.until)
             .is_some_and(|(from, until)| from >= until)
@@ -63,6 +67,10 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
     {
         return Err(ChangeError::Invalid);
     }
+    if q.view == View::Activity {
+        let account_id = q.account_id.ok_or(ChangeError::Invalid)?;
+        return people::activity(conn, account_id, q.window_hours).await;
+    }
     let size = limit + 1;
     let mut items = match q.view {
         View::Accounts => {
@@ -70,6 +78,7 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
             if let (Some(id), [item]) = (q.account_id, items.as_mut_slice()) {
                 item["assignments"] = Value::Array(assignments(conn, id, 10, 0).await?);
             }
+            people::describe(conn, &mut items).await?;
             let flags = load_provisioning_flags();
             for item in &mut items {
                 let Some(account_id) = item
@@ -157,7 +166,7 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
                  AND ($2::text IS NULL OR strpos(lower(o.name),lower($2))>0 OR o.id::text=$2)
                ORDER BY o.id LIMIT $3 OFFSET $4"#,
             q.company_id, search, size, offset,
-        ).fetch_all(conn).await?,
+        ).fetch_all(&mut *conn).await?,
         View::History if search.is_none() => sqlx::query_scalar!(
             r#"SELECT jsonb_build_object('version',version,'account_id',account_id,'rox_user_id',rox_user_id,
                       'primary',is_primary,'company_id',company_id,'email_company_id',email_company_id,
@@ -166,7 +175,7 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
                  AND ($2::integer IS NULL OR company_id=$2)
                ORDER BY valid_from DESC, version DESC LIMIT $3 OFFSET $4"#,
             q.account_id, q.company_id, size, offset,
-        ).fetch_all(conn).await?,
+        ).fetch_all(&mut *conn).await?,
         View::Assignments if q.company_id.is_none() && search.is_none() => {
             assignments(conn, q.account_id.ok_or(ChangeError::Invalid)?, size, offset).await?
         }
@@ -182,12 +191,21 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
                       OR invitation_id::text=$2)
                ORDER BY created_at DESC, invitation_id DESC LIMIT $3 OFFSET $4"#,
             q.account_id, search, size, offset,
-        ).fetch_all(conn).await?,
+        ).fetch_all(&mut *conn).await?,
         _ => return Err(ChangeError::Invalid),
     };
     let next = (items.len() > limit as usize).then_some(offset + limit);
     items.truncate(limit as usize);
     let mut page = json!({"next_offset":next});
+    if q.view == View::Usage {
+        let mut ids: Vec<Uuid> = items
+            .iter()
+            .filter_map(|item| item["account_id"].as_str()?.parse().ok())
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        page["people"] = people::names(conn, &ids).await?;
+    }
     page["items"] = Value::Array(items);
     Ok(page)
 }

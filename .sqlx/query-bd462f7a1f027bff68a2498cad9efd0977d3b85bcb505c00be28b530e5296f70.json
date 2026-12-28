@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT pull_request.metadata -> 'checks' AS \"checks!\"\n            FROM foreign_entity pull_request\n            WHERE pull_request.foreign_entity_source = 'github_pull_request'\n                AND lower(pull_request.foreign_entity_id) = (\n                    SELECT lower(substring(session.pull_request_url FROM '^https://github\\.com/([^/]+/[^/]+/pull/[0-9]+)'))\n                    FROM agent_session session\n                    WHERE session.id = $1\n                        AND starts_with(lower(session.pull_request_url), lower($3) || '/pull/')\n                )\n                AND pull_request.metadata -> 'head' ->> 'sha' = $2\n                AND jsonb_typeof(pull_request.metadata -> 'checks') = 'array'\n            ORDER BY pull_request.updated_at DESC\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "checks!",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "bd462f7a1f027bff68a2498cad9efd0977d3b85bcb505c00be28b530e5296f70"
+}

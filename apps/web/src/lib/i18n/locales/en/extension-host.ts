@@ -18,6 +18,8 @@ export default {
   transformHidden: 'Hidden {{count}}, {{name}}',
   // Shows the hidden items again until the tab closes; the extension stays on.
   transformShow: 'Show',
+  settingsAdminOnly:
+    "Only a team admin can change this extension's settings for the team.",
   // Side panel section that holds the inspector sections of extensions.
   inspectorSection: 'Extensions',
   // A package's group in a composer menu did not answer in time or failed;

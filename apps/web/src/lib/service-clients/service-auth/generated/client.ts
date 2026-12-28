@@ -11,6 +11,7 @@ import type {
   AgentVoice,
   AiBillingErrorBody,
   AppleLoginRequest,
+  ApplicableHomeLayouts,
   AssertPasskeyRequest,
   BrowserCountry,
   ChallengeRequest,
@@ -73,6 +74,7 @@ import type {
   GtmInviteOffer,
   GtmInviteOfferStatus,
   HandleErrorResponse,
+  HomeLayout,
   InitGithubLinkParams,
   InitGithubLinkResponse,
   InitGmailLinkParams,
@@ -175,6 +177,9 @@ import type {
   UserOrganizationResponse,
   UserQuota,
   UserTokensResponse,
+  WorkspaceLayout,
+  WorkspaceLayoutPatch,
+  WorkspaceLayoutsList,
 } from './schemas';
 
 /**
@@ -6387,6 +6392,127 @@ export const sendTeamDomainNotice = async (
 };
 
 /**
+ * @summary Set the Home layout that members of the caller's team start with. Members
+who saved their own keep it. Requires a team Admin or Owner.
+ */
+export type putTeamHomeLayoutResponse200 = {
+  data: HomeLayout;
+  status: 200;
+};
+
+export type putTeamHomeLayoutResponse400 = {
+  data: ErrorResponse;
+  status: 400;
+};
+
+export type putTeamHomeLayoutResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type putTeamHomeLayoutResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type putTeamHomeLayoutResponseSuccess = putTeamHomeLayoutResponse200 & {
+  headers: Headers;
+};
+export type putTeamHomeLayoutResponseError = (
+  | putTeamHomeLayoutResponse400
+  | putTeamHomeLayoutResponse401
+  | putTeamHomeLayoutResponse500
+) & {
+  headers: Headers;
+};
+
+export type putTeamHomeLayoutResponse =
+  | putTeamHomeLayoutResponseSuccess
+  | putTeamHomeLayoutResponseError;
+
+export const getPutTeamHomeLayoutUrl = () => {
+  return `/team/home-layout`;
+};
+
+export const putTeamHomeLayout = async (
+  homeLayout: HomeLayout,
+  options?: RequestInit
+): Promise<putTeamHomeLayoutResponse> => {
+  const res = await fetch(getPutTeamHomeLayoutUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(homeLayout),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: putTeamHomeLayoutResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as putTeamHomeLayoutResponse;
+};
+
+/**
+ * @summary Drop the team's default Home layout. Requires a team Admin or Owner.
+ */
+export type deleteTeamHomeLayoutResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteTeamHomeLayoutResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type deleteTeamHomeLayoutResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type deleteTeamHomeLayoutResponseSuccess =
+  deleteTeamHomeLayoutResponse204 & {
+    headers: Headers;
+  };
+export type deleteTeamHomeLayoutResponseError = (
+  | deleteTeamHomeLayoutResponse401
+  | deleteTeamHomeLayoutResponse500
+) & {
+  headers: Headers;
+};
+
+export type deleteTeamHomeLayoutResponse =
+  | deleteTeamHomeLayoutResponseSuccess
+  | deleteTeamHomeLayoutResponseError;
+
+export const getDeleteTeamHomeLayoutUrl = () => {
+  return `/team/home-layout`;
+};
+
+export const deleteTeamHomeLayout = async (
+  options?: RequestInit
+): Promise<deleteTeamHomeLayoutResponse> => {
+  const res = await fetch(getDeleteTeamHomeLayoutUrl(), {
+    ...options,
+    method: 'DELETE',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteTeamHomeLayoutResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as deleteTeamHomeLayoutResponse;
+};
+
+/**
  * @summary Invites a user to a team.
  */
 export type inviteToTeamResponse201 = {
@@ -9494,6 +9620,184 @@ export const claimHandle = async (
 };
 
 /**
+ * @summary Every Home layout that can apply to the caller: their own, their team's
+default and the installation's.
+ */
+export type getHomeLayoutsResponse200 = {
+  data: ApplicableHomeLayouts;
+  status: 200;
+};
+
+export type getHomeLayoutsResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type getHomeLayoutsResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type getHomeLayoutsResponseSuccess = getHomeLayoutsResponse200 & {
+  headers: Headers;
+};
+export type getHomeLayoutsResponseError = (
+  | getHomeLayoutsResponse401
+  | getHomeLayoutsResponse500
+) & {
+  headers: Headers;
+};
+
+export type getHomeLayoutsResponse =
+  | getHomeLayoutsResponseSuccess
+  | getHomeLayoutsResponseError;
+
+export const getGetHomeLayoutsUrl = () => {
+  return `/user/home-layout`;
+};
+
+export const getHomeLayouts = async (
+  options?: RequestInit
+): Promise<getHomeLayoutsResponse> => {
+  const res = await fetch(getGetHomeLayoutsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getHomeLayoutsResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getHomeLayoutsResponse;
+};
+
+/**
+ * @summary Save the caller's own Home layout.
+ */
+export type putPersonalHomeLayoutResponse200 = {
+  data: HomeLayout;
+  status: 200;
+};
+
+export type putPersonalHomeLayoutResponse400 = {
+  data: ErrorResponse;
+  status: 400;
+};
+
+export type putPersonalHomeLayoutResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type putPersonalHomeLayoutResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type putPersonalHomeLayoutResponseSuccess =
+  putPersonalHomeLayoutResponse200 & {
+    headers: Headers;
+  };
+export type putPersonalHomeLayoutResponseError = (
+  | putPersonalHomeLayoutResponse400
+  | putPersonalHomeLayoutResponse401
+  | putPersonalHomeLayoutResponse500
+) & {
+  headers: Headers;
+};
+
+export type putPersonalHomeLayoutResponse =
+  | putPersonalHomeLayoutResponseSuccess
+  | putPersonalHomeLayoutResponseError;
+
+export const getPutPersonalHomeLayoutUrl = () => {
+  return `/user/home-layout`;
+};
+
+export const putPersonalHomeLayout = async (
+  homeLayout: HomeLayout,
+  options?: RequestInit
+): Promise<putPersonalHomeLayoutResponse> => {
+  const res = await fetch(getPutPersonalHomeLayoutUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(homeLayout),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: putPersonalHomeLayoutResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as putPersonalHomeLayoutResponse;
+};
+
+/**
+ * @summary Drop the caller's own Home layout. One that is already gone succeeds.
+ */
+export type deletePersonalHomeLayoutResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deletePersonalHomeLayoutResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type deletePersonalHomeLayoutResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type deletePersonalHomeLayoutResponseSuccess =
+  deletePersonalHomeLayoutResponse204 & {
+    headers: Headers;
+  };
+export type deletePersonalHomeLayoutResponseError = (
+  | deletePersonalHomeLayoutResponse401
+  | deletePersonalHomeLayoutResponse500
+) & {
+  headers: Headers;
+};
+
+export type deletePersonalHomeLayoutResponse =
+  | deletePersonalHomeLayoutResponseSuccess
+  | deletePersonalHomeLayoutResponseError;
+
+export const getDeletePersonalHomeLayoutUrl = () => {
+  return `/user/home-layout`;
+};
+
+export const deletePersonalHomeLayout = async (
+  options?: RequestInit
+): Promise<deletePersonalHomeLayoutResponse> => {
+  const res = await fetch(getDeletePersonalHomeLayoutUrl(), {
+    ...options,
+    method: 'DELETE',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deletePersonalHomeLayoutResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as deletePersonalHomeLayoutResponse;
+};
+
+/**
  * @summary Get the caller's interface language.
  */
 export type getUserLanguageResponse200 = {
@@ -9811,14 +10115,16 @@ export const getUserInfo = async (
 };
 
 /**
- * Neither the FusionAuth user nor the profile/account rows are deleted here:
+ * The platform's last administrator is refused with `last_admin` and stays
+signed in. Once the closure is recorded the call succeeds: work that could
+not be ended is repeated in the background until it is.
+
+Neither the FusionAuth user nor the profile/account rows are deleted here:
 deletion is deferred to erasure at/after the 30-day restore deadline.
-Success is returned only after closure and key revocation are recorded.
  * @summary Closes the caller's account: records the closure in PostgreSQL (status
-`closed` + access generation bump), revokes personal inference keys in
-OmniRoute Core, and stops scheduled actions and sessions through the
-existing deletion gateway. Cookies are cleared and the FusionAuth session
-is logged out.
+`closed` + access generation bump), then revokes its personal inference keys
+in OmniRoute Core and ends its scheduled actions and agent sessions. Cookies
+are cleared and the FusionAuth session is logged out.
  */
 export type deleteUserResponse200 = {
   data: GenericSuccessResponse;
@@ -9828,6 +10134,11 @@ export type deleteUserResponse200 = {
 export type deleteUserResponse401 = {
   data: ErrorResponse;
   status: 401;
+};
+
+export type deleteUserResponse409 = {
+  data: HandleErrorResponse;
+  status: 409;
 };
 
 export type deleteUserResponse500 = {
@@ -9840,6 +10151,7 @@ export type deleteUserResponseSuccess = deleteUserResponse200 & {
 };
 export type deleteUserResponseError = (
   | deleteUserResponse401
+  | deleteUserResponse409
   | deleteUserResponse500
 ) & {
   headers: Headers;
@@ -10870,4 +11182,272 @@ export const patchUserTutorial = async (
     status: res.status,
     headers: res.headers,
   } as patchUserTutorialResponse;
+};
+
+/**
+ * @summary List the caller's saved workspace layouts.
+ */
+export type listWorkspaceLayoutsResponse200 = {
+  data: WorkspaceLayoutsList;
+  status: 200;
+};
+
+export type listWorkspaceLayoutsResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type listWorkspaceLayoutsResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type listWorkspaceLayoutsResponseSuccess =
+  listWorkspaceLayoutsResponse200 & {
+    headers: Headers;
+  };
+export type listWorkspaceLayoutsResponseError = (
+  | listWorkspaceLayoutsResponse401
+  | listWorkspaceLayoutsResponse500
+) & {
+  headers: Headers;
+};
+
+export type listWorkspaceLayoutsResponse =
+  | listWorkspaceLayoutsResponseSuccess
+  | listWorkspaceLayoutsResponseError;
+
+export const getListWorkspaceLayoutsUrl = () => {
+  return `/user/workspace-layouts`;
+};
+
+export const listWorkspaceLayouts = async (
+  options?: RequestInit
+): Promise<listWorkspaceLayoutsResponse> => {
+  const res = await fetch(getListWorkspaceLayoutsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listWorkspaceLayoutsResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listWorkspaceLayoutsResponse;
+};
+
+/**
+ * @summary Save a workspace layout under a new name. The client picks the id, so a
+retried request stores one layout.
+ */
+export type createWorkspaceLayoutResponse201 = {
+  data: WorkspaceLayout;
+  status: 201;
+};
+
+export type createWorkspaceLayoutResponse400 = {
+  data: ErrorResponse;
+  status: 400;
+};
+
+export type createWorkspaceLayoutResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type createWorkspaceLayoutResponse409 = {
+  data: ErrorResponse;
+  status: 409;
+};
+
+export type createWorkspaceLayoutResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type createWorkspaceLayoutResponseSuccess =
+  createWorkspaceLayoutResponse201 & {
+    headers: Headers;
+  };
+export type createWorkspaceLayoutResponseError = (
+  | createWorkspaceLayoutResponse400
+  | createWorkspaceLayoutResponse401
+  | createWorkspaceLayoutResponse409
+  | createWorkspaceLayoutResponse500
+) & {
+  headers: Headers;
+};
+
+export type createWorkspaceLayoutResponse =
+  | createWorkspaceLayoutResponseSuccess
+  | createWorkspaceLayoutResponseError;
+
+export const getCreateWorkspaceLayoutUrl = () => {
+  return `/user/workspace-layouts`;
+};
+
+export const createWorkspaceLayout = async (
+  workspaceLayout: WorkspaceLayout,
+  options?: RequestInit
+): Promise<createWorkspaceLayoutResponse> => {
+  const res = await fetch(getCreateWorkspaceLayoutUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(workspaceLayout),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createWorkspaceLayoutResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as createWorkspaceLayoutResponse;
+};
+
+/**
+ * @summary Delete one of the caller's workspace layouts. One that is already gone
+succeeds.
+ */
+export type deleteWorkspaceLayoutResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteWorkspaceLayoutResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type deleteWorkspaceLayoutResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type deleteWorkspaceLayoutResponseSuccess =
+  deleteWorkspaceLayoutResponse204 & {
+    headers: Headers;
+  };
+export type deleteWorkspaceLayoutResponseError = (
+  | deleteWorkspaceLayoutResponse401
+  | deleteWorkspaceLayoutResponse500
+) & {
+  headers: Headers;
+};
+
+export type deleteWorkspaceLayoutResponse =
+  | deleteWorkspaceLayoutResponseSuccess
+  | deleteWorkspaceLayoutResponseError;
+
+export const getDeleteWorkspaceLayoutUrl = (id: string) => {
+  return `/user/workspace-layouts/${id}`;
+};
+
+export const deleteWorkspaceLayout = async (
+  id: string,
+  options?: RequestInit
+): Promise<deleteWorkspaceLayoutResponse> => {
+  const res = await fetch(getDeleteWorkspaceLayoutUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteWorkspaceLayoutResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as deleteWorkspaceLayoutResponse;
+};
+
+/**
+ * @summary Rename one of the caller's workspace layouts, replace its tabs, or both.
+ */
+export type updateWorkspaceLayoutResponse200 = {
+  data: WorkspaceLayout;
+  status: 200;
+};
+
+export type updateWorkspaceLayoutResponse400 = {
+  data: ErrorResponse;
+  status: 400;
+};
+
+export type updateWorkspaceLayoutResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type updateWorkspaceLayoutResponse404 = {
+  data: ErrorResponse;
+  status: 404;
+};
+
+export type updateWorkspaceLayoutResponse409 = {
+  data: ErrorResponse;
+  status: 409;
+};
+
+export type updateWorkspaceLayoutResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type updateWorkspaceLayoutResponseSuccess =
+  updateWorkspaceLayoutResponse200 & {
+    headers: Headers;
+  };
+export type updateWorkspaceLayoutResponseError = (
+  | updateWorkspaceLayoutResponse400
+  | updateWorkspaceLayoutResponse401
+  | updateWorkspaceLayoutResponse404
+  | updateWorkspaceLayoutResponse409
+  | updateWorkspaceLayoutResponse500
+) & {
+  headers: Headers;
+};
+
+export type updateWorkspaceLayoutResponse =
+  | updateWorkspaceLayoutResponseSuccess
+  | updateWorkspaceLayoutResponseError;
+
+export const getUpdateWorkspaceLayoutUrl = (id: string) => {
+  return `/user/workspace-layouts/${id}`;
+};
+
+export const updateWorkspaceLayout = async (
+  id: string,
+  workspaceLayoutPatch: WorkspaceLayoutPatch,
+  options?: RequestInit
+): Promise<updateWorkspaceLayoutResponse> => {
+  const res = await fetch(getUpdateWorkspaceLayoutUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(workspaceLayoutPatch),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateWorkspaceLayoutResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as updateWorkspaceLayoutResponse;
 };

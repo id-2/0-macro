@@ -170,6 +170,83 @@ describe('desktop tab manager', () => {
     expect(tabManager.tabs()).toHaveLength(1);
   });
 
+  it('opens the tabs, panes and sizes another session captured', async () => {
+    const first = setup('/home/~/drive');
+    first.router.resizeLayout([], [0.7, 0.3]);
+    first.tabManager.newTab();
+    await flush(first.router);
+    await first.router.navigatePane(first.router.panes()[0]!, '/mail/t1');
+    const saved = first.tabManager.portableTabs();
+    first.dispose();
+
+    const { router, tabManager } = track(setup('/drive'));
+    tabManager.newTab();
+    await flush(router);
+    expect(await tabManager.replaceTabs(saved)).toBe(true);
+
+    expect(tabManager.tabs()).toHaveLength(2);
+    expect(routeIds(router)).toEqual([['mail', 'mail-thread']]);
+    expect(router.retainedPanes()).toHaveLength(1);
+    expect(tabManager.portableTabs()).toEqual(saved);
+
+    tabManager.activateTab(tabManager.tabs()[0]!.id);
+    await flush(router);
+    expect(routeIds(router)).toEqual([['home'], ['drive']]);
+    expect(router.layout()).toMatchObject({ shares: [0.7, 0.3] });
+  });
+
+  it('keeps every tab when a pane refuses to close for another layout', async () => {
+    const { router, tabManager } = track(setup('/mail/t1'));
+    const before = tabManager.tabs();
+    router.registerGuard(router.panes()[0]!, PANE_LEVEL, () => false);
+
+    const replaced = await tabManager.replaceTabs({
+      active: 0,
+      tabs: [
+        {
+          title: 'Drive',
+          paneCount: 1,
+          layout: { href: '/drive', sizes: [] },
+        },
+      ],
+    });
+
+    expect(replaced).toBe(false);
+    expect(tabManager.tabs()).toBe(before);
+    expect(routeIds(router)).toEqual([['mail', 'mail-thread']]);
+  });
+
+  it('keeps every tab when a pane in the background refuses to close', async () => {
+    const { router, tabManager } = track(setup('/mail/t1'));
+    const [draft] = router.panes();
+    const guard = vi.fn(() => false);
+    router.registerGuard(draft!, PANE_LEVEL, guard);
+    tabManager.newTab();
+    await flush(router);
+    const before = tabManager.tabs();
+    const drive = {
+      active: 0,
+      tabs: [
+        {
+          title: 'Drive',
+          paneCount: 1,
+          layout: { href: '/drive', sizes: [] },
+        },
+      ],
+    };
+
+    expect(await tabManager.replaceTabs(drive)).toBe(false);
+    expect(guard).toHaveBeenCalledOnce();
+    expect(tabManager.tabs()).toBe(before);
+    expect(router.retainedPanes()).toContain(draft);
+    expect(routeIds(router)).toEqual([['home']]);
+
+    guard.mockReturnValue(true);
+    expect(await tabManager.replaceTabs(drive)).toBe(true);
+    expect(router.retainedPanes()).toHaveLength(1);
+    expect(routeIds(router)).toEqual([['drive']]);
+  });
+
   it('Cmd+W closes the active tab and keeps the window while another tab is open', async () => {
     const { router, tabManager } = track(setup('/mail/t1'));
     const [first] = tabManager.tabs();

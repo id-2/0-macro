@@ -95,7 +95,7 @@ pub enum ImportError {
     /// The CRM record an earlier write of this object made was deleted in
     /// Macro since, or the user can no longer see it; it is not made again.
     #[error(
-        "an earlier import made this record, and it was deleted in Macro since or you can no longer see it, so it is not made again"
+        "an earlier import made this record, and it was deleted in Rox since or you can no longer see it, so it is not made again"
     )]
     CrmRecordUnavailable,
     /// A fenced ledger write could not take its rows within its lock or

@@ -67,7 +67,7 @@ const abilities = (glimpse: Glimpse): string => {
     email === undefined
       ? undefined
       : `- Send and read email from your own address, ${email}.`,
-    `- Work in Macro: ${macroAreas.join(', ')}.`,
+    `- Work in Rox: ${macroAreas.join(', ')}.`,
     '- Hand yourself tasks to do later, and set schedules.',
     '- Change whatever is in your way: fork or patch a library (patchLibrary, recordPatch, then land), write your own capabilities and skills, install any program on your computer, run experiments (`aboutMe` says how).',
     '- Reuse what you built: `myCapabilities` lists the capabilities you wrote yourself and the tests beside them. Call one before writing new code for the same job, and make a script that worked twice a tested capability (the write-brain-tests skill).',

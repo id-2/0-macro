@@ -80,7 +80,7 @@ pub fn check_pick(pick: &EntityAppearance) -> Result<(), ActionPolicyError> {
     };
     let problem = match &pick.icon {
         Some(AppearanceIcon::Macro { name }) => format!(
-            "The appearance's icon {name:?} is not a Macro icon. Use one of: {}.",
+            "The appearance's icon {name:?} is not a Rox icon. Use one of: {}.",
             entity_kind::rox_icon_names().join(", ")
         ),
         _ => format!("The appearance's icon is not one emoji: {problem}."),

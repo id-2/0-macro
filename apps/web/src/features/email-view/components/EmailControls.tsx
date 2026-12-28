@@ -2,6 +2,7 @@ import {
   ListFilterDropdown,
   ListSortDropdown,
 } from '@app/components/view-shell';
+import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { TOKENS } from '@core/hotkey/tokens';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
@@ -28,12 +29,12 @@ export function EmailControls(props: EmailControlsProps) {
   return (
     <>
       <div class="contents @max-[640px]/split-header:hidden">
-        <HeaderActionGroup label="Email filters" size="md">
+        <HeaderActionGroup label={t('mailView.filters')} size="md">
           <EmailInboxMenu grouped />
           <ListFilterDropdown
             grouped
             size={filters.activeCount() ? 'md' : 'icon-md'}
-            label="Filter email"
+            label={t('mailView.filterEmail')}
             activeCount={filters.activeCount()}
             open={props.filterOpen}
             onOpenChange={props.onFilterOpenChange}
@@ -49,12 +50,12 @@ export function EmailControls(props: EmailControlsProps) {
       </div>
       {/* A wrapper the header's row keeps, so hiding it never adds or removes a child. */}
       <div class={cn('contents', props.hideViewOptions && 'hidden')}>
-        <HeaderActionGroup label="Email view options" size="md">
+        <HeaderActionGroup label={t('mailView.viewOptions')} size="md">
           <Show when={state.tab === 'focus'}>
             <ListSortDropdown
               grouped
               size="icon-md"
-              label="Sort Focus"
+              label={t('mailView.sortFocus')}
               value={state.focusSort}
               options={EMAIL_FOCUS_SORT_OPTIONS}
               onChange={setFocusSort}
@@ -63,12 +64,14 @@ export function EmailControls(props: EmailControlsProps) {
           <Show when={!isTouchDevice()}>
             <ButtonGroup.Button
               aria-label={
-                readingPane() ? 'Hide reading pane' : 'Show reading pane'
+                readingPane()
+                  ? t('mailView.hideReadingPane')
+                  : t('mailView.showReadingPane')
               }
               tooltip={{
                 content: readingPane()
-                  ? 'Hide reading pane'
-                  : 'Show reading pane',
+                  ? t('mailView.hideReadingPane')
+                  : t('mailView.showReadingPane'),
                 hotkey: TOKENS.email.toggleReadingPane,
               }}
               variant="ghost"

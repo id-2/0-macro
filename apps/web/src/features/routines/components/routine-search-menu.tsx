@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { isModality } from '@core/mobile/inputModality';
 import CheckIcon from '@icon/system/regular/check.svg';
 import SearchIcon from '@icon/system/regular/magnifying-glass.svg';
@@ -192,7 +193,7 @@ export function SearchMenu(props: {
             </Show>
             <Show when={!sections().length && !extra()}>
               <p class="px-2 py-2 text-sm text-ink-muted">
-                {props.empty ?? 'Nothing matches'}
+                {props.empty ?? t('routinesUi.nothingMatches')}
               </p>
             </Show>
           </div>

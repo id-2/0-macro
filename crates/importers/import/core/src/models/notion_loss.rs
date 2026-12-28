@@ -420,7 +420,7 @@ impl FidelityWarning {
                     ("people assignments", "were")
                 };
                 format!(
-                    "{count} {noun} in database “{source}”, property “{property}”, could not be matched to Macro users and {verb} omitted."
+                    "{count} {noun} in database “{source}”, property “{property}”, could not be matched to Rox users and {verb} omitted."
                 )
             }
             Self::OmittedOptions {

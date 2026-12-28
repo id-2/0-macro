@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { createSignal, onCleanup } from 'solid-js';
 
 export function createBookingPageLeave(options: {
@@ -66,14 +67,14 @@ export function createBookingPageLeave(options: {
       await options.save();
       if (!disposed && pending === request) {
         if (!options.dirty()) finish(true);
-        else setError('Your latest changes still need to be saved.');
+        else setError(t('schedulingExtra.leaveUnsaved'));
       }
     } catch (error) {
       if (!disposed && pending === request)
         setError(
           error instanceof Error
             ? error.message
-            : 'Could not save your booking page.'
+            : t('schedulingExtra.leaveSaveFailed')
         );
     } finally {
       if (!disposed) setSaving(false);

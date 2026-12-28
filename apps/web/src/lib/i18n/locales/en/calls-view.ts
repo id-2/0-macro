@@ -1,0 +1,75 @@
+export default {
+  title: 'Calls',
+  navigation: 'Calls navigation',
+  views: 'Call views',
+  loading: 'Loading calls',
+  type: 'Type',
+  internal: 'Internal',
+  external: 'External',
+  channels: 'Channels',
+  untitledChannel: 'Untitled channel',
+  filters: 'Call filters',
+  viewOptions: 'Call view options',
+  sort: 'Sort calls',
+  search: 'Search calls',
+
+  // Quick actions
+  quickActions: 'Quick actions for calls',
+  newMeeting: 'New call',
+  newMeetingDescription: 'Check your camera and microphone, then invite people',
+  schedule: 'Schedule',
+  scheduleDescription: 'Open the calendar and choose a time',
+  callLinks: 'Call links',
+  callLinksDescription: 'Create or copy a link people can join by',
+  missed: 'Missed calls',
+  missedDescription: 'See the calls you did not answer',
+
+  // Next meeting
+  nextMeeting: 'Next meeting',
+  untitledMeeting: 'Meeting',
+  allDay: 'All day',
+  now: 'Now',
+  inMinutes: 'In {{minutes}} min',
+  inHours: 'In {{hours}} h',
+  inHoursMinutes: 'In {{hours}} h {{minutes}} min',
+  inDays: {
+    one: 'In {{count}} day',
+    other: 'In {{count}} days',
+  },
+  attendees: {
+    one: '{{count}} participant',
+    other: '{{count}} participants',
+  },
+  join: 'Join',
+  joinNamed: 'Join “{{title}}”',
+  noLink: 'This event has no call link',
+  openCalendar: 'Open calendar',
+  noMeetings: 'No upcoming meetings',
+  noMeetingsDescription:
+    'Start a new call, or schedule one in the calendar. Your next meeting will appear here.',
+  loadingMeetings: 'Loading your next meeting',
+  meetingsFailed: 'Could not load your next meeting',
+
+  // Empty list
+  emptyTitle: 'No calls yet',
+  emptyDescription:
+    'Your calls will appear here, with recordings, transcripts, and summaries when recording is on.',
+  emptyMissedTitle: 'No missed calls',
+  emptyMissedDescription: 'New missed calls will appear here.',
+  emptyUnattendedTitle: 'No unattended calls',
+  emptyUnattendedDescription: 'Calls that nobody joined will appear here.',
+  emptyFilteredTitle: 'No calls match these filters',
+  emptyFilteredMissedTitle: 'No missed calls match these filters',
+  emptyFilteredUnattendedTitle: 'No unattended calls match these filters',
+  emptyFilteredDescription:
+    'There may be other calls here. Clear the filters to see them.',
+  emptyFilteredBy:
+    'Filtered by: {{filters}}. Clear the filters to see other calls.',
+  emptySearchTitle: 'No calls found for “{{query}}”',
+  emptySearchDescription: 'Check the spelling or try another name.',
+  filterChannel: 'channel',
+  filterTags: 'tags',
+  clearFilters: 'Clear filters',
+  clearSearch: 'Clear search',
+  showAll: 'Show all calls',
+};

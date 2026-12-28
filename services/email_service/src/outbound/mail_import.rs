@@ -1,10 +1,39 @@
 //! Historical archive adapters. No provider gateway or live projection effects.
 use super::mime::{self, MimeLimits, MimeSource};
 use chrono::{DateTime, Utc};
+use email_core::events::{EmailMacroEvent, MessageDeletedMetadata};
 use email_core::mail_import::{
-    ImportError, ImportObject, ImportParser, ImportStorage, ParsedImport, models::ImportEntry,
+    ImportError, ImportObject, ImportParser, ImportRemovals, ImportStorage, ParsedImport,
+    models::ImportEntry, rollback::RemovedMessage,
 };
+use rox_event_broker_core::RoxEventBroker;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
+
+/// Search and live lists copy a message once its owner opens it, so they must
+/// hear about every one a rollback deletes.
+pub struct ImportRemovalEvents<B>(pub B);
+impl<B: RoxEventBroker + Send + Sync + 'static> ImportRemovals for ImportRemovalEvents<B> {
+    fn removed(
+        &self,
+        owner: &RoxUserIdStr<'static>,
+        target_link_id: Uuid,
+        messages: &[RemovedMessage],
+    ) {
+        for message in messages {
+            crate::pubsub::publish_email_event(
+                &self.0,
+                &EmailMacroEvent::message_deleted(MessageDeletedMetadata {
+                    link_id: target_link_id,
+                    owner: owner.clone(),
+                    message_id: message.message_id,
+                    provider_message_id: message.provider_message_id.clone(),
+                    thread_id: message.thread_id,
+                }),
+            );
+        }
+    }
+}
 
 pub struct ImportMimeParser;
 impl ImportParser for ImportMimeParser {

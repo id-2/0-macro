@@ -74,7 +74,35 @@ def endpoint(value):
     return value.rstrip("/")
 
 
-def manifest_from_rows(rows, target, job_id, fallback):
+def import_source(value):
+    """Validate the opaque source identity a complete snapshot recorded."""
+    digest = re.compile("[0-9a-f]{64}")
+    if (
+        not isinstance(value, dict)
+        or set(value) != {"key", "kind", "reset", "cursors"}
+        or not isinstance(value["key"], str)
+        or not digest.fullmatch(value["key"])
+        or value["kind"] not in ("imap", "gmail")
+        or type(value["reset"]) is not bool
+        or not isinstance(value["cursors"], list)
+        or len(value["cursors"]) > 1000
+        or any(
+            not isinstance(cursor, dict)
+            or set(cursor) != {"folder", "uid_validity", "last_uid"}
+            or not isinstance(cursor["folder"], str)
+            or not digest.fullmatch(cursor["folder"])
+            or type(cursor["uid_validity"]) is not int
+            or type(cursor["last_uid"]) is not int
+            or not 0 < cursor["uid_validity"] < 2**32
+            or not 0 <= cursor["last_uid"] < 2**32
+            for cursor in value["cursors"]
+        )
+    ):
+        raise TransferError("invalid_import_source")
+    return value
+
+
+def manifest_from_rows(rows, target, job_id, fallback, source=None):
     if not isinstance(rows, list):
         raise TransferError("invalid_plan")
     if not rows or len(rows) > 1000:
@@ -149,6 +177,8 @@ def manifest_from_rows(rows, target, job_id, fallback):
         "fallback_received_at": utc(fallback),
         "entries": entries,
     }
+    if source is not None:
+        manifest["source"] = import_source(source)
     if sum(row["size"] for row in entries) > 2 * 1024**3:
         raise TransferError("import_batch_limit")
     if len(json_bytes(manifest)) > MANIFEST_LIMIT:
@@ -193,10 +223,14 @@ def plan(db, output, api, target, mapping=None, fallback=None):
     identifier(target)
     if fallback is not None:
         utc(fallback)
+    snapshot = private_json(mapping) if mapping else {}
+    source = snapshot.get("source")
     with closing(archive.connect(db, False)) as conn:
         count = conn.execute("SELECT COUNT(*) FROM item").fetchone()[0]
     if count == 0:
-        raise TransferError("archive_empty")
+        # A complete catch-up snapshot without entries is a normal outcome.
+        done = snapshot.get("complete") is True and source is not None
+        raise TransferError("nothing_new" if done else "archive_empty")
     if count > 1000:
         raise TransferError("import_batch_limit")
     before = inventory(db)
@@ -204,7 +238,9 @@ def plan(db, output, api, target, mapping=None, fallback=None):
     if inventory(db) != before:
         raise TransferError("archive_changed")
     created = dt.datetime.now(dt.UTC).isoformat()
-    manifest = manifest_from_rows(rows, target, job_uuid(), fallback or created)
+    manifest = manifest_from_rows(
+        rows, target, job_uuid(), fallback or created, source
+    )
     check_new_folders(manifest)
     value = {
         "version": 1,
@@ -241,7 +277,7 @@ def load_plan(path, db):
     ):
         raise TransferError("invalid_plan")
     manifest = value.get("manifest")
-    if not isinstance(manifest, dict) or set(manifest) != {
+    if not isinstance(manifest, dict) or set(manifest) - {"source"} != {
         "id",
         "target_link_id",
         "fallback_received_at",
@@ -254,6 +290,7 @@ def load_plan(path, db):
             manifest["target_link_id"],
             manifest["id"],
             manifest["fallback_received_at"],
+            manifest.get("source"),
         )
         != manifest
     ):
@@ -297,6 +334,22 @@ class RoxClient(HttpTransport):
 
     def job(self, manifest):
         return self.request("GET", self.base + "/email/imports/" + manifest["id"])
+
+    def jobs(self):
+        """Every import the session owner can see, newest first."""
+        cursor = None
+        while True:
+            query = "?" + urllib.parse.urlencode({"cursor": cursor}) if cursor else ""
+            page = self.request("GET", self.base + "/email/imports" + query)
+            jobs, following = page.get("jobs"), page.get("next_cursor")
+            if not isinstance(jobs, list) or any(not isinstance(j, dict) for j in jobs):
+                raise TransferError("invalid_response")
+            yield from jobs
+            if following is None:
+                return
+            if not isinstance(following, str) or following == cursor:
+                raise TransferError("invalid_response")
+            cursor = following
 
     def item(self, manifest, key):
         return self.request(
@@ -370,7 +423,10 @@ def receipt(job, manifest):
         fallback = utc(job.get("fallback_received_at"))
     except TransferError:
         raise TransferError("invalid_receipt") from None
-    if fallback != manifest["fallback_received_at"]:
+    if (
+        fallback != manifest["fallback_received_at"]
+        or job.get("source") != manifest.get("source")
+    ):
         raise TransferError("manifest_changed")
     items = job.get("entries")
     if items is None and "entries" not in job:
@@ -407,6 +463,54 @@ def item_receipt(response, manifest, expected):
         raise TransferError("invalid_receipt") from None
     # updated_at is a database transaction timestamp, not a monotonic revision.
     return validate_item(response["item"], expected)
+
+
+def since(client, target, output):
+    """Record which source occurrences earlier imports of one inbox handled.
+
+    An occurrence is known when its message was created, even if the owner
+    deleted it later, or when it failed for good. One that a rollback removed
+    or that was never uploaded is not, so the next catch-up imports it.
+    """
+    identifier(target)
+    jobs = [job for job in client.jobs() if job.get("target_link_id") == target]
+    sources, known, adopted, removed = {}, set(), {}, set()
+    for job in jobs:
+        # Jobs come newest first: the first cursor seen for a folder is current.
+        if job.get("source") is not None:
+            source = import_source(job["source"])
+            folders = sources.setdefault(source["key"], {})
+            for cursor in source["cursors"]:
+                folders.setdefault(cursor["folder"], cursor)
+        if not isinstance(job.get("entries"), list):
+            raise TransferError("invalid_response")
+        for item in job["entries"]:
+            key, state = item["entry"]["key"], item["state"]
+            if not re.fullmatch("[0-9a-f]{64}", key):
+                raise TransferError("invalid_response")
+            if state == "failed":
+                known.add(key)
+            elif state == "imported" and item.get("rollback") == "removed":
+                removed.add(item["message_id"])
+            elif state == "imported" and item.get("already_present"):
+                adopted[key] = item["message_id"]
+            elif state == "imported":
+                known.add(key)
+    # An adopted occurrence shares the fate of the message it points at.
+    known.update(key for key, message in adopted.items() if message not in removed)
+    if not sources:
+        raise TransferError("no_catch_up_source")
+    write_private(
+        output,
+        {
+            "version": 1,
+            "kind": "rox_import_since",
+            "target_link_id": target,
+            "sources": {key: list(folders.values()) for key, folders in sources.items()},
+            "known": sorted(known),
+        },
+    )
+    return {"jobs": len(jobs), "sources": len(sources), "known": len(known)}
 
 
 def execute(db, value, client, *, verify_only=False, resume=False):
@@ -503,7 +607,9 @@ def execute(db, value, client, *, verify_only=False, resume=False):
     for entry, item in zip(manifest["entries"], items, strict=True):
         status = item["state"]
         if status == "imported":
-            if item["deleted"]:
+            if item.get("rollback") == "removed":
+                status = "rolled_back"
+            elif item["deleted"]:
                 status = "deleted_after_import"
             else:
                 try:
@@ -536,6 +642,7 @@ def execute(db, value, client, *, verify_only=False, resume=False):
         "mode": "verify" if verify_only else "apply",
         "state": job["state"],
         "counts": dict(sorted(counts.items())),
+        "already_present": sum(bool(item.get("already_present")) for item in items),
         "items": outcomes,
     }
 
@@ -551,6 +658,14 @@ def main():
     make.add_argument("--mailbox", required=True)
     make.add_argument("--mapping")
     make.add_argument("--fallback-date")
+    earlier = commands.add_parser(
+        "since", help="record what earlier imports handled, for imap_source.py --since"
+    )
+    earlier.add_argument("output")
+    earlier.add_argument("--api", required=True)
+    earlier.add_argument("--mailbox", required=True)
+    earlier.add_argument("--credentials", required=True)
+    earlier.add_argument("--allow-loopback-http", action="store_true")
     for name in ("apply", "verify", "pause", "resume", "cancel"):
         command = commands.add_parser(name)
         command.add_argument("archive")
@@ -568,6 +683,13 @@ def main():
                 args.mapping,
                 args.fallback_date,
             )
+        elif args.command == "since":
+            client = RoxClient(
+                args.api,
+                args.credentials,
+                allow_loopback_http=args.allow_loopback_http,
+            )
+            result = since(client, args.mailbox, args.output)
         else:
             value = load_plan(args.plan, args.archive)
             client = RoxClient(

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { parseSettings } from '../settings.ts';
 import { emailOf, isBotId, parseUserId, userIdOf } from '../user-id.ts';
 
-test('a Macro user id is macro| and the user after it, as the SDK reads one', () => {
+test('a Rox user id is macro| and the user after it, as the SDK reads one', () => {
   const ada: string = parseUserId('macro|ada@example.com', 'userId');
   expect(ada).toBe('macro|ada@example.com');
   const bot: string = parseUserId('macro|bot|ada@example.com', 'userId');
@@ -18,7 +18,7 @@ test('a Macro user id is macro| and the user after it, as the SDK reads one', ()
     );
 });
 
-test("agent.json's owner and me are Macro user ids", () => {
+test("agent.json's owner and me are Rox user ids", () => {
   const agent = {
     owner: 'macro|',
     me: 'macro|agent@example.com',

@@ -77,22 +77,36 @@ export function validateMailSource(
   return undefined;
 }
 
+/** Names one catch-up, so its local files never mix with an earlier run. */
+export function mailCatchUpRun(now: Date): string {
+  return now.toISOString().replace(/\.\d+|[-:]/gu, '');
+}
+
 /**
  * Commands that snapshot the source, stage it locally and import it into the
  * target mailbox. Gmail is read once from All Mail with its labels; other
  * servers by folder. A job created this way appears in the import history.
+ * A catch-up first asks Rox what earlier imports handled and skips that.
  */
 export function mailSourcePlan(
   settings: MailSourceSettings,
-  target: { linkId: string; apiBase: string }
+  target: { linkId: string; apiBase: string; catchUp?: string }
 ): MailSourcePlan | MailSourceInvalid {
   const invalid = validateMailSource(settings);
   if (invalid) return invalid;
   const source = `rox-${settings.provider}`;
-  const snapshot = `${WORK_DIR}/${settings.provider}-snapshot`;
-  const archive = `${WORK_DIR}/${settings.provider}-archive.db`;
+  const run = target.catchUp
+    ? `${settings.provider}-${target.catchUp}`
+    : settings.provider;
+  const snapshot = `${WORK_DIR}/${run}-snapshot`;
+  const archive = `${WORK_DIR}/${run}-archive.db`;
   // A plan names its target; another inbox gets its own plan file.
-  const plan = `${WORK_DIR}/${settings.provider}-${target.linkId}-plan.json`;
+  const plan = `${WORK_DIR}/${run}-${target.linkId}-plan.json`;
+  const since = `${WORK_DIR}/${run}-${target.linkId}-since.json`;
+  const service = [
+    `--api ${shellQuote(target.apiBase)}`,
+    `--mailbox ${shellQuote(target.linkId)}`,
+  ];
   // `--name=value` keeps a name that starts with `-` an argument value.
   const scope =
     settings.provider === 'gmail'
@@ -119,6 +133,17 @@ export function mailSourcePlan(
     commands: [
       // Stop at the first failure instead of importing a stale plan.
       'set -e',
+      // A saved file is final: rerunning after an interruption reuses it.
+      ...(target.catchUp
+        ? [
+            [
+              `[ -e ${since} ] || python3 tooling/mail_archive/rox_import.py since`,
+              since,
+              ...service,
+              `--credentials ${WORK_DIR}/session.json`,
+            ].join(' '),
+          ]
+        : []),
       [
         'python3 tooling/mail_archive/imap_source.py',
         `--provider ${settings.provider}`,
@@ -126,15 +151,15 @@ export function mailSourcePlan(
         `--credentials ${WORK_DIR}/source-credentials.json`,
         `--source ${source}`,
         ...scope,
+        ...(target.catchUp ? [`--since ${since}`] : []),
         `--output ${snapshot}`,
       ].join(' '),
       `python3 tooling/mail_archive/archive.py ingest eml ${source} ${snapshot}/eml ${archive}`,
       [
-        'python3 tooling/mail_archive/rox_import.py plan',
+        `[ -e ${plan} ] || python3 tooling/mail_archive/rox_import.py plan`,
         archive,
         plan,
-        `--api ${shellQuote(target.apiBase)}`,
-        `--mailbox ${shellQuote(target.linkId)}`,
+        ...service,
         `--mapping ${snapshot}/.source.json`,
       ].join(' '),
       `python3 tooling/mail_archive/rox_import.py apply ${archive} ${plan} --credentials ${WORK_DIR}/session.json`,

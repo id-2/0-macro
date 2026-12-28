@@ -12,7 +12,7 @@ fn free_access_is_exact_and_paid_access_preserves_routed_models() {
     assert_eq!(ModelAccess::Paid.models(&models), models);
     assert_eq!(ModelAccess::Free.default_model(models[1]), FREE_MODEL);
     assert_eq!(ModelAccess::Paid.default_model(models[1]), models[1]);
-    assert!(!ModelAccess::Free.allows("gemini-4-hydrogen"));
+    assert!(!ModelAccess::Free.allows("google/gemini-4-hydrogen"));
     assert!(!ModelAccess::Free.allows("unknown/model"));
 }
 
@@ -30,15 +30,16 @@ fn a_retired_default_model_opens_on_its_replacement() {
         ModelAccess::Free.default_model("anthropic/claude-haiku-4-5"),
         FREE_MODEL
     );
-    // A free owner's session saved on Gemini 3.8 Flash keeps running, on the
-    // free model that replaced it.
-    for access in [ModelAccess::Free, ModelAccess::Paid] {
-        assert_eq!(
-            access.default_model("google/gemini-3.8-flash"),
-            "google/gemini-4-hydrogen"
-        );
-    }
-    assert_eq!(FREE_MODEL, "google/gemini-4-hydrogen");
+    // A session saved on Gemini 3.8 Flash keeps running: on its replacement
+    // for a paid owner, on the free model for a free one.
+    assert_eq!(
+        ModelAccess::Paid.default_model("google/gemini-3.8-flash"),
+        "google/gemini-4-hydrogen"
+    );
+    assert_eq!(
+        ModelAccess::Free.default_model("google/gemini-3.8-flash"),
+        FREE_MODEL
+    );
 }
 
 use roles_and_permissions_core::model::{

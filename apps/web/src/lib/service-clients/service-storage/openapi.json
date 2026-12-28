@@ -18323,6 +18323,16 @@
               }
             }
           },
+          "400": {
+            "description": "document_ids exceeds MAX_PREVIEW_IDS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericErrorResponse"
+                }
+              }
+            }
+          },
           "401": {
             "description": "",
             "content": {
@@ -24502,6 +24512,73 @@
             }
           },
           "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/test-bundles/{package}/{version}": {
+      "get": {
+        "tags": ["extensions"],
+        "summary": "Read the web code of the locally signed test bundle, when the caller has it enabled.",
+        "operationId": "extensions_test_bundle",
+        "parameters": [
+          {
+            "name": "package",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionTestBundle"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "",
             "content": {
               "application/json": {
@@ -31379,6 +31456,64 @@
         }
       }
     },
+    "/messages/{parent_type}/{parent_id}/threads/{id}/move": {
+      "post": {
+        "tags": [
+          "messages::inbound::axum_router"
+        ],
+        "summary": "Move a document discussion to the document its marked text moved to.",
+        "operationId": "entity_message_move_thread",
+        "parameters": [
+          {
+            "name": "parent_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThreadMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/messages/{parent_type}/{parent_id}/timeline": {
       "get": {
         "tags": ["messages::inbound::axum_router"],
@@ -36221,6 +36356,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GetBatchProjectPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "project_ids exceeds MAX_PREVIEW_IDS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericErrorResponse"
                 }
               }
             }
@@ -52710,6 +52855,11 @@
             "type": ["string", "null"],
             "description": "Raw RFC 5322 `.eml` message string (for Mail Forward payloads)."
           },
+          "sourceObjectId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Registered document object (block) this record quotes. The caller must be able to view the\ndocument that holds it."
+          },
           "sourceUrl": {
             "type": ["string", "null"],
             "description": "Origin URL (for Web Clipper payloads)."
@@ -62358,7 +62508,7 @@
           "botId": {
             "type": ["string", "null"],
             "format": "uuid",
-            "description": "The bot the operation created."
+            "description": "The bot created or reused."
           },
           "changed": {
             "type": "boolean",
@@ -62709,6 +62859,10 @@
           "summaryKey": {
             "type": "string",
             "description": "i18n key of the one-line summary."
+          },
+          "manifest": {
+            "type": ["object", "null"],
+            "description": "Manifest of the locally signed test bundle, which no app build contains. Absent for every\nother package: the app has their manifests."
           }
         }
       },
@@ -63783,6 +63937,39 @@
                 "description": "The active record, `None` when off."
               }
             ]
+          }
+        }
+      },
+      "ExtensionTestBundle": {
+        "type": "object",
+        "description": "Web code of the test bundle, served as data to an app build that does not contain it.",
+        "required": [
+          "packageId",
+          "version",
+          "manifest",
+          "workerSource",
+          "workerSha256"
+        ],
+        "properties": {
+          "manifest": {
+            "type": "object",
+            "description": "The published manifest."
+          },
+          "packageId": {
+            "type": "string",
+            "description": "Package id."
+          },
+          "version": {
+            "type": "string",
+            "description": "Release version."
+          },
+          "workerSha256": {
+            "type": "string",
+            "description": "Lower-case hex SHA-256 of `workerSource`."
+          },
+          "workerSource": {
+            "type": "string",
+            "description": "JavaScript of the sandbox worker."
           }
         }
       },
@@ -70457,6 +70644,11 @@
           },
           "sourceMeta": {
             "description": "Structured provenance metadata (`png` dimensions, clipper metadata, etc.)."
+          },
+          "sourceObjectId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Document object (block) this record quotes, for its permanent link. Absent when the block\nis gone or the caller cannot view the document that holds it."
           },
           "sourceUrl": {
             "type": ["string", "null"],
@@ -91272,6 +91464,39 @@
           "channel_type": {
             "$ref": "#/components/schemas/ChannelType",
             "description": "Whether the share is with a conversation or a group."
+          }
+        }
+      },
+      "ThreadMove": {
+        "type": "object",
+        "description": "Where a document discussion goes when the text it marks moves.",
+        "required": [
+          "document_id",
+          "mark_id"
+        ],
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "description": "Document that now holds the marked text. The discussion's own document\nputs a detached discussion back on its text."
+          },
+          "mark_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Mark that covers the text there."
+          },
+          "marked_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The marked text; trimmed and bounded like a new discussion's."
+          },
+          "nonce": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Client nonce for the shared thread update events."
           }
         }
       },

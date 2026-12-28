@@ -6,6 +6,7 @@ import {
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import { Telemetry } from '@rox-one/observability';
+import { scheduledActionClient } from '@service-scheduled-action/client';
 import type { ScheduledActionResponse } from '@service-scheduled-action/generated/schemas';
 import type {
   ConfirmSponsorshipRequest,
@@ -59,6 +60,7 @@ import {
   useUnusableItemsQuery,
   useUpdateScheduleMutation,
 } from './schedules';
+import { confirmPlan } from './task-plan';
 import { useActivateTemplateMutation } from './templates';
 import { unusableItemsFromWire } from './unusable-items';
 
@@ -146,6 +148,8 @@ export function createRoutineDetailSource(
   const run = useRunScheduleNowMutation({
     onError: (error) => callbacks.onError('Failed to start run', error),
   });
+  // Its page says how a confirmation ended, in place of a toast.
+  const confirmedRun = useRunScheduleNowMutation();
   const activate = useSetScheduleEnabledMutation({
     onError: (error) => callbacks.onError('Failed to update routine', error),
   });
@@ -223,7 +227,7 @@ export function createRoutineDetailSource(
   const save = async (draft: ScheduleDraft) => {
     const previous = raw();
     const body = previous && draftToUpdateBody(draft, previous);
-    if (!body) throw new Error('Choose a valid execution target.');
+    if (!body) throw new Error(t('routinesUi.chooseAValidExecutionTarget'));
     // An edit that changes nothing (a blur, a value picked again) writes
     // nothing, so queued runs keep their configuration.
     if (isUnchangedUpdate(body, previous)) return toRoutine(previous);
@@ -244,7 +248,27 @@ export function createRoutineDetailSource(
     readRefused: () => !raw() && refusedId() === id(),
     update: save,
     run: () => run.mutate({ scheduleId: id() }),
-    runPending: () => run.isPending,
+    runPending: () => run.isPending || confirmedRun.isPending,
+    // Each read makes a new confirmation, so it is never cached.
+    async loadPlan() {
+      const plan = await scheduledActionClient.getRoutinePlan({
+        scheduleId: id(),
+      });
+      return plan.isOk() ? plan.value : undefined;
+    },
+    async confirmPlan(confirmation) {
+      const scheduleId = id();
+      const answer = await confirmPlan(scheduleId, (parentSpan) =>
+        confirmedRun.mutateAsync({ scheduleId, confirmation, parentSpan })
+      );
+      // Show what the routine is now, which this confirmation wasn't for.
+      if (answer.kind === 'conflict')
+        fireAndForget(detail.refetch(), 'routines');
+      // What its payer agreed to may be why.
+      if (answer.kind === 'refused')
+        fireAndForget(sponsorship.refetch(), 'routines');
+      return answer;
+    },
     setEnabled: (enabled) => activate.mutate({ scheduleId: id(), enabled }),
     activationPending: () => activate.isPending,
     duplicate() {
@@ -320,11 +344,13 @@ export function createRoutineCreatorSource(): RoutineCreatorSource {
   const activate = (draft: ScheduleDraft & { template: DraftTemplate }) => {
     // Templates follow the sharing flag at every entry point.
     if (!isFeatureEnabled(enableRoutineSharing))
-      return Promise.reject(new Error('Routine sharing is unavailable.'));
+      return Promise.reject(
+        new Error(t('routinesUi.routineSharingIsUnavailable'))
+      );
     // Every value the template couldn't fill in must be filled in first.
     if (templateReview(draft, new Date())?.missing.length)
       return Promise.reject(
-        new Error('Fill in the values the template couldn’t.')
+        new Error(t('routinesUi.fillInTheValuesTheTemplateCouldn'))
       );
     return Telemetry.span('routine.template.activate', async (span) => {
       span.setAttr('routine.template_id', draft.template.id);

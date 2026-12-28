@@ -2,6 +2,7 @@ import {
   DEFAULT_LANGUAGE,
   Language,
   setInterfaceLanguage,
+  t,
 } from '@app/lib/i18n';
 import type { InputAttachmentData } from '@channel/Input/types';
 import { CURSOR_MODELS } from '@core/component/AI/constant/cursor-models.fixture';
@@ -2228,7 +2229,7 @@ describe('agent-led new conversation', () => {
       // runtime (opens Settings → Runtimes) and keeps the reason as a tooltip.
       expect(offline.textContent).toContain('Переподключить устройство');
       expect(
-        within(picker).queryByText('Connect the machine to load models.')
+        within(picker).queryByText(t('aiStudio.modelsConnect'))
       ).toBeNull();
       expect(within(picker).queryByText('Models')).toBeNull();
       const unavailable = within(offline).getByRole(
@@ -3077,7 +3078,7 @@ describe('agent-led new conversation', () => {
       modelOverride: 'anthropic/claude-sonnet-5-5',
     });
   });
-  it('keeps unavailable Macro models disabled throughout the catalog', async () => {
+  it('keeps unavailable Rox models disabled throughout the catalog', async () => {
     const roster = buildAgentRoster({
       agents: [],
       runtimes: [],
@@ -3123,7 +3124,7 @@ describe('agent-led new conversation', () => {
     fireEvent.click(extra);
     expect(onSelect).not.toHaveBeenCalled();
   });
-  it('restores a preferred Macro model on a fresh composer', () => {
+  it('restores a preferred Rox model on a fresh composer', () => {
     mocks.preferredInmemModel = 'anthropic/claude-sonnet-5-5';
     page();
     expect(

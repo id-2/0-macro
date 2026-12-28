@@ -9,6 +9,8 @@ import endpoints from './endpoints';
 import docx from './endpoints/docx';
 import type { Bindings } from './env';
 
+export { DocumentTurn } from './document-turn';
+
 // Mirrors crates/platform/http/rox_cors's ALLOWED_ORIGINS/is_allowed_origin.
 const ALLOWED_ORIGINS = new Set([
   'http://localhost:5173',
@@ -31,8 +33,7 @@ function isOriginAllowed(origin: string): boolean {
     const { protocol, hostname } = new URL(origin);
     if (
       protocol === 'https:' &&
-      (hostname === 'preview.rox.one' ||
-        hostname.endsWith('.preview.rox.one'))
+      (hostname === 'preview.rox.one' || hostname.endsWith('.preview.rox.one'))
     ) {
       return true;
     }

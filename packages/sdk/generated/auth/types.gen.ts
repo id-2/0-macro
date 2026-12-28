@@ -84,6 +84,25 @@ export type AppleLoginRequest = {
     id_token: string;
 };
 
+/**
+ * Every layout that can apply to a person. The first present one of
+ * personal, team and global is the one in effect; with none, the app's
+ * built-in layout is.
+ */
+export type ApplicableHomeLayouts = {
+    /**
+     * Whether the person may change the team's default.
+     */
+    canEditTeam: boolean;
+    global?: null | HomeLayout;
+    personal?: null | HomeLayout;
+    team?: null | HomeLayout;
+    /**
+     * The team `team` belongs to, when the person is on one.
+     */
+    teamId?: string | null;
+};
+
 export type AssertPasskeyRequest = {
     attempt_id?: string | null;
     authenticator_data: string;
@@ -1755,6 +1774,39 @@ export type HandleErrorResponse = {
     message: string;
 };
 
+/**
+ * The widgets Home shows, in order.
+ */
+export type HomeLayout = {
+    /**
+     * The widgets, first to last. Never empty.
+     */
+    widgets: Array<HomeWidgetPlacement>;
+};
+
+/**
+ * One widget's place in a layout. Its position in the list is its order.
+ */
+export type HomeWidgetPlacement = {
+    /**
+     * Whether Home shows it.
+     */
+    enabled: boolean;
+    /**
+     * The web app's id for the widget.
+     */
+    id: string;
+    /**
+     * How wide it is.
+     */
+    span: HomeWidgetSpan;
+};
+
+/**
+ * How much of Home's width a widget takes.
+ */
+export type HomeWidgetSpan = '1/3' | '1/2' | '2/3' | 'full';
+
 export type InitGithubLinkResponse = {
     /**
      * The OAuth authorization URL to redirect the user to
@@ -2192,7 +2244,7 @@ export type ProfilePictures = {
 
 /**
  * A country a residential exit can be in: one of the ISO 3166-1 countries
- * Macro buys exits in, as its alpha-2 code.
+ * Rox buys exits in, as its alpha-2 code.
  */
 export type ProxyCountry = 'AU' | 'BR' | 'CA' | 'DE' | 'ES' | 'FR' | 'GB' | 'IE' | 'IN' | 'IT' | 'JP' | 'MX' | 'NL' | 'SG' | 'US';
 
@@ -3645,6 +3697,11 @@ export type TooManyPendingLinksResponse = {
  */
 export type TrialEligibility = {
     /**
+     * False when the account has no billing customer: checkout would refuse
+     * it, so no paid plan can be bought until billing is set up.
+     */
+    billingAvailable: boolean;
+    /**
      * Confirmed against the same subscription history used during checkout.
      */
     eligible: boolean;
@@ -3943,6 +4000,11 @@ export type UserQuota = {
      */
     reserved_bytes?: number;
     /**
+     * Whether `used_bytes` covers every upload. `false` for an account whose
+     * earlier uploads are not counted yet: its usage is only a lower bound.
+     */
+    usage_complete?: boolean;
+    /**
      * Committed storage usage in bytes from `storage_accounts`.
      */
     used_bytes?: number;
@@ -3957,6 +4019,82 @@ export type UserTokensResponse = {
      * The users refresh token
      */
     refresh_token: string;
+};
+
+/**
+ * A layout a person saved under a name.
+ */
+export type WorkspaceLayout = {
+    /**
+     * The layout's id, picked by the client that created it.
+     */
+    id: string;
+    /**
+     * The person's name for it, unique among their layouts ignoring case.
+     */
+    name: string;
+    /**
+     * The tabs it restores.
+     */
+    state: WorkspaceLayoutState;
+};
+
+/**
+ * The parts of a layout to change; an absent one stays as it is.
+ */
+export type WorkspaceLayoutPatch = {
+    /**
+     * The new name.
+     */
+    name?: string | null;
+    state?: null | WorkspaceLayoutState;
+};
+
+/**
+ * The tabs a layout restores and the one it shows.
+ */
+export type WorkspaceLayoutState = {
+    /**
+     * The index of the tab to show.
+     */
+    activeTab: number;
+    /**
+     * The tabs, in order. Never empty.
+     */
+    tabs: Array<WorkspaceLayoutTab>;
+};
+
+/**
+ * One tab of a saved layout.
+ */
+export type WorkspaceLayoutTab = {
+    /**
+     * How many panes the tab holds.
+     */
+    paneCount: number;
+    /**
+     * Each split's sizes as fractions of its length, in the depth-first
+     * order of the splits in `url`. Empty for a tab with a single pane.
+     */
+    sizes: Array<Array<number>>;
+    /**
+     * The tab's title when it was saved, shown until the tab is opened.
+     */
+    title?: string | null;
+    /**
+     * The tab's panes and how they tile, as an app-relative URL.
+     */
+    url: string;
+};
+
+/**
+ * The caller's saved layouts.
+ */
+export type WorkspaceLayoutsList = {
+    /**
+     * The layouts, oldest first.
+     */
+    layouts: Array<WorkspaceLayout>;
 };
 
 export type DeleteAgentApiKeyData = {
@@ -6177,6 +6315,50 @@ export type SendTeamDomainNoticeResponses = {
 
 export type SendTeamDomainNoticeResponse = SendTeamDomainNoticeResponses[keyof SendTeamDomainNoticeResponses];
 
+export type DeleteTeamHomeLayoutData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/team/home-layout';
+};
+
+export type DeleteTeamHomeLayoutErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type DeleteTeamHomeLayoutError = DeleteTeamHomeLayoutErrors[keyof DeleteTeamHomeLayoutErrors];
+
+export type DeleteTeamHomeLayoutResponses = {
+    /**
+     * The team has no default
+     */
+    204: void;
+};
+
+export type DeleteTeamHomeLayoutResponse = DeleteTeamHomeLayoutResponses[keyof DeleteTeamHomeLayoutResponses];
+
+export type PutTeamHomeLayoutData = {
+    body: HomeLayout;
+    path?: never;
+    query?: never;
+    url: '/team/home-layout';
+};
+
+export type PutTeamHomeLayoutErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type PutTeamHomeLayoutError = PutTeamHomeLayoutErrors[keyof PutTeamHomeLayoutErrors];
+
+export type PutTeamHomeLayoutResponses = {
+    200: HomeLayout;
+};
+
+export type PutTeamHomeLayoutResponse = PutTeamHomeLayoutResponses[keyof PutTeamHomeLayoutResponses];
+
 export type InviteToTeamData = {
     body: InviteToTeamRequest;
     path?: never;
@@ -7257,6 +7439,70 @@ export type ClaimHandleResponses = {
 
 export type ClaimHandleResponse2 = ClaimHandleResponses[keyof ClaimHandleResponses];
 
+export type DeletePersonalHomeLayoutData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/user/home-layout';
+};
+
+export type DeletePersonalHomeLayoutErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type DeletePersonalHomeLayoutError = DeletePersonalHomeLayoutErrors[keyof DeletePersonalHomeLayoutErrors];
+
+export type DeletePersonalHomeLayoutResponses = {
+    /**
+     * The default applies again
+     */
+    204: void;
+};
+
+export type DeletePersonalHomeLayoutResponse = DeletePersonalHomeLayoutResponses[keyof DeletePersonalHomeLayoutResponses];
+
+export type GetHomeLayoutsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/user/home-layout';
+};
+
+export type GetHomeLayoutsErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type GetHomeLayoutsError = GetHomeLayoutsErrors[keyof GetHomeLayoutsErrors];
+
+export type GetHomeLayoutsResponses = {
+    200: ApplicableHomeLayouts;
+};
+
+export type GetHomeLayoutsResponse = GetHomeLayoutsResponses[keyof GetHomeLayoutsResponses];
+
+export type PutPersonalHomeLayoutData = {
+    body: HomeLayout;
+    path?: never;
+    query?: never;
+    url: '/user/home-layout';
+};
+
+export type PutPersonalHomeLayoutErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type PutPersonalHomeLayoutError = PutPersonalHomeLayoutErrors[keyof PutPersonalHomeLayoutErrors];
+
+export type PutPersonalHomeLayoutResponses = {
+    200: HomeLayout;
+};
+
+export type PutPersonalHomeLayoutResponse = PutPersonalHomeLayoutResponses[keyof PutPersonalHomeLayoutResponses];
+
 export type GetUserLanguageData = {
     body?: never;
     path?: never;
@@ -7362,6 +7608,10 @@ export type DeleteUserData = {
 
 export type DeleteUserErrors = {
     401: ErrorResponse;
+    /**
+     * The account is the platform's last administrator
+     */
+    409: HandleErrorResponse;
     500: ErrorResponse;
 };
 
@@ -7766,3 +8016,107 @@ export type PatchUserTutorialResponses = {
 };
 
 export type PatchUserTutorialResponse = PatchUserTutorialResponses[keyof PatchUserTutorialResponses];
+
+export type ListWorkspaceLayoutsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/user/workspace-layouts';
+};
+
+export type ListWorkspaceLayoutsErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type ListWorkspaceLayoutsError = ListWorkspaceLayoutsErrors[keyof ListWorkspaceLayoutsErrors];
+
+export type ListWorkspaceLayoutsResponses = {
+    200: WorkspaceLayoutsList;
+};
+
+export type ListWorkspaceLayoutsResponse = ListWorkspaceLayoutsResponses[keyof ListWorkspaceLayoutsResponses];
+
+export type CreateWorkspaceLayoutData = {
+    body: WorkspaceLayout;
+    path?: never;
+    query?: never;
+    url: '/user/workspace-layouts';
+};
+
+export type CreateWorkspaceLayoutErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    /**
+     * The name is taken or the limit is reached
+     */
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type CreateWorkspaceLayoutError = CreateWorkspaceLayoutErrors[keyof CreateWorkspaceLayoutErrors];
+
+export type CreateWorkspaceLayoutResponses = {
+    201: WorkspaceLayout;
+};
+
+export type CreateWorkspaceLayoutResponse = CreateWorkspaceLayoutResponses[keyof CreateWorkspaceLayoutResponses];
+
+export type DeleteWorkspaceLayoutData = {
+    body?: never;
+    path: {
+        /**
+         * The layout's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/user/workspace-layouts/{id}';
+};
+
+export type DeleteWorkspaceLayoutErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type DeleteWorkspaceLayoutError = DeleteWorkspaceLayoutErrors[keyof DeleteWorkspaceLayoutErrors];
+
+export type DeleteWorkspaceLayoutResponses = {
+    /**
+     * Layout deleted
+     */
+    204: void;
+};
+
+export type DeleteWorkspaceLayoutResponse = DeleteWorkspaceLayoutResponses[keyof DeleteWorkspaceLayoutResponses];
+
+export type UpdateWorkspaceLayoutData = {
+    body: WorkspaceLayoutPatch;
+    path: {
+        /**
+         * The layout's id.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/user/workspace-layouts/{id}';
+};
+
+export type UpdateWorkspaceLayoutErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    /**
+     * The name is taken
+     */
+    409: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type UpdateWorkspaceLayoutError = UpdateWorkspaceLayoutErrors[keyof UpdateWorkspaceLayoutErrors];
+
+export type UpdateWorkspaceLayoutResponses = {
+    200: WorkspaceLayout;
+};
+
+export type UpdateWorkspaceLayoutResponse = UpdateWorkspaceLayoutResponses[keyof UpdateWorkspaceLayoutResponses];

@@ -1,0 +1,75 @@
+export default {
+  preview: 'Preview plan',
+  title: 'Plan',
+  task: 'Your task',
+  nothingYet: 'This is only a plan. Nothing has been created or run.',
+  planning: 'Working out a plan…',
+  drafting: 'Drafting the routine…',
+  question: 'One question first',
+  answer: 'Your answer',
+  continue: 'Continue',
+  back: 'Edit task',
+  cancel: 'Cancel',
+  retry: 'Try again',
+  goal: 'Goal',
+  steps: 'Steps',
+  uses: { one: 'Uses step {{steps}}', other: 'Uses steps {{steps}}' },
+  create: 'Create routine from plan',
+  createHint:
+    'You review the routine before saving it. It starts switched off.',
+  blocked_unsupported: 'Rox can’t do this',
+  blocked_needs_owner_decision: 'You need to decide something first',
+  blocked_not_allowed: 'This isn’t allowed',
+  failed_invalid_task:
+    'The task and its answers can be 4,000 characters at most. Shorten the task and try again.',
+  failed_usage_limit: 'You’ve reached your AI usage limit.',
+  failed_unanswered:
+    'Lost the connection. Check your connection and try again.',
+  failed_unavailable: 'Couldn’t work out a plan. Try again.',
+  tooLongToDraft:
+    'The task is too long to draft a routine from. Shorten it and preview the plan again.',
+  otherSteps: 'This routine can’t be confirmed as a plan',
+  otherStepsWhy:
+    'Its steps aren’t one code step and one Ask AI step. Use Run now to try it.',
+  review: 'Review plan',
+  reviewAgain: 'Review again',
+  confirm: 'Confirm and run once',
+  close: 'Close',
+  hint: 'See exactly what would run, then confirm that version for one run. The routine stays off.',
+  loading: 'Loading the plan…',
+  starting: 'Starting the run…',
+  firstStep: '1. Code',
+  secondStep: '2. Ask AI, with the code’s output',
+  showCode: 'Show code',
+  outdated: 'The routine changed since this plan was shown. Review it again.',
+  load_failed: 'Couldn’t load the plan. Try again.',
+  conflict:
+    'No new run was started: the routine changed, is running, or this confirmation was already used. Check its runs, then review the plan again.',
+  unanswered:
+    'No answer came, so the run may have started. Confirming again won’t start a second one.',
+  unsettled:
+    'No answer came to your last confirmation, so its run may have started. Check the runs before you confirm again.',
+  paymentFirst:
+    'Agree to pay for this routine’s AI first. Until then the run won’t start.',
+  showPayment: 'Go to payment consent',
+  payment_missing_consent: 'You haven’t agreed to pay for its AI yet.',
+  payment_scope_changed:
+    'Its steps or trigger changed since you agreed to pay for its AI. Agree again.',
+  payment_consent_revoked: 'You withdrew your consent to pay for its AI.',
+  payment_consent_expired: 'Your consent to pay for its AI has expired.',
+  payment_membership_changed:
+    'Your team membership changed since you agreed to pay for its AI. Agree again.',
+  payment_payer_unavailable: 'The account that pays for its AI is unavailable.',
+  payment_ceiling_reached:
+    'The spending limit you set for its AI has been reached.',
+  refused: 'The run wasn’t started.',
+  run_unknown: 'The run started. Follow it in the routine’s runs.',
+  run_running: 'Running the confirmed version…',
+  run_succeeded: 'The run finished.',
+  run_failed: 'The run failed.',
+  run_stopped: 'The run was stopped.',
+  run_skipped: 'The run was skipped.',
+  run_nothing: 'The run finished without changing anything.',
+  openRun: 'Open the run',
+  history: 'All runs',
+};

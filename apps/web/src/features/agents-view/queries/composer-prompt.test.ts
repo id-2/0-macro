@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { buildMentionMarkdownString } from '@rox-one/lexical-core/utils/mentions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildAgentPrompt } from './composer-prompt';
@@ -78,7 +79,7 @@ describe('attachment failures', () => {
         content: 'Describe this',
         attachments: [{ entity_id: 'image', entity_type: 'static_file' }],
       })
-    ).rejects.toThrow('Image attachments');
+    ).rejects.toThrow(t('aiStudio.attachImagesUnsupported'));
   });
   it('rejects unavailable context', async () => {
     mocks.preview.mockResolvedValue({ access: 'no_access' });
@@ -87,6 +88,6 @@ describe('attachment failures', () => {
         content: 'Read this',
         attachments: [{ entity_id: 'doc', entity_type: 'document' }],
       })
-    ).rejects.toThrow('Could not load an attachment');
+    ).rejects.toThrow(t('aiStudio.attachFailed'));
   });
 });

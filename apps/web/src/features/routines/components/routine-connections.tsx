@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import XIcon from '@icon/system/regular/x.svg';
 import { Button } from '@ui';
 import { type Accessor, For, Show } from 'solid-js';
@@ -30,10 +31,10 @@ export function ConnectionRows(props: {
               label={app.server_name}
               description={
                 connected() === undefined ? undefined : connected() ? (
-                  <span class="text-success">Connected</span>
+                  <span class="text-success">{t('routinesUi.connected')}</span>
                 ) : (
                   <span class="text-failure">
-                    Not connected. Connect it before the routine runs.
+                    {t('routinesUi.notConnectedConnectItBeforeTheRoutine')}
                   </span>
                 )
               }
@@ -46,7 +47,9 @@ export function ConnectionRows(props: {
                   variant="ghost"
                   size="icon-sm"
                   class="touch:size-11"
-                  aria-label={`Remove ${app.server_name}`}
+                  aria-label={t('routinesUi.removeName', {
+                    name: app.server_name,
+                  })}
                   onClick={() =>
                     props.onChange(
                       props.apps.filter(
@@ -67,10 +70,12 @@ export function ConnectionRows(props: {
       <div class="flex min-h-16 items-center gap-4 border-t border-edge-divider px-6 py-3 first:border-t-0 @max-[600px]/routine:px-4">
         <Show when={!props.apps.length}>
           <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span class="text-base text-ink">No connections added</span>
+            <span class="text-base text-ink">
+              {t('routinesUi.noConnectionsAdded')}
+            </span>
             <Show when={!props.agent}>
               <span class="text-sm text-ink-muted">
-                Add an Ask AI step to give it apps.
+                {t('routinesUi.addAnAskAiStepToGive')}
               </span>
             </Show>
           </div>

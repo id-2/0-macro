@@ -16,13 +16,16 @@ import {
 import { z } from 'zod';
 import { $applyNote, type NoteChange } from './block-notes';
 import { $isOutlineTarget, type OutlineBlock } from './block-outline';
+import { parsePlace } from './block-places';
 import { $changeReference, type ReferenceChange } from './block-references';
+import { parseRollup, validRelation } from './block-rollups';
 import { rulesSchema } from './block-rules';
 import {
   BLOCK_LAYOUTS,
   type BlockViewRow,
   type CardPosition,
 } from './block-views';
+import { $changeBoardElements, type BoardChange } from './board-elements';
 
 export const MAX_BLOCK_FIELDS = 64;
 export const MAX_BLOCK_TAGS = 32;
@@ -32,7 +35,15 @@ export const MAX_TAG_TEMPLATES = 128;
 const name = z.string().trim().min(1).max(80);
 const column = z.strictObject({
   name,
-  type: z.enum(['text', 'number', 'date', 'checkbox']),
+  type: z.enum([
+    'text',
+    'number',
+    'date',
+    'checkbox',
+    'location',
+    'relation',
+    'rollup',
+  ]),
 });
 const field = column.extend({ value: z.string().max(2048) });
 // Concurrent additions can exceed authoring limits without invalidating
@@ -54,6 +65,9 @@ const saved = z.strictObject({
     rules: rulesSchema.optional(),
     date: z.string().max(80).optional(),
     end: z.string().max(80).optional(),
+    columns: z.string().max(96).optional(),
+    measure: z.string().max(80).optional(),
+    place: z.string().max(80).optional(),
   }),
 });
 // A view a newer version saved, such as one with a layout this version does
@@ -227,6 +241,9 @@ export function validFieldValue(f: Field) {
       /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(f.value) &&
       Number.isFinite(Number(f.value))
     );
+  if (f.type === 'location') return !!parsePlace(f.value);
+  if (f.type === 'relation') return validRelation(f.value);
+  if (f.type === 'rollup') return !!parseRollup(f.value);
   if (f.type !== 'date') return true;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.value)) return false;
   const d = new Date(f.value);
@@ -308,7 +325,8 @@ type Change =
       /** The tag the saved template extends, if any. */
       extends?: string;
     }
-  | { kind: 'move'; row: BlockViewRow; value: CardPosition };
+  | { kind: 'move'; row: BlockViewRow; value: CardPosition }
+  | BoardChange;
 
 function $changeWorkspace(before: Workspace, value: Workspace) {
   const current = $readWorkspace();
@@ -372,23 +390,46 @@ function $changeProperties(change: Extract<Change, { kind: 'properties' }>) {
   return true;
 }
 
+/** The write that moves a card, or undefined when the move is invalid or
+ * someone else moved the card first. */
+function $cardMove(row: BlockViewRow, value: CardPosition) {
+  if (!row.id || !$isOutlineTarget(row)) return;
+  const node = $getNodeByKey(row.key);
+  const point = position.safeParse(value).data;
+  if (!node || !point) return;
+  const old = parseJson($getState(node, location), position);
+  if (old?.x !== row.position?.x || old?.y !== row.position?.y) return;
+  return () => {
+    $setState(node, location, JSON.stringify(point));
+  };
+}
+
+function $changeBoard(change: BoardChange) {
+  const moves = (change.cards ?? []).map((card) =>
+    $cardMove(card.row, card.value)
+  );
+  if (moves.includes(undefined) || !$changeBoardElements(change.elements))
+    return false;
+  for (const move of moves) move?.();
+  return true;
+}
+
 function $apply(change: Change) {
   if (change.kind === 'note') return $applyNote(change.change);
   if (change.kind === 'workspace')
     return $changeWorkspace(change.before, change.value);
   if (change.kind === 'link' || change.kind === 'unlink')
     return $changeReference(change);
-  const { row } = change;
-  if (!row.id || !$isOutlineTarget(row)) return false;
-  if (change.kind === 'properties') return $changeProperties(change);
-  const node = $getNodeByKey(row.key);
-  const point = position.safeParse(change.value).data;
-  if (!node || !point) return false;
-  const old = parseJson($getState(node, location), position);
-  if (old?.x !== change.row.position?.x || old?.y !== change.row.position?.y)
-    return false;
-  $setState(node, location, JSON.stringify(point));
-  return true;
+  if (change.kind === 'board') return $changeBoard(change);
+  if (change.kind === 'properties')
+    return (
+      !!change.row.id &&
+      $isOutlineTarget(change.row) &&
+      $changeProperties(change)
+    );
+  const move = $cardMove(change.row, change.value);
+  move?.();
+  return !!move;
 }
 
 export function editBlockData(

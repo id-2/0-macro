@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { match } from 'ts-pattern';
 import { sentenceText } from './knobs';
 import type { StepDraft } from './routine-steps';
@@ -15,13 +16,13 @@ export function stepHeadline(step: StepDraft): {
   return match(step)
     .returnType<{ title: string; summary: string; mode?: string }>()
     .with({ kind: 'agent' }, (step) => ({
-      title: 'Ask AI',
+      title: t('routinesUi.askAi'),
       summary: firstLine(mentionsAsText(step.instructions)),
     }))
     .with({ kind: 'code' }, (step) => ({
-      title: step.title.trim() || 'Run code',
+      title: step.title.trim() || t('routinesUi.runCode'),
       summary: sentenceText(step.sentence, step.knobs) ?? step.summary.trim(),
-      mode: 'Code',
+      mode: t('routinesUi.code'),
     }))
     .exhaustive();
 }

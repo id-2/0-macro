@@ -1,5 +1,6 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { createRoot } from 'solid-js';
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import type { EmailDraftLifecycleState } from '../context/compose-capabilities';
 import { createComposeContext } from '../tests/capabilities';
 import {
@@ -7,6 +8,8 @@ import {
   createDraftPersistence,
 } from './draft-persistence';
 import { createDraftSession } from './draft-session';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 it('deletes an emptied draft', async () => {
   const deleteDraft = vi.fn(async () => {});

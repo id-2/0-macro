@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { inboxIconProps } from '@core/component/inboxIcon';
 import { UserIcon } from '@core/component/UserIcon';
 import ChevronDown from '@icon/system/regular/caret-down.svg';
@@ -133,7 +134,7 @@ export function FromInboxSelector(props: {
       when={active()}
       fallback={
         <>
-          Select sending inbox
+          {t('mailCompose.selectSendingInbox')}
           <ChevronDown class="size-3 shrink-0" />
         </>
       }
@@ -176,10 +177,18 @@ export function FromInboxSelector(props: {
         }
       >
         <Dropdown>
-          <Tooltip label={active()?.email_address ?? 'Select sending inbox'}>
+          <Tooltip
+            label={
+              active()?.email_address ?? t('mailCompose.selectSendingInbox')
+            }
+          >
             <Dropdown.Trigger
               disabled={props.disabled}
-              aria-label={active() ? 'From address' : 'Select sending inbox'}
+              aria-label={
+                active()
+                  ? t('mailCompose.fromAddress')
+                  : t('mailCompose.selectSendingInbox')
+              }
               class={cn(
                 'inline-flex min-w-0 max-w-full items-center gap-2 text-sm text-ink-muted',
                 props.pill &&

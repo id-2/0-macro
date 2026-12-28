@@ -1,6 +1,6 @@
 use super::*;
 
-const CALL: &str = "<p>Join Macro call: <a href=\"https://macro.example/meet/1\">https://macro.example/meet/1</a></p>";
+const CALL: &str = "<p>Join Rox call: <a href=\"https://macro.example/meet/1\">https://macro.example/meet/1</a></p>";
 
 #[test]
 fn plain_text_lines_stay_lines() {
@@ -53,7 +53,7 @@ fn a_line_break_between_inline_markup_shows() {
 
 #[test]
 fn outlooks_own_body_is_unchanged() {
-    let body = "<html>\r\n<head>\r\n<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\">\r\n</head>\r\n<body>\r\nLine one<br>\r\nDiese Buchung verwalten: https://macro.example/booking/1\r\n<p>Join Macro call: <a href=\"https://macro.example/meet/1\">\r\nhttps://macro.example/meet/1</a></p>\r\n</body>\r\n</html>\r\n";
+    let body = "<html>\r\n<head>\r\n<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\">\r\n</head>\r\n<body>\r\nLine one<br>\r\nDiese Buchung verwalten: https://macro.example/booking/1\r\n<p>Join Rox call: <a href=\"https://macro.example/meet/1\">\r\nhttps://macro.example/meet/1</a></p>\r\n</body>\r\n</html>\r\n";
 
     assert!(matches!(html_body(body), Cow::Borrowed(same) if same == body));
 }

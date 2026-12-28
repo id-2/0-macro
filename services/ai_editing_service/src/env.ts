@@ -1,6 +1,7 @@
 import { envsafe, str } from 'envsafe';
 import type { CanvasBrowserConfig } from './canvas/render';
 import type { D1Database } from './traces-db';
+import type { DocumentTurnHolder } from './turn-queue';
 
 export type Bindings = CanvasBrowserConfig & {
   /** Tags exported spans with deployment.environment (matches DD_ENV). */
@@ -16,6 +17,11 @@ export type Bindings = CanvasBrowserConfig & {
   /** Optional: only needed when a request names the `google` provider. */
   GOOGLE_GENERATIVE_AI_API_KEY: string | undefined;
   SYNC_WS_BASE: string;
+  /** Per document: the turn that edit sessions write in. */
+  DOCUMENT_TURN: {
+    idFromName(name: string): unknown;
+    get(id: unknown): DocumentTurnHolder;
+  };
   /** D1 database storing edit-session traces. Absent in envs without the binding. */
   TRACES_DB: D1Database | undefined;
   /** Shared admin key gating the trace-read endpoint; validated via getEnv. */

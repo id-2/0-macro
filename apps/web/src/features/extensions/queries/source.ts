@@ -50,6 +50,7 @@ import {
   type ApplyOutcome,
   CHANGE_KINDS,
   type ChangeKind,
+  type ContributionToggle,
   type ExtensionDetails,
   type ExtensionFailure,
   type ExtensionListing,
@@ -61,6 +62,7 @@ import {
   type Plan,
   type PlatformSupport,
   type ProfileList,
+  type SlotHolderEntry,
 } from '../core/types';
 import { invalidateBots } from './bot-cache';
 import {
@@ -115,11 +117,40 @@ export function bundledManifest(
 const appManifest = bundledManifest(EXTENSION_MANIFESTS);
 
 /** Package messages are registered under `<namespace>.<key>` (contract 4.1). */
-const appPackageText: PackageText = (packageId, key) => {
-  const namespace = appManifest(packageId)?.locales.namespace;
-  if (!namespace) return key;
-  return t(`${namespace}.${key}` as Parameters<typeof t>[0]);
-};
+function manifestText(manifest: HostManifest | undefined, key: string): string {
+  if (!manifest) return key;
+  return t(`${manifest.locales.namespace}.${key}` as Parameters<typeof t>[0]);
+}
+
+const appPackageText: PackageText = (packageId, key) =>
+  manifestText(appManifest(packageId), key);
+
+/** The package's display name, else its id. */
+function packageName(deps: SourceDeps, packageId: string): string {
+  const nameKey = deps.manifest(packageId)?.display.nameKey;
+  return nameKey ? deps.text(packageId, nameKey) : packageId;
+}
+
+function packageNames(
+  deps: SourceDeps,
+  packageIds: readonly string[]
+): Record<string, string> {
+  return Object.fromEntries(
+    packageIds.map((id) => [id, packageName(deps, id)])
+  );
+}
+
+type ManifestPermission = HostManifest['permissions'][number];
+
+/** What the declared scope names: hosts, a tool, object types. */
+function scopeNamesOf(declared: ManifestPermission | undefined): string[] {
+  const scope = declared?.scope;
+  if (!scope) return [];
+  if (scope.kind === 'hosts') return [...scope.patterns];
+  if (scope.kind === 'machineTool') return [scope.tool];
+  if (scope.kind === 'secretOperation') return [...(scope.allowedHosts ?? [])];
+  return [];
+}
 
 export type SourceDeps = { text: PackageText; manifest: ManifestLookup };
 
@@ -127,6 +158,18 @@ export const APP_DEPS: SourceDeps = {
   text: appPackageText,
   manifest: appManifest,
 };
+
+/** `deps` that read a package this build lacks from the manifest its row carries. */
+function depsOf(deps: SourceDeps, item: CatalogItemDto): SourceDeps {
+  const { manifest, packageId } = item;
+  if (!manifest) return deps;
+  return {
+    text: (id, key) =>
+      id === packageId ? manifestText(manifest, key) : deps.text(id, key),
+    manifest: (id, version) =>
+      id === packageId ? manifest : deps.manifest(id, version),
+  };
+}
 
 /** Text already in the interface language; `pickText` falls back to `en`. */
 function localized(text: string): LocalizedText {
@@ -169,15 +212,18 @@ function permissionSpec(
   packageId: string,
   capability: string,
   scope: string,
+  declared: ManifestPermission | undefined,
   reasonKey: string | undefined,
   required: boolean
 ): PermissionSpec {
+  const scopeNames = scopeNamesOf(declared);
   return {
     capability,
-    // No display name of a capability exists in the API or the manifest yet.
+    // The API and the manifest have no display name; `permission-text.ts` has.
     title: localized(capability),
     access: capability.endsWith('.read') ? 'read' : 'write',
     scope,
+    scopeNames: scopeNames.length > 0 ? scopeNames : undefined,
     required,
     reason: localized(reasonKey ? deps.text(packageId, reasonKey) : ''),
   };
@@ -194,6 +240,7 @@ function manifestPermissions(
       manifest.id,
       p.capability,
       p.scope?.kind ?? 'team',
+      p,
       p.reasonKey,
       !p.optional
     )
@@ -217,6 +264,7 @@ function requirementSpecs(
       packageId,
       r.capability,
       r.scope,
+      declared,
       declared?.reasonKey ?? r.reasonKey,
       declared ? !declared.optional : true
     );
@@ -224,10 +272,11 @@ function requirementSpecs(
 }
 
 export function toListing(
-  deps: SourceDeps,
+  sourceDeps: SourceDeps,
   item: CatalogItemDto,
   requirements?: readonly PermissionRequirementDto[]
 ): ExtensionListing {
+  const deps = depsOf(sourceDeps, item);
   const manifest = deps.manifest(item.packageId, item.latestVersion);
   const text = (key: string | undefined) =>
     localized(key ? deps.text(item.packageId, key) : '');
@@ -266,12 +315,16 @@ export function toListing(
     connections: [],
     dependencies: (manifest?.dependencies ?? []).map((d) => ({
       id: d.id,
+      name: packageName(sourceDeps, d.id),
       range: `>=${d.version.min} <${d.version.below}`,
       optional: d.optional ?? false,
     })),
     access: accessOf(permissions.map((p) => p.capability)),
     // The service admits a release only when its SDK range holds this build's SDK.
-    compat: { ok: item.compatibility.ok },
+    compat: {
+      ok: item.compatibility.ok,
+      range: manifest?.compatibility.rox,
+    },
     firstRun: manifest?.listing?.firstRun
       ? { label: text(manifest.listing.firstRun.labelKey) }
       : undefined,
@@ -429,8 +482,7 @@ export function toProfiles(dto: readonly ProfileDto[]): ProfileList {
       name: p.name,
       kind: p.kind,
       isDefault: p.isDefault,
-      // The API counts live installs, enabled or not.
-      enabledCount: p.installs,
+      installedCount: p.installs,
     })),
   };
 }
@@ -452,6 +504,7 @@ function deltaSpecs(
       d.packageId,
       d.capability,
       d.scope,
+      declared,
       declared?.reasonKey,
       !declared?.optional
     );
@@ -480,7 +533,9 @@ export function toPlan(deps: SourceDeps, dto: PlanDto): Plan {
     consent: dto.consent,
     expiresAt: dto.expiresAt,
     effect: {
-      newDependencies: dto.effect.newDependencies,
+      newDependencies: dto.effect.newDependencies.map((id) =>
+        packageName(deps, id)
+      ),
       permissionsAdded: deltaSpecs(deps, dto.effect.permissionsAdded),
       permissionsRemoved: deltaSpecs(deps, dto.effect.permissionsRemoved),
       widens: dto.effect.widens,
@@ -556,6 +611,26 @@ export function createExtensionsSource(
   client: ExtensionsClient,
   deps: SourceDeps = APP_DEPS
 ): ExtensionsSource {
+  const named = (entry: SlotHolderEntry): SlotHolderEntry => ({
+    ...entry,
+    names: packageNames(deps, [
+      ...entry.candidates,
+      ...(entry.winner ? [entry.winner] : []),
+    ]),
+  });
+
+  function titled(
+    packageId: string,
+    toggle: ContributionToggle
+  ): ContributionToggle {
+    const part = deps
+      .manifest(packageId)
+      ?.contributions.find((c) => c.id === toggle.contributionId);
+    return part && 'titleKey' in part && part.titleKey
+      ? { ...toggle, title: deps.text(packageId, part.titleKey) }
+      : toggle;
+  }
+
   async function apply(plan: Plan): ExtensionResult<ApplyOutcome> {
     const target = applyTarget(plan);
     if (!target) return err({ code: 'invalid_input', retryable: false });
@@ -653,16 +728,22 @@ export function createExtensionsSource(
       return result;
     },
     slotHolders: (profileId) =>
-      settle(fetchSlotHolders(profileId), (value) => value),
+      settle(fetchSlotHolders(profileId), (value) => value.map(named)),
     async setSlotHolder(profileId, slotId, qualifier, choice) {
       const result = await settle(
         saveSlotHolder(profileId, slotId, qualifier, choice),
-        (value) => value
+        named
       );
       await invalidateExtensionState({ broadcast: result.isOk() });
       return result;
     },
-    packs: () => settle(fetchPacks(), (value) => value),
+    packs: () =>
+      settle(fetchPacks(), (value) =>
+        value.map((pack) => ({
+          ...pack,
+          names: packageNames(deps, pack.packages),
+        }))
+      ),
     activeTheme: (profileId) =>
       settle(fetchActiveTheme(profileId), (value) => value),
     async setActiveTheme(profileId, input) {
@@ -680,7 +761,9 @@ export function createExtensionsSource(
       return result;
     },
     contributionToggles: (profileId, packageId) =>
-      settle(fetchContributionToggles(profileId, packageId), (value) => value),
+      settle(fetchContributionToggles(profileId, packageId), (value) =>
+        value.map((toggle) => titled(packageId, toggle))
+      ),
     async setContributionToggle(
       profileId,
       packageId,
@@ -689,7 +772,7 @@ export function createExtensionsSource(
     ) {
       const result = await settle(
         saveContributionToggle(profileId, packageId, contributionId, disabled),
-        (value) => value
+        (value) => titled(packageId, value)
       );
       await invalidateExtensionState({ broadcast: result.isOk() });
       return result;

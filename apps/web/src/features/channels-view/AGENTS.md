@@ -15,6 +15,8 @@ projections, and routed conversation detail.
   members (25 at a time, Load more after 100 misses).
 - `components/rail/bot-pin-strip.tsx` + `primitives/my-bots.ts`: the viewer's
   personal bots, shared with Agents; `useMyBots` gives a viewer their first one.
+- `components/ChatContacts.tsx`, `ChatSupport.tsx`: contacts and, for operators,
+  support channels in the list's place, chosen by `list` (state, search param).
 
 ## Gotchas
 
@@ -42,9 +44,7 @@ projections, and routed conversation detail.
 
 ## Checks
 
-From `apps/web`:
-
-- `bun run test src/features/channels-view src/lib/queries/channel src/lib/queries/soup/graphql/items.test.ts`
+- In `apps/web`: `bun run test src/features/channels-view src/lib/queries/channel src/lib/queries/soup/graphql/items.test.ts`
 
 Docs: `docs/agent-guide/channels.md`,
 [channels e2e guide](../../../tests/channels-e2e/AGENTS.md).
