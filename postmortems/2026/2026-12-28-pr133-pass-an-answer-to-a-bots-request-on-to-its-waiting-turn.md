@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 133
 title: "fix(agents): pass an answer to a bot's request on to its waiting turn"
 date: 2026-12-28
 area: "agents"
@@ -32,7 +32,7 @@ source: written
 
 # fix(agents): pass an answer to a bot's request on to its waiting turn
 
-[#0](https://github.com/rox-one/rox/pull/0).
+[#133](https://github.com/rox-one/rox/pull/133).
 
 ## Symptom
 
