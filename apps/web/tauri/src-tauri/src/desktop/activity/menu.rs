@@ -5,6 +5,8 @@ pub(super) mod dock;
 mod test;
 
 use std::fmt::Write;
+#[cfg(target_os = "macos")]
+use tauri::menu::{CheckMenuItem, Submenu};
 use tauri::{
     AppHandle, Emitter, EventTarget, Manager,
     image::Image,
@@ -29,6 +31,8 @@ const QUIT: &str = "rox.quit";
 
 pub(super) struct StatusMenu {
     tray: TrayIcon<AppRuntime>,
+    #[cfg(target_os = "macos")]
+    counter: CounterMenu,
     status: MenuItem<AppRuntime>,
     counts: MenuItem<AppRuntime>,
     open: MenuItem<AppRuntime>,
@@ -41,12 +45,15 @@ pub(super) struct StatusMenu {
     quit: MenuItem<AppRuntime>,
 }
 
-fn icon(signal: Signal, ms: u64) -> Image<'static> {
-    Image::new(
-        art::tray(signal.track(), ms),
-        art::TRAY_SIZE,
-        art::TRAY_SIZE,
-    )
+fn icon(signal: Signal, ms: u64, surface: art::glass::Surface) -> Image<'static> {
+    let pixels = art::tray(signal.track(), ms);
+    if cfg!(target_os = "macos") {
+        Image::new(pixels, art::TRAY_SIZE, art::TRAY_SIZE)
+    } else {
+        let mut rgba = pixels.to_vec();
+        surface.apply(&mut rgba, art::TRAY_SIZE as usize, 0, signal.track(), ms);
+        Image::new_owned(rgba, art::TRAY_SIZE, art::TRAY_SIZE)
+    }
 }
 
 // The main window resolves the next session locally. Re-check at click time:
@@ -78,11 +85,106 @@ fn show_progress(signal: Signal, values: &[u8], agents: &mut String, files: &mut
     }
 }
 
+#[cfg(any(target_os = "macos", test))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Pin {
+    Running,
+    Decisions,
+    Transfers,
+}
+
+#[cfg(any(target_os = "macos", test))]
+impl Pin {
+    fn toggle(self, previous: Option<Self>, report: Report) -> Option<Self> {
+        (report.connected && previous != Some(self)).then_some(self)
+    }
+
+    fn title(self, report: Report) -> Option<String> {
+        if !report.connected {
+            return None;
+        }
+        // Leave space for the rest of the menu bar, even on large accounts.
+        let count = |n| {
+            if n > 99 {
+                "99+".to_owned()
+            } else {
+                u32::to_string(&n)
+            }
+        };
+        Some(match self {
+            Self::Running => format!("▶ {}", count(report.running)),
+            Self::Decisions => format!("? {}", count(report.waiting)),
+            Self::Transfers => format!("↑{} ↓{}", count(report.uploads), count(report.downloads)),
+        })
+    }
+}
+
+#[cfg(target_os = "macos")]
+const COUNTERS: [(&str, Pin, &str, &str); 3] = [
+    (
+        "rox.pin.running",
+        Pin::Running,
+        "Working agents",
+        "В работе",
+    ),
+    (
+        "rox.pin.decisions",
+        Pin::Decisions,
+        "Pending decisions",
+        "Ждут решения",
+    ),
+    ("rox.pin.transfers", Pin::Transfers, "Transfers", "Передачи"),
+];
+
+#[cfg(target_os = "macos")]
+struct CounterMenu {
+    menu: Submenu<AppRuntime>,
+    choices: Vec<CheckMenuItem<AppRuntime>>,
+}
+
+#[cfg(target_os = "macos")]
+impl CounterMenu {
+    fn new(app: &AppHandle<AppRuntime>) -> tauri::Result<Self> {
+        let menu = Submenu::new(app, "Pin to menu bar", false)?;
+        let mut choices = Vec::new();
+        for (id, _, title, _) in COUNTERS {
+            let choice = CheckMenuItem::with_id(app, id, title, true, false, None::<&str>)?;
+            menu.append(&choice)?;
+            choices.push(choice);
+        }
+        Ok(Self { menu, choices })
+    }
+
+    fn update(&self, input: Inputs) -> tauri::Result<()> {
+        let ru = input.report.locale == Locale::Ru;
+        self.menu.set_enabled(input.report.connected)?;
+        self.menu.set_text(if ru {
+            "Закрепить в строке меню"
+        } else {
+            "Pin to menu bar"
+        })?;
+        for (choice, (_, pin, english, russian)) in self.choices.iter().zip(COUNTERS) {
+            choice.set_text(if ru { russian } else { english })?;
+            choice.set_checked(input.pin == Some(pin))?;
+        }
+        Ok(())
+    }
+}
+
 fn action(app: &AppHandle<AppRuntime>, id: &str) {
     if app
         .try_state::<Controller>()
         .is_none_or(|c| c.inputs.borrow().shutdown)
     {
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    if let Some((_, pin, _, _)) = COUNTERS.into_iter().find(|entry| entry.0 == id) {
+        if let Some(controller) = app.try_state::<Controller>() {
+            controller
+                .inputs
+                .send_modify(|v| v.pin = pin.toggle(v.pin, v.report));
+        }
         return;
     }
     match id {
@@ -99,7 +201,7 @@ fn action(app: &AppHandle<AppRuntime>, id: &str) {
             if app.get_webview_window(MAIN).is_none() {
                 controller.inputs.send_modify(|v| {
                     v.pending = matches!(id, AGENTS | FILES).then_some(route);
-                    v.report = v.report.disconnected();
+                    v.disconnect(v.report.disconnected());
                 });
             } else {
                 open_section(app, route);
@@ -147,6 +249,8 @@ impl StatusMenu {
         let failed = item(FAILED, "Next item needing attention", false)?;
         #[cfg(not(target_os = "linux"))]
         let pause = item(PAUSE, "Pause animations", true)?;
+        #[cfg(target_os = "macos")]
+        let counter = CounterMenu::new(app)?;
         let quit = item(QUIT, "Quit Rox", true)?;
         let menu = Menu::with_items(
             app,
@@ -163,19 +267,23 @@ impl StatusMenu {
                 &PredefinedMenuItem::separator(app)?,
                 #[cfg(not(target_os = "linux"))]
                 &pause,
+                #[cfg(target_os = "macos")]
+                &counter.menu,
                 &quit,
             ],
         )?;
         let tray = TrayIconBuilder::with_id("rox.activity")
             .menu(&menu)
             .show_menu_on_left_click(true)
-            .icon(icon(Signal::Idle, 0))
+            .icon(icon(Signal::Idle, 0, art::glass::Surface::default()))
             .icon_as_template(cfg!(target_os = "macos"))
             .tooltip("Rox")
             .on_menu_event(|app, event| action(app, event.id().as_ref()))
             .build(app)?;
         Ok(Self {
             tray,
+            #[cfg(target_os = "macos")]
+            counter,
             status,
             counts,
             open,
@@ -195,20 +303,19 @@ impl StatusMenu {
         ms: u64,
         surface: art::glass::Surface,
     ) -> tauri::Result<()> {
-        let image =
-            if cfg!(target_os = "macos") || surface.material == super::model::Material::Titanium {
-                icon(signal, ms)
-            } else {
-                let mut rgba = art::tray(signal.track(), ms).to_vec();
-                surface.apply(&mut rgba, art::TRAY_SIZE as usize, 0, signal.track(), ms);
-                Image::new_owned(rgba, art::TRAY_SIZE, art::TRAY_SIZE)
-            };
+        let image = icon(signal, ms, surface);
         self.tray
             .set_icon_with_as_template(Some(image), cfg!(target_os = "macos"))
     }
 
     pub(super) fn update(&self, input: Inputs, signal: Signal) -> tauri::Result<()> {
         let labels = Labels::new(input, signal);
+        #[cfg(target_os = "macos")]
+        {
+            self.tray
+                .set_title(input.pin.and_then(|pin| pin.title(input.report)))?;
+            self.counter.update(input)?;
+        }
         #[cfg(not(target_os = "linux"))]
         self.tray.set_tooltip(Some(&labels.title))?;
         self.status.set_text(labels.title)?;
@@ -255,7 +362,12 @@ impl Labels {
         let r = input.report;
         let ru = r.locale == Locale::Ru;
         let text = |en: &'static str, ru_text: &'static str| if ru { ru_text } else { en };
-        let title = format!("Rox  ·  {}", signal.label(r.locale));
+        let name = if cfg!(target_os = "macos") {
+            text("Rox Control Center", "Пункт управления Rox")
+        } else {
+            "Rox"
+        };
+        let title = format!("{name}  ·  {}", signal.label(r.locale));
         let (running, waiting, failed) = (r.running, r.waiting, r.failed);
         let counts = if ru {
             format!("В работе {running}  ·  Ждут {waiting}  ·  Внимание {failed}")
@@ -271,7 +383,9 @@ impl Labels {
         if r.uploads > 0 {
             files.push_str(&format!("  ↑ {}", r.uploads));
         }
-        show_progress(signal, r.visible_progress(), &mut agents, &mut files);
+        for section in [Signal::Running, Signal::Upload] {
+            show_progress(section, r.progress_for(section), &mut agents, &mut files);
+        }
 
         #[cfg(not(target_os = "linux"))]
         let toggle = if r.reduced_motion {

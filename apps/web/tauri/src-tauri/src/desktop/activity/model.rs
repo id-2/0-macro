@@ -25,7 +25,7 @@ pub(super) enum Locale {
 #[serde(rename_all = "lowercase")]
 pub(super) enum Material {
     #[default]
-    Titanium,
+    #[serde(alias = "titanium")]
     Clear,
     Frost,
     Prism,
@@ -142,8 +142,18 @@ impl Report {
         }
     }
 
+    #[cfg(any(target_os = "macos", test))]
     pub(super) fn visible_progress(&self) -> &[u8] {
-        let (progress, total) = match self.signal() {
+        self.progress_for(self.signal())
+    }
+
+    // Each menu row can show its own measurements even while another signal
+    // takes priority on the single Dock icon.
+    pub(super) fn progress_for(&self, signal: Signal) -> &[u8] {
+        if !self.connected {
+            return &[];
+        }
+        let (progress, total) = match signal {
             Signal::Running => (&self.progress, self.running),
             Signal::Upload => (&self.upload_progress, self.uploads),
             _ => return &[],
@@ -163,9 +173,9 @@ impl Report {
             _ => return 8,
         };
         match count {
-            0..=2 => 8,
-            3..=7 => 9,
-            _ => 10,
+            0..=2 => 9,
+            3..=7 => 10,
+            _ => 11,
         }
     }
 

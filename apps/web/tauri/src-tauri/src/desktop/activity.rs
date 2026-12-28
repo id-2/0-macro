@@ -22,9 +22,24 @@ const MAIN: &str = "main";
 struct Inputs {
     report: Report,
     paused: bool,
+    #[cfg(target_os = "macos")]
+    pin: Option<menu::Pin>,
     pending: Option<&'static str>,
     shutdown: bool,
 }
+
+impl Inputs {
+    // A menu-bar counter is opt-in for one connected document. Preserve the
+    // animation preference and any generic navigation queued for its successor.
+    fn disconnect(&mut self, report: Report) {
+        self.report = report;
+        #[cfg(target_os = "macos")]
+        {
+            self.pin = None;
+        }
+    }
+}
+
 struct Controller {
     inputs: watch::Sender<Inputs>,
 }
@@ -97,6 +112,7 @@ pub(crate) fn install(app: &AppHandle<AppRuntime>) {
                 resync = Some(report.generation);
             }
             if !report.connected {
+                state.disconnect(report);
                 state.pending = None;
             }
             true
@@ -122,7 +138,7 @@ pub(crate) fn on_document_lost(app: &AppHandle<AppRuntime>, label: &str) {
     {
         controller
             .inputs
-            .send_modify(|v| v.report = v.report.next_document());
+            .send_modify(|v| v.disconnect(v.report.next_document()));
     }
 }
 
@@ -135,7 +151,7 @@ pub(crate) fn on_window(app: &AppHandle<AppRuntime>, label: &str, event: &tauri:
     };
     match event {
         tauri::WindowEvent::Destroyed => controller.inputs.send_modify(|v| {
-            v.report = v.report.next_document();
+            v.disconnect(v.report.next_document());
             v.pending = None;
         }),
         tauri::WindowEvent::Focused(true) => {
@@ -184,7 +200,7 @@ async fn render(
         let tick = clock.tick(input.report, input.paused || cfg!(target_os = "linux"), now);
         let signal = tick.signal;
         let frame = (signal, art::frame_index(signal.track(), tick.frame_ms));
-        let labels = (input.report, input.paused, signal);
+        let labels = (input, signal);
         let surface = art::glass::Surface {
             material: input.report.material,
             reflections: input.report.reflections.unwrap_or(true)
@@ -200,9 +216,7 @@ async fn render(
         let redraw_dock = if progress.is_empty() {
             redraw || !last_progress.is_empty()
         } else {
-            restyle
-                || progress != last_progress
-                || (surface.material != model::Material::Titanium && surface.reflections && redraw)
+            restyle || progress != last_progress || (surface.reflections && redraw)
         };
         #[cfg(not(target_os = "macos"))]
         let redraw_dock = false;

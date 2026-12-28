@@ -68,10 +68,13 @@ fn monochrome_errors_cannot_be_mistaken_for_the_launch_x() {
 }
 
 #[test]
-fn dock_matches_the_installed_launcher_at_rest() {
+fn intro_settles_on_the_idle_mask_at_the_installed_launcher_size() {
     let installed = include_bytes!("../../../../icons/icon.iconset/icon_256x256.png");
-    assert_eq!(dock("idle", 0), installed);
-    assert_eq!(dock("intro", INTRO_MS), installed);
+    let idle = dock("idle", 0);
+    // The stored frame is an intensity mask. The installed launcher already
+    // includes the glass finish, so compare PNG signature and dimensions.
+    assert_eq!(&idle[..24], &installed[..24]);
+    assert_eq!(dock("intro", INTRO_MS), idle);
 }
 
 #[test]
@@ -114,7 +117,7 @@ fn all_generated_frames_fit_the_native_packs() {
 #[test]
 fn measured_paths_are_independent_and_idle_artwork_is_immutable() {
     let surface = glass::Surface {
-        material: super::super::model::Material::Titanium,
+        material: super::super::model::Material::Clear,
         reflections: false,
     };
     let render = |values: &[u8]| progress::render(values, surface, "running", 0);
@@ -132,7 +135,7 @@ fn measured_paths_are_independent_and_idle_artwork_is_immutable() {
         };
         assert!(seen.insert(image));
     }
-    assert!(render(&[]).is_none());
+    assert!(render(&[]).is_some());
     assert!(render(&[1, 2, 3, 4]).is_none());
     assert_eq!(dock("idle", 0), before);
 }

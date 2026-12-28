@@ -12,7 +12,7 @@ pub(super) struct Finish {
     pub(super) opacity: f32,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(in super::super) struct Surface {
     pub(in super::super) material: Material,
     pub(in super::super) reflections: bool,
@@ -32,7 +32,6 @@ impl Surface {
         ms: u64,
     ) {
         let p = match self.material {
-            Material::Titanium => return,
             Material::Clear => tracks::CLEAR,
             Material::Frost => tracks::FROST,
             Material::Prism => tracks::PRISM,
@@ -55,7 +54,7 @@ impl Surface {
             let edge = (2.0 * x - 1.0).abs().max((2.0 * y - 1.0).abs());
             let rim = ((edge - 0.90) * 10.0).clamp(0.0, 1.0);
             let glint = (1.0 - (0.4 * x + 0.6 * y - light).abs() * 11.0).max(0.0);
-            // The titanium pack has disjoint red ranges for the mark
+            // The source pack has disjoint red ranges for the mark
             // (50..137) and the plate (190..255). Blend antialiased edges.
             let red = f32::from(pixel[0]);
             let plate = ((red - 139.0) / 51.0).clamp(0.0, 1.0);

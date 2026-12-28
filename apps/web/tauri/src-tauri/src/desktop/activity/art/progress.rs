@@ -26,9 +26,7 @@ pub(in super::super) fn render(
     state: &str,
     ms: u64,
 ) -> Option<Vec<u8>> {
-    if values.len() > 3
-        || (values.is_empty() && surface.material == super::super::model::Material::Titanium)
-    {
+    if values.len() > 3 {
         return None;
     }
     static BASE: OnceLock<Option<Vec<u8>>> = OnceLock::new();
