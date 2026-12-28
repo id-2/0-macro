@@ -56,10 +56,33 @@ fn provider_schema_contains_the_recursive_view_contract_at_the_tool_root() {
             "agentUpdates",
             "botCredential",
             "chart",
-            "container"
+            "choice",
+            "container",
+            "metric",
+            "table",
+            "progress",
+            "gauge",
+            "callout",
+            "tabs",
+            "details",
+            "steps",
+            "code",
+            "diff",
+            "keyValue",
+            "badge",
+            "divider",
+            "button",
+            "input",
+            "select",
+            "toggle",
+            "slider",
+            "image",
+            "segmentedBar",
+            "sparkline",
         ]
     );
-    let children = &variants[10]["properties"]["children"]["items"]["$ref"];
+    let container = names.iter().position(|name| *name == "container").unwrap();
+    let children = &variants[container]["properties"]["children"]["items"]["$ref"];
     assert!(
         children.is_string(),
         "a container's children refer back to the widget"
@@ -106,6 +129,6 @@ fn a_view_that_does_not_decode_fails_the_call_without_echoing_it() {
     .expect_err("an unknown widget type");
     assert_eq!(
         error.to_string(),
-        "view.widgets[1].type should be one of `md`, `timeline`, `list`, `channelMessage`, `events`, `cards`, `tags`, `agentUpdates`, `botCredential`, `chart`, `container`"
+        "view.widgets[1].type should be one of `md`, `timeline`, `list`, `channelMessage`, `events`, `cards`, `tags`, `agentUpdates`, `botCredential`, `chart`, `choice`, `container`, `metric`, `table`, `progress`, `gauge`, `callout`, `tabs`, `details`, `steps`, `code`, `diff`, `keyValue`, `badge`, `divider`, `button`, `input`, `select`, `toggle`, `slider`, `image`, `segmentedBar`, `sparkline`"
     );
 }

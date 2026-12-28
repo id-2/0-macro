@@ -47,4 +47,4 @@ shows levels, approvals and refusals from `queries/object-access-settings.ts`.
 
 From `apps/web`:
 
-- `bun run test src/features/agent-requests`
+- `just test src/features/agent-requests`

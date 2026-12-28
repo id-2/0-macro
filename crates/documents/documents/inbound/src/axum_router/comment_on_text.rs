@@ -1,10 +1,10 @@
 //! Start a comment thread on a quoted passage of a document, as the
 //! CommentOnText tool does.
-use super::DocumentRouterState;
+use super::{DocumentRouterState, Params};
 use crate::axum_router::DocumentRejection;
 use axum::{
-    Extension, Json,
-    extract::{State, rejection::JsonRejection},
+    Json,
+    extract::{Path, State, rejection::JsonRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -15,11 +15,13 @@ use documents_core::{
     text_comment::{TextCommentError, TextCommentRequest, comment_on_text},
 };
 use model_error_response::ErrorResponse;
-use shared_types::document::DocumentBasic;
 use {
-    entity_access_core::models::AccessError, entity_access_core::models::EntityType,
+    entity_access_core::models::AccessError,
+    entity_access_core::models::EntityType,
     entity_access_core::ports::EntityAccessService,
-    entity_access_inbound::axum_extractors::message_sender_entity_access_receipt,
+    entity_access_inbound::axum_extractors::{
+        document_scopes, message_sender_entity_access_receipt, refuse_out_of_scope,
+    },
 };
 use {
     messages_core::models::Message, messages_core::models::SimpleMention,
@@ -173,9 +175,7 @@ pub async fn comment_on_text_handler<
 >(
     State(state): State<DocumentRouterState<T, Svc, Auth, Adapters>>,
     caller: RoxAuthorizationExtractor<Auth, AnyPrincipal>,
-    // Request-local metadata from ensure_document_exists, not a shared service.
-    // ast-grep-ignore: rust-no-axum-extension-param
-    Extension(document): Extension<DocumentBasic>,
+    Path(Params { document_id }): Path<Params>,
     body: Result<Json<CommentOnTextRequest>, JsonRejection>,
 ) -> Result<Json<CommentOnTextResponse>, CommentOnTextError> {
     let Json(request) = body.map_err(|rejection| {
@@ -186,7 +186,7 @@ pub async fn comment_on_text_handler<
     let access = message_sender_entity_access_receipt(
         state.access_service.as_ref(),
         &caller.authorization,
-        &document.document_id,
+        &document_id,
         EntityType::Document,
     )
     .await
@@ -198,6 +198,20 @@ pub async fn comment_on_text_handler<
             _ => MessageError::Forbidden,
         })
     })?;
+    // Loaded only after the access check (outside ensure_document_exists), so
+    // a missing id answers like a document the caller can't comment on.
+    let document = state
+        .service
+        .internal_get_basic_document(&document_id)
+        .await
+        .map_err(TextCommentError::Document)?;
+    // Only now is the document known to be a task or not, which an account
+    // manager's grant tells apart.
+    refuse_out_of_scope(
+        Some(&caller.authorization),
+        document_scopes(document.sub_type),
+    )
+    .map_err(|_| TextCommentError::Message(MessageError::Forbidden))?;
     let comment = comment_on_text(
         state.editing_worker.as_ref(),
         state.messages.as_ref(),

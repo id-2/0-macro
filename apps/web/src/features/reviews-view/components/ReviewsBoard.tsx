@@ -79,7 +79,11 @@ export function ReviewsBoard(props: {
   /** The last page asked for could not be loaded. */
   loadMoreFailed: boolean;
   onLoadMore: () => void;
-  onOpen: (foreignEntityId: string, newSplit: boolean) => void;
+  onOpen: (
+    foreignEntityId: string,
+    newSplit: boolean,
+    options?: { url?: string; forceInApp?: boolean }
+  ) => void;
 }) {
   const owner = getOwner();
   const merge = useMergeGithubPullRequestMutation();
@@ -309,7 +313,11 @@ export function ReviewsBoard(props: {
 function ReviewsBoardCard(props: {
   review: GithubPullRequestEntity;
   links: ReviewsListLinks;
-  onOpen: (foreignEntityId: string, newSplit: boolean) => void;
+  onOpen: (
+    foreignEntityId: string,
+    newSplit: boolean,
+    options?: { url?: string; forceInApp?: boolean }
+  ) => void;
 }) {
   const links = () => props.links.linksFor(props.review);
   return (

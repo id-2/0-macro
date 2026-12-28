@@ -207,7 +207,7 @@ function GridCardMenu(props: {
         <Show when={canMutate()}>
           <Dropdown.Separator />
           <Dropdown.Item
-            class="text-failure-ink"
+            class="text-failure-ink data-highlighted:text-failure-ink"
             onSelect={() => {
               const initId = initiativeId();
               if (initId && host.deleteProject) {
@@ -484,6 +484,7 @@ function FileGridCard(props: {
     props.row.entity.type === 'database' || props.row.entity.type === 'form'
       ? props.row.entity.createdAt
       : props.row.entity.updatedAt;
+  let nameText!: HTMLDivElement;
 
   const attachDrag = createEntityDraggable({
     get entity() {
@@ -626,8 +627,15 @@ function FileGridCard(props: {
           <Show
             when={isRenamingHere()}
             fallback={
-              <Tooltip label={props.row.entity.name} class="min-w-0 max-w-full">
-                <div class="line-clamp-2 text-sm leading-4.5 font-medium text-ink">
+              <Tooltip
+                label={props.row.entity.name}
+                class="min-w-0 max-w-full"
+                measureTarget={() => nameText}
+              >
+                <div
+                  ref={nameText}
+                  class="line-clamp-2 text-sm leading-4.5 font-medium text-ink"
+                >
                   {props.row.entity.name}
                 </div>
               </Tooltip>
@@ -857,7 +865,7 @@ export function DriveRedesignGrid(props: { onStartInlineFolder: () => void }) {
                 <MenuItem
                   text={t('drive.deleteProject')}
                   icon={TrashIcon}
-                  class="text-failure-ink"
+                  class="text-failure-ink data-highlighted:text-failure-ink"
                   onClick={() =>
                     fireAndForget(
                       host.deleteProject!(initId, entity.name),

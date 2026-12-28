@@ -54,8 +54,9 @@ export function OnboardingFlowView(props: {
     domain: () => undefined,
     ownEmail: () => undefined,
   });
-  // The work step offers Outlook beside Google; Read more then covers both.
+  // The work step may offer Outlook or IMAP beside Google; Read more covers them.
   const outlookAvailable = context.createOutlookAvailability();
+  const suggestedImapAddress = context.createImapSuggestion();
 
   const finish = createFlowFinish(context, {
     next: () => props.next,
@@ -134,6 +135,7 @@ export function OnboardingFlowView(props: {
   const goTo = (next: OnboardingStep | undefined) => {
     const current = step();
     if (!next || !current || next === current) return;
+    if (current === 'work') flow.consumeSignupProvider();
     stopMotion?.();
     stopMotion = animateStepChange(content, current, next, () => {
       flow.commit(next);
@@ -199,6 +201,7 @@ export function OnboardingFlowView(props: {
           <OnboardingTrustDetails
             topic="google"
             microsoft={step() === 'work' && outlookAvailable()}
+            imap={step() === 'work' && !!suggestedImapAddress()}
           />
         ) : undefined
       }
@@ -236,6 +239,7 @@ export function OnboardingFlowView(props: {
               signupProvider={
                 step() === 'work' ? flow.signupProvider() : undefined
               }
+              onSignupChained={flow.consumeSignupProvider}
               onContinue={() => advance()}
               onSkip={() => advance('skipped')}
             />

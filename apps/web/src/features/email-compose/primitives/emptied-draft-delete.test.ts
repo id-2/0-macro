@@ -6,6 +6,7 @@ import { Kind } from 'graphql';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { filter, fromPromise, mergeMap, pipe } from 'wonka';
 import {
+  DraftDiscardChangedElsewhere,
   DraftPersistRejected,
   type EmailInbox,
   type SaveEmailDraft,
@@ -183,9 +184,12 @@ function createQueueContext(inbox: EmailInbox) {
       draftGeneration: input.draftGeneration,
       threadId: input.threadId,
       completingThread: input.completingThread,
+      expectedLocalVersion: input.expectedLocalVersion,
+      requestedBy: input.requestedBy,
     });
     if (outcome.kind === 'rejected')
       throw new DraftPersistRejected(outcome.code);
+    if (outcome.kind === 'changed') throw new DraftDiscardChangedElsewhere();
   });
   return {
     context,

@@ -19,7 +19,6 @@ export function planComparison(catalog?: PlanCatalog): ComparisonRow[] {
   const included = t('onboardingPlans.included');
   const notIncluded = t('onboardingPlans.notIncluded');
   const unlimited = t('onboardingPlans.unlimited');
-  const noWatermark = t('onboardingPlans.noWatermark');
   return [
     {
       feature: t('onboardingPlans.featureUsage'),
@@ -32,15 +31,6 @@ export function planComparison(catalog?: PlanCatalog): ComparisonRow[] {
         premium: unlimited,
         business: unlimited,
         max: unlimited,
-      },
-    },
-    {
-      feature: t('onboardingPlans.featureBranding'),
-      values: {
-        free: t('onboardingPlans.watermark'),
-        premium: noWatermark,
-        business: noWatermark,
-        max: noWatermark,
       },
     },
     { feature: t('onboardingPlans.featureModels'), values: planModels() },

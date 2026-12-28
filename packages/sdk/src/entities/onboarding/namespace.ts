@@ -10,7 +10,7 @@ import type { RoxClient } from '../../utils/client';
 /**
  * Guide the user through setting up a Rox workspace with an external AI.
  *
- * @routing Use when the user asks to connect their AI or set up Rox with their existing work context. Do not start a setup run for unrelated requests.
+ * @routing Use when the user asks to connect their AI or set up Rox with their existing work context; not for unrelated requests.
  * @agent Read status first. Continue only with the user's approval and the active run's ID. Import only the data the user chose, never secrets. A web chat cannot read local files or an archive of the user's other conversations; point the user to the Rox export upload instead. Do not claim a connector is linked until `macro.onboarding.connections` reports it connected.
  */
 export class OnboardingNamespace {

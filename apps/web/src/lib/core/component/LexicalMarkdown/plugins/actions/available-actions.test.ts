@@ -2,7 +2,7 @@ import { DatabaseQueryNode } from '@rox-one/lexical-core/nodes/DatabaseQueryNode
 import { DocumentCardNode } from '@rox-one/lexical-core/nodes/DocumentCardNode';
 import { describe, expect, it } from 'vitest';
 import { availableActions } from './available-actions';
-import type { Action } from './types';
+import { type Action, ActionCategory } from './types';
 
 const icon = () => null;
 const run = () => {};
@@ -12,7 +12,7 @@ const actions: Action[] = [
     id: 'database-query',
     name: 'Query',
     keywords: ['query'],
-    category: 'Media',
+    category: ActionCategory.DATA,
     icon,
     dependencies: [DatabaseQueryNode],
     action: run,
@@ -21,7 +21,7 @@ const actions: Action[] = [
     id: 'database',
     name: 'Database',
     keywords: ['database'],
-    category: 'Media',
+    category: ActionCategory.DATA,
     icon,
     dependencies: [DocumentCardNode],
     action: run,
@@ -30,7 +30,7 @@ const actions: Action[] = [
     id: 'paragraph',
     name: 'Normal Text',
     keywords: ['paragraph'],
-    category: 'Elements',
+    category: ActionCategory.TEXT,
     icon,
     action: run,
   },
@@ -42,7 +42,7 @@ describe('slash menu actions', () => {
       availableActions(actions, {
         databasesEnabled: true,
         promptBlocksEnabled: false,
-        syncedBlocksEnabled: false,
+        newBlocksEnabled: false,
         hasNodes: () => true,
       }).map((action) => action.id)
     ).toEqual(['database-query', 'database', 'paragraph']);
@@ -53,7 +53,7 @@ describe('slash menu actions', () => {
       availableActions(actions, {
         databasesEnabled: false,
         promptBlocksEnabled: false,
-        syncedBlocksEnabled: false,
+        newBlocksEnabled: false,
         hasNodes: () => true,
       }).map((action) => action.id)
     ).toEqual(['paragraph']);
@@ -64,7 +64,7 @@ describe('slash menu actions', () => {
       availableActions(actions, {
         databasesEnabled: true,
         promptBlocksEnabled: false,
-        syncedBlocksEnabled: false,
+        newBlocksEnabled: false,
         hasNodes: () => false,
       }).map((action) => action.id)
     ).toEqual(['paragraph']);
@@ -72,7 +72,7 @@ describe('slash menu actions', () => {
       availableActions(actions, {
         databasesEnabled: true,
         promptBlocksEnabled: false,
-        syncedBlocksEnabled: false,
+        newBlocksEnabled: false,
         ignoreActionIds: ['paragraph'],
         hasNodes: () => true,
       }).map((action) => action.id)
@@ -86,7 +86,7 @@ describe('slash menu actions', () => {
         id: 'prompt',
         name: 'Prompt',
         keywords: ['prompt'],
-        category: 'Elements',
+        category: ActionCategory.TEXT,
         icon,
         action: run,
       },
@@ -95,33 +95,38 @@ describe('slash menu actions', () => {
       availableActions(withPrompt, {
         databasesEnabled: false,
         promptBlocksEnabled,
-        syncedBlocksEnabled: false,
+        newBlocksEnabled: false,
         hasNodes: () => true,
       }).map((action) => action.id);
     expect(ids(true)).toEqual(['paragraph', 'prompt']);
     expect(ids(false)).toEqual(['paragraph']);
   });
 
-  it('offers synced blocks only once every open tab can read them', () => {
-    const withSynced: Action[] = [
+  it('offers new kinds of block only once every open tab can read them', () => {
+    const withNewBlocks: Action[] = [
       ...actions,
-      {
-        id: 'synced-block',
-        name: 'Synced block',
-        keywords: ['synced'],
-        category: 'Elements',
+      ...['synced-block', 'callout', 'toggle'].map((id) => ({
+        id,
+        name: id,
+        keywords: [id],
+        category: ActionCategory.DATA,
         icon,
         action: run,
-      },
+      })),
     ];
-    const ids = (syncedBlocksEnabled: boolean) =>
-      availableActions(withSynced, {
+    const ids = (newBlocksEnabled: boolean) =>
+      availableActions(withNewBlocks, {
         databasesEnabled: false,
         promptBlocksEnabled: false,
-        syncedBlocksEnabled,
+        newBlocksEnabled,
         hasNodes: () => true,
       }).map((action) => action.id);
-    expect(ids(true)).toEqual(['paragraph', 'synced-block']);
+    expect(ids(true)).toEqual([
+      'paragraph',
+      'synced-block',
+      'callout',
+      'toggle',
+    ]);
     expect(ids(false)).toEqual(['paragraph']);
   });
 });

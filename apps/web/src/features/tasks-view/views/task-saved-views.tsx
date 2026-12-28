@@ -1,5 +1,4 @@
 import { t } from '@app/lib/i18n';
-import { replacePaneSearchParams } from '@app/lib/split-router';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { toast } from '@core/component/Toast/Toast';
 import { useUserId } from '@core/context/user';
@@ -18,6 +17,7 @@ import {
   type DialogHandle,
   Dropdown,
   openDialog,
+  Tooltip,
 } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import { ok } from 'neverthrow';
@@ -61,8 +61,8 @@ import {
   type TaskSavedViewIssue,
 } from '../filters/task-saved-view';
 import { useTaskFilters } from '../filters/use-task-filters';
-import { tasksTabSearch, tasksTabSearchCodec } from '../tasks-tab-search';
 import { useTasksView } from '../tasks-view-context';
+import { savedViewLink } from './saved-view-link';
 
 const LAYOUT_LABELS = {
   get list() {
@@ -507,16 +507,9 @@ export function TaskSavedViewsList(props: {
 }
 
 async function copySavedViewLink(id: string) {
-  const params = tasksTabSearchCodec.serialize({
-    ...tasksTabSearch.defaults,
-    savedView: id,
-  });
-  if (!params) return;
-  const url = new URL('/app/component/tasks', window.location.origin);
-  replacePaneSearchParams(url.searchParams, [
-    { [tasksTabSearch.namespace]: params },
-  ]);
-  const copied = await writeClipboardData({ 'text/plain': url.toString() });
+  const url = savedViewLink(id);
+  if (!url) return;
+  const copied = await writeClipboardData({ 'text/plain': url });
   if (!copied) toast.failure(t('tasksView.copyLinkFailed'));
   return copied;
 }
@@ -702,6 +695,7 @@ export function TaskSavedViewActions(props: TaskSavedViewDialogProps = {}) {
       ? error
       : null;
   };
+  let errorMessage: HTMLSpanElement | undefined;
   return (
     <>
       <Show when={savedViews?.view().kind === 'new' || selected()?.dirty}>
@@ -752,13 +746,21 @@ export function TaskSavedViewActions(props: TaskSavedViewDialogProps = {}) {
             label={t('tasksView.savedViewSaveError')}
             size="md"
           >
-            <span
-              role="alert"
-              class="max-w-48 truncate text-xs text-failure-ink"
-              title={savedViewErrorMessage(error())}
-            >
-              {savedViewErrorMessage(error())}
-            </span>
+            <Tooltip.Root measureTarget={() => errorMessage}>
+              <Tooltip.Trigger
+                as="span"
+                ref={errorMessage}
+                role="alert"
+                class="max-w-48 truncate text-xs text-failure-ink"
+              >
+                {savedViewErrorMessage(error())}
+              </Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Content>
+                  {savedViewErrorMessage(error())}
+                </Tooltip.Content>
+              </Tooltip.Portal>
+            </Tooltip.Root>
             <Show
               when={error().graphQLErrors[0]?.extensions.code === 'CONFLICT'}
             >

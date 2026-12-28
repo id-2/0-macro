@@ -15,6 +15,7 @@ import {
 import { withEntityNotifications } from '@app/features/soup/entity-notifications';
 import { t } from '@app/lib/i18n';
 import { usePending } from '@app/observability/flow';
+import { visibleTreeRows } from '@app/util/tree';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import {
   type EntityData,
@@ -25,9 +26,10 @@ import {
 } from '@entity';
 import { SYSTEM_PROPERTY_IDS } from '@property/constants';
 import type { TaskDependencyLoad } from '@property/context/task-dependency-load';
-import { PROPERTY_OPTION_IDS } from '@property/identifiers';
+import { statusOf } from '@property/core/task-dependencies';
 import { createTaskDependencyStatesSource } from '@property/queries/task-dependencies';
 import { systemOptionLabel } from '@property/utils/system-labels';
+import { isCompletedStatus } from '@property/utils/task-status';
 import { toPropertyDefinitionDomain } from '@property/utils/transforms';
 import { useListPropertiesQuery } from '@queries/properties/definitions';
 import { createGroupedSoupQueries } from '@queries/soup/grouped/create-grouped-soup-queries';
@@ -47,11 +49,7 @@ import {
   taskStartDatePredicate,
 } from '../core/task-due-date';
 import { isProjectTab } from '../core/task-navigation';
-import {
-  buildTaskTree,
-  type TaskTreeEntry,
-  visibleTaskTree,
-} from '../core/task-tree';
+import { buildTaskTree, type TaskTreeEntry } from '../core/task-tree';
 import type { TaskFacetContext } from '../filters/task-facets';
 import {
   type TaskViewContext,
@@ -108,8 +106,11 @@ export type UseTasksDataSourceOptions = {
   wholeDayZone?: Accessor<string | undefined>;
   /** Order each group's rows as a tree: a subtask right after its parent. */
   tree?: Accessor<boolean>;
-  /** With `tree`, whether the rows nested under this task are hidden. */
-  isTaskCollapsed?: (taskId: string) => boolean;
+  /**
+   * With `tree`, whether the rows nested under this task are hidden; `depth`
+   * is the task's level, 0 at the top.
+   */
+  isTaskCollapsed?: (taskId: string, depth: number) => boolean;
 };
 
 export type TasksDataSourceItem = SoupRow<TaskEntityWithProperties>;
@@ -117,7 +118,7 @@ export type TasksDataSourceItem = SoupRow<TaskEntityWithProperties>;
 /** Where a task row sits in the tree layout, within its own group. */
 export type TaskTreeRowMeta = Pick<
   TaskTreeEntry<TaskEntityWithProperties>,
-  'depth' | 'childCount' | 'detachedParentId'
+  'depth' | 'childCount' | 'detachedParentId' | 'ancestorIds'
 >;
 
 export type TasksDataSource = ListDataSource<TasksDataSourceItem> & {
@@ -555,13 +556,7 @@ export function useTasksDataSource(
         ),
         ...updated,
       ];
-      const status = dependency.properties.find(
-        (property) =>
-          property.propertyDefinitionId === SYSTEM_PROPERTY_IDS.STATUS
-      );
-      const completed =
-        status?.value?.__typename === 'GraphqlSelectOptionPropertyValue' &&
-        status.value.optionIds.includes(PROPERTY_OPTION_IDS.STATUS.COMPLETED);
+      const completed = isCompletedStatus(statusOf(dependency.properties));
       return {
         ...entity,
         properties,
@@ -653,7 +648,7 @@ export function useTasksDataSource(
     if (!treeEntries) return inExpandedGroups;
 
     const shown = new Set(
-      visibleTaskTree(
+      visibleTreeRows(
         [...treeEntries.values()],
         options.isTaskCollapsed ?? (() => false)
       )

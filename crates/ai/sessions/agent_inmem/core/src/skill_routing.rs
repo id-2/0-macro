@@ -1,12 +1,9 @@
-//! Loading the user's skills a turn needs: who has it, what a session has
-//! loaded, and where loaded skills sit in the turn's context.
+//! Loading the user's skills a turn needs: what a session has loaded, and
+//! where loaded skills sit in the turn's context.
 
 use std::time::Duration;
-use std::{future::Future, pin::Pin};
 
 use agent_loop::types::{ChatMessage, ChatMessageContent, Role};
-use feature_flags_core::FeatureFlags;
-use rox_user_id::user_id::RoxUserIdStr;
 use skills_core::selection::{LoadedSkill, render_loaded};
 use skills_registry_core::models::SkillSessionState;
 use uuid::Uuid;
@@ -14,64 +11,13 @@ use uuid::Uuid;
 #[cfg(test)]
 mod test;
 
-pub use crate::entity_routing::AUTO_SKILLS;
+pub use crate::experiments::AUTO_SKILLS_FLAG as AUTO_SKILLS;
 
 /// Most skills one session keeps loaded; the oldest go first.
 pub const SKILLS_PER_SESSION: usize = 8;
 
 /// How long a session's in-memory turn state outlives its last turn.
 pub const SESSION_IDLE: Duration = Duration::from_secs(24 * 60 * 60);
-
-/// Whether a turn loads skills on its own.
-pub trait SkillRoutingPolicy: Send + Sync {
-    /// Whether `owner`'s turns route skills; unavailable flags do not.
-    fn routes<'a>(
-        &'a self,
-        owner: &'a RoxUserIdStr<'_>,
-    ) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>>;
-}
-
-/// Default when this deployment has no feature-flag provider.
-pub struct NoSkillRouting;
-
-impl SkillRoutingPolicy for NoSkillRouting {
-    fn routes<'a>(
-        &'a self,
-        _: &'a RoxUserIdStr<'_>,
-    ) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
-        Box::pin(async { false })
-    }
-}
-
-/// Routes skills for owners with [`AUTO_SKILLS`].
-pub struct FlaggedSkillRouting<F> {
-    flags: F,
-}
-
-impl<F: FeatureFlags> FlaggedSkillRouting<F> {
-    /// Compose with a provider whose load has a bounded deadline.
-    pub fn new(flags: F) -> Self {
-        Self { flags }
-    }
-}
-
-impl<F: FeatureFlags> SkillRoutingPolicy for FlaggedSkillRouting<F> {
-    fn routes<'a>(
-        &'a self,
-        owner: &'a RoxUserIdStr<'_>,
-    ) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
-        Box::pin(async move {
-            self.flags
-                .load(owner)
-                .await
-                .inspect_err(|error| {
-                    tracing::warn!(?error, "feature flags unavailable; not routing skills");
-                })
-                .unwrap_or_default()
-                .is_enabled(AUTO_SKILLS)
-        })
-    }
-}
 
 /// The ids of every skill a session's durable journal holds loaded, so
 /// routing does not ask about them again.

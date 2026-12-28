@@ -26,6 +26,7 @@ fn updated(
     value: Option<PropertyValue>,
 ) -> PropertyTopicEvent {
     PropertyTopicEvent::EntityPropertyUpdated(EntityPropertyUpdatedMetadata {
+        acting_session_id: None,
         entity_property_id: Uuid::from_u128(1),
         entity_id: TASK.to_owned(),
         entity_type,
@@ -49,13 +50,13 @@ fn closed() -> Option<TaskClosed> {
 }
 
 #[test]
-fn a_task_set_to_completed_or_canceled_closes_at_the_change() {
-    for option in [StatusOption::COMPLETED_UUID, StatusOption::CANCELED_UUID] {
+fn a_task_status_change_is_handed_to_the_release() {
+    for option in [StatusOption::COMPLETED_UUID, StatusOption::IN_PROGRESS_UUID] {
         assert_eq!(
             task_closed(&updated(
                 EntityType::Task,
                 SystemPropertyKey::STATUS_UUID,
-                status(StatusOption::IN_PROGRESS_UUID),
+                status(StatusOption::NOT_STARTED_UUID),
                 status(option),
             )),
             closed(),
@@ -74,14 +75,8 @@ fn a_task_set_to_completed_or_canceled_closes_at_the_change() {
 }
 
 #[test]
-fn reopening_resaving_or_another_property_closes_nothing() {
+fn resaving_clearing_or_another_property_closes_nothing() {
     let ignored = [
-        updated(
-            EntityType::Task,
-            SystemPropertyKey::STATUS_UUID,
-            status(StatusOption::COMPLETED_UUID),
-            status(StatusOption::IN_PROGRESS_UUID),
-        ),
         updated(
             EntityType::Task,
             SystemPropertyKey::STATUS_UUID,

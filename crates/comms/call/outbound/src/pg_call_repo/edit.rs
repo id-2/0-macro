@@ -87,16 +87,32 @@ pub(super) async fn set_live_share_with_team(
     Ok(())
 }
 
-/// Set or clear the user-supplied display name on an archived call record.
-/// No-op if no `call_records` row matches `call_id` (the call may still be
-/// active in the `calls` table — that table does not carry `custom_name`).
+/// Set or clear the user-supplied display name of a finished call.
+///
+/// An archived call keeps it in `call_records.custom_name`. An imported call
+/// has no `call_records` row: its name is `call_entities.title`, which a later
+/// sync keeps because it differs from the provider's title.
+/// No-op while the call is live: `calls` does not carry a name.
 pub(super) async fn set_custom_name(
     transaction: &mut Transaction<'_, Postgres>,
     call_id: &Uuid,
     custom_name: Option<&str>,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query!(
+    let archived = sqlx::query!(
         r#"UPDATE call_records SET custom_name = $2 WHERE id = $1"#,
+        call_id,
+        custom_name,
+    )
+    .execute(transaction.as_mut())
+    .await?;
+    if archived.rows_affected() > 0 {
+        return Ok(());
+    }
+    sqlx::query!(
+        r#"
+        UPDATE call_entities SET title = $2, updated_at = now()
+        WHERE id = $1 AND created_via <> 'native'
+        "#,
         call_id,
         custom_name,
     )

@@ -1,7 +1,7 @@
 use super::*;
 use crate::mailbox_pg::test::{fixture, page, snapshot};
 use email_core::mailbox::claim::StreamClaim;
-use email_core::mailbox::schedule::POLL_INTERVALS;
+use email_core::mailbox::schedule::POLL_SCHEDULE;
 use email_core::{models::mailbox_action::MailboxAction, ports::EmailRepo};
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
@@ -26,7 +26,7 @@ async fn setup_for_provider(
         .unwrap()
         .into_lease()
         .unwrap();
-    sync.commit_page(&stream, &page(), POLL_INTERVALS)
+    sync.commit_page(&stream, &page(), POLL_SCHEDULE)
         .await
         .unwrap();
     let work = sync

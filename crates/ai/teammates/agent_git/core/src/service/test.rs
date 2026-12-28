@@ -304,6 +304,8 @@ struct FakeStore {
     size_bytes: u64,
     /// `main`'s files by agent and path, with the message that committed them.
     files: Arc<Mutex<MainFiles>>,
+    /// Files written into the initial commit when a repo is first created.
+    created_files: Arc<Mutex<HashMap<String, Vec<RenderedFile>>>>,
 }
 
 impl RepoStore for FakeStore {
@@ -311,13 +313,20 @@ impl RepoStore for FakeStore {
     async fn create_repo(
         &self,
         agent_user_id: &RoxUserIdStr<'_>,
-        _files: &[RenderedFile],
+        files: &[RenderedFile],
     ) -> Result<bool, Infallible> {
-        Ok(self
+        let created = self
             .repos
             .lock()
             .unwrap()
-            .insert(agent_user_id.as_ref().to_owned()))
+            .insert(agent_user_id.as_ref().to_owned());
+        if created {
+            self.created_files
+                .lock()
+                .unwrap()
+                .insert(agent_user_id.as_ref().to_owned(), files.to_vec());
+        }
+        Ok(created)
     }
 
     async fn delete_repo(&self, agent_user_id: &RoxUserIdStr<'_>) -> Result<(), Infallible> {
@@ -523,6 +532,7 @@ async fn the_agent_token_pushes_and_an_admin_session_only_reads() {
                 repos: Arc::default(),
                 size_bytes: 1_000,
                 files: Arc::default(),
+                created_files: Arc::default(),
             },
             admins: FakeAdmins {
                 admins: HashSet::from([(TEAM, ADMIN.to_owned())]),
@@ -533,6 +543,7 @@ async fn the_agent_token_pushes_and_an_admin_session_only_reads() {
             backend: backend.clone(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500_000_000,
@@ -628,6 +639,7 @@ async fn creating_again_replaces_the_token_and_another_team_is_refused() {
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500_000_000,
@@ -680,6 +692,7 @@ async fn pushes_stop_at_the_size_cap_and_the_rate_limit() {
         repos: Arc::default(),
         size_bytes: 500,
         files: Arc::default(),
+        created_files: Arc::default(),
     };
     let service = AgentGitServiceImpl::new(
         AgentGitAdapters {
@@ -692,6 +705,7 @@ async fn pushes_stop_at_the_size_cap_and_the_rate_limit() {
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 504,
@@ -744,6 +758,7 @@ async fn a_full_repo_refuses_the_push_advertisement() {
                 repos: Arc::default(),
                 size_bytes: 600,
                 files: Arc::default(),
+                created_files: Arc::default(),
             },
             admins: FakeAdmins::default(),
             limiter: FakeLimiter {
@@ -752,6 +767,7 @@ async fn a_full_repo_refuses_the_push_advertisement() {
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500,
@@ -796,6 +812,7 @@ async fn deleting_removes_the_repo_and_the_row() {
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500,
@@ -838,6 +855,7 @@ async fn voices_are_read_and_committed_only_for_the_repos_team() {
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500,
@@ -907,6 +925,7 @@ async fn an_admins_rename_and_job_change_keep_what_else_the_files_hold() {
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500,
@@ -993,6 +1012,7 @@ async fn a_job_for_an_agent_invited_by_name_only_writes_a_readable_persona() {
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500,
@@ -1136,6 +1156,7 @@ async fn creating_a_repo_without_a_creator_is_refused() {
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500_000_000,
@@ -1170,6 +1191,7 @@ async fn recovery_preserves_live_tokens_and_recreates_missing_resources() {
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500_000_000,
@@ -1321,6 +1343,7 @@ async fn deletion_waits_for_recovery_and_removes_its_published_storage() {
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500_000_000,
@@ -1361,6 +1384,7 @@ async fn a_push_holds_the_repo_lock_until_its_response_ends_and_management_takes
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500_000_000,
@@ -1422,6 +1446,7 @@ async fn a_second_push_while_one_holds_the_repo_is_busy_and_a_rate_limited_one_n
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500_000_000,
@@ -1466,6 +1491,7 @@ async fn with_the_rollout_off_for_its_creator_the_agents_repo_is_closed_to_every
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(false)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500_000_000,
@@ -1512,6 +1538,7 @@ async fn git_requests_past_the_replicas_or_the_repos_process_slots_are_refused_u
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500_000_000,
@@ -1565,6 +1592,7 @@ async fn the_replicas_process_slots_are_shared_by_every_repo() {
             backend: EchoBackend::default(),
             creators,
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500_000_000,
@@ -1626,6 +1654,7 @@ async fn a_fetch_request_body_past_its_cap_fails() {
             backend: backend.clone(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500_000_000,
@@ -1675,6 +1704,7 @@ async fn a_new_repo_whose_row_cannot_be_written_leaves_no_directory() {
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500_000_000,
@@ -1709,6 +1739,7 @@ async fn a_failed_row_write_keeps_a_directory_that_was_already_there() {
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500_000_000,
@@ -1749,6 +1780,7 @@ async fn the_job_index_follows_the_job_files_on_main_reading_only_what_changed()
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500,
@@ -1832,6 +1864,7 @@ async fn a_push_says_when_git_is_done_and_a_fetch_does_not() {
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500,
@@ -1879,6 +1912,7 @@ type CloneService = AgentGitServiceImpl<
     EchoBackend,
     agent_credentials::FakeAgentCreators,
     Rollout,
+    crate::ports::NoVoiceCatalog,
 >;
 
 /// A service over one agent repo of [`TEAM`], whose admin is [`ADMIN`].
@@ -1892,6 +1926,7 @@ async fn clone_service(rollout: bool) -> (CloneService, FakeRepos, EchoBackend) 
                 repos: Arc::default(),
                 size_bytes: 1_000,
                 files: Arc::default(),
+                created_files: Arc::default(),
             },
             admins: FakeAdmins {
                 admins: HashSet::from([(TEAM, ADMIN.to_owned())]),
@@ -1902,6 +1937,7 @@ async fn clone_service(rollout: bool) -> (CloneService, FakeRepos, EchoBackend) 
             backend: backend.clone(),
             creators: invited_by_admin(),
             flags: Some(Rollout(rollout)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500_000_000,
@@ -2107,6 +2143,7 @@ async fn a_clone_token_stops_working_when_its_minter_is_no_longer_an_admin() {
                 repos: Arc::default(),
                 size_bytes: 1_000,
                 files: Arc::default(),
+                created_files: Arc::default(),
             },
             admins: FakeAdmins::default(),
             limiter: FakeLimiter {
@@ -2115,6 +2152,7 @@ async fn a_clone_token_stops_working_when_its_minter_is_no_longer_an_admin() {
             backend: EchoBackend::default(),
             creators: invited_by_admin(),
             flags: Some(Rollout(true)),
+            voices: crate::ports::NoVoiceCatalog,
         },
         RepoLimits {
             max_repo_size_bytes: 500_000_000,
@@ -2130,4 +2168,215 @@ async fn a_clone_token_stops_working_when_its_minter_is_no_longer_an_admin() {
         )
         .await;
     assert!(matches!(refused, Err(AgentGitError::InvalidToken)));
+}
+
+#[derive(Clone, Default)]
+struct FakeVoices {
+    voices: Vec<crate::voice::VoiceModel>,
+    fail: bool,
+    calls: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl VoiceCatalog for FakeVoices {
+    type Err = std::io::Error;
+
+    async fn available_voices(&self) -> Result<Vec<crate::voice::VoiceModel>, std::io::Error> {
+        self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if self.fail {
+            return Err(std::io::Error::other("voice catalog unavailable"));
+        }
+        Ok(self.voices.clone())
+    }
+}
+
+fn created_voice(store: &FakeStore, agent: &str) -> Option<VoiceConfig> {
+    let files = store.created_files.lock().unwrap();
+    let voice_file = files
+        .get(agent)?
+        .iter()
+        .find(|file| file.path == VOICE_PATH)?;
+    Some(serde_json::from_str(&voice_file.contents).unwrap())
+}
+
+#[tokio::test]
+async fn new_repos_without_an_invite_voice_get_a_random_catalog_voice() {
+    let catalog = FakeVoices {
+        voices: vec![
+            crate::voice::VoiceModel::parse("aura-2-celeste-es").unwrap(),
+            crate::voice::VoiceModel::parse("aura-2-arcas-en").unwrap(),
+            crate::voice::VoiceModel::parse("aura-2-orion-en").unwrap(),
+            crate::voice::VoiceModel::parse("aura-2-thalia-en").unwrap(),
+        ],
+        fail: false,
+        calls: Arc::default(),
+    };
+    let store = FakeStore::default();
+    let picks = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let picker_calls = Arc::clone(&picks);
+    let service = AgentGitServiceImpl::new(
+        AgentGitAdapters {
+            repos: FakeRepos::default(),
+            store: store.clone(),
+            admins: FakeAdmins::default(),
+            limiter: FakeLimiter {
+                remaining: Arc::new(Mutex::new(30)),
+            },
+            backend: EchoBackend::default(),
+            creators: invited_by_admin(),
+            flags: Some(Rollout(true)),
+            voices: catalog.clone(),
+        },
+        RepoLimits {
+            max_repo_size_bytes: 500,
+            git: GitProcessLimits::default(),
+        },
+        WORKSPACE_TEMPLATE,
+    )
+    .with_voice_index_picker(move |len| {
+        assert_eq!(len, 3);
+        picker_calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+    });
+
+    let first_agent = RoxUserIdStr::try_from("macro|first@example.com".to_owned()).unwrap();
+    let second_agent = RoxUserIdStr::try_from("macro|second@example.com".to_owned()).unwrap();
+    let third_agent = RoxUserIdStr::try_from("macro|third@example.com".to_owned()).unwrap();
+
+    service
+        .create_repo(first_agent.clone(), TEAM, &seed())
+        .await
+        .unwrap();
+    service
+        .ensure_repo(second_agent.clone(), TEAM, &seed(), RepoToken::generate())
+        .await
+        .unwrap();
+    service
+        .create_repo(third_agent.clone(), TEAM, &seed())
+        .await
+        .unwrap();
+
+    assert_eq!(
+        created_voice(&store, first_agent.as_ref())
+            .unwrap()
+            .model
+            .as_str(),
+        "aura-2-arcas-en"
+    );
+    assert_eq!(
+        created_voice(&store, second_agent.as_ref())
+            .unwrap()
+            .model
+            .as_str(),
+        "aura-2-orion-en"
+    );
+    assert_eq!(
+        created_voice(&store, third_agent.as_ref())
+            .unwrap()
+            .model
+            .as_str(),
+        "aura-2-thalia-en"
+    );
+
+    // Repeating create_repo on an already-created repo preserves its voice.
+    service
+        .create_repo(second_agent.clone(), TEAM, &seed())
+        .await
+        .unwrap();
+    assert_eq!(
+        created_voice(&store, second_agent.as_ref())
+            .unwrap()
+            .model
+            .as_str(),
+        "aura-2-orion-en"
+    );
+}
+
+#[tokio::test]
+async fn explicit_invite_voice_is_preserved_without_querying_the_catalog() {
+    let catalog = FakeVoices {
+        voices: vec![crate::voice::VoiceModel::parse("aura-2-arcas-en").unwrap()],
+        fail: true,
+        calls: Arc::default(),
+    };
+    let store = FakeStore::default();
+    let service = AgentGitServiceImpl::new(
+        AgentGitAdapters {
+            repos: FakeRepos::default(),
+            store: store.clone(),
+            admins: FakeAdmins::default(),
+            limiter: FakeLimiter {
+                remaining: Arc::new(Mutex::new(30)),
+            },
+            backend: EchoBackend::default(),
+            creators: invited_by_admin(),
+            flags: Some(Rollout(true)),
+            voices: catalog.clone(),
+        },
+        RepoLimits {
+            max_repo_size_bytes: 500,
+            git: GitProcessLimits::default(),
+        },
+        WORKSPACE_TEMPLATE,
+    );
+
+    let agent = RoxUserIdStr::try_from(AGENT.to_owned()).unwrap();
+    let mut chosen = seed();
+    chosen.voice = Some(crate::voice::VoiceModel::parse("aura-2-draco-en").unwrap());
+    service
+        .create_repo(agent.clone(), TEAM, &chosen)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        created_voice(&store, agent.as_ref())
+            .unwrap()
+            .model
+            .as_str(),
+        "aura-2-draco-en"
+    );
+    assert_eq!(catalog.calls.load(std::sync::atomic::Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn voice_catalog_outage_leaves_voice_unset_without_failing_repo_creation() {
+    let catalog = FakeVoices {
+        voices: Vec::new(),
+        fail: true,
+        calls: Arc::default(),
+    };
+    let store = FakeStore::default();
+    let service = AgentGitServiceImpl::new(
+        AgentGitAdapters {
+            repos: FakeRepos::default(),
+            store: store.clone(),
+            admins: FakeAdmins::default(),
+            limiter: FakeLimiter {
+                remaining: Arc::new(Mutex::new(30)),
+            },
+            backend: EchoBackend::default(),
+            creators: invited_by_admin(),
+            flags: Some(Rollout(true)),
+            voices: catalog.clone(),
+        },
+        RepoLimits {
+            max_repo_size_bytes: 500,
+            git: GitProcessLimits::default(),
+        },
+        WORKSPACE_TEMPLATE,
+    );
+
+    let mut no_creator = seed();
+    no_creator.creator_id = None;
+    let agent = RoxUserIdStr::try_from(AGENT.to_owned()).unwrap();
+    assert!(matches!(
+        service.create_repo(agent.clone(), TEAM, &no_creator).await,
+        Err(AgentGitError::MissingCreator)
+    ));
+    assert_eq!(catalog.calls.load(std::sync::atomic::Ordering::SeqCst), 0);
+
+    service
+        .create_repo(agent.clone(), TEAM, &seed())
+        .await
+        .unwrap();
+    assert_eq!(catalog.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert_eq!(created_voice(&store, agent.as_ref()), None);
 }

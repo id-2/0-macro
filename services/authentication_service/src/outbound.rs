@@ -7,6 +7,7 @@ pub mod closed_account_keys;
 pub mod crm_member_access;
 pub mod email_code_signup;
 pub mod enterprise;
+pub mod email_code_signup_ceiling;
 pub mod google_identity_links;
 mod internal_cleanup;
 pub mod invite_rewards;

@@ -2,6 +2,7 @@ import AVFAudio
 import CallKit
 import Foundation
 import PushKit
+import UIKit
 
 private let enableNativeLiveKitAnswer = true
 
@@ -724,6 +725,7 @@ final class IncomingCallCoordinator: NSObject, CXProviderDelegate, PKPushRegistr
 
     private func makeProviderConfiguration() -> CXProviderConfiguration {
         let config = CXProviderConfiguration()
+        config.iconTemplateImageData = UIImage(named: "CallMark")?.pngData()
         config.supportsVideo = true
         config.maximumCallsPerCallGroup = 1
         config.supportedHandleTypes = [.generic]

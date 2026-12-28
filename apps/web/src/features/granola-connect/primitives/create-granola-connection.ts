@@ -35,6 +35,8 @@ export function createGranolaConnection() {
       : undefined;
   /** Meetings sync only through a connection that provides Granola's API. */
   const syncs = () => connectors.app(GRANOLA_APP_SLUG)?.api ?? false;
+  /** Who serves the held connection, as the server says. */
+  const source = () => connectors.app(GRANOLA_APP_SLUG)?.source;
 
   const connect = async () => {
     if (connecting()) return;
@@ -45,10 +47,10 @@ export function createGranolaConnection() {
         return;
       }
       await connectConnector({ key: GRANOLA_KEY });
-    } catch {
+    } catch (error) {
       toast.failure(
         connectFailureMessage(
-          GRANOLA_KEY,
+          { error, key: GRANOLA_KEY, name: 'Granola' },
           t('settingsIntegrations.connectFailed', { name: 'Granola' })
         )
       );
@@ -70,6 +72,7 @@ export function createGranolaConnection() {
   return {
     status,
     syncs,
+    source,
     connect,
     connecting,
     disconnect,

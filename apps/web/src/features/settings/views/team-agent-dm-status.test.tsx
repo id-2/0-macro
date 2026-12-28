@@ -1,12 +1,20 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import type { TeamAgent } from '@service-auth/team-agents';
 import { cleanup, render, screen } from '@solidjs/testing-library';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { TeamAgentRunState } from '../core/team-agent-setup';
 import {
   RemovedTeamAgentGate,
   TeamAgentStatusBanner,
   TeamAgentStatusChip,
 } from './team-agent-dm-status';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const status = vi.hoisted(() => ({
   agent: undefined as TeamAgent | undefined,

@@ -3,7 +3,7 @@ export default {
   names: 'Free, Pro, Business & Max',
   choose: 'Choose what works for you.',
   intro:
-    'Start with Free, with no credit card needed. Pro unlocks every AI model, removes the email watermark, and gives you more storage and team features. Business and Max add more AI, SSO, a signed DPA, and white-glove onboarding for larger teams.',
+    'Start with Free, with no credit card needed. Pro unlocks every AI model and team features. Business and Max add more AI, SSO, a signed DPA, and white-glove onboarding for larger teams.',
   pricesFailed:
     'We couldn’t load plan prices. You can continue with Free or try again.',
   tryAgain: 'Try again',

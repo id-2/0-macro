@@ -8,7 +8,7 @@ use ai_toolset::{RequestContext, ToolSet};
 use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::{Value, json};
 use {
-    connectors_core::service::McpConnectionsService, connectors_outbound::mcp_runtime::UserMcpTools,
+    integrations_core::mcp_runtime::UserMcpTools, integrations_core::service::McpConnectionsService,
 };
 
 use import_core::models::{
@@ -37,8 +37,12 @@ impl<S: McpConnectionsService<Tools = UserMcpTools>> McpSlackSource<S> {
 impl<S: McpConnectionsService<Tools = UserMcpTools>> SlackWorkspaceSource for McpSlackSource<S> {
     type Session = McpSlackSession;
 
-    async fn open(&self, user: &RoxUserIdStr<'static>) -> Result<Self::Session, SlackSourceError> {
-        let tools = source_tools(self.connections.as_ref(), user, ImportSource::Slack)
+    async fn open(
+        &self,
+        user: &RoxUserIdStr<'static>,
+        job: &str,
+    ) -> Result<Self::Session, SlackSourceError> {
+        let tools = source_tools(self.connections.as_ref(), user, ImportSource::Slack, job)
             .await?
             .filter(|tools| !tools.is_empty())
             .ok_or(SlackSourceError::NotConnected)?;

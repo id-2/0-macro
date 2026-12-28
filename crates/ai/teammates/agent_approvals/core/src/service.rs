@@ -18,9 +18,14 @@ use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 use uuid::Uuid;
 
+#[cfg(test)]
+mod recovery_tests;
+
 /// In-memory port fakes (feature `test-utils`).
 #[cfg(any(test, feature = "test-utils"))]
 pub mod fakes;
+#[cfg(test)]
+mod property_tests;
 #[cfg(test)]
 mod test;
 

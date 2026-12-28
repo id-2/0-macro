@@ -1,18 +1,19 @@
-import { formatLocale, t } from '@app/lib/i18n';
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { Button, Dialog, Panel } from '@ui';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { PipelineImportFailures } from '../components/pipeline-import-failures';
 import { useCrmContext } from '../context/crm-context';
 import type { PipelineTransfer } from '../context/pipelines';
 import type { TrackedPipeline } from '../core/pipeline';
-import { pipelineRecordHeaders } from '../core/pipeline-csv';
+import { pipelineImportSummary } from '../core/pipeline-csv';
 import { createPipelineImport } from '../primitives/pipeline-transfer';
 
 export function PipelineImport(props: {
   pipeline: TrackedPipeline;
   transfer: PipelineTransfer;
   onClose: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const { plan, error, reading, pending, resolved, result, read, run } =
     createPipelineImport(
@@ -20,27 +21,29 @@ export function PipelineImport(props: {
       props.transfer,
       useCrmContext().phoneNumbers
     );
-  const [name, key] = pipelineRecordHeaders(props.pipeline.recordType);
-
+  const companies = () => props.pipeline.recordType === 'company';
   return (
     <Dialog
       open
       onOpenChange={(open) => !open && !pending() && props.onClose()}
+      onCloseAutoFocus={props.onCloseAutoFocus}
       class="w-112 max-w-[calc(100vw-2rem)]"
     >
       <Panel>
         <Panel.Body>
           <div class="flex flex-col gap-4 p-5">
             <Dialog.Title class="text-base font-semibold">
-              {t('crmExtra.importInto', { name: props.pipeline.name })}
+              {t('crm.pipelineImportTitle', {
+                pipeline: props.pipeline.name,
+              })}
             </Dialog.Title>
             <Dialog.Description class="text-sm text-ink-muted">
-              {props.pipeline.recordType === 'company'
-                ? t('crmExtra.importIntoCompanies', { key, name })
-                : t('crmExtra.importIntoContacts', { key, name })}
+              {companies()
+                ? t('crm.pipelineImportCompaniesDescription')
+                : t('crm.pipelineImportContactsDescription')}
             </Dialog.Description>
             <input
-              aria-label={t('crmExtra.pipelineCsv')}
+              aria-label={t('crm.pipelineImportFile')}
               type="file"
               accept=".csv,text/csv"
               disabled={reading() || pending()}
@@ -50,76 +53,42 @@ export function PipelineImport(props: {
               class="text-sm"
             />
             <Show when={plan()}>
-              {(current) => (
-                <div class="flex flex-col gap-1 text-sm">
-                  <p>
-                    {t('crmExtra.importReady', {
-                      count: current().rows.length.toLocaleString(
-                        formatLocale()
-                      ),
-                    })}
-                  </p>
-                  <Show when={current().columns.length}>
-                    <p class="text-ink-muted">
-                      {t('crmExtra.importFills', {
-                        columns: current().columns.join(', '),
-                      })}
-                    </p>
-                  </Show>
-                  <Show when={current().ignored.length}>
-                    <p class="text-ink-muted">
-                      {t('crmExtra.importIgnored', {
-                        columns: current().ignored.join(', '),
-                      })}
-                    </p>
-                  </Show>
-                  <Show when={current().skipped}>
-                    <p class="text-ink-muted">
-                      {t('crmExtra.importSkippedRows', {
-                        count: current().skipped.toLocaleString(formatLocale()),
-                        key,
-                      })}
-                    </p>
-                  </Show>
-                  <Show when={current().invalidCells}>
-                    <p class="text-ink-muted">
-                      {t('crmExtra.importInvalidCells', {
-                        count: current().invalidCells.toLocaleString(
-                          formatLocale()
-                        ),
-                      })}
-                    </p>
-                  </Show>
-                  <Show when={current().invalidSystemRows}>
-                    <p class="text-ink-muted">
-                      {t('crmExtra.importInvalidRows', {
-                        count: current().invalidSystemRows.toLocaleString(
-                          formatLocale()
-                        ),
-                      })}
-                    </p>
-                  </Show>
-                </div>
-              )}
+              {(current) => {
+                const summary = () =>
+                  pipelineImportSummary(current(), props.pipeline.recordType);
+                return (
+                  <div class="flex flex-col gap-1 text-sm">
+                    <p>{summary().ready}</p>
+                    <For each={summary().notes}>
+                      {(note) => <p class="text-ink-muted">{note}</p>}
+                    </For>
+                  </div>
+                );
+              }}
             </Show>
             <Show when={result()}>
               {(done) => (
                 <p role="status" class="text-sm">
-                  {t('crmExtra.importAdded', {
-                    count: done().added.toLocaleString(formatLocale()),
-                  })}
-                  <Show when={done().present}>
-                    {' '}
-                    {t('crmExtra.importPresent', {
-                      count: done().present.toLocaleString(formatLocale()),
-                    })}
-                  </Show>
-                  <Show when={done().unresolved}>
-                    {' '}
-                    {t('crmExtra.importUnresolved', {
-                      count: done().unresolved.toLocaleString(formatLocale()),
-                    })}
-                  </Show>
+                  {[
+                    t('crm.pipelineImportAdded', { count: done().added }),
+                    ...(done().present
+                      ? [
+                          t('crm.pipelineImportPresent', {
+                            count: done().present,
+                          }),
+                        ]
+                      : []),
+                    ...(done().unresolved
+                      ? [
+                          t(
+                            companies()
+                              ? 'crm.pipelineImportUnresolvedCompanies'
+                              : 'crm.pipelineImportUnresolvedContacts',
+                            { count: done().unresolved }
+                          ),
+                        ]
+                      : []),
+                  ].join(' ')}
                 </p>
               )}
             </Show>
@@ -142,7 +111,7 @@ export function PipelineImport(props: {
                 disabled={pending()}
                 onClick={props.onClose}
               >
-                {t('crmExtra.close')}
+                {t('common.close')}
               </Button>
               <Button
                 variant="secondary"
@@ -150,12 +119,15 @@ export function PipelineImport(props: {
                 onClick={() => fireAndForget(run(), 'crm')}
               >
                 {pending()
-                  ? t('crmExtra.importMatched', {
-                      count: resolved().toLocaleString(formatLocale()),
-                    })
+                  ? t(
+                      companies()
+                        ? 'crm.pipelineImportCompaniesMatched'
+                        : 'crm.pipelineImportContactsMatched',
+                      { count: resolved() }
+                    )
                   : reading()
-                    ? t('crmExtra.reading')
-                    : t('crmExtra.import')}
+                    ? t('crm.pipelineImportReading')
+                    : t('crm.pipelineImportRun')}
               </Button>
             </div>
           </div>

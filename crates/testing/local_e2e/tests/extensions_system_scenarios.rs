@@ -1486,6 +1486,8 @@ async fn scenario_09_manifest_bounds_cycle_and_bad_signature_rejection() -> Resu
                     parts: None,
                     capabilities: None,
                     settings: None,
+                    bot: None,
+                    ttl: None,
                 }],
             )
             .await
@@ -1518,6 +1520,8 @@ async fn scenario_09_manifest_bounds_cycle_and_bad_signature_rejection() -> Resu
                         parts: None,
                         capabilities: None,
                         settings: None,
+                        bot: None,
+                        ttl: None,
                     }],
                 )
                 .await
@@ -1890,6 +1894,8 @@ async fn scenario_12_bypass_skill_direct_sdk_http_and_agent_tool_parity() -> Res
                     parts: None,
                     capabilities: Some(vec!["tasks.read".to_owned()]),
                     settings: None,
+                    bot: None,
+                    ttl: None,
                 }],
             )
             .await
@@ -1928,6 +1934,8 @@ async fn scenario_12_bypass_skill_direct_sdk_http_and_agent_tool_parity() -> Res
                     parts: None,
                     capabilities: Some(vec!["tasks.read".to_owned()]),
                     settings: None,
+                    bot: None,
+                    ttl: None,
                 }],
             )
             .await
@@ -1963,6 +1971,8 @@ async fn scenario_12_bypass_skill_direct_sdk_http_and_agent_tool_parity() -> Res
                     parts: None,
                     capabilities: Some(vec!["tasks.read".to_owned()]),
                     settings: None,
+                    bot: None,
+                    ttl: None,
                 }],
             )
             .await

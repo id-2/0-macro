@@ -370,7 +370,7 @@ const reviewedReads: [
   [
     'Company.contacts',
     'company.readContacts',
-    'f8a6c6b3000a095586f2f8f3495f7f8b73c5180eb3d555870708a88ee13bbc73',
+    '3f8b6b192189fcb0e467d430d1d37392fd023cafef0c269618afe5398eee8a5e',
   ],
   [
     'Database.rowHistory',
@@ -385,12 +385,12 @@ const reviewedReads: [
   [
     'EmailThread.calendarInvitations',
     'email.readInvitations',
-    '1c42293a622595048698cad11c1b66b22d1af3455b170ded65db684dbe06bcc1',
+    '99884268111d18670e533a39cbbd7e3aa950ba05c0a44bb4af0d24df28bf0349',
   ],
   [
     'EmailThread.readReceipts',
     'email.readReceipts',
-    '9740281ca243eaec509a1db2ea23fa842401db0b133ef49e45dfd570ef5265b7',
+    'db9ffc6f587ab694c35af9f8c4f463209ecef7f46fa47ae3e1fe400b2678171e',
   ],
   [
     'ExternalChat.messageAttachments',
@@ -485,17 +485,17 @@ const reviewedReads: [
   [
     'crm.emailPrivacy.get',
     'crm.readEmailPrivacy',
-    '61478c2389ad5b12fc9233b8a4640f12c2bf8db59611fc612da1b36c4fdbc1cf',
+    'e5e8041c010c2f9ade60bed93b08232889226a53519cf48095b745680d7876af',
   ],
   [
     'crm.emailPrivacy.settings',
     'crm.readEmailPrivacy',
-    'fc4e575f5348afe4ee30f743f678a22f10f0d166214c18dd21c0616095f0a038',
+    '92ff1c8963864fd5f0d9efa306f653e2aaace7d8707f30060134c6acd1184bf8',
   ],
   [
     'crm.access',
     'crm.readSettings',
-    'a5ee7c5edf0b08504425645db497413406310b0847f5a1b173637167e9968e2c',
+    'c4730ae4ae0d7ed2cecd1bf93274c337920638ed96c1c844817d50cdb2827d21',
   ],
   [
     'crm.blockedDomains',
@@ -505,7 +505,7 @@ const reviewedReads: [
   [
     'crm.settings',
     'crm.readSettings',
-    '6cb94a1cf2ac3fadfe16e4dea939c20137e96a9ca87697a17e4cce8752df3629',
+    'cc71a166163142e63cb583e8d0c984ba3f92da610c66b44419dfd93488e30947',
   ],
   [
     'crm.stages',
@@ -540,7 +540,7 @@ const reviewedReads: [
   [
     'email.labels',
     'email.readSettings',
-    'ac8773d46116bdbc355247ebf539cf33901f5be0517ea2fe76300046b2dabefc',
+    'ba849f111ed799590f173e260a8655dfea52bea408c486075b875eb9997dab2b',
   ],
   [
     'Harness.residents',

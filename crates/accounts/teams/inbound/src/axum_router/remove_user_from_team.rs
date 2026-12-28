@@ -40,6 +40,7 @@ pub async fn handler<
     Auth: RoxAuthorizationService,
 >(
     access: RoxUserTeamExtractorV2<AdminTeamRole, Eas, Auth>,
+    _holder: super::NotAccountManagerExtractor<Auth>,
     State(state): State<TeamRouterState<T, Eas, Auth>>,
     Path(Param { remove_user_id }): Path<Param>,
 ) -> Result<(), crate::axum_router::TeamHttpError<RemoveUserFromTeamError>> {

@@ -81,7 +81,7 @@ export default {
   continue: 'Continue to checkout',
   projectLimit:
     'Upgrade to create more folders and keep organizing your workspace.',
-  fileLimit: 'Upgrade for more storage and room for all of your documents.',
+  fileLimit: 'Upgrade to keep adding documents.',
   chatLimit:
     'Upgrade to keep creating agent chats with access to every AI model.',
   smartModels: 'Upgrade to use Rox’s most capable AI models.',
@@ -99,4 +99,8 @@ export default {
     other:
       'You’ve used {{count}} AI image processing requests today. Upgrade for higher limits.',
   },
+  agentNotIncluded: 'Rox AI isn’t included',
+  agentNotIncludedHint:
+    'Agent accounts don’t include Rox AI. Use your own model key.',
+  gotIt: 'Got it',
 };

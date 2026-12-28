@@ -135,7 +135,7 @@ impl From<SessionAutoArchive> for SessionAutoArchiveResponse {
     )
 )]
 /// Read which triggers archive the caller's sessions by default.
-#[tracing::instrument(skip_all, fields(actor = %caller.acting_entity()), err(Debug))]
+#[tracing::instrument(skip_all, err(Debug))]
 pub async fn get_auto_archive_preferences<
     T: AutoArchive,
     Access: EntityAccessService,
@@ -167,7 +167,6 @@ pub async fn get_auto_archive_preferences<
 #[tracing::instrument(
     skip_all,
     fields(
-        actor = %caller.acting_entity(),
         on_pull_request_merged = request.on_pull_request_merged,
         on_runtime_closed = request.on_runtime_closed,
     ),

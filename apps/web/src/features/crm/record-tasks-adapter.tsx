@@ -6,6 +6,7 @@ import {
   TasksViewProvider,
   useTasksView,
 } from '@app/features/tasks-view/tasks-view-context';
+import type { TaskCreateOptions } from '@app/features/tasks-view/types';
 import { t } from '@app/lib/i18n';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import EmptyStateTasksGraphic from '@design/empty-state-tasks.svg';
@@ -20,7 +21,8 @@ import {
 import { RecordSection } from './components/record-section';
 import { useOptionalCrmWorkspace } from './context/workspace-context';
 import type { CrmRecordScope } from './core/record';
-import { crmTaskComposerContext } from './task-composer';
+import { whenListFails } from './primitives/list-failure';
+import { crmRecordTaskComposerContext } from './task-composer';
 
 /**
  * The record's Tasks tab: the production Tasks list, scoped to tasks
@@ -29,9 +31,30 @@ import { crmTaskComposerContext } from './task-composer';
  * company, also through any of its contacts). It owns its tag sets because a
  * standalone record has no list provider above it.
  */
-export function CrmRecordTasks(props: { scope: CrmRecordScope }) {
+export function CrmRecordTasks(props: {
+  scope: CrmRecordScope;
+  onFailure?: () => void;
+}) {
   const layout = useSplitLayout();
   const workspace = useOptionalCrmWorkspace();
+
+  // A task made here is about the record, a subtask of one of its tasks too.
+  const composeTask = (scope: CrmRecordScope, options?: TaskCreateOptions) => {
+    layout.popoverSplit({
+      type: 'component',
+      id: 'task-compose',
+      params: {
+        initialDueDate: options?.dueDate,
+        // Record identity/associations must survive a restart; they cannot
+        // live only in a create callback.
+        composerContext: crmRecordTaskComposerContext(
+          scope,
+          options?.composerContext
+        ),
+      },
+    });
+  };
+
   return (
     <Show when={props.scope} keyed>
       {(scope) => (
@@ -61,6 +84,7 @@ export function CrmRecordTasks(props: { scope: CrmRecordScope }) {
               return true;
             }}
             onCloseTask={() => {}}
+            onCreateTask={(options) => composeTask(scope, options)}
             sourceFactory={(state, options) =>
               useTasksDataSource(state, {
                 ...options,
@@ -68,7 +92,10 @@ export function CrmRecordTasks(props: { scope: CrmRecordScope }) {
               })
             }
           >
-            <RecordTasksBody scope={scope} />
+            <RecordTasksBody
+              onCreateTask={() => composeTask(scope)}
+              onFailure={() => props.onFailure?.()}
+            />
           </TasksViewProvider>
         </TagSetsQueryProvider>
       )}
@@ -76,22 +103,13 @@ export function CrmRecordTasks(props: { scope: CrmRecordScope }) {
   );
 }
 
-function RecordTasksBody(props: { scope: CrmRecordScope }) {
+function RecordTasksBody(props: {
+  onCreateTask: () => void;
+  onFailure: () => void;
+}) {
   const { state, setState, source } = useTasksView();
-  const layout = useSplitLayout();
+  whenListFails(() => !!source.error(), props.onFailure);
   let listElement: HTMLDivElement | undefined;
-
-  const composeTask = () => {
-    layout.popoverSplit({
-      type: 'component',
-      id: 'task-compose',
-      params: {
-        // Record identity/associations must survive a restart; they cannot
-        // live only in a create callback.
-        composerContext: crmTaskComposerContext(props.scope),
-      },
-    });
-  };
 
   return (
     <RecordSection
@@ -100,7 +118,10 @@ function RecordTasksBody(props: { scope: CrmRecordScope }) {
       onSearchChange={(search) => setState('search', search)}
       onSearchEscape={() => listElement?.focus()}
       actions={<TasksControls />}
-      createAction={{ label: t('crmExtra.newTask'), onClick: composeTask }}
+      createAction={{
+        label: t('crmExtra.newTask'),
+        onClick: props.onCreateTask,
+      }}
       toolbarCreate
     >
       <ContentScale>
@@ -111,7 +132,10 @@ function RecordTasksBody(props: { scope: CrmRecordScope }) {
           errorContent={
             <CrmListError
               title={t('crmExtra.tasksFailed')}
-              onRetry={() => source.refresh()}
+              onRetry={() => {
+                props.onFailure();
+                return source.refresh();
+              }}
             />
           }
           emptyContent={
@@ -127,7 +151,10 @@ function RecordTasksBody(props: { scope: CrmRecordScope }) {
                 title={t('crmExtra.noTasks')}
                 graphic={EmptyStateTasksGraphic}
                 description={t('crmExtra.noTasksHint')}
-                action={{ label: t('crmExtra.newTask'), onClick: composeTask }}
+                action={{
+                  label: t('crmExtra.newTask'),
+                  onClick: props.onCreateTask,
+                }}
               />
             )
           }

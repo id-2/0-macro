@@ -21,8 +21,8 @@ use skills_registry_core::{
         SkillSessionAction, SkillSessionJournalEntry, ToggleRegisteredSkillResponse,
     },
     ports::{
-        NewSkillRecord, SkillUpdatePlan, SkillsRegistryRepository, StoredBoundSkill,
-        StoredRuntimeSkill, StoredSessionJournalRow,
+        NewRevisionBody, NewSkillRecord, SkillUpdatePlan, SkillsRegistryRepository,
+        StoredBoundSkill, StoredRuntimeSkill, StoredSessionJournalRow,
     },
     starter_catalog::StarterSkillSeed,
 };
@@ -566,8 +566,13 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
             .ok_or(SkillRegistryError::NotFound)?;
 
         let new_revision_id = if let Some(rev) = &plan.new_revision {
-            sqlx::query!(
-                r#"
+            match &rev.body {
+                NewRevisionBody::Replaced {
+                    markdown_body,
+                    content_sha256,
+                } => {
+                    sqlx::query!(
+                        r#"
                 INSERT INTO skill_revisions (
                     id, skill_id, revision_number, content_sha256, markdown_body,
                     frontmatter_json, created_by, created_at
@@ -576,16 +581,43 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
                 FROM skill_revisions
                 WHERE skill_id = $2
                 "#,
-                rev.revision_id,
-                skill_id,
-                rev.content_sha256,
-                rev.markdown_body,
-                rev.frontmatter_json,
-                rev.created_by,
-                now,
-            )
-            .execute(&mut *tx)
-            .await
+                        rev.revision_id,
+                        skill_id,
+                        content_sha256,
+                        markdown_body,
+                        rev.frontmatter_json,
+                        rev.created_by,
+                        now,
+                    )
+                    .execute(&mut *tx)
+                    .await
+                }
+                // A separate statement after the lock, so it sees an edit that
+                // committed while this one waited.
+                NewRevisionBody::Latest => {
+                    sqlx::query!(
+                        r#"
+                        INSERT INTO skill_revisions (
+                            id, skill_id, revision_number, content_sha256, markdown_body,
+                            frontmatter_json, created_by, created_at
+                        )
+                        SELECT $1, latest.skill_id, latest.revision_number + 1,
+                               latest.content_sha256, latest.markdown_body, $3, $4, $5
+                        FROM skill_revisions latest
+                        WHERE latest.skill_id = $2
+                        ORDER BY latest.revision_number DESC
+                        LIMIT 1
+                        "#,
+                        rev.revision_id,
+                        skill_id,
+                        rev.frontmatter_json,
+                        rev.created_by,
+                        now,
+                    )
+                    .execute(&mut *tx)
+                    .await
+                }
+            }
             .map_err(map_db_error)?;
             Some(rev.revision_id)
         } else {
@@ -1036,7 +1068,11 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
                 r.markdown_body,
                 COALESCE(NOT d.value -> 'unavailable' ? s.id::text, TRUE)
                     AND COALESCE(ui.enabled, ti.enabled, NOT d.value -> 'off' ? s.id::text, TRUE)
-                    AS "runtime_enabled!"
+                    AS "runtime_enabled!",
+                (
+                    s.scope_kind = 'team'
+                    AND NOT EXISTS (SELECT 1 FROM caller_teams ct WHERE ct.team_id = s.owner_team_id)
+                ) AS "left_owning_team!"
             FROM skill_session_journal j
             JOIN skills s ON s.id = j.skill_id
             JOIN skill_revisions r ON r.id = j.revision_id
@@ -1085,7 +1121,7 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
                 content_sha256: row.content_sha256,
                 markdown_body: row.markdown_body,
                 runtime_enabled: row.runtime_enabled,
-                is_archived: row.archived_at.is_some(),
+                is_unavailable: row.archived_at.is_some() || row.left_owning_team,
             });
         }
         Ok(out)
@@ -1241,6 +1277,7 @@ impl SkillsRegistryRepository for PgSkillsRegistryRepo {
             WHERE b.target_kind = $2
               AND b.target_id = $3
               AND s.archived_at IS NULL
+              AND (s.scope_kind <> 'team' OR s.owner_team_id IN (SELECT team_id FROM caller_teams))
               AND COALESCE(NOT d.value -> 'unavailable' ? s.id::text, TRUE)
               AND COALESCE(ui.enabled, ti.enabled, NOT d.value -> 'off' ? s.id::text, TRUE)
             ORDER BY b.created_at ASC

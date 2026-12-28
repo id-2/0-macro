@@ -25,8 +25,10 @@ rox_config = { workspace = true }
 rox_entrypoint = { workspace = true }
 rox_env = { workspace = true }
 rox_env_var = { workspace = true }
+rox_rpc = { workspace = true }
 rox_tower_layers = { workspace = true }
 rox_user_id = { workspace = true }
+email_service_rpc = { workspace = true }
 email_types = { workspace = true }
 opentelemetry = { workspace = true, features = ["trace"] }
 rdkafka = { workspace = true }
@@ -64,4 +66,5 @@ service_urls = {workspace = true}
 [dev-dependencies]
 feature_flags_core = { workspace = true, features = ["test-utils"] }
 rox_db_migrator = { workspace = true }
+tonic = { workspace = true }
 wiremock = { workspace = true }

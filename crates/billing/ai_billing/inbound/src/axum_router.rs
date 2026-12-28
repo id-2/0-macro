@@ -1,29 +1,26 @@
 //! HTTP API for AI billing: the payer's position, overage settings, credit
-//! purchases, the plan catalog, and the internal settle and subscription-period
-//! hooks.
+//! purchases, and the plan catalog.
 
 use ai_billing_core::{
     AUTO_RELOAD_DEFAULT_MINIMUM_CENTS, AUTO_RELOAD_DEFAULT_TARGET_CENTS,
     AUTO_RELOAD_TARGET_MAX_CENTS, AiPricing, AutoReloadThresholds, BillingError, BillingService,
     CREDIT_PACKS_CENTS, CreditPurchaseStatus, OVERAGE_LIMIT_MAX_CENTS, OVERAGE_LIMIT_MIN_CENTS,
-    PaymentGateway, PlanTermsByTier, PlanTermsSource, PlanTier, SubscriptionScope, UsageSnapshot,
+    PlanTermsByTier, PlanTermsSource, PlanTier, UsageSnapshot,
 };
 use axum::{
     Json, Router,
-    extract::{FromRef, Query, State},
+    extract::{FromRef, State},
     http::{HeaderMap, StatusCode, Uri, header::ORIGIN},
     response::{IntoResponse, Response},
     routing::{get, patch, post},
 };
-use chrono::{DateTime, Utc};
-use rox_user_id::user_id::RoxUserIdStr;
-use rox_uuid::Uuid;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use utoipa::{IntoParams, ToSchema};
+use utoipa::ToSchema;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::NotAccountManager,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
 
@@ -223,50 +220,11 @@ pub struct CreditCheckoutResponse {
     pub url: String,
 }
 
-/// Request body for [`settle_handler`].
-#[derive(Debug, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct SettleRequest {
-    /// Any user billed to the payer to settle.
-    pub user_id: String,
-}
-
-/// Query for [`subscription_period_handler`].
-#[derive(Debug, Deserialize, IntoParams)]
-#[into_params(parameter_in = Query)]
-#[serde(rename_all = "camelCase")]
-pub struct SubscriptionPeriodQuery {
-    /// The payer's Stripe customer.
-    pub customer_id: String,
-    /// The team whose subscription to read. Absent for the personal subscription.
-    pub team_id: Option<Uuid>,
-}
-
-/// Response for [`subscription_period_handler`].
-#[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct SubscriptionPeriodResponse {
-    /// First instant of the period.
-    pub start: DateTime<Utc>,
-    /// First instant after the period.
-    pub end: DateTime<Utc>,
-}
-
-fn scope_from_query(team_id: Option<Uuid>) -> SubscriptionScope {
-    match team_id {
-        Some(team_id) => SubscriptionScope::Team { team_id },
-        None => SubscriptionScope::Personal,
-    }
-}
-
-/// Router state: the billing service, the payment gateway the internal
-/// subscription-period read uses, the configured pricing the catalog
+/// Router state: the billing service, the configured pricing the catalog
 /// publishes, and the authorization state the extractors need.
-pub struct AiBillingRouterState<B, P, Auth> {
+pub struct AiBillingRouterState<B, Auth> {
     /// The billing service.
     pub service: Arc<B>,
-    /// The payment gateway that answers subscription-period reads.
-    pub payments: Arc<P>,
     /// The pricing the host composed the billing service with.
     pub pricing: AiPricing,
     /// The owner's changes to the plans the catalog publishes.
@@ -275,11 +233,10 @@ pub struct AiBillingRouterState<B, P, Auth> {
     pub authorization_state: RoxAuthorizationState<Auth>,
 }
 
-impl<B, P, Auth> Clone for AiBillingRouterState<B, P, Auth> {
+impl<B, Auth> Clone for AiBillingRouterState<B, Auth> {
     fn clone(&self) -> Self {
         Self {
             service: self.service.clone(),
-            payments: self.payments.clone(),
             pricing: self.pricing,
             plan_terms: self.plan_terms.clone(),
             authorization_state: self.authorization_state.clone(),
@@ -287,35 +244,34 @@ impl<B, P, Auth> Clone for AiBillingRouterState<B, P, Auth> {
     }
 }
 
-impl<B, P, Auth> FromRef<AiBillingRouterState<B, P, Auth>> for AiPricing {
-    fn from_ref(state: &AiBillingRouterState<B, P, Auth>) -> Self {
+impl<B, Auth> FromRef<AiBillingRouterState<B, Auth>> for AiPricing {
+    fn from_ref(state: &AiBillingRouterState<B, Auth>) -> Self {
         state.pricing
     }
 }
 
-impl<B, P, Auth> FromRef<AiBillingRouterState<B, P, Auth>> for Arc<dyn PlanTermsSource> {
-    fn from_ref(state: &AiBillingRouterState<B, P, Auth>) -> Self {
+impl<B, Auth> FromRef<AiBillingRouterState<B, Auth>> for Arc<dyn PlanTermsSource> {
+    fn from_ref(state: &AiBillingRouterState<B, Auth>) -> Self {
         state.plan_terms.clone()
     }
 }
 
-impl<B, P, Auth> FromRef<AiBillingRouterState<B, P, Auth>> for Arc<B> {
-    fn from_ref(state: &AiBillingRouterState<B, P, Auth>) -> Self {
+impl<B, Auth> FromRef<AiBillingRouterState<B, Auth>> for Arc<B> {
+    fn from_ref(state: &AiBillingRouterState<B, Auth>) -> Self {
         state.service.clone()
     }
 }
 
-impl<B, P, Auth> FromRef<AiBillingRouterState<B, P, Auth>> for RoxAuthorizationState<Auth> {
-    fn from_ref(state: &AiBillingRouterState<B, P, Auth>) -> Self {
+impl<B, Auth> FromRef<AiBillingRouterState<B, Auth>> for RoxAuthorizationState<Auth> {
+    fn from_ref(state: &AiBillingRouterState<B, Auth>) -> Self {
         state.authorization_state.clone()
     }
 }
 
 /// Build the AI billing router.
-pub fn ai_billing_router<B, P, Auth, S>(state: AiBillingRouterState<B, P, Auth>) -> Router<S>
+pub fn ai_billing_router<B, Auth, S>(state: AiBillingRouterState<B, Auth>) -> Router<S>
 where
     B: BillingService,
-    P: PaymentGateway,
     Auth: RoxAuthorizationService,
     S: Send + Sync + Clone + 'static,
 {
@@ -337,14 +293,6 @@ where
         .route(
             "/ai-billing/credits/purchase",
             post(purchase_credits_handler::<B, Auth>),
-        )
-        .route(
-            "/internal/ai-billing/settle",
-            post(settle_handler::<B, Auth>),
-        )
-        .route(
-            "/internal/ai-billing/subscription-period",
-            get(subscription_period_handler::<B, P, Auth>),
         )
         .with_state(state)
 }
@@ -390,7 +338,7 @@ fn error_response(e: BillingError) -> Response {
     ),
     tag = "ai_billing"
 )]
-#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.rox_user_id))]
+#[tracing::instrument(skip(service, user))]
 pub async fn get_summary_handler<B: BillingService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<B>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
@@ -486,10 +434,10 @@ fn plan_catalog(pricing: AiPricing, terms: &PlanTermsByTier) -> PlanCatalogRespo
     ),
     tag = "ai_billing"
 )]
-#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.rox_user_id))]
+#[tracing::instrument(skip(service, user))]
 pub async fn update_overage_handler<B: BillingService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<B>>,
-    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, NotAccountManager<UserOrInternal>>,
     Json(req): Json<UpdateOverageRequest>,
 ) -> Response {
     match service
@@ -523,10 +471,10 @@ pub async fn update_overage_handler<B: BillingService, Auth: RoxAuthorizationSer
     ),
     tag = "ai_billing"
 )]
-#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.rox_user_id))]
+#[tracing::instrument(skip(service, user))]
 pub async fn update_auto_reload_handler<B: BillingService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<B>>,
-    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, NotAccountManager<UserOrInternal>>,
     Json(req): Json<UpdateAutoReloadRequest>,
 ) -> Response {
     match service
@@ -582,10 +530,10 @@ pub struct CreditPurchaseResponse {
     ),
     tag = "ai_billing"
 )]
-#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.rox_user_id, cents = req.amount_cents))]
+#[tracing::instrument(skip(service, user), fields(cents = req.amount_cents))]
 pub async fn purchase_credits_handler<B: BillingService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<B>>,
-    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, NotAccountManager<UserOrInternal>>,
     Json(req): Json<CreditPurchaseRequestBody>,
 ) -> Response {
     let user_id = &user.authorization.user.rox_user_id;
@@ -624,10 +572,10 @@ pub async fn purchase_credits_handler<B: BillingService, Auth: RoxAuthorizationS
     ),
     tag = "ai_billing"
 )]
-#[tracing::instrument(skip(service, user, req), fields(user_id = %user.authorization.user.rox_user_id, cents = req.amount_cents))]
+#[tracing::instrument(skip(service, user, req), fields(cents = req.amount_cents))]
 pub async fn create_credit_checkout_handler<B: BillingService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<B>>,
-    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, NotAccountManager<UserOrInternal>>,
     headers: HeaderMap,
     Json(req): Json<CreditCheckoutRequestBody>,
 ) -> Response {
@@ -644,93 +592,6 @@ pub async fn create_credit_checkout_handler<B: BillingService, Auth: RoxAuthoriz
         .await
     {
         Ok(url) => Json(CreditCheckoutResponse { url }).into_response(),
-        Err(e) => error_response(e),
-    }
-}
-
-/// Settle a payer's AI billing. Internal services only; called by the usage
-/// recorder in other services when a payer has usage past their allowance.
-#[utoipa::path(
-    post,
-    path = "/internal/ai-billing/settle",
-    operation_id = "settle_ai_billing",
-    request_body = SettleRequest,
-    responses(
-        (status = 204, description = "Settled"),
-        (status = 400, description = "Invalid user id", body = AiBillingErrorBody),
-        (status = 401, description = "Unauthorized"),
-        (status = 500, description = "Internal server error", body = AiBillingErrorBody),
-    ),
-    tag = "ai_billing"
-)]
-#[tracing::instrument(skip(service, _internal), fields(user_id = %req.user_id))]
-pub async fn settle_handler<B: BillingService, Auth: RoxAuthorizationService>(
-    State(service): State<Arc<B>>,
-    _internal: RoxAuthorizationExtractor<Auth, InternalOnly>,
-    Json(req): Json<SettleRequest>,
-) -> Response {
-    let user_id = match RoxUserIdStr::try_from(req.user_id) {
-        Ok(id) => id,
-        Err(e) => {
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(AiBillingErrorBody {
-                    error: format!("invalid user id: {e}"),
-                }),
-            )
-                .into_response();
-        }
-    };
-    match service.settle(&user_id).await {
-        Ok(()) => StatusCode::NO_CONTENT.into_response(),
-        // A declined card is reported through the payer's snapshot, not to
-        // the internal caller.
-        Err(BillingError::Payment(_) | BillingError::NoStripeCustomer) => {
-            StatusCode::NO_CONTENT.into_response()
-        }
-        Err(e) => error_response(e),
-    }
-}
-
-/// The current period of a Stripe customer's non-canceled subscription in the
-/// personal or team scope, preferring an active or trialing one. Internal
-/// services only; the document cognition service reads it when a payer's stored
-/// period is missing or ended.
-#[utoipa::path(
-    get,
-    path = "/internal/ai-billing/subscription-period",
-    operation_id = "get_ai_billing_subscription_period",
-    params(SubscriptionPeriodQuery),
-    responses(
-        (status = 200, description = "Current subscription period", body = SubscriptionPeriodResponse),
-        (status = 204, description = "No non-canceled subscription in scope"),
-        (status = 401, description = "Unauthorized"),
-        (status = 500, description = "Internal server error", body = AiBillingErrorBody),
-    ),
-    tag = "ai_billing"
-)]
-#[tracing::instrument(skip(state, _internal))]
-pub async fn subscription_period_handler<B, P, Auth>(
-    State(state): State<AiBillingRouterState<B, P, Auth>>,
-    _internal: RoxAuthorizationExtractor<Auth, InternalOnly>,
-    Query(query): Query<SubscriptionPeriodQuery>,
-) -> Response
-where
-    B: BillingService,
-    P: PaymentGateway,
-    Auth: RoxAuthorizationService,
-{
-    match state
-        .payments
-        .subscription_period(&query.customer_id, scope_from_query(query.team_id))
-        .await
-    {
-        Ok(Some(period)) => Json(SubscriptionPeriodResponse {
-            start: period.start,
-            end: period.end,
-        })
-        .into_response(),
-        Ok(None) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => error_response(e),
     }
 }

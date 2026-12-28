@@ -1,4 +1,9 @@
 import { HomeListEntity } from '@app/features/home/components/HomeListEntity';
+import { setGlobalSplitManager } from '@app/signal/splitLayout';
+import type {
+  SplitId,
+  SplitManager,
+} from '@components/app/split-layout/layoutManager';
 import { publishSessionActivity } from '@core/agent-session/session-activity';
 import {
   attachGlobalDOMScope,
@@ -6,6 +11,8 @@ import {
   useHotkeyDOMScope,
 } from '@core/hotkey/hotkeys';
 import { setActiveScope } from '@core/hotkey/state';
+import { queryClient } from '@queries/client';
+import { pullRequestMentionKeys } from '@queries/storage/keys';
 import {
   cleanup,
   fireEvent,
@@ -36,7 +43,16 @@ import {
 import { AgentsSidebar } from './AgentsSidebar';
 
 const openWithSplit = vi.fn();
+const router = vi.hoisted(() => ({
+  open: vi.fn(),
+  navigatePane: vi.fn(),
+  preload: vi.fn(),
+}));
 const openExternalUrl = vi.hoisted(() => vi.fn());
+const prDetail = {
+  id: 'pr-detail',
+  params: { foreignEntityId: 'pr-entity' },
+};
 const unreadFilter = vi.hoisted(() => vi.fn(() => false));
 const sidebarState = vi.hoisted(() => ({ agentUpdates: false, touch: false }));
 const actionLists = vi.hoisted(
@@ -53,7 +69,12 @@ vi.mock('@core/mobile/isTouchDevice', () => ({
   isTouchDevice: () => sidebarState.touch,
 }));
 vi.mock('@components/app/split-layout/layout', () => ({
-  useSplitLayout: () => ({ openWithSplit }),
+  useSplitLayout: () => ({ openWithSplit, preloadContent: vi.fn() }),
+}));
+// Pull requests open through the split router, as other Macro items do.
+vi.mock('@app/lib/split-router', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useOptionalSplitRouter: () => router,
 }));
 vi.mock('@core/util/url', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@core/util/url')>()),
@@ -73,7 +94,7 @@ vi.mock('@entity', () => ({
 }));
 vi.mock('@entity/utils/filter', () => ({ unreadFilterFn: unreadFilter }));
 vi.mock('@components/app/GlobalAppState', () => ({
-  useGlobalNotificationSource: () => ({ mutedEntities: () => [] }),
+  useGlobalNotificationSource: () => ({ mutePreferences: () => new Map() }),
 }));
 vi.mock('@core/component/ContextMenu', () => ({
   MenuItem: (props: { text: string; onClick?: () => void }) => (
@@ -105,6 +126,7 @@ afterEach(() => {
   cleanup();
   motionStyles.remove();
   localStorage.clear();
+  queryClient.clear();
   unreadFilter.mockReturnValue(false);
   sidebarState.agentUpdates = false;
   sidebarState.touch = false;
@@ -298,7 +320,7 @@ describe('mixed Agents sidebar', () => {
       'Беседа',
       'Рабочий агент',
       'Агент для кода',
-      'Рутина',
+      'Автоматизация',
     ]);
     expect(
       menuItems.map((item) => item.getAttribute('aria-describedby'))
@@ -423,7 +445,7 @@ describe('mixed Agents sidebar', () => {
 
     expect(badge()).toBeNull();
     fireEvent.keyDown(
-      await openOption('Показать скрытые запуски рутин', 'menuitemcheckbox'),
+      await openOption('Показать скрытые запуски автоматизаций', 'menuitemcheckbox'),
       { key: 'Enter' }
     );
     await waitFor(() => expect(change).toHaveBeenLastCalledWith(true));
@@ -601,7 +623,12 @@ describe('Open PRs sidebar section', () => {
       within(section)
         .getAllByRole('button')
         .map((row) => row.getAttribute('aria-label'))
-    ).toEqual(['Add tests', 'Fix build']);
+    ).toEqual([
+      'Add tests',
+      'Открыть pull request #43 (Черновик)',
+      'Fix build',
+      'Открыть pull request #42 (Открыт)',
+    ]);
     expect(within(section).getByText('#42')).toBeTruthy();
     expect(
       within(section).getAllByText('macro-inc/macro · fix/build')
@@ -740,19 +767,26 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
       pullRequestUrl: 'https://github.com/macro-inc/macro/pull/42',
       pullRequestState: 'open',
     });
-    const pr = screen.getByRole('link', {
-      name: 'Открыть pull request #42 (Открыт) на GitHub',
+    const pr = screen.getByRole('button', {
+      name: 'Открыть pull request #42 (Открыт)',
     });
-    expect(pr.getAttribute('href')).toBe(
-      'https://github.com/macro-inc/macro/pull/42'
-    );
-    expect(pr.closest('button')).toBeNull();
+    expect(pr.getAttribute('href')).toBeNull();
     expect(view.container.querySelector('[data-kind="code"]')).toBeTruthy();
     expect(screen.getByText('#42')).toBeTruthy();
     expect(screen.queryByText('Открыт')).toBeNull();
+    // Macro has not synced it, so it opens on GitHub.
+    queryClient.setQueryData(
+      pullRequestMentionKeys.byGithubKey('macro-inc/macro/pull/42').queryKey,
+      null
+    );
     fireEvent.mouseDown(pr, { button: 0, detail: 1 });
     fireEvent.click(pr);
     expect(open).not.toHaveBeenCalled();
+    expect(router.navigatePane).not.toHaveBeenCalled();
+    expect(router.open).not.toHaveBeenCalled();
+    expect(openExternalUrl).toHaveBeenLastCalledWith(
+      'https://github.com/macro-inc/macro/pull/42'
+    );
     fireEvent.click(session, { shiftKey: true });
     expect(open).toHaveBeenCalledOnce();
     const newSplit =
@@ -766,8 +800,8 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
       pullRequestState: 'merged',
     });
     expect(
-      screen.getByRole('link', {
-        name: 'Открыть pull request #42 (Влит) на GitHub',
+      screen.getByRole('button', {
+        name: 'Открыть pull request #42 (Влит)',
       })
     ).toBeTruthy();
     expect(screen.getByText('#42')).toBeTruthy();
@@ -865,7 +899,7 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
       pullRequestUrl: 'https://github.com/macro-inc/macro/pull/42',
     });
     expect(
-      screen.getByRole('link', { name: 'Открыть pull request #42 на GitHub' })
+      screen.getByRole('button', { name: 'Открыть pull request #42' })
     ).toBeTruthy();
     expect(screen.queryByText('Открыт')).toBeNull();
   });
@@ -926,7 +960,7 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
     ).toBeNull();
   });
 
-  it('opens a synced PR on GitHub without activating its session', () => {
+  it('opens a synced PR in its PR view without activating its session', () => {
     const { setEntity, open } = setup();
     setEntity({
       ...conversation,
@@ -934,17 +968,71 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
       pullRequestId: 'pr-entity',
       pullRequestState: 'merged',
     });
-    openWithSplit.mockClear();
-    fireEvent.click(
-      screen.getByRole('link', {
-        name: 'Открыть pull request #42 (Влит) на GitHub',
-      })
+    queryClient.setQueryData(
+      pullRequestMentionKeys.foreignEntity('pr-entity').queryKey,
+      {
+        id: 'pr-entity',
+        foreignEntityId: 'macro-inc/macro/pull/42',
+        foreignEntitySource: 'github_pull_request',
+        metadata: {},
+        createdAt: '',
+        updatedAt: '',
+        storedForAuthEntity: '',
+        storedForId: '',
+      }
     );
+    router.open.mockClear();
+    router.navigatePane.mockClear();
+    openExternalUrl.mockClear();
+    // The row sits outside any split: the PR opens in the active split,
+    // which takes the focus as an in-place open does.
+    const activate = vi.fn();
+    const [room, setRoom] = createSignal(true);
+    setGlobalSplitManager({
+      canAppendSplit: room,
+      canSplit: () => false,
+      activeSplit: () => ({
+        id: 'split-active' as SplitId,
+        activate,
+        isPopover: () => false,
+      }),
+    } as unknown as SplitManager);
+    const pr = screen.getByRole('button', {
+      name: 'Открыть pull request #42 (Влит)',
+    });
+    // A button, not a GitHub link: it opens as other Macro items do.
+    expect(pr.getAttribute('href')).toBeNull();
+    fireEvent.click(pr);
     expect(open).not.toHaveBeenCalled();
-    expect(openExternalUrl).toHaveBeenLastCalledWith(
-      'https://github.com/macro-inc/macro/pull/42'
+    expect(router.navigatePane).toHaveBeenCalledWith(
+      'split-active',
+      { location: { route: { matches: [expect.anything(), prDetail] } } },
+      { meta: { referredFrom: surface === 'home' ? 'home' : 'agents' } }
     );
-    expect(openWithSplit).not.toHaveBeenCalled();
+    expect(activate).toHaveBeenCalledOnce();
+    expect(router.open).not.toHaveBeenCalled();
+    expect(openExternalUrl).not.toHaveBeenCalled();
+
+    // Shift opens it beside, as Shift on the row opens the session beside.
+    fireEvent.click(pr, { shiftKey: true });
+    expect(router.open).toHaveBeenCalledWith(
+      { location: { route: { matches: [expect.anything(), prDetail] } } },
+      expect.objectContaining({ newPane: true, source: 'split-active' }),
+      expect.anything()
+    );
+
+    // With no room for another split, Shift opens it in place.
+    setRoom(false);
+    router.open.mockClear();
+    router.navigatePane.mockClear();
+    fireEvent.click(pr, { shiftKey: true });
+    expect(router.open).not.toHaveBeenCalled();
+    expect(router.navigatePane).toHaveBeenCalledWith(
+      'split-active',
+      expect.anything(),
+      expect.anything()
+    );
+    setGlobalSplitManager(undefined);
   });
 });
 

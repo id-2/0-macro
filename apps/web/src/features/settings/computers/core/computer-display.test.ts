@@ -1,6 +1,11 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import { ThrownResultError } from '@core/util/result';
 import type { ComputerStatus, SetupStep } from '@service-auth/computers';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   canTogglePower,
   computerFailureMessage,
@@ -8,6 +13,9 @@ import {
   offerFailure,
 } from './computer-display';
 import { hasReadings } from './computer-usage';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const waiting: ComputerStatus = {
   id: 'computer-capacity-test',

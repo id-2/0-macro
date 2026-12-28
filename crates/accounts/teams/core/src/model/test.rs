@@ -117,6 +117,8 @@ fn generic_email_domains_are_lowercase_and_sorted() {
 
 #[test]
 fn is_generic_email_domain_matches_generic_providers() {
+    // Every personal Rox account gets an address here.
+    assert!(is_generic_email_domain("rox.one"));
     assert!(is_generic_email_domain("gmail.com"));
     assert!(is_generic_email_domain("hotmail.co.uk"));
     assert!(is_generic_email_domain("zoho.com"));
@@ -131,7 +133,6 @@ fn is_generic_email_domain_is_case_insensitive() {
 
 #[test]
 fn is_generic_email_domain_allows_company_domains() {
-    assert!(!is_generic_email_domain("rox.one"));
     assert!(!is_generic_email_domain("example.org"));
     assert!(!is_generic_email_domain("gmail.com.evil.com"));
 }

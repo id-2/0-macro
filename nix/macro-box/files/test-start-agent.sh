@@ -215,7 +215,7 @@ check 'B10 a template that declares no need boots on any image' start
 fresh
 start
 needs_muppet 1
-rm -rf "$root/case/runtime/node_modules/@macro-inc"
+rm -rf "$root/case/runtime/node_modules/@rox-one"
 : >"$root/bun.ran"
 MUPPET_CREDENTIALS_FILE=$root/case/agent.env bash "$root/case/start-agent" run 2>"$root/case/stderr" && code=0 || code=$?
 check 'B10 an image whose muppet declares no level has level 0' bash -c "[[ $code == 79 ]] && grep -q 'the image has 0' '$root/case/stderr'"

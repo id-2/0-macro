@@ -1,8 +1,9 @@
 import { t } from '@app/lib/i18n';
 import { arithmeticField } from '@app/lib/utils/arithmetic';
 import Trash from '@icon/system/regular/trash.svg';
-import { Button, Input, Scroll } from '@ui';
+import { Button, Input } from '@ui';
 import { createMemo, createSignal, For, Index, Show } from 'solid-js';
+import { BlockScroll } from './BlockScroll';
 import {
   type BlockRules,
   conditionsMatchFields,
@@ -139,7 +140,7 @@ export function BlockRuleEditor(props: {
     props.onApply(next);
   }
   return (
-    <Scroll>
+    <BlockScroll>
       <div
         class="ph-no-capture mx-auto flex max-w-2xl flex-col gap-4 p-4 text-sm"
         onKeyDown={(e) => {
@@ -398,6 +399,6 @@ export function BlockRuleEditor(props: {
           </Button>
         </div>
       </div>
-    </Scroll>
+    </BlockScroll>
   );
 }
