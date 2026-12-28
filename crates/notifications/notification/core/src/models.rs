@@ -20,6 +20,7 @@ use crate::models::{apple::APNSPushNotification, queue_message::EmailContent};
 use chrono::{DateTime, Utc};
 use entity_kind::Entity;
 pub use mobile::{DeviceEndpoint, HashedCollapseKey, NotifCollapseKey};
+use model_user::Language;
 pub use notification_state::{NotificationAction, NotificationState};
 use pagination_types::{CreatedAt, CursorVal, Identify, SortOn};
 pub use rate_limit_core::{RateLimitConfig, RateLimitExceeded, RateLimitKey, RateLimitResult};
@@ -500,6 +501,12 @@ pub trait NotificationExtIos: Notification {
         entity: &Entity<'_>,
         notification_id: uuid::Uuid,
     ) -> Option<APNSPushNotification<Self::NotifData>>;
+    /// The push title in each language it is written in besides English. A
+    /// recipient whose language the server does not know, or that has no title
+    /// here, reads the one [`Self::as_apns`] builds.
+    fn localized_titles(&self) -> Vec<(Language, String)> {
+        Vec::new()
+    }
     /// The setting that lets a user turn off this notification's mobile push.
     fn mobile_push_preference(&self) -> Option<MobilePushPreference> {
         None

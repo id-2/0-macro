@@ -18,6 +18,7 @@ aws-sdk-sqs = { workspace = true }
 chrono = { workspace = true }
 cowlike = { workspace = true }
 futures = { workspace = true }
+model_user = { workspace = true, features = ["sqlx"] }
 hmac = { workspace = true }
 rox_user_id = { workspace = true }
 rox_uuid = { workspace = true }

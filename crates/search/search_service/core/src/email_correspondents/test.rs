@@ -121,14 +121,17 @@ async fn scopes_to_readable_non_deleting_links_including_delegated_and_excludes_
         vec![
             SearchInbox {
                 link_id: own_link,
+                address: "inbox@example.com".to_string(),
                 deleting: false,
             },
             SearchInbox {
                 link_id: delegated_link,
+                address: "inbox@example.com".to_string(),
                 deleting: false,
             },
             SearchInbox {
                 link_id: deleting_link,
+                address: "inbox@example.com".to_string(),
                 deleting: true,
             },
         ],
@@ -137,6 +140,7 @@ async fn scopes_to_readable_non_deleting_links_including_delegated_and_excludes_
         "macro|bob@example.com".to_string(),
         vec![SearchInbox {
             link_id: stranger_link,
+            address: "inbox@example.com".to_string(),
             deleting: false,
         }],
     );
@@ -235,6 +239,7 @@ async fn suggests_automated_and_display_name_senders_and_filters_to_corecipients
         "macro|viewer@example.com".to_string(),
         vec![SearchInbox {
             link_id: link,
+            address: "inbox@example.com".to_string(),
             deleting: false,
         }],
     );
@@ -340,6 +345,7 @@ async fn short_queries_below_three_characters_do_not_query_opensearch() {
         "macro|viewer@example.com".to_string(),
         vec![SearchInbox {
             link_id: link,
+            address: "inbox@example.com".to_string(),
             deleting: false,
         }],
     );

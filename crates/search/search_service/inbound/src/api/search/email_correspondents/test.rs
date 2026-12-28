@@ -319,6 +319,7 @@ async fn route_isolates_links_and_records_safe_span_attributes() {
         "macro|alice@example.com".to_string(),
         vec![SearchInbox {
             link_id: alice_link,
+            address: "inbox@example.com".to_string(),
             deleting: false,
         }],
     );
@@ -326,6 +327,7 @@ async fn route_isolates_links_and_records_safe_span_attributes() {
         "macro|bob@example.com".to_string(),
         vec![SearchInbox {
             link_id: bob_link,
+            address: "inbox@example.com".to_string(),
             deleting: false,
         }],
     );

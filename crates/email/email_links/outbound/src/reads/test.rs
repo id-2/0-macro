@@ -250,15 +250,22 @@ async fn search_inboxes_flag_a_mailbox_being_disconnected(
     insert_delegation(&pool, PRIMARY, CHILD, leaving).await;
     crate::writes::mark_link_deleting(&pool, leaving).await?;
 
-    let inbox = |id, deleting| SearchInbox { id, deleting };
+    let inbox = |id, email_address: &str, deleting| SearchInbox {
+        id,
+        email_address: email_address.to_string(),
+        deleting,
+    };
     let mut owned = fetch_search_inboxes_for_rox_id(&pool, CHILD).await?;
     owned.sort_by_key(|inbox| inbox.id);
-    let mut expected = vec![inbox(kept, false), inbox(leaving, true)];
+    let mut expected = vec![
+        inbox(kept, "sharedbox@corp.test", false),
+        inbox(leaving, "second@corp.test", true),
+    ];
     expected.sort_by_key(|inbox| inbox.id);
     assert_eq!(owned, expected);
     assert_eq!(
         fetch_search_inboxes_for_rox_id(&pool, PRIMARY).await?,
-        [inbox(leaving, true)],
+        [inbox(leaving, "second@corp.test", true)],
         "a delegate sees the disconnect too"
     );
     Ok(())

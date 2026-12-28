@@ -60,7 +60,7 @@ vi.mock('@app/features/reminders/reminder-composer', () => ({}));
 vi.mock('@app/lib/analytics/posthog', () => ({
   useFeatureFlag: (flag: { key: string }) => () => ({
     enabled:
-      flag.key === 'enable-carousel-create-menu' &&
+      flag.key === 'enable-carousel-create-menu-v2' &&
       host.carouselFlag() === true,
   }),
 }));
@@ -68,7 +68,7 @@ vi.mock('@core/constant/featureFlags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@core/constant/featureFlags')>()),
   // Of the flags read untracked, only Slides is on, unless a test turns it off.
   isFeatureEnabled: (flag: { key?: string }) =>
-    flag.key === 'enable-slides' && host.slidesFlag,
+    flag.key === 'enable-slides-v2' && host.slidesFlag,
 }));
 vi.mock('@block-md/observability', () => ({}));
 vi.mock('@channel/CreateChannelModal', () => ({}));

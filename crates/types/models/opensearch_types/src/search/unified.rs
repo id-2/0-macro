@@ -130,6 +130,9 @@ pub struct UnifiedEmailSearchArgs {
     /// The inboxes whose labels the caller may read: their own and the ones
     /// they manage. Labels match, and come back on a hit, only in these.
     pub label_link_ids: Vec<String>,
+    /// The domains of the inboxes the caller reads. Every message there has
+    /// one in an address, so a bare word of one does not match by it.
+    pub own_domains: Vec<String>,
     /// Restricts hits to messages with any of these labels when non-empty.
     pub include_labels: Vec<String>,
     /// Drops hits on messages with any of these labels.

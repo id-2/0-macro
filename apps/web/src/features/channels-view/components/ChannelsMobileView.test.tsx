@@ -1,4 +1,9 @@
-import { t } from '@app/lib/i18n';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+  t,
+} from '@app/lib/i18n';
 import type { ChannelEntity } from '@entity/types/entity';
 import type { Notification } from '@entity/types/notification';
 import type { ChannelLabel } from '@service-storage/generated/schemas/channelLabel';
@@ -12,7 +17,16 @@ import {
 } from '@solidjs/testing-library';
 import { createMemo, createRoot, createSignal, For, type JSX } from 'solid-js';
 import { createStore } from 'solid-js/store';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { resolveChannelLabelMemberships } from '../core/smart-tags';
 import type { ChannelsDataSource } from '../queries';
 
@@ -138,6 +152,9 @@ vi.mock('./rail/hooks/useChannelRailActivity', () => ({
 
 import { ChannelsMobileView } from './ChannelsMobileView';
 import { channelsForMobileSection } from './rail/next/mobile/mobile-section-tabs';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const channel: ChannelEntity = {
   id: 'one',

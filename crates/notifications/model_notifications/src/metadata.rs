@@ -30,6 +30,7 @@ pub use invite_email::{
 };
 use mention_utils::parse::{ParsedXmlText, PlainTextFormatter, XmlFormatter};
 use model_owner::Owner;
+use model_user::Language;
 pub use notification_core::models::NotificationTitle;
 pub use password_access_request::PasswordAccessRequestedMetadata;
 pub use ping::{PingAgent, PingMessage, PingMetadata};
@@ -1681,6 +1682,11 @@ impl NotificationExtIos for AgentSessionSettledMetadata {
         NotifCollapseKey::new(Self::TYPE_NAME).append(&self.session.session_id.to_string())
     }
 
+    fn localized_titles(&self) -> Vec<(Language, String)> {
+        let russian = format!("{} завершил работу", self.session.bot_name);
+        vec![(Language::Russian, russian)]
+    }
+
     fn as_apns<'a>(
         &self,
         sender_id: Option<RoxUserIdStr<'a>>,
@@ -1696,6 +1702,11 @@ impl NotificationExtIos for AgentSessionWaitingForInputMetadata {
 
     fn collapse_key(&self, _entity: &Entity<'_>) -> NotifCollapseKey {
         NotifCollapseKey::new(Self::TYPE_NAME).append(&self.session.session_id.to_string())
+    }
+
+    fn localized_titles(&self) -> Vec<(Language, String)> {
+        let russian = format!("{} ждёт вашего ответа", self.session.bot_name);
+        vec![(Language::Russian, russian)]
     }
 
     fn as_apns<'a>(

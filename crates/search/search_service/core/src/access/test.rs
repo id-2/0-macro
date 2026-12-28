@@ -299,6 +299,24 @@ async fn the_email_attachment_filter_reaches_the_document_search() {
 }
 
 #[test]
+fn the_callers_domains_are_those_of_every_inbox_they_search() {
+    let inbox = |address: &str| SearchInbox {
+        link_id: Uuid::nil(),
+        address: address.to_string(),
+        deleting: false,
+    };
+    assert_eq!(
+        own_domains(&[
+            inbox("ana@Example.com"),
+            inbox("team@example.com"),
+            inbox("ana@example.org"),
+            inbox("not an address"),
+        ]),
+        ["example.com", "example.org"]
+    );
+}
+
+#[test]
 fn from_me_asks_for_mail_from_the_callers_own_inboxes() {
     let own = vec!["ana@example.com".to_string(), "ana@example.org".to_string()];
 

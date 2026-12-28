@@ -11,7 +11,8 @@ export type HomeWidgetId =
   | 'agents-mail'
   | 'pinned-bases'
   | 'crm-pipeline'
-  | 'today-calendar';
+  | 'today-calendar'
+  | 'feed';
 
 export type HomeWidgetSpan = '1/3' | '1/2' | '2/3' | 'full';
 

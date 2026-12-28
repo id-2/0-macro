@@ -31,6 +31,10 @@ pub struct UserApnsEndpoints {
     /// Android endpoints share the user's delivery/fallback decision with iOS.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub android_endpoints: Vec<String>,
+    /// The alert's title in this user's language, when it is not the one the
+    /// payload carries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
     /// State machine data if the ingress decision was indeterminate for this user.
     #[serde(default)]
     pub digest_state: Option<Box<BatchSend<PushNotificationsEnabled>>>,

@@ -1,3 +1,8 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 /**
  * @vitest-environment jsdom
  */
@@ -13,8 +18,19 @@ import { directoryChannel } from '@queries/channel/tests/directory-channel';
 import type { ChannelLabel } from '@service-storage/generated/schemas/channelLabel';
 import { cleanup, fireEvent, render, waitFor } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { SectionChannelsPicker } from './SectionChannelsDialog';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const LABEL: ChannelLabel = {
   id: 'label',

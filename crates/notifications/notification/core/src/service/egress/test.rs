@@ -19,7 +19,7 @@ fn ios_delivery_binds_the_destination_to_each_receiving_account() {
     };
     for email in ["alice@example.com", "bob@example.com"] {
         let recipient = RoxUserIdStr::try_from_email(email).unwrap();
-        let payload = serde_json::to_value(ios_notification(&template, &recipient)).unwrap();
+        let payload = serde_json::to_value(ios_notification(&template, &recipient, None)).unwrap();
         assert_eq!(payload["recipientId"], recipient.as_ref());
         assert_eq!(
             payload["navigation"],
@@ -55,6 +55,7 @@ fn notification(alert: Option<Alert>, push_type: PushType) -> FCMMessage<serde_j
         RoxUserIdStr::parse_from_str("macro|alice@example.com")
             .unwrap()
             .into_owned(),
+        None,
     )
 }
 

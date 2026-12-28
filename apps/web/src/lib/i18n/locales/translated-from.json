@@ -13962,12 +13962,12 @@
     "settingsNav.teamFeedOpen": "742b284aa6",
     "settingsNav.teamFeedSectionTitle": "e9dac5d63f",
     "settingsNav.teamFeedShowOnHome": "2f89004532",
-    "settingsNav.teamFeedShowOnHomeDescription": "67d909ba3c",
+    "settingsNav.teamFeedShowOnHomeDescription": "e2f2e46924",
     "settingsNav.teamFeedTitle": "035feaf544",
     "settingsNav.teamFeedViewCards": "a52fcbbc33",
     "settingsNav.teamFeedViewMode": "8e84f008a6",
-    "settingsNav.teamFeedViewModeDescription": "ccccacbd91",
-    "settingsNav.teamFeedViewRss": "3bcf9f2bf0",
+    "settingsNav.teamFeedViewModeDescription": "a872d42a0a",
+    "settingsNav.teamFeedViewRss": "6f202f54a7",
     "settingsNav.teamMembers": "7415638238",
     "settingsNav.teamSchedulingDescription": "b45bbde85f",
     "settingsNav.teamSchedulingLabel": "f06170ffcd",
@@ -20732,7 +20732,10 @@
     "home.teamDefaultHelp": "f106ed29f3",
     "home.teamDefaultSave": "181e1ccaf0",
     "home.teamDefaultSaved": "c778ee3a58",
-    "home.teamDefaultTitle": "3afbfa4d43"
+    "home.teamDefaultTitle": "3afbfa4d43",
+    "home.feedHint": "2de2bf095d",
+    "home.feedTitle": "396c3cb18f",
+    "settingsNav.teamFeedCategoriesAll": "ff1ab38fd0"
   },
   "exceptions": {
     "da": {

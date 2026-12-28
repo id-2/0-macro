@@ -5,6 +5,7 @@ publish = false
 version = "0.1.0"
 
 [dependencies]
+model_user = { workspace = true }
 chrono = { workspace = true }
 chrono-tz = { workspace = true }
 github_pr_notification_types = { workspace = true }
