@@ -164,6 +164,17 @@ pub trait ActionModesRepo: Send + Sync + 'static {
         now: DateTime<Utc>,
     ) -> impl Future<Output = Result<bool, Report>> + Send;
 
+    /// Move a request that is pending, or approved and not used yet, to
+    /// `status`: the call it was for ended without the owner's yes. One past
+    /// its time only becomes [`RequestStatus::Expired`].
+    fn take_back(
+        &self,
+        id: Uuid,
+        status: RequestStatus,
+        by: Option<&RoxUserIdStr<'static>>,
+        now: DateTime<Utc>,
+    ) -> impl Future<Output = Result<(), Report>> + Send;
+
     /// Use up one approval of exactly this content that is still in time,
     /// `id`'s or any. Of two calls at once one gets it.
     fn claim_approval(
@@ -224,6 +235,20 @@ pub trait AutomationRuns: Send + Sync + 'static {
 
     /// Say whether `run` waits for its owner.
     async fn set_waiting(&self, run: Uuid, waiting: bool) -> Result<(), Report>;
+}
+
+/// The calls of bots' turns that wait for their owner. Object-safe: the host
+/// of the turns implements it, and services hold it erased.
+#[async_trait]
+pub trait HeldCalls: Send + Sync + 'static {
+    /// Let whatever call waits on `request` hear that its owner `by` approved
+    /// or declined it. Nothing may be waiting; hearing it twice does nothing.
+    async fn answer(
+        &self,
+        request: &ActionRequest,
+        approved: bool,
+        by: &RoxUserIdStr<'static>,
+    ) -> Result<(), Report>;
 }
 
 /// Which items are skills, and which of them an owner turned off for a bot.

@@ -225,6 +225,15 @@ impl ActionModesRepo for OneBot {
     ) -> Result<bool, Report> {
         Ok(true)
     }
+    async fn take_back(
+        &self,
+        _: Uuid,
+        _: RequestStatus,
+        _: Option<&RoxUserIdStr<'static>>,
+        _: DateTime<Utc>,
+    ) -> Result<(), Report> {
+        Ok(())
+    }
     async fn claim_approval(
         &self,
         _: BotId,
