@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 156
 title: "fix(ai-editing): edit documents through the Rox gateway when its key is set"
 date: 2026-12-28
 area: "ai-editing"
@@ -20,7 +20,7 @@ source: written
 
 # fix(ai-editing): edit documents through the Rox gateway when its key is set
 
-[#0](https://github.com/rox-one/rox/pull/0).
+[#156](https://github.com/rox-one/rox/pull/156).
 
 ## Symptom
 
