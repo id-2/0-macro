@@ -72,4 +72,38 @@ export default {
   clearFilters: 'Clear filters',
   clearSearch: 'Clear search',
   showAll: 'Show all calls',
+  badgeAttended: 'attended',
+  badgeMissed: 'missed',
+  badgeUnattended: 'unattended',
+  inProgress: 'In progress',
+  noDuration: 'No duration',
+  tourVideo: 'Rox Calls',
+  tourPickUpTitle: 'Pick up the conversation',
+  tourPickUpBody:
+    'Find your recent calls here, alongside the work they relate to.',
+  tourDetailsTitle: 'Revisit the details',
+  tourDetailsBody:
+    'Open a call to review its available transcript and catch up on what was discussed.',
+  tourSidebar: 'Show the sidebar to continue',
+  tourMomentumTitle: 'Keep momentum',
+  tourMomentumBody:
+    'Bring decisions back into your documents, tasks, and team conversations.',
+  tourFolders: 'Folders',
+  tourHomeTitle: 'Give a project a home',
+  tourHomeBody:
+    'Group related work in a folder so it’s easy to find and return to.',
+  tourPiecesTitle: 'Bring the pieces together',
+  tourPiecesBody:
+    'Move items into folders and open them without losing the surrounding context.',
+  tourFindTitle: 'Find what you need',
+  tourFindBody:
+    'Use search and filters to narrow down the items in your workspace.',
+  connectGranola: 'Connect Granola',
+  importMeetings: 'Import meetings as calls',
+  missedCallIn: 'Missed call in {{name}}',
+  missedCall: 'Missed call',
+  unattendedIn: 'Call unattended in {{name}}',
+  callUnattended: 'Call unattended',
+  callIn: 'Call in {{name}}',
+  call: 'Call',
 };

@@ -15,4 +15,11 @@ export default {
     'This device is on {{device}} time. Your agents, routines and new events use {{current}} time.',
   timeZoneAction: 'Use {{device}} time',
   timeZoneSaveFailed: 'Could not save your time zone',
+  reconnectBothTitle: 'Reconnect email and calendar',
+  reconnectInboxTitle: 'Reconnect inbox',
+  reconnectBothContent:
+    'Sync stopped for {{email}}. Reconnect to restore email and calendar sync.',
+  reconnectInboxContent:
+    'Sync stopped for {{email}}. Reconnect to restore email sync.',
+  reconnectAction: 'Reconnect',
 };

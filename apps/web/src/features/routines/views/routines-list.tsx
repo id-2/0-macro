@@ -23,7 +23,7 @@ export function RoutinesListView(props: {
   search?: Signal<string>;
   registerSearchFocus?: (focus: () => void) => void;
   onCreate(): void;
-  onOpen(id: string): void;
+  onOpen(id: string, history?: boolean): void;
   /** A draft form above the desktop All view's suggestions. */
   composer?: JSX.Element;
   /** Templates to start from, above the list. */

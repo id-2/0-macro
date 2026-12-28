@@ -56,6 +56,7 @@ export function decodeEntityType(
     .with('FORM', () => 'form' as const)
     .with('CRM_COMPANY', () => 'crm-company' as const)
     .with('CRM_CONTACT', () => 'crm-contact' as const)
+    .with('AGENT_SESSION', () => 'agent-session' as const)
     .otherwise((raw) => ({ kind: 'unsupported' as const, raw }));
 }
 
@@ -73,6 +74,7 @@ export function decodeToolEntityType(raw: string): ActivityEntityType {
     .with('form', () => 'form' as const)
     .with('crm_company', () => 'crm-company' as const)
     .with('crm_contact', () => 'crm-contact' as const)
+    .with('agent_session', () => 'agent-session' as const)
     .otherwise((value) => ({ kind: 'unsupported' as const, raw: value }));
 }
 

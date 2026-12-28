@@ -416,7 +416,7 @@ async fn detaching_a_mark_retains_the_complete_thread_and_makes_it_unanchored(po
     let mut create = command("message-doc-a", None, "anchored root");
     create.input.anchor = Some(NewThreadAnchor::Markdown {
         mark_id: Uuid::from_u128(101),
-        marked_text: None,
+        marked_text: Some("the marked words".into()),
     });
     let root = repo.create(create).await.unwrap();
     let reply = repo
@@ -435,6 +435,7 @@ async fn detaching_a_mark_retains_the_complete_thread_and_makes_it_unanchored(po
         .await
         .unwrap();
     assert!(state.anchor.is_none());
+    assert_eq!(state.detached_text.as_deref(), Some("the marked words"));
     assert!(state.deleted_at.is_none());
     let reloaded = PgMessageRepository::new(pool);
     let page = reloaded
@@ -452,21 +453,51 @@ async fn detaching_a_mark_retains_the_complete_thread_and_makes_it_unanchored(po
     assert_eq!(page.items[0].message.content, "anchored root");
     assert_eq!(page.items[0].thread.reply_count, 1);
     assert_eq!(page.items[0].thread.preview[0].id, reply.id);
-    assert!(
-        reloaded
-            .patch_thread(
-                &root.parent,
-                root.id,
-                ThreadPatch {
-                    detach_anchor: true,
-                    ..Default::default()
-                }
-            )
-            .await
-            .unwrap()
-            .anchor
-            .is_none()
-    );
+    let repeated = reloaded
+        .patch_thread(
+            &root.parent,
+            root.id,
+            ThreadPatch {
+                detach_anchor: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert!(repeated.anchor.is_none());
+    assert_eq!(repeated.detached_text.as_deref(), Some("the marked words"));
+    let deleted = reloaded.delete_thread(&root.parent, root.id).await.unwrap();
+    assert_eq!(deleted.detached_text, None);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_detached_mark_without_a_text_copy_still_says_its_text_is_gone(pool: PgPool) {
+    setup(&pool).await;
+    let repo = PgMessageRepository::new(pool);
+    let mut create = command("message-doc-a", None, "anchored root");
+    create.input.anchor = Some(NewThreadAnchor::Markdown {
+        mark_id: Uuid::from_u128(101),
+        marked_text: None,
+    });
+    let anchored = repo.create(create).await.unwrap();
+    let whole = repo
+        .create(command("message-doc-a", None, "about the document"))
+        .await
+        .unwrap();
+    let detach = || ThreadPatch {
+        detach_anchor: true,
+        ..Default::default()
+    };
+    let gone = repo
+        .patch_thread(&anchored.parent, anchored.id, detach())
+        .await
+        .unwrap();
+    assert_eq!(gone.detached_text.as_deref(), Some(""));
+    let never = repo
+        .patch_thread(&whole.parent, whole.id, detach())
+        .await
+        .unwrap();
+    assert_eq!(never.detached_text, None);
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]

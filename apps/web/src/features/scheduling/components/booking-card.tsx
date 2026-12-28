@@ -386,7 +386,9 @@ export function BookingCard(props: {
           <div class="col-start-1 col-end-3 row-start-3 flex min-w-0 items-center justify-end gap-2 self-start @min-[42rem]/bookings:col-start-3 @min-[42rem]/bookings:col-end-4 @min-[42rem]/bookings:row-start-2">
             <Dropdown>
               <Dropdown.Trigger
-                aria-label={`Options for ${props.booking.name}`}
+                aria-label={t('schedulingExtra.optionsFor', {
+                  name: props.booking.name,
+                })}
                 tooltip={{
                   content: `Options for ${props.booking.name}`,
                   disabled: true,

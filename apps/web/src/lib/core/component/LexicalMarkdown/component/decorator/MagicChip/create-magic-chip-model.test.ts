@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   handleAgentSessionUpdated,
   invalidateAgentSessionMetadata,
@@ -13,7 +14,7 @@ import type {
 } from '@service-agent-fold/generated/types';
 import { QueryClientProvider } from '@tanstack/solid-query';
 import { createComponent, createRoot } from 'solid-js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * The shared session, faked: what the machine holds when a chip reads it,
@@ -77,6 +78,9 @@ vi.mock('@core/component/Toast/Toast', () => ({
 }));
 
 import { createMagicChipModel } from './create-magic-chip-model';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 /** Fold events, as the session would deliver them. */
 const emit = (events: FoldedStreamEvent[]) => {

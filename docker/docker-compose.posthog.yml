@@ -1,0 +1,28 @@
+# Adds the collector that sends server traces and metrics to PostHog. Layer it
+# after the stack's other files; see docs/runbooks/posthog.md. No port is
+# published: only containers on the `services` network reach it.
+services:
+  # The name has no underscore: gRPC clients refuse one in a host name.
+  posthog-collector:
+    # The image the grafana-forwarder in docker-compose.yml runs.
+    image: grafana/alloy:v1.16.0@sha256:6e00cf7c5a692ff5f24844529416ed017d76fce922f8199004e73d5eca46b6b8
+    restart: unless-stopped
+    command:
+      - run
+      - --disable-reporting
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/posthog-collector/config.alloy
+    environment:
+      POSTHOG_API_KEY: ${POSTHOG_API_KEY:?set the PostHog project key}
+      POSTHOG_OTLP_ORIGIN: ${POSTHOG_OTLP_ORIGIN:-https://us.i.posthog.com}
+    volumes:
+      - ./docker/posthog-collector:/etc/posthog-collector:ro,Z
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+    networks:
+      - services

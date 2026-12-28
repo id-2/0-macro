@@ -1030,6 +1030,10 @@ pub struct KbSearchQuery {
     /// Optional normalized file extension filters.
     #[serde(default)]
     pub file_types: Vec<String>,
+    /// `true` finds only quote cards, the records saved from a document's block;
+    /// `false` leaves them out.
+    #[serde(default)]
+    pub quotes: Option<bool>,
     /// Optional case-insensitive tag name filters.
     #[serde(default)]
     pub tag_names: Vec<String>,

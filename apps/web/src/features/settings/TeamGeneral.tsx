@@ -461,7 +461,7 @@ export function TeamGeneral(props: { team: TeamSummary }) {
                     720px page leaves inside its padding and the row's; a
                     narrower page picks the same scope from a dropdown. */}
                 <Tabs
-                  touch="segmented"
+                  wrap
                   aria-label={t('settingsTeam.linkSharingScope')}
                   size="sm"
                   class="@max-[720px]/settings-page:hidden"

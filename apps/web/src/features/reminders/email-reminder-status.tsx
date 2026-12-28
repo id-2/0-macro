@@ -1,3 +1,4 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import { TOKENS } from '@core/hotkey/tokens';
 import type { EntityData } from '@entity';
 import BellIcon from '@icon/system/regular/bell-simple.svg';
@@ -17,8 +18,10 @@ export function EmailReminderStatus(props: {
     reminder()?.state === 'pending' || reminder()?.state === 'archiving';
   const label = () =>
     pending()
-      ? `Reminder set for ${new Date(reminder()!.remindAt).toLocaleString()}`
-      : 'Remind me';
+      ? t('emailReminder.reminderSet', {
+          date: new Date(reminder()!.remindAt).toLocaleString(formatLocale()),
+        })
+      : t('emailReminder.remindMe');
   const action = makeCreateReminderAction({ onEmailSaved: props.onSaved });
   const Control = props.grouped ? ButtonGroup.Button : Button;
   return (

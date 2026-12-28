@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useUserId } from '@core/context/user';
 import {
   getDisplayName,
@@ -26,8 +27,12 @@ import {
 } from './core/system-activity';
 
 function name(id: string | null | undefined): string {
-  if (!id) return 'Someone';
-  return getBotDisplayName(id) || getDisplayName(tryRoxId(id)) || 'Someone';
+  if (!id) return t('channelView.someone');
+  return (
+    getBotDisplayName(id) ||
+    getDisplayName(tryRoxId(id)) ||
+    t('channelView.someone')
+  );
 }
 
 function requesterName(id: string, stored: string | undefined): string {
@@ -54,7 +59,7 @@ export function SystemActivity(props: {
         { kind: 'unknown' },
         { kind: 'access_requested' },
         { kind: 'agent_requested' },
-        () => 'a participant'
+        () => t('channelView.aParticipant')
       )
       .exhaustive();
   const accessRequest = () =>

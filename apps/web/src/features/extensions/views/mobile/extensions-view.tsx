@@ -135,12 +135,12 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
       </Show>
       <Switch>
         <Match when={tab() === 'bots' && screen().location.packageId()}>
-          <main class="min-h-0 flex-1 overflow-y-auto px-4 py-3 pb-[calc(var(--safe-bottom,0px)+24px)]">
+          <main class="min-h-0 flex-1 overflow-y-auto px-4 py-3 pb-[calc(max(var(--safe-bottom,0px),var(--mobile-content-inset-bottom,0px))+24px)]">
             <BotTemplateInstall screen={screen()} backInShell />
           </main>
         </Match>
         <Match when={screen().location.packageId()}>
-          <main class="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--safe-bottom,0px)+96px)]">
+          <main class="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(max(var(--safe-bottom,0px),var(--mobile-content-inset-bottom,0px))+24px)]">
             <Switch>
               <Match when={screen().detail().t === 'loading'}>
                 <div class="py-4">
@@ -334,7 +334,7 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
               </TextField>
             </Show>
           </div>
-          <main class="min-h-0 flex-1 overflow-y-auto px-4 py-3 pb-[calc(var(--safe-bottom,0px)+24px)]">
+          <main class="min-h-0 flex-1 overflow-y-auto px-4 py-3 pb-[calc(max(var(--safe-bottom,0px),var(--mobile-content-inset-bottom,0px))+24px)]">
             <Switch>
               <Match when={tab() === 'bots'}>
                 <BotsTab screen={screen()} columns="list" />

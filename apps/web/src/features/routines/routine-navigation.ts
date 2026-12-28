@@ -8,11 +8,11 @@ export const ROUTINES_ROUTE_ID = 'view-routines';
 export const ROUTINE_DETAIL_ROUTE_ID = 'routine-detail';
 export const ROUTINE_CREATE_ROUTE_ID = 'routine-create';
 
-export type RoutineListTab = 'all' | 'discover';
+export type RoutineListTab = 'all' | 'runs' | 'discover';
 
 export const routineListSearch = {
   namespace: 'routines',
-  schema: z.object({ tab: z.enum(['all', 'discover']) }),
+  schema: z.object({ tab: z.enum(['all', 'runs', 'discover']) }),
   defaults: { tab: 'all' as RoutineListTab },
 };
 
@@ -27,6 +27,23 @@ export function routineLocation(routineId?: string): SplitLocation {
     ),
   };
 }
+
+/** Which side of a routine's page to open on: its setup or its past runs. */
+export const routineDetailSearch = {
+  namespace: 'routine',
+  schema: z.object({ tab: z.enum(['settings', 'history']) }),
+  defaults: { tab: 'settings' as const },
+};
+
+/** Search state that opens a routine on its past runs. */
+export const ROUTINE_HISTORY_SEARCH = {
+  [routineDetailSearch.namespace]: { tab: ['history'] },
+};
+
+/** Search state that opens the Routines page on the latest runs. */
+export const ROUTINE_RUNS_SEARCH = {
+  [routineListSearch.namespace]: { tab: ['runs'] },
+};
 
 /** Keep routine navigation in the Agents workspace, with a durable route. */
 export function routineContent(routineId?: string): SplitContent {

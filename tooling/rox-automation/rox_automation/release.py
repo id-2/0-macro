@@ -263,6 +263,9 @@ def main(argv: list[str] | None = None) -> int:
         command = commands.add_parser(name)
         command.add_argument("--source", required=True, type=Path)
         command.add_argument("--sha", required=True)
+        if name == "build":
+            command.add_argument("--posthog-key", help="PostHog project key (phc_...); without it the site sends no product events")
+            command.add_argument("--posthog-host", help="PostHog ingestion origin; defaults to the US cloud")
         if name == "inspect":
             command.add_argument("--live-label", help="exact manifest gitSha of a confirmed live build that names no commit")
         if name == "publish":
@@ -276,7 +279,7 @@ def main(argv: list[str] | None = None) -> int:
             from .frontend_build import build
 
             validate_build_location(target, args.source)
-            result = build(args.source, args.sha, origin)
+            result = build(args.source, args.sha, origin, args.posthog_key, args.posthog_host)
         elif args.command == "publish":
             result = publish(target, args.source, args.sha, args.expected_index, args.expected_payload)
         elif args.command == "rollback":

@@ -1,4 +1,5 @@
 import { useLoadedCalendarAccounts } from '@app/features/calendar/hooks/use-calendar-accounts';
+import { calendarBannerShown } from '@app/features/calendar/primitives/calendar-banner-links';
 import { CALENDAR_ACCOUNTS_PROMOTION as COPY } from '@app/features/sidebar-promotion/core/promotions';
 import { createLastKnown } from '@app/features/sidebar-promotion/primitives/last-known';
 import {
@@ -75,7 +76,9 @@ export function ConnectCalendarsPromotion(props: { class?: string }) {
     },
     cardStateSchema
   );
-  const applies = () => state() !== undefined && !state()?.satisfied;
+  // One ask at a time: the banner above the grid says the same thing.
+  const applies = () =>
+    state() !== undefined && !state()?.satisfied && !calendarBannerShown();
   const outlookOffered = useOutlookAvailable(applies);
   const logos = () =>
     outlookOffered() ? [...COPY.logos, COPY.outlookLogo] : COPY.logos;
@@ -129,9 +132,7 @@ export function ConnectCalendarsPromotion(props: { class?: string }) {
       {(id) => (
         <SidebarPromotion
           id={id}
-          applies={allOf(
-            state() === undefined ? undefined : !state()?.satisfied
-          )}
+          applies={allOf(state() === undefined ? undefined : applies())}
           logos={logos()}
           headline={headline()}
           pitch={pitch()}

@@ -160,6 +160,18 @@ describe('settings hub sections in the URL', () => {
     expect(settings.url()).not.toMatch(/[?&]tab=/);
   });
 
+  it.each([
+    '/settings/communications?tab=rox-mail',
+    '/settings/email?tab=rox-mail',
+    '/settings/email?s0.settings.tab=rox-mail',
+    '/settings/communications?s0.settings.tab=rox-mail',
+  ])('opens the Rox mailbox section from %s', async (url) => {
+    expect((await openSettingsAt(url)).shown()).toEqual({
+      hub: 'communications',
+      subTab: 'rox-mail',
+    });
+  });
+
   it('ignores an unknown section in an old link', async () => {
     const settings = await openSettingsAt('/settings/integrations?tab=nope');
     expect(settings.shown()).toEqual({

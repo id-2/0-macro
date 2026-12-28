@@ -79,6 +79,7 @@ async fn a_moved_discussion_takes_its_replies_and_old_links(pool: PgPool) {
         .unwrap();
 
     assert_eq!(state.anchor, Some(markdown("marked")));
+    assert_eq!(state.detached_text, None);
     assert_eq!(roots(&repo, &to).await, [(root.id, 1)]);
     assert_eq!(roots(&repo, &from).await, [(other.id, 0)]);
     let moved = repo.replies(&to, root.id).await.unwrap();

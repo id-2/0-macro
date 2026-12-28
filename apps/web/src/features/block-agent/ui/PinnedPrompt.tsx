@@ -7,6 +7,7 @@
  * the pill that always runs to its end; scroll position picks the state,
  * never a frame of the morph. With reduced motion the pill only fades.
  */
+import { t } from '@app/lib/i18n';
 import ArrowUpIcon from '@icon/system/regular/arrow-up.svg?component-solid';
 import { UserMessageBubbleSurface } from '@ui';
 import { createEffect, on, onCleanup } from 'solid-js';
@@ -248,7 +249,7 @@ export function PinnedPrompt(props: {
           }}
           type="button"
           data-pinned-prompt
-          aria-label={`Scroll to the latest prompt: ${props.text}`}
+          aria-label={t('agentSession.scrollToPrompt', { text: props.text })}
           class="absolute left-0 top-0 overflow-hidden bg-surface text-ink text-left will-change-transform [contain:layout_paint] transition-opacity duration-150 not-touch:hover:overlay-hover not-touch:active:overlay-active"
           onClick={() => {
             props.onSelect();
