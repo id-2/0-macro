@@ -10,6 +10,7 @@ export const DEFAULT_HIDDEN_IDS = [
   'reviews',
   'booking-links',
   'activity',
+  'examples',
 ] as const;
 
 export type SidebarPosition = 'left' | 'top';
@@ -30,7 +31,7 @@ export type SidebarPrefs = {
 };
 
 type StoredPrefs = {
-  version?: 1 | 2 | 3;
+  version?: 1 | 2 | 3 | 4;
   hidden?: string[];
   order?: string[];
   position?: SidebarPosition;
@@ -69,6 +70,10 @@ export function loadSidebarPrefs(): SidebarPrefs {
       // Activity joined the rail after version 1; start it in More.
       if ((parsed.version ?? 0) < 2 && !hidden.includes('activity')) {
         hidden.push('activity');
+      }
+      // Examples came with version 4; it starts in More too.
+      if ((parsed.version ?? 0) < 4 && !hidden.includes('examples')) {
+        hidden.push('examples');
       }
       return {
         hidden: new Set(hidden),
@@ -116,7 +121,7 @@ export function loadSidebarPrefs(): SidebarPrefs {
 function savePrefs(prefs: SidebarPrefs): void {
   try {
     const payload: StoredPrefs = {
-      version: 3,
+      version: 4,
       hidden: [...prefs.hidden],
       order: prefs.order,
       position: prefs.position,

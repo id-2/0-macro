@@ -55,6 +55,7 @@ import {
   driveDocumentBlockType,
 } from '@app/features/drive-view/primitives/drive-route-schema';
 import { URL_PARAMS as EMAIL_URL_PARAMS } from '@app/features/email-thread/core/location';
+import { examplesSearch } from '@app/features/examples/core/route';
 import {
   EXTENSIONS_TABS,
   extensionsSearch,
@@ -740,6 +741,14 @@ export const skillsRoute = defineRoute({
   path: 'skills',
   externalSearch: ['skill', 'tab'],
   claim: () => ({ namespace: 'component', id: 'skills' }),
+});
+
+export const examplesRoute = defineRoute({
+  id: 'view-examples',
+  path: 'examples/:exampleId?',
+  params: z.object({ exampleId: z.string().min(1).optional() }),
+  search: [examplesSearch.namespace],
+  claim: () => ({ namespace: 'component', id: 'examples' }),
 });
 
 // Closed to agents in v0.1 (lead decision 15): no `info: OPEN_TO_AGENTS`, so an
