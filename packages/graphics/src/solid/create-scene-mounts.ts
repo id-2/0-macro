@@ -24,7 +24,7 @@ import {
   viewBounds,
 } from '../core/visible-scene';
 
-/** Smaller scenes are drawn whole, as they always were. */
+/** Scenes of up to this many shapes are drawn whole. */
 const LARGE_SCENE = 300;
 /** Time one frame may spend on drawing shapes that came into reach. */
 const FRAME_BUDGET_MS = 8;
@@ -190,12 +190,12 @@ export function createSceneMounts(options: {
     drawnChanged();
     if (!partial()) {
       wasPartial = false;
+      drawn.clear();
       return all;
     }
     if (!wasPartial) {
       // A scene that has just grown large starts from everything it had drawn.
       wasPartial = true;
-      drawn.clear();
       for (const id of previous) drawn.set(id, true);
     }
     return all.filter((id) => drawn.has(id));

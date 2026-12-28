@@ -306,7 +306,7 @@ What a change costs depends on what it changes, not on the size of the scene:
   page once a scene has more than 300. They are added a few per frame, those in
   view first, and `data-graphics-pending` is on the surface until that is done.
   Images, videos, documents and artifacts stay in the page once drawn, because
-  they hold state of their own. Text smaller than 4 pixels is drawn as lines.
+  they hold state of their own. Text smaller than about 4 pixels is drawn as lines.
 
 `tests/incremental-scene.test.ts` compares this with a scene read from scratch
 after random edits, undo and merges.

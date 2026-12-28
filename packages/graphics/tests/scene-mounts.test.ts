@@ -21,6 +21,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   for (const dispose of disposers.splice(0)) dispose();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -114,4 +115,37 @@ it('shows text again after the scene was small in between', async () => {
   setScene(board(WHOLE + 1));
   await settled();
   expect(visible()).toBe(true);
+});
+
+it('shows text of a shape that came back while the scene was small', async () => {
+  const { mounts, settled, setScene, setCamera } = mount(board(WHOLE + 1), {
+    ...HOME,
+    scale: 0.1,
+  });
+  await settled();
+  setScene(board(WHOLE));
+  setCamera(HOME);
+  await settled();
+  const visible = createRoot((dispose) => {
+    disposers.push(dispose);
+    return mounts.createTextVisible('text-0');
+  });
+  setScene(board(WHOLE + 1));
+  await settled();
+  expect(visible()).toBe(true);
+});
+
+it('spreads the drawing of a large scene over frames and finishes it', async () => {
+  let now = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => now++);
+  const { mounts } = mount(board(WHOLE + 1));
+  await Promise.resolve();
+  const drawn = [mounts.ids().length];
+  while (mounts.pending() && drawn.length < WHOLE) {
+    vi.advanceTimersToNextFrame();
+    drawn.push(mounts.ids().length);
+  }
+  expect(drawn.length).toBeGreaterThan(2);
+  expect(drawn).toEqual([...drawn].sort((left, right) => left - right));
+  expect(drawn.at(-1)).toBe(WHOLE + 1);
 });
